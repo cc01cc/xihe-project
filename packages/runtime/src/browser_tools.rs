@@ -364,14 +364,13 @@ impl BrowserSessionRegistry {
             entry.last_used = now;
             return entry.tools.clone();
         }
-        if guard.len() >= self.max_entries {
-            if let Some(oldest) = guard
+        if guard.len() >= self.max_entries
+            && let Some(oldest) = guard
                 .iter()
                 .min_by_key(|(_, entry)| entry.last_used)
                 .map(|(key, _)| key.clone())
-            {
-                guard.remove(&oldest);
-            }
+        {
+            guard.remove(&oldest);
         }
         let tools = build();
         guard.insert(
