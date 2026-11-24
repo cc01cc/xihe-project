@@ -10,6 +10,10 @@
 //   node scripts/split-i18n-messages.mjs --write         # 执行拆分
 //   node scripts/split-i18n-messages.mjs --write --evidence <dir>
 //     → 额外写 keys-before.txt / keys-after.txt / keys-diff.txt，并断言逐字节相同
+//   node scripts/split-i18n-messages.mjs --shard settings --write
+//   node scripts/split-i18n-messages.mjs --shard settings --check
+//     → task-1062：把单根大域（settings / workspace）按 `messages/<域>.shards.json` 的语义族
+//       清单切成平铺兄弟分片；--check 校验分片与清单/源文件三向一致（不落盘）。
 //
 // 可复跑：若 `index.ts` 已无域字面量（已是聚合入口），直接走「已拆分」校验，不重写文件。
 import fs from "node:fs";
@@ -21,6 +25,11 @@ const UI = fileURLToPath(new URL("..", import.meta.url));
 const I18N_DIR = path.join(UI, "src", "i18n");
 const INDEX_PATH = path.join(I18N_DIR, "index.ts");
 const MESSAGES_DIR = path.join(I18N_DIR, "messages");
+
+/** task-1062：单个分片的行数上限（file-size 门 i18nMessages error 阈值 1200 以内留余量）。 */
+export const SHARD_MAX_LINES = 900;
+/** 分片最少键数：单键文件等于「切碎」，1031 实测 81 桶里 46 个单键桶属回归。 */
+export const SHARD_MIN_KEYS = 2;
 
 function walkKeys(node, prefix, out) {
     if (typeof node === "string") {
@@ -51,13 +60,13 @@ function propertyName(node, sourceFile) {
     return ts.isIdentifier(node) || ts.isStringLiteral(node) ? node.text : node.getText(sourceFile);
 }
 
-function findMessagesLiteral(sourceFile) {
+function findMessagesLiteral(sourceFile, name = "messages") {
     for (const statement of sourceFile.statements) {
         if (!ts.isVariableStatement(statement)) continue;
         for (const declaration of statement.declarationList.declarations) {
             if (
                 ts.isIdentifier(declaration.name) &&
-                declaration.name.text === "messages" &&
+                declaration.name.text === name &&
                 declaration.initializer &&
                 ts.isObjectLiteralExpression(declaration.initializer)
             ) {
@@ -131,12 +140,6 @@ function renderDomainFile(zhText, enText) {
     ].join("\n");
 }
 
-function joinProperties(byDomain, domains) {
-    return domains
-        .map((domain, index) => byDomain.get(domain) + (index < domains.length - 1 ? "," : ""))
-        .join("");
-}
-
 function renderIndex(source, domains) {
     const tailStart = source.indexOf("export const i18n = createI18n(");
     if (tailStart < 0) throw new Error("index.ts 里找不到 createI18n 段，拒绝改写");
@@ -163,6 +166,294 @@ function renderIndex(source, domains) {
     ].join("\n");
 }
 
+// ---------------------------------------------------------------------------
+// task-1062：单根大域 → 平铺分片（清单驱动，不在本脚本里二次编排分组）
+// ---------------------------------------------------------------------------
+
+function shardManifestPath(domain, messagesDir = MESSAGES_DIR) {
+    return path.join(messagesDir, `${domain}.shards.json`);
+}
+
+function readShardManifest(domain, messagesDir = MESSAGES_DIR) {
+    const manifestPath = shardManifestPath(domain, messagesDir);
+    if (!fs.existsSync(manifestPath)) {
+        throw new Error(`[split-i18n] 找不到分片清单：${manifestPath}（清单是分组的单一来源）`);
+    }
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    if (
+        !manifest ||
+        manifest.domain !== domain ||
+        typeof manifest.root !== "string" ||
+        !Array.isArray(manifest.groups) ||
+        manifest.groups.length < 2
+    ) {
+        throw new Error(`[split-i18n] 分片清单形状不合法：${manifestPath}`);
+    }
+    return manifest;
+}
+
+/** 取单根域源码里 `settings: { <key>: <text>, ... }` 的逐键源码切片（含前导注释）。 */
+function extractShardSource(source, filePath) {
+    const sourceFile = ts.createSourceFile(
+        filePath,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
+    );
+    const literal = findMessagesLiteral(sourceFile);
+    if (!literal) return null;
+    const locales = {};
+    let root = null;
+    for (const localeProp of literal.properties) {
+        if (!ts.isPropertyAssignment(localeProp)) {
+            throw new Error(`messages 下的 locale 不是属性赋值：${localeProp.getText(sourceFile)}`);
+        }
+        const locale = propertyName(localeProp.name, sourceFile);
+        if (locale !== "zh-CN" && locale !== "en-US") {
+            throw new Error(`未知 locale：${locale}`);
+        }
+        const init = localeProp.initializer;
+        if (!ts.isObjectLiteralExpression(init)) {
+            throw new Error(`locale ${locale} 不是对象字面量`);
+        }
+        // 聚合入口形态（已拆过）⇒ 交给调用方走「已拆分」分支。
+        if (init.properties.some((prop) => ts.isSpreadAssignment(prop))) return null;
+        if (init.properties.length !== 1) {
+            throw new Error(`locale ${locale} 的顶层键不止一个，拒绝按域分片`);
+        }
+        const rootProp = init.properties[0];
+        if (
+            !ts.isPropertyAssignment(rootProp) ||
+            !ts.isObjectLiteralExpression(rootProp.initializer)
+        ) {
+            throw new Error(`locale ${locale} 的域根不是对象字面量`);
+        }
+        root ??= propertyName(rootProp.name, sourceFile);
+        const byKey = new Map();
+        for (const prop of rootProp.initializer.properties) {
+            if (!ts.isPropertyAssignment(prop)) {
+                throw new Error(
+                    `locale ${locale} 下存在非属性赋值：${prop.getText(sourceFile).slice(0, 60)}`,
+                );
+            }
+            const key = propertyName(prop.name, sourceFile);
+            if (byKey.has(key)) throw new Error(`locale ${locale} 下键重复：${key}`);
+            byKey.set(key, source.slice(prop.getFullStart(), prop.getEnd()));
+        }
+        locales[locale] = byKey;
+    }
+    const zh = [...locales["zh-CN"].keys()];
+    const en = [...locales["en-US"].keys()];
+    // 键**集合**必须一致；顺序不要求（workspace 域实测 zh/en 在同一语义块内顺序不同，
+    // 逐字节比对会误拒，而顺序不影响取值）。
+    const zhSorted = [...zh].sort();
+    const enSorted = [...en].sort();
+    if (zhSorted.join("\u0000") !== enSorted.join("\u0000")) {
+        throw new Error("两个 locale 的键集合不一致，拒绝分片（需人工确认）");
+    }
+    return { root, keys: zh, locales };
+}
+
+function renderShardFile(manifest, group, locales) {
+    const block = (byKey) => group.keys.map((key) => byKey.get(key)).join(",");
+    return [
+        "/**",
+        ` * task-1062 · ${manifest.domain} 域分片（根键 \`${manifest.root}\`），属 ${group.family}。`,
+        " * 分组与键归属的唯一来源是 `" + manifest.domain + ".shards.json`；本文件由",
+        " * `scripts/split-i18n-messages.mjs --shard " +
+            manifest.domain +
+            " --write` 生成，勿手改。",
+        " */",
+        `export const i18nRoot = ${JSON.stringify(manifest.root)};`,
+        "",
+        "export const shardMessages = {",
+        `    "zh-CN": {${block(locales["zh-CN"])},`,
+        "    },",
+        `    "en-US": {${block(locales["en-US"])},`,
+        "    },",
+        "};",
+        "",
+    ].join("\n");
+}
+
+/** 清单 ↔ 源文件三向覆盖：每个源键恰好归一个组；组内键不少于 SHARD_MIN_KEYS。 */
+function planShardGroups(manifest, extracted) {
+    const grouped = manifest.groups.flatMap((group) => group.keys);
+    const duplicates = grouped.filter((key, index) => grouped.indexOf(key) !== index);
+    if (duplicates.length > 0) {
+        throw new Error(`[split-i18n] 清单里重复登记的键：${[...new Set(duplicates)].join(", ")}`);
+    }
+    const missing = extracted.keys.filter((key) => !grouped.includes(key));
+    const extra = grouped.filter((key) => !extracted.keys.includes(key));
+    if (missing.length > 0 || extra.length > 0) {
+        throw new Error(
+            `[split-i18n] 清单与源文件不一致：源有未登记 ${missing.length} 个（${missing.slice(0, 5).join(", ")}），` +
+                `清单有源里不存在的 ${extra.length} 个（${extra.slice(0, 5).join(", ")}）。` +
+                "拒绝分片——丢键就是 1031 报的静默损失形态。",
+        );
+    }
+    for (const group of manifest.groups) {
+        if (group.keys.length < SHARD_MIN_KEYS) {
+            throw new Error(
+                `[split-i18n] 分片 ${group.file} 只有 ${group.keys.length} 个键（下限 ${SHARD_MIN_KEYS}）`,
+            );
+        }
+    }
+    return manifest.groups.map((group) => {
+        const content = renderShardFile(manifest, group, extracted.locales);
+        const lines = content.split("\n").length - 1;
+        return { file: group.file, keys: group.keys.length, lines, content };
+    });
+}
+
+function countStringLeaves(node) {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return 1;
+    let total = 0;
+    if (ts.isObjectLiteralExpression(node)) {
+        for (const prop of node.properties) {
+            if (ts.isPropertyAssignment(prop)) total += countStringLeaves(prop.initializer);
+        }
+    }
+    return total;
+}
+
+/** 读一个已落盘分片：根键、每个 locale 的键顺序、每 locale 叶子数。 */
+function readShardFile(filePath) {
+    const source = fs.readFileSync(filePath, "utf8");
+    const sourceFile = ts.createSourceFile(
+        filePath,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
+    );
+    let root = null;
+    const literal =
+        findMessagesLiteral(sourceFile) ?? findMessagesLiteral(sourceFile, "shardMessages");
+    for (const statement of sourceFile.statements) {
+        if (!ts.isVariableStatement(statement)) continue;
+        for (const declaration of statement.declarationList.declarations) {
+            if (
+                ts.isIdentifier(declaration.name) &&
+                declaration.name.text === "i18nRoot" &&
+                declaration.initializer &&
+                ts.isStringLiteral(declaration.initializer)
+            ) {
+                root = declaration.initializer.text;
+            }
+        }
+    }
+    const perLocale = {};
+    if (literal) {
+        for (const prop of literal.properties) {
+            if (!ts.isPropertyAssignment(prop) || !ts.isObjectLiteralExpression(prop.initializer)) {
+                continue;
+            }
+            perLocale[propertyName(prop.name, sourceFile)] = {
+                keys: prop.initializer.properties
+                    .filter((item) => ts.isPropertyAssignment(item))
+                    .map((item) => propertyName(item.name, sourceFile)),
+                leaves: countStringLeaves(prop.initializer),
+            };
+        }
+    }
+    return { root, perLocale, lines: source.split("\n").length - 1 };
+}
+
+function checkShardFiles(manifest, messagesDir = MESSAGES_DIR) {
+    const findings = [];
+    const leaves = { "zh-CN": 0, "en-US": 0 };
+    for (const group of manifest.groups) {
+        const filePath = path.join(messagesDir, `${group.file}.ts`);
+        if (!fs.existsSync(filePath)) {
+            findings.push(`E_MISSING_SHARD ${group.file}.ts`);
+            continue;
+        }
+        const actual = readShardFile(filePath);
+        if (actual.root !== manifest.root) {
+            findings.push(
+                `E_SHARD_ROOT ${group.file}.ts i18nRoot=${String(actual.root)} != ${manifest.root}`,
+            );
+        }
+        for (const locale of ["zh-CN", "en-US"]) {
+            const keys = actual.perLocale[locale]?.keys ?? [];
+            if ([...keys].sort().join("\u0000") !== [...group.keys].sort().join("\u0000")) {
+                findings.push(
+                    `E_SHARD_KEYS ${group.file}.ts ${locale} 键集合与清单不一致（实际 ${keys.length} / 清单 ${group.keys.length}）`,
+                );
+            }
+            leaves[locale] += actual.perLocale[locale]?.leaves ?? 0;
+        }
+        if (actual.lines > SHARD_MAX_LINES) {
+            findings.push(
+                `E_SHARD_TOO_LONG ${group.file}.ts ${actual.lines} 行 > ${SHARD_MAX_LINES}`,
+            );
+        }
+    }
+    for (const locale of Object.keys(leaves)) {
+        if (leaves[locale] !== manifest.expectedLeaves) {
+            findings.push(
+                `E_SHARD_LEAVES ${locale} 叶子 ${leaves[locale]} != 清单 expectedLeaves ${manifest.expectedLeaves}`,
+            );
+        }
+    }
+    const legacy = path.join(messagesDir, `${manifest.domain}.ts`);
+    if (fs.existsSync(legacy)) {
+        findings.push(`W_SOURCE_STILL_PRESENT ${manifest.domain}.ts 仍存在（分片落地后应删除）`);
+    }
+    return { findings, leaves };
+}
+
+function runShardMode(options) {
+    const messagesDir = options.i18nDir ? path.join(options.i18nDir, "messages") : MESSAGES_DIR;
+    const manifest = readShardManifest(options.shard, messagesDir);
+    if (options.check) {
+        const { findings, leaves } = checkShardFiles(manifest, messagesDir);
+        const blocking = findings.filter((item) => !item.startsWith("W_"));
+        for (const item of findings) console.log(item);
+        console.log(
+            `[split-i18n] shard=${manifest.domain} groups=${manifest.groups.length} ` +
+                `leaves zh-CN=${leaves["zh-CN"]} en-US=${leaves["en-US"]} ` +
+                `expected=${manifest.expectedLeaves} findings=${blocking.length}`,
+        );
+        if (blocking.length > 0) process.exitCode = 1;
+        return;
+    }
+    const sourcePath = path.join(messagesDir, `${options.shard}.ts`);
+    if (!fs.existsSync(sourcePath)) {
+        throw new Error(
+            `[split-i18n] 源文件不存在：${sourcePath}（已分片请改用 --shard ${options.shard} --check）`,
+        );
+    }
+    const extracted = extractShardSource(fs.readFileSync(sourcePath, "utf8"), sourcePath);
+    if (!extracted) {
+        throw new Error(`[split-i18n] ${options.shard}.ts 已是聚合入口形态，无法再按域分片`);
+    }
+    if (extracted.root !== manifest.root) {
+        throw new Error(`[split-i18n] 源文件根键 ${extracted.root} 与清单 ${manifest.root} 不一致`);
+    }
+    const planned = planShardGroups(manifest, extracted);
+    const totalLines = planned.reduce((sum, item) => sum + item.lines, 0);
+    console.log(
+        `[split-i18n] shard=${manifest.domain} root=${manifest.root} groups=${planned.length} ` +
+            `sourceKeys=${extracted.keys.length} leaves=${manifest.expectedLeaves} lines=${totalLines}`,
+    );
+    for (const item of planned) {
+        console.log(`  ${item.file}: keys=${item.keys} lines=${item.lines}`);
+    }
+    if (!options.write) {
+        console.log("[split-i18n] 未传 --write，只打印分片计划。");
+        return;
+    }
+    for (const item of planned) {
+        fs.writeFileSync(path.join(messagesDir, `${item.file}.ts`), item.content, "utf8");
+    }
+    console.log(
+        `[split-i18n] 已写 ${planned.length} 个分片；源文件 ${options.shard}.ts 未删除（删除走回收站，由调用方执行）`,
+    );
+}
+
 function countLeaves(value) {
     if (typeof value === "string") return 1;
     if (value && typeof value === "object") {
@@ -185,10 +476,20 @@ function countPerDomain(zhText, enText) {
 }
 
 function parseArgs(argv) {
-    const options = { write: false, evidence: null, source: null };
+    const options = {
+        write: false,
+        evidence: null,
+        source: null,
+        shard: null,
+        check: false,
+        i18nDir: null,
+    };
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === "--write") options.write = true;
+        else if (arg === "--check") options.check = true;
+        else if (arg === "--shard") options.shard = argv[++i];
+        else if (arg === "--i18n-dir") options.i18nDir = path.resolve(argv[++i]);
         else if (arg === "--evidence") options.evidence = path.resolve(argv[++i]);
         else if (arg === "--source") options.source = path.resolve(argv[++i]);
         else if (arg === "--help" || arg === "-h") options.help = true;
@@ -205,7 +506,14 @@ async function loadAfterKeys() {
 async function main() {
     const options = parseArgs(process.argv.slice(2));
     if (options.help) {
-        console.log("用法：node scripts/split-i18n-messages.mjs [--write] [--evidence <dir>]");
+        console.log(
+            "用法：node scripts/split-i18n-messages.mjs [--write] [--evidence <dir>]\n" +
+                "      node scripts/split-i18n-messages.mjs --shard <domain> [--write|--check]",
+        );
+        return;
+    }
+    if (options.shard) {
+        runShardMode(options);
         return;
     }
 
