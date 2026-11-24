@@ -752,7 +752,7 @@ export const messages = {
                 overviewSubtitle: "实例内跨工作区的自动化任务清单。",
                 notWiredTitle: "本页暂时无法显示任务清单",
                 notWiredBody:
-                    "任务数据还没接入当前环境，所以这里既不显示任务，也不显示数量。你不需要做其他操作，接入后会自动出现。",
+                    "任务数据还没接入当前环境，所以这里既不显示任务，也不显示数量。数据来自 {endpoint}（实现进度见 {sourceTask}），该接口并入当前构建后会自动出现。你不需要做其他操作。",
                 create: "新建自动化任务",
                 refresh: "刷新",
                 loading: "正在加载自动化任务…",
@@ -1877,7 +1877,7 @@ export const messages = {
                 overviewSubtitle: "Automation tasks across every workspace in this instance.",
                 notWiredTitle: "The task list can't be shown here yet",
                 notWiredBody:
-                    "Task data isn't available in this environment yet, so no tasks or counts are shown. Nothing else is required from you; they will appear once connected.",
+                    "Task data isn't available in this environment yet, so no tasks or counts are shown. It comes from {endpoint} (implementation progress: {sourceTask}); it will appear once that endpoint is part of this build. Nothing else is required from you.",
                 create: "New automation",
                 refresh: "Refresh",
                 loading: "Loading automations…",
