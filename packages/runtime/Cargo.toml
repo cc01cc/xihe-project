@@ -134,6 +134,12 @@ suspicious = { level = "deny", priority = -1 }
 # 打开会让 `-D warnings` 门变红 ⇒ 本卡不动产品代码，故暂不打开；开关已在
 # clippy.toml 就位，产品清理完成后加一行即可生效（不需要在各 cfg(test) 块抄 allow）。
 dbg_macro = "deny"
+# task-1043: function-length ratchet. `too_many_lines` lives in the restriction
+# family, which `all` does not cover. The threshold is in clippy.toml; existing
+# functions above it are registered with per-file `#[allow]` in a follow-up card
+# once the first clippy reading is known (see evidence README). Under lint:runtime
+# `-D warnings` this is blocking for new code.
+too_many_lines = "warn"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

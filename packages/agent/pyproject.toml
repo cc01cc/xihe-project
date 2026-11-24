@@ -60,13 +60,18 @@ line-length = 120
 #   SIM -> flake8-simplify: mechanically simpler code is simpler in tests too; SIM108 (ternary) stays
 #          off globally, for both areas, so this is not a test-area relaxation.
 #
-# T-R (relaxed threshold) -- EMPTY, and deliberately so: no selector in the families above carries
-# a numeric threshold. E501 is the only threshold-bearing rule reachable from this set and it is
-# globally ignored; N/UP/SIM/I/E/W have no counts or limits. If a threshold rule is ever selected
-# (PLR0913 max-args, PLR0912 max-branches, C901 max-complexity, ...), its test-area widening MUST
-# be configured in packages/agent/tests/ruff.toml with `extend = "../pyproject.toml"`, NOT here:
-# per-file-ignores can switch a rule off but cannot move a threshold. Two measured traps for that
-# future file:
+# T-R (relaxed threshold / stock registration) -- task-1043 (2026-11-24): C901
+# (max-complexity=10) and PLR0915 (max-statements=50) are now selected as function-level proxies
+# for the file-length ratchet. The global E501 ignore was removed; line-length=120 is now enforced.
+# Existing offenders are registered per file in `lint.per-file-ignores` below -- that table is a
+# ratchet, not a blanket exemption: remove a file only after all of its functions/lines are within
+# the thresholds. Measured stock at wiring: E501=36 hits / 12 files, C901=49 hits / 25 files,
+# PLR0915=17 hits / 13 files. Ruff has no file-length rule (documented fact); file length is gated
+# by the shared ratchet profile `agent` in A03-xihe/scripts/length-gates.config.json.
+#
+# Test-area widening MUST be configured in packages/agent/tests/ruff.toml with
+# `extend = "../pyproject.toml"`, NOT here: per-file-ignores can switch a rule off but cannot move
+# a threshold. Two measured traps for that future file:
 #   1. a nested tests/ruff.toml moves ruff's project root to tests/, which silently reclassifies
 #      every `from xihe_agent...` import as third-party and fires 90 false I001 -- the child config
 #      must pin `src = ["..", "../src"]` to keep first-party detection intact;
@@ -89,8 +94,71 @@ line-length = 120
 # annoying to fix' is not an answer", these are fixed as T-S. Consequence, which is the point of
 # this change: `uv run ruff check tests` is clean with NO exemption of any kind, so the test area is
 # no longer a blind spot for the very defects an area-wide exemption would hide.
-lint.select = ["E", "F", "I", "W", "UP", "N", "SIM"]
-lint.ignore = ["E501", "SIM108"]
+lint.select = ["E", "F", "I", "W", "UP", "N", "SIM", "C901", "PLR0915"]
+lint.ignore = ["SIM108"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 50
+
+# task-1043 stock registration (ratchet: only shrink). Each key is a file that already exceeded
+# the selected rule at wiring time; the reason for every entry is the same (pre-existing code, this
+# card only builds the gate and does not refactor business logic) and the shrink target is the
+# follow-up split card tracked in one/internal/A03-xihe/evidence/2026-11-24-length-gates/README.md.
+[tool.ruff.lint.per-file-ignores]
+"src/xihe_agent/adapters/api_chat_model.py" = ["C901"]
+"src/xihe_agent/adapters/approval_tool.py" = ["C901", "PLR0915"]
+"src/xihe_agent/adapters/sse_adapter.py" = ["C901", "PLR0915"]
+"src/xihe_agent/adapters/user_question_tool.py" = ["C901", "PLR0915"]
+"src/xihe_agent/agent_runner/checkpoint_saver.py" = ["C901"]
+"src/xihe_agent/agent_runner/credential_handoff.py" = ["C901"]
+"src/xihe_agent/agent_runner/handoff_client.py" = ["C901"]
+"src/xihe_agent/agent_runner/langgraph_runner.py" = ["C901", "E501", "PLR0915"]
+"src/xihe_agent/agent_runner/tool_adapter.py" = ["C901", "PLR0915"]
+"src/xihe_agent/agent/prompts.py" = ["E501"]
+"src/xihe_agent/agent/supervisor.py" = ["E501"]
+"src/xihe_agent/api/chat.py" = ["C901", "E501", "PLR0915"]
+"src/xihe_agent/app_state.py" = ["C901", "E501"]
+"src/xihe_agent/config_client.py" = ["E501"]
+"src/xihe_agent/config_snapshot.py" = ["E501"]
+"src/xihe_agent/context_policy.py" = ["C901"]
+"src/xihe_agent/context/builder.py" = ["C901", "E501", "PLR0915"]
+"src/xihe_agent/context/compaction.py" = ["E501"]
+"src/xihe_agent/context/loop_detection.py" = ["C901"]
+"src/xihe_agent/context/skill_catalog.py" = ["C901"]
+"src/xihe_agent/evaluation/gate_v2.py" = ["C901", "PLR0915"]
+"src/xihe_agent/evaluation/gate.py" = ["C901", "PLR0915"]
+"src/xihe_agent/interfaces/chat_run_context.py" = ["C901", "PLR0915"]
+"src/xihe_agent/interfaces/context.py" = ["C901", "PLR0915"]
+"src/xihe_agent/interfaces/history_safety.py" = ["C901"]
+"src/xihe_agent/interfaces/tool.py" = ["C901"]
+"src/xihe_agent/llm/api_request.py" = ["C901", "E501"]
+"src/xihe_agent/llm/api_sender.py" = ["C901", "PLR0915"]
+"src/xihe_agent/llm/models.py" = ["C901", "PLR0915"]
+"src/xihe_agent/llm/provider_fingerprint.py" = ["C901"]
+"src/xihe_agent/llm/summarize.py" = ["E501"]
+"src/xihe_agent/main.py" = ["E501"]
+"src/xihe_agent/rag/chat_context.py" = ["C901"]
+"scripts/plan0381_v15_driver.py" = ["C901", "E501", "PLR0915"]
+"scripts/plan0381_v15_test_agent.py" = ["E501"]
+"tests/integration/context_event_read_probe.py" = ["PLR0915"]
+"tests/unit/test_agent_context_truncation.py" = ["E501"]
+"tests/unit/test_api_request_runtime.py" = ["E501"]
+"tests/unit/test_chat_rag_context.py" = ["E501"]
+"tests/unit/test_config_startup_budget.py" = ["E501"]
+"tests/unit/test_context_build.py" = ["E501"]
+"tests/unit/test_error_classification.py" = ["E501"]
+"tests/unit/test_evaluation_runner.py" = ["E501"]
+"tests/unit/test_judge_decide.py" = ["E501"]
+"tests/unit/test_langgraph_runner.py" = ["E501"]
+"tests/unit/test_llm_models.py" = ["E501"]
+"tests/unit/test_provider_fingerprint_dispatch.py" = ["E501"]
+"tests/unit/test_run_budget_accounting.py" = ["E501"]
+"tests/unit/test_run_config_snapshot_contract.py" = ["E501"]
+"tests/unit/test_transport_metrics.py" = ["E501"]
+"tests/unit/test_vision_render.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"

@@ -12,7 +12,282 @@
   <property name="severity" value="error"/>
   <property name="fileExtensions" value="java"/>
 
+  <!-- task-1043: file-length ratchet (Checker-level). Existing oversized files
+       are registered below with SuppressionSingleFilter, one entry per file and
+       check; the list may only shrink. New files are held to these thresholds. -->
+  <module name="FileLength">
+    <property name="max" value="500"/>
+  </module>
+  <module name="LineLength">
+    <property name="max" value="200"/>
+  </module>
+
+  <!-- ===== task-1043 存量登记（只许缩短；收缩到阈值内就删对应行）=====
+       每个条目只抑制该文件实际命中的检查项，未命中的检查仍对其生效。
+       基线读数与收缩去向见 one/internal/A03-xihe/evidence/2026-11-24-length-gates/README.md。 -->
+    <!-- ApprovalService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ApprovalService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ChatController.java：FileLength,MethodLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ChatController\.java$"/>
+      <property name="checks" value="(FileLength|MethodLength)"/>
+    </module>
+    <!-- ChatRunTerminalService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ChatRunTerminalService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ChatSubmissionService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ChatSubmissionService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- FollowUpQueueService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*FollowUpQueueService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- MessageReadService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*MessageReadService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- SessionForkService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*SessionForkService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- TeamTaskService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*TeamTaskService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- UserQuestionService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*UserQuestionService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- WakeFanOutService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*WakeFanOutService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- AgentGraphCheckpointService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*AgentGraphCheckpointService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ConfigController.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ConfigController\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ConfigService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ConfigService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- FirstRunContentSeeder.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*FirstRunContentSeeder\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- SecurityConfig.java：LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*SecurityConfig\.java$"/>
+      <property name="checks" value="LineLength"/>
+    </module>
+    <!-- ContextProjectionService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ContextProjectionService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ContextService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ContextService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- WorkspaceAgentController.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*WorkspaceAgentController\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- GrantPreset.java：LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantPreset\.java$"/>
+      <property name="checks" value="LineLength"/>
+    </module>
+    <!-- GrantPresetAtom.java：LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantPresetAtom\.java$"/>
+      <property name="checks" value="LineLength"/>
+    </module>
+    <!-- GrantPresetAtomId.java：LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantPresetAtomId\.java$"/>
+      <property name="checks" value="LineLength"/>
+    </module>
+    <!-- GrantPresetBinding.java：LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantPresetBinding\.java$"/>
+      <property name="checks" value="LineLength"/>
+    </module>
+    <!-- ChatAttachmentService.java：FileLength,LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ChatAttachmentService\.java$"/>
+      <property name="checks" value="(FileLength|LineLength)"/>
+    </module>
+    <!-- LineageInvocationService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*LineageInvocationService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- McpInvocationService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*McpInvocationService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- McpProxyController.java：FileLength,MethodLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*McpProxyController\.java$"/>
+      <property name="checks" value="(FileLength|MethodLength)"/>
+    </module>
+    <!-- JobStateService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*JobStateService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- PluginBindingService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*PluginBindingService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- PluginManifestValidator.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*PluginManifestValidator\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- PluginRecordsService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*PluginRecordsService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- GrantDefaultService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantDefaultService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- GrantIntersectionEvaluator.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantIntersectionEvaluator\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- GrantPresetAdminService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantPresetAdminService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- PresetGrantMaterializer.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*PresetGrantMaterializer\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- RequesterAuthority.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*RequesterAuthority\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- SystemGrantPresetCatalog.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*SystemGrantPresetCatalog\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ToolFaceRegistry.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ToolFaceRegistry\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ProviderConnectionService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ProviderConnectionService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- RunTraceSourceRepository.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*RunTraceSourceRepository\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- RuntimeCheckpointClient.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*RuntimeCheckpointClient\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ScheduledTaskApiService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ScheduledTaskApiService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- AgentMemoryService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*AgentMemoryService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- AgentPrincipalService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*AgentPrincipalService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- AgentTemplateService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*AgentTemplateService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ApiRequestTemplateService.java：FileLength,LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ApiRequestTemplateService\.java$"/>
+      <property name="checks" value="(FileLength|LineLength)"/>
+    </module>
+    <!-- MxcManagedInstallService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*MxcManagedInstallService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- RunCheckpointService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*RunCheckpointService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- SessionParticipantService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*SessionParticipantService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- SessionService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*SessionService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- WakeDispatchService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*WakeDispatchService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- WorkspaceService.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*WorkspaceService\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+
   <module name="TreeWalker">
+    <!-- task-1043: function-length proxy. Same ratchet: oversized existing
+         methods are registered in the suppression list, not globally ignored. -->
+    <module name="MethodLength">
+      <property name="max" value="150"/>
+      <property name="countEmpty" value="false"/>
+    </module>
     <module name="UnusedImports"/>
     <module name="RedundantImport">
       <property name="severity" value="error"/>

@@ -153,7 +153,7 @@ description = "Run all tests"
 alias = "test"
 
 [tasks."test:cli"]
-run = "node --test scripts/xihe-cli.test.mjs scripts/xihe-cli/skill.test.mjs scripts/xihe-cli/window-preflight.test.mjs scripts/lib/stack-ports.test.mjs scripts/lib/env-file.test.mjs scripts/lib/env-values.test.mjs scripts/lib/dev-admin-password.test.mjs scripts/lib/reset-admin-input.test.mjs scripts/lib/service-supervisor.test.mjs scripts/lib/llm-env.test.mjs scripts/lib/cp-boot-plan.test.mjs scripts/lib/wait-for-cp-budget.test.mjs scripts/lib/e2e-rounds.test.mjs scripts/lib/e2e-test-counts.test.mjs scripts/lib/e2e-preflight-disk.test.mjs scripts/lib/e2e-host-cli.test.mjs scripts/stack-run.test.mjs scripts/e2e-host-readiness.test.mjs scripts/test-wiring.test.mjs scripts/pkg/phase-parity.test.mjs scripts/pkg/ports-json.test.mjs scripts/pkg/launcher-security.test.mjs scripts/pkg/launcher-security-behavior.test.mjs scripts/env-log-level.test.mjs scripts/lib/stack-cargo-target.test.mjs scripts/lib/stack-adopt.test.mjs scripts/lib/stack-orphan.test.mjs scripts/lib/stack-lease.test.mjs scripts/lib/kill-guard.test.mjs scripts/cp-test-run.test.mjs scripts/lib/cp-build-info.test.mjs scripts/lib/cp-build-dir.test.mjs scripts/lib/build-commit-env.test.mjs scripts/lib/stack-cp-args.test.mjs scripts/__tests__/check-event-keys.test.mjs scripts/check-e2e-inpage-bypass.test.mjs scripts/check-e2e-block-comments.test.mjs scripts/check-test-global-state.test.mjs scripts/run-with-timeout.test.mjs scripts/check-provider-catalog.test.mjs scripts/check-ui-inplace-mutation.test.mjs scripts/check-cp-baseline.test.mjs scripts/check-commit-msg.test.mjs scripts/check-doc-line-refs.test.mjs scripts/lib/cp-jar-sidecar.test.mjs scripts/lib/e2e-build-artifact.test.mjs scripts/lib/e2e-preflight-gate.test.mjs scripts/lib/e2e-runtime-target.test.mjs scripts/lib/e2e-host-boot-phases.test.mjs scripts/lib/e2e-child-exit.test.mjs scripts/xh-verify-gates.test.mjs scripts/check-mock-baseline.test.mjs scripts/check-test-executed.test.mjs scripts/i18n-scan.test.mjs scripts/lane-sync-hot.test.mjs scripts/lib/user-env.test.mjs scripts/perf/run-baseline.seed.test.mjs scripts/gen-api-docs.test.mjs scripts/validate-openapi.test.mjs scripts/check-api-types-drift.test.mjs scripts/l2/shard-report.test.mjs scripts/l2/lib/coverage-verdict.test.mjs scripts/e2e-window-preflight.test.mjs scripts/gate-receipt-read.test.mjs scripts/lib/gate-receipt.test.mjs scripts/gate-screenshot-preflight.test.mjs scripts/check-e2e-spec-lane.test.mjs scripts/check-migration-immutability.test.mjs scripts/check-spring-ctor-injection.test.mjs scripts/check-swallowed-error.test.mjs scripts/lib/cp-jar-snapshot.test.mjs && node scripts/check-test-global-state.mjs"
+run = "node --test scripts/xihe-cli.test.mjs scripts/xihe-cli/skill.test.mjs scripts/xihe-cli/window-preflight.test.mjs scripts/lib/stack-ports.test.mjs scripts/lib/env-file.test.mjs scripts/lib/env-values.test.mjs scripts/lib/dev-admin-password.test.mjs scripts/lib/reset-admin-input.test.mjs scripts/lib/service-supervisor.test.mjs scripts/lib/llm-env.test.mjs scripts/lib/cp-boot-plan.test.mjs scripts/lib/wait-for-cp-budget.test.mjs scripts/lib/e2e-rounds.test.mjs scripts/lib/e2e-test-counts.test.mjs scripts/lib/e2e-preflight-disk.test.mjs scripts/lib/e2e-host-cli.test.mjs scripts/stack-run.test.mjs scripts/e2e-host-readiness.test.mjs scripts/test-wiring.test.mjs scripts/pkg/phase-parity.test.mjs scripts/pkg/ports-json.test.mjs scripts/pkg/launcher-security.test.mjs scripts/pkg/launcher-security-behavior.test.mjs scripts/env-log-level.test.mjs scripts/lib/stack-cargo-target.test.mjs scripts/lib/stack-adopt.test.mjs scripts/lib/stack-orphan.test.mjs scripts/lib/stack-lease.test.mjs scripts/lib/kill-guard.test.mjs scripts/cp-test-run.test.mjs scripts/lib/cp-build-info.test.mjs scripts/lib/cp-build-dir.test.mjs scripts/lib/build-commit-env.test.mjs scripts/lib/stack-cp-args.test.mjs scripts/__tests__/check-event-keys.test.mjs scripts/check-e2e-inpage-bypass.test.mjs scripts/check-e2e-block-comments.test.mjs scripts/check-test-global-state.test.mjs scripts/run-with-timeout.test.mjs scripts/check-provider-catalog.test.mjs scripts/check-ui-inplace-mutation.test.mjs scripts/check-cp-baseline.test.mjs scripts/check-commit-msg.test.mjs scripts/check-doc-line-refs.test.mjs scripts/lib/cp-jar-sidecar.test.mjs scripts/lib/e2e-build-artifact.test.mjs scripts/lib/e2e-preflight-gate.test.mjs scripts/lib/e2e-runtime-target.test.mjs scripts/lib/e2e-host-boot-phases.test.mjs scripts/lib/e2e-child-exit.test.mjs scripts/xh-verify-gates.test.mjs scripts/check-mock-baseline.test.mjs scripts/check-test-executed.test.mjs scripts/i18n-scan.test.mjs scripts/lane-sync-hot.test.mjs scripts/lib/user-env.test.mjs scripts/perf/run-baseline.seed.test.mjs scripts/gen-api-docs.test.mjs scripts/validate-openapi.test.mjs scripts/check-api-types-drift.test.mjs scripts/l2/shard-report.test.mjs scripts/l2/lib/coverage-verdict.test.mjs scripts/e2e-window-preflight.test.mjs scripts/gate-receipt-read.test.mjs scripts/lib/gate-receipt.test.mjs scripts/gate-screenshot-preflight.test.mjs scripts/check-e2e-spec-lane.test.mjs scripts/check-migration-immutability.test.mjs scripts/check-spring-ctor-injection.test.mjs scripts/check-swallowed-error.test.mjs scripts/lib/cp-jar-snapshot.test.mjs scripts/file-size-shared.test.mjs scripts/check-length-gates.test.mjs && node scripts/check-test-global-state.mjs"
 description = "Run every scripts/**/*.test.mjs unit test (explicit file list pinned by scripts/test-wiring.test.mjs) + BL-262 static guard: no unguarded process-global mutation in Rust test code"
 alias = "test:cli"
 
@@ -742,10 +742,25 @@ description = "The gate that gates the gates (2026-11-12 D-985~989; wired into a
 alias = "check:gate-executors"
 
 [tasks."lint:agent"]
-run = "uv run ruff check && uv run mypy src/"
-description = "Run Agent lint (ruff + mypy)"
+run = "uv run ruff check && uv run mypy src/ && node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile agent"
+description = "Run Agent lint (ruff + mypy + file-size ratchet)"
 dir = "packages/agent"
 alias = "lint:agent"
+
+[tasks."check:length-gates"]
+run = "node scripts/check-length-gates.mjs"
+description = "Length-gate meta gate (task-1043): every A03 module (UI/CP/Agent/Runtime) must have its length rule configured; a missing module/config item is exit 1 naming it. Config: scripts/length-gates.config.json."
+alias = "check:length-gates"
+
+[tasks."check:file-size:agent"]
+run = "node scripts/file-size-shared.mjs --config scripts/length-gates.config.json --profile agent"
+description = "Agent file-size ratchet (task-1043): shared engine + inline baseline in scripts/length-gates.config.json; stock only shrinks. lint:agent already runs this; the standalone task is the manual entry."
+alias = "check:file-size:agent"
+
+[tasks."check:file-size:runtime"]
+run = "node scripts/file-size-shared.mjs --config scripts/length-gates.config.json --profile runtime"
+description = "Runtime file-size ratchet (task-1043): shared engine + inline baseline; clippy too_many_lines only covers function length, this covers whole-file length. lint:runtime already runs this; the standalone task is the manual entry."
+alias = "check:file-size:runtime"
 
 [tasks."check:mise-env"]
 run = "node scripts/check-mise-env.mjs"
@@ -763,8 +778,8 @@ dir = "packages/control-plane"
 alias = "lint:cp"
 
 [tasks."lint:runtime"]
-run = "node ../../scripts/cargo-run.mjs fmt --check && node ../../scripts/cargo-run.mjs clippy --all-targets -- -D warnings"
-description = "Run Runtime lint (rustfmt check + clippy all-targets)"
+run = "node ../../scripts/cargo-run.mjs fmt --check && node ../../scripts/cargo-run.mjs clippy --all-targets -- -D warnings && node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile runtime"
+description = "Run Runtime lint (rustfmt check + clippy all-targets + file-size ratchet)"
 dir = "packages/runtime"
 alias = "lint:runtime"
 

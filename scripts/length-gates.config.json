@@ -1,0 +1,361 @@
+{
+    "$comment": "task-1043 长度门注册表：①fileSizeProfiles 给共享 ratchet 门（Agent 用；UI 由 packages/ui/scripts/check-file-size.mjs 绑定内置配置）；②modules 给元门 check-length-gates.mjs 断言四模块长度门在位。基线/豁免只能由共享门 --write-baseline 生成/收缩，勿手改。",
+    "repoRoot": "..",
+    "fileSizeProfiles": {
+        "agent": {
+            "repoRoot": "..",
+            "scanRoots": [
+                "packages/agent/src"
+            ],
+            "includeExtensions": [
+                ".py"
+            ],
+            "excludeDirs": [
+                "__pycache__"
+            ],
+            "defaultThresholds": {
+                "warnLines": 500,
+                "errorLines": 900,
+                "warnBytes": 24000,
+                "errorBytes": 48000
+            },
+            "prefixThresholds": [],
+            "exemptExtensions": [],
+            "baseline": {
+                "files": {
+                    "packages/agent/src/xihe_agent/adapters/api_chat_model.py": {
+                        "lines": 610,
+                        "bytes": 29388,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按模型适配/流式拆分"
+                    },
+                    "packages/agent/src/xihe_agent/adapters/approval_tool.py": {
+                        "lines": 688,
+                        "bytes": 30439,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按审批 gate/preview 拆分"
+                    },
+                    "packages/agent/src/xihe_agent/adapters/mcp_client.py": {
+                        "lines": 750,
+                        "bytes": 33205,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按会话/传输/工具调用拆分"
+                    },
+                    "packages/agent/src/xihe_agent/adapters/user_question_tool.py": {
+                        "lines": 692,
+                        "bytes": 32455,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按问题通道/回调拆分"
+                    },
+                    "packages/agent/src/xihe_agent/agent_runner/checkpoint_saver.py": {
+                        "lines": 1275,
+                        "bytes": 59582,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按 checkpoint 读写/序列化拆分"
+                    },
+                    "packages/agent/src/xihe_agent/agent_runner/langgraph_runner.py": {
+                        "lines": 1050,
+                        "bytes": 53750,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按图构建/事件流拆分"
+                    },
+                    "packages/agent/src/xihe_agent/agent_runner/tool_adapter.py": {
+                        "lines": 956,
+                        "bytes": 43510,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按工具适配/事件 helper 拆分"
+                    },
+                    "packages/agent/src/xihe_agent/api/chat.py": {
+                        "lines": 1131,
+                        "bytes": 58233,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按路由/请求编排/流式响应拆分"
+                    },
+                    "packages/agent/src/xihe_agent/app_state.py": {
+                        "lines": 1198,
+                        "bytes": 47548,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按进程单例/配置快照拆分"
+                    },
+                    "packages/agent/src/xihe_agent/config_client.py": {
+                        "lines": 588,
+                        "bytes": 25772,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按读取/重试拆分"
+                    },
+                    "packages/agent/src/xihe_agent/context/builder.py": {
+                        "lines": 472,
+                        "bytes": 25060,
+                        "reason": "字节超 warn 阈值（行数未超）；本卡只建门不拆分",
+                        "shrinkTo": "后续拆分卡（待立项）：按上下文装配步骤拆分"
+                    },
+                    "packages/agent/src/xihe_agent/evaluation/gate_v2.py": {
+                        "lines": 577,
+                        "bytes": 21419,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按判据/报告拆分"
+                    },
+                    "packages/agent/src/xihe_agent/interfaces/context.py": {
+                        "lines": 1038,
+                        "bytes": 46750,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按契约类型分文件"
+                    },
+                    "packages/agent/src/xihe_agent/llm/api_sender.py": {
+                        "lines": 759,
+                        "bytes": 37436,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按请求构造/发送拆分"
+                    },
+                    "packages/agent/src/xihe_agent/llm/base.py": {
+                        "lines": 603,
+                        "bytes": 24991,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按协议/基类拆分"
+                    },
+                    "packages/agent/src/xihe_agent/main.py": {
+                        "lines": 521,
+                        "bytes": 21005,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按 app 装配/lifespan 拆分"
+                    }
+                },
+                "$exempt": {}
+            }
+        },
+        "runtime": {
+            "repoRoot": "..",
+            "scanRoots": [
+                "packages/runtime/src"
+            ],
+            "includeExtensions": [
+                ".rs"
+            ],
+            "excludeDirs": [],
+            "defaultThresholds": {
+                "warnLines": 800,
+                "errorLines": 1000,
+                "warnBytes": 32000,
+                "errorBytes": 48000
+            },
+            "prefixThresholds": [],
+            "exemptExtensions": [],
+            "baseline": {
+                "files": {
+                    "packages/runtime/src/browser_tools.rs": {
+                        "lines": 1236,
+                        "bytes": 46257,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按浏览器工具/协议拆分"
+                    },
+                    "packages/runtime/src/checkpoint_api.rs": {
+                        "lines": 1289,
+                        "bytes": 52735,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按 API/持久化编排拆分"
+                    },
+                    "packages/runtime/src/checkpoint_revert_api.rs": {
+                        "lines": 1262,
+                        "bytes": 46355,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按 API/回滚流程拆分"
+                    },
+                    "packages/runtime/src/checkpoint_revert.rs": {
+                        "lines": 2063,
+                        "bytes": 78452,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按回滚计划/执行拆分"
+                    },
+                    "packages/runtime/src/checkpoint_store/blob.rs": {
+                        "lines": 849,
+                        "bytes": 29743,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按 blob 编解码/存储拆分"
+                    },
+                    "packages/runtime/src/checkpoint_store/capture.rs": {
+                        "lines": 1645,
+                        "bytes": 58328,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按捕获/快照拆分"
+                    },
+                    "packages/runtime/src/checkpoint_store/manifest.rs": {
+                        "lines": 871,
+                        "bytes": 28872,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按 manifest 读写拆分"
+                    },
+                    "packages/runtime/src/checkpoint_store/restore_full.rs": {
+                        "lines": 2161,
+                        "bytes": 80012,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按恢复流程拆分"
+                    },
+                    "packages/runtime/src/checkpoint.rs": {
+                        "lines": 6039,
+                        "bytes": 237616,
+                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续结构级拆分卡（待立项）：checkpoint 域"
+                    },
+                    "packages/runtime/src/container_runtime.rs": {
+                        "lines": 2726,
+                        "bytes": 104647,
+                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续结构级拆分卡（待立项）：容器内 runtime"
+                    },
+                    "packages/runtime/src/executor.rs": {
+                        "lines": 2618,
+                        "bytes": 105458,
+                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续结构级拆分卡（待立项）：执行路由"
+                    },
+                    "packages/runtime/src/fs.rs": {
+                        "lines": 2509,
+                        "bytes": 90692,
+                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续结构级拆分卡（待立项）：文件系统操作"
+                    },
+                    "packages/runtime/src/hydrate.rs": {
+                        "lines": 1356,
+                        "bytes": 52303,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按 hydrate 流程拆分"
+                    },
+                    "packages/runtime/src/job_engine/mod.rs": {
+                        "lines": 1955,
+                        "bytes": 70456,
+                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续结构级拆分卡（待立项）：Job 引擎"
+                    },
+                    "packages/runtime/src/lifecycle.rs": {
+                        "lines": 869,
+                        "bytes": 31997,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按生命周期阶段拆分"
+                    },
+                    "packages/runtime/src/main.rs": {
+                        "lines": 9603,
+                        "bytes": 382580,
+                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续结构级拆分卡（待立项）：入口/路由注册"
+                    },
+                    "packages/runtime/src/mcp_session.rs": {
+                        "lines": 1017,
+                        "bytes": 37170,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按会话状态机/传输拆分"
+                    },
+                    "packages/runtime/src/process_guard.rs": {
+                        "lines": 1745,
+                        "bytes": 68715,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按进程守门/回收拆分"
+                    },
+                    "packages/runtime/src/remote_mcp.rs": {
+                        "lines": 1183,
+                        "bytes": 42512,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按出网/协议拆分"
+                    },
+                    "packages/runtime/src/workspace.rs": {
+                        "lines": 949,
+                        "bytes": 35360,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按工作区/容器生命周期拆分"
+                    },
+                    "packages/runtime/src/ws_file_handler.rs": {
+                        "lines": 1552,
+                        "bytes": 60168,
+                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "shrinkTo": "后续拆分卡（待立项）：按文件事件处理拆分"
+                    }
+                },
+                "$exempt": {}
+            }
+        }
+    },
+    "modules": [
+        {
+            "id": "ui",
+            "displayName": "UI (packages/ui)",
+            "checks": [
+                {
+                    "kind": "js-module",
+                    "path": "packages/ui/scripts/check-file-size.mjs",
+                    "requiredExports": [
+                        "THRESHOLDS",
+                        "evaluate",
+                        "buildBaseline"
+                    ]
+                },
+                {
+                    "kind": "package-script",
+                    "path": "packages/ui/package.json",
+                    "script": "lint",
+                    "contains": "check-file-size.mjs"
+                }
+            ]
+        },
+        {
+            "id": "control-plane",
+            "displayName": "Control Plane (packages/control-plane)",
+            "checks": [
+                {
+                    "kind": "text",
+                    "path": "packages/control-plane/checkstyle.xml",
+                    "all": [
+                        "<module name=\"FileLength\">",
+                        "<module name=\"LineLength\">",
+                        "<module name=\"MethodLength\">"
+                    ]
+                },
+                {
+                    "kind": "text",
+                    "path": "packages/control-plane/checkstyle-test.xml",
+                    "all": [
+                        "<module name=\"FileLength\">"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "agent",
+            "displayName": "Agent (packages/agent)",
+            "checks": [
+                {
+                    "kind": "text",
+                    "path": "packages/agent/pyproject.toml",
+                    "all": [
+                        "\"C901\"",
+                        "\"PLR0915\""
+                    ]
+                },
+                {
+                    "kind": "file-size-profile",
+                    "profile": "agent"
+                }
+            ]
+        },
+        {
+            "id": "runtime",
+            "displayName": "Runtime (packages/runtime)",
+            "checks": [
+                {
+                    "kind": "toml-lints-clippy",
+                    "path": "packages/runtime/Cargo.toml",
+                    "lint": "too_many_lines"
+                },
+                {
+                    "kind": "text",
+                    "path": "packages/runtime/clippy.toml",
+                    "all": [
+                        "too-many-lines-threshold"
+                    ]
+                },
+                {
+                    "kind": "file-size-profile",
+                    "profile": "runtime"
+                }
+            ]
+        }
+    ]
+}

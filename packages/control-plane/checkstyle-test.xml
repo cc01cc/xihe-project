@@ -16,7 +16,151 @@
   <property name="severity" value="error"/>
   <property name="fileExtensions" value="java"/>
 
+  <!-- task-1043: test-source file-length ratchet. Test scenarios are allowed
+       to be longer than product code (800 vs 500), but growth is still gated;
+       oversized existing files are registered with SuppressionSingleFilter. -->
+  <module name="FileLength">
+    <property name="max" value="800"/>
+  </module>
+  <module name="LineLength">
+    <property name="max" value="200"/>
+  </module>
+
+  <!-- ===== task-1043 测试域存量登记（只许缩短；收缩到阈值内就删对应行）=====
+       每个条目只抑制该文件实际命中的检查项；基线读数与收缩去向见
+       one/internal/A03-xihe/evidence/2026-11-24-length-gates/README.md。 -->
+    <!-- OpenApiYamlContractTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*OpenApiYamlContractTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- AgentSpawnPrincipalContractTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*AgentSpawnPrincipalContractTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ApprovalIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ApprovalIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ApprovalServiceTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ApprovalServiceTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ChatControllerTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ChatControllerTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ChatIntegrationTest.java：FileLength,LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ChatIntegrationTest\.java$"/>
+      <property name="checks" value="(FileLength|LineLength)"/>
+    </module>
+    <!-- ChatSubmissionServiceIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ChatSubmissionServiceIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- FollowUpQueuePostgresIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*FollowUpQueuePostgresIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ForkPropagationTest.java：LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ForkPropagationTest\.java$"/>
+      <property name="checks" value="LineLength"/>
+    </module>
+    <!-- SessionForkIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*SessionForkIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- TerminalInboxAtomicityIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*TerminalInboxAtomicityIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ConfigControllerTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ConfigControllerTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ConfigServiceTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ConfigServiceTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ContextProjectionServiceTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ContextProjectionServiceTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ContextTemplateIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ContextTemplateIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- McpProxyTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*McpProxyTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- DomainSchemaMigrationTest.java：FileLength,LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*DomainSchemaMigrationTest\.java$"/>
+      <property name="checks" value="(FileLength|LineLength)"/>
+    </module>
+    <!-- GrantAuthorizationServiceIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantAuthorizationServiceIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- GrantPresetAdminApiIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*GrantPresetAdminApiIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ProviderConnectionServiceTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ProviderConnectionServiceTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- ScheduledTaskApiServiceTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*ScheduledTaskApiServiceTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- AgentTemplateSnapshotIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*AgentTemplateSnapshotIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- InstanceOwnershipIntegrationTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*InstanceOwnershipIntegrationTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- RunCheckpointServiceTest.java：FileLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*RunCheckpointServiceTest\.java$"/>
+      <property name="checks" value="FileLength"/>
+    </module>
+    <!-- HealthMonitorTest.java：LineLength 存量登记；收缩后删除本行 -->
+    <module name="SuppressionSingleFilter">
+      <property name="files" value=".*HealthMonitorTest\.java$"/>
+      <property name="checks" value="LineLength"/>
+    </module>
+
   <module name="TreeWalker">
+    <!-- task-1043: test method-length proxy, same ratchet direction. -->
+    <module name="MethodLength">
+      <property name="max" value="250"/>
+      <property name="countEmpty" value="false"/>
+    </module>
     <!-- ================= T-S: shared with product, unchanged =================
          These bite tests exactly as hard as product code. A test that star-imports,
          drops a brace, hides an empty branch or nests a second top-level class is
