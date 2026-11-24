@@ -106,6 +106,7 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/plugin/PluginUninstallRetentionTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/service/AgentJudgeModelClientAuditIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/service/DefaultAgentOwnerBoundaryIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/service/WorkspaceNestedReposCacheTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/service/WorkspaceRegistrationPushTest.java	property-variant
 @Import	com/cc01cc/p/xihe/cp/AbstractReusableIntegrationTest.java	fixture-config
