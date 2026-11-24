@@ -323,7 +323,8 @@ describe("task-84 · /presets/catalog mock 夹具（形状与派生）", () => {
     it("能力原子：3 个 cap:* 且都不是动作原子（能力原子不进 builtinActionClasses）", () => {
         const names = capabilityAtoms.map((atom) => atom.name);
         // task-835 起 `PermissionAtomCatalog` 的 CAP_* 声明值就是 `cap:*`
-        // （`PermissionAtomCatalog.java:60-62`），mock 已按 CP 源码派生。
+        // （该类的 `CAP_INSTANCE_SUPER` / `CAP_INSTANCE_ADMIN` / `CAP_WORKSPACE_ADMIN` 三个常量），
+        // mock 已按 CP 源码派生。
         expect(names).toEqual(["cap:instance:super", "cap:instance:admin", "cap:workspace:admin"]);
         // 独立读 CAPABILITY_ATOM_NAMES 再比一次（不信任派生内部的一致性）。
         expect(names).toEqual(CAPABILITY_CONSTANTS);
@@ -393,7 +394,8 @@ describe("task-84 · /presets/catalog mock 夹具（形状与派生）", () => {
         // task-186：原来写死 8 个预设，而 CP 已 11 个 PresetSeed（task-116 加了 AGENT_READER /
         // AGENT_WORKER / WS_RUNNER）⇒ 每加一个角色这道门就红一次，且红在数字上读不出「谁变了」。
         // 改为与 SYSTEM_PRESET_NAMES 比数量：它就是从 SystemGrantPresetCatalog.presetSeeds() 源码派生的
-        // 名单（本文件 :174 起），CP 再加角色这条自动跟；下面的 arrayContaining 是给派生器本身的锚。
+        // 名单（本文件的 `SYSTEM_PRESET_NAMES`，同样从 presetSeeds() 方法体派生），CP 再加角色这条自动跟；
+        // 下面的 arrayContaining 是给派生器本身的锚。
         expect(SYSTEM_PRESET_NAMES, "presetSeeds() 派生失败 ⇒ 数量比较会退化成 0=0").toEqual(
             expect.arrayContaining(["AGENT_READER", "AGENT_WORKER", "WS_RUNNER"]),
         );
@@ -416,7 +418,7 @@ describe("task-84 · /presets/catalog mock 夹具（形状与派生）", () => {
         const superAdmin = CATALOG.defaultGrants[0];
         expect(superAdmin.roleName).toBe("SUPER_ADMIN");
         expect(superAdmin.atoms).toHaveLength(CATALOG.atoms.length);
-        // task-835 起能力原子带 `cap:` 前缀（`PermissionAtomCatalog.java:60-62`）。
+        // task-835 起能力原子带 `cap:` 前缀（`PermissionAtomCatalog` 的三个 `CAP_*` 常量声明值）。
         expect(superAdmin.atoms).toContain("cap:instance:super");
         const wsViewer = CATALOG.defaultGrants.find((grant) => grant.roleName === "WS_VIEWER");
         expect(wsViewer?.atoms).toEqual(["read", "USE_WORKSPACE_RUNTIME"]);

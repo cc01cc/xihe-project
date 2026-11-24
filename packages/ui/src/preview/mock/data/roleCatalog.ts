@@ -5,23 +5,31 @@ import { resolve } from "node:path";
  * task-84：GET /api/v1/presets/catalog?locale= 的 mock 夹具 —— **从 CP 源码派生，不抄第二份清单**。
  *
  * <p><b>选档理由（(b) 全量派生，卡面要求写死）</b>：本仓此前在 e2e 夹具
- * （e2e/mock/helpers/stub-families.ts 的 ROLE_CATALOG_FIXTURE）里手抄了 **9 个原子子集**，
- * 头注释自己写着「子集不是全集：真实 43 个」。子集在 e2e 里够用（那里只验身份投影里真会判的原子），
- * 但预览车道的价值是「让人看见真实形态」：只给 9 个 ⇒ 角色编辑器的原子选择器缺 34 项，
- * 等于把「可选原子」这件事在预览里说成 9 个。而**再抄一份 43 个**就是 D-1485 那类「第二份清单」
+ * （e2e/mock/helpers/stub-families.ts 的 ROLE_CATALOG_FIXTURE）里手抄了一个原子子集，
+ * 头注释自己写着「子集不是全集」。子集在 e2e 里够用（那里只验身份投影里真会判的原子），
+ * 但预览车道的价值是「让人看见真实形态」：只给子集 ⇒ 角色编辑器的原子选择器缺项，
+ * 等于把「可选原子」这件事在预览里说成只有手抄的那几项。而**再手抄一份全量**就是 D-1485 那类「第二份清单」
  * —— 手抄件随 CP 增原子必然滞后，且滞后时页面**看起来正常**（少几个选项没人报错）。
  * ⇒ 选 **(b) 从 CP 源码派生全量**（Lead 倾向），代价与边界见下方。</p>
  *
- * <p><b>派生来源（逐项，file:line 见 ROLE_CATALOG_SOURCES）</b>：本模块在运行时读下面 4 个 Java 源文件：</p>
+ * <p><b>派生来源（逐项，锚点见 ROLE_CATALOG_SOURCES）</b>：本模块在运行时读
+ * `CP_POLICY_FILE` 登记的全部 Java 源文件（清单就是那个常量，不在这里抄个数）。
+ * <b>本文件与 ROLE_CATALOG_SOURCES 一律按「符号名 / 标记串」指位，不写 CP 的行号</b> —— 派生器自己就是
+ * `source.indexOf(marker)` 定位（见 declaredConstants / parenBodyAfter / methodBody），CP 挪动声明位置
+ * 不会改变语义；而写死行号会随 CP 演进过期 —— 本文件原先给的就是行号（`builtinActionClasses()` 的位置、
+ * `ACTION_ATOM_NAMES` 的跨度等），task-1057 已全部换成符号锚点，并由
+ * `__tests__/roleCatalog.anchors.spec.ts` 钉住两件事：来源清单里不许再出现 CP 行号，
+ * 且清单点名的每个符号必须在对应 CP 文件里真找得到。</p>
  * <ul>
- *   <li>policy/ToolFaceRegistry.java —— 常量**声明值**（:20-146 一带）与 builtinActionClasses()
- *       词汇表（:260-308）。后者是 GrantIntersectionEvaluator 校验 grant 的集合
- *       （「a constant without this line is invisible」，:266-267）。</li>
- *   <li>policy/PermissionAtomCatalog.java —— 原子**顺序**（ACTION_ATOM_NAMES :148-224 /
- *       CAPABILITY_ATOM_NAMES :226-227）、scope_class（INSTANCE_ONLY_ATOMS :230-264）、
- *       agentPrincipalForbidden（AGENT_FORBIDDEN_ATOMS :96-146）、resource 规则
- *       （actionResource :319-323：credential 族用 credential:*，其余 *）。</li>
- *   <li>policy/PermissionAtomLabels.java —— displayName（put(labels, REF, 中文, 英文)，:49-134）。
+ *   <li>policy/ToolFaceRegistry.java —— `public static final String ACTION_*` 常量**声明值**与
+ *       `builtinActionClasses()` 方法体（词汇表）。后者是 GrantIntersectionEvaluator 校验 grant 的集合
+ *       （该方法体内注释原文：「a constant without this line is invisible」）。</li>
+ *   <li>policy/PermissionAtomCatalog.java —— 原子**顺序**（`ACTION_ATOM_NAMES` /
+ *       `CAPABILITY_ATOM_NAMES`）、scope_class（`INSTANCE_ONLY_ATOMS`）、
+ *       agentPrincipalForbidden（`AGENT_FORBIDDEN_ATOMS`）、resource 规则
+ *       （`actionResource()` —— task-830 起它只是委派给 `ResourceNamespaces.canonicalResourceFor()`：
+ *       credential 族用 `credential:*`，其余 `*`）。</li>
+ *   <li>policy/PermissionAtomLabels.java —— displayName（`build()` 里的 `put(labels, REF, 中文, 英文)` 逐条）。
  *       **两语都可派生** ⇒ 这里没有 e2e 夹具那条「en-US 也回 zh-CN」的妥协（e2e 夹具承认自己在猜）。</li>
  *   <li>policy/SystemGrantPresetCatalog.java —— defaultGrants（presetSeeds()，含
  *       BASE_ATOMS / AGENT_BASE_ATOMS / USER_DEFAULT_ATOMS / CREDENTIAL_ATOMS /
@@ -52,7 +60,7 @@ const CP_POLICY_FILE = {
 
 export type CpSourceFile = (typeof CP_POLICY_FILE)[keyof typeof CP_POLICY_FILE];
 
-/** 与 openapi RoleAtomView（:7066-7075）逐字段对齐；displayName 恒非空。 */
+/** 与 openapi `components.schemas.RoleAtomView` 逐字段对齐；displayName 恒非空。 */
 export interface MockRoleAtomView {
     name: string;
     scopeClass: "instance" | "both";
@@ -62,7 +70,7 @@ export interface MockRoleAtomView {
     agentPrincipalForbidden: boolean;
 }
 
-/** openapi RoleDefaultGrantView（:7084-7091）：required roleName / displayName / atoms。 */
+/** openapi `components.schemas.RoleDefaultGrantView`：required roleName / displayName / atoms。 */
 export interface MockRoleDefaultGrantView {
     roleName: string;
     displayName: string;
@@ -70,7 +78,7 @@ export interface MockRoleDefaultGrantView {
     atoms: string[];
 }
 
-/** openapi RoleCatalogView（:7076-7083）：required atoms / scopes / defaultGrants。 */
+/** openapi `components.schemas.RoleCatalogView`：required atoms / scopes / defaultGrants。 */
 export interface MockRoleCatalogView {
     atoms: MockRoleAtomView[];
     scopes: string[];
@@ -218,7 +226,7 @@ function loadCpSources(dir = cpPolicyDir()): CpSources {
         ...declaredConstants(toolFace),
         ...declaredConstants(atomCatalog),
         ...declaredConstants(systemPresets),
-        // AccessScope:15-16 的 INSTANCE / WORKSPACE 是 scopes 的来源（值是小写枚举原值）。
+        // AccessScope 的 `INSTANCE` / `WORKSPACE` 常量是 scopes 的来源（值是小写枚举原值）。
         ...declaredConstants(scopesSource),
     ]);
     const scopes = [constants.get("INSTANCE"), constants.get("WORKSPACE")].filter(
@@ -249,7 +257,8 @@ interface CpVocabulary {
     agentForbidden: Set<string>;
 }
 
-/** CP 的原子顺序与分类（PermissionAtomCatalog:148-227 与 :96-264）。 */
+/** CP 的原子顺序与分类（PermissionAtomCatalog 的 `ACTION_ATOM_NAMES` / `CAPABILITY_ATOM_NAMES` /
+ *  `INSTANCE_ONLY_ATOMS` / `AGENT_FORBIDDEN_ATOMS` 四个常量）。 */
 function atomVocabulary(sources: CpSources): CpVocabulary {
     return {
         actionAtoms: constantValues(
@@ -277,7 +286,8 @@ function atomVocabulary(sources: CpSources): CpVocabulary {
 
 /**
  * displayName：CP 的 PermissionAtomLabels.label() 对未登记原子回退**原子名本身**
- * （:32-38 与 :19 的注释），这里照该语义 —— 不另建一份「必须登记的原子」清单。
+ * （`label()` 查不到时的 return，以及类注释里的「unknown atoms fall back to the atom name」），
+ * 这里照该语义 —— 不另建一份「必须登记的原子」清单。
  */
 function atomDisplayName(sources: CpSources, atomName: string, locale: string): string {
     const constant = constantNamesByValue(sources.constants).get(atomName);
@@ -286,7 +296,8 @@ function atomDisplayName(sources: CpSources, atomName: string, locale: string): 
     return locale.trim().toLowerCase().startsWith("en") ? byLocale.en : byLocale.zh;
 }
 
-/** AtomRef.wildcard 的 resource 规则（PermissionAtomCatalog:319-323 + ToolFaceRegistry:150-152）。 */
+/** AtomRef.wildcard 的 resource 规则（PermissionAtomCatalog 的 `actionResource()`，task-830 起
+ *  委派 `ResourceNamespaces.canonicalResourceFor()`；credential 族常量见 `CREDENTIAL_RESOURCE_WILDCARD`）。 */
 function canonicalResource(sources: CpSources, atomName: string): string {
     const credentialPrefix = sources.constants.get("CREDENTIAL_ACTION_PREFIX") ?? "credential_";
     const credentialWildcard =
@@ -327,7 +338,8 @@ function expandSeedAtoms(opts: {
         }
         names.push(name);
     }
-    // CP 侧是 stream().map(AtomRef::actionClass).distinct()（RoleAdminService:128-129）⇒ 保序去重。
+    // CP 侧是 stream().map(AtomRef::actionClass).distinct()（GrantPresetAdminService 的
+    // presets 组装处；类名原为 RoleAdminService，已改名）⇒ 保序去重。
     return [...new Set(names)];
 }
 
@@ -455,9 +467,10 @@ function defaultGrants(sources: CpSources, vocabulary: CpVocabulary): MockRoleDe
 }
 
 /**
- * 派生整份 RoleCatalogView（openapi :5519-5535 的 getRoleCatalog 与 :7066-7091 的三个 schema）。
+ * 派生整份 RoleCatalogView（openapi `operationId: getRoleCatalog` 与
+ * `RoleAtomView` / `RoleCatalogView` / `RoleDefaultGrantView` 三个 schema）。
  *
- * <p>locale 与服务端口径一致：en* ⇒ en-US 文案，其余 ⇒ zh-CN（PermissionAtomLabels:42-47）。
+ * <p>locale 与服务端口径一致：en* ⇒ en-US 文案，其余 ⇒ zh-CN（PermissionAtomLabels 的 `normalize()`）。
  * 未知 locale 不是错误，回退 zh-CN 是 CP 的既有语义。</p>
  */
 export function deriveRoleCatalog(locale = "zh-CN", dir = cpPolicyDir()): MockRoleCatalogView {
@@ -479,13 +492,16 @@ export function deriveRoleCatalog(locale = "zh-CN", dir = cpPolicyDir()): MockRo
 }
 
 /** 派生来源清单（写进卡面/回执用；CP 改结构时这些锚点会先红在单测里）。 */
+// 格式契约（roleCatalog.coverage.spec.ts 会按它解析，改格式前先改判据）：
+// ① 条数固定 6；② 每条必须以 `<文件名>.java:` 开头（判据取 split(":")[0] 去 existsSync）；
+// ③ 冒号后一律写**符号名**（常量/方法名），不写 CP 行号 —— 行号会随 CP 演进过期，符号名不会。
 export const ROLE_CATALOG_SOURCES = [
-    "ToolFaceRegistry.java:20-146 常量声明 / :260-308 builtinActionClasses() 词汇表",
-    "PermissionAtomCatalog.java:148-224 ACTION_ATOM_NAMES / :226-227 CAPABILITY_ATOM_NAMES",
-    "PermissionAtomCatalog.java:230-264 INSTANCE_ONLY_ATOMS / :96-146 AGENT_FORBIDDEN_ATOMS",
-    "PermissionAtomLabels.java:49-134 displayName（zh-CN / en-US 双语）",
+    "ToolFaceRegistry.java: public static final String ACTION_* 常量声明 / builtinActionClasses() 词汇表",
+    "PermissionAtomCatalog.java: ACTION_ATOM_NAMES 顺序 / CAPABILITY_ATOM_NAMES 能力原子",
+    "PermissionAtomCatalog.java: INSTANCE_ONLY_ATOMS scope_class / AGENT_FORBIDDEN_ATOMS agent 禁授集",
+    "PermissionAtomLabels.java: build() 内 put(labels, 常量引用, zh, en) 双语 displayName",
     "SystemGrantPresetCatalog.java:presetSeeds()（defaultGrants），展开 CREDENTIAL_ATOMS / BASE_ATOMS / AGENT_BASE_ATOMS / USER_DEFAULT_ATOMS 四个种子常量",
-    "AccessScope.java:15-16 scopes = instance / workspace",
+    "AccessScope.java: INSTANCE / WORKSPACE 常量 ⇒ scopes = instance / workspace",
 ] as const;
 
 /**

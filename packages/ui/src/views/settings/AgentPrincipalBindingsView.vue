@@ -34,11 +34,18 @@ import {
  * （DEV-011 §17.8）是抽屉顶级 section ≤6，而详情抽屉正好 6 组；绑定面本身是
  * 「工作区多选 × 每项 cap/角色」+ 委派会话表两处数据密集面。</p>
  *
- * <p>**主体名缺口（§H8 / 卡面 H11，Lead 04:08 裁定）**：`api.ts` 没有
- * `GET /api/v1/agent-principals/{id}` 单条读面（CP 侧在 task-195 落地）。这里先拿
+ * <p>**主体名回落（§H8 / 卡面 H11，Lead 04:08 裁定）**：本页拿
  * `listAgentPrincipals()` 做**精确 id 匹配**取真名；取不到就显示 principalId +
- * 标注「名称读面未提供」——**不写**「不存在 / 加载失败 / 无权限」（三者在无读面下都
- * 证明不了），**不做**前缀模糊匹配，也**不从路由 query 传名**（深链与刷新都要成立）。</p>
+ * 标注「暂未提供名称」（文案键 `agentBindings.nameUnavailable`）——**不写**
+ * 「不存在 / 加载失败 / 无权限」（三者都不能从「名字没匹配上」推出来），
+ * **不做**前缀模糊匹配，也**不从路由 query 传名**（深链与刷新都要成立）。</p>
+ *
+ * <p>补注（task-1057 复算）：早先这段写着「`api.ts` 没有单条读面」，该说法已过期 ——
+ * `agentPrincipalApi.getAgentPrincipal()`（CP `GET /api/v1/agent-principals/{principalId}`，
+ * task-195 落地）现在就在 `src/composables/api/agentPrincipal.ts` 里。
+ * 也就是说「走列表精确匹配」当初是被读面缺失逼出来的，这个前提今天已不成立；
+ * 但改不改走单条读面属业务卡的取舍（本页没有支撑该改动的实测数据），
+ * **本卡只清注释、不改逻辑**。</p>
  */
 const props = defineProps<{ id: string }>();
 
