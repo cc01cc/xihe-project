@@ -14,8 +14,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-
 pub const STORE_VERSION: &str = "xh-checkpoint-store/1";
 pub const VERSION_FILE: &str = "VERSION";
 pub const LOCK_FILE: &str = "lock";
@@ -68,7 +66,7 @@ pub fn root_id_dir(root_id: &str) -> String {
     if safe {
         return root_id.to_owned();
     }
-    let digest = format!("{:x}", Sha256::digest(root_id.as_bytes()));
+    let digest = super::sha256_hex_bytes(root_id.as_bytes());
     format!("h-{}", &digest[..16])
 }
 
@@ -438,16 +436,16 @@ mod tests {
     fn root_id_dir_escapes_unsafe_values() {
         assert_eq!(root_id_dir("workspace-1.local"), "workspace-1.local");
         assert_eq!(root_id_dir(".."), {
-            let digest = format!("{:x}", Sha256::digest(b".."));
+            let digest = crate::checkpoint_store::sha256_hex_bytes(b"..");
             format!("h-{}", &digest[..16])
         });
         assert_eq!(root_id_dir("."), {
-            let digest = format!("{:x}", Sha256::digest(b"."));
+            let digest = crate::checkpoint_store::sha256_hex_bytes(b".");
             format!("h-{}", &digest[..16])
         });
         let long = "a".repeat(65);
         let expected = {
-            let digest = format!("{:x}", Sha256::digest(long.as_bytes()));
+            let digest = crate::checkpoint_store::sha256_hex_bytes(long.as_bytes());
             format!("h-{}", &digest[..16])
         };
         assert_eq!(root_id_dir(&long), expected);

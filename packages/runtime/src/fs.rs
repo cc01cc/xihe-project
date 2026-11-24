@@ -20,6 +20,15 @@ use pdf_extract;
 // Base64 encoding for binary files
 use base64::Engine;
 
+/// SIMD-accelerated standard base64 engine (base64 0.23 `simd-unsafe`,
+/// default-on). `Simd` selects AVX2/NEON at runtime and falls back to the
+/// scalar `GeneralPurpose` engine when unavailable, so it is safe on any
+/// x86_64/aarch64 host. Output is byte-identical to `general_purpose::STANDARD`.
+pub(crate) static BASE64_STANDARD_ENGINE: std::sync::LazyLock<base64::engine::simd::Simd> =
+    std::sync::LazyLock::new(|| {
+        base64::engine::simd::Simd::standard(base64::engine::general_purpose::PAD)
+    });
+
 use crate::error::{Result, RuntimeError};
 
 #[cfg(target_os = "linux")]
@@ -245,7 +254,11 @@ fn sha256_text(value: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     hasher.update(value.as_bytes());
-    format!("{:x}", hasher.finalize())
+    hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// Stage 1: Lexical validation — no filesystem access.
@@ -699,7 +712,7 @@ pub async fn read_file_range(
                 BINARY_PREVIEW_MAX_BYTES
             )));
         }
-        let content = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        let content = BASE64_STANDARD_ENGINE.encode(&bytes);
         return Ok(ReadFileRangeResult {
             content,
             total_lines: 0,
@@ -1351,6 +1364,45 @@ pub fn watch_directory(path: &str, workspace: &str) -> Result<Vec<FileEvent>> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn simd_base64_engine_matches_scalar_standard_engine() {
+        use base64::Engine;
+        let scalar = &base64::engine::general_purpose::STANDARD;
+        let simd = &BASE64_STANDARD_ENGINE;
+        for payload in [
+            Vec::new(),
+            b"x".to_vec(),
+            b"abc".to_vec(),
+            (0u8..=255).collect::<Vec<u8>>(),
+            vec![0xA5u8; 4096],
+        ] {
+            let expected = scalar.encode(&payload);
+            let actual = simd.encode(&payload);
+            assert_eq!(actual, expected, "len={}", payload.len());
+            assert_eq!(simd.decode(&actual).unwrap(), payload);
+        }
+    }
+
+    /// Real filesystem event captured by `watch_directory` (notify 8.2.1,
+    /// unchanged today by design: 9.0.0 is still inside its 7-day cooldown).
+    #[test]
+    fn watch_directory_captures_a_real_file_creation_event() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let root = dir.path().to_path_buf();
+        let writer_root = root.clone();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            std::fs::write(writer_root.join("probe.txt"), b"hello").expect("write probe");
+        });
+        let events =
+            watch_directory(".", root.to_str().expect("utf8 root")).expect("watch directory");
+        writer.join().expect("writer thread");
+        assert!(
+            events.iter().any(|event| event.path.ends_with("probe.txt")),
+            "expected a probe.txt event, got {events:?}"
+        );
+    }
 
     #[cfg(windows)]
     #[test]

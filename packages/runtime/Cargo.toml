@@ -21,7 +21,7 @@ name = "xihe-plugin-fixture"
 path = "src/plugin_fixture.rs"
 
 [dependencies]
-rmcp = { version = "3.7.0", features = ["server", "transport-streamable-http-server", "schemars", "request-state"] }
+rmcp = { version = "3.11.0", features = ["server", "transport-streamable-http-server", "schemars", "request-state"] }
 # PLAN-0657 M1: explicit tokio feature set (was "full"). Usage audit of src/+tests/: fs/time/sync/io/net/process/signal/select/spawn all present,
 # so this is contract hygiene, not a behaviour cut; "full" would silently enable unused subsystems.
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "io-util", "io-std", "fs", "time", "sync", "net", "process", "signal"] }
@@ -42,7 +42,7 @@ tempfile = "3.27.0"
 
 # === NEW: Async & streaming ===
 tokio-stream = "0.1.18"
-tower-http = { version = "0.6.11", features = ["cors"] }
+tower-http = { version = "0.7.1", features = ["cors"] }
 
 # === NEW: Error handling ===
 thiserror = "2.0.21"
@@ -73,10 +73,10 @@ fs2 = "0.4"
 pdf-extract = "0.12.1"
 
 # === NEW: Base64 encoding ===
-base64 = "0.22.1"
+base64 = "0.23.1"
 
 # === NEW: SHA-256 content hashing (PLAN-275 snapshot/patch) ===
-sha2 = "0.10"
+sha2 = "0.11.1"
 
 # === NEW: checkpoint store blob codec (PLAN-0653 M1/T1.1; direct dep approved D53-17) ===
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
@@ -91,7 +91,7 @@ rustix = { version = "1.1.6", features = ["fs"] }
 
 # === NEW: HTTP client & HTML parsing (web_fetch) ===
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
-scraper = "0.27.0"
+scraper = "0.29.0"
 html2md = "0.2.17"
 
 # === NEW: browser tool face (task-993, verdict-989 option B) ===
@@ -99,7 +99,7 @@ html2md = "0.2.17"
 chromiumoxide = "0.9.1"
 
 # === NEW: XH Channel over WebSocket (PLAN-245; optional control plane) ===
-tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 futures-util = "0.3"
 
 # === NEW: Windows Process Job engine (PLAN-0393) ===

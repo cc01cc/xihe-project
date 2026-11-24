@@ -54,7 +54,11 @@ fn text_frame(operation: &str, payload: Value) -> Vec<u8> {
 fn sha256_hex(value: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(value);
-    format!("{:x}", hasher.finalize())
+    hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn run_worker(root: &Path, frame: Vec<u8>) -> (JobStatus, Value, PathBuf) {

@@ -1858,8 +1858,6 @@ impl ShadowGit {
         call_id: &str,
         abnormal: bool,
     ) -> Result<CaptureOutcome> {
-        use sha2::{Digest as _, Sha256};
-
         let state = if abnormal {
             "abnormal-captured"
         } else {
@@ -1992,7 +1990,7 @@ impl ShadowGit {
             .next()
             .and_then(|value| value.parse::<i64>().ok())
             .unwrap_or_else(wall_clock_ms);
-        let hash_hex = format!("{:x}", Sha256::digest(capture.slice_id.as_bytes()));
+        let hash_hex = crate::checkpoint_store::sha256_hex_bytes(capture.slice_id.as_bytes());
         let slice_ref = format!("{SLICE_REF_PREFIX}{epoch_ms}-{}", &hash_hex[..40]);
         let captured_at = rfc3339_ms(epoch_ms);
 

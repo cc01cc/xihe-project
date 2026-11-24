@@ -760,9 +760,16 @@ async fn small_preview(session: &Session) -> Option<String> {
         })
         .build();
     let bytes = session.page.screenshot(params).await.ok()?;
-    let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
+    let encoded = base64::Engine::encode(&*BSIMD_STANDARD, bytes);
     Some(format!("data:image/jpeg;base64,{encoded}"))
 }
+
+/// SIMD-accelerated standard base64 engine (base64 0.23 `simd-unsafe`,
+/// default-on). Byte-identical output to `general_purpose::STANDARD`.
+static BSIMD_STANDARD: std::sync::LazyLock<base64::engine::simd::Simd> =
+    std::sync::LazyLock::new(|| {
+        base64::engine::simd::Simd::standard(base64::engine::general_purpose::PAD)
+    });
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -98,7 +98,7 @@ fn io_error(path: &Path, source: std::io::Error) -> BlobError {
 
 /// Lowercase SHA-256 hex of the original (decoded) bytes.
 pub fn blob_hash(raw: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(raw))
+    super::sha256_hex_bytes(raw)
 }
 
 pub fn is_valid_blob_hash(hash: &str) -> bool {
@@ -392,7 +392,11 @@ pub fn stream_blob_to_writer(
             actual_len: copied,
         });
     }
-    let actual = format!("{:x}", hasher.finalize());
+    let actual: String = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     if actual != expected_hash {
         return Err(BlobError::HashMismatch {
             path,

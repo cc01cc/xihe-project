@@ -91,7 +91,11 @@ fn directory_manifest(root: &Path) -> String {
                 relative.replace('\\', "/"),
                 metadata.is_dir(),
                 metadata.len(),
-                format_args!("{:x}", hasher.finalize())
+                hasher
+                    .finalize()
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>()
             ));
         }
     }

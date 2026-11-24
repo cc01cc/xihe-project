@@ -176,7 +176,7 @@ impl ChannelClient {
             "version": env!("CARGO_PKG_VERSION"),
             "workspaces": summaries,
         });
-        ws.send(Message::Text(hello.encode()?))
+        ws.send(Message::Text(hello.encode()?.into()))
             .await
             .map_err(|e| format!("hello send failed: {e}"))?;
 
@@ -187,7 +187,7 @@ impl ChannelClient {
             .ok_or_else(|| "channel closed before welcome".to_string())?
             .map_err(|e| format!("welcome read failed: {e}"))?;
         let welcome_env = match welcome {
-            Message::Text(text) => Envelope::parse(&text)?,
+            Message::Text(text) => Envelope::parse(text.as_str())?,
             other => return Err(format!("unexpected frame before welcome: {other:?}")),
         };
         if welcome_env.kind != TYPE_WELCOME {
@@ -210,7 +210,7 @@ impl ChannelClient {
                     };
                     match frame {
                         Message::Text(text) => {
-                            let env = Envelope::parse(&text)?;
+                            let env = Envelope::parse(text.as_str())?;
                             match env.kind.as_str() {
                                 TYPE_EVENT => {
                                     let name = env.payload.get("name").and_then(|v| v.as_str()).unwrap_or("");
@@ -223,7 +223,7 @@ impl ChannelClient {
                                             self.next_sequence(),
                                         );
                                         ack.correlation_id = Some(env.message_id.clone());
-                                        ws.send(Message::Text(ack.encode()?))
+                                        ws.send(Message::Text(ack.encode()?.into()))
                                             .await
                                             .map_err(|e| format!("ack send failed: {e}"))?;
                                     }
@@ -247,7 +247,7 @@ impl ChannelClient {
                                         self.next_sequence(),
                                     );
                                     ack.correlation_id = Some(env.message_id.clone());
-                                    ws.send(Message::Text(ack.encode()?))
+                                    ws.send(Message::Text(ack.encode()?.into()))
                                         .await
                                         .map_err(|e| format!("ack send failed: {e}"))?;
                                     // Reconciliation runs through the existing
@@ -290,5 +290,44 @@ mod tests {
     #[test]
     fn channel_url_rejects_bad_input() {
         assert!(channel_url("not-a-url").is_err());
+    }
+
+    /// Real-loopback WS handshake + text round-trip through the upgraded
+    /// tokio-tungstenite 0.30 stack (Utf8Bytes text payloads). Not a mock.
+    #[tokio::test]
+    async fn websocket_text_roundtrip_over_real_tcp_listener() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.expect("accept");
+            let mut ws = tokio_tungstenite::accept_async(stream)
+                .await
+                .expect("server handshake");
+            let first = ws.next().await.expect("first frame").expect("frame ok");
+            let text = match first {
+                Message::Text(text) => text.as_str().to_owned(),
+                other => panic!("expected text frame, got {other:?}"),
+            };
+            ws.send(Message::Text(format!("echo:{text}").into()))
+                .await
+                .expect("server send");
+            ws.close(None).await.ok();
+        });
+
+        let (mut client, _resp) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
+            .await
+            .expect("client handshake");
+        client
+            .send(Message::Text("hello".into()))
+            .await
+            .expect("client send");
+        let reply = client.next().await.expect("reply frame").expect("reply ok");
+        match reply {
+            Message::Text(text) => assert_eq!(text.as_str(), "echo:hello"),
+            other => panic!("expected text reply, got {other:?}"),
+        }
+        server.await.expect("server task");
     }
 }
