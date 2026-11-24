@@ -1,0 +1,959 @@
+{
+    "note": "spec 类型门基线 —— 错误只许缩小、覆盖只许增长；修好一条删一条。",
+    "specFiles": [
+        "src/__tests__/ariaLabels.spec.ts",
+        "src/__tests__/titlePlaceholderLabels.spec.ts",
+        "src/components/__tests__/BaseModal.spec.ts",
+        "src/components/__tests__/ConfigDomainPanel.spec.ts",
+        "src/components/__tests__/ConfirmModal.spec.ts",
+        "src/components/__tests__/GlobalRail.spec.ts",
+        "src/components/__tests__/GlobalRailModule.spec.ts",
+        "src/components/__tests__/ImageUpload.spec.ts",
+        "src/components/__tests__/KnowledgeBaseView.spec.ts",
+        "src/components/__tests__/McpStdioServerList.spec.ts",
+        "src/components/__tests__/ScreenshotCapture.spec.ts",
+        "src/components/__tests__/Select.spec.ts",
+        "src/components/__tests__/Sidebar.spec.ts",
+        "src/components/__tests__/StandaloneSessionDialog.spec.ts",
+        "src/components/__tests__/Toggle.spec.ts",
+        "src/components/__tests__/VoiceInput.spec.ts",
+        "src/components/__tests__/VoiceOutput.spec.ts",
+        "src/components/__tests__/WorkspacePicker.spec.ts",
+        "src/components/resources/__tests__/InstanceAgentSkillsDialog.spec.ts",
+        "src/components/resources/__tests__/PersonalSkillsPanel.spec.ts",
+        "src/components/resources/__tests__/ResourceDetailLink.spec.ts",
+        "src/components/resources/__tests__/ResourceLayerTabs.spec.ts",
+        "src/components/resources/__tests__/ResourceWorkspaceRequired.spec.ts",
+        "src/components/resources/__tests__/WorkspaceSkillsPanel.spec.ts",
+        "src/components/resources/__tests__/source-column-absence.spec.ts",
+        "src/components/settings/__tests__/AgentDelegatedSessionsTable.spec.ts",
+        "src/components/settings/__tests__/AgentModelBindingFields.spec.ts",
+        "src/components/settings/__tests__/AgentPrincipalDetailDrawer.agentConfig.spec.ts",
+        "src/components/settings/__tests__/AgentPrincipalDetailDrawer.execGrant.spec.ts",
+        "src/components/settings/__tests__/AgentPrincipalDetailDrawer.spec.ts",
+        "src/components/settings/__tests__/AgentPrincipalSessionsTable.spec.ts",
+        "src/components/settings/__tests__/AgentPrincipalsPanel.detail.spec.ts",
+        "src/components/settings/__tests__/AgentPrincipalsPanel.spec.ts",
+        "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts",
+        "src/components/settings/__tests__/AgentTemplatesPanel.spec.ts",
+        "src/components/settings/__tests__/AgentTemplatesPanelCredential.spec.ts",
+        "src/components/settings/__tests__/AgentWorkspaceBindingsPanel.spec.ts",
+        "src/components/settings/__tests__/ApiRequestTemplatesPanel.copy.spec.ts",
+        "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts",
+        "src/components/settings/__tests__/BackToChatButton.spec.ts",
+        "src/components/settings/__tests__/ColorSchemePanel.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanel.anchor.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanel.asyncEntries.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanel.dirty.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanel.effective.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanel.readonly.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanel.userOverride.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanelLocks.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainPanelReset.spec.ts",
+        "src/components/settings/__tests__/ConfigDomainSummary.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.approval.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.contextPolicy.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.dirty.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.embedding.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.language.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.llm.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.logging.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.userOverride.spec.ts",
+        "src/components/settings/__tests__/ConfigSourceSummary.spec.ts",
+        "src/components/settings/__tests__/ConnectionResourceLimits.spec.ts",
+        "src/components/settings/__tests__/ContextModelOverrides.spec.ts",
+        "src/components/settings/__tests__/ContextTemplatesPanel.builtinCopy.spec.ts",
+        "src/components/settings/__tests__/DelegationPolicyFields.spec.ts",
+        "src/components/settings/__tests__/EmbeddingSettingsPanel.dirty.spec.ts",
+        "src/components/settings/__tests__/EmbeddingSettingsPanel.spec.ts",
+        "src/components/settings/__tests__/ImportPreview.spec.ts",
+        "src/components/settings/__tests__/InstanceAgentsPanel.spec.ts",
+        "src/components/settings/__tests__/InstanceCredentialsPanel.spec.ts",
+        "src/components/settings/__tests__/InstanceMcpPanel.spec.ts",
+        "src/components/settings/__tests__/JsonFieldEditor.seeding.spec.ts",
+        "src/components/settings/__tests__/LanguageSwitcher.spec.ts",
+        "src/components/settings/__tests__/LayerPrecedenceBadges.spec.ts",
+        "src/components/settings/__tests__/LlmDefaultProfilePanel.spec.ts",
+        "src/components/settings/__tests__/PersonalSkillCreateDialog.spec.ts",
+        "src/components/settings/__tests__/ProviderHub.profileWarning.spec.ts",
+        "src/components/settings/__tests__/ProviderHub.spec.ts",
+        "src/components/settings/__tests__/RoleBindingsPanel.dirty.spec.ts",
+        "src/components/settings/__tests__/SettingsCommandPalette.spec.ts",
+        "src/components/settings/__tests__/SettingsErrorSurface.spec.ts",
+        "src/components/settings/__tests__/SettingsLayerHeader.spec.ts",
+        "src/components/settings/__tests__/SettingsPermissionGate.spec.ts",
+        "src/components/settings/__tests__/SettingsResourceNav.copy.spec.ts",
+        "src/components/settings/__tests__/SettingsResourceNav.spec.ts",
+        "src/components/settings/__tests__/SettingsSidebar.spec.ts",
+        "src/components/settings/__tests__/SkillsImportDialog.spec.ts",
+        "src/components/settings/__tests__/SkillsPanel.import.spec.ts",
+        "src/components/settings/__tests__/SkillsPanel.spec.ts",
+        "src/components/settings/__tests__/configDraft.spec.ts",
+        "src/components/settings/__tests__/contextPolicyForm.spec.ts",
+        "src/components/settings/__tests__/delegationPolicyValue.spec.ts",
+        "src/components/settings/__tests__/jsonFieldFormat.spec.ts",
+        "src/components/settings/__tests__/jsonFieldHighlight.spec.ts",
+        "src/components/settings/__tests__/llmProfileNotices.spec.ts",
+        "src/components/settings/__tests__/providerResolverCopy.spec.ts",
+        "src/components/settings/__tests__/roleErrorMessages.spec.ts",
+        "src/components/settings/__tests__/settings-sidebar-context.spec.ts",
+        "src/components/settings/__tests__/useAgentBindings.spec.ts",
+        "src/components/settings/credentials/__tests__/CredentialAuditSection.spec.ts",
+        "src/components/settings/credentials/__tests__/CredentialBindingsSection.spec.ts",
+        "src/components/settings/credentials/__tests__/CredentialCreateDialog.spec.ts",
+        "src/components/settings/credentials/__tests__/CredentialRevealDialog.spec.ts",
+        "src/components/settings/credentials/__tests__/CredentialRoleBlock.spec.ts",
+        "src/components/settings/credentials/__tests__/CredentialsPanel.spec.ts",
+        "src/components/settings/credentials/__tests__/i18n-parity.spec.ts",
+        "src/components/ui/__tests__/OverlayCloseLabel.spec.ts",
+        "src/components/ui/__tests__/dialogAriaModal.spec.ts",
+        "src/components/ui/combobox/__tests__/ComboboxViewportTabstop.spec.ts",
+        "src/components/ui/combobox/__tests__/SearchableCombobox.spec.ts",
+        "src/components/ui/dialog/__tests__/dialogWidthSmVariants.spec.ts",
+        "src/components/ui/message-scroller/__tests__/MessageScrollerItem.spec.ts",
+        "src/components/ui/select/__tests__/selectHygiene.spec.ts",
+        "src/components/ui/tree/__tests__/treeCapabilities.spec.ts",
+        "src/composables/__tests__/api-checkpoint.spec.ts",
+        "src/composables/__tests__/api.effectiveCap.spec.ts",
+        "src/composables/__tests__/api.spec.ts",
+        "src/composables/__tests__/api.workspaceless.spec.ts",
+        "src/composables/__tests__/cm6Acceptance.spec.ts",
+        "src/composables/__tests__/firstRunAccount.spec.ts",
+        "src/composables/__tests__/messageScroller.spec.ts",
+        "src/composables/__tests__/messageScrollerPendingPrepend.spec.ts",
+        "src/composables/__tests__/standaloneSessionOrder.spec.ts",
+        "src/composables/__tests__/task504MeasuredWidth.spec.ts",
+        "src/composables/__tests__/useDiffFile.spec.ts",
+        "src/composables/__tests__/useDraftLeaveGuard.spec.ts",
+        "src/composables/__tests__/useInstanceWriteGate.spec.ts",
+        "src/composables/__tests__/useLangChainSSE.spec.ts",
+        "src/composables/__tests__/useLiveResize.spec.ts",
+        "src/composables/__tests__/usePdfDocument.spec.ts",
+        "src/composables/__tests__/useSharedEventLeader.spec.ts",
+        "src/composables/__tests__/useShiki.spec.ts",
+        "src/composables/__tests__/useSplitterPanelBridge.spec.ts",
+        "src/composables/__tests__/useSplitterPanelWidthSync.spec.ts",
+        "src/composables/__tests__/useTheme.spec.ts",
+        "src/composables/__tests__/useWorkspaceLayout.spec.ts",
+        "src/composables/__tests__/workspace-events.spec.ts",
+        "src/composables/__tests__/workspaceAgentCapBody.spec.ts",
+        "src/features/org-members/__tests__/OrgMemberDetailSheet.spec.ts",
+        "src/features/org-members/__tests__/OrgMembersView.spec.ts",
+        "src/features/org-members/__tests__/OrgUnitWritePanel.task954.spec.ts",
+        "src/features/org-members/__tests__/useOrgUnitTree.spec.ts",
+        "src/features/org-members/__tests__/useOrgUnitWrites.spec.ts",
+        "src/features/workspace/__tests__/DiffViewer.spec.ts",
+        "src/features/workspace/__tests__/FileContextMenu.spec.ts",
+        "src/features/workspace/__tests__/FileEditor.spec.ts",
+        "src/features/workspace/__tests__/MobileChatSheet.sheet-height.spec.ts",
+        "src/features/workspace/__tests__/MobileChatSheet.spec.ts",
+        "src/features/workspace/__tests__/ScheduledTaskCreateDialog.spec.ts",
+        "src/features/workspace/__tests__/ScheduledTasksView.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceChangesPanel.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceDialogs.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceEnvironmentView.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceEnvironmentView.statusLabel.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceMembersView.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceResourcesView.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceSecondaryNav.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceSettingsView.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceShell.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceSourceImportDialog.spec.ts",
+        "src/features/workspace/__tests__/WorkspaceView.spec.ts",
+        "src/features/workspace/__tests__/bl344-members-capability.spec.ts",
+        "src/features/workspace/__tests__/d1234TreeVisibility.spec.ts",
+        "src/features/workspace/__tests__/fileService.spec.ts",
+        "src/features/workspace/__tests__/fileTreeRoots.spec.ts",
+        "src/features/workspace/__tests__/mobileSurrogatesBreakpoint.spec.ts",
+        "src/features/workspace/__tests__/nestedRepos.spec.ts",
+        "src/features/workspace/__tests__/scheduledTasksStore.spec.ts",
+        "src/features/workspace/__tests__/sessionSettingsExpandedHosts.spec.ts",
+        "src/features/workspace/__tests__/sessionSettingsExpandedSameScreen.spec.ts",
+        "src/features/workspace/__tests__/task188-tabWorkspaceSource.spec.ts",
+        "src/features/workspace/__tests__/task253StaleTreeRace.spec.ts",
+        "src/features/workspace/__tests__/task498TreeHydrationRace.spec.ts",
+        "src/features/workspace/__tests__/task532TreeSingleLoad.spec.ts",
+        "src/features/workspace/__tests__/task59ErrorSlots.spec.ts",
+        "src/features/workspace/__tests__/task59FileTreePanel.spec.ts",
+        "src/features/workspace/__tests__/task76TreeReveal.spec.ts",
+        "src/features/workspace/__tests__/task78DirDetail.spec.ts",
+        "src/features/workspace/__tests__/task78FileMeta.spec.ts",
+        "src/features/workspace/__tests__/task802MultiRootProjection.spec.ts",
+        "src/features/workspace/__tests__/useWorkspaceAgentSync.spec.ts",
+        "src/features/workspace/__tests__/useWorkspaceSSE.spec.ts",
+        "src/features/workspace/__tests__/workspace.spec.ts",
+        "src/features/workspace/__tests__/workspaceHostPathConsistency.spec.ts",
+        "src/features/workspace/__tests__/workspaceNav.ssot.spec.ts",
+        "src/features/workspace/__tests__/workspacePageContainerScope.spec.ts",
+        "src/features/workspace/__tests__/workspaceRoots.httpRoundTrip.spec.ts",
+        "src/features/workspace/chat/__tests__/ApprovalModal.spec.ts",
+        "src/features/workspace/chat/__tests__/ApprovalModalErrorId.spec.ts",
+        "src/features/workspace/chat/__tests__/ArtifactPart.spec.ts",
+        "src/features/workspace/chat/__tests__/AttachmentPreviewDialog.spec.ts",
+        "src/features/workspace/chat/__tests__/ChatPanel.spec.ts",
+        "src/features/workspace/chat/__tests__/ChatPanelSteerMode.spec.ts",
+        "src/features/workspace/chat/__tests__/ChatStreamIntegration.spec.ts",
+        "src/features/workspace/chat/__tests__/CheckpointDialogShell.spec.ts",
+        "src/features/workspace/chat/__tests__/CodeBlock.spec.ts",
+        "src/features/workspace/chat/__tests__/CodeBlockToken.spec.ts",
+        "src/features/workspace/chat/__tests__/ComposerMeta.spec.ts",
+        "src/features/workspace/chat/__tests__/ContextTruncation.spec.ts",
+        "src/features/workspace/chat/__tests__/DelegationBudgetTestId.spec.ts",
+        "src/features/workspace/chat/__tests__/DelegationDagPanel.spec.ts",
+        "src/features/workspace/chat/__tests__/FollowUpQueuePanel.spec.ts",
+        "src/features/workspace/chat/__tests__/FollowUpQueuePanelSteerBadge.spec.ts",
+        "src/features/workspace/chat/__tests__/GuidancePanel.spec.ts",
+        "src/features/workspace/chat/__tests__/InputArea.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaCommands.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaMention.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaSlash.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaSpeakAs.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaTerminology.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaToCc.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaToTargets.spec.ts",
+        "src/features/workspace/chat/__tests__/InputAreaWorkspaceLess.spec.ts",
+        "src/features/workspace/chat/__tests__/InputToolbar.spec.ts",
+        "src/features/workspace/chat/__tests__/MessageItem.spec.ts",
+        "src/features/workspace/chat/__tests__/MessageListAnchor.spec.ts",
+        "src/features/workspace/chat/__tests__/MessageListVirtual.spec.ts",
+        "src/features/workspace/chat/__tests__/PdfPageCanvas.spec.ts",
+        "src/features/workspace/chat/__tests__/PdfToolbar.spec.ts",
+        "src/features/workspace/chat/__tests__/PdfViewer.spec.ts",
+        "src/features/workspace/chat/__tests__/ProcessRow.spec.ts",
+        "src/features/workspace/chat/__tests__/ReasoningPart.spec.ts",
+        "src/features/workspace/chat/__tests__/RecipientField.spec.ts",
+        "src/features/workspace/chat/__tests__/RevertPreviewDialog.spec.ts",
+        "src/features/workspace/chat/__tests__/RevertResultDialog.spec.ts",
+        "src/features/workspace/chat/__tests__/RunAnchorItem.spec.ts",
+        "src/features/workspace/chat/__tests__/RunCheckpointMarker.spec.ts",
+        "src/features/workspace/chat/__tests__/RunGroupHeader.spec.ts",
+        "src/features/workspace/chat/__tests__/RunGrouping.spec.ts",
+        "src/features/workspace/chat/__tests__/SSEStream.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionContextTemplate.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionContextTemplateLabel.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionDerivedStatePanel.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionItem.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionList.emptyStates.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionList.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionSettingsPanel.spec.ts",
+        "src/features/workspace/chat/__tests__/SessionTierSelectDefaultHint.spec.ts",
+        "src/features/workspace/chat/__tests__/SteerSourceBadge.spec.ts",
+        "src/features/workspace/chat/__tests__/TeamBoardPanel.spec.ts",
+        "src/features/workspace/chat/__tests__/ToolCallCard.spec.ts",
+        "src/features/workspace/chat/__tests__/ToolCallHost.spec.ts",
+        "src/features/workspace/chat/__tests__/WorkspaceSessionGroups.standalone.spec.ts",
+        "src/features/workspace/chat/__tests__/WorkspaceSessionGroups.writeInvalidate.spec.ts",
+        "src/features/workspace/chat/__tests__/actorView.spec.ts",
+        "src/features/workspace/chat/__tests__/bl602E1ContentVisibilityStub.spec.ts",
+        "src/features/workspace/chat/__tests__/chatBubbleTypography.spec.ts",
+        "src/features/workspace/chat/__tests__/chatColumnWidth.spec.ts",
+        "src/features/workspace/chat/__tests__/chatStore.spec.ts",
+        "src/features/workspace/chat/__tests__/composeDeeplink.spec.ts",
+        "src/features/workspace/chat/__tests__/delegationGraph.spec.ts",
+        "src/features/workspace/chat/__tests__/deliveryView.spec.ts",
+        "src/features/workspace/chat/__tests__/derivedAnchors.spec.ts",
+        "src/features/workspace/chat/__tests__/ensureProviderBinding.spec.ts",
+        "src/features/workspace/chat/__tests__/jobSummaryToolCalls.spec.ts",
+        "src/features/workspace/chat/__tests__/messageRowHeightCache.spec.ts",
+        "src/features/workspace/chat/__tests__/modelDisplay.spec.ts",
+        "src/features/workspace/chat/__tests__/orderPure.spec.ts",
+        "src/features/workspace/chat/__tests__/rawErrorCopyGate.spec.ts",
+        "src/features/workspace/chat/__tests__/runStateView.spec.ts",
+        "src/features/workspace/chat/__tests__/runView.spec.ts",
+        "src/features/workspace/chat/__tests__/sessionRoute.spec.ts",
+        "src/features/workspace/chat/__tests__/sessionSettingsExpandedUnique.spec.ts",
+        "src/features/workspace/chat/__tests__/sessionTierControls.spec.ts",
+        "src/features/workspace/chat/__tests__/teamTasks.spec.ts",
+        "src/features/workspace/chat/__tests__/useDerivedAnchors.spec.ts",
+        "src/features/workspace/chat/__tests__/useSSE-bugs.spec.ts",
+        "src/features/workspace/chat/__tests__/useSSE.spec.ts",
+        "src/features/workspace/chat/__tests__/useStreamParser.spec.ts",
+        "src/features/workspace/chat/__tests__/useUserChannelSSE.spec.ts",
+        "src/features/workspace/chat/__tests__/userChannelHintCoalescer.spec.ts",
+        "src/features/workspace/chat/__tests__/virtualInitialOffset.spec.ts",
+        "src/features/workspace/chat/__tests__/virtualUpscrollCompensation.spec.ts",
+        "src/features/workspace/chat/__tests__/virtualWindow.spec.ts",
+        "src/features/workspace/chat/__tests__/workspaceLess.spec.ts",
+        "src/features/workspace/chat/composables/__tests__/useDelegationPermission.spec.ts",
+        "src/features/workspace/components/__tests__/FileTreePanelGitReadface.spec.ts",
+        "src/features/workspace/components/__tests__/FileTreePanelNestedRepo.spec.ts",
+        "src/features/workspace/components/__tests__/MarkdownEditor.spec.ts",
+        "src/features/workspace/components/__tests__/MobileChangesSheetFocus.spec.ts",
+        "src/features/workspace/components/__tests__/MobileMembersSheet.spec.ts",
+        "src/features/workspace/components/__tests__/ResourcePaneLoading.spec.ts",
+        "src/features/workspace/components/__tests__/SessionContextPanel.spec.ts",
+        "src/features/workspace/components/__tests__/SessionParticipantsPanel.spec.ts",
+        "src/features/workspace/components/__tests__/SseSubscriberLimitNotice.spec.ts",
+        "src/features/workspace/components/__tests__/TreeNodeListRow.spec.ts",
+        "src/features/workspace/components/__tests__/UserQuestionCard.spec.ts",
+        "src/features/workspace/components/__tests__/UserQuestionsEntry.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceAgentsPanel.default.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceAgentsPanel.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceChangesPanel.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceConfigPanel.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceContainerAddButton.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceContainerSwitcher.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceContainerTabs.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceDock.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceDockPanelContent.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceMcpPanel.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceMembersPanel.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceStatusBar.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceTabBar.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceToolbarTouch.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceWorkbench.spec.ts",
+        "src/features/workspace/components/__tests__/agentSkillCandidates.spec.ts",
+        "src/features/workspace/components/__tests__/dockSashA11y.spec.ts",
+        "src/features/workspace/components/__tests__/memoryPolicy.spec.ts",
+        "src/features/workspace/components/__tests__/participantInitials.spec.ts",
+        "src/features/workspace/components/__tests__/task802MultiRootRender.spec.ts",
+        "src/features/workspace/components/__tests__/task81Unsubscribed.spec.ts",
+        "src/features/workspace/components/__tests__/workspaceDockTabs.spec.ts",
+        "src/features/workspace/composables/__tests__/useWorkspaceEventStatus.spec.ts",
+        "src/features/workspace/composables/__tests__/userQuestionError.spec.ts",
+        "src/features/workspace/lib/__tests__/containerTabNav.spec.ts",
+        "src/features/workspace/lib/__tests__/containers.spec.ts",
+        "src/features/workspace/lib/__tests__/hostPathDisclosure.spec.ts",
+        "src/features/workspace/lib/__tests__/openOutcome.spec.ts",
+        "src/features/workspace/lib/__tests__/panelTabs.spec.ts",
+        "src/features/workspace/lib/__tests__/workTabs.spec.ts",
+        "src/features/workspace/monitor/__tests__/ProviderRequestFingerprintPanel.spec.ts",
+        "src/features/workspace/monitor/__tests__/RunBudgetSummary.spec.ts",
+        "src/features/workspace/monitor/__tests__/RunTraceTimeline.spec.ts",
+        "src/features/workspace/monitor/__tests__/SessionMonitorPanel.spec.ts",
+        "src/features/workspace/stores/__tests__/sessionParticipants.spec.ts",
+        "src/features/workspace/stores/__tests__/userQuestions.spec.ts",
+        "src/i18n/__tests__/locale.spec.ts",
+        "src/i18n/__tests__/messagesSplit.spec.ts",
+        "src/i18n/__tests__/no-internal-terms.spec.ts",
+        "src/i18n/__tests__/settingsCopyRules.spec.ts",
+        "src/i18n/__tests__/terminology.spec.ts",
+        "src/i18n/__tests__/usageCopyRules.spec.ts",
+        "src/layouts/__tests__/AppLayout.spec.ts",
+        "src/layouts/__tests__/AppLayoutRouterOutlet.spec.ts",
+        "src/layouts/__tests__/AppLayoutUserChannel.spec.ts",
+        "src/layouts/__tests__/ModuleStage.spec.ts",
+        "src/layouts/__tests__/SettingsLayout.backToChat.spec.ts",
+        "src/layouts/__tests__/task601WsLessApprovalsGate.spec.ts",
+        "src/lib/__tests__/apiTypeLabels.spec.ts",
+        "src/lib/__tests__/authEntry.spec.ts",
+        "src/lib/__tests__/colorScheme.spec.ts",
+        "src/lib/__tests__/configSchemaCatalog.spec.ts",
+        "src/lib/__tests__/copyLeakPatterns.spec.ts",
+        "src/lib/__tests__/dateFormat.spec.ts",
+        "src/lib/__tests__/dateFormatGate.spec.ts",
+        "src/lib/__tests__/decode-uri-component-interop.spec.ts",
+        "src/lib/__tests__/dockview.spec.ts",
+        "src/lib/__tests__/e2e-select-helper.spec.ts",
+        "src/lib/__tests__/errorMessages.spec.ts",
+        "src/lib/__tests__/fileSize.spec.ts",
+        "src/lib/__tests__/formValidation.spec.ts",
+        "src/lib/__tests__/globalModules.spec.ts",
+        "src/lib/__tests__/lastLocation.spec.ts",
+        "src/lib/__tests__/lineDiff.spec.ts",
+        "src/lib/__tests__/logger-telemetry.spec.ts",
+        "src/lib/__tests__/main-telemetry-wiring.spec.ts",
+        "src/lib/__tests__/messageScrollerGeometry.spec.ts",
+        "src/lib/__tests__/principalName.spec.ts",
+        "src/lib/__tests__/resourceDetail.spec.ts",
+        "src/lib/__tests__/sendEvidence.spec.ts",
+        "src/lib/__tests__/settingsIa.spec.ts",
+        "src/lib/__tests__/settingsIaGroup.spec.ts",
+        "src/lib/__tests__/settingsIaRequests.spec.ts",
+        "src/lib/__tests__/shallowClone.spec.ts",
+        "src/lib/__tests__/uuid.spec.ts",
+        "src/lib/__tests__/workspaceContext.spec.ts",
+        "src/preview/__tests__/MonitorPanelSection.spec.ts",
+        "src/preview/__tests__/mockData.long.spec.ts",
+        "src/preview/__tests__/previewPermissions.spec.ts",
+        "src/preview/__tests__/resourceReadFaces.spec.ts",
+        "src/preview/mock/__tests__/agentSkillBindings.mock.spec.ts",
+        "src/preview/mock/__tests__/instanceBindings.coverage.spec.ts",
+        "src/preview/mock/__tests__/instanceResources.create.spec.ts",
+        "src/preview/mock/__tests__/mcpDispatch.spec.ts",
+        "src/preview/mock/__tests__/mockValues.coverage.spec.ts",
+        "src/preview/mock/__tests__/navReconciliation.spec.ts",
+        "src/preview/mock/__tests__/previewPermissions.nonAdmin.spec.ts",
+        "src/preview/mock/__tests__/providerConnections.coverage.spec.ts",
+        "src/preview/mock/__tests__/roleCatalog.coverage.spec.ts",
+        "src/preview/mock/__tests__/scheduledTasks.coverage.spec.ts",
+        "src/preview/mock/__tests__/schemaCatalog.spec.ts",
+        "src/preview/mock/__tests__/sessions.coverage.spec.ts",
+        "src/preview/mock/__tests__/workspaceAgents.coverage.spec.ts",
+        "src/preview/mock/__tests__/workspaceEnvironment.coverage.spec.ts",
+        "src/preview/mock/__tests__/workspaceMembers.coverage.spec.ts",
+        "src/preview/mock/data/__tests__/workspaceTreeVisual.spec.ts",
+        "src/router/__tests__/agentBindingsRoutes.spec.ts",
+        "src/router/__tests__/agentLandingRoutes.spec.ts",
+        "src/router/__tests__/authorizationOverviewRoute.spec.ts",
+        "src/router/__tests__/lastLocationRestore.spec.ts",
+        "src/router/__tests__/legacy-paths.spec.ts",
+        "src/router/__tests__/loginEntry.spec.ts",
+        "src/router/__tests__/navClickLoss.spec.ts",
+        "src/router/__tests__/resourceDetailRoutes.spec.ts",
+        "src/router/__tests__/safeRedirect.spec.ts",
+        "src/router/__tests__/workbenchPath.spec.ts",
+        "src/router/__tests__/workbenchRoute.spec.ts",
+        "src/services/__tests__/attachmentService.spec.ts",
+        "src/services/__tests__/chatTransport.health.spec.ts",
+        "src/services/__tests__/embeddingProfile.spec.ts",
+        "src/services/__tests__/instanceResources.contract.spec.ts",
+        "src/services/__tests__/instanceResources.presence.spec.ts",
+        "src/services/__tests__/instanceResources.whitelist.spec.ts",
+        "src/services/__tests__/providerConnectionService.chatModels.spec.ts",
+        "src/stores/__tests__/agentApprovalResolved.spec.ts",
+        "src/stores/__tests__/agentStore.spec.ts",
+        "src/stores/__tests__/audit.spec.ts",
+        "src/stores/__tests__/authInstanceAtomScope.spec.ts",
+        "src/stores/__tests__/authRedirectRecursion.spec.ts",
+        "src/stores/__tests__/authStore.spec.ts",
+        "src/stores/__tests__/authWorkspaceAtoms.spec.ts",
+        "src/stores/__tests__/checkpointStore.spec.ts",
+        "src/stores/__tests__/configStore.spec.ts",
+        "src/stores/__tests__/containerPersistence.spec.ts",
+        "src/stores/__tests__/credentials.spec.ts",
+        "src/stores/__tests__/policyAdminStore.spec.ts",
+        "src/stores/__tests__/policyStore.spec.ts",
+        "src/stores/__tests__/sessionStore.spec.ts",
+        "src/stores/__tests__/sessionStore.workspaceless.spec.ts",
+        "src/stores/__tests__/settingsStore.spec.ts",
+        "src/stores/__tests__/teamTasksStore.spec.ts",
+        "src/styles/__tests__/focusRingLayer.spec.ts",
+        "src/styles/__tests__/input-contrast.spec.ts",
+        "src/styles/__tests__/tokenContrast.spec.ts",
+        "src/test-utils/__tests__/i18nKeys.spec.ts",
+        "src/tests/lib/logger.spec.ts",
+        "src/tests/workspaceFixture.spec.ts",
+        "src/types/__tests__/provider.spec.ts",
+        "src/views/auth/__tests__/FirstRunAccount.spec.ts",
+        "src/views/auth/__tests__/LoginView.spec.ts",
+        "src/views/auth/__tests__/OnboardingView.spec.ts",
+        "src/views/auth/__tests__/RegisterView.spec.ts",
+        "src/views/chat/__tests__/StandaloneChatView.spec.ts",
+        "src/views/resources/__tests__/CredentialsResourceView.spec.ts",
+        "src/views/resources/__tests__/KnowledgeResourceView.spec.ts",
+        "src/views/resources/__tests__/McpResourceView.spec.ts",
+        "src/views/resources/__tests__/ResourceDetailView.spec.ts",
+        "src/views/resources/__tests__/SkillsResourceView.spec.ts",
+        "src/views/resources/__tests__/detailFieldStates.spec.ts",
+        "src/views/scheduledTasks/__tests__/ScheduledTasksOverviewView.spec.ts",
+        "src/views/settings/__tests__/AgentPrincipalBindingsView.dirty.spec.ts",
+        "src/views/settings/__tests__/AgentPrincipalBindingsView.spec.ts",
+        "src/views/settings/__tests__/AuditView.spec.ts",
+        "src/views/settings/__tests__/AuthorizationOverviewView.spec.ts",
+        "src/views/settings/__tests__/ConfigLocksView.spec.ts",
+        "src/views/settings/__tests__/ConfigSettings.spec.ts",
+        "src/views/settings/__tests__/DataControlsView.spec.ts",
+        "src/views/settings/__tests__/InstanceAgentsView.spec.ts",
+        "src/views/settings/__tests__/ModelConfigView.spec.ts",
+        "src/views/settings/__tests__/MonitoringView.spec.ts",
+        "src/views/settings/__tests__/PrincipalGrantsView.spec.ts",
+        "src/views/settings/__tests__/RolePresetDriftDialog.spec.ts",
+        "src/views/settings/__tests__/RolesView.dirty.spec.ts",
+        "src/views/settings/__tests__/RolesView.spec.ts",
+        "src/views/settings/__tests__/SettingsDomainView.layerSettled.spec.ts",
+        "src/views/settings/__tests__/SettingsDomainView.spec.ts",
+        "src/views/settings/__tests__/SettingsForbiddenView.spec.ts",
+        "src/views/settings/__tests__/SettingsGroupView.dirty.spec.ts",
+        "src/views/settings/__tests__/ToolFacesView.spec.ts"
+    ],
+    "files": {
+        "src/__tests__/ariaLabels.spec.ts": {
+            "TS2739": 1
+        },
+        "src/components/__tests__/BaseModal.spec.ts": {
+            "TS2345": 1
+        },
+        "src/components/__tests__/GlobalRail.spec.ts": {
+            "TS2339": 1
+        },
+        "src/components/__tests__/GlobalRailModule.spec.ts": {
+            "TS2550": 1
+        },
+        "src/components/__tests__/KnowledgeBaseView.spec.ts": {
+            "TS2339": 10
+        },
+        "src/components/__tests__/Select.spec.ts": {
+            "TS2322": 1
+        },
+        "src/components/__tests__/Sidebar.spec.ts": {
+            "TS2339": 2,
+            "TS2352": 2,
+            "TS2550": 1
+        },
+        "src/components/__tests__/VoiceOutput.spec.ts": {
+            "TS2339": 1
+        },
+        "src/components/__tests__/WorkspacePicker.spec.ts": {
+            "TS2345": 2,
+            "TS2550": 1
+        },
+        "src/components/resources/__tests__/InstanceAgentSkillsDialog.spec.ts": {
+            "TS2345": 4,
+            "TS2550": 1
+        },
+        "src/components/resources/__tests__/ResourceLayerTabs.spec.ts": {
+            "TS2345": 1
+        },
+        "src/components/resources/__tests__/source-column-absence.spec.ts": {
+            "TS2322": 1,
+            "TS2345": 1,
+            "TS2353": 1,
+            "TS2538": 1,
+            "TS2741": 1
+        },
+        "src/components/settings/__tests__/AgentDelegatedSessionsTable.spec.ts": {
+            "TS2339": 1
+        },
+        "src/components/settings/__tests__/AgentPrincipalDetailDrawer.spec.ts": {
+            "TS2345": 7,
+            "TS2349": 1,
+            "TS2550": 2
+        },
+        "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts": {
+            "TS2345": 1
+        },
+        "src/components/settings/__tests__/AgentTemplatesPanel.spec.ts": {
+            "TS2339": 2,
+            "TS2550": 12
+        },
+        "src/components/settings/__tests__/AgentTemplatesPanelCredential.spec.ts": {
+            "TS2550": 1
+        },
+        "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts": {
+            "TS2322": 1,
+            "TS2550": 7
+        },
+        "src/components/settings/__tests__/ConfigDomainPanel.dirty.spec.ts": {
+            "TS2550": 4
+        },
+        "src/components/settings/__tests__/ConfigDomainSummary.spec.ts": {
+            "TS2307": 1
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.approval.spec.ts": {
+            "TS2339": 1
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.contextPolicy.spec.ts": {
+            "TS2339": 1
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.dirty.spec.ts": {
+            "TS2322": 1,
+            "TS2339": 2,
+            "TS2550": 1,
+            "TS2769": 1
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.embedding.spec.ts": {
+            "TS2339": 1,
+            "TS2550": 2
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.language.spec.ts": {
+            "TS2339": 1,
+            "TS2550": 2
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.llm.spec.ts": {
+            "TS2339": 1,
+            "TS2550": 2
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.logging.spec.ts": {
+            "TS2339": 1
+        },
+        "src/components/settings/__tests__/ConnectionResourceLimits.spec.ts": {
+            "TS2550": 3
+        },
+        "src/components/settings/__tests__/ContextModelOverrides.spec.ts": {
+            "TS2550": 9
+        },
+        "src/components/settings/__tests__/ContextTemplatesPanel.builtinCopy.spec.ts": {
+            "TS2322": 1
+        },
+        "src/components/settings/__tests__/EmbeddingSettingsPanel.dirty.spec.ts": {
+            "TS2550": 8
+        },
+        "src/components/settings/__tests__/EmbeddingSettingsPanel.spec.ts": {
+            "TS2345": 1
+        },
+        "src/components/settings/__tests__/ImportPreview.spec.ts": {
+            "TS2550": 2,
+            "TS6133": 1
+        },
+        "src/components/settings/__tests__/InstanceAgentsPanel.spec.ts": {
+            "TS18046": 1,
+            "TS2345": 3,
+            "TS2741": 1
+        },
+        "src/components/settings/__tests__/InstanceCredentialsPanel.spec.ts": {
+            "TS18046": 1,
+            "TS2741": 1
+        },
+        "src/components/settings/__tests__/InstanceMcpPanel.spec.ts": {
+            "TS18046": 1,
+            "TS2741": 1
+        },
+        "src/components/settings/__tests__/LlmDefaultProfilePanel.spec.ts": {
+            "TS2345": 1
+        },
+        "src/components/settings/__tests__/ProviderHub.profileWarning.spec.ts": {
+            "TS2550": 1
+        },
+        "src/components/settings/__tests__/ProviderHub.spec.ts": {
+            "TS2339": 7,
+            "TS2550": 6
+        },
+        "src/components/settings/__tests__/RoleBindingsPanel.dirty.spec.ts": {
+            "TS2322": 1,
+            "TS2550": 1
+        },
+        "src/components/settings/__tests__/SettingsCommandPalette.spec.ts": {
+            "TS2550": 1
+        },
+        "src/components/settings/__tests__/SettingsLayerHeader.spec.ts": {
+            "TS2322": 1
+        },
+        "src/components/settings/__tests__/SettingsSidebar.spec.ts": {
+            "TS2339": 1
+        },
+        "src/components/settings/__tests__/SkillsPanel.import.spec.ts": {
+            "TS18046": 1
+        },
+        "src/components/settings/credentials/__tests__/CredentialBindingsSection.spec.ts": {
+            "TS2739": 1,
+            "TS2741": 1
+        },
+        "src/components/settings/credentials/__tests__/CredentialRoleBlock.spec.ts": {
+            "TS2550": 2
+        },
+        "src/components/ui/combobox/__tests__/SearchableCombobox.spec.ts": {
+            "TS2322": 1,
+            "TS2550": 1
+        },
+        "src/components/ui/select/__tests__/selectHygiene.spec.ts": {
+            "TS7016": 1
+        },
+        "src/composables/__tests__/api.effectiveCap.spec.ts": {
+            "TS2493": 1
+        },
+        "src/composables/__tests__/api.spec.ts": {
+            "TS7006": 2,
+            "TS7031": 8
+        },
+        "src/composables/__tests__/useLangChainSSE.spec.ts": {
+            "TS2322": 1
+        },
+        "src/composables/__tests__/useSplitterPanelBridge.spec.ts": {
+            "TS2362": 1,
+            "TS2363": 1,
+            "TS2550": 1
+        },
+        "src/composables/__tests__/useSplitterPanelWidthSync.spec.ts": {
+            "TS2550": 1
+        },
+        "src/composables/__tests__/useWorkspaceLayout.spec.ts": {
+            "TS18048": 1,
+            "TS2322": 12,
+            "TS2345": 1,
+            "TS2531": 1,
+            "TS7006": 2
+        },
+        "src/features/org-members/__tests__/OrgMemberDetailSheet.spec.ts": {
+            "TS2550": 1
+        },
+        "src/features/org-members/__tests__/OrgMembersView.spec.ts": {
+            "TS2339": 1
+        },
+        "src/features/org-members/__tests__/OrgUnitWritePanel.task954.spec.ts": {
+            "TS2339": 1,
+            "TS2550": 3
+        },
+        "src/features/org-members/__tests__/useOrgUnitTree.spec.ts": {
+            "TS2339": 1
+        },
+        "src/features/org-members/__tests__/useOrgUnitWrites.spec.ts": {
+            "TS2339": 1,
+            "TS2550": 1
+        },
+        "src/features/workspace/__tests__/ScheduledTasksView.spec.ts": {
+            "TS2339": 3
+        },
+        "src/features/workspace/__tests__/WorkspaceChangesPanel.spec.ts": {
+            "TS2345": 1
+        },
+        "src/features/workspace/__tests__/WorkspaceMembersView.spec.ts": {
+            "TS2339": 1,
+            "TS2352": 1
+        },
+        "src/features/workspace/__tests__/WorkspaceResourcesView.spec.ts": {
+            "TS2769": 1
+        },
+        "src/features/workspace/__tests__/WorkspaceSettingsView.spec.ts": {
+            "TS2339": 4
+        },
+        "src/features/workspace/__tests__/WorkspaceView.spec.ts": {
+            "TS2345": 2
+        },
+        "src/features/workspace/__tests__/bl344-members-capability.spec.ts": {
+            "TS2339": 1
+        },
+        "src/features/workspace/__tests__/fileService.spec.ts": {
+            "TS2345": 1
+        },
+        "src/features/workspace/__tests__/fileTreeRoots.spec.ts": {
+            "TS2345": 1
+        },
+        "src/features/workspace/__tests__/mobileSurrogatesBreakpoint.spec.ts": {
+            "TS2345": 1
+        },
+        "src/features/workspace/__tests__/nestedRepos.spec.ts": {
+            "TS2322": 1,
+            "TS2345": 12,
+            "TS2352": 1,
+            "TS2493": 2
+        },
+        "src/features/workspace/__tests__/sessionSettingsExpandedSameScreen.spec.ts": {
+            "TS2339": 1
+        },
+        "src/features/workspace/__tests__/task498TreeHydrationRace.spec.ts": {
+            "TS2493": 1
+        },
+        "src/features/workspace/__tests__/useWorkspaceAgentSync.spec.ts": {
+            "TS2322": 8
+        },
+        "src/features/workspace/__tests__/useWorkspaceSSE.spec.ts": {
+            "TS2307": 1,
+            "TS7006": 3
+        },
+        "src/features/workspace/__tests__/workspace.spec.ts": {
+            "TS2339": 2,
+            "TS2345": 2
+        },
+        "src/features/workspace/__tests__/workspacePageContainerScope.spec.ts": {
+            "TS2322": 1
+        },
+        "src/features/workspace/chat/__tests__/ApprovalModal.spec.ts": {
+            "TS2339": 2,
+            "TS2353": 5,
+            "TS2769": 1
+        },
+        "src/features/workspace/chat/__tests__/ApprovalModalErrorId.spec.ts": {
+            "TS2322": 1
+        },
+        "src/features/workspace/chat/__tests__/AttachmentPreviewDialog.spec.ts": {
+            "TS2550": 1
+        },
+        "src/features/workspace/chat/__tests__/ChatPanel.spec.ts": {
+            "TS2322": 1,
+            "TS2741": 1
+        },
+        "src/features/workspace/chat/__tests__/ChatPanelSteerMode.spec.ts": {
+            "TS2322": 1
+        },
+        "src/features/workspace/chat/__tests__/CodeBlockToken.spec.ts": {
+            "TS2345": 4,
+            "TS2558": 1
+        },
+        "src/features/workspace/chat/__tests__/FollowUpQueuePanel.spec.ts": {
+            "TS2769": 1
+        },
+        "src/features/workspace/chat/__tests__/InputArea.spec.ts": {
+            "TS2339": 2,
+            "TS7006": 1
+        },
+        "src/features/workspace/chat/__tests__/InputAreaToCc.spec.ts": {
+            "TS2339": 1
+        },
+        "src/features/workspace/chat/__tests__/MessageItem.spec.ts": {
+            "TS2339": 1
+        },
+        "src/features/workspace/chat/__tests__/PdfPageCanvas.spec.ts": {
+            "TS2339": 1,
+            "TS2345": 1,
+            "TS2352": 2
+        },
+        "src/features/workspace/chat/__tests__/RecipientField.spec.ts": {
+            "TS2550": 6
+        },
+        "src/features/workspace/chat/__tests__/RunCheckpointMarker.spec.ts": {
+            "TS2322": 1
+        },
+        "src/features/workspace/chat/__tests__/SSEStream.spec.ts": {
+            "TS2339": 2,
+            "TS2554": 1
+        },
+        "src/features/workspace/chat/__tests__/SessionContextTemplate.spec.ts": {
+            "TS2550": 2
+        },
+        "src/features/workspace/chat/__tests__/SessionContextTemplateLabel.spec.ts": {
+            "TS2550": 1
+        },
+        "src/features/workspace/chat/__tests__/SessionItem.spec.ts": {
+            "TS2741": 10
+        },
+        "src/features/workspace/chat/__tests__/SessionList.spec.ts": {
+            "TS2322": 1,
+            "TS2339": 2,
+            "TS2550": 2
+        },
+        "src/features/workspace/chat/__tests__/SessionSettingsPanel.spec.ts": {
+            "TS2769": 1
+        },
+        "src/features/workspace/chat/__tests__/ToolCallHost.spec.ts": {
+            "TS2739": 1
+        },
+        "src/features/workspace/chat/__tests__/chatStore.spec.ts": {
+            "TS2322": 2,
+            "TS2339": 4,
+            "TS2345": 4
+        },
+        "src/features/workspace/chat/__tests__/deliveryView.spec.ts": {
+            "TS2554": 1,
+            "TS6133": 1
+        },
+        "src/features/workspace/chat/__tests__/derivedAnchors.spec.ts": {
+            "TS2550": 1
+        },
+        "src/features/workspace/chat/__tests__/runStateView.spec.ts": {
+            "TS2769": 1
+        },
+        "src/features/workspace/chat/__tests__/useSSE-bugs.spec.ts": {
+            "TS18048": 3,
+            "TS2345": 3,
+            "TS7053": 1
+        },
+        "src/features/workspace/chat/__tests__/useSSE.spec.ts": {
+            "TS2339": 3,
+            "TS2345": 2
+        },
+        "src/features/workspace/components/__tests__/FileTreePanelGitReadface.spec.ts": {
+            "TS2304": 1,
+            "TS2352": 1
+        },
+        "src/features/workspace/components/__tests__/FileTreePanelNestedRepo.spec.ts": {
+            "TS2352": 1
+        },
+        "src/features/workspace/components/__tests__/SessionParticipantsPanel.spec.ts": {
+            "TS2322": 5,
+            "TS2339": 1,
+            "TS2345": 1,
+            "TS2741": 4
+        },
+        "src/features/workspace/components/__tests__/UserQuestionCard.spec.ts": {
+            "TS2307": 1
+        },
+        "src/features/workspace/components/__tests__/WorkspaceAgentsPanel.spec.ts": {
+            "TS2339": 3,
+            "TS2345": 7,
+            "TS2493": 4,
+            "TS2532": 18,
+            "TS2554": 2
+        },
+        "src/features/workspace/components/__tests__/WorkspaceConfigPanel.spec.ts": {
+            "TS2339": 1
+        },
+        "src/features/workspace/components/__tests__/WorkspaceContainerTabs.spec.ts": {
+            "TS2322": 1
+        },
+        "src/features/workspace/components/__tests__/WorkspaceDock.spec.ts": {
+            "TS2339": 1,
+            "TS2550": 11
+        },
+        "src/features/workspace/components/__tests__/WorkspaceMembersPanel.spec.ts": {
+            "TS2339": 3,
+            "TS2345": 4
+        },
+        "src/features/workspace/components/__tests__/WorkspaceWorkbench.spec.ts": {
+            "TS2339": 6,
+            "TS2345": 1
+        },
+        "src/features/workspace/components/__tests__/task802MultiRootRender.spec.ts": {
+            "TS2739": 1
+        },
+        "src/features/workspace/lib/__tests__/containerTabNav.spec.ts": {
+            "TS2322": 4
+        },
+        "src/features/workspace/monitor/__tests__/ProviderRequestFingerprintPanel.spec.ts": {
+            "TS18047": 20,
+            "TS2345": 1
+        },
+        "src/features/workspace/stores/__tests__/userQuestions.spec.ts": {
+            "TS2345": 2
+        },
+        "src/layouts/__tests__/AppLayoutRouterOutlet.spec.ts": {
+            "TS2339": 2
+        },
+        "src/layouts/__tests__/ModuleStage.spec.ts": {
+            "TS2339": 1
+        },
+        "src/lib/__tests__/errorMessages.spec.ts": {
+            "TS2345": 2
+        },
+        "src/lib/__tests__/globalModules.spec.ts": {
+            "TS2550": 1,
+            "TS2769": 1
+        },
+        "src/lib/__tests__/lastLocation.spec.ts": {
+            "TS2345": 2
+        },
+        "src/lib/__tests__/settingsIa.spec.ts": {
+            "TS2724": 1
+        },
+        "src/preview/__tests__/previewPermissions.spec.ts": {
+            "TS2550": 1
+        },
+        "src/preview/mock/__tests__/roleCatalog.coverage.spec.ts": {
+            "TS2550": 1
+        },
+        "src/router/__tests__/authorizationOverviewRoute.spec.ts": {
+            "TS2550": 1
+        },
+        "src/router/__tests__/legacy-paths.spec.ts": {
+            "TS2550": 2
+        },
+        "src/services/__tests__/attachmentService.spec.ts": {
+            "TS18048": 5,
+            "TS18049": 1,
+            "TS2339": 1,
+            "TS2769": 1
+        },
+        "src/stores/__tests__/agentApprovalResolved.spec.ts": {
+            "TS2352": 1
+        },
+        "src/stores/__tests__/agentStore.spec.ts": {
+            "TS2339": 1
+        },
+        "src/stores/__tests__/authRedirectRecursion.spec.ts": {
+            "TS2345": 1
+        },
+        "src/stores/__tests__/authStore.spec.ts": {
+            "TS2322": 1,
+            "TS2339": 2,
+            "TS2345": 3
+        },
+        "src/stores/__tests__/checkpointStore.spec.ts": {
+            "TS2349": 5
+        },
+        "src/stores/__tests__/configStore.spec.ts": {
+            "TS2339": 4
+        },
+        "src/stores/__tests__/sessionStore.workspaceless.spec.ts": {
+            "TS2322": 1
+        },
+        "src/test-utils/__tests__/i18nKeys.spec.ts": {
+            "TS2345": 2,
+            "TS2349": 1
+        },
+        "src/views/auth/__tests__/RegisterView.spec.ts": {
+            "TS2493": 1
+        },
+        "src/views/settings/__tests__/AgentPrincipalBindingsView.spec.ts": {
+            "TS2550": 4
+        },
+        "src/views/settings/__tests__/AuthorizationOverviewView.spec.ts": {
+            "TS2352": 1
+        },
+        "src/views/settings/__tests__/ConfigLocksView.spec.ts": {
+            "TS2322": 1
+        },
+        "src/views/settings/__tests__/ConfigSettings.spec.ts": {
+            "TS2339": 4
+        }
+    }
+}
