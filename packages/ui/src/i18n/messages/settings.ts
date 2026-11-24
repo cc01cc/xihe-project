@@ -367,8 +367,7 @@ export const messages = {
                 // task-146（DSD-1512）：连接的密钥来源三态（保留绑定 / 绑定已有凭据 / 内联新建）。
                 fieldCredentialSource: "密钥来源",
                 credentialCurrent: "当前绑定的凭据",
-                credentialUnresolved:
-                    "读不到这条凭据的详情（可能已删除，或不在当前作用域的可读范围内）",
+                credentialUnresolved: "密钥已保存，不可回显",
                 credentialReplace: "替换凭据",
                 credentialSelectPlaceholder: "选择一条已有凭据",
                 credentialEmpty: "当前作用域还没有可用凭据，请先到凭据页新建后再回来绑定",
@@ -1863,8 +1862,7 @@ export const messages = {
                 // task-146 (DSD-1512): where the connection key comes from — keep / bind / inline.
                 fieldCredentialSource: "Key source",
                 credentialCurrent: "Currently bound credential",
-                credentialUnresolved:
-                    "This credential cannot be read (it may be deleted, or outside the readable scope)",
+                credentialUnresolved: "Key saved; it cannot be shown again（不可回显）",
                 credentialReplace: "Replace credential",
                 credentialSelectPlaceholder: "Select an existing credential",
                 credentialEmpty:

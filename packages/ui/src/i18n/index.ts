@@ -20,6 +20,7 @@ import { messages as chatMessages } from "./messages/chat";
 import { messages as resourcesMessages } from "./messages/resources";
 import { messages as knowledgeMessages } from "./messages/knowledge";
 import { messages as settingsMessages } from "./messages/settings";
+import { messages as settingsLlmMessages } from "./messages/settingsLlm";
 import { messages as multimodalMessages } from "./messages/multimodal";
 import { messages as validationMessages } from "./messages/validation";
 import { messages as commonMessages } from "./messages/common";
@@ -55,6 +56,7 @@ export const messages = {
         ...resourcesMessages["zh-CN"],
         ...knowledgeMessages["zh-CN"],
         ...settingsMessages["zh-CN"],
+        ...settingsLlmMessages["zh-CN"],
         ...multimodalMessages["zh-CN"],
         ...validationMessages["zh-CN"],
         ...commonMessages["zh-CN"],
@@ -89,6 +91,7 @@ export const messages = {
         ...resourcesMessages["en-US"],
         ...knowledgeMessages["en-US"],
         ...settingsMessages["en-US"],
+        ...settingsLlmMessages["en-US"],
         ...multimodalMessages["en-US"],
         ...validationMessages["en-US"],
         ...commonMessages["en-US"],

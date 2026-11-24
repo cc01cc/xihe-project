@@ -1507,3 +1507,136 @@ describe("ProviderHub request-template labels (task-170 R7)", () => {
         expect(source).not.toContain("{{ item.name }} v{{ item.version }}");
     });
 });
+
+describe("task-1024 LLM 连接 UX", () => {
+    async function openManageRow(wrapper: Awaited<ReturnType<typeof mountHub>>, index = 0) {
+        const row = wrapper.findAll('[data-testid="provider-connection-example"]')[index]!;
+        await row
+            .findAll("button")
+            .find((button) => button.text() === i18n.global.t("settings.providerHub.manage"))!
+            .trigger("click");
+        await flushPromises();
+        return wrapper.get('[data-testid="provider-connection-modal"]');
+    }
+
+    it("surfaces HTTP status and the stable code when verification fails", async () => {
+        vi.mocked(verifyProviderConnection).mockRejectedValue(
+            new ApiError({
+                status: 400,
+                code: "PROVIDER_CONNECTION_INVALID",
+                detail: "boom\nsecond line",
+            } as never),
+        );
+        const wrapper = await mountHub();
+        const modal = await openManageRow(wrapper);
+        await modal.get('[data-testid="provider-connection-verify-only"]').trigger("click");
+        await flushPromises();
+
+        const message = vi.mocked(toast.error).mock.calls.at(-1)?.[0] as string;
+        expect(message).toContain("400");
+        expect(message).toContain("PROVIDER_CONNECTION_INVALID");
+        expect(message).toContain("boom");
+        expect(message).not.toContain("second line");
+        wrapper.unmount();
+    });
+
+    it("falls back to the local copy for a non-ApiError verification failure", async () => {
+        vi.mocked(verifyProviderConnection).mockRejectedValue(new Error("network exploded"));
+        const wrapper = await mountHub();
+        const modal = await openManageRow(wrapper);
+        await modal.get('[data-testid="provider-connection-verify-only"]').trigger("click");
+        await flushPromises();
+
+        expect(toast.error).toHaveBeenCalledWith(
+            i18n.global.t("settings.providerHub.toastVerifyFailed"),
+        );
+        wrapper.unmount();
+    });
+
+    it("marks a stalled VERIFYING connection as timed out after 15s", async () => {
+        const stalled = { ...user, status: "VERIFYING" as const };
+        vi.mocked(listProviderConnections).mockResolvedValue({ connections: [stalled] });
+        vi.mocked(verifyProviderConnection).mockResolvedValue({
+            connection: stalled,
+            models: [],
+        });
+        const wrapper = await mountHub();
+        const modal = await openManageRow(wrapper);
+
+        vi.useFakeTimers();
+        try {
+            await modal.get('[data-testid="provider-connection-verify-only"]').trigger("click");
+            await flushPromises();
+            expect(useConfigStore().providerConnections[0]?.status).toBe("VERIFYING");
+
+            await vi.advanceTimersByTimeAsync(15_000);
+            await flushPromises();
+            expect(toast.error).toHaveBeenCalledWith(
+                i18n.global.t("settingsLlm.providerHub.verifyTimeout"),
+            );
+            expect(useConfigStore().providerConnections[0]?.status).toBe("UNVERIFIED");
+        } finally {
+            vi.useRealTimers();
+        }
+        wrapper.unmount();
+    });
+
+    it("shows saved-hidden credential and no blank key entry when reopening a saved connection", async () => {
+        const created = {
+            ...user,
+            id: "created-connection",
+            label: "New connection",
+            hasKey: true,
+            credentialId: null,
+        };
+        vi.mocked(createProviderConnection).mockResolvedValue(created);
+        vi.mocked(listProviderConnections).mockResolvedValue({ connections: [created] });
+        const wrapper = await mountHub();
+
+        await wrapper.get('[data-testid="provider-hub-connect"]').trigger("click");
+        await wrapper.get('[data-testid="provider-picker-example"]').trigger("click");
+        await flushPromises();
+        const createModal = wrapper.get('[data-testid="provider-connection-modal"]');
+        await createModal.get('[data-testid="provider-credential-api-key"]').setValue("sk-new");
+        await createModal.get("form").trigger("submit");
+        await flushPromises();
+        expect(createProviderConnection).toHaveBeenCalledTimes(1);
+
+        const reopened = await openManageRow(wrapper);
+        const current = reopened.get('[data-testid="provider-credential-current"]');
+        expect(current.text()).toContain(
+            i18n.global.t("settings.providerHub.credentialConfigured"),
+        );
+        expect(reopened.find('[data-testid="provider-credential-api-key"]').exists()).toBe(false);
+        expect(reopened.find('[data-testid="provider-credential-mode-inline"]').exists()).toBe(
+            false,
+        );
+        wrapper.unmount();
+    });
+
+    it("renders a discriminator only when one provider has multiple connections", async () => {
+        const second = { ...user, id: "second", label: "Second", baseUrl: "https://other.test/v1" };
+        vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user, second] });
+        const wrapper = await mountHub();
+
+        const rows = wrapper.findAll('[data-testid="provider-connection-example"]');
+        expect(rows).toHaveLength(2);
+        const tags = rows.flatMap((row) =>
+            row
+                .findAll('[data-testid="provider-connection-discriminator"]')
+                .map((node) => node.text()),
+        );
+        expect(tags).toEqual(["example.test", "other.test"]);
+        expect(new Set(tags).size).toBe(2);
+        wrapper.unmount();
+    });
+
+    it("adds no discriminator noise for a single connection of a provider", async () => {
+        vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user] });
+        const wrapper = await mountHub();
+        expect(wrapper.find('[data-testid="provider-connection-discriminator"]').exists()).toBe(
+            false,
+        );
+        wrapper.unmount();
+    });
+});

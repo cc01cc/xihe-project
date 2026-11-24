@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
+import ProviderConnectionDiscriminator from "./ProviderConnectionDiscriminator.vue";
 // BL-476 L1 pilot: the first native select element replaced by the vendored
 // reka-based `Select` (see src/components/ui/VENDOR.md). Keep this pilot small:
 // the remaining native selects stay untouched until the L2 batch.
@@ -10,6 +11,11 @@ import { toast } from "vue-sonner";
 import { logger } from "../../lib/logger";
 import { validateField } from "../../lib/formValidation";
 import { formatApiType, formatApiTypeTechnical } from "../../lib/apiTypeLabels";
+import {
+    createProviderHubLabels,
+    createVerifyTimeoutWatcher,
+    verifyFailureText,
+} from "./providerHubUx";
 import { ApiError, api, request } from "../../composables/api";
 import type { ProviderCatalog, CatalogModel, ModelPricing } from "../../types/provider";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
@@ -82,6 +88,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { statusLabel, statusClass, formatVerifiedAt, credentialOptionLabel } =
+    createProviderHubLabels(t);
 
 /**
  * BL-476 L1 pilot: options for the `Select` that replaced the native select
@@ -452,7 +460,10 @@ const draftDirty = computed(() =>
 );
 watch(draftDirty, (dirty) => emit("dirty", dirty), { immediate: true });
 // 卸载归零，理由同 ConfigDomainPanel.vue:188-192。
-onBeforeUnmount(() => emit("dirty", false));
+onBeforeUnmount(() => {
+    emit("dirty", false);
+    verifyTimeouts.clearAll();
+});
 
 function toggleModel(model: string) {
     if (expandedModel.value === model) {
@@ -725,42 +736,6 @@ const pickerGroups = computed(() => {
     return groups;
 });
 
-function statusLabel(status: ProviderConnection["status"]): string {
-    return {
-        READY: t("settings.providerHub.statusReady"),
-        VERIFYING: t("settings.providerHub.statusVerifying"),
-        INVALID_CREDENTIALS: t("settings.providerHub.statusInvalidCredentials"),
-        UNREACHABLE: t("settings.providerHub.statusUnreachable"),
-        DISABLED: t("settings.providerHub.statusDisabled"),
-        UNVERIFIED: t("settings.providerHub.statusUnverified"),
-    }[status];
-}
-
-/* READY 用 -700 而非 -600：-600 对 --background 达不到正文 4.5:1（读数见证据包
-   internal/A03-xihe/evidence/2026-11-17-ui-contrast-probe/，本注释不复制读数 D-1767）。
-   本状态值落在纯 --background/--card 面（详情 dd 与其外的卡面 chip 同底），不是自身 tint，
-   故按 WorkspaceView.vue:603 同口径取 -700；深色侧 -400 不变。 */
-function statusClass(status: ProviderConnection["status"]): string {
-    if (status === "READY") return "text-emerald-700 dark:text-emerald-400";
-    if (status === "VERIFYING") return "text-amber-600 dark:text-amber-400";
-    if (status === "INVALID_CREDENTIALS" || status === "UNREACHABLE")
-        return "text-red-600 dark:text-red-400";
-    return "text-muted-foreground";
-}
-
-function formatVerifiedAt(value?: string | null): string {
-    if (!value) return t("settings.providerHub.neverVerified");
-    const time = new Date(value);
-    if (Number.isNaN(time.getTime())) return t("settings.providerHub.neverVerified");
-    const diff = Date.now() - time.getTime();
-    if (diff < 60_000) return t("settings.providerHub.justVerified");
-    if (diff < 3_600_000)
-        return t("settings.providerHub.minutesAgo", { count: Math.floor(diff / 60_000) });
-    if (diff < 86_400_000)
-        return t("settings.providerHub.hoursAgo", { count: Math.floor(diff / 3_600_000) });
-    return t("settings.providerHub.daysAgo", { count: Math.floor(diff / 86_400_000) });
-}
-
 /* task-146（DSD-1512）：连接的密钥在 CP 侧是**凭据引用**，不是连接行上的字符串 ——
    ProviderConnectionService.resolveCredentialLink 对 apiKey 会新建一条 USER 层 lease 凭据，
    对 credentialId 只做可用性校验，且两者互斥（同时给 = 400）。因此表单把密钥来源拆成：
@@ -773,6 +748,24 @@ const credentialOptions = ref<CredentialSummary[]>([]);
 const credentialsLoading = ref(false);
 const credentialsError = ref("");
 const verifyingForm = ref(false);
+
+/* task-1024：验证终态由 `providerHubUx.createVerifyTimeoutWatcher` 管理；
+   这里只把「读 store 状态」与「超时后的本地化提示 + 落 UNVERIFIED」接上。 */
+const verifyTimeouts = createVerifyTimeoutWatcher();
+
+function markVerifyTimedOut(connectionId: string) {
+    toast.error(t("settingsLlm.providerHub.verifyTimeout"));
+    const connection = configStore.providerConnections.find((item) => item.id === connectionId);
+    if (connection && connection.status === "VERIFYING") connection.status = "UNVERIFIED";
+}
+
+function watchVerifyTerminal(connectionId: string) {
+    verifyTimeouts.watch(
+        connectionId,
+        (id) => configStore.providerConnections.find((item) => item.id === id)?.status,
+        markVerifyTimedOut,
+    );
+}
 
 const credentialOwnerType = computed<CredentialOwnerType>(() => {
     if (formScope.value === "WORKSPACE") return "WORKSPACE";
@@ -816,19 +809,6 @@ const modelDiscoveryUrlState = computed(() =>
 const modelDiscoveryFallbackUrl = computed(
     () => inspectModelDiscoveryUrl(form.baseUrl, "").effective,
 );
-
-function shortFingerprint(value: string): string {
-    const trimmed = value.trim();
-    return trimmed.length > 12 ? trimmed.slice(0, 12) + "…" : trimmed;
-}
-
-/** 下拉行文案：label · 指纹前段 · revision（卡面 A-① 要求三项都看得见）。 */
-function credentialOptionLabel(credential: CredentialSummary): string {
-    const parts = [credential.label];
-    if (credential.fingerprint) parts.push(shortFingerprint(credential.fingerprint));
-    parts.push("rev " + credential.revision);
-    return parts.join(" · ");
-}
 
 /** 按表单所属层拉候选凭据；失败只影响下拉，不阻断表单（错误原文照显示）。 */
 async function loadCredentialOptions() {
@@ -1187,11 +1167,13 @@ async function verifyOnly() {
         toast.error(t("settings.providerHub.verifyNeedsSave"));
         return;
     }
+    verifyTimeouts.clear(connection.id);
     verifyingForm.value = true;
     try {
         const result = await verifyProviderConnection(connection.id);
         configStore.invalidateProviderConnections();
         await load();
+        watchVerifyTerminal(connection.id);
         if (result.connection.status === "READY")
             toast.success(t("settings.providerHub.toastVerifyOk"));
         else
@@ -1202,20 +1184,20 @@ async function verifyOnly() {
             );
     } catch (cause: unknown) {
         logger.warn("Provider Hub form verification failed", cause);
-        toast.error(
-            cause instanceof Error ? cause.message : t("settings.providerHub.toastVerifyFailed"),
-        );
+        toast.error(verifyFailureText(t, cause, t("settings.providerHub.toastVerifyFailed")));
     } finally {
         verifyingForm.value = false;
     }
 }
 
 async function verify(connection: ProviderConnection) {
+    verifyTimeouts.clear(connection.id);
     verifyingId.value = connection.id;
     try {
         const result = await verifyProviderConnection(connection.id);
         configStore.invalidateProviderConnections();
         await load();
+        watchVerifyTerminal(connection.id);
         if (result.connection.status === "READY")
             toast.success(t("settings.providerHub.toastVerifyOk"));
         else
@@ -1226,9 +1208,7 @@ async function verify(connection: ProviderConnection) {
             );
     } catch (cause: unknown) {
         logger.warn("Provider Hub verification failed", cause);
-        toast.error(
-            cause instanceof Error ? cause.message : t("settings.providerHub.toastVerifyFailed"),
-        );
+        toast.error(verifyFailureText(t, cause, t("settings.providerHub.toastVerifyFailed")));
     } finally {
         verifyingId.value = null;
     }
@@ -1582,6 +1562,10 @@ onMounted(() => {
                                         class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
                                     >
                                         <span class="break-all">{{ connection.label }}</span>
+                                        <ProviderConnectionDiscriminator
+                                            :connection="connection"
+                                            :connections="connections"
+                                        />
                                     </div>
                                 </button>
                                 <div class="mt-3 flex flex-wrap gap-1.5">
@@ -2557,6 +2541,13 @@ onMounted(() => {
                                 data-testid="provider-credential-current-unresolved"
                             >
                                 {{ t("settings.providerHub.credentialUnresolved") }}
+                            </p>
+                            <p
+                                v-else-if="editingConnection.hasKey"
+                                class="mt-0.5 text-xs"
+                                data-testid="provider-credential-current-saved"
+                            >
+                                {{ t("settings.providerHub.credentialConfigured") }}
                             </p>
                             <p v-else class="mt-0.5 text-xs">
                                 {{ t("settings.providerHub.credentialMissing") }}
