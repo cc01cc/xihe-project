@@ -16,6 +16,8 @@
  *       且不得由面板顶部整块承载（与 FT2 互证：入口存在的位置必须是行内组件）。
  *   FT5 内部术语不得出屏：`声明为根` / `嵌套仓` / `Declare as root` / `Nested repo`
  *       在 zh/en 两侧的用户可见文案里都必须为 0 命中；本卡拥有的键必须两侧同时存在。
+ *       取数面**跟随聚合入口** `src/i18n/index.ts`（见下方 I18N_INDEX），并且**输出两侧叶子键数**：
+ *       任一 locale 取到 0 个键 ⇒ 红（task-1035 教训：「抽取为空」不等于绿）。
  *   FT6 布局读数口径（`--ax`）：文件树可见高度 ≥ 面板高度 60%（改前实测 13.5% / 9.3%）。
  *       —— 「文件树可见高度」= **树的滚动容器**与面板的相交高度（不是树的内容高：内容只有
  *       三行时恒等于 92px，量不出顶部块被挤掉的那部分）。改前该容器被 git 状态块 +
@@ -31,12 +33,14 @@
  *       # 真浏览器读数（FT6 + FT3/FT5 的 DOM 侧实证）
  *       # 口令只从 XIHE_ADMIN_PASSWORD_FILE 或 .local/dev/admin-password 读入，绝不打印
  *
- * 退出码：0 PASS / 1 FAIL / 2 用法或环境错误。
+ * 退出码：0 PASS / 1 FAIL / 2 用法或环境错误（含聚合入口读不到）。
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { flattenI18nKeys } from "../src/i18n/flatten-keys.ts";
 
 export const EXIT = { PASS: 0, RED: 1, BAD_INPUT: 2 };
 
@@ -47,9 +51,32 @@ export const FILES = Object.freeze({
     panel: "src/features/workspace/components/FileTreePanel.vue",
     tree: "src/features/workspace/components/FileTree.vue",
     row: "src/features/workspace/components/TreeNodeList.vue",
-    // task-1027：文件树拥有的 nestedRepo* 键在 workspace 域（locale 已按域拆分）。
-    i18n: "src/i18n/messages/workspace.ts",
 });
+
+/**
+ * task-1069：取数面改为**跟随聚合入口**，不再钉死 `messages/workspace.ts` 单文件。
+ *
+ * <p>旧写法（`FILES.i18n` + 整文件文本切分）隐含两个假设：① workspace 域永远是一个文件；
+ * ② 该文件里的键顺序就是 zh/en 两块连续文本。task-1027 按域拆成 32 个文件时它侥幸还对，
+ * 但 task-1062 把 `workspace.ts` 再切成分片后就会**抽到 0 个键**：键还在盘上、门却说
+ * 「缺 nestedRepoDeclare」，12 条 FT5 假红（本轮实测复现过同形态）。这与 task-1035
+ * 那次 `check-a11y-label-refs` 抽 3,773 → 0 却仍 exit 0 是同一族缺陷的两面 ——
+ * **门的取数面必须跟着真实聚合源走**。</p>
+ *
+ * <p>现在按 `src/i18n/index.ts` 的 import 顺序逐域求值，只取 `workspace` 根下的叶子并按
+ * locale 合并。读法与 `src/i18n/flatten-keys.ts` 的 `flattenI18nKeys` **逐字一致**：同一条
+ * `DOMAIN_IMPORT` 正则、同一个 `new Function` 求值（普通域 `messages` / 分片 `shardMessages`
+ * 两种导出名都认）、同一种「分片用 `i18nRoot` 声明根」的形态。口径不复制第二份实现就必然分叉，
+ * 所以这里连正则字面量都保持同源；已实测两侧键集合与 `flattenI18nKeys` 完全相等
+ * （zh/en 各 920，missing 0 / extra 0）。</p>
+ */
+export const I18N_INDEX = "src/i18n/index.ts";
+
+/** 本门只判 `workspace` 根下的文案（文件面板的键全在这一根下）。 */
+export const I18N_ROOT_NAME = "workspace";
+
+/** 必须同时取到键的 locale；缺一或取到 0 个 ⇒ 红。 */
+export const LOCALE_NAMES = ["zh-CN", "en-US"];
 
 /** FT6 判据：文件树可见高度占面板高度的最小比例。 */
 export const TREE_MIN_RATIO = 0.6;
@@ -90,19 +117,153 @@ function withoutComments(template) {
     return template.replace(/<!--[\s\S]*?-->/g, "");
 }
 
-/** locale 块（zh-CN / en-US）—— 用两个顶层 locale 键切分。 */
-function localeBlocks(i18nSource) {
-    const zhStart = i18nSource.indexOf('"zh-CN": {');
-    const enStart = i18nSource.indexOf('"en-US": {');
-    if (zhStart < 0 || enStart < 0) return null;
-    return { zh: i18nSource.slice(zhStart, enStart), en: i18nSource.slice(enStart) };
+/**
+ * 与 `src/i18n/flatten-keys.ts` 同源的域导入识别正则（两种聚合入口写法都要认：
+ * 普通域 `import { messages as x }`，分片 `import * as x`）。**勿单独改这里** ——
+ * 改 `flatten-keys.ts` 必须同批改这里，否则本门与真实消费方口径分叉。
+ */
+export const DOMAIN_IMPORT =
+    /import\s*(?:\{\s*messages\s+as\s+\w+\s*\}|\*\s+as\s+\w+)\s*from\s*"\.\/messages\/([^"]+)"/g;
+
+/**
+ * 求值单个域文件/分片（纯对象字面量，无运行时依赖）。
+ *
+ * <p>两道硬失败都是**契约**，不是容错点：</p>
+ * <p>`E_DOMAIN_FILE_MISSING`：`index.ts` import 了但盘上没有 ⇒ 取数面已经不可信，禁止
+ * 静默少算一个域继续判（那正是「门说绿、键其实没了」）。</p>
+ * <p>`E_DOMAIN_HAS_IMPORT`：`messages/` 下的任何文件再 import 别的文件 ⇒ 本门的
+ * `new Function` 求值会拿到未定义符号，而 `scripts/check-i18n-key-invariant.mjs:75`
+ * 是逐个动态 `import()` 每个 `messages/*.ts`，那种写法会直接 `ERR_MODULE_NOT_FOUND`
+ * 崩门。这里提前点名并 exit 2，把这条未写下来的契约显式化（task-1062 必读）。</p>
+ */
+export function evalDomainModule(messagesDir, file) {
+    const filePath = path.join(messagesDir, `${file}.ts`);
+    if (!existsSync(filePath)) {
+        throw new Error(
+            `E_DOMAIN_FILE_MISSING 聚合入口 import 了 ${file}，但盘上没有：${filePath}`,
+        );
+    }
+    const source = readFileSync(filePath, "utf8");
+    if (/^\s*import\s/m.test(source)) {
+        throw new Error(
+            `E_DOMAIN_HAS_IMPORT messages/${file}.ts 含 import 语句 —— ` +
+                `messages/*.ts 必须是无相对依赖的纯数据模块，否则本门求值失败、` +
+                `check-i18n-key-invariant.mjs 的动态 import 也会崩`,
+        );
+    }
+    const body = source.replace(/\bexport\s+(const|let|var|function|class)\b/g, "$1");
+    const mod = new Function(
+        `${body}\nreturn {` +
+            `messages: typeof shardMessages === "undefined" ? messages : shardMessages,` +
+            `i18nRoot: typeof i18nRoot === "undefined" ? undefined : i18nRoot };`,
+    )();
+    return { file, i18nRoot: mod.i18nRoot, messages: mod.messages ?? {} };
+}
+
+function walkLeaves(node, prefix, out) {
+    if (typeof node === "string") {
+        if (prefix) out.set(prefix, node);
+        return;
+    }
+    if (node && typeof node === "object") {
+        for (const [key, value] of Object.entries(node)) {
+            walkLeaves(value, prefix ? `${prefix}.${key}` : key, out);
+        }
+    }
+}
+
+/**
+ * 按聚合入口顺序收集 `I18N_ROOT_NAME` 根下的全部叶子文案，按 locale 分组。
+ *
+ * <p>同时认两种形态：① 单文件域（`messages/workspace.ts` 自带 `workspace` 根）；
+ * ② 平铺兄弟分片（`messages/workspace-*.ts` 各自 `export const i18nRoot = "workspace"`）。
+ * ⇒ 1062 拆或不拆、拆完再合回去，本门都读得到。</p>
+ *
+ * <p>同一路径被两个来源声明 ⇒ `E_ROOT_COLLISION` 抛错。这是深合并语义
+ * （`src/i18n/shard-merge.ts`：同名叶子抛 `I18nMergeConflictError`）的镜像；旧文本切分
+ * 写法靠「后块覆盖前块」侥幸不报，但那正是静默丢键的形态，不能留。</p>
+ *
+ * @returns {{byLocale: Map<string, Map<string,string>>, sources: string[], domainCount: number}}
+ */
+export function collectRootLeaves(root) {
+    const indexSource = read(root, I18N_INDEX);
+    const order = [...indexSource.matchAll(DOMAIN_IMPORT)].map((match) => match[1]);
+    if (order.length === 0) {
+        throw new Error(`E_AGGREGATE_NO_DOMAIN_IMPORTS ${I18N_INDEX} 里一个域 import 都没解析到`);
+    }
+    const messagesDir = path.join(root, "src", "i18n", "messages");
+    const byLocale = new Map();
+    const owners = new Map();
+    const sources = [];
+    for (const file of order) {
+        const mod = evalDomainModule(messagesDir, file);
+        for (const [locale, subtree] of Object.entries(mod.messages)) {
+            if (!subtree || typeof subtree !== "object") continue;
+            // 分片：根由 i18nRoot 声明，内容就是根下内容；普通域：根是它自己的顶层键。
+            const node =
+                mod.i18nRoot !== undefined
+                    ? mod.i18nRoot === I18N_ROOT_NAME
+                        ? subtree
+                        : null
+                    : (subtree[I18N_ROOT_NAME] ?? null);
+            if (node === null || typeof node !== "object") continue;
+            sources.push(mod.i18nRoot !== undefined ? `${file}(root)` : `${file}(self)`);
+            if (!byLocale.has(locale)) byLocale.set(locale, new Map());
+            const leaves = byLocale.get(locale);
+            const fresh = new Map();
+            // walkLeaves 自己负责插 `.`，这里给根名而不是「根名+点」。
+            walkLeaves(node, I18N_ROOT_NAME, fresh);
+            for (const [key, value] of fresh) {
+                const id = `${locale}::${key}`;
+                if (leaves.has(key)) {
+                    throw new Error(
+                        `E_ROOT_COLLISION ${id} 同时由 ${owners.get(id)} 与 ${file} 声明（深合并会在此抛错，真实消费方拿不到这一份）`,
+                    );
+                }
+                leaves.set(key, value);
+                owners.set(id, file);
+            }
+        }
+    }
+    return { byLocale, sources: [...new Set(sources)], domainCount: order.length };
+}
+
+/**
+ * 与真实消费方口径对拍（task-1069）。
+ *
+ * <p>本门的取数面自己实现了一遍「按聚合入口读 i18n」，那就必须**机械证明**它和
+ * `flattenI18nKeys`（虚拟模块 `virtual:xihe-i18n-keys` 与 `test-utils/i18nKeys.ts` 走的
+ * 同一条路）看到的是同一个键集合。只把「口径同源」写在注释里等于没写 —— 注释不会在
+ * 下次改判据时报警。任何一侧多键/少键都点名，并让本门 exit 1。</p>
+ *
+ * @returns {{ok: boolean, flattenCount: number, mineCount: number, missing: string[], extra: string[]}}
+ */
+export function compareWithFlattenKeys(root, byLocale) {
+    const flat = flattenI18nKeys(path.join(root, "src", "i18n")).filter((key) =>
+        key.startsWith(`${I18N_ROOT_NAME}.`),
+    );
+    const mine = new Set();
+    for (const leaves of byLocale.values()) {
+        for (const key of leaves.keys()) mine.add(key);
+    }
+    const flatSet = new Set(flat);
+    const missing = [...flatSet].filter((key) => !mine.has(key)).sort();
+    const extra = [...mine].filter((key) => !flatSet.has(key)).sort();
+    return {
+        ok: missing.length === 0 && extra.length === 0,
+        flattenCount: flatSet.size,
+        mineCount: mine.size,
+        missing,
+        extra,
+    };
 }
 
 export function evaluate(sources) {
     const problems = [];
     const panel = withoutComments(templateOf(sources.panel));
     const row = withoutComments(templateOf(sources.row));
-    const locales = localeBlocks(sources.i18n);
+    const locales = sources.locales;
+    const parity = sources.parity;
 
     // FT1 —— 仓库状态块不得在文件面板里（含取数入口，藏块不算修）。
     if (panel.includes("workspace-git-readface")) {
@@ -133,24 +294,42 @@ export function evaluate(sources) {
     }
 
     // FT5 —— 内部术语出屏 + 双语同批。
-    if (!locales) {
-        problems.push("FT5 读不到 zh-CN / en-US locale 块（脚本口径失效）");
+    if (parity && !parity.ok) {
+        problems.push(
+            `FT5 取数面与 flattenI18nKeys 口径分叉：flatten=${parity.flattenCount} mine=${parity.mineCount} ` +
+                `missing=${parity.missing.length} extra=${parity.extra.length} ` +
+                `[${[...parity.missing, ...parity.extra].slice(0, 5).join(", ")}]`,
+        );
+    }
+    if (!locales || locales.size === 0) {
+        // task-1035 同族：抽取为空必须红，不能「什么都没读到」当作通过。
+        problems.push("FT5 取数面读到 0 个 locale（脚本口径失效，非绿）");
     } else {
-        for (const [name, block] of [
-            ["zh-CN", locales.zh],
-            ["en-US", locales.en],
-        ]) {
+        for (const name of LOCALE_NAMES) {
+            const leaves = locales.get(name);
+            if (!leaves || leaves.size === 0) {
+                problems.push(`FT5 ${name} 取到 0 个 ${I18N_ROOT_NAME} 叶子键（取数面失效，非绿）`);
+                continue;
+            }
             for (const banned of BANNED_COPY) {
-                if (block.includes(`"${banned}"`)) {
-                    problems.push(`FT5 ${name} 用户可见文案仍写内部术语「${banned}」`);
+                // 判据与改前逐字等价：旧写法在文本里搜 `"${banned}"`，等价于「某个叶子
+                // 的值整体等于该内部术语」。不做子串匹配 —— 现存的合规文案
+                // `workspace.checkpointOpaqueRepos`（不参与恢复的嵌套仓库 / Nested repositories）
+                // 含「嵌套仓」子串但不是出屏的内部术语标签，改成子串会把它误判成红。
+                for (const [key, value] of leaves) {
+                    if (value === banned) {
+                        problems.push(
+                            `FT5 ${name} 用户可见文案仍写内部术语「${banned}」（${key}）`,
+                        );
+                    }
                 }
             }
             for (const key of OWNED_KEYS) {
-                if (!new RegExp(`${key}:`).test(block)) {
+                if (!leaves.has(`${I18N_ROOT_NAME}.${key}`)) {
                     problems.push(`FT5 ${name} 缺本卡拥有的键 ${key}（中英必须同批）`);
                 }
             }
-            if (/"nestedReposTitle:/.test(block)) {
+            if (leaves.has(`${I18N_ROOT_NAME}.nestedReposTitle`)) {
                 problems.push(`FT5 ${name} 仍保留卡片标题键 nestedReposTitle（卡片已退场）`);
             }
         }
@@ -159,19 +338,58 @@ export function evaluate(sources) {
     return problems;
 }
 
+/**
+ * 取数并**同时保留读数**。
+ *
+ * <p>`reading` 必须一路带到输出层：本门的验收口径是「输出 spec 命中数与问题数两个数」，
+ * 只报 exit 0 等于换个地方假绿。上一版这里把 `collectRootLeaves` 的结果就地丢掉，
+ * `--json` 就打出 `domainCount: 0 / leafCounts: {}` 却仍 exit 0 —— 正是 task-1055 的形态。</p>
+ */
 function loadSources(root) {
-    const out = {};
-    for (const [key, rel] of Object.entries(FILES)) out[key] = read(root, rel);
-    return out;
+    const sources = {};
+    for (const [key, rel] of Object.entries(FILES)) sources[key] = read(root, rel);
+    const reading = collectRootLeaves(root);
+    sources.locales = reading.byLocale;
+    reading.parity = compareWithFlattenKeys(root, reading.byLocale);
+    sources.parity = reading.parity;
+    return { sources, reading };
 }
 
-function report(problems, json) {
+function report(problems, json, reading) {
+    const counts = {};
+    for (const [locale, leaves] of [...(reading?.byLocale ?? new Map())].sort((a, b) =>
+        a[0] < b[0] ? -1 : 1,
+    )) {
+        counts[locale] = leaves.size;
+    }
     if (json) {
         process.stdout.write(
-            `${JSON.stringify({ ok: problems.length === 0, problems }, null, 2)}\n`,
+            `${JSON.stringify(
+                {
+                    ok: problems.length === 0,
+                    problems,
+                    i18n: {
+                        aggregate: I18N_INDEX,
+                        root: I18N_ROOT_NAME,
+                        domainCount: reading?.domainCount ?? 0,
+                        sources: reading?.sources ?? [],
+                        leafCounts: counts,
+                        i18nParity: reading?.parity ?? null,
+                    },
+                },
+                null,
+                2,
+            )}\n`,
         );
     } else if (problems.length === 0) {
-        process.stdout.write("[filetree-ia] PASS（FT1-FT5）\n");
+        const readable = Object.entries(counts)
+            .map(([locale, n]) => `${locale}=${n}`)
+            .join(" ");
+        process.stdout.write(
+            `[filetree-ia] PASS（FT1-FT5） i18n=${I18N_INDEX} domains=${reading?.domainCount ?? 0} ` +
+                `roots=${reading?.sources.length ?? 0} leaf ${readable} ` +
+                `parity=${reading?.parity?.ok ? "OK" : "BROKEN"}(${reading?.parity?.flattenCount ?? 0}/${reading?.parity?.mineCount ?? 0})\n`,
+        );
     } else {
         process.stderr.write(`[filetree-ia] FAIL ${problems.length} 项\n`);
         for (const problem of problems) process.stderr.write(`  - ${problem}\n`);
@@ -180,7 +398,10 @@ function report(problems, json) {
 }
 
 function runSelftest(root) {
-    const base = loadSources(root);
+    const base = loadSources(root).sources;
+    // 反证要改 locale，但 `loadSources` 只跑一次；直接改 base.locales 会让上一个反证的
+    // 写回污染下一个反证（甚至让「基线不干净」检查失去意义），所以每支都要一份全新的取数。
+    const freshLocales = (r) => collectRootLeaves(r).byLocale;
     const clean = evaluate(base);
     if (clean.length > 0) {
         process.stderr.write("[filetree-ia] SELFTEST FAIL 基线不干净：\n");
@@ -262,10 +483,8 @@ function runSelftest(root) {
         expectFail(
             "zh 文案写回「声明为根」",
             (s) => {
-                s.i18n = s.i18n.replace(
-                    'nestedRepoDeclare: "纳入快照"',
-                    'nestedRepoDeclare: "声明为根"',
-                );
+                s.locales = freshLocales(root);
+                s.locales.get("zh-CN").set("workspace.nestedRepoDeclare", "声明为根");
             },
             "FT5",
         ),
@@ -273,10 +492,8 @@ function runSelftest(root) {
         expectFail(
             "只改中文不改英文",
             (s) => {
-                s.i18n = s.i18n.replace(
-                    'nestedRepoDeclare: "Include in snapshots"',
-                    'nestedRepoDeclare: "Declare as root"',
-                );
+                s.locales = freshLocales(root);
+                s.locales.get("en-US").set("workspace.nestedRepoDeclare", "Declare as root");
             },
             "FT5",
         ),
@@ -284,12 +501,46 @@ function runSelftest(root) {
         expectFail(
             "卡片标题键复活",
             (s) => {
-                s.i18n = s.i18n.replace(
-                    'nestedRepoDeclare: "纳入快照"',
-                    'nestedReposTitle: "未声明的嵌套 Git 仓库",\n            nestedRepoDeclare: "纳入快照"',
-                );
+                s.locales = freshLocales(root);
+                s.locales.get("zh-CN").set("workspace.nestedReposTitle", "未声明的嵌套 Git 仓库");
             },
             "FT5",
+        ),
+        // FT5 反证 D（task-1069 新增，本轮实测的原始故障形态）：取数面读到 0 个键。
+        // 旧写法在这种情况下只会报「缺 6 个键」，而如果 OWNED_KEYS 哪天也空了，
+        // 旧门就**全绿**通过 —— 抽取为空必须独立判红（task-1035 同一条教训）。
+        expectFail(
+            "locale 取到 0 个叶子键（抽取为空必红）",
+            (s) => {
+                s.locales = new Map([
+                    ["zh-CN", new Map()],
+                    ["en-US", new Map()],
+                ]);
+            },
+            "取到 0 个",
+        ),
+        // FT5 反证 E：整个取数面失效（一条 locale 都没有）⇒ 同样必须红。
+        expectFail(
+            "取数面读到 0 个 locale",
+            (s) => {
+                s.locales = new Map();
+            },
+            "FT5",
+        ),
+        // FT5 反证 F（task-1069）：本门取数面与真实消费方（`flattenI18nKeys`）键集合分叉
+        // ⇒ 必须红。这条钉的是「注释说同源」不可信 —— 只有每次都真的对拍才不会悄悄分叉。
+        expectFail(
+            "取数面与 flattenI18nKeys 口径分叉",
+            (s) => {
+                s.parity = {
+                    ok: false,
+                    flattenCount: 920,
+                    mineCount: 919,
+                    missing: ["workspace.nestedRepoDeclare"],
+                    extra: [],
+                };
+            },
+            "口径分叉",
         ),
     ];
 
@@ -510,13 +761,20 @@ async function main() {
         }
     }
     let sources;
+    let reading;
     try {
-        sources = loadSources(root);
+        ({ sources, reading } = loadSources(root));
     } catch (error) {
         process.stderr.write(`[filetree-ia] 读文件失败：${error?.message ?? error}\n`);
         process.exit(EXIT.BAD_INPUT);
     }
-    process.exit(report(evaluate(sources), Boolean(args.json)));
+    process.exit(report(evaluate(sources), Boolean(args.json), reading));
 }
 
-await main();
+// task-1069：`collectRootLeaves` / `compareWithFlattenKeys` 现在是**导出**判据，反证夹具
+// 需要 import 本模块而不触发真浏览器探针（`--ax`）与 `process.exit`。旧写法一 import 就
+// 跑 `main()`，判据无法被复用测试 —— 这正是本轮踩到 `check-i18n-key-invariant` 时的形态。
+const invokedDirectly =
+    process.argv[1] !== undefined &&
+    pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (invokedDirectly) await main();

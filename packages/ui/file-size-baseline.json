@@ -159,8 +159,8 @@
             "bytes": 44133
         },
         "src/features/workspace/pages/WorkspaceEnvironmentView.vue": {
-            "lines": 1252,
-            "bytes": 65371
+            "lines": 385,
+            "bytes": 16476
         },
         "src/features/workspace/pages/WorkspaceSettingsView.vue": {
             "lines": 682,
@@ -251,5 +251,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-24T19:49:41.891Z"
+    "generatedAt": "2026-11-24T22:44:24.671Z"
 }

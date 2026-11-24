@@ -88,7 +88,9 @@ export const BASELINE = Object.freeze({
         },
         {
             rule: "SH3",
-            file: "src/features/workspace/pages/WorkspaceEnvironmentView.vue",
+            // task-1069：环境页拆分后这段 SelectTrigger 落在 execution 卡片里，
+            // 这里只**重指向**（判据与计数不变）；旧路径留着会让门扫不到对象。
+            file: "src/features/workspace/components/environment/EnvironmentExecutionCard.vue",
             count: 1,
         },
         { rule: "SH3", file: "src/views/settings/AuditView.vue", count: 1 },
@@ -418,17 +420,35 @@ function countBy(red) {
     return map;
 }
 
-/** 基线与现值对账：新增红、缩水 WARN、过期红。 */
+/**
+ * 基线与现值对账：新增红、缩水 WARN、过期红、**基线文件失踪**。
+ *
+ * <p>task-1069 要求 3 —— 旧版的 `ok = added.length === 0 && !expired` **不看 `shrunk`**，
+ * 于是「代码被搬走」（拆分/改名后基线指向的对象已不在原地）与「问题被真修好」
+ * 在门眼里同形，两者都只进 `shrunk` 然后照样 exit 0。这正是 task-1035 的形态
+ * （那次拆 `index.ts` 后 locale 抽取 3,773 → 0 条却仍绿）：门的「只减不增」设计
+ * 天生看不见「对象没了」。</p>
+ *
+ * <p>现在按**磁盘事实**分档，判据可执行、不靠人记得改：</p>
+ *   - 条目 `file` **在扫描根下不存在** ⇒ `missing`（记 `E_BASELINE_FILE_MISSING`）⇒ **红**，
+ *     逐条点名并要求把 `file:` 重指向到新落点；
+ *   - 条目 `file` **仍存在**但命中数下降 ⇒ 仍是 `shrunk`（真修好了），只 WARN 不红。
+ *
+ * <p>`fileExists` 由调用方注入（默认按 `root` 拼路径判在），夹具才能在不碰真实树的情况下
+ * 跑反证。</p>
+ */
 export function compareBaseline({
     red,
     baseline = BASELINE,
     today = new Date().toLocaleDateString("sv-SE"),
+    fileExists = () => true,
 }) {
     const current = countBy(red);
     const entries = baseline.entries ?? [];
     const known = new Map(entries.map((entry) => [`${entry.rule}\u0000${entry.file}`, entry]));
     const added = [];
     const shrunk = [];
+    const missing = [];
     const covered = [];
     for (const [key, count] of current) {
         const entry = known.get(key);
@@ -445,12 +465,29 @@ export function compareBaseline({
     }
     for (const entry of entries) {
         const key = `${entry.rule}\u0000${entry.file}`;
-        if (!current.has(key))
+        if (current.has(key)) continue;
+        // 命中归零有两种成因，必须分开：**文件还在** = 违规写法被清掉了（允许，收账）；
+        // **文件没了** = 代码被搬走/删掉，门从此扫不到对象（不允许静默变绿）。
+        if (!fileExists(entry.file)) {
+            missing.push({ rule: entry.rule, file: entry.file, baseline: entry.count });
+        } else {
             shrunk.push({ rule: entry.rule, file: entry.file, count: 0, baseline: entry.count });
+        }
     }
     const expired = !baseline.reviewBy || baseline.reviewBy < today;
-    const ok = added.length === 0 && !expired;
-    return { ok, code: ok ? EXIT.PASS : EXIT.RED, added, shrunk, covered, expired, today };
+    const ok = added.length === 0 && missing.length === 0 && !expired;
+    return {
+        ok,
+        code: ok ? EXIT.PASS : EXIT.RED,
+        // 失踪条目单独给一个错误码，读数上必须与「新增红」「过期」可区分。
+        error: missing.length > 0 ? "E_BASELINE_FILE_MISSING" : null,
+        added,
+        shrunk,
+        missing,
+        covered,
+        expired,
+        today,
+    };
 }
 
 function format(result, baselineResult, json) {
@@ -466,6 +503,8 @@ function format(result, baselineResult, json) {
                     reviewBy: BASELINE.reviewBy,
                     added: baselineResult.added,
                     shrunk: baselineResult.shrunk,
+                    missing: baselineResult.missing,
+                    error: baselineResult.error,
                     covered: baselineResult.covered.length,
                     expired: baselineResult.expired,
                 },
@@ -477,8 +516,17 @@ function format(result, baselineResult, json) {
     const lines = [];
     lines.push(
         `[select-hygiene] scanned ${result.scannedFiles} files; red ${result.red.length} / new ${baselineResult.added.length}` +
-            ` / baseline-covered ${baselineResult.covered.length} / dynamic ${result.dynamic.length}`,
+            ` / baseline-covered ${baselineResult.covered.length} / dynamic ${result.dynamic.length}` +
+            ` / missing ${baselineResult.missing.length}`,
     );
+    // 失踪条目必须点名并给错误码：它和「新增红」「过期」是三种不同的红，读数上要能分开。
+    for (const item of baselineResult.missing) {
+        lines.push(
+            `  RED ${baselineResult.error} ${item.rule} ${item.file} — 基线指向的文件已不在磁盘上` +
+                `（存量 ${item.baseline} 条命中随文件一起消失）⇒ 把这条 file: 重指向到拆分后的新落点，` +
+                `不要删条目掩盖`,
+        );
+    }
     for (const item of baselineResult.added) {
         lines.push(
             `  RED NEW ${item.rule} ${item.file} (now ${item.count}, baseline ${item.baseline})`,
@@ -646,6 +694,65 @@ export function selftest() {
         pass: !hasRule(scan(root).red, "SH5"),
     });
 
+    // ---- task-1069 要求 3：`missing` 与 `shrunk` 必须能分开判（反证，不碰真实树）----
+    // 反证 ①：基线条目的 file 不在磁盘上 ⇒ E_BASELINE_FILE_MISSING + 红。
+    // 这正是旧版的失明形态：ok 只看 added/expired，「文件被搬走」只进 shrunk 然后照样绿。
+    const moved = compareBaseline({
+        red: [],
+        baseline: {
+            reviewBy: "2099-01-01",
+            entries: [{ rule: "SH3", file: "src/features/demo/Gone.vue", count: 2 }],
+        },
+        fileExists: () => false,
+    });
+    cases.push({
+        name: "E_BASELINE_FILE_MISSING when baseline file is gone",
+        pass:
+            moved.code === EXIT.RED &&
+            moved.error === "E_BASELINE_FILE_MISSING" &&
+            moved.missing.length === 1 &&
+            moved.shrunk.length === 0,
+    });
+
+    // 反证 ②：文件仍在、违规写法被清空 ⇒ 仍按 shrunk 放行（证明没把「真修好」也拦掉）。
+    const fixed = compareBaseline({
+        red: [],
+        baseline: {
+            reviewBy: "2099-01-01",
+            entries: [{ rule: "SH3", file: "src/features/demo/Bad.vue", count: 1 }],
+        },
+        fileExists: (rel) => existsSync(path.join(root, rel)),
+    });
+    cases.push({
+        name: "cleared violation on an existing file stays PASS as shrunk",
+        pass:
+            fixed.code === EXIT.PASS &&
+            fixed.error === null &&
+            fixed.missing.length === 0 &&
+            fixed.shrunk.length === 1,
+    });
+
+    // 反证 ③：同一 file 计数上升仍算新增红（missing 档没有抢走 added 的判定）。
+    const grown = compareBaseline({
+        red: [
+            { rule: "SH3", file: "src/features/demo/Bad.vue", line: 1 },
+            { rule: "SH3", file: "src/features/demo/Bad.vue", line: 2 },
+        ],
+        baseline: {
+            reviewBy: "2099-01-01",
+            entries: [{ rule: "SH3", file: "src/features/demo/Bad.vue", count: 1 }],
+        },
+        fileExists: () => true,
+    });
+    cases.push({
+        name: "count growth on an existing file still reports added",
+        pass:
+            grown.code === EXIT.RED &&
+            grown.error === null &&
+            grown.added.length === 1 &&
+            grown.missing.length === 0,
+    });
+
     rmSync(root, { recursive: true, force: true });
 
     const failed = cases.filter((item) => !item.pass);
@@ -677,7 +784,10 @@ function main(argv) {
         );
         return EXIT.PASS;
     }
-    const baselineResult = compareBaseline({ red: result.red });
+    const baselineResult = compareBaseline({
+        red: result.red,
+        fileExists: (rel) => existsSync(path.join(root, rel)),
+    });
     process.stdout.write(format(result, baselineResult, argv.includes("--json")));
     return argv.includes("--report") ? EXIT.PASS : baselineResult.code;
 }

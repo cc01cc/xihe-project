@@ -27,6 +27,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const ARGS = process.argv.slice(2);
@@ -409,7 +410,14 @@ const NA_SITES = [
     { site: "ScheduledTaskPostponeDialog.vue:130", why: "权限门：行按钮 disabled（canManage 假）" },
     { site: "ScheduledTasksView.vue:809/843", why: "权限门：行按钮 disabled（canManage 假）" },
     {
-        site: "WorkspaceEnvironmentView.vue:820 发布",
+        // task-1069：环境页拆分后这段弹窗落在 components/environment/EnvironmentStatusPanel.vue。
+        // 站点身份改用 **data-testid 锚点**而不是 `文件:行号` —— 行号在每次改这个文件时都会漂，
+        // 漂了还照样算「已知 n/a」就等于把覆盖缺口读成登记过（同 1067 要求 1(b) 的口径）。
+        site: "EnvironmentStatusPanel.vue workspace-release-confirm 发布",
+        anchor: {
+            file: "src/features/workspace/components/environment/EnvironmentStatusPanel.vue",
+            testid: "workspace-release-confirm",
+        },
         why: "状态门：release disabled（activeJobCount>0）",
     },
     {
@@ -475,6 +483,37 @@ function coverageReport() {
     return { total: static_.length, measured: claimed.size, uncovered };
 }
 
+/**
+ * task-1069 要求 3：NA/SITES 站点的**锚点必须真的命中**，命中 0 ⇒ 红，不许静默跳过。
+ *
+ * <p>旧形态是 `site: "WorkspaceEnvironmentView.vue:820 发布"` —— 文件拆分/加行后行号必漂，
+ * 但门照旧把它读成「已知覆盖缺口」，覆盖缺口就永久隐身（§3.2 的「0 命中当没扫到」同族）。
+ * 现在站点带 `anchor: {file, testid}`：先断言文件在、再断言该 `data-testid` 在其中出现。</p>
+ */
+export function checkAnchors(list, rootDir = ROOT) {
+    const broken = [];
+    for (const entry of list) {
+        const anchor = entry.anchor;
+        if (!anchor) continue;
+        let src = "";
+        try {
+            src = readFileSync(resolve(rootDir, anchor.file), "utf8");
+        } catch {
+            broken.push({ site: entry.site, reason: "E_ANCHOR_FILE_MISSING", file: anchor.file });
+            continue;
+        }
+        if (!src.includes(`data-testid="${anchor.testid}"`)) {
+            broken.push({
+                site: entry.site,
+                reason: "E_ANCHOR_NOT_FOUND",
+                file: anchor.file,
+                testid: anchor.testid,
+            });
+        }
+    }
+    return broken;
+}
+
 // ---- 自检臂（--selftest）：变体 C / 变体 D / 正例，证明「门能红」。需 chrome-beta（jsdom 量不了布局）。----
 async function selftest() {
     const { chromium } = createRequire(ROOT + "/package.json")("@playwright/test");
@@ -534,6 +573,30 @@ async function selftest() {
 // ---- 主流程 ----
 async function main() {
     console.log("dialog-reachability-sweep（task-120 候选 (a)）base=" + BASE);
+
+    // task-1069 要求 3：锚点自检**先于环境探活**——锚点坏了说明登记表在说谎，
+    // 与「vite 没起」是两件事，不能被 exit 2（环境问题）盖过去，也不受 report-only 豁免：
+    // report-only 免的是**产品发现**，不免**门自身的失明**（task-1035 的 E_EMPTY_EXTRACTION 同族）。
+    const brokenAnchors = [...checkAnchors(SITES), ...checkAnchors(NA_SITES)];
+    console.log(
+        "anchors: checked=" +
+            [...SITES, ...NA_SITES].filter((s) => s.anchor).length +
+            " broken=" +
+            brokenAnchors.length,
+    );
+    for (const b of brokenAnchors) {
+        console.error(
+            "  x " +
+                b.reason +
+                " " +
+                b.file +
+                (b.testid ? ' data-testid="' + b.testid + '"' : "") +
+                "  —— 站点 " +
+                b.site +
+                " 的锚点已失效，必须重指向到拆分后的新落点",
+        );
+    }
+    if (brokenAnchors.length > 0) process.exit(1);
 
     // 环境探活：不通 ⇒ 试 localhost 回退（vite 可能只绑 ::1）；都不通 ⇒ exit 2（门没跑成不许静默绿）。
     let base = BASE;
@@ -725,7 +788,15 @@ async function main() {
     process.exit(0);
 }
 
-main().catch((e) => {
-    console.error(e);
-    process.exit(2);
-});
+// task-1069：`checkAnchors` 现在是**导出**的判据，反证夹具需要 import 本模块而不触发探针
+// （旧写法一 import 就跑 `main()`，读数里会混进 `server unreachable … exit 2`，
+// 把「anchor 断链」的反证证据盖掉）。守卫与仓内其它门一致：直接执行才跑。
+const invokedDirectly =
+    process.argv[1] !== undefined &&
+    pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+if (invokedDirectly) {
+    main().catch((e) => {
+        console.error(e);
+        process.exit(2);
+    });
+}
