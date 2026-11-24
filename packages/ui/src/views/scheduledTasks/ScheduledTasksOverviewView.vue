@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Info } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
+import { Button } from "../../components/ui/button";
 
 const { t } = useI18n();
 
@@ -11,19 +12,22 @@ const { t } = useI18n();
  * 从 rail 的**工作区面板项**（随工作区上下文出现/消失，同一功能两种可见性）改成**实例级模块入口**
  * —— 入口恒在，作用域由数据面决定。入口先立，数据面后接。</p>
  *
- * <p><b>数据面缺口的显式呈现</b>（Lead 本轮硬要求）：缺数据就写缺数据，文案必须点名
- * `GET /api/v1/scheduled-tasks` 与来源卡号 `task-10`，将来端点真接了，下一个人顺着 task-10
- * 能找到当初的实现，而不是在 `git log` 里瞎找。**禁止**用「加载中」「暂无数据」或一张空白列表
- * 伪装成品 —— 那会让人以为「列表本来就是空的」，属于把缺口藏起来（与 uifit-1 授权总览页同口径：
- * 缺面必须显式呈现、禁推断数据）。</p>
+ * <p><b>数据面缺口的显式呈现</b>：缺数据就写缺数据。**禁止**用「加载中」「暂无数据」或一张
+ * 空白列表伪装成品 —— 那会让人以为「列表本来就是空的」，属于把缺口藏起来（与 uifit-1 授权
+ * 总览页同口径：缺面必须显式呈现、禁推断数据）。</p>
+ *
+ * <p><b>task-1090（940-F7 收口）改变了两件事</b>：① 旧版把接口路径 `GET /api/v1/scheduled-tasks`
+ * 与来源卡号 `task-10` 当插值参数渲染进**用户可见文案**，理由是「下游顺着卡号找实现」——那是
+ * 开发者需求，对用户只是噪音，且违反「用户文案不出现内部标识」的判据（`check-copy-leak.mjs`
+ * 的同一条口径）。实现线索留在代码注释、卡台账与 git 历史里即可。② 旧文案以「你不需要做其他
+ * 操作」结尾，属纯安抚、不可执行。现在给出**真实可点的下一步**：本页无工作区上下文，而工作区
+ * 作用域的 `/workspace/:id/scheduled-tasks` 本来就是可用面，所以引导用户去工作台选工作区，
+ * 在那里创建/查看任务。标签复用既有键 `resources.workspaceMissing.action`，与
+ * `ResourceWorkspaceRequired.vue` 同一先例 —— 不新增 i18n 键，避免为一句标签重建键基线。</p>
  *
  * <p><b>testid 只表达一种语义</b>：`scheduled-tasks-not-wired` = 「数据面未接入」，
  * 不是「空列表」，也不是「无权限」。将来接上端点时要**换**testid，而不是在原地改语义
  * （e2e 的 `getByTestId` 会命中相反含义，见 `InstanceReadonlyNotice.vue` 同款注释）。</p>
- *
- * <p><b>TODO（等 task-10 端点并入真栈构建后）</b>：本页文案目前**内联中文**，因为
- * `src/i18n/index.ts` 此刻被他人 WIP 占着（lead 硬约束：我零改动）。数据面接线那一笔同批
- * 把这三段文案换成 `t()` 键。</p>
  *
  * <p><b>为什么本页自己当滚动容器</b>：顶层路由页直挂 `ModuleStage`（`overflow-hidden` 的裁剪盒），
  * 页面根不声明滚动就永远滚不动 —— 判据与 `OrgMembersView.vue` 同源，
@@ -57,13 +61,13 @@ const { t } = useI18n();
                 <div class="min-w-0 flex-1">
                     <p class="font-medium">{{ t("workspace.scheduledTasks.notWiredTitle") }}</p>
                     <p class="mt-0.5 leading-relaxed text-muted-foreground">
-                        {{
-                            t("workspace.scheduledTasks.notWiredBody", {
-                                endpoint: "GET /api/v1/scheduled-tasks",
-                                sourceTask: "task-10",
-                            })
-                        }}
+                        {{ t("workspace.scheduledTasks.notWiredBody") }}
                     </p>
+                    <Button as-child variant="outline" size="sm" class="mt-2">
+                        <router-link to="/workbench" data-testid="scheduled-tasks-not-wired-action">
+                            {{ t("resources.workspaceMissing.action") }}
+                        </router-link>
+                    </Button>
                 </div>
             </div>
         </div>
