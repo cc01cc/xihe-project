@@ -13,6 +13,10 @@
  * `invalidate*` / `applySessionRecord` / `replaceFromServer` / `upsertSession` / `readRevision`。
  * 没有 ⇒ 记一条 finding。存量收进 `scripts/write-invalidate-baseline.json`，**只减不增**。</p>
  *
+ * <p><b>方法名来源</b>：`HTTP_METHODS` 从 `src/composables/api/*.ts` 分片派生（task-1072；
+ * task-1032 拆分后 `api.ts` 只剩 re-export barrel）。提取为空 ⇒ `E_HTTP_METHODS_EMPTY` + exit 2，
+ * 禁止静默退化成「只看动词」，否则门失明与门通过无法在读数上区分。</p>
+ *
  * <p><b>已知盲区（诚实登记）</b>：① 不建 AST，「同一函数」用括号配对近似，跨函数把刷新写在
  * 调用方不算命中（那正是本门要咬的形态）；② 只认 `api.*` 与 `apiPost`，别的 HTTP 封装不在
  * 判据内；③ 刷新记号是词法判据，不验证它真的打到了对应读面。</p>
@@ -21,7 +25,15 @@
  *   node scripts/check-write-invalidate.mjs [--json] [--write-baseline] [--selftest] [路径…]
  * 退出码：0 通过（findings ≤ baseline）/ 1 新增或超基线 / 2 用法或环境错误 / selftest 不符 1。
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -46,8 +58,13 @@ function stripComments(text) {
 
 function collectFiles(roots) {
     const files = [];
-    /** 本门扫的是**调用方**；`api.ts` 是 HTTP 客户端的定义处，不是写后读面。 */
-    const EXCLUDE = new Set(["src/composables/api.ts"]);
+    /**
+     * 本门扫的是**调用方**；`api.ts` 与拆分后的 `api/` 分片是 HTTP 客户端定义处，
+     * 不是写后读面（task-1072：只排 `api.ts` 会把定义处自己的 `apiPost` 当调用方扫）。
+     */
+    function isApiDefinition(display) {
+        return display === "src/composables/api.ts" || display.startsWith("src/composables/api/");
+    }
     function walk(dir) {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
             if (SKIP.has(entry.name) || entry.name === "__tests__") continue;
@@ -55,7 +72,7 @@ function collectFiles(roots) {
             if (entry.isDirectory()) walk(path);
             else if (EXT.test(entry.name)) {
                 const display = relative(ROOT, path).replace(/\\/g, "/");
-                if (!EXCLUDE.has(display)) files.push(path);
+                if (!isApiDefinition(display)) files.push(path);
             }
         }
     }
@@ -101,20 +118,41 @@ function functionSpans(text) {
 }
 
 /**
- * `api.ts` 里真实存在的 HTTP 方法名。只认这些名字，避免把 Dockview 之类同名实例
- * （`api.addPanel` / `api.setActive`）误当成写调用。`apiPost` 是单独的 HTTP helper，另算。
+ * `src/composables/api/*.ts` 分片里真实存在的 HTTP 方法名。只认这些名字，避免把
+ * Dockview 之类同名实例（`api.addPanel` / `api.setActive`）误当成写调用。
+ * `apiPost` 是单独的 HTTP helper，另算。
  */
-const HTTP_METHODS = (() => {
+const METHOD_EXTRACT = /^\s{4}(?:async\s+)?([A-Za-z0-9_$]+)\s*\(/gm;
+
+function collectHttpMethodNames(dir = join(ROOT, "src", "composables", "api")) {
     const names = new Set();
+    let files = 0;
+    let entries;
     try {
-        const source = readFileSync(join(ROOT, "src", "composables", "api.ts"), "utf8");
-        for (const match of source.matchAll(/^\s{4}(?:async\s+)?([A-Za-z0-9_$]+)\s*\(/gm))
-            names.add(match[1]);
+        entries = readdirSync(dir, { withFileTypes: true });
     } catch {
-        // 读不到就退化为「只看动词」；gate 仍会如实打印。
+        return { names, files };
     }
-    return names;
-})();
+    for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
+        files += 1;
+        const source = readFileSync(join(dir, entry.name), "utf8");
+        for (const match of source.matchAll(METHOD_EXTRACT)) names.add(match[1]);
+    }
+    return { names, files };
+}
+
+const API_METHODS = collectHttpMethodNames();
+const HTTP_METHODS = API_METHODS.names;
+
+/** 空集合 = 门失明（提取式失效或分片被挪走）；必须与「门通过」在读数上可区分。 */
+function httpMethodsError(names) {
+    if (names.size > 0) return null;
+    return (
+        "E_HTTP_METHODS_EMPTY: 未能从 src/composables/api/*.ts 提取任何 HTTP 方法名；" +
+        "门无法区分 api.* 写调用与同名实例，拒绝退化为「只看动词」"
+    );
+}
 
 function scanText(displayPath, rawText, options = {}) {
     const text = stripComments(rawText);
@@ -246,6 +284,21 @@ function runSelftest() {
             "baseline accepts a registered finding",
             compare(badFindings, group(badFindings)).over.length === 0,
         ]);
+        // 反证：提取式失效（分片里抽不到任何方法名）必须报错退出，而不是静默放行。
+        const blindDir = join(dir, "api-blind");
+        mkdirSync(blindDir, { recursive: true });
+        writeFileSync(
+            join(blindDir, "barrel.ts"),
+            "export const api = { ...authApi, ...sessionApi };\n",
+        );
+        const blind = collectHttpMethodNames(blindDir);
+        const blindError = httpMethodsError(blind.names);
+        checks.push([
+            "empty method extraction is a hard error (exit 2)",
+            blind.names.size === 0 &&
+                blindError !== null &&
+                blindError.startsWith("E_HTTP_METHODS_EMPTY"),
+        ]);
         let failed = 0;
         for (const [label, ok] of checks) {
             if (!ok) {
@@ -267,6 +320,11 @@ function runSelftest() {
 function main() {
     const args = process.argv.slice(2);
     if (args.includes("--selftest")) return runSelftest();
+    const methodsError = httpMethodsError(HTTP_METHODS);
+    if (methodsError) {
+        console.error(methodsError);
+        return 2;
+    }
     const json = args.includes("--json");
     const write = args.includes("--write-baseline");
     const roots = args.filter((arg) => !arg.startsWith("--"));
@@ -284,10 +342,24 @@ function main() {
     }
     const baseline = readBaseline();
     const result = compare(findings, baseline);
-    if (json) console.log(JSON.stringify({ findings, ...result }, null, 2));
+    if (json)
+        console.log(
+            JSON.stringify(
+                {
+                    methods: HTTP_METHODS.size,
+                    apiShards: API_METHODS.files,
+                    files: files.length,
+                    findings,
+                    ...result,
+                },
+                null,
+                2,
+            ),
+        );
     else {
         console.log(
-            `write-invalidate: ${findings.length} findings / ${Object.keys(baseline).length} baseline entries`,
+            `write-invalidate: ${findings.length} findings / ${Object.keys(baseline).length} baseline entries` +
+                ` (methods=${HTTP_METHODS.size}, apiShards=${API_METHODS.files}, files=${files.length})`,
         );
         for (const item of result.over) {
             console.log(`FAIL ${item.key} (+${item.count - item.allowed})`);
