@@ -464,6 +464,7 @@ defineExpose({ load });
                             :key="bound.id"
                             variant="ghost"
                             size="icon"
+                            :aria-label="`${t('settings.presetsBindingsRemove')} ${bound.label} · ${subjectLabel(entry.subjectId)}`"
                             :data-testid="`role-binding-remove-${entry.subjectId}-${bound.id}`"
                             @click="removeRow(entry.subjectId, bound.id)"
                         >

@@ -426,6 +426,7 @@ watch(
                                     <Button
                                         variant="ghost"
                                         size="icon"
+                                        :aria-label="`${t('settings.presetsEditorEditTitle')} ${preset.displayName || preset.name}`"
                                         :data-testid="`role-edit-${preset.name}`"
                                         @click="openEdit(preset)"
                                     >
@@ -435,6 +436,13 @@ watch(
                                         variant="ghost"
                                         size="icon"
                                         :disabled="preset.system"
+                                        :aria-label="
+                                            preset.system
+                                                ? undefined
+                                                : `${t('settings.presetsDelete')} ${preset.displayName || preset.name}`
+                                        "
+                                        :aria-hidden="preset.system ? 'true' : undefined"
+                                        :tabindex="preset.system ? -1 : undefined"
                                         :title="
                                             preset.system
                                                 ? t('settings.presetsSystemNotDeletable')

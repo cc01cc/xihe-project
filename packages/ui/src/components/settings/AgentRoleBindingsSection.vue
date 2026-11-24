@@ -314,6 +314,7 @@ watch(selectedPrincipalId, (next, previous) => {
                             v-if="!bindingFor(roleId)?.isSystem"
                             variant="ghost"
                             size="icon"
+                            :aria-label="`${t('settings.presetsBindingsRemove')} ${presetLabel(roleId)}`"
                             :data-testid="`agent-role-binding-remove-${roleId}`"
                             @click="removePreset(roleId)"
                         >
