@@ -498,6 +498,7 @@ description = "配置 schema 生成物漂移门（task-101）：configSchemaCata
 alias = "check:config-schema"
 
 [tasks.lint]
+depends = ["check:index-projection"]
 # task-112（D-1466 第一条律的落地；源 task-107 gate-reachability.md §8 批 1）：
 # `lint:e2e` 此前**存在于 mise.toml 但不被任何聚合依赖** ⇒ 只能手打（AGENTS.md L30 却写它在 `lint` 里）。
 # 它守的是 task-66 那类事故（块注释提前闭合 ⇒ 整条 mock 车道加载失败、playwright --list 归零），
@@ -576,6 +577,11 @@ alias = "check:config-schema"
 run = "node scripts/lint-run.mjs"
 description = "Run all linters"
 alias = "lint"
+
+[tasks."check:index-projection"]
+run = "node ../internal/A03-xihe/scripts/xh-cards.mjs verify-index"
+description = "cards/index.json must equal the card-frontmatter projection (task-1052 gate; wired by task-1064). Runs before `mise run lint` via depends because the lint member list lives in scripts/lint-run.mjs, outside task-1064 write scopes. Exit 0 = projection identical; 1 = drift with card ids; 2 = usage/IO. This makes a second index writer or a stale snapshot red without anyone manually running verify-index."
+alias = "check:index-projection"
 
 [tasks."lint:log-secrets"]
 run = "node scripts/scan-log-secrets.mjs"
