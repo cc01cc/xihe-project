@@ -61,7 +61,7 @@ async function walk(dir, out = []) {
             await walk(full, out);
             continue;
         }
-        if (!/\.(vue|ts)$/.test(entry.name) || /\.spec\.ts$/.test(entry.name)) continue;
+        if (!/\.(vue|ts)$/.test(entry.name) || entry.name.endsWith(".spec.ts")) continue;
         out.push(full);
     }
     return out;
