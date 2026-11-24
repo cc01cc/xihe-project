@@ -730,7 +730,8 @@ export function runFileSizeGate(argv, defaults = {}) {
         }
         if (onlyPaths.length === 0 && !allMode) {
             console.error(
-                "FAIL 拒绝全量重写基线（task-1068）：`--write-baseline` 必须显式选择范围。",
+                "FAIL E_WRITE_SCOPE_REQUIRED 拒绝全量重写基线（task-1068）：" +
+                    "`--write-baseline` 必须显式选择范围。",
             );
             console.error("  * 逐条吸收裁决过的条目 ⇒ --only <相对路径>[,<相对路径>…]（可重复给）");
             console.error('  * 确需整批重写         ⇒ --all --reason "<为什么整批都该被接受>"');
