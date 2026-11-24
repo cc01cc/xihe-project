@@ -294,15 +294,64 @@ function resolveQualifier(opts) {
     return { name: opts.ruler, ...ruler };
 }
 
-function loadRealValues(ts, i18nFile, qualifies) {
-    if (!existsSync(i18nFile)) {
-        process.stderr.write("[i18n-copies] 找不到 i18n 源：" + i18nFile + "\n");
+/**
+ * i18n 源文件清单（task-1047）。
+ *
+ * <p>task-1027/1031 把 `index.ts` 拆成 `messages/<域>.ts` 之后，聚合入口里**不再有文案叶子**，
+ * 只读 `index.ts` 会让真源值集从数千塌到 33（实测），于是「自带副本的测试」全部掉出 (a) 档、
+ * 基线 29 项被报成「可收账」—— 门不是变好了，是瞎了。所以这里按**目录通配递归**收
+ * `src/i18n/messages` 下的全部 `.ts`（含未来的 `messages/settings/**` 这类子目录），
+ * 并把 `index.ts` 一并纳入（未拆分的旧根/夹具仍然是唯一源）。</p>
+ */
+function collectI18nSourceFiles(uiRoot) {
+    const files = [];
+    const entry = join(uiRoot, "src", "i18n", "index.ts");
+    if (existsSync(entry)) files.push(entry);
+    const messagesDir = join(uiRoot, "src", "i18n", "messages");
+    const walk = (dir) => {
+        let entries;
+        try {
+            entries = readdirSync(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const e of entries) {
+            const p = join(dir, e.name);
+            if (e.isDirectory()) walk(p);
+            else if (e.name.endsWith(".ts") && !e.name.endsWith(".d.ts")) files.push(p);
+        }
+    };
+    if (existsSync(messagesDir)) walk(messagesDir);
+    return files;
+}
+
+/** 真源叶子值的**地板**：低于它说明抽取面没接上（空扫），不是「文案变少了」。 */
+const MIN_REAL_VALUES = 500;
+
+function loadRealValues(ts, i18nFiles, qualifies) {
+    if (!i18nFiles.length) {
+        process.stderr.write("[i18n-copies] 找不到任何 i18n 源（index.ts 与 src/i18n/messages 都不存在）\n");
         process.exit(2);
     }
-    const { sf } = parseFile(ts, i18nFile);
     const values = new Set();
-    for (const s of stringsIn(ts, sf, sf, "all")) {
-        if (qualifies(s.value)) values.add(s.value);
+    for (const file of i18nFiles) {
+        const { sf } = parseFile(ts, file);
+        for (const s of stringsIn(ts, sf, sf, "all")) {
+            if (qualifies(s.value)) values.add(s.value);
+        }
+    }
+    // 空集/近空集必须红：否则「根本没扫到」与「扫到 0 条命中」长得一样（task-1035 同类假绿）
+    if (values.size < MIN_REAL_VALUES) {
+        process.stderr.write(
+            "[i18n-copies] 真源叶子值只有 " +
+                values.size +
+                " 个（地板 " +
+                MIN_REAL_VALUES +
+                "），扫描面 " +
+                i18nFiles.length +
+                " 个文件 ⇒ 判定为抽取面失效，不是文案变少\n",
+        );
+        process.exit(2);
     }
     return values;
 }
@@ -389,7 +438,7 @@ function analyzeFile(ts, file, realValues) {
 }
 
 function scan(ts, uiRoot, qualifies) {
-    const realValues = loadRealValues(ts, join(uiRoot, "src", "i18n", "index.ts"), qualifies);
+    const realValues = loadRealValues(ts, collectI18nSourceFiles(uiRoot), qualifies);
     const rows = [];
     let unresolvedFiles = 0;
     for (const file of collectTestFiles(uiRoot)) {

@@ -58,6 +58,9 @@ export const LINT_GATES = [
     "check:lint-warnings",
     "check:ui-copy",
     "check:i18n-fixture-copies",
+    // task-1047：i18n 拆分的跨语言消费方清单门（域单元/消费方双向一致 + 读取面仍能取到锚点键）。
+    // 它守的是「消费方盯着被搬空的旧入口」这类假绿，必须进聚合，不能只做独立 task。
+    "check:i18n-consumers",
     "check:dev-i18n-drift",
     "check:form-validation",
     // task-949 / R78（2026-11-24）：UI 模板不得裸显 canonical 权限原子名（基线只减不增）。
