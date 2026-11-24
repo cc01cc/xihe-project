@@ -25,8 +25,18 @@
  *
  * 用法：
  *   node scripts/file-size-shared.mjs --config <file-size.config.json> [--profile <name>]
- *   node scripts/file-size-shared.mjs --config <cfg> --profile <name> --write-baseline [--prune]
+ *   node scripts/file-size-shared.mjs --config <cfg> --profile <name> --write-baseline --only <path>[,<path>…]
+ *   node scripts/file-size-shared.mjs --config <cfg> --profile <name> --write-baseline --all --reason <文本> [--prune]
  *   node scripts/file-size-shared.mjs --config <cfg> --profile <name> --root <dir> [--baseline <path>]
+ *
+ * `--write-baseline` 的写盘口径（task-1068：把「只吸收裁决过的条目」从自觉变成机器判据）：
+ *   * `--only <path>`（可重复，也接受逗号分隔）：只有被点名的条目能写成新值，其余条目与
+ *     `$exempt` 逐字节不变。点名不存在（既不在基线也没扫到）的条目 ⇒ `E_ONLY_UNKNOWN` exit 1。
+ *   * 既不给 `--only` 也不给 `--all` ⇒ **拒绝**并 exit 1（旧行为是把该树所有增长一次吸收，属假绿通道）。
+ *   * `--all` 必须配 `--reason <文本>`（缺 ⇒ exit 2 用法错）；允许整批重写，但清单照打。
+ *   * 任何模式下，**抬高 / 新增**后的值越过该路径命中的 error 阈值 ⇒ `E_ABSORB_OVER_ERROR` exit 1
+ *     且基线不动（判据 3 的机器化）。**变小与删除永不因此被拒**，那正是棘轮想要的。
+ *   * 实际改写条目数为 0 ⇒ `E_ABSORB_EMPTY` exit 1（「什么都没吸收」不算成功）。
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -297,6 +307,224 @@ export function buildBaseline({ files, previous, prune = false, config }) {
     };
 }
 
+/** 收集 `--only` 的值：既可重复给，也接受逗号分隔；顺手归一化路径分隔符。 */
+export function collectOnlyPaths(argv) {
+    const out = [];
+    for (const raw of optionValues(argv, "--only")) {
+        for (const piece of raw.split(",")) {
+            const value = piece.trim().replace(/^\.\//, "");
+            if (value.length > 0) out.push(toPosix(value));
+        }
+    }
+    return out;
+}
+
+function absorbActionOf(before, after) {
+    if (!before) return "add";
+    if (!after) return "drop";
+    if (after.lines === before.lines && after.bytes === before.bytes) return "same";
+    if (after.lines > before.lines || after.bytes > before.bytes) return "raise";
+    return "tighten";
+}
+
+/**
+ * 选择性吸收的**判定**（纯函数，不写盘）：产出「下一步基线 + 逐条清单 + 拒绝原因」。
+ *
+ * 为什么需要它（task-1068）：`buildBaseline()` 只做「把扫描树里 warn 以上的当前值全部写成
+ * 新允许值」，没有任何逐路径选择能力。于是「只吸收裁决过的条目」只能靠构造裁决树间接做到，
+ * 而那条通道依赖执行体自觉（task-1054 在 blockers 里点名的缺口）。本函数把它变成机器判据：
+ *   * `only` 非空 ⇒ 只有被点名的条目参与改写；其余条目与 `$exempt` **逐字节保持 previous 原样**
+ *     （未点名的键直接从 previous 复制，因此「其余条目不变」是构造性事实，不是事后比对结论）；
+ *   * `only` 为空（`--all`）⇒ 整批重写，产物**逐字节沿用** `buildBaseline()`（旧语义不变），
+ *     但仍要跑同一套清单打印与 error 线判据；
+ *   * **抬高 / 新增**后的值越过该路径命中的 error 阈值 ⇒ 进 `violations`（调用方必须拒写 + exit 1）。
+ *     收窄与删除不受此约束（棘轮本来就要往下压）。唯一例外是 `bootstrapping`（previous 基线为空）：
+ *     那是「一次性登记既有存量」，不许它登记，这条路建立基线时就自我否决。
+ *   * `unknown` = 点名了但既不在基线也没扫到的路径（调用方必须 exit 1，禁止静默忽略）。
+ *
+ * @returns {{ files: object, exemptions: object, entries: object[], changed: object[],
+ *             unknown: string[], violations: object[], mode: "only"|"all", selected: string[] }}
+ */
+export function planAbsorb({ files, previous, only = [], config, prune = false }) {
+    const prevFiles = previous?.files ?? {};
+    const prevExempt = previous?.$exempt ?? {};
+    const bootstrapping = Object.keys(prevFiles).length === 0;
+    const excludeDirs = config.excludeDirs ?? DEFAULT_EXCLUDE_DIRS;
+    const scanned = new Map();
+    for (const file of files) {
+        if (isExcluded(file.path, excludeDirs)) continue;
+        scanned.set(file.path, file);
+    }
+
+    const selected = [...new Set(only)];
+    const mode = selected.length > 0 ? "only" : "all";
+    const unknown = selected.filter(
+        (relPath) => !Object.hasOwn(prevFiles, relPath) && !scanned.has(relPath),
+    );
+    const unknownSet = new Set(unknown);
+
+    const decide = (relPath, before, after, extra = {}) => {
+        const action = absorbActionOf(before, after);
+        const target = after ?? before;
+        const limits = extra.limits ?? (target ? thresholdsFor(relPath, config) : null);
+        const growth = action === "add" || action === "raise";
+        return {
+            path: relPath,
+            action,
+            from: before ? { lines: before.lines, bytes: before.bytes } : null,
+            to: after ? { lines: after.lines, bytes: after.bytes } : null,
+            limits,
+            blocked:
+                growth &&
+                !(bootstrapping && action === "add") &&
+                target !== null &&
+                (target.lines > limits.errorLines || target.bytes > limits.errorBytes),
+        };
+    };
+
+    const nextFiles = {};
+    const entries = [];
+    const changed = [];
+    const kept = [];
+
+    if (mode === "all") {
+        // 旧语义：整批产物逐字节来自 buildBaseline（含 keep/drop 的既有口径）。
+        const built = buildBaseline({ files, previous, prune, config });
+        for (const [relPath, after] of Object.entries(built.files)) {
+            nextFiles[relPath] = { ...after };
+            const entry = decide(relPath, prevFiles[relPath] ?? null, after);
+            entries.push(entry);
+            if (entry.action !== "same") changed.push(entry);
+        }
+        for (const relPath of Object.keys(prevFiles)) {
+            if (Object.hasOwn(built.files, relPath)) continue;
+            const entry = decide(relPath, prevFiles[relPath], null);
+            entries.push(entry);
+            changed.push(entry);
+        }
+        return {
+            files: Object.fromEntries(
+                Object.entries(nextFiles).sort((a, b) => a[0].localeCompare(b[0])),
+            ),
+            exemptions: built.exemptions,
+            entries: entries.sort((a, b) => a.path.localeCompare(b.path)),
+            changed,
+            unknown,
+            violations: entries.filter((entry) => entry.blocked),
+            mode,
+            selected,
+            kept: built.kept,
+            dropped: built.dropped,
+        };
+    }
+
+    // --only：未点名的键从 previous 逐字节复制（键序也保留），点名的键按扫描值直接落。
+    for (const [relPath, before] of Object.entries(prevFiles)) nextFiles[relPath] = { ...before };
+    for (const relPath of selected) {
+        if (unknownSet.has(relPath)) continue;
+        const before = prevFiles[relPath] ?? null;
+        const found = scanned.get(relPath);
+        if (!found) {
+            // 已消失：prune 才收账，否则原样保留（沿用「只增不删」口径）。
+            if (prune) {
+                delete nextFiles[relPath];
+                changed.push(decide(relPath, before, null));
+                entries.push(changed[changed.length - 1]);
+            } else {
+                entries.push({
+                    path: relPath,
+                    action: "skip-missing",
+                    from: before ? { lines: before.lines, bytes: before.bytes } : null,
+                    to: null,
+                    limits: thresholdsFor(relPath, config),
+                    blocked: false,
+                });
+            }
+            continue;
+        }
+        const after = { lines: found.lines, bytes: found.bytes };
+        const limits = thresholdsFor(relPath, config);
+        const overWarn = after.lines > limits.warnLines || after.bytes > limits.warnBytes;
+        if (!overWarn && !before) {
+            // 低于 warn 且不在基线：登记它不产生任何约束，不算吸收。
+            entries.push({
+                path: relPath,
+                action: "skip-below-warn",
+                from: null,
+                to: after,
+                limits,
+                blocked: false,
+            });
+            continue;
+        }
+        nextFiles[relPath] = before ? { ...before, ...after } : after;
+        const entry = decide(relPath, before, after, { limits });
+        entries.push(entry);
+        if (entry.action !== "same") changed.push(entry);
+    }
+
+    return {
+        files: Object.fromEntries(
+            Object.entries(nextFiles).sort((a, b) => a[0].localeCompare(b[0])),
+        ),
+        // --only 下 $exempt 冻结；要改豁免请走 --all 并由评审看待。
+        exemptions: { ...prevExempt },
+        entries: entries.sort((a, b) => a.path.localeCompare(b.path)),
+        changed,
+        unknown,
+        violations: entries.filter((entry) => entry.blocked),
+        mode,
+        selected,
+        kept,
+        dropped: changed.filter((entry) => entry.action === "drop").map((entry) => entry.path),
+    };
+}
+
+/** 吸收清单（写盘前打印；调用方负责落证据文件）。 */
+export function renderAbsorbManifest(plan, { reason = null } = {}) {
+    const lines = [];
+    lines.push(
+        "ABSORB-MANIFEST mode=" +
+            plan.mode +
+            " selected=" +
+            plan.selected.length +
+            " changed=" +
+            plan.changed.length +
+            " unknown=" +
+            plan.unknown.length +
+            " over-error=" +
+            plan.violations.length,
+    );
+    if (reason !== null) lines.push("REASON " + reason);
+    for (const entry of plan.entries) {
+        const limits = entry.limits ?? DEFAULT_THRESHOLDS;
+        const target = entry.to ?? entry.from;
+        const zone = !target
+            ? "n/a"
+            : target.lines > limits.errorLines || target.bytes > limits.errorBytes
+              ? "over-error"
+              : target.lines > limits.warnLines || target.bytes > limits.warnBytes
+                ? "over-warn"
+                : "within-warn";
+        const from = entry.from ? entry.from.lines + "/" + entry.from.bytes : "-";
+        const to = entry.to ? entry.to.lines + "/" + entry.to.bytes : "-";
+        lines.push(
+            "ENTRY " +
+                pad(entry.action, 15) +
+                " " +
+                pad(entry.path, 72) +
+                " " +
+                pad(from + " -> " + to, 26) +
+                " " +
+                pad("error " + limits.errorLines + "/" + limits.errorBytes, 22) +
+                " " +
+                zone +
+                (entry.blocked ? "  BLOCKED" : ""),
+        );
+    }
+    return lines;
+}
+
 function deepEqual(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -360,7 +588,9 @@ export function renderReport(result, limitsByPath) {
                     metricsText(item.baseLines, item.baseBytes) +
                     " → " +
                     metricsText(item.lines, item.bytes) +
-                    "（可用 --write-baseline --prune 收缩）",
+                    "（收缩请跑 --write-baseline --only " +
+                    item.path +
+                    "；已消失的条目加 --prune 收账）",
             );
         }
     }
@@ -469,12 +699,85 @@ export function runFileSizeGate(argv, defaults = {}) {
     );
     const write = flags.has("--write-baseline");
     const prune = flags.has("--prune");
+    const onlyPaths = collectOnlyPaths(argv);
+    const allMode = flags.has("--all");
+    const reason = optionValues(argv, "--reason")[0] ?? null;
 
     const files = mergeScans(roots.map((root) => scanRoot(root, config)));
 
     if (write) {
+        if (onlyPaths.length > 0 && allMode) {
+            console.error("FAIL --only 与 --all 互斥：逐条吸收请只给 --only。");
+            return 2;
+        }
+        if (onlyPaths.length === 0 && !allMode) {
+            console.error(
+                "FAIL 拒绝全量重写基线（task-1068）：`--write-baseline` 必须显式选择范围。",
+            );
+            console.error("  * 逐条吸收裁决过的条目 ⇒ --only <相对路径>[,<相对路径>…]（可重复给）");
+            console.error('  * 确需整批重写         ⇒ --all --reason "<为什么整批都该被接受>"');
+            console.error(
+                "  原因：不加范围时旧行为会把扫描树里所有增长一次吸收，门对这类增长从此失明" +
+                    "（task-1054 的反证是一次 CHANGED_COUNT=6）。",
+            );
+            return 1;
+        }
+        if (allMode && reason === null) {
+            console.error('FAIL --all 必须配 --reason "<文本>"（写明为什么整批重写）');
+            return 2;
+        }
         const previous = inlineBaseline ?? readJson(baselinePath);
-        const built = buildBaseline({ files, previous, prune, config });
+        const plan = planAbsorb({
+            files,
+            previous,
+            only: onlyPaths,
+            prune,
+            config,
+        });
+        for (const line of renderAbsorbManifest(plan, { reason })) console.log(line);
+        if (plan.unknown.length > 0) {
+            console.error(
+                "FAIL E_ONLY_UNKNOWN：" +
+                    plan.unknown.length +
+                    " 个 --only 路径既不在基线也没扫到（禁止静默忽略）：",
+            );
+            for (const relPath of plan.unknown) console.error("  - " + relPath);
+            return 1;
+        }
+        if (plan.violations.length > 0) {
+            console.error(
+                "FAIL E_ABSORB_OVER_ERROR：" +
+                    plan.violations.length +
+                    " 个条目被抬高/新增后仍超 error 阈值 ⇒ 拒绝吸收（判据 3：超 error 只能拆小）：",
+            );
+            for (const entry of plan.violations) {
+                console.error(
+                    "  - " +
+                        entry.path +
+                        " " +
+                        (entry.to ? entry.to.lines + " 行 / " + entry.to.bytes + " B" : "-") +
+                        "（error " +
+                        entry.limits.errorLines +
+                        " 行 / " +
+                        entry.limits.errorBytes +
+                        " B）",
+                );
+            }
+            return 1;
+        }
+        if (plan.changed.length === 0) {
+            console.error(
+                "FAIL E_ABSORB_EMPTY：本次要改写的条目数为 0（什么都没吸收不算成功）；" +
+                    "检查 --only 路径是否写错、或该条目在树上已经等于基线值。",
+            );
+            return 1;
+        }
+        const built = {
+            files: plan.files,
+            exemptions: plan.exemptions,
+            kept: plan.kept,
+            dropped: plan.dropped,
+        };
         const core = {
             $comment:
                 config.baselineComment ??
@@ -497,6 +800,19 @@ export function runFileSizeGate(argv, defaults = {}) {
             ...core,
             generatedAt: keepTimestamp ? previous.generatedAt : new Date().toISOString(),
         };
+        const summary = [];
+        if (built.kept.length > 0) {
+            summary.push(
+                "KEPT  低于 warn 但仍在基线（默认只增不删）：" + built.kept.length + " 个",
+            );
+        }
+        if (built.dropped.length > 0) {
+            summary.push("DROPPED 已消失：" + built.dropped.length + " 个");
+            for (const relPath of built.dropped) summary.push("  - " + relPath);
+        }
+        summary.push("CHANGED_COUNT=" + plan.changed.length);
+        summary.push("ABSORB-RESULT OK changed=" + plan.changed.length + " mode=" + plan.mode);
+        // 内联模式下 JSON 必须是**最后**一段输出：既有测试按 `indexOf("{")` 切片回读。
         if (inlineBaseline) {
             console.log(
                 "INLINE baseline：files=" +
@@ -505,6 +821,7 @@ export function runFileSizeGate(argv, defaults = {}) {
                     Object.keys(built.exemptions).length +
                     "（内联基线不写盘；把该对象粘回配置）",
             );
+            for (const line of summary) console.log(line);
             console.log(JSON.stringify(payload, null, 4));
         } else {
             writeFileSync(baselinePath, JSON.stringify(payload, null, 4) + "\n", "utf8");
@@ -521,18 +838,21 @@ export function runFileSizeGate(argv, defaults = {}) {
                     (config.scanNote ? "，" + config.scanNote : "") +
                     "）",
             );
-        }
-        if (built.kept.length > 0) {
-            console.log("KEPT  低于 warn 但仍在基线（默认只增不删）：" + built.kept.length + " 个");
-        }
-        if (built.dropped.length > 0) {
-            console.log("DROPPED 已消失/已收缩：" + built.dropped.length + " 个");
-            for (const relPath of built.dropped) console.log("  - " + relPath);
+            for (const line of summary) console.log(line);
         }
         return 0;
     }
 
     const baseline = inlineBaseline ?? readJson(baselinePath);
+    // 只读判定却带了吸收相关的 flag ⇒ 这些 flag 不会生效，必须点名而不是静默忽略
+    // （否则「我以为吸收了」会变成一张绿门背后的假账，与 task-1035/1055/1059 同一教训）。
+    if (onlyPaths.length > 0 || allMode || reason !== null || prune) {
+        console.error(
+            "FAIL E_FLAGS_IGNORED：--only / --all / --reason / --prune 只在 --write-baseline 下生效，" +
+                "本次是只读判定，未写任何基线。",
+        );
+        return 2;
+    }
     if (baseline === null) {
         console.error("FAIL 读不到基线 " + baselinePath + "（先跑 --write-baseline）");
         return 2;
@@ -554,7 +874,8 @@ export function runFileSizeGate(argv, defaults = {}) {
                 label +
                 "：" +
                 result.errors.length +
-                " 处超限 / 变大（基线只许变小；确属合理增长须在卡面说明并重生成基线）",
+                " 处超限 / 变大（基线只许变小；确属合理增长须在卡面说明后逐条吸收：" +
+                " --write-baseline --only <path>）",
         );
         return 1;
     }
@@ -565,7 +886,16 @@ export function runFileSizeGate(argv, defaults = {}) {
 export function runCli(argv, defaults = {}) {
     if (argv.includes("--help") || argv.includes("-h")) {
         console.log("用法: node file-size-shared.mjs --config <cfg> [--profile <name>]");
-        console.log("      [--root <dir>] [--baseline <path>] [--write-baseline] [--prune]");
+        console.log("      [--root <dir>] [--baseline <path>]");
+        console.log(
+            "      --write-baseline --only <path>[,<path>…]   # 只吸收点名的条目（推荐）",
+        );
+        console.log(
+            '      --write-baseline --all --reason "<文本>" [--prune]   # 显式整批重写',
+        );
+        console.log(
+            "  抬高/新增后超 error 阈值的条目一律拒写（判据 3）；实际改写 0 条也不算成功。",
+        );
         return 0;
     }
     try {

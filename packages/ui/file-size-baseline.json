@@ -43,8 +43,8 @@
             "bytes": 147089
         },
         "src/components/settings/RoleBindingsPanel.vue": {
-            "lines": 591,
-            "bytes": 24132
+            "lines": 592,
+            "bytes": 24266
         },
         "src/components/settings/SettingsSidebar.vue": {
             "lines": 639,
@@ -235,8 +235,8 @@
             "bytes": 45220
         },
         "src/views/settings/RolesView.vue": {
-            "lines": 552,
-            "bytes": 23823
+            "lines": 560,
+            "bytes": 24463
         },
         "src/views/settings/SettingsDomainView.vue": {
             "lines": 586,
@@ -251,5 +251,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-24T18:10:02.197Z"
+    "generatedAt": "2026-11-24T19:42:03.391Z"
 }

@@ -12,10 +12,18 @@
  *
  * 用法：
  *   node scripts/check-file-size.mjs                  # 只判（lint gate 用）
- *   node scripts/check-file-size.mjs --write-baseline # 生成/吸收存量（默认只增不删）
- *   node scripts/check-file-size.mjs --write-baseline --prune
+ *   node scripts/check-file-size.mjs --write-baseline --only <path>[,<path>…]
+ *                                                     # 逐条吸收裁决过的条目（推荐；task-1068）
+ *   node scripts/check-file-size.mjs --write-baseline --all --reason "<文本>" [--prune]
+ *                                                     # 显式整批重写（必须写理由）
  *   node scripts/check-file-size.mjs --root <dir> [--root <dir> …]
  *   node scripts/check-file-size.mjs --baseline <path>
+ *
+ * 写盘口径（task-1068；判定与清单逻辑在 `A03-xihe/scripts/file-size-shared.mjs` 的 `planAbsorb`）：
+ *   * 不给 `--only` / `--all` ⇒ **拒绝**并 exit 1（旧行为是一次吸收该树全部增长 ⇒ 门永久失明）。
+ *   * 点名不存在的条目 ⇒ `E_ONLY_UNKNOWN` exit 1；实际改写 0 条 ⇒ `E_ABSORB_EMPTY` exit 1。
+ *   * 吸收前先打印清单（旧值→新值 + 是否跨 warn/error 线）；**抬高/新增后仍超 error 阈值**
+ *     的条目一律拒写（`E_ABSORB_OVER_ERROR` exit 1）——判据 3 由门强制，不再靠人判断。
  *
  * 基线只能由本脚本生成/收缩，勿手改。
  */

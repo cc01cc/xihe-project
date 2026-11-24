@@ -59,9 +59,18 @@ max-nested-callbacks: 0
 
 ```powershell
 cd packages/ui
-node scripts/check-file-size.mjs --write-baseline          # 吸收 warn 以上存量；默认只增不删
-node scripts/check-file-size.mjs --write-baseline --prune  # 同批收缩已变小/消失的条目
+# 逐条吸收（唯一推荐形态，task-1068）：只有被点名的条目会写成新允许值
+node scripts/check-file-size.mjs --write-baseline --only <相对路径>[,<相对路径>…]
+# 显式整批重写：必须写理由，且抬高/新增后超 error 阈值的条目仍被拒
+node scripts/check-file-size.mjs --write-baseline --all --reason "<为什么整批都该被接受>"
+# 已消失/已变小的条目录账：点名 + --prune
+node scripts/check-file-size.mjs --write-baseline --only <路径> --prune
 ```
+
+> **不给 `--only` 也不给 `--all` ⇒ 门直接拒绝（exit 1）**，不再「顺手生成」。原因见判据 4：
+> 旧行为会把扫描树里所有未裁决增长一次吸收，门对这类增长永久失明（task-1054 实测 `CHANGED_COUNT=6`）。
+> 写盘前一律先打印 `ABSORB-MANIFEST`（每条：旧值→新值、命中的 error 阈值、`over-warn`/`over-error` 分区），
+> 这份清单同时就是证据文件的内容。
 
 **基线于 2026-11-24 生成时同时扫描了 `HEAD` 与工作树的并集**（`--root . --root <HEAD 快照>`，同路径取最大值）：当时工作树里 task-1027 正在把 `src/i18n/index.ts` 拆成 `src/i18n/messages/**`，若只按工作树写基线，`HEAD`（`i18n/index.ts` 9,431 行）会立刻被判成「新超标」。并集保证基线对两棵树都成立；等 task-1027 合入后，`src/i18n/index.ts` 条目会以 `SHRINK 已消失` 提示，届时用 `--prune` 收账。
 
@@ -79,33 +88,37 @@ node scripts/check-file-size.mjs --write-baseline --prune  # 同批收缩已变�
    判据不是「有测试文件」，而是测试里真的按 `data-testid` / 导出名选中了新增的那一处。
 3. **增长后仍低于 error 阈值**。超 error 的增长只能拆，不能靠重生成基线消化——本门的存量豁免只发给
    「历史遗留」，不发给「刚刚变胖」。
-4. **只重生成裁决过的那几条，禁止顺手吸收别的**。执行方式固定为**对已提交的 `HEAD` 快照跑 `--root`**，
-   不在实工作树上直接跑：
+4. **只重生成裁决过的那几条，禁止顺手吸收别的**。**由门强制，不再靠人自觉**（task-1068）：
    ```powershell
-   # 在 A03 仓根，把某个已提交树导出到工作区外的临时盘（只读，不动工作树）
-   # [实测] PowerShell 管道会把 git archive 的二进制流按文本重编码，tar 收到的是
-   #        "Unrecognized archive format" ⇒ 必须 -o 落文件再解包（task-1054 撞上）：
-   git archive -o <盘符>:\zeotmp\<任务>\head.tar <被裁决的 commit> packages/ui scripts
-   tar -xf <盘符>:\zeotmp\<任务>\head.tar -C <盘符>:\zeotmp\<任务>\head-tree
-   node <盘符>:\zeotmp\<任务>\head-tree\packages\ui\scripts\check-file-size.mjs `
-     --root <盘符>:\zeotmp\<任务>\head-tree\packages\ui --write-baseline
+   cd packages/ui
+   node scripts/check-file-size.mjs --write-baseline `
+     --only src/components/settings/RoleBindingsPanel.vue `
+     --only src/views/settings/RolesView.vue
    ```
-   > **判据 4 本身不自洽（task-1054 实测，2026-11-25）**：`buildBaseline()` 没有任何逐路径选择参数
-   > （无 `--only` / 无白名单），它做的是「把扫描树里 warn 以上的**当前值**全部写成新允许值」。
-   > 所以「只重生成裁决过的那几条」用单条命令**做不到**——对 HEAD 快照直接跑会把该树上
-   > **所有**未裁决增长一起吸收。解法见下一节「裁决树」，长期解法是给共享门加 `--only`（task-1054 建议）。
-   > 另注：上面这条命令原写作 `--write-baseline --prune`。`--prune` 只在「同批收账已变小/已消失的条目」
-   > 时才是对的（task-1041 的情形）；**纯吸收增长时不要带 `--prune`**，否则会顺带改动别的条目，
-   > 让「diff 里只有被裁决项」这一自证失效。
-   这样基线只会收敛到**该 commit 已知且已审**的读数。直接在实工作树上跑会把**并行 lane 在途的
-   WIP / 别的卡未经裁决的增长**一起吸收（task-1041 实测：同一命令在 `2e0862b48` 快照上收敛 4 条、
-   在当时的实工作树上多吸收 6 条未裁决增长）。
-   重生成后必须**双向复跑**留证：① 对裁决树 `PASS`；② 对当前 develop `HEAD` 跑，确认剩余 `FAIL`
-   恰好等于**未裁决**的那些（一条都不能少），以此证明没洗绿。
+   判据由门自己执行，四条都是**机器判据**而不是纪律：
+   - `--only` 未点名的条目与 `$exempt` **从旧基线原样复制**（构造性事实，不是事后比对）；
+   - 点名了但既不在基线也没扫到 ⇒ `E_ONLY_UNKNOWN` **exit 1**（禁止静默忽略，否则「以为吸收了」是假绿）；
+   - **抬高 / 新增**后越过该路径命中的 error 阈值 ⇒ `E_ABSORB_OVER_ERROR` **exit 1** 且基线不动
+     （判据 3 的机器化）；收窄与删除不受此限——棘轮本来就要往下压；
+   - 实际改写条目数 0 ⇒ `E_ABSORB_EMPTY` **exit 1**（「什么都没吸收」不算成功）。
 
-另外两条自证要求：连续两次 `--write-baseline` 的产物 SHA256 必须相同（脚本在内容等时会保留
-`generatedAt`，不同即说明扫描树不稳定或有多根漂移）；`$exempt` 的理由由脚本原样继承，**不接受**
-为了过门往 `$exempt` 里手工加路径。
+   吸收前先打印 `ABSORB-MANIFEST`：每条给出旧值→新值、命中的 error 阈值与 `over-warn`/`over-error` 分区，
+   跨 error 线的条目带 `BLOCKED` 标记。这份 stdout 直接落证据文件。
+
+   > **历史背景（task-1054，2026-11-25）**：在 `--only` 落地之前，`buildBaseline()` 没有任何逐路径选择参数，
+   > 「只重生成裁决过的那几条」用单条命令**做不到**——只能靠 `git archive` 导出快照树、把未获吸收的文件
+   > 回退到增长前的 blob，再整树重生成（即下一节的「裁决树」）。那条通道**依赖执行体自觉构造正确的树**，
+   > 一旦漏回退一个文件就静默吸收未裁决增长。`--only` 把这层自觉换成门内判据，裁决树流程随之退役。
+   > 快照树仍有一个用途：在**固定 rev** 上复算基线读数（主检出被多方共用时 HEAD 会漂）。
+
+   吸收后必须**双向复跑**留证：① 对被吸收的那棵树，剩余 `FAIL` 必须**恰好等于未裁决/未吸收项，一条不少**；
+   ② 连续两次同样命令的产物必须逐字节相同（第二次因 `E_ABSORB_EMPTY` 拒写也算自证：
+   文件 SHA256 不变，且它不会「多吸收」任何东西）。
+
+另外两条自证要求：同一输入状态连续两次 `--write-baseline` 的**内容**必须逐字节相同（`generatedAt`
+除外——脚本在内容等值时保留旧值；task-1068 起第二次会以 `E_ABSORB_EMPTY` 拒写，文件 SHA256 不变，
+证明它不会「多吸收」任何东西）；`$exempt` 的理由由脚本原样继承，**不接受**为了过门往 `$exempt`
+里手工加路径。
 
 > **禁止的做法**：改 `THRESHOLDS` 常量来「让门变绿」。「基线变小」和「阈值放宽」是两回事——
 > 前者是把某个文件的历史读数往下压（收紧），后者是对全仓所有文件一次性放行（放宽）。
@@ -150,14 +163,17 @@ node scripts/check-file-size.mjs --write-baseline --prune  # 同批收缩已变�
    `git diff --numstat <commit>^ <commit> -- <file>` 给净增，逐 hunk 看净增的**是什么**（新控件？注释？文案键？）。
    「内容必要」与「该文件不该再长」是两个独立问题——**判据 3 回答后者**，
    超 error 阈值的增长一律判「必须拆小」，不接受「功能需要」作为吸收理由。
-3. **用「裁决树」实现选择性吸收**（这是判据 4 缺的那块机制）：
-   以基准 rev 的 `packages/ui` 为底，把**未获吸收**的文件回退到其**增长前的已提交 blob**
-   （`git show <引入提交>^:<file>`，用 Buffer 直写，勿用 PowerShell 重定向——会加 BOM/改 EOL），
-   再对这棵树跑一次 `--write-baseline`。因为回退文件的 `(lines, bytes)` 与旧基线逐字节相等，
-   全量吸收落到这棵树上时**唯一能改变的就是获吸收项**。
-   验收：① 吸收前该树只剩「待吸收那 1 条」FAIL；② 吸收后同一棵树 `PASS` / exit 0；
-   ③ `git diff -- file-size-baseline.json` 只出现被吸收项（+ `generatedAt`）；
-   ④ 装回当前 develop 复跑，剩余 `FAIL` **恰好等于未裁决/未吸收项，一条不少**（这是反洗绿的正面证据）。
+3. **用 `--only` 实现选择性吸收**（task-1068 起由门强制，不再需要构造裁决树）：
+   ```powershell
+   cd packages/ui
+   node scripts/check-file-size.mjs --write-baseline --only <获吸收路径> [--only <路径>…]
+   ```
+   未点名的条目从旧基线原样复制，所以「其余条目逐字节不变」是构造性事实；跨 error 线的抬高/新增会被
+   门直接拒写。旧流程（`git archive` 导出快照树 + 把未获吸收文件回退到增长前 blob）已退役，
+   只保留「在固定 rev 上复算读数」这一用途。
+   验收：① 吸收前打印的 `ABSORB-MANIFEST` 里获吸收项是 `raise`/`add`，其余项不出现或不带 `BLOCKED`；
+   ② 吸收后同一棵树剩余 `FAIL` **恰好等于未裁决/未吸收项，一条不少**（反洗绿的正面证据）；
+   ③ `git diff -- file-size-baseline.json` 只出现被吸收项（+ `generatedAt`）。
 
 ### 谁有权重生成基线
 
@@ -189,21 +205,36 @@ node scripts/check-file-size.mjs --write-baseline --prune  # 同批收缩已变�
 | 条目 | 变化 | 处置与依据 |
 | --- | --- | --- |
 | `WorkspaceMembersPanel.vue` | 505 / 22,264 → **520 / 23,114** | **吸收**。判据 1–3 全过：新增 `<label>` + `aria-labelledby` 与空态提示两个 a11y 控件；被 `WorkspaceMembersPanel.spec.ts:437/447/453` 按键名与 `data-testid` 选中；520 行 « 900 行 error，余量 380 行 |
-| `ChatPanel.vue` | 2,154 → 实 2,193，**基线不动** | **必须拆小**。+39 行内容必要（F21 失败条点名连接/模型，`ChatPanel.spec.ts:1700` 已钉住），但 2,193 行是 error 900 的 2.4 倍 ⇒ 判据 3 一票否决。去向：新卡建议 task-1063（`blocked_by: task-1058`） |
-| `WorkspaceAgentsPanel.vue` | 3,231 → 实 3,266，**基线不动** | **必须拆小**。同上，且为全 UI 最大源文件（error 的 3.6 倍）；测试已钉住（`WorkspaceAgentsPanel.spec.ts:140/2691/2694`）。去向：task-1063 |
-| `WorkspaceEnvironmentView.vue` | 1,252 → 实 1,285，**基线不动** | **必须拆小**。指纹折叠属必要改造（`WorkspaceEnvironmentView.spec.ts:1270` 已钉住），但已超 error。它是 5 条里唯一「切出约 400 行即可降到 error 线下」的，单位收益最高。去向：task-1064 |
+| `ChatPanel.vue` | 2,154 → 实 2,193，**基线不动** | **必须拆小**。+39 行内容必要（F21 失败条点名连接/模型，`ChatPanel.spec.ts:1700` 已钉住），但 2,193 行是 error 900 的 2.4 倍 ⇒ 判据 3 一票否决。去向：**task-1069**（`blocked_by: task-1058`） |
+| `WorkspaceAgentsPanel.vue` | 3,231 → 实 3,266，**基线不动** | **必须拆小**。同上，且为全 UI 最大源文件（error 的 3.6 倍）；测试已钉住（`WorkspaceAgentsPanel.spec.ts:140/2691/2694`）。去向：**task-1069** |
+| `WorkspaceEnvironmentView.vue` | 1,252 → 实 1,285，**基线不动** | **必须拆小**。指纹折叠属必要改造（`WorkspaceEnvironmentView.spec.ts:1270` 已钉住），但已超 error。它是 5 条里唯一「切出约 400 行即可降到 error 线下」的，单位收益最高。去向：**task-1069** |
 | `messages/chat.ts` | 1,295 → 实 1,297，**基线不动** | **必须拆小**（+2 行是上一条的配套文案，抽掉即功能坏）。1,297 « i18n error 1,200。去向：**task-1062 已存在**，不新建卡 |
 | `messages/workspace.ts` | 2,238 → 实 2,254，**基线不动** | **必须拆小**。8 个新键 × 2 locale + 3 处去术语化改写，逐条必要；2,254 行 = i18n error 的 1.88 倍，只靠基线豁免才是绿的。去向：**task-1062** |
 
 ⇒ **本卡不产生「门变绿」**。吸收 1 条后 develop 上仍有 5 处红，且**必须**仍有——
 这 5 处是「尚未拆分」的事实，不是「还没重生成基线」的事实。
 
-### 遗留判据缺口（如实登记，本卡未修工具本体）
+### 本次（task-1068）逐条吸收
 
-- [实测] `pnpm run lint`（`packages/ui`）在 HEAD 上仍 exit 1，共 3 门红：`oxlint`、`file-size`、
-  `write-invalidate`。后两者与本节无关，归属 **task-1058**（该卡即为「让 lint 链在 HEAD 变绿」而立）。
-- [源码] 共享门缺 `--only <path>` 与「吸收前打印将要改写的条目清单」，使判据 4 只能靠构造临时树来满足
-  ⇒ 建议 **task-1065**。写域属 `A03-xihe/scripts/file-size-shared.mjs`（task-1043 交付），不在本卡写域。
+task-1016（`0ea1b9d3e`，设置区表格图标按钮补可访问名称）让门从 5 红变 7 红。
+两条都判 **吸收**（判据 1–3 全过，且都远低于 error 900 行），用 `--only` 落盘，其余 59 条逐字节不变：
+
+| 条目 | 变化 | 依据 |
+| --- | --- | --- |
+| `src/components/settings/RoleBindingsPanel.vue` | 591 / 24,132 → **592 / 24,266** | 新增 a11y 属性 1 行 / 134 B；592 行 « error 900，余量 308 行 |
+| `src/views/settings/RolesView.vue` | 552 / 23,823 → **560 / 24,463** | 新增表格图标按钮可访问名称 8 行 / 640 B；560 行 « error 900，余量 340 行 |
+
+吸收判据（`[实测]` 证据 `internal/A03-xihe/evidence/2026-11-25-file-size-only-absorb/`）：
+固定 rev 树 `32acbb3c2` 上 `FAIL` 7 → 5；其余 5 条（task-1054 判「必须拆小」，去向 task-1069）
+的条目值逐字节不变；对超 error 文件跑 `--write-baseline --only` 被门拒写（`E_ABSORB_OVER_ERROR`）。
+
+### 遗留判据缺口（缺口已由 task-1068 关闭）
+
+- ~~[源码] 共享门缺 `--only <path>` 与「吸收前打印将要改写的条目清单」~~ ⇒ **task-1068 已补**：
+  `--only` 逐条吸收 + `ABSORB-MANIFEST` 吸收前清单 + 跨 error 线拒绝 + `E_ONLY_UNKNOWN` /
+  `E_ABSORB_EMPTY`。判据 4 因此从「靠构造快照树 + 靠自觉」改为「由门强制」；旧的裁决树流程退役。
+- [实测] `pnpm run lint`（`packages/ui`）的其余红门不属本节，归属对应在办卡（`oxlint` /
+  `write-invalidate` 属 task-1058 的「让 lint 链在 HEAD 变绿」；`file-size` 剩下的 5 条属 task-1069）。
 - **本卡更正一句旧表述**（原「ratchet 语义」节末行）：基线 `total` 记的是**条目数**，
   报告首行的「存量 N 个允许超标」记的是**当前仍超 error 的条目数**，两者不等价（本次 `total=61`
   而报告为「存量 17」）。读门输出时以报告行为准，别拿 `total` 当超标数。
