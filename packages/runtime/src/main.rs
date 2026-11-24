@@ -8682,20 +8682,15 @@ mod job_engine_route_tests {
     /// set". `None` means the available branch is unverifiable here, which the caller
     /// must treat as a failure rather than a skip (BL-568).
     fn mxc_executable_answering_probe() -> Option<std::path::PathBuf> {
-        let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-        if let Some(configured) = std::env::var_os("XIHE_MXC_EXECUTABLE") {
-            candidates.push(std::path::PathBuf::from(configured));
-        }
-        candidates.push(std::path::PathBuf::from(MXC_FALLBACK_EXECUTABLE));
-        candidates.into_iter().find(|candidate| {
-            std::process::Command::new(candidate)
-                .arg("--probe")
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .map(|status| status.success())
-                .unwrap_or(false)
-        })
+        // task-1050: probe and launch share `mxc_install`'s resolver. The old version
+        // enumerated its own candidates and let the OS/PATH resolve a bare
+        // `wxc-exec.exe`, which `resolve_from` (literal `is_file`) then rejected after
+        // the pin wrote it into the env.
+        debug_assert_eq!(
+            MXC_FALLBACK_EXECUTABLE,
+            xihe_runtime::mxc_install::WXC_EXEC_NAME
+        );
+        xihe_runtime::mxc_install::resolve_answering_probe()
     }
 
     #[tokio::test]

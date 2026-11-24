@@ -172,6 +172,36 @@ pub fn resolve_mxc_executable_or_path() -> Result<ResolvedMxcExecutable, MxcReso
     }
 }
 
+/// task-1050: the probe gate shared by the CLI route tests and the capability probe.
+///
+/// Resolve through the product resolver first (`env > instance override > managed >
+/// PATH`), then confirm the resolved **literal file** answers `--probe`. The old test
+/// helper ran `Command::new("wxc-exec.exe")` directly, so the OS/PATH answered for a
+/// bare name that `resolve_from` rejects (`is_file` is literal) — pinning that name
+/// then made job start fail with `MXC_EXECUTABLE_MISSING`. `resolve_from` only returns
+/// `Ok` for a real file, so a `Some` here is always a value the launch path accepts.
+pub fn resolve_answering_probe() -> Option<PathBuf> {
+    resolve_answering_probe_from(|key| std::env::var(key).ok())
+}
+
+/// Testable core for `resolve_answering_probe`: the env snapshot drives resolution
+/// exactly like `resolve_from`, so synthetic inputs can be asserted without mutating
+/// the process environment.
+fn resolve_answering_probe_from<F>(env: F) -> Option<PathBuf>
+where
+    F: Fn(&str) -> Option<String> + Copy,
+{
+    let resolved = resolve_from(env).ok()?;
+    std::process::Command::new(&resolved.path)
+        .arg("--probe")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+        .then_some(resolved.path)
+}
+
 /// Testable core: every decision is driven by an explicit env snapshot.
 pub fn resolve_from<F>(env: F) -> Result<ResolvedMxcExecutable, MxcResolveError>
 where
@@ -578,5 +608,50 @@ mod tests {
         );
         let error = resolve_from(env_of(&env)).expect_err("nothing to resolve");
         assert_eq!(error.code(), "MXC_NOT_INSTALLED");
+    }
+
+    /// task-1050: the probe gate and the launch resolver must agree on the same env.
+    /// Regression: a bare `wxc-exec.exe` used to look available to the probe (OS/PATH)
+    /// while `resolve_from` rejected it (literal `is_file`), so pinning the probe result
+    /// made job start 501 with `MXC_EXECUTABLE_MISSING`.
+    #[test]
+    fn probe_gate_agrees_with_launch_resolver() {
+        let bare = |key: &str| match key {
+            MXC_EXECUTABLE_ENV => Some(WXC_EXEC_NAME.to_string()),
+            other => std::env::var(other).ok(),
+        };
+        let probed = resolve_answering_probe_from(bare);
+        let launched = resolve_from(bare);
+        eprintln!("[task-1050] bare probe={probed:?} launch={launched:?}");
+        assert_eq!(probed, None, "bare name must not look available");
+        assert!(
+            matches!(launched, Err(MxcResolveError::EnvOverrideMissing(_))),
+            "launch resolver must reject the bare name"
+        );
+
+        // Live env: a probe result must be the exact file the launch resolver returns;
+        // a resolver error must make the probe unavailable. "Installed but not answering
+        // --probe" (Ok launch, None probe) is a legitimate state, not a divergence.
+        let probed = resolve_answering_probe();
+        match (resolve_mxc_executable(), &probed) {
+            (Ok(resolved), Some(path)) => {
+                eprintln!(
+                    "[task-1050] live probe={path:?} launch={:?} source={:?}",
+                    resolved.path, resolved.source
+                );
+                assert_eq!(*path, resolved.path, "probe must resolve the launch path");
+                assert!(path.is_file(), "pinned value must be a literal file");
+            }
+            (Ok(resolved), None) => {
+                eprintln!(
+                    "[task-1050] installed but not answering --probe: {:?}",
+                    resolved.path
+                );
+            }
+            (Err(_), None) => {}
+            (Err(error), Some(path)) => {
+                panic!("probe said Some({path:?}) while launch resolver errored: {error:?}")
+            }
+        }
     }
 }
