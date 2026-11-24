@@ -345,7 +345,14 @@ function absorbActionOf(before, after) {
  * @returns {{ files: object, exemptions: object, entries: object[], changed: object[],
  *             unknown: string[], violations: object[], mode: "only"|"all", selected: string[] }}
  */
-export function planAbsorb({ files, previous, only = [], config, prune = false }) {
+export function planAbsorb({
+    files,
+    previous,
+    only = [],
+    config,
+    prune = false,
+    allowOverError = false,
+}) {
     const prevFiles = previous?.files ?? {};
     const prevExempt = previous?.$exempt ?? {};
     const bootstrapping = Object.keys(prevFiles).length === 0;
@@ -411,6 +418,7 @@ export function planAbsorb({ files, previous, only = [], config, prune = false }
             changed,
             unknown,
             violations: entries.filter((entry) => entry.blocked),
+            overridden: [],
             mode,
             selected,
             kept: built.kept,
@@ -459,6 +467,11 @@ export function planAbsorb({ files, previous, only = [], config, prune = false }
         }
         nextFiles[relPath] = before ? { ...before, ...after } : after;
         const entry = decide(relPath, before, after, { limits });
+        if (entry.blocked && allowOverError) {
+            // 判据 3 的显式例外：只对**点名的单条**生效，理由由 CLI 的 --reason 落账。
+            entry.overridden = true;
+            entry.blocked = false;
+        }
         entries.push(entry);
         if (entry.action !== "same") changed.push(entry);
     }
@@ -473,6 +486,7 @@ export function planAbsorb({ files, previous, only = [], config, prune = false }
         changed,
         unknown,
         violations: entries.filter((entry) => entry.blocked),
+        overridden: entries.filter((entry) => entry.overridden),
         mode,
         selected,
         kept,
@@ -519,7 +533,8 @@ export function renderAbsorbManifest(plan, { reason = null } = {}) {
                 pad("error " + limits.errorLines + "/" + limits.errorBytes, 22) +
                 " " +
                 zone +
-                (entry.blocked ? "  BLOCKED" : ""),
+                (entry.blocked ? "  BLOCKED" : "") +
+                (entry.overridden ? "  OVERRIDE" : ""),
         );
     }
     return lines;
@@ -702,6 +717,9 @@ export function runFileSizeGate(argv, defaults = {}) {
     const onlyPaths = collectOnlyPaths(argv);
     const allMode = flags.has("--all");
     const reason = optionValues(argv, "--reason")[0] ?? null;
+    // 显式、可审计的判据 3 例外：只在 `--only` 点名时生效，且必须写理由。
+    // 默认关闭 —— 没有这个开关时，跨 error 线的抬高/新增一律拒写。
+    const allowOverError = flags.has("--allow-over-error");
 
     const files = mergeScans(roots.map((root) => scanRoot(root, config)));
 
@@ -726,6 +744,16 @@ export function runFileSizeGate(argv, defaults = {}) {
             console.error('FAIL --all 必须配 --reason "<文本>"（写明为什么整批重写）');
             return 2;
         }
+        if (allowOverError && onlyPaths.length === 0) {
+            console.error(
+                "FAIL --allow-over-error 只能与 --only 同用（禁止用它给整批重写开口子）。",
+            );
+            return 2;
+        }
+        if (allowOverError && reason === null) {
+            console.error('FAIL --allow-over-error 必须配 --reason "<文本>"（判据 3 的例外要留痕）');
+            return 2;
+        }
         const previous = inlineBaseline ?? readJson(baselinePath);
         const plan = planAbsorb({
             files,
@@ -733,8 +761,21 @@ export function runFileSizeGate(argv, defaults = {}) {
             only: onlyPaths,
             prune,
             config,
+            allowOverError,
         });
         for (const line of renderAbsorbManifest(plan, { reason })) console.log(line);
+        if (plan.overridden.length > 0) {
+            console.error(
+                "WARN E_ABSORB_OVER_ERROR_OVERRIDE：" +
+                    plan.overridden.length +
+                    " 个条目虽超 error 阈值，但被 --allow-over-error 显式放行（理由：" +
+                    reason +
+                    "）：",
+            );
+            for (const entry of plan.overridden) {
+                console.error("  - " + entry.path + " " + entry.to.lines + " 行 / " + entry.to.bytes + " B");
+            }
+        }
         if (plan.unknown.length > 0) {
             console.error(
                 "FAIL E_ONLY_UNKNOWN：" +
@@ -846,7 +887,7 @@ export function runFileSizeGate(argv, defaults = {}) {
     const baseline = inlineBaseline ?? readJson(baselinePath);
     // 只读判定却带了吸收相关的 flag ⇒ 这些 flag 不会生效，必须点名而不是静默忽略
     // （否则「我以为吸收了」会变成一张绿门背后的假账，与 task-1035/1055/1059 同一教训）。
-    if (onlyPaths.length > 0 || allMode || reason !== null || prune) {
+    if (onlyPaths.length > 0 || allMode || reason !== null || prune || allowOverError) {
         console.error(
             "FAIL E_FLAGS_IGNORED：--only / --all / --reason / --prune 只在 --write-baseline 下生效，" +
                 "本次是只读判定，未写任何基线。",

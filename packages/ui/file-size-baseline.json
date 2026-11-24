@@ -180,7 +180,7 @@
         },
         "src/i18n/messages/settings.ts": {
             "lines": 3070,
-            "bytes": 193845
+            "bytes": 193849
         },
         "src/i18n/messages/workspace.ts": {
             "lines": 2238,
@@ -251,5 +251,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-24T19:42:03.391Z"
+    "generatedAt": "2026-11-24T19:49:41.891Z"
 }

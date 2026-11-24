@@ -102,6 +102,13 @@ node scripts/check-file-size.mjs --write-baseline --only <路径> --prune
      （判据 3 的机器化）；收窄与删除不受此限——棘轮本来就要往下压；
    - 实际改写条目数 0 ⇒ `E_ABSORB_EMPTY` **exit 1**（「什么都没吸收」不算成功）。
 
+   **判据 3 的唯一例外通道（可审计，不是绕过）**：`--allow-over-error --reason "<文本>"`，
+   且**只能与 `--only` 同用**（禁止给 `--all` 开口子）。它只放行被点名的那几条，清单里打
+   `OVERRIDE`、stderr 打 `WARN E_ABSORB_OVER_ERROR_OVERRIDE` 并逐条回显理由。
+   缺 `--reason` ⇒ exit 2；没有这个开关时跨 error 一律拒写。使用场景仅限「Lead 明确裁定
+   某条已 delivered 的他卡增长必须吸收以解除阻塞」——`task-1068` 用过一次（见下文
+   `settings.ts` 那条），属**登记在案的例外**，不是常规路径。
+
    吸收前先打印 `ABSORB-MANIFEST`：每条给出旧值→新值、命中的 error 阈值与 `over-warn`/`over-error` 分区，
    跨 error 线的条目带 `BLOCKED` 标记。这份 stdout 直接落证据文件。
 
@@ -186,7 +193,7 @@ node scripts/check-file-size.mjs --write-baseline --only <路径> --prune
 
 | 条件 | 允许吸收 | 必须拆小 |
 | --- | --- | --- |
-| 判据 3（增长后仍低于 error 阈值） | 满足 ⇒ 才进入下面两行 | **不满足 ⇒ 一票否决**，与改动是否必要无关 |
+| 判据 3（增长后仍低于 error 阈值） | 满足 ⇒ 才进入下面两行 | **不满足 ⇒ 一票否决**，与改动是否必要无关（唯一例外：判据 4 里的 `--allow-over-error` 可审计通道，须 Lead 明确裁定并写理由） |
 | 判据 1（结构性必需，已抵扣删行） | 独立控件/能力实体，且新增行与被取代旧实现一一对应 | 加注释、加日志、加参数拼装、复制粘贴分支、纯格式换行 |
 | 判据 2（测试钉住） | 测试按 `data-testid` / 导出名**选中了新增那一处** | 只有「同目录存在测试文件」不算 |
 | 并行冲突面 | 该文件被少量卡声明写域 | 该文件已是多卡热点 ⇒ 优先拆，别加行 |
@@ -223,6 +230,7 @@ task-1016（`0ea1b9d3e`，设置区表格图标按钮补可访问名称）让门
 | --- | --- | --- |
 | `src/components/settings/RoleBindingsPanel.vue` | 591 / 24,132 → **592 / 24,266** | 新增 a11y 属性 1 行 / 134 B；592 行 « error 900，余量 308 行 |
 | `src/views/settings/RolesView.vue` | 552 / 23,823 → **560 / 24,463** | 新增表格图标按钮可访问名称 8 行 / 640 B；560 行 « error 900，余量 340 行 |
+| `src/i18n/messages/settings.ts` | 3,070 / 193,845 → **3,070 / 193,849** | **判据 3 例外（`--allow-over-error`，Lead 明确裁定）**：+4 字符来自 **task-1051**（已 delivered）把 en `configGroupBudget` 由 `Run budgets` 改成 `Per-run budgets`，**不是本卡增长、不是 task-1016**。该文件 3,070 行 / 193,849 B 早已是 i18n error（1,200 行 / 120,000 B）的 2.56 / 1.62 倍，属既存超 error 存量；这次只 +4 B，门默认按判据 3 拒写，本卡用例外开关吸收以解除所有 lane 的 L1/L2 阻塞，**不改变「该文件必须拆小」的事实**（拆分去向 task-1062 的 i18n 域拆分线）。 |
 
 吸收判据（`[实测]` 证据 `internal/A03-xihe/evidence/2026-11-25-file-size-only-absorb/`）：
 固定 rev 树 `32acbb3c2` 上 `FAIL` 7 → 5；其余 5 条（task-1054 判「必须拆小」，去向 task-1069）

@@ -525,3 +525,74 @@ test("absorb: --only 点名消失条目 + --prune ⇒ 收账删除该条", () =>
     assert.equal(after.files["src/gone.py"], undefined);
     assert.deepEqual(after.files["src/a.py"], { lines: 150, bytes: 300 });
 });
+
+test("absorb: --allow-over-error 默认关闭 —— 不给它仍拒写跨 error 条目", () => {
+    const tree = setupAbsorbTree(
+        { "huge.py": 250 },
+        { "src/huge.py": { lines: 240, bytes: 480 } },
+    );
+    const before = readText(tree.baselinePath);
+    const result = runAbsorb(tree, [
+        "--write-baseline",
+        "--only",
+        "src/huge.py",
+        "--reason",
+        "只写理由不开开关",
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /E_ABSORB_OVER_ERROR/);
+    assert.equal(readText(tree.baselinePath), before);
+});
+
+test("absorb: --allow-over-error 缺 --reason ⇒ 用法错 exit 2", () => {
+    const tree = setupAbsorbTree(
+        { "huge.py": 250 },
+        { "src/huge.py": { lines: 240, bytes: 480 } },
+    );
+    const result = runAbsorb(tree, [
+        "--write-baseline",
+        "--only",
+        "src/huge.py",
+        "--allow-over-error",
+    ]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--allow-over-error 必须配 --reason/);
+});
+
+test("absorb: --allow-over-error 只能配 --only（禁止给整批重写开口子）", () => {
+    const tree = setupAbsorbTree({ "a.py": 150 }, { "src/a.py": { lines: 120, bytes: 240 } });
+    const result = runAbsorb(tree, [
+        "--write-baseline",
+        "--all",
+        "--allow-over-error",
+        "--reason",
+        "x",
+    ]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /只能与 --only 同用/);
+});
+
+test("absorb: --allow-over-error 显式放行时打 OVERRIDE 与 WARN，且只影响点名项", () => {
+    const tree = setupAbsorbTree(
+        { "huge.py": 250, "other.py": 160 },
+        {
+            "src/huge.py": { lines: 240, bytes: 480 },
+            "src/other.py": { lines: 150, bytes: 300 },
+        },
+    );
+    const result = runAbsorb(tree, [
+        "--write-baseline",
+        "--only",
+        "src/huge.py",
+        "--allow-over-error",
+        "--reason",
+        "Lead 明确指示吸收的超 error 单项",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /OVERRIDE/);
+    assert.match(result.stderr, /E_ABSORB_OVER_ERROR_OVERRIDE/);
+    const after = JSON.parse(readText(tree.baselinePath));
+    assert.deepEqual(after.files["src/huge.py"], { lines: 250, bytes: 500 });
+    // 未点名的条目不得被顺带抬高
+    assert.deepEqual(after.files["src/other.py"], { lines: 150, bytes: 300 });
+});
