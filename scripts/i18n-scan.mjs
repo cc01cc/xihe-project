@@ -20,12 +20,16 @@
  *   node scripts/i18n-scan.mjs --root <dir> # 扫另一个根（单测夹具用）
  *   node scripts/i18n-scan.mjs --help
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const DEFAULT_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const LOCALE_MODULE = "packages/ui/src/i18n/index.ts";
+/** task-1027/1031 拆分后的真实文案落点：门必须按目录通配递归扫，禁止只认平铺 `*.ts`。 */
+const MESSAGES_DIR = "packages/ui/src/i18n/messages";
+const FLATTEN_KEYS_MODULE = "packages/ui/src/i18n/flatten-keys.ts";
 const SOURCE_DIR = "packages/ui/src";
 const SOURCE_EXTENSIONS = [".vue", ".ts"];
 /** 期望存在的两个 locale（缺一个就不是"翻译没做全"而是"文件结构坏了"）。 */
@@ -64,10 +68,158 @@ const USAGE = `用法：
 const posix = (value) => value.split(sep).join("/");
 
 /**
- * 取 `const messages = {...}`：该文件除首行 import 外是**纯字面量 JS**（无 as const / 接口 / 泛型），
- * 所以去掉 import、把 export 去掉、用 stub 顶替 createI18n，在 `new Function` 里跑一遍即可 ——
- * 不把 vue / vue-i18n 拉进 Node，也不自己写对象解析器（手写 parser 是明令禁止的）。
+ * 域文件加载（task-1047 互锁修正）：**不做私有求值**，用 Node 自己的 TS 加载器读模块命名空间，
+ * 再交给 `shard-merge.ts` 的 `mergeMessages` 合并 —— 与 `flatten-keys.ts` / 运行时 `index.ts`
+ * 共用同一份合并实现（同一实现只有一个，复制两份必在下次改判据时分叉）。
+ *
+ * <p>为什么不能只调 `flattenI18nKeys()`：它返回的是**扁平键数组**，没有值；而本门的三条判据
+ * （`{placeholder}` 漂移 / 漏译逐字相同 / 字面花括号）必须比**值**。所以键集合用
+ * `flattenI18nKeys()` 做权威并**逐项硬对齐**（见 `assertFlattenKeysParity`，分叉即 exit 2），
+ * 值只用来跑那三条判据 —— 两边任何一侧漂移都会红。
+ *
+ * <p>旧实现写死 `new Function(... \nreturn messages;)`，task-1062 的分片导出
+ * `i18nRoot` + `shardMessages` 后当场 exit 2（`messages is not defined`）。现在改成**显式契约**：
+ * 普通域 = 只导出 `messages`；分片 = 导出 `i18nRoot` + `shardMessages`；两者都不像 ⇒ 点名文件报错
+ * （不做「猜哪个导出是文案」的形状探测，那样把 `shardMessages` 改名也测不出来）。
  */
+const SHARD_MERGE_MODULE = "packages/ui/src/i18n/shard-merge.ts";
+const PLAIN_CONTRACT = ["messages"];
+const SHARD_CONTRACT = ["i18nRoot", "shardMessages"];
+
+/** 从 `--root` 树取 `mergeMessages`；夹具根没有该模块时回退到本仓实现（同一份代码，不复制）。 */
+function loadMergeMessages(root) {
+    const local = join(root, SHARD_MERGE_MODULE);
+    const modulePath = existsSync(local) ? local : join(DEFAULT_ROOT, SHARD_MERGE_MODULE);
+    let mod;
+    try {
+        mod = createRequire(import.meta.url)(modulePath);
+    } catch (error) {
+        throw new ScanError(`读不到共享合并实现 ${SHARD_MERGE_MODULE}：${error.message}`);
+    }
+    if (typeof mod.mergeMessages !== "function")
+        throw new ScanError(`${SHARD_MERGE_MODULE} 不再导出 mergeMessages ⇒ 合并口径已分叉`);
+    return mod.mergeMessages;
+}
+
+/** 校验域文件的导出契约，返回 `{root, payload}`；不合契约即点名文件报错。 */
+function readDomainContract(absPath, rel) {
+    let mod;
+    try {
+        mod = createRequire(import.meta.url)(absPath);
+    } catch (error) {
+        throw new ScanError(`加载域文件失败：${rel} —— ${error.message}`);
+    }
+    const names = Object.keys(mod).sort();
+    const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    if (same(names, PLAIN_CONTRACT.slice().sort())) {
+        const payload = mod.messages;
+        if (!payload || typeof payload !== "object")
+            throw new ScanError(`域文件 ${rel} 的 messages 不是对象`);
+        return { root: undefined, payload };
+    }
+    if (same(names, SHARD_CONTRACT.slice().sort())) {
+        const payload = mod.shardMessages;
+        if (typeof mod.i18nRoot !== "string" || mod.i18nRoot === "")
+            throw new ScanError(`分片 ${rel} 的 i18nRoot 必须是非空字符串`);
+        if (!payload || typeof payload !== "object")
+            throw new ScanError(`分片 ${rel} 的 shardMessages 不是对象`);
+        return { root: mod.i18nRoot, payload };
+    }
+    throw new ScanError(
+        `域文件导出契约不符：${rel} 实际导出 [${names.join(",")}]；` +
+            `允许 {messages} 或 {i18nRoot, shardMessages}（改名/新增导出都必须同批更新本门）`,
+    );
+}
+
+/** 递归收 `messages` 下的全部 `.ts`（跳过 `.d.ts` / 测试文件），按 index.ts 的 import 顺序优先。 */
+function collectDomainFiles(messagesDir, indexOrder) {
+    const found = [];
+    const walk = (dir) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name.endsWith(".ts") && !SKIP_FILE_SUFFIXES.some((s) => entry.name.endsWith(s)))
+                found.push(full);
+        }
+    };
+    walk(messagesDir);
+    const rank = new Map(indexOrder.map((domain, i) => [posix(domain), i]));
+    const keyed = found.map((full) => ({
+        full,
+        rel: posix(relative(messagesDir, full)).replace(/\.ts$/, ""),
+    }));
+    keyed.sort((a, b) => {
+        const ra = rank.has(a.rel) ? rank.get(a.rel) : Number.MAX_SAFE_INTEGER;
+        const rb = rank.has(b.rel) ? rank.get(b.rel) : Number.MAX_SAFE_INTEGER;
+        return ra - rb || a.rel.localeCompare(b.rel);
+    });
+    return keyed;
+}
+
+function aggregateFromDomains(root, indexSource) {
+    const messagesDir = join(root, MESSAGES_DIR);
+    const indexOrder = [...indexSource.matchAll(/from\s+"\.\/messages\/([^"]+)"/g)].map((m) => m[1]);
+    const domains = collectDomainFiles(messagesDir, indexOrder);
+    if (domains.length === 0) {
+        throw new ScanError(`${MESSAGES_DIR} 递归扫到 0 个域文件（根本没扫到东西，不等于没有文案）`);
+    }
+    const mergeMessages = loadMergeMessages(root);
+    // 报错点名用「相对 root 的完整路径」（带 .ts），否则同域名的分片与旧域文件分不清
+    const loaded = domains.map(({ full }) => {
+        const display = posix(relative(root, full));
+        return { rel: display, ...readDomainContract(full, display) };
+    });
+    // locale 顺序取并集（与 flatten-keys 的 `locales` 推导同法）
+    const locales = [];
+    for (const mod of loaded) {
+        for (const locale of Object.keys(mod.payload)) {
+            if (!locales.includes(locale)) locales.push(locale);
+        }
+    }
+    // 逐 locale 深合并（分片按 i18nRoot 归位）—— 与 flatten-keys / 运行时 index.ts 同一实现
+    const merged = {};
+    for (const locale of locales) {
+        merged[locale] = mergeMessages(
+            loaded.map((mod) => ({ root: mod.root, messages: mod.payload[locale] ?? {} })),
+        );
+    }
+    if (flatten(merged).size === 0)
+        throw new ScanError(`${MESSAGES_DIR} 聚合后 0 个叶子键（空集必须红，不许当全绿）`);
+    return { messages: merged, source: "messages/**", domainFiles: domains.map((d) => posix(relative(root, d.full))) };
+}
+
+/** 与 `flatten-keys.ts`（虚拟模块 `virtual:xihe-i18n-keys` 的实现）逐项对齐叶子集合。 */
+function assertFlattenKeysParity(root, messages) {
+    const modulePath = join(root, FLATTEN_KEYS_MODULE);
+    if (!existsSync(modulePath)) return { checked: false, reason: "flatten-keys.ts 不存在（夹具根）" };
+    const mod = createRequire(import.meta.url)(modulePath);
+    if (typeof mod.flattenI18nKeys !== "function")
+        throw new ScanError(`${FLATTEN_KEYS_MODULE} 不再导出 flattenI18nKeys ⇒ 聚合口径已分叉`);
+    let authoritative;
+    try {
+        authoritative = mod.flattenI18nKeys(join(root, "packages/ui/src/i18n"));
+    } catch (error) {
+        throw new ScanError(`flatten-keys 求值失败：${error.message}`);
+    }
+    // flatten(messages) 的键带 locale 前缀（`zh-CN.chat.hi`），flatten-keys 的口径是**剥掉 locale 根**
+    // 后逐 locale 展开（所以 7564 = zh 3782 + en 3782）。两边归一到同一形态再逐项比。
+    const mine = [...flatten(messages).keys()]
+        .map((key) => key.slice(key.indexOf(".") + 1))
+        .sort();
+    const theirs = [...authoritative].sort();
+    if (mine.length !== theirs.length || mine.some((k, i) => k !== theirs[i])) {
+        const theirsSet = new Set(theirs);
+        const mineSet = new Set(mine);
+        const onlyMine = mine.filter((k) => !theirsSet.has(k)).slice(0, 5);
+        const onlyTheirs = theirs.filter((k) => !mineSet.has(k)).slice(0, 5);
+        throw new ScanError(
+            `叶子键集合与 flatten-keys 不一致：本门 ${mine.length} 条 / flatten-keys ${theirs.length} 条` +
+                `（仅本门有：${onlyMine.join(",") || "-"}；仅 flatten-keys 有：${onlyTheirs.join(",") || "-"}）`,
+        );
+    }
+    return { checked: true, leaves: mine.length };
+}
+
 function readLocaleMessages(root) {
     const entry = join(root, LOCALE_MODULE);
     let source;
@@ -76,6 +228,12 @@ function readLocaleMessages(root) {
     } catch {
         throw new ScanError(`读不到 locale 文件：${posix(relative(root, entry))}（--root 指错了吗？）`);
     }
+    // 拆分形态：按目录通配聚合（真树走这条）
+    const messagesDir = join(root, MESSAGES_DIR);
+    if (existsSync(messagesDir) && statSync(messagesDir).isDirectory()) {
+        return aggregateFromDomains(root, source);
+    }
+    // 未拆分形态（单文件夹具 / 历史根）：保留 task-96 的求值口径
     if (!source.includes("export const i18n = createI18n(")) {
         throw new ScanError(`${LOCALE_MODULE} 结构变了：找不到 ` + '"export const i18n = createI18n("');
     }
@@ -93,7 +251,9 @@ function readLocaleMessages(root) {
     if (!messages || typeof messages !== "object") {
         throw new ScanError(`${LOCALE_MODULE} 没有导出可用的 messages 对象`);
     }
-    return messages;
+    const counted = flatten(messages);
+    if (counted.size === 0) throw new ScanError(`${LOCALE_MODULE} 聚合后 0 个叶子键（空集必须红）`);
+    return { messages, source: LOCALE_MODULE, domainFiles: [] };
 }
 
 function flatten(object, prefix = "", out = new Map()) {
@@ -183,9 +343,12 @@ function lineOf(text, index) {
 }
 
 function scan(root) {
-    const messages = readLocaleMessages(root);
+    const bundle = readLocaleMessages(root);
+    const messages = bundle.messages;
     const localeIds = Object.keys(messages);
     const findings = [];
+    // 与 flatten-keys（`virtual:xihe-i18n-keys` 的实现）逐项对齐；口径分叉 ⇒ 结构问题（exit 2）
+    const parity = assertFlattenKeysParity(root, messages);
     for (const locale of EXPECTED_LOCALES) {
         if (!localeIds.includes(locale)) {
             findings.push({ kind: "missing-locale", locale, detail: `messages 里没有 ${locale}` });
@@ -193,7 +356,7 @@ function scan(root) {
     }
     const [primary, secondary] = EXPECTED_LOCALES;
     if (findings.length > 0) {
-        return { root, localeIds, counts: null, findings };
+        return { root, localeIds, counts: null, localeSource: bundle.source, parity, findings };
     }
 
     const primaryKeys = flatten(messages[primary]);
@@ -300,6 +463,9 @@ function scan(root) {
             sourceFiles: files.length,
             keyLiterals,
         },
+        localeSource: bundle.source,
+        domainFiles: bundle.domainFiles,
+        parity,
         findings,
     };
 }
@@ -354,6 +520,8 @@ function main() {
                     root: posix(result.root),
                     locales: result.localeIds,
                     counts: result.counts,
+                    localeSource: result.localeSource,
+                    flattenKeysParity: result.parity,
                     findings: result.findings,
                 },
                 null,

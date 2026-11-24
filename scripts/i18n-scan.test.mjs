@@ -9,7 +9,9 @@
  *   - 未解析 t()（.vue 里引用不存在的键）→ exit 1 且点名 `file:line`；
  *   - 结构坏掉（没有 locale 文件）→ exit 2（脚本自身问题，不是产品问题）；
  *   - 正常态 → exit 0 且**零输出**；
- *   - 两类合法花括号（vue-i18n 字面量 `{'@'}`、JSON 样板）不得误报 —— 误报会把门禁喂成噪音。
+ *   - 两类合法花括号（vue-i18n 字面量 `{'@'}`、JSON 样板）不得误报 —— 误报会把门禁喂成噪音；
+ *   - **拆分形态**：`messages/<域>.ts` 普通域、`i18nRoot`+`shardMessages` 分片（task-1062）都必须能读，
+ *     分片必须按 `i18nRoot` 深合并（浅覆盖会丢键），导出契约不符（改名 / 多导出）必须点名文件 exit 2。
  *
  * 跑法：`node --test scripts/i18n-scan.test.mjs`（已接进 `mise run test:cli`）。
  */
@@ -254,4 +256,213 @@ test("a leftover {…} placeholder shape does fail", (t) => {
     const result = run(root);
     assert.equal(result.status, 1);
     assert.match(result.stdout, /literal-brace/);
+});
+
+/**
+ * task-1047：拆分形态（`index.ts` 只剩聚合、文案在 `messages/**`）必须照样能扫。
+ * 这一组是**反证**：证明门不是靠 `index.ts` 的字面量活着，也不会因为文案搬走就恒绿。
+ */
+const AGGREGATE_INDEX = `import { createI18n } from "vue-i18n";
+import { messages as workspaceMessages } from "./messages/workspace";
+
+export const messages = {
+    "zh-CN": { ...workspaceMessages["zh-CN"] },
+    "en-US": { ...workspaceMessages["en-US"] },
+};
+
+export const i18n = createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "en-US", messages });
+`;
+
+const domainModule = (zh, en) => `export const messages = {
+    "zh-CN": ${JSON.stringify(zh, null, 4)},
+    "en-US": ${JSON.stringify(en, null, 4)},
+};
+`;
+
+function makeSplitFixture(t, { domains = {}, files = {} }) {
+    const root = mkdtempSync(join(tmpdir(), "i18n-scan-split-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, "packages/ui/src/i18n/messages"), { recursive: true });
+    writeFileSync(join(root, "packages/ui/src/i18n/index.ts"), AGGREGATE_INDEX);
+    for (const [rel, content] of Object.entries(domains)) {
+        const target = join(root, "packages/ui/src/i18n/messages", rel);
+        mkdirSync(join(target, ".."), { recursive: true });
+        writeFileSync(target, content);
+    }
+    for (const [rel, content] of Object.entries(files)) {
+        const target = join(root, rel);
+        mkdirSync(join(target, ".."), { recursive: true });
+        writeFileSync(target, content);
+    }
+    return root;
+}
+
+test("split locale reads messages/** instead of the aggregator", (t) => {
+    // index.ts 里一个叶子字面量都没有；只认 index.ts 的旧实现在这里会解出空集并恒绿。
+    const root = makeSplitFixture(t, {
+        domains: {
+            "workspace.ts": domainModule(
+                { workspace: { sessionDefaultTitle: "未命名会话" } },
+                { workspace: { sessionDefaultTitle: "Untitled session" } },
+            ),
+        },
+        files: {
+            "packages/ui/src/views/T.vue": '<template>{{ t("workspace.sessionDefaultTitle") }}</template>\n',
+        },
+    });
+
+    const result = run(root, "--json");
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.localeSource, "messages/**");
+    assert.equal(report.counts.primary, 1);
+    assert.equal(report.counts.secondary, 1);
+});
+
+test("a key renamed inside a domain file still fails (not an empty scan)", (t) => {
+    const root = makeSplitFixture(t, {
+        domains: {
+            "workspace.ts": domainModule(
+                { workspace: { sessionTitleRenamed: "未命名会话" } },
+                { workspace: { sessionTitleRenamed: "Untitled session" } },
+            ),
+        },
+        files: {
+            "packages/ui/src/views/T.vue": '<template>{{ t("workspace.sessionDefaultTitle") }}</template>\n',
+        },
+    });
+
+    const result = run(root);
+    assert.equal(result.status, 1, "改名后门必须红，否则它只是空扫恒绿");
+    assert.match(result.stdout, /unresolved-t/);
+    assert.match(result.stdout, /workspace\.sessionDefaultTitle/);
+});
+
+test("domain files nested one level down are still scanned", (t) => {
+    // task-1031 会把大域二次拆成 messages/settings/**。只认平铺 *.ts 的门会在这里静默失明。
+    const root = makeSplitFixture(t, {
+        domains: {
+            "settings/appearance.ts": domainModule(
+                { settings: { theme: "主题" } },
+                { settings: { theme: "Theme" } },
+            ),
+        },
+        files: {
+            "packages/ui/src/views/T.vue": '<template>{{ t("settings.theme") }}</template>\n',
+        },
+    });
+
+    const result = run(root, "--json");
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.counts.primary, 1, "子目录里的域文件必须计入扫描面");
+});
+
+test("an empty messages directory exits 2 instead of reporting all-clear", (t) => {
+    const root = makeSplitFixture(t, { domains: {} });
+
+    const result = run(root);
+    assert.equal(result.status, 2, "扫到 0 个域文件是结构问题，不是「没有文案」");
+    assert.match(result.stderr, /递归扫到 0 个域文件/);
+});
+
+test("divergence from flatten-keys leaf set exits 2", (t) => {
+    // 门与 `virtual:xihe-i18n-keys` 必须同一口径；分叉要在读数里响，不许各算各的。
+    const root = makeSplitFixture(t, {
+        domains: {
+            "workspace.ts": domainModule(
+                { workspace: { a: "甲" } },
+                { workspace: { a: "A" } },
+            ),
+        },
+    });
+    writeFileSync(
+        join(root, "packages/ui/src/i18n/flatten-keys.ts"),
+        `export function flattenI18nKeys(dir: string): string[] {\n    void dir;\n    return ["workspace.a", "workspace.onlyInFlatten"];\n}\n`,
+    );
+
+    const result = run(root);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /与 flatten-keys 不一致/);
+});
+
+/**
+ * task-1062 分片形态（`export const i18nRoot` + `export const shardMessages`）。
+ * 这组是 task-1047 互锁的正反证：旧实现写死 `return messages;` 在这里当场 exit 2。
+ */
+const shardModule = (root, zh, en) => `export const i18nRoot = ${JSON.stringify(root)};
+
+export const shardMessages = {
+    "zh-CN": ${JSON.stringify(zh, null, 4)},
+    "en-US": ${JSON.stringify(en, null, 4)},
+};
+`;
+
+test("sharded domains merge by their i18nRoot (task-1062 shape)", (t) => {
+    const root = makeSplitFixture(t, {
+        domains: {
+            "workspace-overview.ts": shardModule(
+                "workspace",
+                { sessionDefaultTitle: "未命名会话" },
+                { sessionDefaultTitle: "Untitled session" },
+            ),
+            "workspace-files.ts": shardModule(
+                "workspace",
+                { files: "文件" },
+                { files: "Files" },
+            ),
+        },
+        files: {
+            "packages/ui/src/views/T.vue":
+                '<template>{{ t("workspace.sessionDefaultTitle") }}{{ t("workspace.files") }}</template>\n',
+        },
+    });
+
+    const result = run(root, "--json");
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const report = JSON.parse(result.stdout);
+    // 两个分片都挂在同一根下 ⇒ 必须深合并成 2 个叶子，而不是后片整棵覆盖前片
+    assert.equal(report.counts.primary, 2, "分片必须按 i18nRoot 深合并（浅覆盖会丢键）");
+    assert.equal(report.counts.secondary, 2);
+});
+
+test("renaming a shard's shardMessages fails and names the file", (t) => {
+    // 互锁反证 3：改名不能静默（否则「分片格式换了导出名」这类漂移会绿着失明）。
+    const root = makeSplitFixture(t, {
+        domains: {
+            "workspace-overview.ts": [
+                'export const i18nRoot = "workspace";',
+                "",
+                "export const renamedShardMessages = {",
+                '    "zh-CN": { sessionDefaultTitle: "未命名会话" },',
+                '    "en-US": { sessionDefaultTitle: "Untitled session" },',
+                "};",
+                "",
+            ].join("\n"),
+        },
+    });
+
+    const result = run(root);
+    assert.equal(result.status, 2, "导出契约不符必须是结构错误（exit 2）");
+    assert.match(result.stderr, /域文件导出契约不符/);
+    assert.match(result.stderr, /workspace-overview\.ts/);
+});
+
+test("a shard exporting both contracts at once fails and names the file", (t) => {
+    // 增生导出同样算漂移：契约是封闭集合，不是「只要含 shardMessages 就行」。
+    const root = makeSplitFixture(t, {
+        domains: {
+            "workspace-mixed.ts": [
+                'export const i18nRoot = "workspace";',
+                'export const shardMessages = { "zh-CN": { a: "甲" }, "en-US": { a: "A" } };',
+                'export const messages = { "zh-CN": { b: "乙" }, "en-US": { b: "B" } };',
+                "",
+            ].join("\n"),
+        },
+    });
+
+    const result = run(root);
+    assert.equal(result.status, 2, result.stdout + result.stderr);
+    assert.match(result.stderr, /域文件导出契约不符/);
+    assert.match(result.stderr, /workspace-mixed\.ts/);
 });
