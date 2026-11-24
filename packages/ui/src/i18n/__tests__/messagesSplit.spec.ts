@@ -28,6 +28,7 @@ const DOMAINS = [
     "resources",
     "knowledge",
     "settings",
+    "settingsLlm",
     "multimodal",
     "validation",
     "common",
