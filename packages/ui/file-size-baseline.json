@@ -139,8 +139,8 @@
             "bytes": 29055
         },
         "src/features/workspace/components/WorkspaceMembersPanel.vue": {
-            "lines": 505,
-            "bytes": 22264
+            "lines": 520,
+            "bytes": 23114
         },
         "src/features/workspace/components/WorkspaceShellDockview.vue": {
             "lines": 732,
@@ -251,5 +251,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-24T16:30:21.067Z"
+    "generatedAt": "2026-11-24T18:10:02.197Z"
 }
