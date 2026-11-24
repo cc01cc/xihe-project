@@ -58,8 +58,38 @@ def redact_value(value: Any, depth: int = 0) -> Any:
     return value
 
 
+def _redact_text_leaf(value: str) -> str:
+    """Redact one string leaf, preserving its concrete type.
+
+    loguru 0.8.0 stores ``record["template"]`` as ``str(message)`` (plain ``str``, measured);
+    ``record["message"]`` is also plain ``str``. The subclass branch keeps a str subclass a
+    str subclass should a future loguru version introduce one, instead of silently downgrading
+    it to ``str`` — callers that rely on subclass behaviour would otherwise break.
+    """
+    redacted = redact_text(value)
+    if redacted == value:
+        return value
+    if type(value) is str:
+        return redacted
+    try:
+        return type(value)(redacted)
+    except (TypeError, ValueError):
+        return redacted
+
+
 def patch_record(record: Any) -> None:
-    record["message"] = redact_text(str(record["message"]))
-    extra = record.get("extra")
-    if extra:
-        record["extra"] = redact_value(extra)
+    # Cover every string leaf of the record instead of a hand-written key list: loguru 0.8.0
+    # added ``record["template"]`` (the unformatted message, see _logger.py:2168) and a key
+    # list written against 0.7.3 would silently miss it again the next time a version adds a
+    # field. Type-driven iteration covers message/template/function/module/name today and any
+    # future str field for free.
+    #
+    # Deliberately NOT recursive over the whole record: ``record["exception"]`` is a
+    # RecordException namedtuple and ``file``/``level``/``process``/``thread`` are namedtuple-like
+    # objects with ``__slots__``. Rebuilding them as plain tuple/list would break loguru's
+    # attribute access (``record["exception"].type``) and the sink formatter.
+    for key, value in list(record.items()):
+        if isinstance(value, str):
+            record[key] = _redact_text_leaf(value)
+        elif isinstance(value, dict):
+            record[key] = redact_value(value)
