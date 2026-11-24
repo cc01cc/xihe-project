@@ -2344,7 +2344,7 @@ export const messages = {
             configKeyInstanceOnlyBadge: "Instance only",
             configGroupBasic: "Basics",
             configGroupLoop: "Loop protection",
-            configGroupBudget: "Run budgets",
+            configGroupBudget: "Per-run budgets",
             configGroupCeiling: "Hard ceilings",
             configGroupCount: "{count} items",
             configSourceUpper: "Upper layer",
