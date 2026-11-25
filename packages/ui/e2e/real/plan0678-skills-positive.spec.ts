@@ -183,7 +183,7 @@ test("@host PLAN-0678 V3 技能正向：instance 导入 2 技能 → 绑定 → 
     queryIsolatedPostgres(
         `INSERT INTO grants (id, subject_type, subject_id, permissions, source, scope_type, scope_id) ` +
             `VALUES (gen_random_uuid(), 'user', '${userId}', ` +
-            `'[{"actionClass":"action:MANAGE_SKILL_LIBRARY","resource":"*"}]'::jsonb, 'preset', 'instance', NULL)`,
+            `'[{"actionClass":"action:MANAGE_SKILL_LIBRARY","resource":"*"}]'::jsonb, 'assigned', 'instance', NULL)`,
     );
     const granted = queryIsolatedPostgres(
         `SELECT count(*) FROM grants WHERE subject_id = '${userId}'::uuid ` +

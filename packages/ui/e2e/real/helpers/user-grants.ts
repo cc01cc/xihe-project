@@ -22,11 +22,12 @@ export function standardWorkspaceUserPermissions(workspaceId: string): Array<Gra
  * reads the union of the subject's access-role bindings, so the fixture seeds the real model:
  *
  *   `grant_presets` (one deterministic per-subject E2E preset) + `grant_preset_atoms`
- *   + `grant_preset_bindings` (user subject, instance scope) + materialized `grants(source='preset')`.
+ *   + `grant_preset_bindings` (user subject, instance scope) + materialized `grants(source='assigned')`
+ *   （task-933 / V186：`preset` 已不再被 `ck_grants_source` 接受，导入/物化一律写 `assigned`）。
  *
  * task-832 / V182 renamed the five persistence surfaces (`roles`→`grant_presets`,
  * `role_permissions`→`grant_preset_atoms`, `role_bindings`→`grant_preset_bindings`) and converted
- * the materialized source value `'role'`→`'preset'`. The SQL below is raw psql, so it does not
+ * the materialized source value `'role'`→`'preset'`（随后 task-933 / V186 再改 `'preset'`→`'assigned'`）。The SQL below is raw psql, so it does not
  * follow the Java rename: a stale table name here fails the whole beforeAll with
  * `relation "roles" does not exist`. The constraint name `uq_role_bindings` is untouched by a
  * table rename and must stay as-is.
@@ -126,7 +127,7 @@ BEGIN
     -- never leaves a stale atom behind. DISTINCT ON collapses atoms shared by two instance roles
     -- (e.g. the seeded E2E role and the registration USER role both granting read/write).
     DELETE FROM grants
-    WHERE subject_type = 'user' AND subject_id = '${user}'::uuid AND source = 'preset';
+    WHERE subject_type = 'user' AND subject_id = '${user}'::uuid AND source = 'assigned';
 
     INSERT INTO grants (id, granter_type, granter_id, subject_type, subject_id, permissions,
                         source, scope_type, scope_id, read_state)
@@ -141,7 +142,7 @@ BEGIN
                        THEN '{}'::jsonb
                        ELSE jsonb_build_object('resource', rp.resource_pattern) END
            ),
-           'preset', b.scope_type, b.scope_id, 'read'
+           'assigned', b.scope_type, b.scope_id, 'read'
     FROM grant_preset_bindings b
     JOIN grant_preset_atoms rp ON rp.role_id = b.role_id
     WHERE b.subject_type = 'user' AND b.subject_id = '${user}'::uuid
@@ -166,7 +167,7 @@ END $$;`;
  * MANAGE_WORKSPACE_AGENTS" must first move that subject to a role that really lacks it — the
  * workspace creator receives `WS_OWNER` automatically. This helper deletes the subject's
  * workspace-tier binding for that workspace, inserts the requested one and recomputes the
- * materialized `source='preset'` rows of the workspace scope (the materializer's output shape).
+ * materialized `source='assigned'` rows of the workspace scope (the materializer's output shape).
  */
 export function replaceWorkspaceRole(
     userId: string,
@@ -203,7 +204,7 @@ BEGIN
             '${workspace}'::uuid);
 
     DELETE FROM grants
-    WHERE subject_type = 'user' AND subject_id = '${user}'::uuid AND source = 'preset'
+    WHERE subject_type = 'user' AND subject_id = '${user}'::uuid AND source = 'assigned'
       AND scope_type = 'workspace' AND scope_id = '${workspace}'::uuid;
 
     INSERT INTO grants (id, granter_type, granter_id, subject_type, subject_id, permissions,

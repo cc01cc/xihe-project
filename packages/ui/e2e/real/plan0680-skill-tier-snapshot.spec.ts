@@ -154,7 +154,7 @@ async function escalateToInstanceAdmin(
     queryIsolatedPostgres(
         `INSERT INTO grants (id, subject_type, subject_id, permissions, source, scope_type, scope_id) ` +
             `VALUES (gen_random_uuid(), 'user', '${identity.userId}', ` +
-            `'[{"actionClass":"action:MANAGE_SKILL_LIBRARY","resource":"*"}]'::jsonb, 'preset', 'instance', NULL)`,
+            `'[{"actionClass":"action:MANAGE_SKILL_LIBRARY","resource":"*"}]'::jsonb, 'assigned', 'instance', NULL)`,
     );
     const granted = queryIsolatedPostgres(
         `SELECT count(*) FROM grants WHERE subject_id = '${identity.userId}'::uuid ` +

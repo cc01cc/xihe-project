@@ -276,7 +276,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     expect(bindBResponse.status(), await bindBResponse.text()).toBe(200);
 
     // BL-343：绑定期望账本的**基线点**必须移到绑定动作之后。PLAN-0651 D-174 起，主体绑定授权预设会
-    // 通过 `PresetGrantMaterializer` materialize `source='preset'` 的 grants 行（`GrantSources.PRESET`）
+    // 通过 `PresetGrantMaterializer` materialize `source='assigned'` 的 grants 行（V186 起新写用 `GrantSources.ASSIGNED`）
     // ——这是新语义，不是"改能力时偷偷发授权"。原先在创建后就取基线，导致 `preset:` 行一出现就判红。
     // 守卫的原意（改能力不产生 grant 行）不变：基线之后只做 UI 能力编辑，再比对账本必须逐字相同。
     const principalGrantsBefore = queryIsolatedPostgres(

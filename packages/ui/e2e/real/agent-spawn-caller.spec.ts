@@ -185,7 +185,7 @@ function assertSpawnGrantSurvivedCapPut(principalId: string, presetId: string): 
     const rows = scalarCount(`
     SELECT count(*) FROM grants g
     WHERE g.subject_type = 'agent_principal' AND g.subject_id = '${principalId}'::uuid
-      AND g.source = 'preset'
+      AND g.source = 'assigned'
       AND g.permissions @> '[{"actionClass":"action:SPAWN_AGENT"}]'::jsonb
       AND jsonb_array_length(g.permissions) = 1
       AND EXISTS (
