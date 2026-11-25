@@ -255,10 +255,13 @@ public class ApiRequestTemplateService {
         proposed.putAll(entries);
         ArrayNode old = array(current.getOrDefault("templates", "[]"));
         ArrayNode next = array(proposed.getOrDefault("templates", "[]"));
-        validateTemplates(old, next);
+        ArrayNode persistedTemplates = validateTemplates(old, next);
         validateMaps(layer, user, workspace, proposed, next);
         for (Map.Entry<String, String> entry : entries.entrySet()) {
-            save(layer, user, workspace, entry.getKey(), entry.getValue(), actor, atomSource);
+            // task-1079: the templates key is rewritten filtered (built-ins are code-owned and must
+            // not be persisted); every other key is stored exactly as the caller sent it.
+            String stored = "templates".equals(entry.getKey()) ? write(persistedTemplates) : entry.getValue();
+            save(layer, user, workspace, entry.getKey(), stored, actor, atomSource);
         }
     }
 
@@ -349,23 +352,71 @@ public class ApiRequestTemplateService {
         audits.save(audit);
     }
 
-    private void validateTemplates(ArrayNode current, ArrayNode next) {
+    /**
+     * Validates the whole-table template payload a writer sent and returns the rows that may be
+     * persisted, i.e. the payload with built-in rows removed.
+     *
+     * <p>task-1079 requirement 3: built-ins are code-owned. {@link #readLayer} merges them into the
+     * read face, so any client that round-trips "read → edit → whole-table PUT" (the UI included)
+     * sends them back. Storing what the client echoed would either duplicate the seed or, worse,
+     * trip the "published revisions cannot be deleted" branch every time the seed moved. The write
+     * half therefore persists user-authored rows only; built-ins are re-projected on every read.
+     * An identical built-in row in the payload is tolerated (that is the round-trip case) rather
+     * than rejected — see the {@code sameBuiltinRevision} gate below.</p>
+     *
+     * <p>The {@code seen} set still records built-in (id, version) pairs so the deletion branch can
+     * tell "the client stopped echoing a seed row" from "the client deleted a published revision".
+     * A stored shadow of a built-in revision (written before task-1079) also counts as seen: after
+     * this card the seed is the only copy, and dropping the shadow is cleanup, not a deletion.</p>
+     */
+    private ArrayNode validateTemplates(ArrayNode current, ArrayNode next) {
         Map<String, JsonNode> previous = new HashMap<>();
+        Map<String, JsonNode> storedBuiltins = new HashMap<>();
         for (JsonNode value : current) {
             previous.put(value.path("id").asText() + "@" + value.path("version").asInt(), value);
+            for (JsonNode builtin : builtins()) {
+                if (sameBuiltinRevision(builtin, value)) {
+                    storedBuiltins.put(value.path("id").asText() + "@" + value.path("version").asInt(), value);
+                }
+            }
         }
         Set<String> seen = new HashSet<>();
+        ArrayNode persisted = json.createArrayNode();
         for (JsonNode value : next) {
             uuid(value.path("id").asText());
+            boolean builtinRow = false;
             for (JsonNode builtin : builtins()) {
                 // Built-in revisions stay byte-frozen for writers (task-944 requirement 3: the
                 // built-in row is read-only; renaming it is a seed change, not a user edit).
-                if (builtin.path("id").equals(value.path("id")) && !builtin.equals(value)) {
-                    throw conflict("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE", "Built-in templates are immutable");
+                //
+                // task-1079: one built-in id now carries revision 1 AND revision 2, so an id-only
+                // comparison flagged the *other* revision as a tampered copy and made every
+                // instance-layer round-trip 409 even when the client changed no byte. Membership is
+                // (id, version); equality reuses sameBuiltinRevision, which also folds the
+                // code-owned display fields (name/description) and canonicalises bodySource.
+                if (builtin.path("id").asText().equals(value.path("id").asText())
+                        && builtin.path("version").asInt() == value.path("version").asInt()
+                        && !sameBuiltinRevision(builtin, value)) {
+                    throw conflict("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE",
+                            "Built-in templates are read-only; copy it to create an editable template");
+                }
+                if (builtin.path("id").asText().equals(value.path("id").asText())
+                        && builtin.path("version").asInt() == value.path("version").asInt()) {
+                    builtinRow = true;
                 }
             }
             int version = value.path("version").asInt();
             String key = value.path("id").asText() + "@" + version;
+            if (builtinRow) {
+                // task-1079 requirement 3, second half: an unchanged built-in echo is code-owned
+                // data, not the caller's content. Skip the whole validation stage — the seed was
+                // validated when it was authored, and an embedding seed is library-only precisely
+                // because it must not pass the chat validator (see contextBody). Validating a
+                // non-chat built-in echo here would reject every round-trip of the embedding
+                // seed with 400 instead of 409. Nothing is persisted: readLayer re-projects it.
+                seen.add(key);
+                continue;
+            }
             String type = value.path("apiTypeId").asText();
             int typeVersion = value.path("apiTypeVersion").asInt();
             String status = value.path("status").asText();
@@ -388,12 +439,18 @@ public class ApiRequestTemplateService {
             if (old != null && old.path("status").asText().equals("published") && !samePublishedRevision(old, value)) {
                 throw conflict("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE", "Published revisions cannot change");
             }
+            persisted.add(value);
         }
+        // A built-in the client did not echo was not deleted: the seed is re-projected on read.
+        // Its stored shadow (pre-task-1079 databases) is dropped by the filter above, so recording
+        // the identity here keeps the deletion branch from misreading the cleanup as a delete.
+        seen.addAll(storedBuiltins.keySet());
         for (Map.Entry<String, JsonNode> old : previous.entrySet()) {
             if (old.getValue().path("status").asText().equals("published") && !seen.contains(old.getKey())) {
                 throw conflict("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE", "Published revisions cannot be deleted");
             }
         }
+        return persisted;
     }
 
     private void validateMaps(String layer, UUID user, UUID workspace, Map<String, String> entries, ArrayNode proposed) {
