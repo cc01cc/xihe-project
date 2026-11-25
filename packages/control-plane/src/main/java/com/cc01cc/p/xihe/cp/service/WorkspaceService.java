@@ -1095,8 +1095,12 @@ public class WorkspaceService {
         if (primaryPath == null || primaryPath.isBlank()) {
             return false;
         }
+        // task-1164: primaryPath is the STORED lexical form, so a drive-root workspace holds "c:".
+        // The Runtime registration route rejects that with 400 (`Path::is_absolute()` is false for
+        // a bare drive letter), which used to surface as 502. Wrap on the way out only.
+        String outboundPrimary = PathKey.runtimeHostPath(primaryPath);
         List<Map<String, String>> payload = new java.util.ArrayList<>();
-        payload.add(Map.of("rootId", workspace.getId().toString(), "hostPath", primaryPath));
+        payload.add(Map.of("rootId", workspace.getId().toString(), "hostPath", outboundPrimary));
         if (roots != null) {
             for (WorkspaceRoot root : roots) {
                 if (root == null || root.getId() == null || root.getHostPath() == null
@@ -1115,7 +1119,7 @@ public class WorkspaceService {
         String executionMode = workspace.getExecutionMode() == null || workspace.getExecutionMode().isBlank()
                 ? "windows-host" : workspace.getExecutionMode();
         return runtimeWorkspaceClient.registerWorkspace(
-                workspace.getId().toString(), primaryPath, executionMode, payload);
+                workspace.getId().toString(), outboundPrimary, executionMode, payload);
     }
 
     /** 声明根路径解析：绝对路径原样归一化；相对路径按主根 hostPath 解析为绝对路径。 */
@@ -1451,7 +1455,11 @@ public class WorkspaceService {
             headers.setBearerAuth(serviceToken);
             Map<String, String> body = Map.of(
                     "storageMode", storageMode,
-                    "hostPath", hostPath,
+                    // task-1164: the Runtime's path grammar rejects the canonical drive root `c:`
+                    // (Rust `is_absolute()` is false there) with 400, which used to surface as
+                    // 502 RUNTIME_UNAVAILABLE. Restore the root separator ONLY on this outbound
+                    // hop; comparisons and stored values stay on PathKey.lexical.
+                    "hostPath", PathKey.runtimeHostPath(hostPath),
                     "executionMode", executionMode);
             ResponseEntity<String> response = restTemplate.postForEntity(
                     runtimeUrl + "/internal/v1/runtime/capabilities/direct-attach/probe",

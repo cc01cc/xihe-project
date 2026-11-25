@@ -85,6 +85,39 @@ public final class PathKey {
     }
 
     /**
+     * task-1164: OUTBOUND adapter for a host path handed to the Runtime. Never use it as a
+     * comparison key — comparisons stay on {@link #lexical}.
+     *
+     * <p>{@link #lexical(String)} deliberately produces a canonical form that never ends in a
+     * separator, and four derivation sites depend on that invariant by cutting a relative path at
+     * {@code root.length() + 1}. So the canonical form cannot absorb the drive root's separator:
+     * {@code C:\ws\a.txt} and {@code C:\xs\a.txt} would both reduce to {@code s/a.txt} and collide
+     * into one authorization key. The separator is a property of the <b>Runtime's</b> path grammar,
+     * so it is restored only on the way out.</p>
+     *
+     * <p>Why the Runtime needs it: Rust {@code PathBuf::from("c:").is_absolute()} is false (a bare
+     * drive letter is drive-<i>relative</i> there), so {@code hostPath=c:} is rejected with
+     * {@code 400 INVALID_REQUEST "hostPath must be an absolute path"}.</p>
+     *
+     * <p>Only the two-character {@code <letter>:} shape changes. Every other value — including
+     * {@code /}, {@code c:/ws}, {@code ws/a} and a {@code null} from a fail-closed input — is
+     * returned unchanged.</p>
+     *
+     * <p>Known trade-off, recorded in the task-1164 evidence: after lexical normalisation the root
+     * {@code C:\} and the drive-relative {@code C:} are the same canonical value {@code c:}, so both
+     * leave as the drive root {@code c:/}.</p>
+     */
+    public static String runtimeHostPath(String lexical) {
+        if (lexical == null || lexical.length() != 2) {
+            return lexical;
+        }
+        if (lexical.charAt(1) != ':' || !Character.isLetter(lexical.charAt(0))) {
+            return lexical;
+        }
+        return lexical + "/";
+    }
+
+    /**
      * The OS-free lexical collapse shared by {@link #lexicalPattern} and the {@code scheme:value}
      * branch of {@link #lexical}: backslashes to {@code /}, no trailing slash, case folded. It
      * deliberately does <b>not</b> consult {@link Path} (no {@code InvalidPathException} on
