@@ -249,17 +249,18 @@ export const shardMessages = {
             agents: {
                 title: "平台智能体",
                 subtitle:
-                    "平台智能体：只有实例管理员能创建。当前需在目标工作区显式接入后才能使用：在该工作区的「智能体」面板对它点「绑定到此工作区」；默认对所有工作区可用尚未实现。",
-                count: "{count} 个智能体",
+                    "平台智能体属于整个实例，只有实例管理员能创建。任何工作区要用它，都要先在该工作区的「智能体」面板里点「绑定到此工作区」。你自己创建的智能体不在本页，见：",
+                count: "{count} 个平台智能体",
                 emptyTitle: "还没有平台智能体",
                 emptyBody:
-                    "平台智能体建好后，还要在目标工作区显式接入才能使用：在该工作区的「智能体」面板对它点「绑定到此工作区」；默认全局可见尚未实现。",
+                    "平台智能体建好后，要在目标工作区的「智能体」面板里点「绑定到此工作区」才能使用。你自己创建的智能体不在本页。",
                 emptyCta: "创建第一个平台智能体",
                 fieldName: "名称",
                 fieldNamePlaceholder: "例如：代码评审助手",
                 createCta: "新建平台智能体",
                 createTitle: "新建平台智能体",
-                createBody: "创建后立即对全平台可见；不做 fork，也不写入工作区绑定表。",
+                createBody:
+                    "创建后全平台可引用；它不会自动出现在工作区里，需要在目标工作区的「智能体」面板里绑定后才能使用。",
                 createSubmit: "创建",
                 created: "平台智能体已创建",
                 deleted: "平台智能体已删除",
@@ -320,7 +321,8 @@ export const shardMessages = {
                 nameInvalid: "名称格式不正确：只能用字母、汉字与数字，且不能以数字开头。",
                 disabled: "已停用",
                 deleteTitle: "删除平台智能体",
-                deleteBody: "删除「{name}」后，所有工作区都将失去这个智能体。此操作不可撤销。",
+                deleteBody:
+                    "删除「{name}」后，绑定了它的工作区都会失去这个智能体。此操作不可撤销。",
             },
             mcp: {
                 title: "实例 MCP 注册表",
@@ -636,18 +638,18 @@ export const shardMessages = {
             agents: {
                 title: "Platform agents",
                 subtitle:
-                    "Only instance administrators can create platform agents. A workspace must explicitly adopt one before it can be used: in that workspace, open the Agents panel and click “Bind to this Workspace” on the row. Availability to every workspace by default is not implemented yet.",
-                count: "{count} agents",
+                    "Platform agents belong to the whole instance and only an instance administrator can create one. To use one in a workspace, bind it first from that workspace's Agents panel via “Bind to this Workspace”. Agents you created yourself are not listed here; see:",
+                count: "{count} platform agent(s)",
                 emptyTitle: "No platform agents yet",
                 emptyBody:
-                    "Once created, a platform agent still has to be adopted in the target workspace before use: in that workspace, open the Agents panel and click “Bind to this Workspace” on the row. Global visibility by default is not implemented yet.",
+                    "Once a platform agent exists, bind it from the target workspace's Agents panel via “Bind to this Workspace” before it can be used. Agents you created yourself are not listed here.",
                 emptyCta: "Create the first platform agent",
                 fieldName: "Name",
                 fieldNamePlaceholder: "e.g. code review assistant",
                 createCta: "New platform agent",
                 createTitle: "New platform agent",
                 createBody:
-                    "It becomes visible platform-wide right away; no fork, and nothing is written into the workspace binding table.",
+                    "Once created it can be referenced platform-wide; it does not show up in a workspace automatically and has to be bound from that workspace's Agents panel first.",
                 createSubmit: "Create",
                 created: "Platform agent created",
                 deleted: "Platform agent deleted",
@@ -714,7 +716,7 @@ export const shardMessages = {
                 disabled: "Disabled",
                 deleteTitle: "Delete platform agent",
                 deleteBody:
-                    'Deleting "{name}" removes it from every workspace. This cannot be undone.',
+                    'Deleting "{name}" removes it from every workspace that bound it. This cannot be undone.',
             },
             mcp: {
                 title: "Instance MCP registry",

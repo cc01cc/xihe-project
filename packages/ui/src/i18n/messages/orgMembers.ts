@@ -9,7 +9,10 @@ export const messages = {
             title: "组织成员",
             desc: "按组织架构查看人类成员与智能体。新建、改名、搬移单元，添加或移出成员、修改角色都可以在这里完成；保存失败时会显示原因，并保留你已填写的内容。",
             // task-1010：本页不再自带「智能体主体」列表，只留一个去实例设置「平台智能体」页的入口。
-            platformAgentsHint: "平台级智能体在设置里统一创建与维护：",
+            // task-1018：「平台级智能体」与设置页的「平台智能体」是两个名字 ⇒ 统一成后者；
+            // 末尾补一句「个人智能体在哪」，让 0 个平台智能体与本页的成员列表不再互相矛盾。
+            platformAgentsHint:
+                "你自己创建的智能体（个人智能体）按组织归属出现在本页成员表里，并在「工作区 → 智能体」里管理与绑定。平台智能体属于整个实例，在设置里统一创建与维护：",
             searchPlaceholder: "在可见组织树内搜索名称…",
             searchEmpty: "没有命中的组织单元。",
             treeEmpty: "当前账号不在任何组织单元中，或组织树为空。",
@@ -119,7 +122,7 @@ export const messages = {
             writeSubjectSearch: "按用户名或邮箱搜索",
             writeSubjectSearching: "正在搜索…",
             writeSubjectEmpty: "没有匹配的成员。",
-            writeSubjectAgents: "智能体主体列表来自当前可见的主体；看不到的主体不在这里。",
+            writeSubjectAgents: "可选的智能体来自当前可见的主体；看不到的不在这里。",
             writeSubjectPick: "请选择一个成员。",
             writeAddMemberDesc:
                 "成员会被放到当前选中的单元。服务端算出受影响的工作区后，需要你确认才会真正写入。",
@@ -168,7 +171,9 @@ export const messages = {
             title: "Org members",
             desc: "Browse humans and agent principals by org structure. Create, rename or move units, add or remove members, and change roles here; if saving fails, the reason is shown and your input is kept.",
             // task-1010: this page no longer embeds the agent-principals list; it only links to settings.
-            platformAgentsHint: "Platform-level agents are created and maintained in settings:",
+            // task-1018: one name for the instance-scoped set, plus where personal agents live.
+            platformAgentsHint:
+                "Agents you created yourself (personal agents) appear under the Agent kind in this page's member table and are managed and bound under Workspace → Agents. Platform agents belong to the whole instance and are created and maintained in settings:",
             searchPlaceholder: "Search names in the visible tree…",
             searchEmpty: "No org unit matched.",
             treeEmpty: "This account belongs to no org unit, or the tree is empty.",
@@ -291,7 +296,7 @@ export const messages = {
             writeSubjectSearching: "Searching…",
             writeSubjectEmpty: "No matching member.",
             writeSubjectAgents:
-                "Agent principals come from the list you can currently see; invisible ones are not here.",
+                "Agents come from the subjects you can currently see; invisible ones are not here.",
             writeSubjectPick: "Pick a member.",
             writeAddMemberDesc:
                 "The member is placed into the selected unit. Nothing is written until you confirm the affected workspaces the server reports.",

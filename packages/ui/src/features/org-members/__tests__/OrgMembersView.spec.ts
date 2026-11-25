@@ -139,10 +139,15 @@ describe("OrgMembersView — 智能体主体区块移除、只留设置入口（
         const link = wrapper.get('[data-testid="org-members-agents-link"]');
         expect(link.text()).toContain(i18n.global.t("settings.instanceResources.agents.title"));
         expect(link.text()).toContain(i18n.global.t("orgMembers.platformAgentsHint"));
+        // task-1018：「平台级智能体」与设置页的「平台智能体」曾是两个名字 ⇒ 统一成后者。
+        expect(link.text()).not.toContain("平台级智能体");
         // 目标必须是路由名（不是手写路径）：改名/改层段时由 router 解析，链接不会漂成 404。
         const routerLink = wrapper.findComponent({ name: "RouterLink" });
         expect(routerLink.exists()).toBe(true);
         expect(routerLink.props("to")).toEqual({ name: "settings-instance-agent-principals" });
+        // task-1018 要求 1：0 个平台智能体 vs 本页成员列表的矛盾要有用户语言解释（个人智能体在哪）。
+        expect(link.text()).toContain("个人智能体");
+        expect(link.text()).toContain("工作区 → 智能体");
         wrapper.unmount();
     });
 });

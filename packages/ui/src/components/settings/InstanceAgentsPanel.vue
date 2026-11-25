@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
+import { RouterLink } from "vue-router";
 import { Bot, Info, Pencil, Plus, Sparkles, Trash2 } from "@lucide/vue";
 
 import { useAuthStore } from "../../stores/auth";
@@ -68,8 +69,8 @@ import AgentModelBindingFields, {
  *
  * <p><b>今天的真相（task-437 / D-1268，真栈实测）</b>：B4 **CP 尚未实现** —— 平台预置那一段从未建，
  * `AgentPrincipalService` 的工作区可达并集只有 REACH-GATED 一段，实例主体无 owner ⇒ 三条都不命中，
- * 因此在任何工作区都不可用。文案必须说今天真相（需显式接入 + 默认全局可见尚未实现），
- * **不得**把 B4 悄悄抹掉改写成「本来就要逐个绑定」（那是 D-1265 的错，D-1268 已更正）。
+ * 因此在任何工作区都不可用。**task-1018：文案改说现状 + 动作** —— 不写「尚未实现」（路线图不印给用户）；
+ * **不得**恢复旧承诺，**不得**把 B4 改写成「本来就要逐个绑定」（D-1265 的错，D-1268 已更正）。
  * 缺口登记 **BL-628**（P0·cp）。
  *
  * <p><b>「接入」的入口在工作区面板，不在这里（task-437 收口 / D-1278，前提两次更正）</b>：
@@ -464,6 +465,9 @@ async function confirmDelete(): Promise<void> {
                     </h2>
                     <p class="mt-1 text-xs leading-5 text-muted-foreground">
                         {{ t("settings.instanceResources.agents.subtitle") }}
+                        <RouterLink :to="{ name: 'org-members' }" class="font-medium underline">
+                            {{ t("orgMembers.title") }}
+                        </RouterLink>
                     </p>
                 </div>
                 <div class="flex items-center gap-2">

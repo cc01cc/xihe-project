@@ -154,10 +154,20 @@ function storedAgent(allowedModels: InstanceAgent["allowedModels"] = null): Inst
 
 function mountPanel() {
     return mount(InstanceAgentsPanel, {
-        global: { plugins: [i18n] },
+        global: { plugins: [i18n], stubs: { RouterLink: routerLinkStub } },
         attachTo: document.body,
     });
 }
+
+/**
+ * task-1018：面板新增「组织成员」跨页入口。jsdom 里没有 router 注入 ⇒ 用透传属性的 `<a>` 替身，
+ * 断言落在 `to` 的目标路由名与可见文案上（与 `OrgMembersView.spec.ts` 同口径）。
+ */
+const routerLinkStub = {
+    name: "RouterLink",
+    props: { to: { type: [Object, String], required: true } },
+    template: "<a><slot /></a>",
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -251,23 +261,26 @@ beforeEach(() => {
 });
 
 /**
- * task-437（A′ / D-1268）：文案必须说**今天的真相**，且**不得抹掉 D-1006 B4**。
+ * task-437（A′ / D-1268）+ task-1018 断言刷新：文案必须说**今天的真相**，且**不得抹掉 D-1006 B4**。
  * 真栈实测：实例主体在任何工作区都不可用（CP 未实现 B4 的平台预置段）⇒ 旧文案「默认对所有
- * 工作区可用，无需逐工作区绑定」是**与行为矛盾的承诺**。这两条断言把「诚实」钉住：
- * 既不许恢复旧承诺，也不许把 B4 改写成「本来就要逐个绑定」（必须明写尚未实现）。
+ * 工作区可用，无需逐工作区绑定」是**与行为矛盾的承诺**。
+ *
+ * <p>task-1018（用户走查 940-F1..F26）追加第二条约束：**不许把 roadmap 印给用户**。
+ * 所以原来的「必须含 尚未实现 / not implemented yet」被反转为「必须不含」——诚实性没有放宽，
+ * 只是从「标未实现」换成「说今天要怎么做 + 不承诺将来」：旧承诺的词仍然被禁，可操作指向仍然必须给。
+ * D-1268 的核心（不得把 B4 改写成「设计本来就要逐个绑定」）由「不提设计意图、只说当前动作」守住。</p>
  *
  * task-437 收口（D-1278 / task-445）：首绑的 UI 入口在**工作区**面板（`WorkspaceAgentsPanel` 行级
  * 「绑定到此工作区」= PUT baseline，两步序），本页只做**文案指向**、不再放同义按钮。所以文案必须
  * 同时满足两条相反方向的约束：① 给出可操作指向（`绑定到此工作区`）；② **不承诺**主体一定出现在
  * 该列表（列表是 REACH-GATED 三臂，B4 平台预置段未建 = BL-628）。
  */
-describe("InstanceAgentsPanel · task-437 文案诚实性（A′）", () => {
-    it("zh 文案说今天真相并明标 B4 尚未实现", () => {
+describe("InstanceAgentsPanel · task-437 / task-1018 文案诚实性（A′）", () => {
+    it("zh 文案说今天真相、给可操作指向，且不写 roadmap", () => {
         const zh = { locale: "zh-CN" } as const;
         for (const key of ["subtitle", "emptyBody"]) {
             const text = i18n.global.t(`settings.instanceResources.agents.${key}`, {}, zh);
-            expect(text, `${key} 必须说明需显式接入`).toContain("接入");
-            expect(text, `${key} 必须明标尚未实现，不能抹掉 B4`).toContain("尚未实现");
+            expect(text, `${key} 不得写 roadmap（task-1018）`).not.toContain("尚未实现");
             expect(text, `${key} 不得承诺无需绑定`).not.toContain("无需逐工作区绑定");
             expect(text, `${key} 不得承诺默认全局可用`).not.toContain("默认对所有工作区可用，");
             expect(
@@ -275,14 +288,20 @@ describe("InstanceAgentsPanel · task-437 文案诚实性（A′）", () => {
                 `${key} 必须给出可操作指向（工作区面板的「绑定到此工作区」），否则用户无处接入`,
             ).toContain("绑定到此工作区");
         }
+        // 0 个平台智能体 vs 本页成员列表的矛盾必须有一句用户语言解释（task-1018 要求 1/2）。
+        expect(
+            i18n.global.t("settings.instanceResources.agents.subtitle", {}, zh),
+            "副标题必须说明个人智能体不在本页，并指向另一个入口",
+        ).toContain("你自己创建的智能体不在本页");
     });
 
-    it("en copy states today's truth and marks the gap", () => {
+    it("en copy states today's truth, points at the action, and carries no roadmap", () => {
         const en = { locale: "en-US" } as const;
         for (const key of ["subtitle", "emptyBody"]) {
             const text = i18n.global.t(`settings.instanceResources.agents.${key}`, {}, en);
-            expect(text, `${key} must mention adoption`).toMatch(/adopt/i);
-            expect(text, `${key} must mark the gap`).toContain("not implemented yet");
+            expect(text, `${key} must not carry roadmap wording`).not.toContain(
+                "not implemented yet",
+            );
             expect(text, `${key} must not promise default availability`).not.toContain(
                 "available to every workspace by default and need no per-workspace binding",
             );
@@ -291,6 +310,51 @@ describe("InstanceAgentsPanel · task-437 文案诚实性（A′）", () => {
                 `${key} must point at the actionable entry ("Bind to this Workspace")`,
             ).toContain("Bind to this Workspace");
         }
+        expect(
+            i18n.global.t("settings.instanceResources.agents.subtitle", {}, en),
+            "the subtitle must say personal agents live elsewhere",
+        ).toContain("Agents you created yourself are not listed here");
+    });
+
+    /**
+     * task-1018 要求 2：计数必须自带范围限定。这里**不锁死数字** —— 取多个 count 走同一模板，
+     * 只断言「限定词在」与「裸量词不在」，所以真栈数据变了也不会让这条判据过期。
+     */
+    it("计数带范围限定：任何 count 都写「平台智能体」，不回退裸「个智能体」", () => {
+        for (const locale of ["zh-CN", "en-US"] as const) {
+            for (const count of [0, 1, 7, 42]) {
+                const text = i18n.global.t(
+                    "settings.instanceResources.agents.count",
+                    { count },
+                    { locale },
+                );
+                expect(text, `${locale}/${count} 必须以数字开头`).toContain(String(count));
+                expect(
+                    text,
+                    `${locale}/${count} 必须带范围限定，否则与成员列表的智能体数矛盾`,
+                ).toMatch(locale === "zh-CN" ? /平台智能体/ : /platform agent/);
+                expect(text, `${locale}/${count} 不得回退裸量词`).not.toBe(
+                    locale === "zh-CN" ? `${count} 个智能体` : `${count} agents`,
+                );
+            }
+        }
+    });
+
+    /**
+     * task-1018 要求 1：两个入口互链。本页 → 组织成员；组织成员 → 本页（那条在
+     * `OrgMembersView.spec.ts`）。目标用**路由名**，路径只由 router 定义。
+     */
+    it("跨页入口：面板链接到组织成员（路由名 org-members）", async () => {
+        mockedList.mockResolvedValue({ agents: [agent("agent-1", "代码评审助手")], count: 1 });
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const routerLink = wrapper.findComponent({ name: "RouterLink" });
+        expect(routerLink.exists()).toBe(true);
+        expect(routerLink.text()).toBe(i18n.global.t("orgMembers.title"));
+        expect(routerLink.props("to")).toEqual({ name: "org-members" });
+
+        wrapper.unmount();
     });
 });
 
@@ -305,7 +369,7 @@ describe("InstanceAgentsPanel", () => {
         expect(row.exists()).toBe(true);
         expect(row.text()).toContain("代码评审助手");
         expect(row.text()).toContain("anthropic / claude-sonnet-4.5");
-        expect(wrapper.text()).toContain("1 个智能体");
+        expect(wrapper.text()).toContain("1 个平台智能体");
         expect(wrapper.find('[data-testid="settings-atom-denied"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="instance-agents-write-disabled"]').exists()).toBe(false);
 
