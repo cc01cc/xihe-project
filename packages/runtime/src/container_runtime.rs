@@ -1634,11 +1634,7 @@ fn sha256_hex(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     hasher.update(data);
-    hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    xihe_runtime::checkpoint_store::sha256_hex_bytes(hasher.finalize())
 }
 
 #[derive(Serialize)]

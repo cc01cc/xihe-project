@@ -20,7 +20,7 @@ pub mod walk;
 
 /// Lowercase SHA-256 hex. `sha2` 0.11 returns a `hybrid-array` that no longer
 /// implements `LowerHex`, so hash-hex formatting goes through this helper.
-pub(crate) fn sha256_hex_bytes(data: impl AsRef<[u8]>) -> String {
+pub fn sha256_hex_bytes(data: impl AsRef<[u8]>) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(data.as_ref())
         .iter()

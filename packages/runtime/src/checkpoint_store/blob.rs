@@ -392,11 +392,7 @@ pub fn stream_blob_to_writer(
             actual_len: copied,
         });
     }
-    let actual: String = hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let actual = super::sha256_hex_bytes(hasher.finalize());
     if actual != expected_hash {
         return Err(BlobError::HashMismatch {
             path,

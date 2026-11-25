@@ -38,6 +38,15 @@ pub mod storage;
 pub mod tool_timeout;
 pub mod workspace;
 
+/// SIMD-accelerated standard base64 engine (base64 0.23 `simd-unsafe`,
+/// default-on). `Simd` selects AVX2/NEON at runtime and falls back to the
+/// scalar `GeneralPurpose` engine when unavailable, so it is safe on any
+/// x86_64/aarch64 host. Output is byte-identical to `general_purpose::STANDARD`.
+pub static BASE64_STANDARD_ENGINE: std::sync::LazyLock<base64::engine::simd::Simd> =
+    std::sync::LazyLock::new(|| {
+        base64::engine::simd::Simd::standard(base64::engine::general_purpose::PAD)
+    });
+
 #[cfg(test)]
 mod tests {
     #[test]

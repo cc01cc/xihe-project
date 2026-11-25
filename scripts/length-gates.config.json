@@ -143,8 +143,8 @@
             "baseline": {
                 "files": {
                     "packages/runtime/src/browser_tools.rs": {
-                        "lines": 1236,
-                        "bytes": 46257,
+                        "lines": 1235,
+                        "bytes": 46229,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
                         "shrinkTo": "后续拆分卡（待立项）：按浏览器工具/协议拆分"
                     },
@@ -191,15 +191,15 @@
                         "shrinkTo": "后续拆分卡（待立项）：按恢复流程拆分"
                     },
                     "packages/runtime/src/checkpoint.rs": {
-                        "lines": 6039,
-                        "bytes": 237616,
+                        "lines": 6037,
+                        "bytes": 237584,
                         "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
                         "shrinkTo": "后续结构级拆分卡（待立项）：checkpoint 域"
                     },
                     "packages/runtime/src/container_runtime.rs": {
                         "lines": 2726,
-                        "bytes": 104647,
-                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
+                        "bytes": 104680,
+                        "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）；task-1112 收账：sha2 0.11 强制逐字节 hex 改写（复用 checkpoint_store::sha256_hex_bytes），+33 B 为路径限定调用，无法消除",
                         "shrinkTo": "后续结构级拆分卡（待立项）：容器内 runtime"
                     },
                     "packages/runtime/src/executor.rs": {
@@ -209,8 +209,8 @@
                         "shrinkTo": "后续结构级拆分卡（待立项）：执行路由"
                     },
                     "packages/runtime/src/fs.rs": {
-                        "lines": 2509,
-                        "bytes": 90692,
+                        "lines": 2506,
+                        "bytes": 90589,
                         "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
                         "shrinkTo": "后续结构级拆分卡（待立项）：文件系统操作"
                     },
@@ -233,8 +233,8 @@
                         "shrinkTo": "后续拆分卡（待立项）：按生命周期阶段拆分"
                     },
                     "packages/runtime/src/main.rs": {
-                        "lines": 9603,
-                        "bytes": 382580,
+                        "lines": 9598,
+                        "bytes": 382409,
                         "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
                         "shrinkTo": "后续结构级拆分卡（待立项）：入口/路由注册"
                     },
