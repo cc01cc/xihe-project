@@ -12,6 +12,20 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/plan0384-add-workspace");
 
+/**
+ * Windows 路径比较必须先归一化（正斜杠 + 去尾分隔符 + 小写，workspace AGENTS §路径与前端）。
+ * 只用于**相等**判定，不做前缀/包含放宽。
+ */
+function samePath(a: string, b: string): boolean {
+    const norm = (value: string) =>
+        value
+            .trim()
+            .replace(/[\\/]+/g, "/")
+            .replace(/\/+$/, "")
+            .toLowerCase();
+    return norm(a) === norm(b);
+}
+
 // PLAN-0384 M3 / V1–V4, V9–V12：真实浏览器完成「添加 Workspace」全流程。
 // 链路：工具栏入口 → source browser 选目录 → 真实 capability preflight → 执行模式卡片
 // → 确认摘要 → POST /api/v1/workspaces → Environment ready → 模式切换。
@@ -172,12 +186,43 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         await page.locator('[data-testid="workspace-root-path"]').fill(addDir);
         await page.locator('[data-testid="workspace-root-path"]').press("Enter");
         await expect(page.locator('[data-testid="workspace-source-browser"]')).toBeVisible();
+        // task-1165：点「使用此目录」**之前**必须先等浏览面板的当前路径真的落到 addDir。
+        // 为什么必须等：`WorkspaceCreateDialog.vue:773-775` 的面包段显示的就是 `sourcePath`，
+        // 而开屏 `discoverSystemRoots()`（`:382-400`）会立刻 `browse(首个系统根)`（本机 = `C:\`），
+        // 且 `browse()` 自带 `if (!target || sourceLoading.value) return;`（`:359-361`）——
+        // 首屏那次列目录还在飞时，我们 Enter 触发的 `commitRootPath ⇒ browse(addDir)`（`:413-425`）
+        // 会被**整次丢弃**，`sourcePath` 就停在 `C:\`。此时点 `workspace-source-use`
+        // （`useThisDirectory` 把 `sourcePath` 写回根行，`:431-436`）会把 `C:\` 冒充成用户选
+        // 的目录 ⇒ 后面 `roots[0].path === addDir` 的红属**竞态假红**，并掩盖真实行为。
+        // 判据 = 面板当前路径。面包段（`:773`）是 workspace-browser 里 DOM 顺序最靠前的 `p`，
+        // 底部 `sourceBrowserHint`（`:864`）在其之后 ⇒ `.first()` 命中面包段而不是提示段。
+        // 等不到 addDir 即判产品缺陷，不改断言迁就。
+        const browsedPath = page.getByTestId("workspace-browser").locator("p").first();
+        await expect
+            .poll(async () => samePath((await browsedPath.textContent()) ?? "", addDir), {
+                timeout: LONG_TIMEOUT_MS,
+                intervals: [200, 500, 1000],
+                message:
+                    `浏览面板当前路径始终不是所选目录 ${addDir}` +
+                    "（首屏系统根发现与用户输入竞态：sourceLoading 期间的 browse 被整次丢弃 ⇒ 产品缺陷，非测试问题）",
+            })
+            .toBe(true);
         // BL-547（task-175）：点击「使用此目录」必须等按钮 enabled —— 目录读取完成前
         // `:disabled="sourceLoading || !sourcePath.trim()"` 会吞掉 click（hostPath 缺失 ⇒
         // 后续 POST payload.hostPath undefined，实测 Received: undefined）。
         const sourceUse = page.locator('[data-testid="workspace-source-use"]');
         await expect(sourceUse).toBeEnabled({ timeout: LONG_TIMEOUT_MS });
         await sourceUse.click();
+        // task-1165：写回后根输入框必须仍是 addDir —— 变成 `C:\` 就是默认根覆盖了用户输入。
+        // 用 samePath 而不是 `toHaveValue` 正则：分隔符形态由 Runtime 回包归一，
+        // 断言的是「同一个目录」而不是「同一串字符」。
+        const rootPathInput = page.locator('[data-testid="workspace-root-path"]');
+        await expect
+            .poll(async () => samePath(await rootPathInput.inputValue(), addDir), {
+                timeout: LONG_TIMEOUT_MS,
+                message: `点「使用此目录」后根行不再是所选目录：期望 ${addDir}`,
+            })
+            .toBe(true);
 
         // V2: execution-mode cards read the real preflight result.
         const mxcStatus = page.locator('[data-testid="workspace-execution-mxc-status"]');
@@ -223,27 +268,31 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
             fullPage: true,
         });
 
-        const nextStep = page.locator('[data-testid="workspace-execution-next"]');
+        // task-1165：task-957 单页化后 `workspace-execution-next` 已退役（`git grep` 在 src 0 命中），
+        // 名称、风险勾选与执行后端在**同一页**，没有「下一步」。提交门是 footer 的
+        // `workspace-create-submit`（`:disabled="!canSubmit"`，阻塞原因同处 `workspace-submit-blocked`，
+        // task-1019/1126），风险勾选的现役落点是 `workspace-host-risk-ack`
+        // （与 plan0384-mxc-unavailable.spec.ts:195 同形，不再用 accessible-name 正则匹配）。
+        const submitButton = page.locator('[data-testid="workspace-create-submit"]');
+        await page
+            .locator('[data-testid="workspace-create-name"]')
+            .fill(`Plan0384 Direct ${Date.now()}`);
+        if (expectedExecutionMode === "windows-host") {
+            await page.locator('[data-testid="workspace-host-risk-ack"]').click();
+        }
         const selectionDebug = {
             expectedExecutionMode,
             hostStatus: await page.getByTestId("workspace-execution-host-status").innerText(),
             hostPressed: await page
                 .getByTestId("workspace-execution-mode-host")
                 .getAttribute("aria-pressed"),
-            nextEnabled: await nextStep.isEnabled(),
+            submitEnabled: await submitButton.isEnabled(),
         };
         test.info().annotations.push({
             type: "execution-mode-selection",
             description: JSON.stringify(selectionDebug),
         });
-        await expect(nextStep, JSON.stringify(selectionDebug)).toBeEnabled();
-        await nextStep.click();
-        await page
-            .locator('[data-testid="workspace-create-name"]')
-            .fill(`Plan0384 Direct ${Date.now()}`);
-        if (expectedExecutionMode === "windows-host") {
-            await page.getByRole("checkbox", { name: /确认使用宿主执行/ }).check();
-        }
+        await expect(submitButton, JSON.stringify(selectionDebug)).toBeEnabled();
         await page.screenshot({
             scale: "css",
             path: path.join(EVIDENCE_DIR, "confirm-summary.png"),
