@@ -10,7 +10,11 @@ import { useChatStore } from "../chat/stores/chat";
 import { ApiError, api, type WorkspaceAgentBinding } from "../../../composables/api";
 import { useWorkspaceSSE } from "../composables/useWorkspaceSSE";
 import { logger } from "../../../lib/logger";
-import { causeErrorToastText, problemDetailText } from "../../../lib/errorMessages";
+import {
+    causeErrorToastText,
+    problemDetailText,
+    type ErrorPresentation,
+} from "../../../lib/errorMessages";
 import { clearTabWorkspace } from "../../../lib/workspaceContext";
 import { toast } from "vue-sonner";
 import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
@@ -27,6 +31,11 @@ import ChatPanel from "../chat/components/ChatPanel.vue";
 import SseSubscriberLimitNotice from "../components/SseSubscriberLimitNotice.vue";
 import { workspaceSessionPath } from "../../../lib/routes";
 import BaseModal from "../../../components/shared/BaseModal.vue";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../../components/ui/collapsible";
 import {
     Select,
     SelectContent,
@@ -149,9 +158,9 @@ const routeSessionId = computed(() => (route.params.sessionId as string | undefi
 const agentUnavailableReason = ref<"" | "none-bound" | "all-disabled">("");
 /**
  * task-928：CP 对「解析不出可用默认智能体」的 400 带一句**可操作**文案（改默认的端点与配置键）。
- * 它是唯一能解释「为什么连默认值都进不去」的信息源 ⇒ 原样上屏，不吞、不改写成「尚未绑定」。
+ * task-1126：首屏只保留中文可执行文案；CP 原文进折叠区，避免把英文与端点直接上屏。
  */
-const agentSessionNotice = ref("");
+const agentSessionNotice = ref<ErrorPresentation | null>(null);
 
 const boundWorkspaceAgents = computed(() =>
     workspaceAgents.value.filter((agent) => agent.bound === true && agent.disabled !== true),
@@ -201,6 +210,21 @@ function handleOpenAgentsPanel(): void {
         return;
     }
     workbenchRef.value?.openDockTab("agents");
+}
+
+const agentSessionActionLabel = computed(() =>
+    boundWorkspaceAgents.value.length === 0
+        ? t("workspace.openAgentManagement")
+        : t("workspace.agentSessionChooseAction"),
+);
+
+function openAgentSessionRecovery(): void {
+    if (boundWorkspaceAgents.value.length === 0) {
+        showAgentSelection.value = false;
+        handleOpenAgentsPanel();
+        return;
+    }
+    showAgentSelection.value = true;
 }
 
 const sessionId = computed(() => {
@@ -303,15 +327,27 @@ async function submitAgentSession(
     try {
         const session = await sessionStore.createSession(agentPrincipalId);
         showAgentSelection.value = false;
+        agentSessionNotice.value = null;
         await router.push(workspaceSessionPath(workspaceId.value, session.id));
         return { id: session.id, missingDefault: false };
     } catch (cause) {
         const status = cause instanceof ApiError ? cause.problem.status : undefined;
         if (fallbackOnMissingDefault && status === 400) {
             // 默认值失效（被取消/被禁用/尚无默认）⇒ 回到手动选择，不算失败。
-            // task-928：但**服务端那句可操作文案必须上屏** —— 「尚未绑定」是本地猜测，
-            // CP 的文案才是用户能执行的下一步（改默认 / 配置默认主体）。
-            agentSessionNotice.value = problemDetailText(cause, "");
+            // task-928 / task-1126：用户首层需要「选智能体或去管理」这句可执行文案；
+            // CP 原文（含端点）只作为技术详情保留，折叠态不渲染。
+            const technicalDetail = problemDetailText(cause, "") || null;
+            const missingDefault =
+                /agentPrincipalId\s+is\s+required|no\s+usable\s+default\s+agent|no\s+default\s+agent/i.test(
+                    technicalDetail ?? "",
+                );
+            agentSessionNotice.value = {
+                copy: missingDefault
+                    ? t("workspace.agentSessionMissingDefault")
+                    : t("workspace.createSessionFailed"),
+                code: cause instanceof ApiError ? (cause.problem.code ?? null) : null,
+                technicalDetail,
+            };
             logger.warn("Workspace default Agent rejected; falling back to the picker", cause);
             return { id: null, missingDefault: true };
         }
@@ -350,7 +386,7 @@ async function createSessionForWorkspace() {
         return null;
     }
     agentUnavailableReason.value = "";
-    agentSessionNotice.value = "";
+    agentSessionNotice.value = null;
     // task-116（方案 A）：本地有默认智能体就带上它，省掉一步选择；标记只认服务端列表
     // （`isDefault`），不做本地缓存/乐观默认。
     const defaultAgent = boundWorkspaceAgents.value.find((agent) => agent.isDefault === true);
@@ -637,8 +673,49 @@ watch(isMobileViewport, (mobile) => {
                         v-if="agentSessionNotice"
                         class="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
                         data-testid="workspace-agent-session-notice"
+                        role="alert"
                     >
-                        {{ agentSessionNotice }}
+                        <p>{{ agentSessionNotice.copy }}</p>
+                        <button
+                            type="button"
+                            class="mt-2 rounded border border-amber-500/50 px-2 py-0.5"
+                            data-testid="workspace-agent-session-action"
+                            @click="openAgentSessionRecovery"
+                        >
+                            {{ agentSessionActionLabel }}
+                        </button>
+                        <Collapsible
+                            v-if="agentSessionNotice.code || agentSessionNotice.technicalDetail"
+                        >
+                            <CollapsibleTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="mt-2 block rounded text-xs text-muted-foreground underline underline-offset-2"
+                                    data-testid="workspace-agent-session-detail-toggle"
+                                >
+                                    {{ t("errors.technicalDetail") }}
+                                </button>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <p
+                                    v-if="agentSessionNotice.code"
+                                    class="mt-1 text-xs text-muted-foreground"
+                                >
+                                    {{ t("errors.errorCodeLabel") }}
+                                    <code
+                                        class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                                    >
+                                        {{ agentSessionNotice.code }}
+                                    </code>
+                                </p>
+                                <pre
+                                    v-if="agentSessionNotice.technicalDetail"
+                                    class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                                    data-testid="workspace-agent-session-detail-body"
+                                >
+                                    {{ agentSessionNotice.technicalDetail }}</pre>
+                            </CollapsibleContent>
+                        </Collapsible>
                     </div>
                     <ChatPanel
                         v-if="sessionId"

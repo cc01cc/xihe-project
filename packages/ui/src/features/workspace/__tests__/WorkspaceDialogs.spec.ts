@@ -507,6 +507,28 @@ describe("WorkspaceCreateDialog (task-957)", () => {
     });
 
     /**
+     * task-1126 / F13：禁用原因必须与提交按钮同处 footer，并经开 `aria-describedby`
+     * 可被辅助技术读到。只把它放在表单体中段时，1366×768 的滚动位置一错就等于没有原因。
+     */
+    it("F13：禁用原因在 footer 内可见，并由提交按钮的 aria-describedby 指向", async () => {
+        await mountCreateDialog(wrappers);
+
+        const button = document.body.querySelector(
+            '[data-testid="workspace-create-submit"]',
+        ) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+        const describedBy = button.getAttribute("aria-describedby");
+        expect(describedBy).toBe("workspace-create-submit-blocked");
+
+        const reason = document.getElementById(describedBy!);
+        expect(reason?.textContent?.trim()).not.toBe("");
+        const footer = button.closest('[data-slot="dialog-footer"]');
+        expect(footer).toBeTruthy();
+        expect(reason?.closest('[data-slot="dialog-footer"]')).toBe(footer);
+        expect(reason?.closest('[data-testid="workspace-step-config"]')).toBeNull();
+    });
+
+    /**
      * task-1019：当前选中的后端不可用、另一个可用时，禁用原因要点名「当前」后端，
      * 而不是让用户对着一张灰按钮猜。
      */

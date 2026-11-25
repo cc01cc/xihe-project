@@ -96,6 +96,9 @@ export const shardMessages = {
         submitBlockedInvalidRoot: "第 {index} 个目录不可用：{reason}",
         submitBlockedNoRoot: "请至少填写一个目录。",
         submitBlockedBackend: "执行后端「{mode}」当前不可用，请换一个后端。",
+        agentSessionMissingDefault:
+            "本工作区还没有可用的默认智能体。请选择一个智能体后重试，或到「智能体管理」完成绑定。",
+        agentSessionChooseAction: "选择智能体",
         sourceReadFailed: "目录不可读取，请检查路径与权限后重试",
         runtimeUnavailable: "Runtime 暂不可达，请确认服务已启动后重试",
         preflightChecking: "正在读取 Runtime 后端能力…",
@@ -401,6 +404,9 @@ export const shardMessages = {
         submitBlockedNoRoot: "Fill in at least one directory.",
         submitBlockedBackend:
             "Execution backend “{mode}” is unavailable right now. Pick another backend.",
+        agentSessionMissingDefault:
+            "This workspace has no usable default agent. Choose an agent and retry, or bind one in Agent management.",
+        agentSessionChooseAction: "Choose an agent",
         sourceReadFailed: "The directory cannot be read; check the path and permissions",
         runtimeUnavailable:
             "Runtime is temporarily unavailable; confirm the service is running and retry",

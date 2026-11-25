@@ -25,17 +25,10 @@ import { Checkbox } from "../../../components/ui/checkbox";
 import { FileText, FolderOpen, LoaderCircle, Plus, ShieldAlert, X } from "@lucide/vue";
 
 /**
- * task-957（R42/R43）：单份配置的表单默认同页。
+ * task-957：单份配置同页，字段联动代替四步分页；`WorkspaceDialogs.spec.ts` 以
+ * `workspace-step-` 页面数 == 1 为结构判据。
  *
- * 旧版是 `storage → source → execution → confirm` 四步四页；用户 2026-11-23 裁定单份配置
- * 表单必须同页并用字段联动代替分页：存储方式决定源目录/执行后端是否出现，目录决定执行
- * 后端的可用集合，执行模式决定风险确认是否出现。这里只有一个 `workspace-step-config`
- * 页面；`WorkspaceDialogs.spec.ts` 以「testid 以 `workspace-step-` 开头的元素数 == 1」
- * 为结构判据，改回分步会直接红。
- *
- * R48：打开向导即从系统根出内容，纯鼠标逐级下钻；手输路径保留，但不再需要先点「读取」。
- * Runtime-visible source browser 契约不变：目录始终由 Runtime 解析与校验，前端不伪造
- * 宿主机路径（无 `File.path`、无 native picker）。
+ * R48：打开即从系统根列目录，手输路径保留；目录始终由 Runtime 解析，前端不伪造宿主机路径。
  */
 interface SourceEntry {
     name: string;
@@ -1157,22 +1150,29 @@ watch(
                 >
                     {{ submitError }}
                 </p>
-                <!-- task-1019：禁用态必须带原因；这是「为什么点不动」的唯一权威出口。 -->
+            </div>
+
+            <DialogFooter class="flex-wrap sm:items-center">
+                <!-- task-1019 / task-1126：禁用原因必须与按钮同处 footer，且在 1366×768 首屏可见。 -->
                 <p
                     v-if="!canSubmit && submitBlockReason"
-                    class="text-xs text-muted-foreground"
+                    id="workspace-create-submit-blocked"
+                    class="text-xs text-muted-foreground sm:mr-auto"
                     data-testid="workspace-submit-blocked"
+                    aria-live="polite"
                 >
                     {{ submitBlockReason }}
                 </p>
-            </div>
-
-            <DialogFooter>
                 <Button variant="ghost" @click="emit('close')">{{ t("workspace.cancel") }}</Button>
                 <Button
                     type="button"
                     data-testid="workspace-create-submit"
                     :disabled="!canSubmit"
+                    :aria-describedby="
+                        !canSubmit && submitBlockReason
+                            ? 'workspace-create-submit-blocked'
+                            : undefined
+                    "
                     @click="handleCreate"
                 >
                     <LoaderCircle v-if="saving" class="animate-spin" aria-hidden="true" />

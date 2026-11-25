@@ -79,6 +79,10 @@ const i18n = createI18n({
             common: {
                 files: globalCopy("common.files"),
             },
+            errors: {
+                technicalDetail: globalCopy("errors.technicalDetail"),
+                errorCodeLabel: globalCopy("errors.errorCodeLabel"),
+            },
             files: {
                 titleFiles: globalCopy("files.titleFiles"),
             },
@@ -134,6 +138,8 @@ const i18n = createI18n({
                 noBoundAgent: "No bound Agent",
                 noEnabledAgent: "The bound Agents are disabled",
                 openAgentManagement: "Open Agent management",
+                agentSessionMissingDefault: globalCopy("workspace.agentSessionMissingDefault"),
+                agentSessionChooseAction: globalCopy("workspace.agentSessionChooseAction"),
                 agentLoadFailed: "Failed to load Agents",
                 agentManagement: "Agent management",
                 activeAgent: "Active Agent",
@@ -916,6 +922,49 @@ it("falls back to the agent picker only when the default agent is rejected with 
     await wrapper.find('[data-testid="workspace-create-agent-session"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
+});
+
+it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 detail 只在技术详情展开后渲染", async () => {
+    mockedApi.createSession.mockClear();
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", false)]);
+    const rawDetail =
+        "agentPrincipalId is required: no usable default agent was resolved. " +
+        "Set one with PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}/default.";
+    mockedApi.createSession.mockRejectedValue(
+        new ApiError({
+            status: 400,
+            code: "INVALID_REQUEST",
+            detail: rawDetail,
+            requestId: "req-agent-default",
+        }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    const notice = wrapper.find('[data-testid="workspace-agent-session-notice"]');
+    expect(notice.exists()).toBe(true);
+    expect(notice.text()).toContain(globalCopy("workspace.agentSessionMissingDefault"));
+    expect(notice.text()).not.toMatch(/https?:\/\/|\/api\/|\b(?:PUT|POST)\b/);
+    const action = wrapper.find('[data-testid="workspace-agent-session-action"]');
+    expect(action.exists()).toBe(true);
+    expect(action.element.tagName).toBe("BUTTON");
+    expect(action.attributes("disabled")).toBeUndefined();
+    expect(
+        wrapper.find('[data-testid="workspace-agent-session-detail-body"]').exists(),
+        "collapsed technical detail must not be mounted",
+    ).toBe(false);
+
+    await wrapper.find('[data-testid="workspace-agent-session-detail-toggle"]').trigger("click");
+    await flushPromises();
+
+    const detail = wrapper.find('[data-testid="workspace-agent-session-detail-body"]');
+    expect(detail.exists()).toBe(true);
+    expect(detail.text()).toContain("agentPrincipalId is required");
+    expect(detail.text()).toContain("PUT /api/v1/");
 });
 
 /**
