@@ -6,7 +6,59 @@ import { selectByIndex } from "../helpers/select";
 
 // BL-318：`a failed agent list resets the loading state…` 故意桩 500（验失败态 + 重试恢复），
 // 逐条放行 `/workspaces/*/agents` 的失败信号。
-test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/workspaces/[^/]+/agents`] });
+// task-1134：无默认智能体时 CP 用 400 `agentPrincipalId is required` 表示「回退到选择框」，
+// 本文件第一条用例就是验这条回退 ⇒ 该 400 是**预期信号**，不是夹具故障。
+test.use({
+    mockAllow: [
+        ...DEFAULT_MOCK_ALLOW,
+        String.raw`/workspaces/[^/]+/agents`,
+        String.raw`/workspaces/[^/]+/sessions`,
+    ],
+});
+
+const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
+const SESSION_CREATE_PATTERN = /^\/api\/v1\/(?:sessions|workspaces\/[^/]+\/sessions)$/;
+
+/**
+ * task-1134：task-928 之后前端**不再**在本地判空后回退，而是把空主体交给 CP 解析默认链
+ * （`env > 管理员锁定 > workspace-default-binding > …`）。因此「没有默认智能体」在 wire 上的
+ * 事实是 `POST /sessions` 带空 `agentPrincipalId` ⇒ CP `400` + `agentPrincipalId is required …`，
+ * 不是前端短路。
+ *
+ * <p>`setupMockSessions({ createSession: true })` 的默认桩对**任何** POST 都回 201，于是
+ * `?newChat=1` 在无默认值时也会直接把会话建出来，选择框永远不出现 —— 这不是产品缺入口，
+ * 是夹具替 CP 放宽了契约。这里只补「空主体 ⇒ 400」这一条；带主体的 POST 仍 fallback 回
+ * 原桩，避免另造一份会话创建实现。</p>
+ */
+async function mockMissingDefaultAgent(page: Page): Promise<void> {
+    await page.route(
+        (url) => SESSION_CREATE_PATTERN.test(url.pathname),
+        async (route) => {
+            if (route.request().method() !== "POST") {
+                await route.fallback();
+                return;
+            }
+            const body = route.request().postDataJSON() as {
+                agentPrincipalId?: string | null;
+            } | null;
+            if (body?.agentPrincipalId) {
+                await route.fallback();
+                return;
+            }
+            await route.fulfill({
+                status: 400,
+                contentType: "application/problem+json",
+                body: JSON.stringify({
+                    type: "about:blank",
+                    title: "Bad Request",
+                    status: 400,
+                    code: "INVALID_REQUEST",
+                    detail: "agentPrincipalId is required: no usable default agent",
+                }),
+            });
+        },
+    );
+}
 
 /**
  * task-206（Lead 裁定 A，2026-11-15）：智能体面板的**唯一入口**。
@@ -33,38 +85,36 @@ async function openAgentsPanel(page: Page): Promise<void> {
 test("new Workspace Session is created only after selecting a bound Agent", async ({ page }) => {
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [], createSession: true });
+    await mockMissingDefaultAgent(page);
 
-    await page.route(
-        "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/agents",
-        async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                // PLAN-0622 M1.2 contract: the list is `{agents:[…]}` and each row carries `bound`
-                // (visible but not yet bound to this workspace) / `disabled` (D26/D27). A bare array
-                // with no `bound` made `api.getWorkspaceAgents` throw on `raw.agents.map` and left
-                // `boundWorkspaceAgents` empty, so the picker could never offer this Agent.
-                body: JSON.stringify({
-                    agents: [
-                        {
-                            principalId: "agent-1",
-                            name: "ResearchAgent",
-                            templateId: null,
-                            templateName: "Research",
-                            createdAt: new Date().toISOString(),
-                            bound: true,
-                            disabled: false,
-                            permissions: [{ actionClass: "read" }],
-                            hooks: null,
-                            contextPolicy: null,
-                        },
-                    ],
-                }),
-            });
-        },
-    );
+    await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/agents`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            // PLAN-0622 M1.2 contract: the list is `{agents:[…]}` and each row carries `bound`
+            // (visible but not yet bound to this workspace) / `disabled` (D26/D27). A bare array
+            // with no `bound` made `api.getWorkspaceAgents` throw on `raw.agents.map` and left
+            // `boundWorkspaceAgents` empty, so the picker could never offer this Agent.
+            body: JSON.stringify({
+                agents: [
+                    {
+                        principalId: "agent-1",
+                        name: "ResearchAgent",
+                        templateId: null,
+                        templateName: "Research",
+                        createdAt: new Date().toISOString(),
+                        bound: true,
+                        disabled: false,
+                        permissions: [{ actionClass: "read" }],
+                        hooks: null,
+                        contextPolicy: null,
+                    },
+                ],
+            }),
+        });
+    });
 
-    await page.goto("/workspace/11111111-1111-4111-8111-111111111111?newChat=1");
+    await page.goto(`/workspace/${WORKSPACE_ID}?newChat=1`);
     const selector = page.getByTestId("workspace-agent-principal-select");
     await expect(selector).toBeVisible();
     await expect(page.getByTestId("workspace-create-agent-session")).toBeDisabled();
@@ -81,7 +131,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
 
     const createRequest = await createRequestPromise;
     await expect(page).toHaveURL(
-        /\/workspace\/11111111-1111-4111-8111-111111111111\/chat\/mock-session-/,
+        /\/workspace\/11111111-1111-4111-8111-111111111111\/session\/mock-session-/,
     );
     await expect(page.getByTestId("modal-backdrop")).toHaveCount(0);
     // D-1167 ④（task-365 F）：工具栏 chip 删除。会话身份仍由创建请求钉住；
@@ -187,7 +237,7 @@ test("creates a Workspace Session straight from the default Agent without the pi
 
     const createRequest = await createRequestPromise;
     await expect(page).toHaveURL(
-        /\/workspace\/11111111-1111-4111-8111-111111111111\/chat\/mock-session-/,
+        /\/workspace\/11111111-1111-4111-8111-111111111111\/session\/mock-session-/,
         { timeout: EXPECT_TIMEOUT_MS },
     );
     // 选择框一次都不渲染：默认值路径不给人多余的一步。
@@ -198,175 +248,130 @@ test("creates a Workspace Session straight from the default Agent without the pi
     });
 });
 
-test("creates a principal separately, binds an explicit cap, and confirms unbinding", async ({
-    page,
-}) => {
-    await setupMockAuth(page);
-    await setupMockSessions(page, { sessions: [] });
-
-    // PLAN-0621 F-01: the create button stays disabled (fail-closed) until the authoritative
-    // capability projection says a scope is writable. The `{}` catch-all left
-    // `availableScopes` empty, so `agent-principal-create` was permanently disabled and the
-    // click timed out. This caller may create Workspace Agents.
-    await page.route("**/api/v1/me/permissions", (route) =>
+/**
+ * task-1134：task-928（用户裁定 2026-11-24）之后工作区面板**只绑不建** ——
+ * 主体创建的唯一入口在「设置 → 平台智能体」，本面板只从
+ * `GET /agents?includeBindable=true` 的候选里绑定。旧用例的 `agent-principal-create` /
+ * `agent-principal-name` / `agent-cap-read` 等 testid 已不存在，这里改为当前形态：
+ * 候选行绑定（PUT 省略 permissions ⇒ capSource=baseline）+ 解绑二次确认。
+ */
+async function stubWorkspacePanelSupport(page: Page): Promise<void> {
+    // 面板挂载时并行读 MCP 配置；不桩会走未认领 URL 的 404 兜底，被 page-failures 判红。
+    await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-config`, (route) =>
         route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({
-                userId: "user-1",
-                instanceCapabilities: [],
-                instancePermissions: [],
-                workspaces: [
-                    {
-                        workspaceId: "11111111-1111-4111-8111-111111111111",
-                        workspaceRole: "OWNER",
-                        workspaceAdmin: true,
-                        permissions: [
-                            {
-                                actionClass: "MANAGE_WORKSPACE_AGENTS",
-                                resource: "11111111-1111-4111-8111-111111111111",
-                            },
-                        ],
-                    },
-                ],
-            }),
+            body: JSON.stringify({ mcpServers: {} }),
         }),
     );
+    // 候选读面：默认空列表；需要候选的用例在本 helper 之后注册更具体的 route 覆盖。
+    await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/agents?includeBindable=true`, (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ bindableCandidates: [] }),
+        }),
+    );
+}
+
+test("binds an existing candidate and confirms unbinding", async ({ page }) => {
+    await setupMockAuth(page);
+    await setupMockSessions(page, { sessions: [] });
+    await stubOwnerPermissions(page);
+    await stubWorkspacePanelSupport(page);
 
     const bindings: Array<Record<string, unknown>> = [];
-    await page.route(
-        "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/agents**",
-        async (route) => {
-            const request = route.request();
-            if (request.method() === "GET") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    // PLAN-0622 M1.2: the list envelope is `{agents:[…]}` — a bare array throws in
-                    // `api.getWorkspaceAgents` (`raw.agents.map`), which reads as "no agents".
-                    body: JSON.stringify({ agents: bindings }),
-                });
-                return;
-            }
-            if (request.method() === "PUT") {
-                const body = request.postDataJSON() as {
-                    permissions: Array<{ actionClass: string; resource?: string }>;
-                };
-                // `GET /agents` answers with the full `WorkspaceAgentView`, whose
-                // `permissionsSnapshot` is **required** (OpenAPI), while CP's PUT answers the
-                // narrower `{principalId, workspaceId, permissions}` echo. Storing the echo in
-                // the list produced a contract-violating row: the panel's cap list reads
-                // `permissionsSnapshot.length`, the render aborted, and the DOM stayed on the
-                // previous frame ("正在加载智能体…") — the freeze this case used to report.
-                const bindingRow = {
-                    principalId: "agent-1",
-                    name: "ResearchAgent",
-                    templateId: null,
-                    templateName: null,
-                    createdAt: new Date().toISOString(),
-                    bound: true,
-                    disabled: false,
-                    permissionsSnapshot: body.permissions,
-                    hooks: null,
-                    contextPolicy: null,
-                };
-                const existingIndex = bindings.findIndex(
-                    (binding) => binding.principalId === "agent-1",
-                );
-                if (existingIndex < 0) bindings.push(bindingRow);
-                else bindings[existingIndex] = bindingRow;
+    const writes: Array<{ method: string; path: string; body: unknown }> = [];
+    await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/agents**`, async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (request.method() === "GET") {
+            if (url.searchParams.get("includeBindable") === "true") {
                 await route.fulfill({
                     status: 200,
                     contentType: "application/json",
                     body: JSON.stringify({
-                        principalId: "agent-1",
-                        workspaceId: "11111111-1111-4111-8111-111111111111",
-                        permissions: body.permissions,
+                        bindableCandidates:
+                            bindings.length > 0
+                                ? []
+                                : [
+                                      {
+                                          principalId: "agent-1",
+                                          name: "ResearchAgent",
+                                          ownership: "USER",
+                                          bound: false,
+                                          disabled: false,
+                                          isDefault: false,
+                                          bindable: true,
+                                          unbindableReason: null,
+                                      },
+                                  ],
                     }),
                 });
                 return;
             }
-            if (request.method() === "DELETE") {
-                bindings.splice(0, bindings.length);
-                await route.fulfill({ status: 204 });
-                return;
-            }
-            await route.fallback();
-        },
-    );
-
-    let createBody: unknown;
-    await page.route("**/api/v1/agent-principals", async (route) => {
-        createBody = route.request().postDataJSON();
-        await route.fulfill({
-            status: 201,
-            contentType: "application/json",
-            body: JSON.stringify({
-                principalId: "agent-1",
-                templateId: null,
-                templateName: null,
-                createdAt: new Date().toISOString(),
-            }),
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ agents: bindings }),
+            });
+            return;
+        }
+        writes.push({
+            method: request.method(),
+            path: url.pathname,
+            body: request.postDataJSON(),
         });
+        if (request.method() === "PUT") {
+            bindings.splice(0, bindings.length, agentViewRow({ permissionsSnapshot: [] }));
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    principalId: "agent-1",
+                    workspaceId: WORKSPACE_ID,
+                    permissions: [],
+                }),
+            });
+            return;
+        }
+        if (request.method() === "DELETE") {
+            bindings.splice(0, bindings.length);
+            await route.fulfill({ status: 204 });
+            return;
+        }
+        await route.fallback();
     });
 
     await openAgentsPanel(page);
-    const dialog = page.getByTestId("workspace-agent-management-dialog");
-    await expect(dialog).toBeVisible();
-
-    await page.getByTestId("agent-principal-name").fill("ResearchAgent");
-    await page.getByTestId("agent-principal-create").click();
-    await expect(page.getByTestId("unbound-agent-principal")).toContainText("agent-1");
-    await page.getByTestId("agent-cap-read").check();
-    const readResource = dialog.getByTestId("agent-resource-read");
-    await readResource.fill("src/*");
-    await page.getByTestId("agent-principal-bind").click();
+    await expect(page.getByTestId("agent-candidate-agent-1")).toContainText("ResearchAgent");
+    await page.getByTestId("agent-candidate-bind-agent-1").click();
 
     const binding = page.getByTestId("workspace-agent-agent-1");
     await expect(binding).toContainText("ResearchAgent");
-    await expect(binding).toContainText("src/*");
-    expect(createBody).toEqual({
-        name: "ResearchAgent",
-    });
-
-    await binding.getByTestId("workspace-agent-edit-cap-agent-1").click();
-    await page.getByTestId("agent-cap-write").check();
-    await page.getByTestId("workspace-agent-save-cap-agent-1").click();
-    await expect(binding).toContainText("写入");
-    await expect(dialog.getByRole("status")).toContainText("工作区角色已保存");
-    await page.screenshot({
-        path: test
-            .info()
-            .outputPath(
-                `agent-management-bound-${process.env.XIHE_E2E_VIEWPORT ?? "1920x1080"}.png`,
-            ),
-    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.method).toBe("PUT");
+    expect(writes[0]!.path).toBe(`/api/v1/workspaces/${WORKSPACE_ID}/agents/agent-1`);
+    // 绑定 = 继承角色基线：PUT body 必须是 `{}`，不是带 permissions 的显式上限。
+    expect(writes[0]!.body).toEqual({});
 
     const unbind = page.getByTestId("workspace-agent-unbind-agent-1");
     await unbind.click();
     await expect(unbind).toHaveText("再次点击确认解绑");
     await unbind.click();
     await expect(page.getByText("此工作区尚未绑定智能体")).toBeVisible();
-    await page.screenshot({
-        path: test
-            .info()
-            .outputPath(
-                `agent-management-unbound-${process.env.XIHE_E2E_VIEWPORT ?? "1920x1080"}.png`,
-            ),
-    });
+    expect(writes.map((write) => write.method)).toEqual(["PUT", "DELETE"]);
 });
 
 /**
- * PLAN-0651 M5 T5.1: the create form no longer offers a principal `scope` selector and creation
- * itself is gated on `MANAGE_WORKSPACE_AGENTS`. A caller without it (fixture: only the user-tier
- * MEMORY_WRITE_SELF atom; BL-312 removed the former CREATE_OWN_AGENT sample) must be
- * stopped before the click, with the F-02 grant hint, and must not fire a create or bind request.
+ * task-1134：缺 `MANAGE_WORKSPACE_AGENTS` 时，候选读面本身就是 403（`agent-candidates-forbidden`），
+ * 页面不会渲染任何绑定按钮，也不会发出 PUT。旧的 `agent-principal-name` 创建表单已随
+ * task-928 移除，判据改落在「候选读面 + 零写请求」上。
  */
-test("a caller without MANAGE_WORKSPACE_AGENTS cannot create or bind before the click", async ({
-    page,
-}) => {
+test("a caller without MANAGE_WORKSPACE_AGENTS cannot bind", async ({ page }) => {
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [] });
+    await stubWorkspacePanelSupport(page);
     await page.route("**/api/v1/me/permissions", (route) =>
         route.fulfill({
             status: 200,
@@ -387,12 +392,27 @@ test("a caller without MANAGE_WORKSPACE_AGENTS cannot create or bind before the 
         }),
     );
 
-    const bindCalls: Array<Record<string, unknown>> = [];
-    let createCalls = 0;
+    const writes: string[] = [];
     await page.route(
         "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/agents**",
         async (route) => {
-            if (route.request().method() === "GET") {
+            const request = route.request();
+            const url = new URL(request.url());
+            if (request.method() === "GET" && url.searchParams.get("includeBindable") === "true") {
+                await route.fulfill({
+                    status: 403,
+                    contentType: "application/problem+json",
+                    body: JSON.stringify({
+                        type: "about:blank",
+                        title: "Forbidden",
+                        status: 403,
+                        code: "FORBIDDEN",
+                        detail: "MANAGE_WORKSPACE_AGENTS permission is required",
+                    }),
+                });
+                return;
+            }
+            if (request.method() === "GET") {
                 await route.fulfill({
                     status: 200,
                     contentType: "application/json",
@@ -400,7 +420,7 @@ test("a caller without MANAGE_WORKSPACE_AGENTS cannot create or bind before the 
                 });
                 return;
             }
-            bindCalls.push((route.request().postDataJSON() as Record<string, unknown>) ?? {});
+            writes.push(request.method());
             await route.fulfill({
                 status: 403,
                 contentType: "application/problem+json",
@@ -414,35 +434,14 @@ test("a caller without MANAGE_WORKSPACE_AGENTS cannot create or bind before the 
             });
         },
     );
-    await page.route("**/api/v1/agent-principals", (route) => {
-        createCalls += 1;
-        return route.fulfill({
-            status: 403,
-            contentType: "application/problem+json",
-            body: JSON.stringify({
-                type: "about:blank",
-                title: "Forbidden",
-                status: 403,
-                code: "FORBIDDEN",
-                detail: "MANAGE_WORKSPACE_AGENTS permission is required",
-            }),
-        });
-    });
 
     await openAgentsPanel(page);
 
-    await expect(page.getByTestId("agent-principal-scope")).toHaveCount(0);
-    await page.getByTestId("agent-principal-name").fill("CreatedWithoutManageGrant");
-    const create = page.getByTestId("agent-principal-create");
-    await expect(create).toBeDisabled();
-    await expect(page.getByTestId("agent-create-forbidden-hint")).toContainText("授权预设与绑定");
-    expect(createCalls).toBe(0);
-
-    const bind = page.getByTestId("agent-principal-bind");
-    await expect(bind).toHaveCount(0);
-    expect(bindCalls).toEqual([]);
-
+    await expect(page.getByTestId("agent-candidates-forbidden")).toBeVisible();
+    await expect(page.getByTestId("agent-candidates-list")).toHaveCount(0);
+    await expect(page.locator('[data-testid^="agent-candidate-bind-"]')).toHaveCount(0);
     await expect(page.getByText("此工作区尚未绑定智能体")).toBeVisible();
+    expect(writes).toEqual([]);
 });
 
 /** OWNER projection, so the panel opens in its normal (writable) shape. */
@@ -509,6 +508,7 @@ test("a failed agent list resets the loading state, names the failure, and retry
     await setupMockSessions(page, { sessions: [] });
     await stubOwnerPermissions(page);
     await stubAgentTemplates(page);
+    await stubWorkspacePanelSupport(page);
 
     let failing = true;
     await page.route(
@@ -542,7 +542,9 @@ test("a failed agent list resets the loading state, names the failure, and retry
     // Failure is a terminal state: the spinner must not survive it, and the reason must be visible
     // (a stuck "正在加载智能体…" is exactly what hid this outcome before).
     await expect(page.getByTestId("agent-error")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-    await expect(page.getByTestId("agent-error")).toContainText("agents unavailable");
+    // task-846：用户面不再直出 CP 的英文 detail；稳定码随本地化文案一起上屏。
+    await expect(page.getByTestId("agent-error")).toContainText("加载工作区智能体失败");
+    await expect(page.getByTestId("agent-error")).toContainText("INTERNAL_ERROR");
     await expect(page.getByText("正在加载智能体…")).toHaveCount(0);
     await expect(page.getByTestId("workspace-agent-refresh")).toBeEnabled();
 
@@ -560,6 +562,7 @@ test("one contract-violating row degrades instead of freezing the whole list", a
     await setupMockSessions(page, { sessions: [] });
     await stubOwnerPermissions(page);
     await stubAgentTemplates(page);
+    await stubWorkspacePanelSupport(page);
     await page.route("**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/agents", (route) =>
         route.fulfill({
             status: 200,
