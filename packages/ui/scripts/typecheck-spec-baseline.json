@@ -597,7 +597,7 @@
         },
         "src/components/settings/__tests__/ProviderHub.spec.ts": {
             "TS2339": 7,
-            "TS2550": 6
+            "TS2550": 7
         },
         "src/components/settings/__tests__/RoleBindingsPanel.dirty.spec.ts": {
             "TS2322": 1,

@@ -36,9 +36,11 @@ interface ShardManifest {
     groups: Array<{ file: string; keys: string[] }>;
 }
 
-// 两种聚合入口写法都要认：普通域 `import { messages as x }`，分片 `import * as x`。
+// 三种聚合入口写法都要认：普通域 `import { messages as x }`、
+// 分片具名 `import { shardMessages as x }`（task-1108，取代 `import * as` 的值命名空间）、
+// 以及旧分片形态 `import * as x`（保留兼容，勿删 —— 回退时门不能失明）。
 const DOMAIN_IMPORT =
-    /import\s*(?:\{\s*messages\s+as\s+\w+\s*\}|\*\s+as\s+\w+)\s*from\s*"\.\/messages\/([^"]+)"/g;
+    /import\s*(?:\{\s*messages\s+as\s+\w+\s*\}|\{\s*shardMessages\s+as\s+\w+\s*\}|\*\s+as\s+\w+)\s*from\s*"\.\/messages\/([^"]+)"/g;
 
 function loadDomainModules(i18nDir: string): LoadedDomainModule[] {
     const indexPath = path.join(i18nDir, "index.ts");

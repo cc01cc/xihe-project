@@ -118,12 +118,13 @@ function withoutComments(template) {
 }
 
 /**
- * 与 `src/i18n/flatten-keys.ts` 同源的域导入识别正则（两种聚合入口写法都要认：
- * 普通域 `import { messages as x }`，分片 `import * as x`）。**勿单独改这里** ——
+ * 与 `src/i18n/flatten-keys.ts` 同源的域导入识别正则（三种聚合入口写法都要认：
+ * 普通域 `import { messages as x }`、分片具名 `import { shardMessages as x }`（task-1108）、
+ * 旧分片形态 `import * as x`（保留兼容））。**勿单独改这里** ——
  * 改 `flatten-keys.ts` 必须同批改这里，否则本门与真实消费方口径分叉。
  */
 export const DOMAIN_IMPORT =
-    /import\s*(?:\{\s*messages\s+as\s+\w+\s*\}|\*\s+as\s+\w+)\s*from\s*"\.\/messages\/([^"]+)"/g;
+    /import\s*(?:\{\s*messages\s+as\s+\w+\s*\}|\{\s*shardMessages\s+as\s+\w+\s*\}|\*\s+as\s+\w+)\s*from\s*"\.\/messages\/([^"]+)"/g;
 
 /**
  * 求值单个域文件/分片（纯对象字面量，无运行时依赖）。

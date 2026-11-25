@@ -36,19 +36,22 @@ import { messages as sessionSettingsMessages } from "./messages/sessionSettings"
 // task-1062：settings / workspace 两个单根大域已按语义族切成平铺兄弟分片。
 // 分片清单的单一来源是 `./messages/<域>.shards.json`；这里的导入集合必须与清单一致
 // （`flattenI18nKeys` 会断言「清单里的分片一个不缺、根键一致」）。
-import * as settingsOverviewMessages from "./messages/settings-overview";
-import * as settingsProviderMessages from "./messages/settings-provider";
-import * as settingsAgentMessages from "./messages/settings-agent";
-import * as settingsLlmProviderMessages from "./messages/settings-llm";
-import * as settingsPreferencesMessages from "./messages/settings-preferences";
-import * as settingsPresetsMessages from "./messages/settings-presets";
-import * as settingsInstanceDataMessages from "./messages/settings-instance-data";
-import * as settingsObservabilityMessages from "./messages/settings-observability";
-import * as workspaceShellMessages from "./messages/workspace-shell";
-import * as workspaceFilesMessages from "./messages/workspace-files";
-import * as workspaceAgentsShardMessages from "./messages/workspace-agents";
-import * as workspaceLifecycleMessages from "./messages/workspace-lifecycle";
-import * as workspaceSettingsMessages from "./messages/workspace-settings";
+// task-1108：分片运行时只需 `shardMessages`（根键由下方 `LocaleSource.root` 字面量给出，
+// `i18nRoot` 不参与运行时合并）。用 `import * as` 会造出一个泄漏整个模块的值命名空间，
+// 被 `check-value-namespace` 判为横向耦合 —— 改具名导入即可（导出形态不动）。
+import { shardMessages as settingsOverviewMessages } from "./messages/settings-overview";
+import { shardMessages as settingsProviderMessages } from "./messages/settings-provider";
+import { shardMessages as settingsAgentMessages } from "./messages/settings-agent";
+import { shardMessages as settingsLlmProviderMessages } from "./messages/settings-llm";
+import { shardMessages as settingsPreferencesMessages } from "./messages/settings-preferences";
+import { shardMessages as settingsPresetsMessages } from "./messages/settings-presets";
+import { shardMessages as settingsInstanceDataMessages } from "./messages/settings-instance-data";
+import { shardMessages as settingsObservabilityMessages } from "./messages/settings-observability";
+import { shardMessages as workspaceShellMessages } from "./messages/workspace-shell";
+import { shardMessages as workspaceFilesMessages } from "./messages/workspace-files";
+import { shardMessages as workspaceAgentsShardMessages } from "./messages/workspace-agents";
+import { shardMessages as workspaceLifecycleMessages } from "./messages/workspace-lifecycle";
+import { shardMessages as workspaceSettingsMessages } from "./messages/workspace-settings";
 
 type Locale = "zh-CN" | "en-US";
 type LocaleBundle = Record<Locale, I18nTree>;
@@ -80,24 +83,24 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: monitorMessages },
     { bundle: workspacePickerMessages },
     // workspace（原单文件域）→ 5 个语义族分片，位置不变
-    { root: "workspace", bundle: workspaceShellMessages.shardMessages },
-    { root: "workspace", bundle: workspaceFilesMessages.shardMessages },
-    { root: "workspace", bundle: workspaceAgentsShardMessages.shardMessages },
-    { root: "workspace", bundle: workspaceLifecycleMessages.shardMessages },
-    { root: "workspace", bundle: workspaceSettingsMessages.shardMessages },
+    { root: "workspace", bundle: workspaceShellMessages },
+    { root: "workspace", bundle: workspaceFilesMessages },
+    { root: "workspace", bundle: workspaceAgentsShardMessages },
+    { root: "workspace", bundle: workspaceLifecycleMessages },
+    { root: "workspace", bundle: workspaceSettingsMessages },
     { bundle: workspaceAgentsMessages },
     { bundle: chatMessages },
     { bundle: resourcesMessages },
     { bundle: knowledgeMessages },
     // settings（原单文件域）→ 8 个语义族分片，位置不变
-    { root: "settings", bundle: settingsOverviewMessages.shardMessages },
-    { root: "settings", bundle: settingsProviderMessages.shardMessages },
-    { root: "settings", bundle: settingsAgentMessages.shardMessages },
-    { root: "settings", bundle: settingsLlmProviderMessages.shardMessages },
-    { root: "settings", bundle: settingsPreferencesMessages.shardMessages },
-    { root: "settings", bundle: settingsPresetsMessages.shardMessages },
-    { root: "settings", bundle: settingsInstanceDataMessages.shardMessages },
-    { root: "settings", bundle: settingsObservabilityMessages.shardMessages },
+    { root: "settings", bundle: settingsOverviewMessages },
+    { root: "settings", bundle: settingsProviderMessages },
+    { root: "settings", bundle: settingsAgentMessages },
+    { root: "settings", bundle: settingsLlmProviderMessages },
+    { root: "settings", bundle: settingsPreferencesMessages },
+    { root: "settings", bundle: settingsPresetsMessages },
+    { root: "settings", bundle: settingsInstanceDataMessages },
+    { root: "settings", bundle: settingsObservabilityMessages },
     { bundle: settingsLlmMessages },
     { bundle: multimodalMessages },
     { bundle: validationMessages },
