@@ -1134,11 +1134,9 @@ async function save() {
             ? await updateProviderConnection(existing.id, input)
             : await createProviderConnection(input);
         selectedConnectionId.value = connection.id;
-        form.apiKey = "";
         configStore.invalidateProviderConnections();
         await load();
         toast.success(t("settings.providerHub.toastSaved"));
-        closeForm();
     } catch (cause: unknown) {
         logger.warn("Provider Hub save failed", cause);
         const problem = cause instanceof ApiError ? cause.problem : undefined;
@@ -1151,9 +1149,11 @@ async function save() {
                 cause instanceof Error ? cause.message : t("settings.providerHub.toastSaveFailed"),
             );
         }
+        return;
     } finally {
         saving.value = false;
     }
+    closeForm();
 }
 
 /**
