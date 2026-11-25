@@ -31,7 +31,7 @@ import { cpBuildRoot, resolveCpTargetDir, writePointer } from "./lib/cp-build-di
 import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from "./lib/stack-set.mjs";
 import { CARGO_TARGET_ROOT_ENV, cargoTargetForStack } from "./lib/stack-cargo-target.mjs";
 import { ensureEnvFromUser } from "./lib/user-env.mjs";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 // task-283：单目标路径的构建戳注入。与 dev-stack.mjs:406 共用 build-commit-env.mjs 的
 // **同一个**实现（D-896「能派生就不复制」）——这里只决定「什么时候调」，不重写解析逻辑。
 import {
