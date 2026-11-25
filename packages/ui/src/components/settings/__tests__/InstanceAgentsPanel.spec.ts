@@ -351,7 +351,12 @@ describe("InstanceAgentsPanel · task-437 / task-1018 文案诚实性（A′）"
 
         const routerLink = wrapper.findComponent({ name: "RouterLink" });
         expect(routerLink.exists()).toBe(true);
-        expect(routerLink.text()).toBe(i18n.global.t("orgMembers.title"));
+        // 940-F12（task-1122）：链接文案必须自带限定词 —— 成员页那 3 行也叫「智能体」，
+        // 裸写「组织成员」会让人以为两边说的是同一个集合。
+        expect(routerLink.text()).toBe(
+            i18n.global.t("settings.instanceResources.agents.orgMembersLink"),
+        );
+        expect(routerLink.text()).toContain("个人智能体");
         expect(routerLink.props("to")).toEqual({ name: "org-members" });
 
         wrapper.unmount();
@@ -359,6 +364,48 @@ describe("InstanceAgentsPanel · task-437 / task-1018 文案诚实性（A′）"
 });
 
 describe("InstanceAgentsPanel", () => {
+    /**
+     * 940-F12（task-1122）要求 4：空态必须能**自解释**。
+     * 判据直接落在**渲染出的文本**上，不是只查 i18n 值 —— 键正确但没挂到模板上，
+     * 用户看到的仍然是「还没有平台智能体」而无解释（这正是本卡的原始缺陷形态）。
+     */
+    it("空态自解释：渲染文本同时含「还没有平台智能体」与「个人智能体」，并给出同一跳转", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const empty = wrapper.find('[data-testid="instance-agents-empty"]');
+        expect(empty.exists()).toBe(true);
+
+        const text = empty.text();
+        expect(text).toContain("还没有平台智能体");
+        expect(text).toContain("个人智能体");
+
+        const links = empty.findAllComponents({ name: "RouterLink" });
+        expect(links.length, "空态必须给出与页头同一个组织成员入口").toBeGreaterThan(0);
+        expect(links[0]!.props("to")).toEqual({ name: "org-members" });
+
+        wrapper.unmount();
+    });
+
+    /**
+     * 940-F12（task-1122）要求 4：非空态计数必须与页头入口一起被渲染，
+     * 且计数文案带范围限定（裸「个智能体」会与成员页那 3 行混为一谈）。
+     */
+    it("非空态：页头渲染带限定词的计数，且入口链接与计数同屏", async () => {
+        mockedList.mockResolvedValue({ agents: [agent("agent-1", "代码评审助手")], count: 1 });
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        expect(wrapper.text()).toContain("1 个平台智能体");
+        expect(wrapper.text()).not.toContain("1 个智能体");
+
+        const header = wrapper.find('[data-testid="instance-agents-heading"]').element
+            .parentElement!;
+        expect(header.textContent).toContain("平台智能体");
+
+        wrapper.unmount();
+    });
+
     it("管理员：列出平台智能体（行 + 模型列）", async () => {
         mockedList.mockResolvedValue({ agents: [agent("agent-1", "代码评审助手")], count: 1 });
         const wrapper = mountPanel();

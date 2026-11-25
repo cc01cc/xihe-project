@@ -466,7 +466,7 @@ async function confirmDelete(): Promise<void> {
                     <p class="mt-1 text-xs leading-5 text-muted-foreground">
                         {{ t("settings.instanceResources.agents.subtitle") }}
                         <RouterLink :to="{ name: 'org-members' }" class="font-medium underline">
-                            {{ t("orgMembers.title") }}
+                            {{ t("settings.instanceResources.agents.orgMembersLink") }}
                         </RouterLink>
                     </p>
                 </div>
@@ -539,6 +539,11 @@ async function confirmDelete(): Promise<void> {
                     <EmptyDescription>
                         {{ t("settings.instanceResources.agents.emptyBody") }}
                     </EmptyDescription>
+                    <p class="text-xs text-muted-foreground">
+                        <RouterLink :to="{ name: 'org-members' }" class="font-medium underline">
+                            {{ t("settings.instanceResources.agents.orgMembersLink") }}
+                        </RouterLink>
+                    </p>
                 </EmptyHeader>
                 <EmptyContent>
                     <Button

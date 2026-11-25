@@ -250,10 +250,13 @@ export const shardMessages = {
                 title: "平台智能体",
                 subtitle:
                     "平台智能体属于整个实例，只有实例管理员能创建。任何工作区要用它，都要先在该工作区的「智能体」面板里点「绑定到此工作区」。你自己创建的智能体不在本页，见：",
+                // 940-F12（task-1122）：成员页那 3 行也叫「智能体」，与本页的「0 个平台智能体」
+                // 词形相近却不指同一集合 ⇒ 入口文案必须自带限定词，不能只写「组织成员」。
+                orgMembersLink: "组织成员（含个人智能体）",
                 count: "{count} 个平台智能体",
                 emptyTitle: "还没有平台智能体",
                 emptyBody:
-                    "平台智能体建好后，要在目标工作区的「智能体」面板里点「绑定到此工作区」才能使用。你自己创建的智能体不在本页。",
+                    "平台智能体建好后，要在目标工作区的「智能体」面板里点「绑定到此工作区」才能使用。这是正常的 —— 个人智能体不在这里，它们按组织归属出现在成员名录里。",
                 emptyCta: "创建第一个平台智能体",
                 fieldName: "名称",
                 fieldNamePlaceholder: "例如：代码评审助手",
@@ -639,10 +642,13 @@ export const shardMessages = {
                 title: "Platform agents",
                 subtitle:
                     "Platform agents belong to the whole instance and only an instance administrator can create one. To use one in a workspace, bind it first from that workspace's Agents panel via “Bind to this Workspace”. Agents you created yourself are not listed here; see:",
+                // 940-F12 (task-1122): the members page calls its own rows "agents" too, so the
+                // outbound link must carry a qualifier instead of the bare "Org members".
+                orgMembersLink: "Org members (incl. personal agents)",
                 count: "{count} platform agent(s)",
                 emptyTitle: "No platform agents yet",
                 emptyBody:
-                    "Once a platform agent exists, bind it from the target workspace's Agents panel via “Bind to this Workspace” before it can be used. Agents you created yourself are not listed here.",
+                    "Once a platform agent exists, bind it from the target workspace's Agents panel via “Bind to this Workspace” before it can be used. Zero here is normal — personal agents live in the org member roster instead.",
                 emptyCta: "Create the first platform agent",
                 fieldName: "Name",
                 fieldNamePlaceholder: "e.g. code review assistant",
