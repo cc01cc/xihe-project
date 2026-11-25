@@ -167,9 +167,9 @@
                         "shrinkTo": "后续拆分卡（待立项）：按回滚计划/执行拆分"
                     },
                     "packages/runtime/src/checkpoint_store/blob.rs": {
-                        "lines": 849,
-                        "bytes": 29743,
-                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
+                        "lines": 863,
+                        "bytes": 30314,
+                        "reason": "task-1135 大文件流式回归用例 +14 行（合理增长，LEAD 按 --only 收账）",
                         "shrinkTo": "后续拆分卡（待立项）：按 blob 编解码/存储拆分"
                     },
                     "packages/runtime/src/checkpoint_store/capture.rs": {
