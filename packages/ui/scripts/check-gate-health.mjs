@@ -56,12 +56,9 @@ export const GATE_REGISTRY = Object.freeze([
         id: "oxlint",
         exempt: "空输入本身 exit 1（`No files found to lint`），本门不重复判定",
     },
-    {
-        id: "file-size",
-        exempt:
-            "判定引擎在 A03-xihe/scripts/file-size-shared.mjs（task-1068 写域）；空输入实测 exit 0，" +
-            "缺陷已登记进本卡矩阵并转卡，修复前登记为已知豁免",
-    },
+    // task-1109：file-size 由「豁免」转实测。`srcFiles=0` ⇒ 空集，元门判 zero。
+    // 不加 extra（存量条数降到 0 是正常终态，不能当判据强度）。
+    { id: "file-size", scanned: /srcFiles=(\d+)/ },
     { id: "value-namespace", scanned: /scanned=(\d+)/ },
     { id: "e2e-time-named-dirs", scanned: /scanned=(\d+)/ },
     { id: "agents-md-budget", scanned: /scanned=(\d+) bytes=/ },

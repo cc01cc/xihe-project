@@ -560,10 +560,12 @@ function metricsText(lines, bytes) {
     return lines + " 行 / " + bytes + " B";
 }
 
-export function renderReport(result, limitsByPath) {
+export function renderReport(result, limitsByPath, scannedFiles = null) {
     const lines = [];
     lines.push(
-        "file-size: 存量 " +
+        "file-size: " +
+            (scannedFiles === null ? "" : "srcFiles=" + scannedFiles + " ") +
+            "存量 " +
             result.stock.length +
             " 个允许超标 / warn " +
             result.warnings.length +
@@ -670,7 +672,9 @@ export function loadProfile(configPath, profile) {
         return { raw, profile: profiles[names[0]], profileName: names[0] };
     }
     if (!Object.hasOwn(profiles, profile)) {
-        throw new Error("配置没有 profile " + profile + "（可用：" + Object.keys(profiles).join(", ") + "）");
+        throw new Error(
+            "配置没有 profile " + profile + "（可用：" + Object.keys(profiles).join(", ") + "）",
+        );
     }
     return { raw, profile: profiles[profile], profileName: profile };
 }
@@ -710,7 +714,7 @@ export function runFileSizeGate(argv, defaults = {}) {
         optionValues(argv, "--baseline")[0] ??
             (typeof config.baseline === "string"
                 ? resolve(repoRoot, config.baseline)
-                : defaults.baselinePath ?? resolve(repoRoot, "file-size-baseline.json")),
+                : (defaults.baselinePath ?? resolve(repoRoot, "file-size-baseline.json"))),
     );
     const write = flags.has("--write-baseline");
     const prune = flags.has("--prune");
@@ -721,7 +725,25 @@ export function runFileSizeGate(argv, defaults = {}) {
     // 默认关闭 —— 没有这个开关时，跨 error 线的抬高/新增一律拒写。
     const allowOverError = flags.has("--allow-over-error");
 
-    const files = mergeScans(roots.map((root) => scanRoot(root, config)));
+    const perRootScans = roots.map((root) => scanRoot(root, config));
+    const files = mergeScans(perRootScans);
+
+    // 扫描集规模自报（task-1109）：`0` 个文件与「全绿」在读数上不可区分，
+    // 是 task-1072/1080 修过的同一形态。`0` 一律红，`--write-baseline` 同样红
+    // （否则能拿空树把基线整批吸收成空）。按根判定而不是只看合并后的总数，
+    // 避免「多根合起来非空、但每根都空」被掩盖。
+    const emptyRoots = roots.filter((_, i) => perRootScans[i].length === 0);
+    if (emptyRoots.length > 0) {
+        console.error(
+            "FAIL E_SCAN_EMPTY：扫描集为空（" +
+                emptyRoots.length +
+                "/" +
+                roots.length +
+                " 个根没扫到任何源文件）⇒ 「什么都没检查到」不等于绿：" +
+                emptyRoots.join(", "),
+        );
+        return 1;
+    }
 
     if (write) {
         if (onlyPaths.length > 0 && allMode) {
@@ -752,7 +774,9 @@ export function runFileSizeGate(argv, defaults = {}) {
             return 2;
         }
         if (allowOverError && reason === null) {
-            console.error('FAIL --allow-over-error 必须配 --reason "<文本>"（判据 3 的例外要留痕）');
+            console.error(
+                'FAIL --allow-over-error 必须配 --reason "<文本>"（判据 3 的例外要留痕）',
+            );
             return 2;
         }
         const previous = inlineBaseline ?? readJson(baselinePath);
@@ -774,7 +798,9 @@ export function runFileSizeGate(argv, defaults = {}) {
                     "）：",
             );
             for (const entry of plan.overridden) {
-                console.error("  - " + entry.path + " " + entry.to.lines + " 行 / " + entry.to.bytes + " B");
+                console.error(
+                    "  - " + entry.path + " " + entry.to.lines + " 行 / " + entry.to.bytes + " B",
+                );
             }
         }
         if (plan.unknown.length > 0) {
@@ -907,7 +933,7 @@ export function runFileSizeGate(argv, defaults = {}) {
     });
     const limitsByPath = new Map();
     for (const file of files) limitsByPath.set(file.path, thresholdsFor(file.path, config));
-    for (const line of renderReport(result, limitsByPath)) console.log(line);
+    for (const line of renderReport(result, limitsByPath, files.length)) console.log(line);
 
     const label = effectiveProfile ? "file-size[" + effectiveProfile + "]" : "file-size";
     if (result.errors.length > 0) {
@@ -921,7 +947,15 @@ export function runFileSizeGate(argv, defaults = {}) {
         );
         return 1;
     }
-    console.log("PASS " + label + "（基线内存量 " + result.stock.length + " 个允许超标）");
+    console.log(
+        "PASS " +
+            label +
+            "（基线内存量 " +
+            result.stock.length +
+            " 个允许超标；扫描 " +
+            files.length +
+            " 个源文件）",
+    );
     return 0;
 }
 
@@ -929,12 +963,8 @@ export function runCli(argv, defaults = {}) {
     if (argv.includes("--help") || argv.includes("-h")) {
         console.log("用法: node file-size-shared.mjs --config <cfg> [--profile <name>]");
         console.log("      [--root <dir>] [--baseline <path>]");
-        console.log(
-            "      --write-baseline --only <path>[,<path>…]   # 只吸收点名的条目（推荐）",
-        );
-        console.log(
-            '      --write-baseline --all --reason "<文本>" [--prune]   # 显式整批重写',
-        );
+        console.log("      --write-baseline --only <path>[,<path>…]   # 只吸收点名的条目（推荐）");
+        console.log('      --write-baseline --all --reason "<文本>" [--prune]   # 显式整批重写');
         console.log(
             "  抬高/新增后超 error 阈值的条目一律拒写（判据 3）；实际改写 0 条也不算成功。",
         );
