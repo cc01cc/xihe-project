@@ -48,13 +48,32 @@ public class ApiRequestValidator {
             errors.add(new Diagnostic("API_TYPE_OPERATION_MISMATCH", "$", "A Chat API Type is required"));
             return new Result(false, List.copyOf(errors));
         }
+        // task-1078 requirement 7: the conversation container comes from the API Type declaration
+        // (requestShape), never from a type-name guess. The old rule -- anything that is not
+        // mimo-responses uses top-level "messages" -- accepted the wrong shape for
+        // dashscope-generation (requestShape "model, input.messages, parameters") and rejected the
+        // right one: that is the CP half of the cross-layer false-green in task-1070 FIND-1.
+        // An undeclarable shape is a hard contract failure, NOT a fallback to "messages" -- a second
+        // accepted shape would be requirement 5's forbidden relaxation in another spelling.
+        String declaredContainer;
+        try {
+            declaredContainer = conversationContainer(
+                    String.valueOf(types.require(type, version).get("requestShape")));
+        } catch (RuntimeException unreadable) {
+            return new Result(false, List.of(new Diagnostic("API_TYPE_CONTRACT_INVALID", "$",
+                    "requestShape of " + type + "@" + version + " is unreadable: " + unreadable.getMessage())));
+        }
+        if (declaredContainer == null) {
+            return new Result(false, List.of(new Diagnostic("API_TYPE_CONTRACT_INVALID", "$",
+                    "requestShape of " + type + "@" + version + " declares no conversation container")));
+        }
+        final String input = declaredContainer;
         try {
             JsonNode body = strict.readTree(source == null ? "" : source);
             if (body == null || !body.isObject()) {
                 errors.add(new Diagnostic("INVALID_JSON", "$", "Request body must be an object"));
             } else {
-                String input = "mimo-responses".equals(type) ? "input" : "messages";
-                if (!body.path(input).isArray()) {
+                if (!nodeAt(body, input).isArray()) {
                     errors.add(new Diagnostic("INVALID_REQUEST_SHAPE", "$.", input + " must be an array"));
                 }
                 if (!"${xh.model}".equals(body.path("model").asText())) {
@@ -101,12 +120,12 @@ public class ApiRequestValidator {
             for (String token : variableTokens(original, path, errors)) {
                 String name = token.substring(5, token.length() - 1);
                 boolean history = name.equals("conversation_history") && original.equals(token)
-                        && path.matches("\\$\\." + input + "\\[\\d+]");
+                        && path.matches("\\$\\." + Pattern.quote(input) + "\\[\\d+]");
                 boolean tools = name.equals("tools") && original.equals(token)
                         && path.matches("\\$\\.tools\\[\\d+]");
                 boolean scalar = SCALARS.contains(name) && !path.startsWith("$.tools[")
                         && (!name.equals("model") || (path.equals("$.model") && original.equals(token)));
-                boolean rag = name.equals("rag_context") && ragPosition(root, path, type);
+                boolean rag = name.equals("rag_context") && ragPosition(root, path, type, input);
                 if (!history && !tools && !scalar && !rag) {
                     errors.add(new Diagnostic("INVALID_VARIABLE_POSITION", path, "Unknown variable or invalid slot"));
                 }
@@ -119,6 +138,56 @@ public class ApiRequestValidator {
             errors.add(new Diagnostic("RUNTIME_FIELD_CONFLICT", path, "Literal tools are forbidden"));
         }
     }
+
+    /**
+     * task-1078 requirement 7: the declared conversation container of a chat API Type, derived from
+     * its {@code requestShape} -- the dotted path whose last segment carries the message array
+     * ({@code messages} / {@code contents}), or a bare {@code input} when the declaration addresses
+     * the array itself. {@code null} means the declaration cannot drive validation: the caller must
+     * fail with {@code API_TYPE_CONTRACT_INVALID}, never fall back to a guessed container, because
+     * accepting two shapes is exactly the forbidden relaxation of requirement 5.
+     */
+    static String conversationContainer(String requestShape) {
+        String inputFallback = null;
+        for (String raw : requestShape.split(",")) {
+            String path = raw.trim();
+            if (path.isEmpty()) {
+                continue;
+            }
+            String leaf = path.substring(path.lastIndexOf('.') + 1);
+            if (leaf.equals("messages") || leaf.equals("contents")) {
+                return path;
+            }
+            if (path.equals("input")) {
+                inputFallback = path;
+            }
+        }
+        return inputFallback;
+    }
+
+    /**
+     * Follows a declared dotted path. Any non-object step or missing key yields the {@link #MISSING}
+     * sentinel, so an absent container reads as "not an array" instead of throwing.
+     */
+    private static JsonNode nodeAt(JsonNode body, String path) {
+        JsonNode node = body;
+        for (String segment : path.split("\\.")) {
+            if (node == null || !node.isObject()) {
+                return MISSING;
+            }
+            node = node.get(segment);
+        }
+        return node == null ? MISSING : node;
+    }
+
+    /** Indexes into the array a declared path names; out of range yields {@link #MISSING}. */
+    private static JsonNode itemAt(JsonNode body, String path, int index) {
+        JsonNode array = nodeAt(body, path);
+        return array.isArray() && index < array.size() ? array.get(index) : MISSING;
+    }
+
+    /** Shared non-array sentinel so a missing container is "invalid shape", never a null dereference. */
+    private static final JsonNode MISSING = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
 
     /** Left-to-right scanner mirrored by Agent tokenize; never activates nested foreign literals. */
     private List<String> variableTokens(String value, String path, List<Diagnostic> errors) {
@@ -182,21 +251,31 @@ public class ApiRequestValidator {
         return false;
     }
 
-    private boolean ragPosition(JsonNode root, String path, String type) {
+    /**
+     * task-1078 requirement 7: the RAG slot is located inside the DECLARED conversation container
+     * ({@code input}, the requestShape path) instead of a hard-coded {@code input}/{@code messages}
+     * prefix, so a nested declaration such as {@code input.messages} is reachable and an
+     * out-of-declaration literal key can no longer impersonate a content path. The per-type role
+     * rules are deliberately unchanged: a type that never accepted RAG -- {@code
+     * dashscope-generation} declares no rag-bearing path and matches neither branch below -- still
+     * rejects it, which is what the reverse probe in the task-1078 evidence pins.
+     */
+    private boolean ragPosition(JsonNode root, String path, String type, String input) {
+        String prefix = "\\$\\." + Pattern.quote(input);
         if ("mimo-responses".equals(type)) {
-            Matcher item = Pattern.compile("\\$\\.input\\[(\\d+)]\\.content").matcher(path);
+            Matcher item = Pattern.compile(prefix + "\\[(\\d+)]\\.content").matcher(path);
             if (!item.matches()) {
                 return false;
             }
-            JsonNode record = root.path("input").path(Integer.parseInt(item.group(1)));
+            JsonNode record = itemAt(root, input, Integer.parseInt(item.group(1)));
             return record.path("role").isTextual()
                     && Set.of("user", "assistant", "tool").contains(record.path("role").asText());
         }
-        Matcher message = Pattern.compile("\\$\\.messages\\[(\\d+)]\\.content(.*)").matcher(path);
+        Matcher message = Pattern.compile(prefix + "\\[(\\d+)]\\.content(.*)").matcher(path);
         if (!message.matches()) {
             return false;
         }
-        JsonNode item = root.path("messages").path(Integer.parseInt(message.group(1)));
+        JsonNode item = itemAt(root, input, Integer.parseInt(message.group(1)));
         String role = item.path("role").asText();
         if ("openai-chat-completions".equals(type)) {
             return Set.of("user", "assistant", "tool").contains(role) && message.group(2).isEmpty();

@@ -1166,7 +1166,18 @@ public class ApiRequestTemplateService {
         return BUILTIN_DISPLAY_NAMES.getOrDefault(apiTypeId, apiTypeId);
     }
 
-    /** Revision 1 (frozen): the pre-G-0 seed, no context-block slots. */
+    /**
+     * Revision 1 (frozen): the pre-G-0 seed, no context-block slots.
+     *
+     * <p>One documented exception to the byte-for-byte freeze: {@code dashscope-generation} shipped
+     * with the openai-style top-level {@code messages} container while its
+     * {@code api-input-types.json} {@code requestShape} (and the Agent renderer) declare
+     * {@code input.messages}. No provider connection ever referenced that apiType (task-1070
+     * FIND-1, reference count 0), so no Session or connection could have pinned the old bytes;
+     * leaving v1 wrong would keep publishing an unusable revision. v1 and v2 now share the
+     * declared native shape and only differ in the context slots, exactly like the other chat
+     * seeds.</p>
+     */
     private String legacyBody(String id, String operation) {
         if ("embedding".equals(operation)) {
             return embeddingBody();
@@ -1174,6 +1185,8 @@ public class ApiRequestTemplateService {
             return "{\"model\":\"${xh.model}\",\"input\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"instructions\":\"${xh.agent_instructions}\",\"tools\":[\"${xh.tools}\"],\"stream\":true}";
         } else if (id.equals("anthropic-messages")) {
             return "{\"model\":\"${xh.model}\",\"system\":\"${xh.agent_instructions}\",\"messages\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"max_tokens\":4096,\"stream\":true}";
+        } else if (id.equals("dashscope-generation")) {
+            return dashscopeBody(dashscopeInstructions(false));
         } else {
             return "{\"model\":\"${xh.model}\",\"messages\":[{\"role\":\"system\",\"content\":\"${xh.agent_instructions}\"},\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"stream\":true}";
         }
@@ -1196,9 +1209,37 @@ public class ApiRequestTemplateService {
             return "{\"model\":\"${xh.model}\",\"input\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"instructions\":\"${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}\",\"tools\":[\"${xh.tools}\"],\"stream\":true}";
         } else if (id.equals("anthropic-messages")) {
             return "{\"model\":\"${xh.model}\",\"system\":\"${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}\",\"messages\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"max_tokens\":4096,\"stream\":true}";
+        } else if (id.equals("dashscope-generation")) {
+            return dashscopeBody(dashscopeInstructions(true));
         } else {
             return "{\"model\":\"${xh.model}\",\"messages\":[{\"role\":\"system\",\"content\":\"${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}\"},\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"stream\":true}";
         }
+    }
+
+    /**
+     * Native DashScope text-generation instruction block. Revision 1 keeps the bare instruction
+     * slot; revision 2 joins the two context slots into it, matching the other chat seeds.
+     */
+    private static String dashscopeInstructions(boolean withContextSlots) {
+        return withContextSlots
+                ? "${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}"
+                : "${xh.agent_instructions}";
+    }
+
+    /**
+     * DashScope native wire shape: {@code model + input.messages + parameters}
+     * ({@code api-input-types.json} requestShape for {@code dashscope-generation}).
+     *
+     * <p>{@code parameters.result_format=message} is not cosmetic: the Agent response parser
+     * expects {@code output.choices[].message} (the message-shaped result format), so omitting it
+     * would make a syntactically valid request parse as an invalid provider response.
+     * No {@code stream}/{@code tools} keys: neither is part of this apiType's declaration
+     * ({@code streamShape=none}) and the native tool surface is not wired for it.</p>
+     */
+    private static String dashscopeBody(String instructions) {
+        return "{\"model\":\"${xh.model}\",\"input\":{\"messages\":[{\"role\":\"system\",\"content\":\""
+                + instructions + "\"},\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}]},"
+                + "\"parameters\":{\"result_format\":\"message\"}}";
     }
 
     /**
