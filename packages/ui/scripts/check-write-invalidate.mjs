@@ -21,6 +21,14 @@
  * 调用方不算命中（那正是本门要咬的形态）；② 只认 `api.*` 与 `apiPost`，别的 HTTP 封装不在
  * 判据内；③ 刷新记号是词法判据，不验证它真的打到了对应读面。</p>
  *
+ * <p><b>函数归属（task-1073）</b>：`FUNCTION_START` 认三类形态 —— 具名 `function`、
+ * `const name = (…) => {`、以及**对象/类方法简写** `name(…): T {`（Pinia
+ * `defineStore({ actions: { … } })` 与 task-1032 拆分后的 `sessionRun.ts` 都落在第三类）。
+ * 方法简写分支必须过 `CONTROL_KEYWORDS` 黑名单：裸 `name(...)` 形态与 `if (`/`for (`/
+ * `switch (` 无法区分，误当 owner 会把归属改名成关键字、制造假 FAIL（Lead 实测 21→36 findings）。
+ * 确实取不到 owner 时**不再退回全文宽松判据**，而是记一条 `top-level` finding 并在汇总行
+ * 打印 `top_level_n=`，让「判据被放松」这件事在读数上可见。</p>
+ *
  * 用法：
  *   node scripts/check-write-invalidate.mjs [--json] [--write-baseline] [--selftest] [路径…]
  * 退出码：0 通过（findings ≤ baseline）/ 1 新增或超基线 / 2 用法或环境错误 / selftest 不符 1。
@@ -46,8 +54,180 @@ const WRITE_VERB =
     /^(create|update|delete|rename|archive|bind|unbind|attach|detach|add|remove|set|put|post|patch|submit|save|publish|revoke|grant|fork|start|stop|cancel|approve|reject|invite|upload|move|copy)/;
 const REFRESH =
     /\b(load[A-Za-z0-9_]*|refresh[A-Za-z0-9_]*|reload[A-Za-z0-9_]*|invalidate[A-Za-z0-9_]*|applySessionRecord|replaceFromServer|upsertSession|readRevision)\b/;
+
+/**
+ * 委托刷新（task-1073 第三条路）。**不扩裸词表**：只有能给出「定义点证据」的委托才算刷新，
+ * 且定义体每次扫描都重新验证 ⇒ 把 helper 内部的刷新删掉，门会自动变红，白名单不会烂成
+ * 第二个假绿。两类：
+ *
+ * ① **同文件本地 helper**（`localDelegate`）：调用名在同一文件内**存在同名函数定义**，
+ *    且定义体满足 `delegateQualifies`（见该函数的三条判据）。
+ * ② **跨模块 store 方法**（`CROSS_MODULE_DELEGATES`）：白名单逐条登记，每条必须写
+ *    定义点 `file:line` + 内部刷新行号；扫描时按同一判据**重新验证定义体**，验不过即不认。
+ * ③ **逐字段投影 helper**（`projectionDelegate`，task-1073 裁定 b-3）：调用点把本次
+ *    `await api.*` 的返回值变量直接传给 helper，且 helper 体内有 ≥2 行 `A.field = B.field`
+ *    的同名字段投影。它是「写响应 → 视图态」的整对象投影，等价于把响应写进读面。
+ *    只认「实参就是本次写调用的返回值」，不接受任意局部对象——否则随便一个投影函数
+ *    都能替所有写调用背书，白名单会退化成第二个假绿。
+ */
+// 判据 (b-1)：对 .value 指向的响应式集合做就地变更。
+const REFRESH_MUTATION =
+    /[A-Za-z0-9_$.]*\.value\.(?:push|pop|shift|unshift|splice|sort|reverse)\s*\(/;
+// 判据 (b-2)：把 `await api.*` 的响应**整体**写进 ref。
+// 只认「响应变量 ⇒ .value 赋值」这一条链路，禁止泛化成「任何 .value 赋值都算刷新」——
+// 否则 `problem.value = toOrgWriteProblem(cause)` 这类**写错误态**也会被认成刷新（实测 run() 就会中招）。
+const RESPONSE_BINDING = /(?:const|let)\s+([A-Za-z0-9_$]+)\s*=\s*await\s+api\./g;
+// 判据 (b-3) 的体部分：`A.field = B.field`（两侧同名字段）的逐字段投影，按字段名去重计数。
+// 只认同名字段，避免 `state.error = message` 这类「写错误态」被算成投影。
+const FIELD_PROJECTION =
+    /^\s*([A-Za-z0-9_$.]+)\.([A-Za-z0-9_$]+)\s*=\s*([A-Za-z0-9_$.]+)\.\2\s*;?\s*$/gm;
+const MIN_FIELD_PROJECTIONS = 2;
+
+function fieldProjectionCount(body) {
+    const fields = new Set();
+    for (const match of body.matchAll(FIELD_PROJECTION)) fields.add(match[2]);
+    return fields.size;
+}
+/**
+ * 跨模块委托白名单。每条 = 定义点 + 内部刷新点，缺任一或定义体验证不通过 ⇒ 不认（并在
+ * 全树扫描时报 `E_DELEGATE_UNVERIFIED`，见 `verifyCrossModuleDelegates`）。
+ */
+const CROSS_MODULE_DELEGATES = [
+    {
+        name: "addWorkspacelessSession",
+        file: "src/stores/session.ts",
+        line: 232,
+        // 定义体内部刷新：:239 `invalidateReadViews()`（命中判据 a 的 `invalidate*`）。
+        refreshAt: "src/stores/session.ts:239 invalidateReadViews()",
+    },
+];
+
+/** 定义体是否构成「读面刷新」；三条判据全部可机械复核，不接受裸名字。 */
+function delegateQualifies(body) {
+    // (a) 体内**调用**了刷新函数。必须带 `(`，否则 `state.loaded = true` 里的 `loaded`
+    //     会被 REFRESH 的 `load[A-Za-z0-9_]*` 误命中（task-1073 实测：sessionTier.ts:85）。
+    if (REFRESH_CALL.test(body)) return true;
+    // (b-1) 响应式集合就地更新。
+    if (REFRESH_MUTATION.test(body)) return true;
+    // (b-2) `await api.*` 的响应整体赋给 ref。
+    const bound = [...body.matchAll(RESPONSE_BINDING)].map((match) => match[1]);
+    if (bound.length === 0) return false;
+    const assign = new RegExp(
+        String.raw`[A-Za-z0-9_$.]*\.value\s*=\s*(?:` + bound.join("|") + String.raw`)\b`,
+    );
+    return assign.test(body);
+}
+
+// 刷新「调用」形态（委托判据专用，比 REFRESH 更严：必须是在被调用）。
+const REFRESH_CALL =
+    /\b(?:load|refresh|reload|invalidate)[A-Za-z0-9_]*\s*\(|\b(?:applySessionRecord|replaceFromServer|upsertSession|readRevision)\s*\(/;
+
+/**
+ * 本文件内的委托定义。用 `functionSpans` 取体，避免把调用当定义。
+ * - `qualified`：定义体直接满足 (a)/(b-1)/(b-2) ⇒ 按名字算委托；
+ * - `projection`：定义体有 ≥2 个同名字段投影 ⇒ **候选**，还必须在调用点满足 (b-3)
+ *   「实参来自本次 `await api.*` 的结果变量」才算委托。
+ */
+function delegateDetails(text) {
+    const qualified = new Map();
+    const projection = new Map();
+    for (const span of functionSpans(text)) {
+        const body = text.slice(span.start, span.end + 1);
+        if (!qualified.has(span.name) && delegateQualifies(body)) qualified.set(span.name, body);
+        const count = fieldProjectionCount(body);
+        if (count >= MIN_FIELD_PROJECTIONS && count > (projection.get(span.name) ?? 0)) {
+            projection.set(span.name, count);
+        }
+    }
+    return { qualified, projection };
+}
+
+/** 跨模块白名单的定义点是否仍然成立（定义存在 + 定义体合格 + 刷新行仍在其内）。 */
+function verifyCrossModuleDelegates(dirFiles) {
+    const problems = [];
+    for (const entry of CROSS_MODULE_DELEGATES) {
+        // 定义点证据与「本次扫了哪些根」无关：按子路径扫描时定义文件可能不在扫描集内，
+        // 此时直接按 ROOT 读定义文件，否则 `node … <子目录>` 会误报 E_DELEGATE_UNVERIFIED。
+        let raw = dirFiles.get(entry.file);
+        if (raw === undefined) {
+            try {
+                raw = readFileSync(join(ROOT, entry.file), "utf8");
+            } catch {
+                raw = undefined;
+            }
+        }
+        if (raw === undefined) {
+            problems.push(`${entry.name}: 定义文件缺失 ${entry.file}`);
+            continue;
+        }
+        const text = stripComments(raw);
+        const span = functionSpans(text).find((s) => s.name === entry.name);
+        if (!span) {
+            problems.push(`${entry.name}: ${entry.file} 内找不到同名函数定义 ⇒ 白名单条目已失效`);
+            continue;
+        }
+        const body = text.slice(span.start, span.end + 1);
+        if (!delegateQualifies(body)) {
+            problems.push(
+                `${entry.name}: ${entry.file} 的定义体不再满足委托判据 ⇒ 内部刷新已被删掉`,
+            );
+            continue;
+        }
+        // 定义点行号必须对得上：卡面要求「定义点 file:line + 内部刷新行号」是硬证据，
+        // 不能让行号随便漂（漂了就说明文件被动过、白名单需要重审）。
+        const defLine = text.slice(0, span.start).split("\n").length;
+        if (entry.line && Math.abs(defLine - entry.line) > 2) {
+            problems.push(
+                `${entry.name}: 定义点行号漂移（登记 ${entry.file}:${entry.line}，实测 :${defLine}）`,
+            );
+        }
+        const proof = /^(.+):(\d+)\s+(.+)$/.exec(entry.refreshAt ?? "");
+        if (proof) {
+            const at = raw.split("\n")[Number(proof[2]) - 1] ?? "";
+            if (!at.includes(proof[3].trim())) {
+                problems.push(`${entry.name}: 登记的内部刷新点 ${entry.refreshAt} 在该行已不存在`);
+            }
+        }
+    }
+    return problems;
+}
+/**
+ * 方法简写分支的黑名单：这些名字后面跟 `(` 只可能是控制流/表达式，不是函数定义。
+ * 命中黑名单的匹配整条丢弃（不建立 span），否则 `if`/`for` 会冒充 owner 名。
+ */
+const CONTROL_KEYWORDS = new Set([
+    "if",
+    "for",
+    "while",
+    "switch",
+    "catch",
+    "do",
+    "else",
+    "try",
+    "finally",
+    "return",
+    "typeof",
+    "function",
+    "new",
+    "await",
+    "yield",
+    "with",
+    "delete",
+    "void",
+    "instanceof",
+    "in",
+    "of",
+    "case",
+    "default",
+    "throw",
+]);
+
+// 第三分支（方法简写）允许 `async` 前缀与 TS 返回类型注解 `: Promise<X>`；
+// 返回类型段禁止 `;` 与 `=`，避免把 `foo(a); x = {` 这类跨语句误配成函数体。
+// 签名段一律用「一层嵌套」`(?:[^()]|\([^()]*\))*`：`[^)]*` 遇到参数默认值里的
+// `t("…")` 会在内层 `)` 提前收尾，实测让 `session.ts` 的 `createSession` 归不了属。
 const FUNCTION_START =
-    /(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\([^)]*\)\s*\{|(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?\([^;]*?\)\s*=>\s*\{/g;
+    /(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*(?:<[^<>]*>)?\((?:[^()]|\([^()]*\))*\)\s*(?::[^{;=]*)?\{|(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?\([^;]*?\)\s*=>\s*\{|(?:async\s+|static\s+|get\s+|set\s+)*([A-Za-z0-9_$]+)\s*(?:<[^<>]*>)?\((?:[^()]|\([^()]*\))*\)\s*(?::[^{;=]*)?\{/g;
 
 function stripComments(text) {
     return text.replace(
@@ -107,12 +287,11 @@ function matchBrace(text, openIndex) {
 function functionSpans(text) {
     const spans = [];
     for (const match of text.matchAll(FUNCTION_START)) {
+        const name = match[1] ?? match[2] ?? match[3] ?? "anonymous";
+        // 方法简写分支认到的名字落在黑名单 ⇒ 那不是函数定义，丢弃整条匹配。
+        if (CONTROL_KEYWORDS.has(name)) continue;
         const openIndex = match.index + match[0].lastIndexOf("{");
-        spans.push({
-            name: match[1] ?? match[2] ?? "anonymous",
-            start: match.index,
-            end: matchBrace(text, openIndex),
-        });
+        spans.push({ name, start: match.index, end: matchBrace(text, openIndex) });
     }
     return spans;
 }
@@ -154,34 +333,100 @@ function httpMethodsError(names) {
     );
 }
 
+/**
+ * 扫描一个文件。`options.delegateNames` = 本文件内**已通过定义体严格验证**的本地委托名
+ * （见 `localDelegates`）；跨模块委托由 `main()` 先验证白名单再并入。
+ * 每个被委托放过的位置都记进 `DELEGATE_USES`，供证据逐条回溯（谁放了行、依据哪个定义）。
+ */
 function scanText(displayPath, rawText, options = {}) {
     const text = stripComments(rawText);
     const spans = functionSpans(text);
     const findings = [];
+    const details = delegateDetails(text);
+    const delegates = options.delegateNames ?? new Set(details.qualified.keys());
+    const projectionDelegates = options.projectionDelegates ?? details.projection;
     for (const match of text.matchAll(WRITE_CALL)) {
         const index = match.index;
         const method = match[1];
         if (method && !options.allowAnyName) {
             if (!WRITE_VERB.test(method) || !HTTP_METHODS.has(method)) continue;
         }
+        // 取完整方法名（不含参数）作为 key。
         const call = method ? "api." + method : "apiPost";
-        // 多行调用里方法名是 `api.create...`；这里取完整方法名（不含参数）作为 key。
-        const callName = call;
         const owner =
             spans
                 .filter((span) => span.start <= index && index <= span.end)
                 .sort((a, b) => b.start - a.start)[0] ?? null;
-        const end = owner ? owner.end : text.length;
-        const after = text.slice(index, end);
-        if (REFRESH.test(after)) continue;
-        findings.push({
-            file: displayPath,
-            function: owner?.name ?? "top-level",
-            call: callName || call,
-            line: text.slice(0, index).split("\n").length,
+        const line = text.slice(0, index).split("\n").length;
+        if (!owner) {
+            // 顶层作用域**无法证明**「同一函数内有读面刷新」。旧实现把判据悄悄换成
+            // 「本行之后全文」，于是文件任意角落的一个 `load*` 就能替所有裸调用背书
+            // （task-1073 实测：31/85 写调用走这条路，全部因文件后面某处有刷新而通过）。
+            // 现在按要求 3(a) 记一条 `top-level` finding，让它进基线/点名，而不是静默放行。
+            findings.push({ file: displayPath, function: "top-level", call, line });
+            continue;
+        }
+        if (REFRESH.test(text.slice(index, owner.end))) continue;
+        // 委托刷新：同一函数内调用了「有定义点证据」的 helper ⇒ 视同已做读面失效。
+        // 判据在定义体上，不在这行上；所以删掉 helper 内部刷新后这里会自动失效。
+        const segment = text.slice(index, owner.end);
+        const used = [...delegates].filter((name) => {
+            const re = new RegExp(String.raw`\b` + escapeName(name) + String.raw`\s*\(`);
+            return re.test(segment);
         });
+        if (used.length > 0) {
+            globalThis.DELEGATE_USES.push({
+                file: displayPath,
+                line,
+                call,
+                function: owner.name,
+                via: used,
+            });
+            continue;
+        }
+        // (b-3) 逐字段投影：helper 体 ≥2 个同名字段投影，且实参就是本次写调用的返回值变量。
+        const projected = [...projectionDelegates.keys()].filter(
+            (name) =>
+                !delegates.has(name) && projectionDelegateUsed({ text, segment, index, name }),
+        );
+        if (projected.length > 0) {
+            globalThis.DELEGATE_USES.push({
+                file: displayPath,
+                line,
+                call,
+                function: owner.name,
+                via: projected,
+            });
+            continue;
+        }
+        findings.push({ file: displayPath, function: owner.name, call, line });
     }
     return findings;
+}
+
+// 每次 main()/runProbe() 全量扫描前重置；单文件 selftest 也会用到，故用惰性初始化。
+globalThis.DELEGATE_USES ??= [];
+
+/** 委托名要进正则，先转义（`$` 在标识符里合法）。 */
+function escapeName(name) {
+    return name.replace(/[$.*+?^{}()|[\]\\]/g, String.raw`\$&`);
+}
+
+/**
+ * 判据 (b-3) 的调用点部分：helper 的实参必须由**本次**写调用的返回值变量传入。
+ * 只认 `const|let|var <var> = await ` 这一种直接前缀（多行实参也成立），且 helper 的
+ * 实参列表里出现同一个 `<var>`。这样「随便拿一个局部对象逐字段投影」不会被当成刷新。
+ */
+function projectionDelegateUsed({ text, segment, index, name }) {
+    const prefix = text.slice(0, index).split("\n").pop() ?? "";
+    const binding = /^\s*(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*await\s*$/.exec(prefix);
+    if (!binding) return false;
+    const variable = binding[1];
+    const call = new RegExp(String.raw`\b` + escapeName(name) + String.raw`\s*\(([^()]*)\)`).exec(
+        segment,
+    );
+    if (!call) return false;
+    return new RegExp(String.raw`\b` + escapeName(variable) + String.raw`\b`).test(call[1]);
 }
 
 function keyOf(finding) {
@@ -299,6 +544,220 @@ function runSelftest() {
                 blindError !== null &&
                 blindError.startsWith("E_HTTP_METHODS_EMPTY"),
         ]);
+        // task-1073 ①：对象/类方法简写里的写调用 + 全文件后面有刷新 ⇒ 必须仍报 finding，
+        // 且 owner 名是方法名（旧实现把它算进 top-level 后用全文判据，会被这个刷新放过）。
+        const methodShorthand = join(dir, "method-shorthand.ts");
+        writeFileSync(
+            methodShorthand,
+            [
+                "export const store = defineStore('tasks', {",
+                "    actions: {",
+                "        async createTask(body): Promise<Task> {",
+                "            const created = await api.createTask(body);",
+                "            upsert(created);",
+                "            return created;",
+                "        },",
+                "        async loadTasks(): Promise<void> {",
+                "            await refreshTasks();",
+                "        },",
+                "    },",
+                "});",
+            ].join("\n"),
+        );
+        const shorthandFindings = scanText(
+            "method-shorthand.ts",
+            readFileSync(methodShorthand, "utf8"),
+            {
+                allowAnyName: true,
+            },
+        );
+        checks.push([
+            "object method shorthand gets a real owner name (not top-level)",
+            shorthandFindings.length === 1 && shorthandFindings[0].function === "createTask",
+        ]);
+        checks.push([
+            "a refresh in a *sibling* method no longer excuses the write",
+            shorthandFindings.length === 1,
+        ]);
+        // task-1073 ②：控制流关键字不得冒充 owner 名（Lead 实测裸 `name(...)` 分支会 21→36 findings）。
+        const controlFlow = join(dir, "control-flow.ts");
+        writeFileSync(
+            controlFlow,
+            [
+                "async function saveThing(x: unknown) {",
+                "    if (x) {",
+                "        for (const item of []) {",
+                "            await api.updateThing(item);",
+                "        }",
+                "    }",
+                "}",
+            ].join("\n"),
+        );
+        const controlFindings = scanText("control-flow.ts", readFileSync(controlFlow, "utf8"), {
+            allowAnyName: true,
+        });
+        checks.push([
+            "if/for are never reported as the owner name",
+            controlFindings.length === 1 && controlFindings[0].function === "saveThing",
+        ]);
+        // task-1073 ③：签名段必须吃一层嵌套括号（参数默认值里的 `t("…")`），否则归不了属。
+        const nestedSignature = join(dir, "nested-signature.ts");
+        writeFileSync(
+            nestedSignature,
+            [
+                "async function createSession(",
+                '    title = i18n.global.t("workspace.sessionDefaultTitle"),',
+                "): Promise<Session> {",
+                "    await api.createSession(title);",
+                "}",
+            ].join("\n"),
+        );
+        const nestedSpans = functionSpans(stripComments(readFileSync(nestedSignature, "utf8")));
+        checks.push([
+            "multi-line signature with nested parens is recognised",
+            nestedSpans.some((span) => span.name === "createSession"),
+        ]);
+        // task-1073 ④：确实取不到归属时，top-level 必须是**可见 finding**，不是静默放行。
+        const topLevel = join(dir, "top-level.ts");
+        writeFileSync(
+            topLevel,
+            [
+                "await api.updateThing(id);",
+                "async function elsewhere() {",
+                "    await loadThings();",
+                "}",
+            ].join("\n"),
+        );
+        const topLevelFindings = scanText("top-level.ts", readFileSync(topLevel, "utf8"), {
+            allowAnyName: true,
+        });
+        checks.push([
+            "unowned write is reported as top-level instead of silently passing",
+            topLevelFindings.length === 1 && topLevelFindings[0].function === "top-level",
+        ]);
+        // task-1073 ⑤：委托刷新必须带「定义点证据」，且删掉定义体内的刷新后委托立即失效。
+        // 每个被采纳的委托各一例，用例名点名 helper —— 这是白名单不退化成第二个假绿的唯一手段。
+        const upsertSource = [
+            "async function upsert(task: Task) {",
+            "    tasks.value.splice(0, 0, task);",
+            "}",
+            "export const useTasks = defineStore('tasks', () => {",
+            "    async function createTask(body: TaskInput) {",
+            "        const created = await api.createTask(body);",
+            "        upsert(created);",
+            "    }",
+            "    return { createTask };",
+            "});",
+        ].join("\n");
+        checks.push([
+            "upsert: collection mutation in its body is accepted as a delegate refresh",
+            scanText("delegate-upsert.ts", upsertSource, { allowAnyName: true }).length === 0,
+        ]);
+        const upsertBroken = scanText(
+            "delegate-upsert.ts",
+            upsertSource.replace("    tasks.value.splice(0, 0, task);\n", ""),
+            { allowAnyName: true },
+        );
+        checks.push([
+            "upsert: deleting its internal refresh turns the gate red again",
+            upsertBroken.length === 1 && upsertBroken[0].function === "createTask",
+        ]);
+        const refetchSource = [
+            "async function refetch(id: string) {",
+            "    const snapshot = await api.getChatRunGuidance(id);",
+            "    guidance.value = snapshot;",
+            "}",
+            "async function submit(payload: Payload) {",
+            "    await api.submitChatRunGuidance(payload);",
+            "    await refetch(payload.runId);",
+            "}",
+        ].join("\n");
+        checks.push([
+            "refetch: response bound into a ref is accepted as a delegate refresh",
+            scanText("delegate-refetch.ts", refetchSource).length === 0,
+        ]);
+        const refetchBroken = scanText(
+            "delegate-refetch.ts",
+            refetchSource.replace("    guidance.value = snapshot;\n", ""),
+        );
+        checks.push([
+            "refetch: deleting its internal refresh turns the gate red again",
+            refetchBroken.length === 1 && refetchBroken[0].function === "submit",
+        ]);
+        // 跨模块白名单：定义体重新验证。用它自己的登记行号造一份合成定义（:232 定义 / :239 刷新）。
+        const crossEntry = CROSS_MODULE_DELEGATES[0];
+        const beforeDef = Array.from({ length: crossEntry.line - 1 }, () => "").join("\n");
+        const crossBody = [
+            "function addWorkspacelessSession(input) {",
+            "    sessions.push(input);",
+            "    if (!input) return;",
+            "    logger.info('queued');",
+            "    const next = select(input);",
+            "    notify(next);",
+            "    // refresh read views",
+            "    invalidateReadViews();",
+            "}",
+        ];
+        const crossSource = beforeDef + "\n" + crossBody.join("\n");
+        checks.push([
+            "addWorkspacelessSession: cross-module delegate definition point verifies",
+            verifyCrossModuleDelegates(new Map([["src/stores/session.ts", crossSource]])).length ===
+                0,
+        ]);
+        const crossBroken = crossSource.replace("    invalidateReadViews();", "    noop();");
+        const crossProblems = verifyCrossModuleDelegates(
+            new Map([["src/stores/session.ts", crossBroken]]),
+        );
+        checks.push([
+            "addWorkspacelessSession: deleting its internal refresh fails verification",
+            crossProblems.length === 1 && crossProblems[0].includes("addWorkspacelessSession"),
+        ]);
+        // 误判防护：`state.loaded = true` 里的 `loaded` 只是字段名，不能让 apply 混成委托。
+        checks.push([
+            "a bare `loaded` field assignment never counts as a refresh call",
+            !delegateQualifies("function apply(state, result) { state.loaded = true; }"),
+        ]);
+        // task-1073 (b-3)：逐字段投影 helper —— 实参是本次 `await api.*` 的返回值变量，
+        // 且体内 ≥2 行同名字段投影。三条：正例、删一行即撤销、非 api 绑定不算。
+        const projectionSource = [
+            "function applyProjection(state: ViewState, result: ApiState): void {",
+            "    state.tier = result.tier;",
+            "    state.source = result.source;",
+            "    state.loaded = true;",
+            "}",
+            "async function change(sessionId: string, tier: string) {",
+            "    const result = await api.setSessionTier(sessionId, tier);",
+            "    applyProjection(state, result);",
+            "}",
+        ].join("\n");
+        checks.push([
+            "b-3: a field-projection helper fed by the api result is a delegate refresh",
+            scanText("projection-delegate.ts", projectionSource).length === 0,
+        ]);
+        const projectionBroken = scanText(
+            "projection-delegate.ts",
+            projectionSource.replace("    state.source = result.source;\n", ""),
+        );
+        checks.push([
+            "b-3: deleting one field projection revokes the delegate (red again)",
+            projectionBroken.length === 1 && projectionBroken[0].function === "change",
+        ]);
+        const projectionUnbound = [
+            "function applyProjection(state: ViewState, result: ApiState): void {",
+            "    state.tier = result.tier;",
+            "    state.source = result.source;",
+            "}",
+            "async function change(sessionId: string, tier: string) {",
+            "    const result = await api.setSessionTier(sessionId, tier);",
+            "    const other = { tier, source: 'none' };",
+            "    applyProjection(state, other);",
+            "}",
+        ].join("\n");
+        const unboundFindings = scanText("projection-unbound.ts", projectionUnbound);
+        checks.push([
+            "b-3: the same helper fed by a non-api value is not a delegate",
+            unboundFindings.length === 1 && unboundFindings[0].function === "change",
+        ]);
         let failed = 0;
         for (const [label, ok] of checks) {
             if (!ok) {
@@ -329,10 +788,29 @@ function main() {
     const write = args.includes("--write-baseline");
     const roots = args.filter((arg) => !arg.startsWith("--"));
     const files = collectFiles(roots.length > 0 ? roots : ["src"]);
-    const findings = [];
+    // 先读全文：跨模块白名单要按「定义点」复核，必须能看到被定义文件本身。
+    const texts = new Map();
     for (const file of files) {
+        texts.set(relative(ROOT, file).replace(/\\/g, "/"), readFileSync(file, "utf8"));
+    }
+    // 白名单条目失效（定义被删/刷新被摘掉）⇒ 硬失败，绝不退化成「不认识这个名字就算了」。
+    const crossProblems = verifyCrossModuleDelegates(texts);
+    if (crossProblems.length > 0) {
+        console.error("E_DELEGATE_UNVERIFIED: 跨模块委托白名单有条目验不过定义点 ⇒ 委托判据已失效");
+        for (const problem of crossProblems) console.error("  - " + problem);
+        return 2;
+    }
+    const crossNames = new Set(CROSS_MODULE_DELEGATES.map((entry) => entry.name));
+    globalThis.DELEGATE_USES = [];
+    const findings = [];
+    for (const [display, raw] of texts) {
+        const details = delegateDetails(stripComments(raw));
+        const names = new Set([...details.qualified.keys(), ...crossNames]);
         findings.push(
-            ...scanText(relative(ROOT, file).replace(/\\/g, "/"), readFileSync(file, "utf8")),
+            ...scanText(display, raw, {
+                delegateNames: names,
+                projectionDelegates: details.projection,
+            }),
         );
     }
     if (write) {
@@ -342,6 +820,10 @@ function main() {
     }
     const baseline = readBaseline();
     const result = compare(findings, baseline);
+    // 顶层（取不到函数归属）写调用必须是**可计数信号**，不再靠全文宽松静默放行。
+    const topLevelN = findings.filter((finding) => finding.function === "top-level").length;
+    // 委托放行必须可数、可回溯：`delegates=` 放行了几处、`registered=`/`verified=` 白名单规模。
+    const delegateUses = globalThis.DELEGATE_USES;
     if (json)
         console.log(
             JSON.stringify(
@@ -349,6 +831,11 @@ function main() {
                     methods: HTTP_METHODS.size,
                     apiShards: API_METHODS.files,
                     files: files.length,
+                    topLevelN,
+                    delegates: delegateUses.length,
+                    delegateRegistered: CROSS_MODULE_DELEGATES.length,
+                    delegateVerified: crossNames.size,
+                    delegateUses,
                     findings,
                     ...result,
                 },
@@ -359,8 +846,15 @@ function main() {
     else {
         console.log(
             `write-invalidate: ${findings.length} findings / ${Object.keys(baseline).length} baseline entries` +
-                ` (methods=${HTTP_METHODS.size}, apiShards=${API_METHODS.files}, files=${files.length})`,
+                ` (methods=${HTTP_METHODS.size}, apiShards=${API_METHODS.files}, files=${files.length},` +
+                ` top_level_n=${topLevelN}, delegates=${delegateUses.length},` +
+                ` registered=${CROSS_MODULE_DELEGATES.length}, verified=${crossNames.size})`,
         );
+        for (const use of delegateUses) {
+            console.log(
+                `DELEGATED ${use.file}:${use.line} ${use.function}|${use.call} via=${use.via.join(",")}`,
+            );
+        }
         for (const item of result.over) {
             console.log(`FAIL ${item.key} (+${item.count - item.allowed})`);
         }

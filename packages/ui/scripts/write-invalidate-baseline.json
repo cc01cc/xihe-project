@@ -7,7 +7,7 @@
         "src/components/settings/AgentPrincipalDetailDrawer.vue|saveDelegation|api.updateAgentPrincipal": 1,
         "src/components/settings/AgentPrincipalDetailDrawer.vue|commitMemory|api.updateAgentPrincipal": 1,
         "src/components/settings/AgentPrincipalDetailDrawer.vue|saveHooks|api.updateAgentPrincipal": 1,
-        "src/features/org-members/composables/useOrgUnitWrites.ts|useOrgUnitWrites|api.removeOrgUnitMember": 1,
+        "src/features/org-members/composables/useOrgUnitWrites.ts|confirmMemberRemoval|api.removeOrgUnitMember": 1,
         "src/features/org-members/composables/useOrgUnitWrites.ts|useOrgUnitWrites|api.createOrgUnit": 1,
         "src/features/org-members/composables/useOrgUnitWrites.ts|useOrgUnitWrites|api.renameOrgUnit": 1,
         "src/features/org-members/composables/useOrgUnitWrites.ts|useOrgUnitWrites|api.moveOrgUnit": 1,
