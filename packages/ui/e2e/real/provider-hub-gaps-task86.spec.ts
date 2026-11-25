@@ -368,8 +368,8 @@ test.describe("@host task-86 provider hub 三条覆盖缺口", () => {
      * 断言三段：弹窗保存 → 模型区渲染 → 数据面 `manualModels` 与回填 textarea 一致。
      */
     test("V5 手写模型经弹窗保存后进入模型区并回填", async ({ page, request }) => {
-        // timeout-exempt: 弹窗新建连接（含 CP 侧保存与列表重载）+ 两次数据面读回，
-        // 冷栈实测越过默认 30 s；按预算门 60 s 上限放宽。
+        // 弹窗新建连接（含 CP 侧保存与列表重载）+ 两次数据面读回，冷栈实测越过默认 30 s；
+        // timeout-exempt: 见上一行——真实连接往返在冷栈上越过默认 30 s
         test.setTimeout(60_000);
         const auth = await register(request, "task86-v5-manual-models");
         await installAuth(page, auth);

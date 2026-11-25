@@ -194,8 +194,9 @@ test.describe("@host PLAN-0438 Provider Connection keys", () => {
     // PLAN-0505 follow-up (P-3): cold-stack create+verify roundtrips can take
     // ~24s on the first attempt; the default 30s test timeout flakes. The
     // flow itself is bounded by per-step waits, so this only widens the headroom.
-    // timeout-exempt: 两轮真实连接新建 + 读回/编辑/冲突重试 + 清理，冷栈实测越过 30 s
+    // 两轮真实连接新建 + 读回/编辑/冲突重试 + 清理，冷栈实测越过 30 s
     // （PLAN-0505 P-3 的 24 s 只是首轮往返）；按预算门 60 s 上限放宽。
+    // timeout-exempt: 见上两行——真实连接往返在冷栈上越过 30 s
     test.setTimeout(60_000);
     test("creates, reads, updates and scopes keyed connections without secret readback", async ({
         page,
