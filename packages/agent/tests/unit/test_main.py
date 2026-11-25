@@ -12,17 +12,23 @@ from xihe_agent.app_state import (
 from xihe_agent.llm.base import LLMConfig
 
 
-def _report(status: str) -> dict:
+def _report(status: str, source: str = "instance") -> dict:
     """SyncReport with the real production shape (CFG-1).
 
     Domain entries carry `status`/`revision`/`source`. The old fixture used a
     separate `effective` key that `ConfigClient.sync()` never writes, which hid
     the readiness guard reading a dead key.
+
+    `source` is the CP layer name (`ConfigController` writes
+    `effective.source()`: `workspace` / `workspace-default` / `user` /
+    `instance` / `default`). An empty string is **not** a production shape —
+    task-925's fake-green guard treats `None`/`""`/`default` as "no business
+    config", so a `""` fixture would trip the very guard it is meant to test.
     """
     ok = status == "ok"
     return {
         "ok": ok,
-        "domains": {"llm-provider": {"status": status, "revision": "", "source": ""}},
+        "domains": {"llm-provider": {"status": status, "revision": "", "source": source}},
         "revision": "",
         "refreshed": ok,
     }
@@ -91,6 +97,32 @@ def test_derive_llm_ready_fails_closed_without_profile():
 
     assert readiness == "missing_credentials"
     assert _llm_readiness_error_code(readiness) == "LLM_NOT_CONFIGURED"
+    assert verified_at is None
+
+
+@pytest.mark.parametrize("source", ["default", "", None])
+def test_derive_llm_ready_treats_code_defaults_as_unconfigured(source):
+    """task-925 fake-green guard: a reachable CP that only serves code defaults
+    must never be reported ready (provider/model would exist only in code).
+
+    `ConfigController` emits layer names or `default`; `None`/`""` are the
+    "field missing" shapes from older payloads. All three mean "not configured".
+    """
+    config = LLMConfig(
+        provider="openai",
+        api_key="test-key",
+        api_base="https://provider.test/v1",
+        model="gpt-test",
+    )
+    catalog = {
+        "providers": {
+            "openai": {"status": "ready", "models": [{"name": "gpt-test"}]},
+        },
+    }
+
+    readiness, verified_at = _derive_llm_ready(_report("ok", source=source), catalog, config)
+
+    assert readiness == "missing_credentials"
     assert verified_at is None
 
 
