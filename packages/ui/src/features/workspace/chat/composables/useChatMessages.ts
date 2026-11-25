@@ -1,0 +1,362 @@
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
+import { useChatStore } from "../stores/chat.ts";
+import { useConfigStore } from "../../../../stores/config";
+import { useSessionStore } from "../../../../stores/session";
+import { ApiError, api, type ApiSessionMessage } from "../../../../composables/api";
+import { parseRawToParts } from "./useStreamParser.ts";
+import { mergeHistoryReasoning, mergeHistoryToolCalls } from "../components/jobSummaryToolCalls.ts";
+import { logger } from "../../../../lib/logger";
+import type { Message, SessionDerivedStateResponse, ToolCallWaitingOn } from "../../../../types";
+import {
+    causeErrorToastText,
+    presentCauseError,
+    type ErrorPresentation,
+} from "../../../../lib/errorMessages";
+
+const MESSAGE_PAGE_SIZE = 50;
+/** PLAN-0670 M2d.3（Lead 2026-11-05 批准）：最近段内存上限 500；丢弃最旧必须显式折叠。 */
+const MAX_LOADED_MESSAGES = 500;
+/**
+ * PLAN-0760：已展开段上限。与 N 分离 —— N 是内存治理目标（PLAN-0670），
+ * M 是用户主动 prepend 的更早段，触顶后停止加载（不静默）。2000 档是 BL-382
+ * 已实测过的量级，不引入未知内存风险。
+ */
+const MAX_EXPANDED_MESSAGES = 1_500;
+
+/**
+ * 历史消息分页 / 失败发送提示（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ *
+ * <p>分页的三条竞态闸（`messageLoadRequestId`、`inFlightMessageLoadKey`、
+ * `branchesResolvingForSession`）必须与读取逻辑同处一地，否则会退化成「两个文件各记一个 id」。</p>
+ */
+export function useChatMessages(opts: {
+    sessionId: () => string;
+    waitingOnByToolCallId: () => Record<string, ToolCallWaitingOn>;
+    getDerivedState: () => SessionDerivedStateResponse | null;
+    loadWaitingOnProjection: (
+        sessionId: string,
+        activeChildren: SessionDerivedStateResponse["activeChildren"],
+    ) => Promise<void>;
+}) {
+    const { t } = useI18n();
+    const chatStore = useChatStore();
+    const sessionStore = useSessionStore();
+    const configStore = useConfigStore();
+
+    const messages = computed(() => chatStore.getMessages(opts.sessionId()));
+
+    /**
+     * task-931 / D-1934 / R65: a failed send is durable now, so the transcript can still answer
+     * "what did I send, and why did it fail" after a reload. The user bubble itself has no error
+     * box (that box is assistant-only by design), so the failure is surfaced as a persistent
+     * status region above the list — with the stable code and the technical detail collapsed.
+     * The notice disappears as soon as the retried Run succeeds (the Message's runStatus moves on)
+     * or a newer user turn arrives.
+     */
+    const failedSendNotice = computed<Message | null>(() => {
+        const list = messages.value;
+        for (let index = list.length - 1; index >= 0; index -= 1) {
+            const message = list[index];
+            if (message.role !== "user") continue;
+            if (message.runStatus !== "failed" || !message.errorCode) continue;
+            return message;
+        }
+        return null;
+    });
+
+    const failedSendPresentation = computed<ErrorPresentation | null>(() => {
+        const notice = failedSendNotice.value;
+        if (!notice) return null;
+        return presentCauseError(
+            t,
+            { problem: { code: notice.errorCode, detail: notice.error ?? undefined } },
+            t("errors.requestFailed"),
+        );
+    });
+
+    /** task-1025：失败 Run 的连接/模型标识。消息侧字段优先（未来投影），缺失时回落到会话行。 */
+    interface FailedSendModelRef {
+        providerConnectionId?: string | null;
+        modelName?: string | null;
+    }
+
+    const failedSendTarget = computed<{ connection: string; model: string } | null>(() => {
+        const notice = failedSendNotice.value;
+        if (!notice) return null;
+        const messageRef = notice as unknown as FailedSendModelRef;
+        const session = sessionStore.sessions.find((item) => item.id === opts.sessionId());
+        const connectionId = (
+            messageRef.providerConnectionId ??
+            session?.providerConnectionId ??
+            ""
+        ).trim();
+        const modelName = (messageRef.modelName ?? session?.modelName ?? "").trim();
+        // 取不全就整行不渲染：不写「未知」，也不猜一个占位值。
+        if (!connectionId || !modelName) return null;
+        const connection = configStore.providerConnections.find((item) => item.id === connectionId);
+        return {
+            connection: (connection?.label ?? "").trim() || connectionId.slice(-6),
+            model: modelName,
+        };
+    });
+
+    const renderedMessages = computed(() =>
+        messages.value.map((message) => {
+            if (!message.toolCalls?.length) return message;
+            return {
+                ...message,
+                toolCalls: message.toolCalls.map((toolCall) => ({
+                    ...toolCall,
+                    waitingOn: opts.waitingOnByToolCallId()[toolCall.id] ?? null,
+                })),
+            };
+        }),
+    );
+
+    const olderCursor = ref<string | null>(null);
+    const hasOlderMessages = ref(false);
+    const loadingOlder = ref(false);
+    const olderExhausted = ref(false);
+    const expandedMessageCount = ref(0);
+    const foldedMessageCount = ref(0);
+    let messageLoadRequestId = 0;
+    /** task-158：「正在途的首屏拉取」对应的 `sessionId:branchId`。 */
+    let inFlightMessageLoadKey: string | null = null;
+    /** task-158：`loadSessionBranches` 在途的会话 id —— 分支解析窗内分支 watcher 必须让路。 */
+    let branchesResolvingForSession: string | null = null;
+
+    // PLAN-0670 M2d.3：超过 500 条时从最旧端丢弃并累计"已折叠"计数（显式呈现，不静默丢）。
+    // 丢弃造成的 scrollHeight 变化由 MessageList 的 captureAnchor/restoreAnchor 补偿。
+    // 增长来源必须区分：**prepend**（用户主动展开）不得被当成超限丢弃，否则
+    // prepend 进表的行当帧被丢回，功能净效果为零（BL-556，A/B 实测 Δ≈500px）。
+    // 首屏裁剪走 loadSessionMessages 的内联 trim（唯一真正的超限来源）。
+    watch(
+        () => messages.value.length,
+        (length) => {
+            if (length <= MAX_EXPANDED_MESSAGES + MAX_LOADED_MESSAGES) return;
+            // prepend 期间不 trim：本次增长正是用户要展开的内容。
+            if (loadingOlder.value) return;
+            const dropped = chatStore.trimMessages(
+                opts.sessionId(),
+                MAX_EXPANDED_MESSAGES + MAX_LOADED_MESSAGES,
+            );
+            if (dropped > 0) {
+                // 丢弃的是**已展开段**（数组最旧端在前部），M 与折叠计数同步回落。
+                expandedMessageCount.value = Math.max(0, expandedMessageCount.value - dropped);
+                foldedMessageCount.value += dropped;
+            }
+        },
+        { flush: "post" },
+    );
+
+    /**
+     * 历史 DTO → 本地 Message 的唯一映射（首屏/刷新/向上分页共用，避免三份漂移）。
+     */
+    function mapRawMessages(rawMessages: ApiSessionMessage[]): Message[] {
+        return rawMessages.map((message) => ({
+            id: message.id,
+            sessionId: message.sessionId,
+            role: message.role.toLowerCase() as Message["role"],
+            content: message.content,
+            parts:
+                message.role.toLowerCase() === "assistant"
+                    ? // PLAN-0761 (BL-555): reasoning is a separate durable field (V150), not
+                      // something the body can carry — parse the text first, then prepend the
+                      // persisted thinking block so a refresh replays the same order the live
+                      // Run rendered. Absent field (pre-V150 rows) adds nothing.
+                      mergeHistoryReasoning(parseRawToParts(message.content), message.reasoning)
+                    : undefined,
+            timestamp: message.createdAt,
+            runId: message.runId,
+            runStatus: message.runStatus as Message["runStatus"],
+            terminalOutcome: message.terminalOutcome as Message["terminalOutcome"],
+            errorCode: message.errorCode,
+            // PLAN-0492 T3.1: the messages DTO carries the terminal failure text as
+            // `errorDetail` (MessageReadService); map it so a history refresh keeps
+            // the exhausted-run reason instead of wiping the local error state.
+            error: message.errorDetail ?? message.error,
+            retryable: message.retryable,
+            // PLAN-0344 T1.4 / PLAN-0465 T2.2：刷新后 job 卡片唯一重建源
+            //（messages DTO 的 jobSummary ← workspace_jobs 投影）。
+            // PLAN-0572：优先用持久化的 toolCalls 快照，并按 toolCallId 与 jobSummary 合并。
+            toolCalls: mergeHistoryToolCalls(message.toolCalls, message.jobSummary),
+            // PLAN-0572 / BL-555 G3：快照截断态随历史 DTO 回来（CP 只在 truncated=true 时下发）。
+            toolCallsTruncated: message.toolCallsTruncated ?? undefined,
+            toolCallsTotal: message.toolCallsTotal ?? undefined,
+            participantId: message.participantId ?? undefined,
+            // PLAN-0665 M2 / V120：durable 投递语义随历史 DTO 回来；`null` 落成 undefined。
+            delivery: message.delivery ?? undefined,
+            attachments: message.attachments?.map((attachment) => ({
+                id: attachment.fileId,
+                fileId: attachment.fileId,
+                name: attachment.name,
+                type: attachment.type,
+                size: attachment.size,
+                url: `/api/v1/files/${encodeURIComponent(attachment.fileId)}`,
+                state: "done" as const,
+            })),
+        }));
+    }
+
+    async function loadSessionMessages(
+        sessionId: string,
+        requiredMessageIds?: ReadonlySet<string>,
+    ) {
+        const requestId = ++messageLoadRequestId;
+        let loadKey: string | null = null;
+        try {
+            let branchId = chatStore.getSelectedBranchId(sessionId);
+            if (!branchId) {
+                // task-158：这一段是竞态窗。解析分支会把 selectedBranchId 写回 store，而该写入触发的
+                // `watch(selectedBranchId)` 早于本函数恢复执行 ⇒ 分支 watcher 在键被设上之前就再发一条
+                // 同参数请求。整段标成「本会话正在解析分支」，让分支 watcher 让路。
+                branchesResolvingForSession = sessionId;
+                try {
+                    await chatStore.loadSessionBranches(sessionId);
+                } finally {
+                    if (branchesResolvingForSession === sessionId) {
+                        branchesResolvingForSession = null;
+                    }
+                }
+                branchId = chatStore.getSelectedBranchId(sessionId);
+            }
+            if (!branchId) return;
+            loadKey = `${sessionId}:${branchId}`;
+            inFlightMessageLoadKey = loadKey;
+            const rawPage = await api.getMessages(sessionId, branchId, {
+                limit: MESSAGE_PAGE_SIZE,
+            });
+            if (
+                opts.sessionId() !== sessionId ||
+                requestId !== messageLoadRequestId ||
+                chatStore.getSelectedBranchId(sessionId) !== branchId
+            ) {
+                return;
+            }
+            // 兼容两形态：旧 CP 返回数组（忽略 limit ⇒ 自动退化全量）；新 CP 返回
+            // { messages|items, nextCursor, truncated }。
+            const rawMessages = Array.isArray(rawPage)
+                ? rawPage
+                : (rawPage.messages ?? rawPage.items ?? []);
+            const pageMeta = Array.isArray(rawPage) ? null : rawPage;
+            if (!Array.isArray(rawMessages)) return;
+            if (!olderExhausted.value) {
+                if (!olderCursor.value) olderCursor.value = pageMeta?.nextCursor ?? null;
+                if (pageMeta?.truncated && pageMeta?.nextCursor) hasOlderMessages.value = true;
+                else if (pageMeta === null) hasOlderMessages.value = false;
+            }
+            const loadedMessages = mapRawMessages(rawMessages);
+            if (requiredMessageIds && chatStore.isStreaming(sessionId)) {
+                for (const message of loadedMessages) {
+                    if (!requiredMessageIds.has(message.id)) continue;
+                    const existing = messages.value.find((current) => current.id === message.id);
+                    if (existing) Object.assign(existing, message);
+                    else chatStore.addMessage(sessionId, message);
+                }
+            }
+            chatStore.loadMessages(sessionId, loadedMessages);
+            // PLAN-0760：首屏是唯一真正的「超限」来源 —— 立即内联裁剪到 N（最近段）。
+            const dropped = chatStore.trimMessages(sessionId, MAX_LOADED_MESSAGES);
+            if (dropped > 0) foldedMessageCount.value += dropped;
+            const derived = opts.getDerivedState();
+            if (derived?.sessionId === sessionId) {
+                void opts.loadWaitingOnProjection(sessionId, derived.activeChildren);
+            }
+        } catch (cause) {
+            if (cause instanceof ApiError && cause.problem.code === "MESSAGE_NOT_FOUND") return;
+            logger.error("Failed to load session messages", cause);
+            // task-755：本地化文案 + 稳定错误码；英文 detail 只留在上面的 logger.error。
+            toast.error(causeErrorToastText(t, cause, t("chat.loadMessagesFailed")));
+        } finally {
+            // 只清自己那一次的键：更晚的加载已经改写键时不能误清，否则又放行一次重复请求。
+            if (loadKey !== null && inFlightMessageLoadKey === loadKey) {
+                inFlightMessageLoadKey = null;
+            }
+        }
+    }
+
+    /**
+     * PLAN-0670 M2d.1：向上加载更旧一页（`before` 游标由 CP 下发、客户端不解析）。
+     */
+    async function loadOlderMessages(): Promise<void> {
+        const sessionId = opts.sessionId();
+        const branchId = sessionId ? chatStore.getSelectedBranchId(sessionId) : undefined;
+        if (
+            !sessionId ||
+            !branchId ||
+            !hasOlderMessages.value ||
+            loadingOlder.value ||
+            !olderCursor.value
+        ) {
+            return;
+        }
+        const cursor = olderCursor.value;
+        loadingOlder.value = true;
+        try {
+            const page = await api.getMessages(sessionId, branchId, {
+                limit: MESSAGE_PAGE_SIZE,
+                before: cursor,
+            });
+            if (opts.sessionId() !== sessionId) return;
+            const rawMessages = Array.isArray(page) ? page : (page.messages ?? page.items ?? []);
+            const meta = Array.isArray(page) ? null : page;
+            // PLAN-0760：M 触顶后不再发请求。只置 olderExhausted，**不动 hasOlderMessages**。
+            if (expandedMessageCount.value >= MAX_EXPANDED_MESSAGES) {
+                olderExhausted.value = true;
+                return;
+            }
+            const restored = chatStore.prependMessages(sessionId, mapRawMessages(rawMessages));
+            // M 只增不减（双计数的核心：prepend 进表的行不得再被当超限丢弃）。
+            expandedMessageCount.value += restored;
+            foldedMessageCount.value = Math.max(0, foldedMessageCount.value - restored);
+            olderCursor.value = meta?.nextCursor ?? null;
+            hasOlderMessages.value = Boolean(meta?.truncated && meta?.nextCursor);
+            if (!hasOlderMessages.value) olderExhausted.value = true;
+        } catch (cause) {
+            logger.error("Failed to load older messages", cause);
+            toast.error(causeErrorToastText(t, cause, t("chat.loadOlderFailed")));
+        } finally {
+            loadingOlder.value = false;
+        }
+    }
+
+    function resetPaging(): void {
+        messageLoadRequestId += 1;
+        olderCursor.value = null;
+        hasOlderMessages.value = false;
+        loadingOlder.value = false;
+        olderExhausted.value = false;
+        expandedMessageCount.value = 0;
+        foldedMessageCount.value = 0;
+    }
+
+    function isBranchesResolving(sessionId: string): boolean {
+        return branchesResolvingForSession === sessionId;
+    }
+
+    function isMessageLoadInFlight(sessionId: string, branchId: string): boolean {
+        return inFlightMessageLoadKey === `${sessionId}:${branchId}`;
+    }
+
+    return {
+        messages,
+        renderedMessages,
+        failedSendNotice,
+        failedSendPresentation,
+        failedSendTarget,
+        olderCursor,
+        hasOlderMessages,
+        loadingOlder,
+        expandedMessageCount,
+        foldedMessageCount,
+        MAX_EXPANDED_MESSAGES,
+        mapRawMessages,
+        loadSessionMessages,
+        loadOlderMessages,
+        resetPaging,
+        isBranchesResolving,
+        isMessageLoadInFlight,
+    };
+}

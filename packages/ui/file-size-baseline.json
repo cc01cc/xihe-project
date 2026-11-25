@@ -27,8 +27,8 @@
             "bytes": 29853
         },
         "src/components/settings/InstanceAgentsPanel.vue": {
-            "lines": 876,
-            "bytes": 45046
+            "lines": 880,
+            "bytes": 45311
         },
         "src/components/settings/InstanceCredentialsPanel.vue": {
             "lines": 694,
@@ -79,8 +79,8 @@
             "bytes": 53980
         },
         "src/features/workspace/chat/components/ChatPanel.vue": {
-            "lines": 2154,
-            "bytes": 98216
+            "lines": 500,
+            "bytes": 17864
         },
         "src/features/workspace/chat/components/InputArea.vue": {
             "lines": 2268,
@@ -123,8 +123,8 @@
             "bytes": 28110
         },
         "src/features/workspace/components/WorkspaceAgentsPanel.vue": {
-            "lines": 3231,
-            "bytes": 167335
+            "lines": 281,
+            "bytes": 12851
         },
         "src/features/workspace/components/WorkspaceChangesPanel.vue": {
             "lines": 568,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-25T00:08:03.189Z"
+    "generatedAt": "2026-11-25T01:50:12.988Z"
 }

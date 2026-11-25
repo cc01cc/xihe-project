@@ -1,0 +1,297 @@
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import {
+    mergeMemoryEnabled,
+    readMemoryEnabled,
+    readMemoryTypesMissing,
+} from "../components/memoryPolicy";
+import { logger } from "../../../lib/logger";
+import {
+    ApiError,
+    api,
+    type WorkspaceAgentBinding,
+    type WorkspaceAgentMemory,
+} from "../../../composables/api";
+import { causeErrorToastText, withErrorCode } from "../../../lib/errorMessages";
+import type { AgentsPanelState } from "./agentsPanelState";
+
+/**
+ * PLAN-0629：记忆区（只读 + M1-5 写入面）与「启用记忆」开关（task-1098 tranche2 外移）。
+ */
+export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: AgentsPanelState }) {
+    const { t } = useI18n();
+    const {
+        agents,
+        memoryPrincipalId,
+        memories,
+        memoryState,
+        memoryError,
+        memoryCreateOpen,
+        memoryCreateContent,
+        memoryCreatePinned,
+        memoryEditingId,
+        memoryEditContent,
+        memoryEditPinned,
+        memoryPendingArchiveId,
+        memoryWriteBusy,
+        memoryActionError,
+        memoryToggleBusy,
+        memoryToggleError,
+        showArchivedMemories,
+        archiveStatusSupported,
+    } = opts.state;
+    let memoryRequestGeneration = 0;
+
+    /** 当前展开主体（用于「启用记忆」开关与「显示已归档」）。 */
+    const memoryAgent = computed<WorkspaceAgentBinding | null>(
+        () => agents.value.find((entry) => entry.principalId === memoryPrincipalId.value) ?? null,
+    );
+
+    /**
+     * 记忆是否注入上下文：判据在 `memoryPolicy.ts#readMemoryEnabled`（**只有 `enabled === true`
+     * 才算开**，`null` = 契约明写的 "memory off"）。
+     */
+    const memoryEnabled = computed<boolean>(() =>
+        readMemoryEnabled(memoryAgent.value?.contextPolicy ?? null),
+    );
+    /** 开着但 `types` 为空：契约说这不写入 ⇒ 照实提示，不把开关画成"关"。 */
+    const memoryTypesMissing = computed<boolean>(() =>
+        readMemoryTypesMissing(memoryAgent.value?.contextPolicy ?? null),
+    );
+
+    function clearMemoryWriteDrafts() {
+        memoryCreateOpen.value = false;
+        memoryCreateContent.value = "";
+        memoryCreatePinned.value = false;
+        memoryEditingId.value = null;
+        memoryEditContent.value = "";
+        memoryEditPinned.value = false;
+        memoryPendingArchiveId.value = null;
+        memoryActionError.value = "";
+    }
+
+    function resetMemoryPanel() {
+        memoryRequestGeneration += 1;
+        memoryPrincipalId.value = null;
+        memories.value = [];
+        memoryState.value = "idle";
+        memoryError.value = "";
+        clearMemoryWriteDrafts();
+    }
+
+    /** 来源 chip：只有 CP 透出受支持的 `origin` 才渲染（缺字段不显示、不猜默认）。 */
+    function memoryOriginLabel(origin: WorkspaceAgentMemory["origin"]): string {
+        return origin === "run"
+            ? t("workspace.agentMemoryOriginRun")
+            : t("workspace.agentMemoryOriginManual");
+    }
+
+    async function loadMemories(principalId: string) {
+        const generation = ++memoryRequestGeneration;
+        memoryState.value = "loading";
+        memoryError.value = "";
+        const status = showArchivedMemories.value ? "all" : undefined;
+        try {
+            const rows = status
+                ? await api.getWorkspaceAgentMemories(opts.workspaceId(), principalId, status)
+                : await api.getWorkspaceAgentMemories(opts.workspaceId(), principalId);
+            if (generation !== memoryRequestGeneration) return;
+            // CP 未支持归档参数时会 400/404；那不是"列表坏了"，而是降级为只读 active。
+            if (status) archiveStatusSupported.value = true;
+            memories.value = rows;
+            memoryState.value = "ready";
+        } catch (cause) {
+            if (generation !== memoryRequestGeneration) return;
+            if (status && cause instanceof ApiError) {
+                archiveStatusSupported.value = false;
+                showArchivedMemories.value = false;
+                void loadMemories(principalId);
+                return;
+            }
+            logger.warn("Load agent memories failed", cause);
+            memoryError.value =
+                cause instanceof ApiError && cause.problem.code === "AGENT_PRINCIPAL_NOT_FOUND"
+                    ? withErrorCode(t("workspace.agentMemoryNotFound"), cause.problem.code)
+                    : causeErrorToastText(t, cause, t("workspace.agentMemoryLoadFailed"));
+            memoryState.value = "failed";
+        }
+    }
+
+    /** 「显示已归档」：切到 all（含已归档），关回 active。 */
+    function toggleShowArchived(agent: WorkspaceAgentBinding) {
+        if (!archiveStatusSupported.value) return;
+        showArchivedMemories.value = !showArchivedMemories.value;
+        void loadMemories(agent.principalId);
+    }
+
+    function toggleMemories(agent: WorkspaceAgentBinding) {
+        if (memoryPrincipalId.value === agent.principalId) {
+            resetMemoryPanel();
+            return;
+        }
+        resetMemoryPanel();
+        memoryPrincipalId.value = agent.principalId;
+        void loadMemories(agent.principalId);
+    }
+
+    /**
+     * 「启用记忆」开关：`PATCH /agent-principals/{id}` 的 `contextPolicy` 是**整对象替换**，
+     * 所以先与现值合并再回写；失败时保持原状态并就地报错。
+     */
+    async function toggleMemoryEnabled(agent: WorkspaceAgentBinding, next: boolean) {
+        if (memoryToggleBusy.value) return;
+        memoryToggleBusy.value = true;
+        memoryToggleError.value = "";
+        try {
+            const merged = mergeMemoryEnabled(agent.contextPolicy ?? null, next);
+            await api.updateAgentPrincipalContextPolicy(agent.principalId, merged);
+            // BL-364/365：不可变更新（不就地改写 store / 测试夹具交来的对象）。
+            const index = agents.value.findIndex(
+                (entry) => entry.principalId === agent.principalId,
+            );
+            if (index >= 0) {
+                const nextAgents = [...agents.value];
+                nextAgents[index] = { ...agents.value[index]!, contextPolicy: merged };
+                agents.value = nextAgents;
+            }
+        } catch (cause) {
+            logger.warn("Toggle agent memory failed", cause);
+            memoryToggleError.value = causeErrorToastText(
+                t,
+                cause,
+                t("workspace.agentMemoryToggleFailed"),
+            );
+        } finally {
+            memoryToggleBusy.value = false;
+        }
+    }
+
+    function memoryFailureCopy(cause: unknown): string {
+        if (cause instanceof ApiError) {
+            const code = cause.problem.code;
+            if (code === "MEMORY_WRITE_FORBIDDEN" || code === "FORBIDDEN") {
+                return withErrorCode(t("workspace.agentMemoryWriteForbidden"), code);
+            }
+            if (code === "AGENT_PRINCIPAL_NOT_FOUND") {
+                return withErrorCode(t("workspace.agentMemoryNotFound"), code);
+            }
+            logger.warn("Agent memory write failed", cause);
+            return withErrorCode(t("workspace.agentMemoryWriteFailed"), code);
+        }
+        return t("workspace.agentMemoryWriteFailed");
+    }
+
+    function openMemoryCreate() {
+        memoryActionError.value = "";
+        memoryEditingId.value = null;
+        memoryPendingArchiveId.value = null;
+        memoryCreateOpen.value = true;
+    }
+
+    function cancelMemoryCreate() {
+        memoryCreateOpen.value = false;
+        memoryCreateContent.value = "";
+        memoryCreatePinned.value = false;
+        memoryActionError.value = "";
+    }
+
+    async function submitMemoryCreate(principalId: string) {
+        if (memoryWriteBusy.value || !memoryCreateContent.value.trim()) return;
+        memoryWriteBusy.value = true;
+        memoryActionError.value = "";
+        try {
+            await api.createAgentMemory(opts.workspaceId(), principalId, {
+                content: memoryCreateContent.value.trim(),
+                pinned: memoryCreatePinned.value,
+            });
+            cancelMemoryCreate();
+            await loadMemories(principalId);
+        } catch (cause) {
+            memoryActionError.value = memoryFailureCopy(cause);
+        } finally {
+            memoryWriteBusy.value = false;
+        }
+    }
+
+    function startEditMemory(memory: WorkspaceAgentMemory) {
+        memoryActionError.value = "";
+        memoryCreateOpen.value = false;
+        memoryPendingArchiveId.value = null;
+        memoryEditingId.value = memory.id;
+        memoryEditContent.value = memory.content;
+        memoryEditPinned.value = memory.pinned;
+    }
+
+    function cancelEditMemory() {
+        memoryEditingId.value = null;
+        memoryEditContent.value = "";
+        memoryActionError.value = "";
+    }
+
+    async function saveEditMemory(principalId: string, memoryId: string) {
+        if (memoryWriteBusy.value || !memoryEditContent.value.trim()) return;
+        memoryWriteBusy.value = true;
+        memoryActionError.value = "";
+        try {
+            await api.updateAgentMemory(opts.workspaceId(), principalId, memoryId, {
+                content: memoryEditContent.value.trim(),
+                pinned: memoryEditPinned.value,
+            });
+            cancelEditMemory();
+            await loadMemories(principalId);
+        } catch (cause) {
+            memoryActionError.value = memoryFailureCopy(cause);
+        } finally {
+            memoryWriteBusy.value = false;
+        }
+    }
+
+    function requestArchiveMemory(memoryId: string) {
+        memoryActionError.value = "";
+        memoryCreateOpen.value = false;
+        memoryEditingId.value = null;
+        memoryPendingArchiveId.value = memoryId;
+    }
+
+    function cancelArchiveMemory() {
+        memoryPendingArchiveId.value = null;
+        memoryActionError.value = "";
+    }
+
+    /** 归档 = 软删（CP 侧 `status=retired`）；界面不出现"永久删除"字样。 */
+    async function confirmArchiveMemory(principalId: string, memoryId: string) {
+        if (memoryWriteBusy.value) return;
+        memoryWriteBusy.value = true;
+        memoryActionError.value = "";
+        try {
+            await api.deleteAgentMemory(opts.workspaceId(), principalId, memoryId);
+            memoryPendingArchiveId.value = null;
+            await loadMemories(principalId);
+        } catch (cause) {
+            memoryActionError.value = memoryFailureCopy(cause);
+        } finally {
+            memoryWriteBusy.value = false;
+        }
+    }
+
+    return {
+        memoryAgent,
+        memoryEnabled,
+        memoryTypesMissing,
+        resetMemoryPanel,
+        memoryOriginLabel,
+        loadMemories,
+        toggleShowArchived,
+        toggleMemories,
+        toggleMemoryEnabled,
+        openMemoryCreate,
+        cancelMemoryCreate,
+        submitMemoryCreate,
+        startEditMemory,
+        cancelEditMemory,
+        saveEditMemory,
+        requestArchiveMemory,
+        cancelArchiveMemory,
+        confirmArchiveMemory,
+    };
+}
