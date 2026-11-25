@@ -219,7 +219,7 @@ BEGIN
                        THEN '{}'::jsonb
                        ELSE jsonb_build_object('resource', rp.resource_pattern) END
            ),
-           'preset', b.scope_type, b.scope_id, 'read'
+            'assigned', b.scope_type, b.scope_id, 'read'
     FROM grant_preset_bindings b
     JOIN grant_preset_atoms rp ON rp.role_id = b.role_id
     WHERE b.subject_type = 'user' AND b.subject_id = '${user}'::uuid
