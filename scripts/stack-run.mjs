@@ -31,6 +31,7 @@ import { cpBuildRoot, resolveCpTargetDir, writePointer } from "./lib/cp-build-di
 import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from "./lib/stack-set.mjs";
 import { CARGO_TARGET_ROOT_ENV, cargoTargetForStack } from "./lib/stack-cargo-target.mjs";
 import { ensureEnvFromUser } from "./lib/user-env.mjs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 // task-283：单目标路径的构建戳注入。与 dev-stack.mjs:406 共用 build-commit-env.mjs 的
 // **同一个**实现（D-896「能派生就不复制」）——这里只决定「什么时候调」，不重写解析逻辑。
 import {
@@ -253,11 +254,18 @@ const targets = {
   }),
   agent: () => ({ command: "uv", args: ["run", "python", "-m", "xihe_agent.main"], cwd: join(projectRoot, "packages", "agent") }),
   runtime: () => ({ command: "cargo", args: ["run", "--bin", "xihe-runtime"], cwd: join(projectRoot, "packages", "runtime") }),
-  ui: () => ({
-    command: process.execPath,
-    args: [join(projectRoot, "scripts", "dev-ui-host.mjs"), "--mode", "dev", "--host", "127.0.0.1", "--strictPort"],
-    cwd: join(projectRoot, "packages", "ui"),
-  }),
+  // task-1119：默认 argv 与 HEAD 逐字节相同（`--mode dev` 是 Vite 自己的 env 档，必须保留）；
+  // frozen 只**追加**一个 `--ui-mode frozen`。两个名字分开是刻意的：`--mode` 决定读哪份
+  // `.env.*`（走查要看 dev 档），`--ui-mode` 只决定「dev server 还是 preview 静态服务」。
+  ui: (effectiveEnv) => {
+    const base = [join(projectRoot, "scripts", "dev-ui-host.mjs"), "--mode", "dev"];
+    if (effectiveEnv[UI_MODE_ENV] === "frozen") base.push("--ui-mode", "frozen");
+    return {
+      command: process.execPath,
+      args: [...base, "--host", "127.0.0.1", "--strictPort"],
+      cwd: join(projectRoot, "packages", "ui"),
+    };
+  },
   watch: () => ({ command: process.execPath, args: [join(projectRoot, "scripts", "dev-host-watch.mjs")], cwd: projectRoot }),
   "dev-host": () => ({ command: "mise", args: ["run", "dev:host"], cwd: projectRoot }),
 };
@@ -269,6 +277,11 @@ if (!target || target === "--help" || target === "-h") {
   console.log("       stack-run.mjs cp [--no-rebuild] [--stack N]");
   console.log("       stack-run.mjs env-json [--stack N]");
   console.log("       stack-run.mjs slots-json");
+  console.log("       stack-run.mjs ui-argv   [--stack N] [--ui=dev|frozen]   print the ui argv (no process)");
+  console.log("       stack-run.mjs ui-status [--stack N] [--ui=dev|frozen]   dist-vs-HEAD verdict (exit 1 unless fresh)");
+  console.log("       ui frozen (task-1119): --ui=frozen (or XIHE_UI_MODE=frozen) builds dist from HEAD,");
+  console.log("       stamps <stack>/ui-build.json, then serves it with `vite preview` (no watcher, no HMR).");
+  console.log("       Default stays the Vite dev server — argv is byte-identical when the switch is absent.");
   console.log("       --set accepts only XIHE_CP_PORT / XIHE_AGENT_PORT / XIHE_RUNTIME_PORT (1..65535),");
   console.log("       injected into the subprocess env of the target that consumes the key.");
   console.log("       cp gate (PLAN-0662): compares classes/META-INF/build-info.properties `commit` with");
@@ -366,6 +379,181 @@ if (target === "slots-json") {
   process.exit(0);
 }
 
+/* ------------------------------------------------ UI frozen build (task-1119) */
+
+// 940-F14（P0）：走查被并行 lane 的 Vite HMR 打成解析错误 ⇒ 栈里从来没有「冻结构建载体」。
+// 本段把「一次 build + vite preview」接成可选的 `frozen` 形态，并把 dist 与 HEAD 绑定。
+//
+// 为什么放在 launcher 而不是 dev-ui-host：构建判定必须只有一处（同 cp 的 build-info）。
+// dev-ui-host 只负责「按形态起 vite」，它不决定用哪份 dist。
+// 形态来源两个（只允许一个生效，与 `--cp-no-rebuild` 同纪律）：
+//   `--ui=frozen`（只对 `stack-run.mjs ui` 直启；dev-stack 会拒绝未知参数，那边用 env）
+//   `XIHE_UI_MODE=frozen`（dev-stack / mise 透传的唯一形态）
+const UI_MODE_ENV = "XIHE_UI_MODE";
+const UI_MODES = new Set(["dev", "frozen"]);
+
+function readUiModeFlag(args) {
+  for (const arg of args) {
+    if (arg.startsWith("--ui=")) return arg.slice("--ui=".length);
+  }
+  return undefined;
+}
+
+function resolveUiMode({ args, env }) {
+  const flag = readUiModeFlag(args);
+  const rawEnv = typeof env[UI_MODE_ENV] === "string" && env[UI_MODE_ENV].trim() !== "" ? env[UI_MODE_ENV].trim() : undefined;
+  if (flag !== undefined && rawEnv !== undefined) {
+    throw new Error(`--ui=${flag} 与 ${UI_MODE_ENV}=${rawEnv} 同时给出：只允许一个来源生效`);
+  }
+  const mode = flag ?? rawEnv ?? "dev";
+  if (!UI_MODES.has(mode)) throw new Error(`unknown UI mode ${JSON.stringify(mode)}; expected dev|frozen`);
+  return { mode, source: flag !== undefined ? "flag" : rawEnv !== undefined ? "env" : "default" };
+}
+
+/** dist 的构建戳：与 dist 并列放在栈自己的目录里（dist 会被 `vite build` 清空，戳不能放里面）。 */
+function uiStampPath(derived) {
+  return join(projectRoot, derived.logDir, "..", "ui-build.json");
+}
+
+function uiBuildStatus({ derived, env }) {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: projectRoot, encoding: "utf8" });
+  const commit = head.status === 0 ? String(head.stdout ?? "").trim() || null : null;
+  const dirtyOut = spawnSync("git", ["status", "--porcelain", "--", "packages/ui"], { cwd: projectRoot, encoding: "utf8" });
+  const dirty = dirtyOut.status === 0 && String(dirtyOut.stdout ?? "").trim() !== "";
+  const distIndex = join(projectRoot, "packages", "ui", "dist", "index.html");
+  let distMtime = null;
+  try {
+    distMtime = statSync(distIndex).mtimeMs;
+  } catch {
+    distMtime = null;
+  }
+  const stampFile = uiStampPath(derived);
+  let stamp = null;
+  try {
+    stamp = JSON.parse(readFileSync(stampFile, "utf8"));
+  } catch {
+    stamp = null;
+  }
+  let verdict;
+  let reason;
+  if (!stamp) {
+    verdict = "missing";
+    reason = "no ui-build stamp (never built by this launcher)";
+  } else if (distMtime === null) {
+    verdict = "missing";
+    reason = "dist/index.html is gone";
+  } else if (Number(stamp.distMtimeMs) !== Number(distMtime)) {
+    verdict = "stale";
+    reason = "dist mtime != stamped mtime (dist was rebuilt outside the launcher)";
+  } else if (commit && stamp.commit !== commit) {
+    verdict = "stale";
+    reason = "stamped commit != HEAD";
+  } else if (stamp.dirty === true) {
+    verdict = "dirty";
+    reason = "stamped commit == HEAD but packages/ui was dirty at build time";
+  } else {
+    verdict = "fresh";
+    reason = "stamped commit == HEAD and dist unchanged";
+  }
+  void env;
+  return {
+    mode: "frozen",
+    stampFile,
+    stamp: stamp ?? null,
+    distDir: join(projectRoot, "packages", "ui", "dist"),
+    distMtimeMs: distMtime,
+    headCommit: commit,
+    dirty,
+    verdict,
+    reason,
+  };
+}
+
+function buildUiForFrozen(env) {
+  console.error("[stack] ui frozen: building dist (pnpm -C packages/ui run build)");
+  const result = runToolSync("pnpm", ["-C", "packages/ui", "run", "build"], {
+    cwd: projectRoot,
+    env,
+    stdio: "inherit",
+  });
+  if (result.status !== 0) {
+    console.error(`[stack] ERROR: ui frozen build failed (exit ${result.status ?? "null"}); refusing to serve a stale dist`);
+    process.exit(result.status ?? 1);
+  }
+}
+
+/**
+ * frozen 模式的前置：**先证 dist 来自 HEAD，再允许 preview 服务它**。
+ * 反证（卡面要求 2）：不绑 HEAD 的 frozen = 页面看着正常、代码是旧的，比 dev server 更危险。
+ */
+function prepareUiFrozen(env, derived, resolvedMode) {
+  if (resolvedMode.mode !== "frozen") return;
+  env[UI_MODE_ENV] = "frozen";
+  const before = uiBuildStatus({ derived, env });
+  console.error(`[stack] ui frozen: verdict=${before.verdict} (${before.reason}) modeSource=${resolvedMode.source}`);
+  // 重建集 = `missing | stale`。`dirty` **不触发重建**：脏树的戳本来就会一直 dirty，
+  // 每次都重建 = 每次 start 都付一遍 build（且结果仍 dirty），代价换不来任何新信息。
+  // 这里只如实标注（下面的 WARNING），由 940 的「干净树」前置负责拦掉脏快照。
+  if (before.verdict === "missing" || before.verdict === "stale") {
+    buildUiForFrozen(env);
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: projectRoot, encoding: "utf8" });
+    const commit = head.status === 0 ? String(head.stdout ?? "").trim() : "";
+    const dirty = spawnSync("git", ["status", "--porcelain", "--", "packages/ui"], { cwd: projectRoot, encoding: "utf8" });
+    const distMtime = statSync(join(projectRoot, "packages", "ui", "dist", "index.html")).mtimeMs;
+    const stamp = {
+      commit,
+      dirty: dirty.status === 0 && String(dirty.stdout ?? "").trim() !== "",
+      builtAt: new Date().toISOString(),
+      distMtimeMs: distMtime,
+      distDir: join(projectRoot, "packages", "ui", "dist"),
+    };
+    const stampFile = uiStampPath(derived);
+    mkdirSync(dirname(stampFile), { recursive: true });
+    writeFileSync(stampFile, `${JSON.stringify(stamp, null, 2)}\n`, "utf8");
+    console.error(`[stack] ui frozen: stamped ${stampFile} commit=${shortSha(commit)}`);
+  }
+  const after = uiBuildStatus({ derived, env });
+  // `dirty` 是「这次构建的树里有未提交改动」的**如实标注**，不是失效：本卡的判据是
+  // 「dist 与 HEAD 绑定」（stale ↔ fresh），而 940 的开跑前置本来就要求干净树。
+  // 若把 dirty 也 fail-closed，frozen 就只能在干净树上起，无法在并行 lane 写 UI 时
+  // 隔离出快照 —— 那正是本卡要解决的问题（F14 就是被并行 lane 打断的）。
+  if (after.verdict !== "fresh" && after.verdict !== "dirty") {
+    console.error(`[stack] ERROR: ui frozen dist still ${after.verdict} (${after.reason}); refusing to serve`);
+    process.exit(2);
+  }
+  if (after.verdict === "dirty") {
+    console.error(`[stack] WARNING: ui frozen snapshot includes uncommitted packages/ui changes (${after.reason}); ` +
+      "940 的走查前置要求干净树，请在收口后重建再记录 uiBuild.commit");
+  }
+  env.XIHE_UI_BUILD_COMMIT = after.stamp?.commit ?? "";
+  env.XIHE_UI_BUILD_BUILT_AT = after.stamp?.builtAt ?? "";
+  console.error(`[stack] ui frozen: serving dist commit=${shortSha(after.stamp?.commit)} built=${after.stamp?.builtAt}`);
+}
+
+if (target === "ui-status") {
+  const resolvedMode = resolveUiMode({ args: rest, env: baseEnv });
+  const status = uiBuildStatus({ derived, env: baseEnv });
+  status.modeSource = resolvedMode.source;
+  status.runningMode = resolvedMode.mode;
+  process.stdout.write(`${JSON.stringify(status, null, 2)}\n`);
+  process.exit(status.verdict === "fresh" ? 0 : 1);
+}
+
+// 只读：把将要 spawn 的 UI argv 打出来。用途是**机器判定**「默认路径逐字等价」
+// （卡面要求 4）——不起进程、不建 dist，因此可以在任何树、任何时刻复跑。
+if (target === "ui-argv") {
+  let resolvedMode;
+  try {
+    resolvedMode = resolveUiMode({ args: rest, env: baseEnv });
+  } catch (error) {
+    console.error(`[stack] ERROR: ${error.message}`);
+    process.exit(2);
+  }
+  const probeEnv = { ...baseEnv, [UI_MODE_ENV]: resolvedMode.mode };
+  process.stdout.write(`${JSON.stringify({ mode: resolvedMode.mode, modeSource: resolvedMode.source, argv: targets.ui(probeEnv).args }, null, 2)}\n`);
+  process.exit(0);
+}
+
 const factory = targets[target];
 if (!factory) {
   console.error(`[stack] ERROR: unknown target ${JSON.stringify(target)}; expected ${Object.keys(targets).join(", ")}`);
@@ -409,6 +597,16 @@ if (target === "agent") {
 }
 
 describeTarget(target, derived, hostRootResolved);
+
+// task-1119：frozen 的前置（构建 + 写戳）必须在 `launch()` 之前完成；dev 路径在这里是空操作。
+if (target === "ui") {
+  try {
+    prepareUiFrozen(env, derived, resolveUiMode({ args: rest, env }));
+  } catch (error) {
+    console.error(`[stack] ERROR: ${error.message}`);
+    process.exit(2);
+  }
+}
 
 // T3.3: PostgreSQL must belong to this stack's compose project and listen on the
 // derived port. A stale container from another project on the same port would

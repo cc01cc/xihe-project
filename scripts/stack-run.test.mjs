@@ -100,3 +100,73 @@ test("dev-stack puts XIHE_SEED_ADMIN into the frozen childEnv of the spawned ser
   assert.match(block[0], /XIHE_DEV_ADMIN_PASSWORD: devAdmin\.password/, "the seed switch belongs to the same env literal as the dev-admin password");
 });
 
+/* --------------------------------------- task-1119: frozen UI carrier (940 F14) */
+
+/** Run `stack-run.mjs ui-argv` without XIHE_UI_MODE and return the parsed payload. */
+function uiArgv(extraArgs = [], extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv };
+  if (!Object.hasOwn(extraEnv, "XIHE_UI_MODE")) delete env.XIHE_UI_MODE;
+  const result = spawnSync(process.execPath, [stackRun, "ui-argv", "--stack", "4", ...extraArgs], {
+    cwd: projectRoot,
+    env,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const start = result.stdout.indexOf("{");
+  return JSON.parse(result.stdout.slice(start));
+}
+
+test("ui-argv keeps the default ui argv byte-identical to the dev-server launch", () => {
+  // 940-F14 的另一半：加了 frozen 之后**不许**顺手改默认路径。
+  // 判据是 argv 逐项相等，而不是「看起来还像 vite dev」——后者读日志不成立（日志会被捕获成管道）。
+  const payload = uiArgv();
+  assert.equal(payload.mode, "dev");
+  assert.equal(payload.modeSource, "default");
+  assert.deepEqual(payload.argv, [
+    resolve(scriptsDir, "dev-ui-host.mjs"),
+    "--mode",
+    "dev",
+    "--host",
+    "127.0.0.1",
+    "--strictPort",
+  ]);
+});
+
+test("ui-argv switches to the frozen form only when the switch is given", () => {
+  assert.equal(uiArgv([], { XIHE_UI_MODE: "frozen" }).mode, "frozen");
+  assert.equal(uiArgv(["--ui=frozen"]).modeSource, "flag");
+  const argv = uiArgv(["--ui=frozen"]).argv;
+  // `--mode dev` 必须留在原位（它决定 `.env.*` 档），frozen 只能**追加** `--ui-mode frozen`。
+  assert.deepEqual(argv, [
+    resolve(scriptsDir, "dev-ui-host.mjs"),
+    "--mode",
+    "dev",
+    "--ui-mode",
+    "frozen",
+    "--host",
+    "127.0.0.1",
+    "--strictPort",
+  ]);
+});
+
+test("ui-argv refuses two mode sources at once (no silent precedence)", () => {
+  // 与 --cp-no-rebuild 同纪律：两个来源同时给出 ⇒ 报错，不猜。
+  const result = spawnSync(process.execPath, [stackRun, "ui-argv", "--stack", "4", "--ui=frozen"], {
+    cwd: projectRoot,
+    env: { ...process.env, XIHE_UI_MODE: "dev" },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /只允许一个来源生效/);
+});
+
+test("ui-argv rejects an unknown mode instead of falling back to dev", () => {
+  const result = spawnSync(process.execPath, [stackRun, "ui-argv", "--stack", "4"], {
+    cwd: projectRoot,
+    env: { ...process.env, XIHE_UI_MODE: "static" },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /unknown UI mode/);
+});
+
