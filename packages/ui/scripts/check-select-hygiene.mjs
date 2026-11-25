@@ -76,10 +76,20 @@ export const BASELINE = Object.freeze({
             file: "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
             count: 4,
         },
+        // task-1106：task-1098 把 WorkspaceAgentsPanel 拆成 500/281 行后，原来这两处
+        // `SelectTrigger`（旧文件 :2898 / :3055，class 都是 `h-7 rounded-md border
+        // bg-background px-2 text-xs`，同样无收缩约束）搬到 agents/ 下两个新文件里。
+        // 判据与计数不变，只是按「文件路径」做的键要 1:1 重指向：旧 1 条 count:2 →
+        // 两个新文件各 1，旧条目删除（文件仍在盘、命中归零 ⇒ SHRINK 收账）。
         {
             rule: "SH3",
-            file: "src/features/workspace/components/WorkspaceAgentsPanel.vue",
-            count: 2,
+            file: "src/features/workspace/components/agents/AgentRolesSection.vue",
+            count: 1,
+        },
+        {
+            rule: "SH3",
+            file: "src/features/workspace/components/agents/AgentSkillsSection.vue",
+            count: 1,
         },
         {
             rule: "SH3",
