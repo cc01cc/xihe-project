@@ -221,7 +221,10 @@ describe("workspace store rename/move/duplicate/mkdir (M3)", () => {
         mockedApi.listDirectory.mockResolvedValue({ entries: [] });
         const store = useWorkspaceStore();
         expect(await store.duplicateNode("src/a.txt")).toBe(true);
-        expect(mockedApi.copyFile).toHaveBeenCalledWith("src/a.txt", "src/a-copy.txt", "ws-test");
+        expect(mockedApi.copyFile).toHaveBeenCalledWith("src/a.txt", "src/a-copy.txt", {
+            workspaceId: "ws-test",
+            rootId: undefined,
+        });
     });
 
     it("createDirectory validates name and calls mkdir", async () => {

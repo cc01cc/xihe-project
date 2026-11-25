@@ -1,6 +1,7 @@
 /* task-1032：自 composables/api.ts 拆出的 org 段（逐字节搬运）。 */
 import { request, apiGet } from "./_core";
 import type { ApiUserCapabilities } from "./_types";
+
 export interface ApiOrgUnitNode {
     id: string;
     name: string;
@@ -103,14 +104,17 @@ export const orgApi = {
     placeOrgUnitMember(
         unitId: string,
         memberId: string,
-        memberKind: ApiOrgUnitMember["memberKind"],
-        opts: { confirmAffected?: boolean } = {},
+        spec: {
+            memberKind: ApiOrgUnitMember["memberKind"];
+            confirmAffected?: boolean;
+        },
     ): Promise<ApiOrgUnitMemberMoveResult> {
+        const { memberKind, confirmAffected } = spec;
         return request<ApiOrgUnitMemberMoveResult>(
             `/org-units/${encodeURIComponent(unitId)}/members/${encodeURIComponent(memberId)}?memberKind=${encodeURIComponent(memberKind)}`,
             {
                 method: "PUT",
-                body: JSON.stringify({ confirmAffected: opts.confirmAffected === true }),
+                body: JSON.stringify({ confirmAffected: confirmAffected === true }),
             },
         );
     },

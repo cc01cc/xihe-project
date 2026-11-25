@@ -22,6 +22,7 @@ import type {
 import { request, workspaceHeaders, apiRaw } from "./_core";
 import { isNonEmptyString, asRecord, isEnumValue, asNonNegativeInteger } from "./_normalize";
 import type { JsonRecord } from "./_normalize";
+
 export const workspaceCheckpointStates = [
         "captured",
         "abnormal-captured",
@@ -322,12 +323,13 @@ export function normalizeCheckpointRetention(value: unknown): CheckpointRetentio
         currentRefs,
     };
 }
-export function revertExecuteBody(
-    sliceRef: string,
-    acknowledgeTypeChanges: string[],
-    acknowledgeNestedRepos: string[],
-    force: boolean,
-): Record<string, unknown> {
+export function revertExecuteBody(spec: {
+    sliceRef: string;
+    acknowledgeTypeChanges: string[];
+    acknowledgeNestedRepos: string[];
+    force: boolean;
+}): Record<string, unknown> {
+    const { sliceRef, acknowledgeTypeChanges, acknowledgeNestedRepos, force } = spec;
     const body: Record<string, unknown> = { sliceRef, acknowledgeTypeChanges };
     if (acknowledgeNestedRepos.length > 0) {
         body.acknowledgeNestedRepos = acknowledgeNestedRepos;
@@ -374,12 +376,12 @@ export const workspaceCheckpointApi = {
                     method: "POST",
                     headers: workspaceHeaders(workspaceId),
                     body: JSON.stringify(
-                        revertExecuteBody(
+                        revertExecuteBody({
                             sliceRef,
                             acknowledgeTypeChanges,
                             acknowledgeNestedRepos,
                             force,
-                        ),
+                        }),
                     ),
                 },
             ),

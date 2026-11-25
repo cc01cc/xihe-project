@@ -31,28 +31,55 @@ export const SHARD_MAX_LINES = 900;
 /** 分片最少键数：单键文件等于「切碎」，1031 实测 81 桶里 46 个单键桶属回归。 */
 export const SHARD_MIN_KEYS = 2;
 
-function walkKeys(node, prefix, out) {
-    if (typeof node === "string") {
-        if (prefix) out.push(prefix);
-        return;
-    }
-    if (node && typeof node === "object") {
-        for (const [key, value] of Object.entries(node)) {
-            walkKeys(value, prefix ? `${prefix}.${key}` : key, out);
-        }
-    }
-}
-
-/** 拆分前的老口径（求值整个 index.ts），只用于生成 before 快照。 */
+/**
+ * 拆分前的老口径（读整个 index.ts），只用于生成 before 快照。
+ *
+ * <p>task-1139：改为**纯 AST 遍历**（与 `extractDomains` 同一套 TS 编译器 API），不再
+ * `new Function` 求值 —— 求值既触发 oxlint `no-new-func`，也把「拆前/拆后逐字节一致」的
+ * 断言建立在动态执行上。遍历顺序与旧的 `Object.values` / `Object.entries` 一致：locale 顺序、
+ * 域顺序、键顺序都按源码出现次序，所以 before/after 的 diff 口径不变。</p>
+ */
 export function flattenFromIndexSource(source) {
-    const body = source
-        .replace(/^import[^\n]*\n/gm, "")
-        .replace(/\bexport\s+(const|let|var|function|class)\b/g, "$1");
-    const messages = new Function("createI18n", `${body}\nreturn i18n.global.messages;`)(
-        (options) => ({ global: { messages: options.messages } }),
+    const sourceFile = ts.createSourceFile(
+        INDEX_PATH,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
     );
+    const literal = findMessagesLiteral(sourceFile);
+    if (!literal) return [];
     const keys = [];
-    for (const localeMessages of Object.values(messages)) walkKeys(localeMessages, "", keys);
+    /** 对象字面量的叶子键（字符串值）按源码顺序展开；只认属性赋值，其余形态直接报错。 */
+    const walkLiteralKeys = (node, prefix, out) => {
+        if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+            if (prefix) out.push(prefix);
+            return;
+        }
+        if (!ts.isObjectLiteralExpression(node)) {
+            throw new Error(
+                `messages 里的值既不是字符串也不是对象字面量：${node.getText(sourceFile)}`,
+            );
+        }
+        for (const prop of node.properties) {
+            if (!ts.isPropertyAssignment(prop)) {
+                throw new Error(`messages 里的对象含非属性赋值：${prop.getText(sourceFile)}`);
+            }
+            const key = propertyName(prop.name, sourceFile);
+            walkLiteralKeys(prop.initializer, prefix ? `${prefix}.${key}` : key, out);
+        }
+    };
+    for (const localeProp of literal.properties) {
+        if (
+            !ts.isPropertyAssignment(localeProp) ||
+            !ts.isObjectLiteralExpression(localeProp.initializer)
+        ) {
+            throw new Error(
+                `messages 下的 locale 不是对象字面量：${localeProp.getText(sourceFile)}`,
+            );
+        }
+        walkLiteralKeys(localeProp.initializer, "", keys);
+    }
     return keys;
 }
 
@@ -99,7 +126,9 @@ function extractDomains(source) {
             throw new Error(`未知 locale：${locale}`);
         }
         if (!ts.isObjectLiteralExpression(localeProp.initializer)) {
-            throw new Error(`locale ${locale} 不是对象字面量`);
+            // 聚合入口形态（`"zh-CN": localeMessages("zh-CN")`，task-1062 的 mergeMessages 版）
+            // ⇒ 已拆分，交给复跑分支；这里不是错误（旧实现只认 spread 形态，漏了这一种）。
+            return null;
         }
         // 聚合入口形态（`"zh-CN": { ...errorsMessages["zh-CN"], ... }`）⇒ 已拆分，交给复跑分支。
         if (localeProp.initializer.properties.some((prop) => ts.isSpreadAssignment(prop))) {
@@ -454,24 +483,45 @@ function runShardMode(options) {
     );
 }
 
-function countLeaves(value) {
-    if (typeof value === "string") return 1;
-    if (value && typeof value === "object") {
-        let n = 0;
-        for (const child of Object.values(value)) n += countLeaves(child);
-        return n;
-    }
-    return 0;
+/**
+ * 数一段对象字面量文本里的叶子（字符串值）个数。
+ *
+ * <p>task-1139：改为 AST 计数（原来 `new Function` 求值）—— 求值只为了数叶子，
+ * 却把「这个脚本能不能跑」绑在动态执行上。计数口径与旧 `countLeaves` 相同：
+ * 只有字符串值算叶子，对象逐层展开，键名不计。</p>
+ */
+function countLeavesInObjectText(text) {
+    const sourceFile = ts.createSourceFile(
+        "snippet.ts",
+        `const x = {${text}};`,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
+    );
+    let count = 0;
+    const visit = (node) => {
+        if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+            count += 1;
+            return;
+        }
+        if (ts.isPropertyAssignment(node)) visit(node.initializer);
+        else if (ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node))
+            node.forEachChild(visit);
+    };
+    const statement = sourceFile.statements[0];
+    const initializer =
+        statement && ts.isVariableStatement(statement)
+            ? statement.declarationList.declarations[0]?.initializer
+            : undefined;
+    if (!initializer) throw new Error(`对象字面量片段解析失败：${text.slice(0, 80)}`);
+    visit(initializer);
+    return count;
 }
 
 function countPerDomain(zhText, enText) {
-    const evalBlock = (text) => {
-        const body = `const x = {${text}};\nreturn x;`;
-        return new Function(body)();
-    };
     return {
-        zh: countLeaves(evalBlock(zhText)),
-        en: countLeaves(evalBlock(enText)),
+        zh: countLeavesInObjectText(zhText),
+        en: countLeavesInObjectText(enText),
     };
 }
 
@@ -585,4 +635,8 @@ async function main() {
     }
 }
 
-await main();
+// task-1139：只在作为 CLI 直接执行时跑 main —— 被 `import` 时不产生副作用，
+// 否则导出的 `flattenFromIndexSource` 等纯函数无法在测试/反证脚本里复用。
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+    await main();
+}

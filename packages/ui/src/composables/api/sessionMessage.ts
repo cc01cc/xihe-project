@@ -3,6 +3,7 @@ import { readTabWorkspaceId } from "../../lib/workspaceContext";
 import { request, apiRaw, apiDelete } from "./_core";
 import { asRecord, normalizeSession } from "./_normalize";
 import type { SessionResponse, ApiFollowUpQueueSnapshot } from "./_types";
+
 export interface ApiFollowUpCreateRequest {
     content: string;
     attachments?: string[];

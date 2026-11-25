@@ -13,6 +13,7 @@ import type {
 import { request, apiPost, workspaceHeaders } from "./_core";
 import { asRecord, asNonNegativeInteger, normalizeWorkspaceResponse } from "./_normalize";
 import type { ApiWorkspace } from "./_types";
+
 export type ApiNestedRepoKind = "nested" | "gitdir" | "submodule" | "bare" | "symlink";
 export interface ApiNestedRepoItem {
     /** Workspace-relative POSIX path (B12: display it whole — rootId is the key, not the name). */

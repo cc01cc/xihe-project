@@ -23,6 +23,7 @@ import {
     approvalPolicyShapes,
     approvalPolicyModes,
 } from "./_normalize";
+
 export function normalizeSafePolicySummary(value: unknown): SafePolicySummaryView | undefined {
     const record = asRecord(value);
     if (

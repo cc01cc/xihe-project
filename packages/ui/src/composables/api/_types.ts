@@ -1,5 +1,6 @@
 /* task-1032：自 composables/api.ts 拆出的 _types 段（逐字节搬运）。 */
 import type { WorkspaceExecutionMode, WorkspaceStorageMode } from "../../types";
+
 export interface ProblemDetails {
     type?: string;
     title?: string;

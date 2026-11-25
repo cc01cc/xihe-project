@@ -42,7 +42,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function hasOwn(target: Record<string, unknown>, key: string): boolean {
-    return Object.prototype.hasOwnProperty.call(target, key);
+    // `Object.hasOwn` 不在本包 `lib`（ES2020）里，见 `runStateView.hasOwn` 同类注释；
+    // 用 `Reflect` 保持「只查自有意属」语义，不降级成 `in`（会命中原型链）。
+    return Reflect.getOwnPropertyDescriptor(target, key) !== undefined;
 }
 
 interface MergePath {

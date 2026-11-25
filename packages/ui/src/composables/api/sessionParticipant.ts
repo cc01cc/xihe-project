@@ -13,6 +13,7 @@ import type {
     UserQuestionView,
 } from "../../types/userQuestion";
 import { request } from "./_core";
+
 export function parseParticipantCapabilities(
     record: Record<string, unknown>,
 ): SessionParticipantCapabilities {

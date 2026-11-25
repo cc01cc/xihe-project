@@ -26,6 +26,7 @@ import {
     policyToolFaceScopes,
     approvalPolicyShapes,
 } from "./_normalize";
+
 export interface PermissionAtomSourceView {
     source: string;
     roleName?: string | null;

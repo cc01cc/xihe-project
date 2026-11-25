@@ -9,6 +9,7 @@ import {
     normalizeWorkspace,
 } from "./_normalize";
 import type { SessionResponse, ApiWorkspace } from "./_types";
+
 export interface SessionBindingPatch {
     title?: string;
     modelProvider?: string;

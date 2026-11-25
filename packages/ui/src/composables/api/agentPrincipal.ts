@@ -3,6 +3,7 @@ import { logger } from "../../lib/logger";
 import { request } from "./_core";
 import { asRecord } from "./_normalize";
 import type { AgentModelRef } from "./_types";
+
 export interface WorkspaceAgentMemory {
     id: string;
     pinned: boolean;
@@ -244,9 +245,9 @@ export const agentPrincipalApi = {
     async updateAgentMemory(
         workspaceId: string,
         principalId: string,
-        memoryId: string,
-        input: WorkspaceAgentMemoryInput,
+        target: { memoryId: string; input: WorkspaceAgentMemoryInput },
     ): Promise<void> {
+        const { memoryId, input } = target;
         await request<void>(
             `/workspaces/${encodeURIComponent(workspaceId)}/agents/${encodeURIComponent(principalId)}/memories/${encodeURIComponent(memoryId)}`,
             {

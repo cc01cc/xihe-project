@@ -1,6 +1,7 @@
 /* task-1032：自 composables/api.ts 拆出的 _core 段（逐字节搬运）。 */
 import { clearTabWorkspace, readTabWorkspaceId } from "../../lib/workspaceContext";
 import type { ProblemDetails } from "./_types";
+
 export const API_BASE = "/api/v1";
 export class ApiError extends Error {
     public readonly problem: ProblemDetails;
@@ -81,7 +82,7 @@ export async function apiErrorFromResponse(res: Response): Promise<never> {
         retryAfterSeconds,
     );
 }
-export let refreshInFlight: Promise<boolean> | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
 export function ensureRefreshed(): Promise<boolean> {
     if (refreshInFlight) return refreshInFlight;
     const attempt = (async () => {
@@ -136,9 +137,9 @@ export function onAuthTokensRefreshed(cb: (accessToken: string) => void): void {
     authSyncCallbacks.add(cb);
 }
 export type ForceLogoutFn = () => void;
-export let forceLogoutImpl: ForceLogoutFn | null = null;
+let forceLogoutImpl: ForceLogoutFn | null = null;
 export type WorkspaceContextRequiredFn = () => void;
-export let workspaceContextRequiredImpl: WorkspaceContextRequiredFn | null = null;
+let workspaceContextRequiredImpl: WorkspaceContextRequiredFn | null = null;
 export function registerWorkspaceContextRequired(fn: WorkspaceContextRequiredFn): void {
     workspaceContextRequiredImpl = fn;
 }

@@ -31,16 +31,15 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
     buildBaseline as sharedBuildBaseline,
-    countLines,
     evaluate as sharedEvaluate,
     isExcluded as sharedIsExcluded,
     isTypeDeclaration as sharedIsTypeDeclaration,
-    mergeScans,
     runCli,
     scanRoot as sharedScanRoot,
     thresholdsFor as sharedThresholdsFor,
-    toPosix,
 } from "../../../scripts/file-size-shared.mjs";
+
+export { countLines, mergeScans, toPosix } from "../../../scripts/file-size-shared.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DEFAULT_BASELINE = join(ROOT, "file-size-baseline.json");
@@ -81,8 +80,6 @@ const UI_CONFIG = Object.freeze({
 
 const BASELINE_COMMENT =
     "文件长度 ratchet 基线（task-1030）：行数 + 字节双阈值，存量只许变小。只能由 node scripts/check-file-size.mjs --write-baseline 生成/收缩，勿手改；新增超标文件或基线内变大都会被限制。";
-
-export { countLines, mergeScans, toPosix };
 
 export function isExcluded(relPath) {
     return sharedIsExcluded(relPath, UI_CONFIG.excludeDirs);

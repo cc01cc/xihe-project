@@ -233,9 +233,12 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         memoryWriteBusy.value = true;
         memoryActionError.value = "";
         try {
-            await api.updateAgentMemory(opts.workspaceId(), principalId, memoryId, {
-                content: memoryEditContent.value.trim(),
-                pinned: memoryEditPinned.value,
+            await api.updateAgentMemory(opts.workspaceId(), principalId, {
+                memoryId,
+                input: {
+                    content: memoryEditContent.value.trim(),
+                    pinned: memoryEditPinned.value,
+                },
             });
             cancelEditMemory();
             await loadMemories(principalId);

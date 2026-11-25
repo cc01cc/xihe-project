@@ -1,4 +1,24 @@
 /* task-1032：composables/api.ts 聚合入口，只 re-export；既有调用点零改动。 */
+import { authApi } from "./api/auth";
+import { sessionApi } from "./api/session";
+import { sessionMessageApi } from "./api/sessionMessage";
+import { sessionParticipantApi } from "./api/sessionParticipant";
+import { sessionRunApi } from "./api/sessionRun";
+import { sessionApprovalApi } from "./api/sessionApproval";
+import { agentPrincipalApi } from "./api/agentPrincipal";
+import { agentWorkspaceApi } from "./api/agentWorkspace";
+import { agentSessionsApi } from "./api/agentSessions";
+import { agentSkillApi } from "./api/agentSkill";
+import { policyApi } from "./api/policy";
+import { presetApi } from "./api/preset";
+import { orgApi } from "./api/org";
+import { workspaceApi } from "./api/workspace";
+import { workspaceCheckpointApi } from "./api/workspaceCheckpoint";
+import { fileApi } from "./api/file";
+import { credentialApi } from "./api/credential";
+import { miscApi } from "./api/misc";
+import { sessionRunTraceApi } from "./api/sessionRunTrace";
+
 export { WORKSPACE_WIRE_FIELDS, _allWorkspaceFieldsListed } from "./api/_types";
 export type {
     ProblemDetails,
@@ -166,26 +186,6 @@ export {
 } from "./api/workspaceCheckpoint";
 export { normalizeSafePolicySummary } from "./api/misc";
 export type { VersionModule, VersionInfo } from "./api/misc";
-
-import { authApi } from "./api/auth";
-import { sessionApi } from "./api/session";
-import { sessionMessageApi } from "./api/sessionMessage";
-import { sessionParticipantApi } from "./api/sessionParticipant";
-import { sessionRunApi } from "./api/sessionRun";
-import { sessionApprovalApi } from "./api/sessionApproval";
-import { agentPrincipalApi } from "./api/agentPrincipal";
-import { agentWorkspaceApi } from "./api/agentWorkspace";
-import { agentSessionsApi } from "./api/agentSessions";
-import { agentSkillApi } from "./api/agentSkill";
-import { policyApi } from "./api/policy";
-import { presetApi } from "./api/preset";
-import { orgApi } from "./api/org";
-import { workspaceApi } from "./api/workspace";
-import { workspaceCheckpointApi } from "./api/workspaceCheckpoint";
-import { fileApi } from "./api/file";
-import { credentialApi } from "./api/credential";
-import { miscApi } from "./api/misc";
-import { sessionRunTraceApi } from "./api/sessionRunTrace";
 
 export const api = {
     ...authApi,

@@ -53,6 +53,7 @@ function read(root, relative) {
         throw new Error(
             `[session-shell] 读不到必需输入 ${relative}（根 ${root}）：${cause?.message ?? cause}` +
                 " ⇒ 输入面缺失不等于绿（task-1080 空集守卫）",
+            { cause },
         );
     }
 }

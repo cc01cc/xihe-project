@@ -198,7 +198,8 @@ export function useOrgUnitWrites(options: UseOrgUnitWritesOptions) {
         busy.value = true;
         problem.value = null;
         try {
-            await api.placeOrgUnitMember(input.unitId, input.memberId, input.memberKind, {
+            await api.placeOrgUnitMember(input.unitId, input.memberId, {
+                memberKind: input.memberKind,
                 confirmAffected: false,
             });
             // 服务端认为没有需要确认的影响面 ⇒ 直接完成（200 体里 affectedWorkspaceIds 为空数组也算答案）。
@@ -248,7 +249,8 @@ export function useOrgUnitWrites(options: UseOrgUnitWritesOptions) {
         const pending = pendingMove.value;
         if (!pending) return false;
         const { ok } = await run("place-member", () =>
-            api.placeOrgUnitMember(pending.unitId, pending.memberId, pending.memberKind, {
+            api.placeOrgUnitMember(pending.unitId, pending.memberId, {
+                memberKind: pending.memberKind,
                 confirmAffected: true,
             }),
         );

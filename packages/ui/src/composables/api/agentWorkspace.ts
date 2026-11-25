@@ -3,6 +3,7 @@ import { logger } from "../../lib/logger";
 import { request } from "./_core";
 import { normalizePrincipalHooks, asRecord, catalogLocale, isEnumValue } from "./_normalize";
 import type { AgentModelRef, AgentPrincipalHooks } from "./_types";
+
 export interface WorkspaceAgentBinding {
     principalId: string;
     name: string;

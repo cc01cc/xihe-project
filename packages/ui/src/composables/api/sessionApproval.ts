@@ -7,6 +7,7 @@ import type {
 } from "../../types";
 import { request } from "./_core";
 import { asRecord } from "./_normalize";
+
 export interface ChatApprovalDecisionResponse {
     /** task-161: `queued` = the decision is durable but waits for an execution slot. */
     status: "accepted" | "already_decided" | "queued";

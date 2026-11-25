@@ -18,6 +18,7 @@ import type {
     WorkspaceMappingSurface,
     SessionResponse,
 } from "./_types";
+
 export function catalogLocale(): string {
     const lang = typeof document === "undefined" ? "" : document.documentElement.lang;
     return (lang ?? "").toLowerCase().startsWith("en") ? "en-US" : "zh-CN";
@@ -165,7 +166,8 @@ export const approvalStates = [
 ] as const;
 export const approvalRequestOrigins = ["cp_gate", "agent_relay"] as const;
 export function hasField(record: JsonRecord, key: string): boolean {
-    return Object.prototype.hasOwnProperty.call(record, key);
+    // 同 `runStateView.hasOwn`：本包 lib=ES2020，没有 `Object.hasOwn`。
+    return Reflect.getOwnPropertyDescriptor(record, key) !== undefined;
 }
 export function normalizeApprovalRequest(
     value: unknown,

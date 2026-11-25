@@ -1126,9 +1126,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             to = dir ? `${dir}/${copyName}` : copyName;
         const owningRootId = rootIdOf(path);
         try {
-            await (owningRootId
-                ? api.copyFile(path, to, requireWorkspaceId(), owningRootId)
-                : api.copyFile(path, to, requireWorkspaceId()));
+            const wsId = requireWorkspaceId();
+            await api.copyFile(path, to, { workspaceId: wsId, rootId: owningRootId });
             await refreshAfterMutation(dir);
             return true;
         } catch (e) {

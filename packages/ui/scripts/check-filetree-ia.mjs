@@ -36,6 +36,7 @@
  * 退出码：0 PASS / 1 FAIL / 2 用法或环境错误（含聚合入口读不到）。
  */
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -46,6 +47,8 @@ export const EXIT = { PASS: 0, RED: 1, BAD_INPUT: 2 };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = path.resolve(HERE, "..");
+/** 域文件的求值通道：Node 24 原生 `require()` + 类型擦除（取代 `new Function`）。 */
+const requireLocal = createRequire(import.meta.url);
 
 export const FILES = Object.freeze({
     panel: "src/features/workspace/components/FileTreePanel.vue",
@@ -132,10 +135,13 @@ export const DOMAIN_IMPORT =
  * <p>两道硬失败都是**契约**，不是容错点：</p>
  * <p>`E_DOMAIN_FILE_MISSING`：`index.ts` import 了但盘上没有 ⇒ 取数面已经不可信，禁止
  * 静默少算一个域继续判（那正是「门说绿、键其实没了」）。</p>
- * <p>`E_DOMAIN_HAS_IMPORT`：`messages/` 下的任何文件再 import 别的文件 ⇒ 本门的
- * `new Function` 求值会拿到未定义符号，而 `scripts/check-i18n-key-invariant.mjs:75`
- * 是逐个动态 `import()` 每个 `messages/*.ts`，那种写法会直接 `ERR_MODULE_NOT_FOUND`
- * 崩门。这里提前点名并 exit 2，把这条未写下来的契约显式化（task-1062 必读）。</p>
+ * <p>`E_DOMAIN_HAS_IMPORT`：`messages/` 下的任何文件再 import 别的文件 ⇒
+ * `scripts/check-i18n-key-invariant.mjs:75` 的动态 `import()` 会直接
+ * `ERR_MODULE_NOT_FOUND` 崩门。这里提前点名并 exit 2，把这条未写下来的契约显式化
+ * （task-1062 必读）。</p>
+ *
+ * <p>求值用 Node 24 的原生 `require()`（.ts 由类型擦除直接加载），不再用 `new Function`
+ * —— 后者是动态求值（oxlint `no-new-func`），且拿不到模块的真实导出面。</p>
  */
 export function evalDomainModule(messagesDir, file) {
     const filePath = path.join(messagesDir, `${file}.ts`);
@@ -152,13 +158,8 @@ export function evalDomainModule(messagesDir, file) {
                 `check-i18n-key-invariant.mjs 的动态 import 也会崩`,
         );
     }
-    const body = source.replace(/\bexport\s+(const|let|var|function|class)\b/g, "$1");
-    const mod = new Function(
-        `${body}\nreturn {` +
-            `messages: typeof shardMessages === "undefined" ? messages : shardMessages,` +
-            `i18nRoot: typeof i18nRoot === "undefined" ? undefined : i18nRoot };`,
-    )();
-    return { file, i18nRoot: mod.i18nRoot, messages: mod.messages ?? {} };
+    const mod = requireLocal(filePath);
+    return { file, i18nRoot: mod.i18nRoot, messages: mod.messages ?? mod.shardMessages ?? {} };
 }
 
 function walkLeaves(node, prefix, out) {

@@ -1,6 +1,7 @@
 /* task-1032：自 composables/api.ts 拆出的 preset 段（逐字节搬运）。 */
 import { request } from "./_core";
 import { catalogLocale } from "./_normalize";
+
 export type ApiAtomScopeClass = "instance" | "both";
 export interface ApiPresetAtom {
     name: string;

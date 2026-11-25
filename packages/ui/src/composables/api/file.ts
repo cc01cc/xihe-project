@@ -70,7 +70,8 @@ export const fileApi = {
         );
         return { success: true };
     },
-    async copyFile(from: string, to: string, workspaceId: string, rootId?: string) {
+    async copyFile(from: string, to: string, target: { workspaceId: string; rootId?: string }) {
+        const { workspaceId, rootId } = target;
         await callRuntimeTool<string>(
             "copy_file",
             rootId ? { from, to, rootId } : { from, to },

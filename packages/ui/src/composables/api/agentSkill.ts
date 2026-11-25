@@ -1,6 +1,7 @@
 /* task-1032：自 composables/api.ts 拆出的 agentSkill 段（逐字节搬运）。 */
 import { logger } from "../../lib/logger";
 import { request } from "./_core";
+
 export function skillsScopeQuery(workspaceId: string | null | undefined): string {
     return workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
 }

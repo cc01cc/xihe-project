@@ -1,5 +1,6 @@
 /* task-1032：自 composables/api.ts 拆出的 _errors 段（逐字节搬运）。 */
 import { ApiError } from "./_core";
+
 export const WORKSPACE_JOB_ERROR_CODES = [
     "IDEMPOTENCY_KEY_REQUIRED",
     "WORKSPACE_NOT_FOUND",
