@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.controller;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceExecutionSpec;
+import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.service.WorkspaceExecutionSpecService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -51,7 +52,22 @@ public class RuntimeExecutionSpecController {
             if (roots.isEmpty() && workspace.getHostPath() != null && !workspace.getHostPath().isBlank()) {
                 roots = java.util.List.of(java.util.Map.<String, Object>of(
                         "rootId", workspaceId,
-                        "hostPath", workspace.getHostPath()));
+                        "hostPath", PathKey.runtimeHostPath(workspace.getHostPath())));
+            } else {
+                // task-1164: this route is the Runtime's declared-root truth, and the persisted
+                // JSON is the lexical form (a drive-root workspace is stored as "c:"). Normalise on
+                // the way OUT rather than in createExecutionSpec, so already-persisted spec rows and
+                // the empty-roots fallback above are covered too. Non-root values are unchanged.
+                java.util.List<java.util.Map<String, Object>> outbound = new java.util.ArrayList<>();
+                for (java.util.Map<String, Object> root : roots) {
+                    java.util.Map<String, Object> copy = new java.util.LinkedHashMap<>(root);
+                    copy.computeIfPresent("hostPath",
+                            (key, value) -> value instanceof String text
+                                    ? PathKey.runtimeHostPath(text)
+                                    : value);
+                    outbound.add(copy);
+                }
+                roots = outbound;
             }
             return new WorkspaceExecutionSpecResponse(
                     spec.getWorkspaceId(),
@@ -61,7 +77,9 @@ public class RuntimeExecutionSpecController {
                     spec.getStorageBackend(),
                     spec.getStorageRef(),
                     workspace.getStorageMode(),
-                    workspace.getHostPath(),
+                    // task-1164: same outbound boundary — Runtime falls back to this field as a
+                    // root when roots is absent (hydrate.rs:88), so it must not leave as "c:".
+                    PathKey.runtimeHostPath(workspace.getHostPath()),
                     workspace.getExecutionMode(),
                     roots);
         } catch (JsonProcessingException e) {

@@ -77,6 +77,70 @@ class RuntimeExecutionSpecControllerTest {
                 response.roots());
     }
 
+    /**
+     * task-1164: the route is the Runtime's declared-root truth, and the stored/lexical form of a
+     * drive-root workspace is {@code c:}. The Runtime's path grammar reads that as drive-RELATIVE,
+     * so it must leave here as {@code c:/}. Covered at the egress (not at spec write time) so rows
+     * persisted before the fix are covered by the same reading.
+     */
+    @Test
+    void driveRootWorkspaceIsOutboundAsAnAbsoluteDriveRoot() {
+        WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
+        WorkspaceService workspaceService = mock(WorkspaceService.class);
+        RuntimeExecutionSpecController controller =
+                new RuntimeExecutionSpecController(executionSpecService, workspaceService,
+                        new ObjectMapper());
+        when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID))
+                .thenReturn(legacySpec("[{\"rootId\":\"" + WORKSPACE_ID + "\",\"hostPath\":\"c:\"},"
+                        + "{\"rootId\":\"root-b\",\"hostPath\":\"h:/zeogit\"}]"));
+        when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace("c:"));
+
+        RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
+                controller.getCurrentSpec(WORKSPACE_ID);
+
+        assertEquals(List.of(
+                        Map.of("rootId", WORKSPACE_ID, "hostPath", "c:/"),
+                        Map.of("rootId", "root-b", "hostPath", "h:/zeogit")),
+                response.roots(),
+                "drive root becomes c:/, every other root is passed through byte-for-byte");
+    }
+
+    /** The same shape on the never-backfilled fallback, which synthesises root[0] from hostPath. */
+    @Test
+    void synthesizedPrimaryRootForADriveRootIsAbsolute() {
+        WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
+        WorkspaceService workspaceService = mock(WorkspaceService.class);
+        RuntimeExecutionSpecController controller =
+                new RuntimeExecutionSpecController(executionSpecService, workspaceService,
+                        new ObjectMapper());
+        when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID)).thenReturn(legacySpec(null));
+        when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace("c:"));
+
+        RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
+                controller.getCurrentSpec(WORKSPACE_ID);
+
+        assertEquals(List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "c:/")), response.roots());
+    }
+
+    /** Control: a non-drive-root workspace is unaffected by the adapter. */
+    @Test
+    void nonDriveRootWorkspaceKeepsItsRootsUnchanged() {
+        WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
+        WorkspaceService workspaceService = mock(WorkspaceService.class);
+        RuntimeExecutionSpecController controller =
+                new RuntimeExecutionSpecController(executionSpecService, workspaceService,
+                        new ObjectMapper());
+        when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID)).thenReturn(legacySpec(null));
+        when(workspaceService.requireActiveWorkspace(WORKSPACE_ID))
+                .thenReturn(workspace("h:/zeogit"));
+
+        RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
+                controller.getCurrentSpec(WORKSPACE_ID);
+
+        assertEquals(List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "h:/zeogit")),
+                response.roots());
+    }
+
     private static WorkspaceExecutionSpec legacySpec(String rootsJson) {
         WorkspaceExecutionSpec spec = new WorkspaceExecutionSpec();
         spec.setWorkspaceId(WORKSPACE_ID);
@@ -90,9 +154,13 @@ class RuntimeExecutionSpecControllerTest {
     }
 
     private static Workspace workspace() {
+        return workspace("C:/ws/legacy");
+    }
+
+    private static Workspace workspace(String hostPath) {
         Workspace workspace = new Workspace();
         workspace.setId(UUID.fromString(WORKSPACE_ID));
-        workspace.setHostPath("C:/ws/legacy");
+        workspace.setHostPath(hostPath);
         workspace.setStorageMode("direct_attach");
         workspace.setExecutionMode("windows-host");
         return workspace;
