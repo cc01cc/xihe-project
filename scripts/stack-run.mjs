@@ -31,7 +31,8 @@ import { cpBuildRoot, resolveCpTargetDir, writePointer } from "./lib/cp-build-di
 import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from "./lib/stack-set.mjs";
 import { CARGO_TARGET_ROOT_ENV, cargoTargetForStack } from "./lib/stack-cargo-target.mjs";
 import { ensureEnvFromUser } from "./lib/user-env.mjs";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { formatUiBuild, readUiBuild, uiStampPath } from "./lib/ui-build-info.mjs";
 // task-283：单目标路径的构建戳注入。与 dev-stack.mjs:406 共用 build-commit-env.mjs 的
 // **同一个**实现（D-896「能派生就不复制」）——这里只决定「什么时候调」，不重写解析逻辑。
 import {
@@ -410,63 +411,15 @@ function resolveUiMode({ args, env }) {
   return { mode, source: flag !== undefined ? "flag" : rawEnv !== undefined ? "env" : "default" };
 }
 
-/** dist 的构建戳：与 dist 并列放在栈自己的目录里（dist 会被 `vite build` 清空，戳不能放里面）。 */
-function uiStampPath(derived) {
-  return join(projectRoot, derived.logDir, "..", "ui-build.json");
-}
-
 function uiBuildStatus({ derived, env }) {
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: projectRoot, encoding: "utf8" });
   const commit = head.status === 0 ? String(head.stdout ?? "").trim() || null : null;
   const dirtyOut = spawnSync("git", ["status", "--porcelain", "--", "packages/ui"], { cwd: projectRoot, encoding: "utf8" });
   const dirty = dirtyOut.status === 0 && String(dirtyOut.stdout ?? "").trim() !== "";
-  const distIndex = join(projectRoot, "packages", "ui", "dist", "index.html");
-  let distMtime = null;
-  try {
-    distMtime = statSync(distIndex).mtimeMs;
-  } catch {
-    distMtime = null;
-  }
-  const stampFile = uiStampPath(derived);
-  let stamp = null;
-  try {
-    stamp = JSON.parse(readFileSync(stampFile, "utf8"));
-  } catch {
-    stamp = null;
-  }
-  let verdict;
-  let reason;
-  if (!stamp) {
-    verdict = "missing";
-    reason = "no ui-build stamp (never built by this launcher)";
-  } else if (distMtime === null) {
-    verdict = "missing";
-    reason = "dist/index.html is gone";
-  } else if (Number(stamp.distMtimeMs) !== Number(distMtime)) {
-    verdict = "stale";
-    reason = "dist mtime != stamped mtime (dist was rebuilt outside the launcher)";
-  } else if (commit && stamp.commit !== commit) {
-    verdict = "stale";
-    reason = "stamped commit != HEAD";
-  } else if (stamp.dirty === true) {
-    verdict = "dirty";
-    reason = "stamped commit == HEAD but packages/ui was dirty at build time";
-  } else {
-    verdict = "fresh";
-    reason = "stamped commit == HEAD and dist unchanged";
-  }
   void env;
-  return {
-    mode: "frozen",
-    stampFile,
-    stamp: stamp ?? null,
-    distDir: join(projectRoot, "packages", "ui", "dist"),
-    distMtimeMs: distMtime,
-    headCommit: commit,
-    dirty,
-    verdict,
-    reason,
-  };
+  // 判定只有一份实现（lib/ui-build-info.mjs）：`dev-stack status` 的 uiBuild 行用的是同一个函数。
+  const row = readUiBuild({ projectRoot, logDir: derived.logDir, headCommit: commit });
+  return { mode: "frozen", ...row, dirty };
 }
 
 function buildUiForFrozen(env) {
@@ -491,10 +444,10 @@ function prepareUiFrozen(env, derived, resolvedMode) {
   env[UI_MODE_ENV] = "frozen";
   const before = uiBuildStatus({ derived, env });
   console.error(`[stack] ui frozen: verdict=${before.verdict} (${before.reason}) modeSource=${resolvedMode.source}`);
-  // 重建集 = `missing | stale`。`dirty` **不触发重建**：脏树的戳本来就会一直 dirty，
+  // 重建集 = `absent | stale`。`dirty` **不触发重建**：脏树的戳本来就会一直 dirty，
   // 每次都重建 = 每次 start 都付一遍 build（且结果仍 dirty），代价换不来任何新信息。
   // 这里只如实标注（下面的 WARNING），由 940 的「干净树」前置负责拦掉脏快照。
-  if (before.verdict === "missing" || before.verdict === "stale") {
+  if (before.verdict === "absent" || before.verdict === "stale") {
     buildUiForFrozen(env);
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: projectRoot, encoding: "utf8" });
     const commit = head.status === 0 ? String(head.stdout ?? "").trim() : "";
@@ -507,7 +460,7 @@ function prepareUiFrozen(env, derived, resolvedMode) {
       distMtimeMs: distMtime,
       distDir: join(projectRoot, "packages", "ui", "dist"),
     };
-    const stampFile = uiStampPath(derived);
+    const stampFile = uiStampPath({ projectRoot, logDir: derived.logDir });
     mkdirSync(dirname(stampFile), { recursive: true });
     writeFileSync(stampFile, `${JSON.stringify(stamp, null, 2)}\n`, "utf8");
     console.error(`[stack] ui frozen: stamped ${stampFile} commit=${shortSha(commit)}`);
@@ -535,6 +488,8 @@ if (target === "ui-status") {
   const status = uiBuildStatus({ derived, env: baseEnv });
   status.modeSource = resolvedMode.source;
   status.runningMode = resolvedMode.mode;
+  // 人类可读行与 `dev-stack status` 的 uiBuild 行同措辞（同一 formatUiBuild）。
+  console.error(`[stack] uiBuild  ${formatUiBuild(status)}`);
   process.stdout.write(`${JSON.stringify(status, null, 2)}\n`);
   process.exit(status.verdict === "fresh" ? 0 : 1);
 }

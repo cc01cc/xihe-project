@@ -62,6 +62,9 @@ import {
   resolveBuildCommit,
 } from './lib/build-commit-env.mjs';
 import { CP_NO_REBUILD_FLAG, describeCpNoRebuild, resolveCpNoRebuild, serviceArgs } from './lib/stack-cp-args.mjs';
+// task-1119：frozen UI 的 dist↔HEAD 判定与 `stack-run.mjs ui-status` **共用同一个实现**
+// （本文件只有在 D-1949 扩围后才有权写；判定逻辑仍在 lib 里，这里只取数）。
+import { formatUiBuild, readUiBuild } from './lib/ui-build-info.mjs';
 import {
   DEFAULT_STALE_AFTER_MS,
   acquireLease,
@@ -348,6 +351,20 @@ function formatCpBuild(cpBuild) {
     + ` source=${cpBuild.targetDirSource}`
     + ` target=${cpBuild.targetDir}`
   );
+}
+
+/**
+ * task-1119：frozen UI 的 `uiBuild` 行（与 `cpBuild` 同形）。
+ *
+ * **只读**：不重建、不写戳、不探测端口。940 起栈前要看的就是这一行：
+ * `verdict=fresh` 且 `commit == HEAD` 才证明页面跑的是当前提交的构建。
+ * `absent` = 这套栈从未用 frozen 起过（不是 fresh，也不是 stale）。
+ */
+function uiBuildFor(root = projectRoot, stackId = derived.stackId) {
+  const d = stackId === derived.stackId ? derived : deriveStack(stackId);
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
+  const headCommit = head.status === 0 ? String(head.stdout ?? '').trim() || null : null;
+  return readUiBuild({ projectRoot: root, logDir: d.logDir, headCommit });
 }
 
 /* --------------------------------------------------------------- context */
@@ -1324,6 +1341,7 @@ async function status() {
   // `healthy` 的必要条件：事实（进程活 + 端口听 + PG 在）+ 全部租约字段核对通过。
   const ok = factsOk && lease.checks.allOk;
   const cpBuild = cpBuildFor(projectRoot);
+  const uiBuild = uiBuildFor(projectRoot);
   // G12（task-154）：`buildCommit` 是**注入口径**（下一次 start 会塞给三个子进程的值），
   // 与 `cpBuild.runningCommit`（已经跑着的 classes 的戳）并列展示 —— 两者都来自同一次
   // `readBuildInfo`，不同的是「将要注入」与「正在运行」。unknown 时必须带 reason（缺失/解析失败/非法）。
@@ -1341,6 +1359,7 @@ async function status() {
           pidFileExists: existsSync(pidFile),
           pg: { port: ports.postgres, listening: pgListening },
           cpBuild,
+          uiBuild,
           buildCommit,
           // PLAN-0770：`{user, source, envFile, stack, database, persistedPath, hasFile, upsert}`。
           // 契约：**不含密码值、不含长度、不含 hash/前后缀**（D4 值零外泄）。
@@ -1371,6 +1390,7 @@ async function status() {
       );
     }
     console.log(`  cpBuild  ${formatCpBuild(cpBuild)}`);
+    console.log(`  uiBuild  ${formatUiBuild(uiBuild)}`);
     console.log(`  buildCommit ${describeBuildCommit(buildCommit)}  (注入口径：下一次 start 注入 XIHE_BUILD_COMMIT)`);
     console.log(`  PostgreSQL port ${ports.postgres} listen=${pgListening}`);
     console.log(formatDevAdminStatus(devAdmin));
@@ -1459,6 +1479,7 @@ async function statusAll() {
     }
     const cargoTarget = cargoTargetForStack({ stackId: d.stackId, projectRoot, env: process.env });
     const stackCpBuild = cpBuildFor(projectRoot, d.stackId);
+    const stackUiBuild = uiBuildFor(projectRoot, d.stackId);
     const stackCommit = resolveBuildCommit({ targetDir: stackCpBuild.targetDir });
     // PLAN-0694 P0: 同一套核对链路，逐栈判定；`ok` 不再只看「端口在听」。
     const lease = leaseState({ d, p, cpVersion: stackCpBuild.runningCommit ?? null });
@@ -1469,6 +1490,7 @@ async function statusAll() {
       pidFileExists: existsSync(stackPidFile),
       cargoTargetDir: cargoTarget ?? null,
       cpBuild: stackCpBuild,
+      uiBuild: stackUiBuild,
       buildCommit: stackCommit,
       pg: { port: p.postgres, listening: pgListening, database: d.database, composeProject: d.composeProject },
       services,
@@ -1499,6 +1521,7 @@ async function statusAll() {
       );
     }
     console.log(`    cpBuild  ${formatCpBuild(stack.cpBuild)}`);
+    console.log(`    uiBuild  ${formatUiBuild(stack.uiBuild)}`);
     console.log(`    buildCommit ${describeBuildCommit(stack.buildCommit)}  (注入口径)`);
     console.log(`    PostgreSQL port ${stack.pg.port} listen=${stack.pg.listening}`);
     console.log(`    verdict  ${stack.verdict ?? '-'} (${stack.reasons.join(' ')})` +
