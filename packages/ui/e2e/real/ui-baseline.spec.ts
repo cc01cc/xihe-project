@@ -2058,12 +2058,19 @@ test("设置页顶带（A4/F1）待 task-78 取证", async () => {
 //      设置页走 config-text 输入框且绝不点 config-save。六条都只开成员页/设置页，
 //      不触发会话或工作区资源创建（Lead 裁 1a）。
 //   4. 零数据一律 fail 不 skip，理由写在抛错文本里（Lead 裁 3，与 discoverSession 同口径）。
-const MEMBERS_PAGE_PATH = "/members";
+// task-1010：`/members`（OrgMembersView）不再挂 `AgentPrincipalsPanel`，只留一个去实例设置
+// 「平台智能体」页的 RouterLink（OrgMembersView.spec.ts:128 断言面板不在本页）。
+// 17.4 要的是「principal 详情抽屉」本身，落点改到它的现役宿主
+// （`/settings/instance/agent-principals` → InstanceAgentsPanel →
+//  AgentPrincipalDetailDrawer，editable-sections 含 hooks）。
+const PRINCIPAL_DRAWER_PAGE_PATH = "/settings/instance/agent-principals";
 // task-37：落点必须是「有可编辑文本项」的实例域。/settings 会重定向到 /settings/instance/llm-provider
 // （ProviderHub，config-text-* 计数 0），辅助函数会抛 NO_CONFIG_TEXT_MSG、用例根本没进入用例体。
 // context-policy 是实测有 1 个 config-text-* 的域（判据 ConfigDomainPanel.vue:973-981 的 !readonly 分支）。
 const SETTINGS_PAGE_PATH = "/settings/instance/context-policy";
-const PRINCIPAL_CONFIGURE_SEL = '[data-testid^="agent-principals-configure-"]';
+// InstanceAgentsPanel 的行级「详情」按钮（AgentPrincipalsPanel 的
+// `agent-principals-configure-*` 已随 task-1010 失去宿主，不再作为入口）。
+const PRINCIPAL_CONFIGURE_SEL = '[data-testid^="instance-agent-details-"]';
 const APD_DRAWER_SEL = '[data-testid="agent-principal-detail-drawer"]';
 const APD_HOOKS_KIND_SEL = '[data-testid="apd-hooks-kind"]';
 const APD_HOOKS_ADD_SEL = '[data-testid="apd-hooks-add"]';
@@ -2074,7 +2081,7 @@ const APD_HOOKS_ROW_SEL = '[data-testid^="apd-hooks-remove-"]';
 const CONFIG_TEXT_SEL = '[data-testid^="config-text-"]';
 const ALERT_DIALOG_SEL = '[role="alertdialog"]';
 const NO_PRINCIPAL_MSG =
-    "成员页没有可配置的 agent principal：需实例层 ≥1 个 principal（task-148 首启种子落地后具备）；判 fail 不判 skip，与 discoverSession 同口径";
+    "实例「平台智能体」页没有可打开详情的 agent principal：需实例层 ≥1 个 principal（task-148 首启种子落地后具备）；判 fail 不判 skip，与 discoverSession 同口径";
 const NO_CONFIG_TEXT_MSG =
     "设置页没有可编辑文本项：config-text-* 未出现（该层可能全为 env 锁定项），17.4 用例无脏化落点；判 fail 不判 skip";
 
@@ -2085,12 +2092,26 @@ const NO_CONFIG_TEXT_MSG =
  */
 async function openAgentDrawerWithDraft(page: Page, _draft: string | null): Promise<void> {
     await loginViaForm(page);
-    await page.goto(MEMBERS_PAGE_PATH, { waitUntil: "load" });
-    if (
-        !(await waitReadyFor(page, PRINCIPAL_CONFIGURE_SEL, "visible", SESSION_SURFACE_DEADLINE_MS))
-    ) {
-        throw new Error(NO_PRINCIPAL_MSG);
+    await page.goto(PRINCIPAL_DRAWER_PAGE_PATH, { waitUntil: "load" });
+    let ready = await waitReadyFor(
+        page,
+        PRINCIPAL_CONFIGURE_SEL,
+        "visible",
+        SESSION_SURFACE_DEADLINE_MS,
+    );
+    if (!ready) {
+        // 隔离栈实测 `agent_principals` 全是 `ownership=USER`，实例页显示「0 个平台智能体」⇒
+        // task-148 的首启种子在 host e2e 车道不落实例层主体。用例自备前提（UI 建一个），
+        // 不 skip、不放宽断言 —— 要验的仍是抽屉的 17.4 行为。
+        await ensureInstancePrincipal(page);
+        ready = await waitReadyFor(
+            page,
+            PRINCIPAL_CONFIGURE_SEL,
+            "visible",
+            SESSION_SURFACE_DEADLINE_MS,
+        );
     }
+    if (!ready) throw new Error(NO_PRINCIPAL_MSG);
     await page.locator(PRINCIPAL_CONFIGURE_SEL).first().click({ timeout: 5_000 });
     if (!(await waitReadyFor(page, APD_DRAWER_SEL, "visible", SESSION_SURFACE_DEADLINE_MS))) {
         throw new Error("抽屉未打开：agent-principal-detail-drawer 未在当前 20s 窗口内可见");
@@ -2113,6 +2134,33 @@ async function openAgentDrawerWithDraft(page: Page, _draft: string | null): Prom
     ).toBe(rowsBefore + 1);
     const saveEnabled = await page.locator(APD_SAVE_ALL_SEL).isEnabled();
     expect(saveEnabled, "加草稿后统一提交点仍禁用：无法证明存在未保存状态").toBe(true);
+}
+
+/** 在实例「平台智能体」页用 UI 建一个主体（隔离栈无实例层种子时的自备前提）。 */
+async function ensureInstancePrincipal(page: Page): Promise<void> {
+    // 走 CP 契约面而不是弹窗表单：实例页的「新建」弹窗带 AgentModelBindingFields，
+    // 未选模型时提交按钮恒 disabled（InstanceAgentsPanel.vue:721），与 17.4 的判据无关。
+    // 契约：POST /api/v1/instance/agent-principals（InstanceAgentPrincipalController.java:93），
+    // name 必填、模型字段可选，权限 = instance:admin + MANAGE_AGENT_PRINCIPALS（种子管理员具备）。
+    const created = await page.evaluate(
+        async (name) => {
+            const token = localStorage.getItem("xihe-token");
+            const response = await fetch("/api/v1/instance/agent-principals", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token ?? ""}`,
+                },
+                body: JSON.stringify({ name }),
+            });
+            return response.ok ? "ok" : `E_HTTP_${response.status}:${await response.text()}`;
+        },
+        `e2e${Date.now().toString(36)}`,
+    );
+    if (created !== "ok") {
+        throw new Error(`建实例层平台智能体失败（隔离栈无实例层种子）：${created}`);
+    }
+    await page.reload({ waitUntil: "load" });
 }
 
 /** 打开设置页并（可选）在第一个可编辑文本项里留下本地草稿（不保存）。 */

@@ -10,10 +10,13 @@ import { chooseRekaOption, expectRekaValue } from "./helpers/reka-select";
 import { formatApiType } from "../../src/lib/apiTypeLabels";
 import { i18n } from "../../src/i18n";
 
-// task-769：`api-request-type` 选项经 formatApiType() 渲染成本地名（apiTypeLabels.ts:25-34），
-// 不再按裸 `apiTypeId@version` 取（run5b L35581 实测 `OpenAI 对话补全@1`）。
+// task-769：`api-request-type` 选项经 formatApiType() 渲染成本地名，不再按裸 `apiTypeId@version` 取
+// （run5b L35581 实测 `OpenAI 对话补全@1`）。
+// task-964（6ab3017a5）：选项与已选值都改成 `formatApiType(type.apiTypeId, null, t)`
+// （ContextTemplatesPanel.vue 的 SelectItem / 已选展示），版本后缀不再进下拉项 ⇒ 这里必须传 null，
+// 否则拼出 `OpenAI Chat Completions（v1）` 而 UI 只渲染 `OpenAI Chat Completions`（本轮 5s 超时即此）。
 const apiTypeLabel = (apiTypeId: string): string =>
-    formatApiType(apiTypeId, 1, (key) => i18n.global.t(key));
+    formatApiType(apiTypeId, null, (key) => i18n.global.t(key));
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 let auth: { accessToken: string; workspaceId: string };

@@ -160,18 +160,17 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         seedPage(page);
         await page.goto(`/workspace/${seedWs}`);
 
-        const createRequest = page.waitForRequest(
-            (req) => req.url().endsWith("/api/v1/workspaces") && req.method() === "POST",
-        );
-
         // task-1023：区头 `+` 一步直达创建弹窗（不再经过菜单）。
         await page.getByTestId("sidebar-new-workspace").click();
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeVisible();
 
-        // V1: directory selection goes through the Runtime-visible source browser (no File.path).
-        await page.locator('[data-testid="workspace-storage-direct"]').click();
-        await page.locator('[data-testid="workspace-source-path"]').fill(addDir);
-        await page.locator('[data-testid="workspace-source-read"]').click();
+        // task-957（545947475）：向导单页化 + 多根。`workspace-storage-direct` /
+        // `workspace-source-path` / `workspace-source-read` 已退役；`direct_attach` 是唯一
+        // 存储态（`workspace-storage-single-option` 只是说明行），根目录写进
+        // `workspace-root-path`，Enter 触发 commitRootPath ⇒ browse + preflight（V1 的
+        // 「走 Runtime 可见源码浏览器、不用 File.path」判据不变）。
+        await page.locator('[data-testid="workspace-root-path"]').fill(addDir);
+        await page.locator('[data-testid="workspace-root-path"]').press("Enter");
         await expect(page.locator('[data-testid="workspace-source-browser"]')).toBeVisible();
         // BL-547（task-175）：点击「使用此目录」必须等按钮 enabled —— 目录读取完成前
         // `:disabled="sourceLoading || !sourcePath.trim()"` 会吞掉 click（hostPath 缺失 ⇒
@@ -250,6 +249,11 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
             path: path.join(EVIDENCE_DIR, "confirm-summary.png"),
             fullPage: true,
         });
+        // waitForRequest 必须紧贴 submit 创建：整段向导交互可能超过它的默认 5s 预算，
+        // 在交互前创建会让正常慢路径冒充「没发请求」。
+        const createRequest = page.waitForRequest(
+            (req) => req.url().endsWith("/api/v1/workspaces") && req.method() === "POST",
+        );
         await page.locator('[data-testid="workspace-create-submit"]').click();
 
         const request = await createRequest,
@@ -512,7 +516,8 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        await page.locator('[data-testid="workspace-storage-direct"]').click();
+        // task-957（545947475）后没有 storage 选择器：direct_attach 是唯一态，根目录行即入口。
+        await expect(page.locator('[data-testid="workspace-root-path"]')).toBeVisible();
         await page.screenshot({
             scale: "css",
             path: path.join(EVIDENCE_DIR, "mobile-source-step.png"),

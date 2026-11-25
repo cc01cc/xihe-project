@@ -130,7 +130,14 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     await page.getByTestId("agent-template-name").fill("Browser Workspace Reader");
     await page.getByTestId("agent-template-description").fill("Template created through Settings");
     await page.getByTestId("agent-template-prompt").fill(TEMPLATE_PROMPT);
-    await chooseRekaOption(page, page.getByTestId("agent-template-tool-mode"), /^workspace$/);
+    // afe3b304d（设置页术语第二批）起 tool-mode 选项渲染 i18n 文案
+    // （`settings.agentTemplateToolModeWorkspace` = 「工作区工具」/「Workspace tools」，
+    //  AgentTemplatesPanel.vue 的 SelectItem），不再是裸枚举值 `workspace`。
+    await chooseRekaOption(
+        page,
+        page.getByTestId("agent-template-tool-mode"),
+        /^(工作区工具|Workspace tools)$/,
+    );
     await chooseRekaOption(page, page.getByTestId("agent-template-role"), "Browser Reader");
     await page.getByTestId("agent-template-provider").fill("openai");
     await page.getByTestId("agent-template-model").fill("e2e-model");

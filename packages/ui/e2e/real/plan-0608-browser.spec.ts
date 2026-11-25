@@ -123,7 +123,13 @@ async function buildTwoWorkspaceFixture(request: APIRequestContext) {
     return { b, g, fallback, targetWs, principalName };
 }
 
-type SessionCall = { method: string; path: string; status: number };
+type SessionCall = {
+    method: string;
+    path: string;
+    status: number;
+    body: string;
+    pending: Promise<void>;
+};
 
 /** 浏览器侧会话相关请求记录器（判据以它为准）。 */
 function trackSessionCalls(page: Page): SessionCall[] {
@@ -131,13 +137,49 @@ function trackSessionCalls(page: Page): SessionCall[] {
     page.on("response", (response) => {
         const pathname = new URL(response.url()).pathname;
         if (!/^\/api\/v1\/(workspaces\/[^/]+\/)?sessions$/.test(pathname)) return;
-        calls.push({
+        const entry: SessionCall = {
             method: response.request().method(),
             path: pathname,
             status: response.status(),
-        });
+            body: "",
+            pending: Promise.resolve(),
+        };
+        calls.push(entry);
+        // 需要响应体才能把「设计内的默认智能体探测 400」与真失败区分开（见 isDefaultProbe）。
+        entry.pending = response
+            .text()
+            .then((text) => {
+                entry.body = text;
+            })
+            .catch(() => {});
     });
     return calls;
+}
+
+/**
+ * task-106 / task-928 的设计内探测：`createSessionForWorkspace()` 先按**默认智能体**建一次
+ * （`submitAgentSession(defaultAgent?.principalId ?? "", true)`），前端不得本地判空 —— 默认链
+ * 由 CP 解析（workspace > workspace-default > user > instance）。没有可用默认时 CP 回
+ * `400 INVALID_REQUEST: agentPrincipalId is required: no usable default agent was resolved…`，
+ * UI 据此回退到手选，随后显式选择的第二次 POST 才是真正的创建（201）。
+ * 因此「正常路径零 400」的旧断言必须把这**一次**探测排除；其余任何 400/409 仍然算失败。
+ */
+function isDefaultAgentProbe(call: SessionCall): boolean {
+    return (
+        call.method === "POST" &&
+        call.status === 400 &&
+        /"code"\s*:\s*"INVALID_REQUEST"/.test(call.body) &&
+        /no usable default agent was resolved/.test(call.body)
+    );
+}
+
+async function unexpectedSessionFailures(calls: SessionCall[]): Promise<SessionCall[]> {
+    // 响应体读取是异步的（page.on("response") 里拿不到同步 text）；判据要用 body，
+    // 所以先把这一批的读取全部收齐再过滤，避免把「还没读到」误判成「不是探测」。
+    await Promise.all(calls.map((call) => call.pending));
+    return calls.filter(
+        (call) => (call.status === 400 || call.status === 409) && !isDefaultAgentProbe(call),
+    );
 }
 
 async function loginThroughUi(page: Page, email: string): Promise<void> {
@@ -232,8 +274,11 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
         const session = (await response.json()) as { id: string; workspaceId: string };
         expect(session.workspaceId, "会话必须落在目标 ws").toBe(targetWs);
 
-        const bad = calls.filter((c) => c.status === 400 || c.status === 409);
-        expect(bad, `UI 正常路径不得出现 400/409：${JSON.stringify(bad)}`).toHaveLength(0);
+        const bad = await unexpectedSessionFailures(calls);
+        expect(
+            bad,
+            `UI 正常路径不得出现探测之外的 400/409：${JSON.stringify(bad)}（全部：${JSON.stringify(calls)}）`,
+        ).toHaveLength(0);
 
         // 交叉佐证（不作判据）：目标 ws 可见、回退 ws 不可见
         const headers = { Authorization: `Bearer ${b.accessToken}` };
@@ -338,8 +383,8 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
                 `${account.label} 上下文出现 404：${JSON.stringify(calls)}`,
             ).toHaveLength(0);
             expect(
-                calls.filter((x) => x.status === 400 || x.status === 409),
-                `${account.label} 上下文出现 400/409：${JSON.stringify(calls)}`,
+                await unexpectedSessionFailures(calls),
+                `${account.label} 上下文出现探测之外的 400/409：${JSON.stringify(calls)}`,
             ).toHaveLength(0);
 
             await page.screenshot({ path: `${EVIDENCE}/04-context-${account.label}.png` });

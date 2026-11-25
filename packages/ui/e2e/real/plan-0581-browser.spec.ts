@@ -135,6 +135,13 @@ test.describe("@host PLAN-0581 T3.3 — 停用账号的浏览器侧失效链路"
         // 触发"下一请求"：被停用用户的真实场景是**刷新页面/继续操作**。
         // 这里用 `reload()`（真实用户动作，必然产生受保护请求），而不是凭空断言
         // ——原实现缺这一步，导致"没有下一请求却断言下一请求 401"。
+        //
+        // 但 reload 时还有一条**并行**的 401 来源：user-channel SSE（`/api/v1/user-events`）。
+        // 它走 `chatTransport.handleUnauthorized()` ⇒ `forceLogout()`（PLAN-0660 T5.18 的唯一登出入口），
+        // 清 token 时**不经** `/auth/refresh`。两条路谁先到是竞态 ⇒ 若 SSE 先到，本用例要验的
+        // 「刷新失败」段整段被跳过（本轮 round1 flaky / round2 红的实测原因，calls 里只有 401 没有 refresh）。
+        // 用 route 挡住这条通道，让「下一请求」必然由 checkedFetch 处理 ⇒ 刷新确实被发起再被拒。
+        await page.route("**/api/v1/user-events**", (route) => route.abort());
         await page.reload();
 
         await expect(page).toHaveURL(/\/login/, { timeout: LONG_TIMEOUT_MS });

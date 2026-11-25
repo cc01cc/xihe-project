@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { generateE2EPassword } from "./helpers/password";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { ensureWorkspace } from "./helpers/workspace";
-import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
+import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
@@ -99,7 +99,10 @@ async function createConnection(page: Page, options: { key: string; label: strin
     await modal.getByLabel("Base URL").fill("http://localhost:1/v1");
     await selectDiscovery(page, "manual");
     await modal.getByLabel("模型列表").fill("test-model");
-    await modal.getByRole("button", { name: "验证并保存" }).click();
+    // task-953（4e4dd4456）：弹窗 footer 拆成「验证」(provider-connection-verify-only) +
+    // 「保存」(provider-connection-submit, type=submit)；旧的合并按钮「验证并保存」已不存在。
+    // 验证端点只接受已落库的连接（verifyOnly 的注释），所以新建一律点提交。
+    await modal.getByTestId("provider-connection-submit").click();
     await expect(modal).toBeHidden({ timeout: LONG_TIMEOUT_MS });
 }
 
@@ -191,7 +194,9 @@ test.describe("@host PLAN-0438 Provider Connection keys", () => {
     // PLAN-0505 follow-up (P-3): cold-stack create+verify roundtrips can take
     // ~24s on the first attempt; the default 30s test timeout flakes. The
     // flow itself is bounded by per-step waits, so this only widens the headroom.
-    test.setTimeout(TEST_TIMEOUT_MS);
+    // timeout-exempt: 两轮真实连接新建 + 读回/编辑/冲突重试 + 清理，冷栈实测越过 30 s
+    // （PLAN-0505 P-3 的 24 s 只是首轮往返）；按预算门 60 s 上限放宽。
+    test.setTimeout(60_000);
     test("creates, reads, updates and scopes keyed connections without secret readback", async ({
         page,
         request,
@@ -258,7 +263,7 @@ test.describe("@host PLAN-0438 Provider Connection keys", () => {
             ).toContainText("手动输入模型");
             await expect(editModal.getByLabel("模型列表")).toHaveValue("test-model");
             await editModal.getByLabel("连接名称").fill("Primary Custom Renamed");
-            await editModal.getByRole("button", { name: "验证并保存" }).click();
+            await editModal.getByTestId("provider-connection-submit").click();
             await expect(editModal).toBeHidden({ timeout: LONG_TIMEOUT_MS });
             await expect(connectionArticle(page, "primary")).toContainText(
                 "Primary Custom Renamed",
@@ -312,7 +317,7 @@ test.describe("@host PLAN-0438 Provider Connection keys", () => {
             await duplicateModal.getByLabel("Base URL").fill("http://localhost:1/v1");
             await selectDiscovery(page, "manual");
             await duplicateModal.getByLabel("模型列表").fill("test-model");
-            await duplicateModal.getByRole("button", { name: "验证并保存" }).click();
+            await duplicateModal.getByTestId("provider-connection-submit").click();
             await expect(duplicateModal).toBeVisible();
             await expect(
                 page.getByText(/already exists|保存失败|已存在|CONFLICT|冲突/i).first(),

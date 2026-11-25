@@ -244,7 +244,9 @@ async function createConnectionThroughModal(
     await page.getByTestId("provider-connection-field-discovery").click();
     await page.getByTestId("provider-connection-discovery-option-manual").click();
     await modal.getByLabel("模型列表").fill(options.models);
-    await modal.getByRole("button", { name: "验证并保存" }).click();
+    // task-953（4e4dd4456）：footer 拆成「验证」+「保存」，旧的「验证并保存」已不存在；
+    // 验证端点只接受已落库的连接，新建走提交按钮。
+    await modal.getByTestId("provider-connection-submit").click();
     await expect(modal).toBeHidden({ timeout: LONG_TIMEOUT_MS });
 }
 
@@ -366,6 +368,9 @@ test.describe("@host task-86 provider hub 三条覆盖缺口", () => {
      * 断言三段：弹窗保存 → 模型区渲染 → 数据面 `manualModels` 与回填 textarea 一致。
      */
     test("V5 手写模型经弹窗保存后进入模型区并回填", async ({ page, request }) => {
+        // timeout-exempt: 弹窗新建连接（含 CP 侧保存与列表重载）+ 两次数据面读回，
+        // 冷栈实测越过默认 30 s；按预算门 60 s 上限放宽。
+        test.setTimeout(60_000);
         const auth = await register(request, "task86-v5-manual-models");
         await installAuth(page, auth);
         try {
