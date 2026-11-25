@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computed, defineComponent, h, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { provideSidebarContext } from "../ui/sidebar/utils";
+import { TooltipProvider } from "../ui/tooltip";
 import GlobalRailModule from "../sidebar/GlobalRailModule.vue";
 import { globalModule } from "../../lib/globalModules";
 // task-231（D-1137）：期望集取 SSOT、落点取 DOM —— 条数不再写死字面量，
@@ -30,10 +31,10 @@ import { i18n } from "../../i18n";
  */
 const resources = globalModule("resources");
 
-function mountModule(open = false) {
+function mountModule(open = false, expanded = false) {
     const Host = defineComponent({
         setup() {
-            const sidebarOpen = ref(false);
+            const sidebarOpen = ref(expanded);
             provideSidebarContext({
                 state: computed(() => (sidebarOpen.value ? "expanded" : "collapsed")),
                 open: sidebarOpen,
@@ -48,12 +49,14 @@ function mountModule(open = false) {
                 },
             });
             return () =>
-                h(GlobalRailModule, {
-                    module: resources,
-                    open,
-                    activePath: "/resources/credentials",
-                    active: true,
-                });
+                h(TooltipProvider, { delayDuration: 0 }, () => [
+                    h(GlobalRailModule, {
+                        module: resources,
+                        open,
+                        activePath: "/resources/credentials",
+                        active: true,
+                    }),
+                ]);
         },
     });
     return mount(Host, { global: { plugins: [i18n] }, attachTo: document.body });
@@ -62,6 +65,17 @@ function mountModule(open = false) {
 beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();
+    // reka 的 `TooltipContent` 走 `PopperContent`，挂载时 `useSize()` 直接 `new ResizeObserver`
+    // ⇒ jsdom 没有它就抛 `ReferenceError`（不是断言失败，而是 unhandled rejection）。
+    // 同仓既有约定见 `SettingsCommandPalette.spec.ts:beforeEach`（`vi.stubGlobal` 空实现）。
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
 });
 
 describe("GlobalRailModule（task-259 回退 D-899）", () => {
@@ -132,5 +146,57 @@ describe("GlobalRailModule（task-259 回退 D-899）", () => {
         expect(trigger.attributes("tabindex")).toBeUndefined();
         expect(trigger.attributes("aria-label")).toBe("打开模块页面菜单");
         wrapper.unmount();
+    });
+
+    /**
+     * task-1121（940 走查 F2）：F2 的根因是「能力有、链路未接」——`SidebarMenuButton` 早已带
+     * `tooltip` prop（`SidebarMenuButton.vue:16`，且 `:hidden="state !== 'collapsed' || isMobile"`
+     * 只在折叠态非移动端显示），但 `GlobalRailModule` 从没传过它 ⇒ 鼠标用户看不出图标含义。
+     *
+     * <p>判据必须两态同时验（只验折叠态会把「永远显示」也判绿，而那正好是 `title=` 的错误形态）：
+     * <b>折叠态</b>悬停 ⇒ 浮层出现且文本 = 与 `aria-label` 同源的模块标签；<b>展开态</b>同一个悬停
+     * ⇒ 浮层仍在 DOM 但带 `hidden`（等价不可见）。两种状态一起判，才排得掉「展开态也弹」。</p>
+     *
+     * <p>载体是 vendor 的 `SidebarMenuButton` + `TooltipContent`，内容走 `TooltipPortal` 挂到
+     * `document.body` ⇒ 断言必须查 `document`，`wrapper.find` 查不到（这是本卡的反例之一）。</p>
+     */
+    it("F2：折叠态悬停出 tooltip 文本，展开态 tooltip 隐藏（同一悬停动作两态对照）", async () => {
+        const collapsed = mountModule();
+        await flushPromises();
+        const collapsedButton = collapsed.get('[data-testid="global-rail-module-resources"]');
+        await collapsedButton.trigger("pointermove", { pointerType: "mouse" });
+        // `delayDuration=0` 仍然走 `useTimeoutFn` ⇒ 是一次真实宏任务，`flushPromises` 只推微任务，
+        // 光等它读到的是改前状态（`data-state=closed`）。用显式 timer 等，不用固定 sleep 掩盖。
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flushPromises();
+        const collapsedTip = document.querySelector('[data-slot="tooltip-content"]');
+        expect(collapsedTip).not.toBeNull();
+        expect(document.querySelectorAll('[data-slot="tooltip-content"]')).toHaveLength(1);
+        // 文本与可访问名同源（`module.labelKey`），不新增 i18n 键。
+        expect(collapsedButton.attributes("aria-label")).toBe("资源");
+        // reka 在浮层里额外放一个 `role="tooltip"` 的 sr-only 副本（`aria-describedby` 指向它）
+        // ⇒ `textContent` 是两份「资源」。只量**可见文本节点**与那份副本，两者都必须同源。
+        const visibleText = Array.from((collapsedTip as HTMLElement).childNodes)
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .map((node) => node.textContent?.trim() ?? "")
+            .join("");
+        expect(visibleText).toBe("资源");
+        expect(
+            (collapsedTip as HTMLElement).querySelector('[role="tooltip"]')?.textContent?.trim(),
+        ).toBe("资源");
+        expect((collapsedTip as HTMLElement).hasAttribute("hidden")).toBe(false);
+        collapsed.unmount();
+
+        const expanded = mountModule(false, true);
+        await flushPromises();
+        const expandedButton = expanded.get('[data-testid="global-rail-module-resources"]');
+        await expandedButton.trigger("pointermove", { pointerType: "mouse" });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flushPromises();
+        const expandedTip = document.querySelector('[data-slot="tooltip-content"]');
+        expect(expandedTip).not.toBeNull();
+        // 展开态：label 已在行内可见，浮层必须不可见（`hidden`），不是「也弹一份」。
+        expect((expandedTip as HTMLElement).hasAttribute("hidden")).toBe(true);
+        expanded.unmount();
     });
 });
