@@ -220,9 +220,8 @@ def _validate_config(config: GateConfigV2) -> str | None:
                 return f"threshold_config_invalid:{threshold.metric_id}"
             if threshold.expected_attempts is None or threshold.expected_attempts < 1:
                 return f"threshold_config_invalid:{threshold.metric_id}"
-        elif threshold.type == "not_evaluated_le_baseline":
-            if threshold.scope != "all":
-                return f"threshold_scope_mismatch:{threshold.metric_id}"
+        elif threshold.type == "not_evaluated_le_baseline" and threshold.scope != "all":
+            return f"threshold_scope_mismatch:{threshold.metric_id}"
     return None
 
 

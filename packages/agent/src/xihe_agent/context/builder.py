@@ -211,9 +211,8 @@ def _render(component: dict[str, Any], run: ChatRunContext, tools: list[Any], to
                 if pending:
                     groups.append(pending)
                 pending = [message]
-            elif message.role == "ai" and not message.tool_calls:
-                if pending:
-                    pending.append(message)
+            elif message.role == "ai" and not message.tool_calls and pending:
+                pending.append(message)
         if pending:
             groups.append(pending)
         if cfg["includeCompaction"] and run.agent_context.epoch:
