@@ -30,6 +30,12 @@ const { t } = useI18n();
             </div>
         </header>
         <div class="mx-auto w-full max-w-6xl px-6 py-4">
+            <p
+                data-testid="settings-instance-agents-scope"
+                class="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground"
+            >
+                {{ t("settings.platformAgentScope.note") }}
+            </p>
             <InstanceAgentsPanel />
         </div>
     </section>

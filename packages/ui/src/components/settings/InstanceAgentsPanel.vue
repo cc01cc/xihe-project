@@ -333,7 +333,7 @@ async function submitEdit(): Promise<void> {
 }
 
 const countLabel = computed(() =>
-    t("settings.instanceResources.agents.count", { count: agents.value.length }),
+    t("settings.platformAgentScope.count", { count: agents.value.length }),
 );
 
 function formatTime(iso: string | null): string {
