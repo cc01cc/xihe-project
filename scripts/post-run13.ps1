@@ -113,20 +113,33 @@ if (-not $head) {
   Log 'POST13_RESULT_INVALID 缺 head'
   exit 4
 }
-$required = @('build', 'test', 'typecheck', 'lint')
+# W3 合同 = 四个基础门 + 两个 host 步 + stack（stack 只在 --restart-stack 时产生，见下）。
+$required = @('build', 'test', 'typecheck', 'lint', 'stack', 'host-e2e', 'host-approval')
 $present = @($steps | ForEach-Object { $_.name })
 $missingSteps = @($required | Where-Object { $_ -notin $present })
-if ($missingSteps.Count -gt 0) {
-  Log "POST13_RESULT_INVALID 缺步骤：$($missingSteps -join ',')"
+$missingBase = @($missingSteps | Where-Object { $_ -ne 'stack' })
+if ($missingBase.Count -gt 0) {
+  Log "POST13_RESULT_INVALID 缺步骤：$($missingBase -join ',')"
   exit 4
 }
+# stack 步只在 `run-l2-stages.mjs --restart-stack` 时产生（:432-469）。缺它不判红，
+# 但必须显式留痕，不许默默放过（task-1120 要求 3）。
+if ('stack' -in $missingSteps) {
+  Log 'POST13_STACK_ABSENT policy=allow-no-restart-stack 本轮未带 --restart-stack，stack 步不存在；W3 证据复用既有栈状态'
+} else {
+  Log 'POST13_STACK_PRESENT policy=restart-stack 本轮带 --restart-stack，stack 步必须判绿'
+}
 
-$gateFailed = @($steps | Where-Object { $_.name -in @('stack', 'build', 'test', 'typecheck', 'lint') -and [int]$_.exit -ne 0 })
+$gateFailed = @($steps | Where-Object {
+    $_.name -in @('stack', 'build', 'test', 'typecheck', 'lint', 'host-e2e', 'host-approval') -and
+    ([int]$_.exit -ne 0 -or $_.verdict -ne 'PASS')
+  })
 if ($gateFailed.Count -gt 0) {
   Log "POST13_NEEDS_FIX gates=$(($gateFailed | ForEach-Object { $_.name }) -join ',')"
   exit 4
 }
 
+# 步判定必须先于 -SkipPostChecks（该开关只跳过 face-audit / mvp-verify，不得跳过 W3 步判定）。
 if ($SkipPostChecks) {
   Log 'POST13_RESULTS_ONLY skip face-audit / mvp-verify'
   exit 0
