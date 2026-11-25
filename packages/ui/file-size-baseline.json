@@ -1,6 +1,6 @@
 {
     "$comment": "文件长度 ratchet 基线（task-1030）：行数 + 字节双阈值，存量只许变小。只能由 node scripts/check-file-size.mjs --write-baseline 生成/收缩，勿手改；新增超标文件或基线内变大都会被限制。",
-    "total": 61,
+    "total": 59,
     "files": {
         "src/components/settings/AgentPrincipalDetailDrawer.vue": {
             "lines": 1641,
@@ -39,8 +39,8 @@
             "bytes": 23396
         },
         "src/components/settings/ProviderHub.vue": {
-            "lines": 2844,
-            "bytes": 147089
+            "lines": 2835,
+            "bytes": 146463
         },
         "src/components/settings/RoleBindingsPanel.vue": {
             "lines": 592,
@@ -175,16 +175,8 @@
             "bytes": 64736
         },
         "src/i18n/messages/chat.ts": {
-            "lines": 1295,
-            "bytes": 83307
-        },
-        "src/i18n/messages/settings.ts": {
-            "lines": 3070,
-            "bytes": 193849
-        },
-        "src/i18n/messages/workspace.ts": {
-            "lines": 2238,
-            "bytes": 145641
+            "lines": 1297,
+            "bytes": 83458
         },
         "src/layouts/AppLayout.vue": {
             "lines": 556,
@@ -251,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-24T22:44:24.671Z"
+    "generatedAt": "2026-11-25T00:08:03.189Z"
 }
