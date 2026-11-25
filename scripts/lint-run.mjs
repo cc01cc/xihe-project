@@ -123,6 +123,69 @@ export function buildMiseArgs(gates) {
     return ["run", "-c", "-o", "prefix", ...gates.flatMap((g, i) => (i === 0 ? [g] : [":::", g]))];
 }
 
+/* ============================================================================
+ * 本地门（task-1114）：不经 mise 的「进程内直跑」门。
+ *
+ * 为什么需要这条通道（[实测] 2026-11-25）：`task-board-gen --check` 是一道**真红门**
+ * （当时 exit 1 `index-drift:lanes,laneQueues`），但 `rg` 在 `A03-xihe/mise.toml` 与
+ * `internal/A03-xihe/scripts/gate-owner-registry.json` 两处**零命中** ⇒ 它从来没人跑，
+ * 板就这样腐化了 3.7 天（92 卡 vs 实值 478、`sectionFreshness` 整段缺失、三处监控信号 unknown）。
+ * 这正是 §3.2「门恒红且无人跑」；本卡的接法不能只写文档说「记得刷新」。
+ *
+ * 为什么不加进 `LINT_GATES`：那张表是 **mise 任务名**清单（`LINT_GATES` 会被 `buildMiseArgs`
+ * 拼成 `mise run ...`，并作为 `xh-mise-jobs-readings.mjs` 的启动证据判据面）。本门没有 mise 任务
+ * （`A03-xihe/mise.toml` 不在本卡写域，加任务属越权改动）⇒ 硬塞进去会让 mise 报
+ * 「没有这个 task」而把整轮 lint 判红。所以走独立的本地门通道，判据与展示口径与 mise 门完全一致
+ * （同一张汇总表、同一个 `aggregateExit`、同样逐门点名）。
+ *
+ * 约束：本地门**必须**是秒级的只读命令；有产物依赖或耗时的门不许加进来（同 `LINT_GATES` 的注释）。
+ * ========================================================================== */
+export const LOCAL_GATES = Object.freeze([
+    {
+        name: "check:task-board",
+        // cwd = A03 仓根（本文件在 `<A03>/scripts/`，`ROOT` 就是 A03 根）；argv 用仓根相对路径。
+        // 实测踩坑：写成 `..` 会退到 `H:/zeogit/one`，`../internal/...` 再往上跑一层 ⇒ MODULE_NOT_FOUND。
+        cwdFromRoot: ".",
+        argv: ["../internal/A03-xihe/scripts/task-board-gen.mjs", "--check"],
+        why: "任务板投影漂移（index-drift / 段级实测表缺失 / 板龄 ≥ 24h）⇒ 红并点名 task-board.json；task-1114 之前它零执行者",
+    },
+]);
+
+/**
+ * 「门自己跑不起来」的判据：这些是**环境/代码错误**（不是「判据不通过」），必须与判定失败分开记。
+ * 实测必要（2026-11-25）：node 对 `MODULE_NOT_FOUND` / `SyntaxError` 都返回 exit 1，与本门
+ * 「漂移 ⇒ 1」撞码 ⇒ 读表的人会把「门坏了」当成「板漂移」，反之亦然（§3.2「测不到 ≠ 没通过」）。
+ */
+const GATE_ERROR_SIGNS = /(Cannot find module|\bMODULE_NOT_FOUND\b|SyntaxError|ENOENT|EACCES|ERR_MODULE)/;
+
+/**
+ * 跑本地门。返回与 mise 门同形的 row 列表（`{name, exit}`）+ 逐门输出。
+ * spawnSync 自身失败（找不到 node）⇒ 该门记 2（环境错误），**不冒充 0**（同 mise 通道口径）。
+ */
+export function runLocalGates({ root = ROOT, gates = LOCAL_GATES, spawn = spawnSync, nodeBin = process.execPath, log = (s) => process.stdout.write(s) } = {}) {
+    const rows = [];
+    for (const gate of gates) {
+        const cwd = path.resolve(root, gate.cwdFromRoot ?? ".");
+        const started = Date.now();
+        const r = spawn(nodeBin, gate.argv, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+        const elapsedMs = Date.now() - started;
+        const out = (r.stdout ?? "") + (r.stderr ?? "");
+        // 「门跑不起来」⇒ 2（环境/代码错误），与「判据不通过 ⇒ 1」分开。
+        // 判据（[实测] 2026-11-25）：node 对 MODULE_NOT_FOUND / SyntaxError 都返回 1，与本门
+        // 「板漂移 ⇒ 1」撞码；只看 exit 会把「门坏了」读成「板漂移」。两者都记 2 才是可操作的读数。
+        const broken = Boolean(r.error) || GATE_ERROR_SIGNS.test(out);
+        const exit = broken ? 2 : (r.status ?? 2);
+        if (r.error) log(`[${gate.name}] 启动失败：${r.error.message}\n`);
+        else
+            log(
+                `[${gate.name}] exit=${exit} (${elapsedMs}ms)${broken ? "  ⇒ 门本身跑不起来（环境/代码错误，非判据失败）" : ""}\n` +
+                    `${out}${out.endsWith("\n") || out === "" ? "" : "\n"}`,
+            );
+        rows.push({ name: gate.name, exit, elapsedMs });
+    }
+    return rows;
+}
+
 /**
  * 子 mise 的环境：必须显式把计时打开（task-52 的修法本体）。
  * 实测单变量（同一条 `mise run -c -o prefix check:ports`，2026-11-19 05:0x 本机）：
@@ -252,6 +315,35 @@ function runSelftest() {
     check(part.available === true && part.text.includes("未上报"), "有能力但个别门缺 ⇒ 写「未上报」");
     check(!part.text.includes("无计时"), "有计时能力时不得冒充「测不到」");
 
+    // ⑨ task-1114：本地门通道 —— 必须真的执行命令、exit 透传、且红门进聚合
+    {
+        // 桩「node」：按 argv 里的脚本名返回预设 exit（不触碰真实门）
+        const fakeSpawn = (bin, argv) => {
+            const name = argv[argv.length - 1] ?? "";
+            const code = name === "--check" ? 1 : 0;
+            return { status: code, stdout: `[stub] ${name} exit=${code}\n`, stderr: "", error: null, pid: 1, output: null, signal: null };
+        };
+        const fake = [{ name: "check:fixture-local", cwdFromRoot: "..", argv: ["--check"] }];
+        const got = runLocalGates({ gates: fake, spawn: fakeSpawn, log: () => {} });
+        check(got.length === 1 && got[0].name === "check:fixture-local", "本地门：逐门出 row 且沿用门名");
+        check(got[0].exit === 1, "本地门：exit 原样透传（1 不得被改成 0）", "exit=" + got[0].exit);
+
+        const spawnFail = () => ({ status: null, stdout: "", stderr: "", error: new Error("ENOENT"), pid: 0, output: null, signal: null });
+        const broken = runLocalGates({ gates: fake, spawn: spawnFail, log: () => {} });
+        check(broken[0].exit === 2, "本地门：spawn 失败 ⇒ 2（环境错误不冒充绿）", "exit=" + broken[0].exit);
+
+        // 红门必须进聚合：本地红 + mise 全绿 ⇒ overall 仍非 0
+        check(aggregateExit([1, 0]) === 1, "本地门红必须压过 mise 全绿（聚合口径与 mise 同源）");
+        // 真门必须存在且指向 task-board-gen --check（防「接线写成空数组」这种假接线）
+        check(
+            LOCAL_GATES.some(
+                (g) => g.name === "check:task-board" && g.argv.some((a) => a.endsWith("task-board-gen.mjs")) && g.argv.includes("--check"),
+            ),
+            "LOCAL_GATES 必须真的含 task-board-gen --check（task-1114 要求 3）",
+            LOCAL_GATES.map((g) => `${g.name}:${g.argv.join(" ")}`).join(" | "),
+        );
+    }
+
     console.log(fail === 0 ? "selftest: ALL PASS" : "selftest: " + fail + " FAIL");
     return fail === 0 ? 0 : 1;
 }
@@ -272,6 +364,10 @@ function main(argv) {
         return 2;
     }
 
+    // task-1114：本地门先跑（秒级、只读）。它们与 mise 门同表汇总、同 aggregateExit 口径。
+    // 顺序用意：本地门最便宜，先跑能把「门本身坏了」在 40s 的 mise 之前就暴露出来。
+    const localRows = runLocalGates();
+    const localNames = LOCAL_GATES.map((g) => g.name);
     const started = Date.now();
     const result = spawnSync("mise", args, {
         cwd: ROOT,
@@ -291,21 +387,23 @@ function main(argv) {
     if (result.error) console.error("lint-run: mise 启动失败：" + result.error.message);
 
     const rows = parseTaskExits(output, LINT_GATES);
-    const { text } = formatTable(rows, parseTaskTimings(output), LINT_GATES, elapsedMs);
+    const { text } = formatTable([...localRows.map((r) => ({ name: r.name, exit: r.exit })), ...rows], parseTaskTimings(output), [...localNames, ...LINT_GATES], elapsedMs);
     console.log("");
     console.log(text);
 
-    const overall = aggregateExit([phaseExit]);
-    const reds = rows.filter((r) => r.exit !== 0);
+    const allGates = [...localNames, ...LINT_GATES];
+    const allRows = [...localRows, ...rows];
+    const overall = aggregateExit([aggregateExit(localRows.map((r) => r.exit)), phaseExit]);
+    const reds = allRows.filter((r) => r.exit !== 0);
     console.log(
         overall === 0
-            ? "  ⇒ " + LINT_GATES.length + " 门全绿"
+            ? "  ⇒ " + allGates.length + " 门全绿"
             : "  ⇒ " +
               reds.length +
               " 门红（" +
               reds.map((r) => r.name + "=" + r.exit).join(", ") +
               "）；其余 " +
-              (LINT_GATES.length - reds.length) +
+              (allGates.length - reds.length) +
               " 门本轮**确实跑过了**",
     );
     return overall;
