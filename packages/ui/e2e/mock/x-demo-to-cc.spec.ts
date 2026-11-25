@@ -483,11 +483,11 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function pickTo(page: Page, name: string): Promise<void> {
-    const field = page.getByTestId("speak-as-input");
+    const field = page.getByTestId("to-targets-input");
     await field.fill(name);
-    await expect(page.getByTestId("speak-as-menu")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await expect(page.getByTestId("to-targets-menu")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await field.press("Enter");
-    await expect(page.getByTestId("speak-as-chip").first()).toContainText(name);
+    await expect(page.getByTestId("to-targets-chip").first()).toContainText(name);
 }
 
 async function pickCc(page: Page, name: string): Promise<void> {

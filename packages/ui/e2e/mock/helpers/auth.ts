@@ -64,8 +64,13 @@ export interface MockSSEStream {
      * PLAN-0659 T1.2：给本流的每个事件盖 `participantId`（多主体线程证据用）。wire 契约里
      * 每条事件都带产出主体（openapi.yaml 的 M1b-3）；夹具不盖这个字段时 UI **正确地**不渲染
      * 身份行 —— 所以「谁产出的」必须由夹具显式给，UI 不猜。
+     *
+     * task-1148：也接受 `string[]`，按「第 N 次 `POST /api/v1/chat`」轮换取用。
+     * 「代发身份」入口已随 task-55 / D-1882③ 退役，混主体线程只能由服务端按 TO 目标归因；
+     * 单值形态会让「第二轮换成另一个主体」在多主体证据里不可能成立（这不是产品缺陷）。
+     * 给数组时最后一轮之后保持末值。
      */
-    participantId?: string;
+    participantId?: string | string[];
     /** PLAN-0659 T1.2：token 之后补一个 `tool_call`（过程行/工具卡的 actor 徽标证据）。 */
     toolCall?: { tool: string; toolCallId?: string; arguments?: unknown };
     errorAfterTokens?: {
@@ -664,6 +669,17 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                     shouldFail = Boolean(errorAfterTokens);
                 /** `runId` of the latest `202 ChatRunResponse`, used to correlate SSE events. */
                 let currentRunId: string | undefined;
+                /**
+                 * task-1148：`participantId` 为数组时按「第 N 次 chat POST」取第 N 项
+                 * （1-based），超出后保持末值 —— 让多主体线程仍能由服务端归因证明。
+                 */
+                let streamTurn = 0;
+                const currentStreamParticipant = (): string | undefined =>
+                    Array.isArray(participantId)
+                        ? participantId[
+                              Math.min(Math.max(streamTurn - 1, 0), participantId.length - 1)
+                          ]
+                        : participantId;
 
                 const encode = (value: string) => new TextEncoder().encode(value);
                 const event = (name: string, data: unknown) =>
@@ -676,7 +692,9 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 const withParticipant = (data: Record<string, unknown>) => ({
                     ...(currentRunId ? { runId: currentRunId } : {}),
                     ...data,
-                    ...(participantId ? { participantId } : {}),
+                    ...(currentStreamParticipant()
+                        ? { participantId: currentStreamParticipant() }
+                        : {}),
                 });
 
                 const emit = async () => {
@@ -817,6 +835,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                             .json()
                             .then((payload: { runId?: string }) => payload?.runId)
                             .catch(() => undefined);
+                        streamTurn += 1;
                         streamReady = true;
                         void emit();
                         return response;

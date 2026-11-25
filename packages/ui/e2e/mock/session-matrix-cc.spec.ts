@@ -104,12 +104,14 @@ test.describe("会话矩阵 M2 — 抄送交互", () => {
 
     test("TO/CC 互斥：抄送候选排除「发送」栏当前选中者", async ({ page }) => {
         await openComposer(page);
-        // 先把「发送」栏切到 Agent Alpha（默认是 owner）。
-        const toField = page.getByTestId("speak-as-input");
+        // 先把「发送（TO）」栏指向 Agent Alpha（task-55 / D-1882③：TO 决定谁作答，无代发入口）。
+        const toField = page.getByTestId("to-targets-input");
         await toField.fill("Agent Alpha");
-        await expect(page.getByTestId("speak-as-menu")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(page.getByTestId("to-targets-menu")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         await toField.press("Enter");
-        await expect(page.getByTestId("speak-as-chip").first()).toContainText("Agent Alpha");
+        await expect(page.getByTestId("to-targets-chip").first()).toContainText("Agent Alpha");
         // 抄送候选里不应再出现 Agent Alpha。
         await expandCc(page);
         const ccField = page.getByTestId("cc-input");
@@ -164,10 +166,12 @@ test.describe("会话矩阵 M2 — 抄送交互", () => {
         // 已把调用者自己的真人行从 TO/CC 候选剔除（选中自己必撞 CP 400 `PARTICIPANT_SELF_TARGET`）
         // ⇒ 打 "Owner" 得空候选、而 `cc-menu` 是 `v-if="open && filtered.length > 0"` 的条件渲染
         // ⇒ 元素根本不渲染，报的是 `element(s) not found` 而不是"不可见"。
-        // 本用例要钉的是「客户端不设 chip 上限」，与目标是谁无关 ⇒ 换成非自己、非 speak-as 的 Agent Alpha。
-        const toField = page.getByTestId("speak-as-input");
+        // 本用例要钉的是「客户端不设 chip 上限」，与目标是谁无关 ⇒ 换成非自己、非 TO 候选的 Agent Alpha。
+        const toField = page.getByTestId("to-targets-input");
         await toField.fill("Agent Beta");
-        await expect(page.getByTestId("speak-as-menu")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(page.getByTestId("to-targets-menu")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         await toField.press("Enter");
         await pickCc(page, "Agent Alpha");
         await expect(page.getByTestId("cc-chip"), "three chips allowed client-side").toHaveCount(

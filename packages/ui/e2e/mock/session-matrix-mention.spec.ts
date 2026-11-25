@@ -7,7 +7,8 @@
  *  - ↑↓ 循环、Enter 选中插入、Tab 选中插入、Esc 关闭且保留草稿；
  *  - 打字过滤（"@member" 只剩匹配项）；
  *  - 停用主体不出现（Agent Retired 在候选里永远缺席）；
- *  - 「发送」栏（speak-as）单选：选第二个会替换第一个（不叠加）。
+ *  - 「发送（TO）」栏多选：选第二个追加第二枚 chip（task-55 / D-1882③ 后
+ *    不再有「代发身份」单选取代语义，TO 也不再默认预选 PRIMARY）。
  *
  * 断言口径：UI testid 状态（listbox/option/aria-selected/chip），不碰 wire。
  */
@@ -140,31 +141,35 @@ test.describe("会话矩阵 M1 — @ typeahead 键盘", () => {
         );
     });
 
-    test("「发送」栏单选：选第二个会替换默认预选（不叠加）", async ({ page }) => {
+    test("「发送（TO）」栏多选：选第二个追加第二枚 chip（不叠加、也不取代）", async ({ page }) => {
         await openComposer(page);
-        const bar = page.getByTestId("speak-as-bar");
-        await expect(bar, "TO bar renders when speakAs capability is true").toBeVisible({
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        // 单选栏默认预选会话 PRIMARY（owner）：先确认基线是一枚 chip。
-        const chips = page.getByTestId("speak-as-chip");
-        await expect(chips, "PRIMARY participant preselected").toHaveCount(1, {
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        await expect(chips.first()).toContainText("Owner One");
-        // 再选另一个本人拥有的 agent → 单选取而代之（不是再加一枚）。
-        const field = page.getByTestId("speak-as-input");
+        const bar = page.getByTestId("to-targets-bar");
+        await expect(bar, "TO bar renders").toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        // task-55 / D-1882③ / D-1930：TO 初始为空，不再默认预选会话 PRIMARY。
+        const chips = page.getByTestId("to-targets-chip");
+        await expect(chips, "TO starts empty (no PRIMARY preselection)").toHaveCount(0);
+        const field = page.getByTestId("to-targets-input");
         await field.fill("Agent Alpha");
-        await expect(page.getByTestId("speak-as-menu"), "TO typeahead opens").toBeVisible({
+        await expect(page.getByTestId("to-targets-menu"), "TO typeahead opens").toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
         await field.press("Enter");
-        await expect(chips, "single mode keeps exactly one chip").toHaveCount(1, {
+        await expect(chips, "first target committed").toHaveCount(1, {
             timeout: ACTION_TIMEOUT_MS,
         });
-        await expect(chips.first(), "new selection replaces the old one").toContainText(
+        await expect(chips.first(), "first target is the one just picked").toContainText(
             "Agent Alpha",
         );
-        await expect(chips.first()).not.toContainText("Owner One");
+        // 再选第二个 → 追加（multi-select），不是取代。
+        await field.fill("Agent Beta");
+        await expect(page.getByTestId("to-targets-menu"), "second TO typeahead opens").toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await field.press("Enter");
+        await expect(chips, "multi-select appends instead of replacing").toHaveCount(2, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await expect(chips.filter({ hasText: "Agent Alpha" })).toHaveCount(1);
+        await expect(chips.filter({ hasText: "Agent Beta" })).toHaveCount(1);
     });
 });
