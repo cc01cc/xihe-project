@@ -22,7 +22,18 @@ pub mod walk;
 /// implements `LowerHex`, so hash-hex formatting goes through this helper.
 pub fn sha256_hex_bytes(data: impl AsRef<[u8]>) -> String {
     use sha2::{Digest, Sha256};
-    Sha256::digest(data.as_ref())
+    sha256_hex_digest(Sha256::digest(data.as_ref()))
+}
+
+/// Lowercase hex of an **already computed** SHA-256 digest (the value returned
+/// by `Digest::finalize`/`Digest::digest`).
+///
+/// `finalize()` already produced the digest, so its bytes must be hex-encoded,
+/// not hashed again. Passing them to [`sha256_hex_bytes`] hashes the digest a
+/// second time and silently yields `sha256(sha256(content))` (task-1135).
+pub fn sha256_hex_digest(digest: impl AsRef<[u8]>) -> String {
+    digest
+        .as_ref()
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()

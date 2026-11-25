@@ -392,7 +392,7 @@ pub fn stream_blob_to_writer(
             actual_len: copied,
         });
     }
-    let actual = super::sha256_hex_bytes(hasher.finalize());
+    let actual = super::sha256_hex_digest(hasher.finalize());
     if actual != expected_hash {
         return Err(BlobError::HashMismatch {
             path,
@@ -845,5 +845,19 @@ mod tests {
         let error = stream_blob_to_writer(dir.path(), &bad, &mut sink)
             .expect_err("hash mismatch must fail");
         assert!(matches!(error, BlobError::HashMismatch { .. }), "{error:?}");
+    }
+
+    #[test]
+    fn digest_hex_encodes_finalized_digest_without_rehashing() {
+        // task-1135: `sha256_hex_bytes(hasher.finalize())` hashed the digest a
+        // second time, so streaming verification compared `sha256(sha256(raw))`
+        // against `sha256(raw)` and rejected every streamed large blob.
+        let raw = b"double-hash regression guard";
+        let mut hasher = Sha256::new();
+        hasher.update(raw);
+        assert_eq!(
+            crate::checkpoint_store::sha256_hex_digest(hasher.finalize()),
+            blob_hash(raw)
+        );
     }
 }
