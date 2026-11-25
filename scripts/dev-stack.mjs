@@ -362,7 +362,11 @@ function formatCpBuild(cpBuild) {
  */
 function uiBuildFor(root = projectRoot, stackId = derived.stackId) {
   const d = stackId === derived.stackId ? derived : deriveStack(stackId);
-  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], {
+    cwd: root,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
   const headCommit = head.status === 0 ? String(head.stdout ?? '').trim() || null : null;
   return readUiBuild({ projectRoot: root, logDir: d.logDir, headCommit });
 }

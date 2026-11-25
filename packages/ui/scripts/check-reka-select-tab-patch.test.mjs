@@ -182,7 +182,7 @@ test("⑮ --selftest 走 CLI 退出 0 且输出 13 例", () => {
     const r = spawnSync(
         process.execPath,
         ["scripts/check-reka-select-tab-patch.mjs", "--selftest"],
-        { cwd: UI_ROOT, encoding: "utf8" },
+        { cwd: UI_ROOT, encoding: "utf8", windowsHide: true },
     );
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /selftest 13\/13/);
@@ -194,7 +194,7 @@ test("⑯ --expect 与实测结论相反时退出 1（不许静默通过）", { 
     const r = spawnSync(
         process.execPath,
         ["scripts/check-reka-select-tab-patch.mjs", "--expect", "obsolete"],
-        { cwd: UI_ROOT, encoding: "utf8" },
+        { cwd: UI_ROOT, encoding: "utf8", windowsHide: true },
     );
     assert.equal(r.status, 1, `stdout=${r.stdout}\nstderr=${r.stderr}`);
     assert.match(r.stderr, /与 --expect obsolete 相反/);
@@ -210,6 +210,7 @@ test("⑰ 缓存与 dist 冲突时 CLI 退出 2 并点名 --purge-cache", { skip
         const r = spawnSync(process.execPath, ["scripts/check-reka-select-tab-patch.mjs"], {
             cwd: UI_ROOT,
             encoding: "utf8",
+            windowsHide: true,
         });
         assert.equal(r.status, 2, `stdout=${r.stdout}\nstderr=${r.stderr}`);
         assert.match(r.stdout, /INCONCLUSIVE_CACHE_STALE/);

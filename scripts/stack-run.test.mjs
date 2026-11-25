@@ -110,6 +110,7 @@ function uiArgv(extraArgs = [], extraEnv = {}) {
     cwd: projectRoot,
     env,
     encoding: "utf8",
+    windowsHide: true,
   });
   assert.equal(result.status, 0, result.stderr);
   const start = result.stdout.indexOf("{");
@@ -155,6 +156,7 @@ test("ui-argv refuses two mode sources at once (no silent precedence)", () => {
     cwd: projectRoot,
     env: { ...process.env, XIHE_UI_MODE: "dev" },
     encoding: "utf8",
+    windowsHide: true,
   });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /只允许一个来源生效/);
@@ -165,6 +167,7 @@ test("ui-argv rejects an unknown mode instead of falling back to dev", () => {
     cwd: projectRoot,
     env: { ...process.env, XIHE_UI_MODE: "static" },
     encoding: "utf8",
+    windowsHide: true,
   });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /unknown UI mode/);

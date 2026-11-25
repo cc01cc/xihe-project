@@ -61,6 +61,7 @@ function makeFixture(t, { locale, files = {} }) {
 function run(root, ...args) {
     const result = spawnSync(process.execPath, [SCRIPT, "--root", root, ...args], {
         encoding: "utf8",
+        windowsHide: true,
     });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }

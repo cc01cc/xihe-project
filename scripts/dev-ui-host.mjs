@@ -64,15 +64,17 @@ if (mode === "frozen") {
 }
 // frozen 走 `vite preview`（root 默认 cwd=packages/ui）；dev 仍是原来那个 `vite`（argv 逐字不变）。
 const viteArgs = mode === "frozen" ? ["preview", ...forwarded] : [...forwarded];
-const child = spawn(process.execPath, [viteEntry, ...viteArgs], {
+const spawnOptions = {
   cwd: uiRoot,
   env: process.env,
   stdio: ["inherit", "pipe", "pipe"],
   // Windows: a console child of a console-less parent (agent runner, detached
   // E2E) otherwise pops a new terminal window. Interactive dev can opt back in
   // with XIHE_DEV_SHOW_CONSOLE=1.
-  windowsHide: process.env.XIHE_DEV_SHOW_CONSOLE !== "1",
-});
+  windowsHide: true,
+};
+if (process.env.XIHE_DEV_SHOW_CONSOLE === "1") spawnOptions.windowsHide = false;
+const child = spawn(process.execPath, [viteEntry, ...viteArgs], spawnOptions);
 
 function write(chunk, target) {
   target.write(chunk);
@@ -90,6 +92,7 @@ function stop(signal) {
     spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
       cwd: projectRoot,
       stdio: "ignore",
+      windowsHide: true,
     });
   } else {
     child.kill(signal);

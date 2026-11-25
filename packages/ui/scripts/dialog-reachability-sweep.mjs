@@ -435,6 +435,7 @@ const UNTRACKED = new Set(
         cwd: ROOT,
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,
+        windowsHide: true,
     })
         .split(/\r?\n/)
         .filter(Boolean),
@@ -443,7 +444,7 @@ function staticUnconstrained() {
     const files = execFileSync(
         "git",
         ["ls-files", "--cached", "--others", "--exclude-standard", "--", "src"],
-        { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+        { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, windowsHide: true },
     )
         .split(/\r?\n/)
         .filter(

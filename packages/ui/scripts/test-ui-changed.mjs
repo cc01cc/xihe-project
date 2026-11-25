@@ -48,7 +48,7 @@ const GLOBAL_PATTERNS = [
 ];
 
 function git(args) {
-    const r = spawnSync("git", args, { cwd: UI, encoding: "utf8" });
+    const r = spawnSync("git", args, { cwd: UI, encoding: "utf8", windowsHide: true });
     if (r.status !== 0)
         throw new Error("git " + args.join(" ") + " failed: " + (r.stderr ?? "").trim());
     return (r.stdout ?? "").split(/\r?\n/).filter(Boolean);
@@ -328,7 +328,12 @@ function main(argv) {
         result.mode === "full"
             ? ["exec", "vitest", "run"]
             : ["exec", "vitest", "run", ...result.specs];
-    const r = spawnSync("pnpm", args, { cwd: UI, stdio: "inherit", shell: true });
+    const r = spawnSync("pnpm", args, {
+        cwd: UI,
+        stdio: "inherit",
+        shell: true,
+        windowsHide: true,
+    });
     process.exit(r.status ?? 2);
 }
 

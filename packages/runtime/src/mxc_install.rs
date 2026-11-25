@@ -192,10 +192,20 @@ where
     F: Fn(&str) -> Option<String> + Copy,
 {
     let resolved = resolve_from(env).ok()?;
-    std::process::Command::new(&resolved.path)
+    let mut command = std::process::Command::new(&resolved.path);
+    command
         .arg("--probe")
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // task-1138: same `CREATE_NO_WINDOW` (`0x0800_0000`) that
+        // `process_guard::hide_console_window` applies; a bare probe must not
+        // flash a console window and steal focus.
+        command.creation_flags(0x0800_0000);
+    }
+    command
         .status()
         .map(|status| status.success())
         .unwrap_or(false)

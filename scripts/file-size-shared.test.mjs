@@ -140,6 +140,7 @@ test("CLI: new oversized file red, baseline makes it green, growth red again", (
     const before = spawnSync(process.execPath, [SCRIPT, "--config", configPath], {
         cwd: root,
         encoding: "utf8",
+        windowsHide: true,
     });
     assert.equal(before.status, 1);
     assert.match(before.stderr, /FAIL file-size\[demo\]/);
@@ -147,7 +148,7 @@ test("CLI: new oversized file red, baseline makes it green, growth red again", (
     const wrote = spawnSync(
         process.execPath,
         [SCRIPT, "--config", configPath, "--write-baseline", "--all", "--reason", "bootstrap"],
-        { cwd: root, encoding: "utf8" },
+        { cwd: root, encoding: "utf8", windowsHide: true },
     );
     assert.equal(wrote.status, 0);
     assert.match(wrote.stdout, /INLINE baseline：files=1/);
@@ -173,6 +174,7 @@ test("CLI: new oversized file red, baseline makes it green, growth red again", (
     const green = spawnSync(process.execPath, [SCRIPT, "--config", configPath], {
         cwd: root,
         encoding: "utf8",
+        windowsHide: true,
     });
     assert.equal(green.status, 0);
     assert.match(green.stdout, /PASS file-size\[demo\]/);
@@ -181,6 +183,7 @@ test("CLI: new oversized file red, baseline makes it green, growth red again", (
     const grown = spawnSync(process.execPath, [SCRIPT, "--config", configPath], {
         cwd: root,
         encoding: "utf8",
+        windowsHide: true,
     });
     assert.equal(grown.status, 1);
     assert.match(grown.stdout, /基线内变大/);
@@ -229,6 +232,7 @@ function runAbsorb(tree, args) {
     return spawnSync(process.execPath, [SCRIPT, "--config", tree.configPath, ...args], {
         cwd: tree.root,
         encoding: "utf8",
+        windowsHide: true,
     });
 }
 
@@ -417,7 +421,7 @@ test("absorb: $exempt 在 --only 下冻结（不许顺手加豁免换绿）", ()
     const result = spawnSync(
         process.execPath,
         [SCRIPT, "--config", configPath, "--write-baseline", "--only", "src/a.py"],
-        { cwd: root, encoding: "utf8" },
+        { cwd: root, encoding: "utf8", windowsHide: true },
     );
     assert.equal(result.status, 0, result.stderr);
     const after = JSON.parse(readText(baselinePath));
@@ -466,7 +470,7 @@ test("absorb: --only 命中已消失的条目且不给 --prune ⇒ 原样保留�
     const result = spawnSync(
         process.execPath,
         [SCRIPT, "--config", configPath, "--write-baseline", "--only", "src/gone.py"],
-        { cwd: root, encoding: "utf8" },
+        { cwd: root, encoding: "utf8", windowsHide: true },
     );
     // 只点名了一个「消失」条目 ⇒ 0 命中 ⇒ 拒绝，且没有把它删掉。
     assert.equal(result.status, 1);
@@ -517,7 +521,7 @@ test("absorb: --only 点名消失条目 + --prune ⇒ 收账删除该条", () =>
             "src/gone.py",
             "--prune",
         ],
-        { cwd: root, encoding: "utf8" },
+        { cwd: root, encoding: "utf8", windowsHide: true },
     );
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /ENTRY drop\s+src\/gone\.py/);

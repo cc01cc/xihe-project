@@ -61,6 +61,7 @@ function domainModule(localeValues) {
 function run(uiRoot, ...args) {
     const result = spawnSync(process.execPath, [SCRIPT, "--ui-root", uiRoot, "--json", ...args], {
         encoding: "utf8",
+        windowsHide: true,
     });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }

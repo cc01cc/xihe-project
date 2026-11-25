@@ -488,6 +488,7 @@ function dirtyFilesAtMeasure(uiRoot) {
         const out = execFileSync("git", ["-C", REPO_ROOT, "status", "--porcelain"], {
             encoding: "utf8",
             timeout: 20000,
+            windowsHide: true,
         });
         const prefix = relative(REPO_ROOT, uiRoot).split("\\").join("/") + "/";
         const files = [];

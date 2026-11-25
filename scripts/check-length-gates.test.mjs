@@ -144,6 +144,7 @@ function run(root, configPath) {
     return spawnSync(process.execPath, [SCRIPT, "--config", configPath, "--root", root], {
         cwd: root,
         encoding: "utf8",
+        windowsHide: true,
     });
 }
 
@@ -218,7 +219,7 @@ test("unreadable config ⇒ exit 2 (cannot judge)", () => {
     const result = spawnSync(
         process.execPath,
         [SCRIPT, "--config", join(root, "missing.json"), "--root", root],
-        { encoding: "utf8" },
+        { encoding: "utf8", windowsHide: true },
     );
     assert.equal(result.status, 2);
     assert.match(result.stderr, /读不到配置/);

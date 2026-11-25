@@ -412,9 +412,17 @@ function resolveUiMode({ args, env }) {
 }
 
 function uiBuildStatus({ derived, env }) {
-  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: projectRoot, encoding: "utf8" });
+  const head = spawnSync("git", ["rev-parse", "HEAD"], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    windowsHide: true,
+  });
   const commit = head.status === 0 ? String(head.stdout ?? "").trim() || null : null;
-  const dirtyOut = spawnSync("git", ["status", "--porcelain", "--", "packages/ui"], { cwd: projectRoot, encoding: "utf8" });
+  const dirtyOut = spawnSync("git", ["status", "--porcelain", "--", "packages/ui"], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    windowsHide: true,
+  });
   const dirty = dirtyOut.status === 0 && String(dirtyOut.stdout ?? "").trim() !== "";
   void env;
   // 判定只有一份实现（lib/ui-build-info.mjs）：`dev-stack status` 的 uiBuild 行用的是同一个函数。
@@ -449,9 +457,17 @@ function prepareUiFrozen(env, derived, resolvedMode) {
   // 这里只如实标注（下面的 WARNING），由 940 的「干净树」前置负责拦掉脏快照。
   if (before.verdict === "absent" || before.verdict === "stale") {
     buildUiForFrozen(env);
-    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: projectRoot, encoding: "utf8" });
+    const head = spawnSync("git", ["rev-parse", "HEAD"], {
+      cwd: projectRoot,
+      encoding: "utf8",
+      windowsHide: true,
+    });
     const commit = head.status === 0 ? String(head.stdout ?? "").trim() : "";
-    const dirty = spawnSync("git", ["status", "--porcelain", "--", "packages/ui"], { cwd: projectRoot, encoding: "utf8" });
+    const dirty = spawnSync("git", ["status", "--porcelain", "--", "packages/ui"], {
+      cwd: projectRoot,
+      encoding: "utf8",
+      windowsHide: true,
+    });
     const distMtime = statSync(join(projectRoot, "packages", "ui", "dist", "index.html")).mtimeMs;
     const stamp = {
       commit,
@@ -571,12 +587,18 @@ if (target === "pg") {
     cwd: projectRoot,
     env,
     stdio: "inherit",
+    windowsHide: true,
   });
   if (up.status !== 0) {
     console.error(`[stack] ERROR: docker compose up postgres failed (exit ${up.status ?? "null"})`);
     process.exit(up.status ?? 1);
   }
-  const container = spawnSync("docker", ["compose", "ps", "-q", "postgres"], { cwd: projectRoot, env, encoding: "utf8" });
+  const container = spawnSync("docker", ["compose", "ps", "-q", "postgres"], {
+    cwd: projectRoot,
+    env,
+    encoding: "utf8",
+    windowsHide: true,
+  });
   const id = (container.stdout ?? "").trim().split(/\r?\n/)[0];
   if (!id) {
     console.error(`[stack] ERROR: ${derived.stackId} postgres container not found after compose up`);
@@ -585,9 +607,12 @@ if (target === "pg") {
   const owner = spawnSync(
     "docker",
     ["inspect", "--format", '{{index .Config.Labels "com.docker.compose.project"}}', id],
-    { encoding: "utf8" },
+    { encoding: "utf8", windowsHide: true },
   ).stdout.trim();
-  const published = spawnSync("docker", ["port", id, "5432/tcp"], { encoding: "utf8" }).stdout;
+  const published = spawnSync("docker", ["port", id, "5432/tcp"], {
+    encoding: "utf8",
+    windowsHide: true,
+  }).stdout;
   const portMatches = published
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -605,14 +630,17 @@ if (target === "pg") {
   const exists = spawnSync(
     "docker",
     ["exec", id, "psql", "-U", "xihe", "-d", "postgres", "-tAc", `SELECT 1 FROM pg_database WHERE datname='${derived.database}'`],
-    { encoding: "utf8" },
+    { encoding: "utf8", windowsHide: true },
   );
   if (exists.status !== 0) {
     console.error(`[stack] ERROR: cannot inspect databases in ${id}: ${(exists.stderr ?? "").trim()}`);
     process.exit(2);
   }
   if (!(exists.stdout ?? "").trim()) {
-    const created = spawnSync("docker", ["exec", id, "createdb", "-U", "xihe", derived.database], { encoding: "utf8" });
+    const created = spawnSync("docker", ["exec", id, "createdb", "-U", "xihe", derived.database], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
     if (created.status !== 0) {
       console.error(`[stack] ERROR: createdb ${derived.database} failed: ${(created.stderr ?? "").trim()}`);
       process.exit(2);

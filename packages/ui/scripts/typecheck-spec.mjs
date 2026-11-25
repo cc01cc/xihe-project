@@ -218,6 +218,7 @@ function runCompiler() {
             encoding: "utf8",
             timeout: 10 * 60 * 1000,
             maxBuffer: 64 * 1024 * 1024,
+            windowsHide: true,
         },
     );
     return {
