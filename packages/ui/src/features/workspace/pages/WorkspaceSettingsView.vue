@@ -337,24 +337,27 @@ onMounted(async () => {
             data-testid="workspace-settings-header"
             class="sticky top-0 z-10 border-b bg-background/95 backdrop-blur"
         >
-            <div class="mx-auto w-full max-w-6xl px-6 pt-4 pb-3">
-                <h1
-                    data-testid="workspace-settings-title"
-                    class="text-2xl leading-tight font-semibold tracking-tight"
-                >
-                    {{ t("workspace.settingsTitle") }}
-                </h1>
-                <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
-                    {{ t("workspace.settingsDesc") }}
-                </p>
-            </div>
-        </header>
-        <div>
-            <div class="mx-auto w-full max-w-6xl px-6 py-6">
-                <div
-                    class="flex flex-wrap items-center gap-2 mb-4"
-                    data-testid="ws-settings-actions"
-                >
+            <div
+                class="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-3 px-6 pt-4 pb-3"
+            >
+                <div class="min-w-0">
+                    <h1
+                        data-testid="workspace-settings-title"
+                        class="text-2xl leading-tight font-semibold tracking-tight"
+                    >
+                        {{ t("workspace.settingsTitle") }}
+                    </h1>
+                    <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                        {{ t("workspace.settingsDesc") }}
+                    </p>
+                </div>
+                <!--
+                    task-1132 / A-03：工具行动作**放进页头**，与标题同一行流式排布。
+                    改前它单独占内容区第一行、紧贴页签条，深色主按钮看起来像压在页签上的浮层
+                    （A 段截图 05-workspace-settings.png）；放进 sticky 页头后它随页头一起滚动，
+                    页签在内容区独立成行，任何视口下都不会覆盖页签命中区。
+                -->
+                <div class="flex flex-wrap items-center gap-2" data-testid="ws-settings-actions">
                     <Button size="sm" data-testid="ws-settings-new-chat" @click="newChat">
                         {{ t("sidebar.newChat") }}
                     </Button>
@@ -375,7 +378,10 @@ onMounted(async () => {
                         {{ t("workspace.settingsBack") }}
                     </Button>
                 </div>
-
+            </div>
+        </header>
+        <div>
+            <div class="mx-auto w-full max-w-6xl px-6 py-6" data-testid="ws-settings-content">
                 <div
                     v-if="loadError"
                     class="mb-3 flex flex-wrap items-center gap-2 px-3 py-2 text-sm bg-red-100 text-red-800 rounded"

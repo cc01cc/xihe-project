@@ -179,9 +179,11 @@ watch(
             :style="{ width: 'var(--resources-sidebar-width)' }"
         >
             <div class="sticky top-0 h-full overflow-y-auto">
-                <div class="px-3 pt-4 pb-1 text-sm font-semibold">
-                    {{ t("resources.navGroup") }}
-                </div>
+                <!--
+                    task-1132 / F6+A-08：此前这里先渲染一枚「资源」标题，紧接着
+                    `SettingsResourceNav` 又渲染「资源 4」组标签 ⇒ 同一栏两行写着同一个词。
+                    导航组标签本身已带计数，删掉外层重复标题即可，不新增第二套名字。
+                -->
                 <SettingsResourceNav
                     group-label-key="resources.navGroup"
                     :items="navItems"
@@ -213,9 +215,6 @@ watch(
                     </button>
                 </div>
                 <div class="min-h-0 flex-1 overflow-y-auto">
-                    <div class="px-3 pt-3 pb-1 text-sm font-semibold">
-                        {{ t("resources.navGroup") }}
-                    </div>
                     <SettingsResourceNav
                         group-label-key="resources.navGroup"
                         :items="navItems"

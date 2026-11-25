@@ -88,7 +88,12 @@ vi.mock<typeof workspaceContextModule>("../../lib/workspaceContext", () => ({
  */
 vi.mock<typeof vueI18nModule>("vue-i18n", async (importOriginal) => ({
     ...(await importOriginal()),
-    useI18n: () => ({ t: (key: string) => key }),
+    // task-1132：新增用例要看到 `shortId` 的插值参数（工作区 8 位短码）。
+    // 不传参数时仍返回 key 本身 ⇒ 既有断言逐字不变。
+    useI18n: () => ({
+        t: (key: string, params?: Record<string, unknown>) =>
+            params ? `${key}:${JSON.stringify(params)}` : key,
+    }),
 }));
 
 /** 用桩替换真实创建对话框：只暴露 open / close / created 三个契约点。 */
@@ -339,6 +344,47 @@ describe("WorkspacePicker", () => {
         expect(wrapper.get('[data-testid="standalone-dialog-stub"]').attributes("data-show")).toBe(
             "false",
         );
+    });
+
+    // ── task-1132：P2 批 A（F1 / A-02）──────────────────────────────────────
+    it("F1: 工作台容器内同名 CTA 唯一；页头入口叫「新建独立会话」以区别于工作区内新建", async () => {
+        mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Only one" }]);
+
+        const wrapper = mountPicker();
+        await flushPromises();
+
+        const picker = wrapper.get('[data-testid="workspace-picker"]');
+        const labels = picker
+            .findAll("button")
+            .map((button) => button.text())
+            .filter((text) => text.length > 0);
+        expect(new Set(labels).size, `重复 CTA：${labels.join(" | ")}`).toBe(labels.length);
+
+        // 真实中文文案：页头是「新建独立会话」，与左栏「新建会话」（在工作区内建）不是同一个动作。
+        const zh = (await import("../../i18n/messages/workspacePicker")).messages["zh-CN"];
+        const sidebarZh = (await import("../../i18n/messages/sidebar")).messages["zh-CN"];
+        expect(zh.workspacePicker.newSession).toBe("新建独立会话");
+        expect(zh.workspacePicker.newSession).not.toBe(sidebarZh.sidebar.newChat);
+    });
+
+    it("A-02: 工作区卡显示名称 + 8 位短码与中文角色，完整 UUID 只在详情里", async () => {
+        mocks.listWorkspaces.mockResolvedValue([
+            { id: NEW_ID, name: "同名工作区", workspaceRole: "OWNER" },
+        ]);
+
+        const wrapper = mountPicker();
+        await flushPromises();
+
+        const card = wrapper.get(`[data-testid="workspace-picker-item-${NEW_ID}"]`);
+        // 卡面本身不得出现 36 位 UUID（技术标识折叠）；角色不得再是 wire 值 OWNER。
+        expect(card.text()).not.toContain(NEW_ID);
+        expect(card.text()).toContain("workspacePicker.roleOwner");
+        expect(card.text()).not.toMatch(/\bOWNER\b/);
+        // 短码走 i18n 插值（本 spec 的 t 会把参数序列化出来）。
+        expect(card.text()).toContain(NEW_ID.slice(0, 8));
+
+        const detail = wrapper.get(`[data-testid="workspace-picker-id-${NEW_ID}"]`);
+        expect(detail.text()).toContain(NEW_ID);
     });
 
     it("task-38: 最近独立会话过滤已归档、按更新时间降序、最多 5 条，点击可进入", async () => {

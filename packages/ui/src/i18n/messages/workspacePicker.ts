@@ -18,13 +18,23 @@ export const messages = {
             // `title` 保留给「已有工作区」那一节的标题；页头换用 workbenchTitle/workbenchSubtitle。
             workbenchTitle: "工作台",
             workbenchSubtitle: "新建会话、进入已有工作区，或跳转到全局索引。",
-            newSession: "新建会话",
+            // task-1132 / A-02：本按钮打开的是「独立会话」对话框，而左栏还有「在此工作区新建会话」。
+            // 同叫「新建会话」会让两个不同目标共用一个标签 ⇒ 用「独立」把对象说清（不是改名换皮，
+            // 是区分 1024 之外的另一个入口）。
+            newSession: "新建独立会话",
             recentStandalone: "最近的独立会话",
             standaloneEntry: "打开",
             linksTitle: "全局索引",
             linkMembers: "成员",
             linkResources: "资源",
             linkSettings: "设置",
+            // task-1132 / A-02：工作区卡不再直显 36 位 UUID，改用名称 + 8 位短码消歧。
+            shortId: "短码 {code}",
+            details: "详情",
+            fullIdLabel: "完整工作区 ID",
+            roleOwner: "拥有者",
+            roleEditor: "可编辑",
+            roleViewer: "只读",
         },
     },
     "en-US": {
@@ -47,13 +57,19 @@ export const messages = {
             workbenchTitle: "Workbench",
             workbenchSubtitle:
                 "Start a session, open an existing workspace, or jump to the global index.",
-            newSession: "New session",
+            newSession: "New standalone session",
             recentStandalone: "Recent standalone sessions",
             standaloneEntry: "Open",
             linksTitle: "Global index",
             linkMembers: "Members",
             linkResources: "Resources",
             linkSettings: "Settings",
+            shortId: "Code {code}",
+            details: "Details",
+            fullIdLabel: "Full workspace ID",
+            roleOwner: "Owner",
+            roleEditor: "Editor",
+            roleViewer: "Viewer",
         },
     },
 };

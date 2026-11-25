@@ -170,6 +170,25 @@ function openStandalone(sessionId: string): void {
     void router.push(standaloneChatPath(sessionId));
 }
 
+/** task-1132 / A-02：卡面用名称 + 8 位短码区分同名工作区；UUID 只在「详情」展开后出现。 */
+function workspaceCode(id: string): string {
+    return id.slice(0, 8);
+}
+
+function workspaceRoleLabel(role: string | undefined): string {
+    switch (role) {
+        case "OWNER":
+            return t("workspacePicker.roleOwner");
+        case "EDITOR":
+            return t("workspacePicker.roleEditor");
+        case "VIEWER":
+            return t("workspacePicker.roleViewer");
+        default:
+            // 未知角色不猜中文：宁可退回 wire 值，也不把权限说错。
+            return role ?? "";
+    }
+}
+
 /**
  * task-38 ④：全局跳转。三条都是**不需要工作区上下文**的全局路由（刻意不拼 workspaceId）：
  * `/members`、`/resources`、`/settings`。
@@ -368,28 +387,45 @@ onMounted(async () => {
 
                 <ul v-else class="flex flex-col gap-2">
                     <li v-for="workspace in filteredWorkspaces" :key="workspace.id">
-                        <button
-                            type="button"
-                            class="flex w-full items-center justify-between rounded-lg border px-4 py-3 text-left transition-colors hover:bg-accent disabled:opacity-50"
-                            :disabled="selecting !== null"
-                            :data-testid="`workspace-picker-item-${workspace.id}`"
-                            @click="openWorkspace(workspace)"
-                        >
-                            <span class="flex flex-col">
-                                <span class="text-sm font-medium">{{
-                                    workspace.name || workspace.id
-                                }}</span>
-                                <span class="text-xs text-muted-foreground">{{
-                                    workspace.id
-                                }}</span>
-                            </span>
-                            <span
-                                v-if="workspace.workspaceRole"
-                                class="text-xs text-muted-foreground"
+                        <div class="rounded-lg border">
+                            <button
+                                type="button"
+                                class="flex w-full items-center justify-between rounded-lg px-4 py-3 text-left transition-colors hover:bg-accent disabled:opacity-50"
+                                :disabled="selecting !== null"
+                                :data-testid="`workspace-picker-item-${workspace.id}`"
+                                @click="openWorkspace(workspace)"
                             >
-                                {{ workspace.workspaceRole }}
-                            </span>
-                        </button>
+                                <span class="flex min-w-0 flex-col">
+                                    <span class="truncate text-sm font-medium">{{
+                                        workspace.name || workspaceCode(workspace.id)
+                                    }}</span>
+                                    <span class="text-xs text-muted-foreground">{{
+                                        t("workspacePicker.shortId", {
+                                            code: workspaceCode(workspace.id),
+                                        })
+                                    }}</span>
+                                </span>
+                                <span
+                                    v-if="workspace.workspaceRole"
+                                    class="shrink-0 text-xs text-muted-foreground"
+                                >
+                                    {{ workspaceRoleLabel(workspace.workspaceRole) }}
+                                </span>
+                            </button>
+                            <!-- task-1132 / A-02：完整 UUID 收进原生 details（键盘可达、无额外状态）。 -->
+                            <details class="border-t px-4 py-1.5 text-xs text-muted-foreground">
+                                <summary class="cursor-pointer select-none">
+                                    {{ t("workspacePicker.details") }}
+                                </summary>
+                                <p
+                                    class="mt-1 break-all"
+                                    :data-testid="`workspace-picker-id-${workspace.id}`"
+                                >
+                                    {{ t("workspacePicker.fullIdLabel") }}:
+                                    <code>{{ workspace.id }}</code>
+                                </p>
+                            </details>
+                        </div>
                     </li>
                 </ul>
             </template>

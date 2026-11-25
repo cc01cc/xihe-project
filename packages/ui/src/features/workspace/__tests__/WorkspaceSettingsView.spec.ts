@@ -517,6 +517,37 @@ describe("WorkspaceSettingsView 错误回退 (PLAN-0560 T4.1)", () => {
 });
 
 /**
+ * task-1132 / A-03：A 段走查看到「新建会话 / 环境状态 / 返回工作区」这条深色工具行
+ * 紧贴在页签上方、像压在页签上的浮层（截图 05-workspace-settings.png）。
+ *
+ * <p>jsdom 不求值 Tailwind、也没有真实排版，所以这里钉的是**结构性判据**：
+ * ① 动作组在 sticky 页头内、标题同一行（不再占用内容区第一行）；
+ * ② 页签容器与动作组是兄弟节点而非重叠（动作组没有任何 absolute/fixed 定位类）；
+ * ③ 页头在 DOM 中先于页签容器 ⇒ 正常文档流自上而下，不覆盖页签命中区。</p>
+ */
+describe("WorkspaceSettingsView 工具行不再压页签 (task-1132 A-03)", () => {
+    it("动作组位于页头内，无绝对定位，且先于页签内容", async () => {
+        const wrapper = await mountView();
+
+        const actions = wrapper.get('[data-testid="ws-settings-actions"]');
+        expect(actions.element.closest('[data-testid="workspace-settings-header"]')).toBeTruthy();
+        expect(actions.classes().join(" ")).not.toMatch(/\b(absolute|fixed)\b/);
+        expect(actions.findAll("button").length).toBe(3);
+
+        const content = wrapper.get('[data-testid="ws-settings-content"]');
+        // 同一父容器下的兄弟关系（页头 + 内容区），且动作组不在内容区里。
+        expect(actions.element.closest("section")).toBe(content.element.closest("section"));
+        expect(content.find('[data-testid="ws-settings-actions"]').exists()).toBe(false);
+        // 文档顺序：页头（含动作组）先于内容区/页签。
+        expect(
+            actions.element.compareDocumentPosition(content.element) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        wrapper.unmount();
+    });
+});
+
+/**
  * task-472（D-1367 健壮性/潜在缺陷）：页面必须**自己确保** `/me/permissions` 投影被加载。
  *
  * <p><b>受影响的不是「非实例管理员的工作区 OWNER」</b> —— WS_OWNER 种子含 `workspace:admin`

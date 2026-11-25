@@ -54,7 +54,9 @@ export const messages = {
             },
             tabsLabel: "资源层",
             disabledHint: "这些层当前不可切换，下方说明了原因。",
-            reasonNoWorkspace: "该层的数据按工作区归属：当前没有工作区上下文",
+            // task-1132 / A-08：原句是配置层口吻（「该层的数据按工作区归属」），用户读不懂
+            // 「层」与「归属」在这里指什么。改成「这类资源属于某个工作区」+ 下一步动作。
+            reasonNoWorkspace: "这类资源属于某个工作区，请先在工作台选择或创建一个工作区",
             // task-22（C-4 同族，树外）：点名能力位用用户语言，不写 wire 标识 instance:admin。
             reasonCapability: "需要实例管理员能力",
             skills: {
@@ -309,7 +311,7 @@ export const messages = {
             tabsLabel: "Resource layer",
             disabledHint: "These layers cannot be selected right now; the reason is shown below.",
             reasonNoWorkspace:
-                "This layer is scoped to a workspace, and there is no workspace context right now",
+                "These resources belong to a workspace. Pick or create one on the workbench first.",
             // task-22 (same family as C-4, outside the settings subtree): user language, no wire token.
             reasonCapability: "Requires instance-admin capability",
             skills: {
