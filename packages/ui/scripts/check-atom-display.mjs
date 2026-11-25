@@ -40,6 +40,11 @@ const MUSTACHE = /{{([\s\S]*?)}}/g;
 /** 只匹配「直接打印字段」的插值表达式；函数调用/条件表达式在被本地化函数包裹时不算。 */
 const RAW_ATOM = /\.actionClass\b/;
 
+/** 退出判定（task-1080）：扫描集为空必须 exit 1（「没扫到」不等于绿）。纯函数，供 selftest 反证。 */
+export function verdict(scannedCount) {
+    return scannedCount === 0 ? 1 : 0;
+}
+
 export function scanMustaches(text) {
     const hits = [];
     for (const m of text.matchAll(MUSTACHE)) {
@@ -69,7 +74,8 @@ async function walk(dir, out = []) {
 
 async function collect() {
     const rows = [];
-    for (const file of await walk(SRC_ROOT)) {
+    const files = await walk(SRC_ROOT);
+    for (const file of files) {
         const rel = relative(UI_ROOT, file).split(sep).join("/");
         if (SKIP_FILES.has(rel)) continue;
         const text = await readFile(file, "utf8");
@@ -77,7 +83,7 @@ async function collect() {
     }
     const bySig = new Map();
     for (const row of rows) bySig.set(row.sig, (bySig.get(row.sig) ?? 0) + 1);
-    return { rows, bySig };
+    return { rows, bySig, scannedFiles: files.length };
 }
 
 async function readBaseline() {
@@ -106,8 +112,18 @@ function selftest() {
         if (!ok) bad++;
         console.log(`  ${ok ? "PASS" : "FAIL"} #${i + 1} want=${want} got=${got}`);
     });
+    // task-1080 空集反证：扫描集 0 个文件必须判红
+    for (const [name, scanned, want] of [
+        ["empty 扫描集 ⇒ exit 1", 0, 1],
+        ["有源文件 ⇒ exit 0", 844, 0],
+    ]) {
+        const got = verdict(scanned);
+        const ok = got === want;
+        if (!ok) bad++;
+        console.log(`  ${ok ? "PASS" : "FAIL"} ${name} want=${want} got=${got}`);
+    }
     console.log(
-        `[atom-display] selftest ${cases.length - bad}/${cases.length}${bad ? " 有失败" : " 全过"}`,
+        `[atom-display] selftest ${cases.length + 2 - bad}/${cases.length + 2}${bad ? " 有失败" : " 全过"}`,
     );
     process.exit(bad === 0 ? 0 : 1);
 }
@@ -124,6 +140,13 @@ async function main() {
     } catch (cause) {
         console.error("[atom-display] cannot scan:", cause?.message ?? cause);
         return 2;
+    }
+
+    if (collected.scannedFiles === 0) {
+        console.error(
+            "[atom-display] E_NOTHING_SCANNED: 扫描集 0 个源文件 ⇒ 「什么都没扫到」不等于绿（task-1080）",
+        );
+        return verdict(collected.scannedFiles);
     }
 
     if (writeBaseline) {
@@ -157,13 +180,24 @@ async function main() {
         const out = resolve(argv[jsonArg + 1] ?? ".tmp/atom-display.json");
         await writeFile(
             out,
-            JSON.stringify({ regressions, shrunk, total: collected.rows.length }, null, 2) + "\n",
+            JSON.stringify(
+                {
+                    scannedFiles: collected.scannedFiles,
+                    regressions,
+                    shrunk,
+                    total: collected.rows.length,
+                },
+                null,
+                2,
+            ) + "\n",
             "utf8",
         );
         console.log(`[atom-display] json: ${out}`);
     }
 
-    console.log(`[atom-display] raw atom interpolations: ${collected.rows.length}`);
+    console.log(
+        `[atom-display] scanned=${collected.scannedFiles} raw atom interpolations: ${collected.rows.length}`,
+    );
     for (const shrunkSig of shrunk) {
         console.log(`  STALE baseline entry (now 0, delete it): ${shrunkSig}`);
     }

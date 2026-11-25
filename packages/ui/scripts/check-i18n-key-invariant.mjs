@@ -62,41 +62,123 @@ function byString(a, b) {
  * 扫描 `messages/*.ts` 的顶层结构（Node 原生 TS 剥离 + 模块加载，不手写 parser）：
  * 返回出现的 locale 名，以及同一 `locale::顶层根键` 被多个域文件声明的碰撞清单。
  * **不参与叶子键抽取**（叶子只来自 `flattenI18nKeys`），所以不会与消费方口径分叉。
+ *
+ * task-1080：同一判据必须能吃两种形状 —— 普通域（`mod.messages`，locale 块下是第一层根键）
+ * 与分片（`i18nRoot` + `shardMessages`，locale 块下是**根键下的第二层键**）。
+ * 归属单位随形状而定：普通域按 `locale::根键` 判重（同根两文件 = 整棵覆盖）；
+ * 分片按 `locale::<root>.<叶子路径>` 判重（同根多片是设计，只有真正写同一叶子才算碰撞）。
+ * 两种形状都不像（既无 `messages` 也无 `i18nRoot`+`shardMessages`）⇒ 抛错并点名文件。
  */
 export async function scanDomains(messagesDir) {
-    if (!fs.existsSync(messagesDir)) return { locales: [], collisions: [] };
+    if (!fs.existsSync(messagesDir)) return { locales: [], collisions: [], files: 0 };
     const locales = new Set();
-    const roots = new Map();
+    const rootOwners = new Map();
+    const leafOwners = new Map();
+    const shapes = new Map();
     const files = fs
         .readdirSync(messagesDir)
         .filter((name) => name.endsWith(".ts") && !name.endsWith(".d.ts"))
         .sort(byString);
+
+    const collectLeaves = (node, prefix, locale, root, name) => {
+        if (typeof node === "string") {
+            if (prefix === "") return;
+            const id = locale + "::" + root + "." + prefix;
+            if (!leafOwners.has(id)) leafOwners.set(id, []);
+            leafOwners.get(id).push(name);
+            return;
+        }
+        if (!node || typeof node !== "object") return;
+        for (const [key, value] of Object.entries(node)) {
+            collectLeaves(value, prefix ? prefix + "." + key : key, locale, root, name);
+        }
+    };
+
     for (const name of files) {
         const mod = await import(pathToFileURL(path.join(messagesDir, name)).href);
+        const shardRoot = typeof mod.i18nRoot === "string" ? mod.i18nRoot : undefined;
+        const shardMessages = mod.shardMessages;
         const messages = mod.messages;
-        if (!messages || typeof messages !== "object") continue;
+
+        if (shardRoot !== undefined) {
+            if (!shardMessages || typeof shardMessages !== "object") {
+                throw new Error(
+                    "[check-i18n-key-invariant] 分片 " +
+                        name +
+                        " 声明了 i18nRoot=" +
+                        shardRoot +
+                        " 但没有导出 shardMessages 对象 ⇒ 门的输入契约已分叉",
+                );
+            }
+            for (const locale of Object.keys(shardMessages)) {
+                const subtree = shardMessages[locale];
+                if (typeof subtree !== "object" || subtree === null) continue;
+                locales.add(locale);
+                const id = locale + "::" + shardRoot;
+                if (!shapes.has(id)) shapes.set(id, { kinds: new Set(), files: [] });
+                shapes.get(id).kinds.add("shard");
+                shapes.get(id).files.push(name);
+                collectLeaves(subtree, "", locale, shardRoot, name);
+            }
+            continue;
+        }
+
+        if (!messages || typeof messages !== "object") {
+            throw new Error(
+                "[check-i18n-key-invariant] 既没有 `messages` 也没有 `i18nRoot`+`shardMessages` 的 " +
+                    name +
+                    " ⇒ 两种形状都不像，门的输入契约已分叉（不是「跳过」）",
+            );
+        }
         for (const locale of Object.keys(messages)) {
             const subtree = messages[locale];
             if (typeof subtree !== "object" || subtree === null) continue;
             locales.add(locale);
             for (const root of Object.keys(subtree)) {
                 const id = locale + "::" + root;
-                if (!roots.has(id)) roots.set(id, []);
-                roots.get(id).push(name);
+                if (!rootOwners.has(id)) rootOwners.set(id, []);
+                rootOwners.get(id).push(name);
+                if (!shapes.has(id)) shapes.set(id, { kinds: new Set(), files: [] });
+                shapes.get(id).kinds.add("domain");
+                shapes.get(id).files.push(name);
             }
         }
     }
 
     const collisions = [];
-    for (const [id, owners] of roots) {
+    for (const [id, owners] of rootOwners) {
         const unique = [...new Set(owners)].sort(byString);
         if (unique.length > 1) {
             const [locale, root] = id.split("::");
             collisions.push({ locale, root, files: unique });
         }
     }
-    collisions.sort((a, b) => byString(a.locale + "::" + a.root, b.locale + "::" + b.root));
-    return { locales: [...locales].sort(byString), collisions };
+    for (const [id, owners] of leafOwners) {
+        const unique = [...new Set(owners)].sort(byString);
+        if (unique.length > 1) {
+            const [locale, path] = id.split("::");
+            const root = path.includes(".") ? path.slice(0, path.indexOf(".")) : path;
+            collisions.push({ locale, root, path, files: unique });
+        }
+    }
+    // 同一根键被「普通域」与「分片」两种形状同时声明：合并语义完全不同，必须显式点名。
+    for (const [id, shape] of shapes) {
+        if (shape.kinds.size > 1) {
+            const [locale, root] = id.split("::");
+            collisions.push({
+                locale,
+                root,
+                shape: "mixed",
+                files: [...new Set(shape.files)].sort(byString),
+            });
+        }
+    }
+    collisions.sort(
+        (a, b) =>
+            byString(a.locale + "::" + a.root, b.locale + "::" + b.root) ||
+            byString(a.path ?? "", b.path ?? ""),
+    );
+    return { locales: [...locales].sort(byString), collisions, files: files.length };
 }
 
 /** 只要 locale 名（兼容旧导出）。 */
@@ -111,8 +193,26 @@ export async function detectLocales(messagesDir) {
  *   `keys` 为排序后的唯一键；`multiplicity` 只记录「不在全部 locale 都出现」的键（正常应空）。
  */
 export async function computeInventory(i18nDir = DEFAULT_I18N_DIR) {
-    const { locales, collisions } = await scanDomains(path.join(i18nDir, "messages"));
-    const flattened = flattenI18nKeys(i18nDir);
+    const { locales, collisions, files } = await scanDomains(path.join(i18nDir, "messages"));
+    // `flattenI18nKeys` 的深合并遇到同一叶子会抛 `I18nMergeConflictError`
+    // （fail-closed，但以崩溃形式退出 ⇒ 结构化碰撞报告丢了）。碰撞层已经知道冲突时，
+    // 把它降级成「叶子清单为空」，让上层用 `E_TOP_LEVEL_COLLISION` 逐条点名
+    // （task-1080 补充二）。深合并能成功的碰撞（不同叶子、同根）仍照常抽叶子。
+    let flattened = [];
+    try {
+        flattened = flattenI18nKeys(i18nDir);
+    } catch (error) {
+        if (collisions.length === 0) throw error;
+        return {
+            locales,
+            collisions,
+            domainFiles: files,
+            total: 0,
+            unique: 0,
+            keys: [],
+            multiplicity: {},
+        };
+    }
 
     const counts = new Map();
     for (const key of flattened) counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -128,6 +228,7 @@ export async function computeInventory(i18nDir = DEFAULT_I18N_DIR) {
     return {
         locales,
         collisions,
+        domainFiles: files,
         total: flattened.length,
         unique: keys.length,
         keys,
@@ -288,7 +389,9 @@ function printLost(lost, limit = 30) {
 /** 打印顶层键碰撞（locale::root <= 域文件列表）。 */
 function printCollisions(collisions, limit = 30) {
     for (const item of collisions.slice(0, limit)) {
-        console.error(`  ! ${item.locale}::${item.root}  <=  ${item.files.join(", ")}`);
+        const label = item.path ? item.locale + "::" + item.path : item.locale + "::" + item.root;
+        const suffix = item.shape ? "（" + item.shape + "：普通域与分片两种形状共用同一根键）" : "";
+        console.error(`  ! ${label}  <=  ${item.files.join(", ")}${suffix}`);
     }
     if (collisions.length > limit)
         console.error(`  … 另有 ${collisions.length - limit} 处碰撞未打印`);
@@ -325,6 +428,31 @@ export async function runCli(argv) {
     }
 
     const inventory = await computeInventory(options.i18nDir);
+    // 结构碰撞优先于「空集」判定：两者都会红，但碰撞必须带结构化清单点名，
+    // 否则「分片里写了重名键」会退化成一句 `E_BASELINE_EMPTY`（task-1080 补充二）。
+    if (inventory.collisions.length > 0) {
+        const payload = {
+            ok: false,
+            error: "E_TOP_LEVEL_COLLISION",
+            counts: {
+                locales: inventory.locales.length,
+                total: inventory.total,
+                unique: inventory.unique,
+                domainFiles: inventory.domainFiles,
+            },
+            collisions: inventory.collisions,
+        };
+        if (options.json) console.log(JSON.stringify(payload, null, 4));
+        else {
+            console.error(
+                "[check-i18n-key-invariant] E_TOP_LEVEL_COLLISION: " +
+                    inventory.collisions.length +
+                    " 处（同 locale 同一归属键被多个文件声明）",
+            );
+            printCollisions(inventory.collisions);
+        }
+        return 1;
+    }
     if (inventory.locales.length === 0 || inventory.total === 0) {
         const payload = {
             ok: false,
@@ -333,6 +461,7 @@ export async function runCli(argv) {
                 locales: inventory.locales.length,
                 total: inventory.total,
                 unique: inventory.unique,
+                domainFiles: inventory.domainFiles,
             },
         };
         if (options.json) console.log(JSON.stringify(payload, null, 4));
@@ -340,6 +469,8 @@ export async function runCli(argv) {
             console.error(
                 "[check-i18n-key-invariant] E_BASELINE_EMPTY: locale 数=" +
                     inventory.locales.length +
+                    " 域文件=" +
+                    inventory.domainFiles +
                     " 键总数=" +
                     inventory.total +
                     " —— 门什么都没扫到，不等于绿",
@@ -351,6 +482,7 @@ export async function runCli(argv) {
         locales: inventory.locales.length,
         total: inventory.total,
         unique: inventory.unique,
+        domainFiles: inventory.domainFiles,
     };
 
     if (options.writeBaseline) {
@@ -484,6 +616,8 @@ export async function runCli(argv) {
     console.log(
         "[check-i18n-key-invariant] PASS locales=" +
             counts.locales +
+            " domains=" +
+            counts.domainFiles +
             " total=" +
             counts.total +
             " unique=" +

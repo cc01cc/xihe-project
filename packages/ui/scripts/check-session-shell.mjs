@@ -47,7 +47,14 @@ const HEADER_MARKER =
 const HEADER_END = "<!-- PLAN-0622";
 
 function read(root, relative) {
-    return readFileSync(path.join(root, relative), "utf8");
+    try {
+        return readFileSync(path.join(root, relative), "utf8");
+    } catch (cause) {
+        throw new Error(
+            `[session-shell] 读不到必需输入 ${relative}（根 ${root}）：${cause?.message ?? cause}` +
+                " ⇒ 输入面缺失不等于绿（task-1080 空集守卫）",
+        );
+    }
 }
 
 function headerBlock(viewSource) {
@@ -150,27 +157,28 @@ export function evaluate(sources) {
 }
 
 function loadSources(root) {
-    return Object.fromEntries(Object.entries(FILES).map(([key, rel]) => [key, read(root, rel)]));
+    const entries = Object.entries(FILES).map(([key, rel]) => [key, read(root, rel)]);
+    return { sources: Object.fromEntries(entries), scanned: entries.length };
 }
 
 function runStatic(root, json) {
-    const sources = loadSources(root);
+    const { sources, scanned } = loadSources(root);
     const problems = evaluate(sources);
     if (json) {
         process.stdout.write(
-            `${JSON.stringify({ ok: problems.length === 0, problems }, null, 2)}\n`,
+            `${JSON.stringify({ ok: problems.length === 0, scanned, problems }, null, 2)}\n`,
         );
     } else if (problems.length === 0) {
-        process.stdout.write("[session-shell] PASS（SS1-SS7）\n");
+        process.stdout.write(`[session-shell] PASS（SS1-SS7） scanned=${scanned}\n`);
     } else {
-        process.stderr.write(`[session-shell] FAIL ${problems.length} 项\n`);
+        process.stderr.write(`[session-shell] FAIL ${problems.length} 项（scanned=${scanned}）\n`);
         for (const problem of problems) process.stderr.write(`  - ${problem}\n`);
     }
     return problems.length === 0 ? EXIT.PASS : EXIT.RED;
 }
 
 function runSelftest(root) {
-    const base = loadSources(root);
+    const base = loadSources(root).sources;
     const expectFail = (name, mutate, needle) => {
         const sources = { ...base };
         mutate(sources);
@@ -220,6 +228,18 @@ function runSelftest(root) {
         "委派",
     );
     process.stdout.write("[session-shell] selftest PASS（4 组反证全部命中）\n");
+    // task-1080 空集反证：必需输入文件缺失 ⇒ 必须抛点名错误（不是裸 ENOENT），且判定里
+    // 「扫描 0 个输入」不可达（loadSources 缺一即抛）。
+    let emptyOk = false;
+    try {
+        read(root, "definitely-missing-input-task-1080.vue");
+    } catch (error) {
+        emptyOk = /读不到必需输入/.test(String(error?.message ?? error));
+    }
+    process.stdout.write(
+        (emptyOk ? "selftest ok" : "SELFTEST FAIL") + ": 输入根缺失必须点名（不是裸 ENOENT）\n",
+    );
+    if (!emptyOk) process.exit(EXIT.RED);
     return EXIT.PASS;
 }
 

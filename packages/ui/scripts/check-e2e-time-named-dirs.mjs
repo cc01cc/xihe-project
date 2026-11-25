@@ -53,6 +53,12 @@ const PATTERNS = [/e2e-ws-\$\{Date\.now\(\)\}[`'"]/, /"e2e-ws-"\s*\+\s*Date\.now
 /** 白名单：helper 的实现文件本身就是「加后缀」的那一端（将来调整拼接顺序也不该被判红）。 */
 const ALLOWED = new Set(["e2e/real/helpers/workspace.ts"]);
 
+/** 退出判定（task-1080）：扫描集为空必须 exit 1（「没扫到」不等于绿）。纯函数，供 selftest 反证。 */
+export function verdict(scannedCount, hitCount) {
+    if (scannedCount === 0) return 1;
+    return hitCount > 0 ? 1 : 0;
+}
+
 function collectFiles(entries) {
     const seen = [],
         files = [];
@@ -165,6 +171,18 @@ function selftest() {
                 console.error("  x " + fx.name + "：命中 " + n + "（期望 " + fx.expect + "）");
             } else console.log("  ok " + fx.name + "：命中 " + n);
         }
+        // task-1080 空集反证：扫描集 0 个文件必须判红（与「扫到 0 条命中」区分开）
+        const emptyCases = [
+            ["empty 目录 ⇒ exit 1", 0, 0, 1],
+            ["有文件无命中 ⇒ exit 0", 2, 0, 0],
+            ["有文件有命中 ⇒ exit 1", 2, 1, 1],
+        ];
+        for (const [name, scanned, hits, want] of emptyCases) {
+            const got = verdict(scanned, hits);
+            const ok = got === want;
+            if (!ok) bad++;
+            console.log(`  ${ok ? "PASS" : "FAIL"} ${name}  期望=${want} 实得=${got}`);
+        }
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -182,9 +200,9 @@ const paths = args.filter((a) => !a.startsWith("--"));
 const files = collectFiles(paths.length ? paths : ["e2e"]);
 const hits = scan(files);
 console.log(
-    "扫描 " +
+    "[e2e-time-named-dirs] scanned=" +
         files.length +
-        " 文件 · 时间命名的宿主工作区目录命中 " +
+        " files · 时间命名的宿主工作区目录命中 " +
         hits.length +
         "（只报 e2e-ws- 族）",
 );
@@ -193,4 +211,9 @@ if (hits.length)
     console.log(
         "修法：改用 e2e/real/helpers/workspace.ts#isolatedWorkspaceHostPath()（两条车道都内含序号 + nonce）",
     );
-process.exit(hits.length ? 1 : 0);
+if (files.length === 0) {
+    console.error(
+        "FAIL 空输入：扫描集 0 个文件 ⇒ 不能把「什么都没扫到」当绿（task-1080 空集守卫）",
+    );
+}
+process.exit(verdict(files.length, hits.length));

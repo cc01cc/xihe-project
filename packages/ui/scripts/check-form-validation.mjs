@@ -53,6 +53,11 @@ const FORM_CONTAINERS = new Set([
 const CONTROLLED_TAGS = new Set(["input", "textarea", "select", "Input", "Textarea", "Select"]);
 const VALIDATOR_IMPORT = /from\s+["'][^"']*lib\/formValidation["']/;
 
+/** 退出判定（task-1080）：扫描集 0 个 .vue 必须 exit 1（「没扫到」不等于绿）。纯函数，供 selftest 反证。 */
+export function verdict(scannedCount) {
+    return scannedCount === 0 ? 1 : 0;
+}
+
 function collectVueFiles() {
     const out = execFileSync(
         "git",
@@ -275,6 +280,16 @@ import { validateField } from "@/lib/formValidation";
             for (const site of result.violations) console.log(`  ${formatSite(site)}`);
         }
     }
+    // task-1080 空集反证：扫描集 0 个 .vue 必须判红（与「扫到 0 条违规」区分开）
+    for (const [name, scanned, want] of [
+        ["empty 扫描集 ⇒ exit 1", 0, 1],
+        ["有 .vue 文件 ⇒ exit 0", 246, 0],
+    ]) {
+        const got = verdict(scanned);
+        const ok = got === want;
+        console.log(`  ${ok ? "PASS" : "FAIL"} ${name} (expected ${want}, got ${got})`);
+        if (!ok) failures += 1;
+    }
     return failures === 0 ? 0 : 1;
 }
 
@@ -318,6 +333,13 @@ function main(argv) {
     } catch (error) {
         console.error(`FAIL 扫描失败：${error.message}`);
         return 2;
+    }
+
+    if (result.files === 0) {
+        console.error(
+            "FAIL E_NOTHING_SCANNED: 扫描集 0 个 .vue ⇒ 「什么都没扫到」不等于绿（task-1080 空集守卫）",
+        );
+        return verdict(result.files);
     }
 
     let baseline;

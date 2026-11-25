@@ -29,6 +29,15 @@ const EXT = /\.(ts|tsx|mts|cts|vue)$/;
 const VALUE_NS =
     /import\s+(?!type\b)([^;]*?)\*\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s+["']([^"']+)["']/g;
 
+/**
+ * 退出判定（task-1080）：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
+ * 在旧读数上同形，正是 1072 那次门失明的形态。纯函数，供 selftest 直接反证。
+ */
+export function verdict(scannedCount, hitCount) {
+    if (scannedCount === 0) return 1;
+    return hitCount > 0 ? 1 : 0;
+}
+
 /** 剥掉行注释与块注释（保留换行，行号不漂）。字符串里的 // 罕见，按最简处理并登记为盲区。 */
 function stripComments(text) {
     // 字符串优先匹配，避免把字符串里的 // 当注释；注释一律换成等长空格（保留换行 ⇒ 行号不漂）。
@@ -136,6 +145,18 @@ function selftest() {
                     fx.expect,
             );
         }
+        // task-1080 空集反证：扫描集 0 个文件 ⇒ verdict 必须非 0（「没扫到」不等于绿）
+        const emptyCases = [
+            ["empty 目录 ⇒ exit 1", 0, 0, 1],
+            ["有文件无命中 ⇒ exit 0", 3, 0, 0],
+            ["有文件有命中 ⇒ exit 1", 3, 2, 1],
+        ];
+        for (const [name, scanned, hits, want] of emptyCases) {
+            const got = verdict(scanned, hits);
+            const ok = got === want;
+            if (!ok) bad++;
+            console.log(`  ${ok ? "PASS" : "FAIL"} ${name}  期望=${want} 实得=${got}`);
+        }
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -156,9 +177,9 @@ const hits = scan(files);
 if (json) console.log(JSON.stringify({ scannedFiles: files.length, hits }, null, 4));
 else {
     console.log(
-        "扫描 " +
+        "[value-namespace] scanned=" +
             files.length +
-            " 文件 · 值命名空间命中 " +
+            " files · 值命名空间命中 " +
             hits.length +
             "（type-only 命名空间放行）",
     );
@@ -171,4 +192,9 @@ else {
             '修法：改具名导入；确需运行时模块对象时用 await import("…")（动态导入不在本判据内）',
         );
 }
-process.exit(hits.length ? 1 : 0);
+if (files.length === 0 && !json) {
+    console.error(
+        "FAIL 空输入：扫描集 0 个文件 ⇒ 不能把「什么都没扫到」当绿（task-1080 空集守卫）",
+    );
+}
+process.exit(verdict(files.length, hits.length));

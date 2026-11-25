@@ -38,6 +38,48 @@ function writeTree(domains) {
     return dir;
 }
 
+/**
+ * 造一棵**分片形态**的树（task-1080 补充二）：每个分片导出 `i18nRoot` + `shardMessages`，
+ * 并写一份被 `flattenI18nKeys` 断言的分片清单。`groups` = [{file, body}]。
+ */
+function writeShardTree({ root, groups }) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "xh-i18n-shard-"));
+    const messagesDir = path.join(dir, "messages");
+    fs.mkdirSync(messagesDir, { recursive: true });
+    const imports = [];
+    for (const [i, group] of groups.entries()) {
+        imports.push(`import * as shard${i}Messages from "./messages/${group.file}";`);
+        const text =
+            'export const i18nRoot = "' +
+            root +
+            '";\n' +
+            "export const shardMessages = " +
+            JSON.stringify(group.body, null, 4) +
+            ";\n";
+        fs.writeFileSync(path.join(messagesDir, `${group.file}.ts`), text, "utf8");
+    }
+    const uses = groups.map(
+        (_, i) => `{ root: "${root}", bundle: shard${i}Messages.shardMessages }`,
+    );
+    fs.writeFileSync(
+        path.join(dir, "index.ts"),
+        imports.join("\n") + "\nexport const messages = { ...(" + uses.join(", ") + ") };\n",
+        "utf8",
+    );
+    const manifest = {
+        domain: root,
+        root,
+        expectedLeaves: groups.length,
+        groups: groups.map((group) => ({ file: group.file, keys: [] })),
+    };
+    fs.writeFileSync(
+        path.join(messagesDir, `${root}.shards.json`),
+        JSON.stringify(manifest, null, 4) + "\n",
+        "utf8",
+    );
+    return dir;
+}
+
 /** 两个 locale 同构：把 zh-CN 的子树复制到 en-US。 */
 const both = (subtree) => ({ "zh-CN": subtree, "en-US": subtree });
 
@@ -119,6 +161,73 @@ test("② 键集合不变 ⇒ 绿（同一棵树重复计算）", async () => {
     assert.equal(diff.ok, true);
     assert.deepEqual(diff.lost, []);
     assert.deepEqual(diff.added, []);
+});
+
+test("②s 分片形态：同一根键的不同叶子不碰撞，仍能抽到叶子（task-1080 补充二）", async () => {
+    const dir = writeShardTree({
+        root: "settings",
+        groups: [
+            { file: "settings-a", body: both({ x: { title: "A" } }) },
+            { file: "settings-b", body: both({ y: { title: "B" } }) },
+        ],
+    });
+    const inventory = await computeInventory(dir);
+    // 分片在 locale 块下声明的是**根键下的第二层键**；顶层归属仍须被登记为 settings。
+    assert.deepEqual(inventory.collisions, []);
+    assert.deepEqual(inventory.keys.sort(), ["settings.x.title", "settings.y.title"]);
+    assert.equal(inventory.locales.length, 2);
+});
+
+test("②s- 分片形态：同一根键写同一叶子 ⇒ 碰撞必须点名到叶子路径并 exit 1", async () => {
+    const dir = writeShardTree({
+        root: "settings",
+        groups: [
+            { file: "settings-a", body: both({ x: { title: "A" } }) },
+            { file: "settings-b", body: both({ x: { title: "B" } }) },
+        ],
+    });
+    const inventory = await computeInventory(dir);
+    assert.ok(inventory.collisions.length > 0, "分片写同一叶子必须判碰撞");
+    assert.deepEqual(inventory.collisions.map((item) => item.path).sort(), [
+        "settings.x.title",
+        "settings.x.title",
+    ]);
+    const baseline = buildBaseline({
+        locales: ["en-US", "zh-CN"],
+        total: 2,
+        unique: 1,
+        keys: ["settings.x.title"],
+        multiplicity: {},
+    });
+    const diff = compareBaseline(baseline, inventory);
+    assert.equal(diff.ok, false);
+    assert.equal(diff.error, "E_TOP_LEVEL_COLLISION");
+});
+
+test("②s-mix 普通域与分片共用同一根键 ⇒ 必须点名 mixed 形状", async () => {
+    const dir = writeShardTree({
+        root: "settings",
+        groups: [
+            { file: "settings-a", body: both({ x: { title: "A" } }) },
+            { file: "settings-b", body: both({ y: { title: "B" } }) },
+        ],
+    });
+    // 普通域（自带根）也声明 `settings`：与分片两种形状共用同一根键。
+    fs.writeFileSync(
+        path.join(dir, "messages", "legacy.ts"),
+        "export const messages = " +
+            JSON.stringify(both({ settings: { other: { title: "L" } } }), null, 4) +
+            ";\n",
+        "utf8",
+    );
+    fs.appendFileSync(
+        path.join(dir, "index.ts"),
+        'import { messages as legacyMessages } from "./messages/legacy";\n',
+        "utf8",
+    );
+    const inventory = await computeInventory(dir);
+    const mixed = inventory.collisions.filter((item) => item.shape === "mixed");
+    assert.ok(mixed.length > 0, "两种形状共用同一根键必须被判 mixed 碰撞");
 });
 
 test("③ 基线为空 / locale 数为 0 ⇒ E_BASELINE_EMPTY 且 exit 1", async () => {

@@ -25,7 +25,13 @@ try {
 }
 if (bytes <= BUDGET) {
     console.log(
-        "AGENTS.md " + bytes + " B / 上限 " + BUDGET + " B（余 " + (BUDGET - bytes) + " B）",
+        "[agents-md-budget] scanned=1 bytes=" +
+            bytes +
+            " B / 上限 " +
+            BUDGET +
+            " B（余 " +
+            (BUDGET - bytes) +
+            " B）",
     );
     process.exit(0);
 }

@@ -38,6 +38,15 @@ const HAN = /\p{Script=Han}/u;
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 const KEY_RE = /^.+:\d+@[0-9a-f]{10}$/;
 
+/**
+ * 退出判定（task-1080）：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
+ * 在旧读数上同形。纯函数，供 `--selftest` 直接反证。
+ */
+export function verdict(scannedCount, problems, stale, unallowlisted) {
+    if (scannedCount === 0) return 1;
+    return problems > 0 || stale > 0 || unallowlisted > 0 ? 1 : 0;
+}
+
 function parseArgs(argv) {
     const out = {
         root: DEFAULT_ROOT,
@@ -183,7 +192,8 @@ export function scanSfc(source, relativeFile = "fixture.vue") {
 export function scanRoot(root = DEFAULT_ROOT) {
     const hits = [];
     const errors = [];
-    for (const file of walkVueFiles(root)) {
+    const files = walkVueFiles(root);
+    for (const file of files) {
         const relative = path.relative(UI_ROOT, file).split(path.sep).join("/");
         // task-1027：locale 按域拆到 src/i18n/**（含 messages/），整目录都不是硬编码文案扫描面。
         if (relative === "src/i18n/index.ts" || relative.startsWith("src/i18n/messages/")) continue;
@@ -212,7 +222,7 @@ export function scanRoot(root = DEFAULT_ROOT) {
     for (const hit of hits) {
         if (!byKey.has(hit.key)) byKey.set(hit.key, hit);
     }
-    return { hits: [...byKey.values()], occurrences, errors };
+    return { hits: [...byKey.values()], occurrences, errors, scannedFiles: files.length };
 }
 
 export function loadAllowlist(file) {
@@ -272,6 +282,7 @@ function printText(hit) {
 }
 
 function main(argv) {
+    if (argv.includes("--selftest")) return selftest();
     const args = parseArgs(argv);
     if (args.help) {
         console.log(
@@ -279,7 +290,7 @@ function main(argv) {
         );
         return 0;
     }
-    const { hits, occurrences, errors } = scanRoot(args.root);
+    const { hits, occurrences, errors, scannedFiles } = scanRoot(args.root);
     const allowload = loadAllowlist(args.allowlist);
 
     if (args.writeAllowlist) {
@@ -302,6 +313,7 @@ function main(argv) {
         .sort();
     const problems = [...allowload.problems];
     const ok =
+        scannedFiles > 0 &&
         errors.length === 0 &&
         problems.length === 0 &&
         unallowlisted.length === 0 &&
@@ -314,6 +326,7 @@ function main(argv) {
                     ok,
                     hits: hits.length,
                     occurrences,
+                    scannedFiles,
                     allowlisted: allowlisted.length,
                     unallowlisted: unallowlisted.map((hit) => ({ ...hit })),
                     stale,
@@ -330,11 +343,51 @@ function main(argv) {
         for (const problem of problems) console.log(`BAD ${problem}`);
         for (const error of errors) console.log(`ERROR ${error}`);
         console.log(
-            `[i18n-hardcoded] hits=${hits.length} occurrences=${occurrences} allowlisted=${allowlisted.length} ` +
+            `[i18n-hardcoded] scanned=${scannedFiles} hits=${hits.length} occurrences=${occurrences} allowlisted=${allowlisted.length} ` +
                 `unallowlisted=${unallowlisted.length} stale=${stale.length} problems=${problems.length}`,
         );
     }
-    return ok ? 0 : unallowlisted.length > 0 || stale.length > 0 || problems.length > 0 ? 1 : 2;
+    if (scannedFiles === 0) {
+        console.log(
+            "[i18n-hardcoded] E_NOTHING_SCANNED: 扫描集 0 个 .vue ⇒ 「什么都没扫到」不等于绿（task-1080）",
+        );
+        return verdict(scannedFiles, problems.length, stale.length, unallowlisted.length);
+    }
+    return verdict(scannedFiles, problems.length, stale.length, unallowlisted.length) === 0 && ok
+        ? 0
+        : errors.length > 0
+          ? 2
+          : 1;
+}
+
+/**
+ * 离线反证（task-1080）：本门此前**没有任何 selftest**，空集静默通过正是靠这条缝活下来的。
+ * 用例两侧都咬：① 扫描集判定；② 真实 SFC 抽取（正例 / 反例各一）。
+ */
+export function selftest() {
+    let bad = 0;
+    const cases = [
+        ["扫描集为空 ⇒ exit 1", 0, 0, 0, 0, 1],
+        ["扫到 0 命中且无问题 ⇒ exit 0", 462, 0, 0, 0, 0],
+        ["有未放行命中 ⇒ exit 1", 462, 0, 0, 1, 1],
+        ["有 stale 放行项 ⇒ exit 1", 462, 0, 1, 0, 1],
+    ];
+    for (const [name, scanned, problems, stale, unallowlisted, want] of cases) {
+        const got = verdict(scanned, problems, stale, unallowlisted);
+        const ok = got === want;
+        if (!ok) bad += 1;
+        console.log(`  ${ok ? "PASS" : "FAIL"} ${name} 期望=${want} 实得=${got}`);
+    }
+    const positive = scanSfc('<template><h2 v-if="ok">暂无工作区</h2></template>', "v-if.vue");
+    const negative = scanSfc("<template><p>{{ message }}</p></template>", "interpolation.vue");
+    const extractOk = positive.hits.length === 1 && negative.hits.length === 0;
+    if (!extractOk) bad += 1;
+    console.log(
+        `  ${extractOk ? "PASS" : "FAIL"} SFC 抽取正/反两侧 ` +
+            `(positive=${positive.hits.length}, negative=${negative.hits.length})`,
+    );
+    console.log(`SELFTEST ${bad === 0 ? "OK" : "FAIL"}（${cases.length + 1} 例）`);
+    return bad === 0 ? 0 : 1;
 }
 
 if (
