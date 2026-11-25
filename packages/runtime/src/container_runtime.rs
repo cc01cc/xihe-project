@@ -1921,16 +1921,17 @@ mod tests {
         let tmp = TempDir::new().expect("temporary workspace");
         let workspace = tmp.path().join("workspace");
         std::fs::create_dir_all(&workspace).unwrap();
-        let content = std::str::from_utf8(payload).expect("utf-8 payload").to_string();
+        let content = std::str::from_utf8(payload)
+            .expect("utf-8 payload")
+            .to_string();
         let patches = vec![serde_json::json!({
             "path": "parity.txt",
             "expectedHash": "",
             "hunks": [{"before": "", "after": content}]
         })];
-        let fs_result =
-            xihe_runtime::fs::apply_patch_at(workspace.to_str().unwrap(), &patches)
-                .await
-                .expect("fs patch should apply");
+        let fs_result = xihe_runtime::fs::apply_patch_at(workspace.to_str().unwrap(), &patches)
+            .await
+            .expect("fs patch should apply");
         assert_eq!(
             fs_result.new_hashes.get("parity.txt"),
             Some(&our_hash),
