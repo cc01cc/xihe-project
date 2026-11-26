@@ -270,7 +270,12 @@ test("真实树：扫描结果与 PLAN-0687 AST 重扫的命中数一致（D-103
     // 合法通道（8 只读 + 4 夹具；5 文件），全部补了 `// read-only:` / `// fixture-only:` 标注
     // ⇒ 基线 18→30（14 文件；mock 5→6）。逐条判定见
     // internal/A03-xihe/evidence/2026-11-22-e2e-bypass-gate/README.md。
-    assert.equal(scan.hits.length, 30, `in-page fetch 期望 30 处，实得 ${scan.hits.length}: ${scan.hits.map((hit) => `${hit.file}:${hit.fetchLine}`).join(", ")}`);
+    // task-1171（2026-11-26）：task-1157 实现笔 4af5c0857 在 real/ui-baseline.spec.ts:2145 的
+    // ensureInstancePrincipal 新增 1 处 in-page fetch（POST /api/v1/instance/agent-principals，
+    // 隔离栈无实例层种子时的自备前提）但未登记 ⇒ 基线 30→31（仍 14 文件、mock 仍 6 处）。
+    // 该命中已补 `// fixture-only:` 标注而非进 allowlist（allowlisted 仍 0）。逐条读数见
+    // internal/A03-xihe/evidence/2026-11-26-e2e-bypass-drift/README.md。
+    assert.equal(scan.hits.length, 31, `in-page fetch 期望 31 处，实得 ${scan.hits.length}: ${scan.hits.map((hit) => `${hit.file}:${hit.fetchLine}`).join(", ")}`);
     const files = [...new Set(scan.hits.map((hit) => hit.file))];
     assert.equal(files.length, 14);
     assert.equal(scan.hits.filter((hit) => hit.file.includes("/mock/")).length, 6, "mock lane 命中期望 6 处");
@@ -280,33 +285,36 @@ test("真实树：扫描结果与 PLAN-0687 AST 重扫的命中数一致（D-103
     // task-28：补标落地 ⇒ 未标注残留清单收回空；任何未标注命中都红。
     assert.deepEqual(verdict.violations, [], `不应再有未标注残留: ${verdict.violations.map((hit) => `${hit.file}:${hit.fetchLine}`).join(", ")}`);
     assert.equal(verdict.violations.length, 0, "仪器自证残留应已全部收回");
-    assert.equal(verdict.annotated.length, 30);
+    assert.equal(verdict.annotated.length, 31);
 });
-test("baseline：--expect-hits/--expect-annotated 与实测一致 ⇒ exit 0（真实树 30/30，task-745 收账）", () => {
+test("baseline：--expect-hits/--expect-annotated 与实测一致 ⇒ exit 0（真实树 31/31，task-1171 收账）", () => {
   // task-745（2026-11-22）：12 处合法通道补齐标注后，CLI 默认基线
-  // config/e2e-inpage-bypass-baseline.json 同步为 {hits:30, annotated:30}。
-  const result = runCli(["--json", "--expect-hits", "30", "--expect-annotated", "30"]);
+  // config/e2e-inpage-bypass-baseline.json 同步为 {hits:30, annotated:30}；
+  // task-1171（2026-11-26）登记 1 处新夹具命中后同步为 {hits:31, annotated:31}。
+  const result = runCli(["--json", "--expect-hits", "31", "--expect-annotated", "31"]);
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout);
-  assert.equal(payload.hits, 30);
-  assert.equal(payload.annotated, 30);
+  assert.equal(payload.hits, 31);
+  assert.equal(payload.annotated, 31);
 });
 
 test("baseline：--expect-hits 少一个 ⇒ exit 1 + COUNT_MISMATCH 清单（report-only 也拦）", () => {
-  // task-745：基线 30 后「少一个」= 29，判据形态不变：仍钉 Δ=1 的精确漂移报告。
-  const result = runCli(["--expect-hits", "29", "--expect-annotated", "30"]);
+  // task-745：基线 30 后「少一个」= 29；task-1171：基线 31 后「少一个」= 30。
+  // 判据形态不变：仍钉 Δ=1 的精确漂移报告（这条反证的存在就是「门没被调哑」的证据）。
+  const result = runCli(["--expect-hits", "30", "--expect-annotated", "31"]);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /基线计数漂移（BL-430）/);
-  assert.match(result.stderr, /hits: expected=29 actual=30 \(Δ=1\)/);
+  assert.match(result.stderr, /hits: expected=30 actual=31 \(Δ=1\)/);
   assert.match(result.stderr, /显式改基线/, "必须给出处置口径");
 });
 
 test("baseline：--expect-annotated 多一个 ⇒ exit 1 + annotated 差异清单", () => {
-  // task-745：hits 期望同步 30，隔离 annotated 单轴漂移（否则 hits 轴也红，测不出本腿要测的东西）。
-  const result = runCli(["--expect-hits", "30", "--expect-annotated", "29"]);
+  // task-745：hits 期望同步基线，隔离 annotated 单轴漂移（否则 hits 轴也红，测不出本腿要测的东西）。
+  // task-1171：基线 31 ⇒ 期望同步 31，annotated 轴仍取「少一个」= 30。
+  const result = runCli(["--expect-hits", "31", "--expect-annotated", "30"]);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /基线计数漂移（BL-430）/);
-  assert.match(result.stderr, /annotated: expected=29 actual=30 \(Δ=1\)/);
+  assert.match(result.stderr, /annotated: expected=30 actual=31 \(Δ=1\)/);
 });
 
 test("baseline：基线文件缺字段/坏 JSON ⇒ null（不匹配任何期望）", () => {

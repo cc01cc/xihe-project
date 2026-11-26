@@ -2142,6 +2142,8 @@ async function ensureInstancePrincipal(page: Page): Promise<void> {
     // 未选模型时提交按钮恒 disabled（InstanceAgentsPanel.vue:721），与 17.4 的判据无关。
     // 契约：POST /api/v1/instance/agent-principals（InstanceAgentPrincipalController.java:93），
     // name 必填、模型字段可选，权限 = instance:admin + MANAGE_AGENT_PRINCIPALS（种子管理员具备）。
+    // fixture-only: 仅为隔离栈自备「实例已有主体」这一前提，不是被测产品行为；建主体的产品路径
+    // 仍由本 spec 的 UI 断言覆盖，故此处走契约面并登记为夹具用法（判据见 check-e2e-inpage-bypass）。
     const created = await page.evaluate(
         async (name) => {
             const token = localStorage.getItem("xihe-token");
