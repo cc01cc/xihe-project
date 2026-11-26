@@ -27,8 +27,8 @@
             "bytes": 29853
         },
         "src/components/settings/InstanceAgentsPanel.vue": {
-            "lines": 885,
-            "bytes": 45653
+            "lines": 341,
+            "bytes": 16355
         },
         "src/components/settings/InstanceCredentialsPanel.vue": {
             "lines": 694,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-26T09:09:35.754Z"
+    "generatedAt": "2026-11-26T10:42:39.794Z"
 }
