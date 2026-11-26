@@ -139,15 +139,28 @@ class ToolFaceServiceTest {
     }
 
     @Test
-    void instanceAdminMayOverrideBuiltinToolFace() {
+    void instanceAdminCannotOverrideBuiltinToolFaceWithoutExplicitConfirmation() {
+        when(repository.findByScopeAndOwnerIdIsNullOrderByCreatedAtAscIdAsc("instance")).thenReturn(List.of());
+
+        CpApiException error = assertThrows(CpApiException.class, () -> service.upsert("instance", "admin", "ws1", true,
+                new ToolFaceService.FaceInput("execute_command", "read", "structured")));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("FACE_BUILTIN_OVERRIDE_CONFIRMATION_REQUIRED", error.getCode());
+    }
+
+    @Test
+    void instanceAdminMayOverrideBuiltinToolFaceWithExplicitConfirmation() {
         when(repository.findByScopeAndOwnerIdIsNullOrderByCreatedAtAscIdAsc("instance")).thenReturn(List.of());
         when(repository.save(any(ToolFaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ToolFaceService.FaceView view = service.upsert("instance", "admin", "ws1", true,
+        ToolFaceService.FaceView view = service.upsert("instance", "admin", "ws1", true, true,
                 new ToolFaceService.FaceInput("execute_command", "read", "structured"));
 
         assertEquals("read", view.actionClass());
         assertEquals("instance", view.scope());
+        verify(audit).record(null, "execute_command", "tool_face_classified",
+                "create scope=instance tool=execute_command actionClass=read shape=structured forced=true");
     }
 
     @Test
@@ -205,10 +218,114 @@ class ToolFaceServiceTest {
         when(repository.findByScopeAndOwnerIdIsNullOrderByCreatedAtAscIdAsc("instance")).thenReturn(List.of());
         when(repository.save(any(ToolFaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.upsert("instance", "admin", "ws1", true,
+        service.upsert("instance", "admin", "ws1", true, true,
                 new ToolFaceService.FaceInput("execute_command", "read", "structured"));
 
         verify(audit).record(null, "execute_command", "tool_face_classified",
-                "create scope=instance tool=execute_command actionClass=read shape=structured");
+                "create scope=instance tool=execute_command actionClass=read shape=structured forced=true");
+    }
+
+    /* ── task-1235（A8-P0-3）：方向约束 ─────────────────────────────────────
+     * 判据来自 ToolFaceService 内的固定偏序表；下面每个用例只钉一条方向读
+     * （拒绝的读数与会话里要求「反证 1/2」一一对应），不放宽任何既有断言。
+     */
+
+    private List<ToolFaceEntity> existingWorkspaceFace(String actionClass, String shape) {
+        TenantContext.setWorkspaceRole("OWNER");
+        List<ToolFaceEntity> rows = new ArrayList<>();
+        rows.add(new ToolFaceEntity(UUID.randomUUID(), "workspace", "ws1", "mcp__acme__deploy",
+                actionClass, shape, "tester"));
+        when(repository.findByScopeAndOwnerIdOrderByCreatedAtAscIdAsc("workspace", "ws1")).thenReturn(rows);
+        when(repository.save(any(ToolFaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        return rows;
+    }
+
+    @Test
+    void wideningActionClassWriteToReadIsRejected() {
+        existingWorkspaceFace("write", "structured");
+
+        CpApiException error = assertThrows(CpApiException.class, () -> service.upsert("workspace", "u1", "ws1", false,
+                new ToolFaceService.FaceInput("mcp__acme__deploy", "read", "structured")));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("FACE_WIDENING_FORBIDDEN", error.getCode());
+    }
+
+    @Test
+    void wideningActionClassExecToReadIsRejected() {
+        existingWorkspaceFace("exec", "interpreter");
+
+        CpApiException error = assertThrows(CpApiException.class, () -> service.upsert("workspace", "u1", "ws1", false,
+                new ToolFaceService.FaceInput("mcp__acme__deploy", "read", "interpreter")));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("FACE_WIDENING_FORBIDDEN", error.getCode());
+    }
+
+    @Test
+    void wideningActionClassCredentialUseToReadIsRejected() {
+        existingWorkspaceFace("credential_use", "opaque");
+
+        CpApiException error = assertThrows(CpApiException.class, () -> service.upsert("workspace", "u1", "ws1", false,
+                new ToolFaceService.FaceInput("mcp__acme__deploy", "read", "opaque")));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("FACE_WIDENING_FORBIDDEN", error.getCode());
+    }
+
+    @Test
+    void wideningShapeStructuredToInterpreterOrOpaqueIsRejected() {
+        existingWorkspaceFace("write", "structured");
+
+        CpApiException toInterpreter = assertThrows(CpApiException.class,
+                () -> service.upsert("workspace", "u1", "ws1", false,
+                        new ToolFaceService.FaceInput("mcp__acme__deploy", "write", "interpreter")));
+        assertEquals(HttpStatus.FORBIDDEN, toInterpreter.getStatus());
+        assertEquals("FACE_WIDENING_FORBIDDEN", toInterpreter.getCode());
+
+        CpApiException toOpaque = assertThrows(CpApiException.class,
+                () -> service.upsert("workspace", "u1", "ws1", false,
+                        new ToolFaceService.FaceInput("mcp__acme__deploy", "write", "opaque")));
+        assertEquals(HttpStatus.FORBIDDEN, toOpaque.getStatus());
+        assertEquals("FACE_WIDENING_FORBIDDEN", toOpaque.getCode());
+    }
+
+    @Test
+    void narrowingActionClassAndShapeIsAllowed() {
+        List<ToolFaceEntity> rows = existingWorkspaceFace("read", "opaque");
+
+        ToolFaceService.FaceView view = service.upsert("workspace", "u1", "ws1", false,
+                new ToolFaceService.FaceInput("mcp__acme__deploy", "write", "structured"));
+
+        assertEquals("write", view.actionClass());
+        assertEquals("structured", view.shape());
+        assertEquals(1, rows.size());
+        verify(audit).record(null, "mcp__acme__deploy", "tool_face_classified",
+                "update scope=workspace tool=mcp__acme__deploy"
+                        + " actionClass=read->write shape=opaque->structured");
+    }
+
+    @Test
+    void unchangedClassificationIsIdempotent() {
+        existingWorkspaceFace("write", "structured");
+
+        ToolFaceService.FaceView view = service.upsert("workspace", "u1", "ws1", false,
+                new ToolFaceService.FaceInput("mcp__acme__deploy", "write", "structured"));
+
+        assertEquals("write", view.actionClass());
+        assertEquals("structured", view.shape());
+    }
+
+    @Test
+    void undecidableActionClassTransitionIsRejectedInsteadOfSilentlyAllowed() {
+        existingWorkspaceFace("db-migration", "structured");
+
+        CpApiException error = assertThrows(CpApiException.class, () -> service.upsert("workspace", "u1", "ws1", false,
+                new ToolFaceService.FaceInput("mcp__acme__deploy", "read", "structured")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("FACE_DIRECTION_UNDECIDABLE", error.getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(error.getMessage().contains("db-migration"),
+                "400 必须点名不可判定的旧值，而不是泛泛报错");
     }
 }

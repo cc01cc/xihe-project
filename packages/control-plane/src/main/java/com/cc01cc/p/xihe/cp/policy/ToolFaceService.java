@@ -34,6 +34,30 @@ public class ToolFaceService {
     private static final int MAX_TOOL = 128;
     private static final int MAX_ACTION_CLASS = 64;
 
+    /**
+     * task-1235（A8-P0-3）：固定偏序表。**数字越大 = 越宽（越不严）**，方向判据只读这张表，
+     * 不做字符串比较、也不按调用顺序临时推断。
+     *
+     * <p>口径：{@code read} 最宽（只读副作用最小，落在这档最省审批）；{@code exec}/{@code network}
+     * 次宽（无界副作用）；{@code write}/{@code delete} 较严（有界写）；{@code credential_*} 最严
+     * （只碰凭据，不产生任意副作用）。表里没有的 class 一律「不可判定」，见 {@link #requireNotWidening}。</p>
+     */
+    private static final Map<String, Integer> ACTION_WIDENESS = Map.ofEntries(
+            Map.entry(ToolFaceRegistry.ACTION_READ, 3),
+            Map.entry(ToolFaceRegistry.ACTION_EXEC, 2),
+            Map.entry(ToolFaceRegistry.ACTION_NETWORK, 2),
+            Map.entry(ToolFaceRegistry.ACTION_WRITE, 1),
+            Map.entry(ToolFaceRegistry.ACTION_DELETE, 1),
+            Map.entry(ToolFaceRegistry.ACTION_CREDENTIAL_USE, 0),
+            Map.entry(ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL, 0),
+            Map.entry(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE, 0));
+
+    /** shape 同向偏序：structured（有界）< interpreter（无界）< opaque（语义未知）。 */
+    private static final Map<String, Integer> SHAPE_WIDENESS = Map.of(
+            "structured", 0,
+            "interpreter", 1,
+            "opaque", 2);
+
     private final ToolFaceRepository repository;
     private final PolicyRevision policyRevision;
     private final AuditLogger audit;
@@ -90,6 +114,16 @@ public class ToolFaceService {
 
     @Transactional
     public FaceView upsert(String scope, String userId, String workspaceId, boolean admin, FaceInput input) {
+        return upsert(scope, userId, workspaceId, admin, false, input);
+    }
+
+    /**
+     * task-1235 要求 3：instance 覆盖**内置**面必须显式确认（{@code forceBuiltinOverride}，
+     * 默认 false，仅 hotfix 使用），并把 {@code forced=true} 记进审计。非内置工具不受影响。
+     */
+    @Transactional
+    public FaceView upsert(String scope, String userId, String workspaceId, boolean admin,
+                           boolean forceBuiltinOverride, FaceInput input) {
         String owner = ownerFor(scope, workspaceId, admin, true);
         String tool = requireText(input.tool(), "tool", MAX_TOOL);
         String actionClass = requireText(input.actionClass(), "actionClass", MAX_ACTION_CLASS);
@@ -103,6 +137,13 @@ public class ToolFaceService {
                     "built-in tool classification cannot be overridden at workspace scope; "
                             + "instance ADMIN may override");
         }
+        boolean forcedBuiltinOverride = SCOPE_INSTANCE.equals(scope)
+                && BUILTIN_REGISTRY.configuredFace(tool).isPresent();
+        if (forcedBuiltinOverride && !forceBuiltinOverride) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "FACE_BUILTIN_OVERRIDE_CONFIRMATION_REQUIRED",
+                    "overriding a built-in tool face at instance scope requires explicit confirmation "
+                            + "(force=true); it is reserved for hotfixes and is recorded as forced=true");
+        }
         List<ToolFaceEntity> existing = owner == null
                 ? repository.findByScopeAndOwnerIdIsNullOrderByCreatedAtAscIdAsc(scope)
                 : repository.findByScopeAndOwnerIdOrderByCreatedAtAscIdAsc(scope, owner);
@@ -113,6 +154,7 @@ public class ToolFaceService {
         boolean created = current == null;
         String previousActionClass = created ? null : current.getActionClass();
         String previousShape = created ? null : current.getShape();
+        requireNotWidening(previousActionClass, previousShape, actionClass, shape);
         ToolFaceEntity entity = created
                 ? new ToolFaceEntity(UUID.randomUUID(), scope, owner, tool, actionClass, shape,
                         userId == null ? "system" : userId)
@@ -122,17 +164,57 @@ public class ToolFaceService {
         repository.save(entity);
         policyRevision.bump();
         audit.record(null, tool, "tool_face_classified",
-                classifyDetail(created, scope, tool, actionClass, shape, previousActionClass, previousShape));
+                classifyDetail(created, scope, tool, actionClass, shape, previousActionClass, previousShape,
+                        forcedBuiltinOverride));
         return new FaceView(entity.getId(), scope, owner, tool, actionClass, shape);
     }
 
+    /**
+     * task-1235 要求 1/2：放宽式变更一律 403；收窄放行；表里没有的组合 400 点名（不静默放行）。
+     * 只对「已存在的行」判方向 —— 新建面没有 before，也就没有方向。
+     */
+    private static void requireNotWidening(String previousActionClass, String previousShape,
+                                           String actionClass, String shape) {
+        if (previousActionClass != null) {
+            Integer was = ACTION_WIDENESS.get(previousActionClass.toLowerCase(Locale.ROOT));
+            Integer now = ACTION_WIDENESS.get(actionClass.toLowerCase(Locale.ROOT));
+            if (was == null || now == null) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "FACE_DIRECTION_UNDECIDABLE",
+                        "actionClass transition " + previousActionClass + " -> " + actionClass
+                                + " is not in the fixed order table; refusing to guess "
+                                + "(declare both classes in ToolFaceService.ACTION_WIDENESS)");
+            }
+            if (now > was) {
+                throw new CpApiException(HttpStatus.FORBIDDEN, "FACE_WIDENING_FORBIDDEN",
+                        "widening actionClass " + previousActionClass + " -> " + actionClass
+                                + " is forbidden; classify a narrower face instead");
+            }
+        }
+        if (previousShape != null) {
+            Integer was = SHAPE_WIDENESS.get(previousShape.toLowerCase(Locale.ROOT));
+            Integer now = SHAPE_WIDENESS.get(shape);
+            if (was == null || now == null) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "FACE_DIRECTION_UNDECIDABLE",
+                        "shape transition " + previousShape + " -> " + shape
+                                + " is not in the fixed order table; refusing to guess");
+            }
+            if (now > was) {
+                throw new CpApiException(HttpStatus.FORBIDDEN, "FACE_WIDENING_FORBIDDEN",
+                        "widening shape " + previousShape + " -> " + shape
+                                + " is forbidden; classify a narrower shape instead");
+            }
+        }
+    }
+
     private static String classifyDetail(boolean created, String scope, String tool, String actionClass,
-                                         String shape, String previousActionClass, String previousShape) {
+                                         String shape, String previousActionClass, String previousShape,
+                                         boolean forced) {
         return (created ? "create" : "update")
                 + " scope=" + scope
                 + " tool=" + tool
                 + " actionClass=" + (created ? actionClass : previousActionClass + "->" + actionClass)
-                + " shape=" + (created ? shape : previousShape + "->" + shape);
+                + " shape=" + (created ? shape : previousShape + "->" + shape)
+                + (forced ? " forced=true" : "");
     }
 
     private static String requireText(String value, String field, int max) {
