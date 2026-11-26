@@ -35,15 +35,39 @@ public class SecurityConfig {
     private final InternalTokenFilter internalTokenFilter;
     private final PluginKvTokenFilter pluginKvTokenFilter;
     private final boolean pluginEnabled;
+    private final boolean metricsScrapeExposed;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           InternalTokenFilter internalTokenFilter,
                           PluginKvTokenFilter pluginKvTokenFilter,
-                          @Value("${cp.plugin.enabled:false}") boolean pluginEnabled) {
+                          @Value("${cp.plugin.enabled:false}") boolean pluginEnabled,
+                          // M1a (task-1149): the scrape is only anonymous when it is ALSO unreachable
+                          // from anywhere but loopback. Both conditions are required: an exporter that
+                          // is on, and a separate management listener. With the shipped topology (no
+                          // separate listener) the actuator surface is the business port, which binds
+                          // every NIC, so "exporter on" alone must NOT open the endpoint.
+                          @Value("${management.prometheus.metrics.export.enabled:false}") boolean metricsEnabled,
+                          @Value("${management.server.port:}") String managementPort,
+                          @Value("${management.server.address:}") String managementAddress) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.internalTokenFilter = internalTokenFilter;
         this.pluginKvTokenFilter = pluginKvTokenFilter;
         this.pluginEnabled = pluginEnabled;
+        this.metricsScrapeExposed = metricsEnabled
+                && !managementPort.isBlank()
+                && isLoopback(managementAddress);
+    }
+
+    /**
+     * The scrape may only be anonymous when the management listener is bound to loopback, which
+     * makes the OS -- not this chain -- the access boundary. Anything else (blank address, a
+     * routable address) keeps the endpoint closed: a metrics surface reachable from the LAN is
+     * the exact exposure this card forbids, and it would also bypass the per-user audit trail.
+     */
+    private static boolean isLoopback(String address) {
+        return "127.0.0.1".equals(address)
+                || "localhost".equalsIgnoreCase(address)
+                || "::1".equals(address);
     }
 
     @Bean
@@ -76,6 +100,17 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/oauth/callback").permitAll()
                 .requestMatchers("/api/v1/health").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                // M1a (task-1149): the metrics scrape surface is NOT anonymous. Only health is
+                // open, and every other actuator endpoint is refused on the business port — so
+                // /actuator/prometheus can never be read anonymously from the main port even if a
+                // profile/host turns the exporter on. Registration order matters: this rule must stay
+                // AFTER the /actuator/health permit, or the /** pattern would swallow it and take the
+                // readiness probes (launcher, e2e-host, dev-host-watch, wait-for-cp, service-supervisor)
+                // down with it. The scrape is expected on a separate, loopback-bound management
+                // listener (management.server.address=127.0.0.1 + XIHE_METRICS_PORT), never here.
+                .requestMatchers("/actuator/prometheus").access((authentication, context) ->
+                        new AuthorizationDecision(metricsScrapeExposed))
+                .requestMatchers("/actuator/**").denyAll()
                 // task-244 / PLAN-0763 D-800: springdoc debug surfaces are OFF by default
                 // (application.properties: springdoc.*.enabled=false). These permits only
                 // matter when a profile or XIHE_SPRINGDOC_ENABLED explicitly turns them on;

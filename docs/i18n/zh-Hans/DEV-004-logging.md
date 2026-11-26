@@ -390,3 +390,29 @@ CP 不做日志中心：不新增 CP 日志汇聚端点；`/api/v1/logs`、`/api
 ### 9.3 双重脱敏
 
 应用侧脱敏（既有 RedactingWriter / RedactingLogstashEncoder / log_redact patcher）是第一道边界；collector 侧应再配置 drop/rewrite 规则兜底。`node scripts/scan-log-secrets.mjs` 为最终门禁，覆盖 channel/LogRecord JSON 字段。
+
+## 10. 指标暴露面（Prometheus）
+
+日志回答「发生了什么」，指标回答「现在多少」。两者共用同一条原则：**默认不对外**。
+
+### 10.1 端点与绑定
+
+- 端点：`/actuator/prometheus`（Prometheus 文本格式，由 `micrometer-registry-prometheus` 提供，版本由 `spring-boot-dependencies` BOM 管理，不在 `pom.xml` 写死）。
+- 绑定：管理面一律 `management.server.address=127.0.0.1`（硬绑回环，**不可用 env 覆盖**）。设置 `XIHE_METRICS_PORT` 时整个管理面（含 `health`）搬到该回环口；不设时管理面留在业务口，因为 launcher / `e2e-host` / `dev-host-watch` / `wait-for-cp` / `service-supervisor` 都在业务口打 `/actuator/health`。
+- 业务口防线：`SecurityConfig` 在 `/actuator/health` 的 permit 之后追加 `/actuator/**` 拒绝规则 ⇒ 指标永不在业务口匿名可读（应答 403，而不是泛化 401）。
+
+### 10.2 默认值与开关
+
+出厂默认**关**：`management.prometheus.metrics.export.enabled=${XIHE_METRICS_ENABLED:false}`。关着时 Spring 的 `PrometheusMetricsExportAutoConfiguration`（`@ConditionalOnEnabledMetricsExport("prometheus")`）整类不生效 ⇒ registry 与 scrape 端点 bean 都不创建，既不占内存也不打噪音日志。
+
+打开需要两个 env 一起给：`XIHE_METRICS_ENABLED=true`（建 exporter）+ `XIHE_METRICS_PORT=<端口>`（搬回环）。只给前者时指标仍留在业务口且被 `SecurityConfig` 拒绝——开关与边界互不替代。
+
+### 10.3 隐私边界
+
+- 指标标签**只允许模板与枚举**：`http.server.requests` 的低基数键是 `method` / `status` / `uri` / `outcome` / `exception`，其中 `uri` 必须是映射模板（如 `/api/v1/sessions/{sessionId}`），**禁止** UUID、`sessionId`、`workspaceId`、`userId` 等身份进标签——那既是隐私泄漏也是基数爆炸。
+- `management.endpoint.health.show-details=never`：不通过 HTTP 吐出 datasource / 磁盘 / 组件细节。
+- 用量、成本、审计的权威源是 PostgreSQL 的事实表（`operation_extensions`、`llm_usage`、`audit_logs` 等），**不得**把业务事实二次落成指标。
+
+### 10.4 判据来源
+
+标签集合与端点行为由 `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/MetricsEndpointBoundaryTest.java` 断言（真 scrape 输出 + 白名单硬比对 + 身份注入反证）；`mise run test:cp` 会跑它。本节只描述契约，具体端口与默认值以 `application.properties` 的键为准，不在文档里写死数值。

@@ -353,3 +353,29 @@ CP is not a log hub: no CP log-aggregation endpoint is added; `/api/v1/logs` and
 ### 9.3 Double Redaction
 
 Application-side redaction (the existing RedactingWriter / RedactingLogstashEncoder / log_redact patcher) is the first boundary; the collector should add drop/rewrite rules as a second one. `node scripts/scan-log-secrets.mjs` is the final gate and covers channel and LogRecord JSON fields.
+
+## 10. Metrics Surface (Prometheus)
+
+Logs answer "what happened"; metrics answer "how much, right now". Both share one rule: **off and unreachable by default**.
+
+### 10.1 Endpoint and Binding
+
+- Endpoint: `/actuator/prometheus` (Prometheus text format, provided by `micrometer-registry-prometheus`; the version comes from the `spring-boot-dependencies` BOM and is never pinned in `pom.xml`).
+- Binding: the management surface is always `management.server.address=127.0.0.1` (hard-bound to loopback, **not overridable by env**). Setting `XIHE_METRICS_PORT` moves the whole management surface (health included) to that loopback port; without it the management surface stays on the business port, because launcher / `e2e-host` / `dev-host-watch` / `wait-for-cp` / `service-supervisor` all probe `/actuator/health` there.
+- Business-port guard: `SecurityConfig` registers `/actuator/**` deny **after** the `/actuator/health` permit, so metrics are never anonymously readable on the business port (the answer is 403, not a generic 401).
+
+### 10.2 Defaults and Switches
+
+The shipped default is **off**: `management.prometheus.metrics.export.enabled=${XIHE_METRICS_ENABLED:false}`. While off, Spring's `PrometheusMetricsExportAutoConfiguration` (`@ConditionalOnEnabledMetricsExport("prometheus")`) does not apply at all, so neither the registry nor the scrape endpoint bean is created - no exporter kept warm, no noise in the log.
+
+Turning it on needs both env values: `XIHE_METRICS_ENABLED=true` (build the exporter) and `XIHE_METRICS_PORT=<port>` (move it to loopback). With only the first, the metrics stay on the business port and are still refused by `SecurityConfig` - the switch and the boundary do not substitute for each other.
+
+### 10.3 Privacy Boundary
+
+- Metric labels are **templates and enums only**: the low-cardinality keys on `http.server.requests` are `method` / `status` / `uri` / `outcome` / `exception`, and `uri` must be a mapping template (e.g. `/api/v1/sessions/{sessionId}`). **Never** put a UUID, `sessionId`, `workspaceId` or `userId` in a label: that is both a privacy leak and a cardinality explosion.
+- `management.endpoint.health.show-details=never`: no datasource / disk / component detail is published over HTTP.
+- Usage, cost and audit facts are authoritative in PostgreSQL tables (`operation_extensions`, `llm_usage`, `audit_logs`, ...); business facts must **not** be duplicated into metrics.
+
+### 10.4 Where the Criteria Live
+
+The label set and endpoint behaviour are asserted by `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/MetricsEndpointBoundaryTest.java` (real scrape output, whitelist comparison, identity-injection counterproof); `mise run test:cp` runs it. This section describes the contract only - concrete ports and defaults follow the keys in `application.properties`, so no numbers are frozen here.

@@ -171,6 +171,18 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+
+        <!-- M1a (task-1149): Prometheus scrape registry. Version comes from the
+             spring-boot-dependencies BOM (micrometer.version) - never pinned here.
+             With management.prometheus.metrics.export.enabled=false (shipped
+             default) this dependency buys us nothing at runtime: the whole
+             PrometheusMetricsExportAutoConfiguration is
+             @ConditionalOnEnabledMetricsExport("prometheus"), so neither the
+             registry nor /actuator/prometheus is created. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         
         <!-- OpenAPI docs -->
         <dependency>
