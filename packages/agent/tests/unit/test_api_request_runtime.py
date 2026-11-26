@@ -654,16 +654,18 @@ async def test_chat_route_uses_product_model_and_safe_terminal(monkeypatch, type
             }
         )
         monkeypatch.setattr(route.config_client, "redeem_provider_lease", lease)
-        monkeypatch.setattr(
-            route.context_provider, "load", AsyncMock(return_value=AgentContext.empty("session-fixture"))
-        )
+        provider_stub = AsyncMock()
+        provider_stub.load.return_value = AgentContext.empty("session-fixture")
+        monkeypatch.setattr(route, "_run_scoped_context_provider", lambda _token: provider_stub)
         append = AsyncMock()
-        monkeypatch.setattr(route.cp_event_store_client, "append", append)
+        store_stub = AsyncMock()
+        store_stub.append = append
+        monkeypatch.setattr(route, "_run_scoped_event_store", lambda _token: store_stub)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
             result = await client.post(
                 "/internal/v1/agent/chat",
                 json=snapshot_request(type_id),
-                headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Request-Id": "request-fixture"},
+                headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Request-Id": "request-fixture", "X-Run-Token": "run-token-fixture"},
             )
         assert result.status_code == 200
         assert '"outcome": "success"' in result.text
@@ -709,7 +711,7 @@ async def test_chat_fail_closed_before_lease(monkeypatch, mutate, code):
     mutate(data)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
         result = await client.post(
-            "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {CP_API_TOKEN}"}
+            "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Run-Token": "run-token-fixture"}
         )
     assert result.status_code in {400, 409}
     assert result.json()["code"] == code
@@ -1425,16 +1427,17 @@ async def test_chat_route_surfaces_capability_gate_terminal(monkeypatch, type_id
             }
         )
         monkeypatch.setattr(route.config_client, "redeem_provider_lease", lease)
-        monkeypatch.setattr(
-            route.context_provider, "load", AsyncMock(return_value=AgentContext.empty("session-fixture"))
-        )
-        monkeypatch.setattr(route.cp_event_store_client, "append", AsyncMock())
+        provider_stub = AsyncMock()
+        provider_stub.load.return_value = AgentContext.empty("session-fixture")
+        monkeypatch.setattr(route, "_run_scoped_context_provider", lambda _token: provider_stub)
+        store_stub = AsyncMock()
+        monkeypatch.setattr(route, "_run_scoped_event_store", lambda _token: store_stub)
         request = {**snapshot_request(type_id), "toolMode": "workspace", "workspaceId": "ws-fixture"}
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
             result = await client.post(
                 "/internal/v1/agent/chat",
                 json=request,
-                headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Request-Id": "request-fixture"},
+                headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Request-Id": "request-fixture", "X-Run-Token": "run-token-fixture"},
             )
         assert result.status_code == 200, result.text[:400]
         events = {}

@@ -386,6 +386,7 @@ async def test_chat_request_fails_closed_with_config_unavailable_not_a_crash():
         headers={
             "Authorization": f"Bearer {app_state.CP_API_TOKEN}",
             "X-Chat-Run-Id": "run-config-unavailable",
+            "X-Run-Token": "run-token-fixture",
         },
     )
 

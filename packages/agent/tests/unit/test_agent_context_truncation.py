@@ -153,7 +153,7 @@ def stub_truncation_runner(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     _TruncationSeen.clear()
     _StubContextProvider.pending_messages = []
     monkeypatch.setattr(chat_api, "LangGraphRunner", _TruncationStubRunner)
-    monkeypatch.setattr(chat_api, "context_provider", _StubContextProvider())
+    monkeypatch.setattr(chat_api, "_run_scoped_context_provider", lambda _token: _StubContextProvider())
     monkeypatch.setattr(chat_api, "ApiChatModel", _StubApiChatModel)
     monkeypatch.setattr(
         chat_api,
@@ -200,6 +200,7 @@ def _chat_done_event() -> dict[str, Any]:
         headers={
             "Authorization": "Bearer dev-token-not-secure",
             "X-Chat-Run-Id": "run-truncation",
+            "X-Run-Token": "run-token-fixture",
             "X-Request-Id": "req-truncation",
         },
     ) as response:

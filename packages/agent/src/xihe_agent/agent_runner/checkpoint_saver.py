@@ -124,6 +124,11 @@ class CpAgentCheckpointSaver(BaseCheckpointSaver[str]):
         serde: Any | None = None,
     ) -> None:
         super().__init__(serde=serde)
+        if not isinstance(service_token, str) or not service_token.strip():
+            # task-1231 (D-1953): the checkpointer writes into CP under this run's identity.
+            # A blank token is a dispatch bug, not something to paper over with the instance
+            # credential — fail where the mistake is, not as a 403 three layers down.
+            raise ValueError("CpAgentCheckpointSaver requires a per-run service token")
         self._base_url = cp_url.rstrip("/") + "/internal/v1/agent/checkpoints"
         self._headers = {"Authorization": f"Bearer {service_token}"}
         self._owner = {

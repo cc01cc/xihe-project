@@ -45,6 +45,7 @@ from xihe_agent.app_state import (
     config_client,
     context_provider,
     cp_event_store_client,
+    cp_context_service_client,
     run_cancel_registry,
     run_config_resolver,
     user_question_tool,
@@ -56,6 +57,7 @@ from xihe_agent.context.agent_memory import (
     render_from_component_sources as render_memory_from_component_sources,
 )
 from xihe_agent.context.compaction import CompactionOutcome, apply_compaction
+from xihe_agent.context.event_sourced_provider import EventSourcedContextProvider
 from xihe_agent.context.inbound_limits import (
     InboundTooLargeError,
     Truncation,
@@ -261,6 +263,16 @@ async def _close_guidance_consumer(consumer: GuidanceConsumer | None) -> None:
         logger.warning("guidance consumer close failed: {}", e)
 
 
+def _run_scoped_event_store(run_token: str):
+    """The run's view of the CP event store; module-level so tests can substitute it."""
+    return cp_event_store_client.with_token(run_token)
+
+
+def _run_scoped_context_provider(run_token: str):
+    """The run's view of the CP context provider; module-level so tests can substitute it."""
+    return EventSourcedContextProvider(cp_context_service_client.with_token(run_token))
+
+
 @router.post(
     "/internal/v1/agent/chat",
     dependencies=[Depends(verify_api_token), Depends(observability.observe_run_lifecycle)],
@@ -295,6 +307,23 @@ async def chat(request: Request):
     workspace_id: str | None = data.get("workspaceId") or None
     request_id: str = request.headers.get("X-Request-Id") or str(uuid4())
     run_id: str = request.headers.get("X-Chat-Run-Id") or data.get("runId") or str(uuid4())
+    # task-1231 (D-1953): every CP-bound call this run makes carries its own credential, minted by
+    # CP at dispatch. There is deliberately no fallback to the instance service token: an absent
+    # token means the caller is not a CP dispatch, and serving it would keep the old anonymous
+    # instance identity alive (the exact thing this card removes).
+    run_token: str = (request.headers.get("X-Run-Token") or "").strip()
+    if not run_token:
+        logger.warning(
+            "Chat rejected requestId={} runId={} code=RUN_TOKEN_MISSING", request_id, run_id
+        )
+        return problem_details(
+            request_id, 401, "RUN_TOKEN_MISSING", "Run credential is missing from the dispatch"
+        )
+    # Process-level singletons keep the instance credential for channels with no run subject
+    # (startup crash recovery). Everything THIS run sends to CP uses the run's own credential;
+    # these two seams are what tests substitute.
+    run_event_store = _run_scoped_event_store(run_token)
+    run_context_provider = _run_scoped_context_provider(run_token)
     # PLAN-0660 T5.16 (LD-16=A): CP marks a spawned (child) run with the parent run's id so
     # ask_user can refuse at the door. Additive/optional — absent or blank means a root run, and
     # the pre-T5.16 CP never sends this key.
@@ -584,7 +613,7 @@ async def chat(request: Request):
             else:
                 # PLAN-0410 T2.3: the snapshot is scoped to this Run's branch;
                 # CP resolves/validates the branch from the durable runId.
-                context = await context_provider.load(session_id, after_sequence=0, run_id=run_id)
+                context = await run_context_provider.load(session_id, after_sequence=0, run_id=run_id)
                 context.runtime_state["user_name"] = user_name
                 context.runtime_state["instructions"] = instructions
                 context.runtime_state["toolWaits"] = tool_waits
@@ -646,7 +675,7 @@ async def chat(request: Request):
                     ]
                     saver_args = {
                         "cp_url": CP_URL,
-                        "service_token": CP_API_TOKEN,
+                        "service_token": run_token,
                         "session_id": session_id,
                         "user_id": user_id,
                         "workspace_id": workspace_id,
@@ -701,7 +730,7 @@ async def chat(request: Request):
                 if compaction is not None and (compaction.tombstones or compaction.reverted):
                     from datetime import UTC, datetime
 
-                    persisted = await cp_event_store_client.append(
+                    persisted = await run_event_store.append(
                         Event(
                             aggregate_id=context.aggregate_id,
                             sequence=0,
@@ -750,7 +779,7 @@ async def chat(request: Request):
                     image_data_urls = await fetch_image_data_urls(
                         image_refs,
                         cp_url=CP_URL,
-                        service_token=CP_API_TOKEN,
+                        service_token=run_token,
                         run_id=run_id,
                         workspace_id=workspace_id,
                     )
@@ -849,7 +878,7 @@ async def chat(request: Request):
                         config_snapshot, user_overrides, workspace_overrides
                     ),
                 )
-                request_runner = LangGraphRunner(model_factory=lambda _model: model, event_store=cp_event_store_client)
+                request_runner = LangGraphRunner(model_factory=lambda _model: model, event_store=run_event_store)
                 # The Runner owns approval/durable/tool execution. This prompt is
                 # its admitted event input, not a provider-neutral body builder.
                 resume_pending = continuation is not None and continuation["mode"] == "resume_pending"
@@ -861,7 +890,7 @@ async def chat(request: Request):
                 )
                 guidance_consumer = GuidanceConsumer(
                     base_url=CP_URL,
-                    service_token=CP_API_TOKEN,
+                    service_token=run_token,
                     run_id=run_id,
                 )
                 config = RunnerConfig(

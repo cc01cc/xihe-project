@@ -62,7 +62,11 @@ def _post_chat(payload: dict[str, Any]) -> Any:
     return client.post(
         "/internal/v1/agent/chat",
         json=body,
-        headers={"Authorization": "Bearer dev-token-not-secure", "X-Chat-Run-Id": "run-snapshot-contract"},
+        headers={
+            "Authorization": "Bearer dev-token-not-secure",
+            "X-Chat-Run-Id": "run-snapshot-contract",
+            "X-Run-Token": "run-token-fixture",
+        },
     )
 
 

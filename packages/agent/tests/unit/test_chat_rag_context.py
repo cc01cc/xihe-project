@@ -225,7 +225,7 @@ async def test_retrieval_failure_never_dispatches_chat(monkeypatch, fault, code)
     monkeypatch.setattr(route.ApiChatModel, "_astream", dispatch)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
         response = await client.post(
-            "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {app_state.CP_API_TOKEN}"}
+            "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {app_state.CP_API_TOKEN}", "X-Run-Token": "run-token-fixture"}
         )
     assert response.json()["code"] == code
     dispatch.assert_not_called()
@@ -274,9 +274,13 @@ async def test_rag_route_real_chat_wire_empty_and_data_stays_out_of_baseline(mon
     source["messages"].insert(0, {"role": "system", "content": "${xh.agent_instructions}"})
     data["contextTemplateSnapshot"]["template"]["bodySource"] = json.dumps(source)
     context = AgentContext.empty("session-fixture")
-    monkeypatch.setattr(route.context_provider, "load", AsyncMock(return_value=context))
+    provider_stub = AsyncMock()
+    provider_stub.load.return_value = context
+    monkeypatch.setattr(route, "_run_scoped_context_provider", lambda _token: provider_stub)
     append = AsyncMock()
-    monkeypatch.setattr(route.cp_event_store_client, "append", append)
+    store_stub = AsyncMock()
+    store_stub.append = append
+    monkeypatch.setattr(route, "_run_scoped_event_store", lambda _token: store_stub)
     monkeypatch.setattr(app_state, "shared_pg_engine", lambda: object())
     monkeypatch.setattr(chat_context.DashScopeEmbeddings, "embed", AsyncMock(return_value=[0.1] * 768))
     monkeypatch.setattr(chat_context.VectorStore, "search", AsyncMock(return_value=results))
@@ -291,7 +295,7 @@ async def test_rag_route_real_chat_wire_empty_and_data_stays_out_of_baseline(mon
         monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", redeem)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
             response = await client.post(
-                "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {app_state.CP_API_TOKEN}"}
+                "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {app_state.CP_API_TOKEN}", "X-Run-Token": "run-token-fixture"}
             )
     assert response.status_code == 200
     assert '"outcome": "success"' in response.text

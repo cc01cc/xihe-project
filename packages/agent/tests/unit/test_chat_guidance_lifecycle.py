@@ -86,7 +86,7 @@ def recording_consumer(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[_Record
     _RecordingConsumer.instances.clear()
     _RecordingConsumer.close_error = None
     monkeypatch.setattr(chat_api, "GuidanceConsumer", _RecordingConsumer)
-    monkeypatch.setattr(chat_api, "context_provider", _StubContextProvider())
+    monkeypatch.setattr(chat_api, "_run_scoped_context_provider", lambda _token: _StubContextProvider())
     monkeypatch.setattr(chat_api, "ApiChatModel", _StubApiChatModel)
     monkeypatch.setattr(
         chat_api,
@@ -153,6 +153,7 @@ def _post_chat(run_id: str) -> Any:
         headers={
             "Authorization": "Bearer dev-token-not-secure",
             "X-Chat-Run-Id": run_id,
+            "X-Run-Token": "run-token-fixture",
         },
     )
 

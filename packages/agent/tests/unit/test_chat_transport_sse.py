@@ -101,7 +101,7 @@ def _sse_events(response: Any) -> Iterator[tuple[str, dict[str, Any]]]:
 def stub_transport_runner(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     _CapturingModel.captured_sink = None
     monkeypatch.setattr(chat_api, "LangGraphRunner", _TransportStubRunner)
-    monkeypatch.setattr(chat_api, "context_provider", _StubContextProvider())
+    monkeypatch.setattr(chat_api, "_run_scoped_context_provider", lambda _token: _StubContextProvider())
     monkeypatch.setattr(chat_api, "ApiChatModel", _CapturingModel)
     monkeypatch.setattr(
         chat_api,
@@ -149,6 +149,7 @@ def test_transport_events_reach_sse_with_correlation(stub_transport_runner: None
         headers={
             "Authorization": "Bearer dev-token-not-secure",
             "X-Chat-Run-Id": "run-transport-sse",
+            "X-Run-Token": "run-token-fixture",
             "X-Request-Id": "req-transport-sse",
         },
     ) as response:

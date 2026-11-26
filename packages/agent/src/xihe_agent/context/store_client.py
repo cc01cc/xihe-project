@@ -20,6 +20,21 @@ class CPContextServiceClient:
         # parses NO_PROXY entries and a malformed one aborts construction.
         self._client = httpx.AsyncClient(timeout=30.0, trust_env=False)
 
+    def with_token(self, api_token: str) -> "CPContextServiceClient":
+        """A view of this client that authenticates with `api_token` (task-1231).
+
+        The process-level singleton keeps the instance credential for the channels that have no
+        run subject (startup crash recovery); a chat run takes a per-run credential through this
+        view, which shares the underlying connection pool. Nothing here falls back: a blank token
+        is the caller's bug and fails closed at construction.
+        """
+        if not isinstance(api_token, str) or not api_token.strip():
+            raise ValueError("run token is required for a run-scoped CP context client")
+        clone = object.__new__(type(self))
+        clone.__dict__.update(self.__dict__)
+        clone._api_token = api_token
+        return clone
+
     async def get_context_snapshot(
         self,
         session_id: str,
@@ -87,6 +102,15 @@ class CPEventStoreClient(EventStore):
         self._api_token = api_token
         # Internal CP only: never read env proxies (PLAN-0539).
         self._client = httpx.AsyncClient(timeout=30.0, trust_env=False)
+
+    def with_token(self, api_token: str) -> "CPEventStoreClient":
+        """Per-run view; see `CPContextServiceClient.with_token` (task-1231)."""
+        if not isinstance(api_token, str) or not api_token.strip():
+            raise ValueError("run token is required for a run-scoped CP event store client")
+        clone = object.__new__(type(self))
+        clone.__dict__.update(self.__dict__)
+        clone._api_token = api_token
+        return clone
 
     async def append(self, event: Event) -> Event:
         url = f"{self._base_url}/internal/v1/context/{event.aggregate_id}/events"

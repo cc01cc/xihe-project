@@ -80,7 +80,7 @@ def stub_budget_runner(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         ),
     ]
     monkeypatch.setattr(chat_api, "LangGraphRunner", lambda *a, **k: _StubRunner(events))
-    monkeypatch.setattr(chat_api, "context_provider", _StubContextProvider())
+    monkeypatch.setattr(chat_api, "_run_scoped_context_provider", lambda _token: _StubContextProvider())
     monkeypatch.setattr(chat_api, "ApiChatModel", _StubApiChatModel)
     # PLAN-0439/0485: the chat endpoint preflights an api-type snapshot and
     # redeems a one-use provider lease. This test pins the budget-dimension
@@ -136,6 +136,7 @@ def test_budget_error_sse_carries_the_exhausted_dimension(stub_budget_runner: No
         headers={
             "Authorization": "Bearer dev-token-not-secure",
             "X-Chat-Run-Id": "run-budget-sse",
+            "X-Run-Token": "run-token-fixture",
         },
     ) as response:
         assert response.status_code == 200, response.read().decode("utf-8", "replace")[:400]

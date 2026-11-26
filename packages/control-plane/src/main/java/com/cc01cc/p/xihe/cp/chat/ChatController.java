@@ -165,6 +165,8 @@ public class ChatController {
     @Value("${cp.agent-api-token:dev-token-not-secure}")
     private String agentApiToken;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
     public ChatController(
             ObjectMapper objectMapper,
             SseEmitterManager sseManager,
@@ -1916,20 +1918,11 @@ public class ChatController {
                     // entry (request thread or durable-run handoff) — the same principal that bounds
                     // the cap. A missing Responder is refused by leaseCapFor below; never fall back
                     // to the dropped Session column.
-                    String leasePrincipalId = effectiveResponder == null
-                            || effectiveResponder.principalId() == null
+                    String leasePrincipalId = effectiveResponder == null || effectiveResponder.principalId() == null
                             ? null : effectiveResponder.principalId().toString();
-                    credentialLease = credentialLeases.issue(
-                            userId,
-                            workspaceId,
-                            sessionId,
-                            runId,
-                            persistedRun.providerConnectionId(),
-                            effectiveProvider,
-                            effectiveModel,
-                            persistedRun.connectionRevision(),
-                            null,
-                            leasePrincipalId,
+                    credentialLease = credentialLeases.issue(userId, workspaceId, sessionId, runId,
+                            persistedRun.providerConnectionId(), effectiveProvider, effectiveModel,
+                            persistedRun.connectionRevision(), null, leasePrincipalId,
                             // PLAN-0623 M1b-② / PLAN-0689 A7/D-55: single-source cap — the same
                             // Responder that names the lease identity also bounds it.
                             leaseCapFor(effectiveResponder, workspaceId),
@@ -2050,6 +2043,12 @@ public class ChatController {
 
                 String agentRequestBody = objectMapper.writeValueAsString(agentRequest);
 
+                // task-1231: the credential the Agent uses to call BACK into CP. Minted once per dispatch
+                // (the overflow retry below re-sends the same token); revoked in the terminal transaction.
+                String runToken = agentRunTokens.issue(UUID.fromString(runId), UUID.fromString(sessionId),
+                        uuidOrNull(workspaceId), uuidOrNull(persistedRun.context().agentPrincipalId()),
+                        com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
+
                 // PLAN-0666 M1b: fingerprint the outbound context at the first dispatch.
                 // Placed after the payload is complete and before any POST — the only point where
                 // every layer (componentSources/instructions/overrides/images) exists (design D3).
@@ -2073,6 +2072,7 @@ public class ChatController {
                         .header("Authorization", "Bearer " + agentApiToken)
                         .header("X-Request-Id", requestId)
                         .header("X-Chat-Run-Id", runId)
+                        .header("X-Run-Token", runToken)
                         .header("X-User-Id", userId)
                         .header("X-Session-Id", sessionId);
                     if (workspaceId != null) {
