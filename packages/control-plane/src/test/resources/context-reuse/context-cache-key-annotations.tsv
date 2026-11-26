@@ -16,6 +16,7 @@
 @ActiveProfiles	com/cc01cc/p/xihe/cp/config/ConfigLockServiceTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/config/ConfigServiceTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/config/ConfigWorkspaceDefaultProfileTest.java	profile-variant
+@ActiveProfiles	com/cc01cc/p/xihe/cp/config/MetricsEndpointBoundaryTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/config/ProviderRequestFingerprintConfigTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/context/ContextSourceLiveChainTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/credentials/CredentialRotationIntegrationTest.java	profile-variant
@@ -154,6 +155,7 @@
 @SpringBootTest	com/cc01cc/p/xihe/cp/config/ConfigLockServiceTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/config/ConfigServiceTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/config/ConfigWorkspaceDefaultProfileTest.java	suite-context
+@SpringBootTest	com/cc01cc/p/xihe/cp/config/MetricsEndpointBoundaryTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/config/ProviderRequestFingerprintConfigTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/context/ContextSourceLiveChainTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/context/ContextToolHistoryLiveChainTest.java	suite-context
