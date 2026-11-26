@@ -9,7 +9,8 @@
     "./ratchet": "./src/ratchet/index.mjs"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "check:boundary": "node scripts/check-devkit-boundary.mjs"
   },
   "engines": {
     "node": ">=24"
