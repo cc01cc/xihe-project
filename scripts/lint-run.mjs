@@ -112,6 +112,10 @@ export const LINT_GATES = [
     // task-1043（2026-11-24）：长度门元门 —— 四模块任一缺门即红。UI/Agent 的
     // file-size 门已分别在 lint:ui / lint:agent 内；本门只负责「有没有配」。
     "check:length-gates",
+    // task-1144（2026-11-26）：止散装的两道制动器。判据与存量冻结见各自 `--help` 与
+    // scripts/*-legacy.txt；两道门都 fail-closed（扫到 0 个对象 ⇒ exit 2，不当绿）。
+    "check:devkit-adoption",
+    "check:baseline-schema",
 ];
 
 /**
