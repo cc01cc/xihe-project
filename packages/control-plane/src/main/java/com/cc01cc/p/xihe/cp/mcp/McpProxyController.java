@@ -3475,10 +3475,15 @@ public class McpProxyController {
         String workspaceId;
         String userId;
         if (internalService) {
-            workspaceId = firstNonBlank(headerWorkspaceId, bodyWorkspaceId);
+            // task-1231: the credential is the identity; a contradicting claim is refused, not overridden.
+            var runContext = com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication.contextOf(authentication);
+            String declaredWorkspaceId = firstNonBlank(headerWorkspaceId, bodyWorkspaceId);
+            if (runContext.isPresent() && !runContext.orElseThrow().covers(declaredWorkspaceId, applicationSessionId)) {
+                return AuthorizationResult.failure(problem(HttpStatus.FORBIDDEN, "RUN_CONTEXT_MISMATCH", "Request context does not match the run credential"));
+            }
+            workspaceId = runContext.map(com.cc01cc.p.xihe.cp.auth.RunTokenContext::workspaceText).orElse(declaredWorkspaceId);
             if (workspaceId == null) {
-                return AuthorizationResult.failure(problem(
-                        HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Workspace context is required"));
+                return AuthorizationResult.failure(problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Workspace context is required"));
             }
 
             Workspace workspace;
@@ -3492,8 +3497,7 @@ public class McpProxyController {
                 Optional<String> sessionOwner = sessionService.findMcpSessionOwner(
                         applicationSessionUuid, workspaceId, null);
                 if (sessionOwner.isEmpty()) {
-                    return AuthorizationResult.failure(problem(
-                            HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
+                    return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
                 }
                 if (claimedUserId != null && !claimedUserId.equals(sessionOwner.orElseThrow())) {
                     return AuthorizationResult.failure(problem(
@@ -3508,8 +3512,7 @@ public class McpProxyController {
                 // PLAN-0610 W4b: the owner is the WS_OWNER binding (workspaces.owner_id is gone).
                 userId = workspaceService.ownerIdOf(workspace.getId());
                 if (userId == null) {
-                    return AuthorizationResult.failure(problem(
-                            HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace has no owner"));
+                    return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace has no owner"));
                 }
             }
         } else {
@@ -3519,8 +3522,7 @@ public class McpProxyController {
             // from a workspace claim on the user-level access token.
             String effectiveWorkspaceId = TenantContext.getWorkspaceId();
             if (userId == null || effectiveWorkspaceId == null) {
-                return AuthorizationResult.failure(problem(
-                        HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authorization required"));
+                return AuthorizationResult.failure(problem(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authorization required"));
             }
             if (conflicts(effectiveWorkspaceId, headerWorkspaceId)
                     || conflicts(effectiveWorkspaceId, bodyWorkspaceId)) {
@@ -3534,8 +3536,7 @@ public class McpProxyController {
             }
             if (applicationSessionId != null) {
                 if (sessionService.findMcpSessionOwner(applicationSessionUuid, workspaceId, userId).isEmpty()) {
-                    return AuthorizationResult.failure(problem(
-                            HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
+                    return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
                 }
             }
             if ("tools/call".equals(extractMethod(body))
@@ -3547,8 +3548,7 @@ public class McpProxyController {
         }
 
         if (!workspaceService.isWorkspaceMember(workspaceId, userId)) {
-            return AuthorizationResult.failure(problem(
-                    HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found"));
+            return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found"));
         }
 
         return AuthorizationResult.success(new AccessContext(

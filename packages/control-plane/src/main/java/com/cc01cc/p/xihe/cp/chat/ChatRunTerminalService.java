@@ -172,7 +172,7 @@ public class ChatRunTerminalService {
     private final ChatRunGuidanceService chatRunGuidanceService;
     private final ChatRunTransportService transportAttempts;
     private final com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor;
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher; private final com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
 
     public ChatRunTerminalService(
             DbLockTimeout dbLockTimeout,
@@ -197,7 +197,7 @@ public class ChatRunTerminalService {
             // fan-out (`ChatRunTerminalizedEvent`); until now nothing published it, so every awaiter
             // sat until its timeout and starved later rounds on the per-session executor.
             @org.springframework.beans.factory.annotation.Autowired(required = false)
-            org.springframework.context.ApplicationEventPublisher eventPublisher) {
+            org.springframework.context.ApplicationEventPublisher eventPublisher, com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens) {
         this.dbLockTimeout = dbLockTimeout;
         this.datasourceUrl = datasourceUrl;
         this.entityManager = entityManager;
@@ -216,7 +216,7 @@ public class ChatRunTerminalService {
         this.chatRunGuidanceService = chatRunGuidanceService;
         this.transportAttempts = transportAttempts;
         this.governor = governor;
-        this.eventPublisher = eventPublisher;
+        this.eventPublisher = eventPublisher; this.agentRunTokens = agentRunTokens;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -277,7 +277,7 @@ public class ChatRunTerminalService {
         if (changed != 1) {
             return new TerminalResult(Outcome.LOST, run.getStatus());
         }
-        entityManager.refresh(run);
+        entityManager.refresh(run); agentRunTokens.revokeForRun(runId);
 
         // PLAN-0670 M2c / BL-293: persist the inbound truncation marker that CP already relayed to
         // the UI. It is the SAME parsed done payload, not a re-read/re-derivation (BL-293 hardening);

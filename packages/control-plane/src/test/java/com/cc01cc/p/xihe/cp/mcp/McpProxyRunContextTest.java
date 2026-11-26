@@ -1,0 +1,133 @@
+package com.cc01cc.p.xihe.cp.mcp;
+
+import com.cc01cc.p.xihe.cp.AbstractH2Test;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * task-1231, HTTP half: the MCP face must take its identity from the run credential, not from the
+ * request (Lead review of 2026-11-27: "token(W1) + X-Workspace-Id: W2 => 403").
+ *
+ * <p>These run against the live servlet stack (random port), so {@code InternalTokenFilter} and
+ * {@code McpProxyController.authorize()} are the real ones. The guard runs before any workspace or
+ * session lookup, which is why a chat_runs row is the only fixture needed for the refusal cases.</p>
+ */
+class McpProxyRunContextTest extends AbstractH2Test {
+
+    @Autowired
+    private AgentRunTokenService runTokens;
+
+    @Autowired
+    private ChatRunRepository chatRuns;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private String runToken;
+    private UUID workspaceId;
+    private UUID sessionId;
+
+    @BeforeEach
+    void seedRunCredential() {
+        UUID runId = UUID.randomUUID();
+        sessionId = UUID.randomUUID();
+        workspaceId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        // Committed on purpose: the request is served on a different thread, which cannot see a
+        // test-managed transaction.
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            entityManager.createNativeQuery(
+                    "create table if not exists agent_run_tokens ("
+                            + " id uuid primary key, run_id uuid not null unique,"
+                            + " session_id uuid not null, workspace_id uuid, agent_principal_id uuid,"
+                            + " token_hash char(64) not null unique, issued_at timestamp not null,"
+                            + " expires_at timestamp not null, revoked_at timestamp,"
+                            + " issued_by varchar(64) not null)")
+                    .executeUpdate();
+            chatRuns.save(new ChatRun(runId.toString(), sessionId.toString(), userId.toString(),
+                    workspaceId.toString(), "idem-" + runId, "0".repeat(64), "openai",
+                    "gpt-test", "none", "running"));
+        });
+        runToken = runTokens.issue(runId, sessionId, workspaceId, null, null).token();
+    }
+
+    /** ① token(W1) + X-Workspace-Id: W2 => 403 RUN_CONTEXT_MISMATCH. */
+    @Test
+    void declaringAnotherWorkspaceIsRefused() {
+        ResponseEntity<String> response = callMcp(runToken, UUID.randomUUID().toString(), null);
+
+        assertEquals(403, response.getStatusCode().value());
+        assertTrue(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
+                "body was: " + response.getBody());
+    }
+
+    /** ② token + X-Session-Id: <another session> => 403. */
+    @Test
+    void declaringAnotherSessionIsRefused() {
+        ResponseEntity<String> response = callMcp(runToken, null, UUID.randomUUID().toString());
+
+        assertEquals(403, response.getStatusCode().value());
+        assertTrue(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
+                "body was: " + response.getBody());
+    }
+
+    /** ③ no declaration => the guard is not a blanket reject: it proceeds with the token's context. */
+    @Test
+    void undeclaredWorkspaceFallsThroughToTheTokenContext() {
+        ResponseEntity<String> response = callMcp(runToken, null, null);
+
+        assertFalse(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
+                "the guard must not reject an undeclared request; body was: " + response.getBody());
+        // W1 exists only as a token claim in this fixture, so the next stage answers "no such
+        // workspace" -- which is the proof that the request reached that stage at all.
+        assertEquals(404, response.getStatusCode().value());
+        assertTrue(response.getBody() != null && response.getBody().contains("WORKSPACE_NOT_FOUND"),
+                "body was: " + response.getBody());
+    }
+
+    /** ④ instance token is unaffected (runtime keeps it, per Lead ruling B5). */
+    @Test
+    void instanceTokenIsNotRunScoped() {
+        ResponseEntity<String> response = callMcp("dev-token-not-secure", UUID.randomUUID().toString(), null);
+
+        assertFalse(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
+                "instance token must not be judged against a run credential; body was: " + response.getBody());
+    }
+
+    private ResponseEntity<String> callMcp(String token, String workspaceHeader, String sessionHeader) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(token);
+        headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM));
+        if (workspaceHeader != null) {
+            headers.set("X-Workspace-Id", workspaceHeader);
+        }
+        if (sessionHeader != null) {
+            headers.set("X-Session-Id", sessionHeader);
+        }
+        String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}";
+        return restTemplate.exchange(url("/api/v1/mcp"), HttpMethod.POST,
+                new HttpEntity<>(body, headers), String.class);
+    }
+}
