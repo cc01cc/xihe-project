@@ -196,7 +196,12 @@ async def template_probe(request: Request) -> JSONResponse:
             )
         result = await _run_probe(grant, payload, request_id)
     except ProviderLeaseError as exc:
-        logger.warning("template probe rejected requestId={} status={} code={}", request_id or "-", exc.status, exc.code)
+        logger.warning(
+            "template probe rejected requestId={} status={} code={}",
+            request_id or "-",
+            exc.status,
+            exc.code,
+        )
         return problem_details(request_id, exc.status, exc.code, exc.code)
     except ApiRequestError as exc:
         # Rendering/validation failures happen before any provider call.
