@@ -46,19 +46,27 @@ const DEFAULT_EVIDENCE_DIR = path.join(
 
 export const STAGE_ORDER = [
   "build",
-  "test",
   "typecheck",
   "lint",
+  "test",
   "host-e2e",
   "host-approval",
 ];
 
+/**
+ * task-1179：host 阶段之前的所有阶段都是「便宜门」（秒级到十余分钟，不起栈）。
+ * `--keep-going` 只在这些阶段之间连续跑：任一红都继续跑后续的便宜门，
+ * 一次暴露所有便宜门的红。host 两段仍 fail-fast —— 栈与真 Provider 的代价太高，
+ * 在已知有红时继续烧没有意义。
+ */
+export const HOST_STAGES = new Set(["host-e2e", "host-approval"]);
+
 // 与 .tmp/run13-l2.ps1 保持一致（含 host 的 batch/output），改动须同步 runbook。
 export const STAGE_COMMANDS = {
   build: ["mise", "run", "build"],
-  test: ["mise", "run", "test"],
   typecheck: ["mise", "run", "typecheck"],
   lint: ["mise", "run", "lint"],
+  test: ["mise", "run", "test"],
   "host-e2e": [
     "mise",
     "run",
@@ -92,6 +100,8 @@ function usage(exitCode = 0) {
     "  --evidence-dir <d> 证据根（默认 internal/A03-xihe/evidence/2026-11-22-l2-full）",
     "  --restart-stack    有 host 步需要真跑时，先 dev-stack stop/start --stack 2 --with-pg",
     "  --require-clean    A03 worktree 有未提交改动则直接退出（W3 取证建议开）",
+    "  --keep-going       便宜门（build/typecheck/lint/test）失败后继续跑后续便宜门；host 两段仍 fail-fast。",
+    "                     不给该 flag 时行为完全不变（任一红即停）。--keep-going 的 results 不得当 W3 证据。",
     "  --head <sha>       反证钩子：覆盖 head（默认 git rev-parse HEAD），仅用于缓存失效验证",
     "  --set-cmd s=cmd    反证钩子：覆盖某阶段本次命令（可重复），仅用于真实分支反证",
     "  --list             打印阶段顺序与命令",
@@ -114,6 +124,7 @@ function parseArgs(argv) {
     evidenceDir: DEFAULT_EVIDENCE_DIR,
     restartStack: false,
     requireClean: false,
+    keepGoing: false,
     head: null,
     setCmds: {},
   };
@@ -170,6 +181,9 @@ function parseArgs(argv) {
         break;
       case "--require-clean":
         opts.requireClean = true;
+        break;
+      case "--keep-going":
+        opts.keepGoing = true;
         break;
       case "--head":
         opts.head = need(i, arg).trim();
@@ -401,6 +415,7 @@ export function main(argv = process.argv.slice(2)) {
   const startedAt = new Date().toISOString();
   const steps = [];
   let failed = null;
+  const failedStages = [];
   let stackRestarted = false;
 
   console.log(`HEAD=${head}${opts.head ? " (override)" : ""}`);
@@ -413,6 +428,16 @@ export function main(argv = process.argv.slice(2)) {
 
   for (const item of plan) {
     const { name, spec, key, cached, entry } = item;
+
+    // task-1179：`--keep-going` 只在便宜门之间续跑。已经出现便宜门红之后，
+    // host 两段（含为它做的 stack 重建）一律不跑 —— 已知有红时再烧栈没有意义。
+    if (opts.keepGoing && failed && HOST_STAGES.has(name)) {
+      console.log(
+        `[keep-going] skip ${name}（前置便宜门已红：${failedStages.join(",")}）`,
+      );
+      break;
+    }
+
     if (cached) {
       console.log(
         `[cached] ${name}  exit=0  ${entry.seconds}s  ${commandSummary(spec)}`,
@@ -499,7 +524,18 @@ export function main(argv = process.argv.slice(2)) {
     });
     console.log(`         -> exit=${result.exit} ${result.seconds}s`);
     if (result.exit !== 0) {
+      failedStages.push(name);
       failed = name;
+      // `--keep-going` 只对便宜门续跑：typecheck/lint/test 红了仍继续下一个便宜门，
+      // 把一轮里所有便宜门的红一次暴露出来。host 两段上面已 break，走不到这里。
+      const keepGoingPastThis =
+        opts.keepGoing && !HOST_STAGES.has(name);
+      if (keepGoingPastThis) {
+        const remaining = plan
+          .slice(plan.indexOf(item) + 1)
+          .filter((p) => !HOST_STAGES.has(p.name));
+        if (remaining.length > 0) continue;
+      }
       break;
     }
   }
@@ -511,16 +547,19 @@ export function main(argv = process.argv.slice(2)) {
     head,
     headSource: opts.head ? "override" : "git",
     command: ["node scripts/run-l2-stages.mjs", ...argv].join(" "),
-    mode: { only: opts.only, from: opts.from },
+    mode: { only: opts.only, from: opts.from, keepGoing: opts.keepGoing },
     partial: !full,
     stageSet: stages,
     startedAt,
     finishedAt,
     worktreeAtStart: opts.requireClean ? "clean" : "not-checked",
+    // task-1179：`complete` 的口径**不变**（所有 stage 都 exit 0 才算完成）。
+    // `--keep-going` 跑出来的 results 因此必然 complete=false，不能被当 W3 证据。
     complete: failed === null && stages.every((name) =>
       steps.some((s) => s.name === name && s.exit === 0),
     ),
-    nextFrom: failed,
+    nextFrom: failedStages[0] ?? null,
+    failedStages,
     steps,
   };
   mkdirSync(path.dirname(outFile), { recursive: true });
@@ -528,9 +567,17 @@ export function main(argv = process.argv.slice(2)) {
   console.log(`results -> ${toOneRelative(outFile)}`);
 
   if (failed) {
+    const notRun = stages.filter(
+      (name) => !steps.some((s) => s.name === name),
+    );
+    const redSummary =
+      failedStages.length > 1
+        ? `STOP: '${failedStages.join("','")}' 红（keep-going 已继续跑完便宜门）`
+        : `STOP at stage '${failedStages[0]}'`;
     console.error(
-      `\nSTOP at stage '${failed}'; later stages not run.\n` +
-        `下一步应跑: node scripts/run-l2-stages.mjs --from ${failed}`,
+      `\n${redSummary}.` +
+        (notRun.length > 0 ? `\n未跑阶段：${notRun.join(",")}` : "") +
+        `\n下一步应跑: node scripts/run-l2-stages.mjs --from ${failedStages[0] ?? failed}`,
     );
     process.exitCode = 1;
     return;
