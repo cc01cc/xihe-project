@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,7 @@ public class TemplateProbeService {
     private final LongSupplier nanoClock;
     private final ConcurrentHashMap<String, Long> lastProbeNanos = new ConcurrentHashMap<>();
 
+    @Autowired
     public TemplateProbeService(
             ProviderConnectionService connections,
             ProviderCredentialLeaseService leases,

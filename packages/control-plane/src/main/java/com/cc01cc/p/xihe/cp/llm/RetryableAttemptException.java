@@ -9,7 +9,7 @@ import java.io.IOException;
  * (see the {@code RetryConfig.retryOnException} predicate), so a mid-stream {@code IOException}
  * can never be replayed after the first byte has reached the client.</p>
  */
-final class RetryableAttemptException extends RuntimeException {
+final class RetryableAttemptException extends RuntimeException { // OK: exception type, not a Spring bean
 
     private final transient int httpStatus;
     private final transient byte[] errorBody;
