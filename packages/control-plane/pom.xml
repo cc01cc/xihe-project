@@ -207,12 +207,15 @@
             <version>${springdoc.version}</version>
         </dependency>
         
-        <!-- Resilience4j（暂移除：spring-boot3 模块仅兼容 SB 3.x，SB 4 需升级版本） -->
-        <!-- <dependency>
+        <!-- Resilience4j core retry (task-1233 / D-1954). Core artifact only: the spring-boot4
+             integration module would pull resilience4j-spring6 (AOP) plus autoconfigure magic that
+             fights the hand-written three-condition retry gate (connect-fail / 429-5xx-before-stream
+             / never-after-first-delta). Version is pinned by <resilience4j.version> above (2.4.0). -->
+        <dependency>
             <groupId>io.github.resilience4j</groupId>
-            <artifactId>resilience4j-spring-boot3</artifactId>
+            <artifactId>resilience4j-retry</artifactId>
             <version>${resilience4j.version}</version>
-        </dependency> -->
+        </dependency>
         
         <!-- MapStruct (DTO mapping) -->
         <dependency>

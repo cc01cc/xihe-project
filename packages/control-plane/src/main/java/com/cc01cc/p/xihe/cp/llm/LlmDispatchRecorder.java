@@ -15,13 +15,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Persists the two records a CP-side dispatch owes (task-1201):
+ * Persists one record per actual outbound attempt (task-1201 + task-1233).
+ *
  * <ol>
- *   <li><b>audit</b> — one {@code chat_run_provider_requests} row at {@code tier=metadata}: sha256 +
- *       byte count + status + timings + normalized usage. The tier keeps bodies NULL by design, and
- *       the table has no header column at all, so the provider key can never land in it.</li>
- *   <li><b>usage</b> — a {@code llm.usage} ContextEvent from CP's own scan, so metering no longer
- *       depends on the Agent's self-report.</li>
+ *   <li><b>audit</b> — one {@code chat_run_provider_requests} row at {@code tier=metadata} per attempt
+ *       (retries included), carrying sha256 + status + timings + outcome. The table has no header
+ *       column, so the provider key can never land in it.</li>
+ *   <li><b>usage</b> — a {@code llm.usage} event only when the provider reported usage, tagged with
+ *       the attempt number so retry-incurred billing stays visible.</li>
  * </ol>
  */
 @Service
@@ -40,29 +41,37 @@ public class LlmDispatchRecorder {
     }
 
     @Transactional
-    public void record(ChatRun run,
-                       String apiTypeId,
-                       int apiTypeVersion,
-                       String model,
-                       byte[] payload,
-                       LlmDispatchResult result,
-                       String authSchemeToken) {
+    public void recordAttempt(ChatRun run,
+                              String apiTypeId,
+                              int apiTypeVersion,
+                              String model,
+                              byte[] payload,
+                              int httpStatus,
+                              boolean streamed,
+                              long ttftMs,
+                              long totalMs,
+                              LlmUsage usage,
+                              String authSchemeToken,
+                              int attempt,
+                              String outcome) {
         int providerStep = providerRequests.findByRunIdOrderByProviderStepAsc(run.getId()).size() + 1;
         String sha256 = sha256(payload);
 
         ObjectNode audit = mapper.createObjectNode();
         audit.put("source", "cp-passthrough");
         audit.put("authScheme", authSchemeToken);
+        audit.put("attempt", attempt);
+        audit.put("outcome", outcome);
         ObjectNode usageNode = audit.putObject("usage");
-        putNullable(usageNode, "inputTokens", result.usage().inputTokens());
-        putNullable(usageNode, "outputTokens", result.usage().outputTokens());
-        putNullable(usageNode, "cacheReadInputTokens", result.usage().cacheReadInputTokens());
-        putNullable(usageNode, "cacheWriteInputTokens", result.usage().cacheWriteInputTokens());
+        putNullable(usageNode, "inputTokens", usage.inputTokens());
+        putNullable(usageNode, "outputTokens", usage.outputTokens());
+        putNullable(usageNode, "cacheReadInputTokens", usage.cacheReadInputTokens());
+        putNullable(usageNode, "cacheWriteInputTokens", usage.cacheWriteInputTokens());
 
         providerRequests.insertStep(
                 run.getId(),
                 providerStep,
-                1,
+                attempt,
                 apiTypeId,
                 apiTypeVersion,
                 model == null ? "" : model,
@@ -74,11 +83,11 @@ public class LlmDispatchRecorder {
                 "{}",
                 Instant.now(),
                 ChatRunProviderRequest.TIER_METADATA,
-                result.httpStatus(),
-                result.streamed(),
+                httpStatus,
+                streamed,
                 null,
-                (int) Math.min(Integer.MAX_VALUE, result.ttftMs()),
-                (int) Math.min(Integer.MAX_VALUE, result.totalMs()),
+                (int) Math.min(Integer.MAX_VALUE, ttftMs),
+                (int) Math.min(Integer.MAX_VALUE, totalMs),
                 sha256,
                 (long) payload.length,
                 null,
@@ -88,22 +97,23 @@ public class LlmDispatchRecorder {
                 null,
                 null,
                 null,
-                result.usage().cacheReadInputTokens(),
-                result.usage().cacheWriteInputTokens(),
+                usage.cacheReadInputTokens(),
+                usage.cacheWriteInputTokens(),
                 null,
                 null,
                 audit.toString());
 
-        if (!result.usage().isEmpty()) {
-            Map<String, Object> usage = new LinkedHashMap<>();
-            putIfPresent(usage, "inputTokens", result.usage().inputTokens());
-            putIfPresent(usage, "outputTokens", result.usage().outputTokens());
-            putIfPresent(usage, "cacheReadInputTokens", result.usage().cacheReadInputTokens());
-            putIfPresent(usage, "cacheWriteInputTokens", result.usage().cacheWriteInputTokens());
-            putIfPresent(usage, "totalTokens", result.usage().totalTokens());
-            usage.put("source", "cp-passthrough");
+        if (!usage.isEmpty()) {
+            Map<String, Object> usagePayload = new LinkedHashMap<>();
+            putIfPresent(usagePayload, "inputTokens", usage.inputTokens());
+            putIfPresent(usagePayload, "outputTokens", usage.outputTokens());
+            putIfPresent(usagePayload, "cacheReadInputTokens", usage.cacheReadInputTokens());
+            putIfPresent(usagePayload, "cacheWriteInputTokens", usage.cacheWriteInputTokens());
+            putIfPresent(usagePayload, "totalTokens", usage.totalTokens());
+            usagePayload.put("source", "cp-passthrough");
+            usagePayload.put("attempt", attempt);
             Map<String, Object> envelope = new LinkedHashMap<>();
-            envelope.put("usage", usage);
+            envelope.put("usage", usagePayload);
             eventStore.append(run.getSessionId(), run.getWorkspaceId(), run.getUserId(),
                     "llm.usage", envelope, run.getId().toString());
         }

@@ -8,10 +8,14 @@ import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,26 +26,28 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntConsumer;
 
 /**
- * CP-side LLM passthrough (task-1201). The Agent hands over the rendered request bytes; CP resolves
- * the bound connection, attaches the credential header in memory, forwards the bytes <b>unchanged</b>
- * and relays the provider stream back byte-for-byte while scanning usage on the side.
+ * CP-side LLM passthrough (task-1201) with a bounded, three-condition retry gate (task-1233).
  *
- * <p><b>Body is read-only.</b> {@code payload} is decoded from the request and sent verbatim; CP
- * never parses-then-reserializes it, so the sha256 CP records equals the sha256 the Agent rendered.
- * The only per-request state CP adds is transport metadata (Content-Type/Accept/auth headers), which
- * travels outside the body.</p>
+ * <p><b>Retryable:</b> (1) the connection fails before any response byte exists; (2) the provider
+ * answers 429/5xx <i>before</i> generation starts. <b>Never retryable:</b> once the first provider
+ * byte has been relayed, a failure stays a failure — replaying a started stream would double-bill.</p>
  *
- * <p><b>No buffering.</b> Each provider chunk is written and flushed immediately after it is read, so
- * time-to-first-byte is provider TTFT plus one copy. There is deliberately no accumulator before the
- * first write.</p>
+ * <p><b>Body is still read-only:</b> every attempt sends the same {@code payload} array, so each
+ * attempt carries the identical sha256 the Agent rendered.</p>
+ *
+ * <p><b>No buffering:</b> the successful attempt flushes each chunk as it is read.</p>
  */
 @Service
 public class LlmDispatcher {
 
     private static final int CHUNK = 8192;
+    private static final int MAX_ERROR_BODY = 64 * 1024;
 
     private final ChatRunRepository chatRuns;
     private final ProviderConnectionService connections;
@@ -49,18 +55,40 @@ public class LlmDispatcher {
     private final ApiInputTypeService apiTypes;
     private final LlmDispatchRecorder recorder;
     private final ObjectMapper mapper;
+    private final long timeoutSeconds;
+    private final LlmRetrySettings retrySettings;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 
+    @Autowired
     public LlmDispatcher(ChatRunRepository chatRuns,
                          ProviderConnectionService connections,
                          ProviderCredentialAccess credentials,
                          ApiInputTypeService apiTypes,
                          LlmDispatchRecorder recorder,
                          ObjectMapper mapper,
-                         @Value("${cp.llm.dispatch-timeout-seconds:60}") long timeoutSeconds) {
+                         @Value("${cp.llm.dispatch-timeout-seconds:60}") long timeoutSeconds,
+                         @Value("${cp.llm.retry.max-attempts:3}") int retryMaxAttempts,
+                         @Value("${cp.llm.retry.budget-ms:20000}") long retryBudgetMs,
+                         @Value("${cp.llm.retry.initial-backoff-ms:500}") long retryInitialBackoffMs,
+                         @Value("${cp.llm.retry.max-backoff-ms:8000}") long retryMaxBackoffMs,
+                         @Value("${cp.llm.retry.multiplier:2.0}") double retryMultiplier) {
+        this(chatRuns, connections, credentials, apiTypes, recorder, mapper, timeoutSeconds,
+                new LlmRetrySettings(retryMaxAttempts, retryBudgetMs, retryInitialBackoffMs,
+                        retryMaxBackoffMs, retryMultiplier).normalized());
+    }
+
+    /** Test seam: the retry settings are passed in already normalized. */
+    LlmDispatcher(ChatRunRepository chatRuns,
+                  ProviderConnectionService connections,
+                  ProviderCredentialAccess credentials,
+                  ApiInputTypeService apiTypes,
+                  LlmDispatchRecorder recorder,
+                  ObjectMapper mapper,
+                  long timeoutSeconds,
+                  LlmRetrySettings retrySettings) {
         this.chatRuns = chatRuns;
         this.connections = connections;
         this.credentials = credentials;
@@ -68,17 +96,163 @@ public class LlmDispatcher {
         this.recorder = recorder;
         this.mapper = mapper;
         this.timeoutSeconds = timeoutSeconds;
+        this.retrySettings = retrySettings;
     }
 
-    private final long timeoutSeconds;
-
-    /**
-     * Forward one dispatch. {@code statusSink} is invoked exactly once with the provider HTTP status
-     * before the first response byte is written, so the caller can set the servlet status without
-     * buffering the body.
-     */
+    /** Forward one dispatch, retrying only while the three-condition gate allows it. */
     public LlmDispatchResult dispatch(LlmDispatchRequest request, IntConsumer statusSink, OutputStream out)
             throws IOException, InterruptedException {
+        AttemptContext ctx = resolve(request);
+        AtomicBoolean committed = new AtomicBoolean(false);
+        AtomicInteger attemptNo = new AtomicInteger();
+        AtomicLong retryAfter = new AtomicLong(-1L);
+        long deadlineNanos = System.nanoTime()
+                + (retrySettings.enabled() ? retrySettings.budgetMs() : 0L) * 1_000_000L;
+        if (!retrySettings.enabled()) {
+            return attempt(ctx, statusSink, out, 1, committed, deadlineNanos, retryAfter);
+        }
+        RetryConfig config = RetryConfig.<LlmDispatchResult>custom()
+                .maxAttempts(retrySettings.maxAttempts())
+                .failAfterMaxAttempts(false)
+                .intervalFunction(retrySettings.backoff(deadlineNanos, retryAfter))
+                .retryOnException(t -> t instanceof RetryableAttemptException)
+                .build();
+        Retry retry = Retry.of("cp-llm-dispatch", config);
+        try {
+            return retry.executeCheckedSupplier(() -> attempt(ctx, statusSink, out,
+                    attemptNo.incrementAndGet(), committed, deadlineNanos, retryAfter));
+        } catch (Throwable failure) {
+            if (failure instanceof RetryableAttemptException exhausted) {
+                return relayFinalError(exhausted, statusSink, out);
+            }
+            if (failure instanceof IOException io) {
+                throw io;
+            }
+            if (failure instanceof InterruptedException interrupted) {
+                throw interrupted;
+            }
+            if (failure instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalStateException("LLM dispatch failed", failure);
+        }
+    }
+
+    /** Run exactly one outbound attempt and record it (success or failure). */
+    private LlmDispatchResult attempt(AttemptContext ctx, IntConsumer statusSink, OutputStream out,
+                                      int attemptNo, AtomicBoolean committed, long deadlineNanos,
+                                      AtomicLong retryAfter) throws IOException, InterruptedException {
+        long start = System.nanoTime();
+        byte[] payload = ctx.payload();
+        HttpResponse<InputStream> response;
+        try {
+            response = http.send(buildRequest(ctx, payload), HttpResponse.BodyHandlers.ofInputStream());
+        } catch (IOException connectFailure) {
+            long totalMs = elapsedMs(start);
+            record(ctx, attemptNo, 0, false, 0, totalMs, LlmUsage.EMPTY, "connect_failed");
+            if (canRetry(attemptNo, deadlineNanos)) {
+                throw new RetryableAttemptException(0, new byte[0], null, totalMs,
+                        "connect failed", connectFailure);
+            }
+            throw connectFailure;
+        }
+        int status = response.statusCode();
+        if ((status == 429 || status >= 500) && !committed.get()) {
+            return handleRetryableStatus(ctx, statusSink, out, attemptNo, response, status,
+                    start, deadlineNanos, retryAfter);
+        }
+        statusSink.accept(status);
+        committed.set(true);
+        return relay(ctx, out, attemptNo, response, status, start);
+    }
+
+    private LlmDispatchResult handleRetryableStatus(AttemptContext ctx, IntConsumer statusSink,
+                                                    OutputStream out, int attemptNo,
+                                                    HttpResponse<InputStream> response, int status,
+                                                    long start, long deadlineNanos,
+                                                    AtomicLong retryAfter) throws IOException {
+        byte[] errorBody = readBounded(response.body());
+        long totalMs = elapsedMs(start);
+        record(ctx, attemptNo, status, false, 0, totalMs, LlmUsage.EMPTY, "http_" + status);
+        Long after = parseRetryAfter(response.headers().firstValue("Retry-After").orElse(null));
+        if (canRetry(attemptNo, deadlineNanos)) {
+            if (after != null) {
+                retryAfter.set(after);
+            }
+            throw new RetryableAttemptException(status, errorBody, after, totalMs,
+                    "provider answered " + status + " before generation");
+        }
+        statusSink.accept(status);
+        out.write(errorBody);
+        out.flush();
+        return new LlmDispatchResult(status, false, 0, totalMs, LlmUsage.EMPTY);
+    }
+
+    /** Relay a started response byte-for-byte. A failure here is terminal (never retried). */
+    private LlmDispatchResult relay(AttemptContext ctx, OutputStream out, int attemptNo,
+                                    HttpResponse<InputStream> response, int status, long start)
+            throws IOException {
+        LlmUsageScanner.StreamScanner scanner =
+                new LlmUsageScanner.StreamScanner(ctx.shape(), mapper);
+        long ttftMs = -1;
+        byte[] buffer = new byte[CHUNK];
+        try (InputStream in = response.body()) {
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                if (ttftMs < 0) {
+                    ttftMs = elapsedMs(start);
+                }
+                out.write(buffer, 0, read);
+                out.flush();
+                scanner.feed(buffer, 0, read);
+            }
+        } catch (IOException midStream) {
+            record(ctx, attemptNo, status, true, Math.max(ttftMs, 0), elapsedMs(start),
+                    LlmUsage.EMPTY, "stream_aborted");
+            throw midStream;
+        }
+        scanner.finish();
+        LlmDispatchResult result = new LlmDispatchResult(status, ctx.stream(),
+                Math.max(ttftMs, 0), elapsedMs(start), scanner.latest());
+        record(ctx, attemptNo, status, true, result.ttftMs(), result.totalMs(), result.usage(), "streamed");
+        return result;
+    }
+
+    private LlmDispatchResult relayFinalError(RetryableAttemptException exhausted,
+                                              IntConsumer statusSink, OutputStream out)
+            throws IOException {
+        if (exhausted.transportCause() != null) {
+            throw exhausted.transportCause();
+        }
+        statusSink.accept(exhausted.httpStatus());
+        out.write(exhausted.errorBody());
+        out.flush();
+        return new LlmDispatchResult(exhausted.httpStatus(), false, 0, exhausted.elapsed(),
+                LlmUsage.EMPTY);
+    }
+
+    private void record(AttemptContext ctx, int attemptNo, int status, boolean streamed,
+                        long ttftMs, long totalMs, LlmUsage usage, String outcome) {
+        recorder.recordAttempt(ctx.run(), ctx.apiTypeId(), ctx.apiTypeVersion(), ctx.model(),
+                ctx.payload(), status, streamed, ttftMs, totalMs, usage, ctx.schemeToken(),
+                attemptNo, outcome);
+    }
+
+    private boolean canRetry(int attemptNo, long deadlineNanos) {
+        return attemptNo < retrySettings.maxAttempts() && System.nanoTime() < deadlineNanos;
+    }
+
+    private HttpRequest buildRequest(AttemptContext ctx, byte[] payload) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(ctx.uri())
+                .timeout(Duration.ofSeconds(timeoutSeconds))
+                .header("Content-Type", "application/json")
+                .header("Accept", ctx.stream() ? "text/event-stream" : "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(payload));
+        ctx.authHeaders().forEach(builder::header);
+        return builder.build();
+    }
+
+    private AttemptContext resolve(LlmDispatchRequest request) {
         if (request == null || isBlank(request.runId())) {
             throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_RUN_REQUIRED",
                     "runId is required");
@@ -101,7 +275,6 @@ public class LlmDispatcher {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_CONNECTION_UNAVAILABLE",
                     "run has no bound provider connection");
         }
-
         ProviderConnection connection;
         try {
             connection = connections.requireUsableForOwner(
@@ -110,7 +283,6 @@ public class LlmDispatcher {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_CONNECTION_UNAVAILABLE",
                     "provider connection is not ready or not accessible");
         }
-
         long revision = request.connectionRevision();
         if ((run.getConnectionRevision() != null && run.getConnectionRevision() != revision)
                 || connection.getRevision() != revision) {
@@ -122,7 +294,6 @@ public class LlmDispatcher {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "API_TYPE_MISMATCH",
                     "provider connection is bound to a different API Type");
         }
-
         Map<String, Object> definition = apiTypes.require(request.apiTypeId(), request.apiTypeVersion());
         String shape = String.valueOf(definition.get("shape"));
         String path = String.valueOf(definition.get("path"));
@@ -134,60 +305,47 @@ public class LlmDispatcher {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "API_TYPE_AUTH_SCHEME_INVALID",
                     badScheme.getMessage());
         }
-
         String baseUrl = connection.getBaseUrl();
         if (isBlank(baseUrl) || !baseUrl.stripTrailing().endsWith(requiredSuffix)) {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_BASE_URL_INVALID",
                     "provider base URL does not end with " + requiredSuffix);
         }
-        URI uri = URI.create(baseUrl.stripTrailing() + path);
-
         byte[] payload = request.bodyBytes();
         if (payload.length == 0) {
             throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_BODY_REQUIRED",
                     "rendered request body is empty");
         }
-        String model = readString(payload, "model");
-        boolean stream = readBoolean(payload, "stream");
-
         String apiKey = connection.getCredentialId() == null
                 ? null
                 : credentials.decryptForDelivery(connection.getCredentialId());
+        return new AttemptContext(run, request.apiTypeId(), request.apiTypeVersion(),
+                shape, readString(payload, "model"), readBoolean(payload, "stream"), payload,
+                URI.create(baseUrl.stripTrailing() + path), scheme.headers(apiKey), scheme.token());
+    }
 
-        HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
-                .timeout(Duration.ofSeconds(timeoutSeconds))
-                .header("Content-Type", "application/json")
-                .header("Accept", stream ? "text/event-stream" : "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArray(payload));
-        scheme.headers(apiKey).forEach(builder::header);
-
-        long startNanos = System.nanoTime();
-        HttpResponse<InputStream> response =
-                http.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
-        statusSink.accept(response.statusCode());
-
-        long ttftMs = -1;
-        LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner(shape, mapper);
-        byte[] buffer = new byte[CHUNK];
-        try (InputStream in = response.body()) {
+    private static byte[] readBounded(InputStream stream) throws IOException {
+        try (stream) {
+            ByteArrayOutputStream sink = new ByteArrayOutputStream();
+            byte[] buffer = new byte[CHUNK];
             int read;
-            while ((read = in.read(buffer)) > 0) {
-                if (ttftMs < 0) {
-                    ttftMs = elapsedMs(startNanos);
-                }
-                out.write(buffer, 0, read);
-                out.flush();
-                scanner.feed(buffer, 0, read);
+            while (sink.size() < MAX_ERROR_BODY && (read = stream.read(buffer)) > 0) {
+                sink.write(buffer, 0, read);
             }
+            return sink.toByteArray();
         }
-        scanner.finish();
-        long totalMs = elapsedMs(startNanos);
+    }
 
-        LlmDispatchResult result = new LlmDispatchResult(
-                response.statusCode(), stream, Math.max(ttftMs, 0), totalMs, scanner.latest());
-        recorder.record(run, request.apiTypeId(), request.apiTypeVersion(), model, payload, result,
-                scheme.token());
-        return result;
+    private static Long parseRetryAfter(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            long seconds = Long.parseLong(value.trim());
+            return seconds < 0 ? null : seconds * 1000L;
+        } catch (NumberFormatException notNumeric) {
+            // HTTP-date form is not produced by the providers we target; fall back to backoff.
+            return null;
+        }
     }
 
     private String readString(byte[] payload, String field) {
@@ -217,4 +375,17 @@ public class LlmDispatcher {
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
+
+    /** Everything one dispatch needs, resolved once and reused by every attempt. */
+    private record AttemptContext(
+            ChatRun run,
+            String apiTypeId,
+            int apiTypeVersion,
+            String shape,
+            String model,
+            boolean stream,
+            byte[] payload,
+            URI uri,
+            Map<String, String> authHeaders,
+            String schemeToken) {}
 }
