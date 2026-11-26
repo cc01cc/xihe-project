@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from litellm import get_llm_provider as _litellm_get_llm_provider  # noqa: F401  (provider util parity)
 from loguru import logger
 
-from xihe_agent import app_state
+from xihe_agent import app_state, observability
 from xihe_agent.adapters.api_chat_model import ApiChatModel, native_history, native_tools
 from xihe_agent.adapters.approval_tool import ApprovalExecutorUnsupportedError, ApprovalTerminalError
 from xihe_agent.adapters.sse_adapter import render_sse
@@ -68,7 +68,7 @@ from xihe_agent.context.path_mentions import (
     render_for_context,
 )
 from xihe_agent.context.skill_catalog import render_from_component_sources
-from xihe_agent.interfaces.agent_runner import AgentEvent, RunnerConfig
+from xihe_agent.interfaces.agent_runner import RunnerConfig
 from xihe_agent.interfaces.chat_run_context import ContextBuildError
 from xihe_agent.interfaces.event import Event
 from xihe_agent.interfaces.message import TextMessage
@@ -81,7 +81,7 @@ from xihe_agent.llm.vision_render import fetch_image_data_urls, normalize_image_
 from xihe_agent.rag.chat_context import retrieve_chat_context
 
 router = APIRouter()
-
+router.include_router(observability.router)
 # PLAN-0416 T2.3: normalized provider counter -> usage wire field.
 _PROVIDER_USAGE_WIRE: dict[str, str] = {
     "input_tokens": "inputTokens",
@@ -261,7 +261,10 @@ async def _close_guidance_consumer(consumer: GuidanceConsumer | None) -> None:
         logger.warning("guidance consumer close failed: {}", e)
 
 
-@router.post("/internal/v1/agent/chat", dependencies=[Depends(verify_api_token)])
+@router.post(
+    "/internal/v1/agent/chat",
+    dependencies=[Depends(verify_api_token), Depends(observability.observe_run_lifecycle)],
+)
 async def chat(request: Request):
     try:
         body_bytes = await read_body_with_limit(request)
@@ -732,10 +735,7 @@ async def chat(request: Request):
                 # provider-attempt telemetry into this queue; the runner fans it
                 # into the same SSE stream, and correlated_data adds
                 # requestId/runId on the way out.
-                transport_events: asyncio.Queue[AgentEvent] = asyncio.Queue()
-
-                def publish_transport(event_type: str, payload: dict[str, Any]) -> None:
-                    transport_events.put_nowait(AgentEvent(type=event_type, data=payload))
+                transport_events = observability.TransportEventQueue()
 
                 # PLAN-0605: image refs only (never bytes). The capability gate decides
                 # first — an unsupported apiType must fail closed before any transport
@@ -839,7 +839,7 @@ async def chat(request: Request):
                     timeout=request_config.timeout,
                     sampling_overrides=sampling_overrides or None,
                     token_estimator=_estimate_native_body_tokens,
-                    transport_sink=publish_transport,
+                    transport_sink=transport_events.sink,
                     include_initial_messages=continuation is not None,
                     image_data_urls=image_data_urls,
                     fingerprint_enabled=_resolve_provider_fingerprint_enabled(

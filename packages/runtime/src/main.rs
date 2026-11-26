@@ -68,8 +68,8 @@ use xihe_runtime::remote_mcp::{
 };
 use xihe_runtime::sandbox;
 use xihe_runtime::storage;
-use xihe_runtime::tool_timeout;
 use xihe_runtime::workspace::WorkspaceManager;
+use xihe_runtime::{observability as obs, tool_timeout};
 
 /// Shared runtime state for Axum handlers — holds the routing registry
 /// and the Docker-backed WorkspaceManager. This converges the former dual
@@ -1079,13 +1079,6 @@ fn with_timeout_target(filter: &str) -> String {
     format!("{filter},timeout=info")
 }
 
-/// Liveness probe. The body contract (`OK`) is documented in DEV-002 and is
-/// intentionally left unchanged; process-boot identity is exposed on
-/// `/internal/v1/runtime/diagnostics` (`bootId`) for CP, not here.
-async fn health() -> &'static str {
-    "OK"
-}
-
 /// M2-3.5: readiness probe — grill B double endpoint.
 /// `/health` is always 200 (liveness), `/ready` is 200 only after `ready` flag true.
 async fn ready(State(app): State<Arc<AppState>>) -> impl IntoResponse {
@@ -1295,10 +1288,7 @@ fn has_runtime_service_auth(headers: &HeaderMap) -> bool {
 }
 
 async fn internal_auth_middleware(request: Request<axum::body::Body>, next: Next) -> Response {
-    if request.uri().path() == "/health"
-        || request.uri().path() == "/ready"
-        || has_runtime_service_auth(request.headers())
-    {
+    if obs::is_public_probe(&request) || has_runtime_service_auth(request.headers()) {
         return next.run(request).await;
     }
     let request_id = uuid::Uuid::new_v4().to_string();
@@ -3911,8 +3901,9 @@ pub(crate) fn build_app_router(app_state: &Arc<AppState>) -> Router {
         .allow_headers(Any);
 
     Router::new()
-        .route("/health", get(health))
+        .route("/health", get(obs::health))
         .route("/ready", get(ready))
+        .route("/metrics", get(obs::metrics_handler))
         .route(
             "/internal/v1/runtime/workspaces/{ws_id}/executions/{tool_call_id}/cancel",
             post(cancel_execution_handler),
@@ -4087,6 +4078,7 @@ pub(crate) fn build_app_router(app_state: &Arc<AppState>) -> Router {
         )
         .layer(middleware::from_fn(internal_auth_middleware))
         .layer(middleware::from_fn(request_id_middleware))
+        .layer(middleware::from_fn(obs::http_metrics_middleware))
         .layer(cors)
         .with_state(Arc::clone(app_state))
 }
@@ -4444,14 +4436,17 @@ async fn run() -> anyhow::Result<()> {
 
     tracing::info!("Runtime MCP Server listening on {}", bind_addr);
 
-    axum::serve(tcp_listener, router)
-        .with_graceful_shutdown(async move {
-            if let Err(e) = tokio::signal::ctrl_c().await {
-                tracing::warn!("Failed to listen for shutdown signal: {}", e);
-            }
-            ct.cancel();
-        })
-        .await?;
+    axum::serve(
+        tcp_listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        if let Err(e) = tokio::signal::ctrl_c().await {
+            tracing::warn!("Failed to listen for shutdown signal: {}", e);
+        }
+        ct.cancel();
+    })
+    .await?;
 
     // Cold shutdown: stop all managed sandboxes (keep host storage). PLAN-201 M2.6 / M3.6.
     // This is bounded: each stop has 10s timeout inside WorkspaceManager::stop_container.
@@ -4856,6 +4851,7 @@ async fn idle_reaper_loop(ctx: ReaperContext, ct: tokio_util::sync::Cancellation
                                     .get("cleaned")
                                     .and_then(|v| v.as_u64())
                                     .unwrap_or(0);
+                                xihe_runtime::observability::record_jobs_cleaned(cleaned);
                                 if cleaned > 0 {
                                     tracing::info!(
                                         workspace_id = %instance.ws_id,

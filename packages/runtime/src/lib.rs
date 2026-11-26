@@ -29,6 +29,7 @@ pub mod mcp_protocol;
 pub mod mcp_session;
 pub mod mxc_install;
 pub mod nested_repo_kind;
+pub mod observability;
 pub mod plugin;
 pub mod process_guard;
 pub mod remote_mcp;
