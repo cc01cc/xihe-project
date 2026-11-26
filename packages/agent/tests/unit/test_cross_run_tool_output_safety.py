@@ -19,7 +19,7 @@ from xihe_agent.interfaces.tool import (
     UNSAFE_DURABLE_TOOL_RESULT_PLACEHOLDER,
     ToolSpec,
 )
-from xihe_agent.llm.api_request import ChatApiType
+from xihe_agent.llm.api_request import CHAT_TYPES
 
 CANARY = "cross-run-tool-output-canary"
 
@@ -62,7 +62,7 @@ def test_historical_native_outputs_are_masked_but_current_run_tool_message_is_un
     runner_module = types.ModuleType("xihe_agent.agent_runner.langgraph_runner")
     runner_module.to_langchain_messages = lambda _messages: []
     monkeypatch.setitem(sys.modules, "xihe_agent.agent_runner.langgraph_runner", runner_module)
-    api_type = ChatApiType(api_type_id, "/fixture", "messages")
+    api_type = CHAT_TYPES[api_type_id]
     carrier = {
         "role": "ai",
         "content": "done",

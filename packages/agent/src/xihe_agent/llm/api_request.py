@@ -57,17 +57,33 @@ class ChatApiType:
     id: str
     path: str
     input_field: str
+    shape: str
     version: int = 1
 
 
+# Wire-shape families. Branch logic keys off SHAPE, never off the registry id:
+# ids are names that may be renamed by the catalog, shapes are the protocol
+# contracts that request rendering / response parsing / history masking follow.
+SHAPE_CHAT_COMPLETIONS = "chat-completions"
+SHAPE_ANTHROPIC_MESSAGES = "anthropic-messages"
+SHAPE_RESPONSES = "responses"
+SHAPE_DASHSCOPE_GENERATION = "dashscope-generation"
+
 CHAT_TYPES = {
-    "openai-chat-completions": ChatApiType("openai-chat-completions", "/chat/completions", "messages"),
-    "anthropic-messages": ChatApiType("anthropic-messages", "/messages", "messages"),
-    "mimo-responses": ChatApiType("mimo-responses", "/responses", "input"),
+    "openai-chat-completions": ChatApiType(
+        "openai-chat-completions", "/chat/completions", "messages", SHAPE_CHAT_COMPLETIONS
+    ),
+    "anthropic-messages": ChatApiType("anthropic-messages", "/messages", "messages", SHAPE_ANTHROPIC_MESSAGES),
+    "mimo-responses": ChatApiType("mimo-responses", "/responses", "input", SHAPE_RESPONSES),
     # PLAN-0624 D24-04: DashScope native text-generation (decision-model-preview only
     # speaks this shape — Q6 probe). input_field stays "messages"; validate_body special-cases
     # the native input.messages nesting below.
-    "dashscope-generation": ChatApiType("dashscope-generation", "/services/aigc/text-generation/generation", "messages"),
+    "dashscope-generation": ChatApiType(
+        "dashscope-generation",
+        "/services/aigc/text-generation/generation",
+        "messages",
+        SHAPE_DASHSCOPE_GENERATION,
+    ),
 }
 # PLAN-0632 Gate G-0: the model-visible surface of a chat run is exactly the slots in this
 # registry. Adding a context component elsewhere (builder.py) does NOT reach the model; a new
@@ -111,13 +127,13 @@ def _rag_location(parsed: dict[str, Any], api_type: ChatApiType, path: tuple[Any
     record = parsed[api_type.input_field][path[1]]
     if not isinstance(record, dict):
         return False
-    if api_type.id == "mimo-responses":
+    if api_type.shape == SHAPE_RESPONSES:
         return len(path) == 3 and path[2] == "content" and record.get("role") in {"user", "assistant", "tool"}
     if record.get("role") not in (
-        {"user", "assistant"} if api_type.id == "anthropic-messages" else {"user", "assistant", "tool"}
+        {"user", "assistant"} if api_type.shape == SHAPE_ANTHROPIC_MESSAGES else {"user", "assistant", "tool"}
     ):
         return False
-    if api_type.id == "openai-chat-completions":
+    if api_type.shape == SHAPE_CHAT_COMPLETIONS:
         return len(path) == 3 and path[2] == "content"
     if len(path) != 5 or path[2] != "content" or type(path[3]) is not int:
         return False
@@ -136,6 +152,15 @@ def chat_type(type_id: Any, version: Any, operation: Any = "chat") -> ChatApiTyp
     if result is None or type(version) is not int or version != result.version:
         raise ApiRequestError("PROVIDER_API_TYPE_UNSUPPORTED")
     return result
+
+
+def shape_for_type(type_id: Any) -> str | None:
+    """Registry lookup from an apiType id (a durable record's name) to its shape.
+
+    Unknown or non-string ids yield None so callers stay fail-closed.
+    """
+    api_type = CHAT_TYPES.get(type_id) if isinstance(type_id, str) else None
+    return api_type.shape if api_type is not None else None
 
 
 def strict_json(source: str) -> Any:
@@ -274,7 +299,7 @@ def render_request(source: str, api_type: ChatApiType, values: dict[str, Any]) -
 
 
 def validate_body(body: dict[str, Any], api_type: ChatApiType) -> None:
-    if api_type.id == "dashscope-generation":
+    if api_type.shape == SHAPE_DASHSCOPE_GENERATION:
         # Native shape: model + input.messages + parameters (see api-input-types.json).
         if not isinstance(body.get("model"), str) or not body["model"]:
             raise ApiRequestError("INVALID_REQUEST_SHAPE")
@@ -304,7 +329,7 @@ def validate_body(body: dict[str, Any], api_type: ChatApiType) -> None:
     for record in body[api_type.input_field]:
         if not isinstance(record, dict):
             raise ApiRequestError("INVALID_REQUEST_SHAPE")
-        if api_type.id == "mimo-responses" and record.get("type") in {
+        if api_type.shape == SHAPE_RESPONSES and record.get("type") in {
             "function_call",
             "function_call_output",
             "reasoning",
@@ -314,7 +339,7 @@ def validate_body(body: dict[str, Any], api_type: ChatApiType) -> None:
             continue
         roles = (
             {"user", "assistant"}
-            if api_type.id == "anthropic-messages"
+            if api_type.shape == SHAPE_ANTHROPIC_MESSAGES
             else {"user", "assistant", "system", "developer", "tool"}
         )
         if record.get("role") not in roles:
@@ -326,9 +351,11 @@ def validate_body(body: dict[str, Any], api_type: ChatApiType) -> None:
             raise ApiRequestError("INVALID_REQUEST_SHAPE")
         if record.get("role") == "tool" and not isinstance(record.get("tool_call_id"), str):
             raise ApiRequestError("INVALID_REQUEST_SHAPE")
-    if api_type.id == "anthropic-messages" and (type(body.get("max_tokens")) is not int or body["max_tokens"] < 1):
+    if api_type.shape == SHAPE_ANTHROPIC_MESSAGES and (
+        type(body.get("max_tokens")) is not int or body["max_tokens"] < 1
+    ):
         raise ApiRequestError("INVALID_REQUEST_SHAPE")
-    if api_type.id == "mimo-responses" and any(
+    if api_type.shape == SHAPE_RESPONSES and any(
         key in body for key in ("previous_response_id", "background", "context_management")
     ):
         raise ApiRequestError("INVALID_REQUEST_SHAPE")

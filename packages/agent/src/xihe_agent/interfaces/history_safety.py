@@ -13,18 +13,25 @@ from xihe_agent.interfaces.tool import (
     CREDENTIAL_DELIVERED_PLACEHOLDER,
     UNSAFE_DURABLE_TOOL_RESULT_PLACEHOLDER,
 )
+from xihe_agent.llm.api_request import (
+    SHAPE_ANTHROPIC_MESSAGES,
+    SHAPE_CHAT_COMPLETIONS,
+    SHAPE_RESPONSES,
+    shape_for_type,
+)
 
-_NATIVE_API_TYPES = frozenset({"openai-chat-completions", "anthropic-messages", "mimo-responses"})
+# Branching is by wire shape, never by registry id: ids are renamable names.
+_NATIVE_SHAPES = frozenset({SHAPE_CHAT_COMPLETIONS, SHAPE_ANTHROPIC_MESSAGES, SHAPE_RESPONSES})
 
 
-def mask_native_tool_outputs(api_type_id: str, records: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+def mask_native_tool_outputs(shape: str | None, records: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """Preserve native pairing while replacing every result body.
 
     Existing carriers lack trusted schema provenance to prove that an output
     matches a currently registered checkpoint-safe schema. Unknown native
     families therefore produce an empty, safe history segment.
     """
-    if api_type_id not in _NATIVE_API_TYPES:
+    if shape not in _NATIVE_SHAPES:
         return []
 
     safe_records = copy.deepcopy(list(records))
@@ -32,7 +39,7 @@ def mask_native_tool_outputs(api_type_id: str, records: Sequence[dict[str, Any]]
     for record in safe_records:
         if not isinstance(record, dict):
             continue
-        if api_type_id == "openai-chat-completions":
+        if shape == SHAPE_CHAT_COMPLETIONS:
             calls = record.get("tool_calls")
             if isinstance(calls, list):
                 for call in calls:
@@ -41,7 +48,7 @@ def mask_native_tool_outputs(api_type_id: str, records: Sequence[dict[str, Any]]
                     function = call.get("function")
                     if isinstance(function, dict) and function.get("name") == ACQUIRE_CREDENTIAL_TOOL_NAME:
                         credential_call_ids.add(str(call.get("id", "")))
-        elif api_type_id == "anthropic-messages":
+        elif shape == SHAPE_ANTHROPIC_MESSAGES:
             blocks = record.get("content")
             if isinstance(blocks, list):
                 for block in blocks:
@@ -57,7 +64,7 @@ def mask_native_tool_outputs(api_type_id: str, records: Sequence[dict[str, Any]]
     for record in safe_records:
         if not isinstance(record, dict):
             continue
-        if api_type_id == "openai-chat-completions":
+        if shape == SHAPE_CHAT_COMPLETIONS:
             if record.get("role") in {"tool", "function"}:
                 call_id = str(record.get("tool_call_id", record.get("id", "")))
                 record["content"] = (
@@ -65,7 +72,7 @@ def mask_native_tool_outputs(api_type_id: str, records: Sequence[dict[str, Any]]
                     if call_id in credential_call_ids
                     else UNSAFE_DURABLE_TOOL_RESULT_PLACEHOLDER
                 )
-        elif api_type_id == "anthropic-messages":
+        elif shape == SHAPE_ANTHROPIC_MESSAGES:
             blocks = record.get("content")
             if isinstance(blocks, list):
                 for index, block in enumerate(blocks):
@@ -120,7 +127,9 @@ def mask_historical_messages(messages: Sequence[Message]) -> list[Message]:
         if updated.native_records is not None:
             updated = replace(
                 updated,
-                native_records=tuple(mask_native_tool_outputs(updated.api_type_id, updated.native_records)),
+                native_records=tuple(
+                    mask_native_tool_outputs(shape_for_type(updated.api_type_id), updated.native_records)
+                ),
             )
         safe.append(updated)
     return safe

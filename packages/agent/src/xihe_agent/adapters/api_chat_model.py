@@ -45,11 +45,11 @@ def native_tools(tools: Sequence[BaseAgentTool], api_type: ChatApiType) -> list[
     for tool in tools:
         spec = tool.spec
         function = {"name": spec.name, "description": spec.description, "parameters": copy.deepcopy(spec.input_schema)}
-        if api_type.id == "anthropic-messages":
+        if api_type.shape == "anthropic-messages":
             result.append(
                 {"name": spec.name, "description": spec.description, "input_schema": copy.deepcopy(spec.input_schema)}
             )
-        elif api_type.id == "mimo-responses":
+        elif api_type.shape == "responses":
             result.append({"type": "function", **function, "strict": False})
         else:
             result.append({"type": "function", "function": function})
@@ -67,13 +67,13 @@ def native_message(message: BaseMessage, api_type: ChatApiType) -> list[dict[str
                 raise ApiRequestError("API_TYPE_TEMPLATE_MISMATCH", 409)
             return copy.deepcopy(preserved)
         calls = message.tool_calls
-        if api_type.id == "anthropic-messages":
+        if api_type.shape == "anthropic-messages":
             blocks: list[dict[str, Any]] = [{"type": "text", "text": message.content}] if message.content else []
             blocks.extend(
                 {"type": "tool_use", "id": call["id"], "name": call["name"], "input": call["args"]} for call in calls
             )
             return [{"role": "assistant", "content": blocks}]
-        if api_type.id == "mimo-responses":
+        if api_type.shape == "responses":
             result: list[dict[str, Any]] = (
                 [
                     {
@@ -107,7 +107,7 @@ def native_message(message: BaseMessage, api_type: ChatApiType) -> list[dict[str
             ]
         return [entry]
     if isinstance(message, ToolMessage):
-        if api_type.id == "anthropic-messages":
+        if api_type.shape == "anthropic-messages":
             return [
                 {
                     "role": "user",
@@ -121,13 +121,12 @@ def native_message(message: BaseMessage, api_type: ChatApiType) -> list[dict[str
                     ],
                 }
             ]
-        if api_type.id == "mimo-responses":
+        if api_type.shape == "responses":
             return [{"type": "function_call_output", "call_id": message.tool_call_id, "output": message.content}]
         return [{"role": "tool", "tool_call_id": message.tool_call_id, "content": message.content}]
     role = "user" if isinstance(message, HumanMessage) else "system"
-    if api_type.id == "anthropic-messages" and isinstance(message, SystemMessage):
-        # Anthropic has no system role in messages. Historical system facts are
-        # data inside a user block, not a newly granted system instruction.
+    if api_type.shape == "anthropic-messages" and isinstance(message, SystemMessage):
+        # Anthropic has no system role; historical facts ride inside a user block.
         return [{"role": "user", "content": [{"type": "text", "text": str(message.content)}]}]
     return [{"role": role, "content": message.content}]
 
@@ -159,7 +158,7 @@ def native_history(messages: Sequence[Message], api_type: ChatApiType) -> list[d
             or getattr(message, "api_type_version", None) != api_type.version
         ):
             raise ApiRequestError("API_TYPE_TEMPLATE_MISMATCH", 409)
-        result.extend(mask_native_tool_outputs(api_type.id, records))
+        result.extend(mask_native_tool_outputs(api_type.shape, records))
     flush()
     return result
 
@@ -177,11 +176,11 @@ def durable_native_carrier(model: ApiChatModel, limit: int) -> dict[str, Any]:
 
     records = copy.deepcopy(model.native_records)
     for record in records:
-        if model.api_type.id == "openai-chat-completions":
+        if model.api_type.shape == "chat-completions":
             for call in record.get("tool_calls", []):
                 function = call["function"]
                 function["arguments"] = compact_json(bound_tool_arguments(strict_json(function["arguments"])))
-        elif model.api_type.id == "anthropic-messages":
+        elif model.api_type.shape == "anthropic-messages":
             for block in record.get("content", []):
                 if not isinstance(block, dict):
                     continue
@@ -190,7 +189,7 @@ def durable_native_carrier(model: ApiChatModel, limit: int) -> dict[str, Any]:
         else:
             if record.get("type") == "function_call":
                 record["arguments"] = compact_json(bound_tool_arguments(strict_json(record["arguments"])))
-    records = mask_native_tool_outputs(model.api_type.id, records)
+    records = mask_native_tool_outputs(model.api_type.shape, records)
     carrier = {"apiTypeId": model.api_type.id, "apiTypeVersion": model.api_type.version, "nativeRecords": records}
     if len(compact_json(carrier)) > limit:
         raise ApiRequestError("CONTEXT_BUILD_FAILED")

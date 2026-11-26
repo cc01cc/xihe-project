@@ -38,6 +38,7 @@ class _StubApiType:
     """PLAN-0439/0485 lease-gate stand-in: only `.id`/`.version` are compared."""
 
     id = "stub-api-type"
+    shape = "chat-completions"
     version = 1
 
 

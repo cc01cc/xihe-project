@@ -103,6 +103,7 @@ _TruncationSeen: dict[str, Any] = {}
 
 class _StubApiType:
     id = "stub-api-type"
+    shape = "chat-completions"
     version = 1
 
 

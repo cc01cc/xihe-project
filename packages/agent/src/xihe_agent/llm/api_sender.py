@@ -180,7 +180,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
     if data.get("error"):
         raise ApiRequestError("LLM_PROVIDER_ERROR", 502)
     result = NativeResponse()
-    if api_type.id == "openai-chat-completions":
+    if api_type.shape == "chat-completions":
         choices = _array(data.get("choices"))
         if len(choices) != 1:
             raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
@@ -212,7 +212,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             if cached is not None:
                 result.provider_usage["cache_read_input_tokens"] = cached
         result.usage = _langchain_usage(result.provider_usage)
-    elif api_type.id == "dashscope-generation":
+    elif api_type.shape == "dashscope-generation":
         # PLAN-0624 D24-04 native shape: output.choices[0].message.content + usage.
         output = _object(data.get("output"))
         choices = _array(output.get("choices"))
@@ -239,7 +239,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             if cached is not None:
                 result.provider_usage["cache_read_input_tokens"] = cached
         result.usage = _langchain_usage(result.provider_usage)
-    elif api_type.id == "anthropic-messages":
+    elif api_type.shape == "anthropic-messages":
         blocks = _array(data.get("content"))
         if data.get("role") != "assistant" or not data.get("stop_reason"):
             raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
@@ -318,7 +318,7 @@ class StreamParser:
     def feed(self, event: str, raw: str) -> tuple[str, str]:
         if self.complete:
             raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        if raw == "[DONE]" and self.api_type.id == "openai-chat-completions":
+        if raw == "[DONE]" and self.api_type.shape == "chat-completions":
             self.finish = self.finish or "stop"
             self.complete = True
             return "", ""
@@ -339,7 +339,7 @@ class StreamParser:
             or data.get("type") in {"error", "response.failed", "response.incomplete"}
         ):
             raise ApiRequestError("LLM_PROVIDER_ERROR", 502)
-        if self.api_type.id == "openai-chat-completions":
+        if self.api_type.shape == "chat-completions":
             # openai-compat providers emit explicit JSON nulls where the spec
             # omits optional fields (`choices`, `role`, `content`, `tool_calls`,
             # `function`, per-fragment `name`/`arguments`); a present null means
@@ -385,7 +385,7 @@ class StreamParser:
             if choice.get("finish_reason"):
                 self.finish = _text(choice["finish_reason"])
             return text, reasoning
-        if self.api_type.id == "anthropic-messages":
+        if self.api_type.shape == "anthropic-messages":
             kind = data.get("type")
             if event and event != kind:
                 raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
@@ -456,14 +456,14 @@ class StreamParser:
     def result(self) -> NativeResponse:
         if not self.complete:
             raise ApiRequestError("LLM_PROVIDER_STREAM_TRUNCATED", 502)
-        if self.api_type.id == "openai-chat-completions":
+        if self.api_type.shape == "chat-completions":
             if self.calls:
                 self.message["tool_calls"] = [self.calls[i] for i in sorted(self.calls)]
             return parse_response(
                 {"choices": [{"message": self.message, "finish_reason": self.finish}], "usage": self.usage},
                 self.api_type,
             )
-        if self.api_type.id == "anthropic-messages":
+        if self.api_type.shape == "anthropic-messages":
             return parse_response(
                 {
                     "role": "assistant",
@@ -496,7 +496,7 @@ def images_non_empty(body: dict[str, Any]) -> bool:
     including plain-string content, return False.
     """
     # `messages` covers chat-completions/Anthropic shapes; `input` covers the
-    # Responses-style native apiTypes (e.g. mimo-responses).
+    # Responses shape.
     for wire_field in ("messages", "input"):
         items = body.get(wire_field)
         if not isinstance(items, list):
@@ -602,11 +602,11 @@ class ApiSender:
             raise ApiRequestError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
         self.url = base.rstrip("/") + api_type.path
         self.headers = {"Content-Type": "application/json", "X-Request-Id": request_id}
-        if api_type.id == "anthropic-messages":
+        if api_type.shape == "anthropic-messages":
             self.headers["anthropic-version"] = "2023-06-01"
             if key:
                 self.headers["x-api-key"] = key
-        elif api_type.id == "mimo-responses" and key:
+        elif api_type.shape == "responses" and key:
             self.headers["api-key"] = key
         elif key:
             self.headers["Authorization"] = f"Bearer {key}"

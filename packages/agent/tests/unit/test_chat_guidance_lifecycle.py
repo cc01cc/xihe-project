@@ -59,6 +59,7 @@ class _StubContextProvider:
 
 class _StubApiType:
     id = "stub-api-type"
+    shape = "chat-completions"
     version = 1
 
 
