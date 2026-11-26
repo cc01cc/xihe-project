@@ -52,6 +52,7 @@ sidebar_order: 0
 - [DEV-036: 在 DSH 上跑 XH Lead 工作流](DEV-036-lead-workflow-on-dsh.md)
 - [DEV-037: 授权模型（交集授权）](DEV-037-authorization-model.md)
 - [DEV-039: 主体级编排（run 不是图节点）](DEV-039-principal-orchestration.md)
+- [DEV-040: Agent 身份（主体模型、凭据链、缺口清单）](DEV-040-agent-identity.md)
 
 ### 英文册（缺口与约定）
 

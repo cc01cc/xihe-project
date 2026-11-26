@@ -42,6 +42,8 @@ General-purpose Agent tool platform.
 - [DEV-033: First Run (Gold Path)](DEV-033-first-run-gold-path.md)
 - [DEV-034: Contract Map for the Four Spec Surfaces](DEV-034-spec-contract-map.md)
 - [DEV-035: API Design Standard](DEV-035-api-design.md)
+- [DEV-040: Agent Identity (principal model, credential chain, gap list)](DEV-040-agent-identity.md)
+
 ## Project SPEC (Agent/GitHub-only)
 
 - `spec/README.md`: XH project contract entry at repository root; excluded from the documentation site

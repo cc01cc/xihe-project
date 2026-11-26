@@ -7,7 +7,7 @@ sidebar_group: "Developer Guide"
 status: active
 created: 2026-11-27
 updated: 2026-11-27
-description: Describes XH's agent identity surface as implemented - principal model, credential chain (per-run on the chat face, instance-level on the runtime face), disable and enable, audit view by principal, and the B1-B7 gap list.
+description: XH agent identity as implemented: principal model, credential chain (per-run chat face, instance-level runtime face), disable and enable, audit by principal, B1-B7 gaps.
 tags:
   - agent
   - identity
@@ -197,7 +197,7 @@ All of the following is `[doc/needs re-check]`: taken from vendor documentation,
 
 | Product family | Public claim | Gap versus this repo |
 | --- | --- | --- |
-| Alibaba Cloud Agent Identity / IDaaS Agent ID | `[doc/needs re-check]` issues an independent identity and credential per agent | the chat face already has per-run credentials; the runtime face is still instance-level |
+| Alibaba Cloud Agent Identity / IDaaS Agent ID | `[doc/needs re-check]` issues an independent identity and credential per agent | chat face already per-run; runtime face still instance-level |
 | Microsoft Entra Agent ID | `[doc/needs re-check]` a first-class principal in a directory plus credential lifecycle | principals here have no directory-level lifecycle or rotation |
 | SPIFFE / WIMSE | `[doc/needs re-check]` workload identity and verifiable credentials | no workload-identity federation and no SVID-style short-lived certificates here |
 
@@ -210,13 +210,19 @@ B1 and B2 are architecture trade-offs; this page lists options and costs only.
 
 | ID | Current state | Options and costs |
 | --- | --- | --- |
-| B1 | per-run credentials on the chat face; instance-level on the runtime face | per-run short-lived credential (current path, extend to runtime); per-agent long-lived credential (attributable, costly to rotate); keep a shared token with workspace isolation (cheapest, weakest) |
+| B1 | chat face per-run; runtime face still instance-level | three options, see "B1 options in full" below |
 | B2 | disable and enable exist; no rotation, no principal delete | add a rotation entry point; or treat disabling as the only terminal state |
 | B3 | no credential rotation mechanism | depends on B1; only long-lived credentials need rotation |
 | B4 | no external identity federation | add OIDC / SAML / SCIM or build a user pool |
 | B5 | audit view by principal exists (section 5) | cross-principal reporting would need a separate aggregation surface |
 | B6 | explicit Deny is covered by DEV-037 and task-1229 | out of scope here, not repeated |
 | B7 | no per-principal concurrency or rate limit | reuse the existing concurrency gate; or build a per-principal quota |
+
+### B1 options in full
+
+- per-run short-lived credential (current path, extend it to the runtime face)
+- per-agent long-lived credential (attributable, but costly to rotate)
+- keep a shared token with workspace isolation (cheapest, weakest)
 
 One adjacent known distortion:
 
