@@ -1122,13 +1122,62 @@ public class WorkspaceService {
                 workspace.getId().toString(), outboundPrimary, executionMode, payload);
     }
 
-    /** 声明根路径解析：绝对路径原样归一化；相对路径按主根 hostPath 解析为绝对路径。 */
-    private String absoluteRootPath(String primaryPath, String rootPath) {
-        java.nio.file.Path candidate = java.nio.file.Path.of(rootPath);
-        if (candidate.isAbsolute()) {
-            return candidate.normalize().toString();
+    /**
+     * 声明根路径解析：绝对路径原样归一化；相对路径按主根 hostPath 解析为绝对路径。
+     *
+     * <p>task-1167（1164 的两条同族残留，都出自这一个函数）：</p>
+     *
+     * <p><b>残留 2（会静默解错目录）</b>：存储值是 lexical 形态，盘符根工作区存的就是 {@code "c:"}。
+     * {@code Path.of("c:").resolve("sub\\dir")} 得到 {@code "c:sub\\dir"} —— 这是 <b>drive-relative</b>
+     * 路径，Windows 会拿「该盘符的当前目录」去补前缀，也就是跟着进程 cwd 走；canonicalize 于是
+     * 在错误目录上静默成功或静默失败，读到的不是声明的那棵树。所以基座必须先取
+     * {@link PathKey#runtimeHostPath(String)} 的 {@code "c:/"}（真正基于盘符根），而不是 {@code "c:"}。</p>
+     *
+     * <p><b>残留 1（会被 400 拒）</b>：二级声明根本身是盘符根时，存储值是 {@code "d:"}，
+     * {@code Path.of("d:").isAbsolute()} 在 Java 侧同样是 false（与 Rust 的 {@code Path::is_absolute()}
+     * 一致），于是它被当成相对路径参与 resolve，出站值仍是 {@code "d:"} ⇒ Runtime 注册路由
+     * {@code main.rs:2771} 回 400，spec 路由则更糟：{@code canonicalize("d:")} 静默解到 D 盘的当前目录。</p>
+     *
+     * <p>修法只在<b>出站边界</b>：入参先走 {@code runtimeHostPath}，让 {@code "d:"} / {@code "c:"}
+     * 以 {@code "d:/"} / {@code "c:/"} 的绝对形态参与判定与 resolve；结果若是盘符根再补一次分隔符。
+     * <b>非盘符根的出站值保持逐字节不变</b>（{@code H:\zeogit} + {@code vendor\lib} 仍是
+     * {@code "h:\zeogit\vendor\lib"}），因此本卡的改动不触碰 {@link PathKey#lexical(String)} 的语义。</p>
+     */
+    static String absoluteRootPath(String primaryPath, String rootPath) {
+        if (rootPath == null || rootPath.isBlank()) {
+            return null;
         }
-        return java.nio.file.Path.of(primaryPath).resolve(candidate).normalize().toString();
+        java.nio.file.Path candidate = java.nio.file.Path.of(PathKey.runtimeHostPath(rootPath));
+        if (candidate.isAbsolute()) {
+            return driveRootForm(candidate.normalize().toString());
+        }
+        if (primaryPath == null || primaryPath.isBlank()) {
+            return null;
+        }
+        java.nio.file.Path resolved = java.nio.file.Path.of(PathKey.runtimeHostPath(primaryPath))
+                .resolve(candidate).normalize();
+        // 相对根落在盘符根主根下时，输出统一成 Runtime 的 {@code c:/...} 形态：基座是 {@code c:/}
+        // 才可能这样解析，而上游（spec 路由）本来就按 lexical 形态消费，同形可省一次转换。
+        // 其余情况严格保留既有形态（本卡不动非盘符根路径的出站字节）。
+        return isDriveRoot(primaryPath) ? toForwardSlash(resolved.toString()) : resolved.toString();
+    }
+
+    /** Runtime 只认 {@code <letter>:/} 作盘符根；非盘符根一律原样返回。 */
+    private static String driveRootForm(String resolved) {
+        return isDriveRoot(resolved) ? PathKey.runtimeHostPath(PathKey.lexical(resolved)) : resolved;
+    }
+
+    private static boolean isDriveRoot(String value) {
+        if (value == null) {
+            return false;
+        }
+        String lexical = PathKey.lexical(value);
+        return lexical != null && lexical.length() == 2 && Character.isLetter(lexical.charAt(0))
+                && lexical.charAt(1) == ':';
+    }
+
+    private static String toForwardSlash(String value) {
+        return value.replace('\\', '/');
     }
 
     /**
