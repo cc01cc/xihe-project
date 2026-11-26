@@ -63,8 +63,8 @@ one turn span several runs.
 
 - `POST /api/v1/auth/register`, `POST /api/v1/users`
   - 来源：注册策略（**new**, PLAN-0581）
-  - 说明：bootstrap env `XIHE_AUTH_REGISTRATION_POLICY ∈ {open(默认), closed}`，非法值启动 fail-fast（日志含键名）。`closed` 时 → 403 `REGISTRATION_CLOSED`，判定位于 0558 IP 限流**之后**、建号**之前
-    **，不泄露账号是否存在；closed 的建号出口 =
+  - 说明：bootstrap env `XIHE_AUTH_REGISTRATION_POLICY ∈ {open(默认), closed}`，非法值启动 fail-fast（日志含键名）。`closed` 时 → 403 `REGISTRATION_CLOSED`，判定位于 0558 IP 限流**之后**、建号**之前**，
+    不泄露账号是否存在；closed 的建号出口 =
 
 ### Workspace
 
@@ -854,8 +854,8 @@ one turn span several runs.
 - `GET /api/v1/user-questions`
   - 说明：**BL-320 批 1（补录，PLAN-0660 T5.4）** — **user-level persistent SSE**（`text/event-stream`）；只认 user Bearer，**不需要 `X-Workspace-Id`**（通道按用户、跨工作区切换保持）；首帧恒为
     `connected` `{serverTime}`，**无 replay**；事件名是**封闭公开集** `connected` / `participant_notified`（`{sessionId,participantId}`，纯通知、不起 Run）/ `user_question`（
-    `{questionId,sessionId,state}`，与 同 addressee-only 过滤）；内部 `wake_*` 名永不过此通道；`user_question` **只在提问落库后推一次**（`state=pending`），`answered`/`expired`/`cancelled` **不重推
-    **（T5.25 对账：结算靠作答响应与读面收敛，见 `spec/protocol/event-stream.md` §4）。缺失/失效凭据 → `401 AUTHORIZATION_REQUIRED`（开流之前）
+    `{questionId,sessionId,state}`，与 同 addressee-only 过滤）；内部 `wake_*` 名永不过此通道；`user_question` **只在提问落库后推一次**（`state=pending`），`answered`/`expired`/`cancelled` **不重推**
+    （T5.25 对账：结算靠作答响应与读面收敛，见 `spec/protocol/event-stream.md` §4）。缺失/失效凭据 → `401 AUTHORIZATION_REQUIRED`（开流之前）
   - 调用方：UI 徽标/未读投递面；durable 事实源仍是 user-questions 列表与派生未读
 
 - `GET /api/v1/workspaces/{workspaceId}/events`
@@ -912,8 +912,8 @@ one turn span several runs.
 
 - `GET /api/v1/sessions/{sessionId}/scheduled-tasks`, `GET /api/v1/sessions/{sessionId}/team-tasks`
   - 来源：Session automation read face（会话面）
-  - 说明：**new (task-163)**：谓词 `target_session_id = 该会话`，**两个 origin 都列**（用户手建 `session_wakeup` 行 + 系统 participant-wake 投影行都是该会话的自动化）；镜像 的形态但**带 principal 判空
-    **（`403 FORBIDDEN` + `Authentication context is required`）。读门 = `SessionReadAccess.requireReadable`（owner 或受邀 enabled 人类参与者），非读者与不存在/已归档归并 `404 SESSION_NOT_FOUND`（不做
+  - 说明：**new (task-163)**：谓词 `target_session_id = 该会话`，**两个 origin 都列**（用户手建 `session_wakeup` 行 + 系统 participant-wake 投影行都是该会话的自动化）；镜像 的形态但**带 principal 判空**
+    （`403 FORBIDDEN` + `Authentication context is required`）。读门 = `SessionReadAccess.requireReadable`（owner 或受邀 enabled 人类参与者），非读者与不存在/已归档归并 `404 SESSION_NOT_FOUND`（不做
     存在性预言机）；`sessionId` 非 UUID 先于可见性判 `400 INVALID_REQUEST`。`prompt` 摘要 80；`size`≤200 + 会话面作用域 `cursor`，聚合面游标喂进来 `400 INVALID_CURSOR`
   - 权限：user Bearer + Session 读权
   - 调用方：UI 会话详情 automation 标签
