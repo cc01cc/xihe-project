@@ -14,9 +14,25 @@ const PROVIDER_ID = "custom-openai-compatible";
 // （zh `apiTypeOpenaiChatCompletions`:3153 / en:7620，`operationChat`:2891 / :7344）。
 const API_TYPE_ID = "openai-chat-completions";
 const API_TYPE_VERSION = 1;
+/**
+ * task-1175: this testid renders the **technical** detail line, so the expectation is
+ * `formatApiTypeTechnical()`'s `id@version` — not a localized label.
+ *
+ * History: task-1011 (e742d30e5) split the display in two — `formatApiType()` (localized,
+ * used for the main display) and `formatApiTypeTechnical()` (raw `id@version`, used for this
+ * read-only field, see ProviderHub.vue:1649). The table below still held the pre-split
+ * localized short names (`OpenAI 对话补全@1`), so this assertion read as a product regression
+ * when it was only a stale expectation.
+ *
+ * The per-locale map stays (rather than a bare constant) because `operation` genuinely is
+ * localized while `apiType` is not: keeping both in one table makes that difference
+ * explicit, and `apiTypeUiLabels()` still throws on an unregistered locale so the
+ * assertion can never degrade into "contains any text".
+ */
+const API_TYPE_TECHNICAL = `${API_TYPE_ID}@${API_TYPE_VERSION}`;
 const API_TYPE_UI_LABELS = {
-    "zh-CN": { apiType: "OpenAI 对话补全@1", operation: "对话" },
-    "en-US": { apiType: "OpenAI Chat Completions@1", operation: "Chat" },
+    "zh-CN": { apiType: API_TYPE_TECHNICAL, operation: "对话" },
+    "en-US": { apiType: API_TYPE_TECHNICAL, operation: "Chat" },
 } as const;
 
 type Auth = {
@@ -237,7 +253,8 @@ test.describe("@host PLAN-0438 Provider Connection keys", () => {
                     API_TYPE_VERSION,
                 );
 
-                // UI 层：formatApiType() 把原始 id + 版本渲染成本地化短名，按当前 locale 取唯一期望值。
+                // UI 层：只读技术详情走 formatApiTypeTechnical() ⇒ 原文是 `id@version`（不本地化）；
+                // operation 仍是本地化标签，按当前 locale 取唯一期望值（task-1175）。
                 const locale = await page.evaluate(() => document.documentElement.lang);
                 const labels = apiTypeUiLabels(locale);
                 const readonlyType = page.getByTestId("provider-connection-readonly-type");

@@ -23,6 +23,7 @@ import {
 } from './lib/cp-build-info.mjs'
 import {
     PLATFORM_SKIP_WHITELIST,
+    PLATFORM_SKIP_LINE_TOLERANCE,
     classifyPlaywrightSkips,
     judgeSkipClassification,
     loadKnownDefects,
@@ -471,9 +472,17 @@ test('BL-421 classifies a --llm-mode gate as an expected skip', () => {
 
 test('BL-421 classifies a whitelisted win32 visual baseline skip as a platform gate', () => {
     const entry = PLATFORM_SKIP_WHITELIST.find((candidate) => candidate.file === 'e2e/helpers/visual.ts')
+    /* task-1175（追加要求，来自 task-1177 的 C 项）：这里过去写死本机根
+     * `H:\zeogit\one\A03-xihe\packages\ui\e2e\helpers\visual.ts`，`mise run check:standalone`
+     * 因此判「this machine workspace root」违规。改成一个**别的盘**上的绝对路径即可 —— 不能改相对路径，
+     * 本用例要证明的正是「Playwright 上报绝对路径时 normalizeSkipPath 仍能匹配 e2e/helpers/visual.ts」。
+     * 下面显式断言归一化结果，换盘符不会把测试目的（绝对路径 → 相对后缀匹配）悄悄弄丢。 */
+    const reportedAbsolute = 'C:\\ws\\one\\A03-xihe\\packages\\ui\\e2e\\helpers\\visual.ts'
+    assert.equal(reportedAbsolute.replaceAll('\\', '/').endsWith('/' + entry.file), true,
+        '更换盘符后仍必须能归一化成 e2e/helpers/visual.ts 的后缀匹配')
     const report = skipReport({
         description: `视觉基线只在 linux 平台比较（e2e/helpers/visual.ts）；当前平台 win32，matcher 未执行 ⇒ 记 skipped 而不是 passed`,
-        location: { file: 'H:\\zeogit\\one\\A03-xihe\\packages\\ui\\e2e\\helpers\\visual.ts', line: entry.line, column: 14 },
+        location: { file: reportedAbsolute, line: entry.line, column: 14 },
     })
     const classification = classifyPlaywrightSkips(report, { platform: 'win32' })
     assert.deepEqual(classification.counts, { modeGate: 0, platformGate: 1, laneGate: 0, knownDefect: 0, unclassified: 0 })
@@ -503,6 +512,61 @@ test('BL-421 fails a platform skip that is not declared in the static whitelist'
     const verdict = judgeSkipClassification(classification, { expectedSkipped: 1 })
     assert.equal(verdict.ok, false)
     assert.ok(verdict.problems.some((problem) => problem.includes('e2e/helpers/visual.ts:99')))
+    assert.ok(verdict.problems.some((problem) => problem.includes('not declared in the static whitelist')))
+})
+
+/* ---------------------------------------------------------------- task-1175：行号漂移 */
+
+const MXC_SKIP_REASON =
+    'this host reports a usable windows-mxc backend; the spec covers the unavailable branch (boot with XIHE_MXC_EXECUTABLE pointing at a missing path)'
+
+test('task-1175 行号漂移仍归平台门：declared 行上下移 2 行不改变判定', () => {
+    /* 真因：declared `line` 是 `test.skip(` 的**内容行**，任何它上方的编辑都会让它整体平移
+     * （task-1023 删一行 import ⇒ 131→130 / 155→154）。判据是 reason 语义，行号只是定位器。 */
+    const entry = PLATFORM_SKIP_WHITELIST.find((candidate) => candidate.file === 'e2e/real/plan0384-mxc-unavailable.spec.ts')
+    assert.ok(entry, 'plan0384-mxc-unavailable 的条目必须还在白名单里')
+    for (const drift of [-2, -1, 0, 1, 2]) {
+        const report = skipReport({
+            file: entry.file,
+            description: MXC_SKIP_REASON,
+            location: { file: entry.file, line: entry.line + drift, column: 9 },
+        })
+        const classification = classifyPlaywrightSkips(report, { platform: 'win32' })
+        assert.deepEqual(
+            classification.counts,
+            { modeGate: 0, platformGate: 1, laneGate: 0, knownDefect: 0, unclassified: 0 },
+            `漂移 ${drift} 行必须仍判 platformGate`,
+        )
+        assert.equal(judgeSkipClassification(classification, { expectedSkipped: 1 }).ok, true)
+    }
+    /* 容差之外仍然红：这保证「放宽」没有退化成「整文件全认」。 */
+    const far = skipReport({
+        file: entry.file,
+        description: MXC_SKIP_REASON,
+        location: { file: entry.file, line: entry.line + 40, column: 9 },
+    })
+    const farClass = classifyPlaywrightSkips(far, { platform: 'win32' })
+    assert.equal(farClass.counts.unclassified, 1, '容差外的同 reason skip 不得被认作已声明')
+
+    /* 两条 plan0384 条目的容差窗口不许重叠（否则「任一处声明」会覆盖另一处）。 */
+    const mxc = PLATFORM_SKIP_WHITELIST.filter((candidate) => candidate.file === 'e2e/real/plan0384-mxc-unavailable.spec.ts')
+    assert.equal(mxc.length, 2)
+    const gap = Math.abs(mxc[0].line - mxc[1].line)
+    assert.ok(gap > 2 * PLATFORM_SKIP_LINE_TOLERANCE, `两条容差窗口不得重叠：gap=${gap} tolerance=${PLATFORM_SKIP_LINE_TOLERANCE}`)
+})
+
+test('task-1175 reason 改字必须红：同文件同平台但 reasonIncludes 不命中 ⇒ unclassified', () => {
+    const entry = PLATFORM_SKIP_WHITELIST.find((candidate) => candidate.file === 'e2e/real/plan0384-mxc-unavailable.spec.ts')
+    const report = skipReport({
+        file: entry.file,
+        description: 'this host reports NO usable windows-mxc backend; a totally different reason',
+        location: { file: entry.file, line: entry.line, column: 9 },
+    })
+    const classification = classifyPlaywrightSkips(report, { platform: 'win32' })
+    assert.equal(classification.counts.platformGate, 0, 'reason 变了就不许按已声明放行')
+    assert.equal(classification.counts.unclassified, 1)
+    const verdict = judgeSkipClassification(classification, { expectedSkipped: 1 })
+    assert.equal(verdict.ok, false)
     assert.ok(verdict.problems.some((problem) => problem.includes('not declared in the static whitelist')))
 })
 

@@ -2600,6 +2600,27 @@ async function runPlaywright() {
  * The whitelist is deliberately static: a new platform skip needs a code change and an
  * explicit source line, never a wildcard keyed on a reason string alone.
  */
+
+/**
+ * task-1175: how far a declared line may drift before the entry stops matching.
+ *
+ * Why a tolerance exists at all: the declared `line` is the *content* line of `test.skip(`
+ * that Playwright reports, so any unrelated edit above it (task-1023 deleted one import and
+ * shifted both MXC skips by one line) turned a correct declaration into an unclassified red.
+ * Pinning an exact line made the gate depend on formatting elsewhere in the file, which is
+ * not what the gate is about — the reason string is the semantics; the line is the locator.
+ *
+ * Why 5 and not "no line at all": matching on (file, reasonIncludes, platform) alone would
+ * bless *any* future skip in that file that reuses the reason text. The tolerance keeps
+ * "somewhere near the declared spot" as the requirement, so an undeclared skip placed
+ * elsewhere in the same file still fails.
+ *
+ * Why 5 is small enough: the two `plan0384-mxc-unavailable` entries are 24 lines apart
+ * (131 vs 155). 5 < 24/2, so their tolerance windows can never merge into one wide window,
+ * and a new skip between them is still unclassified.
+ */
+export const PLATFORM_SKIP_LINE_TOLERANCE = 5
+
 export const PLATFORM_SKIP_WHITELIST = Object.freeze([
   Object.freeze({
     file: 'e2e/helpers/visual.ts',
@@ -2737,8 +2758,13 @@ function normalizeSkipPath(file) {
 
 function annotationLocationMatches(annotation, entry) {
   const file = normalizeSkipPath(annotation.location?.file)
-  return (file === entry.file || file.endsWith('/' + entry.file))
-    && annotation.location?.line === entry.line
+  if (!(file === entry.file || file.endsWith('/' + entry.file))) return false
+  /* task-1175: ±PLATFORM_SKIP_LINE_TOLERANCE instead of exact equality — the declared line is a
+   * locator, not the judgement. A non-numeric reported line keeps the old fail-closed behaviour
+   * (a report without a usable line must not be waved through). */
+  const reported = annotation.location?.line
+  if (!Number.isInteger(reported)) return false
+  return Math.abs(reported - entry.line) <= PLATFORM_SKIP_LINE_TOLERANCE
 }
 
 function isModeGateReason(reason) {
