@@ -1683,7 +1683,7 @@ public class AgentPrincipalService {
      */
     @Transactional
     public boolean disablePrincipal(String actorUserId, UUID principalId) {
-        return disable(actorUserId, principalId, true);
+        return setLifecycle(actorUserId, principalId, true, false);
     }
 
     /**
@@ -1700,43 +1700,57 @@ public class AgentPrincipalService {
      */
     @Transactional
     public boolean disableInstancePrincipal(String actorUserId, UUID principalId) {
-        return disable(actorUserId, principalId, false);
+        return setLifecycle(actorUserId, principalId, false, false);
     }
 
-    private boolean disable(String actorUserId, UUID principalId, boolean requireWorkspaceContext) {
+    /** task-1237 (ruling A): enable audits {@code agent_principal_enabled}; {@code disabled_at} stays the single state source. */
+    @Transactional
+    public boolean enablePrincipal(String actorUserId, UUID principalId) {
+        return setLifecycle(actorUserId, principalId, true, true);
+    }
+
+    /** task-1237: instance-prefix spelling of {@link #enablePrincipal}, same gate skip as above. */
+    @Transactional
+    public boolean enableInstancePrincipal(String actorUserId, UUID principalId) {
+        return setLifecycle(actorUserId, principalId, false, true);
+    }
+
+    /**
+     * The one lifecycle write for both directions; guard order stays D-196/BL-336 (revises D22):
+     * existence (404) → scope-aware context (409) → authority (403). The lookup learns only the
+     * subject's scope and echoes nothing from it in the 409 branch, which is what closes the
+     * user-surface existence oracle that task-173 (V170 / D-1540 ①) records — before V170 the
+     * instance prefix degenerated to "unknown id => 404", so the two prefixes could probe each
+     * other's rows. Both directions are idempotent and share one authority union, so
+     * disable-then-enable is never a way around PATCH.
+     */
+    private boolean setLifecycle(String actorUserId, UUID principalId, boolean ctx, boolean enable) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
         requireUser(actorId);
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
-        // D-196/BL-336 order (revises D22): existence (404) → scope-aware context (409) → authority
-        // (403). The lookup is here only to learn the subject's scope; nothing from it is echoed in
-        // the 409 branch, and the residual 404-vs-409 oracle is documented on the method below.
-        // task-173 (V170 / D-1540 ①): the instance prefix addresses platform agents only. A user-created
-        // row answers the same 404 an unknown id does, so the two prefixes cannot be used to probe each
-        // other's rows. (Before V170 this clause degenerated to "unknown id => 404".)
-        if (!requireWorkspaceContext && !principal.isInstanceOwned()) {
+        if (!ctx && !principal.isInstanceOwned()) {
             throw new CpApiException(HttpStatus.NOT_FOUND,
                     "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found");
         }
-        if (requireWorkspaceContext) {
+        if (ctx) {
             requireWorkspaceContextFor(principal);
             requireUserPrefixRefusesInstanceOwned(principal);
         }
-        requireDisableAuthority(actorId, principal);
-        if (principal.getDisabledAt() != null) {
-            // Idempotent: disabling twice is not an error, and it must not add a second audit row.
+        requireLifecycleAuthority(actorId, principal);
+        if ((principal.getDisabledAt() == null) == enable) {
             return false;
         }
-
-        Instant disabledAt = Instant.now();
-        principal.setDisabledAt(disabledAt);
+        Instant at = Instant.now();
+        principal.setDisabledAt(enable ? null : at);
         agentPrincipalRepository.saveAndFlush(principal);
         ObjectNode detail = objectMapper.createObjectNode();
         detail.put("authorizationAction", "CREATE_ACCOUNT");
-        detail.put("disabledAt", disabledAt.toString());
+        detail.put(enable ? "enabledAt" : "disabledAt", at.toString());
         auditLogger.recordDurableChange(actorId.toString(), null,
-                "agent_principal_disabled", "agent_principal", principalId.toString(), detail.toString());
+                enable ? "agent_principal_enabled" : "agent_principal_disabled",
+                "agent_principal", principalId.toString(), detail.toString());
         return true;
     }
 
@@ -1854,7 +1868,7 @@ public class AgentPrincipalService {
      * and any change to "owner = workspace" semantics; the gate order stays
      * context (409) → existence (404) → authority (403) as ratified in D22.</p>
      */
-    private void requireDisableAuthority(UUID actorId, AgentPrincipal principal) {
+    private void requireLifecycleAuthority(UUID actorId, AgentPrincipal principal) {
         if (holdsAgentPrincipalManagementAtom(actorId)) {
             // (1) instance override channel
             return;
@@ -2110,7 +2124,7 @@ public class AgentPrincipalService {
         if (patch.systemPromptPresent()) {
             requireMutableSystemPrompt(principal);
         }
-        requireDisableAuthority(actorId, principal);
+        requireLifecycleAuthority(actorId, principal);
         if (patch.hooksPresent()) {
             principal.setHooks(checkedHooks);
         }

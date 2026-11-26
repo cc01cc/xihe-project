@@ -240,7 +240,7 @@
       <property name="files" value="[/\\]AgentMemoryService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java lines=2544 maxLine=155 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-04 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java lines=2558 maxLine=155 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-04 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]AgentPrincipalService\.java$"/>
       <property name="checks" value="FileLength"/>

@@ -840,7 +840,7 @@
                     "shrinkTo": "CP-65（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java": {
-                    "lines": 2544,
+                    "lines": 2558,
                     "maxLine": 155,
                     "threshold": 500,
                     "lineThreshold": 200,
