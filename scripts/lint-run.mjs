@@ -27,6 +27,8 @@
 //       node scripts/lint-run.mjs --selftest     # 纯函数自检（不碰真实门）
 //       node scripts/lint-run.mjs --list         # 只打印门清单（供与 mise.toml depends 对账）
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,89 +38,158 @@ import { aggregateExit, parseTaskExits } from "./validate-run.mjs";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /**
- * 门清单**数据**（47 个成员，2026-11-24 task-923 四门接入到 36、task-951 再接 `check:filetree-ia` 到 37、
- * task-952 一次接进「9 个真孤儿门 + 审计器自身」到 47；
- * 成员数以 `--list` 为准，注释不做判据）。
- * task-124 起本清单是 lint 的**唯一**门集合来源
- * （[tasks.lint] 已改为 run 本文件），不再与 mise.toml depends 对账。
- * 新增门只加一行 —— 与 validate-run.mjs 的 GATES 同惯例。
- * ⚠️ 有产物依赖的门**不得**加进来（方案档 §6 反例保护）：
+ * 门清单**唯一真源** = `packages/devkit-core/gates.registry.json`（task-1146）。
+ *
+ * 迁移前的 54 个门名硬编码在本文件里，与真实执行文件没有任何机器可读关联：改名/删脚本时
+ * `--list` 照常输出，只有运行时才红。现在：
+ *   - 门 id、mode、executor、mise 定义文件全部来自 registry；
+ *   - `--list` 行数 = registry 条目数 + 1（汇总行），`--list --json` 输出机器可消费数组；
+ *   - 孤儿双向检查：registry 指向不存在的 executor ⇒ 红；磁盘 check*.mjs 未登记 ⇒ 红；
+ *   - `[tasks.lint].depends` 必须与 registry.preGates 完全一致（防同一门被执行两次）。
+ *
+ * 新增门只改 registry（外加对应的 mise 任务定义），不再改本文件。
+ * ⚠️ 有产物依赖的门**不得**加进 registry.gates（方案档 §6 反例保护）：
  *   check:api-docs（消费 gen:api-docs 产物，先写后查）、check:mock-baseline（需新鲜报告）。
  */
-export const LINT_GATES = [
-    "lint:ui",
-    "lint:agent",
-    "lint:cp",
-    "lint:runtime",
-    "lint:log-secrets",
-    "lint:i18n",
-    "lint:scripts",
-    "check:config-schema",
-    "lint:e2e",
-    "check:lint-warnings",
-    "check:ui-copy",
-    "check:i18n-fixture-copies",
-    // task-1047：i18n 拆分的跨语言消费方清单门（域单元/消费方双向一致 + 读取面仍能取到锚点键）。
-    // 它守的是「消费方盯着被搬空的旧入口」这类假绿，必须进聚合，不能只做独立 task。
-    "check:i18n-consumers",
-    "check:dev-i18n-drift",
-    "check:form-validation",
-    // task-949 / R78（2026-11-24）：UI 模板不得裸显 canonical 权限原子名（基线只减不增）。
-    "check:atom-display",
-    // task-951（2026-11-24）：task-939 交付、task-945 只登记了独立 mise task，聚合成员位与
-    // packages/ui 的 --gate 入口都在 945 写域外 ⇒ 本卡补上，判据与基线不动。
-    "check:filetree-ia",
-    "check:md-tables",
-    "check:ports",
-    "check:migrations",
-    "check:migration-immutability",
-    "check:bl-count",
-    "check:bl-decision-ref",
-    "check:docs-index",
-    "check:md-emphasis",
-    "check:terms",
-    "check:types",
-    "check:internal-scripts",
-    "check:root-residue",
-    "check:commit-msg",
-    "check:plan-anchors",
-    "check:fixtures",
-    "check:event-keys",
-    "check:a11y-refs",
-    "check:trace",
-    "check:decision-test-map",
-    // task-923（2026-11-24）：三张「门已交付、零执行者」的门接进聚合（判据与基线不动）。
-    // 门本体在 one 侧 internal/A03-xihe/scripts/，挂点见 mise.toml 的 task-923 接线批次。
-    "check:spawn-hide",
-    "check:e2e-evidence-path",
-    "check:doc-count-claims",
-    // task-952（2026-11-24）：`audit-gate-executors` 实测 trueOrphans=9 —— 这批门「卡 delivered、
-    // 门也在、但没有任何入口会执行它」。本批一次性接进聚合，并把**审计器自己也接进来**：
-    // 它此前只有 one 根的独立 task，没有任何聚合执行者，所以 D-985 那个根源类 12 天内又攒到 9 个。
-    // 判据与基线一律未改（唯一例外是审计器自己的退出码，卡面要求 2 明确授权，理由见其文件头）。
-    "check:route-registry",
-    "check:select-hygiene",
-    "check-session-shell",
-    "check-write-invalidate",
-    "check-spring-ctor",
-    "check-delivery-receipt",
-    "check:a11y-name-snapshot",
-    "check:e2e-agent-names",
-    "check:visual-await",
-    "check:gate-executors",
-    // task-968（2026-11-24）：D-1940 同族的权限面版本 —— 每个动作原子必须有求值点或显式豁免。
-    // 当前树全绿（44 原子全有求值点）；这条门防的是回归，不是存量 bug。
-    "check:atom-evaluated",
-    // task-1043（2026-11-24）：长度门元门 —— 四模块任一缺门即红。UI/Agent 的
-    // file-size 门已分别在 lint:ui / lint:agent 内；本门只负责「有没有配」。
-    "check:length-gates",
-    // task-1144（2026-11-26）：止散装的两道制动器。判据与存量冻结见各自 `--help` 与
-    // scripts/*-legacy.txt；两道门都 fail-closed（扫到 0 个对象 ⇒ exit 2，不当绿）。
-    "check:devkit-adoption",
-    "check:baseline-schema",
-    // task-1181（2026-11-26）：`packages/devkit-core` 此前不在任何 lint 扫描面。
-    "lint:devkit",
-];
+const REGISTRY_REL = "packages/devkit-core/gates.registry.json";
+const REGISTRY_PATH = path.join(ROOT, REGISTRY_REL);
+const MISE_TOML_PATH = path.join(ROOT, "mise.toml");
+const WORKSPACE_ROOT = path.resolve(ROOT, "..");
+const EXECUTOR_KINDS = Object.freeze(["script", "package-script", "tool"]);
+const GATE_MODES = Object.freeze(["enforce", "report-only"]);
+
+export function readRegistry(file = REGISTRY_PATH) {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+function checkExecutor(where, ex, root) {
+    const problems = [];
+    if (!ex || typeof ex !== "object") return [where + ".executor 缺失"];
+    if (!EXECUTOR_KINDS.includes(ex.kind)) {
+        problems.push(where + ".executor.kind 非法：" + JSON.stringify(ex.kind) + "（只允许 " + EXECUTOR_KINDS.join(" / ") + "）");
+    }
+    if (typeof ex.file !== "string" || !ex.file.trim()) {
+        problems.push(where + ".executor.file 缺失");
+        return problems;
+    }
+    const abs = path.resolve(root, ex.file);
+    if (!fs.existsSync(abs)) {
+        problems.push(where + " 的 executor.file 不存在：" + ex.file);
+        return problems;
+    }
+    if (ex.kind === "package-script") {
+        let pkg;
+        try {
+            pkg = JSON.parse(fs.readFileSync(abs, "utf8"));
+        } catch {
+            problems.push(where + " 的 executor.file 不是合法 JSON：" + ex.file);
+            return problems;
+        }
+        const scripts = (pkg && pkg.scripts) || {};
+        for (const name of ex.args || []) {
+            if (!scripts[name]) problems.push(where + " 的 package 脚本不存在：" + ex.file + "#" + name);
+        }
+    }
+    return problems;
+}
+
+/**
+ * registry 结构性校验（schema / id 唯一 / mode 枚举 / executor 可解析 / preGates 不重复执行）。
+ * executor.file 与 owner 同口径：一律相对 **one 工作区根**（registry.meta.pathBase）。
+ */
+export function registryProblems(reg, { workspaceRoot = WORKSPACE_ROOT } = {}) {
+    if (!reg || typeof reg !== "object" || Array.isArray(reg)) return ["registry 不是对象"];
+    const problems = [];
+    if (reg.schema !== "devkit-gates/2") problems.push("schema 必须是 devkit-gates/2，实际 " + JSON.stringify(reg.schema));
+    const gates = Array.isArray(reg.gates) ? reg.gates : null;
+    if (!gates) return problems.concat("gates 必须是数组");
+    if (gates.length === 0) problems.push("gates 为空（空清单不允许冒充绿）");
+    const seen = new Set();
+    for (let i = 0; i < gates.length; i += 1) {
+        const g = gates[i] || {};
+        const at = "gates[" + i + "]";
+        if (typeof g.id !== "string" || !g.id.trim()) problems.push(at + ".id 缺失");
+        else if (seen.has(g.id)) problems.push(at + ".id 重复：" + g.id);
+        else seen.add(g.id);
+        if (!GATE_MODES.includes(g.mode)) {
+            problems.push(at + "(" + g.id + ").mode 非法：" + JSON.stringify(g.mode) + "（只允许 " + GATE_MODES.join(" / ") + "）");
+        }
+        problems.push(...checkExecutor(at + "(" + g.id + ")", g.executor, workspaceRoot));
+    }
+    for (const g of reg.localGates || []) problems.push(...checkExecutor("localGates(" + g.id + ")", g.executor, workspaceRoot));
+    const pre = reg.preGates || [];
+    if (!Array.isArray(pre)) problems.push("preGates 必须是数组");
+    for (const id of pre) if (seen.has(id)) problems.push("preGates 里的 " + id + " 同时出现在 gates ⇒ 会被执行两次");
+    if (!reg.scan || !Array.isArray(reg.scan.dirs) || reg.scan.dirs.length === 0) problems.push("scan.dirs 必须是非空数组");
+    return problems;
+}
+
+/** 反向孤儿：scan.dirs 下的 check*.mjs 必须登记为某个 executor，或在 scan.exempt 里点名。 */
+export function reverseOrphans(reg, { workspaceRoot = WORKSPACE_ROOT } = {}) {
+    const covered = new Set();
+    const addBase = (f) => {
+        if (typeof f === "string" && f.trim()) covered.add(path.basename(f));
+    };
+    for (const g of [...(reg.gates || []), ...(reg.localGates || [])]) {
+        addBase(g && g.executor && g.executor.file);
+        for (const c of (g && g.commands) || []) {
+            for (const m of String(c).matchAll(/([A-Za-z0-9_.-]+\.mjs)/g)) addBase(m[1]);
+        }
+    }
+    const exempt = new Set((reg.scan && reg.scan.exempt ? reg.scan.exempt : []).map((e) => e && e.file));
+    const problems = [];
+    for (const dir of (reg.scan && reg.scan.dirs) || []) {
+        const abs = path.resolve(workspaceRoot, dir);
+        if (!fs.existsSync(abs)) {
+            problems.push("scan.dirs 不存在：" + dir);
+            continue;
+        }
+        for (const f of fs.readdirSync(abs)) {
+            if (!/^check.*\.mjs$/.test(f) || f.endsWith(".test.mjs")) continue;
+            if (covered.has(f) || exempt.has(f)) continue;
+            problems.push("反向孤儿：" + dir + "/" + f + " 既不是任何门的 executor，也不在 scan.exempt（要么接线，要么在 registry 里点名理由）");
+        }
+    }
+    return problems;
+}
+
+/** `[tasks.lint].depends` 必须与 registry.preGates 一致，且不得与 gates 重叠（否则同一门跑两遍）。 */
+export function miseDependsProblems(reg, file = MISE_TOML_PATH) {
+    if (!fs.existsSync(file)) return ["mise.toml 不存在：" + file];
+    const text = fs.readFileSync(file, "utf8").replace(/\r/g, "");
+    const i = text.indexOf("[tasks.lint]");
+    if (i < 0) return ["mise.toml 里没有 [tasks.lint] 段"];
+    const next = text.indexOf("\n[tasks.", i + 5);
+    const block = next < 0 ? text.slice(i) : text.slice(i, next);
+    const m = block.match(/^\s*depends\s*=\s*\[([\s\S]*?)\]/m);
+    const depends = m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+    const pre = reg.preGates || [];
+    const problems = [];
+    if ([...depends].sort().join(",") !== [...pre].sort().join(",")) {
+        problems.push("[tasks.lint].depends 与 registry.preGates 不一致：mise=[" + depends.join(", ") + "] registry=[" + pre.join(", ") + "]");
+    }
+    const gateIds = new Set((reg.gates || []).map((g) => g.id));
+    for (const d of depends) {
+        if (gateIds.has(d)) problems.push("[tasks.lint].depends 含聚合器内的门 " + d + " ⇒ 会被执行两次");
+    }
+    return problems;
+}
+
+/** registry 校验总入口：结构 + 反向孤儿 + mise depends 对齐。 */
+export function registryAllProblems(reg, opts = {}) {
+    return [...registryProblems(reg, opts), ...reverseOrphans(reg, opts), ...miseDependsProblems(reg, opts.miseFile)];
+}
+
+let REGISTRY = null;
+let REGISTRY_ERROR = null;
+try {
+    REGISTRY = readRegistry();
+} catch (error) {
+    REGISTRY_ERROR = error;
+}
+
+/** 派生的 mise 门清单（顺序 = registry.gates 顺序）。空数组 ⇒ 调用方按用法错误 exit 2。 */
+export const LINT_GATES = REGISTRY ? REGISTRY.gates.map((g) => g.id) : [];
 
 /**
  * 组装 mise 参数。空清单 ⇒ null（调用方按用法错误 exit 2，**绝不返回绿**）。
@@ -146,16 +217,18 @@ export function buildMiseArgs(gates) {
  *
  * 约束：本地门**必须**是秒级的只读命令；有产物依赖或耗时的门不许加进来（同 `LINT_GATES` 的注释）。
  * ========================================================================== */
-export const LOCAL_GATES = Object.freeze([
-    {
-        name: "check:task-board",
-        // cwd = A03 仓根（本文件在 `<A03>/scripts/`，`ROOT` 就是 A03 根）；argv 用仓根相对路径。
-        // 实测踩坑：写成 `..` 会退到 one 根，`../internal/...` 再往上跑一层 ⇒ MODULE_NOT_FOUND。
-        cwdFromRoot: ".",
-        argv: ["../internal/A03-xihe/scripts/task-board-gen.mjs", "--check"],
-        why: "任务板投影漂移（index-drift / 段级实测表缺失 / 板龄 ≥ 24h）⇒ 红并点名 task-board.json；task-1114 之前它零执行者",
-    },
-]);
+export const LOCAL_GATES = Object.freeze(
+    (REGISTRY && REGISTRY.localGates ? REGISTRY.localGates : []).map((g) => ({
+        name: g.id,
+        cwdFromRoot: g.cwd || ".",
+        // registry 的 executor.file 相对 one 根；本地门从 A03 根执行 ⇒ 转成 A03 根的相对路径。
+        argv:
+            g.executor && g.executor.kind === "script"
+                ? [path.relative(ROOT, path.resolve(WORKSPACE_ROOT, g.executor.file)).replace(/\\/g, "/"), ...(g.executor.args || [])]
+                : [],
+        why: g.why || "",
+    })),
+);
 
 /**
  * 「门自己跑不起来」的判据：这些是**环境/代码错误**（不是「判据不通过」），必须与判定失败分开记。
@@ -350,6 +423,49 @@ function runSelftest() {
         );
     }
 
+    // ⑩ task-1146：registry 是唯一门清单 —— 结构/单向孤儿/反向孤儿/mise 对齐四类都要有负例
+    {
+        check(REGISTRY !== null, "registry 可读", REGISTRY ? REGISTRY.gates.length + " gates" : String(REGISTRY_ERROR && REGISTRY_ERROR.message));
+        check(Array.isArray(LINT_GATES) && LINT_GATES.length === REGISTRY.gates.length, "LINT_GATES 与 registry.gates 同长（派生而非硬编码）", LINT_GATES.length + "/" + REGISTRY.gates.length);
+        check(miseDependsProblems(REGISTRY).length === 0, "mise [tasks.lint].depends 与 registry.preGates 一致", (REGISTRY.preGates || []).join(","));
+
+        const clone = () => JSON.parse(JSON.stringify(REGISTRY));
+        const badMode = clone();
+        badMode.gates[0].mode = "off";
+        check(registryProblems(badMode).some((p) => p.includes("mode 非法")), "非法 mode（off）⇒ 结构校验点名（不允许第四种模式）");
+
+        const dup = clone();
+        dup.gates.push(JSON.parse(JSON.stringify(dup.gates[0])));
+        check(registryProblems(dup).some((p) => p.includes("id 重复")), "重复 id ⇒ 结构校验点名");
+
+        const noExec = clone();
+        noExec.gates[0].executor = { kind: "script", file: "scripts/__does_not_exist__.mjs", args: [] };
+        check(registryProblems(noExec).some((p) => p.includes("executor.file 不存在")), "executor.file 不存在 ⇒ 结构校验点名（反证 A 的单元版）");
+
+        const badPkg = clone();
+        badPkg.gates.find((g) => g.id === "lint:ui").executor = { kind: "package-script", file: "A03-xihe/packages/ui/package.json", args: ["__no_such_script__"] };
+        check(registryProblems(badPkg).some((p) => p.includes("package 脚本不存在")), "package-script 指向不存在的脚本 ⇒ 点名");
+
+        // 反向孤儿：临时目录里放一个未登记的 check-__probe__.mjs ⇒ 必须点名；登记进 exempt 后回绿
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lint-registry-"));
+        fs.mkdirSync(path.join(tmp, "gates"), { recursive: true });
+        fs.writeFileSync(path.join(tmp, "gates", "check-__probe__.mjs"), "// probe\n", "utf8");
+        const probeReg = clone();
+        probeReg.scan = { dirs: ["gates"], exempt: [] };
+        const hit = reverseOrphans(probeReg, { workspaceRoot: tmp });
+        check(hit.length === 1 && hit[0].includes("check-__probe__.mjs"), "反向孤儿：未登记 check-__probe__.mjs ⇒ 点名", hit.join(" | "));
+        probeReg.scan.exempt = [{ file: "check-__probe__.mjs", reason: "selftest fixture" }];
+        check(reverseOrphans(probeReg, { workspaceRoot: tmp }).length === 0, "反向孤儿：登记进 scan.exempt ⇒ 回绿");
+        fs.writeFileSync(path.join(tmp, "gates", "check-__probe__.test.mjs"), "// test\n", "utf8");
+        check(reverseOrphans(probeReg, { workspaceRoot: tmp }).length === 0, "反向孤儿：*.test.mjs 不算门（不误报）");
+        fs.rmSync(tmp, { recursive: true, force: true });
+
+        const preMiss = clone();
+        preMiss.preGates = [];
+        check(miseDependsProblems(preMiss).some((p) => p.includes("不一致")), "preGates 与 mise depends 漂移 ⇒ 点名");
+        check(miseDependsProblems(REGISTRY).every((p) => !p.includes("两次")), "preGates 与 gates 无重叠（不被执行两次）");
+    }
+
     console.log(fail === 0 ? "selftest: ALL PASS" : "selftest: " + fail + " FAIL");
     return fail === 0 ? 0 : 1;
 }
@@ -357,9 +473,30 @@ function runSelftest() {
 function main(argv) {
     if (argv.includes("--selftest")) return runSelftest();
 
+    // task-1146：registry 是唯一门清单。校验不通过 ⇒ 一律 exit 1 并点名，不跑半套。
+    // 这也让 `--list` 成为双向孤儿检查的执行者：registry 指向不存在的 executor、
+    // 或磁盘上多出未登记的 check*.mjs，都在这里红。
+    const problems = REGISTRY ? registryAllProblems(REGISTRY) : ["无法读取 registry：" + REGISTRY_PATH + (REGISTRY_ERROR ? "（" + REGISTRY_ERROR.message + "）" : "")];
+    if (problems.length) {
+        for (const p of problems) console.error("lint-run: " + p);
+        console.error("lint-run: registry 校验失败 " + problems.length + " 项 ⇒ exit 1（不冒充绿）");
+        return 1;
+    }
+
     if (argv.includes("--list")) {
-        console.log(LINT_GATES.join("\n"));
-        console.error(LINT_GATES.length + " gates");
+        if (argv.includes("--json")) {
+            // 机器可消费数组：id / mode / category / executor。
+            console.log(
+                JSON.stringify(
+                    REGISTRY.gates.map((g) => ({ id: g.id, mode: g.mode, category: g.category, executor: g.executor })),
+                    null,
+                    2,
+                ),
+            );
+            return 0;
+        }
+        console.log(REGISTRY.gates.map((g) => g.id).join("\n"));
+        console.log(REGISTRY.gates.length + " gates");
         return 0;
     }
 

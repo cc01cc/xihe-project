@@ -511,6 +511,7 @@ description = "配置 schema 生成物漂移门（task-101）：configSchemaCata
 alias = "check:config-schema"
 
 [tasks.lint]
+# task-1146：depends 里的前置门必须与 registry.preGates 逐项一致（lint-run 会互校并在漂移时 exit 1）。
 depends = ["check:index-projection"]
 # task-112（D-1466 第一条律的落地；源 task-107 gate-reachability.md §8 批 1）：
 # `lint:e2e` 此前**存在于 mise.toml 但不被任何聚合依赖** ⇒ 只能手打（AGENTS.md L30 却写它在 `lint` 里）。
@@ -570,22 +571,22 @@ depends = ["check:index-projection"]
 #   注：A1_new 1460 / A3_new 150 是 W 级不进 exit（D-1852 口径），本门接入不改变它们的可见性。
 # 同批仍未接：`:enforce` 兄弟（观察窗档）、check:font（D-1132 已摘除，预期）。
 # ── W2 接线（2026-11-19 01:2x，窗口 VW-20261119-01，钉靶 00c91df3）─────────────────────────
-# 改法：这个任务**不再用 depends 并行拉 30 个门**，改为 run 一个 keep-going 聚合器 `scripts/lint-run.mjs`。
+# 改法：这个任务**不再用 depends 并行拉全量门**，改为 run 一个 keep-going 聚合器 `scripts/lint-run.mjs`。
 # 为什么换：depends 并行是「首个失败即终止」语义 —— 慢门（check:trace 2.7 s、lint:ui 数十秒）会被早失败的门掐掉，
-#   于是「跑了 30 个」与「跑完 30 个」在输出里分不清；聚合器逐门跑完、逐门报 exit 与计时，末尾给一张 30 行汇总表。
+#   于是「跑了几个」与「跑完几个」在输出里分不清；聚合器逐门跑完、逐门报 exit 与计时，末尾给一张逐门汇总表。
 # 验收判据两档（原 D-1881③，B 档计时已由 task-52 升回硬要求 2026-11-19 05:0x）：
-#   注（2026-11-21，task-69）：本段 30/30 是 **30 门时期的实测读数与当窗判据**，不改写；现行门数以
-#   `node scripts/lint-run.mjs --list` 为准 = **47**（2026-11-23 task-842 接进 `check:migration-immutability` 到 32；
-#   2026-11-24 task-923 一次接进四门 ⇒ 32 → 36；task-951 接 `check:filetree-ia` ⇒ 37；
-#   task-952 一次接进 9 个真孤儿门 + 审计器自身（10 个）⇒ 37 → 47；本行是「现行门数」指针，
-#   不是当窗读数，历史读数一律不改写），
-#   此后判据写作「N/N，N = --list 行数」。
-#   A 档 = `node scripts/lint-run.mjs`（exit 0 + 30/30 PASS + 逐门计时 30/30）；
-#   B 档 = `mise run lint`（exit 0 + 门集合逐名相同 30/30 + 墙钟与 A 档差 ≤10% + 慢门不被掐 + **逐门计时 30/30**）。
+#   注（2026-11-21，task-69）：本段 30/30 是**当窗历史读数**，不改写。
+#   **现行门数一律以 `node scripts/lint-run.mjs --list` 末行为准，本文件不写死门数**
+#   （task-1146：门清单唯一真源 = `packages/devkit-core/gates.registry.json`，
+#   历史各批接线读数见 D-1843 / D-1850 / D-1855 台账，本文不再维护递增数字）。
+
+#   此后判据写作「N/N，N = `--list` 末行」。
+#   A 档 = `node scripts/lint-run.mjs`（exit 0 + N/N PASS + 逐门计时 N/N）；
+#   B 档 = `mise run lint`（exit 0 + 门集合逐名相同 N/N + 墙钟与 A 档差 ≤10% + 慢门不被掐 + **逐门计时 N/N**）。
 # B 档为什么能升回来（根因，别当玄学）：外层 mise 给 task 子进程注入 MISE_TASK_TIMINGS=0，子 mise 按这个默认值**根本不产** Finished in 行。
 #   单变量实测（同一条 `mise run -c -o prefix check:ports`）：未设 ⇒ 1 行 / =1 ⇒ 1 行 / =true ⇒ 1 行 / =0 ⇒ **0 行**，退出码四种都一样。
 #   lint-run.mjs 现在给子 mise 显式声明 MISE_TASK_TIMINGS=1（childEnv，有自测钉住）⇒ 实测 A 30/30（23.0s）、B 30/30（19.5s），墙钟不升反降。
-#   再掉回 <30/30 时表里会写「无计时 / 测不到」而不是光杆 —：缺失的两种形态分开标（同 task-58「skip ≠ 0 命中」那条判据），别拿「没有慢门」当结论。
+#   再掉回 <N/N 时表里会写「无计时 / 测不到」而不是光杆 —：缺失的两种形态分开标（同 task-58「skip ≠ 0 命中」那条判据），别拿「没有慢门」当结论。
 # 回滚：把本行换回原来的 depends = [...]（原文见本条提交 diff 的删除行）。
 run = "node scripts/lint-run.mjs"
 description = "Run all linters"
@@ -1457,6 +1458,14 @@ dir = "{{config_root}}"
 run = 'node scripts/check-md-tables.mjs --enforce docs spec'
 description = "A03 markdown table structure gate (task-1184): same name as the one-side task, but defined here so mise resolves it from A03 and scans A03's own docs+spec instead of the one tree. The inline baseline that absorbed 13 pre-existing defects was removed by task-1189 after each defect was repaired, so any problem now is newly introduced. Empty scan face is a failure, not a pass."
 alias = "check:md-tables"
+
+# ── task-1146：把 task-1208 交付的「按显示列判行宽」门从孤儿接成有执行者 ──
+# 门本体 = A03-xihe/scripts/check-md-width.mjs（CJK/全角记 2 列，只守它登记的文件）；
+# 与 one 侧 check:md-width（按 UTF-16 字符数、扫全量 docs+spec）刻意并存，不合并。
+[tasks."check:md-width"]
+run = "node scripts/check-md-width.mjs --enforce"
+description = "A03 display-column markdown width gate (task-1208 delivered, task-1146 wired): counts CJK/fullwidth as 2 columns, 200-column limit, baseline may only shrink. Same gate id as the one-side task but resolves to A03's own script and files."
+alias = "check:md-width"
 
 # ── task-1190：md-emphasis / terms 两个内容门的 A03 归属 ──
 # 与 check:md-tables 同因（mise 用定义任务的配置根作 cwd）：同名任务原先只在前者一侧定义，
