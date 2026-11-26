@@ -1,0 +1,17 @@
+{
+  "name": "@xihe/devkit-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Public-safe scripting kernel (process, argv, exit codes, filesystem guards) for XH tooling",
+  "exports": {
+    "./kernel": "./src/kernel/index.mjs",
+    "./ratchet": "./src/ratchet/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
