@@ -16,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -209,7 +210,7 @@ class LlmDispatchRetryTest {
     void neverRetriesAfterTheFirstByte() throws Exception {
         AtomicInteger rawHits = new AtomicInteger();
         try (ServerSocket rawProvider = new ServerSocket(0)) {
-            Thread server = new Thread(() -> serveTruncated(rawProvider, rawHits));
+            Thread server = new Thread(() -> serveHalfStream(rawProvider, rawHits));
             server.start();
             Harness harness = harness("http://127.0.0.1:" + rawProvider.getLocalPort() + "/v1",
                     settings(3, 5000, 50, 200));
@@ -221,6 +222,37 @@ class LlmDispatchRetryTest {
             Captured captured = capture(harness.recorder(), 1);
             assertEquals(List.of("stream_aborted"), captured.outcomes());
             assertTrue(out.size() > 0, "the first delta reached the client before the abort");
+        }
+    }
+
+    /**
+     * The leak the three-condition gate exists to close: the request bytes left us and the provider
+     * accepted the connection, but no response header ever arrived (it died mid-generation). The
+     * client cannot tell "never dispatched" from "already billed", so we must not replay.
+     *
+     * <p>Before this card's fix the classifier keyed on "send() threw IOException" and recorded
+     * {@code connect_failed}, which retried — a second connection for work the provider may already
+     * have done. Measured on JDK 25: a dead port surfaces as {@code ConnectException}, an accepted
+     * connection that dies without a header as {@code IOException("HTTP/1.1 header parser received
+     * no bytes")}.</p>
+     */
+    @Test
+    void neverRetriesOnceTheRequestWasWrittenEvenWithoutAResponseHeader() throws Exception {
+        AtomicInteger rawHits = new AtomicInteger();
+        try (ServerSocket rawProvider = new ServerSocket(0)) {
+            Thread server = new Thread(() -> serveSilentDeath(rawProvider, rawHits));
+            server.start();
+            Harness harness = harness("http://127.0.0.1:" + rawProvider.getLocalPort() + "/v1",
+                    settings(3, 5000, 50, 200));
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            assertThrows(IOException.class, () ->
+                    harness.dispatcher().dispatch(harness.request(), status -> { }, out));
+            server.join(5000);
+            assertEquals(1, rawHits.get(),
+                    "a request that reached the provider must never be replayed");
+            Captured captured = capture(harness.recorder(), 1);
+            assertEquals(List.of("transport_failed"), captured.outcomes());
+            assertEquals(0, out.size(), "nothing was relayed, yet we still must not retry");
         }
     }
 
@@ -298,23 +330,80 @@ class LlmDispatchRetryTest {
         }
     }
 
-    /** Raw socket: promise 1000 bytes, send one delta, then RST so the reader sees a broken stream. */
-    private static void serveTruncated(ServerSocket server, AtomicInteger counter) {
+    /**
+     * Consume the request head <i>and</i> its body, so we know the provider really received the whole
+     * call.
+     *
+     * <p>Draining the body is not cosmetic: closing a socket that still has received-but-unread data
+     * makes Windows send RST instead of FIN, which would throw away the response bytes we are trying
+     * to prove were relayed. That is precisely the flakiness this rewrite removes.</p>
+     */
+    private static void readRequest(Socket socket) throws IOException {
+        InputStream in = socket.getInputStream();
+        ByteArrayOutputStream head = new ByteArrayOutputStream();
+        int read;
+        while ((read = in.read()) >= 0) {
+            head.write(read);
+            int n = head.size();
+            byte[] bytes = head.toByteArray();
+            if (n >= 4 && bytes[n - 4] == '\r' && bytes[n - 3] == '\n'
+                    && bytes[n - 2] == '\r' && bytes[n - 1] == '\n') {
+                break;
+            }
+        }
+        int declared = contentLength(head.toString(StandardCharsets.ISO_8859_1));
+        assertTrue(declared > 0, "a POST must declare a body, got " + declared);
+        // Read exactly the declared body. Reading to EOF would block: the client stays connected
+        // waiting for our response.
+        in.readNBytes(declared);
+    }
+
+    private static int contentLength(String head) {
+        for (String line : head.split("\r\n")) {
+            int colon = line.indexOf(':');
+            if (colon > 0 && line.substring(0, colon).equalsIgnoreCase("Content-Length")) {
+                return Integer.parseInt(line.substring(colon + 1).trim());
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Promise 1000 bytes, send the head plus one delta, then close gracefully (FIN, not RST).
+     *
+     * <p>FIN keeps the write ordering guarantee: the bytes already handed to the kernel reach the
+     * client before the EOF, so {@code send()} returns a 200 with a body and the reader fails
+     * <i>inside</i> the relay loop. RST instead discards those buffered bytes — measured 7 of 8
+     * times the client never saw a header at all, which made this test flaky and, worse, put it on
+     * the connect-failure branch it is supposed to exclude.</p>
+     */
+    private static void serveHalfStream(ServerSocket server, AtomicInteger counter) {
         try (Socket socket = server.accept()) {
             counter.incrementAndGet();
-            InputStream in = socket.getInputStream();
-            int matched = 0;
-            int read;
-            while (matched < 4 && (read = in.read()) >= 0) {
-                matched = (read == '\r' && (matched == 0 || matched == 2))
-                        || (read == '\n' && (matched == 1 || matched == 3)) ? matched + 1 : 0;
-            }
-            String head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
-                    + "Content-Length: 1000\r\nConnection: close\r\n\r\n";
-            java.io.OutputStream out = socket.getOutputStream();
-            out.write(head.getBytes(StandardCharsets.UTF_8));
+            readRequest(socket);
+            OutputStream out = socket.getOutputStream();
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                    + "Content-Length: 1000\r\nConnection: close\r\n\r\n")
+                    .getBytes(StandardCharsets.UTF_8));
             out.write(OK_STREAM.getBytes(StandardCharsets.UTF_8));
             out.flush();
+        } catch (IOException ignored) {
+            // the truncated stream is the point
+        }
+    }
+
+    /**
+     * Accept the connection, read the request, then RST without answering.
+     *
+     * <p>Nothing was sent, so the client gets an IOException from {@code send()} — but the request
+     * had already reached the provider. This is the shape that used to be mislabelled
+     * {@code connect_failed} and retried.</p>
+     */
+    private static void serveSilentDeath(ServerSocket server, AtomicInteger counter) {
+        try (Socket socket = server.accept()) {
+            counter.incrementAndGet();
+            readRequest(socket);
+            socket.getOutputStream().flush();
             socket.setSoLinger(true, 0);
         } catch (IOException ignored) {
             // the abort is the point

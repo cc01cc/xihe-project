@@ -20,13 +20,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.UnknownHostException;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntConsumer;
@@ -35,8 +38,9 @@ import java.util.function.IntConsumer;
  * CP-side LLM passthrough (task-1201) with a bounded, three-condition retry gate (task-1233).
  *
  * <p><b>Retryable:</b> (1) the connection fails before any response byte exists; (2) the provider
- * answers 429/5xx <i>before</i> generation starts. <b>Never retryable:</b> once the first provider
- * byte has been relayed, a failure stays a failure — replaying a started stream would double-bill.</p>
+ * answers 429/5xx <i>before</i> generation starts. <b>Never retryable:</b> once the request bytes have
+ * left us — a started stream, or any failure after the connection was accepted — a failure stays a
+ * failure, because replaying it risks billing for work the provider may already have done.</p>
  *
  * <p><b>Body is still read-only:</b> every attempt sends the same {@code payload} array, so each
  * attempt carries the identical sha256 the Agent rendered.</p>
@@ -103,13 +107,12 @@ public class LlmDispatcher {
     public LlmDispatchResult dispatch(LlmDispatchRequest request, IntConsumer statusSink, OutputStream out)
             throws IOException, InterruptedException {
         AttemptContext ctx = resolve(request);
-        AtomicBoolean committed = new AtomicBoolean(false);
         AtomicInteger attemptNo = new AtomicInteger();
         AtomicLong retryAfter = new AtomicLong(-1L);
         long deadlineNanos = System.nanoTime()
                 + (retrySettings.enabled() ? retrySettings.budgetMs() : 0L) * 1_000_000L;
         if (!retrySettings.enabled()) {
-            return attempt(ctx, statusSink, out, 1, committed, deadlineNanos, retryAfter);
+            return attempt(ctx, statusSink, out, 1, deadlineNanos, retryAfter);
         }
         RetryConfig config = RetryConfig.<LlmDispatchResult>custom()
                 .maxAttempts(retrySettings.maxAttempts())
@@ -120,7 +123,7 @@ public class LlmDispatcher {
         Retry retry = Retry.of("cp-llm-dispatch", config);
         try {
             return retry.executeCheckedSupplier(() -> attempt(ctx, statusSink, out,
-                    attemptNo.incrementAndGet(), committed, deadlineNanos, retryAfter));
+                    attemptNo.incrementAndGet(), deadlineNanos, retryAfter));
         } catch (Throwable failure) {
             if (failure instanceof RetryableAttemptException exhausted) {
                 return relayFinalError(exhausted, statusSink, out);
@@ -140,30 +143,55 @@ public class LlmDispatcher {
 
     /** Run exactly one outbound attempt and record it (success or failure). */
     private LlmDispatchResult attempt(AttemptContext ctx, IntConsumer statusSink, OutputStream out,
-                                      int attemptNo, AtomicBoolean committed, long deadlineNanos,
+                                      int attemptNo, long deadlineNanos,
                                       AtomicLong retryAfter) throws IOException, InterruptedException {
         long start = System.nanoTime();
         byte[] payload = ctx.payload();
         HttpResponse<InputStream> response;
         try {
             response = http.send(buildRequest(ctx, payload), HttpResponse.BodyHandlers.ofInputStream());
-        } catch (IOException connectFailure) {
+        } catch (IOException transportFailure) {
             long totalMs = elapsedMs(start);
-            record(ctx, attemptNo, 0, false, 0, totalMs, LlmUsage.EMPTY, "connect_failed");
-            if (canRetry(attemptNo, deadlineNanos)) {
+            /*
+             * Condition 1 is "the connection failed", not "send() threw". A dead port never wrote a
+             * request byte; a request that was accepted and then timed out (or died mid-header) may
+             * already have been consumed by the provider, so replaying it risks double billing.
+             * Measured on JDK 25 (evidence/…/send-failure-taxonomy.txt): a dead port surfaces as
+             * ConnectException, while an abort after the request was written surfaces as
+             * IOException("HTTP/1.1 header parser received no bytes") or HttpTimeoutException.
+             */
+            boolean neverConnected = connectionNeverEstablished(transportFailure);
+            record(ctx, attemptNo, 0, false, 0, totalMs, LlmUsage.EMPTY,
+                    neverConnected ? "connect_failed" : "transport_failed");
+            if (neverConnected && canRetry(attemptNo, deadlineNanos)) {
                 throw new RetryableAttemptException(0, new byte[0], null, totalMs,
-                        "connect failed", connectFailure);
+                        "connect failed", transportFailure);
             }
-            throw connectFailure;
+            throw transportFailure;
         }
         int status = response.statusCode();
-        if ((status == 429 || status >= 500) && !committed.get()) {
+        if (status == 429 || status >= 500) {
             return handleRetryableStatus(ctx, statusSink, out, attemptNo, response, status,
                     start, deadlineNanos, retryAfter);
         }
         statusSink.accept(status);
-        committed.set(true);
         return relay(ctx, out, attemptNo, response, status, start);
+    }
+
+    /** True only when no request byte can have reached the provider (D-1954 condition 1). */
+    private static boolean connectionNeverEstablished(IOException failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConnectException
+                    || cause instanceof HttpConnectTimeoutException
+                    || cause instanceof NoRouteToHostException
+                    || cause instanceof UnknownHostException) {
+                return true;
+            }
+            if (cause.getCause() == cause) {
+                break;
+            }
+        }
+        return false;
     }
 
     private LlmDispatchResult handleRetryableStatus(AttemptContext ctx, IntConsumer statusSink,
