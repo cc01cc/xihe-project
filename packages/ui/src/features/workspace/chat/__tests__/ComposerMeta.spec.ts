@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import { createI18n } from "vue-i18n";
 import { i18n as sourceI18n } from "../../../../i18n";
 import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
@@ -122,53 +121,6 @@ vi.mock("vue-sonner", () => ({
     },
 }));
 
-const messages = {
-    "zh-CN": {
-        chat: {
-            placeholder: "输入消息...",
-            send: "发送",
-            stop: "停止",
-            input: { ccLabel: "抄送", ccEmptyHint: "未添加抄送对象" },
-            delegation: { reasonUnknown: "未知原因", button: "委派" },
-            composerMeta: {
-                // task-941（R68）：chip 标签改「主智能体模型」，夹具跟产品走（不抄副本）。
-                model: sourceI18n.global.t("chat.composerMeta.model"),
-                modelPrimaryHint: sourceI18n.global.t("chat.composerMeta.modelPrimaryHint"),
-                modelUnbound: sourceI18n.global.t("chat.composerMeta.modelUnbound"),
-                modelUnboundHint: "发送前需绑定 provider 连接（点此打开模型设置）",
-                modelChangeHint: sourceI18n.global.t("chat.composerMeta.modelChangeHint"),
-                rounds: "轮 {value}",
-                steps: "步 {value}",
-                speed: "{value} tok/s",
-                tokens: "{used} / {limit}",
-                cacheHit: "缓存命中 {percent}",
-                // task-140：chip 的来源文案（夹具跟产品走，断言不放宽）。
-                modelSourceSession: "会话覆盖",
-                modelSourcePrincipal: "主体默认",
-                modelSourceProfile: "全局配置",
-                modelSourceNone: "无可用来源",
-                modelSourceHint: "来源：{source} · {model}",
-                modelSourceResolving: sourceI18n.global.t("chat.composerMeta.modelSourceResolving"),
-                modelSourceUnknown: sourceI18n.global.t("chat.composerMeta.modelSourceUnknown"),
-                modelSourceUnknownHint:
-                    "名册或主体默认读取失败，UI 无法判定来源；这只表示「读不到」，不代表没有来源。",
-                modelOutOfCatalogBadge: "本地清单未发现",
-                modelOutOfCatalogHint:
-                    "本地模型清单里没有它；发送口径仍以来源为准，清单只用于候选项与角标。",
-            },
-        },
-        sessionSettings: {
-            tierLabel: sourceI18n.global.t("sessionSettings.tierLabel"),
-            tierView: sourceI18n.global.t("sessionSettings.tierView"),
-            tierWorkspace: sourceI18n.global.t("sessionSettings.tierWorkspace"),
-            tierFull: sourceI18n.global.t("sessionSettings.tierFull"),
-        },
-        multimodal: { image: "图片", screenshot: "截图", voice: "语音" },
-        common: { cancel: "取消", close: "关闭" },
-        workspace: { viewerReadOnly: "只读成员不能修改权限档位" },
-    },
-};
-
 const stubs = {
     ImageUpload: { template: "<div />" },
     FileUpload: { template: "<div />" },
@@ -188,9 +140,7 @@ function mountInputArea(props: Record<string, unknown> = {}) {
     return mount(InputArea, {
         props: { sessionId: "meta-session", ...props },
         global: {
-            plugins: [
-                createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "zh-CN", messages }),
-            ],
+            plugins: [sourceI18n],
             stubs,
         },
     });

@@ -1214,16 +1214,17 @@ run = "node packages/ui/scripts/check-atom-display.mjs"
 description = "Atom display gate (task-949 R78): templates must not interpolate `.actionClass` without a localizer; baseline is shrink-only. Selftest: --selftest (6 cases)."
 alias = "check:atom-display"
 
-# task-172 快档②：夹具自带 i18n 副本 ratchet（task-318 脚本，补建任务）。当前基线外 (a) 5 文件 ⇒
-# 必须 report-only 起步（直接阻断会当场搅红全树）；清账或登记后另议转阻断。脚本自带 --selftest（5 例）。
+# task-172 快档② / task-1245：夹具自带 i18n 副本 ratchet（task-318 脚本）。
+# 2026-11-27 task-1245 实测：基线外 (a) = 0（唯一越界项 ComposerMeta.spec.ts 已改真源、非吸进基线）
+# ⇒ 默认档从 report-only 升为阻断。脚本自带 --selftest（5 例）。
 [tasks."check:i18n-fixture-copies"]
-run = "node scripts/check-i18n-fixture-copies.mjs --report-only"
-description = "Report-only fixture i18n-copy ratchet (task-318 script, task-172 wiring): beyond-baseline (a) files print but exit 0; script/structure error exit 2. Currently 6 files beyond baseline (2026-11-21 task-217 J6 实测：基线 a=29 / 现 a=36) ⇒ report-only first. Wired into mise run lint. Selftest: --selftest."
+run = "node scripts/check-i18n-fixture-copies.mjs"
+description = "Blocking fixture i18n-copy ratchet (task-318 script, task-172 wiring, promoted by task-1245): beyond-baseline (a) ⇒ exit 1; script/structure error exit 2. Reading (2026-11-27 task-1245 实测): 基线成员 29 / 现 (a) 28（集合差：新增 0，消失 1 = chat/__tests__/ComposerMeta.spec.ts 改真源；另有基线项 nestedRepos.spec.ts 已不再是 (a)，保留待收账）。Wired into mise run lint. Selftest: --selftest."
 alias = "check:i18n-fixture-copies"
 
 [tasks."check:i18n-fixture-copies:enforce"]
 run = "node scripts/check-i18n-fixture-copies.mjs"
-description = "Enforce fixture i18n-copy ratchet (beyond-baseline (a) ⇒ exit 1; default blocking mode of the task-318 script). Manual only; NOT wired. Promote after baseline reconciled to zero beyond-baseline."
+description = "Enforce fixture i18n-copy ratchet (beyond-baseline (a) ⇒ exit 1). Kept as an explicit alias after task-1245 promoted the default task to the same blocking mode (both wired; identical run line)."
 alias = "check:i18n-fixture-copies:enforce"
 
 # task-237（用户 2026-11-10 第四问「openapi 应该有直接从它生成 md 的工具吧」）：生成器 + 落后门。
