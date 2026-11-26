@@ -41,8 +41,8 @@ class PathKeyDriveRootCouplingTest {
                 FsResourceKeys.declarationKey(WS, "C:\\", "C:\\ws\\a.txt"));
         assertEquals("fs:" + WS + "/a.txt",
                 FsResourceKeys.declarationKey(WS, "C:\\", "C:\\a.txt"));
-        assertEquals("fs:" + WS + "/zeogit/one",
-                FsResourceKeys.declarationKey(WS, "H:\\", "H:\\zeogit\\one"));
+        assertEquals("fs:" + WS + "/ws/one",
+                FsResourceKeys.declarationKey(WS, "H:\\", "H:\\ws\\one"));
     }
 
     /**
@@ -83,7 +83,7 @@ class PathKeyDriveRootCouplingTest {
     /** Non-root paths are unaffected by the drive-root rule and must stay as they are. */
     @Test
     void nestedPathsKeepTheNoTrailingSeparatorInvariant() {
-        for (String value : new String[] {"C:\\zeogit", "H:/zeogit/", "C:\\ws\\a\\"}) {
+        for (String value : new String[] {"C:\\ws", "H:/ws/", "C:\\ws\\a\\"}) {
             String canonical = PathKey.lexical(value);
             assertTrue(canonical != null && !canonical.endsWith("/"),
                     "canonical form of `" + value + "` must not end in a separator: " + canonical);
@@ -125,7 +125,7 @@ class PathKeyDriveRootCouplingTest {
     void crossAtomFamilyShapeMatrix() {
         // path family
         assertEquals("c:/windows/system32", PathKey.lexical("C:\\Windows\\System32"));
-        assertEquals("h:/zeogit", PathKey.lexical("H:\\zeogit"));
+        assertEquals("h:/ws/one", PathKey.lexical("H:\\ws\\one"));
         assertEquals("/", PathKey.lexical("/"));
         assertEquals("ws/a", PathKey.lexical("WS/A/"));
         // scheme:value family (must NOT be treated as a path)
@@ -134,7 +134,7 @@ class PathKeyDriveRootCouplingTest {
         assertEquals("fs:6f1a/ws/a", PathKey.lexical("fs:6f1a/ws/a"));
         // glob family — lexicalPattern only, Path.of would reject `*` on Windows
         assertEquals("c:/ws/*", PathKey.lexicalPattern("C:\\ws\\*"));
-        assertEquals("h:/zeogit/*", PathKey.lexicalPattern("H:\\zeogit\\*"));
+        assertEquals("h:/ws/*", PathKey.lexicalPattern("H:\\ws\\*"));
         assertEquals("ws/**/a.ts", PathKey.lexicalPattern("ws/**/a.ts"));
         // wildcard family
         assertEquals("*", PathKey.lexicalPattern("*"));
@@ -152,7 +152,7 @@ class PathKeyDriveRootCouplingTest {
     @Test
     void pathAndPatternBranchesAgreeWherePathOfAcceptsTheValue() {
         for (String value : new String[] {"ws/a", "WS/A/", "ws\\a\\", "H:/ws/a", "notes/today.md",
-                "C:\\zeogit", "C:\\Windows\\System32"}) {
+                "C:\\ws", "C:\\Windows\\System32"}) {
             assertEquals(PathKey.lexical(value), PathKey.lexicalPattern(value),
                     "both branches must agree on `" + value + "`");
         }

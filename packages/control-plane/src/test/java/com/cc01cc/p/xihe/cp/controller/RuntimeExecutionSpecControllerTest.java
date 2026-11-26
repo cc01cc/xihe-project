@@ -92,7 +92,7 @@ class RuntimeExecutionSpecControllerTest {
                         new ObjectMapper());
         when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID))
                 .thenReturn(legacySpec("[{\"rootId\":\"" + WORKSPACE_ID + "\",\"hostPath\":\"c:\"},"
-                        + "{\"rootId\":\"root-b\",\"hostPath\":\"h:/zeogit\"}]"));
+                        + "{\"rootId\":\"root-b\",\"hostPath\":\"h:/ws/one\"}]"));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace("c:"));
 
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
@@ -100,7 +100,7 @@ class RuntimeExecutionSpecControllerTest {
 
         assertEquals(List.of(
                         Map.of("rootId", WORKSPACE_ID, "hostPath", "c:/"),
-                        Map.of("rootId", "root-b", "hostPath", "h:/zeogit")),
+                        Map.of("rootId", "root-b", "hostPath", "h:/ws/one")),
                 response.roots(),
                 "drive root becomes c:/, every other root is passed through byte-for-byte");
     }
@@ -132,12 +132,12 @@ class RuntimeExecutionSpecControllerTest {
                         new ObjectMapper());
         when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID)).thenReturn(legacySpec(null));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID))
-                .thenReturn(workspace("h:/zeogit"));
+                .thenReturn(workspace("h:/ws/one"));
 
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
                 controller.getCurrentSpec(WORKSPACE_ID);
 
-        assertEquals(List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "h:/zeogit")),
+        assertEquals(List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "h:/ws/one")),
                 response.roots());
     }
 
