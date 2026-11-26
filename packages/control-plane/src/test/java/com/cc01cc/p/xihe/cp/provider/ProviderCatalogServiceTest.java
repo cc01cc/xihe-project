@@ -54,13 +54,13 @@ class ProviderCatalogServiceTest {
     void xiaomiSupportsBothChatCompletionsAndResponsesContracts() {
         // PLAN-0548 / BL-116: MiMo serves both POST /v1/chat/completions and POST /v1/responses
         // (probed 2026-10-24; /v1/messages is 404). Both contracts stay supported; the DEFAULT moved
-        // to openai-chat-completions by A1 (2026-11-06, BL-206) because mimo-responses@1 declares
+        // to openai-chat-completions by A1 (2026-11-06, BL-206) because openai-responses@1 declares
         // capability.tools=false, and a default must not ship a tool-less endpoint.
         assertEquals(2, catalog.require("xiaomi").path("supportedApiTypes").size());
         assertEquals("openai-chat-completions", catalog.defaultApiType("xiaomi").apiTypeId());
         assertEquals("openai-chat-completions", catalog.supportedPair("xiaomi", "openai-chat-completions", 1)
                 .path("apiTypeId").asText());
-        assertEquals("mimo-responses", catalog.supportedPair("xiaomi", "mimo-responses", 1)
+        assertEquals("openai-responses", catalog.supportedPair("xiaomi", "openai-responses", 1)
                 .path("apiTypeId").asText());
         assertEquals("https://api.xiaomimimo.com/v1", catalog.defaultBaseUrl("xiaomi"));
         assertThrows(IllegalArgumentException.class,
@@ -117,7 +117,7 @@ class ProviderCatalogServiceTest {
         // supports.tools is an any-route rollup and supports.toolsPartial is `any && !all`.
         // Any change to these xiaomi values is catalog data and must carry an evidence
         // pointer in provider-catalog/README.md (next to providers.json).
-        assertFalse(catalog.toolsSupported("xiaomi", "mimo-responses", 1));
+        assertFalse(catalog.toolsSupported("xiaomi", "openai-responses", 1));
         assertTrue(catalog.toolsSupported("xiaomi", "openai-chat-completions", 1));
         var supports = catalog.require("xiaomi").path("supports");
         assertTrue(supports.path("tools").asBoolean());
@@ -132,7 +132,7 @@ class ProviderCatalogServiceTest {
         // the provider rollup exposes the mixed state through `supports.visionPartial`.
         assertTrue(catalog.visionSupported("dashscope-qwen", "openai-chat-completions", 1));
         assertFalse(catalog.visionSupported("dashscope-qwen", "dashscope-multimodal-embedding", 1));
-        assertFalse(catalog.visionSupported("xiaomi", "mimo-responses", 1));
+        assertFalse(catalog.visionSupported("xiaomi", "openai-responses", 1));
         assertFalse(catalog.visionSupported("xiaomi", "openai-chat-completions", 1));
         var dashSupports = catalog.require("dashscope-qwen").path("supports");
         assertTrue(dashSupports.path("vision").asBoolean());

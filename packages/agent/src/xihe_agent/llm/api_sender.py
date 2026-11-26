@@ -212,33 +212,6 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             if cached is not None:
                 result.provider_usage["cache_read_input_tokens"] = cached
         result.usage = _langchain_usage(result.provider_usage)
-    elif api_type.shape == "dashscope-generation":
-        # PLAN-0624 D24-04 native shape: output.choices[0].message.content + usage.
-        output = _object(data.get("output"))
-        choices = _array(output.get("choices"))
-        if len(choices) != 1:
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        choice = _object(choices[0])
-        result.finish_reason = _finish_reason(choice.get("finish_reason"))
-        message = _object(choice.get("message"))
-        result.records = [copy.deepcopy(message)]
-        result.text = _text(message.get("content"))
-        usage = _object(data.get("usage") or {})
-        result.provider_usage = _reported(
-            usage,
-            (("input_tokens", "input_tokens"), ("output_tokens", "output_tokens")),
-        )
-        # task-162: the native shape reports the implicit-cache hit in the same
-        # nested place as the OpenAI family (usage.prompt_tokens_details.cached_tokens;
-        # Alibaba context-cache doc, "DashScope" tab), and that value is part of
-        # usage.input_tokens. Dropping it here made every native call look like a
-        # provider that reports no cache at all.
-        details = usage.get("prompt_tokens_details")
-        if isinstance(details, dict):
-            cached = _counter(details, "cached_tokens")
-            if cached is not None:
-                result.provider_usage["cache_read_input_tokens"] = cached
-        result.usage = _langchain_usage(result.provider_usage)
     elif api_type.shape == "anthropic-messages":
         blocks = _array(data.get("content"))
         if data.get("role") != "assistant" or not data.get("stop_reason"):

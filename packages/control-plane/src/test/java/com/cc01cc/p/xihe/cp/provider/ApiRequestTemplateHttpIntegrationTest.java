@@ -108,8 +108,8 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         // carrying ${xh.skill_catalog} and ${xh.agent_memory}. Deriving the expectation from that file
         // keeps this green for the next apiType.
         assertEquals(builtinApiTypeCount() * 2, definitions.size());
-        assertTrue(definitions.toString().contains("dashscope-generation"),
-                "every chat apiType (incl. PLAN-0624 dashscope-generation) ships a built-in template");
+        assertTrue(definitions.toString().contains("openai-responses"),
+                "every chat apiType (incl. the Responses wire shape) ships a built-in template");
         assertTrue(definitions.toString().contains("dashscope-multimodal-embedding"),
                 "task-965: the embedding apiType ships a built-in template too");
         // PLAN-0632 G-0: v1 must stay slot-free, chat v2 must carry both slots, and every seeded body

@@ -105,7 +105,7 @@ class ContextEventResponseMapperTest {
                 "artifactRef", "artifact-" + canary)));
         toolResult.setEventType("tool.result");
         var carrier = event(payloadMapper.writeValueAsString(Map.of("message", Map.of(
-                "role", "ai", "content", "done", "apiTypeId", "mimo-responses", "apiTypeVersion", 1,
+                "role", "ai", "content", "done", "apiTypeId", "openai-responses", "apiTypeVersion", 1,
                 "nativeRecords", List.of(
                         Map.of("type", "function_call", "call_id", "call-1", "name", "read_file", "arguments", "{}"),
                         Map.of("type", "function_call_output", "call_id", "call-1", "output", canary))))));

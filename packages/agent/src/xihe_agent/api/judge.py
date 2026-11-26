@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from xihe_agent.api.shared import problem_details, verify_api_token
 from xihe_agent.config_client import ProviderLeaseError
-from xihe_agent.llm.api_request import CHAT_TYPES, ApiRequestError
+from xihe_agent.llm.api_request import CHAT_TYPES, SHAPE_RESPONSES, ApiRequestError
 from xihe_agent.llm.api_sender import ApiSender, NativeResponse
 
 router = APIRouter()
@@ -131,7 +131,7 @@ async def _run_judge(
     never synthesized as 0).
     """
     # The lease is bound to the connection's apiType; the wire shape follows it.
-    # Fallback keeps the pre-dashscope behavior for grants that predate the field.
+    # Fallback keeps the OpenAI-compatible chat shape for grants that carry no apiTypeId.
     api_type = CHAT_TYPES.get(str(grant.get("apiTypeId") or "")) or CHAT_TYPES[JUDGE_API_TYPE_ID]
     timeout_seconds = _judge_timeout_seconds()
     max_completion_tokens = _judge_max_completion_tokens()
@@ -150,12 +150,13 @@ async def _run_judge(
         max_completion_tokens,
     )
     body: dict[str, Any]
-    if api_type.id == "dashscope-generation":
-        # PLAN-0624 D24-04 native shape (decision-model-preview): input.messages + parameters.
+    if api_type.shape == SHAPE_RESPONSES:
+        # Responses wire shape: conversation records live under `input`, not `messages`.
         body = {
             "model": model_name,
-            "input": {"messages": [{"role": "user", "content": prompt}]},
-            "parameters": {"max_tokens": max_completion_tokens, "temperature": 0},
+            "input": [{"role": "user", "content": prompt}],
+            "max_output_tokens": max_completion_tokens,
+            "temperature": 0,
         }
     else:
         body = {

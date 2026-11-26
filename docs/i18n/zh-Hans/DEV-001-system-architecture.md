@@ -66,7 +66,7 @@ uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
 - 当前：chat 由 `ApiChatModel` + `ApiSender` 直发 provider，CP 只做配置治理与 SSE 中继；
   `litellm` 仅剩摘要、embedding、tokenizer 与价格/窗口表等残余。
 - 已裁定目标（proxy-only）：LLM 出口收敛到 CP 代发，不保留 direct/proxy 双模；usage 由 CP 自扫；
-  `mimo-responses` 改名 `openai-responses`；MVP 不开放用户自定义 apiType，模板只能改请求体
+  Responses 协议统一用 `openai-responses`（旧 id 直接替换、不保留别名，D-1953）；MVP 不开放用户自定义 apiType，模板只能改请求体
   （bodySource + 变量绑定）、改不了响应/流式形状；审计按发送侧记录，CP 转发对 body 只读。
 - 详见 DEV-013 §2.3。
 

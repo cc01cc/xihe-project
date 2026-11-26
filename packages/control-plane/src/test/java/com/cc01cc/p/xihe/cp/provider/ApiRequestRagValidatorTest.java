@@ -39,12 +39,12 @@ class ApiRequestRagValidatorTest {
         String mimo = """
                 {"model":"${xh.model}","input":[{"role":"user","content":"${xh.rag_context}"}]}
                 """;
-        assertTrue(validator.validate("mimo-responses", 1, mimo).valid());
+        assertTrue(validator.validate("openai-responses", 1, mimo).valid());
         for (String role : new String[]{"system", "developer", "${xh.user_input}"}) {
-            assertFalse(validator.validate("mimo-responses", 1,
+            assertFalse(validator.validate("openai-responses", 1,
                     mimo.replace("\"role\":\"user\"", "\"role\":\"" + role + "\"")).valid());
         }
-        assertFalse(validator.validate("mimo-responses", 1,
+        assertFalse(validator.validate("openai-responses", 1,
                 mimo.replace("\"input\":", "\"instructions\":\"${xh.rag_context}\",\"input\":")).valid());
     }
 
@@ -54,7 +54,7 @@ class ApiRequestRagValidatorTest {
                 {"model":"${xh.model}","messages":[{"role":"user","content":"safe"}],
                  "messages[0].content":"${xh.rag_context}"}
                 """).valid());
-        assertFalse(validator.validate("mimo-responses", 1, """
+        assertFalse(validator.validate("openai-responses", 1, """
                 {"model":"${xh.model}","input":[{"role":"user","content":"safe"}],
                  "input[0].content":"${xh.rag_context}"}
                 """).valid());

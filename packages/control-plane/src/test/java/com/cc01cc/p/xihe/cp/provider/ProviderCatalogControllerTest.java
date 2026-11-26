@@ -36,7 +36,7 @@ class ProviderCatalogControllerTest {
         assertEquals(Boolean.TRUE, supports.get("toolsPartial"));
         List<Map<String, Object>> types = (List<Map<String, Object>>) xiaomi.get("supportedApiTypes");
         Map<String, Object> mimo = types.stream()
-                .filter(pair -> "mimo-responses".equals(pair.get("apiTypeId")))
+                .filter(pair -> "openai-responses".equals(pair.get("apiTypeId")))
                 .findFirst()
                 .orElseThrow();
         assertEquals(Boolean.FALSE, ((Map<String, Object>) mimo.get("capability")).get("tools"));

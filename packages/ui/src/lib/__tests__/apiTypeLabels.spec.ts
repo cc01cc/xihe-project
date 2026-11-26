@@ -19,8 +19,9 @@ describe("apiTypeLabels（F-07 API Type 展示名）", () => {
     });
 
     it('缺版本号时只给名字，不要拼出 "@undefined"', () => {
-        const translate = (key: string) => (key === "settings.apiTypeMimoResponses" ? "MiMo" : key);
-        expect(formatApiType("mimo-responses", null, translate)).toBe("MiMo");
+        const translate = (key: string) =>
+            key === "settings.apiTypeOpenaiResponses" ? "OpenAI Responses" : key;
+        expect(formatApiType("openai-responses", null, translate)).toBe("OpenAI Responses");
     });
 
     it("技术形态保留 id@version，供技术详情/JSON 使用", () => {

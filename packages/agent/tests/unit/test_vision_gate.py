@@ -44,10 +44,7 @@ def _body(type_id: str, *, image: bool, tools: bool = False) -> dict:
             },
         ]
     body: dict = {"model": "fixture-model", "stream": True}
-    if type_id == "mimo-responses":
-        body["input"] = [{"role": "user", "content": user_content}]
-    else:
-        body["messages"] = [{"role": "user", "content": user_content}]
+    body[chat_type(type_id, 1).input_field] = [{"role": "user", "content": user_content}]
     if type_id == "anthropic-messages":
         body["max_tokens"] = 64
     if tools:
@@ -94,9 +91,9 @@ def test_images_non_empty_detection(body, expected):
         ("openai-chat-completions", True, True),
         ("openai-chat-completions", False, False),
         # capability data true but this build has no renderer -> fail closed
-        ("mimo-responses", True, False),
+        ("openai-responses", True, False),
         ("anthropic-messages", True, False),
-        ("mimo-responses", False, False),
+        ("openai-responses", False, False),
     ],
 )
 def test_vision_route_supported_matrix(api_type_id, supported, expected):
@@ -107,14 +104,14 @@ def test_vision_route_supported_matrix(api_type_id, supported, expected):
 # ------------------------------------------------------ wired gate (no network)
 
 
-@pytest.mark.parametrize("type_id", ["openai-chat-completions", "mimo-responses", "anthropic-messages"])
+@pytest.mark.parametrize("type_id", ["openai-chat-completions", "openai-responses", "anthropic-messages"])
 async def test_vision_gate_rejects_unsupported_before_transport(type_id):
     sender = ApiSender(chat_type(type_id, 1), _grant(type_id, vision=False), "request-1", 3)
     with pytest.raises(ApiRequestError, match="LLM_VISION_ROUTE_UNSUPPORTED"):
         _ = [part async for part in sender.stream(_body(type_id, image=True))]
 
 
-@pytest.mark.parametrize("type_id", ["mimo-responses", "anthropic-messages"])
+@pytest.mark.parametrize("type_id", ["openai-responses", "anthropic-messages"])
 async def test_vision_gate_rejects_when_capability_true_but_no_renderer(type_id):
     """V2 判据：数据 true 但无渲染实现也必须拒绝，不得静默丢图。"""
     sender = ApiSender(chat_type(type_id, 1), _grant(type_id, vision=True), "request-1", 3)
@@ -158,13 +155,13 @@ def test_vision_route_unsupported_code_is_terminal_and_stable():
 async def test_tools_gate_precedes_vision_gate():
     """Ordering: tools gate first (0591 behaviour preserved)."""
     sender = ApiSender(
-        chat_type("mimo-responses", 1),
-        {**_grant("mimo-responses", vision=False), "toolsSupported": False},
+        chat_type("openai-responses", 1),
+        {**_grant("openai-responses", vision=False), "toolsSupported": False},
         "request-1",
         3,
     )
     with pytest.raises(ApiRequestError, match="LLM_TOOL_ROUTE_UNSUPPORTED"):
-        _ = [part async for part in sender.stream(_body("mimo-responses", image=True, tools=True))]
+        _ = [part async for part in sender.stream(_body("openai-responses", image=True, tools=True))]
 
 
 

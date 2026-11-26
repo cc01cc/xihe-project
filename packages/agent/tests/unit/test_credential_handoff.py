@@ -20,13 +20,13 @@ from xihe_agent.interfaces.tool import (
 from xihe_agent.llm.api_request import chat_type
 from xihe_agent.llm.api_sender import NativeResponse
 
-TYPE_IDS = ("openai-chat-completions", "anthropic-messages", "mimo-responses")
+TYPE_IDS = ("openai-chat-completions", "anthropic-messages", "openai-responses")
 CANARY = "credential-canary-0510-stream-redaction"
 MODEL_CONTENT = f'<untrusted-tool-output>\n{{"value":"{CANARY}"}}\n</untrusted-tool-output>'
 
 
 def _model(type_id: str) -> ApiChatModel:
-    input_field = "input" if type_id == "mimo-responses" else "messages"
+    input_field = chat_type(type_id, 1).input_field
     source = {
         "model": "${xh.model}",
         input_field: ["${xh.conversation_history}", {"role": "user", "content": "${xh.user_input}"}],

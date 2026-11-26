@@ -95,7 +95,7 @@ const REAL = {
     providerId: envValue("XIHE_EVAL_REAL_PROVIDER", "xiaomi"),
     connectionKey: envValue("XIHE_EVAL_REAL_CONNECTION_KEY", "default"),
     model: envValue("XIHE_EVAL_REAL_MODEL", "mimo-v2.6-flash"),
-    apiTypeId: envValue("XIHE_EVAL_REAL_API_TYPE", "mimo-responses"),
+    apiTypeId: envValue("XIHE_EVAL_REAL_API_TYPE", "openai-responses"),
     apiTypeVersion: Number(envValue("XIHE_EVAL_REAL_API_TYPE_VERSION", "1")),
     baseUrl: envValue("XIHE_EVAL_REAL_BASE_URL", "https://api.xiaomimimo.com/v1"),
     apiKeyEnv: "XIHE_XIAOMI_API_KEY",

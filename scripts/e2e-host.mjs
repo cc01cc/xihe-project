@@ -2552,7 +2552,7 @@ async function runPlaywright() {
             // 只进 Playwright 子进程环境：不打印、不落盘、不进 argv。
             XIHE_E2E_REAL_XIAOMI_KEY: realXiaomiKey,
             XIHE_E2E_REAL_PROVIDER: realRoute === 'openai-compat' ? 'openai' : 'xiaomi',
-            XIHE_E2E_REAL_API_TYPE_ID: realRoute === 'openai-compat' ? 'openai-chat-completions' : 'mimo-responses',
+            XIHE_E2E_REAL_API_TYPE_ID: realRoute === 'openai-compat' ? 'openai-chat-completions' : 'openai-responses',
             XIHE_E2E_REAL_API_TYPE_VERSION: '1',
             // Both route fixtures use the same MiMo endpoint (PLAN-0372 #B).
             XIHE_E2E_REAL_BASE_URL: 'https://api.xiaomimimo.com/v1',

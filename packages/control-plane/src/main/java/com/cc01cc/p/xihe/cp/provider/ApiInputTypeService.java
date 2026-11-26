@@ -47,7 +47,8 @@ public class ApiInputTypeService {
             if (id.isBlank() || version < 1 || !OPERATIONS.contains(operation)) {
                 throw new IllegalStateException("Invalid API Type definition");
             }
-            for (String field : List.of("method", "path", "requestShape", "responseShape", "streamShape", "requiredBaseSuffix")) {
+            for (String field : List.of("shape", "method", "path", "requestShape", "responseShape",
+                    "streamShape", "requiredBaseSuffix")) {
                 if (!(definition.get(field) instanceof String value) || value.isBlank()) {
                     throw new IllegalStateException("API Type missing contract field: " + field);
                 }
@@ -90,6 +91,11 @@ public class ApiInputTypeService {
 
     public String operation(String apiTypeId, int version) {
         return Objects.toString(require(apiTypeId, version).get("operation"), "");
+    }
+
+    /** Wire-shape family declared by this API Type ({@code chat-completions}, {@code responses}, ...). */
+    public String shape(String apiTypeId, int version) {
+        return Objects.toString(require(apiTypeId, version).get("shape"), "");
     }
 
     /** Static base-URL path prefix required by this API Type (e.g. `/v1`). */

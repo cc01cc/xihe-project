@@ -49,9 +49,27 @@ class _Tool:
 def test_registry_shapes_are_named_not_inferred() -> None:
     assert shape_for_type("openai-chat-completions") == SHAPE_CHAT_COMPLETIONS
     assert shape_for_type("anthropic-messages") == SHAPE_ANTHROPIC_MESSAGES
-    assert shape_for_type("mimo-responses") == SHAPE_RESPONSES
+    assert shape_for_type("openai-responses") == SHAPE_RESPONSES
     assert shape_for_type("not-a-registered-id") is None
     assert shape_for_type(None) is None
+
+
+def test_renamed_responses_id_leaves_no_alias_behind() -> None:
+    """task-1199 + D-1953: the old id is replaced outright; nothing resolves it any more.
+
+    The registry set is asserted exactly, so an alias cannot be reintroduced without failing here
+    (the old literal is deliberately not spelled in this file).
+    """
+    primary = CHAT_TYPES["openai-responses"]
+    assert primary.shape == SHAPE_RESPONSES
+    assert primary.path == "/responses"
+    assert primary.input_field == "input"
+    assert set(CHAT_TYPES) == {
+        "openai-chat-completions",
+        "anthropic-messages",
+        "openai-responses",
+    }
+    assert shape_for_type("legacy-responses-id") is None
 
 
 def test_responses_shape_does_not_need_the_mimo_id() -> None:
@@ -130,8 +148,8 @@ def test_anthropic_shape_does_not_need_the_anthropic_id() -> None:
 def test_same_shape_and_id_still_matches_durable_identity() -> None:
     """Identity checks stay on the id; only protocol branching moved to shape."""
 
-    registered = CHAT_TYPES["mimo-responses"]
-    assert registered.id == "mimo-responses"
+    registered = CHAT_TYPES["openai-responses"]
+    assert registered.id == "openai-responses"
     assert registered.shape == SHAPE_RESPONSES
     message = AIMessage(
         content="",

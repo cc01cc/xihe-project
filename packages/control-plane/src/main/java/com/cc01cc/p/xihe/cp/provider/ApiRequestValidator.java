@@ -49,10 +49,10 @@ public class ApiRequestValidator {
             return new Result(false, List.copyOf(errors));
         }
         // task-1078 requirement 7: the conversation container comes from the API Type declaration
-        // (requestShape), never from a type-name guess. The old rule -- anything that is not
-        // mimo-responses uses top-level "messages" -- accepted the wrong shape for
-        // dashscope-generation (requestShape "model, input.messages, parameters") and rejected the
-        // right one: that is the CP half of the cross-layer false-green in task-1070 FIND-1.
+        // (requestShape), never from a type-name guess. The old rule -- one hard-coded id pair
+        // choosing between top-level "messages" and "input" -- accepted a shape the declaration did
+        // not name and rejected the declared one: that is the CP half of the cross-layer false-green
+        // in task-1070 FIND-1.
         // An undeclarable shape is a hard contract failure, NOT a fallback to "messages" -- a second
         // accepted shape would be requirement 5's forbidden relaxation in another spelling.
         String declaredContainer;
@@ -68,6 +68,7 @@ public class ApiRequestValidator {
                     "requestShape of " + type + "@" + version + " declares no conversation container")));
         }
         final String input = declaredContainer;
+        final String shape = types.shape(type, version);
         try {
             JsonNode body = strict.readTree(source == null ? "" : source);
             if (body == null || !body.isObject()) {
@@ -82,11 +83,11 @@ public class ApiRequestValidator {
                 if (body.has("tools") && !body.path("tools").isArray()) {
                     errors.add(new Diagnostic("INVALID_REQUEST_SHAPE", "$.tools", "tools must be an array"));
                 }
-                if ("anthropic-messages".equals(type)
+                if (ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)
                         && (!body.path("max_tokens").isIntegralNumber() || body.path("max_tokens").asInt() < 1)) {
                     errors.add(new Diagnostic("INVALID_REQUEST_SHAPE", "$.max_tokens", "A positive max_tokens is required"));
                 }
-                walk(body, body, "$", input, type, errors);
+                walk(body, body, "$", input, shape, errors);
             }
         } catch (java.io.IOException e) {
             errors.add(new Diagnostic("INVALID_JSON", "$", "Invalid JSON or duplicate object key"));
@@ -94,7 +95,7 @@ public class ApiRequestValidator {
         return new Result(errors.isEmpty(), List.copyOf(errors));
     }
 
-    private void walk(JsonNode root, JsonNode value, String path, String input, String type,
+    private void walk(JsonNode root, JsonNode value, String path, String input, String shape,
                       List<Diagnostic> errors) {
         if (value.isObject()) {
             Iterator<Map.Entry<String, JsonNode>> fields = value.fields();
@@ -109,11 +110,11 @@ public class ApiRequestValidator {
                 }
                 String childPath = field.getKey().matches("[a-zA-Z_][a-zA-Z0-9_]*")
                         ? path + "." + field.getKey() : path + "['" + field.getKey() + "']";
-                walk(root, field.getValue(), childPath, input, type, errors);
+                walk(root, field.getValue(), childPath, input, shape, errors);
             }
         } else if (value.isArray()) {
             for (int i = 0; i < value.size(); i++) {
-                walk(root, value.get(i), path + "[" + i + "]", input, type, errors);
+                walk(root, value.get(i), path + "[" + i + "]", input, shape, errors);
             }
         } else if (value.isTextual()) {
             String original = value.asText();
@@ -125,7 +126,7 @@ public class ApiRequestValidator {
                         && path.matches("\\$\\.tools\\[\\d+]");
                 boolean scalar = SCALARS.contains(name) && !path.startsWith("$.tools[")
                         && (!name.equals("model") || (path.equals("$.model") && original.equals(token)));
-                boolean rag = name.equals("rag_context") && ragPosition(root, path, type, input);
+                boolean rag = name.equals("rag_context") && ragPosition(root, path, shape, input);
                 if (!history && !tools && !scalar && !rag) {
                     errors.add(new Diagnostic("INVALID_VARIABLE_POSITION", path, "Unknown variable or invalid slot"));
                 }
@@ -256,13 +257,12 @@ public class ApiRequestValidator {
      * ({@code input}, the requestShape path) instead of a hard-coded {@code input}/{@code messages}
      * prefix, so a nested declaration such as {@code input.messages} is reachable and an
      * out-of-declaration literal key can no longer impersonate a content path. The per-type role
-     * rules are deliberately unchanged: a type that never accepted RAG -- {@code
-     * dashscope-generation} declares no rag-bearing path and matches neither branch below -- still
-     * rejects it, which is what the reverse probe in the task-1078 evidence pins.
+     * rules are deliberately unchanged: a shape that never accepted RAG matches neither branch
+     * below and still rejects it, which is what the reverse probe in the task-1078 evidence pins.
      */
-    private boolean ragPosition(JsonNode root, String path, String type, String input) {
+    private boolean ragPosition(JsonNode root, String path, String shape, String input) {
         String prefix = "\\$\\." + Pattern.quote(input);
-        if ("mimo-responses".equals(type)) {
+        if (ApiTypeShapes.RESPONSES.equals(shape)) {
             Matcher item = Pattern.compile(prefix + "\\[(\\d+)]\\.content").matcher(path);
             if (!item.matches()) {
                 return false;
@@ -277,10 +277,10 @@ public class ApiRequestValidator {
         }
         JsonNode item = itemAt(root, input, Integer.parseInt(message.group(1)));
         String role = item.path("role").asText();
-        if ("openai-chat-completions".equals(type)) {
+        if (ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)) {
             return Set.of("user", "assistant", "tool").contains(role) && message.group(2).isEmpty();
         }
-        if (!"anthropic-messages".equals(type) || !Set.of("user", "assistant").contains(role)) {
+        if (!ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape) || !Set.of("user", "assistant").contains(role)) {
             return false;
         }
         Matcher block = Pattern.compile("\\[(\\d+)]\\.(text|content)").matcher(message.group(2));

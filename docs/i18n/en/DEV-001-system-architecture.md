@@ -86,8 +86,8 @@ per apiType (single-attempt, no SDK reconstruction or automatic retry); CP does 
   tokenizer and the price/window map. The UI `BUILTIN_PROVIDERS` list is an offline fallback only and no longer
   carries model defaults.
 - **LLM egress (current and decided target)**: current chat traffic is sent by `ApiSender`; the decided target is
-  CP-proxied egress only (no direct/proxy dual mode), CP-scanned usage, `mimo-responses` renamed to
-  `openai-responses`, no user-defined apiType in MVP with templates limited to the request body (bodySource +
+  CP-proxied egress only (no direct/proxy dual mode), CP-scanned usage, the Responses protocol under
+  `openai-responses` (the old id is replaced outright, no alias — D-1953), no user-defined apiType in MVP with templates limited to the request body (bodySource +
   variable bindings, never the response/stream shape), and audit recorded on the sending side with CP forwarding
   the body read-only. See DEV-013 §2.3.
 - **Internal Freedom**: LangChain ecosystem, custom Agents, new framework replacements — none affect other modules

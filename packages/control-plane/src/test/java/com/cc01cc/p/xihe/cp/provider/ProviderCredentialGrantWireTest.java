@@ -14,7 +14,7 @@ class ProviderCredentialGrantWireTest {
     void grantSerializesCamelCaseToolsSupported() throws Exception {
         var grant = new ProviderCredentialLeaseService.CredentialGrant(
                 "xiaomi", "xiaomi_mimo", "mimo", "https://api.example/v1", null, 1L, "remote-models",
-                List.of(), "connection-key", "mimo-responses", 1, "chat", true, false);
+                List.of(), "connection-key", "openai-responses", 1, "chat", true, false);
         var json = new ObjectMapper().writeValueAsString(grant);
         assertTrue(json.contains("\"toolsSupported\":true"));
         assertFalse(json.contains("tools_supported"));

@@ -35,7 +35,8 @@ export const shardMessages = {
             description: "说明",
             variables: "插入变量",
             source: "API 请求 JSON 原文",
-            rawHelp: "保存草稿保留原文；发布时校验 API Type。编辑已发布版本会生成新版本。",
+            rawHelp:
+                "保存草稿保留原文；发布时校验 API Type。编辑已发布版本会生成新版本。模板只能改请求体（bodySource 与变量绑定），响应与流式形状由 apiType 固定，不能通过模板修改。",
             saveDraft: "保存草稿",
             format: "格式化",
             publish: "校验并发布",
@@ -150,7 +151,7 @@ export const shardMessages = {
             variables: "Insert variable",
             source: "API request JSON source",
             rawHelp:
-                "Drafts preserve the source. Publishing validates the API Type. Editing a published version creates a new version.",
+                "Drafts preserve the source. Publishing validates the API Type. Editing a published version creates a new version. Templates can only change the request body (bodySource and variable bindings); the response and streaming shapes are fixed by the apiType and cannot be changed by a template.",
             saveDraft: "Save draft",
             format: "Format",
             publish: "Validate and publish",

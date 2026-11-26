@@ -13,15 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * task-1078 requirement 7: {@link ApiRequestValidator} must take the conversation container from the
  * API Type declaration ({@code requestShape}), not from a type-name guess.
  *
- * <p>The old rule -- {@code "mimo-responses" ? "input" : "messages"} -- made the CP validator accept
- * the wrong body shape for {@code dashscope-generation} and reject the right one. Both halves are
- * pinned here: acceptance of the declared nested path, and rejection of the top-level array the
- * declaration does not name. The second half is what stops a fix that quietly accepts both shapes
- * (card requirement 5).</p>
+ * <p>The old rule -- a hard-coded two-id switch between {@code input} and {@code messages} --
+ * accepted one name pair. Both halves are pinned here: acceptance of the declared container, and rejection of the
+ * top-level array the declaration does not name. The second half is what stops a fix that quietly
+ * accepts both shapes (card requirement 5).</p>
  */
 class ApiRequestValidatorDeclaredContainerTest {
 
-    private static final String DASHSCOPE = "dashscope-generation";
+    private static final String RESPONSES = "openai-responses";
 
     private final ApiInputTypeService types = new ApiInputTypeService(
             new com.fasterxml.jackson.databind.ObjectMapper());
@@ -31,8 +30,7 @@ class ApiRequestValidatorDeclaredContainerTest {
     void containerIsDerivedFromEveryChatDeclaration() {
         assertEquals("messages", containerOf("openai-chat-completions"));
         assertEquals("messages", containerOf("anthropic-messages"));
-        assertEquals("input", containerOf("mimo-responses"));
-        assertEquals("input.messages", containerOf(DASHSCOPE));
+        assertEquals("input", containerOf(RESPONSES));
     }
 
     @Test
@@ -44,16 +42,16 @@ class ApiRequestValidatorDeclaredContainerTest {
     }
 
     @Test
-    void dashscopeAcceptsTheDeclaredNestedContainer() {
-        ApiRequestValidator.Result result = validator.validate(DASHSCOPE, 1,
-                "{\"model\":\"${xh.model}\",\"input\":{\"messages\":[{\"role\":\"user\","
-                        + "\"content\":\"${xh.user_input}\"}]},\"parameters\":{\"result_format\":\"message\"}}");
+    void responsesAcceptsTheDeclaredContainer() {
+        ApiRequestValidator.Result result = validator.validate(RESPONSES, 1,
+                "{\"model\":\"${xh.model}\",\"input\":[{\"role\":\"user\","
+                        + "\"content\":\"${xh.user_input}\"}]}");
         assertTrue(result.valid(), "declared shape must be publishable: " + result.diagnostics());
     }
 
     @Test
-    void dashscopeRejectsTheTopLevelContainerTheDeclarationDoesNotName() {
-        ApiRequestValidator.Result result = validator.validate(DASHSCOPE, 1,
+    void responsesRejectsTheTopLevelContainerTheDeclarationDoesNotName() {
+        ApiRequestValidator.Result result = validator.validate(RESPONSES, 1,
                 "{\"model\":\"${xh.model}\",\"messages\":[{\"role\":\"user\",\"content\":\"${xh.user_input}\"}]}");
         assertFalse(result.valid(), "accepting both containers would be the forbidden relaxation");
         assertTrue(codes(result).contains("INVALID_REQUEST_SHAPE"),
@@ -62,11 +60,11 @@ class ApiRequestValidatorDeclaredContainerTest {
 
     @Test
     void historySlotMustSitInsideTheDeclaredContainer() {
-        assertTrue(validator.validate(DASHSCOPE, 1, "{\"model\":\"${xh.model}\",\"input\":{\"messages\":["
+        assertTrue(validator.validate(RESPONSES, 1, "{\"model\":\"${xh.model}\",\"input\":["
                 + "{\"role\":\"system\",\"content\":\"${xh.agent_instructions}\"},\"${xh.conversation_history}\","
-                + "{\"role\":\"user\",\"content\":\"${xh.user_input}\"}]}}").valid(),
+                + "{\"role\":\"user\",\"content\":\"${xh.user_input}\"}]}").valid(),
                 "the history slot is legal at its declared container path");
-        ApiRequestValidator.Result stray = validator.validate(DASHSCOPE, 1,
+        ApiRequestValidator.Result stray = validator.validate(RESPONSES, 1,
                 "{\"model\":\"${xh.model}\",\"messages\":[\"${xh.conversation_history}\","
                         + "{\"role\":\"user\",\"content\":\"${xh.user_input}\"}]}");
         assertFalse(stray.valid(), "a slot outside the declared container is not a legal position");
@@ -75,11 +73,14 @@ class ApiRequestValidatorDeclaredContainerTest {
     }
 
     @Test
-    void ragSlotStaysRejectedWhereTheDeclarationNeverAllowedIt() {
-        assertFalse(validator.validate(DASHSCOPE, 1, "{\"model\":\"${xh.model}\",\"input\":{\"messages\":["
-                + "{\"role\":\"user\",\"content\":\"${xh.rag_context}\"}]}}").valid(),
-                "dashscope-generation never declared a RAG-bearing position; deriving the container "
-                        + "must not silently grant one");
+    void ragSlotFollowsTheResponsesShapeRuleNotTheRenamedId() {
+        assertTrue(validator.validate(RESPONSES, 1, "{\"model\":\"${xh.model}\",\"input\":["
+                + "{\"role\":\"user\",\"content\":\"${xh.rag_context}\"}]}").valid(),
+                "the Responses shape accepts RAG at input[i].content; selection must be by shape, "
+                        + "so the renamed id keeps that rule");
+        assertFalse(validator.validate(RESPONSES, 1, "{\"model\":\"${xh.model}\",\"input\":["
+                + "{\"role\":\"system\",\"content\":\"${xh.rag_context}\"}]}").valid(),
+                "only user/assistant/tool records carry a RAG-bearing position");
     }
 
     @Test
@@ -89,8 +90,8 @@ class ApiRequestValidatorDeclaredContainerTest {
         assertFalse(validator.validate("openai-chat-completions", 1,
                 "{\"model\":\"${xh.model}\",\"input\":{\"messages\":[{\"role\":\"user\","
                         + "\"content\":\"${xh.user_input}\"}]}}").valid(),
-                "a nested container must not become legal for openai just because dashscope uses one");
-        assertTrue(validator.validate("mimo-responses", 1,
+                "a nested container must not become legal for openai just because another type uses one");
+        assertTrue(validator.validate(RESPONSES, 1,
                 "{\"model\":\"${xh.model}\",\"input\":[{\"role\":\"user\",\"content\":\"${xh.user_input}\"}]}").valid());
         assertTrue(validator.validate("anthropic-messages", 1,
                 "{\"model\":\"${xh.model}\",\"max_tokens\":4096,\"messages\":[{\"role\":\"user\","

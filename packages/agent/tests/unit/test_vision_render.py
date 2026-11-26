@@ -158,7 +158,7 @@ def test_apply_without_images_is_a_noop_and_keeps_identity():
 
 def test_apply_skips_api_types_without_renderer():
     body = _body({"role": "user", "content": "纯文本"})
-    assert apply_image_parts(body, "mimo-responses", ["data:image/png;base64,AA"]) is body
+    assert apply_image_parts(body, "openai-responses", ["data:image/png;base64,AA"]) is body
     assert body["messages"][0]["content"] == "纯文本"
 
 

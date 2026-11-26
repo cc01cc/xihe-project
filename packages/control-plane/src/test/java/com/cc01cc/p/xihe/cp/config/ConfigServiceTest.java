@@ -498,7 +498,7 @@ class ConfigServiceTest {
         connection.setProviderId(providerId);
         connection.setConnectionKey(connectionKey);
         connection.setApiTypeId("xiaomi".equals(providerId)
-                ? "mimo-responses" : "openai-chat-completions");
+                ? "openai-responses" : "openai-chat-completions");
         connection.setApiTypeVersion(1);
         connection.setLabel("test-connection");
         connection.setEnabled(enabled);

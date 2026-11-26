@@ -541,7 +541,7 @@
                     "shrinkTo": "CP-71（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/context/service/ContextProjectionService.java": {
-                    "lines": 1550,
+                    "lines": 1553,
                     "maxLine": 134,
                     "threshold": 500,
                     "lineThreshold": 200,
@@ -862,7 +862,7 @@
                     "shrinkTo": "CP-23（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/ApiRequestTemplateService.java": {
-                    "lines": 1371,
+                    "lines": 1340,
                     "maxLine": 304,
                     "threshold": 500,
                     "lineThreshold": 200,

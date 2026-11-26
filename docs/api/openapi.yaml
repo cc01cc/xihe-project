@@ -8428,7 +8428,7 @@ components:
       properties:
         role: { type: string, enum: [ai] }
         content: { type: string }
-        apiTypeId: { type: string, enum: [openai-chat-completions, anthropic-messages, mimo-responses] }
+        apiTypeId: { type: string, enum: [openai-chat-completions, anthropic-messages, openai-responses] }
         apiTypeVersion: { type: integer, minimum: 1 }
         nativeRecords: { type: array, items: { type: object, additionalProperties: true } }
     RuntimeReadFileRequest: { type: object, required: [path], additionalProperties: false, properties: { path: { type: string, description: 'Workspace-relative path.' }, max_bytes: { type: integer, description: 'Truncate content to N bytes; truncated=true marks an applied cut.' } } }

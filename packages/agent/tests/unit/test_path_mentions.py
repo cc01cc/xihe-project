@@ -189,7 +189,7 @@ class _RunContext:
 
 
 def _provider_body(type_id: str) -> dict[str, object]:
-    key = "input" if type_id == "mimo-responses" else "messages"
+    key = chat_type(type_id, 1).input_field
     body: dict[str, object] = {
         "model": "${xh.model}",
         key: ["${xh.conversation_history}", {"role": "user", "content": "${xh.user_input}"}],
@@ -216,7 +216,7 @@ def _grant(type_id: str) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
-    "type_id", ["openai-chat-completions", "anthropic-messages", "mimo-responses"]
+    "type_id", ["openai-chat-completions", "anthropic-messages", "openai-responses"]
 )
 def test_path_mention_envelope_reaches_the_provider_body(type_id):
     """The CP payload must end up inside the provider body's `user_input` slot.

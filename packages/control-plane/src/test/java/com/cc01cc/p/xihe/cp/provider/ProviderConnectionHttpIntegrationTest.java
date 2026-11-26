@@ -137,14 +137,18 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
         // PLAN-0439 derives the operation from the immutable Type registry: a
         // pair the catalog lists but the registry does not know is a plain
         // invalid request and must never mutate the connection.
+        // task-1199: the id must stay absent from the registry. It used to be
+        // "openai-responses" only because that id did not exist yet; now that it
+        // is a real Type the probe needs a synthetic one.
+        String unknownType = "synthetic-unknown-responses";
         var pair = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
-                "{\"apiTypeId\":\"openai-responses\",\"version\":1}");
-        doReturn(pair).when(catalog).supportedPair("custom-openai-compatible", "openai-responses", 1);
+                "{\"apiTypeId\":\"" + unknownType + "\",\"version\":1}");
+        doReturn(pair).when(catalog).supportedPair("custom-openai-compatible", unknownType, 1);
         var created = send("POST", "", createBody("primary", ""));
         assertEquals(201, created.statusCode());
         String id = mapper.readTree(created.body()).path("id").asText();
         long count = repository.count();
-        String fields = "\"apiTypeId\":\"openai-responses\",\"apiTypeVersion\":1";
+        String fields = "\"apiTypeId\":\"" + unknownType + "\",\"apiTypeVersion\":1";
         assertProblem(send("POST", "", createBody("inactive", "," + fields)),
                 400, "PROVIDER_CONNECTION_INVALID");
         assertProblem(send("PATCH", "/" + id, "{" + fields + "}"),

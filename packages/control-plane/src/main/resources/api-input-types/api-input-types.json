@@ -3,6 +3,7 @@
     "apiTypeId": "openai-chat-completions",
     "version": 1,
     "operation": "chat",
+    "shape": "chat-completions",
     "method": "POST",
     "path": "/chat/completions",
     "requiredBaseSuffix": "/v1",
@@ -14,6 +15,7 @@
     "apiTypeId": "anthropic-messages",
     "version": 1,
     "operation": "chat",
+    "shape": "anthropic-messages",
     "method": "POST",
     "path": "/messages",
     "requiredBaseSuffix": "/v1",
@@ -22,9 +24,10 @@
     "streamShape": "message.delta"
   },
   {
-    "apiTypeId": "mimo-responses",
+    "apiTypeId": "openai-responses",
     "version": 1,
     "operation": "chat",
+    "shape": "responses",
     "method": "POST",
     "path": "/responses",
     "requiredBaseSuffix": "/v1",
@@ -36,23 +39,12 @@
     "apiTypeId": "dashscope-multimodal-embedding",
     "version": 1,
     "operation": "embedding",
+    "shape": "dashscope-multimodal-embedding",
     "method": "POST",
     "path": "/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
     "requiredBaseSuffix": "/api/v1",
     "requestShape": "model, input.contents, parameters.dimension",
     "responseShape": "output.embeddings, usage, requestId",
-    "streamShape": "none"
-  }
-,
-  {
-    "apiTypeId": "dashscope-generation",
-    "version": 1,
-    "operation": "chat",
-    "method": "POST",
-    "path": "/services/aigc/text-generation/generation",
-    "requiredBaseSuffix": "/api/v1",
-    "requestShape": "model, input.messages, parameters",
-    "responseShape": "output.choices, usage, request_id",
     "streamShape": "none"
   }
 ]

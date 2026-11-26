@@ -105,7 +105,7 @@
       <property name="files" value="[/\\]SecurityConfig\.java$"/>
       <property name="checks" value="LineLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/context/service/ContextProjectionService.java lines=1550 maxLine=134 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-09 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/context/service/ContextProjectionService.java lines=1553 maxLine=134 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-09 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ContextProjectionService\.java$"/>
       <property name="checks" value="FileLength"/>
@@ -250,7 +250,7 @@
       <property name="files" value="[/\\]AgentTemplateService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/ApiRequestTemplateService.java lines=1371 maxLine=304 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-11 checks=FileLength|LineLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/ApiRequestTemplateService.java lines=1340 maxLine=304 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-11 checks=FileLength|LineLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ApiRequestTemplateService\.java$"/>
       <property name="checks" value="(FileLength|LineLength)"/>

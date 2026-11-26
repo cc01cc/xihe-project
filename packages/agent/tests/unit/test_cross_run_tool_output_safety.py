@@ -49,7 +49,7 @@ def _native_records(api_type_id: str) -> list[dict]:
 
 @pytest.mark.parametrize(
     "api_type_id",
-    ["openai-chat-completions", "anthropic-messages", "mimo-responses"],
+    ["openai-chat-completions", "anthropic-messages", "openai-responses"],
 )
 def test_historical_native_outputs_are_masked_but_current_run_tool_message_is_unchanged(
     api_type_id: str, monkeypatch: pytest.MonkeyPatch

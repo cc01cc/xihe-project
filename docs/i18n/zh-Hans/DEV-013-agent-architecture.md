@@ -93,7 +93,7 @@ run 基线。无租约时用 env 兜底 key，常规路径由 `provider_connecti
 - **LLM 出口 = CP 代发（proxy-only）**：不保留 direct/proxy 双模；Agent 侧的密钥下发、`env_api_key` 兜底与
   base URL 校验随迁移删除。
 - **usage 由 CP 自扫**，不依赖 Agent 自报。
-- **`mimo-responses` 改名 `openai-responses`**（Mimo 官方已改为 OpenAI 兼容形态）。
+- **Responses 协议统一用 `openai-responses`**（Mimo 官方已改为 OpenAI 兼容形态；按 D-1953 直接替换，不保留旧 id）。
 - **MVP 不开放用户自定义 apiType**；模板可自定义，但边界固定：模板只能改请求体（bodySource + 变量绑定），
   改不了响应/流式形状（由 apiType 固定）。
 - **审计口径 = 从哪儿发送记录哪儿**；CP 代发后由 CP 记录。CP 转发路径对 body 只读，禁止注入任何字段。
@@ -247,7 +247,7 @@ CP `ContextSourceRefreshService`（**每 run** 在 `ChatController.execAsync` �
 
 ### 3.7 type-specific Chat sender 与请求级 RAG 适配（PLAN-0439/0485/0416）
 
-- **Chat sender（PLAN-0439）**：Chat 请求不再由 provider-neutral `messages` 序列化器重建；Agent 按连接的 `apiTypeId/version` 选择 type-specific sender/stream parser（内置 `openai-chat-completions`、`anthropic-messages`、`mimo-responses`），直接发送 CP 快照中的用户请求体：`${xh.*}` 单遍替换（`$${...}` 输出字面量）、结构化历史 splice 只出现在约定槽位；model 槽、凭据与 baseUrl 一律取租约 grant，模板声明这些字段会被 CP validator 拒绝。非 chat 类型在 dispatch 前 fail-closed。
+- **Chat sender（PLAN-0439）**：Chat 请求不再由 provider-neutral `messages` 序列化器重建；Agent 按连接的 `apiTypeId/version` 选择 type-specific sender/stream parser（内置 `openai-chat-completions`、`anthropic-messages`、`openai-responses`），直接发送 CP 快照中的用户请求体：`${xh.*}` 单遍替换（`$${...}` 输出字面量）、结构化历史 splice 只出现在约定槽位；model 槽、凭据与 baseUrl 一律取租约 grant，模板声明这些字段会被 CP validator 拒绝。非 chat 类型在 dispatch 前 fail-closed。
 - **RAG 请求级适配（PLAN-0485）**：`/internal/v1/agent/rag/{ingest,search,stats,embedding/test}` 按请求携带非密 `embeddingProfile` 与一次性 `embeddingCredentialLease`；Agent 逐请求兑换 grant 构造 request-scoped embedding adapter（不再持有全局凭据单例），并按 profile 的完整身份 tuple 建立/检索分区（langchain_postgres 过滤下推，WHERE 先于 ORDER BY/LIMIT）；维度来自 profile（fresh store 固定 768），profile/租约缺失或不匹配 → stable `409 EMBEDDING_PROFILE_*`，provider 故障按类别返回可区分错误码，响应不泄漏凭据或向量。
 
 PLAN-0416 动态检索使用只读字符串 `${xh.rag_context}`，不改变授权 `instructions` 或稳定 ContextEpoch。只有原模板未转义 token 触发检索，`$${xh.rag_context}` 保留字面量。CP/Agent 同时限制在 API-native 数据槽：OpenAI user/assistant/tool `messages[].content`、Anthropic user/assistant 消息的 text block `.text` 或 tool_result 字符串 `.content`、MiMo 字面量 user/assistant/tool 角色的 `input[].content`。对象键、system/developer 角色与顶层 system/instructions 禁止注入。

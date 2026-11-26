@@ -372,7 +372,7 @@ const apiRequestTemplates: MockDomain = {
                             options: [
                                 "openai-chat-completions@1",
                                 "anthropic-messages@1",
-                                "mimo-responses@1",
+                                "openai-responses@1",
                                 "dashscope-multimodal-embedding@1",
                             ],
                             writableAt: writableAtOf(

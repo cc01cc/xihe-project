@@ -930,23 +930,24 @@ public class ContextProjectionService {
         if (records == null || !records.isArray()) {
             return safe;
         }
-        if (!List.of("openai-chat-completions", "anthropic-messages", "mimo-responses").contains(apiTypeId)) {
+        if (!com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.isNativeChat(apiTypeId)) {
             return safe;
         }
+        String shape = com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.of(apiTypeId);
         java.util.Set<String> credentialCalls = nativeCredentialCallIds(apiTypeId, records);
         for (JsonNode raw : records) {
             if (!raw.isObject()) {
                 continue;
             }
             ObjectNode record = ((ObjectNode) raw).deepCopy();
-            if (apiTypeId.equals("openai-chat-completions")) {
+            if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)) {
                 String role = record.path("role").asText("");
                 if (role.equals("tool") || role.equals("function")) {
                     String callId = record.path("tool_call_id").asText(record.path("id").asText(""));
                     record.put("content", credentialCalls.contains(callId)
                             ? CREDENTIAL_RESULT_PLACEHOLDER : UNSAFE_TOOL_RESULT_PLACEHOLDER);
                 }
-            } else if (apiTypeId.equals("anthropic-messages")) {
+            } else if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
                 JsonNode content = record.get("content");
                 if (content != null && content.isArray()) {
                     ArrayNode blocks = (ArrayNode) content;
@@ -981,14 +982,15 @@ public class ContextProjectionService {
 
     private java.util.Set<String> nativeCredentialCallIds(String apiTypeId, JsonNode records) {
         java.util.Set<String> ids = new java.util.HashSet<>();
+        String shape = com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.of(apiTypeId);
         for (JsonNode record : records) {
-            if (apiTypeId.equals("openai-chat-completions")) {
+            if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)) {
                 for (JsonNode call : record.path("tool_calls")) {
                     if (call.path("function").path("name").asText("").equals("acquire_credential")) {
                         ids.add(call.path("id").asText(""));
                     }
                 }
-            } else if (apiTypeId.equals("anthropic-messages")) {
+            } else if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
                 for (JsonNode block : record.path("content")) {
                     if (block.path("type").asText("").equals("tool_use")
                             && block.path("name").asText("").equals("acquire_credential")) {
@@ -1009,18 +1011,19 @@ public class ContextProjectionService {
         if (records == null || !records.isArray()) {
             return hashes;
         }
+        String shape = com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.of(apiTypeId);
         for (JsonNode record : records) {
-            if (apiTypeId.equals("openai-chat-completions")
+            if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)
                     && (record.path("role").asText("").equals("tool")
                     || record.path("role").asText("").equals("function"))) {
                 addTextHash(hashes, record.get("content"));
-            } else if (apiTypeId.equals("anthropic-messages")) {
+            } else if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
                 for (JsonNode block : record.path("content")) {
                     if (block.path("type").asText("").equals("tool_result")) {
                         addTextHash(hashes, block.get("content"));
                     }
                 }
-            } else if (apiTypeId.equals("mimo-responses")
+            } else if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.RESPONSES.equals(shape)
                     && record.path("type").asText("").equals("function_call_output")) {
                 addTextHash(hashes, record.get("output"));
             }

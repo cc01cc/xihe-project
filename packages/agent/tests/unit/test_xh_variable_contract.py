@@ -96,7 +96,7 @@ def test_fixture_cases_match_agent_semantics(case: dict[str, Any]) -> None:
 
     rendered = render_request(case["source"], api_type, values)
     if "expectMessages" in case:
-        key = "input" if case["apiType"] == "mimo-responses" else "messages"
+        key = api_type.input_field
         assert rendered[key] == case["expectMessages"], case["id"]
     if "expectSystem" in case:
         assert rendered["system"] == case["expectSystem"], case["id"]

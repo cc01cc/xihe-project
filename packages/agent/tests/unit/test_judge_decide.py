@@ -108,7 +108,7 @@ def _clock():
 
     return clock
 
-def test_run_judge_builds_native_dashscope_body():
+def test_run_judge_builds_responses_body():
     from xihe_agent.llm.api_request import CHAT_TYPES
 
     sender = _FakeSender(
@@ -116,7 +116,7 @@ def test_run_judge_builds_native_dashscope_body():
     )
 
     async def scenario():
-        native_grant = dict(_grant(), apiTypeId="dashscope-generation", apiTypeVersion=1)
+        native_grant = dict(_grant(), apiTypeId="openai-responses", apiTypeVersion=1)
         return await _run_judge(
             native_grant, "decision-model-preview", "p", "req-4",
             sender_factory=lambda grant: sender,
@@ -124,34 +124,13 @@ def test_run_judge_builds_native_dashscope_body():
         )
 
     asyncio.run(scenario())
-    # D24-04 native shape: model + input.messages + parameters (no top-level messages/max_tokens).
+    # Responses wire shape: conversation records under `input`, no top-level messages/max_tokens.
     assert sender.seen_body["model"] == "decision-model-preview"
-    assert sender.seen_body["input"]["messages"] == [{"role": "user", "content": "p"}]
-    assert sender.seen_body["parameters"] == {"max_tokens": 400, "temperature": 0}
+    assert sender.seen_body["input"] == [{"role": "user", "content": "p"}]
+    assert sender.seen_body["max_output_tokens"] == 400
+    assert sender.seen_body["temperature"] == 0
     assert "messages" not in sender.seen_body
-    assert CHAT_TYPES["dashscope-generation"].path == "/services/aigc/text-generation/generation"
-
-
-def test_parse_response_understands_native_dashscope_shape():
-    from xihe_agent.llm.api_request import CHAT_TYPES
-    from xihe_agent.llm.api_sender import parse_response
-
-    native = {
-        "output": {
-            "choices": [
-                {
-                    "message": {"role": "assistant", "content": "{\"speak\": true}"},
-                    "finish_reason": "stop",
-                }
-            ]
-        },
-        "usage": {"input_tokens": 3180, "output_tokens": 12, "total_tokens": 3192},
-        "request_id": "req-native-1",
-    }
-    parsed = parse_response(native, CHAT_TYPES["dashscope-generation"])
-    assert parsed.text == "{\"speak\": true}"
-    assert parsed.provider_usage == {"input_tokens": 3180, "output_tokens": 12}
-    assert parsed.usage["total_tokens"] == 3192
+    assert CHAT_TYPES["openai-responses"].path == "/responses"
 
 
 def test_judge_limits_are_env_injectable_and_logged(monkeypatch):

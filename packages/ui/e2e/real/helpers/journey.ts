@@ -481,7 +481,7 @@ export function realLaneConnectionConfig(): RealLaneConnectionConfig | null {
     return {
         apiKey,
         provider: process.env.XIHE_E2E_REAL_PROVIDER ?? "xiaomi",
-        apiTypeId: process.env.XIHE_E2E_REAL_API_TYPE_ID ?? "mimo-responses",
+        apiTypeId: process.env.XIHE_E2E_REAL_API_TYPE_ID ?? "openai-responses",
         apiTypeVersion: Number(process.env.XIHE_E2E_REAL_API_TYPE_VERSION ?? "1"),
         baseUrl: process.env.XIHE_E2E_REAL_BASE_URL ?? "https://api.xiaomimimo.com/v1",
         model: process.env.XIHE_E2E_REAL_MODEL ?? "mimo-v2.6-flash",

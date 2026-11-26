@@ -148,7 +148,7 @@ class NativeCarrierProjectionTest {
                                         "type", "tool_use", "id", "anthropic-call", "name", "read_file", "input", Map.of()))),
                                 Map.of("role", "user", "content", List.of(Map.of(
                                         "type", "tool_result", "tool_use_id", "anthropic-call", "content", canary))))),
-                Map.of("apiTypeId", "mimo-responses", "callId", "responses-call",
+                Map.of("apiTypeId", "openai-responses", "callId", "responses-call",
                         "nativeRecords", List.of(
                                 Map.of("type", "function_call", "call_id", "responses-call", "name", "read_file", "arguments", "{}"),
                                 Map.of("type", "function_call_output", "call_id", "responses-call", "output", canary))));

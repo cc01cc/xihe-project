@@ -42,7 +42,7 @@ const cases = [
         path: "/v1/chat/completions",
     },
     { providerId: "anthropic", apiTypeId: "anthropic-messages", path: "/v1/messages" },
-    { providerId: "xiaomi", apiTypeId: "mimo-responses", path: "/v1/responses" },
+    { providerId: "xiaomi", apiTypeId: "openai-responses", path: "/v1/responses" },
 ];
 
 for (const wire of cases) {
@@ -98,7 +98,7 @@ for (const wire of cases) {
                         });
                         event("message_stop", { type: "message_stop" });
                         response.end();
-                    } else if (wire.apiTypeId === "mimo-responses") {
+                    } else if (wire.apiTypeId === "openai-responses") {
                         event("response.output_text.delta", {
                             type: "response.output_text.delta",
                             output_index: 0,
@@ -198,7 +198,7 @@ for (const wire of cases) {
                 await panel.getByTestId("api-request-name").fill(templateName);
                 const bodySource = JSON.stringify({
                     model: "${xh.model}",
-                    [wire.apiTypeId === "mimo-responses" ? "input" : "messages"]: [
+                    [wire.apiTypeId === "openai-responses" ? "input" : "messages"]: [
                         { role: "user", content: "prefix:${xh.user_input}" },
                     ],
                     ...(wire.apiTypeId === "anthropic-messages" ? { max_tokens: 256 } : {}),
@@ -317,7 +317,7 @@ for (const wire of cases) {
                 expect(paths).toEqual([wire.path]);
                 expect(observed[0]).toEqual({
                     model: "wire-model",
-                    [wire.apiTypeId === "mimo-responses" ? "input" : "messages"]: [
+                    [wire.apiTypeId === "openai-responses" ? "input" : "messages"]: [
                         { role: "user", content: 'prefix:quote" newline\nmarker' },
                     ],
                     ...(wire.apiTypeId === "anthropic-messages" ? { max_tokens: 256 } : {}),

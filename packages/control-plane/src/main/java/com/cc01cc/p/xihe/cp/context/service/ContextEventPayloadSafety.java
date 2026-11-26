@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.context.service;
 
+import com.cc01cc.p.xihe.cp.provider.ApiTypeShapes;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -47,8 +48,6 @@ public final class ContextEventPayloadSafety {
      */
     public static final int SKILL_BODY_PREVIEW_CHARS = 256;
 
-    private static final Set<String> NATIVE_API_TYPES = Set.of(
-            "openai-chat-completions", "anthropic-messages", "mimo-responses");
     private static final Set<String> TOOL_STATUSES = Set.of(
             "completed", "failed", "interrupted", "expired", "denied", "timeout", "cancelled", "unknown", "pending");
 
@@ -357,16 +356,17 @@ public final class ContextEventPayloadSafety {
 
     private static ArrayNode sanitizeNativeRecords(String apiTypeId, JsonNode source, ObjectMapper mapper) {
         ArrayNode safe = mapper.createArrayNode();
-        if (!NATIVE_API_TYPES.contains(apiTypeId) || source == null || !source.isArray()) {
+        if (!ApiTypeShapes.isNativeChat(apiTypeId) || source == null || !source.isArray()) {
             return safe;
         }
+        String shape = ApiTypeShapes.of(apiTypeId);
         Set<String> credentialCallIds = credentialCallIds(apiTypeId, source);
         for (JsonNode raw : source) {
             if (!(raw instanceof ObjectNode record)) {
                 continue;
             }
             ObjectNode clean = record.deepCopy();
-            if (apiTypeId.equals("openai-chat-completions")) {
+            if (ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)) {
                 String role = record.path("role").asText("");
                 if (role.equals("tool") || role.equals("function")) {
                     clean = mapper.createObjectNode();
@@ -375,7 +375,7 @@ public final class ContextEventPayloadSafety {
                     clean.put("content", credentialCallIds.contains(callId)
                             ? CREDENTIAL_RESULT_PLACEHOLDER : UNSAFE_TOOL_RESULT_PLACEHOLDER);
                 }
-            } else if (apiTypeId.equals("anthropic-messages")) {
+            } else if (ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
                 JsonNode content = record.get("content");
                 if (content instanceof ArrayNode blocks) {
                     ArrayNode cleanBlocks = mapper.createArrayNode();
@@ -414,11 +414,12 @@ public final class ContextEventPayloadSafety {
 
     private static Set<String> credentialCallIds(String apiTypeId, JsonNode records) {
         Set<String> ids = new HashSet<>();
+        String shape = ApiTypeShapes.of(apiTypeId);
         for (JsonNode record : records) {
             if (!record.isObject()) {
                 continue;
             }
-            if (apiTypeId.equals("openai-chat-completions")) {
+            if (ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)) {
                 JsonNode calls = record.path("tool_calls");
                 if (calls.isArray()) {
                     for (JsonNode call : calls) {
@@ -427,7 +428,7 @@ public final class ContextEventPayloadSafety {
                         }
                     }
                 }
-            } else if (apiTypeId.equals("anthropic-messages")) {
+            } else if (ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
                 JsonNode blocks = record.path("content");
                 if (blocks.isArray()) {
                     for (JsonNode block : blocks) {

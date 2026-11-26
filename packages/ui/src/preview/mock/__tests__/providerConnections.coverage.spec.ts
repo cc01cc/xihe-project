@@ -400,7 +400,7 @@ describe("mock provider 目录形状照契约（task-284 ②a 前置）", () => 
  * <p>真源（只读实读，develop）：① `ApiInputTypeService.java:21` `OPERATIONS = List.of("chat",
  * "embedding")` + `:41-49 validate()` 加载注册表即校验 ⇒ CP 启动就拒 `image`；② 注册表
  * `src/main/resources/api-input-types/api-input-types.json` 只有 5 型：openai-chat-completions /
- * anthropic-messages / mimo-responses / dashscope-multimodal-embedding / dashscope-generation；
+ * anthropic-messages / openai-responses / dashscope-multimodal-embedding；
  * ③ `ProviderConnectionService.create:213` 调 `catalog.supportedPair(providerId, apiTypeId, version)`
  * ⇒ **类型按 provider 约束**（不是全局任选）；④ `provider-catalog/providers.json` 里 openai 只支持
  * openai-chat-completions（`:11`），唯一支持 dashscope-multimodal-embedding 的是 **dashscope-qwen**
@@ -461,9 +461,8 @@ describe("mock provider 夹具镜像 CP 真源（task-457）", () => {
                 [
                     "openai-chat-completions",
                     "anthropic-messages",
-                    "mimo-responses",
+                    "openai-responses",
                     "dashscope-multimodal-embedding",
-                    "dashscope-generation",
                 ],
                 id,
             ).toContain(id);

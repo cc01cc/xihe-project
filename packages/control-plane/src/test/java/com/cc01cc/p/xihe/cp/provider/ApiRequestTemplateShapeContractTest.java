@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>{@code api-input-types.json} declares {@code requestShape} for every API Type, and the Agent
  * renderer validates the body against that declaration, but nothing compared the declaration to the
- * built-in template the Control Plane actually seeds. That seam is how {@code dashscope-generation}
- * shipped a top-level {@code messages} container while its declaration (and the Agent) said
+ * built-in template the Control Plane actually seeds. That seam once let a chat type ship a
+ * top-level {@code messages} container while its declaration (and the Agent) said
  * {@code input.messages}: the CP publish validator only ever asked CP, and CP's own validator agreed
  * with CP's own generator (task-1070 FIND-1).
  *
@@ -54,32 +54,30 @@ class ApiRequestTemplateShapeContractTest {
     }
 
     @Test
-    void dashscopeSeedsUseTheDeclaredNestedShapeInBothRevisions() throws Exception {
+    void responsesSeedsUseTheDeclaredInputContainerInBothRevisions() throws Exception {
         List<JsonNode> seeds = service.builtins().stream()
-                .filter(node -> "dashscope-generation".equals(node.path("apiTypeId").asText()))
+                .filter(node -> "openai-responses".equals(node.path("apiTypeId").asText()))
                 .toList();
-        assertEquals(2, seeds.size(), "dashscope-generation ships v1 + v2");
+        assertEquals(2, seeds.size(), "openai-responses ships v1 + v2");
         for (JsonNode seed : seeds) {
             String body = seed.path("bodySource").asText();
-            String label = "dashscope-generation v" + seed.path("version").asInt();
-            assertTrue(body.contains("\"input\":{\"messages\":"), label + " must nest messages under input");
+            String label = "openai-responses v" + seed.path("version").asInt();
+            assertTrue(json.readTree(body).path("input").isArray(), label + " must carry an input array");
             assertFalse(json.readTree(body).has("messages"), label + " must not carry a top-level messages key");
-            assertTrue(body.contains("\"parameters\":{\"result_format\":\"message\"}"),
-                    label + " must request the message-shaped result the Agent parser expects");
         }
     }
 
     @Test
     void legacyTopLevelMessagesShapeIsRejectedAndNamesTheType() throws Exception {
         JsonNode seed = service.builtins().stream()
-                .filter(node -> "dashscope-generation".equals(node.path("apiTypeId").asText()))
+                .filter(node -> "openai-responses".equals(node.path("apiTypeId").asText()))
                 .filter(node -> node.path("version").asInt() == 2)
                 .findFirst().orElseThrow();
         JsonNode body = json.readTree(seed.path("bodySource").asText());
-        JsonNode messages = body.path("input").path("messages");
-        assertTrue(messages.isArray(), "fixture must start from the fixed shape");
+        JsonNode input = body.path("input");
+        assertTrue(input.isArray(), "fixture must start from the declared shape");
         ((com.fasterxml.jackson.databind.node.ObjectNode) body).remove("input");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) body).set("messages", messages);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) body).set("messages", input);
 
         JsonNode revertedSeed = seed.deepCopy();
         ((com.fasterxml.jackson.databind.node.ObjectNode) revertedSeed).put("bodySource", json.writeValueAsString(body));
@@ -88,25 +86,8 @@ class ApiRequestTemplateShapeContractTest {
         assertFalse(scan.violations().isEmpty(), "the gate must reject the pre-fix top-level messages shape");
         String joined = String.join("\n", scan.violations());
         System.out.println("[shape-contract] GATE RED (reverted template):\n" + joined);
-        assertTrue(joined.contains("dashscope-generation"), "the violation must name the offending API Type");
-        assertTrue(joined.contains("input.messages"), "the violation must name the declared container");
-    }
-
-    @Test
-    void emittingTheContainerInBothPlacesIsRejected() throws Exception {
-        JsonNode seed = service.builtins().stream()
-                .filter(node -> "dashscope-generation".equals(node.path("apiTypeId").asText()))
-                .filter(node -> node.path("version").asInt() == 2)
-                .findFirst().orElseThrow();
-        JsonNode body = json.readTree(seed.path("bodySource").asText());
-        JsonNode messages = body.path("input").path("messages");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) body).set("messages", messages);
-        JsonNode dualSeed = seed.deepCopy();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) dualSeed).put("bodySource", json.writeValueAsString(body));
-        List<JsonNode> dual = List.of(dualSeed);
-        Scan scan = scan(dual);
-        assertTrue(scan.violations().stream().anyMatch(v -> v.contains("also emitted at top-level 'messages'")),
-                "emitting both containers must not be accepted as a harmless duplicate: " + scan.violations());
+        assertTrue(joined.contains("openai-responses"), "the violation must name the offending API Type");
+        assertTrue(joined.contains("input"), "the violation must name the declared container");
     }
 
     @Test

@@ -9,8 +9,7 @@
 const API_TYPE_LABEL_KEYS: Record<string, string> = {
     "openai-chat-completions": "settings.apiTypeOpenaiChatCompletions",
     "anthropic-messages": "settings.apiTypeAnthropicMessages",
-    "mimo-responses": "settings.apiTypeMimoResponses",
-    "dashscope-generation": "settings.apiTypeDashscopeGeneration",
+    "openai-responses": "settings.apiTypeOpenaiResponses",
     "dashscope-multimodal-embedding": "settings.apiTypeDashscopeMultimodalEmbedding",
 };
 

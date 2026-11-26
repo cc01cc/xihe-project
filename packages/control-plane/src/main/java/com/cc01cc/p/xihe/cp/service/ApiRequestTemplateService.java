@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
 import com.cc01cc.p.xihe.cp.provider.ApiRequestValidator;
+import com.cc01cc.p.xihe.cp.provider.ApiTypeShapes;
 import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
 import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
@@ -1185,10 +1186,11 @@ public class ApiRequestTemplateService {
             String id = type.get("apiTypeId").toString();
             int version = ((Number) type.get("version")).intValue();
             String operation = java.util.Objects.toString(type.get("operation"), "");
+            String shape = java.util.Objects.toString(type.get("shape"), "");
             result.add(builtin(id, version, 1, builtinDisplayName(id) + BUILTIN_NAME_SUFFIX,
-                    legacyBody(id, operation)));
+                    legacyBody(shape, operation)));
             result.add(builtin(id, version, 2, builtinDisplayName(id) + BUILTIN_NAME_SUFFIX,
-                    contextBody(id, operation)));
+                    contextBody(shape, operation)));
         }
         return List.copyOf(result);
     }
@@ -1215,8 +1217,7 @@ public class ApiRequestTemplateService {
     private static final Map<String, String> BUILTIN_DISPLAY_NAMES = Map.of(
             "openai-chat-completions", "OpenAI Chat Completions",
             "anthropic-messages", "Anthropic Messages",
-            "mimo-responses", "MiMo Responses",
-            "dashscope-generation", "DashScope Text Generation",
+            "openai-responses", "OpenAI Responses",
             "dashscope-multimodal-embedding", "DashScope Multimodal Embedding");
 
     private static String builtinDisplayName(String apiTypeId) {
@@ -1226,27 +1227,22 @@ public class ApiRequestTemplateService {
     /**
      * Revision 1 (frozen): the pre-G-0 seed, no context-block slots.
      *
-     * <p>One documented exception to the byte-for-byte freeze: {@code dashscope-generation} shipped
-     * with the openai-style top-level {@code messages} container while its
-     * {@code api-input-types.json} {@code requestShape} (and the Agent renderer) declare
-     * {@code input.messages}. No provider connection ever referenced that apiType (task-1070
-     * FIND-1, reference count 0), so no Session or connection could have pinned the old bytes;
-     * leaving v1 wrong would keep publishing an unusable revision. v1 and v2 now share the
-     * declared native shape and only differ in the context slots, exactly like the other chat
-     * seeds.</p>
+     * <p>Selection is by the registry's declared {@code shape}, never by apiType id: replacing an
+     * id (task-1199 replaced the Responses id with {@code openai-responses}) must not change the
+     * seed body. An unknown shape fails closed rather than silently borrowing another family's
+     * container — that is exactly the drift {@code ApiRequestTemplateShapeContractTest} pins.</p>
      */
-    private String legacyBody(String id, String operation) {
+    private String legacyBody(String shape, String operation) {
         if ("embedding".equals(operation)) {
             return embeddingBody();
-        } else if (id.equals("mimo-responses")) {
+        } else if (ApiTypeShapes.RESPONSES.equals(shape)) {
             return "{\"model\":\"${xh.model}\",\"input\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"instructions\":\"${xh.agent_instructions}\",\"tools\":[\"${xh.tools}\"],\"stream\":true}";
-        } else if (id.equals("anthropic-messages")) {
+        } else if (ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
             return "{\"model\":\"${xh.model}\",\"system\":\"${xh.agent_instructions}\",\"messages\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"max_tokens\":4096,\"stream\":true}";
-        } else if (id.equals("dashscope-generation")) {
-            return dashscopeBody(dashscopeInstructions(false));
-        } else {
+        } else if (ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)) {
             return "{\"model\":\"${xh.model}\",\"messages\":[{\"role\":\"system\",\"content\":\"${xh.agent_instructions}\"},\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"stream\":true}";
         }
+        throw new IllegalStateException("No built-in request body for API Type shape: " + shape);
     }
 
     /**
@@ -1257,46 +1253,19 @@ public class ApiRequestTemplateService {
      * on purpose: both slots render empty until PLAN-0628/0629 land, and a provider message whose
      * content is the empty string is rejected by some upstreams, while trailing newlines are harmless.
      */
-    private String contextBody(String id, String operation) {
+    private String contextBody(String shape, String operation) {
         if ("embedding".equals(operation)) {
             // Embedding requests have no conversation/context blocks: both revisions intentionally
             // share the same wire shape (the seed exists for the library, not for Session admission).
             return embeddingBody();
-        } else if (id.equals("mimo-responses")) {
+        } else if (ApiTypeShapes.RESPONSES.equals(shape)) {
             return "{\"model\":\"${xh.model}\",\"input\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"instructions\":\"${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}\",\"tools\":[\"${xh.tools}\"],\"stream\":true}";
-        } else if (id.equals("anthropic-messages")) {
+        } else if (ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
             return "{\"model\":\"${xh.model}\",\"system\":\"${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}\",\"messages\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"max_tokens\":4096,\"stream\":true}";
-        } else if (id.equals("dashscope-generation")) {
-            return dashscopeBody(dashscopeInstructions(true));
-        } else {
+        } else if (ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)) {
             return "{\"model\":\"${xh.model}\",\"messages\":[{\"role\":\"system\",\"content\":\"${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}\"},\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"tools\":[\"${xh.tools}\"],\"stream\":true}";
         }
-    }
-
-    /**
-     * Native DashScope text-generation instruction block. Revision 1 keeps the bare instruction
-     * slot; revision 2 joins the two context slots into it, matching the other chat seeds.
-     */
-    private static String dashscopeInstructions(boolean withContextSlots) {
-        return withContextSlots
-                ? "${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}"
-                : "${xh.agent_instructions}";
-    }
-
-    /**
-     * DashScope native wire shape: {@code model + input.messages + parameters}
-     * ({@code api-input-types.json} requestShape for {@code dashscope-generation}).
-     *
-     * <p>{@code parameters.result_format=message} is not cosmetic: the Agent response parser
-     * expects {@code output.choices[].message} (the message-shaped result format), so omitting it
-     * would make a syntactically valid request parse as an invalid provider response.
-     * No {@code stream}/{@code tools} keys: neither is part of this apiType's declaration
-     * ({@code streamShape=none}) and the native tool surface is not wired for it.</p>
-     */
-    private static String dashscopeBody(String instructions) {
-        return "{\"model\":\"${xh.model}\",\"input\":{\"messages\":[{\"role\":\"system\",\"content\":\""
-                + instructions + "\"},\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}]},"
-                + "\"parameters\":{\"result_format\":\"message\"}}";
+        throw new IllegalStateException("No built-in request body for API Type shape: " + shape);
     }
 
     /**

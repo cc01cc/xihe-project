@@ -17,15 +17,18 @@ class ApiInputTypeServiceTest {
         // so the registry size is validated structurally, not by a magic number.
         assertEquals("chat", service.operation("openai-chat-completions", 1));
         assertEquals("chat", service.operation("anthropic-messages", 1));
-        assertEquals("chat", service.operation("mimo-responses", 1));
+        assertEquals("chat", service.operation("openai-responses", 1));
         assertEquals("embedding", service.operation("dashscope-multimodal-embedding", 1));
         assertTrue(service.contains("openai-chat-completions", 1));
-        // PLAN-0624 D24-04: DashScope native generation (decision-model-preview) joins the registry.
-        assertEquals("chat", service.operation("dashscope-generation", 1));
-        assertEquals("/api/v1",
-                service.require("dashscope-generation", 1).get("requiredBaseSuffix"));
-        assertEquals("/services/aigc/text-generation/generation",
-                service.require("dashscope-generation", 1).get("path"));
+        // task-1199: the Responses wire shape is declared once, under its new id.
+        assertEquals("responses", service.shape("openai-responses", 1));
+        assertEquals("/responses", service.require("openai-responses", 1).get("path"));
+    }
+
+    @Test
+    void removedAndRenamedIdsAreNoLongerRegistryEntries() {
+        assertThrows(IllegalArgumentException.class, () -> service.require("legacy-responses-id", 1));
+        assertThrows(IllegalArgumentException.class, () -> service.require("dashscope-generation", 1));
     }
 
     @Test
