@@ -65,6 +65,49 @@ export function validateTemplate(template: ApiRequestTemplate) {
         { method: "POST", body: JSON.stringify({ bodySource: template.bodySource }) },
     );
 }
+
+/**
+ * task-1206：试发入参。`dryRun` 复用既有校验路由（不新增公开路径），
+ * CP 只做鉴权、发租约、频控与记录，真实外发交给 Agent。
+ */
+export interface TemplateProbeInput {
+    apiTypeId: string;
+    apiTypeVersion: number;
+    bodySource: string;
+    connectionId: string;
+    model: string;
+}
+/**
+ * 回显四件事：原始 HTTP status、响应前 200 字节、耗时、错误码。
+ *
+ * `httpStatus` 是供应商的原始状态，不做归类：供应商会把 404 包在 400 里
+ * （实测 `param: "404 NOT_FOUND"`），只按 status 映射文案会误判。
+ * `transportError` 只在根本没有拿到响应时出现（超时 / 代理重置等）。
+ */
+export interface TemplateProbeResult {
+    outcome: "ok" | "failed";
+    httpStatus: number | null;
+    first200: string;
+    elapsedMs: number;
+    errorCode: string | null;
+    providerDetail?: string | null;
+    transportError?: string | null;
+    requestId?: string;
+}
+export function probeTemplate(input: TemplateProbeInput) {
+    return request<TemplateProbeResult>(
+        `/api-input-types/${encodeURIComponent(input.apiTypeId)}/versions/${input.apiTypeVersion}/validate`,
+        {
+            method: "POST",
+            body: JSON.stringify({
+                bodySource: input.bodySource,
+                dryRun: "true",
+                connectionId: input.connectionId,
+                model: input.model,
+            }),
+        },
+    );
+}
 export async function readTemplateConfig(layer: TemplateRef["layer"]) {
     const query = new URLSearchParams({ layer, includeMeta: "true" });
     const body = await request<{ entries?: Record<string, string> }>(

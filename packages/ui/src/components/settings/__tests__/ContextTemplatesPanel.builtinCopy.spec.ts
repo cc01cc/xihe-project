@@ -8,17 +8,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import Panel from "../ContextTemplatesPanel.vue";
 import { i18n } from "../../../i18n";
-import { listApiInputTypes } from "../../../services/providerConnectionService";
-import { readTemplateConfig, validateTemplate } from "../../../services/apiRequestTemplates";
+import {
+    listApiInputTypes,
+    listProviderConnections,
+} from "../../../services/providerConnectionService";
+import {
+    probeTemplate,
+    readTemplateConfig,
+    validateTemplate,
+} from "../../../services/apiRequestTemplates";
 import type * as apiRequestTemplatesModule from "../../../services/apiRequestTemplates";
 
 vi.mock("../../../services/providerConnectionService", () => ({
     listApiInputTypes: vi.fn<typeof listApiInputTypes>(),
+    listProviderConnections: vi.fn<typeof listProviderConnections>(),
 }));
 vi.mock("../../../services/apiRequestTemplates", async (importOriginal) => ({
     ...(await importOriginal<typeof apiRequestTemplatesModule>()),
     readTemplateConfig: vi.fn<typeof readTemplateConfig>(),
     validateTemplate: vi.fn<typeof validateTemplate>(),
+    probeTemplate: vi.fn<typeof probeTemplate>(),
 }));
 vi.mock("vue-sonner", () => ({
     toast: {
@@ -70,6 +79,33 @@ beforeEach(() => {
         templates: JSON.stringify([builtin]),
     });
     vi.mocked(validateTemplate).mockResolvedValue({ valid: true, diagnostics: [] });
+    vi.mocked(listProviderConnections).mockResolvedValue({
+        connections: [
+            {
+                id: "conn-1",
+                providerId: "xiaomi",
+                connectionKey: "default",
+                apiTypeId: builtin.apiTypeId,
+                apiTypeVersion: 1,
+                operation: "chat",
+                label: "Xiaomi default",
+                scope: "USER",
+                modelDiscovery: "manual",
+                manualModels: ["mimo-v2.6-flash"],
+                hasKey: true,
+                enabled: true,
+                status: "READY",
+                revision: 3,
+            },
+        ],
+    } as Awaited<ReturnType<typeof listProviderConnections>>);
+    vi.mocked(probeTemplate).mockResolvedValue({
+        outcome: "ok",
+        httpStatus: 200,
+        first200: '{"id":"chatcmpl-1","choices":[]}',
+        elapsedMs: 812,
+        errorCode: null,
+    });
 });
 
 afterEach(() => {
@@ -173,6 +209,51 @@ describe("API request built-ins · task-964", () => {
         expect(records).toHaveLength(1);
         expect(records[0]!.id).not.toBe(builtin.id);
         expect(records[0]).toMatchObject({ status: "draft", bodySource: builtin.bodySource });
+        wrapper.unmount();
+    });
+});
+
+describe("API request probe · task-1206", () => {
+    it("用所选连接真发一次，并四项回显（原始状态 / 首 200 字节 / 耗时）", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+        await wrapper.get('[data-testid="api-request-probe-run"]').trigger("click");
+        await flushPromises();
+        expect(vi.mocked(probeTemplate)).toHaveBeenCalledTimes(1);
+        const sent = vi.mocked(probeTemplate).mock.calls[0]![0];
+        expect(sent).toMatchObject({
+            apiTypeId: builtin.apiTypeId,
+            apiTypeVersion: 1,
+            connectionId: "conn-1",
+            model: "mimo-v2.6-flash",
+        });
+        // 编辑器首次挂载会格式化原文（JsonFieldEditor seedOnce），所以按语义比而不是按字节比。
+        expect(JSON.parse(sent.bodySource)).toEqual(JSON.parse(builtin.bodySource));
+        const result = wrapper.get('[data-testid="api-request-probe-result"]').text();
+        expect(result).toContain("200");
+        expect(result).toContain("812 ms");
+        expect(result).toContain(i18n.global.t("settings.apiRequest.probeOk"));
+        expect(wrapper.get('[data-testid="api-request-probe-body"]').text()).toContain(
+            '"chatcmpl-1"',
+        );
+        wrapper.unmount();
+    });
+
+    it("频控拒绝显示专用文案，不把 429 说成供应商失败", async () => {
+        vi.mocked(probeTemplate).mockRejectedValueOnce(
+            Object.assign(new Error("rate limited"), {
+                code: "TEMPLATE_PROBE_RATE_LIMITED",
+                detail: "Wait 10s",
+            }),
+        );
+        const wrapper = mountPanel();
+        await flushPromises();
+        await wrapper.get('[data-testid="api-request-probe-run"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.get('[data-testid="api-request-probe-error"]').text()).toBe(
+            i18n.global.t("settings.apiRequest.probeRateLimited"),
+        );
+        expect(wrapper.find('[data-testid="api-request-probe-result"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });

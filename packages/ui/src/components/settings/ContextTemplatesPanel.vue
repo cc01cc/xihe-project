@@ -3,16 +3,21 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import type { ConfigLayer } from "../../stores/config";
-import { listApiInputTypes } from "../../services/providerConnectionService";
+import {
+    listApiInputTypes,
+    listProviderConnections,
+} from "../../services/providerConnectionService";
 import {
     parseTemplates,
+    probeTemplate,
     readTemplateConfig,
     validateTemplate,
     type ApiRequestTemplate,
     type TemplateDiagnostic,
+    type TemplateProbeResult,
 } from "../../services/apiRequestTemplates";
 import JsonFieldEditor from "./JsonFieldEditor.vue";
-import type { ApiInputType } from "../../types/providerConnection";
+import type { ApiInputType, ProviderConnection } from "../../types/providerConnection";
 import { logger } from "../../lib/logger";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -58,6 +63,101 @@ const validating = ref(false);
 const submitting = ref(false);
 const busy = computed(() => props.saving || submitting.value || validating.value);
 const error = ref("");
+/**
+ * task-1206 试发：模板本身不持凭据，凭据属于连接 ⇒ 用户选一条同 apiType 的连接。
+ * 结果面板固定回显四项（原始 HTTP status / 首 200 字节 / 耗时 / 错误码），
+ * 因为供应商会把 404 包成 400，只按状态映射文案必然误判。
+ */
+const connections = ref<ProviderConnection[]>([]);
+const probeConnectionId = ref("");
+const probeModel = ref("");
+const probing = ref(false);
+const probeResult = ref<TemplateProbeResult | null>(null);
+const probeError = ref("");
+const probeConnections = computed(() =>
+    connections.value.filter(
+        (item) =>
+            item.enabled &&
+            item.apiTypeId === selected.value?.apiTypeId &&
+            item.apiTypeVersion === selected.value?.apiTypeVersion,
+    ),
+);
+const probeConnection = computed(
+    () => probeConnections.value.find((item) => item.id === probeConnectionId.value) ?? null,
+);
+const probeModels = computed(() => probeConnection.value?.manualModels ?? []);
+const probeFacts = computed(() => {
+    const result = probeResult.value;
+    if (!result) return [];
+    const rows = [
+        {
+            label: t("settings.apiRequest.probeOutcome"),
+            value:
+                result.outcome === "ok"
+                    ? t("settings.apiRequest.probeOk")
+                    : t("settings.apiRequest.probeFailed"),
+        },
+        { label: t("settings.apiRequest.probeStatus"), value: String(result.httpStatus ?? "—") },
+        { label: t("settings.apiRequest.probeElapsed"), value: `${result.elapsedMs} ms` },
+    ];
+    if (result.errorCode)
+        rows.push({ label: t("settings.apiRequest.probeErrorCode"), value: result.errorCode });
+    if (result.transportError)
+        rows.push({ label: t("settings.apiRequest.probeTransport"), value: result.transportError });
+    return rows;
+});
+function resetProbe() {
+    probeResult.value = null;
+    probeError.value = "";
+    if (
+        !probeConnectionId.value ||
+        !probeConnections.value.some((item) => item.id === probeConnectionId.value)
+    ) {
+        probeConnectionId.value = probeConnections.value[0]?.id ?? "";
+    }
+    const models = probeConnection.value?.manualModels ?? [];
+    if (!models.includes(probeModel.value)) probeModel.value = models[0] ?? "";
+}
+watch(probeConnectionId, () => {
+    const models = probeConnection.value?.manualModels ?? [];
+    if (!models.includes(probeModel.value)) probeModel.value = models[0] ?? "";
+});
+watch(
+    () => [selected.value?.id, selected.value?.version, selected.value?.apiTypeId] as const,
+    () => resetProbe(),
+);
+function probeFailureText(cause: unknown): string {
+    const code = (cause as { code?: string } | null)?.code ?? "";
+    const fallback = t("settings.apiRequest.probeFailed");
+    if (code === "TEMPLATE_PROBE_RATE_LIMITED") return t("settings.apiRequest.probeRateLimited");
+    const detail = (cause as { detail?: string } | null)?.detail;
+    return detail ? `${code || fallback}: ${detail}` : code || fallback;
+}
+async function runProbe() {
+    const current = selected.value;
+    if (!current || probing.value) return;
+    if (!probeConnectionId.value || !probeModel.value) {
+        probeError.value = t("settings.apiRequest.probeNeedsConnection");
+        return;
+    }
+    probing.value = true;
+    probeError.value = "";
+    probeResult.value = null;
+    try {
+        probeResult.value = await probeTemplate({
+            apiTypeId: current.apiTypeId,
+            apiTypeVersion: current.apiTypeVersion,
+            bodySource: current.bodySource,
+            connectionId: probeConnectionId.value,
+            model: probeModel.value,
+        });
+    } catch (cause) {
+        logger.warn("API request template probe failed", cause);
+        probeError.value = probeFailureText(cause);
+    } finally {
+        probing.value = false;
+    }
+}
 let generation = 0;
 onBeforeUnmount(() => {
     generation++;
@@ -162,6 +262,16 @@ onMounted(async () => {
         logger.warn("API request editor metadata load failed", cause);
         error.value = t("settings.apiRequest.loadFailed");
     }
+    // 探针面是辅助功能：连接读失败只让「试发」不可用，不能把模板编辑器一起打成空态。
+    try {
+        const connectionList = await listProviderConnections();
+        if (currentGeneration !== generation) return;
+        connections.value = connectionList.connections;
+    } catch (cause) {
+        if (currentGeneration !== generation) return;
+        logger.warn("Provider connection load failed for probe", cause);
+    }
+    resetProbe();
 });
 function typeKey(item: ApiInputType) {
     return item.apiTypeId + "@" + item.version;
@@ -655,6 +765,92 @@ async function save(publish: boolean) {
                     >
                         {{ t("common.saving") }}
                     </span>
+                </div>
+                <div class="space-y-2 rounded-md border p-3" data-testid="api-request-probe">
+                    <p class="text-xs font-medium">{{ t("settings.apiRequest.probeTitle") }}</p>
+                    <p
+                        v-if="probeConnections.length === 0"
+                        data-testid="api-request-probe-no-connection"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ t("settings.apiRequest.probeNoConnections") }}
+                    </p>
+                    <template v-else>
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <Select
+                                :model-value="probeConnectionId"
+                                @update:model-value="
+                                    (value) => (probeConnectionId = String(value ?? ''))
+                                "
+                            >
+                                <SelectTrigger
+                                    :aria-label="t('settings.apiRequest.probeConnection')"
+                                    data-testid="api-request-probe-connection"
+                                    class="min-w-0 max-w-[14rem] rounded border bg-background px-2 py-1"
+                                >
+                                    <SelectValue>{{ probeConnection?.label ?? "" }}</SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="item in probeConnections"
+                                        :key="item.id"
+                                        :value="item.id"
+                                    >
+                                        {{ item.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <input
+                                v-model="probeModel"
+                                data-testid="api-request-probe-model"
+                                list="api-request-probe-models"
+                                :placeholder="t('settings.apiRequest.probeModel')"
+                                class="w-48 rounded border bg-background px-2 py-1"
+                            />
+                            <datalist id="api-request-probe-models">
+                                <option v-for="name in probeModels" :key="name" :value="name" />
+                            </datalist>
+                            <button
+                                type="button"
+                                data-testid="api-request-probe-run"
+                                :title="t('settings.apiRequest.probeHint')"
+                                class="rounded-md border px-3 py-1 text-xs disabled:opacity-60"
+                                :disabled="probing || !selected?.bodySource"
+                                @click="runProbe"
+                            >
+                                {{
+                                    probing
+                                        ? t("settings.apiRequest.probeRunning")
+                                        : t("settings.apiRequest.probeRun")
+                                }}
+                            </button>
+                        </div>
+                        <p
+                            v-if="probeError"
+                            role="alert"
+                            data-testid="api-request-probe-error"
+                            class="text-xs text-destructive"
+                        >
+                            {{ probeError }}
+                        </p>
+                        <div
+                            v-if="probeResult"
+                            data-testid="api-request-probe-result"
+                            class="space-y-1 text-xs"
+                        >
+                            <p v-for="row in probeFacts" :key="row.label">
+                                <span class="text-muted-foreground">{{ row.label }}</span>
+                                {{ row.value }}
+                            </p>
+                            <p class="text-muted-foreground">
+                                {{ t("settings.apiRequest.probeFirst200") }}
+                            </p>
+                            <pre
+                                data-testid="api-request-probe-body"
+                                class="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2"
+                                >{{ probeResult.first200 || "—" }}</pre>
+                        </div>
+                    </template>
                 </div>
             </div>
             <!-- P2-2 ①②：空态不再只说「去选 API Type」（`selectedType` 早在 onMounted 就填了首个类型，
