@@ -85,6 +85,22 @@
           is deliberately NOT enabled here (P7 deferred: per-test parallelism needs isolation work).
         -->
         <xihe.test.forkCount>2</xihe.test.forkCount>
+        <!--
+          task-1196: per-fork heap cap for surefire.
+
+          Why: `forkCount=2` with no `argLine` lets every fork default to 1/4 of physical memory
+          (≈7.8 GB on the 31.2 GB host). Measured 2026-11-26: two forks held 4.20 GB / 4.61 GB
+          private, physical memory hit 96% and the page file reached 20.2 GB. The cap keeps the
+          default two-fork lane inside a predictable envelope while leaving enough headroom for
+          the Spring context + Testcontainers PG of each fork.
+
+          The value is a property (not a hardcoded plugin arg) so a run can reproduce the old
+          behaviour with `-Dxihe.test.argLine=` or add probes with
+          `-Dxihe.test.argLine="-Xmx2g -XX:+PrintFlagsFinal"`. Do not raise it to make a test pass:
+          if a class needs more than 2 GB, report the measured peak instead of silently lifting
+          the cap for every suite.
+        -->
+        <xihe.test.argLine>-Xmx2g</xihe.test.argLine>
     </properties>
     
     <dependencies>
@@ -332,6 +348,7 @@
                          run has two PG containers; test classes themselves stay sequential. -->
                     <forkCount>${xihe.test.forkCount}</forkCount>
                     <reuseForks>true</reuseForks>
+                    <argLine>${xihe.test.argLine}</argLine>
                 </configuration>
             </plugin>
             <plugin>
