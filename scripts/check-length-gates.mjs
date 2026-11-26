@@ -18,8 +18,8 @@
  * 反证（验收时执行，不在本脚本内改真实文件）：
  *   在临时 fixture 里删掉任一模块的门配置 ⇒ 本门必须 exit 1 并点名。
  */
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -194,6 +194,241 @@ function checkFileSizeProfile({ module, check, config }) {
     );
 }
 
+function toPosix(value) {
+    return value.split(String.fromCharCode(92)).join("/");
+}
+
+function countLines(text) {
+    if (text.length === 0) return 0;
+    let lines = 0;
+    for (let i = 0; i < text.length; i += 1) {
+        if (text.charCodeAt(i) === 10) lines += 1;
+    }
+    if (!text.endsWith("\n")) lines += 1;
+    return lines;
+}
+
+function maxLineLength(text) {
+    let max = 0;
+    for (const line of text.split("\n")) {
+        if (line.length > max) max = line.length;
+    }
+    return max;
+}
+
+function walkJava(root) {
+    const files = [];
+    const walk = (dir) => {
+        let entries;
+        try {
+            entries = readdirSync(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.isFile() && entry.name.endsWith(".java")) files.push(full);
+        }
+    };
+    walk(root);
+    return files;
+}
+
+function propertyValue(block, name) {
+    const match = block.match(
+        new RegExp('<property\\s+name="' + name + '"\\s+value="([^"]*)"\\s*/>'),
+    );
+    return match ? match[1] : null;
+}
+
+function parseChecks(expr) {
+    return expr
+        .replace(/[()]/g, "")
+        .split("|")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .sort();
+}
+
+function parseBaselineComment(text) {
+    const fields = {};
+    for (const token of text.replace(/^<!--|-->$/g, "").trim().split(/\s+/)) {
+        const index = token.indexOf("=");
+        if (index < 0) continue;
+        fields[token.slice(0, index)] = token.slice(index + 1);
+    }
+    return fields;
+}
+
+function inlineCommentsAbove(lines, startLine) {
+    const comments = [];
+    let index = startLine - 1;
+    while (index >= 0) {
+        const text = lines[index].trim();
+        if (text === "") {
+            index -= 1;
+            continue;
+        }
+        if (text.startsWith("<!--") && text.endsWith("-->")) {
+            if (text.includes("baseline:")) comments.unshift(parseBaselineComment(text));
+            index -= 1;
+            continue;
+        }
+        break;
+    }
+    return comments;
+}
+
+/**
+ * CP Checkstyle 抑制条目 ⇄ 带数值 inline 基线的双向对账。
+ *
+ * 这是 task-1213 的治本点：SuppressionSingleFilter 本身只是「跳过检查」，
+ * 不携带文件当前多少行 ⇒ 文件可无限增长。本检查把每条抑制与一个数值基线绑定：
+ *   - 实测行数 > 基线 ⇒ exit 1 点名（增长拦截）；
+ *   - 实测行数 < 基线 ⇒ 打「可收紧」提示（不阻断）；
+ *   - 源文件超阈值却没有抑制/基线条目 ⇒ exit 1（未登记增长）。
+ */
+function checkCheckstyleBaseline({ module, check, config, root }) {
+    const baseline = config?.checkstyleBaselines?.[check.baseline];
+    if (!baseline) {
+        return result(module.id, module.displayName, check.baseline, false, "缺少 checkstyleBaselines." + check.baseline);
+    }
+    const rulesetPath = join(root, baseline.ruleset);
+    let text;
+    try {
+        text = readText(rulesetPath);
+    } catch {
+        return result(module.id, module.displayName, check.baseline, false, "规则集不可读");
+    }
+    const lines = text.split("\n");
+    const entries = [];
+    for (let i = 0; i < lines.length; i += 1) {
+        if (!lines[i].includes('<module name="SuppressionSingleFilter">')) continue;
+        let end = i;
+        while (end < lines.length && !lines[end].includes("</module>")) end += 1;
+        const block = lines.slice(i, end + 1).join("\n");
+        const filesRegex = propertyValue(block, "files");
+        const checksExpr = propertyValue(block, "checks");
+        if (!filesRegex || !checksExpr) continue;
+        entries.push({
+            startLine: i,
+            filesRegex,
+            checks: parseChecks(checksExpr),
+            comments: inlineCommentsAbove(lines, i),
+        });
+    }
+
+    const sourceRoot = join(root, baseline.sourceRoot);
+    const allFiles = walkJava(sourceRoot);
+    const suppressed = new Map();
+    const failures = [];
+    const hints = [];
+    const covered = new Set();
+
+    for (const entry of entries) {
+        const re = new RegExp(entry.filesRegex);
+        const matched = allFiles.filter((full) => re.test(toPosix(full)));
+        if (matched.length === 0) {
+            failures.push("抑制条目 " + entry.filesRegex + " 找不到源文件");
+            continue;
+        }
+        for (const full of matched) {
+            const relPath = toPosix(relative(root, full));
+            const sourceRelative = toPosix(relative(sourceRoot, full));
+            covered.add(relPath);
+            suppressed.set(relPath, new Set(entry.checks));
+            const entryBaseline = baseline.files?.[relPath];
+            if (!entryBaseline) {
+                failures.push(relPath + " 有抑制条目但无基线条目");
+                continue;
+            }
+
+            const comment = entry.comments.find((item) => item.path === sourceRelative);
+            if (!comment) {
+                failures.push(relPath + " 缺 inline 基线注释（path=" + sourceRelative + "）");
+                continue;
+            }
+            const drift = [];
+            if (Number(comment.lines) !== entryBaseline.lines) drift.push("lines");
+            if (Number(comment.maxLine) !== entryBaseline.maxLine) drift.push("maxLine");
+            if (Number(comment.threshold) !== entryBaseline.threshold) drift.push("threshold");
+            if (Number(comment.lineThreshold) !== entryBaseline.lineThreshold) drift.push("lineThreshold");
+            if (comment.date !== entryBaseline.registered) drift.push("date");
+            if (!String(entryBaseline.shrinkTo).startsWith(comment.shrinkTo)) drift.push("shrinkTo");
+            if ((comment.checks ?? "").split("|").sort().join(",") !== entry.checks.join(",")) {
+                drift.push("checks");
+            }
+            if (drift.length > 0) {
+                failures.push(relPath + " inline 注释与配置漂移（" + drift.join("/") + "）");
+            }
+
+            const actual = readFileSync(full, "utf8");
+            const actualLines = countLines(actual);
+            const actualMaxLine = maxLineLength(actual);
+            if (actualLines > entryBaseline.lines) {
+                failures.push(
+                    relPath + " 行数增长 " + entryBaseline.lines + " → " + actualLines,
+                );
+            } else if (actualLines < entryBaseline.lines) {
+                hints.push(relPath + " 可收紧：基线 " + entryBaseline.lines + " → 实测 " + actualLines);
+            }
+            if (entry.checks.includes("LineLength") && actualMaxLine > entryBaseline.maxLine) {
+                failures.push(
+                    relPath + " 最长行增长 " + entryBaseline.maxLine + " → " + actualMaxLine,
+                );
+            } else if (entry.checks.includes("LineLength") && actualMaxLine < entryBaseline.maxLine) {
+                hints.push(relPath + " 可收紧：最长行 " + entryBaseline.maxLine + " → " + actualMaxLine);
+            }
+        }
+    }
+
+    for (const [relPath, entryBaseline] of Object.entries(baseline.files ?? {})) {
+        if (covered.has(relPath)) continue;
+        const full = join(root, relPath);
+        let actualLines = null;
+        try {
+            actualLines = countLines(readFileSync(full, "utf8"));
+        } catch {
+            hints.push(relPath + " 基线条目指向的文件已不存在（可删除抑制与基线）");
+            continue;
+        }
+        if (actualLines > entryBaseline.threshold) {
+            failures.push(relPath + " 基线存在但抑制缺失（" + actualLines + " 行 > " + entryBaseline.threshold + "）");
+        } else {
+            hints.push(relPath + " 已低于阈值（" + actualLines + " ≤ " + entryBaseline.threshold + "），可删除抑制与基线");
+        }
+    }
+
+    for (const full of allFiles) {
+        const relPath = toPosix(relative(root, full));
+        const checks = suppressed.get(relPath) ?? new Set();
+        const actual = readFileSync(full, "utf8");
+        const actualLines = countLines(actual);
+        if (!checks.has("FileLength") && actualLines > baseline.fileLengthMax) {
+            failures.push(relPath + " 未登记超长 " + actualLines + " > " + baseline.fileLengthMax);
+        }
+        if (!checks.has("LineLength")) {
+            const longest = maxLineLength(actual);
+            if (longest > baseline.lineLengthMax) {
+                failures.push(relPath + " 未登记行宽 " + longest + " > " + baseline.lineLengthMax);
+            }
+        }
+    }
+
+    for (const hint of hints) console.log("HINT  " + hint);
+    for (const failure of failures) console.log("FAIL  " + failure);
+    return result(
+        module.id,
+        module.displayName,
+        check.baseline,
+        failures.length === 0,
+        failures.length === 0
+            ? "OK：" + entries.length + " 条抑制 / " + covered.size + " 个文件，可收紧 " + hints.length + " 条"
+            : failures.length + " 处（首条：" + failures[0] + "）",
+    );
+}
+
 /**
  * 纯判定入口：返回逐项结果。CLI 与测试共用，避免「测试走另一套判据」。
  */
@@ -222,6 +457,8 @@ export async function evaluateLengthGates({ config, configPath, repoRoot }) {
                 results.push(checkPackageScript({ module, check, root }));
             } else if (check.kind === "file-size-profile") {
                 results.push(checkFileSizeProfile({ module, check, config }));
+            } else if (check.kind === "checkstyle-suppression-baseline") {
+                results.push(checkCheckstyleBaseline({ module, check, config, root }));
             } else {
                 results.push(
                     result(module.id, module.displayName, String(check.kind), false, "未知检查类型"),
