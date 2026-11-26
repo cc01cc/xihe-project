@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +24,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +44,10 @@ import java.util.UUID;
  *
  * <p>ACL: the caller's user id is part of the WHERE clause — never a post-filter — so
  * a wrong-owner id returns the same 404 as an unknown id (no existence leak).</p>
+ *
+ * <p>task-1238 (B5): the principal axis ({@code chat_runs.agent_principal_id}) is read here too, as
+ * a <b>pure read model over existing columns</b>. It is scoped by user id first and principal
+ * second (D-1785 attribution), so a shared agent yields each caller only their own rows.</p>
  */
 @Service
 public class AuditReadService {
@@ -94,6 +103,19 @@ public class AuditReadService {
                               List<Map<String, Object>> timeline,
                               List<Map<String, Object>> attempts) {}
 
+    /** task-1238: one principal's window aggregate — runs from chat_runs, tools via run_id. */
+    public record PrincipalAuditRow(UUID principalId, String principalName, String ownership,
+                                    long runCount, long toolCallCount,
+                                    Map<String, Long> runOutcomes,
+                                    Map<String, Long> toolOutcomes,
+                                    Instant firstEventAt, Instant lastEventAt) {}
+
+    /** task-1238: principalId is null for the list form. */
+    public record PrincipalAuditSummary(UUID principalId, Instant from, Instant to,
+                                        List<PrincipalAuditRow> principals) {}
+
+    record ListFilter(String where, List<Object> params) {}
+
     /**
      * Owner-scoped list. {@code workspaceId} / {@code sessionId} are optional scope
      * filters; {@code type} must be a known type tag and {@code status} is a free
@@ -104,47 +126,239 @@ public class AuditReadService {
     @Transactional(readOnly = true)
     public AuditPage list(String userId, String sessionId, UUID workspaceId,
                           String type, String status, int page, int size) {
+        return list(userId, sessionId, workspaceId, null, type, status, page, size);
+    }
+
+    /**
+     * task-1238: the owner-scoped list plus the principal axis. The filter is a SQL predicate ANDed
+     * with {@code user_id = ?}, so it can never widen or bypass the owner scope.
+     */
+    @Transactional(readOnly = true)
+    public AuditPage list(String userId, String sessionId, UUID workspaceId, UUID principalId,
+                          String type, String status, int page, int size) {
         if (type != null && !TYPES.contains(type)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "type must be one of " + TYPE_HINT);
         }
-        List<String> clauses = new ArrayList<>();
-        List<Object> params = new ArrayList<>();
-        clauses.add("user_id = ?");
-        params.add(UUID.fromString(userId));
-        if (sessionId != null) {
-            clauses.add("session_id = ?");
-            params.add(UUID.fromString(sessionId));
-        }
-        if (workspaceId != null) {
-            clauses.add("workspace_id = ?");
-            params.add(workspaceId);
-        }
-        if (type != null) {
-            clauses.add("type = ?");
-            params.add(type);
-        }
-        if (status != null) {
-            clauses.add("status = ?");
-            params.add(status);
-        }
-        String where = " WHERE " + String.join(" AND ", clauses);
+        ListFilter filter = listWhere(userId, sessionId, workspaceId, principalId, type, status);
+        List<Object> params = filter.params();
+        String where = filter.where();
 
         Long total = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM v_audit_entries" + where, Long.class, params.toArray());
+                "SELECT COUNT(*) FROM v_audit_entries v" + where, Long.class, params.toArray());
         long totalElements = total == null ? 0L : total;
 
         List<Object> pageParams = new ArrayList<>(params);
         pageParams.add(size);
         pageParams.add((long) page * size);
         List<AuditEntryRow> entries = jdbcTemplate.query(
-                "SELECT " + COLUMNS + " FROM v_audit_entries" + where
+                "SELECT " + COLUMNS + " FROM v_audit_entries v" + where
                         + " ORDER BY created_at DESC, entry_id DESC LIMIT ? OFFSET ?",
                 AuditReadService::mapRow, pageParams.toArray());
 
         int totalPages = totalElements == 0L ? 0
                 : (int) Math.ceil((double) totalElements / (double) size);
         return new AuditPage(entries, page, size, totalElements, totalPages);
+    }
+
+    /** task-1238: WHERE builder — package-private so the test can assert the predicate text. */
+    static ListFilter listWhere(String userId, String sessionId, UUID workspaceId,
+                                UUID principalId, String type, String status) {
+        List<String> clauses = new ArrayList<>();
+        List<Object> params = new ArrayList<>();
+        clauses.add("v.user_id = ?");
+        params.add(UUID.fromString(userId));
+        if (sessionId != null) {
+            clauses.add("v.session_id = ?");
+            params.add(UUID.fromString(sessionId));
+        }
+        if (workspaceId != null) {
+            clauses.add("v.workspace_id = ?");
+            params.add(workspaceId);
+        }
+        if (principalId != null) {
+            /* The view does not repeat agent_principal_id (V55 is frozen and this card may not alter
+             * schema), so attribution is read through the run the entry belongs to. For a chat_run
+             * row run_id IS entry_id, so the predicate is idempotent there; for tool calls and
+             * approvals it is their run's responder. */
+            clauses.add("EXISTS (SELECT 1 FROM chat_runs cr WHERE cr.id = v.run_id"
+                    + " AND cr.agent_principal_id = ?)");
+            params.add(principalId);
+        }
+        if (type != null) {
+            clauses.add("v.type = ?");
+            params.add(type);
+        }
+        if (status != null) {
+            clauses.add("v.status = ?");
+            params.add(status);
+        }
+        return new ListFilter(" WHERE " + String.join(" AND ", clauses), params);
+    }
+
+    /**
+     * task-1238 (B5): per-principal aggregate over the caller's own runs. Three grouped SELECTs
+     * merged in memory; each carries {@code r.user_id = ?}, so the axis only narrows. Pure read.
+     * {@code from} is inclusive, {@code to} exclusive, {@code limit} clamps to 1..200.
+     */
+    @Transactional(readOnly = true)
+    public PrincipalAuditSummary principalSummary(String userId, UUID principalId,
+                                                  Instant from, Instant to, int limit) {
+        if (from != null && to != null && !from.isBefore(to)) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "from must be before to");
+        }
+        int safeLimit = Math.max(1, Math.min(200, limit));
+        Map<UUID, RowBuilder> rows = new LinkedHashMap<>();
+
+        Clause runClause = clause(userId, principalId, "r.created_at", from, to);
+        String runSql = "SELECT r.agent_principal_id AS principal_id, p.name AS principal_name,"
+                + " p.ownership AS ownership, COUNT(*) AS run_count, MIN(r.created_at) AS first_at,"
+                + " MAX(COALESCE(r.terminal_at, r.created_at)) AS last_at"
+                + " FROM chat_runs r LEFT JOIN agent_principals p ON p.id = r.agent_principal_id"
+                + runClause.where() + " GROUP BY r.agent_principal_id, p.name, p.ownership"
+                + " ORDER BY MAX(COALESCE(r.terminal_at, r.created_at)) DESC, r.agent_principal_id";
+        List<Object> runParams = new ArrayList<>(runClause.params());
+        if (principalId == null) {
+            runSql += " LIMIT ?";
+            runParams.add(safeLimit);
+        }
+        jdbcTemplate.query(runSql, (RowCallbackHandler) rs -> {
+            RowBuilder row = rows.computeIfAbsent(rs.getObject("principal_id", UUID.class),
+                    RowBuilder::new);
+            row.principalName = rs.getString("principal_name");
+            row.ownership = rs.getString("ownership");
+            row.runCount = rs.getLong("run_count");
+            row.firstEventAt = earlier(row.firstEventAt, instant(rs, "first_at"));
+            row.lastEventAt = later(row.lastEventAt, instant(rs, "last_at"));
+        }, runParams.toArray());
+
+        /* A NULL terminal_outcome is a real state (in_flight), named rather than dropped. */
+        jdbcTemplate.query(
+                "SELECT r.agent_principal_id AS principal_id,"
+                        + " COALESCE(r.terminal_outcome, 'in_flight') AS outcome, COUNT(*) AS n"
+                        + " FROM chat_runs r" + runClause.where() + " GROUP BY 1, 2",
+                (RowCallbackHandler) rs -> rows.computeIfAbsent(rs.getObject("principal_id", UUID.class),
+                                RowBuilder::new)
+                        .runOutcomes.merge(rs.getString("outcome"), rs.getLong("n"), Long::sum),
+                runClause.params().toArray());
+
+        /* Tool calls are attributed through their run; direct-user rows (run_id NULL) have none. */
+        Clause toolClause = clause(userId, principalId, "m.created_at", from, to);
+        jdbcTemplate.query(
+                "SELECT r.agent_principal_id AS principal_id, m.status AS status, COUNT(*) AS n,"
+                        + " MIN(m.created_at) AS first_at,"
+                        + " MAX(COALESCE(m.finished_at, m.created_at)) AS last_at"
+                        + " FROM mcp_invocations m JOIN chat_runs r ON r.id = m.run_id"
+                        + toolClause.where() + " GROUP BY 1, 2",
+                (RowCallbackHandler) rs -> {
+                    RowBuilder row = rows.computeIfAbsent(rs.getObject("principal_id", UUID.class),
+                            RowBuilder::new);
+                    long n = rs.getLong("n");
+                    row.toolCallCount += n;
+                    row.toolOutcomes.merge(rs.getString("status"), n, Long::sum);
+                    row.firstEventAt = earlier(row.firstEventAt, instant(rs, "first_at"));
+                    row.lastEventAt = later(row.lastEventAt, instant(rs, "last_at"));
+                },
+                toolClause.params().toArray());
+
+        List<PrincipalAuditRow> out = new ArrayList<>(rows.size());
+        for (RowBuilder row : rows.values()) {
+            out.add(row.build());
+        }
+        /* Tool-only rows can follow the SQL LIMIT, so the cap is re-applied on one order. */
+        out.sort((left, right) -> {
+            int byLast = compareDescNullsLast(left.lastEventAt(), right.lastEventAt());
+            return byLast != 0 ? byLast : left.principalId().compareTo(right.principalId());
+        });
+        if (out.size() > safeLimit) {
+            out = new ArrayList<>(out.subList(0, safeLimit));
+        }
+        return new PrincipalAuditSummary(principalId, from, to, out);
+    }
+
+    /** task-1238: single-principal read; no attributable activity ⇒ the same 403 as "missing". */
+    @Transactional(readOnly = true)
+    public PrincipalAuditSummary principalSummaryForCaller(String userId, UUID principalId,
+                                                           Instant from, Instant to) {
+        PrincipalAuditSummary summary = principalSummary(userId, principalId, from, to, 1);
+        if (summary.principals().isEmpty()) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "PRINCIPAL_NOT_VISIBLE",
+                    "Agent principal has no activity attributable to the caller");
+        }
+        return summary;
+    }
+
+    /** The shared {@code user_id + principal + window} predicate of the two aggregate queries. */
+    private record Clause(String where, List<Object> params) {}
+
+    private static Clause clause(String userId, UUID principalId, String atColumn,
+                                 Instant from, Instant to) {
+        StringBuilder where = new StringBuilder(
+                " WHERE r.user_id = ? AND r.agent_principal_id IS NOT NULL");
+        List<Object> params = new ArrayList<>();
+        params.add(UUID.fromString(userId));
+        appendPrincipalWindow(where, params, principalId, atColumn, from, to);
+        return new Clause(where.toString(), params);
+    }
+
+    private static void appendPrincipalWindow(StringBuilder where, List<Object> params,
+                                              UUID principalId, String atColumn,
+                                              Instant from, Instant to) {
+        if (principalId != null) {
+            where.append(" AND r.agent_principal_id = ?");
+            params.add(principalId);
+        }
+        if (from != null) {
+            where.append(" AND ").append(atColumn).append(" >= ?");
+            params.add(OffsetDateTime.ofInstant(from, ZoneOffset.UTC));
+        }
+        if (to != null) {
+            where.append(" AND ").append(atColumn).append(" < ?");
+            params.add(OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
+        }
+    }
+
+    private static Instant earlier(Instant current, Instant candidate) {
+        return candidate == null ? current
+                : (current == null || candidate.isBefore(current) ? candidate : current);
+    }
+
+    private static Instant later(Instant current, Instant candidate) {
+        return candidate == null ? current
+                : (current == null || candidate.isAfter(current) ? candidate : current);
+    }
+
+    private static int compareDescNullsLast(Instant left, Instant right) {
+        if (left == null || right == null) {
+            return left == null ? (right == null ? 0 : 1) : -1;
+        }
+        return right.compareTo(left);
+    }
+
+    /** Mutable accumulator for one principal; converted to {@link PrincipalAuditRow} once at the end. */
+    private static final class RowBuilder {
+        private final UUID principalId;
+        private String principalName;
+        private String ownership;
+        private long runCount;
+        private long toolCallCount;
+        private final Map<String, Long> runOutcomes = new LinkedHashMap<>();
+        private final Map<String, Long> toolOutcomes = new LinkedHashMap<>();
+        private Instant firstEventAt;
+        private Instant lastEventAt;
+
+        private RowBuilder(UUID principalId) {
+            this.principalId = principalId;
+        }
+
+        private PrincipalAuditRow build() {
+            return new PrincipalAuditRow(principalId, principalName, ownership, runCount,
+                    toolCallCount,
+                    Collections.unmodifiableMap(new LinkedHashMap<>(runOutcomes)),
+                    Collections.unmodifiableMap(new LinkedHashMap<>(toolOutcomes)),
+                    firstEventAt, lastEventAt);
+        }
     }
 
     /**

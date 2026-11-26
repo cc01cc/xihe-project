@@ -72,6 +72,42 @@ public final class AuditViews {
     }
 
     // ---------------------------------------------------------------------
+    // task-1238 (B5): principal aggregate projections
+    // ---------------------------------------------------------------------
+
+    /**
+     * One principal row. Whitelisted by construction like every other projection: identity of the
+     * agent principal, counts, outcome buckets and the window's first/last event — never a user id,
+     * a prompt, a tool argument or a per-run detail.
+     */
+    public static Map<String, Object> toPrincipalSummary(
+            AuditReadService.PrincipalAuditRow row) {
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("principalId", uuid(row.principalId()));
+        view.put("principalName", row.principalName());
+        view.put("ownership", row.ownership());
+        view.put("runCount", row.runCount());
+        view.put("toolCallCount", row.toolCallCount());
+        view.put("runOutcomes", row.runOutcomes());
+        view.put("toolOutcomes", row.toolOutcomes());
+        view.put("firstEventAt", instant(row.firstEventAt()));
+        view.put("lastEventAt", instant(row.lastEventAt()));
+        return view;
+    }
+
+    /** Principal summary envelope; echoes the effective window so a reader can quote it. */
+    public static Map<String, Object> principalEnvelope(
+            AuditReadService.PrincipalAuditSummary summary) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("principalId", uuid(summary.principalId()));
+        body.put("from", instant(summary.from()));
+        body.put("to", instant(summary.to()));
+        body.put("principals", summary.principals().stream()
+                .map(AuditViews::toPrincipalSummary).toList());
+        return body;
+    }
+
+    // ---------------------------------------------------------------------
     // Timeline projections (one per history table; payload TEXT is never projected)
     // ---------------------------------------------------------------------
 

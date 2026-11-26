@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -23,13 +25,20 @@ import java.util.UUID;
  * PLAN-0466 T1.2: the user-facing audit read surface.
  *
  * <pre>
- * GET /api/v1/audit/entries?sessionId&amp;workspaceId&amp;type&amp;status&amp;page&amp;size
+ * GET /api/v1/audit/entries?sessionId&amp;workspaceId&amp;principalId&amp;type&amp;status&amp;page&amp;size
  * GET /api/v1/audit/entries/{type}/{id}
+ * GET /api/v1/audit/entries/principals?from&amp;to&amp;limit
+ * GET /api/v1/audit/entries/principals/{principalId}?from&amp;to
  * </pre>
  *
  * <p>Unified audit read model over the current domain owners. Scope is the TenantContext user plus optional
  * session/workspace/type/status filters; a wrong-owner detail id answers the same
  * 404 as a missing one.</p>
+ *
+ * <p>task-1238 (B5): the principal views are read-only aggregations of the same owner scope. There
+ * is no role/instance-admin branch anywhere on this surface: the answer is decided by the owner
+ * predicate in SQL, and a principal with no attributable activity for the caller is refused with a
+ * single indistinguishable 403 (existence included) that is written to the audit sink.</p>
  */
 @RestController
 @RequestMapping("/api/v1/audit/entries")
@@ -39,10 +48,13 @@ public class AuditController {
 
     private final AuditReadService auditReadService;
     private final WorkspaceService workspaceService;
+    private final AuditLogger auditLogger;
 
-    public AuditController(AuditReadService auditReadService, WorkspaceService workspaceService) {
+    public AuditController(AuditReadService auditReadService, WorkspaceService workspaceService,
+                           AuditLogger auditLogger) {
         this.auditReadService = auditReadService;
         this.workspaceService = workspaceService;
+        this.auditLogger = auditLogger;
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -50,6 +62,7 @@ public class AuditController {
     public ResponseEntity<?> list(
             @RequestParam(required = false) String sessionId,
             @RequestParam(required = false) String workspaceId,
+            @RequestParam(required = false) String principalId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
@@ -58,6 +71,7 @@ public class AuditController {
             String userId = requireUser();
             UUID session = optionalUuid(sessionId, "sessionId");
             UUID workspace = optionalUuid(workspaceId, "workspaceId");
+            UUID principal = optionalUuid(principalId, "principalId");
             if (workspace != null) {
                 // Cross-workspace negative: a workspace the caller cannot access is
                 // answered like any other missing resource, not filtered away.
@@ -66,7 +80,7 @@ public class AuditController {
             int safePage = Math.max(0, page);
             int safeSize = Math.max(1, Math.min(100, size));
             AuditReadService.AuditPage result = auditReadService.list(userId,
-                    session == null ? null : session.toString(), workspace,
+                    session == null ? null : session.toString(), workspace, principal,
                     blankToNull(type), blankToNull(status), safePage, safeSize);
 
             Map<String, Object> body = new LinkedHashMap<>();
@@ -104,6 +118,61 @@ public class AuditController {
         }
     }
 
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/principals")
+    public ResponseEntity<?> principals(
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(defaultValue = "50") int limit) {
+        try {
+            String userId = requireUser();
+            return ResponseEntity.ok(AuditViews.principalEnvelope(auditReadService.principalSummary(
+                    userId, null, instant(from, "from"), instant(to, "to"), limit)));
+        } catch (CpApiException e) {
+            logger.warn("Audit principal list rejected: code={}", e.getCode());
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            logger.warn("Audit principal list rejected: malformed scope value");
+            return ProblemDetailsHandler.problemResponse(
+                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
+        }
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/principals/{principalId}")
+    public ResponseEntity<?> principalSummary(
+            @PathVariable String principalId,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        try {
+            String userId = requireUser();
+            return ResponseEntity.ok(AuditViews.principalEnvelope(
+                    auditReadService.principalSummaryForCaller(userId,
+                            uuid(principalId, "principalId"),
+                            instant(from, "from"), instant(to, "to"))));
+        } catch (CpApiException e) {
+            if ("PRINCIPAL_NOT_VISIBLE".equals(e.getCode())) {
+                recordPrincipalDenied(principalId);
+            }
+            logger.warn("Audit principal summary rejected: code={}", e.getCode());
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            logger.warn("Audit principal summary rejected: malformed scope value");
+            return ProblemDetailsHandler.problemResponse(
+                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
+        }
+    }
+
+    /**
+     * task-1238: a refused principal probe is an audit event like any other refused action. It uses
+     * the existing {@link AuditLogger} sink (JSONL + bounded in-memory view) — no new write path, no
+     * new table; the detail carries the principal id and the actor, never a row of data.
+     */
+    private void recordPrincipalDenied(String principalId) {
+        auditLogger.record(null, "audit", "principal_summary_denied",
+                "principalId=" + principalId + " actor=" + TenantContext.getUserId());
+    }
+
     private String requireUser() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -128,5 +197,18 @@ public class AuditController {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
+    }
+
+    /** ISO-8601 instant query parameter; absent means "no bound" on that side of the window. */
+    private static Instant instant(String value, String name) {
+        if (blankToNull(value) == null) {
+            return null;
+        }
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    name + " must be an ISO-8601 instant");
+        }
     }
 }
