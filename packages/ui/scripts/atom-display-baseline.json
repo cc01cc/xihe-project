@@ -1,4 +1,5 @@
 {
+    "schema": "xh-baseline/v1",
     "generatedAt": "2026-11-24",
     "entries": {
         "src/components/settings/AgentTemplatesPanel.vue|preset.permissions .map((item) => `${item.actionClass}:${item.resource ?? \"*\"}`) .join(\", \") || t(\"settings.agentRoleNoPermissions\")": 1,

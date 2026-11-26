@@ -44,6 +44,12 @@ import {
 } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import {
+    diff,
+    extractExtras,
+    loadBaseline,
+    writeBaseline,
+} from "../../devkit-core/src/ratchet/index.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const BASELINE = join(ROOT, "scripts", "write-invalidate-baseline.json");
@@ -433,16 +439,6 @@ function keyOf(finding) {
     return `${finding.file}|${finding.function}|${finding.call}`;
 }
 
-function readBaseline() {
-    try {
-        const parsed = JSON.parse(readFileSync(BASELINE, "utf8"));
-        if (parsed && typeof parsed.entries === "object") return parsed.entries;
-    } catch {
-        // 缺基线 = 空基线（首次可明确报「新增」）。
-    }
-    return {};
-}
-
 function group(findings) {
     const entries = {};
     for (const finding of findings) {
@@ -452,27 +448,53 @@ function group(findings) {
     return entries;
 }
 
-function compare(findings, baseline) {
-    const current = group(findings);
-    const over = [];
-    for (const [key, count] of Object.entries(current)) {
-        const allowed = baseline[key] ?? 0;
-        if (count > allowed) over.push({ key, count, allowed });
-    }
-    const stale = Object.keys(baseline).filter((key) => !(key in current));
-    return { current, over, stale };
+/**
+ * Baseline I/O is the ratchet engine (task-1145); the judgement below is not.
+ *
+ * `readBaseline` keeps the shipped tolerance: a missing or unreadable file is an
+ * empty baseline, which makes every finding read as new (red), never as green.
+ */
+function readBaseline() {
+    const loaded = loadBaseline({
+        file: BASELINE,
+        allowMissing: true,
+        project: (doc) => (doc && typeof doc.entries === "object" ? doc.entries : {}),
+    });
+    return loaded.ok ? loaded.entries : {};
 }
 
-function writeBaseline(findings) {
-    const entries = group(findings);
-    const payload = {
-        gate: "check-write-invalidate",
-        task: "task-937",
-        note: "存量基线，只减不增；新增写调用必须同函数内带读面刷新",
-        entries,
+// Findings are counted per (file, function, call); the engine compares that map
+// against the stored one and returns `growth` in scan order so the printed
+// FAIL lines stay in the order they have always been printed.
+function compare(findings, baseline) {
+    const current = group(findings);
+    const d = diff(baseline, current);
+    return {
+        current,
+        over: d.growth.map((item) => ({
+            key: item.key,
+            count: item.count,
+            allowed: item.baseline,
+        })),
+        stale: d.removed.map((item) => item.key),
     };
-    writeFileSync(BASELINE, JSON.stringify(payload, null, 4) + "\n");
-    return Object.keys(entries).length;
+}
+
+function writeBaselineDoc(findings) {
+    const loaded = loadBaseline({
+        file: BASELINE,
+        allowMissing: true,
+        project: (doc) => doc,
+    });
+    const written = writeBaseline({
+        file: BASELINE,
+        entries: group(findings),
+        plan: { all: true, prune: true, requireEntries: false, reason: "gate rewrite" },
+        // Curated prose (the task-1006 note) must survive a rewrite verbatim.
+        extras: extractExtras(loaded.ok ? loaded.doc : null),
+    });
+    if (!written.wrote) return { error: written.reason, exitCode: written.exitCode };
+    return { count: Object.keys(written.entries).length };
 }
 
 function runSelftest() {
@@ -825,8 +847,12 @@ function main() {
         );
     }
     if (write) {
-        const count = writeBaseline(findings);
-        console.log(`baseline written: ${count} entries (${findings.length} findings)`);
+        const written = writeBaselineDoc(findings);
+        if (written.error) {
+            console.error(`FAIL refusing to rewrite baseline: ${written.error}`);
+            return written.exitCode;
+        }
+        console.log(`baseline written: ${written.count} entries (${findings.length} findings)`);
         return 0;
     }
     const baseline = readBaseline();

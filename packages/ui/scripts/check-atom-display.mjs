@@ -27,6 +27,11 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+    diff,
+    loadBaseline,
+    writeBaseline as writeRatchetBaseline,
+} from "../../devkit-core/src/ratchet/index.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(HERE, "..");
@@ -86,14 +91,21 @@ async function collect() {
     return { rows, bySig, scannedFiles: files.length };
 }
 
-async function readBaseline() {
-    try {
-        const doc = JSON.parse(await readFile(BASELINE_PATH, "utf8"));
-        return doc.entries ?? {};
-    } catch (cause) {
-        if (cause?.code === "ENOENT") return {};
-        throw cause;
-    }
+/**
+ * Baseline I/O is the ratchet engine (task-1145); the scan is not.
+ *
+ * A missing baseline stays tolerated (first run reports every hit as new, never
+ * as green), and an unreadable one still fails structurally instead of being
+ * read as empty.
+ */
+function readBaseline() {
+    const loaded = loadBaseline({
+        file: BASELINE_PATH,
+        allowMissing: true,
+        project: (doc) => (doc && typeof doc.entries === "object" ? doc.entries : {}),
+    });
+    if (!loaded.ok) throw new Error(`${loaded.error}${loaded.detail ? `: ${loaded.detail}` : ""}`);
+    return loaded.entries;
 }
 
 function selftest() {
@@ -152,11 +164,27 @@ async function main() {
     if (writeBaseline) {
         const entries = {};
         for (const [sig, count] of collected.bySig) entries[sig] = count;
-        await writeFile(
-            BASELINE_PATH,
-            JSON.stringify({ generatedAt: "2026-11-24", entries }, null, 2) + "\n",
-            "utf8",
-        );
+        const previous = readBaseline();
+        const written = writeRatchetBaseline({
+            file: BASELINE_PATH,
+            entries,
+            previous,
+            plan: {
+                all: true,
+                prune: true,
+                allowNoop: true,
+                reason: "regenerate atom-display baseline from a full scan",
+            },
+            // The tracked baseline is 4-space; keep the rewrite in the same shape
+            // so regenerating it adds no re-indent churn (values are untouched).
+            indent: 4,
+            stamp: "keep",
+            previousGeneratedAt: "2026-11-24",
+        });
+        if (!written.wrote) {
+            console.error(`[atom-display] refusing to rewrite baseline: ${written.reason}`);
+            return written.exitCode;
+        }
         console.log(`[atom-display] baseline written: ${Object.keys(entries).length} signatures`);
         return 0;
     }
@@ -169,12 +197,13 @@ async function main() {
         return 2;
     }
 
-    const regressions = [];
-    for (const [sig, count] of collected.bySig) {
-        const allowed = baseline[sig] ?? 0;
-        if (count > allowed) regressions.push({ sig, count, allowed });
-    }
-    const shrunk = Object.keys(baseline).filter((sig) => !collected.bySig.has(sig));
+    const d = diff(baseline, Object.fromEntries(collected.bySig));
+    const regressions = d.growth.map((item) => ({
+        sig: item.key,
+        count: item.count,
+        allowed: item.baseline,
+    }));
+    const shrunk = d.removed.map((item) => item.key);
 
     if (jsonArg >= 0) {
         const out = resolve(argv[jsonArg + 1] ?? ".tmp/atom-display.json");
