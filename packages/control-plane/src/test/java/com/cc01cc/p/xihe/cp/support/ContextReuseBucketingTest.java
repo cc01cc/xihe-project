@@ -273,8 +273,13 @@ class ContextReuseBucketingTest {
         // AbstractIntegrationTest 的独立库 ⇒ 只能 per-class，补登白名单 1 行（判定码
         // dynamic-property-source,before-all）。实读：白名单 111→112、per-class 111→112、
         // 合计 206→207、reusable 95 不变。判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改。
-        assertEquals(112, whitelist.size(), "per-class 白名单 = 112（task-1007 的 111 + task-1015 补登 1）");
-        assertEquals(112, perClass, "per-class 类数必须等于白名单条目数（实读 112）");
+        // task-1221（任务书：task-1200 的 ChatRunAdmissionHttpTest 未登记导致 2 条红）：该类自带
+        // @DynamicPropertySource（strict，注册随机端口假 Agent URL 与 run 上限 ⇒ context key 唯一，R1 无逃生口）
+        // + CountDownLatch/SSE 面 + @AfterAll，继承 AbstractIntegrationTest ⇒ 只能 per-class，补登白名单 1 行
+        // （判定码 dynamic-property-source,async-sse,before-all）。实读：白名单 112→113、per-class 112→113、
+        // 合计 207→208、reusable 95 不变。判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改。
+        assertEquals(113, whitelist.size(), "per-class 白名单 = 113（task-1007 的 111 + task-1015 补登 1 + task-1221 补登 1）");
+        assertEquals(113, perClass, "per-class 类数必须等于白名单条目数（实读 113）");
         // 2026-11-13（task-157）：9b356e6a9（PLAN-0774）新增 WorkspaceAgentCapSourceIntegrationTest（@SpringBootTest）
         // ⇒ 进 reusable 桶 +1：78→79，合计 155→156。只更新由实现推导出的常量，上面的判据
         // （problems 空集 + 白名单/复用桶互斥穷尽）一字未改；也未改成「从集合长度推导」——那样等于同义反复。
@@ -290,8 +295,8 @@ class ContextReuseBucketingTest {
         // D-1922 守卫波（8149b5fc2）：新增 policy/guard/L3RoutePrincipalMatrixTest 与
         // L4DenyExplainabilityGuardTest，两者都 extends AbstractReusableIntegrationTest 且无
         // context-key 注解 ⇒ reusable 91→93、合计 196→198。判据一字未改，只更新守卫实读常量。
-        assertEquals(95, reusable, "reusable 桶 = 95（实读：207 类 - 112 per-class；task-1048）");
-        assertEquals(207, classes.size(), "207 = 112 per-class + 95 reusable（task-1048 实读）；含 task-202 的新抽象基类");
+        assertEquals(95, reusable, "reusable 桶 = 95（实读：208 类 - 113 per-class；task-1221）");
+        assertEquals(208, classes.size(), "208 = 113 per-class + 95 reusable（task-1221 实读）；含 task-202 的新抽象基类");
         Map<String, Integer> counts = new TreeMap<>();
         for (WhitelistEntry entry : whitelist.values()) {
             for (String code : entry.codes()) {

@@ -4,10 +4,10 @@
 #   mockito-bean | test-configuration | docker-frozen | async-sse | before-all | nested
 #   test-listeners | boot-test-variant | chat-run-dispatch（仅 §4.1 已批准的 17 类）
 # 列：FQCN <TAB> 判定码(逗号分隔) <TAB> 判定说明
-# 计数：per-class=112 / reusable=95 / 合计=207（task-1048 实读：补登 task-1015 新增的 DefaultAgentOwnerBoundaryIntegrationTest
-#   ⇒ per-class 111→112、合计 206→207；reusable 95 不变。判定码新增 dynamic-property-source/before-all 各 1）
-# 判定码计数（task-1048 从本文件实读）：active-profiles=2 | async-sse=32 | before-all=18 | chat-run-dispatch=17 | docker-frozen=2 | dynamic-property-source=26 | mockito-bean=21 | test-configuration=5 | test-property-source=14
-# 注意：docker-frozen 2 类在默认 surefire 配置下不执行，因此实际 per-class context = 112 - 2 = 110（task-1048 实读）。
+# 计数：per-class=113 / reusable=95 / 合计=208（task-1221 实读：补登 task-1200 新增的 ChatRunAdmissionHttpTest
+#   ⇒ per-class 112→113、合计 207→208；reusable 95 不变。判定码新增 dynamic-property-source/async-sse/before-all 各 1）
+# 判定码计数（task-1221 从本文件实读）：active-profiles=2 | async-sse=33 | before-all=19 | chat-run-dispatch=17 | docker-frozen=2 | dynamic-property-source=27 | mockito-bean=21 | test-configuration=5 | test-property-source=14
+# 注意：docker-frozen 2 类在默认 surefire 配置下不执行，因此实际 per-class context = 113 - 2 = 111（task-1221 实读）。
 com.cc01cc.p.xihe.cp.audit.CheckpointRevertAuditIntegrationTest	mockito-bean	Boot4 bean override：@MockitoBean/@MockitoSpyBean
 com.cc01cc.p.xihe.cp.audit.SessionSnapshotAuditIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
 com.cc01cc.p.xihe.cp.auth.AuthLockoutAccountIntegrationTest	test-property-source	自带 @TestPropertySource（context key 唯一）
@@ -22,6 +22,7 @@ com.cc01cc.p.xihe.cp.chat.ApprovalIntegrationTest	dynamic-property-source,before
 com.cc01cc.p.xihe.cp.chat.ChatAdmissionGovernorHttpTest	dynamic-property-source,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一）；异步/SSE/并发（executor/latch/SSE 类型）；@BeforeAll/@AfterAll 静态夹具
 com.cc01cc.p.xihe.cp.chat.ChatIntegrationTest	dynamic-property-source,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一）；异步/SSE/并发（executor/latch/SSE 类型）；@BeforeAll/@AfterAll 静态夹具
 com.cc01cc.p.xihe.cp.chat.ChatModelResolutionMvpIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-42 0642 MVP）
+com.cc01cc.p.xihe.cp.chat.ChatRunAdmissionHttpTest	dynamic-property-source,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一：注册随机端口假 Agent URL 与 run 上限）；异步/SSE/并发（executor/latch/SSE 类型）；@BeforeAll/@AfterAll 静态夹具
 com.cc01cc.p.xihe.cp.chat.ChatRunContextTruncationIntegrationTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
 com.cc01cc.p.xihe.cp.chat.ChatRunGuidanceConcurrencyIntegrationTest	dynamic-property-source,async-sse	自带 @DynamicPropertySource（context key 唯一）；异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.chat.ChatRunGuidanceHttpIntegrationTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
