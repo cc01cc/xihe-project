@@ -6,11 +6,14 @@ import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -24,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -80,6 +84,7 @@ class PresetGrantMaterializerTest {
     private GrantPresetAtomRepository permissionRepository;
     private AuthorizationGrantRepository grantRepository;
     private UserRepository userRepository;
+    private WorkspaceAgentRepository workspaceAgentRepository;
     private AuthzContext authzContext;
     private AuditLogger auditLogger;
     private PresetGrantMaterializer materializer;
@@ -90,13 +95,16 @@ class PresetGrantMaterializerTest {
         permissionRepository = mock(GrantPresetAtomRepository.class);
         grantRepository = mock(AuthorizationGrantRepository.class);
         userRepository = mock(UserRepository.class);
+        workspaceAgentRepository = mock(WorkspaceAgentRepository.class);
         authzContext = mock(AuthzContext.class);
         auditLogger = mock(AuditLogger.class);
         materializer = new PresetGrantMaterializer(bindingRepository, permissionRepository,
-                grantRepository, userRepository, new GrantIntersectionEvaluator(), authzContext,
-                auditLogger, new ObjectMapper());
+                grantRepository, userRepository, workspaceAgentRepository,
+                new GrantIntersectionEvaluator(), authzContext, auditLogger, new ObjectMapper());
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(anyString(), any(), anyString()))
                 .thenReturn(List.of());
+        // task-1236: sync runs only for agent subjects; keep the default empty so user cases are unaffected.
+        when(workspaceAgentRepository.findByIdPrincipalId(any())).thenReturn(List.of());
         // The epoch bump reads the row FOR UPDATE; unstubbed it answers null and the bump NPEs.
         when(userRepository.findByIdForUpdate(any())).thenAnswer(invocation ->
                 Optional.of(userWith(invocation.getArgument(0))));
@@ -520,5 +528,100 @@ class PresetGrantMaterializerTest {
         List<AuthorizationGrant> rows = new ArrayList<>();
         captor.getAllValues().forEach(values -> values.forEach(rows::add));
         return rows;
+    }
+
+    // ------------------------------------------------- task-1236 副本2 同步（card B）
+
+    @Test
+    void recomputesBaselineBindingSnapshotAfterAgentGrantsChange() {
+        UUID principal = UUID.randomUUID();
+        UUID ws = UUID.randomUUID();
+        WorkspaceAgent baseline = new WorkspaceAgent(principal.toString(), ws.toString(),
+                emptyPermissions(), WorkspaceAgent.CAP_SOURCE_BASELINE);
+        when(workspaceAgentRepository.findByIdPrincipalId(principal)).thenReturn(List.of(baseline));
+        List<AuthorizationGrant> assigned = List.of(
+                existingRow(AccessScope.workspace(ws), "read", null),
+                existingRow(AccessScope.workspace(ws), "write", null));
+        when(grantRepository.findScopedGrants(eq(GrantPrincipalPathResolver.AGENT_PRINCIPAL),
+                eq(principal), anyList(), eq(ws))).thenReturn(assigned);
+
+        materializer.materializeSubject(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal, ACTOR,
+                ws.toString());
+
+        Set<GrantIntersectionEvaluator.PermissionAtom> expected =
+                new GrantIntersectionEvaluator().union(assigned);
+        Set<GrantIntersectionEvaluator.PermissionAtom> actual =
+                new GrantIntersectionEvaluator().parse(baseline.getPermissionsSnapshot());
+        assertEquals(expected, actual, "baseline binding snapshot must track the assigned grants");
+        assertTrue(expected.size() >= 2);
+        verify(workspaceAgentRepository, times(1)).save(baseline);
+    }
+
+    @Test
+    void neverWidensExplicitBindingSnapshotOnAssignedChange() {
+        UUID principal = UUID.randomUUID();
+        UUID ws = UUID.randomUUID();
+        ArrayNode explicitSnapshot = permissions("read");
+        WorkspaceAgent explicit = new WorkspaceAgent(principal.toString(), ws.toString(),
+                explicitSnapshot, WorkspaceAgent.CAP_SOURCE_EXPLICIT);
+        when(workspaceAgentRepository.findByIdPrincipalId(principal)).thenReturn(List.of(explicit));
+        when(grantRepository.findScopedGrants(eq(GrantPrincipalPathResolver.AGENT_PRINCIPAL),
+                eq(principal), anyList(), eq(ws)))
+                .thenReturn(List.of(existingRow(AccessScope.workspace(ws), "write", null)));
+
+        materializer.materializeSubject(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal, ACTOR,
+                ws.toString());
+
+        Set<GrantIntersectionEvaluator.PermissionAtom> actual =
+                new GrantIntersectionEvaluator().parse(explicit.getPermissionsSnapshot());
+        assertEquals(new GrantIntersectionEvaluator().parse(explicitSnapshot), actual,
+                "explicit cap is an owner override and must not be recomputed");
+        verify(workspaceAgentRepository, never()).save(explicit);
+    }
+
+    @Test
+    void skipsWriteWhenBindingSnapshotAlreadyMatches() {
+        UUID principal = UUID.randomUUID();
+        UUID ws = UUID.randomUUID();
+        List<AuthorizationGrant> assigned =
+                List.of(existingRow(AccessScope.workspace(ws), "read", null));
+        WorkspaceAgent baseline = new WorkspaceAgent(principal.toString(), ws.toString(),
+                permissionsOf(new GrantIntersectionEvaluator().union(assigned)),
+                WorkspaceAgent.CAP_SOURCE_BASELINE);
+        when(workspaceAgentRepository.findByIdPrincipalId(principal)).thenReturn(List.of(baseline));
+        when(grantRepository.findScopedGrants(eq(GrantPrincipalPathResolver.AGENT_PRINCIPAL),
+                eq(principal), anyList(), eq(ws))).thenReturn(assigned);
+
+        materializer.materializeSubject(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal, ACTOR,
+                ws.toString());
+
+        verify(workspaceAgentRepository, never()).save(baseline);
+    }
+
+    private static ArrayNode emptyPermissions() {
+        return new ObjectMapper().createArrayNode();
+    }
+
+    private static ArrayNode permissions(String atom) {
+        ArrayNode array = new ObjectMapper().createArrayNode();
+        array.addObject().put("actionClass", canonicalAtom(atom));
+        return array;
+    }
+
+    private static ArrayNode permissionsOf(Set<GrantIntersectionEvaluator.PermissionAtom> atoms) {
+        ObjectMapper mapper = new ObjectMapper();
+        ArrayNode array = mapper.createArrayNode();
+        atoms.stream()
+                .sorted(java.util.Comparator.comparing(
+                                GrantIntersectionEvaluator.PermissionAtom::actionClass)
+                        .thenComparing(GrantIntersectionEvaluator.PermissionAtom::resource))
+                .forEach(atom -> {
+                    var node = array.addObject();
+                    node.put("actionClass", atom.actionClass());
+                    if (!PermissionAtomCatalog.WILDCARD.equals(atom.resource())) {
+                        node.put("resource", atom.resource());
+                    }
+                });
+        return array;
     }
 }

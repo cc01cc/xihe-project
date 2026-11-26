@@ -4,10 +4,12 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -20,6 +22,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -108,6 +111,7 @@ public class PresetGrantMaterializer {
     private final GrantPresetAtomRepository permissionRepository;
     private final AuthorizationGrantRepository grantRepository;
     private final UserRepository userRepository;
+    private final WorkspaceAgentRepository workspaceAgentRepository;
     private final GrantIntersectionEvaluator evaluator;
     private final AuthzContext authzContext;
     private final AuditLogger auditLogger;
@@ -117,6 +121,7 @@ public class PresetGrantMaterializer {
                                  GrantPresetAtomRepository permissionRepository,
                                  AuthorizationGrantRepository grantRepository,
                                  UserRepository userRepository,
+                                 WorkspaceAgentRepository workspaceAgentRepository,
                                  GrantIntersectionEvaluator evaluator,
                                  AuthzContext authzContext,
                                  AuditLogger auditLogger,
@@ -125,6 +130,7 @@ public class PresetGrantMaterializer {
         this.permissionRepository = permissionRepository;
         this.grantRepository = grantRepository;
         this.userRepository = userRepository;
+        this.workspaceAgentRepository = workspaceAgentRepository;
         this.evaluator = evaluator;
         this.authzContext = authzContext;
         this.auditLogger = auditLogger;
@@ -148,6 +154,7 @@ public class PresetGrantMaterializer {
 
         Result result = reconcile(subjectType, subjectId,
                 desiredByScopeAndOrigin(bindings), actorUserId, auditWorkspaceId);
+        syncBaselineBindingSnapshots(subjectType, subjectId);
         if (AuthzContext.SUBJECT_USER.equals(subjectType)) {
             invalidateNowAndAfterCompletion(subjectId);
         }
@@ -428,6 +435,7 @@ public class PresetGrantMaterializer {
         if (!existing.isEmpty()) {
             grantRepository.deleteAll(existing);
         }
+        syncBaselineBindingSnapshots(subjectType, subjectId);
         if (AuthzContext.SUBJECT_USER.equals(subjectType)) {
             invalidateNowAndAfterCompletion(subjectId);
         }
@@ -600,6 +608,62 @@ public class PresetGrantMaterializer {
         }
         permissions.add(node);
         return permissions;
+    }
+
+    /**
+     * task-1236 (card B, 强制同批): keep {@code workspace_agents.permissions_snapshot}
+     * (副本2 — the binding cap the authorization path ANDs in) co-equal with the current
+     * {@code source='assigned'} grant set, inside the SAME transaction that rewrote the grants.
+     *
+     * <p>Only {@code cap_source='baseline'} bindings are recomputed: an {@code explicit} cap is the
+     * owner's manual ceiling (D-1109) and is never widened or narrowed here. The recomputed set is
+     * {@code union(assigned + credential_binding)} scoped to the binding's workspace — exactly
+     * {@code AgentPrincipalService#roleBaselineAtoms} for a subject that holds a role binding, which
+     * a surviving baseline binding always does (revoking the role binding deletes the
+     * {@code workspace_agents} row in the same transaction). Idempotent: an unchanged atom set
+     * writes nothing, so the input-side cap writers never see audit churn.</p>
+     *
+     * <p>副本3 ({@code sessions.agent_permissions_snapshot}) and {@code liveSessionTokens} are
+     * intentionally <b>not</b> touched here: a session's cap is frozen at creation (DEV-037 §11),
+     * so a later grant change must not widen an already-issued session.</p>
+     */
+    private void syncBaselineBindingSnapshots(String subjectType, UUID subjectId) {
+        if (!GrantPrincipalPathResolver.AGENT_PRINCIPAL.equals(subjectType)) {
+            return;
+        }
+        for (WorkspaceAgent binding : workspaceAgentRepository.findByIdPrincipalId(subjectId)) {
+            if (!WorkspaceAgent.CAP_SOURCE_BASELINE.equals(binding.getCapSource())) {
+                continue;
+            }
+            UUID workspaceId = binding.getId().getWorkspaceId();
+            Set<GrantIntersectionEvaluator.PermissionAtom> derived = evaluator.union(
+                    grantRepository.findScopedGrants(GrantPrincipalPathResolver.AGENT_PRINCIPAL,
+                            subjectId,
+                            List.of(GrantSources.ASSIGNED, GrantSources.CREDENTIAL_BINDING),
+                            workspaceId));
+            if (derived.equals(evaluator.parse(binding.getPermissionsSnapshot()))) {
+                continue;
+            }
+            binding.setPermissionsSnapshot(toPermissionsJson(derived));
+            workspaceAgentRepository.save(binding);
+        }
+    }
+
+    /** Same JSON shape as {@code AgentPrincipalService#toJson}: sorted, {@code "*"} resource omitted. */
+    private ArrayNode toPermissionsJson(Set<GrantIntersectionEvaluator.PermissionAtom> atoms) {
+        ArrayNode result = objectMapper.createArrayNode();
+        atoms.stream()
+                .sorted(Comparator.comparing(GrantIntersectionEvaluator.PermissionAtom::actionClass)
+                        .thenComparing(GrantIntersectionEvaluator.PermissionAtom::resource))
+                .forEach(atom -> {
+                    ObjectNode node = objectMapper.createObjectNode();
+                    node.put("actionClass", atom.actionClass());
+                    if (!PermissionAtomCatalog.WILDCARD.equals(atom.resource())) {
+                        node.put("resource", atom.resource());
+                    }
+                    result.add(node);
+                });
+        return result;
     }
 
     private static AccessScope bindingScope(GrantPresetBinding binding) {

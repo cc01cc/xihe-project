@@ -1159,6 +1159,21 @@
       "mode": "enforce",
       "command": "node scripts/check-md-width.mjs --enforce",
       "addedBy": "task-1146 要求 5（吸收 task-1226：让 task-1208 的行宽门从孤儿变有执行者）"
+    },
+    {
+      "id": "check:authz-snapshot-sync",
+      "category": "policy",
+      "since": "task-1236",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/scripts/check-authz-snapshot-sync.mjs",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node scripts/check-authz-snapshot-sync.mjs",
+      "addedBy": "task-1236 (card B: 三源快照强制同批 + 结构门)"
     }
   ]
 }
