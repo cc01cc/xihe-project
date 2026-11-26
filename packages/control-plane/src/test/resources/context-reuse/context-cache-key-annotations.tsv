@@ -32,6 +32,7 @@
 @ActiveProfiles	com/cc01cc/p/xihe/cp/mcp/McpProxyControllerTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerIntegrationTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/oauth/OAuthRefreshRaceProbeTest.java	profile-variant
+@ActiveProfiles	com/cc01cc/p/xihe/cp/observability/CpBusinessMetricsScrapeTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/service/WorkspaceServiceCustomPathTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/service/WorkspaceServiceTest.java	profile-variant
@@ -175,6 +176,7 @@
 @SpringBootTest	com/cc01cc/p/xihe/cp/migration/AgentUserSeedMigrationUpgradeTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerIntegrationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/oauth/OAuthRefreshRaceProbeTest.java	suite-context
+@SpringBootTest	com/cc01cc/p/xihe/cp/observability/CpBusinessMetricsScrapeTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/policy/GrantabilityGuardIntegrationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/policy/PresetGrantMalformedReconcileTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/policy/ToolFaceAdminAtomScopeIntegrationTest.java	suite-context
