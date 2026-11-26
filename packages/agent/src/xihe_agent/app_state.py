@@ -54,7 +54,6 @@ from xihe_agent.llm.error_classification import (
 from xihe_agent.llm.models import _models_router
 from xihe_agent.llm.token_counter import TokenCounter
 from xihe_agent.rag import VectorStore  # noqa: F401  (test seam; request-scoped since PLAN-0485)
-from xihe_agent.registry.registry import WorkerRegistry
 from xihe_agent.service_token import resolve_service_token
 from xihe_agent.tools import GenerateImageAgentTool, GenerateImageTool, ProviderManager
 
@@ -70,7 +69,6 @@ __all__ = [
     "AGENT_HOST",
     "AGENT_PORT",
     "AGENT_USER_NAME",
-    "USE_REGISTRY",
     "SyncReport",
     "ConfigSnapshotUnavailableError",
     "RunConfigResolver",
@@ -95,9 +93,6 @@ __all__ = [
     "context_provider",
     "crash_recovery",
     "run_cancel_registry",
-    "worker_registry",
-    "_watcher_observer",
-    "_watcher_event_handler",
     "_agent_status",
     "_llm_ready",
     "_llm_verified_at",
@@ -536,14 +531,6 @@ _refresh_embedding_config()
 _token_counter = TokenCounter()
 
 AGENT_USER_NAME = config_client.get("agent-profile", "userName") or "User"
-# PLAN-0590: `useSupervisor` is a per-run decision resolved from the run snapshot
-# (`chat.py`), not a process global; `useRegistry` remains the process-level
-# worker-registry capability gate (read through `state.` to stay hot-reloadable).
-USE_REGISTRY = config_client.get_bool("agent-runtime", "useRegistry")
-
-worker_registry: WorkerRegistry | None = None
-_watcher_observer: Any = None
-_watcher_event_handler: Any = None
 _agent_status: str = "starting"  # starting | ok | degraded
 _llm_ready: str = "unknown"
 _llm_verified_at: str | None = None

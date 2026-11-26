@@ -57,7 +57,7 @@ sidebar_group: "开发指南"
 | 模块 | 测试 | 框架 | 需 Docker |
 |------|------|------|-----------|
 | CP (Java) | AuthIntegrationTest, SessionIntegrationTest, ChatIntegrationTest, WorkspaceIsolationTest, ConfigControllerTest, ChatControllerNpeTest | Spring MockMvc + H2 或 Testcontainers PG | H2: ❌ / PG: ✅ |
-| Agent (Python) | test_vector_store.py, test_registry_integration.py | pytest + real PG | ✅ |
+| Agent (Python) | test_vector_store.py | pytest + real PG | ✅ |
 | Runtime (Rust) | sandbox_test.rs, mcp_session_test.rs | cargo test + Docker | ✅ |
 
 ### 2.2 T2: 跨模块 Stub 集成
@@ -255,7 +255,6 @@ tests/
 │   └── ...
 ├── integration/                          ← T1 + T2 + T3
 │   ├── test_vector_store.py              ← T1 (real PG, 需 Docker)
-│   ├── test_registry_integration.py      ← T1 (需 Docker)
 │   ├── test_agent_cp_integration.py      ← T3 (real CP)
 │   ├── test_cp_stub_integration.py       ← T2 (pytest-httpx)
 │   └── test_cp_real_integration.py       ← T3 (real CP, partial Docker)

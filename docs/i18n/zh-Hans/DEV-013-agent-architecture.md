@@ -67,14 +67,14 @@ execution/role/context 三份仍是目标态边界；独立 Agent principal、Wo
 
 - `MCPAgentTool`（`adapters/mcp_client.py`）— 包装 LangChain MCP 工具。
 - `ApprovalAgentTool`（`adapters/approval_tool.py`）/ `GenerateImageAgentTool`（`tools/__init__.py`）— 自定义工具。
-- `LCToolAdapter`（位于 `agent_runner/tool_adapter.py`，PLAN-0473 迁入）— 将任意 `BaseAgentTool` 适配回 LangChain `BaseTool`，并承载共享 CP 事件 helper（D5 writer gate / bounded preview / append 失败台账）；registry 与 supervisor 均经 `agent_runner/graph_builder.py` 建图。
+- `LCToolAdapter`（位于 `agent_runner/tool_adapter.py`，PLAN-0473 迁入）— 将任意 `BaseAgentTool` 适配回 LangChain `BaseTool`，并承载共享 CP 事件 helper（D5 writer gate / bounded preview / append 失败台账）；supervisor 经 `agent_runner/graph_builder.py` 建图。
 
 LangChain 特定代码收敛到 `agent_runner/`（`langgraph_runner.py`、`tool_adapter.py`、`graph_builder.py`）和 `adapters/`（sse/approval/mcp_client）。
 
 ### 2.3 LLMProvider
 
 `LLMProvider` 的 `complete()` / `stream_complete()` 有两个实现：`ApiChatModel`（chat 生产路径）与
-`MockChatModel`（测试）。`XiheLiteLLM` 已不在 chat 路径，仅服务摘要与 Worker Registry 两条残余出网。
+`MockChatModel`（测试）。`XiheLiteLLM` 已不在 chat 路径，仅服务摘要这一条残余出网（Worker Registry 已于 2026-11-26 移除）。
 
 **调用路径（chat 直发，不经 CP 组装）**：chat 生产路径由 `api/chat.py` 构造 `ApiChatModel`
 （`adapters/api_chat_model.py`）→ `render_request()` 按模板渲染请求体 → `ApiSender`
@@ -84,9 +84,9 @@ effective **run 快照**，再叠加 run payload 的 user/workspace overrides；
 run 基线。无租约时用 env 兜底 key，常规路径由 `provider_connections` 租约下发密钥，PLAN-0307 决策
 #3a/#40）。CP 负责配置治理与 relay，不组装 LLM 请求；运行日志、catalog 和 health 不暴露 provider key/base URL。
 
-`litellm` 的残余用途：摘要（`api/misc.py`）、Worker Registry（`main.py`）、embedding
+`litellm` 的残余用途：摘要（`api/misc.py`）、embedding
 （`rag/embeddings.py`）、tokenizer（`llm/token_counter.py`）、模型信息与价格/窗口表（`llm/models.py`、
-`app_state.py`）。Worker Registry 已裁定删除；删除后它只剩摘要这一条真实出网。
+`app_state.py`）。Worker Registry 已于 2026-11-26 移除，删除后它只剩摘要这一条真实出网。
 
 **目标方向（已裁定，尚未落地）**：
 
@@ -184,7 +184,7 @@ PLAN-0509 Run Trace 将耐久 `prompt.admitted` 独立投影为不含消息正�
 - **注入形态**：每条等待中的 Guidance → 一条 `HumanMessage`，正文为不可信信封 `[guidance] (source=user, seq=<n>)\n<content>`，按 CP `sequence` 升序（消费端防御性排序）；不进 system prompt。**瞬态**：只进该次调用的 messages 副本，不入 graph `messages`/checkpoint/EventStore，因此 consumed 内容不会随 checkpoint 进入续跑上下文。
 - **读取与确认**：`GET /internal/v1/chat/runs/{runId}/guidance/pending` → 注入后 `POST .../{guidanceId}/consume`（`Idempotency-Key: guidance-<id>`）。三级去重：stream 内 `injected_ids`、CP 幂等、consume 返回 `409 GUIDANCE_ALREADY_TERMINAL_EXPIRED` → 记入并停止重试且不再注入。
 - **失败语义**：CP 读取失败/超时 → fail-open（warn + 零注入，Run 继续）——Guidance 无授权语义，不影响安全；consume 瞬时失败 → 该 id 不记入 injected_ids，下一边界重读，靠 CP 幂等/409 兜底，**绝不重放已完成工具副作用**。
-- **边界**：无 runId 或无 consumer（registry worker、单测）→ 整体禁用、零行为变化；不新增 AgentEvent 类型、无 Guidance SSE（UI 经 CP 快照感知）；不与 Follow-up/续跑共用状态。契约：`plans/archive/PLAN-0529-xh-guidance-agent-consume/spec/agent-guidance-consume-protocol.md`（归档 PLAN 工作包）。
+- **边界**：无 runId 或无 consumer（单测）→ 整体禁用、零行为变化；不新增 AgentEvent 类型、无 Guidance SSE（UI 经 CP 快照感知）；不与 Follow-up/续跑共用状态。契约：`plans/archive/PLAN-0529-xh-guidance-agent-consume/spec/agent-guidance-consume-protocol.md`（归档 PLAN 工作包）。
 
 | 层 | 事件 |
 |----|------|
@@ -276,9 +276,9 @@ if recover_ids:
 
 ## 5. 工具与编排适配
 
-### 5.1 Supervisor 与 Registry
+### 5.1 Supervisor
 
-`agent/supervisor.py` 与 `registry/registry.py` 的 public API 已迁移到 `BaseAgentTool`：
+`agent/supervisor.py` 的 public API 已迁移到 `BaseAgentTool`（`registry/registry.py` 已随 Worker Registry 于 2026-11-26 移除）：
 
 - 内部经 `adapt_agent_tools()` / `LCToolAdapter` 继续使用 LangGraph 编排。
 - 这是当前编排实现的合理依赖，已被隔离在 public API 之后。

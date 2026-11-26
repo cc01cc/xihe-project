@@ -66,7 +66,7 @@ per apiType (single-attempt, no SDK reconstruction or automatic retry); CP does 
 
 | Aspect | Decision |
 |--------|----------|
-| Tech Stack | Python + LangChain + httpx; `litellm` remains only for summarize, Worker Registry, embedding, tokenizer, and the price/window map |
+| Tech Stack | Python + LangChain + httpx; `litellm` remains only for summarize, embedding, tokenizer, and the price/window map |
 | Build Tool | uv (Python project management, replaces pip/poetry) |
 | Core | Multi-Agent orchestration (Agent Swarm / planning-execution loop) |
 | Deployment | **Long-running backend service** (not CLI), no cold start issues |
@@ -82,7 +82,7 @@ per apiType (single-attempt, no SDK reconstruction or automatic retry); CP does 
   rendered from the request template and sent over httpx directly (single-attempt, no SDK reconstruction or
   automatic retry); CP does not assemble LLM calls. Adding a Provider still requires no Agent code change: add a
   record to the CP provider catalog (`packages/control-plane/src/main/resources/provider-catalog/providers.json`,
-  served by `GET /api/v1/provider-catalog`). `litellm` remains only for summarize, Worker Registry, embedding,
+  served by `GET /api/v1/provider-catalog`). `litellm` remains only for summarize, embedding,
   tokenizer and the price/window map. The UI `BUILTIN_PROVIDERS` list is an offline fallback only and no longer
   carries model defaults.
 - **LLM egress (current and decided target)**: current chat traffic is sent by `ApiSender`; the decided target is

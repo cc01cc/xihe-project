@@ -679,7 +679,7 @@ XIHE_RUNTIME_LOG_FILTER=xihe_runtime=debug,rmcp=info cargo run
 
 Chat requests go through `ApiChatModel` + `ApiSender` per apiType: the request body is rendered from the
 request template and sent over httpx directly (single-attempt, no SDK reconstruction or automatic retry).
-`litellm` remains only for summarize, Worker Registry, embedding, tokenizer and the price/window map.
+`litellm` remains only for summarize, embedding, tokenizer and the price/window map.
 Provider switching still only requires specifying in the UI settings page or environment variables:
 
 ```bash

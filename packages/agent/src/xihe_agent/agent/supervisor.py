@@ -38,8 +38,6 @@ Frozen constraints (do not "improve" these without a new decision):
   next supervisor turn).
 """
 
-from typing import TYPE_CHECKING, Optional
-
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.tools import BaseTool, tool
 from langgraph.graph import END, START, MessagesState, StateGraph
@@ -49,9 +47,6 @@ from loguru import logger
 
 from xihe_agent.agent_runner.graph_builder import adapt_agent_tools, build_react_graph
 from xihe_agent.interfaces.tool import BaseAgentTool
-
-if TYPE_CHECKING:
-    from xihe_agent.registry.registry import WorkerRegistry
 
 GENERAL_PROMPT = "You are the main xihe Agent assistant. Use available tools to help users."
 
@@ -111,18 +106,7 @@ def _supervisor_prompt(workers: list[_Worker]) -> str:
 def _collect_workers(
     all_mcp_tools: list[BaseAgentTool],
     custom_tools: list[BaseAgentTool],
-    registry: Optional["WorkerRegistry"],
 ) -> list[_Worker]:
-    from xihe_agent.registry.registry import get_tools_for_worker
-
-    workers = registry.list_enabled() if registry is not None else None
-    if workers:
-        return [
-            (config.id, config.description, config.system_prompt, get_tools_for_worker(config, all_mcp_tools, custom_tools))
-            for config in workers
-        ]
-    if registry is not None:
-        logger.info("Registry has no enabled workers, using built-in agents")
     shared_tools = list(all_mcp_tools) + list(custom_tools)
     return [(w["id"], w["description"], w["prompt"], shared_tools) for w in _BUILTIN_WORKERS]
 
@@ -131,7 +115,6 @@ def build_supervisor(
     model: BaseChatModel,
     all_mcp_tools: list[BaseAgentTool],
     custom_tools: list[BaseAgentTool],
-    registry: Optional["WorkerRegistry"] = None,
 ) -> CompiledStateGraph:
     """Build the supervisor graph (supervisor + one node per specialist).
 
@@ -139,7 +122,7 @@ def build_supervisor(
     compiled ``create_agent`` graphs, so a failure to build one is raised
     instead of silently degrading into a supervisor with a missing specialist.
     """
-    workers = _collect_workers(all_mcp_tools, custom_tools, registry)
+    workers = _collect_workers(all_mcp_tools, custom_tools)
     handoff_tools = [_handoff_tool(worker_id, description) for worker_id, description, _p, _t in workers]
 
     supervisor_agent = build_react_graph(

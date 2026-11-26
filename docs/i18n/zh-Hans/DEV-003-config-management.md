@@ -34,7 +34,7 @@ ConfigService 按三层作用域 × 领域（Domain）组织配置；域集合�
 | `embedding` | ✅ | ✅ | ✅ | 整组 profile 对象 `{providerId, connectionKey, model}`（PLAN-0485，细则见 §3b）；固定模型/768 |
 | `rag` | ✅ | ✅ | ✅ | `chunkSize` / `chunkOverlap` / `topK` / `minScore` |
 | `pricing` | ✅ | ❌ | ❌ | `models`（provider/model → per-MTok 计价条目；instance-only 计价权威，PLAN-0343） |
-| `agent-runtime` | ✅ | ✅ | ✅ | `useRegistry` / `useSupervisor` / `workersDir`；`instructions` **仅 instance**（决策 #17）；`providerRequestFingerprintEnabled`（PLAN-0679 B-1：provider 层下发请求六层指纹落库开关，默认 `true`，与 `context-policy` 的 0666 指纹键**无联动**） |
+| `agent-runtime` | ✅ | ✅ | ✅ | `useRegistry` / `useSupervisor` / `workersDir`（`useRegistry` 与 `workersDir` 的 Agent 消费方已随 Worker Registry 于 2026-11-26 移除，键本身待 follow-up 卡下线）；`instructions` **仅 instance**（决策 #17）；`providerRequestFingerprintEnabled`（PLAN-0679 B-1：provider 层下发请求六层指纹落库开关，默认 `true`，与 `context-policy` 的 0666 指纹键**无联动**） |
 | `agent-profile` | ✅（默认） | ✅（个人） | ❌ | `userName` |
 | `user-preference` | ✅（默认） | ✅（个人） | ❌ | `theme` / `language` |
 | `logging` | ✅ | ❌ | ❌ | instance 层唯一权威，可热更（决策 #23）；`centralTelemetryEnabled` = 中央遥测中继开关（PLAN-0522，默认 `false`，详见 DEV-004 §4） |
@@ -241,7 +241,7 @@ PLAN-0576 起（V84）：新写密文使用 AAD v2（`v2|credentialId|ownerType|
 | 模块 | 客户端 | 行为 |
 |------|--------|------|
 | CP | 内建 `ConfigService` | 直接读库 |
-| Agent | `config_client.py` + `config_snapshot.py` | **run 级**：chat run 开始时按 CP payload 的 `(workspaceId, userId)` 拉 5 域（llm-provider / agent-profile / rag / agent-runtime / context-policy）effective 快照并在 run 内冻结；run 配置 = 快照 → `userOverrides` → `workspaceOverrides`。快照缓存 `(ws,user)` TTL 默认 60s、LRU 上限 128（`XIHE_AGENT_CONFIG_SNAPSHOT_TTL_S` / `_MAX`，`MAX=0` 关缓存），同键单飞。**进程级**仅保留启动/周期 sync（readyness、`logging.levelAgent`、`imageProvider`、`workersDir`、embedding 生命周期门），不再作为 run 基线。失败语义：无快照 → `AGENT_CONFIG_SNAPSHOT_UNAVAILABLE` fail-closed；旧快照 age ≤ 2×TTL → stale + WARN（见 `spec/configuration/env-effective.md` supersede 条款）。summary 旁路按请求 `workspaceId`/`userId` 解析同一快照（缺身份用代码默认 + WARN） |
+| Agent | `config_client.py` + `config_snapshot.py` | **run 级**：chat run 开始时按 CP payload 的 `(workspaceId, userId)` 拉 5 域（llm-provider / agent-profile / rag / agent-runtime / context-policy）effective 快照并在 run 内冻结；run 配置 = 快照 → `userOverrides` → `workspaceOverrides`。快照缓存 `(ws,user)` TTL 默认 60s、LRU 上限 128（`XIHE_AGENT_CONFIG_SNAPSHOT_TTL_S` / `_MAX`，`MAX=0` 关缓存），同键单飞。**进程级**仅保留启动/周期 sync（readyness、`logging.levelAgent`、`imageProvider`、embedding 生命周期门），不再作为 run 基线。失败语义：无快照 → `AGENT_CONFIG_SNAPSHOT_UNAVAILABLE` fail-closed；旧快照 age ≤ 2×TTL → stale + WARN（见 `spec/configuration/env-effective.md` supersede 条款）。summary 旁路按请求 `workspaceId`/`userId` 解析同一快照（缺身份用代码默认 + WARN） |
 | Runtime | 无 config client（决策 #4） | 物理配置走 env/CLI（决策 #29） |
 
 ## 3a. Agent 模板域 agent-templates（PLAN-0374）

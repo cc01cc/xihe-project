@@ -20,7 +20,6 @@ INTEGRATION_DIR = Path(__file__).resolve().parents[1] / "integration"
 # fails if a listed file gains the marker (stale whitelist) or stops existing.
 ENV_FREE_INTEGRATION = {
     "test_mcp_real_server_fixture.py",
-    "test_registry_integration.py",
 }
 
 

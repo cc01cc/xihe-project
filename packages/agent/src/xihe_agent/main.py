@@ -13,7 +13,6 @@ import logging
 import os
 import sys
 from contextlib import asynccontextmanager, suppress
-from typing import Any
 from uuid import uuid4
 
 import litellm
@@ -38,10 +37,9 @@ from xihe_agent.app_state import (
 from xihe_agent.config_client import STARTUP_CONFIG_RETRIES, STARTUP_CONFIG_TIMEOUT_S
 from xihe_agent.config_snapshot import process_config_snapshot
 from xihe_agent.dotenv_loader import load_project_env, parse_cli_overrides
-from xihe_agent.llm.base import LLMConfig, create_llm
+from xihe_agent.llm.base import LLMConfig
 from xihe_agent.llm.models import fetch_model_catalog
 from xihe_agent.llm.token_counter import TokenCounter
-from xihe_agent.registry.registry import WorkerRegistry
 from xihe_agent.security_defaults import enforce_security_defaults
 from xihe_agent.tools import GenerateImageAgentTool, ProviderManager
 from xihe_agent.version import agent_version
@@ -240,9 +238,6 @@ async def reload_runtime_config(reason: str) -> SyncReport:
 
         if cc_user_name := config_client.get("agent-profile", "userName"):
             state.AGENT_USER_NAME = cc_user_name
-        # PLAN-0590: `useSupervisor` is resolved per run from the run snapshot
-        # (`api/chat.py`); only the process-level registry capability gate stays here.
-        state.USE_REGISTRY = config_client.get_bool("agent-runtime", "useRegistry")
         state._agent_status = "ok" if staged_ready == "ready" else "degraded"
         # PLAN-0341 T1.6: rebuild TokenCounter when tokenizerRef is configured.
         try:
@@ -341,32 +336,9 @@ async def lifespan(app: FastAPI):
         except Exception:
             logger.warning("Crash recovery failed", exc_info=True)
 
-    if state.USE_REGISTRY:
-        from xihe_agent.registry.watcher import start_watcher
-
-        model = create_llm(state.llm_config)
-        custom_tools = [state.approval_tool, state.user_question_tool, state.generate_image_tool]
-        # Registry startup must not initialize MCP. Workspace/tool requests
-        # discover tools lazily in the request-scoped workspace path.
-        mcp_tools: list[Any] = []
-        _workers_dir = config_client.get("agent-runtime", "workersDir")
-        registry = WorkerRegistry(workers_dir=_workers_dir)
-        registry.load_all(model, mcp_tools, custom_tools)
-        state.worker_registry = registry
-        state._watcher_observer, state._watcher_event_handler = start_watcher(
-            registry,
-            model,
-            mcp_tools,
-            custom_tools,
-        )
-        logger.info("Worker registry initialized with {} worker(s)", len(registry.list_workers()))
-
     yield
 
     logger.info("[LIFECYCLE] service=agent event=shutdown reason=lifespan_exit")
-    if state._watcher_observer is not None:
-        state._watcher_observer.stop()
-        state._watcher_observer.join()
     if poll_task is not None:
         poll_task.cancel()
         with suppress(asyncio.CancelledError):
@@ -380,7 +352,6 @@ from xihe_agent.api.chat import router as chat_router  # noqa: E402
 from xihe_agent.api.judge import router as judge_router  # noqa: E402
 from xihe_agent.api.misc import router as misc_router  # noqa: E402
 from xihe_agent.api.rag import router as rag_router  # noqa: E402
-from xihe_agent.api.registry import router as registry_router  # noqa: E402
 from xihe_agent.api.user_question import router as user_question_router  # noqa: E402
 from xihe_agent.llm.models import router as models_router  # noqa: E402
 
@@ -391,7 +362,6 @@ app.include_router(rag_router)
 app.include_router(judge_router)
 app.include_router(approval_router)
 app.include_router(user_question_router)
-app.include_router(registry_router)
 
 # PLAN-0510 T0.5: expose the synthetic saver probe only under the exact
 # isolated host E2E profile; ordinary dev and production exclude this route.
