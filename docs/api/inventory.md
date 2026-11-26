@@ -63,7 +63,8 @@ one turn span several runs.
 
 - `POST /api/v1/auth/register`, `POST /api/v1/users`
   - 来源：注册策略（**new**, PLAN-0581）
-  - 说明：bootstrap env `XIHE_AUTH_REGISTRATION_POLICY ∈ {open(默认), closed}`，非法值启动 fail-fast（日志含键名）。`closed` 时 → 403 `REGISTRATION_CLOSED`，判定位于 0558 IP 限流**之后**、建号**之前**，
+  - 说明：bootstrap env `XIHE_AUTH_REGISTRATION_POLICY ∈ {open(默认), closed}`，非法值启动 fail-fast（日志含键名）。
+    `closed` 时 → 403 `REGISTRATION_CLOSED`，判定位于 0558 IP 限流**之后**、建号**之前**，
     不泄露账号是否存在；closed 的建号出口 =
 
 ### Workspace
@@ -912,7 +913,8 @@ one turn span several runs.
 
 - `GET /api/v1/sessions/{sessionId}/scheduled-tasks`, `GET /api/v1/sessions/{sessionId}/team-tasks`
   - 来源：Session automation read face（会话面）
-  - 说明：**new (task-163)**：谓词 `target_session_id = 该会话`，**两个 origin 都列**（用户手建 `session_wakeup` 行 + 系统 participant-wake 投影行都是该会话的自动化）；镜像 的形态但**带 principal 判空**
+  - 说明：**new (task-163)**：谓词 `target_session_id = 该会话`，**两个 origin 都列**（用户手建 `session_wakeup` 行 + 系统 participant-wake 投影行都是该会话的自动化）；
+    镜像 的形态但**带 principal 判空**
     （`403 FORBIDDEN` + `Authentication context is required`）。读门 = `SessionReadAccess.requireReadable`（owner 或受邀 enabled 人类参与者），非读者与不存在/已归档归并 `404 SESSION_NOT_FOUND`（不做
     存在性预言机）；`sessionId` 非 UUID 先于可见性判 `400 INVALID_REQUEST`。`prompt` 摘要 80；`size`≤200 + 会话面作用域 `cursor`，聚合面游标喂进来 `400 INVALID_CURSOR`
   - 权限：user Bearer + Session 读权
