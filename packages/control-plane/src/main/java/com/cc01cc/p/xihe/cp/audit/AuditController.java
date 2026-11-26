@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
+import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.slf4j.Logger;
@@ -39,6 +40,12 @@ import java.util.UUID;
  * is no role/instance-admin branch anywhere on this surface: the answer is decided by the owner
  * predicate in SQL, and a principal with no attributable activity for the caller is refused with a
  * single indistinguishable 403 (existence included) that is written to the audit sink.</p>
+ *
+ * <p>task-1261: those two routes no longer sit on bare {@code isAuthenticated()}. They declare the
+ * atom they actually enforce ({@code action:read} — the same verb the SQL owner predicate is built
+ * on) and gate on it, so the L2 route-coverage gate can see the decision and a caller without the
+ * read face is refused before any aggregate query runs. The decision stays an atom, never a role
+ * name.</p>
  */
 @RestController
 @RequestMapping("/api/v1/audit/entries")
@@ -118,8 +125,9 @@ public class AuditController {
         }
     }
 
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@requesterAuthority.holdsActionAtom('read')")
     @GetMapping("/principals")
+    @PolicyChecked(atom = "action:read")
     public ResponseEntity<?> principals(
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
@@ -138,8 +146,9 @@ public class AuditController {
         }
     }
 
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@requesterAuthority.holdsActionAtom('read')")
     @GetMapping("/principals/{principalId}")
+    @PolicyChecked(atom = "action:read")
     public ResponseEntity<?> principalSummary(
             @PathVariable String principalId,
             @RequestParam(required = false) String from,
