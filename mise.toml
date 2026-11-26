@@ -626,8 +626,8 @@ alias = "lint:ui"
 # `console.*`；`test`/`scripts` 是 CLI 与夹具，保留 console（脚本本身就是靠 stdout 报告）。
 # 配置复用仓根 `.oxlintrc.json`（correctness + no-undef），不另造第二份。
 [tasks."lint:devkit"]
-run = "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json"
-description = "Lint packages/devkit-core (task-1181). src: root oxlintrc + no-console deny; test/scripts: root oxlintrc only. Until task-1181 the whole package was outside every lint face."
+run = "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json && pnpm --dir packages/devkit-core run check:typed-surface"
+description = "Lint packages/devkit-core (task-1181; typed-surface wired by task-1251). src: root oxlintrc + no-console deny; test/scripts: root oxlintrc only; then the export-surface type gate (typed-surface.test.mjs, 7 cases, ~1.0 s). Until task-1181 the whole package was outside every lint face; until task-1251 the type gate had no automatic executor."
 alias = "lint:devkit"
 
 # task-171 ②（D-1532 ③「逐步规范化减少 warning」）建门，**task-219（2026-11-15）改为按族拦并接线**。

@@ -40,6 +40,24 @@ export const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, '../../../..');
 
 const SURFACE_BASELINE = path.join('scripts', 'export-surface.sha256');
 
+/**
+ * Source discovery extensions.
+ *
+ * These two checks must see **every** module under src/, not just the files the
+ * package `exports` map points at (that map lists entry points only, so an
+ * exports-driven scan would silently stop covering internal modules). What we
+ * can stop doing is guessing a single extension: `.mjs` and `.mts` are both
+ * legal module sources here, and a rename must not shrink the scan set.
+ * A scan set that ends up empty is still structural (exit 2), never green.
+ */
+export const SOURCE_EXTENSIONS = Object.freeze(['.mjs', '.mts']);
+
+/** True for runtime module sources; declaration files (`.d.mts`) are not sources. */
+export function isSourceModule(fileName) {
+    if (fileName.endsWith('.d.mts')) return false;
+    return SOURCE_EXTENSIONS.some((ext) => fileName.endsWith(ext));
+}
+
 /* ------------------------------------------------------------------ shared */
 
 export function toPosix(value) {
@@ -58,7 +76,7 @@ export function walkMjs(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) out.push(...walkMjs(full));
-        else if (entry.isFile() && entry.name.endsWith('.mjs')) out.push(full);
+        else if (entry.isFile() && isSourceModule(entry.name)) out.push(full);
     }
     return out.sort();
 }
@@ -246,7 +264,7 @@ export async function runChecks(options) {
         if (srcFiles.length === 0) {
             fail(results, 'no-private-semantics', EXIT.STRUCTURAL, [
                 'E_EMPTY_SCAN 扫描集为空（不是“零命中”）',
-                `  ${toPosix(srcRoot)}/*.mjs = 0`,
+                `  ${toPosix(srcRoot)}/*.{mjs,mts} = 0`,
             ]);
         } else {
             const lines = [];
@@ -271,7 +289,7 @@ export async function runChecks(options) {
         if (srcFiles.length === 0) {
             fail(results, 'no-reverse-dep', EXIT.STRUCTURAL, [
                 'E_EMPTY_SCAN 扫描集为空（不是“零命中”）',
-                `  ${toPosix(srcRoot)}/*.mjs = 0`,
+                `  ${toPosix(srcRoot)}/*.{mjs,mts} = 0`,
             ]);
         } else {
             const lines = [];
@@ -317,7 +335,7 @@ export async function runChecks(options) {
             const privateFiles = walkMjs(path.join(privateRoot, 'src'));
             if (privateFiles.length === 0) {
                 fail(results, 'no-own-kernel', EXIT.STRUCTURAL, [
-                    'E_EMPTY_SCAN 私有层 src 下 0 个 .mjs（不是“零命中”）',
+                    'E_EMPTY_SCAN 私有层 src 下 0 个 .mjs/.mts（不是“零命中”）',
                     `  ${toPosix(path.join(privateRoot, 'src'))}`,
                 ]);
             } else {
