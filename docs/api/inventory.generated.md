@@ -2,7 +2,7 @@
 
 > **生成文件，请勿手改。** 由 `scripts/gen-api-docs.mjs` 从 `docs/api/openapi.yaml` 生成。
 > 重新生成：`mise run gen:api-docs` ｜ 校验是否落后：`mise run check:api-docs`（不一致 exit 1）。
-> 人工叙述版（含路由迁移对照、调用方、错误契约 —— 这些 yaml 表达不了）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
+> 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
 - 规模：**391** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 287 · 服务间 104

@@ -363,7 +363,8 @@ function render(model) {
       '（不一致 exit 1）。',
   )
   lines.push(
-    '> 人工叙述版（含路由迁移对照、调用方、错误契约 —— 这些 yaml 表达不了）仍在' +
+    '> 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 ——' +
+      ' 按路由的 409/429 触发条件与不变式）仍在' +
       ' [inventory.md](./inventory.md)，本文件**不替代**它。',
   )
   lines.push('')
