@@ -63,9 +63,9 @@ class PolicyRuleServiceTest {
     }
 
     /**
-     * PLAN-0651 M3 T3.3 (A15): the instance-admin bypass is the N9 atom at instance scope. A caller
-     * with no workspace role (matrix S1 "non-member") but the instance N9 row keeps today's bypass;
-     * the retained {@code WorkspaceRole.canWrite} judgement still governs the workspace roles.
+     * A15 (D-1955): the instance-admin bypass is the N9 atom at instance scope. A caller with no
+     * workspace role (matrix S1 "non-member") but the instance N9 row keeps the bypass; the role face
+     * is now {@code WorkspaceRole.canManage} (OWNER-only) — see {@link #workspaceLayerCreateRequiresWorkspaceOwner}.
      */
     @Test
     void instancePolicyAtomIsTheWorkspaceLayerBypass() {
@@ -127,21 +127,26 @@ class PolicyRuleServiceTest {
         assertEquals("user", read.effectiveLayer());
     }
 
+    /**
+     * D-1955 (task-1241 3a): A15 is narrowed to {@code canManage} — only a workspace OWNER writes
+     * workspace-layer rules. Every non-owner role (VIEWER/EDITOR/ADMIN/MEMBER — the latter two
+     * canonicalise to EDITOR) is refused 403 with the OWNER-named message; OWNER passes.
+     */
     @Test
-    void workspaceLayerCreateRequiresWorkspaceEditorOrOwner() {
+    void workspaceLayerCreateRequiresWorkspaceOwner() {
         when(repository.save(any(PolicyRuleEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        TenantContext.setWorkspaceRole("VIEWER");
-        CpApiException error = assertThrows(CpApiException.class,
-                () -> service.create("workspace", "u1", "ws1", false, input("read", "*", "allow", false)));
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
-        assertEquals("FORBIDDEN", error.getCode());
+        for (String nonOwner : List.of("VIEWER", "EDITOR", "ADMIN", "MEMBER")) {
+            TenantContext.setWorkspaceRole(nonOwner);
+            CpApiException error = assertThrows(CpApiException.class,
+                    () -> service.create("workspace", "u1", "ws1", false, input("read", "*", "allow", false)),
+                    "role " + nonOwner + " must not write workspace-layer rules");
+            assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+            assertEquals("FORBIDDEN", error.getCode());
+            assertEquals("workspace-layer rules require workspace OWNER", error.getMessage());
+        }
 
-        // The gate admits workspace writers, so the success case must actually be a writer.
-        TenantContext.setWorkspaceRole("EDITOR");
-        assertNotNull(service.create("workspace", "u1", "ws1", false, input("read", "*", "allow", false)));
-
-        TenantContext.setWorkspaceRole("ADMIN");
+        TenantContext.setWorkspaceRole("OWNER");
         assertNotNull(service.create("workspace", "u1", "ws1", false, input("read", "*", "allow", false)));
     }
 }

@@ -121,13 +121,14 @@ public class PolicyRuleService {
     }
 
     /**
-     * PLAN-0651 M3 T3.3 (A15 → N9 {@code MANAGE_WORKSPACE_POLICY}).
+     * A15 — workspace-layer policy rules are <b>OWNER-only</b> (D-1955, 2026-11-27). Matrix cell S2
+     * is narrowed from {@code canWrite} (a workspace EDITOR used to write workspace-layer rules) to
+     * {@code canManage} (only a workspace OWNER); the user ruling is「有读写权限的编辑者不能改工作区配置/策略」.
      *
-     * <p>The {@code WorkspaceRole.canWrite(role)} judgement is retained (matrix cell S2: a
-     * workspace EDITOR can write workspace-layer rules). Only the instance-admin bypass is migrated:
-     * N9 is evaluated at <b>instance scope</b> so a workspace-scoped N9 row cannot act as a global
-     * bypass. ADMIN/SUPER_ADMIN hold N9 at instance scope ⇒ matrix S1 stays "pass". Refusal shape
-     * (403 {@code FORBIDDEN} + the same message) is unchanged.</p>
+     * <p>The instance-admin bypass is the N9 atom {@code MANAGE_WORKSPACE_POLICY} evaluated at
+     * <b>instance scope</b> ({@code workspaceId = null}), so a workspace-scoped N9 row cannot act as a
+     * global bypass; ADMIN/SUPER_ADMIN hold N9 at instance scope ⇒ matrix S1 stays "pass". Refusal
+     * shape (403 {@code FORBIDDEN}) is unchanged; only the message now names OWNER.</p>
      */
     private void requireWorkspaceAdmin(String layer, String userId) {
         if (!LAYER_WORKSPACE.equals(layer)) {
@@ -143,9 +144,9 @@ public class PolicyRuleService {
                 instancePolicyAdmin = false;
             }
         }
-        if (!(WorkspaceRole.canWrite(role) || instancePolicyAdmin)) {
+        if (!(WorkspaceRole.canManage(role) || instancePolicyAdmin)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "workspace-layer rules require workspace EDITOR or OWNER");
+                    "workspace-layer rules require workspace OWNER");
         }
     }
 
