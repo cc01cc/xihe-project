@@ -1472,6 +1472,12 @@ describe("WorkspaceEnvironmentView dl 行标签护栏（task-66）", () => {
         const execCard = card("workspace.environmentExecutionTitle");
         expect(storageCard, "存储卡必须存在").toBeTruthy();
         expect(execCard, "执行配置卡必须存在").toBeTruthy();
+        // task-1133：`引用` 行随「技术详情」折叠（首屏不直出裸 UUID）⇒ 先展开再数行，
+        // 下限仍是 9（存储卡 4 行 / 执行配置卡 5 行），不靠放宽判据换绿。
+        await storageCard!
+            .get('[data-testid="workspace-environment-storage-technical-toggle"]')
+            .trigger("click");
+        await flushPromises();
 
         // 「运行时」那张卡是 grid 布局（dt/dd 上下叠），形态不同、不在本卡范围。
         // 只取**行容器本身**是 flex 的那些 div（「执行模式」外面还有个 space-y-1 包装层，
@@ -1621,5 +1627,44 @@ describe("WorkspaceEnvironmentView 最近心跳格式化（task-79）", () => {
         const dd = wrapper.get(HEARTBEAT);
         expect(dd.classes()).not.toContain("break-all");
         expect(dd.classes()).toContain("mt-1");
+    });
+});
+
+/**
+ * task-1133 要求 1（A-06/F26）：环境页技术标识折叠。
+ *
+ * <p>首屏页面上不得出现 36 位 UUID 或原始 `windows-mxc`；两者分别收在
+ * 「状态卡 / 存储卡」的「技术详情」里，展开后原值可读。</p>
+ */
+describe("WorkspaceEnvironmentView 技术标识折叠（task-1133 A-06/F26）", () => {
+    const UUID = "77777777-7777-4777-8777-777777777777";
+    const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+    it("首屏不含 UUID / windows-mxc；展开技术详情后原值出现", async () => {
+        applyLocale("zh-CN");
+        mockedApi.getWorkspaceEnvironment.mockResolvedValue({
+            ...environment("windows-mxc"),
+            workspaceId: UUID,
+            storageRef: UUID,
+        } as never);
+        mockedApi.getWorkspaceJobs.mockResolvedValue([] as never);
+
+        const wrapper = await mountView();
+        expect(wrapper.text()).not.toMatch(UUID_RE);
+        expect(wrapper.text()).not.toContain("windows-mxc");
+        expect(wrapper.get('[data-testid="workspace-environment-execution-mode"]').text()).toBe(
+            "Windows MXC 沙箱",
+        );
+
+        await wrapper
+            .get('[data-testid="workspace-environment-technical-toggle"]')
+            .trigger("click");
+        await wrapper
+            .get('[data-testid="workspace-environment-storage-technical-toggle"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="workspace-environment-technical-id"]').text()).toBe(UUID);
+        expect(wrapper.get('[data-testid="workspace-environment-storage-ref"]').text()).toBe(UUID);
     });
 });

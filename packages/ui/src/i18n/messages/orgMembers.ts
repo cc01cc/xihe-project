@@ -104,6 +104,8 @@ export const messages = {
             writeHint:
                 "在这里新建、改名、搬移单元，或添加、移出成员、修改角色。每次保存成功后，页面都会自动刷新为最新结果。",
             writeNeedsSelection: "先在左栏选择一个组织单元。",
+            writeNeedsSelectionHint:
+                "先选择一个单元，才能新建子单元 / 改名 / 搬移 / 加成员 / 移成员 / 改角色。",
             writeCancel: "取消",
             writeSubmit: "提交",
             writeBusy: "提交中…",
@@ -276,6 +278,8 @@ export const messages = {
             writeHint:
                 "Create, rename or move units, add or remove members, change roles. After every successful save the page refreshes to the latest result.",
             writeNeedsSelection: "Select an org unit in the left column first.",
+            writeNeedsSelectionHint:
+                "Select a unit first to create sub-units, rename, move, add or remove members, or change roles.",
             writeCancel: "Cancel",
             writeSubmit: "Submit",
             writeBusy: "Submitting…",

@@ -28,6 +28,7 @@ import AlertDialogFooter from "../../../components/ui/alert-dialog/AlertDialogFo
 import AlertDialogCancel from "../../../components/ui/alert-dialog/AlertDialogCancel.vue";
 // task-81 P1-2：vendor Tabs（同包 WorkspaceMembersView.vue 已是这个用法）。
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
+import WorkspaceTechnicalDetails from "../components/WorkspaceTechnicalDetails.vue";
 
 // PLAN-0560：每工作区设置页（常规/成员）。
 // PLAN-0565：「成员」tab（裁定 #2——EDITOR 只读可见、VIEWER 不渲染）。
@@ -70,6 +71,18 @@ const route = useRoute(),
     { t } = useI18n();
 
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
+
+/**
+ * task-1133 要求 1（A-06/F26）：执行后端原来直显原始值（`windows-mxc` / `direct_attach`）。
+ * 首屏给已有的人话词条（`workspace.executionMode*`），原值随「技术详情」折叠。
+ */
+const executionModeLabel = computed(() => {
+    const mode = auth.workspace?.executionMode ?? "";
+    if (mode === "windows-mxc") return t("workspace.executionModeMxc");
+    if (mode === "windows-host") return t("workspace.executionModeHost");
+    if (mode === "docker") return t("workspace.executionModeDocker");
+    return mode ? t("workspace.executionModeLegacy") : "—";
+});
 
 /**
  * task-51 / batch-02（P1）：本页「物理目录」行原先把 `storageRef`（= 工作区 UUID，
@@ -518,12 +531,6 @@ onMounted(async () => {
                                     />
                                 </div>
                                 <div class="grid gap-2 sm:grid-cols-2">
-                                    <span class="text-muted-foreground">{{
-                                        t("workspace.settingsId")
-                                    }}</span>
-                                    <span class="font-mono text-xs break-all">{{
-                                        workspaceId
-                                    }}</span>
                                     <template v-if="disclosedHostPath">
                                         <span class="text-muted-foreground">{{
                                             t("workspace.settingsHostPath")
@@ -539,7 +546,9 @@ onMounted(async () => {
                                         t("workspace.settingsExecutionMode")
                                     }}</span>
                                     <span class="flex items-center gap-2">
-                                        {{ auth.workspace?.executionMode || "—" }}
+                                        <span data-testid="ws-settings-execution-mode">{{
+                                            executionModeLabel
+                                        }}</span>
                                         <!--
                                             task-60（SC 2.5.8 24×24 AA）：实测 48×**19.2** ——
                                             `text-xs` 行盒（12 × 1.6）。`<a>` 是 inline ⇒ min-height
@@ -558,6 +567,12 @@ onMounted(async () => {
                                         </RouterLink>
                                     </span>
                                 </div>
+                                <!-- task-1133 要求 1：后端标识收进「技术详情」（组件见
+                                     WorkspaceTechnicalDetails.vue；可编辑/只读两态共用）。 -->
+                                <WorkspaceTechnicalDetails
+                                    :workspace-id="workspaceId"
+                                    :execution-mode="auth.workspace?.executionMode"
+                                />
                                 <p v-if="editError" class="text-sm text-destructive">
                                     {{ editError }}
                                 </p>
@@ -606,10 +621,10 @@ onMounted(async () => {
                                 </div>
                                 <div class="flex justify-between gap-3">
                                     <span class="text-muted-foreground">{{
-                                        t("workspace.settingsId")
+                                        t("workspace.settingsExecutionMode")
                                     }}</span>
-                                    <span class="font-mono text-xs break-all">{{
-                                        workspaceId
+                                    <span data-testid="ws-settings-execution-mode">{{
+                                        executionModeLabel
                                     }}</span>
                                 </div>
                                 <div v-if="disclosedHostPath" class="flex justify-between gap-3">
@@ -623,12 +638,10 @@ onMounted(async () => {
                                         {{ disclosedHostPath }}
                                     </span>
                                 </div>
-                                <div class="flex justify-between gap-3">
-                                    <span class="text-muted-foreground">{{
-                                        t("workspace.settingsExecutionMode")
-                                    }}</span>
-                                    <span>{{ auth.workspace?.executionMode || "—" }}</span>
-                                </div>
+                                <WorkspaceTechnicalDetails
+                                    :workspace-id="workspaceId"
+                                    :execution-mode="auth.workspace?.executionMode"
+                                />
                             </div>
                         </div>
                     </div>

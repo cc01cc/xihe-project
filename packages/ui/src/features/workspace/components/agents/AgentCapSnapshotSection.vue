@@ -3,6 +3,11 @@ import { toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../../../components/ui/collapsible";
 
 /** task-1098 tranche2：从 WorkspaceAgentsPanel.vue 逐字外移；只经 panel 上下文取值。 */
 const props = defineProps<{
@@ -43,15 +48,45 @@ const atomDisplayLabel = props.panel.atomDisplayLabel;
                 }}
             </span>
         </div>
-        <div class="flex flex-wrap gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+            <!--
+                task-1133 要求 2（F24 残余）：能力徽标原来把一长串「动作 · 资源」平铺在首屏。
+                首屏只留摘要「已冻结 N 项」，全量收进折叠区 —— 折叠态不渲染节点
+                （reka `CollapsibleContent` 用 `Presence` 卸载），展开后逐项可读，不丢信息。
+            -->
             <span
-                v-for="permission in agent.permissionsSnapshot"
-                :key="`${permission.actionClass}:${permission.resource ?? '*'}`"
                 class="rounded border px-1.5 py-0.5 text-xs text-muted-foreground"
+                data-testid="workspace-agent-cap-summary"
             >
-                {{ atomDisplayLabel(permission.actionClass) }} ·
-                {{ permission.resource ?? "*" }}
+                {{
+                    t("workspaceAgents.frozenCapSummary", {
+                        count: agent.permissionsSnapshot.length,
+                    })
+                }}
             </span>
+            <Collapsible v-if="agent.permissionsSnapshot.length > 0">
+                <CollapsibleTrigger as-child>
+                    <button
+                        type="button"
+                        class="text-xs underline underline-offset-2"
+                        :data-testid="`workspace-agent-cap-toggle-${agent.principalId}`"
+                    >
+                        {{ t("workspaceAgents.frozenCapToggle") }}
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <div class="mt-1 flex w-full flex-wrap gap-1.5">
+                        <span
+                            v-for="permission in agent.permissionsSnapshot"
+                            :key="`${permission.actionClass}:${permission.resource ?? '*'}`"
+                            class="rounded border px-1.5 py-0.5 text-xs text-muted-foreground"
+                        >
+                            {{ atomDisplayLabel(permission.actionClass) }} ·
+                            {{ permission.resource ?? "*" }}
+                        </span>
+                    </div>
+                </CollapsibleContent>
+            </Collapsible>
             <span
                 v-if="agent.permissionsSnapshot.length === 0 && agent.capSource !== 'baseline'"
                 class="text-xs text-muted-foreground"
@@ -59,6 +94,8 @@ const atomDisplayLabel = props.panel.atomDisplayLabel;
             >
                 {{ t("workspace.noAgentCapabilities") }}
             </span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
             <!--
             task-959 / R38：MCP 是工作区级资源而不是主体的跨层属性，所以它出现在
             「本工作区」这一行；读面 = `GET /workspaces/{id}/mcp-config`（成员可读）。

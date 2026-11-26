@@ -296,6 +296,7 @@ function downloadBlob(blob: Blob, filename: string) {
                     data-testid="settings-data-import-file"
                     type="file"
                     accept=".json"
+                    :aria-label="t('settings.import')"
                     class="hidden"
                     @change="handleFileSelected"
                 />

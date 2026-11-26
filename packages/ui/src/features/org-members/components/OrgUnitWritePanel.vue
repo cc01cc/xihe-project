@@ -34,7 +34,9 @@ import {
     isOrgGovernanceRole,
     useOrgUnitWrites,
     type OrgWriteKind,
+    type OrgWriteMode,
 } from "../composables/useOrgUnitWrites";
+import OrgUnitWriteActions from "./OrgUnitWriteActions.vue";
 
 /**
  * task-136：组织成员页的写面（六个操作的真实入口）。
@@ -59,7 +61,7 @@ const emit = defineEmits<{ written: [kind: OrgWriteKind] }>();
 const { t } = useI18n();
 const auth = useAuthStore();
 
-type WriteMode = "create" | "rename" | "move" | "add-member" | "remove-member" | "roles";
+type WriteMode = OrgWriteMode;
 
 const mode = ref<WriteMode | null>(null),
     name = ref(""),
@@ -93,19 +95,6 @@ const writes = useOrgUnitWrites({
     onWritten: (kind) => emit("written", kind),
     callerId: () => auth.user?.id ?? null,
 });
-
-const WRITE_ACTIONS: ReadonlyArray<{ testid: string; labelKey: string; mode: WriteMode }> = [
-    { testid: "org-write-new-unit", labelKey: "orgMembers.writeNewUnit", mode: "create" },
-    { testid: "org-write-rename", labelKey: "orgMembers.writeRename", mode: "rename" },
-    { testid: "org-write-move", labelKey: "orgMembers.writeMove", mode: "move" },
-    { testid: "org-write-add-member", labelKey: "orgMembers.writeAddMember", mode: "add-member" },
-    {
-        testid: "org-write-remove-member",
-        labelKey: "orgMembers.writeRemoveMember",
-        mode: "remove-member",
-    },
-    { testid: "org-write-change-role", labelKey: "orgMembers.writeChangeRole", mode: "roles" },
-];
 
 /** 父单元候选 = 树里已加载过的单元（不做额外请求，也不假装是全量）。 */
 const unitChoices = computed(() => {
@@ -453,33 +442,7 @@ defineExpose({ open, openForMember });
 
 <template>
     <div>
-        <div class="flex flex-wrap items-center gap-2" data-testid="org-write-actions">
-            <span
-                v-for="action in WRITE_ACTIONS"
-                :key="action.testid"
-                :title="unit ? undefined : t('orgMembers.writeNeedsSelection')"
-            >
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    :data-testid="action.testid"
-                    :disabled="!unit"
-                    @click="open(action.mode)"
-                >
-                    {{ t(action.labelKey) }}
-                </Button>
-            </span>
-            <p class="w-full text-xs text-muted-foreground">{{ t("orgMembers.writeHint") }}</p>
-            <p
-                v-if="notice"
-                class="w-full text-xs"
-                :class="noticeOk ? 'text-muted-foreground' : 'text-destructive'"
-                data-testid="org-write-notice"
-            >
-                {{ notice }}
-            </p>
-        </div>
+        <OrgUnitWriteActions :unit="unit" :notice="notice" :notice-ok="noticeOk" @open="open" />
 
         <Dialog :open="mode !== null" @update:open="onDialogOpenChange">
             <DialogContent width="form" data-testid="org-write-dialog">

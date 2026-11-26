@@ -654,6 +654,7 @@ function cancelPresetEdit() {
                     <Select v-model="permission.actionClass">
                         <SelectTrigger
                             :data-testid="`agent-role-action-${index}`"
+                            :aria-label="`${t('settings.agentRolePermission')} ${index + 1}`"
                             class="min-w-0 rounded-md border bg-background px-2 py-1 text-xs"
                         >
                             <SelectValue />

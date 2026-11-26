@@ -622,6 +622,37 @@ describe("WorkspaceSettingsView 投影加载（task-472 / D-1367）", () => {
 });
 
 /**
+ * task-1133 要求 1（A-06/F26）：技术标识收进「技术详情」。
+ *
+ * <p>承重方向：把 `workspaceId` / 原始 `executionMode` 放回首屏正文 ⇒ 第一条断言必红；
+ * 把 `CollapsibleContent` 改成 `v-show`（折叠态仍在 DOM）⇒ 第二条断言必红。</p>
+ */
+describe("WorkspaceSettingsView 技术标识折叠（task-1133 A-06/F26）", () => {
+    const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+    it("首屏不含 36 位 UUID 与原始执行后端；展开「技术详情」后原值出现", async () => {
+        const wrapper = await mountView();
+        const firstScreen = wrapper.get('[data-testid="ws-settings-general"]').text();
+        expect(firstScreen).not.toMatch(UUID_RE);
+        expect(firstScreen).not.toContain("windows-host");
+        expect(firstScreen).not.toContain("windows-mxc");
+        expect(wrapper.find('[data-testid="ws-settings-technical-id"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="ws-settings-technical-toggle"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="ws-settings-technical-id"]').text()).toBe(WORKSPACE_ID);
+        expect(wrapper.get('[data-testid="ws-settings-technical-execution-mode"]').text()).toBe(
+            "windows-host",
+        );
+        // 首屏给的是人话（复用 `workspace.executionModeHost`）。
+        expect(wrapper.get('[data-testid="ws-settings-execution-mode"]').text()).toBe(
+            "宿主执行（不受限制）",
+        );
+    });
+});
+
+/**
  * D-1432 / task-41：搬回来的两个页签。
  *
  * 守两件事，缺一都不算数：

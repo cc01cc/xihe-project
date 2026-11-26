@@ -10,6 +10,11 @@ import AlertDialogDescription from "../../../../components/ui/alert-dialog/Alert
 import AlertDialogFooter from "../../../../components/ui/alert-dialog/AlertDialogFooter.vue";
 import AlertDialogHeader from "../../../../components/ui/alert-dialog/AlertDialogHeader.vue";
 import AlertDialogTitle from "../../../../components/ui/alert-dialog/AlertDialogTitle.vue";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../../../components/ui/collapsible";
 import { useEnvironmentLabels } from "../../composables/useEnvironmentLabels";
 import { statusMetaFor } from "../../lib/environmentLabels";
 import type { WorkspaceEnvironment } from "../../../../types";
@@ -45,7 +50,7 @@ const releaseConfirmOpen = defineModel<boolean>("releaseConfirmOpen", {
 });
 
 const { t } = useI18n();
-const { statusLabel } = useEnvironmentLabels();
+const { statusLabel, executionModeLabel } = useEnvironmentLabels();
 
 /** 与原视图同一个 `statusMetaFor`（词表与兜底已收敛到 lib/environmentLabels）。 */
 const statusMeta = statusMetaFor(props.environment.status);
@@ -80,11 +85,37 @@ function handleRelease(): void {
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-5">
         <div>
             <p class="text-sm text-muted-foreground">
-                {{ t("workspace.environmentWorkspaceId") }}
+                {{ t("workspace.environmentFieldExecutionMode") }}
             </p>
-            <p class="mt-1 break-all font-mono text-sm">
-                {{ environment.workspaceId }}
+            <p class="mt-1 text-sm" data-testid="workspace-environment-execution-mode">
+                {{ executionModeLabel(environment.executionMode) }}
             </p>
+            <!--
+                task-1133 要求 1（A-06/F26）：工作区 ID 是 36 位 UUID，首屏不再直出；
+                原值收进「技术详情」，折叠态不渲染节点。
+            -->
+            <Collapsible data-testid="workspace-environment-technical">
+                <CollapsibleTrigger as-child>
+                    <button
+                        type="button"
+                        class="text-xs text-muted-foreground underline underline-offset-2"
+                        data-testid="workspace-environment-technical-toggle"
+                    >
+                        {{ t("errors.technicalDetail") }}
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        {{ t("workspace.environmentWorkspaceId") }}
+                    </p>
+                    <p
+                        class="break-all font-mono text-xs"
+                        data-testid="workspace-environment-technical-id"
+                    >
+                        {{ environment.workspaceId }}
+                    </p>
+                </CollapsibleContent>
+            </Collapsible>
         </div>
         <span
             class="rounded-full border px-3 py-1 text-sm font-medium"

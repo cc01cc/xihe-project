@@ -7,8 +7,8 @@
             "bytes": 78107
         },
         "src/components/settings/AgentTemplatesPanel.vue": {
-            "lines": 787,
-            "bytes": 32827
+            "lines": 788,
+            "bytes": 32921
         },
         "src/components/settings/AgentWorkspaceBindingsPanel.vue": {
             "lines": 509,
@@ -71,8 +71,8 @@
             "bytes": 28105
         },
         "src/features/org-members/components/OrgUnitWritePanel.vue": {
-            "lines": 972,
-            "bytes": 44177
+            "lines": 935,
+            "bytes": 42571
         },
         "src/features/workspace/chat/components/ApprovalModal.vue": {
             "lines": 1151,
@@ -163,8 +163,8 @@
             "bytes": 16476
         },
         "src/features/workspace/pages/WorkspaceSettingsView.vue": {
-            "lines": 688,
-            "bytes": 38459
+            "lines": 701,
+            "bytes": 39220
         },
         "src/features/workspace/pages/WorkspaceView.vue": {
             "lines": 862,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-25T12:13:24.540Z"
+    "generatedAt": "2026-11-26T09:09:35.754Z"
 }

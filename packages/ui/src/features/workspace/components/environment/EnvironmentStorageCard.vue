@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import type { WorkspaceEnvironment } from "../../../../types";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../../../components/ui/collapsible";
 
 /**
  * EnvironmentStorageCard — 存储卡片（后端 / 副本模式 / storageRef / 物理目录）。
@@ -50,14 +55,6 @@ const { t } = useI18n();
                     </p>
                 </dd>
             </div>
-            <div class="flex items-start justify-between gap-4">
-                <dt class="shrink-0 text-muted-foreground">
-                    {{ t("workspace.environmentFieldStorageRef") }}
-                </dt>
-                <dd class="break-all font-mono text-right">
-                    {{ environment.storageRef }}
-                </dd>
-            </div>
             <div
                 v-if="disclosedHostPath"
                 data-testid="workspace-host-path"
@@ -71,5 +68,35 @@ const { t } = useI18n();
                 </dd>
             </div>
         </dl>
+        <!--
+            task-1133 要求 1（A-06/F26）：`引用` 是裸 UUID，首屏不再直出；
+            原值收进「技术详情」，折叠态不渲染节点。
+        -->
+        <Collapsible data-testid="workspace-environment-storage-technical">
+            <CollapsibleTrigger as-child>
+                <button
+                    type="button"
+                    class="text-xs text-muted-foreground underline underline-offset-2"
+                    data-testid="workspace-environment-storage-technical-toggle"
+                >
+                    {{ t("errors.technicalDetail") }}
+                </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+                <dl class="mt-2 text-sm">
+                    <div class="flex items-start justify-between gap-4">
+                        <dt class="shrink-0 text-muted-foreground">
+                            {{ t("workspace.environmentFieldStorageRef") }}
+                        </dt>
+                        <dd
+                            class="break-all text-right font-mono"
+                            data-testid="workspace-environment-storage-ref"
+                        >
+                            {{ environment.storageRef }}
+                        </dd>
+                    </div>
+                </dl>
+            </CollapsibleContent>
+        </Collapsible>
     </article>
 </template>

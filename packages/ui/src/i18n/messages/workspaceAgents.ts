@@ -8,6 +8,8 @@ export const messages = {
             setDefaultFailed: "设为默认智能体失败",
             clearDefaultFailed: "取消默认智能体失败",
             actionDisabled: "需要工作区智能体管理权限才能修改默认智能体",
+            frozenCapSummary: "已冻结 {count} 项",
+            frozenCapToggle: "展开查看全部",
         },
     },
     "en-US": {
@@ -20,6 +22,8 @@ export const messages = {
             clearDefaultFailed: "Could not clear the default Agent",
             actionDisabled:
                 "Managing the default Agent requires Workspace Agent management permission",
+            frozenCapSummary: "Frozen {count} item(s)",
+            frozenCapToggle: "Show all",
         },
     },
 };

@@ -106,6 +106,9 @@ export type OrgWriteKind =
     | "remove-member"
     | "preset-bindings";
 
+/** 写操作弹窗的形态（task-1133 从 `OrgUnitWritePanel.vue` 提为共享类型）。 */
+export type OrgWriteMode = "create" | "rename" | "move" | "add-member" | "remove-member" | "roles";
+
 /** 撞开确认门后暂存的移动请求；用户确认即原样带 `confirmAffected:true` 重发。 */
 export interface PendingMemberMove {
     unitId: string;
