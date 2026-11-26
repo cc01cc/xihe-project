@@ -1424,3 +1424,21 @@ dir = "{{config_root}}"
 run = 'node ../scripts/check-md-tables.mjs --enforce docs spec'
 description = "A03 markdown table structure gate (task-1184): same name as the one-side task, but defined here so mise resolves it from A03 and scans A03's own docs+spec instead of the one tree. The inline baseline that absorbed 13 pre-existing defects was removed by task-1189 after each defect was repaired, so any problem now is newly introduced. Empty scan face is a failure, not a pass."
 alias = "check:md-tables"
+
+# ── task-1190：md-emphasis / terms 两个内容门的 A03 归属 ──
+# 与 check:md-tables 同因（mise 用定义任务的配置根作 cwd）：同名任务原先只在前者一侧定义，
+# 从 A03 调用会扫 one 面。这里各定义一份并钉死 cwd 与扫描面。
+# 基线口径（task-1190 decision.txt 已定，二选一的「共用 one 根」）：
+#   check-md-emphasis.mjs 的 REPO_ROOT 恒等于 one 根 ⇒ 基线文件是 one 根的 .md-emphasis-baseline.json，
+#   A03 只读共用、贡献 0 条（本树 0 命中）。**禁止从 A03 跑 --update-baseline**：那会把 one 侧 69 条存量重写掉。
+#   `未命中存量 69 条` 是 one 侧条目的 stale 计数，不是缺陷、不删。
+[tasks."check:md-emphasis"]
+dir = "{{config_root}}"
+run = "node ../scripts/check-md-emphasis.mjs --no-default --path docs --path spec"
+description = "A03 markdown emphasis gate (task-1190): scans A03 docs+spec only (--no-default), shares the one-root .md-emphasis-baseline.json read-only (REPO_ROOT is fixed to the one tree; A03 contributes 0 entries, so never run --update-baseline from here). 'staleBaseline=N' counts one-side entries not seen on this face and is not a defect."
+
+[tasks."check:terms"]
+dir = "{{config_root}}"
+run = "node ../scripts/check-terminology-identifiers.mjs"
+description = "A03 terminology/identifier gate (task-1190): the script pins REPO to A03-xihe and doc to DEV-032 by default, so no args are needed; positional args are ignored by the script, which is why the task passes none. exit 0 = no real inconsistency."
+
