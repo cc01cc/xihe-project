@@ -780,6 +780,8 @@ Channel discipline is unchanged: the value travels only through env (`XIHE_RESET
 
 ## 5. Test entry points
 
+- **Repo-root script unit tests (`mise run test:cli`)**: `scripts/**/*.test.mjs` are listed **explicitly** (not globbed) in the `run` line of `mise.toml`'s `[tasks."test:cli"]`. `scripts/test-wiring.test.mjs` pins the list against the disk in the other direction: adding a `*.test.mjs` without wiring it makes that meta-test fail and name the file, so "has a test file" cannot decay into "nothing runs it". The line ends with `scripts/check-test-global-state.mjs` (BL-262 static guard). **Correct order when adding a test**: drop the file, append one entry to the same `run` line, then `node --test scripts/test-wiring.test.mjs` must go green. `scripts/xh-log.test.mjs` (the cross-module log correlator's suite) joined this list under `task-1176`; it covers the three modules' line formats, cross-module keys, missing-module `unknown`, and timezone normalisation.
+
 **Test landscape**
 
 | Module | Framework | Test Count | Run Command |
