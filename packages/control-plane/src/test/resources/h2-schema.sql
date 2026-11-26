@@ -90,3 +90,62 @@ CREATE TABLE IF NOT EXISTS org_unit_preset_bindings (
     -- The read only joins the columns; referential integrity for role_id stays a PostgreSQL fact.
     CONSTRAINT fk_org_unit_preset_bindings_unit FOREIGN KEY (org_unit_id) REFERENCES org_units (id)
 );
+
+-- task-1257: `agent_run_tokens` (V190) is the third no-entity table on this lane, and the reason it
+-- bites is different from the two above. `ChatRunTerminalService.terminalize` calls
+-- `AgentRunTokenService.revokeForRun` inside the terminal transaction, so the FIRST H2 test that ever
+-- drives a run to a terminal state would fail on `Table "AGENT_RUN_TOKENS" not found` — and because
+-- that UPDATE *is* the revocation, a future `try/catch "tolerate a missing table"` would turn it into
+-- "logged as revoked, actually still live" (same shape as the empty-set pass-through in §3.2).
+-- Two H2 classes already create this table themselves in `@BeforeEach`
+-- (`AgentRunTokenServiceTest`, `McpProxyRunContextTest`); with the shim present their
+-- `create table if not exists` is a no-op, so THIS definition is the lane's shape. It is deliberately
+-- the SAME column types those two classes already used (`timestamp`, `char(64)`) — upgrading them to
+-- `timestamp with time zone` without a green run is what regressed them, see below.
+--
+-- SHAPE vs V190, and what is deliberately NOT mirrored. Each omission is a measured H2 limit, not a
+-- shortcut; the authoritative schema facts stay on the Testcontainers PostgreSQL lane, which is what
+-- this file's header has always claimed:
+--   * `TIMESTAMPTZ` → plain `TIMESTAMP` (NOT `WITH TIME ZONE`), and V190's two ordering CHECKs are
+--     dropped. Measured on this lane with H2 2.5.252: adding `WITH TIME ZONE` + the two CHECKs turned
+--     7/7 green into 5/7 —
+--       `expiredTokenIsRefusedEvenWhenNotRevoked` breaks on `ck_..._expiry_after_issue` because the
+--         fixture legitimately backdates `expires_at` below `issued_at` to force the EXPIRED branch,
+--         which that CHECK forbids by construction; and
+--       `revokedTokenIsRefused` breaks on `ck_..._revoke_after_issue`, i.e. the service's own
+--         `set revoked_at = CURRENT_TIMESTAMP` produced `revoked_at < issued_at` for a tz column.
+--       A raw-JDBC probe of the identical shape (setTimestamp(Instant) then CURRENT_TIMESTAMP) does
+--       NOT reproduce the second one on either H2 2.4.240 or 2.5.252, so the divergence comes from
+--       how Hibernate binds the parameter into a tz column vs how H2 evaluates CURRENT_TIMESTAMP —
+--       i.e. on this lane the tz column and the service's own write are not the same clock. That is
+--       a real H2 limitation and it is escalated rather than papered over: the tz fidelity question
+--       belongs to the PostgreSQL lane, where V190 actually runs.
+--     Keeping `TIMESTAMP` + no ordering CHECKs preserves exactly what the lane already relied on.
+--   * `run_id` keeps NOT NULL + UNIQUE (one live credential per run) but NO foreign key to
+--     `chat_runs`: that is a Hibernate entity, and the `org_unit_preset_bindings` note above is the
+--     precedent — `create-drop` drops the parent per context while this shim table outlives it.
+--     `verify()` joins `chat_runs` anyway, so liveness is still enforced by the join, not the FK.
+--   * `token_hash` is `CHAR(64)` as in V190 (the service writes lowercase sha256 hex).
+--     V190's `CHECK (token_hash ~ '^[0-9a-f]{64}$')` is skipped: H2 has no `~` regex operator.
+--   * No `gen_random_uuid()` default on `id` (PostgreSQL-only here): every writer passes the id.
+--   * No partial index `idx_agent_run_tokens_unrevoked_expiry`, no `agent_run_tokens_matches_run()`
+--     trigger. The context-vs-`chat_runs` divergence guard stays a PostgreSQL fact.
+--   * `issued_by` is `VARCHAR(64)` where V190 says `TEXT`; the only production value is
+--     `cp-dispatch`. V190's `btrim(issued_by) <> ''` is skipped — the service already normalizes a
+--     blank issuer to `ISSUER_DISPATCH` before it ever reaches the table.
+
+CREATE TABLE IF NOT EXISTS agent_run_tokens (
+    id UUID NOT NULL,
+    run_id UUID NOT NULL,
+    session_id UUID NOT NULL,
+    workspace_id UUID,
+    agent_principal_id UUID,
+    token_hash CHAR(64) NOT NULL,
+    issued_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMP NOT NULL,
+    revoked_at TIMESTAMP,
+    issued_by VARCHAR(64) NOT NULL,
+    CONSTRAINT pk_agent_run_tokens PRIMARY KEY (id),
+    CONSTRAINT uq_agent_run_tokens_run UNIQUE (run_id),
+    CONSTRAINT uq_agent_run_tokens_hash UNIQUE (token_hash)
+);
