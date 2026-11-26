@@ -123,6 +123,14 @@ public class ChatController {
     private final ApplicationEventPublisher eventPublisher;
     private final ChatActiveRunRegistry activeRunRegistry;
     private final com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor;
+    /**
+     * task-1150: CP business readings (run outcome / duration / provider refusals).
+     *
+     * <p>Setter-injected rather than a 40-arg constructor parameter: the constructor is positional
+     * and built directly by several tests, and a missing meter is a legal state (those tests then
+     * simply record nothing). Every call site is null-safe.</p>
+     */
+    private com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics businessMetrics;
 
     /**
      * PLAN-0648 D1: terminal outcome for a submission whose answer was delegated to the mention
@@ -253,6 +261,50 @@ public class ChatController {
                 drainQueuedRequests();
             }
         });
+    }
+
+    /**
+     * task-1150: CP business metrics. Optional on purpose — the constructor is built directly by
+     * unit tests that must not need a meter registry, and "no metrics bean" is a legal state in
+     * which nothing is recorded.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBusinessMetrics(com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics metrics) {
+        this.businessMetrics = metrics;
+    }
+
+    /**
+     * task-1150 adapter layer: CP's own vocabulary ({@code chat_run_finished} etc.) → the metric's
+     * {@code outcome} tag. Package-private so the mapping is testable on its own; a silent
+     * mis-mapping here would make the counter read like a different fact than the log line.
+     */
+    void countRunStarted(String runId) {
+        if (businessMetrics != null) {
+            businessMetrics.runStarted(runId);
+        }
+    }
+
+    void countRunFinished(String runId, String outcome, String errorCode) {
+        if (businessMetrics != null) {
+            businessMetrics.runFinished(runId, outcome, errorCode);
+        }
+    }
+
+    /**
+     * {@code rejected} = CP refused before the run ever reached the Agent. The error code rides
+     * along so a provider-layer refusal ({@code LLM_*}) also lands in {@code provider_refusals}.
+     */
+    void countRunRejected(String runId, String errorCode) {
+        if (businessMetrics != null) {
+            businessMetrics.runRejected(runId, errorCode);
+        }
+    }
+
+    /** Card outcome vocabulary: CP's durable run status → the metric's {@code outcome} tag. */
+    static String metricOutcome(String status) {
+        return "succeeded".equals(status)
+                ? com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics.OUTCOME_SUCCEEDED
+                : com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics.OUTCOME_FAILED;
     }
 
     /**
@@ -822,6 +874,7 @@ public class ChatController {
         if (!sseManager.hasEmitter(sessionId)) {
             logger.warn("[LIFECYCLE] service=cp event=chat_sse_rejected requestId={} sessionId={} runId={} errorCode=SSE_SUBSCRIPTION_REQUIRED",
                     requestId, sessionId, runId);
+            countRunRejected(runId, "SSE_SUBSCRIPTION_REQUIRED");
             return ProblemDetailsHandler.problemResponse(HttpStatus.CONFLICT, "SSE_SUBSCRIPTION_REQUIRED", "An active SSE subscription is required");
         }
 
@@ -830,6 +883,7 @@ public class ChatController {
         if (!agentBreaker.allowRequest()) {
             logger.warn("[LIFECYCLE] service=cp event=chat_run_rejected requestId={} sessionId={} runId={} errorCode=AGENT_CIRCUIT_OPEN",
                     requestId, sessionId, runId);
+            countRunRejected(runId, "AGENT_CIRCUIT_OPEN");
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header("Retry-After", "30")
                 .contentType(MediaType.parseMediaType("application/problem+json"))
@@ -941,6 +995,7 @@ public class ChatController {
             governor.releaseRun(runId);
             logger.warn("[LIFECYCLE] service=cp event=chat_sse_rejected requestId={} sessionId={} runId={} errorCode=CHAT_IN_PROGRESS",
                     requestId, sessionId, runId);
+            countRunRejected(runId, "CHAT_IN_PROGRESS");
             return ProblemDetailsHandler.problemResponse(HttpStatus.CONFLICT, "CHAT_IN_PROGRESS", "A chat run is already active for this session");
         }
 
@@ -1755,6 +1810,10 @@ public class ChatController {
         Thread worker = new Thread(() -> {
             MDC.put("requestId", requestId);
             MDC.put("chatRunId", runId);
+            // task-1150: the duration clock starts here — the first point where this run is
+            // actually executing. Counting is idempotent per runId, so the terminal paths below
+            // can all call runFinished without double-counting.
+            countRunStarted(runId);
             // M1b-③: attribute this run's SSE output to the Responder's participant row.
             if (effectiveResponder != null && effectiveResponder.participantId() != null) {
                 runParticipants.put(runId, effectiveResponder.participantId().toString());
@@ -1763,6 +1822,14 @@ public class ChatController {
             // Set inside relayAgentStream when an approval_request has been
             // relayed; read by the IO-interrupt catch below (PLAN-292 C1).
             AtomicBoolean approvalInFlight = new AtomicBoolean(false);
+            // task-1150: the durable terminal status this worker committed (null = never reached
+            // one). The single `finally` reads it, so the outcome counter has exactly one writer.
+            java.util.concurrent.atomic.AtomicReference<String> terminalStatus =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            // The error code of that terminal (null for a clean success); provider refusals ride
+            // it into `provider_refusals{code}`.
+            java.util.concurrent.atomic.AtomicReference<String> terminalErrorCode =
+                    new java.util.concurrent.atomic.AtomicReference<>();
             try {
                 // PLAN-294 M3 (decisions #4/#18): pre-run compaction gate — the gate
                 // compresses history before the run consumes it. Context service owns the
@@ -2087,6 +2154,8 @@ public class ChatController {
                         relayResult.usageEnvelope(),
                         exhaustedDimension,
                         relayResult.agentContextTruncation());
+                terminalStatus.set(status);
+                terminalErrorCode.set(relayResult.errorCode());
                 // PLAN-0352 V1: the session SSE must observe the terminal error/done
                 // BEFORE the connection closes. Two real orders exist around session
                 // delete (claim `cancelling` → settleCancellation durable `cancelled`):
@@ -2117,11 +2186,15 @@ public class ChatController {
                 logger.warn("[LIFECYCLE] service=cp event=chat_run_failed requestId={} runId={} errorCode={}",
                         requestId, runId, e.getCode(), e);
                 sendRunErrorAndDone(sessionId, requestId, runId, e.getCode(), e.getMessage(), "error", terminalSent);
+                terminalStatus.set("failed");
+                terminalErrorCode.compareAndSet(null, e.getCode());
             } catch (java.net.http.HttpTimeoutException e) {
                 logger.warn("[LIFECYCLE] service=cp event=chat_run_failed requestId={} sessionId={} runId={} errorCode=AGENT_TIMEOUT timeoutMs=30000",
                         requestId, sessionId, runId, e);
                 healthMonitor.getAgentBreaker().recordFailure();
                 sendRunErrorAndDone(sessionId, requestId, runId, "AGENT_TIMEOUT", "Agent request timed out after 30 seconds", "ambiguous", terminalSent);
+                terminalStatus.set("failed");
+                terminalErrorCode.compareAndSet(null, "AGENT_TIMEOUT");
             } catch (java.io.IOException e) {
                 // PLAN-292 C1: a relay-stream break while the Agent is waiting
                 // for a user decision is recoverable, not a run failure — the
@@ -2134,18 +2207,37 @@ public class ChatController {
                     sendRunErrorAndDone(sessionId, requestId, runId, "AGENT_STREAM_INTERRUPTED",
                             "Connection interrupted while awaiting approval; the pending decision stays recoverable",
                             "ambiguous", terminalSent);
+                    terminalStatus.set("failed");
+                    terminalErrorCode.compareAndSet(null, "AGENT_STREAM_INTERRUPTED");
                 } else {
                     logger.error("[LIFECYCLE] service=cp event=chat_run_failed requestId={} sessionId={} runId={} errorCode=CHAT_EXECUTION_FAILED",
                             requestId, sessionId, runId, e);
                     healthMonitor.getAgentBreaker().recordFailure();
                     sendRunErrorAndDone(sessionId, requestId, runId, "CHAT_EXECUTION_FAILED", "Chat execution failed", "error", terminalSent);
+                    terminalStatus.set("failed");
+                    terminalErrorCode.compareAndSet(null, "CHAT_EXECUTION_FAILED");
                 }
             } catch (Exception e) {
                 logger.error("[LIFECYCLE] service=cp event=chat_run_failed requestId={} sessionId={} runId={} errorCode=CHAT_EXECUTION_FAILED",
                         requestId, sessionId, runId, e);
                 healthMonitor.getAgentBreaker().recordFailure();
                 sendRunErrorAndDone(sessionId, requestId, runId, "CHAT_EXECUTION_FAILED", "Chat execution failed", "error", terminalSent);
+                terminalStatus.set("failed");
+                terminalErrorCode.compareAndSet(null, "CHAT_EXECUTION_FAILED");
             } finally {
+                // task-1150: the single writer for the run outcome counter. A run that never
+                // reached any terminal (parked/handed off) sets no status and is counted as
+                // rejected at its own refusal site, not here.
+                if (businessMetrics != null) {
+                    String status = terminalStatus.get();
+                    if (status != null) {
+                        businessMetrics.runFinished(runId, metricOutcome(status),
+                                terminalErrorCode.get());
+                    } else {
+                        // No terminal in this worker (handed off to the recovery queue).
+                        businessMetrics.discard(runId);
+                    }
+                }
                 releaseRun(sessionId, runId, "run_finished");
                 runParticipants.remove(runId);
                 MDC.remove("requestId");

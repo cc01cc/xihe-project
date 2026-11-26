@@ -1,6 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -197,5 +199,50 @@ class SseEmitterManagerTest {
                 "the declared view must receive its own producer's output");
         assertEquals(2, manager.activeConnectionCount("session-1"),
                 "filtering is a skip, not a disconnect");
+    }
+
+    /**
+     * task-1150 criterion 5, first bullet: three live connections must read as 3, and every
+     * disconnect must bring the gauge back down. The reading goes through the registered meter, so
+     * a gauge that never observes the map cannot pass.
+     */
+    @Test
+    void connectionsGaugeGoesZeroToThreeAndBackToZero() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        manager.registerMetrics(registry);
+        Gauge gauge = registry.get("xihe.sse.connections").gauge();
+        assertEquals(0.0, gauge.value(), "no connection yet");
+
+        manager.createEmitter("session-1", null, "tab-a");
+        manager.createEmitter("session-1", null, "tab-b");
+        manager.createEmitter("session-2", null, "tab-c");
+        assertEquals(3.0, gauge.value(),
+                "three live connections across two sessions must read as 3 (no per-session tag)");
+
+        manager.complete("session-1");
+        manager.complete("session-2");
+        assertEquals(0.0, gauge.value(), "every disconnect must come back down");
+    }
+
+    /**
+     * task-1150 criterion 6: the counterproof for the strong-reference trap. Micrometer holds a
+     * gauge's subject through a {@code WeakReference}, so the defective shape (an inline number
+     * array nobody holds) reads {@code NaN} after a GC. Both shapes are measured side by side, so
+     * "去掉强引用这条坑被覆盖" is a reading rather than a comment.
+     */
+    @Test
+    void weaklyHeldSubjectReadsNaNWhileTheRealGaugeSurvives() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        Gauge weak = Gauge.builder("probe.weak", new double[] {3.0}, value -> value[0]).register(registry);
+        System.gc();
+        assertTrue(Double.isNaN(weak.value()),
+                "a gauge whose subject is only weakly held must read NaN after a GC");
+
+        manager.registerMetrics(registry);
+        manager.createEmitter("session-1", null, "tab-a");
+        System.gc();
+        assertFalse(Double.isNaN(manager.connectionsGauge().value()),
+                "the real gauge holds its subject (this manager) strongly and survives the same GC");
+        assertEquals(1.0, manager.connectionsGauge().value());
     }
 }

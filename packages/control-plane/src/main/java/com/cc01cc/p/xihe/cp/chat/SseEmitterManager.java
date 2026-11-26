@@ -24,6 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.cc01cc.p.xihe.cp.context.service.CompactionNoticePort;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 
 /**
  * SseEmitterManager manages the SSE connections of a UI session.
@@ -60,12 +62,38 @@ public class SseEmitterManager implements CompactionNoticePort {
 
     private final Map<String, Map<String, EmitterEntry>> emitters = new ConcurrentHashMap<>();
     private final Map<String, AtomicLong> generations = new ConcurrentHashMap<>();
+    /**
+     * task-1150: the {@code xihe.sse.connections} meter. Held in a field, and the gauge's subject is
+     * <b>this instance</b>, because Micrometer keeps a gauge's subject weakly: a per-call number
+     * would leave a {@code NaN} series behind at the first GC (the {@code ChatQueueDepthMetrics} trap).
+     */
+    private volatile Gauge connectionsGauge;
 
     @Value("${sse.multiConnection.enabled:true}")
     private boolean multiConnectionEnabled = true;
 
     @Value("${sse.multiConnection.maxPerSession:8}")
     private int maxConnectionsPerSession = 8;
+
+    /**
+     * task-1150: exposes the live connection count as {@code xihe_sse_connections}.
+     *
+     * <p>Registered here rather than in {@code cp.observability} on purpose: the CP slice-cycle gate
+     * forbids a {@code observability -> chat} back edge, and this manager is the only object that
+     * knows the number. Absent registry (unit constructions) simply leaves the field null.</p>
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void registerMetrics(MeterRegistry registry) {
+        this.connectionsGauge = Gauge
+                .builder("xihe.sse.connections", this, SseEmitterManager::activeConnectionTotal)
+                .description("Live SSE connections across all sessions (no per-session tag)")
+                .register(registry);
+    }
+
+    /** Test/observability hook: the meter registered by {@link #registerMetrics}. */
+    public Gauge connectionsGauge() {
+        return connectionsGauge;
+    }
 
     public SseEmitter createEmitter(String sessionId) {
         return createEmitter(sessionId, null, null);
@@ -253,6 +281,20 @@ public class SseEmitterManager implements CompactionNoticePort {
     /** Test/observability hook: number of live connections registered for a session. */
     public int activeConnectionCount(String sessionId) {
         return (int) snapshot(sessionId).stream().filter(entry -> !entry.closed.get()).count();
+    }
+
+    /**
+     * task-1150: the aggregate the {@code xihe_sse_connections} gauge reads. Exposed as a plain
+     * {@code double} from <b>this instance</b> on purpose — Micrometer holds a gauge's subject
+     * weakly, so handing it a per-call number would leave a {@code NaN} series behind after the
+     * first GC. One sum over the two map layers, no session tag (card requirement 1).
+     */
+    public double activeConnectionTotal() {
+        long total = 0;
+        for (Map<String, EmitterEntry> sessionEmitters : emitters.values()) {
+            total += liveCount(sessionEmitters);
+        }
+        return (double) total;
     }
 
     long connectionGeneration(String sessionId) {
