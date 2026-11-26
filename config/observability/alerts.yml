@@ -1,0 +1,95 @@
+# XH CP observability alert baseline (Prometheus rules format).
+#
+# Single source of truth for CP alert thresholds. The four alert-only
+# thresholds (queue / 5xx / provider / SSE) must not be re-written as
+# literals anywhere else in the repo; validate-alerts.mjs enforces that.
+#
+# Disk watermarks reuse the pre-existing policy 30 / 25 / 20 owned by
+# internal/A03-xihe/scripts/lane-signals.mjs (DISK_H_WARN/CRIT/FLOOR) and
+# are intentionally not changed here.
+#
+# Every expr names a metric that was observed on the real export; the
+# "# source:" line points at the committed scrape evidence.
+
+groups:
+  - name: xh-cp-baseline
+    rules:
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-cp-business-metrics/scrape-after.txt:369
+      - alert: XhChatQueueBacklog
+        expr: max(xihe_chat_queue_depth) > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CP chat queue is backing up"
+          description: "Chat requests have stayed parked waiting for the agent transport; check the agent transport health before the queue grows further."
+
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-metrics-endpoint/prometheus-scrape.txt:87
+      - alert: XhHttp5xxRateHigh
+        expr: (sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 1e-9)) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CP HTTP 5xx ratio is high"
+          description: "A high share of CP HTTP requests ended in 5xx; inspect the CP logs and upstream dependencies."
+
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-cp-business-metrics/scrape-after.txt:383
+      - alert: XhProviderRefusalRateHigh
+        expr: sum(rate(xihe_provider_refusals_total[5m])) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CP provider refusal rate is elevated"
+          description: "Chat runs keep terminating with provider-layer refusal codes; check provider credentials and routing."
+
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-cp-business-metrics/scrape-after.txt:386
+      - alert: XhSseSaturation
+        expr: max(xihe_sse_connections) > 200
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CP SSE connection count is near saturation"
+          description: "Live SSE connections have stayed high; check for stuck or leaked streams."
+
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-cp-business-metrics/scrape-after.txt:9
+      - alert: XhDiskFreeWarn
+        expr: (disk_free_bytes / disk_total_bytes) * 100 < 30
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CP volume free space is below the warning line"
+          description: "Free space on the CP volume crossed the warning line shared with lane-signals DISK_H_WARN."
+
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-cp-business-metrics/scrape-after.txt:9
+      - alert: XhDiskFreeCrit
+        expr: (disk_free_bytes / disk_total_bytes) * 100 < 25
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CP volume free space is critical"
+          description: "Free space on the CP volume crossed the critical line shared with lane-signals DISK_H_CRIT."
+
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-cp-business-metrics/scrape-after.txt:9
+      - alert: XhDiskFreeFloor
+        expr: (disk_free_bytes / disk_total_bytes) * 100 < 20
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CP volume free space is at the hard floor"
+          description: "Free space on the CP volume reached the hard floor shared with lane-signals DISK_H_FLOOR."
+
+      # source: internal/A03-xihe/evidence/2026-11-26-obs-cp-business-metrics/scrape-after.txt:366
+      - alert: XhMetricsScrapeUnavailable
+        expr: absent(xihe_build_info) == 1
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CP metrics export is unreachable"
+          description: "xihe_build_info is absent, so every value-based rule above is blind. Treat this as unknown, not OK."
