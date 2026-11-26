@@ -49,7 +49,7 @@ xihe/
 │   │   └── src/xihe_agent/
 │   │       ├── adapters/      # SSE adapter / MCP client / approval tools
 │   │       ├── agent/         # Executor / Prompts
-│       │       └── llm/           # LLM abstraction (ChatLiteLLM wrapper, 100+ Providers)
+│       │       └── llm/           # LLM abstraction (ApiChatModel + ApiSender per apiType)
 │   └── runtime/               # Rust + rmcp + Tokio + Axum
 │       └── src/
 │           ├── main.rs        # rmcp MCP server (23 tools) + Axum router
@@ -677,7 +677,10 @@ XIHE_RUNTIME_LOG_FILTER=xihe_runtime=debug,rmcp=info cargo run
 
 **Agent logs**
 
-Agent uses `langchain-litellm` (`ChatLiteLLM(BaseChatModel)`) as the unified LLM backend, with `litellm` automatically routing to 100+ Providers at the bottom layer. Provider switching only requires specifying in the UI settings page or environment variables:
+Chat requests go through `ApiChatModel` + `ApiSender` per apiType: the request body is rendered from the
+request template and sent over httpx directly (single-attempt, no SDK reconstruction or automatic retry).
+`litellm` remains only for summarize, Worker Registry, embedding, tokenizer and the price/window map.
+Provider switching still only requires specifying in the UI settings page or environment variables:
 
 ```bash
 XIHE_LLM_PROVIDER=deepseek \
