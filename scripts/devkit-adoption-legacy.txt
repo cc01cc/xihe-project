@@ -1,6 +1,5 @@
 # devkit-adoption legacy freeze — <sha256>  <workspace-relative-path>; list only shrinks
 # frozen=215
-d5342bfec3fe83274f670bc338fd3060c01a09be55881d11b5efbb522518ef28  A03-xihe/packages/ui/scripts/check-atom-display.mjs
 519413a1dc24bb02fbee385eaf1f3c80b94c04b4a4044bc49b31bcaed0b82005  A03-xihe/packages/ui/scripts/check-copy-leak.mjs
 0fabb6d8781a5c4dc46f5491b1b8f73278b2660212c5567db62e6b6bba1d3890  A03-xihe/packages/ui/scripts/check-dialog-shape.mjs
 4d1337f09f8f1d70ebae51362fc10c74e5ae7d0df207eff5ecf206f5581d49c9  A03-xihe/packages/ui/scripts/check-e2e-time-named-dirs.mjs
@@ -17,7 +16,6 @@ c0d2d7795435cf85a0134e275b818730a1d164549013cb822f90b12a5498ad46  A03-xihe/packa
 2ffcba49a51425292b091dd266fb75103c65b97acc6d1bb1622941d33b940d40  A03-xihe/packages/ui/scripts/check-select-hygiene.mjs
 63235cc452080708fb156e75b5928c9d8f38c59a7d5eff06eaed20a4e9f3067f  A03-xihe/packages/ui/scripts/check-session-shell.mjs
 5d7c3cb69da2e0bda781d207c02eecc62acb20c8870202264aed18350a56460e  A03-xihe/packages/ui/scripts/check-value-namespace.mjs
-dcf0c3c0148d77eb9954d767e340ba868b7e819f3f7bc2aa84c6bb1eca78c32b  A03-xihe/packages/ui/scripts/check-write-invalidate.mjs
 09627c11bda54573ab35a275e90ca9c853bc2c7923d0cc3c4f3941e38da7afc4  A03-xihe/packages/ui/scripts/dialog-reachability-sweep.mjs
 bf62c61284ee8dedcb62e305b9eeb37a2e54a7d3f2229c95abc5b4243c4b390a  A03-xihe/packages/ui/scripts/gen-config-schema.mjs
 ae97eaf91a478865637c50c3962c7b6dbc05b86aad5f50c6f75a8c1d57d4d1b5  A03-xihe/packages/ui/scripts/gen-mock-schema-catalog.mjs
