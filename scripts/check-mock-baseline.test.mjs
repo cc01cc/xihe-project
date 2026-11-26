@@ -22,9 +22,12 @@ import {
 
 const SCRIPT = fileURLToPath(new URL("./check-mock-baseline.mjs", import.meta.url));
 
-// task-272：工作区口径「所有子进程调用显式传 timeout」（test-timeout-budget.md §1.2 默认 10s；
-// 实测单 child 门运行 ~450ms，2026-11-16）。夹具 git 操作同档。
-const CHILD_TIMEOUT_MS = 10_000;
+// task-272：工作区口径「所有子进程调用显式传 timeout」（test-timeout-budget.md §1.2）。
+// 2026-11-26 实测：单个 child 门空跑仍 ~450ms，但在 `mise run test` 的 L2 并行负载下
+// 同一 child 跑到 10.4s 被 SIGKILL ⇒ `status=null`，task-179 那条因此假红
+// （run21 @ ce84c2f4f：`actual: null !== expected: 0`；单跑 38/38 绿）。
+// 10s 是按空跑读数定的，没有覆盖「并行负载 + 冷 node 启动 + git 子进程」的最坏情况 ⇒ 抬到 60s。
+const CHILD_TIMEOUT_MS = 60_000;
 
 const REPORT = {
     suites: [
