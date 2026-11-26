@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
     classifySpecifier,
     extractSpecifiers,
@@ -177,4 +177,32 @@ test('gate: empty scan set is structural, not a silent pass', () => {
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
+});
+
+test('private layer forwards the public kernel through the declared file: dependency', async () => {
+    const oneRoot = path.resolve(here, '..', '..', '..', '..');
+    const privateDir = path.join(oneRoot, 'internal', 'A03-xihe', 'devkit');
+    const privatePkgPath = path.join(privateDir, 'package.json');
+    assert.equal(fs.existsSync(privatePkgPath), true, `missing ${privatePkgPath}`);
+
+    const privatePkg = JSON.parse(fs.readFileSync(privatePkgPath, 'utf8'));
+    const declared = privatePkg.dependencies?.['@xihe/devkit-core'];
+    assert.equal(typeof declared, 'string');
+    assert.match(declared, /^file:/);
+
+    const coreDir = path.resolve(privateDir, declared.slice('file:'.length));
+    const corePkgPath = path.join(coreDir, 'package.json');
+    assert.equal(fs.existsSync(corePkgPath), true, `file: dependency does not resolve: ${coreDir}`);
+    const corePkg = JSON.parse(fs.readFileSync(corePkgPath, 'utf8'));
+    assert.equal(corePkg.name, '@xihe/devkit-core');
+
+    const indexText = fs.readFileSync(path.join(privateDir, 'src', 'index.mjs'), 'utf8').trim();
+    assert.equal(indexText, "export * from '@xihe/devkit-core/kernel';");
+
+    const kernelTarget = corePkg.exports['./kernel'];
+    assert.equal(typeof kernelTarget, 'string');
+    const kernelFile = path.resolve(coreDir, kernelTarget);
+    assert.equal(fs.existsSync(kernelFile), true);
+    const kernel = await import(pathToFileURL(kernelFile).href);
+    assert.equal(Object.keys(kernel).length, 21);
 });
