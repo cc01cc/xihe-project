@@ -1192,9 +1192,16 @@ mod tests {
     async fn mxc_probe_budget_is_enforced_against_a_slow_probe() {
         let comspec = std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string());
         let started = std::time::Instant::now();
+        // 2026-11-26 run22（W3 @ 764bd3042）实测：`ping -n 6` + 200ms 预算，
+        // 在 `mise run test` 的 L2 并行负载下整段耗时 3.185s，超了原先 3s 的
+        // 「must return promptly」上限 ⇒ 假红（单跑 ~0.2s）。
+        // 根因是**测量差距太窄**：命令本身只 ~5s，与 3s 上限仅差 2s，负载一抖就越界。
+        // 修法是把差距拉大而不是放宽到刚好挡不住 —— 命令拉长到 ~11s（`ping -n 12`），
+        // 上限 8s：仍能证明「预算生效、没有等子进程跑完」，且留有 5s 以上的负载余量。
+        // 不用更长的命令：`kill_on_drop` 之后测试仍会等子进程的管道 EOF，命令多长测试就多长。
         let result = super::run_mxc_probe_command(
             &comspec,
-            &["/C", "ping -n 6 127.0.0.1 > nul"],
+            &["/C", "ping -n 12 127.0.0.1 > nul"],
             Duration::from_millis(200),
         )
         .await;
@@ -1203,7 +1210,7 @@ mod tests {
             "slow probe must hit the budget: {result:?}"
         );
         assert!(
-            started.elapsed() < Duration::from_secs(3),
+            started.elapsed() < Duration::from_secs(8),
             "probe timeout must return promptly, took {:?}",
             started.elapsed()
         );
