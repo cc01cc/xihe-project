@@ -49,13 +49,26 @@ flowchart LR
 
 ### 1.2. Agent 模块 — Python / LangChain
 
-职责：LLM 调用（直调 provider，不经 CP，见 DEV-013 §2.3）、多 Agent 编排、工具选择、规划决策。Python + LangChain + litellm（`ChatLiteLLM`，100+ Provider）、uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
+职责：LLM 调用、多 Agent 编排、工具选择、规划决策。
+chat 请求由 `ApiChatModel` 按模板渲染请求体、`ApiSender` 以 httpx 按 apiType 直发 provider
+（single-attempt，无 SDK 重建/自动重试），不经 CP 组装（见 DEV-013 §2.3）。
+Python + LangChain + httpx；`litellm` 仅余摘要、Worker Registry、embedding、tokenizer 与价格/窗口表等残余用途。
+uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
 
 | 方面 | 选型 |
 |------|------|
 | 语言 / 包管理 | Python + uv |
-| 编排 / LLM | LangChain + litellm（`ChatLiteLLM`，100+ Provider） |
+| 编排 / LLM | LangChain 编排 + `ApiChatModel`/`ApiSender`（按 apiType 直发）；`litellm` 仅残余库依赖 |
 | 部署 / 边界 | 长驻后端服务；不碰文件系统/Shell，只做“思考” |
+
+**LLM 出口**：
+
+- 当前：chat 由 `ApiChatModel` + `ApiSender` 直发 provider，CP 只做配置治理与 SSE 中继；
+  `litellm` 仅剩摘要、Worker Registry、embedding、tokenizer 与价格/窗口表等残余。
+- 已裁定目标（proxy-only）：LLM 出口收敛到 CP 代发，不保留 direct/proxy 双模；usage 由 CP 自扫；
+  `mimo-responses` 改名 `openai-responses`；MVP 不开放用户自定义 apiType，模板只能改请求体
+  （bodySource + 变量绑定）、改不了响应/流式形状；审计按发送侧记录，CP 转发对 body 只读。
+- 详见 DEV-013 §2.3。
 
 关键能力：
 

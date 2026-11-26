@@ -60,10 +60,13 @@ See the flowchart above for layering and the main call path; diagram selection f
 ### 1.2. Agent Module — Python / LangChain
 
 **Responsibility**: LLM invocation, multi-Agent orchestration, tool selection, planning decisions.
+Chat requests are rendered by `ApiChatModel` from the request template and sent by `ApiSender` over httpx
+per apiType (single-attempt, no SDK reconstruction or automatic retry); CP does not assemble LLM requests
+(see DEV-013 §2.3).
 
 | Aspect | Decision |
 |--------|----------|
-| Tech Stack | Python + LangChain + litellm (ChatLiteLLM, 100+ LLM Providers) |
+| Tech Stack | Python + LangChain + httpx; `litellm` remains only for summarize, Worker Registry, embedding, tokenizer, and the price/window map |
 | Build Tool | uv (Python project management, replaces pip/poetry) |
 | Core | Multi-Agent orchestration (Agent Swarm / planning-execution loop) |
 | Deployment | **Long-running backend service** (not CLI), no cold start issues |
@@ -75,7 +78,18 @@ See the flowchart above for layering and the main call path; diagram selection f
 - Multi-Agent: Supports delegation, parallel execution, and result merging between Agents
 - Memory/Context: Session management (Control Plane assisted / self-owned storage)
 - MCP Integration: Agent uses `langchain-mcp-adapters`'s `StreamableHTTPConnection` to treat CP as a unified MCP entry point. All tool calls (Runtime built-in tools + user-configured STDIO MCP servers) go through CP's three-layer routing (CP authentication → Runtime Gateway per-workspace dispatch → stdio session `exec attach` or built-in tool dispatch). Agent only needs to configure one MCP endpoint (CP address) and is unaware of backend tool distribution. See [DEV-016-mcp-architecture.md](DEV-016-mcp-architecture.md)
-- **LLM Provider Management**: Unified encapsulation via `langchain-litellm` (`ChatLiteLLM(BaseChatModel)`), with `litellm` automatically routing to 100+ Providers (OpenAI, DeepSeek, Anthropic, Xiaomi MiMo, Ollama, etc.) at the bottom layer. Adding new Providers requires no Agent code changes — add a record to the CP provider catalog (`packages/control-plane/src/main/resources/provider-catalog/providers.json`, served by `GET /api/v1/provider-catalog`). The UI `BUILTIN_PROVIDERS` list is an offline fallback only and no longer carries model defaults.
+- **LLM Provider Management**: chat goes through `ApiChatModel` + `ApiSender` per apiType — the request body is
+  rendered from the request template and sent over httpx directly (single-attempt, no SDK reconstruction or
+  automatic retry); CP does not assemble LLM calls. Adding a Provider still requires no Agent code change: add a
+  record to the CP provider catalog (`packages/control-plane/src/main/resources/provider-catalog/providers.json`,
+  served by `GET /api/v1/provider-catalog`). `litellm` remains only for summarize, Worker Registry, embedding,
+  tokenizer and the price/window map. The UI `BUILTIN_PROVIDERS` list is an offline fallback only and no longer
+  carries model defaults.
+- **LLM egress (current and decided target)**: current chat traffic is sent by `ApiSender`; the decided target is
+  CP-proxied egress only (no direct/proxy dual mode), CP-scanned usage, `mimo-responses` renamed to
+  `openai-responses`, no user-defined apiType in MVP with templates limited to the request body (bodySource +
+  variable bindings, never the response/stream shape), and audit recorded on the sending side with CP forwarding
+  the body read-only. See DEV-013 §2.3.
 - **Internal Freedom**: LangChain ecosystem, custom Agents, new framework replacements — none affect other modules
 
 ### 1.3. Runtime Module — Rust

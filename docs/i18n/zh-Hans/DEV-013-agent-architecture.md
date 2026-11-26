@@ -73,12 +73,32 @@ LangChain 特定代码收敛到 `agent_runner/`（`langgraph_runner.py`、`tool_
 
 ### 2.3 LLMProvider
 
-`XiheLiteLLM` 与 `MockChatModel` 实现 `LLMProvider`，方法为 `complete()` / `stream_complete()`。
+`LLMProvider` 的 `complete()` / `stream_complete()` 有两个实现：`ApiChatModel`（chat 生产路径）与
+`MockChatModel`（测试）。`XiheLiteLLM` 已不在 chat 路径，仅服务摘要与 Worker Registry 两条残余出网。
 
-**调用路径（直调，不经 CP）**：Agent 经 litellm **直调** provider；provider/model 来自 per-run 合成（PLAN-0590：run 开始时按 CP payload 的 `(workspaceId, userId)` 拉 5 域 effective **run 快照**，再叠加 run payload 的 user/workspace overrides；进程级 effective 快照不再作为 run 基线。无租约时用 env 兜底 key，常规路径由 `provider_connections` 租约下发密钥，PLAN-0307 决策 #3a/#40）。CP 负责配置治理与 relay，不组装 LLM 请求；运行日志、catalog 和 health 不暴露 provider key/base URL。
+**调用路径（chat 直发，不经 CP 组装）**：chat 生产路径由 `api/chat.py` 构造 `ApiChatModel`
+（`adapters/api_chat_model.py`）→ `render_request()` 按模板渲染请求体 → `ApiSender`
+（`llm/api_sender.py`，httpx 直发；single-attempt，无 SDK 体重建、无自动重试）。
+provider/model 来自 per-run 合成（PLAN-0590：run 开始时按 CP payload 的 `(workspaceId, userId)` 拉 5 域
+effective **run 快照**，再叠加 run payload 的 user/workspace overrides；进程级 effective 快照不再作为
+run 基线。无租约时用 env 兜底 key，常规路径由 `provider_connections` 租约下发密钥，PLAN-0307 决策
+#3a/#40）。CP 负责配置治理与 relay，不组装 LLM 请求；运行日志、catalog 和 health 不暴露 provider key/base URL。
 
-- 为兼容 LangGraph 编排，`XiheLiteLLM` 仍继承 `ChatLiteLLM`。
-- 未来切换到非 LangGraph 编排层时可移除该继承。
+`litellm` 的残余用途：摘要（`api/misc.py`）、Worker Registry（`main.py`）、embedding
+（`rag/embeddings.py`）、tokenizer（`llm/token_counter.py`）、模型信息与价格/窗口表（`llm/models.py`、
+`app_state.py`）。Worker Registry 已裁定删除；删除后它只剩摘要这一条真实出网。
+
+**目标方向（已裁定，尚未落地）**：
+
+- **LLM 出口 = CP 代发（proxy-only）**：不保留 direct/proxy 双模；Agent 侧的密钥下发、`env_api_key` 兜底与
+  base URL 校验随迁移删除。
+- **usage 由 CP 自扫**，不依赖 Agent 自报。
+- **`mimo-responses` 改名 `openai-responses`**（Mimo 官方已改为 OpenAI 兼容形态）。
+- **MVP 不开放用户自定义 apiType**；模板可自定义，但边界固定：模板只能改请求体（bodySource + 变量绑定），
+  改不了响应/流式形状（由 apiType 固定）。
+- **审计口径 = 从哪儿发送记录哪儿**；CP 代发后由 CP 记录。CP 转发路径对 body 只读，禁止注入任何字段。
+
+`XiheLiteLLM` 仍继承 `ChatLiteLLM`，以复用摘要路径的既有实现；这不是 chat 路径的依赖。
 
 ## 3. Event Sourcing 上下文管理
 
@@ -105,7 +125,7 @@ flowchart TD
 ### 3.1b 收缩管道与 prune（PLAN-0341）
 
 - **装配**：`langgraph_runner.stream` 消费 CP 读模型 keep-recent → `prune_history_tool_results`（固定窗 `pruneWindowChars` 默认 80K chars，可配）→ 写 `context.prune` 墓碑；`HISTORY_TRUNCATION_LIMIT=20` 仅装配熔断，窗口起点落在 tool 结果时回退对齐（`_align_truncation_start`）。
-- **配置**：`context_policy.resolve` 读 run 快照的 effective `context-policy`（`defaults`/`models` JSON）：`maxInputTokens` 覆盖 litellm 窗、`pruneWindowChars`、`recoveryBand`、`tokenizerRef`（受信命名空间 allowlist）；日志 `context_policy_resolved workspaceId=… userId=… source=config|default`。
+- **配置**：`context_policy.resolve` 读 run 快照的 effective `context-policy`（`defaults`/`models` JSON）：`maxInputTokens` 覆盖模型窗口（读 litellm 价格/窗口表的残余用途）、`pruneWindowChars`、`recoveryBand`、`tokenizerRef`（受信命名空间 allowlist）；日志 `context_policy_resolved workspaceId=… userId=… source=config|default`。
 - **SUM**：压缩摘要只在 `epoch.system_messages`；`AgentContext.apply_event("compaction.applied" | "compaction.manual_applied")` 截断 keep-recent 且不把摘要塞进 `messages`（两类同构，见 §事件表）。
 
 ### 3.2 事件类型
