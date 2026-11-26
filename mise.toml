@@ -1418,9 +1418,9 @@ description = "DSD ledger↔DB reconcile gate (task-712; wired by Lead 2026-11-2
 # 根因（2026-11-26 实测）：`check:md-tables` 原先只在 one/mise.toml 定义，mise 用**配置根**作 cwd，
 # 所以从 A03 跑它时 cwd=one 根、`scripts/` 按 one 解析 ⇒ 扫的是 one 面 6338 个 md（问题 0），
 # A03 自己的 docs/spec 一个都没扫。这里定义同名任务并显式给 cwd 与扫描面，让 A03 目录下的解析结果回到 A03。
-# 基线 = --baseline-inline（按「文件|kind」计数，只减不增）；13 处存量已入基线，见 evidence 2026-11-26-gate-wrong-tree。
+# 基线已清零（task-1189 把 13 处存量逐条修实后删除 --baseline-inline）：现在任何新问题都是新引入的问题。
 [tasks."check:md-tables"]
 dir = "{{config_root}}"
-run = 'node ../scripts/check-md-tables.mjs --enforce --baseline-inline=docs/api/inventory.md~code-pipe=2,docs/api/inventory.md~column-mismatch=8,spec/architecture/runtime-topology.md~column-mismatch=1,spec/atom-contract.md~code-pipe=1,spec/atom-contract.md~column-mismatch=1 docs spec'
-description = "A03 markdown table structure gate (task-1184): same name as the one-side task, but defined here so mise resolves it from A03 and scans A03's own docs+spec instead of the one tree. Baseline is inline and decrease-only, keyed by <repo-relative file>|<kind>; 13 pre-existing defects are baselined and need a separate repair card. Empty scan face is a failure, not a pass."
+run = 'node ../scripts/check-md-tables.mjs --enforce docs spec'
+description = "A03 markdown table structure gate (task-1184): same name as the one-side task, but defined here so mise resolves it from A03 and scans A03's own docs+spec instead of the one tree. The inline baseline that absorbed 13 pre-existing defects was removed by task-1189 after each defect was repaired, so any problem now is newly introduced. Empty scan face is a failure, not a pass."
 alias = "check:md-tables"

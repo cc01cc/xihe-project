@@ -122,7 +122,7 @@ flowchart TB
 
 | 通道 | 建立方式 | 生命周期 | 典型用途 |
 |---|---|---|---|
-| Job cleanup / capabilities | CP `.../jobs/cleanup`（`{jobId}` → outcome/reason/processes）、`.../jobs/capabilities`（0390 形能力，含 `unavailableReason`）；能力经 CP environment `jobCapability` 上行 UI | 非 Docker 模式由 `job_engine` 提供；Docker 模式 capabilities 显式 501 `JOB_BACKEND_LAUNCH_PENDING` |
+| Job cleanup / capabilities | CP `.../jobs/cleanup`（`{jobId}` → outcome/reason/processes）、`.../jobs/capabilities`（0390 形能力，含 `unavailableReason`） | 非 Docker 模式由 `job_engine` 提供；Docker 模式 capabilities 显式 501 `JOB_BACKEND_LAUNCH_PENDING` | 能力经 CP environment `jobCapability` 上行 UI |
 | backend-neutral Job start | CP `POST /internal/v1/runtime/workspaces/{ws_id}/jobs/start` → 该 Workspace backend 的 launcher | request `jobId` 是 Workspace Job domain ID；response echo `jobId` 并返回 backend handle `runtimeJobId`。无 launcher 显式 `501 JOB_BACKEND_LAUNCH_PENDING` | Workspace Job（scope `run/session/workspace`）；CP 是 durable 唯一写者 |
 | per-request oneshot exec | create_exec → start_exec(attach) → 单帧 op JSON → 读首个完整 result JSON → EOF 清理 | 单次操作 | 文件/命令/PDF/审批后 apply_patch |
 | exec attach 长驻会话 | exec attach（非 TTY，换行分隔 JSON-RPC） | `(workspace, serverId)` 会话，FIFO 单飞 | stdio MCP server |
