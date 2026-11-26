@@ -58,7 +58,7 @@ const SCOPES = {
         cmd: "pnpm run typecheck",
         verdict: "vue-tsc --noEmit 静默无输出 + exit 0（报 TS#### 即失败）",
         evidence:
-          "packages/ui/package.json scripts.typecheck=vue-tsc --noEmit；mise.toml [tasks.\"typecheck:ui\"]；packages/ui/AGENTS.md:26",
+          "packages/ui/package.json scripts.typecheck=vue-tsc --noEmit；mise.toml [tasks.\"typecheck:ui\"]；packages/ui/AGENTS.md:29 !typecheck",
       },
       {
         level: "S0",
@@ -66,7 +66,7 @@ const SCOPES = {
         dir: "packages/ui",
         cmd: "pnpm run lint",
         verdict: "oxfmt 全绿 + oxlint 报 0 error（warnings 允许）；exit 0",
-        evidence: "packages/ui/package.json scripts.lint；mise.toml [tasks.\"lint:ui\"] !oxlint；判据 packages/ui/AGENTS.md:34",
+        evidence: "packages/ui/package.json scripts.lint；mise.toml [tasks.\"lint:ui\"] !oxlint；判据 packages/ui/AGENTS.md:39 !oxlint",
       },
       {
         level: "S0",
@@ -116,7 +116,7 @@ const SCOPES = {
         cmd: "mvn -o -q clean test-compile",
         verdict: "exit 0（-q 下成功几乎无输出，BUILD SUCCESS 被抑制 ⇒ 只看退出码；有编译错即非 0）",
         evidence:
-          "packages/control-plane/AGENTS.md:34；并发边界 :45-52、:62-66；依据 one/AGENTS.md §工程与验证",
+          "packages/control-plane/AGENTS.md:41 !test-compile；并发边界 :45-52、:62-66；依据 one/AGENTS.md §工程与验证",
       },
       {
         level: "S0",
@@ -124,7 +124,7 @@ const SCOPES = {
         dir: "packages/control-plane",
         cmd: "mvn -o test -Dtest=<TestClass>[#method]",
         verdict: '末行 "Tests run: X, Failures: 0, Errors: 0, Skipped: Y" + exit 0',
-        evidence: "packages/control-plane/AGENTS.md:35 !ApprovalServiceTest；packages/control-plane/AGENTS.md:41 !mvn",
+        evidence: "packages/control-plane/AGENTS.md:40 !ApprovalServiceTest；packages/control-plane/AGENTS.md:41 !mvn",
       },
       {
         level: "S0",
@@ -132,7 +132,7 @@ const SCOPES = {
         dir: "packages/control-plane",
         cmd: "mvn -o -q checkstyle:check",
         verdict: "exit 0（-q 下静默；任何新增违规即非 0，不做 warning 降级）；task-583 起同一门也钉在 Maven 的 validate 相位（pom.xml execution=checkstyle-check-early）⇒ mvn -o -q test-compile / mvn -o test -Dtest=X 同样先红，不再依赖「记得单独跑」",
-        evidence: "packages/control-plane/AGENTS.md:36（命令清单）、:43（task-583 绑相位）、:101（规则与阻断口径）；mise.toml [tasks.\"lint:cp\"] !checkstyle",
+        evidence: "packages/control-plane/AGENTS.md:42 !checkstyle；命令清单 :43（task-583 绑相位）、:101（规则与阻断口径）；mise.toml [tasks.\"lint:cp\"] !checkstyle",
       },
       {
         level: "S0",
@@ -176,7 +176,7 @@ const SCOPES = {
         dir: "packages/agent",
         cmd: 'uv run pytest tests/unit/<file>.py -k "<test_name>" -v',
         verdict: '末行含 "1 passed"（或 N passed）且无 failed/error；exit 0',
-        evidence: "packages/agent/AGENTS.md:25 !pytest；packages/agent/AGENTS.md:68 !必须",
+        evidence: "packages/agent/AGENTS.md:26 !pytest；packages/agent/AGENTS.md:80 !必须",
       },
       {
         level: "S0",
@@ -184,7 +184,7 @@ const SCOPES = {
         dir: "packages/agent",
         cmd: "uv run ruff check src/",
         verdict: '输出 "All checks passed!" + exit 0',
-        evidence: "packages/agent/AGENTS.md:30；mise.toml [tasks.\"lint:agent\"] !ruff",
+        evidence: "packages/agent/AGENTS.md:33 !ruff；mise.toml [tasks.\"lint:agent\"] !ruff",
       },
       {
         level: "S0",
@@ -232,7 +232,7 @@ const SCOPES = {
         dir: "packages/runtime",
         cmd: "cargo fmt --check",
         verdict: "无输出 + exit 0（列出 diff 即失败）",
-        evidence: "packages/runtime/AGENTS.md:26；mise.toml [tasks.\"lint:runtime\"] !fmt",
+        evidence: "packages/runtime/AGENTS.md:30 !fmt；mise.toml [tasks.\"lint:runtime\"] !fmt",
       },
       {
         level: "S0",
