@@ -984,9 +984,24 @@ public class ChatController {
         // an asynchronous RESOURCE_EXHAUSTED run failure (R2: a refusal leaves no row behind).
         ProviderCredentialLeaseService.Admission admission = credentialLeases.admit(
                 session.getProviderConnectionId(), provider, model, null);
-        if (!admission.isEmpty()) {
-            governor.bindToRun(runId, admission.leases());
+        // task-1200: the workspace-scoped run ceiling. It is a second, independent ceiling: the
+        // connection/model limits above bound one credential, this one bounds how many provider
+        // streams the workspace's CP is driving at once (they used to be effectively unbounded —
+        // a null LimitSpec never refuses). Borrowed after the credential lease so a run refusal
+        // releases nothing else; a credential refusal releases nothing here.
+        com.cc01cc.p.xihe.cp.policy.ResourceGovernor.Lease runLease;
+        try {
+            runLease = governor.acquireRun(workspaceId);
+        } catch (RuntimeException refused) {
+            if (!admission.isEmpty()) {
+                admission.leases().forEach(governor::release);
+            }
+            throw refused;
         }
+        java.util.List<com.cc01cc.p.xihe.cp.policy.ResourceGovernor.Lease> admittedLeases =
+                new ArrayList<>(admission.leases());
+        admittedLeases.add(runLease);
+        governor.bindToRun(runId, admittedLeases);
 
         if (!acquireRun(sessionId, runId)) {
             // PLAN-0645: only a duplicate dispatch of the same run id reaches this branch; the
@@ -1027,6 +1042,10 @@ public class ChatController {
                         chatRun.getProviderConnectionId(), chatRun.getProvider(), chatRun.getModel());
                 governor.releaseRun(runId);
                 admission = ProviderCredentialLeaseService.Admission.none();
+                // task-1200: releaseRun dropped every lease bound to this run, including the run
+                // ceiling slot, which does NOT depend on the connection key. Re-bind it so the
+                // workspace ceiling keeps holding for the life of this run.
+                governor.bindToRun(runId, java.util.List.of(runLease));
             }
             Message userMessage = submission.userMessage();
 
@@ -1807,7 +1826,11 @@ public class ChatController {
             logger.info("[LIFECYCLE] service=cp event=derived_dispatch_primary_resolved sessionId={} runId={} participantId={}",
                     sessionId, runId, effectiveResponder.participantId());
         }
-        Thread worker = new Thread(() -> {
+        // task-1200: one virtual thread per run. The worker blocks on the Agent SSE read for the
+        // whole run, which is exactly what virtual threads are for; a platform thread per run made
+        // the cost of a slow provider a pinned OS thread. Cancellation is unchanged: this object is
+        // still interrupted through the same registry/recovery paths.
+        Thread worker = Thread.ofVirtual().name("xihe-chat-" + runId).unstarted(() -> {
             MDC.put("requestId", requestId);
             MDC.put("chatRunId", runId);
             // task-1150: the duration clock starts here — the first point where this run is
@@ -2243,7 +2266,7 @@ public class ChatController {
                 MDC.remove("requestId");
                 MDC.remove("chatRunId");
             }
-        }, "xihe-chat-" + runId);
+        });
         try {
             worker.start();
         } catch (RuntimeException e) {

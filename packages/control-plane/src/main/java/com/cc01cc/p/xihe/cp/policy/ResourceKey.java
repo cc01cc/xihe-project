@@ -10,14 +10,19 @@ package com.cc01cc.p.xihe.cp.policy;
  */
 public record ResourceKey(Kind kind, String scope) {
 
-    /** The six resource classes of the unified governor (design §3.1). */
+    /**
+     * The resource classes of the unified governor (design §3.1). {@code RUN} (task-1200) is the
+     * per-workspace chat-run admission class: a run is not a durable job ({@code JOB} is the job
+     * scope ceiling), and it must be counted before the run row exists.
+     */
     public enum Kind {
         CONNECTION,
         MODEL,
         FILE_WRITE,
         PROCESS,
         JOB,
-        MCP
+        MCP,
+        RUN
     }
 
     public ResourceKey {
@@ -43,5 +48,16 @@ public record ResourceKey(Kind kind, String scope) {
 
     public static ResourceKey model(String connectionId, String provider, String model) {
         return new ResourceKey(Kind.MODEL, "connection:" + connectionId + "/" + provider + "/" + model);
+    }
+
+    /**
+     * task-1200: the chat-run admission slot is scoped to the workspace, because the ceiling exists
+     * to bound how many provider streams one tenant's CP is driving. A workspace-less (pure chat)
+     * session has no tenant to share the ceiling with, so it uses the instance-wide bucket instead of
+     * silently skipping admission.
+     */
+    public static ResourceKey run(String workspaceId) {
+        String bucket = workspaceId == null || workspaceId.isBlank() ? "instance" : workspaceId;
+        return new ResourceKey(Kind.RUN, "run:" + bucket);
     }
 }

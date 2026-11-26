@@ -3,6 +3,8 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.config.ResourceExhaustedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -70,6 +72,10 @@ public class ResourceGovernor {
 
     private final Map<ResourceKey, Slot> slots = new ConcurrentHashMap<>();
 
+    /** task-1200: the run ceiling and slot TTL; both are configuration, not constants. */
+    private final LimitSpec runLimit;
+    private final Duration runLeaseTtl;
+
     /**
      * PLAN-0622 D28: run-scoped bookkeeping for chat admission. Slots are borrowed on the request
      * thread (before the 202) but released by whichever thread commits the terminal state (stream
@@ -85,13 +91,52 @@ public class ResourceGovernor {
     private record RunSlots(Instant expiresAt, List<Lease> leases) {
     }
 
+    /** Defaults used by tests and by any non-Spring construction: 16 runs per workspace, 6 h TTL. */
+    static final int DEFAULT_RUN_MAX_INFLIGHT = 16;
+    static final Duration DEFAULT_RUN_LEASE_TTL = Duration.ofHours(6);
+
     public ResourceGovernor() {
-        this(java.time.Clock.systemUTC());
+        this(java.time.Clock.systemUTC(), DEFAULT_RUN_MAX_INFLIGHT, DEFAULT_RUN_LEASE_TTL);
+    }
+
+    /**
+     * Spring wiring (task-1200): the run ceiling is configurable so the deployment (and the HTTP
+     * admission test) can tighten it without a code change. {@code <= 0} means "no ceiling", which is
+     * the documented escape hatch; the default is deliberately finite.
+     */
+    @Autowired
+    public ResourceGovernor(
+            @Value("${cp.chat.run.max-inflight:16}") int maxInflight,
+            @Value("${cp.chat.run.lease-ttl-seconds:21600}") long leaseTtlSeconds) {
+        this(java.time.Clock.systemUTC(), maxInflight, Duration.ofSeconds(Math.max(60, leaseTtlSeconds)));
     }
 
     /** Test seam: lets the suite advance time instead of sleeping. */
     ResourceGovernor(java.time.Clock clock) {
+        this(clock, DEFAULT_RUN_MAX_INFLIGHT, DEFAULT_RUN_LEASE_TTL);
+    }
+
+    /** Test seam: a deterministic clock plus an explicit run ceiling/TTL. */
+    ResourceGovernor(java.time.Clock clock, int maxInflight, Duration runLeaseTtl) {
         this.clock = clock;
+        this.runLimit = new LimitSpec(maxInflight > 0 ? maxInflight : null, null, null, null);
+        this.runLeaseTtl = runLeaseTtl == null || runLeaseTtl.isZero() || runLeaseTtl.isNegative()
+                ? DEFAULT_RUN_LEASE_TTL
+                : runLeaseTtl;
+    }
+
+    /**
+     * task-1200: admit one chat run of {@code workspaceId}, or refuse with {@code 429
+     * RESOURCE_EXHAUSTED} (kind {@code RUN}). The caller borrows this on the request thread — before
+     * persisting anything — and binds the lease to the run id so the terminal owner releases it.
+     */
+    public Lease acquireRun(String workspaceId) {
+        return tryAcquire(ResourceKey.run(workspaceId), runLimit, runLeaseTtl);
+    }
+
+    /** The configured run ceiling; exposed for diagnostics/tests only. */
+    public LimitSpec runLimit() {
+        return runLimit;
     }
 
     /**
