@@ -51,6 +51,7 @@ sidebar_order: 0
 - [DEV-035: API 设计标准](DEV-035-api-design.md)
 - [DEV-036: 在 DSH 上跑 XH Lead 工作流](DEV-036-lead-workflow-on-dsh.md)
 - [DEV-037: 授权模型（交集授权）](DEV-037-authorization-model.md)
+- [DEV-039: 主体级编排（run 不是图节点）](DEV-039-principal-orchestration.md)
 
 ### 英文册（缺口与约定）
 
