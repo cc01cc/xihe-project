@@ -142,6 +142,17 @@ async function expandTechnicalDetails(wrapper: VueWrapper, principalId: string):
     await nextTick();
 }
 
+/**
+ * task-1133：快照原子从「首屏平铺」改成「摘要 + 折叠」，折叠态由 reka `CollapsibleContent`
+ * 卸载节点。task-1182：断言要分别证明「折叠态看不到单条原子」与「展开后逐条可见」两面。
+ */
+async function expandFrozenCap(wrapper: VueWrapper, principalId: string): Promise<void> {
+    const toggle = wrapper.get(`[data-testid="workspace-agent-cap-toggle-${principalId}"]`);
+    await toggle.trigger("click");
+    await nextTick();
+    await flushPromises();
+}
+
 beforeEach(() => {
     admin.value = true;
     localStorage.removeItem("xihe-pending-agent-principals");
@@ -668,11 +679,22 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
 
     it("renders the localized action label, not the canonical action:read string (task-904)", async () => {
         const mounted = await mountPrefixedCapAgent();
-        const cap = mounted
-            .get(`[data-testid="workspace-agent-${prefixedCapAgent.principalId}"]`)
-            .get('[data-testid="workspace-agent-cap"]');
-        expect(cap.text()).toContain(i18n.global.t("workspace.agentActionRead"));
-        expect(cap.text()).not.toContain("action:read");
+        const row = mounted.get(`[data-testid="workspace-agent-${prefixedCapAgent.principalId}"]`);
+
+        // 折叠态（task-1133）：只给摘要与展开入口，单条原子不上首屏。
+        const collapsed = row.get('[data-testid="workspace-agent-cap"]');
+        expect(collapsed.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
+            i18n.global.t("workspaceAgents.frozenCapSummary", { count: 1 }),
+        );
+        expect(collapsed.text()).not.toContain(i18n.global.t("workspace.agentActionRead"));
+        expect(collapsed.text()).not.toContain("src/*");
+
+        // 展开后逐条可见，且仍是可读词而不是 canonical action:read。
+        await expandFrozenCap(mounted, prefixedCapAgent.principalId);
+        const expanded = row.get('[data-testid="workspace-agent-cap"]');
+        expect(expanded.text()).toContain(i18n.global.t("workspace.agentActionRead"));
+        expect(expanded.text()).toContain("src/*");
+        expect(expanded.text()).not.toContain("action:read");
     });
 
     it("checks the action checkbox from the canonical action:read snapshot (task-904)", async () => {
@@ -938,10 +960,20 @@ describe("WorkspaceAgentsPanel atom display localization (task-949 R78)", () => 
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
         const wrapper = await mountOpenedPanel();
 
-        const cap = wrapper
-            .get(`[data-testid="workspace-agent-${localizedRow.principalId}"]`)
-            .get('[data-testid="workspace-agent-cap"]')
-            .text();
+        const row = wrapper.get(`[data-testid="workspace-agent-${localizedRow.principalId}"]`);
+        const collapsed = row.get('[data-testid="workspace-agent-cap"]');
+        // 折叠态：五条原子都不上首屏，只留摘要；raw 拼写同样不可见。
+        expect(collapsed.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
+            i18n.global.t("workspaceAgents.frozenCapSummary", { count: 5 }),
+        );
+        expect(collapsed.text()).not.toContain(i18n.global.t("workspace.agentActionRead"));
+        for (const raw of RAW_FORMS) {
+            expect(collapsed.text(), `collapsed snapshot must not show ${raw}`).not.toContain(raw);
+        }
+        expect(collapsed.text()).not.toContain("UNREGISTERED_ATOM_X");
+
+        await expandFrozenCap(wrapper, localizedRow.principalId);
+        const cap = row.get('[data-testid="workspace-agent-cap"]').text();
 
         expect(cap).toContain(i18n.global.t("workspace.agentActionRead"));
         expect(cap).toContain(i18n.global.t("workspace.agentActionCredentialUse"));
@@ -1868,10 +1900,21 @@ describe("WorkspaceAgentsPanel cap snapshot provenance (task-417 P1-6)", () => {
         expect(wrapper.get('[data-testid="workspace-agent-cap-snapshot-hint"]').text()).toBe(
             tt("workspace.agentCapSnapshotHint"),
         );
-        const cap = wrapper.get('[data-testid="workspace-agent-cap"]');
-        // 标注不是把信息藏起来：两条原子徽标 + 一条来源徽标都还在。
-        expect(cap.findAll("span.rounded.border")).toHaveLength(atoms.length + 1);
         expect(sourceBadge(wrapper).text()).toBe(tt("workspace.agentCapExplicit"));
+
+        // 折叠态：只有摘要 + 来源两条徽标，单条原子（含 ` · ` 分隔）不可见。
+        const collapsed = wrapper.get('[data-testid="workspace-agent-cap"]');
+        expect(collapsed.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
+            i18n.global.t("workspaceAgents.frozenCapSummary", { count: atoms.length }),
+        );
+        expect(collapsed.findAll("span.rounded.border")).toHaveLength(2);
+        expect(collapsed.text()).not.toContain("·");
+
+        // 标注不是把信息藏起来：展开后两条原子徽标 + 摘要 + 来源徽标都在。
+        await expandFrozenCap(wrapper, base.principalId);
+        const cap = wrapper.get('[data-testid="workspace-agent-cap"]');
+        expect(cap.findAll("span.rounded.border")).toHaveLength(atoms.length + 2);
+        expect(cap.text()).toContain("·");
     });
 
     it("baseline + empty snapshot reads as inherit, never as 'no tool permissions'", async () => {
@@ -1914,9 +1957,17 @@ describe("WorkspaceAgentsPanel cap snapshot provenance (task-417 P1-6)", () => {
             capSource: "baseline",
         });
         expect(sourceBadge(wrapper).text()).toBe(tt("workspace.agentCapInherit"));
+        // 折叠态：继承来源可见，但单条原子不在首屏。
+        const collapsed = wrapper.get('[data-testid="workspace-agent-cap"]');
+        expect(collapsed.text()).not.toContain("·");
+        expect(collapsed.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
+            i18n.global.t("workspaceAgents.frozenCapSummary", { count: atoms.length }),
+        );
+
+        await expandFrozenCap(wrapper, base.principalId);
         expect(
             wrapper.get('[data-testid="workspace-agent-cap"]').findAll("span.rounded.border"),
-        ).toHaveLength(atoms.length + 1);
+        ).toHaveLength(atoms.length + 2);
         expect(wrapper.find('[data-testid="workspace-agent-cap-empty"]').exists()).toBe(false);
     });
 });
@@ -2007,14 +2058,31 @@ describe("WorkspaceAgentsPanel live effective cap (task-469 / 417 P1-6)", () => 
         // live 只有两条，且**不含**快照里那条超出天花板的 credential_use。
         expect(atoms.findAll("span.rounded.border")).toHaveLength(liveAtoms.length);
         expect(atoms.text()).not.toContain(CREDENTIAL_RESOURCE);
-        // **另一行的快照面仍在，且仍按快照渲染三条** ⇒ live 没有覆盖快照（两者语义不同）。
+
+        // **另一行的快照面仍在**：折叠态首屏不显示单条原子，展开后仍按快照渲染三条
+        // ⇒ live 没有覆盖快照（两者语义不同）。
         const otherSnapshot = wrapper.get(`[data-testid="workspace-agent-cap-source-${PID_B}"]`);
         expect(otherSnapshot.text()).toBe(tt("workspace.agentCapExplicit"));
+        const capB = wrapper
+            .get(`[data-testid="workspace-agent-${PID_B}"]`)
+            .get('[data-testid="workspace-agent-cap"]');
+        expect(capB.text()).not.toContain("·");
+        expect(capB.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
+            i18n.global.t("workspaceAgents.frozenCapSummary", { count: snapshotAtoms.length }),
+        );
+        await expandFrozenCap(wrapper, PID_B);
         expect(
             wrapper
-                .findAll('[data-testid="workspace-agent-cap"]')[0]
+                .get(`[data-testid="workspace-agent-${PID_B}"]`)
+                .get('[data-testid="workspace-agent-cap"]')
                 .findAll("span.rounded.border"),
-        ).toHaveLength(snapshotAtoms.length + 1);
+        ).toHaveLength(snapshotAtoms.length + 2);
+        expect(
+            wrapper
+                .get(`[data-testid="workspace-agent-${PID_B}"]`)
+                .get('[data-testid="workspace-agent-cap"]')
+                .text(),
+        ).toContain(CREDENTIAL_RESOURCE);
     });
 
     it("binding-snapshot and role-binding render their own hit source and bound state", async () => {
