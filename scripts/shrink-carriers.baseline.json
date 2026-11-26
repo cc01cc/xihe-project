@@ -1,0 +1,572 @@
+{
+  "$comment": "task-1254：每条无号 shrinkTo 的承接人。owner=null ⇒ 门当天为红（红度=无主债）。只减不增：补 owner 或删条目，不许新增。",
+  "schema": "xh-shrink-carriers/v1",
+  "frozen": 113,
+  "entries": {
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ApprovalService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ApprovalService.java",
+      "owner": null,
+      "shrinkTo": "CP-12（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatController.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatController.java",
+      "owner": null,
+      "shrinkTo": "CP-02（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java",
+      "owner": null,
+      "shrinkTo": "CP-41（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionService.java",
+      "owner": null,
+      "shrinkTo": "CP-07（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueueService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueueService.java",
+      "owner": null,
+      "shrinkTo": "CP-36（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/MessageReadService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/MessageReadService.java",
+      "owner": null,
+      "shrinkTo": "CP-67（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/SessionForkService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/SessionForkService.java",
+      "owner": null,
+      "shrinkTo": "CP-43（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/TeamTaskService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/TeamTaskService.java",
+      "owner": null,
+      "shrinkTo": "CP-56（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/UserQuestionService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/UserQuestionService.java",
+      "owner": null,
+      "shrinkTo": "CP-34（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeFanOutService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeFanOutService.java",
+      "owner": null,
+      "shrinkTo": "CP-31（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/checkpoint/AgentGraphCheckpointService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/checkpoint/AgentGraphCheckpointService.java",
+      "owner": null,
+      "shrinkTo": "CP-26（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/ConfigController.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/ConfigController.java",
+      "owner": null,
+      "shrinkTo": "CP-18（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/ConfigService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/ConfigService.java",
+      "owner": null,
+      "shrinkTo": "CP-06（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/FirstRunContentSeeder.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/FirstRunContentSeeder.java",
+      "owner": null,
+      "shrinkTo": "CP-37（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/SecurityConfig.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/SecurityConfig.java",
+      "owner": null,
+      "shrinkTo": "CP-71（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/context/service/ContextProjectionService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/context/service/ContextProjectionService.java",
+      "owner": null,
+      "shrinkTo": "CP-09（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/context/service/ContextService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/context/service/ContextService.java",
+      "owner": null,
+      "shrinkTo": "CP-20（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/controller/WorkspaceAgentController.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/controller/WorkspaceAgentController.java",
+      "owner": null,
+      "shrinkTo": "CP-54（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPreset.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPreset.java",
+      "owner": null,
+      "shrinkTo": "CP-73（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPresetAtom.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPresetAtom.java",
+      "owner": null,
+      "shrinkTo": "CP-75（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPresetAtomId.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPresetAtomId.java",
+      "owner": null,
+      "shrinkTo": "CP-74（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPresetBinding.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPresetBinding.java",
+      "owner": null,
+      "shrinkTo": "CP-72（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/files/ChatAttachmentService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/files/ChatAttachmentService.java",
+      "owner": null,
+      "shrinkTo": "CP-45（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/LineageInvocationService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/LineageInvocationService.java",
+      "owner": null,
+      "shrinkTo": "CP-63（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpInvocationService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpInvocationService.java",
+      "owner": null,
+      "shrinkTo": "CP-57（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java",
+      "owner": null,
+      "shrinkTo": "CP-01（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/operation/JobStateService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/operation/JobStateService.java",
+      "owner": null,
+      "shrinkTo": "CP-22（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/plugin/PluginBindingService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/plugin/PluginBindingService.java",
+      "owner": null,
+      "shrinkTo": "CP-42（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/plugin/PluginManifestValidator.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/plugin/PluginManifestValidator.java",
+      "owner": null,
+      "shrinkTo": "CP-47（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/plugin/records/PluginRecordsService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/plugin/records/PluginRecordsService.java",
+      "owner": null,
+      "shrinkTo": "CP-68（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantDefaultService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantDefaultService.java",
+      "owner": null,
+      "shrinkTo": "CP-55（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantIntersectionEvaluator.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantIntersectionEvaluator.java",
+      "owner": null,
+      "shrinkTo": "CP-62（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantPresetAdminService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantPresetAdminService.java",
+      "owner": null,
+      "shrinkTo": "CP-66（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/PresetGrantMaterializer.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/PresetGrantMaterializer.java",
+      "owner": null,
+      "shrinkTo": "CP-50（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/RequesterAuthority.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/RequesterAuthority.java",
+      "owner": null,
+      "shrinkTo": "CP-64（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/SystemGrantPresetCatalog.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/SystemGrantPresetCatalog.java",
+      "owner": null,
+      "shrinkTo": "CP-60（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/ToolFaceRegistry.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/ToolFaceRegistry.java",
+      "owner": null,
+      "shrinkTo": "CP-61（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/provider/ProviderConnectionService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/provider/ProviderConnectionService.java",
+      "owner": null,
+      "shrinkTo": "CP-13（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/repository/RunTraceSourceRepository.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/repository/RunTraceSourceRepository.java",
+      "owner": null,
+      "shrinkTo": "CP-59（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/runtime/RuntimeCheckpointClient.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/runtime/RuntimeCheckpointClient.java",
+      "owner": null,
+      "shrinkTo": "CP-19（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/scheduled/ScheduledTaskApiService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/scheduled/ScheduledTaskApiService.java",
+      "owner": null,
+      "shrinkTo": "CP-29（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentMemoryService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentMemoryService.java",
+      "owner": null,
+      "shrinkTo": "CP-65（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java",
+      "owner": null,
+      "shrinkTo": "CP-04（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java",
+      "owner": null,
+      "shrinkTo": "CP-23（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/ApiRequestTemplateService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/ApiRequestTemplateService.java",
+      "owner": null,
+      "shrinkTo": "CP-11（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/MxcManagedInstallService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/MxcManagedInstallService.java",
+      "owner": null,
+      "shrinkTo": "CP-58（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/RunCheckpointService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/RunCheckpointService.java",
+      "owner": null,
+      "shrinkTo": "CP-10（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionParticipantService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionParticipantService.java",
+      "owner": null,
+      "shrinkTo": "CP-17（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionService.java",
+      "owner": null,
+      "shrinkTo": "CP-39（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WakeDispatchService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WakeDispatchService.java",
+      "owner": null,
+      "shrinkTo": "CP-51（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java",
+      "owner": null,
+      "shrinkTo": "CP-08（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiYamlContractTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiYamlContractTest.java",
+      "owner": null,
+      "shrinkTo": "CP-24（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java",
+      "owner": null,
+      "shrinkTo": "CP-32（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ApprovalIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ApprovalIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-46（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ApprovalServiceTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ApprovalServiceTest.java",
+      "owner": null,
+      "shrinkTo": "CP-27（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java",
+      "owner": null,
+      "shrinkTo": "CP-03（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-30（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionServiceIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionServiceIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-16（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueuePostgresIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueuePostgresIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-28（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-70（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-33（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-35（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/ConfigControllerTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/ConfigControllerTest.java",
+      "owner": null,
+      "shrinkTo": "CP-53（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/ConfigServiceTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/ConfigServiceTest.java",
+      "owner": null,
+      "shrinkTo": "CP-15（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/context/ContextProjectionServiceTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/context/ContextProjectionServiceTest.java",
+      "owner": null,
+      "shrinkTo": "CP-38（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-49（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/mcp/McpProxyTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/mcp/McpProxyTest.java",
+      "owner": null,
+      "shrinkTo": "CP-05（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/migration/DomainSchemaMigrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/migration/DomainSchemaMigrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-14（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantAuthorizationServiceIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantAuthorizationServiceIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-44（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantPresetAdminApiIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantPresetAdminApiIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-25（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/provider/ProviderConnectionServiceTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/provider/ProviderConnectionServiceTest.java",
+      "owner": null,
+      "shrinkTo": "CP-40（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/scheduled/ScheduledTaskApiServiceTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/scheduled/ScheduledTaskApiServiceTest.java",
+      "owner": null,
+      "shrinkTo": "CP-48（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/AgentTemplateSnapshotIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/AgentTemplateSnapshotIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-69（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/InstanceOwnershipIntegrationTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/InstanceOwnershipIntegrationTest.java",
+      "owner": null,
+      "shrinkTo": "CP-52（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/RunCheckpointServiceTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/RunCheckpointServiceTest.java",
+      "owner": null,
+      "shrinkTo": "CP-21（待立项，见 evidence 收缩清单）"
+    },
+    "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/status/HealthMonitorTest.java": {
+      "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/status/HealthMonitorTest.java",
+      "owner": null,
+      "shrinkTo": "CP-76（待立项，见 evidence 收缩清单）"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/api_chat_model.py": {
+      "path": "packages/agent/src/xihe_agent/adapters/api_chat_model.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按模型适配/流式拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/approval_tool.py": {
+      "path": "packages/agent/src/xihe_agent/adapters/approval_tool.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按审批 gate/preview 拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/mcp_client.py": {
+      "path": "packages/agent/src/xihe_agent/adapters/mcp_client.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按会话/传输/工具调用拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/user_question_tool.py": {
+      "path": "packages/agent/src/xihe_agent/adapters/user_question_tool.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按问题通道/回调拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/agent_runner/checkpoint_saver.py": {
+      "path": "packages/agent/src/xihe_agent/agent_runner/checkpoint_saver.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按 checkpoint 读写/序列化拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/agent_runner/langgraph_runner.py": {
+      "path": "packages/agent/src/xihe_agent/agent_runner/langgraph_runner.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按图构建/事件流拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/agent_runner/tool_adapter.py": {
+      "path": "packages/agent/src/xihe_agent/agent_runner/tool_adapter.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按工具适配/事件 helper 拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/api/chat.py": {
+      "path": "packages/agent/src/xihe_agent/api/chat.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按路由/请求编排/流式响应拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/app_state.py": {
+      "path": "packages/agent/src/xihe_agent/app_state.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按进程单例/配置快照拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/config_client.py": {
+      "path": "packages/agent/src/xihe_agent/config_client.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按读取/重试拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/context/builder.py": {
+      "path": "packages/agent/src/xihe_agent/context/builder.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按上下文装配步骤拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/evaluation/gate_v2.py": {
+      "path": "packages/agent/src/xihe_agent/evaluation/gate_v2.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按判据/报告拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/interfaces/context.py": {
+      "path": "packages/agent/src/xihe_agent/interfaces/context.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按契约类型分文件"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/llm/api_sender.py": {
+      "path": "packages/agent/src/xihe_agent/llm/api_sender.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按请求构造/发送拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/llm/base.py": {
+      "path": "packages/agent/src/xihe_agent/llm/base.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按协议/基类拆分"
+    },
+    "fileSizeProfiles.agent|packages/agent/src/xihe_agent/main.py": {
+      "path": "packages/agent/src/xihe_agent/main.py",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按 app 装配/lifespan 拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/browser_tools.rs": {
+      "path": "packages/runtime/src/browser_tools.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按浏览器工具/协议拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_api.rs": {
+      "path": "packages/runtime/src/checkpoint_api.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按 API/持久化编排拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_revert_api.rs": {
+      "path": "packages/runtime/src/checkpoint_revert_api.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按 API/回滚流程拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_revert.rs": {
+      "path": "packages/runtime/src/checkpoint_revert.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按回滚计划/执行拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_store/blob.rs": {
+      "path": "packages/runtime/src/checkpoint_store/blob.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按 blob 编解码/存储拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_store/capture.rs": {
+      "path": "packages/runtime/src/checkpoint_store/capture.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按捕获/快照拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_store/manifest.rs": {
+      "path": "packages/runtime/src/checkpoint_store/manifest.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按 manifest 读写拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_store/restore_full.rs": {
+      "path": "packages/runtime/src/checkpoint_store/restore_full.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按恢复流程拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/checkpoint.rs": {
+      "path": "packages/runtime/src/checkpoint.rs",
+      "owner": null,
+      "shrinkTo": "后续结构级拆分卡（待立项）：checkpoint 域"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/container_runtime.rs": {
+      "path": "packages/runtime/src/container_runtime.rs",
+      "owner": null,
+      "shrinkTo": "后续结构级拆分卡（待立项）：容器内 runtime"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/executor.rs": {
+      "path": "packages/runtime/src/executor.rs",
+      "owner": null,
+      "shrinkTo": "后续结构级拆分卡（待立项）：执行路由"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/fs.rs": {
+      "path": "packages/runtime/src/fs.rs",
+      "owner": null,
+      "shrinkTo": "后续结构级拆分卡（待立项）：文件系统操作"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/hydrate.rs": {
+      "path": "packages/runtime/src/hydrate.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按 hydrate 流程拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/job_engine/mod.rs": {
+      "path": "packages/runtime/src/job_engine/mod.rs",
+      "owner": null,
+      "shrinkTo": "后续结构级拆分卡（待立项）：Job 引擎"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/lifecycle.rs": {
+      "path": "packages/runtime/src/lifecycle.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按生命周期阶段拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/main.rs": {
+      "path": "packages/runtime/src/main.rs",
+      "owner": null,
+      "shrinkTo": "后续结构级拆分卡（待立项）：入口/路由注册"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/mcp_session.rs": {
+      "path": "packages/runtime/src/mcp_session.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按会话状态机/传输拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/process_guard.rs": {
+      "path": "packages/runtime/src/process_guard.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按进程守门/回收拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/remote_mcp.rs": {
+      "path": "packages/runtime/src/remote_mcp.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按出网/协议拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/workspace.rs": {
+      "path": "packages/runtime/src/workspace.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按工作区/容器生命周期拆分"
+    },
+    "fileSizeProfiles.runtime|packages/runtime/src/ws_file_handler.rs": {
+      "path": "packages/runtime/src/ws_file_handler.rs",
+      "owner": null,
+      "shrinkTo": "后续拆分卡（待立项）：按文件事件处理拆分"
+    }
+  }
+}

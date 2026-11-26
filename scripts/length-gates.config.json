@@ -1227,5 +1227,13 @@
                 }
             }
         }
+    },
+    "shrinkCarriers": {
+        "$comment": "task-1254：shrinkTo 载体门。每条豁免必须解析到真实 task-/D- 号；无号条目按 baseline 的 owner 判定，owner 为空即无载体。",
+        "baseline": "scripts/shrink-carriers.baseline.json",
+        "cardsRoot": "../internal/A03-xihe/cards",
+        "ledgers": [
+            "../internal/A03-xihe/docs/lead-decisions-ledger-2.md"
+        ]
     }
 }

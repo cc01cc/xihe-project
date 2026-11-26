@@ -21,6 +21,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { evaluateShrinkCarriers } from "./check-shrink-carriers.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CONFIG = join(SCRIPT_DIR, "length-gates.config.json");
@@ -484,6 +485,7 @@ function expectedModules(config) {
 }
 
 export async function runCheck({ config, configPath, repoRoot }) {
+    const root = repoRoot ?? resolve(dirname(configPath ?? DEFAULT_CONFIG), config.repoRoot ?? "..");
     const evaluation = await evaluateLengthGates({ config, configPath, repoRoot });
     if (evaluation.fatal) {
         console.error("FAIL length-gates: " + evaluation.fatal);
@@ -503,6 +505,33 @@ export async function runCheck({ config, configPath, repoRoot }) {
     if (missing.length > 0) {
         console.error("FAIL length-gates: 缺少模块 " + missing.join(" / "));
         return 1;
+    }
+    // task-1254: every length-gate exemption must carry a real shrink owner. This is a
+    // cross-module check (not per-module), so it sits next to the module presence sweep.
+    if (config?.shrinkCarriers) {
+        const shrink = evaluateShrinkCarriers({
+            config,
+            root,
+            baselinePath: config.shrinkCarriers.baseline,
+            cardsRoot: config.shrinkCarriers.cardsRoot,
+            ledgers: config.shrinkCarriers.ledgers,
+        });
+        console.log(
+            (shrink.exitCode === 0 ? "PASS  " : "FAIL  ") +
+                "shrink-carriers :: 可解析 " +
+                shrink.resolvable +
+                " / 无载体 " +
+                shrink.unowned,
+        );
+        for (const problem of shrink.problems) {
+            console.log("FAIL  shrink-carriers :: " + problem);
+        }
+        if (shrink.exitCode !== 0) {
+            console.error(
+                "FAIL length-gates: shrinkTo 载体门（无载体 " + shrink.unowned + " 条）",
+            );
+            return shrink.exitCode === 2 ? 2 : 1;
+        }
     }
     if (!evaluation.ok) {
         const failed = evaluation.results.filter((entry) => !entry.ok);
