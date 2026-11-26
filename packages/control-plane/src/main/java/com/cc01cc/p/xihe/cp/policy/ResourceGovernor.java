@@ -74,6 +74,14 @@ public class ResourceGovernor {
 
     /** task-1200: the run ceiling and slot TTL; both are configuration, not constants. */
     private final LimitSpec runLimit;
+    /**
+     * task-1239: the per-principal run ceiling. Deliberately a <b>second</b> LimitSpec rather than a
+     * tightening of {@link #runLimit}: the workspace and principal layers answer different questions
+     * ("how many streams is this tenant driving" vs "how many is this subject driving") and both must
+     * hold. {@link LimitSpec#UNLIMITED} is used here only by the test seam — see
+     * {@link #DEFAULT_PRINCIPAL_RUN_MAX_INFLIGHT} for why configuration can never produce it.
+     */
+    private final LimitSpec principalRunLimit;
     private final Duration runLeaseTtl;
 
     /**
@@ -93,10 +101,27 @@ public class ResourceGovernor {
 
     /** Defaults used by tests and by any non-Spring construction: 16 runs per workspace, 6 h TTL. */
     static final int DEFAULT_RUN_MAX_INFLIGHT = 16;
+    /**
+     * task-1239: the default per-principal run ceiling.
+     *
+     * <p>Derivation (not a guess, and not user-owned like {@code maxConcurrentRunsPerSession}):
+     * {@link #DEFAULT_RUN_MAX_INFLIGHT} is 16 and {@code SessionRunConcurrencyGate}
+     * ({@code MAX_CONCURRENT_RUNS_CEILING}) caps one session at 4. A principal may legitimately drive
+     * several sessions, so the principal ceiling must sit above the per-session ceiling (otherwise
+     * two ordinary sessions would be refused) and below the workspace ceiling (otherwise it could
+     * never refuse first and would be dead configuration). 8 = half of the workspace budget: one
+     * principal may use at most half of a workspace's runs, so a second subject always has room.</p>
+     *
+     * <p>Configuration cannot disable this layer: an absent / non-positive value falls back to this
+     * number (task-1239 requirement 5 — {@code null} must not mean "never refuse"). The workspace
+     * layer keeps its pre-existing {@code <=0 ⇒ no ceiling} escape hatch untouched.</p>
+     */
+    static final int DEFAULT_PRINCIPAL_RUN_MAX_INFLIGHT = 8;
     static final Duration DEFAULT_RUN_LEASE_TTL = Duration.ofHours(6);
 
     public ResourceGovernor() {
-        this(java.time.Clock.systemUTC(), DEFAULT_RUN_MAX_INFLIGHT, DEFAULT_RUN_LEASE_TTL);
+        this(java.time.Clock.systemUTC(), DEFAULT_RUN_MAX_INFLIGHT, DEFAULT_PRINCIPAL_RUN_MAX_INFLIGHT,
+                DEFAULT_RUN_LEASE_TTL);
     }
 
     /**
@@ -107,36 +132,97 @@ public class ResourceGovernor {
     @Autowired
     public ResourceGovernor(
             @Value("${cp.chat.run.max-inflight:16}") int maxInflight,
+            @Value("${cp.chat.run.principal.max-inflight:8}") int principalMaxInflight,
             @Value("${cp.chat.run.lease-ttl-seconds:21600}") long leaseTtlSeconds) {
-        this(java.time.Clock.systemUTC(), maxInflight, Duration.ofSeconds(Math.max(60, leaseTtlSeconds)));
+        this(java.time.Clock.systemUTC(), maxInflight, principalMaxInflight,
+                Duration.ofSeconds(Math.max(60, leaseTtlSeconds)));
     }
 
     /** Test seam: lets the suite advance time instead of sleeping. */
     ResourceGovernor(java.time.Clock clock) {
-        this(clock, DEFAULT_RUN_MAX_INFLIGHT, DEFAULT_RUN_LEASE_TTL);
+        this(clock, DEFAULT_RUN_MAX_INFLIGHT, DEFAULT_PRINCIPAL_RUN_MAX_INFLIGHT, DEFAULT_RUN_LEASE_TTL);
     }
 
-    /** Test seam: a deterministic clock plus an explicit run ceiling/TTL. */
+    /** Test seam: a deterministic clock plus an explicit workspace run ceiling/TTL. */
     ResourceGovernor(java.time.Clock clock, int maxInflight, Duration runLeaseTtl) {
+        this(clock, maxInflight, DEFAULT_PRINCIPAL_RUN_MAX_INFLIGHT, runLeaseTtl);
+    }
+
+    /**
+     * Test seam: both layers explicit. {@code principalMaxInflight == null} is the <b>only</b> way to
+     * obtain an unlimited principal layer, and it is unreachable from configuration — the counter-proof
+     * "second run is no longer refused once this layer is off" needs exactly that seam, otherwise the
+     * reading could not distinguish this layer from the workspace layer refusing.
+     */
+    ResourceGovernor(java.time.Clock clock, int maxInflight, Integer principalMaxInflight, Duration runLeaseTtl) {
         this.clock = clock;
         this.runLimit = new LimitSpec(maxInflight > 0 ? maxInflight : null, null, null, null);
+        int principalCeiling = principalMaxInflight == null
+                ? 0
+                : (principalMaxInflight > 0 ? principalMaxInflight : DEFAULT_PRINCIPAL_RUN_MAX_INFLIGHT);
+        this.principalRunLimit = principalCeiling > 0
+                ? new LimitSpec(principalCeiling, null, null, null)
+                : LimitSpec.UNLIMITED;
         this.runLeaseTtl = runLeaseTtl == null || runLeaseTtl.isZero() || runLeaseTtl.isNegative()
                 ? DEFAULT_RUN_LEASE_TTL
                 : runLeaseTtl;
     }
 
     /**
-     * task-1200: admit one chat run of {@code workspaceId}, or refuse with {@code 429
-     * RESOURCE_EXHAUSTED} (kind {@code RUN}). The caller borrows this on the request thread — before
-     * persisting anything — and binds the lease to the run id so the terminal owner releases it.
+     * The two leases one admitted run holds: the outer workspace slot and the inner principal slot.
+     * Both are bound to the run id together, so the terminal path frees both (never half of them).
      */
-    public Lease acquireRun(String workspaceId) {
+    public record RunAdmission(Lease workspace, Lease principal) {
+
+        public RunAdmission {
+            if (workspace == null || principal == null) {
+                throw new IllegalArgumentException("A run admission needs both layer leases");
+            }
+        }
+
+        /** Both leases in the order they were borrowed; convenience for {@link #bindToRun}. */
+        public List<Lease> leases() {
+            return List.of(workspace, principal);
+        }
+    }
+
+    /**
+     * task-1200: the <b>workspace layer alone</b>. Package-private on purpose (task-1239): production
+     * admission must go through {@link #acquireRun(String, String)} so the principal layer cannot be
+     * bypassed; only the workspace-layer unit tests (same package) call this.
+     */
+    Lease acquireRun(String workspaceId) {
         return tryAcquire(ResourceKey.run(workspaceId), runLimit, runLeaseTtl);
+    }
+
+    /**
+     * task-1239: admit one chat run of {@code workspaceId} driven by {@code principalRef}, judging
+     * <b>both</b> layers with a fixed order: <b>workspace first, then principal</b>. A refusal from
+     * either layer is a {@code 429 RESOURCE_EXHAUSTED} whose {@code scope} names the layer
+     * ({@code run:<workspaceId>} / {@code run:principal:<ref>}).
+     *
+     * <p>Atomic: if the principal layer refuses, the already-borrowed workspace lease is released
+     * before rethrowing, so a refused request never leaves half a lease behind (checklist R2/R3).</p>
+     */
+    public RunAdmission acquireRun(String workspaceId, String principalRef) {
+        Lease workspaceLease = tryAcquire(ResourceKey.run(workspaceId), runLimit, runLeaseTtl);
+        try {
+            Lease principalLease = tryAcquire(ResourceKey.runPrincipal(principalRef), principalRunLimit, runLeaseTtl);
+            return new RunAdmission(workspaceLease, principalLease);
+        } catch (RuntimeException refused) {
+            release(workspaceLease);
+            throw refused;
+        }
     }
 
     /** The configured run ceiling; exposed for diagnostics/tests only. */
     public LimitSpec runLimit() {
         return runLimit;
+    }
+
+    /** The configured per-principal run ceiling; exposed for diagnostics/tests only. */
+    public LimitSpec principalRunLimit() {
+        return principalRunLimit;
     }
 
     /**
@@ -160,7 +246,8 @@ public class ResourceGovernor {
             int outstanding = slot.outstanding.size();
             if (limit.hasInflightCeiling() && outstanding >= limit.maxInflight()) {
                 throw new ResourceExhaustedException(key, retryAfter(slot, limit, now),
-                        "The " + key.kind() + " resource is at its concurrency limit (" + limit.maxInflight()
+                        "The " + key.kind() + " resource " + key.scope() + " is at its concurrency limit ("
+                                + limit.maxInflight()
                                 + "); retry after the Retry-After delay");
             }
             if (limit.hasQueueCeiling() && outstanding >= limit.maxQueue()) {

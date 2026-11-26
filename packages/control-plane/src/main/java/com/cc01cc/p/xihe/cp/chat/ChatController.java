@@ -984,14 +984,14 @@ public class ChatController {
         // an asynchronous RESOURCE_EXHAUSTED run failure (R2: a refusal leaves no row behind).
         ProviderCredentialLeaseService.Admission admission = credentialLeases.admit(
                 session.getProviderConnectionId(), provider, model, null);
-        // task-1200: the workspace-scoped run ceiling. It is a second, independent ceiling: the
-        // connection/model limits above bound one credential, this one bounds how many provider
-        // streams the workspace's CP is driving at once (they used to be effectively unbounded —
-        // a null LimitSpec never refuses). Borrowed after the credential lease so a run refusal
-        // releases nothing else; a credential refusal releases nothing here.
-        com.cc01cc.p.xihe.cp.policy.ResourceGovernor.Lease runLease;
+        // task-1200 / task-1239: admission judges TWO layers, fixed order — workspace (provider streams
+        // this tenant drives), then principal (runs this subject drives). A refusal from either is the
+        // governor's 429 whose scope names the layer, and the governor frees its own workspace lease when
+        // the principal layer refuses, so no half lease survives (R2). Borrowed after the credential lease.
+        com.cc01cc.p.xihe.cp.policy.ResourceGovernor.RunAdmission runAdmission;
         try {
-            runLease = governor.acquireRun(workspaceId);
+            runAdmission = governor.acquireRun(workspaceId, com.cc01cc.p.xihe.cp.policy.ResourceKey.principalRef(
+                    responder == null ? null : responder.principalKind(), responder == null ? null : responder.principalId(), userId));
         } catch (RuntimeException refused) {
             if (!admission.isEmpty()) {
                 admission.leases().forEach(governor::release);
@@ -1000,7 +1000,7 @@ public class ChatController {
         }
         java.util.List<com.cc01cc.p.xihe.cp.policy.ResourceGovernor.Lease> admittedLeases =
                 new ArrayList<>(admission.leases());
-        admittedLeases.add(runLease);
+        admittedLeases.addAll(runAdmission.leases());
         governor.bindToRun(runId, admittedLeases);
 
         if (!acquireRun(sessionId, runId)) {
@@ -1042,10 +1042,10 @@ public class ChatController {
                         chatRun.getProviderConnectionId(), chatRun.getProvider(), chatRun.getModel());
                 governor.releaseRun(runId);
                 admission = ProviderCredentialLeaseService.Admission.none();
-                // task-1200: releaseRun dropped every lease bound to this run, including the run
-                // ceiling slot, which does NOT depend on the connection key. Re-bind it so the
-                // workspace ceiling keeps holding for the life of this run.
-                governor.bindToRun(runId, java.util.List.of(runLease));
+                // task-1200 / task-1239: releaseRun dropped every lease bound to this run, including both
+                // run-ceiling slots, which do NOT depend on the connection key. Re-bind them so the
+                // workspace AND principal ceilings keep holding for the life of this run.
+                governor.bindToRun(runId, runAdmission.leases());
             }
             Message userMessage = submission.userMessage();
 
