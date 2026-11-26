@@ -194,13 +194,14 @@ describe("AgentPrincipalsPanel — 创建走用户级门 (U1)", () => {
 });
 
 /**
- * task-153 S4：列表页只留创建 / 配置 / 停用，绑定整页是**唯一**的绑定入口。
+ * task-1168（裁定 a，D-1540 ①）：本面板**不再渲染任何绑定入口**。
  *
- * <p>删掉行内小窗后，本页不该再出现第二处绑定入口，也不该出现「你没有可管理的工作区智能体权限」
- * 这类按能力位隐藏的提示 —— 绑定权限的读态语义只在整页里表达（`useAgentBindings`，task-41）。</p>
+ * <p>背景：task-153 把绑定收成整页后，本面板的整页链接是它在生产里的唯一宿主；task-1010 又把它
+ * 从 `/members` 摘掉 ⇒ 链接与能力一起变成「没人能点进来」。实例层主体按 D-1540 ① 不参与工作区绑定，
+ * 所以正确形态是**没有绑定入口**，而不是留一个只靠手输深链才能用的按钮。</p>
  */
-describe("AgentPrincipalsPanel — 绑定入口唯一（task-153 S4）", () => {
-    it("没有可管理工作区时，列表行仍只有一处绑定入口且指向整页（不再渲染任何权限提示）", async () => {
+describe("AgentPrincipalsPanel — 绑定入口已移除（task-1168）", () => {
+    it("列表行不再出现任何绑定入口（含旧行内 bind 与整页链接）", async () => {
         mockedApi.getSelfPermissions.mockResolvedValue(
             selfPermissions({ instanceAtoms: ["CREATE_OWN_AGENT"], workspaces: [] }),
         );
@@ -208,21 +209,9 @@ describe("AgentPrincipalsPanel — 绑定入口唯一（task-153 S4）", () => {
         const wrapper = mountPanel();
         await flushPromises();
 
-        const entry = wrapper.find('[data-testid="agent-principals-bindings-p-1"]');
-        expect(entry.exists()).toBe(true);
-        expect(entry.attributes("href")).toBe("/settings/instance/agent-principals/p-1/bindings");
-        // S4 删除面：旧的行内绑定按钮不在本页，本页也不再替整页猜权限。
-        expect(wrapper.find('[data-testid="agent-principals-bind-p-1"]').exists()).toBe(false);
-        wrapper.unmount();
-    });
-
-    it("列表行绑定入口唯一：唯一匹配 agent-principals-bind 前缀的就是整页入口", async () => {
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        const entries = wrapper.findAll('[data-testid^="agent-principals-bind"]');
-        expect(entries).toHaveLength(1);
-        expect(entries[0]!.attributes("data-testid")).toBe("agent-principals-bindings-p-1");
+        expect(wrapper.findAll('[data-testid^="agent-principals-bind"]')).toHaveLength(0);
+        // 配置入口照旧存在：删的是绑定，不是整行的操作面。
+        expect(wrapper.find('[data-testid="agent-principals-configure-p-1"]').exists()).toBe(true);
         wrapper.unmount();
     });
 });
@@ -257,43 +246,6 @@ describe("AgentPrincipalsPanel — 嵌入模式（task-135 J4 标题去重）", 
 
         expect(wrapper.find('[data-testid="agent-principals-heading"]').exists()).toBe(true);
         expect(wrapper.text()).toContain(i18n.global.t("settings.eyebrow.agentPrincipals"));
-        wrapper.unmount();
-    });
-});
-
-/**
- * task-153 S1：列表页跳「绑定整页」的入口。
- *
- * <p>两件必须咬住：① 链接**按 id 拼路由名**解析（不是手拼字符串，也不是靠主体名）；
- * ② 入口**不按能力位隐藏**（S4 起这是本页唯一的绑定入口）—— 没有 MANAGE_WORKSPACE_AGENTS 的人
- * 进去也要能看到页面上的「你没有可管理的工作区智能体权限」，而不是按钮消失、连"为什么"都看不到
- * （reader ≠ writer）。</p>
- */
-describe("AgentPrincipalsPanel — 绑定整页入口（task-153 S1）", () => {
-    it("行内入口解析成 /settings/instance/agent-principals/{id}/bindings（只靠 id，不等 task-195 的名称读面）", async () => {
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        const link = wrapper.find('[data-testid="agent-principals-bindings-p-1"]');
-        expect(link.exists()).toBe(true);
-        expect(link.attributes("href")).toBe("/settings/instance/agent-principals/p-1/bindings");
-        expect(link.text()).toContain(i18n.global.t("agentBindings.openPage"));
-        // 名字缺失也照样能进：href 里不含主体名，只含 id。
-        expect(link.attributes("href")).not.toContain("MyAgent");
-        wrapper.unmount();
-    });
-
-    it("没有 MANAGE_WORKSPACE_AGENTS 原子时入口仍在（读面入口不等于写面按钮）", async () => {
-        mockedApi.getSelfPermissions.mockResolvedValue(
-            selfPermissions({ instanceAtoms: ["CREATE_OWN_AGENT"], workspaces: [] }),
-        );
-
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        // 整页入口照旧在（S4 删掉行内小窗后它是唯一入口）：进去能看到
-        // 「你没有可管理的工作区智能体权限」这句实话。
-        expect(wrapper.find('[data-testid="agent-principals-bindings-p-1"]').exists()).toBe(true);
         wrapper.unmount();
     });
 });

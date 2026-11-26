@@ -36,6 +36,20 @@ const { t } = useI18n();
             >
                 {{ t("settings.platformAgentScope.note") }}
             </p>
+            <!--
+                task-1168（裁定 a，D-1540 ①）：实例层主体不参与工作区绑定。
+
+                <p>为什么写在本页而不是详情抽屉：抽屉 `AgentPrincipalDetailDrawer.vue` 已是
+                file-size 的 over-error 存量条目（基线 1641 行 / 78107 B，门禁禁止抬高超 error 条目），
+                任何新增都会 `E_ABSORB_OVER_ERROR`。本页是实例主体的唯一列表宿主，说明放在这里
+                同样能让用户在点进详情前读到；抽屉侧的拆分另卡。</p>
+            -->
+            <p
+                data-testid="settings-instance-agents-binding-scope"
+                class="mb-4 rounded-md border border-border bg-background px-3 py-2 text-xs leading-5 text-muted-foreground"
+            >
+                {{ t("agentBindings.instanceReadonlyPageNote") }}
+            </p>
             <InstanceAgentsPanel />
         </div>
     </section>

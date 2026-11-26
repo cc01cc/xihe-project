@@ -39,4 +39,20 @@ describe("InstanceAgentsView（平台智能体落点，task-91）", () => {
         expect(count).not.toBe("0 个智能体");
         wrapper.unmount();
     });
+
+    /**
+     * task-1168（裁定 a，D-1540 ①）：实例层主体不参与工作区绑定。
+     *
+     * <p>改前本页只讲「两个计数范围不同」，读者仍会以为实例主体可以绑到工作区；
+     * 这条断言把「不参与绑定」钉成页面上的可见事实。</p>
+     */
+    it("页面明确写出「实例层主体不参与工作区绑定」（task-1168）", () => {
+        const wrapper = mount(InstanceAgentsView, {
+            global: { plugins: [i18n], stubs: { InstanceAgentsPanel: true } },
+        });
+        const note = wrapper.get('[data-testid="settings-instance-agents-binding-scope"]').text();
+        expect(note).toContain("实例层平台智能体");
+        expect(note).toContain("不参与工作区绑定");
+        wrapper.unmount();
+    });
 });

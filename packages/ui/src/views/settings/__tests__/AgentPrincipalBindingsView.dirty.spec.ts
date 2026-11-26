@@ -4,6 +4,7 @@ import AgentPrincipalBindingsView from "../AgentPrincipalBindingsView.vue";
 import { i18n } from "../../../i18n";
 import { api } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
+import type * as instanceResourcesModule from "../../../services/instanceResources";
 
 /**
  * task-92 缺口二（页面段）：主体「工作区绑定」整页原先没有离开守卫 —— 勾了若干工作区不保存就切走，
@@ -33,6 +34,16 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             ...actual.api,
             listAgentPrincipals: vi.fn<typeof apiModule.api.listAgentPrincipals>(),
         },
+    };
+});
+
+vi.mock("../../../services/instanceResources", async (importOriginal) => {
+    const actual = await importOriginal<typeof instanceResourcesModule>();
+    return {
+        ...actual,
+        listInstanceAgents: vi.fn<typeof actual.listInstanceAgents>(() =>
+            Promise.resolve({ agents: [], count: 0 }),
+        ),
     };
 });
 const mockedApi = vi.mocked(api, true);

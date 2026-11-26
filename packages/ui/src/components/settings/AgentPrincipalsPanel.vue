@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { Bot, Link2, Plus, RefreshCw, Settings2 } from "@lucide/vue";
+import { Bot, Plus, RefreshCw, Settings2 } from "@lucide/vue";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "../ui/empty";
@@ -377,25 +376,11 @@ onMounted(refresh);
                     </div>
                     <div class="flex shrink-0 items-center gap-2">
                         <!--
-                            task-153 S1 + S4：绑定整页的**唯一**入口（位于列表行）。
-                            S4 删掉行内绑定小窗后，本行只剩这一处绑定入口，不再有第二个同动作入口。
-                            刻意**不按** MANAGE_WORKSPACE_AGENTS 门控：这一页是读 + 写两面，没有原子的人
-                            进去也能看到「你没有可管理的工作区智能体权限」这句实话，比"按钮消失、不知道
-                            为什么"好。链接走**路由名**而不是手拼路径，路径只在一处（router/index.ts）定义；
-                            也不需要主体名（task-195 前 name 读面缺失，靠 id 就能进 ⇒ 不等 195）。
+                            task-1168（裁定 a，D-1540 ①）：实例层主体不参与工作区绑定；
+                            本面板的服务对象是用户层主体，且它已无生产宿主（task-1010 移除 /members 挂载）。
+                            ⇒ 这里不再保留「有绑定能力但没人能点进来」的入口；整页路由仅作实例层主体的
+                            只读说明页（AgentPrincipalBindingsView 的 instanceOwned 分支）。
                         -->
-                        <Button as-child variant="outline" size="sm">
-                            <RouterLink
-                                :to="{
-                                    name: 'settings-agent-principal-bindings',
-                                    params: { id: agent.principalId },
-                                }"
-                                :data-testid="`agent-principals-bindings-${agent.principalId}`"
-                            >
-                                <Link2 aria-hidden="true" />
-                                {{ t("agentBindings.openPage") }}
-                            </RouterLink>
-                        </Button>
                         <Button
                             type="button"
                             variant="outline"
