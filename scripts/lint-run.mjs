@@ -124,32 +124,175 @@ export function registryProblems(reg, { workspaceRoot = WORKSPACE_ROOT } = {}) {
     return problems;
 }
 
-/** 反向孤儿：scan.dirs 下的 check*.mjs 必须登记为某个 executor，或在 scan.exempt 里点名。 */
-export function reverseOrphans(reg, { workspaceRoot = WORKSPACE_ROOT } = {}) {
+/**
+ * 取包含 idx 的**同行**字符串字面量（返回去引号后的文本与其起始下标）；拿不到 ⇒ null。
+ * task-1282：判「某个 .mjs 字符串是不是 import 说明符」需要知道引号边界，
+ * 否则会把 `// 详见 check-x.mjs` 这种裸提及当成调用（同 `check-test-global-state.mjs:81` 的教训）。
+ */
+function literalAt(line, idx) {
+    let q = null;
+    let start = -1;
+    for (let i = 0; i < line.length; i += 1) {
+        const c = line[i];
+        if (q) {
+            if (c === "\\") { i += 1; continue; }
+            if (c === q) {
+                if (idx > start && idx < i) return { text: line.slice(start + 1, i), start };
+                q = null;
+                continue;
+            }
+            continue;
+        }
+        if (c === "'" || c === '"' || c === "`") { q = c; start = i; }
+    }
+    if (q && idx > start) return { text: line.slice(start + 1), start };
+    return null;
+}
+
+/**
+ * 「一句 import 的左邻动词」——与 task-1270 的 `audit-gate-executors.mjs:427` **同一组正则**，
+ * 两处判据必须一致（卡面要求 3）：同一语义在两个工具里一个修了一个没修，就是本轮 P0 的成因。
+ */
+const IMPORT_HEADS = [/\bfrom\s*$/u, /\brequire\s*\(\s*$/u, /\bimport\s*\(\s*$/u, /\bimport\s+$/u];
+
+/**
+ * 该文件的正文里是否**真的 import 了** `name`（basename 精确等于，不做 endsWith）。
+ *
+ * 三道闸全部沿用 task-1270 的口径，防把注释/文档里的字符串重新引进判据：
+ *   ① 注释形状行（`*` / `/*` / `//` 开头）不算 —— 剥注释在含不平衡引号的夹具里会失步；
+ *   ② 裸 `import type` 不算 —— 编译期整体擦除，不执行模块体；行内 `import { type X }` 照旧算；
+ *   ③ 字符串左邻必须是 import 动词，且**按 basename 精确等于** ——
+ *      `check-x.test.mjs`、`check-x-ext.mjs` 都不算 `check-x.mjs`。
+ * 动态 `import("…")` 由 `import\s*\($` 覆盖。命中 ⇒ 返回命中行号（1 基），否则 null。
+ */
+export function importHostOf(file, name) {
+    let text;
+    try {
+        text = fs.readFileSync(file, "utf8");
+    } catch {
+        return null;
+    }
+    const lines = text.split(/\r?\n/);
+    for (let ln = 0; ln < lines.length; ln += 1) {
+        const line = lines[ln];
+        if (!line.includes(name)) continue;
+        const head0 = line.trimStart();
+        if (head0.startsWith("*") || head0.startsWith("/*") || head0.startsWith("//")) continue;
+        if (/^\s*import\s+type\s/u.test(line)) continue;
+        for (const m of line.matchAll(new RegExp(name.replace(/\./g, "\\."), "g"))) {
+            const lit = literalAt(line, m.index);
+            if (!lit) continue;
+            const spec = lit.text.trim();
+            if (spec.slice(spec.lastIndexOf("/") + 1) !== name) continue;
+            if (IMPORT_HEADS.some((re) => re.test(line.slice(0, lit.start)))) return ln + 1;
+            let decided = false;
+            for (let back = ln - 1; back >= 0 && ln - back <= 2; back -= 1) {
+                const prev = lines[back].trim();
+                if (!prev) continue;
+                decided = true;
+                if (IMPORT_HEADS.some((re) => re.test(prev))) return ln + 1;
+                break;
+            }
+            if (decided) continue;
+        }
+    }
+    return null;
+}
+
+/**
+ * 反向孤儿：scan.dirs 下的 check*.mjs 必须**被某道门执行**，否则要么登记为 executor、
+ * 要么在 scan.exempt 里点名理由。
+ *
+ * task-1282 补第三类覆盖来源。改前「已被覆盖」只有两类：`executor.file` 与 `commands` 文本，
+ * **完全不看 ESM import** ⇒ `check-length-gates.mjs:24` 用 import 把
+ * `check-shrink-carriers.mjs` 导进来真跑，反向孤儿却查不到宿主，把一个在跑的门报成孤儿，
+ * 并让聚合器在校验阶段 exit 1 ⇒ **56 道门一道都没跑**（P0）。
+ * 这是 task-1270 在 `audit-gate-executors.mjs` 修过的同一漏洞的第二处。
+ *
+ * ⚠ 宿主集合必须是**全部** scan.dirs 下的脚本，而不只是「已登记 executor 文件」：
+ * 被 import 的子门自己往往没有独立 mise 任务（这正是它成为反向孤儿的原因）。
+ * 若只扫 executor 文件，`A import B`、`B import C` 时 C 会因 B 尚未覆盖而漏判（传递链断裂）。
+ * 因此分两轮：先按登记/直接 import 定覆盖集，再对仍未覆盖者查「是否被任一已覆盖脚本 import」。
+ *
+ * 命中 import 复用 ⇒ 返回的 problem 列表里不含它，但**必须能解释为什么不报**（不许静默）：
+ * 复用关系写进 `via`（第三返回值 / `--verbose` 输出），供人与门核对。
+ */
+export function reverseOrphans(reg, { workspaceRoot = WORKSPACE_ROOT, report = false } = {}) {
     const covered = new Set();
     const addBase = (f) => {
         if (typeof f === "string" && f.trim()) covered.add(path.basename(f));
     };
+    // 宿主候选：登记 executor 的**实际路径**（executor.file 相对 one 根，与 registryProblems 同口径）
+    const hostFiles = new Map();
     for (const g of [...(reg.gates || []), ...(reg.localGates || [])]) {
-        addBase(g && g.executor && g.executor.file);
+        const ef = g && g.executor && g.executor.file;
+        addBase(ef);
+        if (typeof ef === "string" && ef.trim()) {
+            const base = path.basename(ef);
+            if (/^check.*\.mjs$/.test(base) && !hostFiles.has(base)) {
+                hostFiles.set(base, path.resolve(workspaceRoot, ef));
+            }
+        }
         for (const c of (g && g.commands) || []) {
             for (const m of String(c).matchAll(/([A-Za-z0-9_.-]+\.mjs)/g)) addBase(m[1]);
         }
     }
     const exempt = new Set((reg.scan && reg.scan.exempt ? reg.scan.exempt : []).map((e) => e && e.file));
-    const problems = [];
+
+    // 候选门脚本（scan.dirs 下的 check*.mjs，排除 *.test.mjs）与其绝对路径
+    const candidates = [];
+    const missingDirs = [];
     for (const dir of (reg.scan && reg.scan.dirs) || []) {
         const abs = path.resolve(workspaceRoot, dir);
         if (!fs.existsSync(abs)) {
-            problems.push("scan.dirs 不存在：" + dir);
+            missingDirs.push(dir);
             continue;
         }
         for (const f of fs.readdirSync(abs)) {
             if (!/^check.*\.mjs$/.test(f) || f.endsWith(".test.mjs")) continue;
-            if (covered.has(f) || exempt.has(f)) continue;
-            problems.push("反向孤儿：" + dir + "/" + f + " 既不是任何门的 executor，也不在 scan.exempt（要么接线，要么在 registry 里点名理由）");
+            candidates.push({ dir, file: f, abs: path.join(abs, f) });
         }
     }
+
+    for (const c of candidates) if (!hostFiles.has(c.file)) hostFiles.set(c.file, c.abs);
+
+    /** 在**已覆盖的宿主**里找 import 了 name 的那个（宿主必须自身可达，否则链是虚的）。 */
+    const findHost = (name) => {
+        for (const [host, abs] of hostFiles) {
+            if (host === name) continue;
+            if (!covered.has(host) && !exempt.has(host)) continue;
+            const line = importHostOf(abs, name);
+            if (line) return { host, line };
+        }
+        return null;
+    };
+
+    // 不动点循环：每轮把「被已覆盖脚本 import」的候选转为已覆盖，直到没有新增。
+    // 为什么必须迭代而不是一遍扫：`A(登记) import B`、`B import C` 时，
+    // 单遍扫描会因 B 当时还未覆盖而漏判 C（传递链断裂），把真在跑的子门报成孤儿 ——
+    // 那正是本卡要修的失效形态，不能在修法里复活。
+    // 每一次命中都写进 via：卡面要求「不许静默」，所以**任何**因 import 免报的门都要能报出宿主。
+    const via = [];
+    let grew = true;
+    while (grew) {
+        grew = false;
+        for (const c of candidates) {
+            if (covered.has(c.file) || exempt.has(c.file)) continue;
+            const found = findHost(c.file);
+            if (found) {
+                covered.add(c.file);
+                via.push({ file: c.file, dir: c.dir, host: found.host, line: found.line });
+                grew = true;
+            }
+        }
+    }
+
+    const problems = missingDirs.map((d) => "scan.dirs 不存在：" + d);
+    for (const c of candidates) {
+        if (covered.has(c.file) || exempt.has(c.file)) continue;
+        problems.push("反向孤儿：" + c.dir + "/" + c.file + " 既不是任何门的 executor、不被任何已覆盖脚本 import，也不在 scan.exempt（要么接线，要么在 registry 里点名理由）");
+    }
+    if (report) return { problems, via };
     return problems;
 }
 
@@ -175,9 +318,22 @@ export function miseDependsProblems(reg, file = MISE_TOML_PATH) {
     return problems;
 }
 
-/** registry 校验总入口：结构 + 反向孤儿 + mise depends 对齐。 */
+/**
+ * registry 校验总入口：结构 + 反向孤儿 + mise depends 对齐。
+ *
+ * `opts.report=true` ⇒ 返回 `{problems, via}`（`via` 是「经 import 复用而被覆盖」的清单）。
+ * 默认仍返回纯数组，保持既有调用方与 selftest 的返回形状不变。
+ * 之所以要把 `via` 透出来：task-1282 的「不许静默」要求的就是这里 ——
+ * 只让门变绿、不告诉读者它为什么不再报，等于把校验器变成黑箱。
+ */
 export function registryAllProblems(reg, opts = {}) {
-    return [...registryProblems(reg, opts), ...reverseOrphans(reg, opts), ...miseDependsProblems(reg, opts.miseFile)];
+    const ro = reverseOrphans(reg, { ...opts, report: true });
+    const problems = [
+        ...registryProblems(reg, opts),
+        ...ro.problems,
+        ...miseDependsProblems(reg, opts.miseFile),
+    ];
+    return opts.report ? { problems, via: ro.via } : problems;
 }
 
 let REGISTRY = null;
@@ -460,6 +616,77 @@ function runSelftest() {
         check(reverseOrphans(probeReg, { workspaceRoot: tmp }).length === 0, "反向孤儿：*.test.mjs 不算门（不误报）");
         fs.rmSync(tmp, { recursive: true, force: true });
 
+        // ⑩-b task-1282：第三类覆盖来源（ESM import 复用）的四条判据。
+        // 立卡原因：check-shrink-carriers 被 check-length-gates 用 import 真跑，
+        // 但 reverseOrphans 只看 executor.file / commands，不看 import ⇒ 把在跑的门报成孤儿，
+        // 聚合器在校验段 exit 1 ⇒ 57 门一道都没跑。task-1270 在 audit-gate-executors 修过同一漏洞，
+        // 这里是第二处未修。四条里「无宿主 ⇒ 仍红」「注释不算」「传递链」缺一不可：
+        // 少了它们，这条修复本身就会变成一个新的假绿门。
+        {
+            const mkTmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "lint-import-"));
+            const gateOf = (dir, name, body) => {
+                fs.writeFileSync(path.join(dir, "gates", name), body, "utf8");
+            };
+            const regFor = (dirs, executorFile) => {
+                const r = clone();
+                r.scan = { dirs, exempt: [] };
+                if (executorFile) {
+                    r.gates = [{ id: "host-gate", mode: "enforce", category: "test", executor: { kind: "script", file: executorFile, args: [] } }];
+                    r.localGates = [];
+                }
+                return r;
+            };
+
+            // (a) import 复用 ⇒ 覆盖，且必须能报出宿主与行号（不许静默）
+            const t1 = mkTmp();
+            fs.mkdirSync(path.join(t1, "gates"), { recursive: true });
+            gateOf(t1, "check-host.mjs", 'import fs from "node:fs";\nimport { evaluate } from "./check-child.mjs";\nexport const run = () => evaluate(fs);\n');
+            gateOf(t1, "check-child.mjs", "export const evaluate = () => 0;\n");
+            const r1 = reverseOrphans(regFor(["gates"], "gates/check-host.mjs"), { workspaceRoot: t1, report: true });
+            check(r1.problems.length === 0, "import 复用 ⇒ 子门不再报反向孤儿", r1.problems.join(" | "));
+            check(
+                r1.via.length === 1 && r1.via[0].file === "check-child.mjs" && r1.via[0].host === "check-host.mjs" && r1.via[0].line === 2,
+                "import 复用必须报出宿主与行号（不许静默通过）",
+                JSON.stringify(r1.via),
+            );
+
+            // (b) 无宿主 ⇒ 仍红（判据不放宽）
+            const t2 = mkTmp();
+            fs.mkdirSync(path.join(t2, "gates"), { recursive: true });
+            gateOf(t2, "check-host.mjs", 'import fs from "node:fs";\nexport const run = () => fs;\n');
+            gateOf(t2, "check-orphan.mjs", "export const evaluate = () => 0;\n");
+            const r2 = reverseOrphans(regFor(["gates"], "gates/check-host.mjs"), { workspaceRoot: t2 });
+            check(r2.length === 1 && r2[0].includes("check-orphan.mjs"), "无宿主 import ⇒ 仍报反向孤儿（判据未放宽）", r2.join(" | "));
+
+            // (c) 注释掉的 import 不算宿主：否则「把宿主那句注释掉」会假装还在覆盖 = 新的假绿
+            const t3 = mkTmp();
+            fs.mkdirSync(path.join(t3, "gates"), { recursive: true });
+            gateOf(t3, "check-host.mjs", 'import fs from "node:fs";\n// import { evaluate } from "./check-child.mjs";\nexport const run = () => fs;\n');
+            gateOf(t3, "check-child.mjs", "export const evaluate = () => 0;\n");
+            const r3 = reverseOrphans(regFor(["gates"], "gates/check-host.mjs"), { workspaceRoot: t3 });
+            check(r3.length === 1 && r3[0].includes("check-child.mjs"), "注释里的 import 不算宿主 ⇒ 仍报孤儿", r3.join(" | "));
+
+            // (d) 传递链 A(登记) → B → C 必须全部覆盖：单遍扫描会因 B 当时未覆盖而漏判 C
+            const t4 = mkTmp();
+            fs.mkdirSync(path.join(t4, "gates"), { recursive: true });
+            gateOf(t4, "check-a.mjs", 'import { b } from "./check-b.mjs";\nexport const run = () => b;\n');
+            gateOf(t4, "check-b.mjs", 'import { c } from "./check-c.mjs";\nexport const b = () => c;\n');
+            gateOf(t4, "check-c.mjs", "export const c = () => 0;\n");
+            const r4 = reverseOrphans(regFor(["gates"], "gates/check-a.mjs"), { workspaceRoot: t4, report: true });
+            check(r4.problems.length === 0, "传递链 A→B→C ⇒ 全部覆盖（不动点迭代，非单遍）", r4.problems.join(" | "));
+
+            // (e) basename 精确等于：check-child-extra.mjs 不得被当成 check-child.mjs 的宿主
+            const t5 = mkTmp();
+            fs.mkdirSync(path.join(t5, "gates"), { recursive: true });
+            gateOf(t5, "check-host.mjs", 'import { x } from "./check-child-extra.mjs";\nexport const run = () => x;\n');
+            gateOf(t5, "check-child.mjs", "export const evaluate = () => 0;\n");
+            gateOf(t5, "check-child-extra.mjs", "export const x = () => 0;\n");
+            const r5 = reverseOrphans(regFor(["gates"], "gates/check-host.mjs"), { workspaceRoot: t5 });
+            check(r5.length === 1 && r5[0].includes("check-child.mjs"), "basename 精确等于：近似名不得当宿主", r5.join(" | "));
+
+            for (const d of [t1, t2, t3, t4, t5]) fs.rmSync(d, { recursive: true, force: true });
+        }
+
         const preMiss = clone();
         preMiss.preGates = [];
         check(miseDependsProblems(preMiss).some((p) => p.includes("不一致")), "preGates 与 mise depends 漂移 ⇒ 点名");
@@ -476,7 +703,18 @@ function main(argv) {
     // task-1146：registry 是唯一门清单。校验不通过 ⇒ 一律 exit 1 并点名，不跑半套。
     // 这也让 `--list` 成为双向孤儿检查的执行者：registry 指向不存在的 executor、
     // 或磁盘上多出未登记的 check*.mjs，都在这里红。
-    const problems = REGISTRY ? registryAllProblems(REGISTRY) : ["无法读取 registry：" + REGISTRY_PATH + (REGISTRY_ERROR ? "（" + REGISTRY_ERROR.message + "）" : "")];
+    let via = [];
+    const problems = REGISTRY
+        ? (() => {
+            const r = registryAllProblems(REGISTRY, { report: true });
+            via = r.via;
+            return r.problems;
+        })()
+        : ["无法读取 registry：" + REGISTRY_PATH + (REGISTRY_ERROR ? "（" + REGISTRY_ERROR.message + "）" : "")];
+    // 不许静默：被 import 复用而免报的门，一律打印宿主与行号（谁覆盖了谁，读者可自行复核）。
+    for (const v of via) {
+        console.log(`lint-run: ${v.dir}/${v.file} 经 ${v.host}:${v.line} import 复用（未登记为独立门，故不报反向孤儿）`);
+    }
     if (problems.length) {
         for (const p of problems) console.error("lint-run: " + p);
         console.error("lint-run: registry 校验失败 " + problems.length + " 项 ⇒ exit 1（不冒充绿）");
