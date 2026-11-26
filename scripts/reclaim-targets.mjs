@@ -30,7 +30,9 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+// 本模块自己的 `run(opts)` 是对外导出的预算计算入口，故 kernel 的子进程原语取别名引入。
+// 退出码沿用本文件头声明的合同（0/1/2/3），不换成 kernel 常量名，避免改变对外语义。
+import { parse, run as runProc } from "../packages/devkit-core/src/kernel/index.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const A03_ROOT = path.resolve(HERE, "..");
@@ -57,6 +59,21 @@ const PRUNE_DIRS = new Set([
   ".turbo",
   ".cache",
 ]);
+
+// 声明式解析走 devkit kernel；`out.error` 的语义与改前一致（首个错误即 E_USAGE，
+// 由 main 转 exit 2），未知参数不再静默通过。数值校验保留本仓自己的整数/越界判据。
+const STRING_FLAGS = [
+  "root",
+  "tmp-root",
+  "cargo-root",
+  "target-max-age-days",
+  "tmp-budget-mb",
+  "tmp-retention-days",
+  "tmp-min-age-days",
+  "cargo-budget-mb",
+  "cargo-min-age-days",
+];
+const BOOLEAN_FLAGS = ["apply", "apply-cargo", "json", "selftest", "help", "strict"];
 
 export function parseArgs(argv) {
   const out = {
@@ -89,37 +106,45 @@ export function parseArgs(argv) {
     }
     return n;
   };
-  for (const raw of argv) {
-    if (raw === "--apply") out.apply = true;
-    else if (raw === "--apply-cargo") out.applyCargo = true;
-    else if (raw === "--json") out.json = true;
-    else if (raw === "--selftest") out.selftest = true;
-    else if (raw === "--help" || raw === "-h") out.help = true;
-    else if (raw === "--strict") out.strict = true;
-    else if (raw.startsWith("--root=")) out.root = path.resolve(raw.slice(7));
-    else if (raw.startsWith("--tmp-root=")) out.tmpRoot = path.resolve(raw.slice(11));
-    else if (raw.startsWith("--cargo-root=")) out.cargoRoot = path.resolve(raw.slice(13));
-    else if (raw.startsWith("--target-max-age-days=")) {
-      const n = num("--target-max-age-days", raw.slice(22));
-      if (n !== null) out.targetMaxAgeDays = n;
-    } else if (raw.startsWith("--tmp-budget-mb=")) {
-      const n = num("--tmp-budget-mb", raw.slice(15));
-      if (n !== null) out.tmpBudgetMb = n;
-    } else if (raw.startsWith("--tmp-retention-days=")) {
-      const n = num("--tmp-retention-days", raw.slice(20));
-      if (n !== null) out.tmpRetentionDays = n;
-    } else if (raw.startsWith("--tmp-min-age-days=")) {
-      const n = num("--tmp-min-age-days", raw.slice(18));
-      if (n !== null) out.tmpMinAgeDays = n;
-    } else if (raw.startsWith("--cargo-budget-mb=")) {
-      const n = num("--cargo-budget-mb", raw.slice(17));
-      if (n !== null) out.cargoBudgetMb = n;
-    } else if (raw.startsWith("--cargo-min-age-days=")) {
-      const n = num("--cargo-min-age-days", raw.slice(20));
-      if (n !== null) out.cargoMinAgeDays = n;
-    } else {
-      out.error = `未知参数 ${raw}（值参数只接受 --x=值）`;
+  let values;
+  try {
+    const parsed = parse(argv, {
+      strings: STRING_FLAGS,
+      booleans: BOOLEAN_FLAGS,
+      aliases: { h: "help" },
+    });
+    values = parsed.values;
+    // 改前对任何多余 token 一律报 E_USAGE，这里保持同等严格：位置参数不静默丢弃。
+    if (parsed.positionals.length > 0) {
+      out.error = `未知参数 ${parsed.positionals[0]}（值参数用 --x=值，不接受位置参数）`;
+      return out;
     }
+  } catch (err) {
+    out.error = `${err.message}（值参数用 --x=值，未知参数不接受）`;
+    return out;
+  }
+  if (values.apply) out.apply = true;
+  if (values["apply-cargo"]) out.applyCargo = true;
+  if (values.json) out.json = true;
+  if (values.selftest) out.selftest = true;
+  if (values.help) out.help = true;
+  if (values.strict) out.strict = true;
+  if (values.root !== undefined) out.root = path.resolve(values.root);
+  if (values["tmp-root"] !== undefined) out.tmpRoot = path.resolve(values["tmp-root"]);
+  if (values["cargo-root"] !== undefined) out.cargoRoot = path.resolve(values["cargo-root"]);
+  const numeric = [
+    ["target-max-age-days", "targetMaxAgeDays"],
+    ["tmp-budget-mb", "tmpBudgetMb"],
+    ["tmp-retention-days", "tmpRetentionDays"],
+    ["tmp-min-age-days", "tmpMinAgeDays"],
+    ["cargo-budget-mb", "cargoBudgetMb"],
+    ["cargo-min-age-days", "cargoMinAgeDays"],
+  ];
+  for (const [flag, key] of numeric) {
+    if (values[flag] === undefined) continue;
+    const n = num(`--${flag}`, values[flag]);
+    if (n === null) return out;
+    out[key] = n;
   }
   return out;
 }
@@ -342,13 +367,15 @@ export function recyclePath(abs) {
     "if (Test-Path -LiteralPath $p) { 'RECYCLE_FAIL' } else { 'RECYCLE_OK' }",
   ].join(" ");
   try {
-    const out = execFileSync(
+    const res = runProc(
       "powershell",
       ["-NoProfile", "-NonInteractive", "-Command", script],
-      { encoding: "utf8", timeout: 120_000, windowsHide: true },
-    ).trim();
-    const ok = out.includes("RECYCLE_OK") && !fs.existsSync(abs);
-    return { ok, output: out };
+      { timeoutMs: 120_000 },
+    );
+    const out = String(res.stdout ?? "").trim();
+    const ok =
+      res.error === null && res.code === 0 && out.includes("RECYCLE_OK") && !fs.existsSync(abs);
+    return { ok, output: res.error !== null ? `${res.error.message} ${out}` : out };
   } catch (err) {
     return { ok: false, output: err.message };
   }

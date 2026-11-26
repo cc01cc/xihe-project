@@ -20,42 +20,57 @@
 //
 // 基线语义：每个文件允许的「超宽行数」上限。现读数高于基线 ⇒ 失败；低于基线 ⇒ 提示可收紧。
 // 代码块（``` 围栏内）不计入行宽。`--write-baseline` 与 `--root` 互斥（基线只能由真实树生成）。
+//
+// 基线落盘走 `xh-baseline/v1`（`schema` / `generatedAt` / `entries`），由
+// `scripts/check-baseline-schema.mjs` 统一校验；形状不对 ⇒ 本门按结构性失败处理，不猜。
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { EXIT_CODES, parse, readJson, writeJson } from "../packages/devkit-core/src/kernel/index.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const BASELINE_PATH = path.join(ROOT, "scripts", "check-md-width.baseline.json");
 const MAX_COLUMNS = 200;
 const DEFAULT_PATHS = ["docs/api/inventory.md"];
+const BASELINE_SCHEMA = "xh-baseline/v1";
 
-const args = process.argv.slice(2);
-const hasFlag = (name) => args.includes(name);
-const valueOf = (prefix) =>
-  args
-    .filter((a) => a.startsWith(prefix))
-    .flatMap((a) => a.slice(prefix.length).split(","))
+// 声明式解析（devkit kernel）：`--root` / `--path` 都可重复、也都接受逗号分隔，
+// 与改前的手写口径一致；未知参数由 kernel 抛错 ⇒ 按用法错（exit 2）处理，不静默忽略。
+let values;
+try {
+  ({ values } = parse(process.argv.slice(2), {
+    booleans: ["list", "report-only", "write-baseline", "enforce"],
+    repeat: ["root", "path"],
+  }));
+} catch (err) {
+  console.error(`[check-md-width] E_USAGE ${err.message} ⇒ 用法见文件头`);
+  process.exit(EXIT_CODES.STRUCTURAL);
+}
+
+const splitList = (raw) =>
+  (raw ?? [])
+    .flatMap((v) => String(v).split(","))
     .map((s) => s.trim())
     .filter(Boolean);
 
-const rootArg = valueOf("--root=");
-const pathArgs = valueOf("--path=");
-const list = hasFlag("--list");
-const reportOnly = hasFlag("--report-only");
-const writeBaseline = hasFlag("--write-baseline");
-const enforce = hasFlag("--enforce");
+const rootArg = splitList(values.root);
+const pathArgs = splitList(values.path);
+const list = values.list === true;
+const reportOnly = values["report-only"] === true;
+const writeBaseline = values["write-baseline"] === true;
+const enforce = values.enforce === true;
 
 if (rootArg.length > 1) {
   console.error("[check-md-width] --root 只接受一个值");
-  process.exit(2);
+  process.exit(EXIT_CODES.STRUCTURAL);
 }
 if (writeBaseline && rootArg.length === 1) {
   console.error(
     "[check-md-width] --write-baseline 不接受 --root：基线必须由真实树生成，否则会覆盖仓库基线",
   );
-  process.exit(2);
+  process.exit(EXIT_CODES.STRUCTURAL);
 }
 
 const scanRoot = rootArg.length === 1 ? path.resolve(rootArg[0]) : ROOT;
@@ -77,6 +92,40 @@ function displayWidth(text) {
     width += wide ? 2 : 1;
   }
   return width;
+}
+
+/**
+ * 读基线：缺文件按「尚未生成」处理（seeding）。
+ * 存在但形状不对：判定路径 ⇒ 结构性失败（不静默按 0 放行，也不兼容旧形状）；
+ * `--write-baseline` 路径 ⇒ 按 seeding 重建（这正是修复入口，否则坏基线无法自愈）。
+ */
+function loadBaselineEntries({ repair = false } = {}) {
+  if (!fs.existsSync(BASELINE_PATH)) return { seeding: true, entries: {} };
+  let doc;
+  try {
+    doc = readJson(BASELINE_PATH);
+  } catch (err) {
+    console.error(`[check-md-width] 基线 JSON 解析失败：${BASELINE_PATH} — ${err.message}`);
+    process.exit(EXIT_CODES.STRUCTURAL);
+  }
+  const entries = doc?.entries;
+  const malformed =
+    doc?.schema !== BASELINE_SCHEMA ||
+    typeof doc.generatedAt !== "string" ||
+    entries === null ||
+    typeof entries !== "object" ||
+    Array.isArray(entries);
+  if (malformed) {
+    if (!repair) {
+      console.error(
+        `[check-md-width] 基线不是 ${BASELINE_SCHEMA}（需 schema/generatedAt/entries）：${BASELINE_PATH}`,
+      );
+      process.exit(EXIT_CODES.STRUCTURAL);
+    }
+    console.log(`[check-md-width] NOTE 现有基线不符合 ${BASELINE_SCHEMA}，本次按重建处理：${BASELINE_PATH}`);
+    return { seeding: true, entries: {} };
+  }
+  return { seeding: false, entries };
 }
 
 function scanFile(absPath) {
@@ -105,8 +154,7 @@ function scanFile(absPath) {
   return { over, max, maxLine, offenders };
 }
 
-const seeding = !fs.existsSync(BASELINE_PATH);
-const baseline = seeding ? {} : JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8"));
+const { seeding, entries: baseline } = loadBaselineEntries({ repair: writeBaseline });
 
 const rows = [];
 for (const rel of targets) {
@@ -114,7 +162,7 @@ for (const rel of targets) {
   const abs = path.resolve(scanRoot, key);
   if (!fs.existsSync(abs)) {
     console.error(`[check-md-width] 目标不存在：${key}（root=${scanRoot}）`);
-    process.exit(2);
+    process.exit(EXIT_CODES.STRUCTURAL);
   }
   const { over, max, maxLine, offenders } = scanFile(abs);
   rows.push({ file: key, over, max, maxLine, offenders, allowed: baseline[key] ?? 0 });
@@ -132,16 +180,20 @@ if (writeBaseline) {
     const prev = baseline[r.file] ?? 0;
     if (!seeding && r.over > prev) {
       console.error(`[check-md-width] 拒绝抬高基线：${r.file} ${prev} → ${r.over}`);
-      process.exit(1);
+      process.exit(EXIT_CODES.FAIL);
     }
     if (r.over < prev) lowered += 1;
     if (r.over > 0) next[r.file] = r.over;
   }
-  fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+  writeJson(BASELINE_PATH, {
+    schema: BASELINE_SCHEMA,
+    generatedAt: new Date().toISOString(),
+    entries: next,
+  });
   console.log(
     `[check-md-width] 基线已重算：条目 ${Object.keys(next).length}，收紧 ${lowered}，总超宽行 ${totalOver}`,
   );
-  process.exit(0);
+  process.exit(EXIT_CODES.OK);
 }
 
 if (list) {
@@ -149,7 +201,7 @@ if (list) {
   for (const r of rows) {
     console.log(`${r.file}\t超宽 ${r.over}\t基线 ${r.allowed}\t最长 ${r.max}（L${r.maxLine}）`);
   }
-  process.exit(0);
+  process.exit(EXIT_CODES.OK);
 }
 
 console.log(`=== A03 Markdown 行宽（显示列，阈值 ${MAX_COLUMNS}；代码块不计）===`);
@@ -167,7 +219,7 @@ for (const r of tighten) console.log(`  可收紧 ${r.file}: 基线 ${r.allowed}
 
 if (violations.length && !reportOnly) {
   console.error(`\n[check-md-width] FAIL：${violations.length} 个文件超出行宽基线`);
-  process.exitCode = 1;
+  process.exitCode = EXIT_CODES.FAIL;
 } else if (enforce && !violations.length) {
   console.log("  enforce：通过");
 }
