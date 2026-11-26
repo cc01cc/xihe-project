@@ -10,7 +10,8 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "check:boundary": "node scripts/check-devkit-boundary.mjs"
+    "check:boundary": "node scripts/check-devkit-boundary.mjs",
+    "check:typed-surface": "node --test test/typed-surface.test.mjs"
   },
   "engines": {
     "node": ">=24"

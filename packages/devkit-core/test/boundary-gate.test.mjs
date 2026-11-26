@@ -19,7 +19,10 @@ const gate = path.resolve(here, '..', 'scripts', 'check-devkit-boundary.mjs');
 const KERNEL_ENTRY = "import path from 'node:path';\nexport const alpha = 1;\nexport { path };\n";
 
 function runGate(root, args = []) {
-    const result = spawnSync(process.execPath, [gate, '--root', root, ...args], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [gate, '--root', root, ...args], {
+        encoding: 'utf8',
+        windowsHide: true,
+    });
     return { code: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
