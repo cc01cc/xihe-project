@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { i18n as sourceI18n } from "../../../../i18n";
 import { createPinia, setActivePinia } from "pinia";
@@ -164,7 +164,7 @@ const messages = {
             tierFull: sourceI18n.global.t("sessionSettings.tierFull"),
         },
         multimodal: { image: "图片", screenshot: "截图", voice: "语音" },
-        common: { cancel: "取消" },
+        common: { cancel: "取消", close: "关闭" },
         workspace: { viewerReadOnly: "只读成员不能修改权限档位" },
     },
 };
@@ -228,6 +228,24 @@ beforeEach(() => {
     tierMock.loads.length = 0;
     tierMock.changes.length = 0;
 });
+
+/** task-1161：VTU 默认 stub Teleport，弹窗内容仍挂在 wrapper 里（不查 document.body）。 */
+function dialogEl(
+    wrapper: ReturnType<typeof mountInputArea>,
+    testid = "composer-model-source-dialog",
+) {
+    return wrapper.find(`[data-testid="${testid}"]`);
+}
+
+async function clickDialogButton(
+    wrapper: ReturnType<typeof mountInputArea>,
+    testid: string,
+): Promise<void> {
+    const button = dialogEl(wrapper, testid);
+    expect(button.exists()).toBe(true);
+    await button.trigger("click");
+    await flushPromises();
+}
 
 describe("task-133 元信息行：有值才渲染", () => {
     it("没有 usage 时整行不渲染，不留一排 — 占位", () => {
@@ -296,7 +314,7 @@ describe("task-133 元信息行：有值才渲染", () => {
 });
 
 describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
-    it("会话覆盖命中时按 session 来源出文案，点击把设置交给宿主页", async () => {
+    it("会话覆盖命中时按 session 来源出文案，点击先给出本会话来源再交给宿主页", async () => {
         readySource({
             provider: "openai",
             model: "gpt-5",
@@ -311,11 +329,22 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         expect(chip.attributes("data-source")).toBe("session");
         expect(chip.attributes("data-in-catalog")).toBe("true");
         expect(chip.attributes("title")).toBe(
-            "来源：会话覆盖 · openai · gpt-5 本会话由该模型作答；TO/CC 决定谁来读，不改变模型。",
+            "来源：会话覆盖 · openai · gpt-5 本会话由该模型作答；TO/CC 决定谁来读，不改变模型。 点此打开模型设置",
         );
         expect(chip.attributes("aria-label")).toContain("openai · gpt-5 · 会话覆盖");
         expect(chip.classes()).not.toContain("border-dashed");
         await chip.trigger("click");
+        await flushPromises();
+        // F23：点击不再直达用户层设置，而是先给出本会话实际生效模型与来源。
+        expect(wrapper.emitted("settings")).toBeUndefined();
+        expect(dialogEl(wrapper).exists()).toBe(true);
+        expect(dialogEl(wrapper, "composer-model-source-dialog-model").text()).toContain(
+            "openai · gpt-5",
+        );
+        expect(dialogEl(wrapper, "composer-model-source-dialog-source").text()).toContain(
+            "会话覆盖",
+        );
+        await clickDialogButton(wrapper, "composer-model-source-dialog-open-settings");
         expect(wrapper.emitted("settings")).toHaveLength(1);
     });
 
@@ -380,6 +409,12 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         );
         expect(chip.attributes("aria-label")).toContain("发送前需绑定 provider 连接");
         await chip.trigger("click");
+        await flushPromises();
+        expect(wrapper.emitted("settings")).toBeUndefined();
+        expect(dialogEl(wrapper, "composer-model-source-dialog-model").text()).toContain(
+            "未绑定模型",
+        );
+        await clickDialogButton(wrapper, "composer-model-source-dialog-open-settings");
         expect(wrapper.emitted("settings")).toHaveLength(1);
     });
 

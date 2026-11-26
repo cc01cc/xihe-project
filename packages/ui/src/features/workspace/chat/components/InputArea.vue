@@ -20,6 +20,7 @@ import ScreenshotCapture from "../../../../components/multimodal/ScreenshotCaptu
 import VoiceInput from "../../../../components/multimodal/VoiceInput.vue";
 import RecipientField from "./RecipientField.vue";
 import SessionTierSelect from "./SessionTierSelect.vue";
+import ComposerModelChip from "./ComposerModelChip.vue";
 // task-38 C2/C3（DEV-011 §13.4）：说明与「空候选」解释都走栈内 tooltip 原语（reka-ui），不手搓浮层。
 import {
     Tooltip,
@@ -885,106 +886,9 @@ const composerCacheHitPercent = ref<number | null>(null);
 const composerMetaNumberFormat = new Intl.NumberFormat("en-US");
 
 /**
- * task-133（DSD-1507 ④）：模型·路由 chip 从「只读展示」改成**按钮**。
- *
- * - 已绑定：中性态，`provider · model`，点开去用户层 llm-provider 域核对（只读展示才真的没法查）；
- * - 未绑定：警示态（虚线边框 + amber）+ `aria-label` 写明「发送前需绑定 provider 连接」——
- *   在此之前未绑定只是一个灰字，用户点不动也看不出这是发送失败的根因（22:57 第二问）。
- *
- * task-140（J1~J4，DSD-1508）：**来源判定换成 `configStore.getChatModelSource`**，
- * 与 CP `ChatModelResolutionService` 同构（会话覆盖 → To 主体默认 → 全局 profile），并且
- * **不再用本地模型清单否决来源** —— 清单只做中性角标、绝不禁用发送。旧实现在 `/models`
- * 缓存过期时把已绑定的会话显示成"未绑定"，而 CP 照常发送成功，展示与事实相反。
- *
- * 三个消费方（本 chip / `SSEStream` 发送 / `ChatPanel` 幂等签名）读同一份解析结果，
- * 这里不再自己拼来源（J4：禁止各自算）。
+ * task-1161 / F23：模型 chip 与会话级来源说明外移到 `ComposerModelChip.vue`
+ * （InputArea 在 file-size 基线上，只许收缩；chip 的完整设计注释随组件一起去）。
  */
-const composerModelSource = computed(() =>
-    configStore.getChatModelSource(props.sessionId, authStore.currentWorkspaceId),
-);
-
-const MODEL_SOURCE_LABEL_KEYS = {
-    session: "chat.composerMeta.modelSourceSession",
-    "agent-principal": "chat.composerMeta.modelSourcePrincipal",
-    "llm-profile": "chat.composerMeta.modelSourceProfile",
-    none: "chat.composerMeta.modelSourceNone",
-} as const;
-
-const composerModelChip = computed(() => {
-    const resolved = composerModelSource.value;
-    if (resolved.status === "loading") {
-        // 加载中 ≠ 未绑定：把"还没读到"画成"没有来源"正是本卡要修的假否定。
-        return {
-            label: t("chat.composerMeta.modelSourceResolving"),
-            bound: true,
-            source: "loading",
-            inCatalog: null as boolean | null,
-            title: t("chat.composerMeta.modelSourceResolving"),
-            ariaLabel: t("chat.composerMeta.modelSourceResolving"),
-            className:
-                "hidden min-w-0 max-w-96 items-center truncate rounded-md bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted",
-        };
-    }
-
-    if (resolved.status === "unavailable") {
-        // 读不到来源 ≠ 没有来源：名册/主体默认读取失败时，CP 仍可能照常解析并发送。
-        // 这里绝不画成「未绑定」（那是假否定），也不冒充某个具体来源（那是猜）。
-        const hint = t("chat.composerMeta.modelSourceUnknownHint");
-        const unknownLabel = t("chat.composerMeta.modelSourceUnknown");
-        return {
-            label: unknownLabel,
-            bound: false,
-            source: "unknown",
-            inCatalog: null as boolean | null,
-            title: `${unknownLabel} · ${hint} ${t("chat.composerMeta.modelChangeHint")}`,
-            ariaLabel: `${unknownLabel}. ${hint} ${t("chat.composerMeta.modelChangeHint")}`,
-            className:
-                "hidden min-w-0 max-w-96 items-center truncate rounded-md border border-dashed border-muted-foreground/40 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted",
-        };
-    }
-
-    const sourceLabel = t(MODEL_SOURCE_LABEL_KEYS[resolved.source]);
-    if (resolved.source !== "none" && resolved.provider && resolved.model) {
-        const label = [resolved.provider, resolved.model].filter(Boolean).join(" · ");
-        const outOfCatalog = resolved.inDiscoveredList === false;
-        const parts = [label, sourceLabel];
-        if (outOfCatalog) parts.push(t("chat.composerMeta.modelOutOfCatalogBadge"));
-        /**
-         * task-941（R68）：chip 的**标签**从「模型 · 路由」改成「主智能体模型」，并说明与
-         * TO/CC 正交 —— 用户原话是看不出 `deepseek · deepseek-flash · 会话覆盖` 指谁：
-         * 这里是**作答的主智能体模型**；TO/CC 只决定谁读这条消息，不改变作答模型。
-         */
-        const chipLabel = `${t("chat.composerMeta.model")}：${parts.join(" · ")}`;
-        const title = [
-            t("chat.composerMeta.modelSourceHint", { source: sourceLabel, model: label }),
-            t("chat.composerMeta.modelPrimaryHint"),
-            outOfCatalog ? t("chat.composerMeta.modelOutOfCatalogHint") : "",
-        ]
-            .filter(Boolean)
-            .join(" ");
-        return {
-            label: chipLabel,
-            bound: true,
-            source: resolved.source,
-            inCatalog: resolved.inDiscoveredList,
-            title,
-            ariaLabel: `${chipLabel}。${t("chat.composerMeta.modelPrimaryHint")} ${t("chat.composerMeta.modelChangeHint")}`,
-            className:
-                "hidden min-w-0 max-w-96 items-center truncate rounded-md bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted",
-        };
-    }
-
-    return {
-        label: t("chat.composerMeta.modelUnbound"),
-        bound: false,
-        source: "none",
-        inCatalog: null as boolean | null,
-        title: `${t("chat.composerMeta.modelSourceHint", { source: sourceLabel, model: t("chat.composerMeta.modelUnbound") })} ${t("chat.composerMeta.modelUnboundHint")}`,
-        ariaLabel: `${t("chat.composerMeta.modelUnbound")}. ${t("chat.composerMeta.modelUnboundHint")}`,
-        className:
-            "hidden min-w-0 max-w-96 items-center truncate rounded-md border border-dashed border-amber-500/60 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 sm:inline-flex hover:bg-amber-500/20 dark:text-amber-300",
-    };
-});
 
 /** 图内跳转交给宿主页：路径构造在 `settingsIa.settingsDomainPath`，composer 不自己拼路由。 */
 function openModelSettings(): void {
@@ -1140,31 +1044,13 @@ const toolbarActions = computed<ToolbarAction[]>(() => [
         props: { sessionId: props.sessionId, compact: true },
     },
     {
-        // task-133（DSD-1507 ④）：模型·路由 chip —— 由只读 div 改成按钮。
-        // 未绑定是警示态（虚线 + amber），点开去用户层 llm-provider 域；已绑定是中性态，
-        // 点开同样去那一页核对（「我在用哪个模型/这条路对不对」需要可查，只读灰字查不到）。
-        // task-936（R72）：右侧只留唯一发送键 ⇒ 模型 chip 归左工具组（R68 的命名/说明归后续卡）。
+        // task-1161（F23）：chip 与会话级来源说明封装在 `ComposerModelChip.vue`；
+        // 导航仍交回宿主页（`onOpenSettings` → `openModelSettings` → emit "settings"），
+        // 不在 composer 里拼路由。task-936（R72）：归左工具组。
         key: "model",
         position: "left",
-        component: "button",
-        props: {
-            type: "button",
-            class: composerModelChip.value.className,
-            "data-testid": "composer-model-chip",
-            "data-bound": composerModelChip.value.bound ? "true" : "false",
-            // task-140：来源与角标也进 DOM —— 单测要断言"同一份解析结果"，不能只比文案。
-            "data-source": composerModelChip.value.source,
-            "data-in-catalog":
-                composerModelChip.value.inCatalog === null
-                    ? "unknown"
-                    : composerModelChip.value.inCatalog
-                      ? "true"
-                      : "false",
-            "aria-label": composerModelChip.value.ariaLabel,
-            title: composerModelChip.value.title,
-            onClick: openModelSettings,
-        },
-        label: composerModelChip.value.label,
+        component: markRaw(ComposerModelChip),
+        props: { sessionId: props.sessionId, onOpenSettings: openModelSettings },
     },
     {
         key: props.isStreaming ? "stop" : "send",
