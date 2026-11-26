@@ -1,6 +1,7 @@
 {
   "$comment": "task-1254：每条无号 shrinkTo 的承接人。owner=null ⇒ 门当天为红（红度=无主债）。只减不增：补 owner 或删条目，不许新增。",
-  "schema": "xh-shrink-carriers/v1",
+  "schema": "xh-baseline/v1",
+  "generatedAt": "2026-11-26T21:19:29Z",
   "frozen": 113,
   "entries": {
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ApprovalService.java": {
