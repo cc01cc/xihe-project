@@ -473,7 +473,7 @@ test('BL-421 classifies a --llm-mode gate as an expected skip', () => {
 test('BL-421 classifies a whitelisted win32 visual baseline skip as a platform gate', () => {
     const entry = PLATFORM_SKIP_WHITELIST.find((candidate) => candidate.file === 'e2e/helpers/visual.ts')
     /* task-1175（追加要求，来自 task-1177 的 C 项）：这里过去写死本机根
-     * `H:\zeogit\one\A03-xihe\packages\ui\e2e\helpers\visual.ts`，`mise run check:standalone`
+     * `<本机 one 根>/A03-xihe/packages/ui/e2e/helpers/visual.ts`，`mise run check:standalone`
      * 因此判「this machine workspace root」违规。改成一个**别的盘**上的绝对路径即可 —— 不能改相对路径，
      * 本用例要证明的正是「Playwright 上报绝对路径时 normalizeSkipPath 仍能匹配 e2e/helpers/visual.ts」。
      * 下面显式断言归一化结果，换盘符不会把测试目的（绝对路径 → 相对后缀匹配）悄悄弄丢。 */

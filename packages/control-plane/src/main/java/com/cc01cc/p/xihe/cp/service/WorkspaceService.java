@@ -1140,8 +1140,8 @@ public class WorkspaceService {
      *
      * <p>修法只在<b>出站边界</b>：入参先走 {@code runtimeHostPath}，让 {@code "d:"} / {@code "c:"}
      * 以 {@code "d:/"} / {@code "c:/"} 的绝对形态参与判定与 resolve；结果若是盘符根再补一次分隔符。
-     * <b>非盘符根的出站值保持逐字节不变</b>（{@code H:\zeogit} + {@code vendor\lib} 仍是
-     * {@code "h:\zeogit\vendor\lib"}），因此本卡的改动不触碰 {@link PathKey#lexical(String)} 的语义。</p>
+     * <b>非盘符根的出站值保持逐字节不变</b>（{@code <盘符>:\<父>\one} + {@code vendor\lib} 仍是
+     * {@code "<盘符>:\<父>\one\vendor\lib"}），因此本卡的改动不触碰 {@link PathKey#lexical(String)} 的语义。</p>
      */
     static String absoluteRootPath(String primaryPath, String rootPath) {
         if (rootPath == null || rootPath.isBlank()) {

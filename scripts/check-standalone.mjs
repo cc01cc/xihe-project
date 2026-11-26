@@ -261,13 +261,22 @@ function scanForbiddenPaths(root) {
       if (/cannot locate the one workspace root/.test(line)) {
         violations.push(`${rel}:${index + 1} legacy ONE-root error message`);
       }
-      // parentRef 与豁免面**无关**：任何文件引用仓外脚本都会在单 clone 里炸，豁免面不再跳它
-      // （2026-11-15 task-119 实测：docs/ + e2e/ + preview/ 三处豁免面里 parentRef 缺失目标数 = 0 ⇒ 收紧无新红）。
+      /* parentRef 与豁免面**无关**：任何文件引用仓外脚本都会在单 clone 里炸，豁免面不再跳它
+       * （2026-11-15 task-119 实测：docs/ + e2e/ + preview/ 三处豁免面里 parentRef 缺失目标数 = 0 ⇒ 收紧无新红）。
+       *
+       * task-1177（2026-11-26）：判据从「仓根 scripts/<name>」改成「**相对引用所在文件**解析后的目标」。
+       * 原实现把 `packages/ui/src/.../__tests__/selectHygiene.spec.ts` 里
+       * `../../../../../scripts/check-select-hygiene.mjs` 判成仓外 —— 而它真正解析到
+       * `packages/ui/scripts/check-select-hygiene.mjs`（33 KB，包级脚本目录，真实存在）。
+       * 门要判的语义是「**单 clone 里这个引用会不会炸**」，所以必须按同一套相对解析来判，
+       * 而不是假定所有 `../scripts/x` 都指仓根。 */
       for (const match of line.matchAll(parentRef)) {
         const target = match[1];
-        if (!existsSync(join(root, "scripts", target))) {
-          violations.push(`${rel}:${index + 1} parent scripts reference whose target is not in repo: ${target}`);
-        }
+        const rawRef = match[0];
+        const repoRootTarget = join(root, "scripts", target);
+        const relativeTarget = resolve(dirname(file), rawRef.replace(/scripts\/[A-Za-z0-9._-]+$/, ""), "scripts", target);
+        if (existsSync(repoRootTarget) || existsSync(relativeTarget)) continue;
+        violations.push(`${rel}:${index + 1} parent scripts reference whose target is not in repo: ${target}`);
       }
       if (machineLayoutExempt) return; // 豁免面只豁免**机器布局**这一类；XIHE_ONE_ROOT / legacy / parentRef 已在上方全量判过
       for (const pattern of MACHINE_LAYOUT) {
@@ -280,7 +289,17 @@ function scanForbiddenPaths(root) {
   return violations;
 }
 
+/* 只在**直接运行**时跑整条流程；被 import 时只导出判据函数。
+ * 为什么需要这条：`task-1177` 要给 parentRef 判据做「目标改名 ⇒ 仍红」的隔离反证，
+ * 而门本体要 `git archive` + 两次子进程（~20s/次）⇒ 反证不可能靠跑整条门来验证
+ * 那个**局部**判据。导出 `scanForbiddenPaths` 后，反证可以在临时树上直接调用同一份实现，
+ * 既不是另写模拟，也不必跑慢流程。（导入即执行的老写法是 task-1179 也踩过的同一类坑） */
+export { scanForbiddenPaths };
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
 let ok = false;
+if (isMain) {
 try {
   if (buildArchive() && extractArchive()) {
     ok = checkStandaloneRuntime(report.extractRoot);
@@ -311,4 +330,5 @@ try {
     }
   }
 }
-process.exit(report.ok ? 0 : 1);
+}
+if (isMain) process.exit(report.ok ? 0 : 1);

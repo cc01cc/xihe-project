@@ -66,7 +66,7 @@ class WorkspaceAbsoluteRootPathTest {
     @Test
     void nonDriveRootWorkspaceKeepsItsResolvedShape() {
         for (String[] pair : new String[][] {
-                {"h:/zeogit", "vendor\\lib"}, {"H:\\zeogit", "vendor\\lib"}, {"h:/zeogit", "D:\\data"}}) {
+                {"c:/ws/one", "vendor\\lib"}, {"C:\\ws\\one", "vendor\\lib"}, {"c:/ws/one", "D:\\data"}}) {
             assertEquals(preFixResult(pair[0], pair[1]), WorkspaceService.absoluteRootPath(pair[0], pair[1]),
                     "non-drive-root resolution must be byte-identical to the pre-fix result for "
                             + pair[0] + " + " + pair[1]);
@@ -86,8 +86,8 @@ class WorkspaceAbsoluteRootPathTest {
     @Test
     void absoluteDriveRootGainsItsSeparatorWhateverThePrimaryIs() {
         assertEquals("c:/", WorkspaceService.absoluteRootPath("c:", "C:\\"));
-        assertEquals("d:/", WorkspaceService.absoluteRootPath("h:/zeogit", "d:"));
-        assertEquals("d:/", WorkspaceService.absoluteRootPath("h:/zeogit", "D:\\"));
+        assertEquals("d:/", WorkspaceService.absoluteRootPath("c:/ws/one", "d:"));
+        assertEquals("d:/", WorkspaceService.absoluteRootPath("c:/ws/one", "D:\\"));
     }
 
     /** Fail-closed on the inputs the callers already guard against. */
@@ -112,8 +112,8 @@ class WorkspaceAbsoluteRootPathTest {
     @Test
     void specRouteNamesTheSameDirectoryAsTheRegistrationRoute() {
         for (String[] pair : new String[][] {
-                {"c:", "d:"}, {"c:", "sub\\dir"}, {"h:/zeogit", "vendor\\lib"},
-                {"h:/zeogit", "D:\\data"}, {"c:", "C:\\"}}) {
+                {"c:", "d:"}, {"c:", "sub\\dir"}, {"c:/ws/one", "vendor\\lib"},
+                {"c:/ws/one", "D:\\data"}, {"c:", "C:\\"}}) {
             String registration = WorkspaceService.absoluteRootPath(pair[0], pair[1]);
             String spec = WorkspaceExecutionSpecService.absoluteRootPath(pair[0], pair[1]);
             assertEquals(comparable(registration), comparable(spec),

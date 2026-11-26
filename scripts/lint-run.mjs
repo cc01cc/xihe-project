@@ -144,7 +144,7 @@ export const LOCAL_GATES = Object.freeze([
     {
         name: "check:task-board",
         // cwd = A03 仓根（本文件在 `<A03>/scripts/`，`ROOT` 就是 A03 根）；argv 用仓根相对路径。
-        // 实测踩坑：写成 `..` 会退到 `H:/zeogit/one`，`../internal/...` 再往上跑一层 ⇒ MODULE_NOT_FOUND。
+        // 实测踩坑：写成 `..` 会退到 one 根，`../internal/...` 再往上跑一层 ⇒ MODULE_NOT_FOUND。
         cwdFromRoot: ".",
         argv: ["../internal/A03-xihe/scripts/task-board-gen.mjs", "--check"],
         why: "任务板投影漂移（index-drift / 段级实测表缺失 / 板龄 ≥ 24h）⇒ 红并点名 task-board.json；task-1114 之前它零执行者",
