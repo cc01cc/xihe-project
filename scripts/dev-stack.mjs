@@ -18,6 +18,7 @@
  *   node scripts/dev-stack.mjs acquire [--stack N] [--cwd <repo>] [--json]
  *   node scripts/dev-stack.mjs release [--stack N] [--cwd <repo>] [--json]
  *   node scripts/dev-stack.mjs gc      [--stack N] [--cwd <repo>] [--json]
+ *   node scripts/dev-stack.mjs janitor [--stack N] [--cwd <repo>] [--apply] [--json]
  *
  * Lease layer (PLAN-0694 P0):
  * - `start` writes `<root>/.xihe-stacks/<n>/lease.json` once the services are launched, `stop`
@@ -25,6 +26,10 @@
  *   silent delete). `acquire` adopts a stack that is already running (writes the current facts),
  *   `release` deletes only the lease file, `gc` is a **read-only** sweep: it reports orphan/ghost
  *   stacks plus the exact command to clean each one and never kills anything itself.
+ * - `janitor` is the **executor** for the stale-lease judgement `gc` only reports: default is a
+ *   dry-run, `--apply` stops each stale stack (through the same `stop` path) and removes its
+ *   PostgreSQL **container** after printing the list and the count. Volumes are never removed.
+ *   `start` runs the same scan (read-only) first and prints the cleanup command without blocking.
  * - `status` is not allowed to echo the lease: every field it shows has been cross-checked against
  *   independent facts (pid ⇄ alive, port ⇄ bind+owner, heartbeat ⇄ freshness, instanceId ⇄ this
  *   instance, cpVersion ⇄ the CP build actually running). `healthy` requires zero mismatches;
@@ -71,6 +76,7 @@ import {
   computeVerdict,
   crossCheckLease,
   leasePath,
+  leaseStaleness,
   markReleaseFailed,
   readLease,
   releaseLease,
@@ -118,6 +124,15 @@ const scriptPath = fileURLToPath(import.meta.url);
 const scriptProjectRoot = resolve(dirname(scriptPath), '..');
 const isWindows = process.platform === 'win32';
 const SERVICES = ['cp', 'runtime', 'agent', 'ui'];
+/* janitor 的默认保护槽位：`stack-1` 是默认槽；`stack-5` 是仓库文档登记的「陈旧租约夹具」
+ * （`xh-codex-orchestration.md` §5.1：禁 stop/rm/prune/acquire）。要收它们必须显式改这个 env，
+ * 让「动了保护槽位」在证据里一眼可见，而不是靠人记得。 */
+const JANITOR_PROTECTED_STACKS = new Set(
+  (process.env.XIHE_JANITOR_PROTECTED_STACKS ?? 'stack-1,stack-5')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean),
+);
 const ENDPOINTS = {
   cp: '/api/v1/auth/bootstrap-status',
   runtime: '/health',
@@ -128,7 +143,7 @@ const ENDPOINTS = {
 /* ------------------------------------------------------------------ args */
 
 function usage(exitCode = 2) {
-  console.log('usage: node scripts/dev-stack.mjs <start|status|stop|acquire|release|gc> [options]');
+  console.log('usage: node scripts/dev-stack.mjs <start|status|stop|acquire|release|gc|janitor> [options]');
   console.log('  --stack N        stack id (stack-1..stack-8); default XIHE_STACK_ID or stack-1');
   console.log('  --cwd <repo>     checkout to run (default: this script\'s project root)');
   console.log('  --with-pg        start (start) / stop (stop) this stack\'s PostgreSQL container');
@@ -136,6 +151,7 @@ function usage(exitCode = 2) {
   console.log('  --timeout <s>    readiness timeout for start (default 300)');
   console.log('  --json           machine-readable output');
   console.log('  --all            status: overview of EVERY stack that has a pid file or a listening port');
+  console.log('  --apply          janitor: actually stop stale stacks + remove their PG containers (default dry-run)');
   console.log('  --help           this message');
   console.log('');
   console.log('lease verbs (PLAN-0694 P0; lease lives at <root>/.xihe-stacks/<n>/lease.json):');
@@ -146,6 +162,9 @@ function usage(exitCode = 2) {
   console.log('  release   delete the lease file only; never stops anything');
   console.log('  gc        read-only sweep: report orphan/ghost stacks + the exact cleanup command;');
   console.log('            never kills, never deletes. exit 0 = nothing to collect, 1 = candidates');
+  console.log('  janitor   gc + execution: stale (heartbeat older than TTL and every recorded pid dead)');
+  console.log('            stacks are stopped and their PG container removed — only with --apply;');
+  console.log('            volumes are kept; claimed stacks (lease who/owner) are skipped by name');
   console.log('');
   console.log('status adds `lease` + `verdict` (PLAN-0694 P0) next to the existing contract fields:');
   console.log('  verdict         healthy | stale | orphan | ghost | null(未运行) — from lease+bind+pid');
@@ -180,6 +199,7 @@ function parseArgs(argv) {
     else if (arg === '--json') args.json = true;
     else if (arg === '--all') args.all = true;
     else if (arg === '--with-pg') args.withPg = true;
+    else if (arg === '--apply') args.apply = true;
     // `gc` 永远 dry-run（P0 不给自动化口），`--dry-run` 只是让调用方把意图写明，不改变行为。
     else if (arg === '--dry-run') args.dryRun = true;
     else if (arg === '--stack' || arg === '--stack=') {
@@ -195,7 +215,7 @@ function parseArgs(argv) {
     else rest.push(arg);
   }
   if (rest.length > 0) args.action = rest[0];
-  if (!['start', 'status', 'stop', 'acquire', 'release', 'gc'].includes(args.action)) usage(2);
+  if (!['start', 'status', 'stop', 'acquire', 'release', 'gc', 'janitor'].includes(args.action)) usage(2);
   // `gc` is a sweep tool: without an explicit --stack it inspects every registered stack.
   args.explicitStack = args.stack !== undefined || process.env.XIHE_STACK_ID !== undefined;
   if (!Number.isFinite(args.timeout) || args.timeout <= 0) throw new Error('--timeout must be a positive number of seconds');
@@ -1082,6 +1102,8 @@ async function start() {
     console.log(`[dev-stack] database override ${PG_DATABASE_ENV}=${derived.database} (stack ${derived.stackId} default would be xihe_${derived.index})`);
   }
   console.log(`[dev-stack] logs: ${logDir}`);
+  // 卡面要求 3：起栈前只读扫一次历史栈，有 stale 就提示处置命令，但**不阻塞**启动。
+  warnStaleBeforeStart();
 console.log(`[dev-stack] ${'XIHE_BUILD_COMMIT'}=${stackBuildCommit.value === '' ? '(空串)' : stackBuildCommit.value} — ${describeBuildCommit(stackBuildCommit)}（注入 cp/agent/runtime 三个子进程；env-first，项目侧只读 env；verdict=${stackCpBuildAtStart.verdict} ⇒ ${stackBuildCommit.status === 'ok' ? '不重建，注入的 sha 即将要运行的构建' : '本次可能重建，故不注入旧 sha（task-61 宁缺勿假）'}）`);
 if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNoRebuild)}`);
   // D-766 乙案最小版：起栈前把**确定性**的 dev 管理员密码注入子进程环境（CP 的
@@ -1861,6 +1883,291 @@ async function gc() {
   if (candidates.length > 0) process.exitCode = 1;
 }
 
+/* --------------------------------------------------------------- janitor */
+
+/**
+ * `docker ps -a` 一次取全部 `xihe-stack-*` 容器：名字 / 状态 / 端口 / compose 项目。
+ * **只读**；返回 `ok:false` 时调用方必须把「不知道」说成不知道，不能当成「没有容器」。
+ */
+function listPgContainers() {
+  const result = spawnSync(
+    'docker',
+    ['ps', '-a', '--filter', 'name=xihe-stack', '--format', '{{.Names}}|{{.State}}|{{.Ports}}|{{.Label "com.docker.compose.project"}}'],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  if (result.error || result.status !== 0) {
+    return { ok: false, error: (result.error?.message ?? result.stderr ?? '').trim() || `docker ps exit ${result.status}`, containers: [] };
+  }
+  const containers = result.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [name, state, published, project] = line.split('|');
+      const match = /:(\d+)->5432\/tcp/.exec(published ?? '');
+      return {
+        name: name ?? '',
+        state: state ?? '',
+        ports: published ?? '',
+        project: project ?? '',
+        hostPort: match ? Number(match[1]) : null,
+      };
+    });
+  return { ok: true, error: null, containers };
+}
+
+/**
+ * 扫全部栈槽位的 janitor 事实。判定口径：
+ *   stale = 租约可用 AND 心跳年龄 > TTL AND 记录进程全死 AND 四个服务端口无人监听。
+ * 任何一条不满足都只报 `keep/skip-*`，并写明是哪条拦住（回执要能逐条复算）。
+ */
+function collectJanitorFacts({ withContainers = true } = {}) {
+  const now = Date.now();
+  /* task-1103 的教训：`processAlive(pid)` 只说明「这个号有人用」，说明不了「还是这套栈的人」——
+   * 实测 stack-7 的旧 launcher pid 已被 wslhost/tinypool 复用。所以「活」= 号还在 **且** 命令行
+   * 仍是我们自己的 wrapper（`isOurWrapper`）；监听侧另由 ownPorts 兜底。 */
+  const isStackPidAlive = (pid) => processAlive(pid) && isOurWrapper(pid);
+  const isPidRecycled = (pid) => processAlive(pid) && !isOurWrapper(pid);
+  const targets = [];
+  const byPort = new Map();
+  for (const stackId of STACK_IDS) {
+    let d;
+    try {
+      d = deriveStack(stackId);
+    } catch {
+      continue;
+    }
+    if (args.explicitStack && d.stackId !== derived.stackId) continue;
+    targets.push(d);
+    for (const port of Object.values(d.ports)) byPort.set(port, d.stackId);
+  }
+  const listenersByStack = new Map(targets.map((d) => [d.stackId, { own: [], external: [] }]));
+  for (const listener of stackListeners([...byPort.keys()])) {
+    const stackId = byPort.get(listener.port);
+    const d = targets.find((candidate) => candidate.stackId === stackId);
+    if (!d) continue;
+    const decision = classifyListener(listener, { ports: d.ports });
+    if (decision.kind === 'unsupported') continue;
+    const bucket = listenersByStack.get(stackId);
+    const base = { port: listener.port, pid: listener.pid, name: listener.name ?? '', service: decision.service ?? null };
+    if (decision.kind === 'kill') bucket.own.push(base);
+    else bucket.external.push(base);
+  }
+  const docker = withContainers ? listPgContainers() : { ok: false, error: 'not queried (containers disabled)', containers: [] };
+  const findings = targets.map((d) => {
+    const p = d.ports;
+    const path = leasePath(projectRoot, d.stackId);
+    const { lease, corrupt } = readLease(path);
+    const staleness = leaseStaleness(lease, { now, staleAfterMs: DEFAULT_STALE_AFTER_MS, isPidAlive: isStackPidAlive });
+    const pidFileForStack = join(resolve(projectRoot, d.logDir), 'dev-stack-pids.json');
+    const listeners = listenersByStack.get(d.stackId) ?? { own: [], external: [] };
+    const expectedName = `${d.composeProject}-postgres-1`;
+    const container = docker.containers.find((entry) => entry.name === expectedName) ?? null;
+    const containerOwned = container !== null && container.project === d.composeProject && container.hostPort === p.postgres;
+    const ownTrace = lease !== null || corrupt || existsSync(pidFileForStack);
+    const reasons = [];
+    let decision = 'keep';
+    if (staleness.claim !== null) {
+      decision = 'skip-claimed';
+      reasons.push(`claimed-by:${staleness.claim}`);
+    } else if (staleness.transition) {
+      decision = 'skip-transition';
+      reasons.push(`phase:${staleness.phase}-fresh`);
+    } else if (!ownTrace && container === null) {
+      decision = 'skip-no-trace';
+      reasons.push('no-lease-no-pidfile-no-container');
+    } else if (!staleness.shaped) {
+      reasons.push(corrupt ? 'lease-corrupt' : 'lease-missing');
+    } else if (staleness.heartbeatAgeMs === null) {
+      reasons.push('heartbeat-unreadable');
+    } else if (staleness.heartbeatFresh) {
+      reasons.push(`heartbeat-fresh:${staleness.heartbeatAgeMs}ms`);
+    } else if (staleness.pidAlive) {
+      reasons.push(`pid-alive:${staleness.alivePids.join(',')}`);
+    } else if (staleness.recordedPids.some((pid) => isPidRecycled(pid))) {
+      reasons.push(`pid-recycled:${staleness.recordedPids.filter((pid) => isPidRecycled(pid)).join(',')}`);
+      decision = listeners.own.length === 0 ? 'stale' : 'keep';
+      if (decision === 'stale') reasons.push('service-ports-free');
+    } else if (listeners.own.length > 0) {
+      reasons.push(`own-ports-busy:${listeners.own.map((entry) => entry.port).join(',')}`);
+    } else {
+      decision = 'stale';
+      reasons.push(`heartbeat-stale:${staleness.heartbeatAgeMs}ms`, 'all-recorded-pids-dead', 'service-ports-free');
+    }
+    if (decision === 'stale' && JANITOR_PROTECTED_STACKS.has(d.stackId)) {
+      decision = 'skip-protected';
+      reasons.push('protected-slot');
+    }
+    return {
+      stackId: d.stackId,
+      index: String(d.stackId).replace(/^stack-/, ''),
+      ports: p,
+      leasePath: path,
+      leaseExists: lease !== null,
+      leaseCorrupt: corrupt,
+      phase: staleness.phase,
+      heartbeatAt: staleness.heartbeatAt,
+      heartbeatAgeMs: staleness.heartbeatAgeMs,
+      heartbeatFresh: staleness.heartbeatFresh,
+      recordedPids: staleness.recordedPids,
+      alivePids: staleness.alivePids,
+      pidAlive: staleness.pidAlive,
+      recycledPids: staleness.recordedPids.filter((pid) => isPidRecycled(pid)),
+      claim: staleness.claim,
+      ownPorts: listeners.own.map((entry) => entry.port),
+      externalPorts: listeners.external.map((entry) => entry.port),
+      ownTrace,
+      pidFileExists: existsSync(pidFileForStack),
+      container,
+      containerOwned,
+      protected: JANITOR_PROTECTED_STACKS.has(d.stackId),
+      decision,
+      reasons,
+    };
+  });
+  return { findings, docker };
+}
+
+function formatDuration(ms) {
+  if (ms === null || ms === undefined) return '?';
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 120) return `${seconds}s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 120) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 72) return `${hours}h`;
+  return `${Math.round(hours / 24)}d`;
+}
+
+/**
+ * janitor：`gc` 的判据 + **执行者**。
+ *
+ * 默认 dry-run（打印每条判据 + 将删清单与计数）；`--apply` 才真停。
+ * 删除边界：只 `docker rm -f` **名字 = `<composeProject>-postgres-1` 且发布端口 = 本栈 postgres 端口**
+ * 的容器；卷（`<composeProject>_pgdata`）永远不删、不 prune。
+ */
+async function janitor() {
+  const { findings, docker } = collectJanitorFacts();
+  const stale = findings.filter((entry) => entry.decision === 'stale');
+  const plannedContainers = stale
+    .filter((entry) => entry.container !== null && entry.container.state === 'running' && entry.containerOwned)
+    .map((entry) => entry.container);
+  const mode = args.apply ? 'apply' : 'dry-run';
+  const applied = [];
+  const failures = [];
+
+  if (args.apply) {
+    for (const entry of stale) {
+      const hasOwnedContainer = entry.container !== null && entry.containerOwned;
+      const canCompose = hasOwnedContainer && existsSync(join(projectRoot, 'docker-compose.yml'));
+      const stopArgs = [scriptPath, 'stop', '--stack', entry.index, '--cwd', projectRoot, ...(canCompose ? ['--with-pg'] : [])];
+      console.log(`[dev-stack] janitor stop ${entry.stackId}: node scripts/dev-stack.mjs ${stopArgs.slice(1).join(' ')}`);
+      const result = spawnSync(process.execPath, stopArgs, { cwd: projectRoot, encoding: 'utf8', windowsHide: true });
+      const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
+      for (const line of output.split(/\r?\n/).filter(Boolean)) console.log(`    ${line}`);
+      if (result.status !== 0) {
+        failures.push({ stackId: entry.stackId, stage: 'stop', exit: result.status, detail: output.slice(-400) });
+      }
+      applied.push({ stackId: entry.stackId, stage: 'stop', exit: result.status });
+    }
+    if (plannedContainers.length > 0) {
+      const afterStop = listPgContainers();
+      if (!afterStop.ok) failures.push({ stackId: '-', stage: 'docker-ps', detail: afterStop.error });
+      const names = new Set(plannedContainers.map((entry) => entry.name));
+      const removable = afterStop.ok ? afterStop.containers.filter((entry) => names.has(entry.name)) : [];
+      console.log(`[dev-stack] pg containers to remove (${removable.length}):`);
+      for (const entry of removable) {
+        console.log(`  - ${entry.name} state=${entry.state} ports=${entry.ports || '(none)'} project=${entry.project || '(none)'}`);
+      }
+      console.log(`[dev-stack] volumes kept (not pruned): ${stale.map((entry) => `${entry.stackId}_pgdata`).join(', ') || '(none)'}`);
+      for (const entry of removable) {
+        const removed = spawnSync('docker', ['rm', '-f', entry.name], { encoding: 'utf8', windowsHide: true });
+        const detail = `${removed.stdout ?? ''}${removed.stderr ?? ''}`.trim();
+        if (removed.status !== 0) failures.push({ stackId: entry.name, stage: 'docker-rm', exit: removed.status, detail });
+        applied.push({ stackId: entry.name, stage: 'docker-rm', exit: removed.status });
+        console.log(`[dev-stack] docker rm -f ${entry.name} => exit ${removed.status}${detail ? ` ${detail}` : ''}`);
+      }
+    }
+  }
+
+  const after = args.apply ? collectJanitorFacts() : null;
+  if (args.json) {
+    console.log(JSON.stringify({
+      action: 'janitor',
+      projectRoot,
+      dryRun: !args.apply,
+      mode,
+      dockerAvailable: docker.ok,
+      dockerError: docker.error,
+      findings,
+      stale: stale.length,
+      plannedContainers: plannedContainers.map((entry) => entry.name),
+      applied,
+      failures,
+      after: after === null
+        ? null
+        : {
+            stale: after.findings.filter((entry) => entry.decision === 'stale').length,
+            findings: after.findings.filter((entry) => entry.decision !== 'skip-no-trace'),
+          },
+    }, null, 2));
+  } else {
+    console.log(`[dev-stack] janitor (${mode}${args.apply ? '' : ', pass --apply to act'}) cwd=${projectRoot} ttl=${formatDuration(DEFAULT_STALE_AFTER_MS)}`);
+    if (!docker.ok) console.log(`  WARN docker ps unavailable: ${docker.error}（容器侧判不了，不当作没有容器）`);
+    for (const entry of findings) {
+      if (entry.decision === 'skip-no-trace') continue;
+      console.log(`  ${entry.stackId.padEnd(8)} ${entry.decision.padEnd(16)} lease=${entry.leaseExists ? 'yes' : entry.leaseCorrupt ? 'corrupt' : 'no'}` +
+        ` phase=${entry.phase} heartbeatAge=${formatDuration(entry.heartbeatAgeMs)} heartbeatFresh=${entry.heartbeatFresh}` +
+        ` pidAlive=${entry.pidAlive}${entry.alivePids.length > 0 ? `(${entry.alivePids.join(',')})` : ''}` +
+        `${entry.recycledPids.length > 0 ? ` recycledPids=${entry.recycledPids.join(',')}` : ''}` +
+        ` ownPorts=${entry.ownPorts.join(',') || '-'}`);
+      console.log(`    reasons  ${entry.reasons.join(' ')}`);
+      if (entry.container) {
+        console.log(`    pg       ${entry.container.name} state=${entry.container.state} ports=${entry.container.ports || '(none)'}` +
+          ` project=${entry.container.project || '(none)'} owned=${entry.containerOwned}`);
+      }
+    }
+    console.log(`[dev-stack] stale=${stale.length}${stale.length > 0 ? ` (${stale.map((entry) => entry.stackId).join(',')})` : ''}`);
+    if (!args.apply && stale.length > 0) {
+      console.log('[dev-stack] 处置：node scripts/dev-stack.mjs janitor --apply');
+    }
+    if (args.apply && after !== null) {
+      console.log(`[dev-stack] applied ${applied.length} step(s), failures=${failures.length}`);
+      for (const failure of failures) console.log(`  FAIL ${failure.stackId} ${failure.stage} exit=${failure.exit ?? '?'} ${failure.detail ?? ''}`);
+      const stillStale = after.findings.filter((entry) => entry.decision === 'stale');
+      console.log(`[dev-stack] after: stale=${stillStale.length}${stillStale.length > 0 ? ` (${stillStale.map((entry) => entry.stackId).join(',')})` : ''}`);
+      for (const entry of after.findings.filter((item) => item.decision !== 'skip-no-trace')) {
+        console.log(`  ${entry.stackId.padEnd(8)} ${entry.decision.padEnd(16)} lease=${entry.leaseExists ? 'yes' : 'no'}` +
+          ` pg=${entry.container ? `${entry.container.name}:${entry.container.state}` : '(none)'}`);
+      }
+    }
+  }
+  if (!args.apply && stale.length > 0) process.exitCode = 1;
+  if (args.apply) {
+    const remaining = (after?.findings ?? []).filter((entry) => entry.decision === 'stale').length;
+    if (failures.length > 0 || remaining > 0) process.exitCode = 1;
+  }
+}
+
+/**
+ * `start` 前置：**只读**扫一遍 stale 栈，有就打印处置命令，**不阻塞启动**。
+ * 回收失败不能变成起栈失败（卡面要求 3）；这里的任何异常一律降级成 WARN。
+ */
+function warnStaleBeforeStart() {
+  try {
+    const { findings } = collectJanitorFacts({ withContainers: false });
+    const stale = findings.filter((entry) => entry.decision === 'stale');
+    for (const entry of stale) {
+      console.warn(
+        `[dev-stack] WARN: ${entry.stackId} 是历史栈（心跳 ${formatDuration(entry.heartbeatAgeMs)} 前，记录进程全死，服务端口空闲）`
+          + ' ——不阻塞本次启动；需要回收请执行 `node scripts/dev-stack.mjs janitor --apply`',
+      );
+    }
+  } catch (error) {
+    console.warn(`[dev-stack] WARN: stale-stack preflight skipped (${error.message})`);
+  }
+}
+
 /* ----------------------------------------------------------------- main */
 
 try {
@@ -1878,6 +2185,7 @@ try {
   } else if (args.action === 'stop') await stop();
   else if (args.action === 'acquire') await acquire();
   else if (args.action === 'release') await release();
+  else if (args.action === 'janitor') await janitor();
   else await gc();
 } catch (error) {
   console.error(`[dev-stack] ERROR: ${error.message}`);

@@ -28,6 +28,7 @@ import {
   isTransitionLease,
   leasePath,
   leasePhase,
+  leaseStaleness,
   markReleaseFailed,
   readLease,
   releaseLease,
@@ -758,4 +759,123 @@ test('setLeasePhase：只动 phase + heartbeat，声明字段一律不动；无�
     assert.deepEqual(setLeasePhase({ projectRoot: root, stackId: 'stack-4', phase: 'stopping' }), { lease: null, updated: false });
     assert.throws(() => setLeasePhase({ projectRoot: root, stackId: 'stack-3', phase: 'sleeping' }), TypeError);
   });
+});
+/* ------------------------------------------------------------ leaseStaleness */
+/* janitor（task-1195）只消费这四个读数；这里把「心跳新鲜 / pid 分身 / 认领标记」的语义钉死。
+ * 注意：`pidAlive` 的 `isPidAlive` 由调用方提供 —— dev-stack 传的是「号活着 **且** 命令行仍是
+ * 我们的 wrapper」，本层只负责原样计算，不自己猜身份。 */
+
+test('leaseStaleness：心跳新鲜 + pid 活 ⇒ heartbeatFresh/pidAlive 都为真', () => {
+  const now = Date.parse('2026-11-26T12:00:00.000Z');
+  const lease = {
+    version: LEASE_VERSION,
+    instanceId: 'host-a@h:/repo',
+    projectRoot: 'H:/repo',
+    stackId: 'stack-2',
+    ports: PORTS,
+    pids: PIDS_ALL,
+    cpVersion: null,
+    phase: 'started',
+    startedAt: new Date(now - 60_000).toISOString(),
+    heartbeatAt: new Date(now - 5_000).toISOString(),
+  };
+  const result = leaseStaleness(lease, { now, isPidAlive: (pid) => pid === 2220 });
+  assert.equal(result.shaped, true);
+  assert.equal(result.heartbeatFresh, true);
+  assert.equal(result.heartbeatAgeMs, 5_000);
+  assert.equal(result.pidAlive, true);
+  assert.deepEqual(result.alivePids, [2220]);
+  assert.equal(result.claim, null);
+  assert.equal(result.transition, false);
+  assert.equal(result.phase, 'started');
+});
+
+test('leaseStaleness：心跳过期 + 全死 ⇒ 逐项读数都指向可回收（但不在这里下结论）', () => {
+  const now = Date.parse('2026-11-26T12:00:00.000Z');
+  const lease = {
+    version: LEASE_VERSION,
+    instanceId: 'host-a@h:/repo',
+    projectRoot: 'H:/repo',
+    stackId: 'stack-2',
+    ports: PORTS,
+    pids: PIDS_ALL,
+    cpVersion: null,
+    phase: 'started',
+    startedAt: new Date(now - 8 * 60 * 60 * 1000).toISOString(),
+    heartbeatAt: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
+  };
+  const result = leaseStaleness(lease, { now, isPidAlive: () => false });
+  assert.equal(result.heartbeatFresh, false);
+  assert.equal(result.heartbeatAgeMs, 3 * 60 * 60 * 1000);
+  assert.equal(result.pidAlive, false);
+  assert.deepEqual(result.alivePids, []);
+  assert.deepEqual(result.recordedPids.sort((a, b) => a - b), [111, 222, 333, 444, 555, 1110, 2220, 3330, 4440]);
+});
+
+test('leaseStaleness：pid 号被复用（isPidAlive 由调用方按身份判）⇒ 不能算活', () => {
+  const now = Date.parse('2026-11-26T12:00:00.000Z');
+  const lease = {
+    version: LEASE_VERSION,
+    instanceId: 'host-a@h:/repo',
+    projectRoot: 'H:/repo',
+    stackId: 'stack-7',
+    ports: PORTS,
+    pids: { cp: { launcher: 53964, listener: null } },
+    cpVersion: null,
+    phase: 'started',
+    startedAt: new Date(now - 50 * 60 * 60 * 1000).toISOString(),
+    heartbeatAt: new Date(now - 49 * 60 * 60 * 1000).toISOString(),
+  };
+  const result = leaseStaleness(lease, { now, isPidAlive: () => false });
+  assert.equal(result.pidAlive, false);
+  assert.deepEqual(result.recordedPids, [53964]);
+});
+
+test('leaseStaleness：认领标记（who/owner/claimedBy）原样暴露，janitor 用它跳过', () => {
+  const base = {
+    version: LEASE_VERSION,
+    instanceId: 'host-a@h:/repo',
+    projectRoot: 'H:/repo',
+    stackId: 'stack-4',
+    ports: PORTS,
+    pids: {},
+    cpVersion: null,
+    phase: 'started',
+    startedAt: '2026-11-26T09:00:00.000Z',
+    heartbeatAt: '2026-11-26T09:00:00.000Z',
+  };
+  assert.equal(leaseStaleness({ ...base, who: 'lane-x' }).claim, 'lane-x');
+  assert.equal(leaseStaleness({ ...base, owner: ' lane-y ' }).claim, 'lane-y');
+  assert.equal(leaseStaleness({ ...base, claimedBy: 'lane-z' }).claim, 'lane-z');
+  assert.equal(leaseStaleness({ ...base, who: '   ' }).claim, null);
+});
+
+test('leaseStaleness：过渡相位 + 心跳新鲜 ⇒ transition=true（janitor 必须让路）', () => {
+  const now = Date.parse('2026-11-26T12:00:00.000Z');
+  const lease = {
+    version: LEASE_VERSION,
+    instanceId: 'host-a@h:/repo',
+    projectRoot: 'H:/repo',
+    stackId: 'stack-6',
+    ports: PORTS,
+    pids: {},
+    cpVersion: null,
+    phase: 'stopping',
+    startedAt: new Date(now - 60_000).toISOString(),
+    heartbeatAt: new Date(now - 1_000).toISOString(),
+  };
+  assert.equal(leaseStaleness(lease, { now }).transition, true);
+  const expired = { ...lease, heartbeatAt: new Date(now - 2 * DEFAULT_STALE_AFTER_MS).toISOString() };
+  assert.equal(leaseStaleness(expired, { now }).transition, false);
+});
+
+test('leaseStaleness：无租约 / 坏形状 ⇒ shaped=false，不产生假的「心跳过期」读数', () => {
+  for (const value of [null, undefined, {}, { version: 1 }]) {
+    const result = leaseStaleness(value);
+    assert.equal(result.shaped, false);
+    assert.equal(result.heartbeatAgeMs, null);
+    assert.equal(result.heartbeatFresh, false);
+    assert.deepEqual(result.recordedPids, []);
+    assert.equal(result.claim, null);
+  }
 });

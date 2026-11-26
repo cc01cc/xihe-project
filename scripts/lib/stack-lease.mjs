@@ -312,6 +312,55 @@ export function isTransitionLease(lease, { now = Date.now(), staleAfterMs = DEFA
 }
 
 /**
+ * janitor 用的**逐项读数**：只把「租约怎么说 / 事实怎么答」摊平，不在这里决定能不能回收
+ * （「可回收」是产品判断，归 `dev-stack.mjs`；回执里每条判据都要能单独复算）。
+ *
+ * @param {object|null|undefined} lease
+ * @param {{now?: number, staleAfterMs?: number, isPidAlive?: (pid:number)=>boolean}} [options]
+ * @returns {{shaped: boolean, phase: string, heartbeatAt: string|null, heartbeatAgeMs: number|null,
+ *   heartbeatFresh: boolean, recordedPids: number[], alivePids: number[], pidAlive: boolean,
+ *   claim: string|null, transition: boolean}}
+ */
+export function leaseStaleness(lease, { now = Date.now(), staleAfterMs = DEFAULT_STALE_AFTER_MS, isPidAlive = () => false } = {}) {
+  const shaped = isShapedLease(lease);
+  const heartbeatAt = shaped ? lease.heartbeatAt : null;
+  const heartbeatMs = shaped ? Date.parse(lease.heartbeatAt) : null;
+  const heartbeatAgeMs = Number.isFinite(heartbeatMs) ? Math.max(0, now - heartbeatMs) : null;
+  const heartbeatFresh = heartbeatAgeMs !== null && heartbeatAgeMs <= staleAfterMs;
+  const recordedPids = shaped
+    ? [...new Set(
+        Object.values(lease.pids ?? {})
+          .flatMap((entry) => [entry?.launcher, entry?.listener])
+          .filter((pid) => Number.isInteger(pid) && pid > 0),
+      )]
+    : [];
+  const alivePids = recordedPids.filter((pid) => {
+    try {
+      return isPidAlive(pid) === true;
+    } catch {
+      return false;
+    }
+  });
+  /* `who` / `owner` / `claimedBy` 不是租约 schema 的必填字段（`isShapedLease` 不拒多余键），
+   * 但它们就是「有在办 lane 认领了这个栈」的人工标记：janitor 见到就跳过并点名，不去猜意图。 */
+  const claim = shaped
+    ? [lease.who, lease.owner, lease.claimedBy].find((value) => typeof value === 'string' && value.trim() !== '') ?? null
+    : null;
+  return {
+    shaped,
+    phase: shaped ? leasePhase(lease) : 'unknown',
+    heartbeatAt,
+    heartbeatAgeMs,
+    heartbeatFresh,
+    recordedPids,
+    alivePids,
+    pidAlive: alivePids.length > 0,
+    claim: claim === null ? null : claim.trim(),
+    transition: isTransitionLease(lease, { now, staleAfterMs }),
+  };
+}
+
+/**
  * 改写相位（只动 `phase` + `heartbeatAt`，不动任何声明字段）。
  *
  * `stop` 在 kill 之前用它声明「我正在停」，避免停栈期间端口递减的几秒被读成「半起异常」。
