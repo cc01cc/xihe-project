@@ -116,6 +116,8 @@ export const LINT_GATES = [
     // scripts/*-legacy.txt；两道门都 fail-closed（扫到 0 个对象 ⇒ exit 2，不当绿）。
     "check:devkit-adoption",
     "check:baseline-schema",
+    // task-1181（2026-11-26）：`packages/devkit-core` 此前不在任何 lint 扫描面。
+    "lint:devkit",
 ];
 
 /**

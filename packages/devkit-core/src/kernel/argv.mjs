@@ -32,7 +32,7 @@ export function parse(argv, spec = {}) {
     const booleans = asSet(spec.booleans, 'booleans');
     const repeated = asSet(spec.repeat, 'repeat');
     const aliases = spec.aliases ?? {};
-    const values = { ...(spec.defaults ?? {}) };
+    const values = { ...spec.defaults };
     const positionals = [];
 
     const overlap = [...strings].filter((name) => booleans.has(name));

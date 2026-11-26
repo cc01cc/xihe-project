@@ -53,7 +53,9 @@ export function run(command, args = [], options = {}) {
         throw new TypeError('run(command): command must be a non-empty string');
     }
     const allowFail = options.allowFail ?? true;
-    const raw = spawnSync(command, args, resolveSpawnOptions(options));
+    // windowsHide is restated at the call site so the static spawn-hide gate can
+    // see the suppression without following into resolveSpawnOptions().
+    const raw = spawnSync(command, args, { ...resolveSpawnOptions(options), windowsHide: true });
     const timedOut = Boolean(raw.error && raw.error.code === 'ETIMEDOUT');
     const code = raw.status === null || raw.status === undefined ? (timedOut ? TIMEOUT_EXIT : null) : raw.status;
     const result = {
