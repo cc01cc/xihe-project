@@ -345,7 +345,7 @@ export function recyclePath(abs) {
     const out = execFileSync(
       "powershell",
       ["-NoProfile", "-NonInteractive", "-Command", script],
-      { encoding: "utf8", timeout: 120_000 },
+      { encoding: "utf8", timeout: 120_000, windowsHide: true },
     ).trim();
     const ok = out.includes("RECYCLE_OK") && !fs.existsSync(abs);
     return { ok, output: out };

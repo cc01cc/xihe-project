@@ -156,6 +156,7 @@ const REPO_ROOT = (() => {
     return execFileSync("git", ["rev-parse", "--show-toplevel"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
     }).trim();
   } catch {
     return process.cwd();
@@ -180,6 +181,7 @@ const gitTracked = () => {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
     });
     const md = out.split("\0").filter((f) => f.endsWith(".md") && fs.existsSync(f));
     return md.length ? md : null;
