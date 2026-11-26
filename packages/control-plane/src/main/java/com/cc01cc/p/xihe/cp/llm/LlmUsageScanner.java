@@ -1,0 +1,134 @@
+package com.cc01cc.p.xihe.cp.llm;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Extracts provider usage from the raw response while the bytes are relayed byte-for-byte
+ * (task-1201). Never mutates or re-serializes the body.
+ *
+ * <p>The three wire families carry usage under different keys. Mapping mirrors the Agent's
+ * {@code _reported(...)} tables in {@code llm/api_sender.py} so CP self-scanning and the Agent's
+ * report land on the same four normalized counter names:</p>
+ * <ul>
+ *   <li>{@code chat-completions}: {@code prompt_tokens}/{@code completion_tokens}, cache in
+ *       {@code prompt_tokens_details.cached_tokens};</li>
+ *   <li>{@code anthropic-messages}: {@code input_tokens}/{@code output_tokens}, cache in
+ *       {@code cache_read_input_tokens}/{@code cache_creation_input_tokens};</li>
+ *   <li>{@code responses}: {@code input_tokens}/{@code output_tokens}, cache in
+ *       {@code input_tokens_details.cached_tokens};</li>
+ *   <li>{@code dashscope-multimodal-embedding}: {@code input_tokens}/{@code output_tokens}.</li>
+ * </ul>
+ */
+public final class LlmUsageScanner {
+
+    private LlmUsageScanner() {}
+
+    /** Map one provider {@code usage} node to the normalized four-counter record. */
+    public static LlmUsage fromUsageNode(String shape, JsonNode usage) {
+        if (usage == null || !usage.isObject()) {
+            return LlmUsage.EMPTY;
+        }
+        return switch (shape == null ? "" : shape) {
+            case "chat-completions" -> new LlmUsage(
+                    counter(usage, "prompt_tokens"),
+                    counter(usage, "completion_tokens"),
+                    counter(usage.path("prompt_tokens_details"), "cached_tokens"),
+                    null);
+            case "anthropic-messages" -> new LlmUsage(
+                    counter(usage, "input_tokens"),
+                    counter(usage, "output_tokens"),
+                    counter(usage, "cache_read_input_tokens"),
+                    counter(usage, "cache_creation_input_tokens"));
+            case "responses" -> new LlmUsage(
+                    counter(usage, "input_tokens"),
+                    counter(usage, "output_tokens"),
+                    counter(usage.path("input_tokens_details"), "cached_tokens"),
+                    null);
+            default -> new LlmUsage(
+                    counter(usage, "input_tokens"),
+                    counter(usage, "output_tokens"),
+                    counter(usage, "cache_read_input_tokens"),
+                    counter(usage, "cache_write_input_tokens"));
+        };
+    }
+
+    private static Long counter(JsonNode node, String field) {
+        if (node == null || node.isMissingNode()) {
+            return null;
+        }
+        JsonNode value = node.path(field);
+        return value.isNumber() ? value.asLong() : null;
+    }
+
+    /**
+     * Incremental SSE scanner. Bytes are handed in exactly as read off the wire; the scanner keeps a
+     * line buffer purely to locate {@code data:} payloads and never touches what is forwarded.
+     * The last observed usage wins (streamed responses repeat the cumulative counter).
+     */
+    public static final class StreamScanner {
+
+        private final String shape;
+        private final ObjectMapper mapper;
+        private final StringBuilder line = new StringBuilder();
+        private LlmUsage latest = LlmUsage.EMPTY;
+
+        public StreamScanner(String shape, ObjectMapper mapper) {
+            this.shape = shape;
+            this.mapper = mapper;
+        }
+
+        /** Feed forwarded bytes; parsing failures are ignored (usage is best-effort, never fatal). */
+        public void feed(byte[] buffer, int offset, int length) {
+            String chunk = new String(buffer, offset, length, StandardCharsets.UTF_8);
+            for (int i = 0; i < chunk.length(); i++) {
+                char c = chunk.charAt(i);
+                if (c == '\n') {
+                    consumeLine();
+                } else if (c != '\r') {
+                    line.append(c);
+                }
+            }
+        }
+
+        /** Flush any trailing partial line (a non-SSE body arrives as one unterminated blob). */
+        public void finish() {
+            if (line.length() > 0) {
+                consumeLine();
+            }
+        }
+
+        public LlmUsage latest() {
+            return latest;
+        }
+
+        private void consumeLine() {
+            String raw = line.toString();
+            line.setLength(0);
+            String trimmed = raw.stripLeading();
+            String json;
+            if (trimmed.startsWith("data:")) {
+                json = trimmed.substring("data:".length()).trim();
+            } else if (trimmed.startsWith("{")) {
+                json = trimmed;
+            } else {
+                return;
+            }
+            if (json.isEmpty() || "[DONE]".equals(json)) {
+                return;
+            }
+            try {
+                JsonNode node = mapper.readTree(json);
+                JsonNode usage = node.path("usage");
+                LlmUsage mapped = fromUsageNode(shape, usage);
+                if (!mapped.isEmpty()) {
+                    latest = mapped;
+                }
+            } catch (Exception ignored) {
+                // best-effort: a non-JSON data line is not a usage carrier
+            }
+        }
+    }
+}

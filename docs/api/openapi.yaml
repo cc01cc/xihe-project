@@ -3689,6 +3689,37 @@ paths:
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '404': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
+  /internal/v1/llm/dispatch:
+    post:
+      tags: [service-misc]
+      operationId: dispatchLlmRequest
+      summary: Forward a rendered LLM request to its provider (CP passthrough)
+      description: 'Service-to-service only (same /internal/v1/** Bearer). The rendered request travels as base64 and is forwarded byte-for-byte: CP never injects or rewrites a field, so the sha256 the Agent rendered equals the sha256 CP sends. The provider stream is relayed unchanged with no buffering; CP scans usage on the side and records an llm.usage event plus a metadata-tier chat_run_provider_requests row. Credential headers are attached in memory and never stored, audited or logged (task-1201).'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [runId, apiTypeId, apiTypeVersion, connectionRevision, bodyBase64]
+              properties:
+                runId: { type: string, format: uuid }
+                apiTypeId: { type: string }
+                apiTypeVersion: { type: integer }
+                connectionRevision: { type: integer, format: int64 }
+                bodyBase64: { type: string, format: byte, description: 'base64 of the exact rendered request bytes; CP decodes and forwards them unchanged' }
+      responses:
+        '200':
+          description: Provider response stream, relayed byte-for-byte
+          content:
+            text/event-stream:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /internal/v1/provider-leases/redeem:
     post:
       tags: [service-misc]

@@ -1,0 +1,101 @@
+package com.cc01cc.p.xihe.cp.llm;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * task-1201: CP's self-scan must map all three provider families (and cache counters) onto the same
+ * four normalized names the Agent reports, with "absent" distinct from "zero".
+ */
+class LlmUsageScannerTest {
+
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    private LlmUsage scan(String shape, String usageJson) {
+        try {
+            return LlmUsageScanner.fromUsageNode(shape, mapper.readTree(usageJson));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void chatCompletionsMapsPromptCompletionAndCached() {
+        LlmUsage usage = scan("chat-completions",
+                "{\"prompt_tokens\":12,\"completion_tokens\":34,"
+                        + "\"prompt_tokens_details\":{\"cached_tokens\":7}}");
+        assertEquals(12L, usage.inputTokens());
+        assertEquals(34L, usage.outputTokens());
+        assertEquals(7L, usage.cacheReadInputTokens());
+        assertNull(usage.cacheWriteInputTokens());
+    }
+
+    @Test
+    void anthropicMapsCacheReadAndWrite() {
+        LlmUsage usage = scan("anthropic-messages",
+                "{\"input_tokens\":100,\"output_tokens\":20,"
+                        + "\"cache_read_input_tokens\":30,\"cache_creation_input_tokens\":5}");
+        assertEquals(100L, usage.inputTokens());
+        assertEquals(20L, usage.outputTokens());
+        assertEquals(30L, usage.cacheReadInputTokens());
+        assertEquals(5L, usage.cacheWriteInputTokens());
+    }
+
+    @Test
+    void responsesMapsInputOutputAndCached() {
+        LlmUsage usage = scan("responses",
+                "{\"input_tokens\":40,\"output_tokens\":8,"
+                        + "\"input_tokens_details\":{\"cached_tokens\":16}}");
+        assertEquals(40L, usage.inputTokens());
+        assertEquals(8L, usage.outputTokens());
+        assertEquals(16L, usage.cacheReadInputTokens());
+    }
+
+    @Test
+    void dashscopeMapsInputOutput() {
+        LlmUsage usage = scan("dashscope-multimodal-embedding",
+                "{\"input_tokens\":9,\"output_tokens\":0}");
+        assertEquals(9L, usage.inputTokens());
+        assertEquals(0L, usage.outputTokens());
+        assertTrue(usage.cacheReadInputTokens() == null);
+    }
+
+    @Test
+    void absentCountersStayNullNotZero() {
+        LlmUsage usage = scan("chat-completions", "{}");
+        assertTrue(usage.isEmpty());
+    }
+
+    @Test
+    void streamScannerReadsUsageFromDataLinesOnly() {
+        LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner("chat-completions", mapper);
+        feed(scanner, "event: message\n");
+        feed(scanner, "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n");
+        feed(scanner, "data: {\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":6}}\n\n");
+        feed(scanner, "data: [DONE]\n\n");
+        scanner.finish();
+        assertEquals(5L, scanner.latest().inputTokens());
+        assertEquals(6L, scanner.latest().outputTokens());
+    }
+
+    @Test
+    void streamScannerSurvivesChunksSplitMidLine() {
+        LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner("anthropic-messages", mapper);
+        feed(scanner, "data: {\"usage\":{\"input_tokens\":");
+        feed(scanner, "3,\"output_tokens\":4}}\n\n");
+        scanner.finish();
+        assertEquals(3L, scanner.latest().inputTokens());
+        assertEquals(4L, scanner.latest().outputTokens());
+    }
+
+    private void feed(LlmUsageScanner.StreamScanner scanner, String text) {
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        scanner.feed(bytes, 0, bytes.length);
+    }
+}
