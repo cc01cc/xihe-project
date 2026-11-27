@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -16,6 +16,14 @@ function fixture() {
     fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
     const legacy = path.join(root, "scripts", "baseline-schema-legacy.txt");
     fs.writeFileSync(legacy, "# fixture\n# frozen=0\n", "utf8");
+    return { root, legacy };
+}
+
+/** 真 git 仓库夹具：`.gitignore` 忽略 `**\/target*\/`，用于验证原生 check-ignore 口径。 */
+function gitFixture() {
+    const { root, legacy } = fixture();
+    fs.writeFileSync(path.join(root, ".gitignore"), "**/target*/\n", "utf8");
+    execFileSync("git", ["init", "-q"], { cwd: root, windowsHide: true });
     return { root, legacy };
 }
 
@@ -127,5 +135,35 @@ describe("check-baseline-schema", () => {
         const { code, out } = run(root);
         assert.equal(code, 0, out);
         assert.match(out, /total=1/);
+    });
+
+    it("gitignored 构建产物 ⇒ 跳过并打印跳过计数与样例（原生 check-ignore）", () => {
+        const { root } = gitFixture();
+        // 未跟踪且被 **/target*/ 忽略 ⇒ 视为构建产物，跳过
+        const ignored = "packages/cp/target-lint/cp-architecture/baseline.json";
+        writeBaseline(root, ignored, { generatedAt: "2026-11-01", entries: [] });
+        // 在库内的合规 baseline ⇒ 仍被扫描
+        writeBaseline(root, "scripts/ok-baseline.json", compliant);
+        const { code, out } = run(root);
+        assert.equal(code, 0, out);
+        assert.match(out, /跳过 1 个被 gitignore 的候选/);
+        assert.match(out, /packages\/cp\/target-lint\/cp-architecture\/baseline\.json/);
+        assert.match(out, /skipped=1/);
+        assert.match(out, /total=1 compliant=1/);
+    });
+
+    it("已跟踪的畸形 baseline ⇒ 仍被检查并点名（tracked 不被 ignore 豁免）", () => {
+        const { root } = gitFixture();
+        // 被忽略目录下的构建产物：跳过
+        writeBaseline(root, "packages/cp/target-lint/cp-architecture/baseline.json", { generatedAt: "2026-11-01" });
+        writeBaseline(root, "scripts/ok-baseline.json", compliant);
+        // 一个已跟踪、畸形、且路径同样命中 **/target*/ 的 baseline：check-ignore 不把它判为 ignored ⇒ 仍须红并点名
+        const trackedBad = "packages/cp/target-lint/tracked-bad-baseline.json";
+        writeBaseline(root, trackedBad, { generatedAt: "2026-11-01", entries: [] });
+        execFileSync("git", ["add", "-f", trackedBad], { cwd: root, windowsHide: true });
+        const { code, out } = run(root);
+        assert.equal(code, 1, out);
+        assert.match(out, /packages\/cp\/target-lint\/tracked-bad-baseline\.json/);
+        assert.match(out, /新增 1 个不合规 baseline/);
     });
 });

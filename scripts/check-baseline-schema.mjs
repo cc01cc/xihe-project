@@ -35,6 +35,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { EXIT_CODES, parse, toPosix } from "../packages/devkit-core/src/kernel/index.mjs";
 
@@ -100,13 +101,58 @@ function sha256(buf) {
     return createHash("sha256").update(buf).digest("hex");
 }
 
+/** root 是否恰为 git 仓库根（--show-toplevel == root）；用于决定能否用 git 原生 ignore 判定。 */
+function isRepoRoot(root) {
+    try {
+        const top = execFileSync("git", ["-C", root, "rev-parse", "--show-toplevel"], {
+            encoding: "utf8",
+            windowsHide: true,
+        }).trim();
+        if (!top) return false;
+        const norm = (p) => toPosix(path.resolve(p)).toLowerCase();
+        return norm(top) === norm(root);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * 用 git 原生 ignore 判定被忽略的候选（不自造 ignore 规则副本）。
+ * 仅当 root 恰为仓库根时启用；否则返回 gitAvailable=false，由调用方退回全量扫描并显式说明（不静默）。
+ * 注：`git check-ignore` 默认不把已跟踪文件判为 ignored（index 优先），所以在库内的 baseline 不会被误跳过。
+ */
+export function ignoredPaths(root, relPaths) {
+    if (relPaths.length === 0) return { ignored: new Set(), gitAvailable: true };
+    if (!isRepoRoot(root)) return { ignored: new Set(), gitAvailable: false };
+    let stdout;
+    try {
+        stdout = execFileSync("git", ["-C", root, "check-ignore", "--stdin", "-z"], {
+            input: `${relPaths.join("\0")}\0`,
+            encoding: "utf8",
+            windowsHide: true,
+        });
+    } catch (error) {
+        // exit 1 = 没有任何路径被忽略（正常）；其它非零（含 git 缺失）= 判不了 ⇒ 不静默过滤
+        if (error && error.status === 1) return { ignored: new Set(), gitAvailable: true };
+        return { ignored: new Set(), gitAvailable: false };
+    }
+    const ignored = new Set(stdout.split("\0").filter(Boolean));
+    return { ignored, gitAvailable: true };
+}
+
 export function collect(root) {
+    const candidates = walkFiles(root, []);
+    const rels = candidates.map((file) => toPosix(path.relative(root, file)));
+    const { ignored, gitAvailable } = ignoredPaths(root, rels);
+    const skippedSamples = rels.filter((rel) => ignored.has(rel)).slice(0, 3);
+
     const bad = new Map();
     let total = 0;
     let compliant = 0;
-    for (const file of walkFiles(root, [])) {
-        const rel = toPosix(path.relative(root, file));
-        const buf = fs.readFileSync(file);
+    for (let i = 0; i < candidates.length; i += 1) {
+        const rel = rels[i];
+        if (ignored.has(rel)) continue;
+        const buf = fs.readFileSync(candidates[i]);
         total += 1;
         let problems;
         try {
@@ -120,7 +166,7 @@ export function collect(root) {
         }
         bad.set(rel, { sha: sha256(buf), problems });
     }
-    return { bad, total, compliant };
+    return { bad, total, compliant, skipped: ignored.size, skippedSamples, gitAvailable };
 }
 
 function readLegacy(file) {
@@ -165,7 +211,12 @@ function main(argv) {
     const root = path.resolve(values.root ?? DEFAULT_ROOT);
     const legacyFile = path.resolve(values.legacy ?? path.join(root, "scripts", "baseline-schema-legacy.txt"));
 
-    const { bad, total, compliant } = collect(root);
+    const { bad, total, compliant, skipped, skippedSamples, gitAvailable } = collect(root);
+    if (!gitAvailable) {
+        console.error("NOTE 未能用 git 判定 gitignore（--root 非 git 仓库根或 git 不可用）⇒ 本次不做 ignore 过滤、全量扫描");
+    } else if (skipped > 0) {
+        console.log(`跳过 ${skipped} 个被 gitignore 的候选（样例：${skippedSamples.join("、")}）`);
+    }
     if (total === 0) {
         console.error("E_EMPTY_SCAN 一个 baseline 都没扫到 ⇒ 按判不了处理（exit 2），不当绿");
         return EXIT_CODES.STRUCTURAL;
@@ -194,7 +245,16 @@ function main(argv) {
 
     const report = {
         schema: REPORT_SCHEMA,
-        baseline: { total, compliant, legacy: legacy.entries.size, new: fresh.length, stale: stale.length, drifted: drifted.length },
+        baseline: {
+            total,
+            compliant,
+            legacy: legacy.entries.size,
+            new: fresh.length,
+            stale: stale.length,
+            drifted: drifted.length,
+            skipped,
+            gitAvailable,
+        },
         frozen: legacy.frozen,
         newItems: fresh.map(([rel, info]) => ({ path: rel, problems: info.problems })),
         staleItems: stale,
@@ -202,7 +262,7 @@ function main(argv) {
 
     if (values.json) console.log(JSON.stringify(report, null, 2));
     else {
-        console.log(`baseline: total=${total} compliant=${compliant} legacy=${legacy.entries.size} new=${fresh.length} stale=${stale.length} drifted=${drifted.length}`);
+        console.log(`baseline: total=${total} compliant=${compliant} legacy=${legacy.entries.size} new=${fresh.length} stale=${stale.length} drifted=${drifted.length} skipped=${skipped}`);
         for (const [rel, info] of fresh) console.log(`  NEW ${rel}  ${info.problems.join("; ")}`);
         for (const rel of stale) console.log(`  STALE ${rel} 已合规 ⇒ 删除 legacy 该行`);
         for (const [rel] of drifted) console.log(`  DRIFT ${rel} 内容已变（sha 不再匹配冻结值）⇒ 复核后重新冻结或修复`);
