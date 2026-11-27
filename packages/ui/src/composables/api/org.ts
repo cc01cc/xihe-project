@@ -46,6 +46,11 @@ export interface ApiAdminUser {
     capabilities?: ApiUserCapabilities;
     status?: string;
 }
+export interface ApiUserCreated {
+    user: ApiAdminUser;
+    /** 服务端只在调用方没给密码时下发一次；页面必须当场展示，不落库、不回显第二次。 */
+    temporaryPassword?: string;
+}
 
 export const orgApi = {
     async listAdminUsers(query: string): Promise<ApiAdminUser[]> {
@@ -53,6 +58,20 @@ export const orgApi = {
         if (query.trim()) params.set("q", query.trim());
         const body = await request<{ items?: ApiAdminUser[] }>(`/users?${params.toString()}`);
         return Array.isArray(body?.items) ? body.items : [];
+    },
+    /**
+     * task-1400 M5：创建人类成员。契约 `POST /api/v1/users` 只有 `email` 必填；不给密码时
+     * 服务端生成强密码并**只返回一次** `temporaryPassword`（不发邮件、不落日志）。
+     */
+    createUser(input: {
+        email: string;
+        username?: string;
+        name?: string;
+    }): Promise<ApiUserCreated> {
+        const body: Record<string, string> = { email: input.email };
+        if (input.username) body.username = input.username;
+        if (input.name) body.name = input.name;
+        return request<ApiUserCreated>("/users", { method: "POST", body: JSON.stringify(body) });
     },
     async listOrgUnits(params: { parentId?: string; q?: string } = {}): Promise<ApiOrgUnitNode[]> {
         const search = new URLSearchParams();

@@ -81,9 +81,6 @@ function onMemberWrite(mode: "remove-member" | "roles", member: ApiOrgUnitMember
                 </p>
             </div>
         </header>
-        <div class="mx-auto w-full max-w-6xl px-6 py-4">
-            <OrgUnitWritePanel ref="writePanel" :unit="selectedUnit" @written="onWritten" />
-        </div>
         <!--
             task-135 J4：lg 下两栏同高、各自内部滚动。
             面板根是 flex h-full（OrgUnitTreePanel.vue:143 / OrgUnitMemberList.vue:99），
@@ -104,8 +101,19 @@ function onMemberWrite(mode: "remove-member" | "roles", member: ApiOrgUnitMember
             <div class="min-h-0 rounded-md border lg:me-4" data-testid="org-tree-scope">
                 <OrgUnitTreePanel ref="treePanel" :refresh-token="treeRefresh" @select="onSelect" />
             </div>
-            <div class="min-h-0 rounded-md border max-lg:mt-4">
+            <!--
+                task-1400 M1：六个写操作按钮从页面顶部的独立横条**下沉进成员表**——
+                工具条现在长在右栏边框内的第一行（与成员表同一个盒子），不再是浮在
+                两栏之上的独立区域。行高用 `grid-rows-[auto_1fr]`：工具条取内容高、
+                成员表吃掉剩下的整块，lg 的 420px 行高仍然成立；矮屏（单列、高度 auto）
+                时 1fr 按内容收，不会把表压成 0。
+            -->
+            <div class="grid min-h-0 grid-rows-[auto_1fr] rounded-md border max-lg:mt-4">
+                <div class="border-b px-3 py-2">
+                    <OrgUnitWritePanel ref="writePanel" :unit="selectedUnit" @written="onWritten" />
+                </div>
                 <OrgUnitMemberList
+                    class="min-h-0"
                     :unit="selectedUnit"
                     :refresh-token="memberRefresh"
                     @request-write="onMemberWrite"

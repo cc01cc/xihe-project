@@ -253,7 +253,10 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
                 -->
                 <SidebarGroup class="group-data-[collapsible=icon]:p-3">
                     <SidebarGroupContent>
-                        <SidebarMenu>
+                        <!-- task-1400 M4：图标列纵向零间距（pitch 32 = 高 32 + gap 0）使命中区相贴。
+                             只加纵向 gap-1，不动 SidebarGroup 的 p-3 —— 横向 56px 等式
+                             `2×12 + 32` 是刻意闭合的，改左右内距会把图标裁掉。 -->
+                        <SidebarMenu class="gap-1">
                             <GlobalRailModule
                                 v-for="module in contentModules"
                                 :key="module.id"
@@ -277,7 +280,7 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
                 这里只移动、不改任何 class/tooltip/aria。
             -->
             <SidebarFooter class="group-data-[collapsible=icon]:p-3">
-                <SidebarMenu>
+                <SidebarMenu class="gap-1">
                     <GlobalRailModule
                         v-for="module in footerModules"
                         :key="module.id"
@@ -308,7 +311,7 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
                     </SidebarMenuItem>
                 </SidebarMenu>
                 <SidebarSeparator />
-                <SidebarMenu>
+                <SidebarMenu class="gap-1">
                     <!--
                         task-189 双态切换控件（D-896 的「必须有可见切换控件」）：
                         `aria-expanded` 反映真实状态、`aria-label` 随态变化、原生 button ⇒

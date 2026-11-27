@@ -15,7 +15,13 @@ const { t } = useI18n();
 
 const tree = useOrgUnitTree();
 const query = ref("");
-const selectedKey = ref<string | null>(null);
+/**
+ * task-1400 M2：选中态此前是**死变量** —— `selectedKey` 只被赋值、模板里没有读取点，
+ * 而 reka 的 `selectedKeys` 只从 `modelValue` 派生 ⇒ `data-[selected]` 永不出现。
+ * reka 的 `modelValue` 收的是**条目对象**（`TreeRoot.js:109` 用 `getKey` 换算），
+ * 所以这里存条目本身，既驱动 `<Tree>`（浅底/加粗）也给左侧指示条用。
+ */
+const selectedItem = ref<OrgTreeItem | null>(null);
 
 /**
  * 层级缩进：**步长 16 + 基准 8**，与工作区文件树同一套（\`TreeNodeList.vue\` 的
@@ -119,7 +125,7 @@ const getChildren = (item: OrgTreeItem) => childrenOf(item);
 function pick(item: OrgTreeItem, select: () => void) {
     if (item.key.endsWith(LOADING_SUFFIX) || item.key.endsWith(ERROR_SUFFIX)) return;
     select();
-    selectedKey.value = item.key;
+    selectedItem.value = item;
     emit("select", item.unit);
 }
 
@@ -128,7 +134,7 @@ function onSelect(next: OrgTreeItem | OrgTreeItem[] | undefined) {
     if (!single || single.key.endsWith(LOADING_SUFFIX) || single.key.endsWith(ERROR_SUFFIX)) {
         return;
     }
-    selectedKey.value = single.key;
+    selectedItem.value = single;
     emit("select", single.unit);
 }
 
@@ -139,7 +145,23 @@ watch(query, (q) => {
     debounce = setTimeout(() => void tree.search(q), 200);
 });
 
-onMounted(() => void tree.loadRoots());
+/**
+ * task-1400 M3 / M6：
+ * - M3：进页默认选中（并广播）第一个根单元 —— 首屏右栏直接出成员表，而不是先让用户
+ *   在左栏点一下才知道要看谁；`selectedKey` 同时是树 `model-value` 的来源，选中态因此可见。
+ * - M6：展开集是从 localStorage 恢复的（`useOrgUnitTree:149`），但恢复的只是 id 集合；
+ *   子节点要靠 `ensureChildren` 拉。此前只有用户点 chevron 才会触发，刷新后「记得展开」
+ *   却显示成收起 —— 这里按恢复的展开集逐个补拉，复用写后重取（下面 watch）的同一段逻辑。
+ */
+onMounted(async () => {
+    await tree.loadRoots();
+    for (const id of Array.from(tree.expandedIds.value)) await tree.ensureChildren(id);
+    const first = tree.roots.value[0];
+    if (first && !selectedItem.value) {
+        selectedItem.value = first;
+        emit("select", first.unit);
+    }
+});
 
 /**
  * 写后重取：顶层重拉 + 已展开的节点按原展开态重拉。
@@ -258,6 +280,7 @@ function retryChildren(item: OrgTreeItem) {
                 :items="items"
                 :get-key="getKey"
                 :get-children="getChildren"
+                :model-value="selectedItem ?? undefined"
                 v-model:expanded="expandedProxy"
                 :default-value="undefined"
                 @update:model-value="onSelect"
@@ -269,9 +292,22 @@ function retryChildren(item: OrgTreeItem) {
                         v-slot="{ isExpanded, handleToggle, handleSelect }"
                         v-bind="fi.bind"
                         :data-testid="'org-tree-node-' + fi.value.key"
-                        class="relative flex min-h-8 w-full items-center gap-1 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[selected]:bg-accent"
+                        class="relative flex min-h-8 w-full items-center gap-1 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[selected]:bg-accent data-[selected]:font-semibold"
                         :style="{ paddingLeft: indentOf(fi.level) + 'px' }"
                     >
+                        <!--
+                            task-1400 M2：选中态此前**根本没生效** —— `<Tree>` 没接
+                            `model-value`（reka 的 `selectedKeys` 只从它派生），所以
+                            `data-[selected]` 永远不出现，左边浅底与加粗都是死样式。
+                            这里补一条 2px 的左侧指示条（不占布局：绝对定位铺在行内），
+                            与浅底 + 加粗一起构成「当前单元」的三重提示。
+                        -->
+                        <span
+                            v-if="fi.value.key === selectedItem?.key"
+                            aria-hidden="true"
+                            data-selected-indicator
+                            class="pointer-events-none absolute inset-y-0 start-0 w-0.5 rounded-full bg-primary"
+                        />
                         <!--
                             task-922 B（用户截图：`默认组织` / `负责人组` / `执行组` 的箭头左缘同一 x）：
                             缩进必须作用在**整行内容起点**（chevron 与文字一起右移）。task-33 只缩

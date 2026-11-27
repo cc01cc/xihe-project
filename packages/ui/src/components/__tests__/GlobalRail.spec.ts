@@ -437,6 +437,36 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
 });
 
 /**
+ * task-1400 M4：图标列纵向间距实测为 0（pitch 32 = 高 32 + gap 0）⇒ 命中区相贴。
+ * 这里钉住的是一条**结构契约**：每个 `SidebarMenu` 带纵向 gap；同时横向的 56px 等式由
+ * `SidebarGroup` 的 `p-3` 保证，任何把左右内距改小的"修间距"都会先在这里红。
+ */
+describe("GlobalRail — 图标列纵向间距（task-1400 M4）", () => {
+    it("每个 SidebarMenu 有 gap-1（不再是 gap-0），SidebarGroup 仍保留 p-3", async () => {
+        const wrapper = await mountRail();
+        const menus = wrapper.findAll('[data-slot="sidebar-menu"]');
+        // 只钉图标列的两组菜单（内容组 + footer）：模块子菜单是另一层，不在这条判据里。
+        const topLevel = menus.filter(
+            (menu) => !menu.element.parentElement?.closest('[data-slot="sidebar-menu"]'),
+        );
+        expect(topLevel.length).toBeGreaterThanOrEqual(2);
+        for (const menu of topLevel) {
+            expect(menu.classes()).toContain("gap-1");
+            expect(menu.classes()).not.toContain("gap-0");
+        }
+        const groups = wrapper.findAll('[data-slot="sidebar-group"]');
+        expect(groups.length).toBeGreaterThan(0);
+        for (const group of groups) {
+            // 折起态的内距仍是 p-3（56px 等式 `2×12 + 32`）；扩展态沿用 vendored 的 p-2。
+            // 这里只钉「没有把横向内距改掉」：不出现任何 px-* 覆盖。
+            expect(group.classes()).toContain("group-data-[collapsible=icon]:p-3");
+            expect(group.classes().some((name) => name.startsWith("px-"))).toBe(false);
+        }
+        wrapper.unmount();
+    });
+});
+
+/**
  * task-11（`D-1220` ③ **部分回退**）：rail 不再渲染工作区面板组。自动化任务改成**实例级模块**
  * （`lib/globalModules.ts` 第五项 + 顶层 `/scheduled-tasks` 页），入口不再随工作区上下文
  * 出现/消失 —— 旧形态在无工作区时整组消失，等于同一功能有两种可见性。

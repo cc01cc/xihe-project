@@ -33,6 +33,7 @@ export const messages = {
             colUnit: "所在单元",
             kindHuman: "人类",
             kindAgent: "智能体",
+            superAdminBadge: "实例超管",
             selectUnit: "在左栏选择一个组织单元，查看它的成员。",
             expand: "展开下级",
             collapse: "收起下级",
@@ -166,6 +167,29 @@ export const messages = {
             writeRolesNoCandidates: "没有可加的角色。",
             writeRolesMirror: "白名单是服务端规则的映射副本，判定仍在服务端；越界会原样返回 409。",
             writeRolesNotConfirmed: "基线未知：先按上面说的建立基线，再改角色。",
+            // task-1400 M5（用户 2026-11-28 裁定）：表内「＋」→ 一个对话框、同一个表单，
+            // 类型是表单字段；人类账号的一次性临时密码只在页内展示一次，不发邮件。
+            createEntry: "＋ 新建成员",
+            createTitle: "新建成员",
+            createDesc:
+                "在当前选中单元里直接建一个新成员：先选类型，再填该类型的字段，一个按钮提交。",
+            createKindLabel: "类型",
+            createEmailLabel: "邮箱",
+            createEmailRequired: "请填写邮箱（新建账号的唯一必填项）。",
+            createEmailInvalid: "邮箱格式不正确，例：name{'@'}example.com。",
+            createUsernameLabel: "用户名（可选）",
+            createUsernameHint:
+                "留空则由服务端按邮箱生成；填写时只能用字母 / 汉字 / 数字，且不能以数字开头。",
+            createNameLabel: "显示名（可选）",
+            createAgentNameLabel: "智能体名称",
+            createAgentNameHint: "字母 / 汉字 / 数字，且不能以数字开头；创建后放进当前单元。",
+            createSubmit: "创建并加入",
+            createNeedsUnit: "先在左栏选中一个组织单元，才能建成员。",
+            createPasswordDesc: "账号 {account} 已创建并加入当前单元。一次性临时密码如下：",
+            createPasswordOnce: "这段密码只显示这一次：关闭后无法再次查看，请现在复制并转交本人。",
+            createCopy: "复制",
+            createCopied: "已复制",
+            createDone: "我已保存，关闭",
         },
     },
     "en-US": {
@@ -195,6 +219,7 @@ export const messages = {
             colUnit: "Unit",
             kindHuman: "Human",
             kindAgent: "Agent",
+            superAdminBadge: "Instance super admin",
             selectUnit: "Select an org unit in the left column to see its members.",
             expand: "Expand sub-units",
             collapse: "Collapse sub-units",
@@ -348,6 +373,31 @@ export const messages = {
                 "The whitelist mirrors the server rule; the decision stays server-side and out-of-scope roles still return 409.",
             writeRolesNotConfirmed:
                 "Baseline unknown: establish the baseline above before changing roles.",
+            createEntry: "+ New member",
+            createTitle: "New member",
+            createDesc:
+                "Create a member directly in the selected unit: pick a kind, fill that kind's fields, submit with one button.",
+            createKindLabel: "Kind",
+            createEmailLabel: "Email",
+            createEmailRequired:
+                "Email is required — it is the only mandatory field for a new account.",
+            createEmailInvalid: "Enter a valid email, e.g. name{'@'}example.com.",
+            createUsernameLabel: "Username (optional)",
+            createUsernameHint:
+                "Leave blank to let the server derive it from the email; otherwise letters / Chinese characters / digits, not starting with a digit.",
+            createNameLabel: "Display name (optional)",
+            createAgentNameLabel: "Agent name",
+            createAgentNameHint:
+                "Letters / Chinese characters / digits, not starting with a digit; the agent is placed in the selected unit.",
+            createSubmit: "Create and add",
+            createNeedsUnit: "Select an org unit in the left column before creating a member.",
+            createPasswordDesc:
+                "Account {account} was created and added to the selected unit. One-time temporary password:",
+            createPasswordOnce:
+                "This password is shown once: it cannot be viewed again after closing, so copy it now and hand it over.",
+            createCopy: "Copy",
+            createCopied: "Copied",
+            createDone: "I saved it, close",
         },
     },
 };

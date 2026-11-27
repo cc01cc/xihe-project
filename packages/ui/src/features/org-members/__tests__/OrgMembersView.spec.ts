@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { i18n } from "../../../i18n";
-import { orgUnitNames } from "../composables/useOrgUnitTree";
+import { ORG_TREE_EXPANDED_KEY, orgUnitNames } from "../composables/useOrgUnitTree";
 
 /**
  * PLAN-0773 M3（task-240）页面的机器判据：
@@ -652,6 +652,42 @@ describe("OrgMembersView — 自持滚动与两栏等高（task-135）", () => {
         // 面板根是 h-full：行高不确定时它退化成内容高（改前树随内容塌、两栏不等高）。
         expect(treeScope.classes()).toContain("min-h-0");
         expect(wrapper.get('[data-testid="org-member-list"]').classes()).toContain("h-full");
+        wrapper.unmount();
+    });
+});
+
+/**
+ * task-1400 M2 / M3 / M6：三条都是「状态没接到渲染」的同一族缺陷 —— 选中态是死变量、
+ * 进页不选单元、展开集只恢复 id 不补拉数据。断言落在用户可见/可读的属性上。
+ */
+describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400）", () => {
+    it("M2：进页自动选中的行同时带 data-selected 与 aria-selected（不再是死变量）", async () => {
+        mockFetch(happyHandler);
+        const wrapper = await mountView();
+        const row = wrapper.get('[data-testid="org-tree-node-u-root"]');
+        expect(row.attributes("data-selected")).toBeDefined();
+        expect(row.attributes("aria-selected")).toBe("true");
+        // 左侧 2px 指示条与浅底/加粗一起构成 DEV-011 §10 的必需形态。
+        expect(row.find("[data-selected-indicator]").exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("M3：进页默认选中根单元 ⇒ 首屏直接出成员表，不再停在「请选择单元」空态", async () => {
+        mockFetch(happyHandler);
+        const wrapper = await mountView();
+        expect(wrapper.find('[data-testid="org-member-hint"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="org-member-table"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="org-member-row-m-1"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("M6：localStorage 里已有展开集 ⇒ 不点 chevron 也会补拉并渲染子节点", async () => {
+        localStorage.setItem(ORG_TREE_EXPANDED_KEY, JSON.stringify(["u-root"]));
+        mockFetch(happyHandler);
+        const wrapper = await mountView();
+        // 反证：当前实现若只恢复 id 不补拉，这里必然找不到子节点（且 parentId 请求数为 0）。
+        expect(calls.some((path) => path.includes("parentId=u-root"))).toBe(true);
+        expect(wrapper.find('[data-testid="org-tree-label-u-child"]').exists()).toBe(true);
         wrapper.unmount();
     });
 });

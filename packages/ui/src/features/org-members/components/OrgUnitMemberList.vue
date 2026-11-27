@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Badge } from "../../../components/ui/badge";
+import { Button } from "../../../components/ui/button";
 import { Switch } from "../../../components/ui/switch";
 import {
     api,
@@ -15,7 +16,9 @@ import {
     resolveOrgUnitNames,
     type OrgTreeErrorKind,
 } from "../composables/useOrgUnitTree";
+import { useAuthStore } from "../../../stores/auth";
 import OrgMemberDetailSheet from "./OrgMemberDetailSheet.vue";
+import OrgUnitMemberCreateDialog from "./OrgUnitMemberCreateDialog.vue";
 
 const props = defineProps<{
     unit: ApiOrgUnitNode | null;
@@ -30,6 +33,16 @@ const emit = defineEmits<{
     "request-write": [mode: "remove-member" | "roles", member: ApiOrgUnitMember];
 }>();
 const { t } = useI18n();
+const auth = useAuthStore();
+
+/**
+ * task-1400 M3「超管标识」：列表契约只给 `memberKind/memberId/displayName`，**不携带**
+ * 别人的实例身份；能从本地确定知道的只有「这一行是不是我自己，而我是实例超管」。
+ * 因此只给本人显示标记，不按 displayName 猜、也不给其他人编造身份。
+ */
+function isSelfSuperAdmin(member: ApiOrgUnitMember): boolean {
+    return auth.isInstanceSuper && !!auth.user && member.memberId === auth.user.id;
+}
 
 const members = ref<ApiOrgUnitMember[]>([]),
     loading = ref(false),
@@ -104,6 +117,8 @@ function unitDisplayName(id: string): string {
 const detailMember = ref<ApiOrgUnitMember | null>(null);
 const detailUnitName = ref("");
 const detailOpen = ref(false);
+/** task-1400 M5：表头的「＋ 新建成员」→ 单表单对话框（类型是表单里的字段）。 */
+const createOpen = ref(false);
 
 function onDetailChangeRole(member: ApiOrgUnitMember): void {
     detailOpen.value = false;
@@ -156,6 +171,16 @@ const errorDesc = computed(() =>
                     @update:model-value="includeDescendants = $event"
                 />
             </label>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="org-member-create"
+                :disabled="!unit"
+                @click="createOpen = true"
+            >
+                {{ t("orgMembers.createEntry") }}
+            </Button>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
             <p v-if="!unit" data-testid="org-member-hint" class="p-4 text-sm text-muted-foreground">
@@ -212,6 +237,14 @@ const errorDesc = computed(() =>
                             >
                                 {{ member.displayName ?? "—" }}
                             </button>
+                            <Badge
+                                v-if="isSelfSuperAdmin(member)"
+                                variant="outline"
+                                class="ms-2"
+                                :data-testid="'org-member-super-' + member.memberId"
+                            >
+                                {{ t("orgMembers.superAdminBadge") }}
+                            </Badge>
                         </td>
                         <td class="px-4 py-2">
                             <Badge
@@ -239,6 +272,12 @@ const errorDesc = computed(() =>
             @update:open="detailOpen = $event"
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
+        />
+        <OrgUnitMemberCreateDialog
+            :unit="unit"
+            :open="createOpen"
+            :refresh="load"
+            @update:open="createOpen = $event"
         />
     </div>
 </template>

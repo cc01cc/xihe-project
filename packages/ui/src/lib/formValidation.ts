@@ -25,6 +25,7 @@ export type FormFieldRuleId =
     | "workspaceForm.description"
     | "principal.name"
     | "principal.systemPrompt"
+    | "orgMember.email"
     | "username";
 
 export type FieldIssueCode =
@@ -243,6 +244,23 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         hint: {
             zh: "英文字母 / 中文汉字 / 数字，且不能以数字开头",
             en: "letters / Chinese characters / digits, not starting with a digit",
+        },
+    },
+    /**
+     * task-1400 M5：新建人类成员的邮箱。CP `POST /api/v1/users` 只把 `email` 列为必填，
+     * 本规则镜像它的形状（非空 + 单个 @ 的邮箱格式）；唯一性仍由服务端 409 EMAIL_TAKEN 判，
+     * 本地预判只负责「别把明显错的邮箱发出去」。
+     */
+    "orgMember.email": {
+        id: "orgMember.email",
+        required: true,
+        trim: true,
+        maxLength: 254,
+        pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+        messages: {
+            required: "orgMembers.createEmailRequired",
+            pattern: "orgMembers.createEmailInvalid",
+            "max-length": "orgMembers.createEmailInvalid",
         },
     },
 };
