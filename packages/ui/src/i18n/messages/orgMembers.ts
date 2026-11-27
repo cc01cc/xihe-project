@@ -62,9 +62,9 @@ export const messages = {
             agentOpenCost: "跳转只是去那个工作区细看；绑定可以直接在下面的选择器里做。",
             agentBindTitle: "绑定到工作区",
             agentBindDesc:
-                "勾选工作区再提交：按契约把它绑定进去并继承基线能力，写后回读 live 能力上限。",
+                "勾选工作区再提交：智能体在这些工作区获得基础权限，保存后显示它实际能做什么。",
             agentBindSubmit: "绑定所选工作区",
-            agentBindCapSummary: "live：{count} 个原子 · {source}",
+            agentBindCapSummary: "当前生效：{count} 个原子 · {source}",
             detailTitle: "成员详情",
             detailDesc: "只读视图：工作区成员角色、访问角色绑定、权限可得性与所属单元。",
             detailKindLabel: "类型",
@@ -96,8 +96,7 @@ export const messages = {
                 "直授原子面已刻意退役（410），能力改由访问角色绑定授予；保存会全量替换实例范围，但会保留其他人的绑定。",
             detailAccessRoleSave: "保存绑定",
             detailAtomsTitle: "权限原子",
-            detailAtomsSourceHint:
-                "原子由服务端按工作区求值（task-52 读面），本页不根据角色或绑定推断。",
+            detailAtomsSourceHint: "原子由服务端按当前工作区计算，本页不根据角色或绑定推断。",
             detailAtomsWorkspacePlaceholder: "选择要以哪个工作区求值",
             detailAtomsLoad: "读取该成员的权限",
             detailAtomsLoading: "正在读取该成员的权限…",
@@ -266,9 +265,9 @@ export const messages = {
                 "Jumping over is only for a closer look; you can bind right in the selector below.",
             agentBindTitle: "Bind to workspaces",
             agentBindDesc:
-                "Tick workspaces and submit: the agent is bound under the contract and inherits the baseline; the live cap is re-read after writing.",
+                "Tick workspaces and submit: the agent gains its starting permissions there, and you see what it can actually do once saved.",
             agentBindSubmit: "Bind selected workspaces",
-            agentBindCapSummary: "live: {count} atoms · {source}",
+            agentBindCapSummary: "In effect: {count} atoms · {source}",
             detailTitle: "Member detail",
             detailDesc:
                 "Read-only: workspace member role, access-role bindings, permission visibility and org unit.",
@@ -309,7 +308,7 @@ export const messages = {
             detailAccessRoleSave: "Save bindings",
             detailAtomsTitle: "Permission atoms",
             detailAtomsSourceHint:
-                "Atoms are evaluated server-side per workspace (the task-52 read face); this page never infers them from roles or bindings.",
+                "Atoms are computed by the server for the selected workspace; this page never infers them from roles or bindings.",
             detailAtomsWorkspacePlaceholder: "Pick the workspace to evaluate in",
             detailAtomsLoad: "Read this member's permissions",
             detailAtomsLoading: "Reading this member's permissions…",
