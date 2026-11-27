@@ -2,10 +2,23 @@ import asyncio
 import hashlib
 import json
 import time
-from typing import Any, TypedDict
+from typing import Any
 
 import httpx
 from loguru import logger
+
+from xihe_agent.config_client_types import (  # noqa: F401 - re-exported for existing importers
+    DomainSyncResult,
+    EffectiveDomainResult,
+    ProviderLeaseError,
+    SyncReport,
+)
+from xihe_agent.config_lease import redeem_provider_lease
+from xihe_agent.config_transport import (  # noqa: F401 - re-exported for existing importers
+    _classify_transport_error,
+    _sync_failure_verdict,
+    resolve_provider_transport,
+)
 
 # PLAN-0307 s13/s37: eight-domain set; layer-less effective fetch (decision #19).
 CONFIG_DOMAINS = (
@@ -43,127 +56,6 @@ REQUIRED_DOMAINS = ("llm-provider",)
 STARTUP_CONFIG_TIMEOUT_S = 0.8
 STARTUP_CONFIG_RETRIES = 2
 
-
-class DomainSyncResult(TypedDict):
-    status: str
-    revision: str
-    source: str
-
-
-class EffectiveDomainResult(TypedDict):
-    """One effective-domain pull result (PLAN-0590 run snapshot, spec §3)."""
-
-    status: str
-    entries: dict[str, str] | None
-    revision: str
-    source: str
-
-
-class SyncReport(TypedDict):
-    ok: bool
-    domains: dict[str, DomainSyncResult]
-    revision: str
-    refreshed: bool
-    degraded: list[str]
-
-
-def resolve_provider_transport(
-    api_type: Any, grant: dict[str, Any], request_id: str
-) -> tuple[str, dict[str, str]]:
-    """Resolve a provider-direct ``(url, headers)`` from a connection lease.
-
-    task-1202 / D-1956: the chat path no longer calls this — it dispatches through
-    CP, which owns the provider credential, the endpoint check and the auth header.
-    It remains for the two paths that hold no chat-run identity (judge, template
-    probe) until task-1284 gives ``/llm/dispatch`` its second identity source.
-    """
-    from urllib.parse import urlsplit
-
-    from xihe_agent.llm.api_request import ApiRequestError
-
-    base = grant.get("baseUrl")
-    key = grant.get("apiKey")
-    if not isinstance(base, str) or not base or (key is not None and not isinstance(key, str)):
-        raise ApiRequestError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
-    parsed = urlsplit(base)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.netloc
-        or parsed.query
-        or parsed.fragment
-        or parsed.username
-    ):
-        raise ApiRequestError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
-    if not parsed.path.rstrip("/").endswith("/v1"):
-        raise ApiRequestError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
-    headers = {"Content-Type": "application/json", "X-Request-Id": request_id}
-    if api_type.shape == "anthropic-messages":
-        headers["anthropic-version"] = "2023-06-01"
-        if key:
-            headers["x-api-key"] = key
-    elif api_type.shape == "responses" and key:
-        headers["api-key"] = key
-    elif key:
-        headers["Authorization"] = f"Bearer {key}"
-    return base.rstrip("/") + api_type.path, headers
-
-
-def _classify_transport_error(exc: BaseException) -> str:
-    """Name a transport failure for the operator log (no secrets, no untrusted body).
-
-    Why classify the exception instead of the elapsed time: Windows takes ~2.03 s to answer
-    ECONNREFUSED on a localhost port (measured 2026-11-02), so with a sub-second startup budget
-    the wait is cancelled *before* the OS reports anything — "it returned quickly" cannot mean
-    "nothing is listening".
-    """
-    if isinstance(exc, TimeoutError):
-        return "budget-exhausted"
-    if isinstance(exc, (httpx.ConnectTimeout, httpx.ReadTimeout, httpx.WriteTimeout, httpx.PoolTimeout)):
-        return "connect-timeout"
-    text = str(exc).lower()
-    if "refused" in text or "10061" in text:
-        return "refused"
-    if isinstance(exc, httpx.ConnectError):
-        return "connect-failed"
-    return "transport-error"
-
-
-def _sync_failure_verdict(report: SyncReport, error_kinds: set[str]) -> str:
-    """Turn per-domain statuses + the transport errors observed into one operator-facing verdict.
-
-    `error_kinds` is a set because the domains are fetched concurrently (PLAN-0632 D32-27
-    Step 1.5), so one attempt can observe several kinds. Precedence goes from the most specific
-    OS-level cause to the most generic, so the verdict keeps naming the real reason.
-    """
-    statuses = {entry["status"] for entry in report.get("domains", {}).values()}
-    if "unauthorized" in statuses:
-        return "cp-rejected-service-token"
-    if "invalid_response" in statuses:
-        return "cp-returned-invalid-payload"
-    if statuses == {"unreachable"}:
-        for kind, verdict in (
-            ("refused", "cp-not-listening"),
-            ("connect-timeout", "cp-slow-or-hung"),
-            # A sub-second budget cannot see the OS error, so "not started" and "hung" share this
-            # verdict; the attempt log line right before it carries the per-domain budget spent.
-            ("budget-exhausted", "cp-no-accept-within-budget"),
-            ("connect-failed", "cp-unreachable"),
-        ):
-            if kind in error_kinds:
-                return verdict
-        return "cp-unreachable"
-    if not statuses:
-        return "no-domains-fetched"
-    return "partial-failure"
-
-
-class ProviderLeaseError(RuntimeError):
-    """Safe CP lease classification, without copying untrusted error detail."""
-
-    def __init__(self, code: str, status: int):
-        self.code = code
-        self.status = status
-        super().__init__(code)
 
 
 class ConfigClient:
@@ -575,46 +467,7 @@ class ConfigClient:
 
     async def redeem_provider_lease(self, payload: dict[str, Any], *, request_id: str | None = None) -> dict[str, Any]:
         """Redeem a short-lived CP credential lease without persisting the key."""
-        # Internal CP only: never read env proxies (PLAN-0539).
-        async with httpx.AsyncClient(trust_env=False) as client:
-            response = await client.post(
-                f"{self.cp_url}/internal/v1/provider-leases/redeem",
-                headers={
-                    "Authorization": f"Bearer {self.api_token}",
-                    **({"X-Request-Id": request_id} if request_id else {}),
-                },
-                json=payload,
-                timeout=5,
-            )
-        if response.status_code >= 400:
-            code = "PROVIDER_CONNECTION_UNAVAILABLE"
-            try:
-                problem = response.json()
-                candidate = problem.get("code") if isinstance(problem, dict) else None
-                if candidate in {
-                    "STALE_PROVIDER_CONNECTION",
-                    "PROVIDER_CREDENTIAL_LEASE_INVALID",
-                    "API_TYPE_OPERATION_MISMATCH",
-                    "PROVIDER_CONNECTION_UNAVAILABLE",
-                }:
-                    code = candidate
-            except ValueError:
-                logger.warning(
-                    "ConfigClient: provider lease returned malformed problem status={}", response.status_code
-                )
-            logger.warning(
-                "ConfigClient: provider lease redeem failed status={} code={}",
-                response.status_code,
-                code,
-            )
-            raise ProviderLeaseError(code, response.status_code)
-        try:
-            data = response.json()
-        except ValueError as exc:
-            raise ProviderLeaseError("PROVIDER_CONNECTION_UNAVAILABLE", 503) from exc
-        if not isinstance(data, dict):
-            raise ProviderLeaseError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
-        return data
+        return await redeem_provider_lease(self, payload, request_id=request_id)
 
     @property
     def last_fetch(self) -> float:

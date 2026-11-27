@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import copy
 import json
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -25,22 +24,32 @@ from xihe_agent.llm.error_classification import (
     classify_output_truncation,
     classify_rejected_body,
 )
+from xihe_agent.llm.native_response import (  # noqa: F401 - re-exported for existing importers
+    AUDIT_ONLY_USAGE_COUNTERS,
+    AUDIT_USAGE_COUNTERS,
+    NATIVE_USAGE_COUNTERS,
+    NativeResponse,
+    _langchain_usage,
+    parse_response,
+)
+from xihe_agent.llm.stream_parser import StreamParser
 from xihe_agent.llm.transport_metrics import TransportMetricsCollector
 
-# PLAN-0416 T2.3: provider counters surfaced on the REGULAR usage wire. A counter
-# the provider did not return is *unknown* — never a synthesized 0.
-# task-114: cache_write_input_tokens is deliberately NOT in this set. There is no
-# cacheWriteInputTokens field on the regular usage wire, and provider_unknown is
-# derived from this set; including cache_write here made every normal response
-# report a spurious unknown counter. It is audit-only (see AUDIT_USAGE_COUNTERS).
-NATIVE_USAGE_COUNTERS: frozenset[str] = frozenset({"input_tokens", "output_tokens", "cache_read_input_tokens"})
-
-# task-103/task-114: full counter universe captured by the per-step provider audit
-# block. cache_write is recorded there (parse_response maps the provider's
-# cache_creation/cache_write value into provider_usage) but never surfaced on the
-# regular usage wire. AUDIT_ONLY_USAGE_COUNTERS is the audit-only delta.
-AUDIT_ONLY_USAGE_COUNTERS: frozenset[str] = frozenset({"cache_write_input_tokens"})
-AUDIT_USAGE_COUNTERS: frozenset[str] = NATIVE_USAGE_COUNTERS | AUDIT_ONLY_USAGE_COUNTERS
+__all__ = [
+    "AUDIT_ONLY_USAGE_COUNTERS",
+    "AUDIT_USAGE_COUNTERS",
+    "ApiSender",
+    "AttemptAudit",
+    "CpDispatch",
+    "NATIVE_USAGE_COUNTERS",
+    "NativeResponse",
+    "StreamParser",
+    "VISION_RENDERERS",
+    "images_non_empty",
+    "parse_response",
+    "tools_non_empty",
+    "vision_route_supported",
+]
 
 
 @dataclass
@@ -82,390 +91,6 @@ class CpDispatch:
     lease: str | None = None
     service_token: str | None = None
 
-
-@dataclass
-class NativeResponse:
-    text: str = ""
-    records: list[dict[str, Any]] = field(default_factory=list)
-    calls: list[dict[str, Any]] = field(default_factory=list)
-    usage: dict[str, int] = field(default_factory=dict)
-    # PLAN-0416 T2.3: counters the provider actually returned, kept separately
-    # from `usage` (which must stay in the LangChain UsageMetadata shape so
-    # chunk merging stays valid). Keys outside this map are unknown.
-    provider_usage: dict[str, int] = field(default_factory=dict)
-    # task-27/Q-45: the provider's own stop reason, kept on the parsed result so the
-    # sender can tell a silent truncation (200 + empty body + "length") from a normal
-    # max_tokens cut. The audit payload cannot be used for this: it is only complete
-    # after the stream ends, while the decision happens mid-stream.
-    finish_reason: str | None = None
-
-
-def _finish_reason(value: Any) -> str | None:
-    """task-27: normalize a provider stop reason; absent/invalid becomes None."""
-    return value if isinstance(value, str) and value else None
-
-
-def _counter(mapping: dict[str, Any], key: str) -> int | None:
-    """Return a provider counter, or ``None`` when the field is absent/invalid.
-
-    Absence is recorded as unknown (PLAN-0416 T2.3); it is never coerced to 0.
-    """
-    value = mapping.get(key)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return int(value)
-
-
-def _reported(usage: dict[str, Any], keys: tuple[tuple[str, str], ...]) -> dict[str, int]:
-    """Map provider usage keys to normalized counter names, dropping absent ones."""
-    reported: dict[str, int] = {}
-    for name, provider_key in keys:
-        value = _counter(usage, provider_key)
-        if value is not None:
-            reported[name] = value
-    return reported
-
-
-def _langchain_usage(reported: dict[str, int]) -> dict[str, Any]:
-    """Build the UsageMetadata-shaped dict; unknown counters read as 0 here only.
-
-    task-107 (B, D-1869①): the cached-prefix counter must survive this hop.
-    sse_adapter reads it back from ``input_token_details.cache_read`` when it
-    builds the per-call ``llm_usage`` event; dropping it here made every real run
-    look like a provider that reports no cache at all, so the growth accounting
-    fell back to the full charge on every call (the identity
-    ``token_count - budget_consumed == cache_read`` could never hold).
-
-    The key is added ONLY when the provider actually reported the counter: a
-    missing counter must stay missing (absent -> fail-open full charge
-    downstream), never become 0 ("no cache cost").
-    """
-    input_tokens = reported.get("input_tokens", 0)
-    output_tokens = reported.get("output_tokens", 0)
-    usage: dict[str, Any] = {
-        "input_tokens": input_tokens,
-        "output_tokens": output_tokens,
-        "total_tokens": input_tokens + output_tokens,
-    }
-    cache_read = reported.get("cache_read_input_tokens")
-    if cache_read is not None:
-        usage["input_token_details"] = {"cache_read": cache_read}
-    return usage
-
-
-def _object(value: Any) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-    return value
-
-
-def _array(value: Any, *, nullable: bool = False) -> list[Any]:
-    # openai-compat providers send explicit `"tool_calls": null` in chunks or
-    # messages without calls; a present null means "no calls", while every
-    # other non-list shape stays rejected (PLAN-0493 T0.2 diagnosis, approved
-    # minimal patch).
-    if value is None and nullable:
-        return []
-    if not isinstance(value, list):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-    return value
-
-
-def _text(value: Any) -> str:
-    if not isinstance(value, str):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-    return value
-
-
-def _call(call_id: Any, name: Any, arguments: Any) -> dict[str, Any]:
-    if not isinstance(call_id, str) or not call_id or not isinstance(name, str) or not name:
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-    try:
-        args = strict_json(arguments) if isinstance(arguments, str) else arguments
-    except ApiRequestError as exc:
-        # task-111: a truncated native tool_call arguments payload is a
-        # provider contract break, not a generic stream failure. Keep a bounded
-        # redacted fragment for diagnosis under its own terminal code (D-206).
-        raise ApiRequestError(
-            "LLM_TOOL_ARGUMENTS_TRUNCATED", 502, arguments if isinstance(arguments, str) else None
-        ) from exc
-    if not isinstance(args, dict):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-    return {"id": call_id, "name": name, "args": args, "type": "tool_call"}
-
-
-def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
-    data = _object(data)
-    if data.get("error"):
-        raise ApiRequestError("LLM_PROVIDER_ERROR", 502)
-    result = NativeResponse()
-    if api_type.shape == "chat-completions":
-        choices = _array(data.get("choices"))
-        if len(choices) != 1:
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        choice = _object(choices[0])
-        if not choice.get("finish_reason"):
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        result.finish_reason = _finish_reason(choice.get("finish_reason"))
-        message = _object(choice.get("message"))
-        if message.get("role") != "assistant":
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        result.records = [copy.deepcopy(message)]
-        content = message.get("content")
-        if content is not None:
-            result.text = _text(content)
-        for call in _array(message.get("tool_calls"), nullable=True):
-            call = _object(call)
-            function = _object(call.get("function"))
-            if call.get("type") != "function":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-            result.calls.append(_call(call.get("id"), function.get("name"), function.get("arguments")))
-        usage = _object(data.get("usage") or {})
-        result.provider_usage = _reported(
-            usage,
-            (("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens")),
-        )
-        details = usage.get("prompt_tokens_details")
-        if isinstance(details, dict):
-            cached = _counter(details, "cached_tokens")
-            if cached is not None:
-                result.provider_usage["cache_read_input_tokens"] = cached
-        result.usage = _langchain_usage(result.provider_usage)
-    elif api_type.shape == "anthropic-messages":
-        blocks = _array(data.get("content"))
-        if data.get("role") != "assistant" or not data.get("stop_reason"):
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        result.finish_reason = _finish_reason(data.get("stop_reason"))
-        result.records = [{"role": "assistant", "content": copy.deepcopy(blocks)}]
-        for block in blocks:
-            block = _object(block)
-            if block.get("type") == "text":
-                result.text += _text(block.get("text"))
-            elif block.get("type") == "tool_use":
-                result.calls.append(_call(block.get("id"), block.get("name"), block.get("input")))
-            elif block.get("type") == "thinking":
-                _text(block.get("thinking"))
-                _text(block.get("signature"))
-            elif block.get("type") != "redacted_thinking":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        usage = _object(data.get("usage") or {})
-        result.provider_usage = _reported(
-            usage,
-            (
-                ("input_tokens", "input_tokens"),
-                ("output_tokens", "output_tokens"),
-                ("cache_read_input_tokens", "cache_read_input_tokens"),
-                ("cache_write_input_tokens", "cache_creation_input_tokens"),
-            ),
-        )
-        result.usage = _langchain_usage(result.provider_usage)
-    else:
-        if data.get("status") != "completed":
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        # Non-"completed" statuses are rejected above, so this is informational only:
-        # an incomplete response never reaches the truncation check.
-        result.finish_reason = _finish_reason(data.get("status"))
-        records = _array(data.get("output"))
-        result.records = copy.deepcopy(records)
-        for item in records:
-            item = _object(item)
-            if item.get("type") == "message":
-                if item.get("role") != "assistant":
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-                for block in _array(item.get("content")):
-                    block = _object(block)
-                    if block.get("type") == "output_text":
-                        result.text += _text(block.get("text"))
-            elif item.get("type") == "function_call":
-                result.calls.append(_call(item.get("call_id"), item.get("name"), item.get("arguments")))
-            elif item.get("type") != "reasoning":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        usage = _object(data.get("usage") or {})
-        result.provider_usage = _reported(
-            usage,
-            (("input_tokens", "input_tokens"), ("output_tokens", "output_tokens")),
-        )
-        details = usage.get("input_tokens_details")
-        if isinstance(details, dict):
-            cached = _counter(details, "cached_tokens")
-            if cached is not None:
-                result.provider_usage["cache_read_input_tokens"] = cached
-        result.usage = _langchain_usage(result.provider_usage)
-    return result
-
-
-class StreamParser:
-    def __init__(self, api_type: ChatApiType):
-        self.api_type = api_type
-        self.complete = False
-        self.message: dict[str, Any] = {"role": "assistant", "content": ""}
-        self.calls: dict[int, dict[str, Any]] = {}
-        self.blocks: dict[int, dict[str, Any]] = {}
-        self.open_blocks: set[int] = set()
-        self.usage: dict[str, Any] = {}
-        self.finish: str | None = None
-        self.response: dict[str, Any] | None = None
-        self.started = False
-
-    def feed(self, event: str, raw: str) -> tuple[str, str]:
-        if self.complete:
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        if raw == "[DONE]" and self.api_type.shape == "chat-completions":
-            self.finish = self.finish or "stop"
-            self.complete = True
-            return "", ""
-        try:
-            data = _object(strict_json(raw))
-            return self._feed(event, data)
-        except (KeyError, TypeError, ValueError, IndexError) as exc:
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502) from exc
-        except ApiRequestError as exc:
-            if exc.code in {"INVALID_JSON", "DUPLICATE_JSON_KEY"}:
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502) from exc
-            raise
-
-    def _feed(self, event: str, data: dict[str, Any]) -> tuple[str, str]:
-        if (
-            data.get("error")
-            or event == "error"
-            or data.get("type") in {"error", "response.failed", "response.incomplete"}
-        ):
-            raise ApiRequestError("LLM_PROVIDER_ERROR", 502)
-        if self.api_type.shape == "chat-completions":
-            # openai-compat providers emit explicit JSON nulls where the spec
-            # omits optional fields (`choices`, `role`, `content`, `tool_calls`,
-            # `function`, per-fragment `name`/`arguments`); a present null means
-            # "absent", while every other wrong type stays rejected
-            # (PLAN-0493 T0.2 approved minimal-patch class).
-            if "usage" in data and data["usage"] is not None:
-                self.usage = _object(data["usage"])
-            choices = _array(data.get("choices"), nullable=True)
-            if not choices:
-                return "", ""
-            if len(choices) != 1 or choices[0].get("index", 0) != 0:
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-            choice = _object(choices[0])
-            delta = _object(choice.get("delta") or {})
-            if (delta.get("role") or "assistant") != "assistant":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-            text = delta.get("content") or ""
-            _text(text)
-            self.message["content"] += text
-            # PLAN-0761 (BL-555): OpenAI-compatible reasoning models (DeepSeek-R1, QwQ,
-            # MiMo, GLM-think, ...) carry the thinking chain in `reasoning_content`; it is
-            # optional in the wire spec, so an absent/None value means "no reasoning this
-            # chunk" and every other non-string shape stays rejected (same rule as
-            # `_array(..., nullable=True)` above). Without this the whole non-Anthropic
-            # route would have no reasoning carrier at all - the exact gap BL-555 records.
-            reasoning_value = delta.get("reasoning_content")
-            if reasoning_value is not None:
-                reasoning = _text(reasoning_value)
-            else:
-                reasoning = ""
-            for call in _array(delta.get("tool_calls"), nullable=True):
-                index = call.get("index")
-                if type(index) is not int:
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-                target = self.calls.setdefault(
-                    index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
-                )
-                if call.get("id"):
-                    target["id"] = call["id"]
-                function = _object(call.get("function") or {})
-                for field in ("name", "arguments"):
-                    target["function"][field] += _text(function.get(field) or "")
-            if choice.get("finish_reason"):
-                self.finish = _text(choice["finish_reason"])
-            return text, reasoning
-        if self.api_type.shape == "anthropic-messages":
-            kind = data.get("type")
-            if event and event != kind:
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-            if kind == "message_start":
-                if self.started:
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-                self.started = True
-                self.usage = _object(data["message"].get("usage", {})).copy()
-            elif kind == "content_block_start":
-                index = data["index"]
-                if not self.started or type(index) is not int or index in self.blocks:
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-                self.blocks[index] = copy.deepcopy(_object(data["content_block"]))
-                self.open_blocks.add(index)
-            elif kind == "content_block_delta":
-                index = data["index"]
-                if index not in self.open_blocks:
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-                block = self.blocks[index]
-                delta = _object(data["delta"])
-                delta_type = delta.get("type")
-                if delta_type == "text_delta" and block.get("type") == "text":
-                    text = _text(delta["text"])
-                    block["text"] = block.get("text", "") + text
-                    return text, ""
-                if delta_type == "input_json_delta" and block.get("type") == "tool_use":
-                    block["_partial_json"] = block.get("_partial_json", "") + _text(delta["partial_json"])
-                elif delta_type == "thinking_delta" and block.get("type") == "thinking":
-                    text = _text(delta["thinking"])
-                    block["thinking"] = block.get("thinking", "") + text
-                    return "", text
-                elif delta_type == "signature_delta" and block.get("type") == "thinking":
-                    block["signature"] = block.get("signature", "") + _text(delta["signature"])
-                else:
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-            elif kind == "content_block_stop":
-                index = data["index"]
-                if index not in self.open_blocks:
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-                self.open_blocks.remove(index)
-                block = self.blocks[index]
-                if "_partial_json" in block:
-                    block["input"] = strict_json(block.pop("_partial_json"))
-            elif kind == "message_delta":
-                self.finish = data.get("delta", {}).get("stop_reason")
-                self.usage.update(_object(data.get("usage", {})))
-            elif kind == "message_stop":
-                if not self.started or self.open_blocks or not self.finish:
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-                self.complete = True
-            elif kind != "ping":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-            return "", ""
-        kind = data.get("type")
-        if event and event != kind:
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        if kind == "response.output_text.delta":
-            return _text(data.get("delta")), ""
-        if kind in {"response.reasoning_text.delta", "response.reasoning_summary_text.delta"}:
-            return "", _text(data.get("delta"))
-        if kind == "response.completed":
-            self.response = _object(data.get("response"))
-            self.complete = True
-        elif not isinstance(kind, str) or not kind.startswith("response."):
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
-        return "", ""
-
-    def result(self) -> NativeResponse:
-        if not self.complete:
-            raise ApiRequestError("LLM_PROVIDER_STREAM_TRUNCATED", 502)
-        if self.api_type.shape == "chat-completions":
-            if self.calls:
-                self.message["tool_calls"] = [self.calls[i] for i in sorted(self.calls)]
-            return parse_response(
-                {"choices": [{"message": self.message, "finish_reason": self.finish}], "usage": self.usage},
-                self.api_type,
-            )
-        if self.api_type.shape == "anthropic-messages":
-            return parse_response(
-                {
-                    "role": "assistant",
-                    "content": [self.blocks[i] for i in sorted(self.blocks)],
-                    "stop_reason": self.finish,
-                    "usage": self.usage,
-                },
-                self.api_type,
-            )
-        return parse_response(self.response, self.api_type)
 
 
 def tools_non_empty(body: dict[str, Any]) -> bool:

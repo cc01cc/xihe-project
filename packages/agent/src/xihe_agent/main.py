@@ -9,7 +9,6 @@ lifespan, middleware/exception handlers, and router registration.
 """
 
 import asyncio
-import logging
 import os
 import sys
 from contextlib import asynccontextmanager, suppress
@@ -39,6 +38,14 @@ from xihe_agent.dotenv_loader import load_project_env, parse_cli_overrides
 from xihe_agent.llm.base import LLMConfig
 from xihe_agent.llm.models import fetch_model_catalog
 from xihe_agent.llm.token_counter import TokenCounter
+from xihe_agent.logging_config import (  # noqa: F401 - re-exported for existing importers
+    _APPLIED_LOG_LEVEL,
+    AGENT_LOG_LEVEL,
+    _configure_log_level,
+    get_log_level_env,
+    normalize_agent_log_level,
+    resolve_python_log_level,
+)
 from xihe_agent.security_defaults import enforce_security_defaults
 from xihe_agent.tools import GenerateImageAgentTool, ProviderManager
 from xihe_agent.version import agent_version
@@ -48,82 +55,6 @@ def get_env(name: str) -> str | None:  # re-exported for compatibility
     from xihe_agent.app_state import get_env as _get_env
 
     return _get_env(name)
-
-
-def get_log_level_env(*names: str, default: str) -> str:
-    for name in names:
-        value = get_env(name)
-        if value is not None:
-            return value
-    return default
-
-
-def normalize_agent_log_level(level_name: str) -> str:
-    normalized = level_name.strip().lower()
-    if normalized in {"trace", "debug", "info", "warning", "error", "critical"}:
-        return normalized
-    if normalized == "warn":
-        return "warning"
-    return "info"
-
-
-def resolve_python_log_level(level_name: str) -> int:
-    normalized = normalize_agent_log_level(level_name)
-    if normalized == "trace":
-        return logging.DEBUG
-    return getattr(logging, normalized.upper(), logging.INFO)
-
-
-AGENT_LOG_LEVEL = normalize_agent_log_level(get_log_level_env("XIHE_LOG_LEVEL_AGENT", "XIHE_LOG_LEVEL", default="info"))
-
-_log_dir = get_env("XIHE_LOG_DIR") or "logs"
-os.makedirs(_log_dir, exist_ok=True)
-
-
-# Route stdlib logging from libraries (uvicorn, langchain, etc.) to loguru
-class _InterceptHandler(logging.Handler):
-    def emit(self, record: logging.LogRecord) -> None:
-        logger_opt = logger.opt(depth=6, exception=record.exc_info)
-        logger_opt.log(record.levelno, record.getMessage())
-
-
-logging.basicConfig(handlers=[_InterceptHandler()], level=0, force=True)
-
-with suppress(ValueError):
-    logger.remove(0)  # Remove default stderr handler
-from xihe_agent.log_redact import patch_record as _redact_patch  # noqa: E402
-
-logger.configure(patcher=_redact_patch)
-logger.add(sys.stderr, level=AGENT_LOG_LEVEL.upper())
-logger.add(
-    os.path.join(_log_dir, "agent.log"),
-    rotation="100 MB",
-    retention=7,
-    level=AGENT_LOG_LEVEL.upper(),
-    serialize=True,
-)
-
-
-# Override log level from CP ConfigService
-_APPLIED_LOG_LEVEL = AGENT_LOG_LEVEL
-
-
-def _configure_log_level(level_name: str) -> None:
-    global _APPLIED_LOG_LEVEL
-    level = normalize_agent_log_level(level_name)
-    if level == _APPLIED_LOG_LEVEL:
-        return  # PLAN-0307 T2.15: idempotent so the periodic reload is cheap
-    log_dir = get_env("XIHE_LOG_DIR") or "logs"
-    logger.remove()
-    logger.add(sys.stderr, level=level.upper())
-    logger.add(
-        os.path.join(log_dir, "agent.log"),
-        rotation="100 MB",
-        retention=7,
-        level=level.upper(),
-        serialize=True,
-    )
-    _APPLIED_LOG_LEVEL = level
 
 
 async def _apply_cp_log_level() -> None:
