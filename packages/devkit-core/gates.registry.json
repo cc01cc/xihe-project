@@ -99,10 +99,6 @@
         "reason": "mise task（A03-xihe/mise.toml）"
       },
       {
-        "file": "check-api-types-drift.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
         "file": "check-context-cache-key-annotations.mjs",
         "reason": "unwired：gate-owner-registry bucket=B（owner task-193，待接线）"
       },
@@ -1092,6 +1088,23 @@
       },
       "mode": "enforce",
       "command": "node scripts/check-length-gates.mjs"
+    },
+    {
+      "id": "check:api-types-drift",
+      "category": "infra",
+      "since": "task-1276",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/scripts/check-api-types-drift.mjs",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node scripts/check-api-types-drift.mjs",
+      "commands": [
+        "node scripts/check-api-types-drift.mjs"
+      ]
     },
     {
       "id": "check:devkit-adoption",

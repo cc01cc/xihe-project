@@ -27,6 +27,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 export const WORKSPACE_ROOT = resolve(SCRIPT_DIR, "..", "..");
@@ -37,7 +38,88 @@ export const DEFAULT_BASELINE = "A03-xihe/scripts/api-type-drift-baseline.json";
 export const DEFAULT_UI_TSCONFIG = "A03-xihe/packages/ui/tsconfig.json";
 export const DEFAULT_TSC = "A03-xihe/packages/ui/node_modules/typescript/bin/tsc";
 export const DEFAULT_WORKDIR = ".tmp/xh/api-type-drift";
+// task-1276：生产者输入/工具。生成物由 `--generate` 产出（`mise run gen:ui-types`）。
+export const DEFAULT_OPENAPI = "A03-xihe/docs/api/openapi.yaml";
+export const OPENAPI_TS_CLI = "A03-xihe/packages/ui/node_modules/openapi-typescript/bin/cli.js";
+export const OXFMT_BIN = "A03-xihe/packages/ui/node_modules/oxfmt/bin/oxfmt";
+/** 生成物必须带的 lint 声明头，见 --generate 的注释。 */
+export const OXLINT_DISABLE = "/* oxlint-disable typescript/consistent-indexed-object-style */";
 export const KINDS = ["EXACT", "HAND_TO_GEN", "GEN_TO_HAND"];
+
+/**
+ * task-1276：产物 provenance。
+ *
+ * 本门**消费已提交的生成物**（`check` 模式从不读 openapi.yaml）。如果只比「手写类型 vs 产物」，
+ * 那么「产物落后于契约」这条路完全看不见：任何人改了 openapi.yaml 不重生成，门照样绿 ——
+ * 而把一份**用脏工作树生成**的产物单独提交进来（契约笔没入库），门也照样绿，还会把别人的
+ * WIP 悄悄带进仓库。`lint-run.mjs:51` 明令「有产物依赖的门不得加进 registry.gates」，
+ * 根因就是这个盲区；补上 provenance 之后本门变成「验新鲜度」的门（同 `check:config-schema`
+ * 的 `--check` 语义），才有资格进 gates[]。
+ *
+ * 戳记写成产物里的注释行（跟着产物一起入库、diff 可见、可人工核对）。
+ * 比对基准刻意取 **`git show HEAD:<openapi.yaml>`**（已提交的契约），不是工作树那份：
+ *   - 工作树常被别的 lane 改脏，用它当基准会让本门在并发期恒红，读数不可判；
+ *   - 用 HEAD 才表达真正的仓库不变式：「已提交产物 == 已提交契约的生成结果」，
+ *     恰好挡住上面那种「只提交产物、不提交契约」的夹带。
+ * 指向仓外文件（selftest / 反证夹具）时退回「直接按字节哈希」。
+ */
+export const STAMP_PREFIX = "// api-type-drift-source-sha256:";
+
+function sha256(buf) {
+  return createHash("sha256").update(buf).digest("hex");
+}
+
+/** 该路径是否在某个 git 仓里；返回 {repo, rel} 或 null（仓外 ⇒ 按文件字节）。 */
+function gitLocation(abs) {
+  let dir = dirname(abs);
+  for (let hop = 0; hop < 6; hop += 1) {
+    if (existsSync(join(dir, ".git"))) return { repo: dir, rel: relative(dir, abs).split(/[\\/]/u).join("/") };
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return null;
+}
+
+/**
+ * 契约源的稳定标识：`{ ok, sha, how }`。
+ * git 取不到（无 HEAD / 非仓库 / git 缺失）⇒ ok:false，调用方按「判不了」exit 2，不许当绿。
+ */
+export function sourceIdentity(abs) {
+  const loc = gitLocation(abs);
+  if (!loc) {
+    if (!existsSync(abs)) return { ok: false, why: "契约源文件不存在: " + abs };
+    return { ok: true, sha: sha256(readFileSync(abs)), how: "file-bytes(仓外路径)" };
+  }
+  try {
+    const buf = spawnSync("git", ["-C", loc.repo, "show", "HEAD:" + loc.rel], { maxBuffer: 64 << 20 });
+    if (buf.error || buf.status !== 0) {
+      return { ok: false, why: `git show HEAD:${loc.rel} 失败于 ${loc.repo}: ${String(buf.stderr ?? buf.error?.message ?? "").trim().slice(0, 160)}` };
+    }
+    return { ok: true, sha: sha256(buf.stdout), how: `git HEAD:${loc.rel}` };
+  } catch (e) {
+    return { ok: false, why: "git 不可用: " + String((e && e.message) || e) };
+  }
+}
+
+/** 从产物里抽戳记；没有 ⇒ null（老产物 / 手改产物，判不了而不是绿）。 */
+export function readStamp(text) {
+  // 注意：这里**不能**带 g 标志 —— `String.prototype.match` 带 g 时返回全匹配数组，取不到捕获组。
+  const m = text.match(/^[ \t]*\/\/ api-type-drift-source-sha256:[ \t]*([0-9a-f]{64})[ \t]*$/mu);
+  return m ? m[1] : null;
+}
+
+/**
+ * 产物是否**已入库**（HEAD 里存在）。只有已入库产物才要求 provenance：
+ * selftest / 反证夹具落在 `.tmp` 与 zeotmp 里（未跟踪），它们是本地实验件，
+ * 不代表仓库状态，强行要求戳记会把 18 条夹具全打成红（噪声会让人忽略真信号）。
+ */
+export function trackedInHead(abs) {
+  const loc = gitLocation(abs);
+  if (!loc) return false;
+  const r = spawnSync("git", ["-C", loc.repo, "cat-file", "-e", "HEAD:" + loc.rel], { encoding: "utf8" });
+  return !r.error && r.status === 0;
+}
 
 /** 纯字面量联合： a | b | null。生成器把 enum 内联到宿主属性 => 这类「仅手写有」是假缺失。 */
 export function isLiteralUnion(body) {
@@ -223,7 +305,11 @@ export function collectHandwritten(target) {
   };
   walk(abs);
   const types = [];
-  for (const f of files) for (const t of extractHandwrittenTypes(readFileSync(f, "utf8"))) types.push(t);
+  // task-1276：必须记下每个类型**来自哪个文件**。此前探针把所有 import 都指向一个硬编码的
+  // `<handwritten>/api.ts`，而本仓的手写类型分散在 index.ts / provider.ts / … ⇒ 那个文件不存在，
+  // 所有 import 落空。落空后叠加下面的 tsc 中断（见 run() 的 E_GATE_BROKEN 判定），门会变成
+  // 「一条错误都解析不到 ⇒ clean」的空跑恒绿。
+  for (const f of files) for (const t of extractHandwrittenTypes(readFileSync(f, "utf8"))) types.push({ ...t, file: f });
   return { files, types };
 }
 
@@ -239,11 +325,99 @@ export function readGeneratorVersion() {
   }
 }
 
+/**
+ * `--generate`：生产者本体（task-1276）。`mise run gen:ui-types` 调这里，产物入库。
+ *
+ * 三步缺一步都会让下游判据失真：
+ *   1. `openapi-typescript` 从 `docs/api/openapi.yaml` 生成 `.d.ts`；
+ *   2. 顶部加 `oxlint-disable typescript/consistent-indexed-object-style`：生成物里大量
+ *      `{ [k: string]: X }` 索引签名，该规则会出 769 条 warning，而 `check:lint-warnings --enforce`
+ *      是按族棘轮（基线 0）⇒ 一提交就把 lint 带红。这是生成物的固有形状，写进文件声明而非改门；
+ *   3. `oxfmt` 格式化：`lint:ui` 的 `oxfmt --check .` 会扫到它，不格式化直接 FAIL。
+ */
+function runGenerate(opts) {
+  const openapiAbs = resolve(WORKSPACE_ROOT, opts.openapi);
+  const cliAbs = resolve(WORKSPACE_ROOT, OPENAPI_TS_CLI);
+  const oxfmtAbs = resolve(WORKSPACE_ROOT, OXFMT_BIN);
+  const generatedAbs = resolve(WORKSPACE_ROOT, opts.generated);
+  for (const [label, p] of [["openapi.yaml", openapiAbs], ["openapi-typescript", cliAbs], ["oxfmt", oxfmtAbs]]) {
+    if (!existsSync(p)) {
+      process.stderr.write(`[api-type-drift] --generate 判不了（exit 2）: E_ENV 找不到 ${label}: ${p}\n`);
+      return 2;
+    }
+  }
+  // ⚠️ 脏源检查必须**先于**生成：openapi-typescript 会直接覆盖产物。若放到生成之后，
+  // 一次「被拒绝的生成」也已经把脏内容写进仓库文件了（本卡 08:01 实测踩过：拒绝退出，
+  // 但产物已被脏内容覆盖，门随后给假读数）。所以先决条件全部前置。
+  const ident = sourceIdentity(openapiAbs);
+  if (!ident.ok) {
+    process.stderr.write(`[api-type-drift] --generate 判不了（exit 2）: E_SOURCE_IDENTITY ${ident.why}\n`);
+    return 2;
+  }
+  if (ident.how.startsWith("git ") && sha256(readFileSync(openapiAbs)) !== ident.sha) {
+    process.stderr.write(
+      `[api-type-drift] --generate 判不了（exit 2）: E_DIRTY_SOURCE 工作树的 ${opts.openapi} 与 ${ident.how} 不一致` +
+        "（有未提交的契约改动）。先提交契约再生成，或用 --openapi 指向你想盖章的那份干净源；\n" +
+        "  否则产物会用脏内容生成、却盖上已提交契约的戳 ⇒ 门看不出脏在哪，等于夹带。\n",
+    );
+    return 2;
+  }
+  // cwd 必须落在 `packages/ui`：openapi-typescript 会向上找 Redocly 配置，在 A03 根跑会命中
+  // 别的配置并改判「APIs are specified both in Redocly Config and CLI argument」⇒ 生成失败。
+  const uiRoot = resolve(WORKSPACE_ROOT, "A03-xihe/packages/ui");
+  const gen = spawnSync(process.execPath, [cliAbs, openapiAbs, "-o", generatedAbs], {
+    cwd: uiRoot,
+    encoding: "utf8",
+    maxBuffer: 32 << 20,
+  });
+  if (gen.error || gen.status !== 0) {
+    process.stderr.write(`[api-type-drift] --generate 失败（exit 2）: E_GENERATE\n${String(gen.error?.message ?? "")}${gen.stdout ?? ""}${gen.stderr ?? ""}\n`);
+    return 2;
+  }
+  const body = readFileSync(generatedAbs, "utf8");
+  if (!body.startsWith(OXLINT_DISABLE)) writeFileSync(generatedAbs, `${OXLINT_DISABLE}\n${body}`, "utf8");
+  const fmtOnce = () => spawnSync(process.execPath, [oxfmtAbs, generatedAbs], { encoding: "utf8", maxBuffer: 32 << 20 });
+  const fmt = fmtOnce();
+  if (fmt.error || fmt.status !== 0) {
+    process.stderr.write(`[api-type-drift] --generate 失败（exit 2）: E_FORMAT\n${String(fmt.error?.message ?? "")}${fmt.stdout ?? ""}${fmt.stderr ?? ""}\n`);
+    return 2;
+  }
+  // provenance 戳记（task-1276）：放在 oxlint-disable 之后、再跑一次 oxfmt 收敛格式。
+  // 位置固定在第二行是为了保住 `startsWith(OXLINT_DISABLE)` 这条既有判据。
+  {
+    const withHeader = readFileSync(generatedAbs, "utf8").replace(/^[ \t]*\/\/ api-type-drift-source-sha256:.*\r?\n/mu, "");
+    const nl = withHeader.indexOf("\n");
+    const stamped = nl < 0 ? withHeader : `${withHeader.slice(0, nl + 1)}${STAMP_PREFIX} ${ident.sha}\n${withHeader.slice(nl + 1)}`;
+    writeFileSync(generatedAbs, stamped, "utf8");
+    const fmt2 = fmtOnce();
+    if (fmt2.error || fmt2.status !== 0) {
+      process.stderr.write(`[api-type-drift] --generate 失败（exit 2）: E_FORMAT(stamp)\n${String(fmt2.error?.message ?? "")}${fmt2.stdout ?? ""}${fmt2.stderr ?? ""}\n`);
+      return 2;
+    }
+    const back = readStamp(readFileSync(generatedAbs, "utf8"));
+    if (back !== ident.sha) {
+      process.stderr.write(`[api-type-drift] --generate 失败（exit 2）: E_STAMP_LOST 戳记未存活（读回 ${String(back)}，期望 ${ident.sha}）\n`);
+      return 2;
+    }
+  }
+  const final = readFileSync(generatedAbs, "utf8");
+  const anchors = (final.match(/schemas:\s*\{/gu) || []).length;
+  if (anchors === 0) {
+    rmSync(generatedAbs, { force: true });
+    process.stderr.write("[api-type-drift] --generate 失败（exit 2）: E_BAD_ARTIFACT 产物里没有 `schemas: {` 锚点\n");
+    return 2;
+  }
+  process.stdout.write(
+    `[api-type-drift] 已生成 ${opts.generated}\n  bytes=${final.length} schemasAnchor=${anchors} oxlintDisable=${final.startsWith(OXLINT_DISABLE)}\n`,
+  );
+  return 0;
+}
+
 export function runMain(argv) {
   const opts = {
     handwritten: DEFAULT_HANDWRITTEN, generated: DEFAULT_GENERATED, baseline: DEFAULT_BASELINE,
     uiTsconfig: DEFAULT_UI_TSCONFIG, tsc: DEFAULT_TSC, workdir: DEFAULT_WORKDIR,
-    json: false, emitOnly: false, updateBaseline: false, tscStub: null, exclude: [],
+    json: false, emitOnly: false, updateBaseline: false, allowWiden: null, tscStub: null, exclude: [], openapi: DEFAULT_OPENAPI, generate: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -258,6 +432,9 @@ export function runMain(argv) {
     else if (a === "--exclude") opts.exclude.push(val());
     else if (a === "--emit-only") opts.emitOnly = true;
     else if (a === "--update-baseline") opts.updateBaseline = true;
+    else if (a === "--allow-widen") opts.allowWiden = val();
+    else if (a === "--openapi") opts.openapi = val();
+    else if (a === "--generate") opts.generate = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--selftest") {
       const t = spawnSync(process.execPath, ["--test", join(SCRIPT_DIR, "check-api-types-drift.test.mjs")], { stdio: "inherit" });
@@ -266,6 +443,7 @@ export function runMain(argv) {
     else if (a === "--help" || a === "-h") { process.stdout.write(helpText()); return 0; }
     else { process.stderr.write("未知参数: " + a + "（--help 看用法）\n"); return 2; }
   }
+  if (opts.generate) return runGenerate(opts);
   return run(opts);
 }
 
@@ -285,6 +463,9 @@ function helpText() {
     "  --emit-only           只生成 probe，不跑 tsc（selftest / 排障）",
     "  --tsc-stub <file>     用文件内容冒充 tsc 输出（仅 selftest；打印 WARN 且 JSON 带 tscStub:true）",
     "  --update-baseline     用当前红重写基线（只许缩小；门从不自动写仓库）",
+    "  --allow-widen <理由>  仅配合 --update-baseline：显式放行**新增**基线条目（理由写进基线 widenReason）",
+    "  --generate            生产者：openapi-typescript + lint 声明头 + oxfmt，产物带契约 sha256 戳记",
+    "  --openapi <path>      契约源（默认 " + DEFAULT_OPENAPI + "；--generate 时工作树必须与 HEAD 一致）",
     "  --json                机器可读输出",
     "  --selftest            跑本门的正负例自测（= node --test check-api-types-drift.test.mjs）",
     "",
@@ -308,7 +489,29 @@ function run(opts) {
   if (!existsSync(generatedAbs)) {
     return bail("E_NO_ARTIFACT", "生成物不存在: " + opts.generated + "（由 task-39 产出；未产出前本门无法判定，不是绿）");
   }
-  const generatedNames = extractGeneratedSchemaNames(readFileSync(generatedAbs, "utf8"));
+  // provenance（task-1276）：产物**已入库**时，必须证明它由**已提交的契约**生成。
+  // 只对已入库产物强制，是因为 selftest / 反证夹具（.tmp、zeotmp）是本地实验件，
+  // 不代表仓库状态；对它们强制只会制造噪声。已入库产物说谎的代价是「门恒绿但契约早变了」。
+  const generatedText = readFileSync(generatedAbs, "utf8");
+  if (trackedInHead(generatedAbs)) {
+    const openapiAbs = resolve(WORKSPACE_ROOT, opts.openapi);
+    const ident = sourceIdentity(openapiAbs);
+    if (!ident.ok) return bail("E_SOURCE_IDENTITY", ident.why);
+    const stamp = readStamp(generatedText);
+    if (!stamp) {
+      return bail(
+        "E_NO_STAMP",
+        "已入库产物没有 provenance 戳记: " + opts.generated + "（无法证明它由当前已提交的 openapi.yaml 生成；跑 `mise run gen:ui-types` 重新生成）",
+      );
+    }
+    if (stamp !== ident.sha) {
+      return bail(
+        "E_STALE_ARTIFACT",
+        `已入库产物落后于已提交契约: 产物戳 ${stamp.slice(0, 12)}… ≠ ${ident.how} ${ident.sha.slice(0, 12)}…（openapi.yaml 变了但没重生成；跑 \`mise run gen:ui-types\`，别手改产物）`,
+      );
+    }
+  }
+  const generatedNames = extractGeneratedSchemaNames(generatedText);
   if (generatedNames === null) return bail("E_BAD_ARTIFACT", "生成物里找不到 schemas: { 锚点: " + opts.generated + "（生成器版本或输出形态变了？）");
   if (generatedNames.length === 0) return bail("E_EMPTY_GENERATED", "生成物 schemas 为空: " + opts.generated);
 
@@ -323,12 +526,14 @@ function run(opts) {
   const seen = new Set();
   const genBodies = extractGeneratedSchemaBodies(readFileSync(generatedAbs, "utf8"));
   const handBody = new Map();
+  const handFileOf = new Map();
   for (const t of types) {
     if (seen.has(t.name) || !genSet.has(t.name)) continue;
     if (opts.exclude.includes(t.name)) { excludedExplicit.push(t.name); continue; }
     if (isLiteralUnion(t.body)) { excludedLiteral.push(t.name); continue; }
     seen.add(t.name);
     handBody.set(t.name, t.body);
+    handFileOf.set(t.name, t.file);
     pairs.push(t.name);
   }
   pairs.sort();
@@ -340,11 +545,17 @@ function run(opts) {
   mkdirSync(workdirAbs, { recursive: true });
   const handAbs = resolve(WORKSPACE_ROOT, opts.handwritten);
   const handEntry = statSync(handAbs).isDirectory() ? join(handAbs, "api.ts") : handAbs;
-  const handImport = relative(workdirAbs, handEntry).replace(/\\/gu, "/").replace(/\.ts$/u, ".js");
+  // task-1276：每个类型从它**自己的**源文件 import。此前一律指向 `<handwritten>/api.ts`，
+  // 而本仓根本没有该文件（手写类型分散在 index.ts / provider.ts / …）⇒ 全部 import 落空。
+  const toSpecifier = (abs) => relative(workdirAbs, abs).replace(/\\/gu, "/").replace(/\.ts$/u, ".js");
+  const handImport = toSpecifier(handEntry); // 仅当目标是单个文件时才用得上（保持旧行为）
   const genImport = relative(workdirAbs, generatedAbs).replace(/\\/gu, "/").replace(/\.d\.ts$|\.ts$/u, ".js");
   const lines = ["// 由 scripts/check-api-types-drift.mjs 生成，勿手改"];
   const lineMap = {};
-  for (const name of pairs) lines.push("import type { " + name + " } from \"" + handImport + "\";");
+  for (const name of pairs) {
+    const src = handFileOf.get(name);
+    lines.push("import type { " + name + " } from \"" + (src ? toSpecifier(src) : handImport) + "\";");
+  }
   lines.push("import type { components } from \"" + genImport + "\";");
   lines.push("type Assert<T extends true> = T;");
   lines.push("type Eq<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;");
@@ -361,10 +572,29 @@ function run(opts) {
   const probePath = join(workdirAbs, "gate.ts");
   writeFileSync(probePath, lines.join("\n") + "\n", "utf8");
   const tsconfigPath = join(workdirAbs, "tsconfig.gate.json");
+  // task-1276：UI 的 `import.meta.env` / `*.vue` 模块 / SpeechRecognition 等环境声明都在
+  // `src/vite-env.d.ts` 里。探针 `include` 只有 gate.ts 时会把这些丢掉 ⇒ tsc 报
+  // `TS2339 Property 'env' does not exist on type 'ImportMeta'`（3 条 OTHER）。
+  // 那是探针缺环境、不是漂移，必须一起纳入。
+  const uiDir = dirname(resolve(WORKSPACE_ROOT, opts.uiTsconfig));
+  const viteEnvAbs = join(uiDir, "src", "vite-env.d.ts");
+  const includeList = existsSync(viteEnvAbs) ? ["gate.ts", relative(workdirAbs, viteEnvAbs).replace(/\\/gu, "/")] : ["gate.ts"];
   writeFileSync(tsconfigPath, JSON.stringify({
     extends: relative(workdirAbs, resolve(WORKSPACE_ROOT, opts.uiTsconfig)).replace(/\\/gu, "/"),
-    compilerOptions: { noEmit: true, skipLibCheck: true, incremental: false, composite: false },
-    include: ["gate.ts"],
+    compilerOptions: {
+      noEmit: true, skipLibCheck: true, incremental: false, composite: false,
+      // UI tsconfig 开了 noUnusedLocals/noUnusedParameters；探针里的 `type EXACT_x = Assert<...>`
+      // 天生「声明了没人引用」，会被判成 TS6196 —— 那是探针形状的噪声，不是漂移。
+      noUnusedLocals: false, noUnusedParameters: false,
+      // task-1276：探针 tsconfig 在 `one/.tmp/` 下，extends UI tsconfig 会继承 `types: ["node"]`，
+      // 而 @types/node 只装在 A03-xihe/packages/ui/node_modules/ ⇒ tsc 以 TS2688 直接中断：
+      // 一条断言都不求值、输出又解析不到任何 `file(line,col): error` ⇒ 门报 clean（空跑恒绿）。
+      // typeRoots 指回 UI 包的 @types，让 tsc 真的把探针编译起来。
+      typeRoots: [
+        relative(workdirAbs, join(dirname(resolve(WORKSPACE_ROOT, opts.uiTsconfig)), "node_modules", "@types")).replace(/\\/gu, "/"),
+      ],
+    },
+    include: includeList,
   }, null, 1) + "\n", "utf8");
 
   const stats = {
@@ -399,6 +629,15 @@ function run(opts) {
   const other = current.filter((f) => f.kind === "OTHER");
   if (current.length > 0 && other.length === current.length) {
     return bail("E_GATE_BROKEN", "tsc 只报与断言无关的错误 => 门本身不干净，不能判红也不能判绿:\n" + tscOut.slice(0, 500));
+  }
+  // task-1276：tsc 明明报了错，却一条都解析不到（典型：TS2688 这类无 `file(line,col)` 前缀的
+  // 程序级错误）。旧逻辑此时 current.length === 0 ⇒ 直接当 clean，等于「门恒绿 = 门失明」。
+  // 解析不到不等于没漂移：一律判「判不了」。
+  if (current.length === 0 && /(^|\n)\s*error\s+TS\d+/u.test(tscOut)) {
+    return bail(
+      "E_GATE_BROKEN",
+      "tsc 报了错但没有一条能对上断言行 => 门空跑，不能判绿（典型：探针没编译起来）:\n" + tscOut.slice(0, 500),
+    );
   }
 
   let baseline = { failures: [] };
@@ -435,13 +674,30 @@ function run(opts) {
   if (staleBaseline.length > 10) human.push("  ... 还有 " + (staleBaseline.length - 10) + " 条基线过期");
 
   if (opts.updateBaseline) {
+    // task-1276：文档写的是「只许缩小」，旧实现却能把基线从小改大还 exit 0
+    // —— 那等于一条命令就能把新红洗成已知红，门恒绿。放宽必须是**显式**动作：
+    // 新增条目要求 --allow-widen <理由>，理由原样写进基线（可审计），否则红。
+    const prevIds = new Set((baseline.failures || []).map((f) => f.id));
+    const next = current.filter((f) => f.kind !== "OTHER");
+    const added = next.filter((f) => !prevIds.has(f.id));
+    if (added.length > 0 && !opts.allowWiden) {
+      const detail = added.slice(0, 8).map((f) => f.id + " (" + f.code + ")").join(", ") + (added.length > 8 ? `, ... +${added.length - 8}` : "");
+      emit({ ok: false, state: "refuse-widen", added: added.length, sample: added.slice(0, 8).map((f) => f.id), exitCode: 1 }, [
+        "[api-type-drift] 拒绝写基线：本次会**新增** " + added.length + " 条已知红（基线只许缩小）",
+        "  " + detail,
+        "  => 新增基线条目必须显式放行：--update-baseline --allow-widen \"为什么这些是已知且可接受的\"",
+        "     理由会原样写进基线文件的 widenReason 字段，供复核。",
+      ]);
+      return 1;
+    }
     const payload = {
       reviewedAt: new Date().toISOString().slice(0, 10),
       generatedFrom: "internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型）+ scripts/check-api-types-drift.mjs",
       note: "由 --update-baseline 生成；只许缩小（转绿条目必须删）。exclude 每条必须有 reason。",
       stats: { pairs: stats.pairs, assertions: stats.assertions, excludedLiteralUnion: stats.excludedLiteralUnion },
       exclude: (baseline.exclude || []).concat(excludedExplicit.map((name) => ({ name, reason: "TODO 填理由：说明这个同名对为什么不算漂移" }))),
-      failures: current.filter((f) => f.kind !== "OTHER").map((f) => ({ id: f.id, kind: f.kind, code: f.code, message: f.message.slice(0, 300) })),
+      ...(added.length > 0 ? { widenReason: String(opts.allowWiden), widenedBy: added.length } : {}),
+      failures: next.map((f) => ({ id: f.id, kind: f.kind, code: f.code, message: f.message.slice(0, 300) })),
     };
     writeFileSync(baselineAbs, JSON.stringify(payload, null, 1) + "\n", "utf8");
     human.push("  => 已重写基线（" + current.length + " 条）: " + opts.baseline);

@@ -791,6 +791,16 @@ run = "node scripts/check-length-gates.mjs"
 description = "Length-gate meta gate (task-1043): every A03 module (UI/CP/Agent/Runtime) must have its length rule configured; a missing module/config item is exit 1 naming it. Config: scripts/length-gates.config.json."
 alias = "check:length-gates"
 
+[tasks."gen:ui-types"]
+run = "node scripts/check-api-types-drift.mjs --generate"
+description = "Generate packages/ui/src/types/generated/openapi.d.ts from docs/api/openapi.yaml (task-1276). Three steps: openapi-typescript → oxlint-disable header (769 consistent-indexed-object-style warnings would break check:lint-warnings ratchet) → oxfmt (else lint:ui oxfmt --check fails). Idempotent: same openapi.yaml ⇒ same bytes."
+alias = "gen:ui-types"
+
+[tasks."check:api-types-drift"]
+run = "node scripts/check-api-types-drift.mjs"
+description = "UI handwritten types vs openapi.yaml generated artifact drift gate (task-73 gate, task-1276 producer + wiring). Exit: 0 clean / 1 drift (new red or stale baseline) / 2 cannot judge (missing artifact, empty scan, tsc missing or crashed). Wired via packages/devkit-core/gates.registry.json gates[] (task-1146: registry is the only gate-list source of truth). Baseline: scripts/api-type-drift-baseline.json (70 known entries, shrink-only)."
+alias = "check:api-types-drift"
+
 [tasks."check:devkit-adoption"]
 run = "node scripts/check-devkit-adoption.mjs"
 description = "Devkit adoption brake (task-1144 gate 1): a new script over 120 lines that parses process.argv by hand and does not import @xihe/devkit-core is exit 1 naming it. Existing offenders are frozen once in scripts/devkit-adoption-legacy.txt (sha256 + path, list only shrinks: entries > `# frozen=N` is E_LEGACY_GROWTH); a fixed legacy entry prints STALE and asks for the line removal. Zero scanned files is exit 2, never green. Structural failure (missing or malformed legacy list) is exit 2. Selftest: node --test scripts/check-devkit-adoption.test.mjs."
