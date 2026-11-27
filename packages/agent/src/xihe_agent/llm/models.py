@@ -1,9 +1,9 @@
+import json
 import re
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-import litellm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from loguru import logger
 
@@ -41,6 +41,33 @@ def _now_iso() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
+def model_info(model_id: str) -> dict[str, Any]:
+    """Model metadata for ``model_id`` from the sources we own (task-1203).
+
+    Order: the CP provider catalog entry, then the configured context policy's
+    ``maxInputTokens`` (CP ships a 128000 default). The bundled SDK cost table is
+    gone, so an unknown model yields ``{}`` — callers keep their conservative
+    defaults and log a point, instead of a guessed window or price.
+    """
+    record: dict[str, Any] = {}
+    catalog = getattr(_models_router.config_client, "effective_entries", None)
+    entry: dict[str, Any] = {}
+    if callable(catalog):
+        try:
+            llm_entries = catalog().get("llm-provider", {}) or {}
+            models_raw = llm_entries.get("models")
+            if isinstance(models_raw, str) and models_raw.strip():
+                parsed = json.loads(models_raw)
+                if isinstance(parsed, dict):
+                    entry = parsed.get(model_id) or {}
+        except Exception:
+            entry = {}
+    max_input = entry.get("maxInputTokens") if isinstance(entry, dict) else None
+    if isinstance(max_input, (int, float)) and int(max_input) > 0:
+        record["max_input_tokens"] = int(max_input)
+    return record
+
+
 def _model_capabilities(_provider: str, model_id: str) -> dict[str, bool]:
     # PLAN-0364 M4: only `chat` is derived here. Model-level `vision`/`tools` are
     # no longer guessed (they were hardcoded False yet read as authoritative);
@@ -55,8 +82,8 @@ def _model_capabilities(_provider: str, model_id: str) -> dict[str, bool]:
     return {"chat": chat}
 
 
-# PLAN-0523 T1.1: conservative image-model name fallback for models absent from
-# the litellm cost map (e.g. dall-e-3 on older litellm versions).
+# PLAN-0523 T1.1: conservative image-model name fallback for models without
+# catalog metadata (the name pattern is the only signal we own).
 _IMAGE_MODEL_PATTERN = re.compile(
     r"(?:^|[-_])(?:dall[-_]?e|image|imagen|flux|sdxl|kolors|midjourney)",
     re.IGNORECASE,
@@ -67,10 +94,11 @@ def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
     """Build one catalog model record (PLAN-0523 T1.1, additive).
 
     Adds optional metadata (modalities / context window / max output / pricing)
-    and `capabilities.image`. Source: the litellm model cost map (bundled local
-    copy; remote fetch failure is tolerated by litellm itself). Best-effort and
-    never raises: unknown models simply carry no metadata fields (UI renders
-    未知) and rely on the conservative name fallback for image capability.
+    and `capabilities.image`. Source (task-1203): the model catalog entry this
+    record was built from — CP's provider catalog plus the configured
+    `context-policy`. The former bundled SDK cost table is gone. Unknown models
+    simply carry no metadata fields (UI renders 未知) and rely on the
+    conservative name fallback for image capability.
     """
     record: dict[str, Any] = {
         "name": model_id,
@@ -78,7 +106,7 @@ def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
     }
     info: dict[str, Any] = {}
     try:
-        fetched = litellm.get_model_info(model_id)
+        fetched = model_info(model_id)
         if isinstance(fetched, dict):
             info = fetched
     except Exception:
@@ -352,25 +380,42 @@ async def list_scoped_models(request: Request, _token: None = Depends(verify_ser
 
 @router.get("/internal/v1/agent/embedding-models")
 async def list_embedding_models(_token: None = Depends(verify_service_token)):
-    """List available embedding models from litellm, filtered by configured providers."""
+    """List embedding models declared by the configured providers (task-1203).
+
+    The former source was a bundled SDK cost map's ``mode == embedding`` rows. That
+    table is gone and there is no CP-side replacement yet (the model-metadata card
+    covers it), so the list is now driven by what the operator configured —
+    ``embeddingModels`` on an ``llm-provider`` entry. Empty config means empty list:
+    we never invent provider/model rows, and callers treat empty as "not available".
+    """
     cc = _models_router.config_client
     if cc is None:
         return {"models": []}
-    providers = fallback_provider_configs()
-    if not providers:
-        return {"models": []}
+    entries: list[dict[str, Any]] = []
+    try:
+        entries = list(cc.effective_entries().values())
+    except Exception:
+        entries = []
     result: list[dict[str, Any]] = []
-    for model_key, info in litellm.model_cost.items():
-        if info.get("mode") != "embedding":
+    for entry in entries:
+        declared = entry.get("embeddingModels") if isinstance(entry, dict) else None
+        if not isinstance(declared, str) or not declared.strip():
             continue
-        provider = info.get("litellm_provider")
-        if provider not in providers:
+        try:
+            parsed = json.loads(declared)
+        except ValueError:
+            logger.warning("embeddingModels is not valid JSON; skipping entry")
             continue
-        result.append(
-            {
-                "model": model_key,
-                "provider": provider,
-                "dimensions": info.get("output_vector_size"),
-            }
-        )
+        if not isinstance(parsed, list):
+            continue
+        for item in parsed:
+            if not isinstance(item, dict) or not item.get("model"):
+                continue
+            result.append(
+                {
+                    "model": str(item["model"]),
+                    "provider": str(item.get("provider") or ""),
+                    "dimensions": item.get("dimensions"),
+                }
+            )
     return {"models": result}

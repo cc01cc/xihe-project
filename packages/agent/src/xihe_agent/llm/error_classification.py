@@ -4,7 +4,7 @@ Both transports converge here:
 
 * ``ApiSender.stream`` (raw httpx, the main chat path) calls
   :func:`classify_rejected_body` with the provider's own error bytes;
-* ``app_state._classify_llm_exception`` (the litellm bypass: judge / worker /
+* ``app_state._classify_llm_exception`` (the provider-direct bypass: judge / worker /
   summarize) calls :func:`classify_provider_exception` with the exception's
   status, type name and message.
 
@@ -19,7 +19,7 @@ their ids, and asserts the counts.
 Two boundaries the card fixes, encoded here:
 
 * ``CONTEXT_OVERFLOW`` is **produced only by this module**. ``langgraph_runner``
-  keeps its single event emission (the litellm ``ContextWindowExceededError``
+  keeps its single event emission (the provider ``ContextWindowExceededError``
   branch); the ``ApiRequestError`` branch only forwards ``terminal_code``, so the
   literal still appears exactly once in the runner.
 * A 200 response is **never** an overflow. ``finish_reason=length`` with an empty
@@ -65,7 +65,7 @@ OVERFLOW_CODE_VALUES: frozenset[str] = frozenset({"context_length_exceeded"})
 
 # T2 -- named phrases, matched case-insensitively inside JSON string values only
 # (B1 constraint 3: never against an HTML/text outer shell). Each phrase is a
-# literal from litellm's own mapping table (litellm_core_utils/
+# literal from the upstream mapping table (their core utils
 # exception_mapping_utils.py; line numbers in the doc's §B2 table).
 OVERFLOW_PHRASES: tuple[str, ...] = (
     "this model's maximum context length is",
@@ -84,7 +84,7 @@ OVERFLOW_PHRASES: tuple[str, ...] = (
 )
 
 # Two-phrase patterns: every phrase in the group must be present. These are the
-# places litellm itself ANDs two fragments (Cerebras, generic max-input-length).
+# places two fragments are ANDed (Cerebras, generic max-input-length).
 OVERFLOW_PHRASE_GROUPS: tuple[tuple[str, ...], ...] = (
     ("current length is", "while limit is"),
     ("maximum input length is", "tokens"),
@@ -212,7 +212,7 @@ def classify_rejected_body(status: int, body: bytes) -> ClassifiedFailure:
 class ExceptionRule:
     """One ordered row of the exception table.
 
-    A row matches when ANY declared criterion matches (the litellm classes and
+    A row matches when ANY declared criterion matches (the exception classes and
     the textual markers are alternatives, exactly as the previous hand-written
     chain behaved). ``body_overflow`` then lets the row consult the same body
     matcher, so an overflow-shaped 400 cannot be flattened into REJECTED.
@@ -277,10 +277,10 @@ EXCEPTION_RULES: tuple[ExceptionRule, ...] = (
 def classify_provider_exception(
     *, status_code: int | None, message: str, error_type: str = ""
 ) -> ClassifiedFailure:
-    """Classify a provider exception (the litellm bypass transport).
+    """Classify a provider exception (the provider-direct transport).
 
     The caller passes the attributes instead of the exception object so this
-    module stays dependency-free and unit-testable without litellm.
+    module stays dependency-free and unit-testable without any LLM SDK.
     """
     text = message.lower()
     for rule in EXCEPTION_RULES:

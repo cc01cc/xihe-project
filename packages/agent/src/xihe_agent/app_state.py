@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-import litellm
 from langchain_core.messages import AnyMessage
 from loguru import logger
 
@@ -711,7 +710,7 @@ def _classify_llm_exception(error: Exception) -> tuple[str, str, bool]:
     """Map provider failures to safe, stable client-facing error semantics.
 
     task-27/Q-45: the mapping itself is the shared table in
-    ``xihe_agent.llm.error_classification``. This litellm bypass (judge / worker /
+    ``xihe_agent.llm.error_classification``. This provider-direct bypass (judge / worker /
     summarize) used to carry its own hand-written chain, so a provider overflow
     reported here could never become CONTEXT_OVERFLOW while the raw-httpx sender
     reported something else for the same body. Only the exception object is read
@@ -1112,17 +1111,17 @@ def _model_window_tokens(
     user_overrides: dict[str, dict[str, str]] | None = None,
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ) -> int:
-    """PLAN-0341 T1.6 / PLAN-0590: config maxInputTokens overrides litellm table."""
+    """PLAN-0341 T1.6 / PLAN-0590: the CP-issued context policy owns the window.
+
+    task-1203: the former second source was a bundled SDK cost table. It is gone;
+    the configured value (CP ships ``maxInputTokens`` in the ``context-policy``
+    domain, defaulting to 128000) is the single source. Unknown stays 0 so the
+    caller's conservative default applies — never a guessed window.
+    """
     policy = _resolve_policy_for_model(model, snapshot, user_overrides, workspace_overrides)
     if policy.max_input_tokens:
         return policy.max_input_tokens
-    if not model:
-        return 0
-    try:
-        info = litellm.model_cost.get(model) or {}
-        return int(info.get("max_input_tokens") or 0)
-    except Exception:
-        return 0
+    return 0
 
 
 def _estimate_input_tokens(messages: list[Any]) -> int:

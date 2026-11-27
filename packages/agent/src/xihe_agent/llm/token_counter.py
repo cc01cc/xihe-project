@@ -7,15 +7,16 @@ Two channels with distinct roles:
 
 Tokenizer resolution is data-driven (task-1203, D-1956): ``choose_encoding``
 maps a model id prefix onto a tiktoken encoding. OpenAI families use
-``o200k_base``; everything else uses ``cl100k_base``, which is what litellm
-used for those providers. All estimates are directionally safe for compaction
-triggering (overestimation only compresses earlier); provider truth recalibrates
-via usage events.
+``o200k_base``; everything else uses ``cl100k_base``, which is the encoding those
+providers were measured with. All estimates are directionally safe for
+compaction triggering (overestimation only compresses earlier); provider truth
+recalibrates via usage events.
 
-Known deviation: ``deepseek-chat`` counted 228 tokens under litellm vs 244 with
-``o200k_base`` and 304 with ``cl100k_base`` — no encoding matches exactly. It is
-deliberately mapped to ``cl100k_base`` (304), i.e. ~33% MORE than litellm. That
-direction is the safe side: overestimation compresses earlier, never later.
+Known deviation: ``deepseek-chat`` measured 228 tokens on the retired SDK table
+vs 244 with ``o200k_base`` and 304 with ``cl100k_base`` — no encoding matches
+exactly. It is deliberately mapped to ``cl100k_base`` (304), i.e. ~33% MORE. That
+direction is the safe side: overestimation compresses earlier, never later
+(see ``evidence/2026-11-26-remove-litellm/tokenizer-counts.txt``).
 """
 
 from typing import Any
@@ -33,7 +34,7 @@ _ENCODINGS: dict[str, Any] = {}
 
 
 def choose_encoding(model: str | None) -> str:
-    """Return the tiktoken encoding name for ``model`` (data-driven, no litellm)."""
+    """Return the tiktoken encoding name for ``model`` (data-driven, no SDK)."""
     lowered = (model or "").strip().lower()
     for prefixes, encoding in _ENCODING_BY_PREFIX:
         if any(lowered.startswith(prefix) for prefix in prefixes):
@@ -74,7 +75,8 @@ class TokenCounter:
         encoding = choose_encoding(self._model)
         try:
             # Provider wire overhead per message plus one priming token; the same
-            # shape litellm accounted for, so budgets keep the same magnitude.
+            # shape the retired SDK table accounted for, so budgets keep the same
+            # magnitude.
             total = 3
             for message in messages:
                 total += 3
