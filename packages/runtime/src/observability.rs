@@ -126,6 +126,18 @@ pub fn record_jobs_cleaned(cleaned: u64) {
 mod tests {
     use super::*;
 
+    /// task-1331: the recorder is process-global, so two tests that both read-then-mutate the
+    /// same counters race under the default multi-thread runner (observed 12/12 red on
+    /// `zero_cleanup_does_not_move_counter`). Serialize the pair through one lock; no assertion
+    /// changes, and the production path is untouched.
+    static METRIC_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn lock_metrics() -> std::sync::MutexGuard<'static, ()> {
+        METRIC_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     fn sample(text: &str, name: &str, label: &str) -> f64 {
         text.lines()
             .find(|line| line.starts_with(name) && line.contains(label))
@@ -136,6 +148,7 @@ mod tests {
 
     #[test]
     fn metrics_move_on_real_events_and_hold_build_info() {
+        let _guard = lock_metrics();
         let before = render().expect("init metrics");
         let before_success = sample(
             &before,
@@ -167,6 +180,7 @@ mod tests {
 
     #[test]
     fn zero_cleanup_does_not_move_counter() {
+        let _guard = lock_metrics();
         let before = render().expect("init metrics");
         let before_cleaned = sample(&before, "xihe_runtime_jobs_cleaned_total", "");
         record_jobs_cleaned(0);
