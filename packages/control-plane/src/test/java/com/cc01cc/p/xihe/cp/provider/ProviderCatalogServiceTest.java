@@ -112,16 +112,25 @@ class ProviderCatalogServiceTest {
 
     @Test
     void xiaomiCapabilityIsPerApiTypeAndRolledUp() {
-        // PLAN-0591 T4.3 (decision C): pins the mixed-state semantics this test guards.
-        // capability.tools is the single decision source (per apiType); provider-level
-        // supports.tools is an any-route rollup and supports.toolsPartial is `any && !all`.
-        // Any change to these xiaomi values is catalog data and must carry an evidence
-        // pointer in provider-catalog/README.md (next to providers.json).
-        assertFalse(catalog.toolsSupported("xiaomi", "openai-responses", 1));
+        // PLAN-0591 T4.3 (decision C): capability.tools is the single decision source (per
+        // apiType); provider-level supports.tools is an any-route rollup and
+        // supports.toolsPartial is `any && !all`.
+        // task-1204 (2026-11-27): xiaomi/openai-responses@1 flipped to true after a real
+        // capture (HTTP 200 + function_call from api.xiaomimimo.com) ⇒ xiaomi is all-true and
+        // toolsPartial is now false. The mixed-state semantics stay pinned below on `openai`
+        // (chat-completions true + responses false). Evidence:
+        // internal/A03-xihe/evidence/2026-11-26-responses-tools-evidence/ and the pointer row
+        // in provider-catalog/README.md.
+        assertTrue(catalog.toolsSupported("xiaomi", "openai-responses", 1));
         assertTrue(catalog.toolsSupported("xiaomi", "openai-chat-completions", 1));
         var supports = catalog.require("xiaomi").path("supports");
         assertTrue(supports.path("tools").asBoolean());
-        assertTrue(supports.path("toolsPartial").asBoolean());
+        assertFalse(supports.path("toolsPartial").asBoolean());
+        assertTrue(catalog.toolsSupported("openai", "openai-chat-completions", 1));
+        assertFalse(catalog.toolsSupported("openai", "openai-responses", 1));
+        var openaiSupports = catalog.require("openai").path("supports");
+        assertTrue(openaiSupports.path("tools").asBoolean());
+        assertTrue(openaiSupports.path("toolsPartial").asBoolean());
         assertFalse(catalog.toolsSupported("dashscope-qwen", "dashscope-multimodal-embedding", 1));
     }
 

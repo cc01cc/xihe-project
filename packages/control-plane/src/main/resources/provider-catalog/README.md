@@ -18,8 +18,12 @@ to attach an explanation — the runtime schema is contract-tested.
   non-empty rendered `tools` ⇒ stable `LLM_TOOL_ROUTE_UNSUPPORTED`, zero provider
   HTTP, zero transport attempt, zero `tools/call`. Empty `tools` is unaffected.
 - Mixed-state example (pinned by `ProviderCatalogControllerTest#exposesV2RevisionAndPerApiTypeCapability`):
-  `xiaomi` = `openai-responses@1:false` + `openai-chat-completions@1:true`
+  `openai` = `openai-chat-completions@1:true` + `openai-responses@1:false`
   ⇒ `supports.tools = true`, `supports.toolsPartial = true`.
+  `dashscope-qwen` is the second mixed case (`openai-chat-completions@1:true` + `dashscope-multimodal-embedding@1:false`).
+- `xiaomi` **was** the mixed example until 2026-11-27. It is now all-true
+  (`openai-responses@1:true` + `openai-chat-completions@1:true`) ⇒ `supports.toolsPartial = false`;
+  the flip carries a real-capture evidence pointer in the table below.
 
 ## Vision capability semantics (PLAN-0605)
 
@@ -52,7 +56,7 @@ mergeable, and vendor marketing or model names are never evidence.
 
 | provider / apiType | `capability.tools` | Evidence pointer | Evidence state |
 |---|---|---|---|
-| `xiaomi` / `openai-responses@1` | `false` | ① BL-148 real-call evidence: `plans/PLAN-0564-.../evidence/bl148-real-lane-fixture.md` §4.4 ② PLAN-0591 M3 zero-egress evidence: `plans/PLAN-0591-XH-provider-tool-capability/evidence/m3-e2e-verification.md` §4 (stub hits = 0, agent `transport_attempt`/`STAGE_ATTEMPT_STARTED`/`tools/call` = 0, no assistant content, no host file) | confirmed (H3 contract violation fixed; H1/H2 model behaviour still open) |
+| `xiaomi` / `openai-responses@1` | `true` | `internal/A03-xihe/evidence/2026-11-26-responses-tools-evidence/` (task-1204): `POST https://api.xiaomimimo.com/v1/responses`, `model=mimo-v2.6-flash`, one `function` tool `get_weather` + `tool_choice=auto` ⇒ HTTP 200 in 1963 ms, `output` = `[reasoning, function_call]`, `function_call.name=get_weather`, `arguments={"city": "杭州"}`, `usage={input:113, output:37, total:150}`; request/response originals (key never present) in `request.json` / `response-redacted.json` | verified 2026-11-27 (real capture via `XIHE_XIAOMI_API_KEY`); supersedes the earlier `false` state, whose zero-egress evidence remains valid for the pre-fix contract |
 | `xiaomi` / `openai-chat-completions@1` | `true` | PLAN-0372 D5-B frozen evidence: `packages/ui/e2e/real/real-tool-roundtrip.spec.ts` (write_file round-trip over the OpenAI-compatible MiMo connection) | confirmed (0372, 2026-09-19) |
 | single-apiType providers | inherited from provider-level `supports.tools` | `plans/PLAN-0591-XH-provider-tool-capability/evidence/m0-capability-matrix.md` (per-provider initial values) | provisional (`待定`) — no apiType-level evidence yet |
 | `dashscope-qwen` / `dashscope-multimodal-embedding@1` | `false` | non-chat route by definition (`operation=embedding`); see `spec/protocol/provider-api-types.md` | confirmed |

@@ -64,10 +64,10 @@
     "litellmProvider": "xiaomi_mimo",
     "defaultBaseUrl": "https://api.xiaomimimo.com/v1",
     "modelDiscovery": "remote-models",
-    "supportedApiTypes": [{ "apiTypeId": "openai-responses", "version": 1, "capability": { "tools": false, "vision": false } }, { "apiTypeId": "openai-chat-completions", "version": 1, "capability": { "tools": true, "vision": false } }],
+    "supportedApiTypes": [{ "apiTypeId": "openai-responses", "version": 1, "capability": { "tools": true, "vision": false } }, { "apiTypeId": "openai-chat-completions", "version": 1, "capability": { "tools": true, "vision": false } }],
     "defaultApiType": { "apiTypeId": "openai-chat-completions", "version": 1 },
     "credential": { "type": "api-key", "required": true, "placeholder": "sk-..." },
-    "supports": { "customBaseUrl": true, "streaming": true, "tools": true, "vision": false, "toolsPartial": true, "visionPartial": false }
+    "supports": { "customBaseUrl": true, "streaming": true, "tools": true, "vision": false, "toolsPartial": false, "visionPartial": false }
   },
   {
     "id": "google-gemini",

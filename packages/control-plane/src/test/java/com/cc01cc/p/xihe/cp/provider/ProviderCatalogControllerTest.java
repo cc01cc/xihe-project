@@ -27,19 +27,19 @@ class ProviderCatalogControllerTest {
                 .findFirst()
                 .orElseThrow();
         Map<String, Object> supports = (Map<String, Object>) xiaomi.get("supports");
-        // PLAN-0591 T4.3 (decision C) — mixed-state semantics, pinned here on the public
-        // wire: one provider can support tools on some apiTypes and not others, so the
-        // rollup `supports.tools` is true while `supports.toolsPartial` marks it partial.
-        // capability.tools per apiType stays the only decision source; data changes must
-        // carry an evidence pointer in provider-catalog/README.md.
+        // PLAN-0591 T4.3 (decision C) — capability.tools per apiType is the only decision
+        // source; `supports.tools` is an any-route rollup and `supports.toolsPartial` is
+        // `any && !all`. task-1204 (2026-11-27) flipped xiaomi/openai-responses@1 to true
+        // after a real capture, so xiaomi is now all-true and its rollup is no longer
+        // partial; the mixed-state wire shape is pinned below on `openai` instead.
         assertEquals(Boolean.TRUE, supports.get("tools"));
-        assertEquals(Boolean.TRUE, supports.get("toolsPartial"));
+        assertEquals(Boolean.FALSE, supports.get("toolsPartial"));
         List<Map<String, Object>> types = (List<Map<String, Object>>) xiaomi.get("supportedApiTypes");
         Map<String, Object> mimo = types.stream()
                 .filter(pair -> "openai-responses".equals(pair.get("apiTypeId")))
                 .findFirst()
                 .orElseThrow();
-        assertEquals(Boolean.FALSE, ((Map<String, Object>) mimo.get("capability")).get("tools"));
+        assertEquals(Boolean.TRUE, ((Map<String, Object>) mimo.get("capability")).get("tools"));
 
         // PLAN-0605: per-apiType vision capability on the same wire. Only the dashscope-qwen
         // chat pair is verified (M4b real evidence); the six declared vision providers stay
@@ -59,6 +59,9 @@ class ProviderCatalogControllerTest {
                 .filter(provider -> "openai".equals(provider.get("id")))
                 .findFirst()
                 .orElseThrow();
+        // Mixed-state on the wire: openai supports tools on chat-completions but not on
+        // responses ⇒ rollup true + toolsPartial true.
+        assertEquals(Boolean.TRUE, ((Map<String, Object>) openai.get("supports")).get("toolsPartial"));
         Map<String, Object> openaiChat = ((List<Map<String, Object>>) openai.get("supportedApiTypes")).getFirst();
         assertEquals(Boolean.TRUE, ((Map<String, Object>) openai.get("supports")).get("vision"));
         assertEquals(Boolean.FALSE, ((Map<String, Object>) openaiChat.get("capability")).get("vision"));
