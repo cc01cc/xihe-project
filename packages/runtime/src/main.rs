@@ -1,23 +1,26 @@
 use std::sync::Arc;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
+#[cfg(test)]
 use axum::Json as AxumJson;
+use axum::Router;
+#[cfg(test)]
 use axum::extract::Path;
+#[cfg(test)]
 use axum::extract::State;
-use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+#[cfg(test)]
+use axum::http::{HeaderMap, StatusCode};
+use axum::middleware;
+#[cfg(test)]
+use axum::response::IntoResponse;
 use axum::routing::{any, delete, get, post};
-use axum::{
-    Router,
-    http::{HeaderMap, Request, StatusCode},
-};
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use std::path::PathBuf;
-use std::time::Duration;
+#[cfg(test)]
+use std::sync::atomic::Ordering;
 use tower_http::cors::{Any, CorsLayer};
-use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 
 mod browser_tools;
@@ -26,22 +29,29 @@ mod import_job;
 mod workspace_events;
 mod ws_file_handler;
 use crate::import_job::ImportManager;
+pub(crate) use http::cancel::*;
 pub(crate) use http::checkpoint::*;
+pub(crate) use http::checkpoint_env::*;
+pub(crate) use http::diagnostics::*;
+pub(crate) use http::errors::*;
+pub(crate) use http::health::*;
 pub(crate) use http::internal::*;
+pub(crate) use http::log_filter::*;
 pub(crate) use http::mcp_tools::*;
+pub(crate) use http::middleware_request_id::*;
 pub(crate) use http::process::*;
 use http::reaper::{ReaperContext, idle_reaper_loop};
 pub(crate) use http::workspace::*;
 use tokio::sync::Mutex;
 use workspace_events::WorkspaceEventWatchers;
 use xihe_runtime::backend::{DockerBackend, SandboxBackend};
-use xihe_runtime::build_info;
 use xihe_runtime::checkpoint::CheckpointStorageMode;
-use xihe_runtime::checkpoint::NestedRepoPolicy;
 use xihe_runtime::checkpoint_api::CheckpointService;
 use xihe_runtime::device;
 use xihe_runtime::dotenv_loader;
+#[cfg(test)]
 use xihe_runtime::error::RuntimeError;
+#[cfg(test)]
 use xihe_runtime::executor::ExecutionEnd;
 use xihe_runtime::executor::WorkspaceExecutionRouter;
 use xihe_runtime::gateway::WorkspaceRegistry;
@@ -49,17 +59,14 @@ use xihe_runtime::heartbeat;
 use xihe_runtime::hydrate::WorkspaceEnsurer;
 
 #[cfg(test)]
-#[cfg(test)]
 use xihe_runtime::backend::SandboxHandle;
 use xihe_runtime::mcp_session::McpSessionManager;
 use xihe_runtime::observability as obs;
-use xihe_runtime::process_guard::{self, DirectAttachProbeRequest};
 #[cfg(test)]
 use xihe_runtime::remote_mcp::RemoteMcpError;
 use xihe_runtime::remote_mcp::RequestStateStore;
 #[cfg(test)]
 use xihe_runtime::sandbox::SecurityProfile;
-use xihe_runtime::storage;
 use xihe_runtime::workspace::WorkspaceManager;
 
 /// Shared runtime state for Axum handlers — holds the routing registry
@@ -214,389 +221,11 @@ pub const SESSION_HEADER: &str = "x-session-id";
 static MCP_SERVICE: OnceLock<StreamableHttpService<XiheRuntime, LocalSessionManager>> =
     OnceLock::new();
 
-fn normalize_runtime_log_level(level_name: &str) -> String {
-    let normalized = level_name.trim().to_ascii_lowercase();
-    match normalized.as_str() {
-        "trace" | "debug" | "info" | "warn" | "error" => normalized,
-        "warning" => "warn".to_string(),
-        "critical" => "error".to_string(),
-        _ => "info".to_string(),
-    }
-}
-
-fn resolve_runtime_log_filter_with(
-    runtime_log_filter: Option<&str>,
-    runtime_level: Option<&str>,
-    global_level: Option<&str>,
-) -> EnvFilter {
-    if let Some(runtime_log_filter) = runtime_log_filter.filter(|value| !value.is_empty()) {
-        return EnvFilter::try_new(with_timeout_target(runtime_log_filter)).unwrap_or_else(|_| {
-            EnvFilter::new(with_timeout_target("xihe_runtime=info,rmcp=info"))
-        });
-    }
-
-    let level = runtime_level
-        .filter(|value| !value.is_empty())
-        .or(global_level.filter(|value| !value.is_empty()))
-        .map(normalize_runtime_log_level)
-        .unwrap_or_else(|| "info".to_string());
-
-    EnvFilter::new(with_timeout_target(&format!(
-        "xihe_runtime={level},rmcp={level}"
-    )))
-}
-
-/// PLAN-0308 M1（spec S5.1/V10）：工具超时署名日志用独立 target `timeout`，
-/// 不在 `xihe_runtime` 前缀下——必须显式放行，否则三跳时间线缺 Runtime 一层。
-fn with_timeout_target(filter: &str) -> String {
-    if filter
-        .split(',')
-        .any(|directive| directive.trim_start().starts_with("timeout"))
-    {
-        return filter.to_string();
-    }
-    format!("{filter},timeout=info")
-}
-
-/// M2-3.5: readiness probe — grill B double endpoint.
-/// `/health` is always 200 (liveness), `/ready` is 200 only after `ready` flag true.
-async fn ready(State(app): State<Arc<AppState>>) -> impl IntoResponse {
-    let version = env!("CARGO_PKG_VERSION");
-    // task-238/BL-324：值来自构建期埋点（`build.rs`），见 `xihe_runtime::build_info`。
-    // 读不到时是 `unknown` 而不是空串/null，见该模块文档「为什么不是空串」。
-    let commit = build_info::build_commit();
-    if app.ready.load(Ordering::Relaxed) {
-        (
-            StatusCode::OK,
-            AxumJson(serde_json::json!({
-                "status": "ready",
-                "deviceId": app.device_id,
-                "version": version,
-                "commit": commit,
-            })),
-        )
-            .into_response()
-    } else {
-        (
-            StatusCode::SERVICE_UNAVAILABLE,
-            AxumJson(serde_json::json!({
-                "status": "not_ready",
-                "deviceId": app.device_id,
-                "version": version,
-                "commit": commit,
-            })),
-        )
-            .into_response()
-    }
-}
-
 // PLAN-0534 的 commit 读面已迁到 `xihe_runtime::build_info`（task-238/BL-324）：
 // 先读**构建期埋入**的值，`XIHE_BUILD_COMMIT` 降级为「埋点缺失时的部署期覆盖位」，
 // 两者都没有 ⇒ `unknown`（不再回落到 `None`/null，因为「读不到」必须与「值是空」可区分）。
 // 旧函数体（只读 env、非法值默默变 None）已删——有钱难买早知道：quiet fallback 就是
 // 「字段恒为 null 但没人知道为什么」的那个形态。
-
-fn runtime_error_status(error: &RuntimeError) -> StatusCode {
-    match error {
-        RuntimeError::ExecutionSpecNotFound(_)
-        | RuntimeError::WorkspaceNotFound(_)
-        | RuntimeError::SandboxNotFound(_) => StatusCode::NOT_FOUND,
-        RuntimeError::ExecutionSpecUnavailable { .. }
-        | RuntimeError::WorkspaceMaterializationFailed { .. }
-        | RuntimeError::McpSessionUnavailable { .. }
-        | RuntimeError::Unsupported { .. }
-        | RuntimeError::Docker(_) => StatusCode::SERVICE_UNAVAILABLE,
-        RuntimeError::McpSessionFailed { .. } => StatusCode::BAD_GATEWAY,
-        RuntimeError::McpSessionBusy { .. } => StatusCode::TOO_MANY_REQUESTS,
-        RuntimeError::ProcessTimeout { .. } => StatusCode::GATEWAY_TIMEOUT,
-        RuntimeError::ProcessCancelled { .. } => StatusCode::CONFLICT,
-        RuntimeError::ProcessTreeCleanupFailed { .. } => StatusCode::INTERNAL_SERVER_ERROR,
-        RuntimeError::InvalidExecutionSpec { .. } => StatusCode::UNPROCESSABLE_ENTITY,
-        RuntimeError::PathTraversal { .. } | RuntimeError::SymlinkEscape { .. } => {
-            StatusCode::FORBIDDEN
-        }
-        RuntimeError::InvalidPath(_) => StatusCode::BAD_REQUEST,
-        // PLAN-0345 (decision #7/#11): explicit destroy conflict surfaces as 409,
-        // never as 502 collapse.
-        RuntimeError::WorkspaceDestroying { .. } => StatusCode::CONFLICT,
-        RuntimeError::WorkspaceBusy { .. } => StatusCode::CONFLICT,
-        _ => StatusCode::INTERNAL_SERVER_ERROR,
-    }
-}
-
-fn runtime_error_code(error: &RuntimeError) -> &'static str {
-    match error {
-        RuntimeError::ExecutionSpecNotFound(_)
-        | RuntimeError::WorkspaceNotFound(_)
-        | RuntimeError::SandboxNotFound(_) => "WORKSPACE_NOT_FOUND",
-        RuntimeError::ExecutionSpecUnavailable { .. } => "EXECUTION_SPEC_UNAVAILABLE",
-        RuntimeError::McpSessionUnavailable { .. } => "MCP_SESSION_UNAVAILABLE",
-        RuntimeError::McpSessionFailed { .. } => "MCP_SESSION_FAILED",
-        RuntimeError::McpSessionBusy { .. } => "MCP_SESSION_BUSY",
-        RuntimeError::ProcessTimeout { .. } => "PROCESS_TIMEOUT",
-        RuntimeError::ProcessCancelled { .. } => "PROCESS_CANCELLED",
-        RuntimeError::ProcessTreeCleanupFailed { .. } => "PROCESS_TREE_CLEANUP_FAILED",
-        RuntimeError::ProcessExited { .. } => "PROCESS_EXITED",
-        RuntimeError::InvalidExecutionSpec { .. } => "EXECUTION_SPEC_INVALID",
-        RuntimeError::WorkspaceMaterializationFailed { .. } => "WORKSPACE_MATERIALIZATION_FAILED",
-        RuntimeError::WorkspaceDestroying { .. } => "WORKSPACE_DESTROYING",
-        RuntimeError::WorkspaceBusy { .. } => "WORKSPACE_BUSY",
-        RuntimeError::Unsupported { .. } => "CAPABILITY_UNAVAILABLE",
-        RuntimeError::PathTraversal { .. } | RuntimeError::SymlinkEscape { .. } => "FORBIDDEN",
-        RuntimeError::InvalidPath(_) => "INVALID_REQUEST",
-        _ => "RUNTIME_ERROR",
-    }
-}
-
-fn runtime_problem(error: RuntimeError) -> (StatusCode, AxumJson<serde_json::Value>) {
-    let status = runtime_error_status(&error);
-    let code = runtime_error_code(&error);
-    (
-        status,
-        AxumJson(serde_json::json!({
-            "type": format!("https://xihe.dev/problems/{}", code.to_ascii_lowercase()),
-            "title": status.canonical_reason().unwrap_or("Runtime request failed"),
-            "status": status.as_u16(),
-            "code": code,
-            "detail": error.to_string(),
-            "requestId": uuid::Uuid::new_v4().to_string(),
-        })),
-    )
-}
-
-fn runtime_problem_with_header(
-    error: RuntimeError,
-) -> (
-    StatusCode,
-    [(axum::http::HeaderName, &'static str); 1],
-    AxumJson<serde_json::Value>,
-) {
-    let (status, body) = runtime_problem(error);
-    (
-        status,
-        [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
-        body,
-    )
-}
-
-fn runtime_service_token() -> String {
-    std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".to_string())
-}
-
-fn has_runtime_service_auth(headers: &HeaderMap) -> bool {
-    let expected = runtime_service_token();
-    headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .is_some_and(|token| !token.is_empty() && token == expected)
-}
-
-async fn internal_auth_middleware(request: Request<axum::body::Body>, next: Next) -> Response {
-    if obs::is_public_probe(&request) || has_runtime_service_auth(request.headers()) {
-        return next.run(request).await;
-    }
-    let request_id = uuid::Uuid::new_v4().to_string();
-    (
-        StatusCode::UNAUTHORIZED,
-        [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
-        AxumJson(serde_json::json!({
-            "type": "https://xihe.dev/problems/authorization-required",
-            "title": "Authorization required",
-            "status": 401,
-            "code": "AUTHORIZATION_REQUIRED",
-            "detail": "A service Bearer token is required",
-            "requestId": request_id
-        })),
-    )
-        .into_response()
-}
-
-/// PLAN-0317 T2.3（决策 #13）：取消的有界等待——容器回帧后 CP 才能落
-/// `cancelled`；未确认则由 CP 落 `aborted` 并交给追偿（决策 #14）。
-const CANCEL_CONFIRM_WAIT: Duration = Duration::from_secs(6);
-
-/// 取消端点状态映射（纯函数，便于单测）。
-fn cancel_status(end: Option<ExecutionEnd>) -> (&'static str, bool) {
-    match end {
-        Some(ExecutionEnd::Cancelled { confirmed: true }) => ("cancelled", true),
-        Some(ExecutionEnd::Cancelled { confirmed: false }) => ("unconfirmed", false),
-        // 执行在我们到达前已自然结束：取消未命中，不得覆盖既有事实。
-        Some(ExecutionEnd::Completed) => ("already_finished", false),
-        None => ("unconfirmed", false),
-    }
-}
-
-/// 内部取消端点：按 (workspaceId, toolCallId) 定位在途执行并触发中止，
-/// 有界等待容器确认。找不到 → 404（幂等，不算错误）。
-async fn cancel_execution_handler(
-    State(state): State<Arc<AppState>>,
-    Path((ws_id, tool_call_id)): Path<(String, String)>,
-) -> Response {
-    let in_flight = state.router.in_flight();
-    let Some(mut outcome) = in_flight.request_termination(&ws_id, &tool_call_id) else {
-        let request_id = uuid::Uuid::new_v4().to_string();
-        return (
-            StatusCode::NOT_FOUND,
-            [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
-            AxumJson(serde_json::json!({
-                "type": "https://xihe.dev/problems/execution-not-found",
-                "title": "Execution not found",
-                "status": 404,
-                "code": "EXECUTION_NOT_FOUND",
-                "detail": "No in-flight execution for this workspace and tool call",
-                "requestId": request_id
-            })),
-        )
-            .into_response();
-    };
-    let waited = tokio::time::timeout(
-        CANCEL_CONFIRM_WAIT,
-        outcome.wait_for(|value| value.is_some()),
-    )
-    .await;
-    let end = match waited {
-        Ok(Ok(value)) => *value,
-        _ => None,
-    };
-    let (status, confirmed) = cancel_status(end);
-    (
-        StatusCode::OK,
-        AxumJson(serde_json::json!({"status": status, "confirmed": confirmed})),
-    )
-        .into_response()
-}
-
-async fn request_id_middleware(request: Request<axum::body::Body>, next: Next) -> Response {
-    let request_id = request
-        .headers()
-        .get("x-request-id")
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| !value.is_empty() && value.len() <= 128)
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-    let span = tracing::info_span!("request", request_id = %request_id);
-    let mut response = tracing::Instrument::instrument(next.run(request), span).await;
-    if let Ok(value) = axum::http::HeaderValue::from_str(&request_id) {
-        response.headers_mut().insert("x-request-id", value);
-    }
-    response
-}
-
-/// `GET /internal/v1/runtime/diagnostics` — ops projection; carries no secrets
-/// and never workspace contents.
-async fn runtime_diagnostics_handler(State(app): State<Arc<AppState>>) -> Response {
-    let checkpoint = app.checkpoints.diagnostics().await;
-    AxumJson(serde_json::json!({
-        "deviceId": app.device_id,
-        "bootId": app.boot_id,
-        "status": "ok",
-        "checkpoint": checkpoint,
-    }))
-    .into_response()
-}
-
-/// Probe a direct-attach backend before CP persists a Workspace binding.
-///
-/// This endpoint reports backend availability only. It does not materialize a
-/// Workspace and never returns a host path to a caller other than CP.
-async fn direct_attach_probe_handler(
-    AxumJson(request): AxumJson<DirectAttachProbeRequest>,
-) -> Result<
-    AxumJson<process_guard::BackendCapabilitySnapshot>,
-    (StatusCode, AxumJson<serde_json::Value>),
-> {
-    process_guard::probe_direct_attach(request)
-        .await
-        .map(AxumJson)
-        .map_err(runtime_problem)
-}
-
-/// Host root for the Run-checkpoint shadow repositories. Mirrors the hydrate
-/// contract: `XIHE_WORKSPACE_HOST_ROOT` is the only source; a relative legacy
-/// value is absolutized once, and the fallback keeps a misconfigured process
-/// from writing to an absolute system path.
-fn runtime_checkpoint_host_root() -> PathBuf {
-    match storage::host_root_from_env() {
-        Ok(root) => root,
-        Err(detail) => {
-            let fallback = storage::absolutize_path(std::path::Path::new(".xihe-workspaces"));
-            tracing::warn!(
-                %detail,
-                resolved = %fallback.display(),
-                "XIHE_WORKSPACE_HOST_ROOT is not configured; Run checkpoints resolve against the process-local .xihe-workspaces"
-            );
-            fallback
-        }
-    }
-}
-
-/// P1 dual-write configuration. `git` is the default and must not create a
-/// store; `dual` requires a valid store and fails startup on bad VERSION.
-fn runtime_checkpoint_storage(
-    host_root: &std::path::Path,
-) -> anyhow::Result<(CheckpointStorageMode, PathBuf)> {
-    let raw = std::env::var("XIHE_CHECKPOINT_STORAGE").unwrap_or_else(|_| "git".to_string());
-    let mode = CheckpointStorageMode::parse(&raw)
-        .map_err(|error| anyhow::anyhow!("invalid XIHE_CHECKPOINT_STORAGE: {error}"))?;
-    if mode == CheckpointStorageMode::Self_ {
-        let environment = std::env::var("XIHE_ENV")
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        if environment != "dev" && environment != "staging" {
-            anyhow::bail!("SELF_MODE_FORBIDDEN: self mode requires XIHE_ENV=dev|staging");
-        }
-        if std::env::var("XIHE_CHECKPOINT_SELF_ACK").as_deref() != Ok("1") {
-            anyhow::bail!("SELF_ACK_REQUIRED: set XIHE_CHECKPOINT_SELF_ACK=1 to enable self mode");
-        }
-    }
-    let store_root = match std::env::var("XIHE_CHECKPOINT_STORE_PATH") {
-        Ok(value) if !value.trim().is_empty() => PathBuf::from(value),
-        _ => host_root.join(".xihe-store"),
-    };
-    Ok((mode, store_root))
-}
-
-fn runtime_checkpoint_gc_enabled() -> anyhow::Result<bool> {
-    match std::env::var("XIHE_CHECKPOINT_GC")
-        .unwrap_or_else(|_| "auto".to_string())
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "auto" => Ok(true),
-        "off" => Ok(false),
-        other => anyhow::bail!("invalid XIHE_CHECKPOINT_GC: {other:?} (expected auto|off)"),
-    }
-}
-
-/// Nested-repository capture policy (PLAN-0361). Default `flatten` (L1): nested
-/// repositories are captured file-by-file and restorable. `opaque` restores the
-/// legacy PLAN-0338 gitlink behavior; `reject` refuses such captures with an
-/// explicit `NESTED_REPO_LIMIT` degraded reason. `XIHE_CHECKPOINT_NESTED_POLICY`
-/// selects the policy; the legacy `XIHE_CHECKPOINT_REJECT_NESTED_REPOS=true`
-/// still forces `reject`.
-fn runtime_checkpoint_nested_repo_policy() -> NestedRepoPolicy {
-    if let Ok(value) = std::env::var("XIHE_CHECKPOINT_NESTED_POLICY") {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "opaque" => return NestedRepoPolicy::Opaque,
-            "reject" => return NestedRepoPolicy::Reject,
-            "flatten" | "" => {}
-            other => {
-                tracing::warn!(
-                    value = other,
-                    "unknown XIHE_CHECKPOINT_NESTED_POLICY; using default flatten"
-                );
-            }
-        }
-    }
-    let reject = std::env::var("XIHE_CHECKPOINT_REJECT_NESTED_REPOS")
-        .is_ok_and(|value| value.eq_ignore_ascii_case("true") || value == "1");
-    if reject {
-        NestedRepoPolicy::Reject
-    } else {
-        NestedRepoPolicy::Flatten
-    }
-}
 
 /// Internal HTTP surface (frozen routes). Kept as one function so the route
 /// table is exercised by handler tests without starting a listener.
@@ -813,388 +442,7 @@ fn main() -> anyhow::Result<()> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
-        .block_on(run())
-}
-
-async fn run() -> anyhow::Result<()> {
-    // CP configuration is optional at startup. Keep readiness independent from CP and
-    // refresh the optional config client after the HTTP listener is available.
-    let log_dir = std::env::var("XIHE_LOG_DIR").unwrap_or_else(|_| "logs".to_string());
-    let log_level = std::env::var("XIHE_LOG_LEVEL").ok();
-    let runtime_log_level = std::env::var("XIHE_LOG_LEVEL_RUNTIME").ok();
-    let runtime_log_filter = std::env::var("XIHE_RUNTIME_LOG_FILTER").ok();
-    let log_path = PathBuf::from(&log_dir).join("runtime.log");
-    if let Some(parent) = log_path.parent() {
-        std::fs::create_dir_all(parent).ok();
-    }
-    let file_appender = tracing_appender::rolling::daily(log_dir, "runtime.log");
-    let (non_blocking_file, _guard) = tracing_appender::non_blocking(file_appender);
-
-    tracing_subscriber::registry()
-        .with(resolve_runtime_log_filter_with(
-            runtime_log_filter.as_deref(),
-            runtime_log_level.as_deref(),
-            log_level.as_deref(),
-        ))
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_writer(|| xihe_runtime::log_redact::RedactingWriter::new(std::io::stdout())),
-        )
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_writer(xihe_runtime::log_redact::RedactingMakeWriter::new(
-                    non_blocking_file,
-                ))
-                .with_ansi(false)
-                .json(),
-        )
-        .init();
-
-    let runtime_host = std::env::var("XIHE_RUNTIME_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
-    let runtime_port = std::env::var("XIHE_RUNTIME_PORT")
-        .ok()
-        .and_then(|value| value.parse::<u16>().ok())
-        .unwrap_or(12633);
-    let bind_addr = format!("{runtime_host}:{runtime_port}");
-
-    let registry = Arc::new(WorkspaceRegistry::new());
-    let manager = Arc::new(Mutex::new(WorkspaceManager::new()));
-    let lifecycle = Arc::new(xihe_runtime::lifecycle::Lifecycle::new(
-        registry.clone(),
-        Arc::new(xihe_runtime::lifecycle::WorkspaceOperationLock::new()),
-    ));
-    let workspace_ensurer = Arc::new(WorkspaceEnsurer::from_env(
-        lifecycle.clone(),
-        manager.clone(),
-    ));
-    let router = Arc::new(WorkspaceExecutionRouter::new(
-        workspace_ensurer.clone(),
-        manager.clone(),
-        registry.clone(),
-        Arc::new(xihe_runtime::job_engine::JobEngine::new(
-            "test-boot",
-            std::env::temp_dir().join("xihe-runtime-router-job-output"),
-        )),
-    ));
-    // PLAN-0347 T1.3: stdio MCP sessions (exec attach directly into the
-    // workspace container; no in-container HTTP bridge).
-    let mcp_sessions = Arc::new(
-        McpSessionManager::new()
-            .map_err(|error| anyhow::anyhow!("mcp session manager init failed: {error}"))?,
-    );
-    // PLAN-0347 T1.1/T1.2: execution seam object (single Docker implementation).
-    let sandbox_backend: Arc<dyn SandboxBackend> = Arc::new(DockerBackend::new(
-        workspace_ensurer.clone(),
-        manager.clone(),
-        router.clone(),
-    ));
-    // M2-3.1: device_id persistence (grill A random UUID file)
-    let state_dir = device::resolve_state_dir();
-    let device_id = match device::ensure_device_id(&state_dir).await {
-        Ok(id) => id,
-        Err(e) => {
-            tracing::warn!(
-                "device_id init failed (state_dir={:?}): {}, using ephemeral",
-                state_dir,
-                e
-            );
-            uuid::Uuid::new_v4().to_string()
-        }
-    };
-
-    // A previous Runtime process may have exited before its graceful shutdown
-    // handler ran. Remove only stale workspace containers owned by this run (or
-    // unlabelled dev containers when no isolated E2E run is active); never touch
-    // another isolated E2E run's containers.
-    {
-        let mut manager = manager.lock().await;
-        if let Err(error) = manager.cleanup_orphans().await {
-            tracing::warn!("runtime orphan cleanup failed: {}", error);
-        }
-    }
-
-    let readiness = Arc::new(AtomicBool::new(true));
-    // PLAN-0393: job output lives under the Runtime state dir; a previous
-    // process's directories are unreachable (handles are not persisted), so
-    // they are reaped on startup.
-    let job_boot_id = uuid::Uuid::new_v4().to_string();
-    let job_engine = Arc::new(xihe_runtime::job_engine::JobEngine::new(
-        job_boot_id.clone(),
-        device::resolve_state_dir().join("job-output"),
-    ));
-    let orphan_job_dirs = job_engine.reap_orphan_output_dirs();
-    if orphan_job_dirs > 0 {
-        tracing::info!(
-            dirs = orphan_job_dirs,
-            "PLAN-0393: reclaimed orphan job output directories"
-        );
-    }
-    let checkpoint_host_root = runtime_checkpoint_host_root();
-    let (checkpoint_storage, checkpoint_store_path) =
-        runtime_checkpoint_storage(&checkpoint_host_root)?;
-    let checkpoint_gc_enabled = runtime_checkpoint_gc_enabled()?;
-    let checkpoint_service = CheckpointService::new(checkpoint_host_root)
-        .with_nested_repo_policy(runtime_checkpoint_nested_repo_policy())
-        .with_checkpoint_storage(checkpoint_storage, checkpoint_store_path)?
-        .with_gc_enabled(checkpoint_gc_enabled);
-    if checkpoint_storage == CheckpointStorageMode::Self_ {
-        checkpoint_service
-            .validate_self_startup()
-            .map_err(anyhow::Error::msg)?;
-    }
-    let app_state = Arc::new(AppState {
-        registry: registry.clone(),
-        manager: manager.clone(),
-        device_id: device_id.clone(),
-        boot_id: job_boot_id,
-        workspace_ensurer: workspace_ensurer.clone(),
-        router: router.clone(),
-        job_engine: job_engine.clone(),
-        mcp_sessions: mcp_sessions.clone(),
-        sandbox_backend: sandbox_backend.clone(),
-        lifecycle: lifecycle.clone(),
-        checkpoints: Arc::new(checkpoint_service),
-        ready: readiness.clone(),
-        imports: Arc::new(ImportManager::new()),
-        workspace_event_watchers: WorkspaceEventWatchers::default(),
-    });
-    // `readiness` and `workspace_ensurer` are consumed by `app_state`; clone first
-    // so the background loops can observe them without taking references into
-    // `app_state` (which would require a second Arc to be cheap).
-    let hb_ready = readiness.clone();
-    let reaper_ready_marker = readiness.clone();
-    let cp_poll_ensurer = workspace_ensurer.clone();
-
-    tracing::info!(
-        "Starting xihe Runtime MCP Server (Gateway mode) on {} (device_id={})",
-        bind_addr,
-        device_id
-    );
-    tracing::info!("readiness: true; Workspace Sandbox materialization is lazy");
-
-    let ct = tokio_util::sync::CancellationToken::new();
-
-    // XH Channel (PLAN-245): when XIHE_CHANNEL_URL is set, run the outbound
-    // WebSocket control channel. Connection liveness drives the single-sink
-    // rule (channel up → HTTP heartbeat idle; down → HTTP fallback).
-    let channel_client =
-        xihe_runtime::channel::ChannelClient::from_env(device_id.clone()).map(Arc::new);
-    if let Some(channel) = channel_client.clone() {
-        tracing::info!("channel: enabled url={}", channel.url);
-        let channel_ct = ct.child_token();
-        let channel_registry = registry.clone();
-        tokio::spawn(async move {
-            channel.run(channel_registry, channel_ct).await;
-        });
-    } else {
-        tracing::info!("channel: disabled (XIHE_CHANNEL_URL not set); using HTTP heartbeat");
-    }
-
-    let reaper_registry = registry.clone();
-    let reaper_lifecycle = lifecycle.clone();
-    let reaper_sessions = mcp_sessions.clone();
-    let reaper_manager = manager.clone();
-    let reaper_router = router.clone();
-    let reaper_workspace_event_watchers = app_state.workspace_event_watchers.clone();
-    let reaper_cp_url =
-        std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://127.0.0.1:12631".to_string());
-    let reaper_api_token =
-        std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".to_string());
-    let reaper_ct = ct.child_token();
-    tokio::spawn(async move {
-        idle_reaper_loop(
-            ReaperContext {
-                registry: reaper_registry,
-                lifecycle: reaper_lifecycle,
-                sessions: reaper_sessions,
-                manager: reaper_manager,
-                router: reaper_router,
-                job_engine: job_engine.clone(),
-                workspace_event_watchers: reaper_workspace_event_watchers,
-                cp_url: reaper_cp_url,
-                api_token: reaper_api_token,
-            },
-            reaper_ct,
-        )
-        .await;
-    });
-
-    let cp_poll_registry = registry.clone();
-    let cp_poll_lifecycle = lifecycle.clone();
-    let cp_poll_sessions = mcp_sessions.clone();
-    let poll_ct = ct.child_token();
-    tokio::spawn(async move {
-        mcp_config_poll_loop(
-            cp_poll_sessions,
-            cp_poll_registry,
-            cp_poll_lifecycle,
-            cp_poll_ensurer,
-            poll_ct,
-        )
-        .await;
-    });
-
-    let _hb_ready = hb_ready.clone();
-    let hb_cp_url =
-        std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://127.0.0.1:12631".to_string());
-    let hb_api_token =
-        std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".to_string());
-    let hb_device_id = device_id.clone();
-    let hb_ct = ct.child_token();
-    tokio::spawn(async move {
-        heartbeat::heartbeat_loop(
-            hb_ready,
-            hb_cp_url,
-            hb_api_token,
-            hb_device_id,
-            hb_ct,
-            channel_client,
-        )
-        .await;
-    });
-    let _ = reaper_ready_marker;
-
-    let service_ensurer = workspace_ensurer;
-    let service_workspace_event_watchers = app_state.workspace_event_watchers.clone();
-    let service = StreamableHttpService::new(
-        move || {
-            let ws_id = CURRENT_WS_ID
-                .try_with(|id| id.clone())
-                .unwrap_or_else(|_| "default".to_string());
-            // Lazy, per-workspace materialization. Errors are surfaced through the
-            // rmcp service handler so the caller observes a structured Problem+JSON.
-            // block_in_place: rmcp invokes this closure from async worker threads;
-            // a bare block_on panics with "Cannot start a runtime from within a runtime".
-            let materialized = tokio::task::block_in_place(|| {
-                tokio::runtime::Handle::current().block_on(async {
-                    let instance = service_ensurer
-                        .ensure_workspace_materialized(&ws_id)
-                        .await?;
-                    // PLAN-0639 M7 (VM14): same declared-root handoff as the HTTP path.
-                    let declared_roots = service_ensurer
-                        .declared_roots(&ws_id)
-                        .await
-                        .unwrap_or_default();
-                    if let Err(error) = service_workspace_event_watchers
-                        .ensure(&ws_id, &ws_id, &instance.workspace_path, declared_roots)
-                        .await
-                    {
-                        tracing::warn!(
-                            "workspace filesystem watcher unavailable workspaceId={} error={}",
-                            ws_id,
-                            error
-                        );
-                    }
-                    Ok::<_, xihe_runtime::error::RuntimeError>(instance)
-                })
-            });
-            let instance = match materialized {
-                Ok(instance) => instance,
-                Err(error) => {
-                    return Err(std::io::Error::other(format!(
-                        "workspace materialization failed: {error}"
-                    )));
-                }
-            };
-            let profile = instance.profile;
-            // task-1008: share one page per (workspace, Xihe session) across every MCP
-            // protocol session — CP opens a fresh one per tool call (decision #34).
-            let session_id = CURRENT_SESSION_ID
-                .try_with(|id| id.clone())
-                .unwrap_or_default();
-            let browser = Arc::new(browser_tools::browser_sessions().tools_for(
-                browser_tools::BrowserSessionKey::new(&ws_id, &session_id),
-                || browser_tools::BrowserTools::new(&instance.workspace_path),
-            ));
-            let runtime = XiheRuntime::with_browser(
-                &ws_id,
-                &instance.workspace_path,
-                profile,
-                router.clone(),
-                browser,
-            );
-            Ok(runtime)
-        },
-        LocalSessionManager::default().into(),
-        StreamableHttpServerConfig::default()
-            .with_cancellation_token(ct.child_token())
-            .with_allowed_hosts(["localhost", "127.0.0.1", "runtime", "runtime:8001"]),
-    );
-    let _ = MCP_SERVICE.set(service);
-    // Drop the registry handle for clarity; the Streamable service keeps its own
-    // references via `service_ensurer` which is cloned below if needed.
-    drop(registry);
-
-    let router = build_app_router(&app_state);
-
-    let tcp_listener = match tokio::net::TcpListener::bind(&bind_addr).await {
-        Ok(listener) => listener,
-        Err(error) => {
-            tracing::error!(
-                "Failed to bind runtime server to {}: {}. \
-                 Override with XIHE_RUNTIME_PORT or free the port.",
-                bind_addr,
-                error
-            );
-            return Err(error.into());
-        }
-    };
-
-    tracing::info!("Runtime MCP Server listening on {}", bind_addr);
-
-    axum::serve(
-        tcp_listener,
-        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .with_graceful_shutdown(async move {
-        if let Err(e) = tokio::signal::ctrl_c().await {
-            tracing::warn!("Failed to listen for shutdown signal: {}", e);
-        }
-        ct.cancel();
-    })
-    .await?;
-
-    // Cold shutdown: stop all managed sandboxes (keep host storage). PLAN-201 M2.6 / M3.6.
-    // This is bounded: each stop has 10s timeout inside WorkspaceManager::stop_container.
-    tracing::info!("runtime_shutdown_started: draining and stopping managed sandboxes");
-    app_state.mcp_sessions.shutdown_all().await;
-    {
-        let ids: Vec<String> = {
-            let mgr = app_state.manager.lock().await;
-            mgr.list_workspaces()
-                .iter()
-                .map(|s| s.ws_id.clone())
-                .collect()
-        };
-        if ids.is_empty() {
-            tracing::info!("runtime_shutdown_draining: no managed sandboxes");
-        } else {
-            tracing::info!(
-                "runtime_shutdown_draining: stopping {} sandbox(es)",
-                ids.len()
-            );
-        }
-        for ws_id in ids {
-            let res = {
-                let mut mgr = app_state.manager.lock().await;
-                mgr.delete_workspace(&ws_id).await
-            };
-            match res {
-                Ok(_) => tracing::info!("sandbox_deleted: ws_id={} storage_preserved=true", ws_id),
-                Err(e) => {
-                    let msg = e.to_string();
-                    if msg.contains("SandboxNotFound") || msg.contains("not found") {
-                        tracing::info!("sandbox_delete_skipped: ws_id={} not tracked", ws_id);
-                    } else {
-                        tracing::warn!("sandbox_delete_failed: ws_id={} err={}", ws_id, msg);
-                    }
-                }
-            }
-        }
-    }
-    tracing::info!("runtime_shutdown_finished: managed sandboxes drained, host storage preserved");
-
-    Ok(())
+        .block_on(http::run::run())
 }
 
 #[cfg(test)]

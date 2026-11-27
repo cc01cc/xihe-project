@@ -1,0 +1,95 @@
+//! checkpoint 启动期环境解析（自 `main.rs` 原样搬移，task-1262 刀 8）。
+//!
+//! 含宿主根、存储模式、GC 开关与嵌套仓策略四个 `run()` 启动期读取器。
+//! 只是 env → 配置的映射，不承载路由；函数体零改动。
+
+use std::path::PathBuf;
+
+use xihe_runtime::checkpoint::{CheckpointStorageMode, NestedRepoPolicy};
+use xihe_runtime::storage;
+
+/// Host root for the Run-checkpoint shadow repositories. Mirrors the hydrate
+/// contract: `XIHE_WORKSPACE_HOST_ROOT` is the only source; a relative legacy
+/// value is absolutized once, and the fallback keeps a misconfigured process
+/// from writing to an absolute system path.
+pub(crate) fn runtime_checkpoint_host_root() -> PathBuf {
+    match storage::host_root_from_env() {
+        Ok(root) => root,
+        Err(detail) => {
+            let fallback = storage::absolutize_path(std::path::Path::new(".xihe-workspaces"));
+            tracing::warn!(
+                %detail,
+                resolved = %fallback.display(),
+                "XIHE_WORKSPACE_HOST_ROOT is not configured; Run checkpoints resolve against the process-local .xihe-workspaces"
+            );
+            fallback
+        }
+    }
+}
+
+/// P1 dual-write configuration. `git` is the default and must not create a
+/// store; `dual` requires a valid store and fails startup on bad VERSION.
+pub(crate) fn runtime_checkpoint_storage(
+    host_root: &std::path::Path,
+) -> anyhow::Result<(CheckpointStorageMode, PathBuf)> {
+    let raw = std::env::var("XIHE_CHECKPOINT_STORAGE").unwrap_or_else(|_| "git".to_string());
+    let mode = CheckpointStorageMode::parse(&raw)
+        .map_err(|error| anyhow::anyhow!("invalid XIHE_CHECKPOINT_STORAGE: {error}"))?;
+    if mode == CheckpointStorageMode::Self_ {
+        let environment = std::env::var("XIHE_ENV")
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if environment != "dev" && environment != "staging" {
+            anyhow::bail!("SELF_MODE_FORBIDDEN: self mode requires XIHE_ENV=dev|staging");
+        }
+        if std::env::var("XIHE_CHECKPOINT_SELF_ACK").as_deref() != Ok("1") {
+            anyhow::bail!("SELF_ACK_REQUIRED: set XIHE_CHECKPOINT_SELF_ACK=1 to enable self mode");
+        }
+    }
+    let store_root = match std::env::var("XIHE_CHECKPOINT_STORE_PATH") {
+        Ok(value) if !value.trim().is_empty() => PathBuf::from(value),
+        _ => host_root.join(".xihe-store"),
+    };
+    Ok((mode, store_root))
+}
+
+pub(crate) fn runtime_checkpoint_gc_enabled() -> anyhow::Result<bool> {
+    match std::env::var("XIHE_CHECKPOINT_GC")
+        .unwrap_or_else(|_| "auto".to_string())
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "auto" => Ok(true),
+        "off" => Ok(false),
+        other => anyhow::bail!("invalid XIHE_CHECKPOINT_GC: {other:?} (expected auto|off)"),
+    }
+}
+
+/// Nested-repository capture policy (PLAN-0361). Default `flatten` (L1): nested
+/// repositories are captured file-by-file and restorable. `opaque` restores the
+/// legacy PLAN-0338 gitlink behavior; `reject` refuses such captures with an
+/// explicit `NESTED_REPO_LIMIT` degraded reason. `XIHE_CHECKPOINT_NESTED_POLICY`
+/// selects the policy; the legacy `XIHE_CHECKPOINT_REJECT_NESTED_REPOS=true`
+/// still forces `reject`.
+pub(crate) fn runtime_checkpoint_nested_repo_policy() -> NestedRepoPolicy {
+    if let Ok(value) = std::env::var("XIHE_CHECKPOINT_NESTED_POLICY") {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "opaque" => return NestedRepoPolicy::Opaque,
+            "reject" => return NestedRepoPolicy::Reject,
+            "flatten" | "" => {}
+            other => {
+                tracing::warn!(
+                    value = other,
+                    "unknown XIHE_CHECKPOINT_NESTED_POLICY; using default flatten"
+                );
+            }
+        }
+    }
+    let reject = std::env::var("XIHE_CHECKPOINT_REJECT_NESTED_REPOS")
+        .is_ok_and(|value| value.eq_ignore_ascii_case("true") || value == "1");
+    if reject {
+        NestedRepoPolicy::Reject
+    } else {
+        NestedRepoPolicy::Flatten
+    }
+}
