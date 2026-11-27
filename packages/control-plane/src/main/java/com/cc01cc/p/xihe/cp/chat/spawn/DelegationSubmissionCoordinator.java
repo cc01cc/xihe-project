@@ -1,0 +1,231 @@
+package com.cc01cc.p.xihe.cp.chat;
+
+import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.SpawnAuthorization;
+import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.SpawnResult;
+import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.Submission;
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.Message;
+import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * task-1232 split (cp-chat-submission-service) cut 4c: the human delegation route.
+ *
+ * <p>Split out of {@link SpawnSubmissionCoordinator} so neither class exceeds the 500-line
+ * threshold. It reuses the spawn coordinator's package-private lock / hint / persist helpers, so
+ * both routes share one lock ordering and one audit shape. The untargeted authorization-body helper
+ * and the argument parser live in {@link SpawnAgents}.</p>
+ */
+@Service
+public class DelegationSubmissionCoordinator {
+
+    private final ChatRunRepository chatRunRepository;
+    private final SessionRepository sessionRepository;
+    private final ObjectMapper objectMapper;
+    private final DelegationBudgetService delegationBudgetService;
+    private final ApprovalService approvalService;
+    private final AuditLogger auditLogger;
+    private final SessionParticipantService sessionParticipantService;
+    private final BranchPathService branchPathService;
+    private final com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService;
+    private final SpawnSubmissionCoordinator spawnCoordinator;
+    /** task-542: the child Session freeze-audit for the delegation route. */
+    private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
+
+    public DelegationSubmissionCoordinator(ChatRunRepository chatRunRepository,
+                                           SessionRepository sessionRepository,
+                                           ObjectMapper objectMapper,
+                                           DelegationBudgetService delegationBudgetService,
+                                           ApprovalService approvalService,
+                                           AuditLogger auditLogger,
+                                           SessionParticipantService sessionParticipantService,
+                                           BranchPathService branchPathService,
+                                           com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService,
+                                           SpawnSubmissionCoordinator spawnCoordinator) {
+        this.chatRunRepository = chatRunRepository;
+        this.sessionRepository = sessionRepository;
+        this.objectMapper = objectMapper;
+        this.delegationBudgetService = delegationBudgetService;
+        this.approvalService = approvalService;
+        this.auditLogger = auditLogger;
+        this.sessionParticipantService = sessionParticipantService;
+        this.branchPathService = branchPathService;
+        this.agentPrincipalService = agentPrincipalService;
+        this.spawnCoordinator = spawnCoordinator;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSessionSnapshotAudit(com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit audit) {
+        this.sessionSnapshotAudit = audit;
+    }
+
+    public String delegationAuthorizationBody(String task) {
+        return SpawnAgents.authorizationBody(task, objectMapper);
+    }
+
+    /**
+     * PLAN-0655: create the delegated child Session + its first Run (task as the user Message).
+     * INV-8 ordering mirrors createSpawnFromParent: idempotency replay, then the budget gate, then
+     * the one-shot approval consume, then the rows — so a replay never re-pays the budget and a
+     * budget refusal never burns the approval.
+     *
+     * <p>Provenance is complete by construction: the terminal-settlement path rejects a spawn child
+     * without {@code spawned_from_{session,run}_id} + a waiting link (ChatRunTerminalService.
+     * lockParentLink), so the child carries the parent session's latest run as its provenance anchor
+     * and the idempotency key as the waiting tool-call id. The waiting link is bookkeeping only — the
+     * human route never waits on the parent run.</p>
+     */
+    @Transactional
+    public SpawnResult createDelegation(String parentRunId, String agentPrincipalId, String task,
+                                        String idempotencyKey, SpawnAuthorization authorization) {
+        SpawnAgents.requireUuid(parentRunId, "parentRunId");
+        SpawnAgents.requireUuid(agentPrincipalId, "agentPrincipalId");
+        if (task == null || task.isBlank() || task.length() > 4000) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "task must be 1..4000 characters");
+        }
+        if (authorization == null || authorization.authorizationBody() == null) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Delegation authorization is required");
+        }
+
+        SpawnAgents.LockedSpawnParent lockedParent = spawnCoordinator.lockSpawnParent(parentRunId, null, null, null,
+                () -> new CpApiException(HttpStatus.NOT_FOUND, "SPAWN_PARENT_RUN_NOT_FOUND",
+                        "Parent run or session not found"));
+        ChatRun parentRun = lockedParent.run();
+        Session parentSession = lockedParent.session();
+
+        // PLAN-0678 T2.2 (BL-347): the same refusal on the human delegation route. The child names
+        // its own principal, but a NULL-principal parent still means the derived chain has no
+        // trustworthy owner; refuse with the shared diagnostic code instead of deriving silently.
+        // PLAN-0689 A6 (R1/design §3-C): "the parent" is the initiating Run — the Session column is
+        // being dropped and was only ever a copy of this value.
+        if (parentRun.getAgentPrincipalId() == null) {
+            throw spawnCoordinator.parentPrincipalMissing();
+        }
+
+        // Idempotency replay first: a retry of the SAME key must not re-pay the budget.
+        ChatRun existing = chatRunRepository
+                .findByUserIdAndIdempotencyKeyAndOrigin(parentRun.getUserId(), idempotencyKey,
+                        ChatRun.ORIGIN_SPAWN)
+                .orElse(null);
+        if (existing != null) {
+            Session existingSession = sessionRepository
+                    .findByIdForUpdate(UUID.fromString(existing.getSessionId()))
+                    .orElseThrow(() -> new IllegalStateException("Delegation session is missing"));
+            // PLAN-0689 A6 (R1): replay echoes the principal the existing child Run was stamped with —
+            // the Run column is the fact source, the Session column is a copy awaiting the drop.
+            return new SpawnResult(existingSession.getId().toString(), existing.getId().toString(),
+                    SpawnAgents.uuidStr(existing.getAgentPrincipalId()), existingSession.getWorkspaceId());
+        }
+
+        // INV-8: budget BEFORE the approval consume (below), inside the parent Session+Run locks.
+        DelegationRefusedException budget = null;
+        try {
+            delegationBudgetService.requireWithinBudget(parentSession, parentRun, idempotencyKey);
+        } catch (DelegationRefusedException refused) {
+            budget = refused;
+        }
+        if (budget != null) {
+            throw budget;
+        }
+
+        if (authorization.approvalGrantId() != null
+                && !approvalService.consumeApprovedGrant(authorization.approvalGrantId(),
+                        parentRun.getUserId(), parentRun.getWorkspaceId(),
+                        parentSession.getId().toString(), ChatSubmissionService.SPAWN_TOOL_NAME,
+                        authorization.authorizationBody())) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "APPROVAL_GRANT_INVALID",
+                    "Delegation approval grant is invalid or no longer usable");
+        }
+
+        // Chosen principal: must be visible/bound in this workspace; resolveCapFor fails closed with
+        // its own 404/409 code, which the contract maps verbatim.
+        JsonNode childPermissions = agentPrincipalService.resolveCapFor(
+                UUID.fromString(agentPrincipalId), UUID.fromString(parentRun.getWorkspaceId()));
+
+        String requestHash = ChatRequestHash.calculate(objectMapper, task,
+                parentRun.getProvider(), parentRun.getModel(), parentRun.getToolMode(),
+                List.of(), Map.of());
+
+        Session childSession = new Session(parentRun.getWorkspaceId(), parentRun.getUserId(),
+                parentSession.getTitle());
+        childSession.setId(UUID.randomUUID());
+        childSession.setKind(Session.KIND_SPAWN);
+        childSession.setSpawnedFromSessionId(parentSession.getId());
+        childSession.setSpawnedFromRunId(parentRun.getId());
+        childSession.setSpawnedAt(Instant.now());
+        // PLAN-0689 A7/D-54 (P0-3): retained snapshot = the child PRIMARY's binding-time cap;
+        // resolveCapFor above already carried the D-49 active-binding gate.
+        childSession.setAgentPermissionsSnapshot(childPermissions);
+        if (sessionSnapshotAudit != null) {
+            sessionSnapshotAudit.frozen(childSession);
+        }
+        childSession.setModelProvider(parentSession.getModelProvider());
+        childSession.setModelName(parentSession.getModelName());
+        childSession.setProviderConnectionId(parentSession.getProviderConnectionId());
+        childSession.setConnectionRevision(parentSession.getConnectionRevision());
+        childSession.setApprovalMode(parentSession.getApprovalMode());
+        childSession.setPermissionTier(parentSession.getPermissionTier());
+        childSession.setContextTemplateLayer(parentSession.getContextTemplateLayer());
+        childSession.setContextTemplateId(parentSession.getContextTemplateId());
+        childSession.setContextTemplateVersion(parentSession.getContextTemplateVersion());
+        sessionRepository.save(childSession);
+        sessionParticipantService.ensurePrimaryParticipant(childSession.getId(), agentPrincipalId);
+
+        String requestId = UUID.randomUUID().toString();
+        String childRunId = UUID.randomUUID().toString();
+        String childBranchId = branchPathService.ensureRootBranchId(childSession.getId().toString());
+        Submission created = spawnCoordinator.persistPublic(ChatRun.ORIGIN_SPAWN, childRunId, childSession.getId().toString(),
+                parentRun.getUserId(), parentRun.getWorkspaceId(), childBranchId, idempotencyKey,
+                requestHash, parentRun.getProvider(), parentRun.getModel(), parentRun.getToolMode(),
+                parentRun.getProviderConnectionId(), parentRun.getConnectionRevision(), null, requestId,
+                task, "[]", List.of(), false, Message.VISIBILITY_USER, null,
+                null, null);
+        ChatRun childRun = created.run();
+        childRun.setWaitingOnRunId(parentRun.getId().toString());
+        // The waiting tool-call column is a 36-char uuid string, and settlement only compares it for
+        // equality with the anchor — derive a stable uuid from the idempotency key instead of storing
+        // the (longer) key itself. Stable: a replay recomputes the same value.
+        childRun.setWaitingToolCallId(
+                java.util.UUID.nameUUIDFromBytes(idempotencyKey.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                        .toString());
+        chatRunRepository.save(childRun);
+        spawnCoordinator.publishSpawnedHint(parentSession.getId().toString(), childSession.getId().toString(),
+                childRun.getId().toString());
+
+        com.fasterxml.jackson.databind.node.ObjectNode detail = objectMapper.createObjectNode();
+        detail.put("authorizationAction", "SPAWN_AGENT");
+        detail.put("parentSessionId", parentSession.getId().toString());
+        detail.put("parentRunId", parentRun.getId().toString());
+        detail.put("childSessionId", childSession.getId().toString());
+        detail.put("childRunId", childRun.getId().toString());
+        detail.put("agentPrincipalId", agentPrincipalId);
+        if (authorization.approvalGrantId() != null) {
+            detail.put("approvalRequestId", authorization.approvalGrantId());
+        }
+        auditLogger.recordDurableChange(parentRun.getUserId(), parentRun.getWorkspaceId(),
+                "agent_delegation_created", "chat_session", childSession.getId().toString(), detail.toString());
+
+        return new SpawnResult(childSession.getId().toString(), childRun.getId().toString(),
+                agentPrincipalId, parentRun.getWorkspaceId());
+    }
+
+    /** PLAN-0678 T2.2: the one refusal for "parent has no agent principal". */
+
+}
