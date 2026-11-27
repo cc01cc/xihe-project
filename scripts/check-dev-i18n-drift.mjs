@@ -32,8 +32,17 @@
  * 用法
  *   node scripts/check-dev-i18n-drift.mjs                # report-only：有命中仍 exit 0，只打印
  *   node scripts/check-dev-i18n-drift.mjs --json         # 机器可读
+ *   node scripts/check-dev-i18n-drift.mjs --coverage     # 追加「en 覆盖」轴（task-1394，同样 report-only）
  *   node scripts/check-dev-i18n-drift.mjs --enforce      # 有命中 exit 1（**手工用；绝对不要接 validate**）
  *   node scripts/check-dev-i18n-drift.mjs --selftest     # 夹具自测，不起任何外部依赖
+ *
+ * task-1394（用户裁定 2026-11-27：**MVP 前只维护中文，定稿后统一翻译 en**）：
+ *   「改一侧必须同批改另一侧」这条硬规则在三处都不成立 —— 真树上 en 缺篇 11 份、本工具本就
+ *   report-only、且判据只取**配对篇**的对称差（缺篇没有对侧，压根不进判据）。所以它不是被违反了，
+ *   是从来没被任何机器判据执行过。与其继续写一条恒不成立的规则，`--coverage` 把现实量出来：
+ *   两个口径同时给（`en 册数 ÷ zh 册数` 与更严的**同名配对** `paired ÷ zh`）、缺篇清单、最老滞后天数。
+ *   加轴**不改判据**：默认输出、`--enforce` 语义、exit 码口径与 task-85 的声明豁免制一字未动，
+ *   仍然是 report-only（恒红的门必被绕过，D-1046）。要卡发布请走 `xh-mvp-verify --release`。
  * 退出码：0 = 扫过（report-only 命中也是 0）；1 = `--enforce` 且有命中；2 = **输入缺失（E_INPUT_MISSING）**或内部错误 —— 见下「task-73」。
  *
  * **不许接 `validate.depends`**（task-316 明写）：一条会被绕过的红门等于没有门（`D-1046`）。
@@ -54,6 +63,7 @@
  * 现口径：单边篇**进登记面判据**（它们的编号照样要能落到 plans/台账）；三源缺失与读取失败都进 `errors`（E_INPUT_MISSING），
  * 且**抑制**由空登记面产生的 unregistered 假红；有 E 时 exit 2，绝不以「0 命中」收场。判据本体（对称差 / 标题对拍 / 登记面存在性）一字未放宽。
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -65,6 +75,7 @@ const DEFAULT_WORKSPACE = path.resolve(SCRIPT_DIR, "..", "..");
 const args = new Set(process.argv.slice(2));
 const asJson = args.has("--json");
 const enforce = args.has("--enforce");
+const coverage = args.has("--coverage");
 const selftest = args.has("--selftest");
 
 const CLASSES = [
@@ -86,6 +97,123 @@ const BLIND_SPOTS = [
 
 function readText(file) {
     return fs.readFileSync(file, "utf8");
+}
+
+/**
+ * task-1394：取一篇文档的「最后更新日」。
+ * 顺序 = frontmatter `updated:` → frontmatter `created:` → git 最后一次提交日 → null。
+ * 返回 null 表示**取不到**，调用方必须计 unknown，不得当 0 天滞后（那会把「没数据」读成「最新」）。
+ */
+function docDate(abs, rel, a03, gitDate) {
+    let head = "";
+    try {
+        const fd = fs.openSync(abs, "r");
+        const buf = Buffer.alloc(2048);
+        const bytes = fs.readSync(fd, buf, 0, 2048, 0);
+        fs.closeSync(fd);
+        head = buf.subarray(0, bytes).toString("utf8");
+    } catch {
+        // 读不到正文**不能**就此判定「无日期」：git 的最后提交日仍是可核事实。
+        // 短路返回会让整棵树（夹具/裁剪检出）都退化成 unknown。
+        head = "";
+    }
+    const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(head);
+    if (fm) {
+        for (const key of ["updated", "created"]) {
+            const m = new RegExp(`^${key}:\\s*(\\d{4}-\\d{2}-\\d{2})`, "m").exec(fm[1]);
+            if (m) return { date: m[1], source: `frontmatter:${key}` };
+        }
+    }
+    const viaGit = gitDate ? gitDate(abs, rel, a03) : null;
+    return viaGit ? { date: viaGit, source: "git:last-commit" } : { date: null, source: "unknown" };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function daysBehind(later, earlier, nowMs) {
+    const a = Date.parse(later);
+    const b = Date.parse(earlier);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    return Math.max(0, Math.round((a - b) / DAY_MS));
+}
+
+/**
+ * task-1394：en 覆盖轴。**只读**，不改任何判据与 exit 口径。
+ *
+ * @param {{zhFiles: string[], enFiles: string[], missingOnEn: string[], missingOnZh: string[], a03: string, gitDate?: Function}} input
+ */
+export function computeCoverage({ zhFiles, enFiles, missingOnEn, missingOnZh, a03, gitDate, today = Date.now() }) {
+    const enSet = new Set(enFiles);
+    const zhSet = new Set(zhFiles);
+    const paired = zhFiles.filter((n) => enSet.has(n));
+    const todayIso = new Date(today).toISOString().slice(0, 10);
+    const relOf = (side, name) => `docs/i18n/${side}/${name}`;
+    const lag = [];
+    let unknown = 0;
+    const zhDir = path.join(a03, "docs", "i18n", "zh-Hans");
+    const enDir = path.join(a03, "docs", "i18n", "en");
+    // 缺 en 的中文篇：滞后 = 中文自己的更新日 − 今天。
+    for (const name of missingOnEn) {
+        const d = docDate(path.join(zhDir, name), relOf("zh-Hans", name), a03, gitDate);
+        const behind = d.date ? daysBehind(todayIso, d.date, today) : null;
+        if (behind === null) unknown += 1;
+        else lag.push({ file: name, kind: "missing-en", behindDays: behind, date: d.date, dateSource: d.source });
+    }
+    // 配对篇：滞后 = 中文更新日 − 英文更新日（英文更旧才算滞后）。
+    for (const name of paired) {
+        const z = docDate(path.join(zhDir, name), relOf("zh-Hans", name), a03, gitDate);
+        const e = docDate(path.join(enDir, name), relOf("en", name), a03, gitDate);
+        const behind = z.date && e.date ? daysBehind(z.date, e.date, today) : null;
+        if (behind === null) unknown += 1;
+        else if (behind > 0) lag.push({ file: name, kind: "behind", behindDays: behind, zhDate: z.date, enDate: e.date });
+    }
+    lag.sort((a, b) => b.behindDays - a.behindDays);
+    const pct = (n, d) => (d ? Number(((n / d) * 100).toFixed(1)) : null);
+    return {
+        axis: "en-coverage",
+        mode: "report-only",
+        zhFiles: zhFiles.length,
+        enFiles: enFiles.length,
+        paired: paired.length,
+        bookCount: { count: enFiles.length, total: zhFiles.length, percent: pct(enFiles.length, zhFiles.length) },
+        pairedCoverage: { count: paired.length, total: zhFiles.length, percent: pct(paired.length, zhFiles.length) },
+        missingOnEn,
+        missingOnZh,
+        oldestLagDays: lag.length ? lag[0].behindDays : null,
+        oldestLagFile: lag.length ? lag[0].file : null,
+        lagUnknown: unknown,
+        lagUnknownNote: unknown
+            ? `${unknown} 篇取不到更新日期（frontmatter 与 git 都没有）⇒ 最老滞后只统计可核部分，不把这些篇当 0 天`
+            : "全部篇都能取到更新日期",
+        ranking: lag.slice(0, 15),
+    };
+}
+
+export function renderCoverage(c) {
+    const lines = [];
+    lines.push(
+        `[dev-i18n-drift] en 覆盖 ${c.bookCount.count}/${c.bookCount.total} = ${c.bookCount.percent}%` +
+            `（口径：en 册数 ÷ zh 册数）｜ 同名配对 ${c.pairedCoverage.count}/${c.pairedCoverage.total} = ${c.pairedCoverage.percent}%` +
+            `（更严：每篇中文都有同名英文）`,
+    );
+    lines.push(`[dev-i18n-drift] en 缺篇 ${c.missingOnEn.length} 份：${c.missingOnEn.join(", ") || "（无）"}`);
+    if (c.missingOnZh.length) {
+        lines.push(`[dev-i18n-drift] 仅 en 有 ${c.missingOnZh.length} 份（英文原文系列，不计入待译缺口）：${c.missingOnZh.join(", ")}`);
+    }
+    lines.push(
+        `[dev-i18n-drift] 最老滞后 ${c.oldestLagDays === null ? "unknown" : c.oldestLagDays + " 天"}` +
+            `${c.oldestLagFile ? "（" + c.oldestLagFile + "）" : ""} ｜ 日期取不到的篇数 ${c.lagUnknown} —— ${c.lagUnknownNote}`,
+    );
+    if (c.ranking.length) {
+        lines.push(`[dev-i18n-drift] 滞后榜（缺篇按「距今天数」计，最多 15 条）：`);
+        for (const r of c.ranking) {
+            const stamp = r.kind === "missing-en" ? `无 en，中文最后更新 ${r.date}` : `zh ${r.zhDate} / en ${r.enDate}`;
+            lines.push(`  ${String(r.behindDays).padStart(4)}d  ${r.kind === "missing-en" ? "缺en " : "滞后 "} ${r.file} · ${stamp}`);
+        }
+    }
+    lines.push(`[dev-i18n-drift] 本轴 report-only：MVP 前只维护中文（见 docs/AGENTS.md「双语节奏」），覆盖率低**不判红**。`);
+    lines.push(`              要卡发布用 node internal/A03-xihe/scripts/xh-mvp-verify.mjs --release（coverage<100% 才 exit 1）。`);
+    return lines;
 }
 
 /** task-73：读取失败必须收成 E 级错误，不能变成「该篇不算数」。 */
@@ -387,6 +515,8 @@ function scan({ workspace, a03 }) {
             registry: { plans: 0, decisionMain: 0, decisionArchive: 0, decisionOps: 0, opsFilePresent: false, registryReadable: false },
             missingOnEn: [],
             missingOnZh: [],
+            zhFileList: [],
+            enFileList: [],
             dirs: { workspace, i18nRoot, plans: path.join(workspace, "plans") },
         };
     }
@@ -519,6 +649,9 @@ function scan({ workspace, a03 }) {
         },
         missingOnEn,
         missingOnZh,
+        // task-1394：--coverage 要的是**清单**（上面两个是既有口径的计数，不动它们）
+        zhFileList: zhFiles,
+        enFileList: enList,
         dirs: { workspace, i18nRoot, plans: path.join(workspace, "plans") },
     };
 }
@@ -557,6 +690,14 @@ function render(result) {
         for (const e of result.errors) lines.push(`  E ${e.code} · ${e.detail}`);
     }
     if (result.suppression) lines.push(`[dev-i18n-drift] ${result.suppression}`);
+    // task-1394：三阶段规则写清后，「en 缺篇」不能被读成违规。这里只加一行解释，
+    // **不改 findings、不改 severity** —— 已声明单边篇降 W 的 task-85 口径原样保留。
+    if (result.surface.missingOnEn) {
+        lines.push(
+            `[dev-i18n-drift] 注（task-1394）：MVP 前只维护中文，en 缺篇属既定节奏而非违规` +
+                `（见 docs/AGENTS.md「双语节奏」）；覆盖量化用 --coverage，硬判据只在 xh-mvp-verify --release。`,
+        );
+    }
     if (!result.findings.length) {
         lines.push("[dev-i18n-drift] 命中 0 处（作用域根 " + result.dirs.workspace + "；判据：编号对称差 + 登记面存在性 + 小节标题对拍 + 单边篇声明豁免；盲区见下，0 处只在这条作用域内成立）");
     } else {
@@ -941,6 +1082,72 @@ function runSelftest() {
                 !enHeading.findings.some((f) => f.kind === "unpaired" && f.file === "E9.md"),
             JSON.stringify(enHeading.findings.filter((f) => f.kind.startsWith("unpaired"))),
         );
+
+        // ── task-1394：`--coverage` 轴（纯函数，不起 git、不碰真树）──
+        const TODAY = Date.parse("2026-11-27");
+        const covPartial = computeCoverage({
+            zhFiles: ["DEV-001-a.md", "DEV-002-b.md", "DEV-003-c.md", "DEV-004-d.md"],
+            enFiles: ["DEV-001-a.md", "DEV-002-b.md", "ONLY-EN.md"],
+            missingOnEn: ["DEV-003-c.md", "DEV-004-d.md"],
+            missingOnZh: ["ONLY-EN.md"],
+            a03: fx.a03,
+            gitDate: () => null,
+            today: TODAY,
+        });
+        check(
+            "28 coverage 两个口径同时给（册数比 + 同名配对），缺篇清单完整",
+            covPartial.bookCount.count === 3 && covPartial.bookCount.total === 4 &&
+                covPartial.bookCount.percent === 75 && covPartial.pairedCoverage.count === 2 &&
+                covPartial.missingOnEn.length === 2,
+            JSON.stringify({ b: covPartial.bookCount, p: covPartial.pairedCoverage }),
+        );
+        // 反证：取不到日期 ⇒ unknown，**不得**当成「0 天滞后 = 最新」。
+        const covUnknown = computeCoverage({
+            zhFiles: ["B.md"], enFiles: [], missingOnEn: ["B.md"], missingOnZh: [],
+            a03: fx.a03, gitDate: () => null, today: TODAY,
+        });
+        const unknownText = renderCoverage(covUnknown).join(LF_CH);
+        check(
+            "29 反证：日期取不到 ⇒ lagUnknown 计数 + 最老滞后打 unknown（不静默算 0 天）",
+            covUnknown.lagUnknown === 1 && covUnknown.oldestLagDays === null &&
+                /最老滞后 unknown/.test(unknownText) && /取不到的篇数 1/.test(unknownText),
+            JSON.stringify({ u: covUnknown.lagUnknown, o: covUnknown.oldestLagDays }),
+        );
+        // 正面：git 兜底给日期时，缺篇按「距今天数」计滞后。
+        const covLag = computeCoverage({
+            zhFiles: ["B.md"], enFiles: [], missingOnEn: ["B.md"], missingOnZh: [],
+            a03: fx.a03, gitDate: () => "2026-11-17", today: TODAY,
+        });
+        check(
+            "30 git 兜底日期生效 ⇒ 缺篇滞后 = 距今天数（10 天）",
+            covLag.oldestLagDays === 10 && covLag.oldestLagFile === "B.md" && covLag.lagUnknown === 0,
+            JSON.stringify({ d: covLag.oldestLagDays, u: covLag.lagUnknown }),
+        );
+        const covFull = computeCoverage({
+            zhFiles: ["A.md", "B.md"], enFiles: ["A.md", "B.md"], missingOnEn: [], missingOnZh: [],
+            a03: fx.a03, gitDate: () => "2026-11-27", today: TODAY,
+        });
+        check(
+            "31 100% 覆盖时 percent=100 且无滞后",
+            covFull.bookCount.percent === 100 && covFull.pairedCoverage.percent === 100 &&
+                covFull.oldestLagDays === null && covFull.missingOnEn.length === 0,
+            JSON.stringify({ p: covFull.bookCount.percent, o: covFull.oldestLagDays }),
+        );
+        // 判据本体不得被新轴改动。`scan()` 不接 coverage 参数 ⇒ 结构上不可能被它改；
+        // 这里能测、且真正要测的是**另一半**：追加的那段文字不许携带任何判定语义
+        // （不新增「命中」、不新增 E_INPUT_MISSING、不宣称阻断），并仍然报出既有 hits。
+        const covSame = scan({ workspace: fx.root, a03: fx.a03 });
+        const covRendered = renderCoverage(covPartial).join(LF_CH);
+        const baseRendered = render(covSame);
+        check(
+            "32 反证：--coverage 只追加读数 ⇒ 既有 hits 照报，且新增段内无任何判定语义",
+            covSame.findings.length > 0 &&
+                baseRendered.includes(`命中 ${covSame.findings.length} 处`) &&
+                !/E_INPUT_MISSING|\[E\]|\[W\]|命中 \d+ 处/.test(covRendered) &&
+                covRendered.includes("report-only") &&
+                covRendered.includes("xh-mvp-verify.mjs --release"),
+            `findings=${covSame.findings.length} baseHit=${baseRendered.includes(`命中 ${covSame.findings.length} 处`)} forbiddenHit=${(/E_INPUT_MISSING|\[E\]|\[W\]|命中 \d+ 处/.exec(covRendered) || ["-"])[0]}`,
+        );
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
@@ -952,16 +1159,47 @@ function runSelftest() {
 }
 
 // ────────────────────────────── main ──────────────────────────────
-try {
+// task-1394：整段收进 isMain 守卫。原来模块**一被 import 就跑 main 并 process.exit(0)** ——
+// 任何 `import { computeCoverage } from "check-dev-i18n-drift.mjs"` 的调用方（含 `node --test`
+// 的测试文件）都会在加载阶段直接退出、一条断言都不执行，且退出码还是 0（假绿）。
+// 直接 `node scripts/check-dev-i18n-drift.mjs` 的行为一字未变。
+const isMain =
+    process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMain) try {
     if (selftest) runSelftest();
     const argRoot = process.argv.find((a) => a.startsWith("--workspace="));
     const workspace = argRoot ? path.resolve(argRoot.slice("--workspace=".length)) : DEFAULT_WORKSPACE;
     const a03 = path.join(workspace, "A03-xihe");
     const result = scan({ workspace, a03 });
+    // task-1394：`--coverage` 只**追加**一段读数，不改 findings、不改 exit 口径。
+    // 日期取不到时 unknown 计数会显式打出来（不把「没数据」读成「最新」）。
+    let coverageReport = null;
+    if (coverage) {
+        const gitDate = (abs, rel) => {
+            try {
+                return execFileSync(
+                    "git",
+                    ["-C", a03, "log", "-1", "--format=%ad", "--date=short", "--", rel],
+                    { encoding: "utf8", windowsHide: true },
+                ).trim() || null;
+            } catch {
+                return null;
+            }
+        };
+        coverageReport = computeCoverage({
+            zhFiles: result.zhFileList,
+            enFiles: result.enFileList,
+            missingOnEn: result.missingOnEn,
+            missingOnZh: result.missingOnZh,
+            a03,
+            gitDate,
+        });
+    }
     if (asJson) {
-        console.log(JSON.stringify({ ...result, findings: result.findings }, null, 4));
+        console.log(JSON.stringify({ ...result, findings: result.findings, coverage: coverageReport }, null, 4));
     } else {
         console.log(render(result));
+        if (coverageReport) console.log(renderCoverage(coverageReport).join(LF_CH));
     }
     // task-73：输入缺失 ⇒ exit 2（E_INPUT_MISSING 就是「本轮判据不完整」的红）。旧实现一律 exit 0，
     // report-only 的 0 会把「没扫到」读成「扫过且干净」。
