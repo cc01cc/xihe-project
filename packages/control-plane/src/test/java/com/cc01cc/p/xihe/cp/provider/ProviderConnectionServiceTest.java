@@ -1009,4 +1009,66 @@ class ProviderConnectionServiceTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void verifyRequiredCredentialProviderWithNullLinkRecordsDiagnosableFailure() {
+        TenantContext.setUserId("user-1");
+        when(requesterAuthority.holdsCapabilityAtom(PermissionAtomCatalog.CAP_INSTANCE_ADMIN))
+                .thenReturn(true);
+        when(catalog.requiresCredential("deepseek")).thenReturn(true);
+
+        ProviderConnection connection = connection("user-1", "deepseek", "Broken link");
+        connection.setOwnerType(ProviderConnection.OWNER_INSTANCE);
+        connection.setOwnerId(TestInstanceIdentity.OWNER_ID);
+        connection.setBaseUrl("https://api.deepseek.com/v1");
+        connection.setModelDiscovery("remote-models");
+        connection.setCredentialId(null);
+        when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+
+        ProviderConnection verified = service.verify(connection.getId().toString());
+
+        assertEquals(ProviderConnection.STATUS_INVALID_CREDENTIALS, verified.getStatus());
+        assertEquals("LLM_CREDENTIALS_INVALID", verified.getLastErrorCode());
+        assertNotEquals(ProviderConnection.STATUS_VERIFYING, verified.getStatus());
+        verify(credentialAccess, never()).decryptForDelivery(any());
+        verify(credentialAccess, never()).decryptForUse(any(), any(), any());
+    }
+
+    @Test
+    void verifyCredentiallessProviderProceedsWithoutAuthorizationHeader() throws Exception {
+        var authHeaders = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String auth = exchange.getRequestHeaders().getFirst("Authorization");
+            if (auth != null) {
+                authHeaders.add(auth);
+            }
+            byte[] body = "{\"data\":[{\"id\":\"m1\"}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        server.start();
+        try {
+            TenantContext.setUserId("user-1");
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            ProviderConnection connection = connection("user-1", "ollama", "Local Ollama");
+            connection.setBaseUrl(base);
+            connection.setModelDiscovery("remote-models");
+            connection.setCredentialId(null);
+            when(catalog.requiresCredential("ollama")).thenReturn(false);
+            when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+
+            ProviderConnection verified = service.verify(connection.getId().toString());
+
+            assertEquals(ProviderConnection.STATUS_READY, verified.getStatus());
+            assertEquals(List.of(), authHeaders);
+            verify(credentialAccess, never()).decryptForDelivery(any());
+            verify(credentialAccess, never()).decryptForUse(any(), any(), any());
+        } finally {
+            server.stop(0);
+        }
+    }
 }

@@ -148,7 +148,9 @@ public class ProviderConnectionService {
                         connection.getStatus(), connection.isEnabled(), connection.getConnectionKey(),
                         connection.getApiTypeId(), connection.getApiTypeVersion(),
                         connection.getModelDiscovery(), connection.getManualModels(),
-                        includeSecrets ? decryptForExport(connection) : null))
+                        includeSecrets && connection.getCredentialId() != null
+                                ? credentialAccess.decryptForDelivery(connection.getCredentialId())
+                                : null))
                 .toList();
     }
 
@@ -383,12 +385,17 @@ public class ProviderConnectionService {
             return markReady(connection, previousStatus);
         }
 
-        // D-922: an INSTANCE connection verifies the admin-owned credential by shape only (the
-        // consumer is not the credential owner); user/workspace connections keep the owner gate.
-        String apiKey = ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
-                ? credentialAccess.decryptForDelivery(connection.getCredentialId())
-                : credentialAccess.decryptForUse(
-                        connection.getCredentialId(), requireUserId(), TenantContext.getWorkspaceId());
+        // D-922: INSTANCE verifies the admin-owned credential by shape only. A required provider
+        // with no link is a diagnosed failure, not a 500; credential-less providers verify (task-1403).
+        if (connection.getCredentialId() == null
+                && catalog.requiresCredential(connection.getProviderId())) {
+            return markVerificationFailure(connection, "LLM_CREDENTIALS_INVALID", previousStatus);
+        }
+        String apiKey = connection.getCredentialId() == null ? null
+                : ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
+                        ? credentialAccess.decryptForDelivery(connection.getCredentialId())
+                        : credentialAccess.decryptForUse(connection.getCredentialId(),
+                                requireUserId(), TenantContext.getWorkspaceId());
         String baseUrl = connection.getBaseUrl();
         if (baseUrl == null || baseUrl.isBlank()) {
             return markVerificationFailure(connection, "LLM_PROVIDER_BASE_URL_MISSING", previousStatus);
@@ -876,13 +883,6 @@ public class ProviderConnectionService {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("credentialId must be a UUID", e);
         }
-    }
-
-    private String decryptForExport(ProviderConnection connection) {
-        if (connection.getCredentialId() == null) {
-            return null;
-        }
-        return credentialAccess.decryptForDelivery(connection.getCredentialId());
     }
 
     private ProviderConnection markReady(ProviderConnection connection, String previousStatus) {
