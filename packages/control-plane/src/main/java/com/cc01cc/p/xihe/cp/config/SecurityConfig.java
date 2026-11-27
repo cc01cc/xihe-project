@@ -162,10 +162,12 @@ public class SecurityConfig {
                 .requestMatchers(PluginKvTokenFilter.KV_PATH_PATTERN,
                         PluginKvTokenFilter.RECORDS_PATH_PATTERN)
                     .access((authentication, context) -> pluginKvDataPlane(authentication.get()))
-                // Service authentication is not user authorization: the service role is unchanged
-                // (ROLE_INTERNAL_SERVICE) and the nine internal @PreAuthorize expressions depend
-                // on it (W1b-2 keeps them as-is).
-                .requestMatchers("/internal/v1/**").hasRole("INTERNAL_SERVICE")
+                // Service authentication is not user authorization. The judgement is the capability,
+                // not the role name (task-1255 W1): both producers grant CAP_INTERNAL_SERVICE beside
+                // the legacy role, so this is behaviour-neutral while the URL layer stops depending
+                // on ROLE_INTERNAL_SERVICE. The legacy grant itself is removed only in W3.
+                .requestMatchers("/internal/v1/**")
+                        .hasAuthority(CapabilityAuthorities.CAP_INTERNAL_SERVICE)
                 .anyRequest().authenticated()
             )
             .addFilterBefore(internalTokenFilter, UsernamePasswordAuthenticationFilter.class)

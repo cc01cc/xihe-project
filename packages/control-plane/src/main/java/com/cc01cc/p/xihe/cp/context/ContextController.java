@@ -47,7 +47,7 @@ public class ContextController {
         this.nestedAgentsMdResolver = nestedAgentsMdResolver;
     }
 
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/events")
     public ResponseEntity<?> appendEvent(
             @PathVariable String sessionId,
@@ -69,7 +69,7 @@ public class ContextController {
         ));
     }
 
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/events/batch")
     public ResponseEntity<?> appendBatch(
             @PathVariable String sessionId,
@@ -131,7 +131,7 @@ public class ContextController {
      * foreign selectors fail closed (404/409) and never fall back to the
      * Session root. Omitting both keeps the legacy Session-root snapshot.
      */
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping("/{sessionId}/snapshot")
     public ResponseEntity<?> getSnapshot(
             @PathVariable String sessionId,
@@ -154,7 +154,7 @@ public class ContextController {
                 .body(snapshot);
     }
 
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/refresh-sources")
     public ResponseEntity<?> refreshSources(@PathVariable String sessionId) {
         if (!verifyAccess(sessionId)) {
@@ -179,7 +179,7 @@ public class ContextController {
      * {@code tool=list_directory} means the path is the directory itself; any other tool
      * treats it as a file and the chain starts at its parent directory.
      */
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/agents-md/resolve")
     public ResponseEntity<?> resolveNestedAgentsMd(
             @PathVariable String sessionId,
@@ -209,7 +209,7 @@ public class ContextController {
                 "diagnostics", resolution.diagnostics()));
     }
 
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping("/{sessionId}/events")
     public ResponseEntity<?> readEvents(
             @PathVariable String sessionId,
@@ -222,7 +222,7 @@ public class ContextController {
         return ResponseEntity.ok(response);
     }
 
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping("/{sessionId}/events/latest")
     public ResponseEntity<?> latestSequence(@PathVariable String sessionId) {
         if (!verifyAccess(sessionId)) {
@@ -232,7 +232,7 @@ public class ContextController {
         return ResponseEntity.ok(Map.of("sequence", sequence));
     }
 
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/replay")
     public ResponseEntity<?> replay(
             @PathVariable String sessionId,
@@ -258,7 +258,7 @@ public class ContextController {
      * CP-validated {@code branchId} — the whole flow (input projection,
      * prior summary, recovery band, written events) stays on that branch path.
      */
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/compact")
     public ResponseEntity<?> compact(
             @PathVariable String sessionId,
@@ -284,7 +284,7 @@ public class ContextController {
         ));
     }
 
-    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sourceSessionId}/fork")
     public ResponseEntity<?> fork(
             @PathVariable String sourceSessionId,

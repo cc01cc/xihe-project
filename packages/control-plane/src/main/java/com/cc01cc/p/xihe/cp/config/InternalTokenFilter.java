@@ -48,8 +48,8 @@ public class InternalTokenFilter extends OncePerRequestFilter {
                 new UsernamePasswordAuthenticationToken(
                     "internal-service", null,
                     List.of(
-                        // Compatibility authority: /internal/v1/** and the nine internal
-                        // @PreAuthorize expressions still match ROLE_INTERNAL_SERVICE (R2-5).
+                        // Compatibility authority, granted but no longer judged on: task-1255 W1
+                        // moved /internal/v1/** and the ten internal annotations to the capability below.
                         new SimpleGrantedAuthority(CapabilityAuthorities.LEGACY_ROLE_INTERNAL_SERVICE),
                         // PLAN-0610 W1b: the capability spelling of the same identity.
                         new SimpleGrantedAuthority(CapabilityAuthorities.CAP_INTERNAL_SERVICE)

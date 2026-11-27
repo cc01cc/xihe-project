@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
+import com.cc01cc.p.xihe.cp.policy.CapabilityAuthorities;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 
 @RestController
@@ -92,7 +93,8 @@ public class OAuthController {
     @PostMapping("/internal/v1/oauth/token")
     public ResponseEntity<?> token(Authentication authentication, @RequestBody BindingRequest request) {
         if (authentication == null || !authentication.isAuthenticated()
-                || !authentication.getAuthorities().stream().anyMatch(a -> "ROLE_INTERNAL_SERVICE".equals(a.getAuthority()))) {
+                || !CapabilityAuthorities.hasCapability(authentication,
+                        CapabilityAuthorities.CAP_INTERNAL_SERVICE)) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", "Internal service authorization required");
         }
         // PLAN-0349: caller-side parameter problems are 400 (defensive branch, not a

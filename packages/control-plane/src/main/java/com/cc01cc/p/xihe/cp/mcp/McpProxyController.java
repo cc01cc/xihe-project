@@ -33,6 +33,7 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
+import com.cc01cc.p.xihe.cp.policy.CapabilityAuthorities;
 import com.cc01cc.p.xihe.cp.policy.PolicyVerdict;
 import com.cc01cc.p.xihe.cp.policy.ResourceNamespaces;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
@@ -3556,8 +3557,8 @@ public class McpProxyController {
     }
 
     private boolean isInternalService(Authentication authentication) {
-        return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_INTERNAL_SERVICE".equals(authority.getAuthority()));
+        return CapabilityAuthorities.hasCapability(authentication,
+                CapabilityAuthorities.CAP_INTERNAL_SERVICE);
     }
 
     private String headerValue(HttpHeaders headers, String name) {
