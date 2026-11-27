@@ -1524,3 +1524,13 @@ run = "node scripts/gate-screenshot-preflight.mjs"
 description = "Screenshot-batch preflight gate (task-2 gate; window-protocol entry wired by task-1304). MUST be given --pages <a.vue[,b.vue...]>: without it the page×dirty-set intersection cannot be judged and the gate exits 2 (E_NO_PAGES) — an unparameterised task would therefore be permanently red, which is why this task takes arguments instead of a bare run. Checks four things: CP subtree at HEAD (treeVerdict==equal, forged stamps rejected), all four services listening+ready+http 200, and the dirty tree intersected with the audited pages. Needs a live stack (stack-2); NOT in the lint/validate aggregates because it is a batch entry point, not a standing gate. Exit 0 pass / 2 error (this gate never emits fail=1). `--check-shared-source` is a separate assertion mode for the overlap same-source contract (exit 0 same / 1 diverged / 2 cannot judge)."
 alias = "check:screenshot-preflight"
 
+
+# ── task-1344：四生态依赖冷却期（48h）检查门 ──
+# pnpm / uv 是原生配置（minimumReleaseAge / exclude-newer），cargo / maven 没有原生开关，
+# 只能在本门对候选版本查发布日期（crates.io version.created_at / Maven Central Last-Modified）。
+# 默认 report-only 且不触网；--live 才发 HTTP，--enforce 才判红。
+[tasks."check:deps-cooldown"]
+dir = "{{config_root}}"
+run = "node ../internal/A03-xihe/scripts/check-deps-cooldown.mjs"
+description = "Four-ecosystem dependency cooldown gate (task-1344). pnpm/uv assert their native 48h windows; cargo/maven have no native switch, so candidates are checked against crates.io created_at / Maven Central Last-Modified. Offline by default; --live does the HTTP lookups, --enforce makes violations exit 1. Unfetchable dates report E_NO_PUBLISHED_AT, never a guess. Deliberately absent from [tasks.lint].depends: it runs as a registry gate via scripts/lint-run.mjs."
+alias = "check:deps-cooldown"

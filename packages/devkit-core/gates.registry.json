@@ -1200,6 +1200,21 @@
       "mode": "enforce",
       "command": "node scripts/check-context-cache-key-annotations.mjs --check",
       "addedBy": "task-1303 (基线补 1 行 + 从零执行者接进 lint 聚合；生成器同脚本 --write，聚合只跑 --check)"
+    },
+    {
+      "id": "check:deps-cooldown",
+      "category": "deps",
+      "since": "task-1344",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": "{{config_root}}",
+      "executor": {
+        "kind": "script",
+        "file": "internal/A03-xihe/scripts/check-deps-cooldown.mjs",
+        "args": []
+      },
+      "mode": "report-only",
+      "command": "node ../internal/A03-xihe/scripts/check-deps-cooldown.mjs",
+      "addedBy": "task-1344 (四生态 48h 冷却：pnpm/uv 走原生配置，cargo/maven 走本门；默认不触网，--live 才查 crates.io / Maven Central)"
     }
   ]
 }
