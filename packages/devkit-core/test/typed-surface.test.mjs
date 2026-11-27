@@ -401,6 +401,22 @@ export async function judgeTypedSurface(pkgRoot, targets = implTargets(pkgRoot))
 
 /* ------------------------------------------------------------------ tests */
 
+/**
+ * Declarations are build output (`dist/` is gitignored), so a clean checkout has
+ * none. A test that reads `dist/` must generate it first — otherwise the gate
+ * only passes on a machine where someone happened to run `tsc` by hand.
+ * Memoized: generating once per test run is enough, and a failure is cached so
+ * every dependent assertion reports the same cause instead of a bare ENOENT.
+ */
+let emittedOnce = null;
+function ensureDeclarations() {
+    if (emittedOnce === null) {
+        emittedOnce = emitDeclarations(PKG_ROOT);
+        assert.equal(emittedOnce.code, OK, emittedOnce.lines.join("\n"));
+    }
+    return emittedOnce;
+}
+
 test("the typed-surface gate is not a no-op", async () => {
     const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "devkit-typed-empty-")), "pkg");
     try {
@@ -419,6 +435,7 @@ test("the typed-surface gate is not a no-op", async () => {
 });
 
 test("every exports entry has an adjacent .d.mts", async () => {
+    ensureDeclarations();
     const targets = implTargets(PKG_ROOT);
     assert.ok(targets.length >= 2, `expected at least 2 export entries, got ${targets.length}`);
     for (const target of targets) {
@@ -430,6 +447,7 @@ test("every exports entry has an adjacent .d.mts", async () => {
 });
 
 test("declared value names match runtime exports for every entry", async () => {
+    ensureDeclarations();
     for (const target of implTargets(PKG_ROOT)) {
         const declared = parseDeclaredNames(fs.readFileSync(declarationFor(target.impl), "utf8"));
         const runtime = await runtimeNames(target.impl);
@@ -463,6 +481,7 @@ test("type-only declarations are not counted as runtime drift", () => {
 });
 
 test("declarations compile clean under tsc --noEmit --strict", () => {
+    ensureDeclarations();
     const result = compileDeclarations(PKG_ROOT, implTargets(PKG_ROOT));
     assert.equal(result.code, OK, result.lines.join("\n"));
 });
