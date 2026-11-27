@@ -1500,3 +1500,14 @@ dir = "{{config_root}}"
 run = "node scripts/check-terminology-identifiers.mjs"
 description = "A03 terminology/identifier gate (task-1190): the A03 copy (task-1210) defaults REPO to its own repo root and doc to DEV-032, so no args are needed; positional args are ignored by the script, which is why the task passes none. exit 0 = no real inconsistency."
 
+# ── task-1303：context cache-key 注解基线门（此前有 --check/--write 但零自动执行者）──
+# 基线 TSV = packages/control-plane/src/test/resources/context-reuse/context-cache-key-annotations.tsv
+# 生成器与本门是同一个脚本：聚合只跑 --check（--write 会改基线，绝不能进聚合）。
+# JVM 侧 ContextReuseBucketingTest R4 用同一份 TSV 交叉校验，两条实现必须给出同样的判据。
+# dir 用 config_root（task-1184 的写法）：否则从 one 根解析会落到 one/scripts。
+[tasks."check:context-cache-key"]
+dir = "{{config_root}}"
+run = "node scripts/check-context-cache-key-annotations.mjs --check"
+description = "Spring TestContext cache-key annotation ratchet (task-29 gate; wired by task-1303). One row per (annotation, file) in the baseline TSV; current ⊆ baseline (unregistered annotation is red) and baseline ⊆ current (a vanished occurrence must delete its row, so the baseline cannot rot). reasonCode is derived from the annotation category, never hand-written. Generator = same script with --write; the aggregate only ever runs --check. Exit 0 clean / 1 drift (names the rows) / 2 usage or IO. Cross-checked by ContextReuseBucketingTest R4 on the same TSV."
+alias = "check:context-cache-key"
+

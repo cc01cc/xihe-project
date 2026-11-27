@@ -64,6 +64,7 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/ChatRunAdmissionHttpTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/ChatRunGuidanceConcurrencyIntegrationTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/ChatRunPrincipalAdmissionHttpTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/E2eGuidanceBarrierAbsentOutsideE2eProfileTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/E2eGuidanceBarrierHttpIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/RunCheckpointActorPrincipalProjectionTest.java	property-variant

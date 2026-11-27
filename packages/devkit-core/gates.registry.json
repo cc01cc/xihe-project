@@ -99,10 +99,6 @@
         "reason": "mise task（A03-xihe/mise.toml）"
       },
       {
-        "file": "check-context-cache-key-annotations.mjs",
-        "reason": "unwired：gate-owner-registry bucket=B（owner task-193，待接线）"
-      },
-      {
         "file": "check-cp-baseline.mjs",
         "reason": "mise task（A03-xihe/mise.toml）"
       },
@@ -1187,6 +1183,23 @@
       "mode": "enforce",
       "command": "node scripts/check-authz-snapshot-sync.mjs",
       "addedBy": "task-1236 (card B: 三源快照强制同批 + 结构门)"
+    },
+    {
+      "id": "check:context-cache-key",
+      "category": "infra",
+      "since": "task-1303",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/scripts/check-context-cache-key-annotations.mjs",
+        "args": [
+          "--check"
+        ]
+      },
+      "mode": "enforce",
+      "command": "node scripts/check-context-cache-key-annotations.mjs --check",
+      "addedBy": "task-1303 (基线补 1 行 + 从零执行者接进 lint 聚合；生成器同脚本 --write，聚合只跑 --check)"
     }
   ]
 }
