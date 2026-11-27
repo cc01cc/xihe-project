@@ -151,7 +151,7 @@ describe("first-run account", () => {
         );
     });
 
-    it("reports a consumed disclosure without showing a secret", async () => {
+    it("keeps the rewrite form usable after a consumed disclosure (task-1398)", async () => {
         mocks.disclose.mockRejectedValue(
             new ApiError({
                 status: 410,
@@ -159,12 +159,51 @@ describe("first-run account", () => {
                 requestId: "test",
             }),
         );
+        mocks.rewrite.mockResolvedValue({
+            account: { email: "admin@example.invalid", username: "admin" },
+            secretRevoked: true,
+        });
         const wrapper = mountView();
         await wrapper.get("button").trigger("click");
         await flushPromises();
+
+        // 口令取不回来，但改写入口必须在：410 之后页面不得只剩错误与链接。
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunConsumed"));
-        expect(wrapper.find("button").exists()).toBe(false);
+        expect(wrapper.text()).toContain("mise run reset-admin");
+        expect(wrapper.find("form").exists()).toBe(true);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+        await wrapper.get("#first-run-password").setValue("example-new-value");
+        await wrapper.get("form").trigger("submit");
+        await flushPromises();
+        expect(mocks.rewrite).toHaveBeenCalledWith("example-new-value", undefined);
+        expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunRewritten"));
+    });
+
+    it("treats a 409 on rewrite as already rewritten, not as a failure", async () => {
+        mocks.disclose.mockRejectedValue(
+            new ApiError({
+                status: 410,
+                code: "FIRST_RUN_ACCOUNT_ALREADY_DISCLOSED",
+                requestId: "test",
+            }),
+        );
+        mocks.rewrite.mockRejectedValue(
+            new ApiError({
+                status: 409,
+                code: "FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN",
+                requestId: "test",
+            }),
+        );
+        const wrapper = mountView();
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+        await wrapper.get("#first-run-password").setValue("example-new-value");
+        await wrapper.get("form").trigger("submit");
+        await flushPromises();
+        expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunRewritten"));
         expect(wrapper.find("form").exists()).toBe(false);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 
     it("shows the disclosure after a successful retry", async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, ApiError, type FirstRunAccountDisclosure } from "../../composables/api";
 
@@ -9,9 +9,17 @@ const username = ref("");
 const password = ref("");
 const busy = ref(false);
 const attempted = ref(false);
+const consumed = ref(false);
 const rewritten = ref(false);
 const error = ref("");
 let active = true;
+
+/**
+ * task-1398 缺陷 A：410 有两个来源——本 boot 已经披露过，或账号已经改写。
+ * 前者 `rewrite()` 仍然可用（后端只在 `REWRITTEN` 才 409），所以表单必须照常渲染；
+ * 后者在提交时返回 409，转成「已保存」出口。两种情况都不再是零入口的死页。
+ */
+const canRewrite = computed(() => disclosure.value !== null || consumed.value);
 
 /**
  * task-1013：用户名输入框在披露后被预填（首启种子账号是 `admin`），
@@ -39,12 +47,14 @@ function onUsernameMouseUp(event: MouseEvent) {
 onUnmounted(() => {
     active = false;
     disclosure.value = null;
+    consumed.value = false;
     password.value = "";
 });
 
 async function reveal() {
     if (busy.value || attempted.value) return;
     disclosure.value = null;
+    consumed.value = false;
     password.value = "";
     attempted.value = true;
     busy.value = true;
@@ -56,15 +66,15 @@ async function reveal() {
         username.value = result.account.username;
     } catch (cause) {
         if (!active) return;
-        if (!(cause instanceof ApiError && [403, 410].includes(cause.problem.status))) {
+        const status = cause instanceof ApiError ? cause.problem.status : null;
+        if (status === 410) {
+            consumed.value = true;
+        } else if (status === 403) {
+            error.value = "onboarding.firstRunUnavailable";
+        } else {
             attempted.value = false;
+            error.value = "onboarding.firstRunRevealFailed";
         }
-        error.value =
-            cause instanceof ApiError && cause.problem.status === 410
-                ? "onboarding.firstRunConsumed"
-                : cause instanceof ApiError && cause.problem.status === 403
-                  ? "onboarding.firstRunUnavailable"
-                  : "onboarding.firstRunRevealFailed";
     } finally {
         if (active) busy.value = false;
     }
@@ -78,10 +88,18 @@ async function rewrite() {
         await api.rewriteFirstRunAccount(password.value, username.value.trim() || undefined);
         if (!active) return;
         disclosure.value = null;
+        consumed.value = false;
         password.value = "";
         rewritten.value = true;
-    } catch {
-        if (active) error.value = "onboarding.firstRunFailed";
+    } catch (cause) {
+        if (!active) return;
+        if (cause instanceof ApiError && cause.problem.status === 409) {
+            // 410 的另一个来源：本次 boot 已经改写完成。这不是失败，给「已保存」出口。
+            consumed.value = false;
+            rewritten.value = true;
+        } else {
+            error.value = "onboarding.firstRunFailed";
+        }
     } finally {
         if (active) busy.value = false;
     }
@@ -117,48 +135,51 @@ async function rewrite() {
             >
                 {{ t("onboarding.firstRunSecret") }}: <code>{{ disclosure.secret.value }}</code>
             </p>
-            <form class="space-y-4" @submit.prevent="rewrite">
-                <div class="space-y-1">
-                    <label class="block text-sm" for="first-run-username">
-                        {{ t("onboarding.firstRunUsername") }}
-                    </label>
-                    <input
-                        id="first-run-username"
-                        v-model="username"
-                        autocomplete="username"
-                        maxlength="32"
-                        aria-describedby="first-run-username-hint"
-                        @mousedown="onUsernameMouseDown"
-                        @focus="onUsernameFocus"
-                        @mouseup="onUsernameMouseUp"
-                        class="w-full rounded-md border bg-background px-3 py-2"
-                    />
-                    <p id="first-run-username-hint" class="text-xs text-muted-foreground">
-                        {{ t("onboarding.firstRunUsernameHint") }}
-                    </p>
-                </div>
-                <label class="block text-sm" for="first-run-password">
-                    {{ t("onboarding.firstRunNewPassword") }}
+        </template>
+        <template v-else-if="consumed">
+            <p class="text-sm">{{ t("onboarding.firstRunConsumed") }}</p>
+        </template>
+        <form v-if="canRewrite" class="space-y-4" @submit.prevent="rewrite">
+            <div class="space-y-1">
+                <label class="block text-sm" for="first-run-username">
+                    {{ t("onboarding.firstRunUsername") }}
                 </label>
                 <input
-                    id="first-run-password"
-                    v-model="password"
-                    type="password"
-                    autocomplete="new-password"
-                    minlength="8"
-                    maxlength="128"
-                    required
+                    id="first-run-username"
+                    v-model="username"
+                    autocomplete="username"
+                    maxlength="32"
+                    aria-describedby="first-run-username-hint"
+                    @mousedown="onUsernameMouseDown"
+                    @focus="onUsernameFocus"
+                    @mouseup="onUsernameMouseUp"
                     class="w-full rounded-md border bg-background px-3 py-2"
                 />
-                <button
-                    type="submit"
-                    :disabled="busy"
-                    class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
-                >
-                    {{ t("onboarding.firstRunRewrite") }}
-                </button>
-            </form>
-        </template>
+                <p id="first-run-username-hint" class="text-xs text-muted-foreground">
+                    {{ t("onboarding.firstRunUsernameHint") }}
+                </p>
+            </div>
+            <label class="block text-sm" for="first-run-password">
+                {{ t("onboarding.firstRunNewPassword") }}
+            </label>
+            <input
+                id="first-run-password"
+                v-model="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                maxlength="128"
+                required
+                class="w-full rounded-md border bg-background px-3 py-2"
+            />
+            <button
+                type="submit"
+                :disabled="busy"
+                class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
+            >
+                {{ t("onboarding.firstRunRewrite") }}
+            </button>
+        </form>
         <p v-if="rewritten" role="status" class="text-sm">
             {{ t("onboarding.firstRunRewritten") }}
         </p>
