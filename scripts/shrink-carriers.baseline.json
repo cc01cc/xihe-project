@@ -217,7 +217,7 @@
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java",
       "owner": "task-1266",
-      "shrinkTo": "CP-04（待立项，见 evidence 收缩清单）"
+      "shrinkTo": "task-1266-已拆到≤500（实测414行）"
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java",
@@ -257,7 +257,7 @@
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java",
       "owner": "task-1266",
-      "shrinkTo": "CP-08（待立项，见 evidence 收缩清单）"
+      "shrinkTo": "task-1266-已拆到≤500（实测454行）"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiYamlContractTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiYamlContractTest.java",

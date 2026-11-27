@@ -840,15 +840,15 @@
                     "shrinkTo": "CP-65（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java": {
-                    "lines": 2558,
-                    "maxLine": 155,
+                    "lines": 414,
+                    "maxLine": 199,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-04（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-27",
+                    "shrinkTo": "task-1266-已拆到≤500（实测414行）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java": {
                     "lines": 912,
@@ -929,15 +929,15 @@
                     "shrinkTo": "CP-51（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java": {
-                    "lines": 1682,
-                    "maxLine": 130,
+                    "lines": 454,
+                    "maxLine": 196,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-08（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-27",
+                    "shrinkTo": "task-1266-已拆到≤500（实测454行）"
                 }
             }
         },
