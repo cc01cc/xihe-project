@@ -1,12 +1,8 @@
-package com.cc01cc.p.xihe.cp.controller;
+package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.credentials.CredentialConcurrentModificationException;
-import com.cc01cc.p.xihe.cp.credentials.CredentialNotFoundException;
-import com.cc01cc.p.xihe.cp.credentials.CredentialService;
-import com.cc01cc.p.xihe.cp.credentials.CredentialWireView;
 import com.cc01cc.p.xihe.cp.entity.Credential;
 import com.cc01cc.p.xihe.cp.policy.CredentialAdminService;
 import com.cc01cc.p.xihe.cp.policy.CredentialBindingService;
