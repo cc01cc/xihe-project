@@ -877,6 +877,11 @@ async def chat(request: Request):
                     audit_tier=_resolve_provider_audit_tier(
                         config_snapshot, user_overrides, workspace_overrides
                     ),
+                    # task-1202 / D-1956: chat egress is CP-mediated; provider
+                    # credentials never reach this process.
+                    cp_url=CP_URL,
+                    run_token=run_token,
+                    run_id=run_id,
                 )
                 request_runner = LangGraphRunner(model_factory=lambda _model: model, event_store=run_event_store)
                 # The Runner owns approval/durable/tool execution. This prompt is

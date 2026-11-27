@@ -7,13 +7,13 @@ reconstruction, automatic retry or provider-name protocol inference occurs.
 from __future__ import annotations
 
 import asyncio
+import base64
 import copy
 import json
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 from loguru import logger
@@ -62,6 +62,21 @@ class AttemptAudit:
     streamed: bool = False
     ttft_ms: int | None = None
     total_ms: int | None = None
+
+
+@dataclass(frozen=True)
+class CpDispatch:
+    """Per-run CP dispatch target (task-1202).
+
+    Chat egress is CP-mediated: the Agent renders the body and CP owns the provider
+    credential, endpoint validation and auth-header construction (D-1956). ``run_id``
+    is the identity carrier CP resolves the connection and revision from.
+    """
+
+    cp_url: str
+    run_token: str
+    run_id: str
+    connection_revision: int | None = None
 
 
 @dataclass
@@ -526,6 +541,7 @@ class ApiSender:
         request_id: str,
         timeout: float,
         collector: TransportMetricsCollector | None = None,
+        dispatch: CpDispatch | None = None,
     ):
         self.api_type = api_type
         self.request_id = request_id
@@ -552,37 +568,33 @@ class ApiSender:
                 api_type.version,
             )
         self.vision_supported = grant.get("visionSupported") is True
-        base = grant.get("baseUrl")
-        key = grant.get("apiKey")
         if (
             grant.get("operation") != "chat"
             or grant.get("apiTypeId") != api_type.id
             or grant.get("apiTypeVersion") != api_type.version
         ):
             raise ApiRequestError("API_TYPE_OPERATION_MISMATCH")
-        if not isinstance(base, str) or not base or (key is not None and not isinstance(key, str)):
-            raise ApiRequestError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
-        parsed = urlsplit(base)
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not parsed.netloc
-            or parsed.query
-            or parsed.fragment
-            or parsed.username
-        ):
-            raise ApiRequestError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
-        if not parsed.path.rstrip("/").endswith("/v1"):
-            raise ApiRequestError("PROVIDER_CONNECTION_UNAVAILABLE", 503)
-        self.url = base.rstrip("/") + api_type.path
-        self.headers = {"Content-Type": "application/json", "X-Request-Id": request_id}
-        if api_type.shape == "anthropic-messages":
-            self.headers["anthropic-version"] = "2023-06-01"
-            if key:
-                self.headers["x-api-key"] = key
-        elif api_type.shape == "responses" and key:
-            self.headers["api-key"] = key
-        elif key:
-            self.headers["Authorization"] = f"Bearer {key}"
+        self._dispatch = dispatch
+        if dispatch is not None:
+            # task-1202 / D-1956: chat egress is CP-mediated. CP owns the provider
+            # credential, the endpoint and the auth header, so this path must never
+            # read them from the lease — a grant that still carries them is ignored.
+            if not dispatch.run_token or not dispatch.run_id:
+                raise ApiRequestError("RUN_TOKEN_MISSING", 401)
+            self.url = dispatch.cp_url.rstrip("/") + "/internal/v1/llm/dispatch"
+            self.headers = {
+                "Content-Type": "application/json",
+                "X-Request-Id": request_id,
+                "Authorization": f"Bearer {dispatch.run_token}",
+            }
+        else:
+            # judge / template probe hold no chat-run identity, so they stay
+            # provider-direct until task-1284 gives the dispatch endpoint a second
+            # identity source. The lease→(url, headers) resolution lives with the
+            # other provider-endpoint helpers, not in the chat transport.
+            from xihe_agent.config_client import resolve_provider_transport
+
+            self.url, self.headers = resolve_provider_transport(api_type, grant, request_id)
 
     async def stream(self, body: dict[str, Any]) -> AsyncIterator[tuple[str, str, NativeResponse | None]]:
         validate_body(body, self.api_type)
@@ -610,12 +622,28 @@ class ApiSender:
         started = time.monotonic()
         payload = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
         audit.request_bytes = payload
+        content = payload
+        if self._dispatch is not None:
+            # CP decodes and forwards only, so the base64 carries exactly the bytes we
+            # rendered: the provider-side sha256 still equals audit.request_bytes
+            # (task-1201 parity). Never re-serialize the body on the way out.
+            content = json.dumps(
+                {
+                    "runId": self._dispatch.run_id,
+                    "apiTypeId": self.api_type.id,
+                    "apiTypeVersion": self.api_type.version,
+                    "connectionRevision": self._dispatch.connection_revision,
+                    "bodyBase64": base64.b64encode(payload).decode("ascii"),
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
         # No retry loop, redirect replay or SDK retry. Total deadline covers reading
         # the entire response, independently of HTTPX's per-hop timeout.
         try:
             async with asyncio.timeout(self.timeout), httpx.AsyncClient(follow_redirects=False) as client:  # noqa: SIM117 -- client owns nested streamed response
                 async with client.stream(
-                    "POST", self.url, headers=self.headers, content=payload, timeout=self.timeout
+                    "POST", self.url, headers=self.headers, content=content, timeout=self.timeout
                 ) as response:
                     audit.http_status = response.status_code
                     if not 200 <= response.status_code < 300:

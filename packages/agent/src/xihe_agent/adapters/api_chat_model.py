@@ -22,7 +22,12 @@ from xihe_agent.agent_runner.credential_handoff import (
 from xihe_agent.interfaces.message import Message
 from xihe_agent.interfaces.tool import ACQUIRE_CREDENTIAL_TOOL_NAME, BaseAgentTool
 from xihe_agent.llm.api_request import ApiRequestError, ChatApiType, render_request
-from xihe_agent.llm.api_sender import NATIVE_USAGE_COUNTERS, ApiSender, NativeResponse
+from xihe_agent.llm.api_sender import (
+    NATIVE_USAGE_COUNTERS,
+    ApiSender,
+    CpDispatch,
+    NativeResponse,
+)
 from xihe_agent.llm.provider_audit import (
     DEFAULT_AUDIT_TIER,
     audit_block,
@@ -247,6 +252,9 @@ class ApiChatModel(BaseChatModel):
         image_data_urls: list[str] | None = None,
         fingerprint_enabled: bool = True,
         audit_tier: str = DEFAULT_AUDIT_TIER,
+        cp_url: str | None = None,
+        run_token: str | None = None,
+        run_id: str | None = None,
     ):
         super().__init__(cache=False)
         # PLAN-0605 decision B: renderer post-transform payload. Data URLs live in
@@ -256,7 +264,22 @@ class ApiChatModel(BaseChatModel):
         # PLAN-0508: the per-Run collector sequences transport attempts; the
         # sink is the runner-provided relay into the existing event stream.
         collector = TransportMetricsCollector(transport_sink) if transport_sink is not None else None
-        self._sender = ApiSender(api_type, grant, request_id, timeout, collector=collector)
+        # task-1202 / D-1956: chat egress is CP-mediated. The chat route always passes
+        # all three; a partial set is a wiring bug, never a silent fall back to the
+        # provider-direct credential path.
+        dispatch = None
+        if cp_url or run_token or run_id:
+            if not (cp_url and run_token and run_id):
+                raise ValueError("cp_url / run_token / run_id must be supplied together")
+            dispatch = CpDispatch(
+                cp_url=cp_url,
+                run_token=run_token,
+                run_id=run_id,
+                connection_revision=grant.get("connectionRevision"),
+            )
+        self._sender = ApiSender(
+            api_type, grant, request_id, timeout, collector=collector, dispatch=dispatch
+        )
         # PLAN-0679 B-1: independent workspace-level switch, resolved by the caller
         # (default true during development); the sink is reused, not re-created.
         self._fingerprint_sink = transport_sink

@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from unittest.mock import AsyncMock
 
 import httpx
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from test_api_request_runtime import TYPES, VALUES, body, grant, recorder, snapshot_request
+from test_api_request_runtime import (
+    TYPES,
+    VALUES,
+    body,
+    cp_recorder,
+    grant,
+    recorder,
+    snapshot_request,
+)
 
 from xihe_agent import app_state
 from xihe_agent.adapters.api_chat_model import ApiChatModel
@@ -285,7 +294,13 @@ async def test_rag_route_real_chat_wire_empty_and_data_stays_out_of_baseline(mon
     monkeypatch.setattr(chat_context.DashScopeEmbeddings, "embed", AsyncMock(return_value=[0.1] * 768))
     monkeypatch.setattr(chat_context.VectorStore, "search", AsyncMock(return_value=results))
     payload = 'data: {"choices":[{"delta":{"content":"answer"}}]}\n\ndata: [DONE]\n\n'
-    async with recorder(payload, stream=True) as (base, captures):
+    async with cp_recorder(payload, stream=True) as (
+        base,
+        captures,
+        envelopes,
+        seen_headers,
+        forwarded,
+    ):
         redeem = AsyncMock(
             side_effect=[
                 {**grant(TYPES[0], base), "provider": "fixture-provider", "model": "fixture", "connectionRevision": 2},
@@ -293,6 +308,7 @@ async def test_rag_route_real_chat_wire_empty_and_data_stays_out_of_baseline(mon
             ]
         )
         monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", redeem)
+        monkeypatch.setattr(route, "CP_URL", base)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
             response = await client.post(
                 "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {app_state.CP_API_TOKEN}", "X-Run-Token": "run-token-fixture"}
@@ -300,6 +316,12 @@ async def test_rag_route_real_chat_wire_empty_and_data_stays_out_of_baseline(mon
     assert response.status_code == 200
     assert '"outcome": "success"' in response.text
     assert '"phase": "rag"' in response.text
+    # D-1956: the chat hop is CP-mediated; the RAG embedding lease is separate.
+    assert len(captures) == 1
+    assert seen_headers[0]["authorization"] == "Bearer run-token-fixture"
+    assert "api-key" not in seen_headers[0] and "x-api-key" not in seen_headers[0]
+    assert envelopes[0]["runId"]
+    assert base64.b64decode(envelopes[0]["bodyBase64"]) == forwarded[0]
     if not results:
         assert '"state": "empty"' in response.text
     else:
