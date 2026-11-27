@@ -49,7 +49,7 @@
 ## 5 验证映射
 
 - 启动校验的键集合与行为以 `§6` 为准；CP / Agent / Runtime 各自的校验器（`SecurityDefaultsValidator`、`security_defaults.py`、`security_defaults.rs`）实现本清单。
-- 变更 `§6` 时，三模块实现 + `DEV-003` + 本文件须同批更新；**例外**：数据库口令类键（`XIHE_CP_DATASOURCE_PASSWORD*`）是 CP 专属——Agent / Runtime 不连数据库，`security_defaults.py` / `security_defaults.rs` 无对应实现，只改 `SecurityDefaultsValidator` 与本文件（`task-98`，2026-11-20）。
+- 变更 `§6` 时，三模块实现 + `DEV-003` + 本文件须同批更新；**例外**：数据库口令类键（`XIHE_CP_DATASOURCE_PASSWORD*`）是 CP 专属——Agent / Runtime 不连数据库，`security_defaults.py` / `security_defaults.rs` 无对应实现，只改 `SecurityDefaultsValidator` 与本文件。
 
 ## 6 危险默认键清单（prod fail-fast）
 

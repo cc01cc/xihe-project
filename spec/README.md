@@ -56,12 +56,12 @@ spec/
 | agent execution / Context | proposed | partial | Agent owner | Agent、CP、Runtime、UI、Security | A03-xihe | PLAN-0387；PLAN-0381/0382 局部规范状态见其文件级消费者/来源字段 |
 | agent run guardrails（总览索引） | proposed | partial | Agent owner（索引 owner，不裁决跨域规则） | Agent、CP、Runtime、Security、UI、后续 XH PLAN | A03-xihe | PLAN-0429；只导航风险类别/执行层/实现状态，领域细则仍归各 owner SPEC |
 | session boundaries | proposed | partial | CP/Session owner | UI、CP/Session、Agent、Context、Workspace、Runtime/MCP | A03-xihe | PLAN-0387；Chat Session、ChatRun 与 MCP session 分开；fork/branch actions 见 PLAN-0409；派生协作 Inbox 见 PLAN-0408；Ledger 根行由 PLAN-0467 退役 |
-| session conversation thread (MVP) | active | partial | CP/Session owner | UI（后续）、CP thread API、PLAN-0647 | A03-xihe | PLAN-0646 MVP（D-671，2026-11-08）：V144 `conversation_threads` + `sessions.conversation_thread_id`（可空）；`user`/`agent` 两档可读、`workspace` fail-closed（V4/V5 延后）；clean-slate `NOT NULL/RESTRICT` 对 MVP 记为 `superseded` |
+| session conversation thread (MVP) | active | partial | CP/Session owner | UI（后续）、CP thread API、PLAN-0647 | A03-xihe | PLAN-0646 MVP（2026-11-08）：V144 `conversation_threads` + `sessions.conversation_thread_id`（可空）；`user`/`agent` 两档可读、`workspace` fail-closed（V4/V5 延后）；clean-slate `NOT NULL/RESTRICT` 对 MVP 记为 `superseded` |
 | session branch context isolation | active | partial | CP Context + Agent Context owners | CP Chat/EventStore/Context、Agent Context、UI | A03-xihe | PLAN-0410；V43 数据面已实现并承接 child `session.forked` seed consumer（T3.6），公开 branch selector、fork action 与浏览器验收由 PLAN-0409 消费；不覆盖 PLAN-0387 的 Session 生命周期 SPEC |
 | authentication / authorization | proposed | partial | Security owner | Authentication：CP API、UI 登录、Agent/Runtime 内部客户端；Authorization：CP policy、Workspace API、MCP 工具门、UI 结果 | A03-xihe | PLAN-0386；PLAN-0526 本地模式例外；PLAN-0537 模块认证矩阵与 `mcp-session-id` 退役；principal/role/scope 归 Security |
-| **authz atom contract（权限面原子契约）** | **active** | partial | **Security owner（CP `policy/`）** | CP `PermissionAtomCatalog`/`AuthzContext`/`RequesterAuthority`/`SystemAccessRoleCatalog`、Flyway 种子、UI `/me/permissions` | A03-xihe | **PLAN-0651（BL-208）**：`atom-contract.md`；冻结「面→action atom→默认授予集」、两域求值、唯一隐含、种子两段回填与审查判据（V1/V15）；P0 原子 M1 落地、P1 原子 M2 落地 |
+| **authz atom contract（权限面原子契约）** | **active** | partial | **Security owner（CP `policy/`）** | CP `PermissionAtomCatalog`/`AuthzContext`/`RequesterAuthority`/`SystemAccessRoleCatalog`、Flyway 种子、UI `/me/permissions` | A03-xihe | **PLAN-0651**：`atom-contract.md`；冻结「面→action atom→默认授予集」、两域求值、唯一隐含、种子两段回填与审查判据（V1/V15）；P0 原子 M1 落地、P1 原子 M2 落地 |
 | agent role/scope binding | proposed | partial | Agent owner | CP、Agent、Runtime、UI 审计 | A03-xihe | PLAN-0387；只写绑定、传播和消费，不复制授权模型 |
-| agent principal / Workspace binding | active | partial | Agent binding owner（PLAN-0374；Security canonical 归 PLAN-0407） | CP authorization/session/MCP、Workspace Agent API、Agent、UI Agent 管理与 Session 选择 | A03-xihe | PLAN-0374 principal/Workspace binding、template CRUD/form 与 V5/V6/V7 已完成；fork 创建归 PLAN-0409/0410；Agent 铸造与多层审批后置 BL-70/71 |
+| agent principal / Workspace binding | active | partial | Agent binding owner（PLAN-0374；Security canonical 归 PLAN-0407） | CP authorization/session/MCP、Workspace Agent API、Agent、UI Agent 管理与 Session 选择 | A03-xihe | PLAN-0374 principal/Workspace binding、template CRUD/form 与 V5/V6/V7 已完成；fork 创建归 PLAN-0409/0410；Agent 铸造与多层审批后置 |
 | capability / approval / audit | proposed | partial | Runtime/Security/CP owners | Capability：Runtime、CP、UI；Approval：CP、Agent、UI、Audit；Audit：CP、授权/审批调用方 | A03-xihe | PLAN-0386/0389；能力策略、审批、审计分别建模 |
 | credential management | proposed | partial | Security（授权/审计）+ CP ConfigService（存储/密钥） | 0496 授权接入与 API、0497 交付通道、0498 UI、运维轮换 | A03-xihe | PLAN-0495；存储/生命周期/轮换已实现（M1–M3）；交付与用户 API 归 0496/0497，UI 归 0498；`security/credential-management.md` |
 | workspace / sandbox / checkpoint | proposed | partial | Workspace/Runtime owners | CP、Runtime、UI、Agent | A03-xihe | PLAN-0389 |
@@ -185,7 +185,7 @@ PLAN-0522 建立前端遥测上报与中央中继 proposed 草案（本地 sink 
 | `update` | 更新现有契约 |
 | `supersede` | 用新契约替代旧契约 |
 
-契约、代码、DEV 摘要、OpenAPI/事件 schema 和测试必须在同一变更波次同步。一个根级 SPEC 文件同一时间只能由一个 active 承接体承接（XH：Lead 派发并含验收口径的 task 卡，或用户明确要求的 PLAN——2026-11-13 D-1129 起 task 卡与 PLAN 同等资格；其他项目仍以 PLAN 为准）；非承接体只能在自己的 `spec/` 中提出草案。
+契约、代码、DEV 摘要、OpenAPI/事件 schema 和测试必须在同一变更波次同步。一个根级 SPEC 文件同一时间只能由一个 active 承接体承接（XH：Lead 派发并含验收口径的 task 卡，或用户明确要求的 PLAN——2026-11-13 起 task 卡与 PLAN 同等资格；其他项目仍以 PLAN 为准）；非承接体只能在自己的 `spec/` 中提出草案。
 
 `one/plans/` 与 `A03-xihe/` 是独立 Git 仓库。两边的提交、HEAD、工作区状态和 evidence 分别记录，不能用 one 的 PLAN 提交代表 A03 文档已落地。
 

@@ -112,7 +112,7 @@ retrieval renders `""`; unavailable/failed retrieval fails before Chat provider 
   provider HTTP, zero transport attempt, zero `tools/call`; an empty `tools` request is unaffected.
 - **Maintenance contract (decision C — data ownership + evidence pointers, no schema change):** whoever edits catalog capability data owns it; every change to `capability.tools` /
   `supports.tools` / `supports.toolsPartial` / `catalogRevision` must ship with an evidence pointer registered in `packages/control-plane/src/main/resources/provider-catalog/README.md` (the
-  JSON stays strict JSON — never add comments or `_comment` fields to it). Current pointers: `xiaomi/openai-responses@1=false` → BL-148 real-call evidence
+  JSON stays strict JSON — never add comments or `_comment` fields to it). Current pointers: `xiaomi/openai-responses@1=false` → real-call evidence
   (`plans/PLAN-0564-.../evidence/bl148-real-lane-fixture.md` §4.4) + PLAN-0591 M3 zero-egress evidence (`plans/PLAN-0591-.../evidence/m3-e2e-verification.md` §4);
   `xiaomi/openai-chat-completions@1=true` → PLAN-0372 D5-B frozen evidence (`real-tool-roundtrip.spec.ts`).
 - **Body semantics:** the rendered request body stays text-only until the renderer post-transform (PLAN-0605 §2a of `spec/capability-gate.md`): when CP dispatches `images[]` for the run

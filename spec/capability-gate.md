@@ -1,6 +1,6 @@
 # XH 工具能力门契约（Tool Capability Gate）
 
-> 契约状态：`active`（由 PLAN-0591 冻结）；实现状态：`implemented`；Profile：`protocol`；Owner：CP Provider/Agent LLM 联合作者；来源：PLAN-0591（BL-149）；更新：2026-10-31。
+> 契约状态：`active`（由 PLAN-0591 冻结）；实现状态：`implemented`；Profile：`protocol`；Owner：CP Provider/Agent LLM 联合作者；来源：PLAN-0591；更新：2026-10-31。
 > 消费者：CP Provider catalog/Connection、Agent LLM 发送路径、UI ProviderHub、后续工具/模型能力相关 PLAN。
 
 ## 1. 判定源
@@ -54,6 +54,6 @@
 
 ## 8. 判据与证据
 
-- 关闭判据（BL-149）：显式失败 / 0 出网 / `attempt=0` / 0 `tools/call` / 0 文件 / 支持即执行 / 真实预算合规 / 模型级残余已登记。
+- 关闭判据：显式失败 / 0 出网 / `attempt=0` / 0 `tools/call` / 0 文件 / 支持即执行 / 真实预算合规 / 模型级残余已登记。
 - 证据：`plans/PLAN-0591-XH-provider-tool-capability/evidence/` 下 `v1-fail-closed.md`、`v2-support-executes.md`、`v3-capability-matrix.md`、`v4-text-path.md`、`v6-ui.md`、`v7-audit.md`、`m3-e2e-verification.md`、`m4-real-lane.md`、`m5-bl149-closeout.md`。
 
