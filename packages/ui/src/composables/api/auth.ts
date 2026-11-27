@@ -56,7 +56,7 @@ export const authApi = {
         const body: Record<string, string | undefined> = {
             email: email || undefined,
             password: password || undefined,
-            name: name || undefined,
+            name,
             username: username || undefined,
         };
         return request<{
