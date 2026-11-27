@@ -10,6 +10,12 @@ from typing import Any
 
 from xihe_agent.context.agent_memory import entry_tokens as memory_entry_tokens
 from xihe_agent.context.agent_memory import render_memory_block
+from xihe_agent.context.builder_sizing import (
+    _limit_inbound_history,
+    _safe_utf8,
+    _take_newest,
+    _tokens,
+)
 from xihe_agent.context.injection_budget import (
     InjectionLedger,
     charge_assembly,
@@ -36,48 +42,6 @@ def _config(component: dict[str, Any], required: tuple[str, ...], enums: dict[st
     return config
 
 
-def _safe_utf8(text: str, limit: int) -> tuple[str, bool]:
-    raw = text.encode("utf-8")
-    if len(raw) <= limit:
-        return text, False
-    return raw[:limit].decode("utf-8", errors="ignore"), True
-
-
-def _tokens(messages: list[TextMessage], counter: Any) -> int:
-    payload = []
-    for message in messages:
-        body = message.content
-        if message.role == "ai" and message.tool_calls:
-            body += json.dumps(
-                [{"id": call.call_id, "name": call.tool_name, "arguments": call.arguments} for call in message.tool_calls],
-                ensure_ascii=False,
-            )
-        payload.append({"role": message.role, "content": body})
-    return counter.estimate_messages(payload) if counter is not None else sum(len(item["content"]) // 4 for item in payload)
-
-
-def _limit_inbound_history(messages: Any) -> tuple[list[Any], Any]:
-    """Component-layer entry for the inbound caps (delegates to the one production helper).
-
-    BL-289: the WARN and the ``Truncation`` object are produced by
-    ``inbound_limits.truncate_for_run`` — the same call the real chat path uses — so a component
-    build and a real run can never report different numbers. This builder has no production caller
-    today; the **real truncation point is ``api/chat.py``** (``context.messages``), so do not read a
-    component's ``truncation`` as evidence that a real run was capped. The function is kept because
-    the component contract still needs to be tested.
-    """
-    from xihe_agent.context.inbound_limits import truncate_for_run
-
-    return truncate_for_run(messages)
-
-def _take_newest(groups: list[list[TextMessage]], budget: int, counter: Any) -> tuple[list[TextMessage], bool]:
-    chosen: list[list[TextMessage]] = []
-    for group in reversed(groups):
-        candidate = [*group, *(message for selected in chosen for message in selected)]
-        if _tokens(candidate, counter) > max(0, budget):
-            break
-        chosen.insert(0, group)
-    return [message for group in chosen for message in group], len(chosen) != len(groups)
 
 
 def _render(component: dict[str, Any], run: ChatRunContext, tools: list[Any], token_counter: Any) -> tuple[ComponentResult, list[TextMessage]]:
