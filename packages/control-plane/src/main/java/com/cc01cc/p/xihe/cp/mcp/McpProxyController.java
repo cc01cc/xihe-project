@@ -325,8 +325,7 @@ public class McpProxyController {
         this.runtimeCheckpointClient = runtimeCheckpointClient;
         this.teamTaskService = teamTaskService;
         this.pluginToolCatalogFilter = pluginToolCatalogFilter;
-        this.support = new McpProxySupport(objectMapper, configService, toolTimeoutPolicy,
-                environment, forwardTimeoutS);
+        this.support = new McpProxySupport(objectMapper, configService, toolTimeoutPolicy, environment);
         this.auth = new McpProxyAuth(objectMapper, workspaceService, sessionService, this.support);
     }
 
@@ -1953,7 +1952,7 @@ public class McpProxyController {
     }
 
     ForwardWait forwardWaitFor(ToolTimeoutPolicy.ToolWaits waits, Long perCallSeconds) {
-        return support.forwardWaitFor(waits, perCallSeconds);
+        return support.forwardWaitFor(waits, perCallSeconds, forwardTimeoutS);
     }
 
     Long resolveConfigOutputLimit(String wsId, String userId) {

@@ -59,15 +59,13 @@ public class McpProxySupport {
     private final ConfigService configService;
     private final ToolTimeoutPolicy toolTimeoutPolicy;
     private final Environment environment;
-    private final long forwardTimeoutS;
 
     public McpProxySupport(ObjectMapper objectMapper, ConfigService configService,
-            ToolTimeoutPolicy toolTimeoutPolicy, Environment environment, long forwardTimeoutS) {
+            ToolTimeoutPolicy toolTimeoutPolicy, Environment environment) {
         this.objectMapper = objectMapper;
         this.configService = configService;
         this.toolTimeoutPolicy = toolTimeoutPolicy;
         this.environment = environment;
-        this.forwardTimeoutS = forwardTimeoutS;
     }
 
     public DependencyFailure dependencyFailureFromResponse(ResponseEntity<String> response) {
@@ -169,7 +167,8 @@ public class McpProxySupport {
                 && environment.containsProperty("xihe.mcp.forward-timeout-s");
     }
 
-    public ForwardWait forwardWaitFor(ToolTimeoutPolicy.ToolWaits waits, Long perCallSeconds) {
+    public ForwardWait forwardWaitFor(ToolTimeoutPolicy.ToolWaits waits, Long perCallSeconds,
+            long forwardTimeoutS) {
         boolean perCall = perCallSeconds != null && perCallSeconds > 0;
         boolean envExplicit = forwardEnvExplicit() && forwardTimeoutS > 0;
         if (perCall) {
