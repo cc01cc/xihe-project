@@ -6,4 +6,5 @@
 
 pub(crate) mod internal;
 pub(crate) mod mcp_tools;
+pub(crate) mod process;
 pub(crate) mod reaper;
