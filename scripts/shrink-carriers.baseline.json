@@ -512,17 +512,17 @@
     "fileSizeProfiles.runtime|packages/runtime/src/container_runtime.rs": {
       "path": "packages/runtime/src/container_runtime.rs",
       "owner": "task-1269",
-      "shrinkTo": "后续结构级拆分卡（待立项）：容器内 runtime"
+      "shrinkTo": "task-1269-已拆到≤1000"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/executor.rs": {
       "path": "packages/runtime/src/executor.rs",
       "owner": "task-1269",
-      "shrinkTo": "后续结构级拆分卡（待立项）：执行路由"
+      "shrinkTo": "task-1269-已拆到≤1000"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/fs.rs": {
       "path": "packages/runtime/src/fs.rs",
       "owner": "task-1269",
-      "shrinkTo": "后续结构级拆分卡（待立项）：文件系统操作"
+      "shrinkTo": "task-1269-已拆到≤1000"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/hydrate.rs": {
       "path": "packages/runtime/src/hydrate.rs",
