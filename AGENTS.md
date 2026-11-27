@@ -2,7 +2,7 @@
 
 > 四模块 Hub-Module 架构：多 Agent 编排、工具调用、沙盒执行、权限控制。
 >
-> XH 文档/AGENTS 治理面入口：`internal/A03-xihe/docs/AGENTS.md`（在 one 工作区内有效）。
+> XH 治理面入口仅内部工作区可见，公开仓不提供。
 
 ## Scope
 
@@ -24,7 +24,7 @@
   `dev-stack start --stack <n>` 把 stdout/stderr 重定向进 `.xihe-stacks/<n>/logs/*.{out,err}.log` 并 detach 进程树，`status`/`stop` 才有据可依。
   直调 `node scripts/stack-run.mjs <target>` 只适合**终端前台**调试——它按设计不自己开日志文件，且进程随调用方退出被回收。
   被一次性调用方（后台 job／agent 工具调用／`| tee`）经管道捕获时会打 WARNING 点名正确命令。
-  症状是「日志停在启动前 + pid 记录在而进程已死 + 租约仍 `started`」（task-64 / D-1715）。
+  症状是「日志停在启动前 + pid 记录在而进程已死 + 租约仍 `started`」。 <!-- task-64 D-1715 -->
 - 日常起栈 `dev:host`、并行栈 `dev:stack --stack <n>`、`--stack` 两义陷阱。
   `dev:host` 之后 `orphan` + `lease-pid-dead` 属正常（`dev-stack.mjs acquire --stack <n>` 认领即 `healthy`）。
   → **DEV-002 §3「模式 A：dev:host」** 与 **§4.10「`dev-stack` 状态与租约契约」**。
@@ -38,12 +38,14 @@
 ## Commands
 
 - 单文件/包级命令见对应包指南；里程碑与收尾跑 `mise run validate`，仅按改动边界加集成/E2E profile（DEV-020/021/022/023）。
-  契约面必须过 `mise run check:openapi`（BL-162）；`mise run check:types` 每个 verify 窗必跑（validate 的 typecheck 只覆盖 UI）。
-- **两套 lint 口径不是一回事（BL-630）**：包级 `pnpm run lint`（cwd `packages/ui`）只覆盖 UI 包；
+  契约面必须过 `mise run check:openapi`；`mise run check:types` 每个 verify 窗必跑（validate 的 typecheck 只覆盖 UI）。 <!-- BL-162 -->
+- **两套 lint 口径不是一回事**：包级 `pnpm run lint`（cwd `packages/ui`）只覆盖 UI 包； <!-- BL-630 -->
   仓根 `scripts/**` 归 `mise run lint:scripts` ⇒ 收尾跑 `mise run lint`。
   门清单唯一来源是 `gates.registry.json`，**门数以 `node scripts/lint-run.mjs --list` 为准**，不在文档里抄数。
   `oxlint` 按 cwd 发现配置：在 `packages/ui` 里跑仓根脚本会报 `options.typeAware` 错误，别读成「没有门」。
 - UI 单测增量 `mise run test:ui:changed`（收尾默认），全量留里程碑。
+
+## Gates
 
 ### 门的分档：validate 门段
 `check:openapi:lint` 在 validate 门段（errors-only、基线 0），exit 1 ⇒ validate 恒红，不是 report-only；
@@ -55,11 +57,11 @@ validate 是 keep-going 聚合器：门段并行、test 串行、逐门报退出
 
 ### 门的分档：三个 report-only
 `check:e2e-bypass` / `check:ui-copy` / `check:i18n-fixture-copies`（+ `check:dev-i18n-drift`）恒 exit 0，
-显式 `--enforce` 才阻断，不接聚合；连续两窗 findings=0 再议转阻断（task-172）。
+显式 `--enforce` 才阻断，不接聚合；连续两窗 findings=0 再议转阻断。 <!-- task-172 -->
 
 ### 门的分档：其余阻断门与运维判据
-`task-923` 四门、`check:gate-executors`、四模块长度门（元门 `check:length-gates`）、`ledger:validate`、
-`test:cp:migration`、`test:cp:baseline`、栈运维判据 —— 逐条口径见 `DEV-002` §5 与 one 侧 `internal/A03-xihe/docs/AGENTS.md`。
+既定四门、`check:gate-executors`、四模块长度门（元门 `check:length-gates`）、`ledger:validate`、
+`test:cp:migration`、`test:cp:baseline`、栈运维判据 —— 逐条口径见 `DEV-002` §5；XH 治理面细则仅内部工作区可见。 <!-- task-923 -->
 新增门必须同批接执行面：mise task + `LINT_GATES` 成员 + UI `pnpm run lint --gate`；只交门本体不接线即假绿。
 
 ## Architecture
@@ -81,7 +83,7 @@ API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契
   `windows-host/unrestricted` 只能由用户显式选择；Runtime 实现字段不得透传到 API（DEV-031 §5）。
 - Workspace/Session、ChatRun、Workspace Job 与 MCP invocation 不变量见
   [`DEV-017`](docs/i18n/zh-Hans/DEV-017-session-architecture.md)、DEV-014 与对应 SPEC；跨协议变更按门禁同步。
-- **CP 包结构：两套并存，新代码按「能力切片优先」落（`D-1493`）**。
+- **CP 包结构：两套并存，新代码按「能力切片优先」落**。
   新增类型优先落所属能力包；技术层包只收跨能力复用的 `entity`/`repository`，控制器不再强制进 `controller/`。
   正确性由 `CpArchitectureRules` 注解规则 + `CpModuleAssignment` 类名前缀矩阵兜住（按注解/类名分类）。
   现状包数与控制器分布是快照，以 `packages/control-plane/AGENTS.md` 与 `evidence/` 当期读数为准；
@@ -94,7 +96,7 @@ API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契
 - `spec/README.md` 是项目契约入口，`proposed` 不得当运行事实。
   Security 是认证/主体/角色/scope/授权正文的唯一 owner。
   一个根 SPEC 同时只由一个 active PLAN 承接，XH PLAN 声明 Spec Impact 并同批同步 DEV/OpenAPI/测试（细则 `spec/README.md`、`writing-guide.md`、DEV-030）。
-- **API 契约治理（D-800）**：`docs/api/openapi.yaml` 是人工维护的唯一 SSOT，改接口顺序固定（yaml → 代码 → 门）。
+- **API 契约治理**：`docs/api/openapi.yaml` 是人工维护的唯一 SSOT，改接口顺序固定（yaml → 代码 → 门）。 <!-- D-800 -->
   **四道门各管一轴、禁止混用**，`RouteContractParityTest` 两侧 `unexpected` 必须为 0。
   ⇒ 四门清单 / springdoc 对账 / 分组快照 / `proposed` 口径全在 **DEV-034 §8–§9**（双语）。
 - **配置域与 env**：`{domain}` 权威是 `ConfigService.DOMAINS`（14 域，schema 文件集合不是权威）。
@@ -118,8 +120,8 @@ API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契
 
 - Bootstrap/deployment env 与运行时业务配置是不同配置面；loader、优先级和覆盖透明度以 DEV-003 与各模块实现为准。
 - `.env*` 入库文件只能放非敏感占位值；真实凭证用受保护的本机/部署注入，不写入 git、脚本或日志。模块间认证与密钥解析顺序见 DEV-024；MCP 逻辑入口无会话，见 DEV-016。
-- **`XIHE_SEED_ADMIN`（登记，task-60 2026-11-19）**：是否在首跑建 `admin@xihe.local`。
-  产品默认 **false**（`application.properties` 的 `${XIHE_SEED_ADMIN:false}`，全新安装走 `/onboarding`，task-172 / `D-1532` ④）。
+- **`XIHE_SEED_ADMIN`（登记，2026-11-19）**：是否在首跑建 `admin@xihe.local`。 <!-- task-60 -->
+  产品默认 **false**（`application.properties` 的 `${XIHE_SEED_ADMIN:false}`，全新安装走 `/onboarding`，④）。 <!-- task-172 D-1532 -->
   host/e2e 车道由 `scripts/dev-stack.mjs` 与 `scripts/stack-run.mjs` 显式置 `true`。
   即 `application-e2e.properties` 的 `cp.bootstrap.seed-admin=${XIHE_SEED_ADMIN:true}`；运维自己导出的值优先。
   **不登记会让 `check:mise-env` 恒红 ⇒ `mise run validate` 恒红**（本行就是那次清账）。
@@ -172,10 +174,10 @@ API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契
   **禁止**用 Kilo / Agent Manager 的 worktree 模式代劳（工作区硬规则见 `../AGENTS.md` §Git 操作约束）。
 - 本指南不授权 package 发布、版本 bump、commit 或 push；任何 release 动作先核对当前项目依据并遵循 workspace permissions。
 - **在 DSH 上跑 Lead 工作流**（三角色 / 派工四步 / 卡面模板 / chief-1 提交 / 巡检与假绿形态）见 [`DEV-036`](docs/i18n/zh-Hans/DEV-036-lead-workflow-on-dsh.md)；本文只给指针，判据正文在该篇。
-- **开发期数据无迁移包袱（D-215）**：XH 尚未上线，本地/隔离栈的开发数据属可丢弃物。
+- **开发期数据无迁移包袱**：XH 尚未上线，本地/隔离栈的开发数据属可丢弃物。 <!-- D-215 -->
   ⇒ schema 变更可**直接清库重建**，**不写回填脚本、不做双读/双写/灰度开关、不保留「新旧快照并存」兼容分支**。
   也不把「存量行数对照」当验收判据；三条边界与清库前声明要求见 `DEV-002` §8.3。
-- **MVP 前禁止兼容层（D-1953，D-215 同口径扩到标识符面）**：旧 apiType id、旧枚举值、旧字段名、旧路径一律**直接替换并删除**，**不做 deprecated 别名、不保留双活分支、不写数据迁移**。
+- **MVP 前禁止兼容层（同口径扩到标识符面）**：旧 apiType id、旧枚举值、旧字段名、旧路径一律**直接替换并删除**，**不做 deprecated 别名、不保留双活分支、不写数据迁移**。 <!-- D-1953 D-215 -->
 - 凡「为了向后兼容」新增的分支、别名、双写、迁移脚本，MVP 前一律视为负债不得合入；卡面或代码出现「别名 / 双活 / deprecated 保留 / 迁移存量」即停手报 LEAD。
 
 ## Skills
@@ -199,25 +201,27 @@ API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契
   `scope` 如 `cp`/`agent`/`ui`/`runtime`/`l2`/`docs`/`spec`。
   非 merge 必须在首行或 body 引用 `PLAN-####` / `BL-###` / `D-###`。
 - **摘要显示宽度 ≤72 列（CJK 记 2 列，约 ≤36 汉字），merge ≤100 列**；首行不带 emoji、不以句号结尾、不以「更新/修改/调整/优化/处理/完善/整理」开头。超过就说明细节该进 body。
-- 校验：`mise run check:commit-msg`（**已阻断**，`mise run validate` 的依赖，D-216）。
+- 校验：`mise run check:commit-msg`（**已阻断**，`mise run validate` 的依赖）。 <!-- D-216 -->
   或 `node scripts/check-commit-msg.mjs --file .git/COMMIT_EDITMSG`（hook）/ `--range a..b --enforce`（阻断）。
   可选 hook：`git config core.hooksPath scripts/hooks`。
-- **提交原语侧的格式门（守卫⑮ `E_OXFMT_DRIFT`，task-47）**：经 `xh-commit.mjs` 提交且 `--path` 含
+- **提交原语侧的格式门（守卫⑮ `E_OXFMT_DRIFT`）**：经 `xh-commit.mjs` 提交且 `--path` 含 <!-- task-47 -->
   `packages/ui/` 文件时，只对**该子集**跑 `oxfmt --list-different`（不改写、不查全仓）。
-  仓判据（task-65）是目标树 `packages/ui` 下有 `.oxfmtrc.json(c)`，**不看目录名**；缺配置或 `node_modules` ⇒ skip + NOTE；
+  仓判据是目标树 `packages/ui` 下有 `.oxfmtrc.json(c)`，**不看目录名**；缺配置或 `node_modules` ⇒ skip + NOTE； <!-- task-65 -->
   逃生口 `--no-oxfmt-check --reason` 成对留痕，禁用 env 关。
   **仓根 `scripts/` 不被任何 formatter 管**（2 空格/单引号手写风格），别拿默认 oxfmt 去格式化它（会重排成 4 空格）。
 - **合并前必跑 UI 单测**：`cd packages/ui && pnpm exec vitest run`。
   耗时、文件数与用例数**不写死在这里**，以 `mise run test:ui` 的当期输出为准。
-  `validate` 的 `test` 依赖 `test:ui`，但 `validate` 极少真跑 ⇒ 红点会被当存量基线长期放过（`BL-357`）。
+  `validate` 的 `test` 依赖 `test:ui`，但 `validate` 极少真跑 ⇒ 红点会被当存量基线长期放过。 <!-- BL-357 -->
   文案判据不必等全量：`mise run lint` 已含 `check:ui-copy` 快档（report-only）。
 - **合并分支前先校验分支自身**：`node scripts/check-commit-msg.mjs --range develop..<branch> --enforce`（门禁只看 develop 历史，分支内的超宽/缺引用要到合并后才暴露；白名单规则见 `DEV-002` §8.1）。
 
-## 测试与验证基座（指针；正文以 SSOT 为准，路径相对 `internal/A03-xihe/docs/`）
+## 测试与验证基座
+
+正文以 SSOT 为准；下列文档仅内部工作区可见，公开仓不提供。
 
 - **验证分级**：L0 受影响子集（默认）/ L1 波次（里程碑）/ L2 全量（三触发点：卡面验收、跨层契约合并前、归档/发布前）；host E2E 与浏览器全套恒归 L2。
 - **候选与窗口**：`l2-window-protocol.md` §19–§20（八步、I1–I5、窗口冻结 §20.6）。
 - **测试超时**：`test-timeout-budget.md`（10/30/120 s；>10 s 须 `timeout-exempt`；`mise run lint:e2e`）。
 - **测试成本根因**：`test-suite-cost.md` §1–§7；复用设计 `test-context-reuse-design.md`。
-- **dev 热循环/lane 同步**：`dev-hot-loop.md`（§11 有效；§1–§10 按 D-818 ① 废弃，看 §0 判定表）。
-- **团队角色/并行度**：`team-roster.md`（工位表 + `infra-N`/`verify`/`research-N`/`lead`）；不设编译位上限（D-936）。
+- **dev 热循环/lane 同步**：`dev-hot-loop.md`（§11 有效；§1–§10 已废弃，看 §0 判定表）。 <!-- D-818 -->
+- **团队角色/并行度**：`team-roster.md`（工位表 + `infra-N`/`verify`/`research-N`/`lead`）；不设编译位上限。 <!-- D-936 -->
