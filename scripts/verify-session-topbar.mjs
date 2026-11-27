@@ -6,13 +6,19 @@
 // Criterion (card): toggle.getBoundingClientRect().right vs page right edge must differ
 // by <= 1px at 1920 and at 1366, the count of toggle nodes on one screen must be 1,
 // and opening/closing the right panel must not move the toggle.
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ONE_ROOT = join(HERE, "..", "..");
+// 产物落点：默认写 evidence 目录（脚本从 evidence 迁到 scripts 后，若仍用 HERE
+// 会把截图与读数撒进 A03-xihe/scripts/，实测 4 张 PNG 成了未跟踪垃圾）。
+const OUT =
+    process.env.XH_TOPBAR_OUT ??
+    join(ONE_ROOT, "internal", "A03-xihe", "evidence", "2026-11-27-workspace-topbar");
+mkdirSync(OUT, { recursive: true });
 const A03_ROOT = join(ONE_ROOT, "A03-xihe");
 const FIXTURE = join(ONE_ROOT, "internal", "A03-xihe", "evidence", "2026-11-26-w1-journey-current", "fixture-bootstrap.mjs");
 
@@ -140,15 +146,15 @@ async function openSession(width, height, shotName) {
             text: document.body.innerText.slice(0, 400),
         }));
         console.error("DIAG " + JSON.stringify(diag));
-        await page.screenshot({ path: join(HERE, `diag-${width}.png`), fullPage: false });
+await page.screenshot({ path: join(OUT, `diag-${width}.png`), fullPage: false });
         throw error;
     }
     await page.waitForTimeout(600);
     const base = await measure(`open-${width}`);
-    await page.screenshot({ path: join(HERE, shotName), fullPage: false });
+await page.screenshot({ path: join(OUT, shotName), fullPage: false });
     await page
         .locator('[data-testid="session-topbar"]')
-        .screenshot({ path: join(HERE, `topbar-strip-${width}.png`) });
+    .screenshot({ path: join(OUT, `topbar-strip-${width}.png`) });
     return base;
 }
 
@@ -156,7 +162,7 @@ const at1920 = await openSession(1920, 1080, "topbar-1920-dock-closed.png");
 await page.getByTestId("workspace-dock-toggle").click();
 await page.waitForTimeout(600);
 const at1920Open = await measure("open-1920-dock-open");
-await page.screenshot({ path: join(HERE, "topbar-1920-dock-open.png"), fullPage: false });
+await page.screenshot({ path: join(OUT, "topbar-1920-dock-open.png"), fullPage: false });
 await page.getByTestId("workspace-dock-toggle").click();
 await page.waitForTimeout(400);
 
@@ -164,7 +170,7 @@ const at1366 = await openSession(1366, 768, "topbar-1366-dock-closed.png");
 await page.getByTestId("workspace-dock-toggle").click();
 await page.waitForTimeout(600);
 const at1366Open = await measure("open-1366-dock-open");
-await page.screenshot({ path: join(HERE, "topbar-1366-dock-open.png"), fullPage: false });
+await page.screenshot({ path: join(OUT, "topbar-1366-dock-open.png"), fullPage: false });
 
 await browser.close();
 
@@ -204,7 +210,7 @@ check(
 
 const pass = checks.every((c) => c.pass);
 writeFileSync(
-    join(HERE, "topbar-readings.json"),
+    join(OUT, "topbar-readings.json"),
     JSON.stringify({ fixture, sessionId, readings, checks, pass }, null, 2),
     "utf8",
 );
