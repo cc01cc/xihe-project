@@ -199,6 +199,25 @@ tags:
 - 第 6 步是唯一做匹配的地方；第 3、5、7、8 步只加闸、加条件或加确认，**MUST NOT** 把已拒绝的调用改回放行。
 - 配图（判据、十步链与三层交集的可视化）：`internal/A03-xihe/evidence/2026-11-22-authz-mvp-figure/xh-authz-mvp.png`，源与渲染脚本同目录。
 
+### 4.4 工作区层策略规则的判据 = 工作区所有者
+
+工作区层（`layer=workspace`）的策略规则只有**工作区所有者**能改。判据是两条的并集，命中任一条即通过：
+
+1. **判据本体**：`WorkspaceRole.canManage(role)`，实现就是 `"OWNER".equals(role)`——只有 OWNER 为真
+   （`entity/WorkspaceRole.java:28-30`）。
+2. **实例作用域动作原子**：`MANAGE_WORKSPACE_POLICY`（`policy/ToolFaceRegistry.java:98`）以 `resource=null` 求值
+   （`policy/PolicyRuleService.java:141-142`），即实例管理员越过工作区角色也能改。
+
+**EDITOR 不能改工作区层策略规则**：`canWrite` 覆盖 OWNER / EDITOR / ADMIN / MEMBER
+（`entity/WorkspaceRole.java:24-26`），但这一层用的是 `canManage`。EDITOR 只能读写工作区的**内容**
+（文件、会话、资源等业务对象），不能改这一层的策略规则（`policy/PolicyRuleService.java:147`）。
+
+**源码锚点**：`policy/PolicyRuleService.requireWorkspaceAdmin`（`policy/PolicyRuleService.java:133-151`）。
+它只对 `LAYER_WORKSPACE` 生效，其余层直接返回（`policy/PolicyRuleService.java:134-136`）。
+
+**违反时**：403 `FORBIDDEN`，problem detail 文案 `workspace-layer rules require workspace OWNER`
+（`policy/PolicyRuleService.java:148-149`，语义即「需要工作区所有者」）。
+
 ## 5. 资源与原子目录
 
 - 原子目录：**44 个动作原子 + 3 个能力原子**（`policy/PermissionAtomCatalog.java`；task-935 新增 `action:clone`）。

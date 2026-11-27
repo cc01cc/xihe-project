@@ -199,6 +199,29 @@ Only two things differ from §3: step 7 adds "condition", and step 8 "approval" 
 - Step 6 is the only matching point; steps 3, 5, 7, and 8 only add gates, conditions, or confirmations and **MUST NOT** turn a denied call back into an allowed one.
 - Figure (visualisation of the judgement, the ten-step chain, and the three-layer intersection): `internal/A03-xihe/evidence/2026-11-22-authz-mvp-figure/xh-authz-mvp.png`; source and render script live in the same directory.
 
+### 4.4 Workspace-layer policy rules require the workspace owner
+
+Only the **workspace owner** may change workspace-layer (`layer=workspace`) policy rules. The gate is a union of two
+checks, and either one admits:
+
+1. **The judgement itself**: `WorkspaceRole.canManage(role)`, implemented as `"OWNER".equals(role)` — true only for
+   OWNER (`entity/WorkspaceRole.java:28-30`).
+2. **The instance-scope action atom** `MANAGE_WORKSPACE_POLICY` (`policy/ToolFaceRegistry.java:98`), evaluated with
+   `resource=null` (`policy/PolicyRuleService.java:141-142`); an instance administrator passes without holding the
+   workspace role.
+
+**An EDITOR cannot change workspace-layer policy rules**: `canWrite` covers OWNER / EDITOR / ADMIN / MEMBER
+(`entity/WorkspaceRole.java:24-26`), but this layer uses `canManage`. An EDITOR may read and write the workspace
+**content** (files, sessions, resources and other business objects); it may not change this layer's policy rules
+(`policy/PolicyRuleService.java:147`).
+
+**Source anchor**: `policy/PolicyRuleService.requireWorkspaceAdmin` (`policy/PolicyRuleService.java:133-151`). It
+applies only to `LAYER_WORKSPACE` and returns immediately for every other layer
+(`policy/PolicyRuleService.java:134-136`).
+
+**On violation**: 403 `FORBIDDEN` with the problem-detail message
+`workspace-layer rules require workspace OWNER` (`policy/PolicyRuleService.java:148-149`).
+
 ## 5. Resources and the atom catalog
 
 - Atom catalog: **44 action atoms + 3 capability atoms** (`policy/PermissionAtomCatalog.java`; task-935 adds `action:clone`).
