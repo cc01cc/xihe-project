@@ -28,6 +28,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "../packages/devkit-core/src/kernel/index.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const DEFAULT_ROOT = join(HERE, "..", "packages", "control-plane", "src", "main", "java");
@@ -40,15 +41,14 @@ const SYNC_DEF = /\bvoid\s+syncBaselineBindingSnapshots\s*\(/;
 const SESSION_SNAPSHOT_WRITE = /setAgentPermissionsSnapshot\s*\(/;
 
 function parseArgs(argv) {
-    const opts = { root: DEFAULT_ROOT, json: false, help: false };
-    for (let i = 0; i < argv.length; i += 1) {
-        const a = argv[i];
-        if (a === "--root") opts.root = argv[++i];
-        else if (a === "--json") opts.json = true;
-        else if (a === "--help" || a === "-h") opts.help = true;
-        else throw new Error("unknown argument: " + a);
-    }
-    return opts;
+    // 复用 devkit 的声明式参数解析（task-1285 adoption 契约），不再手写 process.argv 循环。
+    const { values, positionals } = parse(argv, {
+        strings: ["root"],
+        booleans: ["json", "help"],
+        aliases: { h: "help" },
+    });
+    if (positionals.length > 0) throw new Error("unknown argument: " + positionals[0]);
+    return { root: values.root ?? DEFAULT_ROOT, json: Boolean(values.json), help: Boolean(values.help) };
 }
 
 function walk(dir, out) {

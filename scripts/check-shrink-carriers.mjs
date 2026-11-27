@@ -40,7 +40,10 @@ export function collectEntries(config) {
     const entries = [];
     const add = (container, path, entry) => {
         if (typeof entry?.shrinkTo !== "string") return;
-        entries.push({ key: container + "|" + path, container, path, shrinkTo: entry.shrinkTo });
+        // 规范化成 POSIX 分隔符：基线的 key 一律用 `/`，若配置里出现 Windows 反斜杠而不归一，
+        // 整张 baseline 会静默失配（全被当成"未登记"）。toPosix 即为此而设，之前漏调用。
+        const posixPath = toPosix(path);
+        entries.push({ key: container + "|" + posixPath, container, path: posixPath, shrinkTo: entry.shrinkTo });
     };
     for (const [name, profile] of Object.entries(config?.fileSizeProfiles ?? {})) {
         for (const [path, entry] of Object.entries(profile?.baseline?.files ?? {})) {
