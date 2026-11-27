@@ -54,6 +54,10 @@ vi.mock("vue-router", () => ({
         push: vi.fn<() => Promise<void>>(),
         replace: vi.fn<() => Promise<void>>(),
     }),
+    // task-1410：成员页现在常驻 WorkspaceAgentsPanel → AgentPrincipalDetailDrawer
+    // 会注册草稿离开守卫；mock 必须提供这两个组合函数。
+    onBeforeRouteLeave: vi.fn<() => void>(),
+    onBeforeRouteUpdate: vi.fn<() => void>(),
 }));
 
 vi.mock("vue-sonner", () => ({
