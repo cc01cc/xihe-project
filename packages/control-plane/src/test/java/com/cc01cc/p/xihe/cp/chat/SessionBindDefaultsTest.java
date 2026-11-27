@@ -4,12 +4,14 @@ import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,7 +31,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /**
  * task-1412：{@code POST /api/v1/sessions/{id}/bind-defaults} 在「没有 PRIMARY 参与者」的会话上
@@ -64,6 +71,31 @@ class SessionBindDefaultsTest extends AbstractIntegrationTest {
     @Autowired private ObjectMapper json;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+    /**
+     * 要求 1/3 的机器可复跑反证：principal 缺失时 {@code resolve} 一行都不能碰 agent 默认模型，
+     * 并且必须直接进 profile 链。把上面 {@code resolve} 的 principal 守卫删回旧三元，本用例立刻红
+     * （{@code defaultModel} 被调用 ⇒ {@code verifyNoInteractions} 失败）。空白字符串同罪。
+     */
+    @Test
+    void resolveNeverAsksForAnAgentDefaultWithoutAPrincipal() {
+        AgentPrincipalService principalService = mock(AgentPrincipalService.class);
+        ConfigService configs = mock(ConfigService.class);
+        when(configs.resolveLlmProfile(any(), any())).thenReturn(null);
+        SessionProviderDefaults defaults = new SessionProviderDefaults(principalService, configs);
+
+        CpApiException missing = assertThrows(CpApiException.class,
+                () -> defaults.resolve(fixtureUserId(), fixtureWorkspaceId(), null));
+        assertEquals("PROVIDER_REQUIRED", missing.getCode(),
+                "an absent principal means no agent default; the profile chain is the remaining source");
+        assertEquals(400, missing.getStatus().value());
+
+        CpApiException blank = assertThrows(CpApiException.class,
+                () -> defaults.resolve(fixtureUserId(), fixtureWorkspaceId(), "   "));
+        assertEquals("PROVIDER_REQUIRED", blank.getCode());
+
+        verifyNoInteractions(principalService);
+    }
 
     /**
      * 反证锚点（卡面要求 4）：无 PRIMARY + 无 agent 默认 + 无 profile + 无可用连接。
@@ -291,5 +323,13 @@ class SessionBindDefaultsTest extends AbstractIntegrationTest {
     }
 
     private record Reply(int status, JsonNode body) {
+    }
+
+    private static String fixtureUserId() {
+        return "11111111-1111-4111-8111-111111111111";
+    }
+
+    private static String fixtureWorkspaceId() {
+        return "22222222-2222-4222-8222-222222222222";
     }
 }
