@@ -18,9 +18,10 @@ import java.util.Set;
  * {@code ROLE_INTERNAL_SERVICE} remain as <b>compatibility</b> authorities only:</p>
  *
  * <ul>
- *   <li>{@code ROLE_INTERNAL_SERVICE} still guards {@code /internal/v1/**} and the nine
- *       {@code @PreAuthorize("hasRole('INTERNAL_SERVICE')")} endpoints (service authentication is
- *       not user authorization — R2-5 keeps it untouched);</li>
+ *   <li>{@code ROLE_INTERNAL_SERVICE} is still <b>granted</b> by both producers so nothing breaks
+ *       before W3 deletes it, but no gate judges on it any more: {@code /internal/v1/**} and the ten
+ *       {@code @PreAuthorize("hasAuthority('cap:internal_service')")} endpoints read the capability
+ *       (task-1255 W1);</li>
  *   <li>{@code ROLE_USER}/{@code ROLE_ADMIN} stay until W1b-2 rewrites the 121
  *       {@code @PreAuthorize} expressions; no decision in this wave may use them.</li>
  * </ul>
@@ -43,7 +44,12 @@ public final class CapabilityAuthorities {
     public static final String CAP_INTERNAL_SERVICE = PermissionAtomCatalog.AUTHORITY_PREFIX
             + "internal_service";
 
-    /** Compatibility authority for {@code /internal/**} and the nine internal annotations. */
+    /**
+     * Compatibility authority: still granted by both producers and still consulted by
+     * {@link #isInternalService(Authentication)} and {@code SecurityConfig.userPrincipalOnly},
+     * but no longer what admits {@code /internal/v1/**} or the ten internal endpoints
+     * (task-1255 W1); W3 deletes it.
+     */
     public static final String LEGACY_ROLE_INTERNAL_SERVICE = "ROLE_INTERNAL_SERVICE";
 
     private CapabilityAuthorities() {
