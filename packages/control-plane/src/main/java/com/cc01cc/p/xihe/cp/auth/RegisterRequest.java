@@ -1,12 +1,13 @@
 package com.cc01cc.p.xihe.cp.auth;
 
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public class RegisterRequest {
 
-    @NotBlank
+    // task-1413 (1398 defect C): optional — a blank value is normalized to null in
+    // {@link AuthService#registerUser}; the account is reachable by its unique username.
+    // @Email still rejects a non-empty value that is not an address shape.
     @Email
     @Size(max = 255)
     private String email;

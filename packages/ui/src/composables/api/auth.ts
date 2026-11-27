@@ -4,7 +4,7 @@ import type { ApiUserCapabilities, ApiWorkspace } from "./_types";
 
 export interface ApiAuthUser {
     id: string;
-    email: string;
+    email: string | null;
     username?: string;
     name?: string;
     workspaceId?: string | null;
@@ -48,13 +48,15 @@ export const authApi = {
             body: JSON.stringify({ identifier, password }),
         });
     },
-    register(email: string, password: string, name: string, username?: string) {
+    register(email: string | undefined, password: string, name: string, username?: string) {
         // PLAN-0526: local mode may omit the password (server generates one).
         // PLAN-0565 ruling #7: optional username; blank derives one from email.
+        // task-1413: email is optional; when blank the field is omitted entirely (the CP stores
+        // NULL) instead of sending an empty string.
         const body: Record<string, string | undefined> = {
-            email,
+            email: email || undefined,
             password: password || undefined,
-            name,
+            name: name || undefined,
             username: username || undefined,
         };
         return request<{

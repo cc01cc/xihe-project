@@ -22,7 +22,14 @@ public class User {
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 255)
+    /**
+     * task-1413 (1398 defect C): the user-facing email is optional. Self-registration may omit it
+     * (a blank value is normalized to null), and the account stays reachable through its unique
+     * username. The column is still unique: PostgreSQL treats NULLs as distinct, so any number of
+     * accounts without an email coexist under the plain unique index without a partial index
+     * (V194). Admin-created accounts still require an email (UserCreateRequest).
+     */
+    @Column(unique = true, length = 255)
     private String email;
 
     /**

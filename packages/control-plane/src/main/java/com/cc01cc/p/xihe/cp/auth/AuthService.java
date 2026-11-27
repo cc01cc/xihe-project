@@ -72,17 +72,24 @@ public class AuthService {
      */
     @Transactional
     public User registerUser(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        // task-1413: the user-facing email is optional; a blank value is stored as null, never "".
+        // The account stays reachable by its unique username.
+        String email = blankToNull(request.getEmail());
+        if (email != null && userRepository.existsByEmail(email)) {
             throw new IllegalArgumentException("Email already registered");
         }
 
-        String username = resolveUsername(request.getUsername(), request.getEmail());
+        String username = resolveUsername(request.getUsername(), email);
         // D-1912: decide before the insert — after the save this answer would always be true.
         boolean firstAccount = !hasAnyUser();
+        // No email means the name defaults to the resolved username instead of an email local part.
+        String name = request.getName() != null
+                ? request.getName()
+                : (email != null ? email.split("@")[0] : username);
         User user = new User(
-                request.getEmail(),
+                email,
                 passwordEncoder.encode(request.getPassword()),
-                request.getName() != null ? request.getName() : request.getEmail().split("@")[0],
+                name,
                 username
         );
         user = userRepository.save(user);
@@ -100,6 +107,11 @@ public class AuthService {
                 AuthLog.maskEmail(user.getEmail()), user.getUsername(),
                 firstAccount ? "SUPER_ADMIN(source=first_registration)" : "USER");
         return user;
+    }
+
+    /** task-1413: "" and whitespace collapse to null so a blank email is never stored as a string. */
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     /** PLAN-0565 ruling #7 + 决策 v29: explicit usernames are validated; blank ones are derived. */

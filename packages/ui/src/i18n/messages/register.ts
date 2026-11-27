@@ -2,7 +2,7 @@ export const messages = {
     "zh-CN": {
         register: {
             title: "注册",
-            email: "邮箱",
+            email: "邮箱（可选）",
             username: "用户名",
             usernameHint: "可选，留空则根据邮箱自动生成",
             usernameRule: "英文字母 / 中文汉字 / 数字，且不能以数字开头",
@@ -22,7 +22,7 @@ export const messages = {
     "en-US": {
         register: {
             title: "Register",
-            email: "Email",
+            email: "Email (optional)",
             username: "Username",
             usernameHint: "Optional; left blank one is derived from your email",
             usernameRule: "letters / Chinese characters / digits, not starting with a digit",

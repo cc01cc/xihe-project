@@ -40,7 +40,8 @@ function rateLimitMessage(): string | null {
 }
 
 async function handleSubmit() {
-    if (phase.value !== "idle" || !email.value || !password.value) return;
+    // task-1413: email is optional — only the password is required to submit.
+    if (phase.value !== "idle" || !password.value) return;
     if (usernameInvalid.value) {
         // 不发请求：规则在客户端就能判定，没必要让用户等一次 400。
         localError.value = t("register.usernameInvalid");
@@ -163,7 +164,7 @@ async function handleSubmit() {
 
                 <button
                     type="submit"
-                    :disabled="busy || !email || !password || passwordMismatch"
+                    :disabled="busy || !password || passwordMismatch"
                     class="w-full px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
                 >
                     {{
