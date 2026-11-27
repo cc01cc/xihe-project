@@ -672,13 +672,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "scripts/check-docs-index.mjs",
+        "file": ".agents/skills/doc/scripts/docs-index/index.mjs",
         "args": [
           "--strict-deprecated"
         ]
       },
       "mode": "enforce",
-      "command": "node scripts/check-docs-index.mjs --strict-deprecated"
+      "command": "node ../.agents/skills/doc/scripts/docs-index/index.mjs --strict-deprecated"
     },
     {
       "id": "check:md-emphasis",
