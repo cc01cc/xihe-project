@@ -16,10 +16,10 @@
 
 - A template may change only the **request body**: `bodySource` plus variable bindings (`${xh.*}`). The **response and streaming shapes are fixed by the registry Type** (`shape`) and MUST
   NOT be changeable through a template; a template that implied a different response or stream shape is invalid.
-- `apiTypeId` renames replace the id outright with no alias and no compatibility branch (D-1953: XH is pre-MVP and keeps no compatibility layers). An id that is not in the registry has no
+- `apiTypeId` renames replace the id outright with no alias and no compatibility branch (XH is pre-MVP and keeps no compatibility layers). An id that is not in the registry has no
   shape, and every caller MUST fail closed instead of inferring a family.
 
-### Division of responsibility (D-1962 甲层)
+### Division of responsibility
 
 - An `apiType` decides three things and only three things: the **response shape**, the **streaming shape**, and the **auth scheme** (which header carries the credential and whether a version
   header is required). Those are registry facts; a connection inherits them from its `apiTypeId + version` and cannot override them.
@@ -121,4 +121,20 @@ retrieval renders `""`; unavailable/failed retrieval fails before Chat provider 
   must first distinguish "provider ignored tools" from "model chose not to call" (PLAN-0591 `evidence/m0-hypotheses.md` E2/E3); any real call is capped at one, requires written user
   approval, no retry, and is not used to decide H1/H2. Only then may the entry flip to `true`, as a data-only change with updated evidence pointer and a `catalogRevision` semantics review —
   never mixed with logic changes. Model-level capability stays a provider-400 → `LLM_REQUEST_REJECTED` fallback and is a separate backlog item.
+
+## 决策
+
+### no-compatibility-layers
+
+- 裁定：`apiTypeId` 改名直接替换 id，不留别名与兼容分支。
+- 边界：适用于 `apiTypeId` 与 `apiTypeId + version` 的读写面；未登记 id 一律 fail-closed，不推断协议族。
+- 反例：为旧 id 保留别名、双活分支或迁移脚本。
+- 被否掉的替代方案：保留 deprecated 别名——XH 未发布，没有需要保护的真实存量。
+
+### type-owns-shape-template-owns-body
+
+- 裁定：`apiType` 只决定响应形状、流形状与认证方案；模板只决定请求体。
+- 边界：连接从 `apiTypeId + version` 继承前三者且不可覆盖；Type 目录是随发布交付的构建期资产。
+- 反例：模板改变响应/流形状，或 UI 把 `requestShape` 当可编辑 schema 解析。
+- 被否掉的替代方案：让模板同时声明响应形状——会与 Type 注册表形成第二权威。
 

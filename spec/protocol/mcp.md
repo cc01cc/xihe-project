@@ -58,7 +58,7 @@ CP 在授权与派发前 MUST 把每个经其转发的工具名解析为 **tool 
 | 单件 | `spawn_agent` → `SPAWN_AGENT`；`acquire_credential` → `credential_use` | 同左列 | `STRUCTURED` |
 
 - 锚点：内置集 `ToolFaceRegistry.java:178-223`；构造登记 `:278-304`；`extraFaces`（第三方 MCP 工具按 workspace 上下文分类）与内建面同权求值，不由调用方声明。
-- **DELETE 面（DSD-1500 R1，task-115，2026-11-20）**：删除类工具 MUST 产出 `delete` 原子，MUST NOT 只产 `write`——L0 硬门的不可逆删除底线（`HardGuard.java` 的 `CRITICAL_PATH_DELETION`）只认 `delete`，把删除折成 `write` 会让该底线永不被触达。`move_file` 同时消耗 `delete` 与 `write`（源被 unlink、目标被创建），求值时**任一面未授予即拒**（`ToolFaceRegistry.actionClassesOf`，`PolicyRequest.actionClasses()` 由 `GrantIntersectionEvaluator` 逐类全命中）。`copy_file` 仍是纯 `write`：源不被破坏。
+- **DELETE 面（task-115，2026-11-20）**：删除类工具 MUST 产出 `delete` 原子，MUST NOT 只产 `write`——L0 硬门的不可逆删除底线（`HardGuard.java` 的 `CRITICAL_PATH_DELETION`）只认 `delete`，把删除折成 `write` 会让该底线永不被触达。`move_file` 同时消耗 `delete` 与 `write`（源被 unlink、目标被创建），求值时**任一面未授予即拒**（`ToolFaceRegistry.actionClassesOf`，`PolicyRequest.actionClasses()` 由 `GrantIntersectionEvaluator` 逐类全命中）。`copy_file` 仍是纯 `write`：源不被破坏。
 - 未登记工具的 `faceOf` 返回 `UNCLASSIFIED_ACTION`/`OPAQUE`（`:171-174`）：授权 **MUST** fail-closed——`allowsByGrant` 侧无可匹配 grant 即拒；即便进入 verdict，也只允许显式审批（ASK），**MUST NOT** 继承 allow 或模式自动放行（`PolicyEngine.java:243-253`，注释明示 unclassified 永不免于审批）。
 - `shape` 决定资源提取与路径语义：`STRUCTURED` 面按 `PolicyResourceExtractor.extract(body)` 解析资源；`OPAQUE` 不解析（`PolicyEngine.java:57-58`）。G8 三工具为 `STRUCTURED`，其入参路径/仓库标识按既有资源提取口径处理，不另造解析器。
 - **G8 冻结**：`git_status`/`git_diff`/`git_log` **MUST** 进 READ 集（`read` 面、`STRUCTURED`）；**MUST NOT** 新增 action atom；**MUST NOT** 走 `extraFaces`（它们不是第三方 MCP 分类）。**注册状态（`030cfb8d`，2026-11-07 起为本实现事实）**：三工具已按本条注册——面登记 `ToolFaceRegistry.java:91-104`（随 `:158` 映射 `read`/`STRUCTURED`），CP 自有派发 `McpProxyController.java:94-96`（工具名常量）+ `:1536-1590`（`dispatchCpOwnedGit`）；`git_status` 复用公开读面同一条 `RuntimeCheckpointClient.workspaceGitStatus`（`:1547`，§3.5），`git_diff`/`git_log` 走 Runtime 只读端点。**本节冻结范围不变**：仍只冻结「进哪一面」与授权/拒绝语义；真链路证据（授权正反探针、审计读回）归 T2.3，本节不宣称。
@@ -118,8 +118,8 @@ MCP 侧审计动作（T2.3 读回契约，新增动作须同批改本节与 [`se
 ### 3.4 可见性（现状与差距）
 
 - **原则**：工具可见性 MUST 与 `read` 面同源，不另立矩阵（`tools/list` 与 `tools/call` 共用同一 face 解析）。
-- **外部 MCP server（task-870 / D-1921 已实现）**：`tools/list` 合并目录后，对每个**能从 catalog 解析到一行**的 serverId，用 `read × mcp:<canonicalServerId>` 求值（`PolicyEngine.allowsResource`，与调用侧同一 grant 路径）；不持有该资源对的主体看不到该 server 的工具。被过滤时审计流记 `tool=tools/list action=visibility_filtered`。不另立第二套可见性矩阵，也不新增表。
-- **内置工具（`__system__` / `__cp__`）**：没有 catalog 行，因此不参与 `mcp:` 过滤；G8 三工具（`git_status`/`git_diff`/`git_log`）仍是 CP 自有面，v1 判据维持 **「不可调 + 可审计」**（调用侧 fail-closed + 拒绝有审计留痕，PLAN-0686 `review/round-2.md` P1-1 裁定 B / D-63）。**MUST NOT** 把「目录里可见」读成「可调用」。
+- **外部 MCP server（task-870 已实现）**：`tools/list` 合并目录后，对每个**能从 catalog 解析到一行**的 serverId，用 `read × mcp:<canonicalServerId>` 求值（`PolicyEngine.allowsResource`，与调用侧同一 grant 路径）；不持有该资源对的主体看不到该 server 的工具。被过滤时审计流记 `tool=tools/list action=visibility_filtered`。不另立第二套可见性矩阵，也不新增表。
+- **内置工具（`__system__` / `__cp__`）**：没有 catalog 行，因此不参与 `mcp:` 过滤；G8 三工具（`git_status`/`git_diff`/`git_log`）仍是 CP 自有面，v1 判据维持 **「不可调 + 可审计」**（调用侧 fail-closed + 拒绝有审计留痕，PLAN-0686 `review/round-2.md` P1-1 裁定 B）。**MUST NOT** 把「目录里可见」读成「可调用」。
 - **catalog 行与 canonical 化**：只有能解析到 catalog 一行的 serverId 才追加 `mcp:`；没有 catalog 行的 id（内置 id、或目录刷新不可能产生的过期映射项）不追加，转发到该映射项本身也会失败。**canonical 化失败**（catalog 行存在但 id 不可用）时调用侧 fail-closed（`TOOL_GRANT_DENIED` + `mcp_resource_unresolved` 审计），目录侧不展示。写面拒绝 `__` 前缀 server 名，堵住「注册同名 server 继承内置排除」的绕过。
 
 ### 3.5 写型与拆分闸（不冻结未来矩阵）
@@ -141,4 +141,27 @@ MCP 侧审计动作（T2.3 读回契约，新增动作须同批改本节与 [`se
 | P-c 未知工具 | 调用未登记工具名（此处「未登记」指 `ToolFaceRegistry` 无该工具面，**不是**工具目录里不存在；目录中不存在名字走 §2 的显式错误路径：实测 400 `UNKNOWN_TOOL` + 审计 `unknown_tool`，`McpProxyController#handleToolsCall:983-989`） | `tools/call` | `TOOL_GRANT_DENIED`；审计流有 `policy_hard_deny` 或 `authorization_grant_denied` |
 | P-d 目录基线 | 同 P-b 主体 | `tools/list` | 记录当前行为为基线（目录仍含三工具）；v1 不要求过滤，**不判失败** |
 | P-e 回归 | G8 合入后的 L1 波次 | checkpoint capture/restore；`git_diff`/`git_log` 与 CLI 对照 | checkpoint 链绿（V4）；读工具不改 index/refs（前后 `git status` 一致）；运行日志无 `ShadowGit` 路径命中 |
+
+## 决策
+
+### mcp-is-a-channel-gate
+
+- 裁定：经外部 MCP 网关的调用 MUST 在 `PolicyRequest.resources` 追加 `mcp:<canonicalServerId>`，与对象资源同时求值。
+- 边界：只有能解析到 catalog 一行的 serverId 才追加；`__system__` / `__cp__` 结构上不追加；`*` 与路径通配不覆盖 `mcp:`。
+- 反例：用 `mcp:` 替换对象资源，或让 `write@*` 穿过通道闸。
+- 被否掉的替代方案：把 `mcp:` 当对象资源——`write × mcp:server` 会覆盖该 server 上任意对象，是放宽。
+
+### g8-tools-stay-uncallable
+
+- 裁定：G8 三工具（`git_status` / `git_diff` / `git_log`）进 READ 面，不新增 action atom，不走 `extraFaces`。
+- 边界：v1 判据是「不可调 + 可审计」；目录里可见不等于可调用。
+- 反例：为 G8 新增专用 atom，或把目录可见读成可调用。
+- 被否掉的替代方案：让 G8 走 `extraFaces`——它们不是第三方 MCP 分类。
+
+### delete-must-emit-delete-atom
+
+- 裁定：删除类工具 MUST 产出 `delete` 原子，MUST NOT 只产 `write`。
+- 边界：`move_file` 同时消耗 `delete` 与 `write`，任一面未授予即拒；`copy_file` 仍是纯 `write`。
+- 反例：把删除折成 `write`，让 L0 不可逆删除底线永不触达。
+- 被否掉的替代方案：以 `write` 概括删除——L0 的 `CRITICAL_PATH_DELETION` 只认 `delete`。
 
