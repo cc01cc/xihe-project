@@ -173,10 +173,12 @@ public class ChatRunRecoveryService {
      * {@link RunWakeupService}: child already terminal ⇒ re-arm now; child still running ⇒ stay
      * suspended (the child's own terminal event will wake the parent).
      *
-     * <p>Why a separate pass instead of adding the status to {@code ChatRunRepository.ACTIVE_LEASE_STATUSES}:
-     * that constant also drives lease acquisition, cancel claiming and the status read面; widening it
-     * is a behaviour change with its own blast radius, and the repository file is outside this card.
-     * The recovery scan set is composed here instead, where the suspension semantics are known.</p>
+     * <p>{@code ChatRunRepository.ACTIVE_LEASE_STATUSES} now carries {@code awaiting_child} too — it is the
+     * single source of truth for five consumers (cancel claiming, lease acquisition, spawn admission,
+     * "session already running" and the UI active test), so widening it once beats filtering in each of
+     * them. This pass still runs first because the recovery scan needs a *distinct* action for a
+     * suspended parent (re-arm, not settle), and the ambiguous-settle branch below is belt-and-braces
+     * filtered on {@code !awaiting_child} in case that shared constant is widened again.</p>
      */
     private int reconcileSuspendedParents() {
         int rearmed = 0;
