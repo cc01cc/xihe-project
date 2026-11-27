@@ -1,7 +1,7 @@
 # Agent principal 与 Workspace 绑定
 
 > 契约状态：`active`  
-> amendment 承接：PLAN-0680（2026-11-07 登记并落章：技能绑定写入面双轴——workspace 轴仅授本工作区原子、服务端定档；新章见下方「技能绑定双轴」，既有正文条款未改）；PLAN-0689（2026-11-07：删除 Session 级主体列（`sessions.agent_principal_id`，V133/A7）；`agent_permissions_snapshot` 保留为 PRIMARY 绑定时 cap（D-54）；Session 身份绑定 = `session_participants` PRIMARY，Chat 不再接受 per-run `agentPrincipalId`）  
+> amendment 承接：PLAN-0680（2026-11-07 登记并落章：技能绑定写入面双轴——workspace 轴仅授本工作区原子、服务端定档；新章见下方「技能绑定双轴」，既有正文条款未改）；PLAN-0689（2026-11-07：删除 Session 级主体列（`sessions.agent_principal_id`，V133/A7）；`agent_permissions_snapshot` 保留为 PRIMARY 绑定时 cap；Session 身份绑定 = `session_participants` PRIMARY，Chat 不再接受 per-run `agentPrincipalId`）  
 > 实现状态：`partial`（PLAN-0374 principal/Workspace binding、T3.1b/T3.3、V5/V6/V7 已验收；**scope 三档 `PERSONAL`/`WORKSPACE`/`INSTANCE` 与三段授权由 PLAN-0622 承接，尚未实现**；fork/branch producer 归 PLAN-0409/0410，Agent 铸造/多层审批后置 BL-70/71）
 > Profile：`security`  
 > Owner：PLAN-0374（canonical binding；spawn caller amendment per PLAN-0407 #53）；scope 三档与三段授权 amendment per PLAN-0622；技能绑定双轴 amendment per PLAN-0680  
@@ -11,7 +11,7 @@
 
 ## 范围
 
-Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_agents`）、Session 身份绑定（`session_participants` PRIMARY；PLAN-0689 A7/V133 已删 `sessions.agent_principal_id`，`agent_permissions_snapshot` 保留为 PRIMARY 绑定时刻冻结的 cap，见 D-54），以及创建/绑定/撤销 API 与 UI 的授权、审计和失败语义。
+Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_agents`）、Session 身份绑定（`session_participants` PRIMARY；PLAN-0689 A7/V133 已删 `sessions.agent_principal_id`，`agent_permissions_snapshot` 保留为 PRIMARY 绑定时刻冻结的 cap），以及创建/绑定/撤销 API 与 UI 的授权、审计和失败语义。
 
 ## 非目标
 
@@ -25,7 +25,7 @@ Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_a
 |---|---|---|
 | `agent_principals` | `id UUID PK, name, template_id?, template_snapshot JSONB?, created_by_user_id FK users, disabled_at` | 稳定授权主体；可多 Session/Workspace。新建必须冻结所选或 default snapshot；V42 legacy 无可信模板来源时 template 字段可 NULL |
 | `agent-templates`（config 域） | `templates[].roleId` 引用同层 `roles[]` | 一个模板可建多个 principal；修改不回溯既有 snapshot；不存 provider secret |
-| `sessions` | `agent_permissions_snapshot JSONB NULL` | 会话身份由 `session_participants` PRIMARY 承载；`agent_principal_id` 已由 V133 删除。snapshot 是 PRIMARY 绑定时刻冻结的 instance cap（D-54）；Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 仅 owner/visibility，不授权 Agent；每 Session 一个 Workspace |
+| `sessions` | `agent_permissions_snapshot JSONB NULL` | 会话身份由 `session_participants` PRIMARY 承载；`agent_principal_id` 已由 V133 删除。snapshot 是 PRIMARY 绑定时刻冻结的 instance cap；Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 仅 owner/visibility，不授权 Agent；每 Session 一个 Workspace |
 | `workspace_agents` | PK `(principal_id, workspace_id)`，`permissions_snapshot JSONB NOT NULL`，双 FK RESTRICT | 该 Workspace 的 binding cap；principal grants 子集 |
 
 principal grants、Workspace binding cap、Session instance cap 是三个独立约束面；不引入 `users.type` Agent 身份或 polymorphic membership。
@@ -36,9 +36,9 @@ Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root �
 
 > 本节由 PLAN-0622 承接；**契约先定、实现随 M1 推进**。动作/atom 的 canonical 正文仍在 `spec/security/principal-workspace-scope.md`，本节只写 Agent 侧的档位与三段关系。
 >
-> **D-174 supersede（2026-11-05，V126）**：`agent_principals.scope` 三档列与两 CHECK 已整体删除——下文 `PERSONAL/WORKSPACE/INSTANCE` 档位表与「三段授权」中的创建段为**历史记录**；现行模型 = 遗留 `owner_user_id` 列 + 绑定，~~创建唯一路径 = workspace 上下文 + `MANAGE_WORKSPACE_AGENTS`~~。~~**BL-312 supersede（2026-11-09，V147）**：`CREATE_OWN_AGENT` 原子已从词表与种子中移除，user 层创建通道不复存在。~~ `owner_user_id` 仍是**遗留**归属列；**可见性**（个人视图）自 PLAN-0750 M2 起按 `created_by_user_id` 派生（用户级创建不写 owner，owner 臂恒空）。
+> **supersede（2026-11-05，V126）**：`agent_principals.scope` 三档列与两 CHECK 已整体删除——下文 `PERSONAL/WORKSPACE/INSTANCE` 档位表与「三段授权」中的创建段为**历史记录**；现行模型 = 遗留 `owner_user_id` 列 + 绑定，~~创建唯一路径 = workspace 上下文 + `MANAGE_WORKSPACE_AGENTS`~~。~~**BL-312 supersede（2026-11-09，V147）**：`CREATE_OWN_AGENT` 原子已从词表与种子中移除，user 层创建通道不复存在。~~ `owner_user_id` 仍是**遗留**归属列；**可见性**（个人视图）自 PLAN-0750 M2 起按 `created_by_user_id` 派生（用户级创建不写 owner，owner 臂恒空）。
 >
-> **PLAN-0750 M1 supersede（2026-11-10，V148）**：`CREATE_OWN_AGENT` 以**用户级语义**恢复（instance scope、resource `*`、非 capability，只表达「建自己的主体」），**用户级创建通道重新成立**：无显式 workspace 上下文即可创建，缺该原子 ⇒ 403（不再 409 `WORKSPACE_CONTEXT_REQUIRED`）。D-174 删的是**档位列**（`scope`），不是该原子本身——上面两句划掉的「创建唯一路径」与「通道不复存在」均为历史记录；现行两扇门见下方「三段授权」表创建段。
+> **PLAN-0750 M1 supersede（2026-11-10，V148）**：`CREATE_OWN_AGENT` 以**用户级语义**恢复（instance scope、resource `*`、非 capability，只表达「建自己的主体」），**用户级创建通道重新成立**：无显式 workspace 上下文即可创建，缺该原子 ⇒ 403（不再 409 `WORKSPACE_CONTEXT_REQUIRED`）。这次删除的是**档位列**（`scope`），不是该原子本身——上面两句划掉的「创建唯一路径」与「通道不复存在」均为历史记录；现行两扇门见下方「三段授权」表创建段。
 
 ### scope 属于绑定，不属于 principal
 
@@ -50,7 +50,7 @@ Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root �
 
 | scope | 谁创建 | 可见 / 可用 | 绑定要求 | 禁用权 |
 |---|---|---|---|---|
-| `PERSONAL` | （历史，D-174/V126 已删档）~~主体 owner 本人（`CREATE_OWN_AGENT`，user scope；要求 `owner_user_id` 非空）~~ | 仅 owner + 被绑到的 Workspace 成员 | owner 可绑到自己有绑定权限的 Workspace；绑定时 `owner_user_id` **必须**等于绑定操作者 | owner / instance ADMIN |
+| `PERSONAL` | （历史，V126 已删档）~~主体 owner 本人（`CREATE_OWN_AGENT`，user scope；要求 `owner_user_id` 非空）~~ | 仅 owner + 被绑到的 Workspace 成员 | owner 可绑到自己有绑定权限的 Workspace；绑定时 `owner_user_id` **必须**等于绑定操作者 | owner / instance ADMIN |
 | `WORKSPACE` | 该 Workspace 内有 `MANAGE_WORKSPACE_AGENTS` 的人 | 该 Workspace 成员（现行语义不变） | **需要** `workspace_agents` 行 | Workspace OWNER / instance ADMIN |
 | `INSTANCE` | instance ADMIN（`CREATE_ACCOUNT`，resource `*`） | 全实例可发现 | **不需要**绑定即可用 | 仅 instance ADMIN |
 
@@ -60,7 +60,7 @@ Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root �
 
 | 段 | 动作 | action | 作用域 | 说明 |
 |---|---|---|---|---|
-| **创建** | 建用户级主体（无 Workspace） | **`CREATE_OWN_AGENT`**（PLAN-0750 M1 / V148 以用户级语义恢复；instance scope，resource `*`） | instance | 普通用户建自己的主体：**无显式 workspace 上下文**即可（`source=default` 视为无上下文），不需要任何工作区管理权；**不得**用它建工作区档（`MANAGE_WORKSPACE_AGENTS` + 显式上下文）或 INSTANCE 档（`CREATE_ACCOUNT`）——三动作独立、永不别名合并。历史：BL-312/V147 曾整体移除该原子（D-174 去档位时其旧形状随之作废） |
+| **创建** | 建用户级主体（无 Workspace） | **`CREATE_OWN_AGENT`**（PLAN-0750 M1 / V148 以用户级语义恢复；instance scope，resource `*`） | instance | 普通用户建自己的主体：**无显式 workspace 上下文**即可（`source=default` 视为无上下文），不需要任何工作区管理权；**不得**用它建工作区档（`MANAGE_WORKSPACE_AGENTS` + 显式上下文）或 INSTANCE 档（`CREATE_ACCOUNT`）——三动作独立、永不别名合并。历史：BL-312/V147 曾整体移除该原子（去档位时其旧形状随之作废） |
 | | 建 `WORKSPACE` | `MANAGE_WORKSPACE_AGENTS` | workspace | 在工作区内建 |
 | | 建 `INSTANCE` | `CREATE_ACCOUNT` | instance（resource `*`） | 仅 ADMIN |
 | **绑定** | 挂到 Workspace | `MANAGE_WORKSPACE_AGENTS` | workspace（具体 UUID，禁 `*`） | 可授予他人 ⇒ 被授予者能在别人的 Workspace 里绑**自己**的 `PERSONAL` 主体；**不能**绑别人的 `PERSONAL` |
@@ -172,3 +172,19 @@ UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}
 ## 来源与变更关系
 
 由 PLAN-0374 本地 spec 在实施波次晋升为 canonical；spawn caller 边界由 PLAN-0407 design #53 修订（Agent 经 CP-owned MCP tool；internal route 不变但不再作为 caller），caller 通道已随 0407 T2.10 交付（CP logical MCP `spawn_agent` + 既有 grant/approval gate）。技能绑定双轴章由 PLAN-0680 于 2026-11-07 追加（R-8 amendment）：DDL/解析链保持 PLAN-0628 双轴不变，只打开写入面 workspace 轴并把原子来源限定写成条款。实现状态仍为 `partial` 的后置项：fork 创建（PLAN-0409）、branch context（PLAN-0410）、Agent 自助铸造及多层审批（BL-71/BL-70）。PLAN-0374 T3.3/V5/V6/V7 当前实现与真实浏览器/审计证据见 `plans/PLAN-0374-XH-agent-workspace-scope/evidence/t3-3-template-ui.md`；本 SPEC 描述目标，不替代该证据。
+
+## 决策
+
+### scope-is-binding-scoped
+
+- 裁定：scope 是「绑定式 scope」，标注归属与默认用途，不授予任何 permission 原子。
+- 边界：有效范围 = `workspace_agents` 行 × 主体 grants ∩ binding cap；档位名不得读作 authorization scope。
+- 反例：按 `principal.scope` 放行动作，或把它当 OAuth/provider scope。
+- 被否掉的替代方案：让 principal 自带授权范围——会让归属列成为第二套权限。
+
+### session-cap-snapshot
+
+- 裁定：`agent_permissions_snapshot` 是 PRIMARY 绑定时刻冻结的 instance cap。
+- 边界：Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 只表达 owner/visibility，不授权 Agent。
+- 反例：运行期按主体当前 grants 重算会话 cap，或让 snapshot 随 grants 漂移。
+- 被否掉的替代方案：把 snapshot 当活配置——绑定后的权限变更会静默改写已有会话的授权面。
