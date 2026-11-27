@@ -19,6 +19,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,118 +126,105 @@ public class AgentPrincipalService {
         this.reads = new PrincipalReadSupport(this);
     }
 /** task-1266: thin delegates to the split clusters; behavior and signatures are unchanged. */
+    @Transactional
     public AgentPrincipal createPrincipalFromTemplate(String actorUserId, String name, String templateId, String defaultModelProvider, String defaultModelName, JsonNode allowedModels, JsonNode hooks,
                 String origin, String presetId, List<UUID> roleIds) {
         return this.creation.createPrincipalFromTemplate(actorUserId, name, templateId, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds);
     }
+    @Transactional
     public AgentPrincipal createInstancePrincipal(String actorUserId, String name, String templateId, String defaultModelProvider, String defaultModelName, JsonNode allowedModels, JsonNode hooks,
                 List<UUID> roleIds) {
         return this.creation.createInstancePrincipal(actorUserId, name, templateId, defaultModelProvider, defaultModelName, allowedModels, hooks, roleIds);
     }
+    @Transactional
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId, JsonNode templateSnapshot) {
         return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot);
     }
+    @Transactional
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId, JsonNode templateSnapshot, String defaultModelProvider, String defaultModelName, JsonNode allowedModels,
                 JsonNode hooks, String origin, String presetId, List<UUID> roleIds) {
         return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds);
     }
+    @Transactional
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId, JsonNode templateSnapshot, String defaultModelProvider, String defaultModelName, JsonNode allowedModels,
                 JsonNode hooks, String origin, String presetId, List<UUID> roleIds, String authorizationAction) {
         return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds,
                     authorizationAction);
     }
+    @Transactional
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId, JsonNode templateSnapshot, String defaultModelProvider, String defaultModelName, JsonNode allowedModels,
                 JsonNode hooks, String origin, String presetId, List<UUID> roleIds, String authorizationAction, String ownership) {
         return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds,
                     authorizationAction, ownership);
     }
-    public String resolveSystemInstructionsForRun(String principalId) {
-        return this.creation.resolveSystemInstructionsForRun(principalId);
-    }
-    public JsonNode resolveCapFor(UUID principalId, UUID workspaceId) {
-        return this.cap.resolveCapFor(principalId, workspaceId);
-    }
-    public JsonNode resolveCapFor(String principalIdValue, String workspaceIdValue) {
-        return this.cap.resolveCapFor(principalIdValue, workspaceIdValue);
-    }
-    public DefaultModel defaultModel(UUID principalId, UUID workspaceId) {
-        return this.cap.defaultModel(principalId, workspaceId);
-    }
-    public JsonNode resolveSessionCap(String principalIdValue, String workspaceIdValue) {
-        return this.cap.resolveSessionCap(principalIdValue, workspaceIdValue);
-    }
+    @Transactional(readOnly = true)
+    public String resolveSystemInstructionsForRun(String principalId) { return this.creation.resolveSystemInstructionsForRun(principalId); }
+    @Transactional(readOnly = true)
+    public JsonNode resolveCapFor(UUID principalId, UUID workspaceId) { return this.cap.resolveCapFor(principalId, workspaceId); }
+    @Transactional(readOnly = true)
+    public JsonNode resolveCapFor(String principalIdValue, String workspaceIdValue) { return this.cap.resolveCapFor(principalIdValue, workspaceIdValue); }
+    @Transactional(readOnly = true)
+    public DefaultModel defaultModel(UUID principalId, UUID workspaceId) { return this.cap.defaultModel(principalId, workspaceId); }
+    @Transactional(readOnly = true)
+    public JsonNode resolveSessionCap(String principalIdValue, String workspaceIdValue) { return this.cap.resolveSessionCap(principalIdValue, workspaceIdValue); }
+    @Transactional(readOnly = true)
     public EffectiveCapResult resolveCapWithSourceFor(String actorIdValue, String principalIdValue, String workspaceIdValue) {
         return this.cap.resolveCapWithSourceFor(actorIdValue, principalIdValue, workspaceIdValue);
     }
+    @Transactional
     public WorkspaceAgent setWorkspaceCap(String actorUserId, UUID workspaceId, UUID principalId, JsonNode requestedPermissions) {
         return this.binding.setWorkspaceCap(actorUserId, workspaceId, principalId, requestedPermissions);
     }
+    @Transactional
     public WorkspaceAgent materializeDefaultWorkspaceAgent(String actorUserId, UUID workspaceId, UUID principalId) {
         return this.binding.materializeDefaultWorkspaceAgent(actorUserId, workspaceId, principalId);
     }
-    public boolean unbindWorkspace(String actorUserId, UUID workspaceId, UUID principalId) {
-        return this.binding.unbindWorkspace(actorUserId, workspaceId, principalId);
-    }
-    public UUID setWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) {
-        return this.binding.setWorkspaceDefaultAgent(actorUserId, workspaceId, principalId);
-    }
-    public UUID clearWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) {
-        return this.binding.clearWorkspaceDefaultAgent(actorUserId, workspaceId, principalId);
-    }
-    public UUID workspaceDefaultAgentPrincipalId(UUID workspaceId) {
-        return this.binding.workspaceDefaultAgentPrincipalId(workspaceId);
-    }
-    public boolean isSessionAgentUsable(UUID workspaceId, UUID principalId) {
-        return this.binding.isSessionAgentUsable(workspaceId, principalId);
-    }
+    @Transactional
+    public boolean unbindWorkspace(String actorUserId, UUID workspaceId, UUID principalId) { return this.binding.unbindWorkspace(actorUserId, workspaceId, principalId); }
+    @Transactional
+    public UUID setWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) { return this.binding.setWorkspaceDefaultAgent(actorUserId, workspaceId, principalId); }
+    @Transactional
+    public UUID clearWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) { return this.binding.clearWorkspaceDefaultAgent(actorUserId, workspaceId, principalId); }
+    @Transactional(readOnly = true)
+    public UUID workspaceDefaultAgentPrincipalId(UUID workspaceId) { return this.binding.workspaceDefaultAgentPrincipalId(workspaceId); }
+    @Transactional(readOnly = true)
+    public boolean isSessionAgentUsable(UUID workspaceId, UUID principalId) { return this.binding.isSessionAgentUsable(workspaceId, principalId); }
+    @Transactional(readOnly = true)
     public void requireActiveWorkspaceBinding(String principalIdValue, String workspaceIdValue) {
         this.binding.requireActiveWorkspaceBinding(principalIdValue, workspaceIdValue);
     }
-    public boolean disablePrincipal(String actorUserId, UUID principalId) {
-        return this.lifecycle.disablePrincipal(actorUserId, principalId);
-    }
-    public boolean disableInstancePrincipal(String actorUserId, UUID principalId) {
-        return this.lifecycle.disableInstancePrincipal(actorUserId, principalId);
-    }
-    public boolean enablePrincipal(String actorUserId, UUID principalId) {
-        return this.lifecycle.enablePrincipal(actorUserId, principalId);
-    }
-    public boolean enableInstancePrincipal(String actorUserId, UUID principalId) {
-        return this.lifecycle.enableInstancePrincipal(actorUserId, principalId);
-    }
-    public JsonNode updatePrincipalHooks(String actorUserId, UUID principalId, JsonNode hooks) {
-        return this.settings.updatePrincipalHooks(actorUserId, principalId, hooks);
-    }
+    @Transactional
+    public boolean disablePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.disablePrincipal(actorUserId, principalId); }
+    @Transactional
+    public boolean disableInstancePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.disableInstancePrincipal(actorUserId, principalId); }
+    @Transactional
+    public boolean enablePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.enablePrincipal(actorUserId, principalId); }
+    @Transactional
+    public boolean enableInstancePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.enableInstancePrincipal(actorUserId, principalId); }
+    @Transactional
+    public JsonNode updatePrincipalHooks(String actorUserId, UUID principalId, JsonNode hooks) { return this.settings.updatePrincipalHooks(actorUserId, principalId, hooks); }
+    @Transactional
     public PrincipalSettings applyPrincipalSettings(String actorUserId, UUID principalId, PrincipalSettingsPatch patch) {
         return this.settings.applyPrincipalSettings(actorUserId, principalId, patch);
     }
+    @Transactional
     public PrincipalSettings applyInstancePrincipalSettings(String actorUserId, UUID principalId, PrincipalSettingsPatch patch) {
         return this.settings.applyInstancePrincipalSettings(actorUserId, principalId, patch);
     }
-    public JsonNode readDelegationPolicy(String principalIdValue) {
-        return this.settings.readDelegationPolicy(principalIdValue);
-    }
-    public String readPrincipalName(String principalIdValue) {
-        return this.settings.readPrincipalName(principalIdValue);
-    }
-    public List<WorkspaceAgentView> listWorkspaceAgents(String actorUserId, UUID workspaceId) {
-        return this.reads.listWorkspaceAgents(actorUserId, workspaceId);
-    }
-    public List<BindableCandidate> listBindableCandidates(String actorUserId, UUID workspaceId) {
-        return this.reads.listBindableCandidates(actorUserId, workspaceId);
-    }
-    public List<AgentPrincipalView> listPrincipals(String actorUserId, String workspaceIdValue) {
-        return this.reads.listPrincipals(actorUserId, workspaceIdValue);
-    }
-    public AgentPrincipalView getPrincipal(String actorUserId, UUID principalId) {
-        return this.reads.getPrincipal(actorUserId, principalId);
-    }
-    public List<AgentPrincipalView> listInstancePrincipals() {
-        return this.reads.listInstancePrincipals();
-    }
-    public boolean isOwnedBy(UUID principalId, UUID userId) {
-        return this.reads.isOwnedBy(principalId, userId);
-    }
+    public JsonNode readDelegationPolicy(String principalIdValue) { return this.settings.readDelegationPolicy(principalIdValue); }
+    public String readPrincipalName(String principalIdValue) { return this.settings.readPrincipalName(principalIdValue); }
+    @Transactional(readOnly = true)
+    public List<WorkspaceAgentView> listWorkspaceAgents(String actorUserId, UUID workspaceId) { return this.reads.listWorkspaceAgents(actorUserId, workspaceId); }
+    @Transactional(readOnly = true)
+    public List<BindableCandidate> listBindableCandidates(String actorUserId, UUID workspaceId) { return this.reads.listBindableCandidates(actorUserId, workspaceId); }
+    @Transactional(readOnly = true)
+    public List<AgentPrincipalView> listPrincipals(String actorUserId, String workspaceIdValue) { return this.reads.listPrincipals(actorUserId, workspaceIdValue); }
+    @Transactional(readOnly = true)
+    public AgentPrincipalView getPrincipal(String actorUserId, UUID principalId) { return this.reads.getPrincipal(actorUserId, principalId); }
+    @Transactional(readOnly = true)
+    public List<AgentPrincipalView> listInstancePrincipals() { return this.reads.listInstancePrincipals(); }
+    @Transactional(readOnly = true)
+    public boolean isOwnedBy(UUID principalId, UUID userId) { return this.reads.isOwnedBy(principalId, userId); }
     /** task-106: the durable-audit detail shape for default-flag changes (ids only, escaped). */
     static final java.util.Comparator<WorkspaceAgentView> WORKSPACE_AGENT_LIST_ORDER = java.util.Comparator
             .comparing((WorkspaceAgentView view) -> view.name() == null
