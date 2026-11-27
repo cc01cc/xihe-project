@@ -37,69 +37,30 @@
 
 ## Commands
 
-- 单文件/包级命令见对应包指南；里程碑与收尾跑 `mise run validate`，仅按改动边界增加集成/E2E profile（DEV-020/021/022/023）。
-  **类型门**：`mise run check:types` 每个 verify 窗必跑——`validate` 的 `typecheck` 只覆盖 UI。
-  **契约面必须过 `mise run check:openapi`**（BL-162）。
-  `validate` 自 task-176 起是 **keep-going 聚合执行器**（`scripts/validate-run.mjs`）：门段并行恒跑完、逐门报退出，test 串行末段。
-  任一門红 overall 非 0，但**不再首红 5 s abort 掐掉慢门**（旧 depends 并行首红中止曾令 test:ui/build/typecheck 零执行）。
-  存量红门如实显示，逐红点做基线对照、归对应卡，不因存量红点阻塞收尾。
-  UI 单测另有增量入口 `mise run test:ui:changed`（git diff 选相关 spec，收尾默认；report-only 不接 validate，全量留里程碑）。
-- **两套 lint 口径不是一回事（BL-630）**：包级 `pnpm run lint`（cwd `packages/ui`）**只覆盖 UI 包**。
-  仓根 `scripts/**` 归 `mise run lint:scripts`（`mise run lint` 聚合成员）⇒ **收尾跑 `mise run lint`**。
-  自提交 `90e5b0897` 起它是 keep-going 聚合器 `scripts/lint-run.mjs`：门清单 `LINT_GATES` 是唯一来源（**门数以 `node scripts/lint-run.mjs --list` 为准**，别在文档里抄数）。
-  聚合器行为：首红不中止、逐门 PASS/FAIL + 计时表、聚合码 `2 > 1 > 0`；自检 `--selftest`，实测墙钟 42.9 s。
-  `oxlint` 按 **cwd** 发现配置：在 `packages/ui` 里跑仓根脚本会报 `options.typeAware is only supported in the root config`，**别读成「没有门」**。
-- **门的分档（哪条进 validate、哪条 report-only）**：`lint:cp` / `lint:agent` / `lint:scripts` / `lint:i18n` / `lint:e2e` 属 `mise run lint`。
-  **`check:config-schema`**（schema 生成物漂移门，task-101）同属 `mise run lint`。
-  **`check:migration-immutability`**（已发布 `V*.sql` 逐字节只读，task-842 接线）默认阻断。
-  它的关门只有成对的 `--allow-published-edit <V号> --reason`，无 env 开关。
-  **`check:ui-copy` + `check:i18n-fixture-copies` + `check:dev-i18n-drift`**（task-172 文案判据快档，report-only，实测增量 ≈6 s）属 `mise run lint`。
-  `i18n-scan` 通过零输出、有问题 exit 1 逐条点名（第 ③ 类带 `file:line`）、脚本自身坏 exit 2。
-  E2E 静态卫生双门（超时预算 + 块注释提前闭合，后者事故见 task-66）见 DEV-002。
-  **`check:openapi:lint` 属 validate 门段**（`scripts/validate-run.mjs` 的 `GATES`，errors-only，基线 0；task-60 2026-11-19 清账）—— **不是** report-only。
-  它 exit 1 时 `mise run validate` 恒红。
-  **report-only（默认恒 exit 0，显式 `--enforce` 才阻断）**：`check:e2e-bypass`、`check:dev-i18n-drift`、`check:ui-copy`、`check:i18n-fixture-copies`。
-  后两者 + drift 的 `:enforce` 兄弟不接聚合，连续两窗 findings=0 再议转阻断（task-172）。
-  这些门的盲区由脚本自己在输出里打印。
-  `test:cp:baseline` / `test:runtime:lib:gate` / `ignored` 三档**不接 validate**。
-  **task-923 四门接入（阻断档，非 report-only）**：
-  - `check:spawn-hide`（子进程必须抑制新控制台窗口；基线只减不增，判不了 exit 2）。
-  - `check:e2e-evidence-path`（e2e 截图与写盘目标不得依赖机器路径或 cwd）。
-  - `check:doc-count-claims`（DEV-038 资源族计数必须带单位，中英同时钉 `ResourceNamespaces.java`）。
-  - `check:form-validation`（表单容器内受控输入必须接 `lib/formValidation`，同批也接 `pnpm run lint`）。
-  四张门此前**已交付但零执行者**，判据与基线均未改动。
-  前三张门本体在 one 侧 `internal/A03-xihe/scripts/`，挂点 `node ../internal/...`。
-  该挂点只在主检出成立，**在 A03 worktree 槽位内会 MODULE_NOT_FOUND**（同 `check:branch-scope` 先例，槽位安全化需另卡补薄包装）。
-  逐门读数与阻断后果见 DEV-002 §5（中英同批）。
-- **task-952 把「建门未接线」升级为自检（阻断档）**：`check:gate-executors` 已进 `LINT_GATES`。
-  门本体在 ONE 根 `node scripts/audit-gate-executors.mjs`（`dir = ".."`）。
-  口径 = **真孤儿（谁都没认领）> 0 ⇒ 聚合红**；一个门都没扫到 ⇒ 2。
-  已登记孤儿逐条带 ownerCard、不单独钉红（否则这道门永远接不进任何入口）；同批接进 9 个此前无人执行的门。
-  **交付一个门必须同批接执行面**：mise task + `LINT_GATES` 成员 + UI 侧 `packages/ui` 的 `pnpm run lint --gate`。
-  只交门本体不接线 ⇒ 该卡的红绿对这些门是假绿。逐门读数见 DEV-002 §5（中英同批）。
-- **四模块长度门（task-1043）**，逐模块口径如下。
-  CP = Checkstyle `FileLength`/`LineLength`/`MethodLength`（存量超限文件按 `SuppressionSingleFilter` 逐文件逐检查登记，只许收缩）。
-  Runtime = clippy `too_many_lines`（函数级，`clippy.toml` 阈值 1000）+ 共享 file-size profile `runtime`（文件级，800 warn / 1000 error，同一条 `lint:runtime`）。
-  Agent = ruff `C901`/`PLR0915` + 共享 file-size profile `agent`（已并入 `lint:agent`）。
-  UI = `check-file-size.mjs`（判定引擎抽到 `scripts/file-size-shared.mjs`）。
-  元门 `mise run check:length-gates` 逐模块断言「门在位」，缺一门 exit 1 并点名，已进 `LINT_GATES`。
-  配置/基线/存量登记表见 `scripts/length-gates.config.json` 与 one 侧 `internal/A03-xihe/evidence/2026-11-24-length-gates/README.md`。
-  **禁止**整体 ignore 或放宽阈值换绿，基线只许变小。
-- 台账只读校验：ONE 根 `mise run ledger:validate`（只读、报告不阻断）。
-  迁移测试覆盖门：`mise run test:cp:migration`（漏映射先 exit 1 点名文件）。
-  CP 已知基线门：先 `test:cp` 再独立 `test:cp:baseline`。
-  基线**只许缩小**、条目转绿必须删、`reviewBy` 过期即失败。
-  **报告早于 HEAD ⇒ exit 2 要求重跑**（否则拿旧树失败判新树）。
-- 栈运维判据：`dev:host:status` 的 `verdict` 非 `fresh` ⇒ `stack-run.mjs cp` 在 mvn 前默认 `clean compile` 重建（`--no-rebuild` 显式跳过并 WARN）。
-  外部复用栈跑 E2E 时 runner 断言 CP build commit == `XIHE_E2E_EXPECT_CP_COMMIT`。
-  `lease-cold` 只表示 10 分钟没人做过 status 交叉核对，**不进 mismatch/reasons/verdict/退出码**（`ghost` + exit 1 是迁移态不是故障）。
-  CP 构建目录按栈隔离，保留只走 `dev:host:cp-build:clean`（默认 dry-run），回滚通道 `XIHE_CP_TARGET_DIR`。
-  字段表与释义见 DEV-002 §4/§6。
-- 其它入口：打包 `mise run pkg:launcher -- start|status|stop` / `pkg:installer`（产物只写 `.tmp/pkg/`，不入库）。
-  `gate:agent-quality`（0/1/2/3 = PASS/FAIL/NOT_EVALUATED/GATE_ERROR，未接 CI）。
-  Compose E2E 已冻结 ⇒ host E2E 用 `test:e2e:host`。
-  根 README 与中文文档页独立维护（`sync-readmes.sh` 只管包 README symlink）。
-  **dev 热循环已 deprecated（D-818 ①）**，读前先看其 §0 判定表。
+- 单文件/包级命令见对应包指南；里程碑与收尾跑 `mise run validate`，仅按改动边界加集成/E2E profile（DEV-020/021/022/023）。
+  契约面必须过 `mise run check:openapi`（BL-162）；`mise run check:types` 每个 verify 窗必跑（validate 的 typecheck 只覆盖 UI）。
+- **两套 lint 口径不是一回事（BL-630）**：包级 `pnpm run lint`（cwd `packages/ui`）只覆盖 UI 包；
+  仓根 `scripts/**` 归 `mise run lint:scripts` ⇒ 收尾跑 `mise run lint`。
+  门清单唯一来源是 `gates.registry.json`，**门数以 `node scripts/lint-run.mjs --list` 为准**，不在文档里抄数。
+  `oxlint` 按 cwd 发现配置：在 `packages/ui` 里跑仓根脚本会报 `options.typeAware` 错误，别读成「没有门」。
+- UI 单测增量 `mise run test:ui:changed`（收尾默认），全量留里程碑。
+
+### 门的分档：validate 门段
+`check:openapi:lint` 在 validate 门段（errors-only、基线 0），exit 1 ⇒ validate 恒红，不是 report-only；
+`test:cp:baseline` / `test:runtime:lib:gate` / `ignored` 三档不接 validate。
+validate 是 keep-going 聚合器：门段并行、test 串行、逐门报退出；存量红点按基线归卡，不阻塞收尾。
+
+### 门的分档：config-schema 与 migration-immutability
+两者默认阻断且都在 `mise run lint`；后者无 env 开关，只能成对 `--allow-published-edit <V号> --reason` 关门。
+
+### 门的分档：三个 report-only
+`check:e2e-bypass` / `check:ui-copy` / `check:i18n-fixture-copies`（+ `check:dev-i18n-drift`）恒 exit 0，
+显式 `--enforce` 才阻断，不接聚合；连续两窗 findings=0 再议转阻断（task-172）。
+
+### 门的分档：其余阻断门与运维判据
+`task-923` 四门、`check:gate-executors`、四模块长度门（元门 `check:length-gates`）、`ledger:validate`、
+`test:cp:migration`、`test:cp:baseline`、栈运维判据 —— 逐条口径见 `DEV-002` §5 与 one 侧 `internal/A03-xihe/docs/AGENTS.md`。
+新增门必须同批接执行面：mise task + `LINT_GATES` 成员 + UI `pnpm run lint --gate`；只交门本体不接线即假绿。
 
 ## Architecture
 
@@ -113,30 +74,20 @@
 
 API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契约入口，`proposed` 不代表已经实现。
 
-- 配置边界见 [`DEV-003`](docs/i18n/zh-Hans/DEV-003-config-management.md)：bootstrap/deployment env 与 ConfigService 业务配置不是同一层。
-  凭证只走受控加密通道，secret 不得写入仓库或日志。
-  env/DB 冲突必须显式呈现。
-- 沙盒后端与生命周期契约见 [`DEV-031`](docs/i18n/zh-Hans/DEV-031-sandbox-backend-contract.md)。
-  未知 Workspace、后端不可用或超时必须显式失败，MXC/Docker 故障不得自动回退到宿主执行。
-  `windows-host/unrestricted` 只能由用户显式选择。
-  Runtime 实现字段（pid/wrapperPid/policyPath/mxcTier）不得透传到 API，CP/API view 必须显式过滤（DEV-031 §5）。
-- Workspace/Session、ChatRun、Workspace Job 与 MCP invocation 不变量见 [`DEV-017`](docs/i18n/zh-Hans/DEV-017-session-architecture.md)、DEV-014 和对应 SPEC；模块间变更必须按下方跨协议门禁同步。
-- **CP 包结构：两套并存，新代码按「能力切片优先」落（`D-1493`，task-87 实测）**。
-  现状：`packages/control-plane/src/main` 704 个 tracked `.java` = 34 个顶层包 + 4 个根文件。
-  技术层包 229（`controller` 29 / `entity` 71 / `repository` 68 / `service` 61）与能力切片包 445 并存，另 26 个技术设施。
-  真 `@RestController` 94 个（另 2 个是 `@RestControllerAdvice`），其中只有 23 个在 `controller/`（24%）。
-  `chat`/`policy`/`plugin`/`provider`/`config` 等能力包内自带控制器。
-- **选择判据：能力切片优先**——新增类型优先落所属能力包。
-  技术层包只收「跨能力复用」的 `entity`/`repository`；控制器不再强制进 `controller/`。
-  正确性由 `CpArchitectureRules` 注解级规则 + `CpModuleAssignment` 类名前缀矩阵兜住（两者按注解/类名而非包名分类）。
-  所以先立约定、暂不迁包（`D-1493` 已裁全迁 A 不做、只迁 `controller/` 的 B 列为可选）。
+- 配置边界见 [`DEV-003`](docs/i18n/zh-Hans/DEV-003-config-management.md)：bootstrap/deployment env 与
+  ConfigService 业务配置不是同一层；凭证只走受控加密通道，secret 不入库不入日志；env/DB 冲突必须显式呈现。
+- 沙盒后端与生命周期契约见 [`DEV-031`](docs/i18n/zh-Hans/DEV-031-sandbox-backend-contract.md)：
+  未知 Workspace、后端不可用或超时必须显式失败，MXC/Docker 故障不得回退到宿主执行；
+  `windows-host/unrestricted` 只能由用户显式选择；Runtime 实现字段不得透传到 API（DEV-031 §5）。
+- Workspace/Session、ChatRun、Workspace Job 与 MCP invocation 不变量见
+  [`DEV-017`](docs/i18n/zh-Hans/DEV-017-session-architecture.md)、DEV-014 与对应 SPEC；跨协议变更按门禁同步。
+- **CP 包结构：两套并存，新代码按「能力切片优先」落（`D-1493`）**。
+  新增类型优先落所属能力包；技术层包只收跨能力复用的 `entity`/`repository`，控制器不再强制进 `controller/`。
+  正确性由 `CpArchitectureRules` 注解规则 + `CpModuleAssignment` 类名前缀矩阵兜住（按注解/类名分类）。
+  现状包数与控制器分布是快照，以 `packages/control-plane/AGENTS.md` 与 `evidence/` 当期读数为准；
   `spec/architecture/module-boundaries.md` 冻结的是四模块顶层边界，不扩到 CP 子包。
-  逐包清单与一句话说明见 `packages/control-plane/AGENTS.md`，本段只给选择判据。
-- **`architectureprobe` 单文件包是刻意形态，不得挪动**。
-  文件：`packages/control-plane/src/test/java/com/cc01cc/p/xihe/architectureprobe/CpArchitectureProbeFixtures.java:15`。
-  该文件注释写明 outside CpApplication's component/entity scan so negative probes cannot become runtime beans。
-  `.../cp/architecture/CpArchitectureRuleProbeTest.java:107-115` 用四条断言钉住该位置。
-  断言含：`CpApplication` 的 `scanBasePackages`/`scanBasePackageClasses` 均为空 + `GoodController`/`ProbeEntity` 包名不以 CpApplication 包为前缀。
+- **`architectureprobe` 单文件包必须留在 `CpApplication` 扫描面之外**（否则负向探针会成为运行时 bean），
+  位置与四条断言见 `CpArchitectureProbeFixtures.java` 与 `CpArchitectureRuleProbeTest.java`。
 
 ## SPEC Contract Layer
 
@@ -251,18 +202,14 @@ API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契
 - 校验：`mise run check:commit-msg`（**已阻断**，`mise run validate` 的依赖，D-216）。
   或 `node scripts/check-commit-msg.mjs --file .git/COMMIT_EDITMSG`（hook）/ `--range a..b --enforce`（阻断）。
   可选 hook：`git config core.hooksPath scripts/hooks`。
-- **提交原语侧的格式门（守卫⑮ `E_OXFMT_DRIFT`，task-47）**：用 `node internal/A03-xihe/scripts/xh-commit.mjs` 提交时。
-  若本次 `--path` 里有 `packages/ui/` 的文件，提交前会对**这个子集**跑 `oxfmt --list-different`。
-  该检查不查全仓、不改写。
-  仓判据（task-65）= 该树 `packages/ui` 下存在 `.oxfmtrc.jsonc` / `.oxfmtrc.json` —— **不看工作树目录名**（worktree / 改名克隆 / CI checkout 下同样生效）。
-  缺配置 ⇒ skip + NOTE 不阻断；缺 `node_modules` ⇒ skip + NOTE。
-  逃生口 `--no-oxfmt-check --reason` 成对留痕，禁用环境变量关。
-  **仓根的 `scripts/` 不被任何 formatter 管**（`lint:oxfmt` 是 `packages/ui` 的包脚本），是 2 空格/单引号手写风格。
-  **不要拿默认配置的 oxfmt 去格式化仓根脚本**，它会把整文件重排成 4 空格。
+- **提交原语侧的格式门（守卫⑮ `E_OXFMT_DRIFT`，task-47）**：经 `xh-commit.mjs` 提交且 `--path` 含
+  `packages/ui/` 文件时，只对**该子集**跑 `oxfmt --list-different`（不改写、不查全仓）。
+  仓判据（task-65）是目标树 `packages/ui` 下有 `.oxfmtrc.json(c)`，**不看目录名**；缺配置或 `node_modules` ⇒ skip + NOTE；
+  逃生口 `--no-oxfmt-check --reason` 成对留痕，禁用 env 关。
+  **仓根 `scripts/` 不被任何 formatter 管**（2 空格/单引号手写风格），别拿默认 oxfmt 去格式化它（会重排成 4 空格）。
 - **合并前必跑 UI 单测**：`cd packages/ui && pnpm exec vitest run`。
-  全量实测 **604.64 s** / 379 文件 / 3636 例（2026-11-17）；旧口径 "~150 s" 已失真。
-  `validate` 的 `test` 依赖 `test:ui`，但 `validate` 极少真跑 ⇒ 红点会被当存量基线长期放过。
-  实证：2026-11-06 develop 上 14 红/5 文件（`BL-357`）；2026-11-17 13 红/4 文件裸奔 ≥半天（task-172）。
+  耗时、文件数与用例数**不写死在这里**，以 `mise run test:ui` 的当期输出为准。
+  `validate` 的 `test` 依赖 `test:ui`，但 `validate` 极少真跑 ⇒ 红点会被当存量基线长期放过（`BL-357`）。
   文案判据不必等全量：`mise run lint` 已含 `check:ui-copy` 快档（report-only）。
 - **合并分支前先校验分支自身**：`node scripts/check-commit-msg.mjs --range develop..<branch> --enforce`（门禁只看 develop 历史，分支内的超宽/缺引用要到合并后才暴露；白名单规则见 `DEV-002` §8.1）。
 
@@ -273,5 +220,4 @@ API wire 以 `docs/api/openapi.yaml` / `inventory.md` 为准。SPEC 是目标契
 - **测试超时**：`test-timeout-budget.md`（10/30/120 s；>10 s 须 `timeout-exempt`；`mise run lint:e2e`）。
 - **测试成本根因**：`test-suite-cost.md` §1–§7；复用设计 `test-context-reuse-design.md`。
 - **dev 热循环/lane 同步**：`dev-hot-loop.md`（§11 有效；§1–§10 按 D-818 ① 废弃，看 §0 判定表）。
-- **团队角色/并行度**：`team-roster.md`（工位表：4 条常驻模块分支 `ui-1`/`cp-1`/`agent-1`/`runtime-1` + `infra-N` + `verify` + `research-N` + `lead`）。
-  不设编译位上限 D-936；测量值班 16:00–18:00 独占。
+- **团队角色/并行度**：`team-roster.md`（工位表 + `infra-N`/`verify`/`research-N`/`lead`）；不设编译位上限（D-936）。
