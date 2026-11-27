@@ -41,30 +41,67 @@ def _now_iso() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-def model_info(model_id: str) -> dict[str, Any]:
-    """Model metadata for ``model_id`` from the sources we own (task-1203).
+def _context_policy_max_input(entries: dict[str, Any], model_id: str) -> int | None:
+    """``maxInputTokens`` for ``model_id`` from the CP ``context-policy`` domain.
 
-    Order: the CP provider catalog entry, then the configured context policy's
-    ``maxInputTokens`` (CP ships a 128000 default). The bundled SDK cost table is
-    gone, so an unknown model yields ``{}`` — callers keep their conservative
-    defaults and log a point, instead of a guessed window or price.
+    Resolution matches ``ContextService.resolveWindowTokens`` and
+    ``RunConfigSnapshot``/``context_policy.resolve_context_policy``:
+    ``models.<model>.maxInputTokens`` → ``defaults.maxInputTokens``. Entries are
+    JSON text (ConfigService storage contract), so each leaf is parsed as JSON.
+    """
+
+    def _leaf(key: str) -> dict[str, Any]:
+        raw = entries.get(key)
+        if not isinstance(raw, str) or not raw.strip():
+            return {}
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+
+    def _positive(value: Any) -> int | None:
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and int(value) > 0:
+            return int(value)
+        return None
+
+    model_cfg = _leaf("models").get(model_id)
+    if isinstance(model_cfg, dict):
+        resolved = _positive(model_cfg.get("maxInputTokens"))
+        if resolved is not None:
+            return resolved
+    return _positive(_leaf("defaults").get("maxInputTokens"))
+
+
+def model_info(model_id: str) -> dict[str, Any]:
+    """Model metadata for ``model_id`` from the one source CP owns (task-1290).
+
+    Source: CP's ``context-policy`` domain — the same key ``ContextService`` uses
+    for the run window, so the catalog and the run cannot disagree. An unknown
+    model yields ``{}``: callers keep their conservative default instead of a
+    guessed window or price.
+
+    What is deliberately NOT here (and must not come back): the retired bundled
+    SDK cost table, and the ``llm-provider.models`` map this used to read.
+    ``V13__config_legacy_key_cleanup.sql`` deleted that key and
+    ``config-schemas/llm-provider.json`` rejects it (``additionalProperties:
+    false``), so the read could never return data — a second, empty source. Prices
+    live in CP's ``pricing`` domain, consumed by ``UsageCostMapper``; the Agent
+    only forwards the usage key and never computes a cost.
     """
     record: dict[str, Any] = {}
     catalog = getattr(_models_router.config_client, "effective_entries", None)
-    entry: dict[str, Any] = {}
+    entries: dict[str, Any] = {}
     if callable(catalog):
         try:
-            llm_entries = catalog().get("llm-provider", {}) or {}
-            models_raw = llm_entries.get("models")
-            if isinstance(models_raw, str) and models_raw.strip():
-                parsed = json.loads(models_raw)
-                if isinstance(parsed, dict):
-                    entry = parsed.get(model_id) or {}
+            domain = catalog().get("context-policy", {}) or {}
         except Exception:
-            entry = {}
-    max_input = entry.get("maxInputTokens") if isinstance(entry, dict) else None
-    if isinstance(max_input, (int, float)) and int(max_input) > 0:
-        record["max_input_tokens"] = int(max_input)
+            domain = {}
+        if isinstance(domain, dict):
+            entries = domain
+    max_input = _context_policy_max_input(entries, model_id)
+    if max_input is not None:
+        record["max_input_tokens"] = max_input
     return record
 
 
@@ -93,50 +130,28 @@ _IMAGE_MODEL_PATTERN = re.compile(
 def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
     """Build one catalog model record (PLAN-0523 T1.1, additive).
 
-    Adds optional metadata (modalities / context window / max output / pricing)
-    and `capabilities.image`. Source (task-1203): the model catalog entry this
-    record was built from — CP's provider catalog plus the configured
-    `context-policy`. The former bundled SDK cost table is gone. Unknown models
-    simply carry no metadata fields (UI renders 未知) and rely on the
-    conservative name fallback for image capability.
+    Only two metadata facts have a source we own (task-1290): the configured
+    context window (CP ``context-policy``) and the image capability (the name
+    fallback below, PLAN-0523 decision). Modalities, max-output and pricing were
+    derived from the retired SDK cost table via a ``llm-provider.models`` key CP
+    rejects, i.e. from nothing; they are gone on purpose (D-1953) rather than
+    kept as a dead second source. Unknown models carry no metadata and the UI
+    renders 未知.
     """
     record: dict[str, Any] = {
         "name": model_id,
-        "capabilities": _model_capabilities(provider_id, model_id),
+        "capabilities": {
+            **_model_capabilities(provider_id, model_id),
+            "image": bool(_IMAGE_MODEL_PATTERN.search(model_id)),
+        },
     }
-    info: dict[str, Any] = {}
     try:
-        fetched = model_info(model_id)
-        if isinstance(fetched, dict):
-            info = fetched
+        info = model_info(model_id)
     except Exception:
         info = {}
-
-    mode = info.get("mode")
-    record["capabilities"]["image"] = mode == "image_generation" or bool(
-        _IMAGE_MODEL_PATTERN.search(model_id)
-    )
-    if mode == "image_generation":
-        record["outputModalities"] = ["image"]
-    elif mode:
-        record["outputModalities"] = ["text"]
-    if info:
-        record["inputModalities"] = ["text", "image"] if info.get("supports_vision") is True else ["text"]
-        context = info.get("max_input_tokens")
-        if isinstance(context, int) and context > 0:
-            record["contextWindowTokens"] = context
-        max_output = info.get("max_output_tokens") or info.get("max_tokens")
-        if isinstance(max_output, int) and max_output > 0:
-            record["maxOutputTokens"] = max_output
-        in_cost = info.get("input_cost_per_token")
-        out_cost = info.get("output_cost_per_token")
-        if isinstance(in_cost, (int, float)) and isinstance(out_cost, (int, float)):
-            record["pricing"] = {
-                "currency": "USD",
-                "unit": "1M tokens",
-                "input": round(in_cost * 1_000_000, 4),
-                "output": round(out_cost * 1_000_000, 4),
-            }
+    context = info.get("max_input_tokens") if isinstance(info, dict) else None
+    if isinstance(context, int) and not isinstance(context, bool) and context > 0:
+        record["contextWindowTokens"] = context
     return record
 
 

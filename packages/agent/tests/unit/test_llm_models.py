@@ -318,30 +318,31 @@ def test_chat_capability_matches_asr_tts_segment_variants(model_id, expected_cha
     assert _model_capabilities("test", model_id)["chat"] is expected_chat
 
 
-def test_model_record_reads_context_window_from_catalog(monkeypatch):
-    """task-1203: the bundled SDK cost table is gone; `maxInputTokens` now comes
-    from the CP provider catalog (task-1273 owns a proper metadata table)."""
+def test_model_record_reads_context_window_from_context_policy(monkeypatch):
+    """task-1290: the window is CP `context-policy`, the same key the run uses.
+
+    The former source was a `llm-provider.models` map, a key V13 deleted and the
+    llm-provider schema rejects — a second *empty* source. Only the window survives
+    as metadata; modality/pricing had no real source and are not emitted.
+    """
     _patch_catalog_models(monkeypatch, {"gpt-4o": {"maxInputTokens": 128000}})
     from xihe_agent.llm.models import _model_record
 
     record = _model_record("openai", "gpt-4o")
     assert record["capabilities"] == {"chat": True, "image": False}
-    # Only the configured window survives; modality/pricing came from the SDK.
-    # `inputModalities` stays ["text"] because no catalog vision flag is set.
     assert record["contextWindowTokens"] == 128000
-    assert record["inputModalities"] == ["text"]
-    for key in ("outputModalities", "maxOutputTokens", "pricing"):
+    for key in ("inputModalities", "outputModalities", "maxOutputTokens", "pricing"):
         assert key not in record
 
 
 def _patch_catalog_models(monkeypatch: pytest.MonkeyPatch, models: dict) -> None:
-    """Point `model_info`'s only data source at a fixed `llm-provider.models` map."""
+    """Point `model_info`'s only data source at a fixed CP `context-policy.models` map."""
     import json
     from unittest.mock import MagicMock, patch
 
     config_client = MagicMock()
     config_client.effective_entries.return_value = {
-        "llm-provider": {"models": json.dumps(models)},
+        "context-policy": {"models": json.dumps(models)},
     }
     monkeypatch.setattr("xihe_agent.llm.models._models_router.config_client", config_client)
     _ = patch  # keep import parity with the module under test
@@ -385,8 +386,7 @@ def test_scoped_catalog_remote_records_include_metadata(monkeypatch):
     record = result["providers"]["conn-1"]["models"][0]
     assert record["contextWindowTokens"] == 64000
     assert record["capabilities"]["image"] is False
-    assert record["inputModalities"] == ["text"]
-    for key in ("maxOutputTokens", "pricing"):
+    for key in ("inputModalities", "maxOutputTokens", "pricing"):
         assert key not in record
 
 
