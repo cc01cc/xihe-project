@@ -68,7 +68,7 @@ class WorkspaceHostIsolationAckTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(WorkspaceController.HOST_ISOLATION_ACK_REQUIRED,
+        assertEquals(WorkspaceBackendPolicy.HOST_ISOLATION_ACK_REQUIRED,
                 ((Map<?, ?>) response.getBody()).get("code"));
         verify(workspaceService, never()).createWorkspace(any(), any(), any(), any(), any(),
                 any(), any(), any(), any(), any());
@@ -79,7 +79,7 @@ class WorkspaceHostIsolationAckTest {
         ResponseEntity<?> response = controller.create(hostRequest(Boolean.FALSE), null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals(WorkspaceController.HOST_ISOLATION_ACK_REQUIRED,
+        assertEquals(WorkspaceBackendPolicy.HOST_ISOLATION_ACK_REQUIRED,
                 ((Map<?, ?>) response.getBody()).get("code"));
         verify(workspaceService, never()).createWorkspace(any(), any(), any(), any(), any(),
                 any(), any(), any(), any(), any());
