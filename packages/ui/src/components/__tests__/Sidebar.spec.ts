@@ -640,9 +640,13 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
         expect(wrapper.find('[data-testid="sidebar-workspace-config-members"]').exists()).toBe(
             false,
         );
-        // 区头其余动作不受影响：新建工作区触发器 + 检索 + 折叠仍在。
+        // 区头其余动作不受影响：新建工作区触发器 + 折叠仍在。
         expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="sidebar-search-action"]').exists()).toBe(true);
+        // task-1399：区头的放大镜按钮已删除 —— 同一件事（搜索会话）只留搜索框一个标记，
+        // 框内图标是输入框的一部分，不再在 88px 内叠第二个放大镜按钮。
+        expect(wrapper.find('[data-testid="sidebar-search-action"]').exists()).toBe(false);
+        // 删的是 affordance，不是功能：带 placeholder 的输入框仍在，且同态只有一个检索入口。
+        expect(wrapper.findAll('[data-testid="sidebar-session-search"]')).toHaveLength(1);
         expect(wrapper.find('[data-testid="sidebar-collapse"]').exists()).toBe(true);
     });
 });
@@ -684,6 +688,9 @@ describe("Sidebar sessions section header (task-172 / DSD-1464)", () => {
         const headers = wrapper.findAll('[data-testid="sidebar-sessions-header"]');
         expect(headers).toHaveLength(1);
         expect(headers[0].text()).toContain(zhSource.sidebar.sessionsSection);
+        // task-1399：区头所辖列表的第一层是工作区，标签必须同时点名「工作区」这一级，
+        // 否则又回到「标签说会话、底下第一行却是工作区」的层级错位。
+        expect(headers[0].text()).toContain(zhSource.sidebar.workspacesSection);
         // 计数单独渲染（数字不进译文）：区头文本 = 区名 + 数字两块。
         expect(wrapper.get('[data-testid="sidebar-sessions-count"]').text()).toBe("3");
     });

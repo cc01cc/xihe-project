@@ -214,16 +214,6 @@ function navigateSettings() {
 }
 
 /**
- * task-89 ①：区头的「搜索会话」是**常驻可见动作**（不是 hover 才出现的浮层）。
- * 它只负责把焦点送进搜索框（搜索面仍是那一行 input，避免同一件事两个控件）。
- */
-const searchInputRef = ref<HTMLInputElement | null>(null);
-
-function focusSearch() {
-    searchInputRef.value?.focus();
-}
-
-/**
  * task-173 / `DSD-1464`：rail 态（56px 折叠条）此前**没有任何检索入口** —— 三条 UI 缺口里
  * 唯一「真丢功能」的那条。形态 **A**：折叠条内检索图标按钮 + 栈内 reka-ui Popover 弹出检索框；
  * 否决「点一下就把左栏展开再聚焦」—— 点击语义歧义（究竟是想检索还是想展开），且等于把
@@ -402,16 +392,6 @@ function handleLogout() {
                 </DropdownMenu>
                 <button
                     type="button"
-                    data-testid="sidebar-search-action"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    :aria-label="t('sidebar.searchSessions')"
-                    :title="t('sidebar.searchSessions')"
-                    @click="focusSearch"
-                >
-                    <Search class="size-4" aria-hidden="true" />
-                </button>
-                <button
-                    type="button"
                     :data-testid="isMobile ? 'sidebar-close' : 'sidebar-collapse'"
                     :aria-label="t('sidebar.collapse')"
                     :title="t('sidebar.collapse')"
@@ -448,14 +428,13 @@ function handleLogout() {
                             aria-hidden="true"
                         />
                         <input
-                            ref="searchInputRef"
                             v-model="sessionStore.searchQuery"
                             data-testid="sidebar-session-search"
                             type="text"
                             autocomplete="off"
                             class="w-full rounded-md border border-sidebar-border bg-background py-1.5 pl-7 pr-7 text-sm text-sidebar-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                             :placeholder="t('sidebar.search')"
-                            :aria-label="t('sidebar.search')"
+                            :aria-label="t('sidebar.searchSessions')"
                         />
                         <button
                             v-if="sessionStore.searchQuery"
@@ -502,8 +481,10 @@ function handleLogout() {
             </div>
 
             <!--
-                task-172 / `DSD-1464`：会话区头（含计数）。左栏此前只有「工作区」一个区头，会话行是裸的
-                （直接 今天/昨天/更早 桶）—— 一级列表有区头、二级列表没有，且会话总数无处可读。
+                task-172 / `DSD-1464`：会话区头（含计数）。task-1399 收敛：该区头所辖列表的第一层是
+                **工作区**（`WorkspaceSessionGroups` 先渲染独立会话区、再逐个工作区分组），原标签写作
+                「会话」与所辖层级不一致。现在标签同时点名「工作区 · 会话」两级，计数仍只数**当前渲染的
+                会话行**（`renderedSessionCount`，与 e2e 的 `sessions-count == 实际会话行` 判据同源）。
                 排版复用工作区区头的语言（text-xs font-medium tracking-wider + muted-foreground +
                 size-4 图标），高度取 h-9 < 工作区区头的 h-14：它管的是区头**之下**那层列表，不与之同高。
                 计数是**独立节点**、不拼进 t() —— 译文不持有数字（数字随数据变，占位会漂移，DEV-011）。
@@ -513,7 +494,11 @@ function handleLogout() {
                     class="flex min-w-0 flex-1 items-center gap-2 px-2 text-xs font-medium tracking-wider text-muted-foreground"
                 >
                     <MessagesSquare class="size-4 shrink-0" aria-hidden="true" />
-                    <span class="truncate">{{ t("sidebar.sessionsSection") }}</span>
+                    <span class="truncate">
+                        {{ t("sidebar.workspacesSection") }}
+                        <span class="px-1 opacity-60" aria-hidden="true">·</span>
+                        {{ t("sidebar.sessionsSection") }}
+                    </span>
                 </span>
                 <span
                     data-testid="sidebar-sessions-count"
