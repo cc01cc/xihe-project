@@ -1,7 +1,9 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
+import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,6 +44,7 @@ class AgentJudgeModelClientTest {
 
     private static final UUID SESSION_ID = UUID.randomUUID();
     private static final UUID RUN_ID = UUID.randomUUID();
+    private static final UUID CONNECTION_ID = UUID.randomUUID();
     private static final String PROMPT = "judge prompt";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -57,6 +60,7 @@ class AgentJudgeModelClientTest {
     private HttpServer server;
     private String baseUrl;
     private SessionRepository sessions;
+    private ProviderConnectionRepository providerConnections;
     private ProviderCredentialLeaseService leases;
     private Session session;
 
@@ -91,14 +95,19 @@ class AgentJudgeModelClientTest {
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
 
         sessions = mock(SessionRepository.class);
+        providerConnections = mock(ProviderConnectionRepository.class);
         leases = mock(ProviderCredentialLeaseService.class);
         session = mock(Session.class);
         when(session.getUserId()).thenReturn("user-1");
         when(session.getWorkspaceId()).thenReturn("ws-1");
-        when(session.getProviderConnectionId()).thenReturn("conn-1");
+        when(session.getProviderConnectionId()).thenReturn(CONNECTION_ID.toString());
         when(session.getModelProvider()).thenReturn("bailian");
         when(session.getConnectionRevision()).thenReturn(7L);
         when(sessions.findById(SESSION_ID)).thenReturn(Optional.of(session));
+        ProviderConnection connection = mock(ProviderConnection.class);
+        when(connection.getApiTypeId()).thenReturn("openai-chat-completions");
+        when(connection.getApiTypeVersion()).thenReturn(1);
+        when(providerConnections.findById(CONNECTION_ID)).thenReturn(Optional.of(connection));
         when(leases.issue(anyString(), anyString(), anyString(), any(), anyString(), anyString(),
                 anyString(), any(), any()))
                 .thenReturn(new ProviderCredentialLeaseService.IssuedLease("lease-token",
@@ -142,7 +151,7 @@ class AgentJudgeModelClientTest {
         assertEquals("lease-token", payload.path("judgeCredentialLease").asText(),
                 "the credential travels as a lease, never as the raw secret");
         verify(leases).issue(eq("user-1"), eq("ws-1"), eq(SESSION_ID.toString()),
-                eq(RUN_ID.toString()), eq("conn-1"), eq("bailian"), eq("decision-model-preview"),
+                eq(null), eq(CONNECTION_ID.toString()), eq("bailian"), eq("decision-model-preview"),
                 eq(7L), eq(AgentJudgeModelClient.LEASE_TTL));
     }
 
@@ -256,7 +265,7 @@ class AgentJudgeModelClientTest {
     }
 
     private AgentJudgeModelClient client(long timeoutMs) {
-        return new AgentJudgeModelClient(sessions, leases, objectMapper, baseUrl, "test-token",
+        return new AgentJudgeModelClient(sessions, providerConnections, leases, objectMapper, baseUrl, "test-token",
                 timeoutMs);
     }
 

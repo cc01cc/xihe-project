@@ -26,9 +26,8 @@ from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 
 from xihe_agent.api.shared import problem_details, verify_api_token
-from xihe_agent.config_client import ProviderLeaseError
 from xihe_agent.llm.api_request import CHAT_TYPES, ApiRequestError, render_request
-from xihe_agent.llm.api_sender import ApiSender
+from xihe_agent.llm.api_sender import ApiSender, CpDispatch
 
 router = APIRouter()
 
@@ -97,6 +96,7 @@ async def _run_probe(
     request_id: str,
     sender_factory: Callable[[dict[str, Any], Any], Any] | None = None,
     clock: Callable[[], float] = time.monotonic,
+    dispatch: CpDispatch | None = None,
 ) -> dict[str, Any]:
     """One provider attempt; returns the four display facts plus the outcome."""
     api_type = CHAT_TYPES.get(payload.api_type_id)
@@ -114,13 +114,25 @@ async def _run_probe(
         # no coverage while keeping the reading comparable across providers.
         body["stream"] = False
         timeout_seconds = _probe_timeout_seconds()
-        factory = sender_factory or (lambda g, t: ApiSender(t, g, request_id, timeout_seconds))
-        sender = factory(grant, api_type)
+        if sender_factory is not None:
+            sender = sender_factory(grant, api_type)
+        else:
+            # Without a CP dispatch target the probe would fall back to a direct provider call,
+            # which task-1284 removed; fail closed instead of silently re-opening that egress.
+            if dispatch is None:
+                raise ApiRequestError("PROBE_DISPATCH_MISSING", 500)
+            sender = ApiSender.dispatch_via_cp(api_type, grant, request_id, timeout_seconds, dispatch)
         async for _kind, _text, item in sender.stream(body):
             if item is not None:
                 response = item
     except ApiRequestError as exc:
         error = exc
+        logger.warning(
+            "template probe failed requestId={} status={} code={}",
+            request_id or "-",
+            exc.status or 0,
+            exc.code,
+        )
     elapsed_ms = int((clock() - started) * 1000)
     audit = getattr(sender, "audit", None) if sender is not None else None
     http_status = getattr(audit, "http_status", None)
@@ -172,37 +184,29 @@ async def template_probe(request: Request) -> JSONResponse:
             "PROVIDER_CREDENTIAL_LEASE_INVALID",
             "credentialLease is required; the credential never travels in the body",
         )
+    api_type = CHAT_TYPES.get(payload.api_type_id)
+    if api_type is None or api_type.version != payload.api_type_version:
+        return problem_details(request_id, 400, "API_TYPE_CONTRACT_INVALID", "unknown apiType or version mismatch")
     try:
-        from xihe_agent.app_state import config_client
+        # task-1284: the probe holds no chat run, so it hands CP the connection-scoped
+        # lease and CP resolves the connection/credential/apiType. The body is still
+        # rendered here (the template is Agent-owned); the credential never leaves CP.
+        from xihe_agent.app_state import CP_API_TOKEN, CP_URL
 
-        grant = await config_client.redeem_provider_lease(
-            {
-                "lease": payload.credential_lease,
-                "runId": None,
-                "providerConnectionId": payload.provider_connection_id or "",
-                "providerId": payload.provider or "",
-                "model": payload.model,
-                "connectionRevision": payload.connection_revision or 0,
-            },
-            request_id=request_id or None,
+        grant = {
+            "operation": "chat",
+            "apiTypeId": api_type.id,
+            "apiTypeVersion": api_type.version,
+            "toolsSupported": False,
+            "visionSupported": False,
+        }
+        dispatch = CpDispatch(
+            cp_url=CP_URL,
+            lease=payload.credential_lease,
+            service_token=CP_API_TOKEN,
+            connection_revision=payload.connection_revision,
         )
-        if grant.get("operation") != "chat":
-            return problem_details(
-                request_id, 400, "API_TYPE_OPERATION_MISMATCH", "the probe needs a chat-operation lease"
-            )
-        if str(grant.get("apiTypeId")) != payload.api_type_id:
-            return problem_details(
-                request_id, 409, "API_TYPE_TEMPLATE_MISMATCH", "the lease belongs to a different apiType"
-            )
-        result = await _run_probe(grant, payload, request_id)
-    except ProviderLeaseError as exc:
-        logger.warning(
-            "template probe rejected requestId={} status={} code={}",
-            request_id or "-",
-            exc.status,
-            exc.code,
-        )
-        return problem_details(request_id, exc.status, exc.code, exc.code)
+        result = await _run_probe(grant, payload, request_id, dispatch=dispatch)
     except ApiRequestError as exc:
         # Rendering/validation failures happen before any provider call.
         return problem_details(request_id, exc.status or 400, exc.code, exc.code)

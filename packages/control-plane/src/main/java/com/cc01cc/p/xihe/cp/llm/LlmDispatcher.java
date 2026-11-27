@@ -1,25 +1,17 @@
 package com.cc01cc.p.xihe.cp.llm;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
-import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchResolver.AttemptContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.URI;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.UnknownHostException;
@@ -28,8 +20,6 @@ import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntConsumer;
@@ -56,10 +46,7 @@ public class LlmDispatcher {
     private static final String OPERATION_CHAT = "chat";
     private static final String OPERATION_EMBEDDING = "embedding";
 
-    private final ChatRunRepository chatRuns;
-    private final ProviderConnectionService connections;
-    private final ProviderCredentialAccess credentials;
-    private final ApiInputTypeService apiTypes;
+    private final LlmDispatchResolver resolver;
     private final LlmDispatchRecorder recorder;
     private final ObjectMapper mapper;
     private final long timeoutSeconds;
@@ -70,10 +57,7 @@ public class LlmDispatcher {
             .build();
 
     @Autowired
-    public LlmDispatcher(ChatRunRepository chatRuns,
-                         ProviderConnectionService connections,
-                         ProviderCredentialAccess credentials,
-                         ApiInputTypeService apiTypes,
+    public LlmDispatcher(LlmDispatchResolver resolver,
                          LlmDispatchRecorder recorder,
                          ObjectMapper mapper,
                          @Value("${cp.llm.dispatch-timeout-seconds:60}") long timeoutSeconds,
@@ -82,24 +66,18 @@ public class LlmDispatcher {
                          @Value("${cp.llm.retry.initial-backoff-ms:500}") long retryInitialBackoffMs,
                          @Value("${cp.llm.retry.max-backoff-ms:8000}") long retryMaxBackoffMs,
                          @Value("${cp.llm.retry.multiplier:2.0}") double retryMultiplier) {
-        this(chatRuns, connections, credentials, apiTypes, recorder, mapper, timeoutSeconds,
+        this(resolver, recorder, mapper, timeoutSeconds,
                 new LlmRetrySettings(retryMaxAttempts, retryBudgetMs, retryInitialBackoffMs,
                         retryMaxBackoffMs, retryMultiplier).normalized());
     }
 
     /** Test seam: the retry settings are passed in already normalized. */
-    LlmDispatcher(ChatRunRepository chatRuns,
-                  ProviderConnectionService connections,
-                  ProviderCredentialAccess credentials,
-                  ApiInputTypeService apiTypes,
+    LlmDispatcher(LlmDispatchResolver resolver,
                   LlmDispatchRecorder recorder,
                   ObjectMapper mapper,
                   long timeoutSeconds,
                   LlmRetrySettings retrySettings) {
-        this.chatRuns = chatRuns;
-        this.connections = connections;
-        this.credentials = credentials;
-        this.apiTypes = apiTypes;
+        this.resolver = resolver;
         this.recorder = recorder;
         this.mapper = mapper;
         this.timeoutSeconds = timeoutSeconds;
@@ -126,7 +104,7 @@ public class LlmDispatcher {
     private LlmDispatchResult forward(LlmDispatchRequest request, IntConsumer statusSink,
                                       OutputStream out, String expectedOperation)
             throws IOException, InterruptedException {
-        AttemptContext ctx = resolve(request, expectedOperation);
+        AttemptContext ctx = resolver.resolve(request, expectedOperation);
         AtomicInteger attemptNo = new AtomicInteger();
         AtomicLong retryAfter = new AtomicLong(-1L);
         long deadlineNanos = System.nanoTime()
@@ -281,9 +259,15 @@ public class LlmDispatcher {
 
     private void record(AttemptContext ctx, int attemptNo, int status, boolean streamed,
                         long ttftMs, long totalMs, LlmUsage usage, String outcome) {
-        recorder.recordAttempt(ctx.run(), ctx.apiTypeId(), ctx.apiTypeVersion(), ctx.model(),
-                ctx.payload(), status, streamed, ttftMs, totalMs, usage, ctx.schemeToken(),
-                attemptNo, outcome);
+        if (ctx.run() != null) {
+            recorder.recordAttempt(ctx.run(), ctx.apiTypeId(), ctx.apiTypeVersion(), ctx.model(),
+                    ctx.payload(), status, streamed, ttftMs, totalMs, usage, ctx.schemeToken(),
+                    attemptNo, outcome);
+        } else {
+            recorder.recordLeaseAttempt(ctx.leaseIdentity(), ctx.apiTypeId(), ctx.apiTypeVersion(),
+                    ctx.model(), ctx.payload(), status, streamed, ttftMs, totalMs, usage,
+                    ctx.schemeToken(), attemptNo, outcome);
+        }
     }
 
     private boolean canRetry(int attemptNo, long deadlineNanos) {
@@ -298,92 +282,6 @@ public class LlmDispatcher {
                 .POST(HttpRequest.BodyPublishers.ofByteArray(payload));
         ctx.authHeaders().forEach(builder::header);
         return builder.build();
-    }
-
-    private AttemptContext resolve(LlmDispatchRequest request, String expectedOperation) {
-        if (request == null || isBlank(request.runId())) {
-            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_RUN_REQUIRED",
-                    "runId is required");
-        }
-        if (isBlank(request.apiTypeId()) || request.apiTypeVersion() == null
-                || request.connectionRevision() == null) {
-            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_FIELDS_REQUIRED",
-                    "apiTypeId, apiTypeVersion and connectionRevision are required");
-        }
-        ChatRun run;
-        try {
-            run = chatRuns.findById(UUID.fromString(request.runId()))
-                    .orElseThrow(() -> new LlmDispatchException(HttpStatus.NOT_FOUND,
-                            "LLM_DISPATCH_RUN_NOT_FOUND", "run not found"));
-        } catch (IllegalArgumentException badUuid) {
-            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_RUN_INVALID",
-                    "runId is not a UUID");
-        }
-        if (isBlank(run.getProviderConnectionId())) {
-            throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_CONNECTION_UNAVAILABLE",
-                    "run has no bound provider connection");
-        }
-        ProviderConnection connection;
-        try {
-            connection = connections.requireUsableForOwner(
-                    run.getProviderConnectionId(), run.getUserId(), run.getWorkspaceId());
-        } catch (IllegalArgumentException notUsable) {
-            throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_CONNECTION_UNAVAILABLE",
-                    "provider connection is not ready or not accessible");
-        }
-        long revision = request.connectionRevision();
-        if ((run.getConnectionRevision() != null && run.getConnectionRevision() != revision)
-                || connection.getRevision() != revision) {
-            throw new LlmDispatchException(HttpStatus.CONFLICT, "STALE_PROVIDER_CONNECTION",
-                    "provider connection revision mismatch");
-        }
-        if (!request.apiTypeId().equals(connection.getApiTypeId())
-                || connection.getApiTypeVersion() != request.apiTypeVersion()) {
-            throw new LlmDispatchException(HttpStatus.CONFLICT, "API_TYPE_MISMATCH",
-                    "provider connection is bound to a different API Type");
-        }
-        Map<String, Object> definition = apiTypes.require(request.apiTypeId(), request.apiTypeVersion());
-        // The endpoint chooses the wire family; the registry is the authority on the apiType. A chat
-        // apiType must not be sent to /embed and vice versa, otherwise a caller could push an
-        // embedding body at a chat endpoint and get a relayed 4xx counted as embedding usage.
-        String operation = String.valueOf(definition.get("operation"));
-        if (!expectedOperation.equals(operation)) {
-            throw new LlmDispatchException(HttpStatus.CONFLICT, "API_TYPE_OPERATION_MISMATCH",
-                    "apiType " + request.apiTypeId() + " is operation=" + operation
-                            + ", this endpoint serves " + expectedOperation);
-        }
-        String shape = String.valueOf(definition.get("shape"));
-        String path = String.valueOf(definition.get("path"));
-        String requiredSuffix = String.valueOf(definition.get("requiredBaseSuffix"));
-        LlmAuthScheme scheme;
-        try {
-            scheme = LlmAuthScheme.parse(String.valueOf(definition.get("authScheme")));
-        } catch (IllegalArgumentException badScheme) {
-            throw new LlmDispatchException(HttpStatus.CONFLICT, "API_TYPE_AUTH_SCHEME_INVALID",
-                    badScheme.getMessage());
-        }
-        String baseUrl = connection.getBaseUrl();
-        if (isBlank(baseUrl) || !baseUrl.stripTrailing().endsWith(requiredSuffix)) {
-            throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_BASE_URL_INVALID",
-                    "provider base URL does not end with " + requiredSuffix);
-        }
-        byte[] payload = request.bodyBytes();
-        if (payload.length == 0) {
-            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_BODY_REQUIRED",
-                    "rendered request body is empty");
-        }
-        if (OPERATION_EMBEDDING.equals(expectedOperation) && readBoolean(payload, "stream")) {
-            // The embedding family has no streamShape; relaying a half-body as a complete vector
-            // response would be worse than refusing it.
-            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_EMBED_STREAM_UNSUPPORTED",
-                    "embedding requests must not set stream=true");
-        }
-        String apiKey = connection.getCredentialId() == null
-                ? null
-                : credentials.decryptForDelivery(connection.getCredentialId());
-        return new AttemptContext(run, request.apiTypeId(), request.apiTypeVersion(),
-                shape, readString(payload, "model"), readBoolean(payload, "stream"), payload,
-                URI.create(baseUrl.stripTrailing() + path), scheme.headers(apiKey), scheme.token());
     }
 
     private static byte[] readBounded(InputStream stream) throws IOException {
@@ -411,44 +309,7 @@ public class LlmDispatcher {
         }
     }
 
-    private String readString(byte[] payload, String field) {
-        JsonNode node = parseQuietly(payload);
-        JsonNode value = node == null ? null : node.get(field);
-        return value != null && value.isTextual() ? value.asText() : null;
-    }
-
-    private boolean readBoolean(byte[] payload, String field) {
-        JsonNode node = parseQuietly(payload);
-        JsonNode value = node == null ? null : node.get(field);
-        return value != null && value.isBoolean() && value.asBoolean();
-    }
-
-    private JsonNode parseQuietly(byte[] payload) {
-        try {
-            return mapper.readTree(payload);
-        } catch (IOException notJson) {
-            return null;
-        }
-    }
-
     private static long elapsedMs(long startNanos) {
         return Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
     }
-
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
-    }
-
-    /** Everything one dispatch needs, resolved once and reused by every attempt. */
-    private record AttemptContext(
-            ChatRun run,
-            String apiTypeId,
-            int apiTypeVersion,
-            String shape,
-            String model,
-            boolean stream,
-            byte[] payload,
-            URI uri,
-            Map<String, String> authHeaders,
-            String schemeToken) {}
 }

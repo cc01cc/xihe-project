@@ -20,7 +20,6 @@ import os
 import time
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -28,14 +27,14 @@ from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 
 from xihe_agent.api.shared import problem_details, verify_api_token
-from xihe_agent.config_client import ProviderLeaseError
-from xihe_agent.llm.api_request import CHAT_TYPES, SHAPE_RESPONSES, ApiRequestError
-from xihe_agent.llm.api_sender import ApiSender, NativeResponse
+from xihe_agent.llm.api_request import CHAT_TYPES, SHAPE_RESPONSES, ApiRequestError, chat_type
+from xihe_agent.llm.api_sender import ApiSender, CpDispatch, NativeResponse
 
 router = APIRouter()
 
-# The judge speaks the OpenAI-compatible chat shape (Q6 probe hypothesis H1). Kept as a
-# named constant so a dedicated-decision-API pivot touches exactly one place.
+# The judge follows the connection's apiType (task-1284): egress is CP-mediated, so CP tells us
+# which apiType the leased connection is bound to. The fallback is the OpenAI-compatible chat
+# shape (Q6 probe hypothesis H1); a missing/unknown apiType fails closed.
 JUDGE_API_TYPE_ID = "openai-chat-completions"
 # Q2: the judge sits on the wake-round critical path. 8s matches the CP audit vocabulary
 # ("judge did not answer within 8s"); beyond that the run is better off without an answer.
@@ -88,23 +87,6 @@ def _judge_max_completion_tokens() -> int:
     return _positive_int_env(JUDGE_MAX_TOKENS_ENV, JUDGE_MAX_COMPLETION_TOKENS)
 
 
-def _provider_endpoint(value: object) -> str:
-    """Render only scheme/host/port for diagnostics; never credentials or query."""
-    if not isinstance(value, str) or not value.strip():
-        return "-"
-    try:
-        parts = urlsplit(value)
-        port = parts.port
-    except ValueError:
-        return "<invalid>"
-    if not parts.scheme or not parts.hostname:
-        return "<invalid>"
-    authority = parts.hostname
-    if port is not None:
-        authority = f"{authority}:{port}"
-    return f"{parts.scheme}://{authority}"
-
-
 class JudgeDecideRequest(BaseModel):
     """camelCase wire names (CP contract) behind snake_case fields."""
 
@@ -114,6 +96,8 @@ class JudgeDecideRequest(BaseModel):
     model_name: str = Field(min_length=1, alias="modelName")
     prompt: str = Field(min_length=1)
     judge_credential_lease: str | None = Field(default=None, alias="judgeCredentialLease")
+    api_type_id: str | None = Field(default=None, alias="apiTypeId")
+    api_type_version: int | None = Field(default=None, alias="apiTypeVersion")
 
 
 async def _run_judge(
@@ -123,6 +107,7 @@ async def _run_judge(
     request_id: str,
     sender_factory: Callable[[dict[str, Any]], Any] | None = None,
     clock: Callable[[], float] = time.monotonic,
+    dispatch: CpDispatch | None = None,
 ) -> dict[str, Any]:
     """One provider completion; returns the raw verdict plus metered facts.
 
@@ -130,22 +115,26 @@ async def _run_judge(
     Provider counters the response did not carry stay ``None`` (PLAN-0416 T2.3: unknown,
     never synthesized as 0).
     """
-    # The lease is bound to the connection's apiType; the wire shape follows it.
-    # Fallback keeps the OpenAI-compatible chat shape for grants that carry no apiTypeId.
+    # The lease is bound to the connection's apiType; the wire shape follows it. CP resolves
+    # the connection, so the apiType comes from the request payload (task-1284).
     api_type = CHAT_TYPES.get(str(grant.get("apiTypeId") or "")) or CHAT_TYPES[JUDGE_API_TYPE_ID]
     timeout_seconds = _judge_timeout_seconds()
     max_completion_tokens = _judge_max_completion_tokens()
-    factory = sender_factory or (
-        lambda g: ApiSender(api_type, g, request_id, timeout_seconds)
-    )
-    sender = factory(grant)
+    if sender_factory is not None:
+        sender = sender_factory(grant)
+    else:
+        # Without a CP dispatch target the judge would fall back to a direct provider call, which
+        # task-1284 removed; fail closed instead of silently re-opening that egress.
+        if dispatch is None:
+            raise ApiRequestError("JUDGE_DISPATCH_MISSING", 500)
+        sender = ApiSender.dispatch_via_cp(api_type, grant, request_id, timeout_seconds, dispatch)
     # T1.4 evidence: requestId + the actual provider endpoint (fake LLM port in DS-1) +
     # the effective bounded-call limits. No prompt, credential or response body here.
     logger.info(
         "judge provider call requestId={} model={} endpoint={} timeoutSeconds={} maxCompletionTokens={}",
         request_id or "-",
         model_name,
-        _provider_endpoint(grant.get("baseUrl")),
+        "-",
         timeout_seconds,
         max_completion_tokens,
     )
@@ -198,30 +187,35 @@ async def judge_decide(request: Request) -> JSONResponse:
         return problem_details(request_id, 400, "INVALID_REQUEST", str(invalid))
     if not payload.judge_credential_lease:
         return problem_details(
-            request_id, 409, "PROVIDER_CREDENTIAL_LEASE_INVALID",
+            request_id,
+            409,
+            "PROVIDER_CREDENTIAL_LEASE_INVALID",
             "judgeCredentialLease is required; the credential never travels in the body",
         )
+    # task-1284: egress is CP-mediated. The apiType (wire shape) arrives in the payload from CP
+    # (the lease entity has no apiType; it lives on the connection). Missing/unknown ⇒ fail closed.
     try:
-        from xihe_agent.app_state import config_client
+        api_type = chat_type(payload.api_type_id, payload.api_type_version)
+    except ApiRequestError as exc:
+        return problem_details(request_id, 409, "API_TYPE_CONTRACT_INVALID", exc.code)
+    try:
+        from xihe_agent.app_state import CP_API_TOKEN, CP_URL
 
-        grant = await config_client.redeem_provider_lease(
-            {"lease": payload.judge_credential_lease, "runId": None, "model": payload.model_name},
-            request_id=request_id or None,
+        # The grant only carries capabilities; CP owns the credential, endpoint and headers.
+        # The judge sends no tools/images, so both capability gates are off.
+        grant = {
+            "operation": "chat",
+            "apiTypeId": api_type.id,
+            "apiTypeVersion": api_type.version,
+            "toolsSupported": False,
+            "visionSupported": False,
+        }
+        dispatch = CpDispatch(
+            cp_url=CP_URL,
+            lease=payload.judge_credential_lease,
+            service_token=CP_API_TOKEN,
         )
-        if grant.get("operation") != "chat":
-            return problem_details(
-                request_id, 400, "API_TYPE_OPERATION_MISMATCH",
-                "the judge lease must be a chat-operation lease",
-            )
-        result = await _run_judge(grant, payload.model_name, payload.prompt, request_id)
-    except ProviderLeaseError as exc:
-        logger.warning(
-            "judge decide rejected requestId={} status={} code={}",
-            request_id or "-",
-            exc.status,
-            exc.code,
-        )
-        return problem_details(request_id, exc.status, exc.code, exc.code)
+        result = await _run_judge(grant, payload.model_name, payload.prompt, request_id, dispatch=dispatch)
     except ApiRequestError as exc:
         logger.warning(
             "judge provider failed requestId={} status={} code={}",

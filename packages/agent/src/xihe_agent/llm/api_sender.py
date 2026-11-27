@@ -33,9 +33,7 @@ from xihe_agent.llm.transport_metrics import TransportMetricsCollector
 # cacheWriteInputTokens field on the regular usage wire, and provider_unknown is
 # derived from this set; including cache_write here made every normal response
 # report a spurious unknown counter. It is audit-only (see AUDIT_USAGE_COUNTERS).
-NATIVE_USAGE_COUNTERS: frozenset[str] = frozenset(
-    {"input_tokens", "output_tokens", "cache_read_input_tokens"}
-)
+NATIVE_USAGE_COUNTERS: frozenset[str] = frozenset({"input_tokens", "output_tokens", "cache_read_input_tokens"})
 
 # task-103/task-114: full counter universe captured by the per-step provider audit
 # block. cache_write is recorded there (parse_response maps the provider's
@@ -71,12 +69,18 @@ class CpDispatch:
     Chat egress is CP-mediated: the Agent renders the body and CP owns the provider
     credential, endpoint validation and auth-header construction (D-1956). ``run_id``
     is the identity carrier CP resolves the connection and revision from.
+
+    task-1284: callers that hold no chat run (the judge and the template probe) carry a
+    connection-scoped ``lease`` instead, authenticating with the CP service token. Exactly
+    one identity is used; ``lease`` wins when set, otherwise the run fields apply.
     """
 
     cp_url: str
-    run_token: str
-    run_id: str
+    run_token: str | None = None
+    run_id: str | None = None
     connection_revision: int | None = None
+    lease: str | None = None
+    service_token: str | None = None
 
 
 @dataclass
@@ -506,9 +510,7 @@ def vision_route_supported(api_type_id: str, vision_supported: bool) -> bool:
     return vision_supported and api_type_id in VISION_RENDERERS
 
 
-async def _recording_lines(
-    response: httpx.Response, audit: AttemptAudit, started: float
-) -> AsyncIterator[str]:
+async def _recording_lines(response: httpx.Response, audit: AttemptAudit, started: float) -> AsyncIterator[str]:
     """Yield SSE lines while recording the exact response bytes (task-103).
 
     Line semantics match httpx's ``aiter_lines`` (split on LF, strip a trailing CR) so the
@@ -579,13 +581,22 @@ class ApiSender:
             # task-1202 / D-1956: chat egress is CP-mediated. CP owns the provider
             # credential, the endpoint and the auth header, so this path must never
             # read them from the lease — a grant that still carries them is ignored.
-            if not dispatch.run_token or not dispatch.run_id:
-                raise ApiRequestError("RUN_TOKEN_MISSING", 401)
+            #
+            # task-1284: a connection-scoped lease carries its own identity (no chat run),
+            # so it authenticates with the CP service token instead of a run token.
+            if dispatch.lease:
+                if not dispatch.service_token:
+                    raise ApiRequestError("SERVICE_TOKEN_MISSING", 401)
+                token = dispatch.service_token
+            else:
+                if not dispatch.run_token or not dispatch.run_id:
+                    raise ApiRequestError("RUN_TOKEN_MISSING", 401)
+                token = dispatch.run_token
             self.url = dispatch.cp_url.rstrip("/") + "/internal/v1/llm/dispatch"
             self.headers = {
                 "Content-Type": "application/json",
                 "X-Request-Id": request_id,
-                "Authorization": f"Bearer {dispatch.run_token}",
+                "Authorization": f"Bearer {token}",
             }
         else:
             # judge / template probe hold no chat-run identity, so they stay
@@ -595,6 +606,22 @@ class ApiSender:
             from xihe_agent.config_client import resolve_provider_transport
 
             self.url, self.headers = resolve_provider_transport(api_type, grant, request_id)
+
+    @classmethod
+    def dispatch_via_cp(
+        cls,
+        api_type: ChatApiType,
+        grant: dict[str, Any],
+        request_id: str,
+        timeout: float,
+        dispatch: CpDispatch,
+    ) -> ApiSender:
+        """CP-mediated sender for callers without a chat run (judge / template probe, task-1284).
+
+        Named as a factory so the only literal construction site stays in the chat adapter and
+        this class; the judge/probe hold a connection-scoped lease and send through CP.
+        """
+        return cls(api_type, grant, request_id, timeout, dispatch=dispatch)
 
     async def stream(self, body: dict[str, Any]) -> AsyncIterator[tuple[str, str, NativeResponse | None]]:
         validate_body(body, self.api_type)
@@ -608,9 +635,7 @@ class ApiSender:
         # PLAN-0605: vision gate. Two independent reasons to fail closed before the
         # attempt opens: the apiType is not declared vision-capable, or this build has
         # no renderer for it. Neither may degrade into dropping the image silently.
-        if images_non_empty(body) and not vision_route_supported(
-            self.api_type.id, self.vision_supported
-        ):
+        if images_non_empty(body) and not vision_route_supported(self.api_type.id, self.vision_supported):
             raise ApiRequestError("LLM_VISION_ROUTE_UNSUPPORTED")
         # PLAN-0508: one bounded progress/terminal attempt per HTTP dispatch.
         probe = self._collector.begin_attempt() if self._collector is not None else None
@@ -627,14 +652,22 @@ class ApiSender:
             # CP decodes and forwards only, so the base64 carries exactly the bytes we
             # rendered: the provider-side sha256 still equals audit.request_bytes
             # (task-1201 parity). Never re-serialize the body on the way out.
+            envelope: dict[str, Any] = {
+                "apiTypeId": self.api_type.id,
+                "apiTypeVersion": self.api_type.version,
+                "bodyBase64": base64.b64encode(payload).decode("ascii"),
+            }
+            if self._dispatch.lease:
+                # task-1284: identity is the connection-scoped lease; revision is optional
+                # because the lease already carries the connection binding.
+                envelope["lease"] = self._dispatch.lease
+                if self._dispatch.connection_revision is not None:
+                    envelope["connectionRevision"] = self._dispatch.connection_revision
+            else:
+                envelope["runId"] = self._dispatch.run_id
+                envelope["connectionRevision"] = self._dispatch.connection_revision
             content = json.dumps(
-                {
-                    "runId": self._dispatch.run_id,
-                    "apiTypeId": self.api_type.id,
-                    "apiTypeVersion": self.api_type.version,
-                    "connectionRevision": self._dispatch.connection_revision,
-                    "bodyBase64": base64.b64encode(payload).decode("ascii"),
-                },
+                envelope,
                 ensure_ascii=False,
                 separators=(",", ":"),
             ).encode("utf-8")
@@ -656,9 +689,7 @@ class ApiSender:
                         # down (401/403 -> credentials, >=500 -> unreachable, else the
                         # whitelist, fail closed to REJECTED).
                         failure = classify_rejected_body(response.status_code, audit.error_bytes)
-                        raise ApiRequestError(
-                            failure.code, 502, detail=failure.detail, retryable=failure.retryable
-                        )
+                        raise ApiRequestError(failure.code, 502, detail=failure.detail, retryable=failure.retryable)
                     if not body.get("stream", False):
                         raw = await response.aread()
                         audit.streamed = False
@@ -756,5 +787,3 @@ class ApiSender:
             audit.total_ms = int((time.monotonic() - started) * 1000)
             if probe is not None:
                 probe.close()
-
-

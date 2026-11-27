@@ -141,8 +141,10 @@ class LlmEmbedDispatchTest {
         ApiInputTypeService apiTypes = mock(ApiInputTypeService.class);
         when(apiTypes.require(anyString(), anyInt())).thenReturn(definition);
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
-        LlmDispatcher dispatcher = new LlmDispatcher(runs, connections, credentials, apiTypes,
-                recorder, MAPPER, 10L, LlmRetrySettings.disabled());
+        LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
+                null, null, apiTypes, MAPPER);
+        LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L,
+                LlmRetrySettings.disabled());
         byte[] payload = EMBED_BODY.getBytes(StandardCharsets.UTF_8);
         LlmDispatchRequest request = new LlmDispatchRequest(run.getId().toString(),
                 requestApiTypeId, 1, CONNECTION_REVISION,
@@ -256,7 +258,7 @@ class LlmEmbedDispatchTest {
                 .map(java.lang.reflect.RecordComponent::getName)
                 .toList();
         assertEquals(List.of("runId", "apiTypeId", "apiTypeVersion", "connectionRevision",
-                "bodyBase64"), components);
+                "bodyBase64", "lease"), components);
         assertTrue(components.stream().noneMatch(name -> name.toLowerCase().contains("key")
                         || name.toLowerCase().contains("url")),
                 "CP must not accept a caller-supplied secret or endpoint: " + components);

@@ -163,49 +163,48 @@ def test_judge_limits_are_env_injectable_and_logged(monkeypatch):
     assert result["promptTokens"] == 7
     joined = "\n".join(messages)
     assert "requestId=req-env" in joined
-    assert "endpoint=http://127.0.0.1:12680" in joined
+    # task-1284: egress is CP-mediated, so the judge never sees (and never logs) the provider
+    # endpoint; the grant's baseUrl/apiKey are no longer read on this path.
+    assert "endpoint=-" in joined
     assert "timeoutSeconds=1.5" in joined
     assert "maxCompletionTokens=120" in joined
     assert "secret" not in joined
 
 
-def test_provider_endpoint_keeps_only_scheme_host_port():
-    from xihe_agent.api.judge import _provider_endpoint
-
-    assert _provider_endpoint("http://127.0.0.1:12680/openai/v1") == (
-        "http://127.0.0.1:12680"
-    )
-    assert _provider_endpoint("http://user:pass@127.0.0.1:12680/x?token=t") == (
-        "http://127.0.0.1:12680"
-    )
-    assert _provider_endpoint(None) == "-"
-    assert _provider_endpoint("not-a-url") == "<invalid>"
-
-
-def test_default_sender_factory_uses_injected_timeout(monkeypatch):
-    """T1.4 AG-1: the production ApiSender receives the env-injected timeout."""
+def test_default_sender_factory_dispatches_through_cp_with_injected_timeout(monkeypatch):
+    """T1.4 AG-1 + task-1284: the production sender is CP-mediated and gets the injected timeout."""
     from xihe_agent.api import judge as judge_module
+    from xihe_agent.llm.api_sender import CpDispatch
 
     monkeypatch.setenv("XIHE_JUDGE_TIMEOUT_SECONDS", "2.25")
     seen: dict[str, float] = {}
 
     class _RecordingSender:
-        def __init__(self, api_type, grant, request_id, timeout):
+        def __init__(self, response):
+            self._response = response
+
+        @classmethod
+        def dispatch_via_cp(cls, api_type, grant, request_id, timeout, dispatch):
             seen["timeout"] = timeout
-            self._response = NativeResponse(
+            assert isinstance(dispatch, CpDispatch)
+            assert dispatch.lease == "lease-token"
+            assert dispatch.run_id is None
+            return cls(NativeResponse(
                 text='{"speak": false}',
                 usage={"input_tokens": 1, "output_tokens": 1},
                 provider_usage={"input_tokens": 1, "output_tokens": 1},
-            )
+            ))
 
         async def stream(self, body):
             yield "text", "", self._response
 
     monkeypatch.setattr(judge_module, "ApiSender", _RecordingSender)
+    dispatch = CpDispatch(cp_url="http://cp", lease="lease-token", service_token="svc")
 
     async def scenario():
         return await _run_judge(
             _grant(), "decision-model-preview", "p", "req-timeout", clock=_clock(),
+            dispatch=dispatch,
         )
 
     asyncio.run(scenario())
@@ -219,3 +218,33 @@ def test_invalid_judge_limit_env_keeps_frozen_defaults(monkeypatch):
     monkeypatch.setenv("XIHE_JUDGE_MAX_TOKENS", "abc")
     assert _judge_timeout_seconds() == 8.0
     assert _judge_max_completion_tokens() == 400
+
+
+def test_run_judge_without_a_cp_dispatch_fails_closed():
+    """task-1284: no direct-provider fallback. Without a dispatch target the judge must not egress."""
+
+    async def scenario():
+        await _run_judge(
+            _grant(), "decision-model-preview", "p", "req-nodispatch", clock=_clock(),
+        )
+
+    with pytest.raises(ApiRequestError) as excinfo:
+        asyncio.run(scenario())
+    assert excinfo.value.code == "JUDGE_DISPATCH_MISSING"
+
+
+def test_judge_payload_carries_api_type_for_cp_dispatch():
+    """task-1284: CP mediates egress, so the judge decides the wire shape from the payload's apiType."""
+    from xihe_agent.api.judge import JudgeDecideRequest
+
+    request = JudgeDecideRequest(
+        **{
+            "modelName": "m",
+            "prompt": "p",
+            "judgeCredentialLease": "pl_t",
+            "apiTypeId": "openai-responses",
+            "apiTypeVersion": 1,
+        }
+    )
+    assert request.api_type_id == "openai-responses"
+    assert request.api_type_version == 1

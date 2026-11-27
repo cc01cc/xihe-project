@@ -3,9 +3,12 @@ package com.cc01cc.p.xihe.cp.llm;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ChatRunProviderRequest;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchResolver.LeaseIdentity;
 import com.cc01cc.p.xihe.cp.repository.ChatRunProviderRequestRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +30,8 @@ import java.util.Map;
  */
 @Service
 public class LlmDispatchRecorder {
+
+    private static final Logger logger = LoggerFactory.getLogger(LlmDispatchRecorder.class);
 
     private final ChatRunProviderRequestRepository providerRequests;
     private final EventStoreService eventStore;
@@ -117,6 +122,65 @@ public class LlmDispatchRecorder {
             eventStore.append(run.getSessionId(), run.getWorkspaceId(), run.getUserId(),
                     "llm.usage", envelope, run.getId().toString());
         }
+    }
+
+    /**
+     * Record one attempt made under a connection-scoped credential lease (judge / template probe,
+     * task-1284). Such a call has no chat run, so it cannot write the run-keyed
+     * {@code chat_run_provider_requests} row. CP still self-scans usage (D-1954):
+     *
+     * <ul>
+     *   <li><b>judge</b> carries a session — the same {@code llm.usage} event the run path emits, so
+     *       the scan lands in the session ledger;</li>
+     *   <li><b>probe</b> carries no session — there is no session row to attach to, so the scanned
+     *       usage is surfaced on the audit log (readable, never silently dropped).</li>
+     * </ul>
+     */
+    public void recordLeaseAttempt(LeaseIdentity identity,
+                                   String apiTypeId,
+                                   int apiTypeVersion,
+                                   String model,
+                                   byte[] payload,
+                                   int httpStatus,
+                                   boolean streamed,
+                                   long ttftMs,
+                                   long totalMs,
+                                   LlmUsage usage,
+                                   String authSchemeToken,
+                                   int attempt,
+                                   String outcome) {
+        String sha256 = sha256(payload);
+        boolean hasSession = identity != null
+                && identity.sessionId() != null && !identity.sessionId().isBlank();
+        if (!hasSession) {
+            logger.info("[LLM] service=cp event=lease_dispatch_nosession apiType={}@{} model={} "
+                            + "status={} streamed={} ttftMs={} totalMs={} sha256={} outcome={} attempt={} "
+                            + "authScheme={} usageIn={} usageOut={}",
+                    apiTypeId, apiTypeVersion, model, httpStatus, streamed, ttftMs, totalMs, sha256,
+                    outcome, attempt, authSchemeToken, usage.inputTokens(), usage.outputTokens());
+            return;
+        }
+        logger.info("[LLM] service=cp event=lease_dispatch sessionId={} apiType={}@{} model={} "
+                        + "status={} streamed={} ttftMs={} totalMs={} sha256={} outcome={} attempt={} "
+                        + "authScheme={} usageIn={} usageOut={}",
+                identity.sessionId(), apiTypeId, apiTypeVersion, model, httpStatus, streamed, ttftMs,
+                totalMs, sha256, outcome, attempt, authSchemeToken,
+                usage.inputTokens(), usage.outputTokens());
+        if (usage.isEmpty()) {
+            return;
+        }
+        Map<String, Object> usagePayload = new LinkedHashMap<>();
+        putIfPresent(usagePayload, "inputTokens", usage.inputTokens());
+        putIfPresent(usagePayload, "outputTokens", usage.outputTokens());
+        putIfPresent(usagePayload, "cacheReadInputTokens", usage.cacheReadInputTokens());
+        putIfPresent(usagePayload, "cacheWriteInputTokens", usage.cacheWriteInputTokens());
+        putIfPresent(usagePayload, "totalTokens", usage.totalTokens());
+        usagePayload.put("source", "cp-passthrough-lease");
+        usagePayload.put("attempt", attempt);
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("usage", usagePayload);
+        eventStore.append(identity.sessionId(), identity.workspaceId(), identity.userId(),
+                "llm.usage", envelope, null);
     }
 
     private static void putNullable(ObjectNode node, String field, Long value) {

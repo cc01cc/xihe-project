@@ -133,8 +133,9 @@ class LlmDispatchRetryTest {
                 "requiredBaseSuffix", "/v1",
                 "authScheme", "bearer"));
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
-        LlmDispatcher dispatcher = new LlmDispatcher(runs, connections, credentials, apiTypes,
-                recorder, MAPPER, 10L, settings);
+        LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
+                null, null, apiTypes, MAPPER);
+        LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L, settings);
         byte[] payload = payload();
         LlmDispatchRequest request = new LlmDispatchRequest(run.getId().toString(),
                 "openai-chat-completions", 1, CONNECTION_REVISION,

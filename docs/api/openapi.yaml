@@ -3702,12 +3702,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [runId, apiTypeId, apiTypeVersion, connectionRevision, bodyBase64]
+              required: [apiTypeId, apiTypeVersion, bodyBase64]
+              description: 'Identity is exactly one of runId (chat run) or lease (connection-scoped credential lease for the judge / template probe, task-1284); supplying both or neither is 400 LLM_DISPATCH_IDENTITY_AMBIGUOUS / LLM_DISPATCH_IDENTITY_REQUIRED. On the lease path connectionRevision is optional (the lease carries the connection binding) and a run-scoped lease is refused with 409 LEASE_IDENTITY_MISMATCH.'
               properties:
-                runId: { type: string, format: uuid }
+                runId: { type: string, format: uuid, description: 'run identity carrier (chat path)' }
+                lease: { type: string, description: 'connection-scoped credential lease token; the second identity carrier (judge / template probe). The connection/provider/model/revision are read from the lease; the credential is resolved inside CP' }
                 apiTypeId: { type: string }
                 apiTypeVersion: { type: integer }
-                connectionRevision: { type: integer, format: int64 }
+                connectionRevision: { type: integer, format: int64, description: 'required on the runId path; optional on the lease path' }
                 bodyBase64: { type: string, format: byte, description: 'base64 of the exact rendered request bytes; CP decodes and forwards them unchanged' }
       responses:
         '200':

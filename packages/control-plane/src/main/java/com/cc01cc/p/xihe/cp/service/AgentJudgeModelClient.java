@@ -1,7 +1,9 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
+import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -58,6 +60,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
     private static final int PROBLEM_CODE_MAX_CHARS = 60;
 
     private final SessionRepository sessionRepository;
+    private final ProviderConnectionRepository providerConnections;
     private final ProviderCredentialLeaseService credentialLeases;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
@@ -66,12 +69,14 @@ public class AgentJudgeModelClient implements JudgeModelClient {
     private final long timeoutMs;
 
     public AgentJudgeModelClient(SessionRepository sessionRepository,
+                                 ProviderConnectionRepository providerConnections,
                                  ProviderCredentialLeaseService credentialLeases,
                                  ObjectMapper objectMapper,
                                  @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
                                  @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken,
                                  @Value("${cp.judge.timeout-ms:8000}") long timeoutMs) {
         this.sessionRepository = sessionRepository;
+        this.providerConnections = providerConnections;
         this.credentialLeases = credentialLeases;
         this.objectMapper = objectMapper;
         this.agentBaseUrl = stripTrailingSlash(agentBaseUrl);
@@ -83,8 +88,8 @@ public class AgentJudgeModelClient implements JudgeModelClient {
     @Override
     public JudgeVerdict decide(JudgeRequest request) throws JudgeException {
         String requestId = UUID.randomUUID().toString();
-        String leaseToken = leaseToken(request, requestId);
-        HttpRequest httpRequest = buildRequest(request, leaseToken, requestId);
+        LeaseContext lease = leaseContext(request, requestId);
+        HttpRequest httpRequest = buildRequest(request, lease, requestId);
         long startedNanos = System.nanoTime();
         HttpResponse<String> response;
         try {
@@ -109,10 +114,14 @@ public class AgentJudgeModelClient implements JudgeModelClient {
     }
 
     /**
-     * Issues the lease the Agent redeems. The session is the only owner context this seam has, so
-     * an unbound session fails closed instead of borrowing another owner's credential (spec §2).
+     * Issues the lease the Agent redeems, plus the connection's apiType the Agent cannot derive.
+     *
+     * <p>task-1284: egress is CP-mediated. The lease is <b>connection-scoped</b> ({@code runId=null})
+     * because the dispatch endpoint refuses a run-scoped lease on the connection path, and the
+     * payload must carry {@code apiTypeId}/{@code apiTypeVersion} (the lease entity has no apiType;
+     * it lives on the connection) so the Agent can pick the wire shape before rendering.</p>
      */
-    private String leaseToken(JudgeRequest request, String requestId) throws JudgeException {
+    private LeaseContext leaseContext(JudgeRequest request, String requestId) throws JudgeException {
         if (request.sessionId() == null) {
             throw failure(JudgeException.Kind.FAILED, "judge owner context missing", requestId);
         }
@@ -133,11 +142,17 @@ public class AgentJudgeModelClient implements JudgeModelClient {
         if (blank(request.modelName())) {
             throw failure(JudgeException.Kind.FAILED, "judge model identity missing", requestId);
         }
+        ProviderConnection connection = providerConnections.findById(UUID.fromString(connectionId))
+                .orElse(null);
+        if (connection == null || blank(connection.getApiTypeId())) {
+            throw failure(JudgeException.Kind.FAILED, "judge connection binding missing", requestId);
+        }
         try {
-            return credentialLeases.issue(userId, workspaceId, request.sessionId().toString(),
-                    request.runId() == null ? null : request.runId().toString(),
+            String token = credentialLeases.issue(userId, workspaceId, request.sessionId().toString(),
+                    null,
                     connectionId, providerId, request.modelName(), session.getConnectionRevision(),
                     LEASE_TTL).token();
+            return new LeaseContext(token, connection.getApiTypeId(), connection.getApiTypeVersion());
         } catch (RuntimeException rejected) {
             // The lease gate can refuse (stale revision, limit, visibility); never leak its body.
             logger.warn("[LIFECYCLE] service=cp event=run_judge_client_failed requestId={} stage=lease "
@@ -147,13 +162,15 @@ public class AgentJudgeModelClient implements JudgeModelClient {
         }
     }
 
-    private HttpRequest buildRequest(JudgeRequest request, String leaseToken, String requestId)
+    private HttpRequest buildRequest(JudgeRequest request, LeaseContext lease, String requestId)
             throws JudgeException {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("modelProvider", request.modelProvider());
         payload.put("modelName", request.modelName());
         payload.put("prompt", request.prompt());
-        payload.put("judgeCredentialLease", leaseToken);
+        payload.put("judgeCredentialLease", lease.token());
+        payload.put("apiTypeId", lease.apiTypeId());
+        payload.put("apiTypeVersion", lease.apiTypeVersion());
         try {
             return HttpRequest.newBuilder(URI.create(agentBaseUrl + JUDGE_PATH))
                     .header("Content-Type", "application/json")
@@ -247,4 +264,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
         }
         return trimmed;
     }
+
+    /** The lease token plus the connection apiType the Agent needs to pick the wire shape. */
+    private record LeaseContext(String token, String apiTypeId, int apiTypeVersion) {}
 }
