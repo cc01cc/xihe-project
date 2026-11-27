@@ -60,10 +60,14 @@ export function scheduledTaskErrorText(t: (key: string) => string, cause: unknow
  * 不含 user/principal id，UI 无法核验 `MANAGE_SCHEDULED_TASK` grant。fail-closed：
  * 仅 human 创建者（createdBy.name 命中当前用户 name/email）启用处置，其余禁用并
  * 提示所需授权；CP 仍是权威（无权时 403 可见）。
+ *
+ * <p>task-1414：入参的 `email` 随契约一起放宽为可空（1413 把 CP 的 email 改成可空，
+ * UI 侧 `User.email` 已同步）。函数体只把它当**比较对象**用，`null` 不会命中任何
+ * `createdBy.name`，所以放宽后判定语义一字不变。</p>
  */
 export function canManageScheduledTask(
     task: ScheduledTask,
-    user: { name?: string; email: string } | null,
+    user: { name?: string; email: string | null } | null,
 ): boolean {
     if (!user || task.createdBy.type !== "human") return false;
     const name = task.createdBy.name;
