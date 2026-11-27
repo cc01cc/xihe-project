@@ -537,7 +537,7 @@ watch(isMobileViewport, (mobile) => {
             状态仍只有 `WorkspaceWorkbench#dockOpen` 一个来源（`defineExpose` 读同一份）。
         -->
         <div
-            v-if="sessionId && onSessionRoute"
+            v-if="onSessionRoute"
             data-testid="session-topbar"
             class="flex h-8 shrink-0 items-center gap-2 border-b bg-muted/5 pl-3 pr-0 text-xs text-muted-foreground"
         >
