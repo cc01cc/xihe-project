@@ -3,9 +3,9 @@
 #
 # task-1378（2026-11-27）：兜底必须与 `XH_CARGO_TARGET_ROOT` 是**同一个绝对路径**，否则
 # 「wrapper 去 G、裸 cargo 去 H」会产出双份 target（task-80 的坑换个方向再挖一遍）。
-# 用户原裁定是 target 回 H；但清完 zeotmp 后 H 仍只有 18.8 GB 空闲、回收站占 25.8 GB，
-# 一次全量 debug 构建（9–20 GB）会压穿 ⇒ 本卡改为**两侧都留 G**，切 H 等回收站清空后单独做。
+# 用户裁定 target 回 H；切换门槛是 H free ≥ 35 GB（一次全量 debug 构建 9–20 GB 的余量）。
+# 回收站被系统清空后 H free = 39.75 GB ⇒ 已过门槛，正式切 H。
 # 需要临时覆盖时仍用 CARGO_TARGET_DIR 环境变量（优先级高于本文件）。
 # worktree 仍由 scripts/worktree-env.ps1 单独外置（按 worktree 名），不共用此目录。
 [build]
-target-dir = "G:/zeolib/cargo-target/main"
+target-dir = "H:/zeolib/cargo-target/main"
