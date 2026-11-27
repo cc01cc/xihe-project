@@ -243,7 +243,7 @@ async def test_scoped_catalog_preserves_same_provider_different_connections():
 
 
 def _run_scoped_catalog(model_ids, monkeypatch, model_discovery="remote-models", manual_models=None):
-    """Run fetch_connection_catalog for one connection (callers patch litellm)."""
+    """Run fetch_connection_catalog for one connection (callers patch model_info)."""
     from xihe_agent.llm.models import fetch_connection_catalog
 
     config_client = MagicMock()
@@ -318,29 +318,37 @@ def test_chat_capability_matches_asr_tts_segment_variants(model_id, expected_cha
     assert _model_capabilities("test", model_id)["chat"] is expected_chat
 
 
-def test_model_record_includes_litellm_metadata(monkeypatch):
-    monkeypatch.setattr("xihe_agent.llm.models.litellm.get_model_info", lambda _m: {
-        "mode": "chat",
-        "supports_vision": True,
-        "max_input_tokens": 128000,
-        "max_output_tokens": 16384,
-        "max_tokens": 16384,
-        "input_cost_per_token": 2.5e-06,
-        "output_cost_per_token": 1e-05,
-    })
+def test_model_record_reads_context_window_from_catalog(monkeypatch):
+    """task-1203: the bundled SDK cost table is gone; `maxInputTokens` now comes
+    from the CP provider catalog (task-1273 owns a proper metadata table)."""
+    _patch_catalog_models(monkeypatch, {"gpt-4o": {"maxInputTokens": 128000}})
     from xihe_agent.llm.models import _model_record
 
     record = _model_record("openai", "gpt-4o")
     assert record["capabilities"] == {"chat": True, "image": False}
-    assert record["inputModalities"] == ["text", "image"]
-    assert record["outputModalities"] == ["text"]
+    # Only the configured window survives; modality/pricing came from the SDK.
+    # `inputModalities` stays ["text"] because no catalog vision flag is set.
     assert record["contextWindowTokens"] == 128000
-    assert record["maxOutputTokens"] == 16384
-    assert record["pricing"] == {"currency": "USD", "unit": "1M tokens", "input": 2.5, "output": 10.0}
+    assert record["inputModalities"] == ["text"]
+    for key in ("outputModalities", "maxOutputTokens", "pricing"):
+        assert key not in record
+
+
+def _patch_catalog_models(monkeypatch: pytest.MonkeyPatch, models: dict) -> None:
+    """Point `model_info`'s only data source at a fixed `llm-provider.models` map."""
+    import json
+    from unittest.mock import MagicMock, patch
+
+    config_client = MagicMock()
+    config_client.effective_entries.return_value = {
+        "llm-provider": {"models": json.dumps(models)},
+    }
+    monkeypatch.setattr("xihe_agent.llm.models._models_router.config_client", config_client)
+    _ = patch  # keep import parity with the module under test
 
 
 def test_model_record_omits_metadata_for_unknown_model(monkeypatch):
-    monkeypatch.setattr("xihe_agent.llm.models.litellm.get_model_info", lambda _m: (_ for _ in ()).throw(Exception("unmapped")))
+    _patch_catalog_models(monkeypatch, {})
     from xihe_agent.llm.models import _model_record
 
     record = _model_record("test", "totally-unknown-model")
@@ -350,16 +358,21 @@ def test_model_record_omits_metadata_for_unknown_model(monkeypatch):
 
 
 def test_model_record_image_capability_from_litellm_mode(monkeypatch):
-    monkeypatch.setattr("xihe_agent.llm.models.litellm.get_model_info", lambda _m: {"mode": "image_generation"})
+    """task-1203: `mode` no longer exists; image capability is name-pattern only now.
+
+    Kept as a reverse assertion naming the removed behaviour: a non-matching
+    name with no catalog metadata must NOT be reported as an image model.
+    """
+    _patch_catalog_models(monkeypatch, {})
     from xihe_agent.llm.models import _model_record
 
     record = _model_record("test", "seedream-4")  # name does NOT match the fallback pattern
-    assert record["capabilities"]["image"] is True
-    assert record["outputModalities"] == ["image"]
+    assert record["capabilities"]["image"] is False
+    assert "outputModalities" not in record
 
 
 def test_model_record_image_capability_name_fallback(monkeypatch):
-    monkeypatch.setattr("xihe_agent.llm.models.litellm.get_model_info", lambda _m: (_ for _ in ()).throw(Exception("unmapped")))
+    _patch_catalog_models(monkeypatch, {})
     from xihe_agent.llm.models import _model_record
 
     assert _model_record("openai", "dall-e-3")["capabilities"]["image"] is True
@@ -367,33 +380,27 @@ def test_model_record_image_capability_name_fallback(monkeypatch):
 
 
 def test_scoped_catalog_remote_records_include_metadata(monkeypatch):
-    info = {
-        "mode": "chat",
-        "supports_vision": False,
-        "max_input_tokens": 64000,
-        "max_output_tokens": 8192,
-        "max_tokens": 8192,
-        "input_cost_per_token": 1e-07,
-        "output_cost_per_token": 5e-07,
-    }
-    monkeypatch.setattr("xihe_agent.llm.models.litellm.get_model_info", lambda _m: info)
+    _patch_catalog_models(monkeypatch, {"known-model": {"maxInputTokens": 64000}})
     result = _run_scoped_catalog(["known-model"], monkeypatch)
     record = result["providers"]["conn-1"]["models"][0]
     assert record["contextWindowTokens"] == 64000
-    assert record["maxOutputTokens"] == 8192
-    assert record["inputModalities"] == ["text"]
     assert record["capabilities"]["image"] is False
+    assert record["inputModalities"] == ["text"]
+    for key in ("maxOutputTokens", "pricing"):
+        assert key not in record
 
 
 def test_scoped_catalog_manual_models_include_metadata(monkeypatch):
-    monkeypatch.setattr("xihe_agent.llm.models.litellm.get_model_info", lambda _m: {"mode": "image_generation"})
+    _patch_catalog_models(monkeypatch, {})
     result = _run_scoped_catalog(
         [],
         monkeypatch,
         model_discovery="manual",
-        manual_models=["custom-image-model"],
+        manual_models=["dall-e-3"],
     )
     record = result["providers"]["conn-1"]["models"][0]
-    assert record["name"] == "custom-image-model"
+    assert record["name"] == "dall-e-3"
+    # Image capability now comes from the name pattern alone (the SDK `mode`
+    # field is gone), and the record still reports `ready`.
     assert record["capabilities"]["image"] is True
     assert result["providers"]["conn-1"]["status"] == "ready"

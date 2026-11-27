@@ -184,15 +184,15 @@ def test_classify_llm_exception_preserves_provider_failure_class():
 
 
 def test_classify_llm_exception_maps_provider_400_to_request_rejected():
-    import litellm
-
     # PLAN-0364 hotfix: provider 4xx (rejected payload) must not fall through to the
     # generic, retryable AGENT_STREAM_FAILED — it is deterministic and non-retryable.
-    error = litellm.exceptions.BadRequestError(
-        message="Invalid request parameters",
-        model="mimo-v2.5",
-        llm_provider="openai",
-    )
+    # task-1203: the litellm exception class is gone, so this feeds the shape the
+    # raw-httpx sender actually raises — a status-carrying exception — to prove the
+    # mapping does not depend on a library-specific class name.
+    class ProviderStatusError(Exception):
+        status_code = 400
+
+    error = ProviderStatusError("Invalid request parameters")
     code, detail, retryable = _classify_llm_exception(error)
     assert code == "LLM_REQUEST_REJECTED"
     assert retryable is False

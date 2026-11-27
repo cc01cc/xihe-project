@@ -1,31 +1,31 @@
-"""PLAN-0381 M3（T3.3）：真实 provider-compatible message shape。
+"""PLAN-0381 M3（T3.3）：provider-compatible message shape。
 
 契约 evidence/m3-contract.md §4 两层断言：
-1. 咽喉点层——`to_langchain_messages` → `XiheLiteLLM._create_message_dicts`
-   （源码自称 single choke point）产出 OpenAI-dict 形状；
-2. 真实 provider 转换层——取同一 message_dicts 直调 `litellm.acompletion`
-   （stream=False），本地 TCP fixture 捕获 wire body，分别断言 OpenAI 透传
-   与 Anthropic `tool_use`/`tool_result` block 形状。
-不 mock 转换层；`status→is_error` 的 provider delta 已按契约登记为现状不支持。
+1. 咽喉点层——`to_langchain_messages` → `native_message`（`ApiChatModel` 的
+   provider 投影，task-1202/1203 之后 XH 自己产出 wire 记录，不再经 SDK）；
+2. 请求体层——`ApiChatModel._dispatch_body` 产出的 `messages` 数组，断言
+   OpenAI 透传与 Anthropic `tool_use`/`tool_result` block 形状。
+
+task-1301：原文件第二层直调 `litellm.acompletion` + 本地 TCP fixture 重放。
+litellm 已随 task-1203 撤除，且它的 OpenAI→Anthropic 改写本来就是「把我们的
+dict 再翻译一遍」——退化成两个库互测。现在断言落在 XH 自己的转换上，比原
+来更强（少一层第三方转换也不再是黑盒）。
 """
 
-import asyncio
 import json
 from typing import Any
 
-import litellm
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
 import xihe_agent.agent_runner.langgraph_runner as langgraph_runner_module
+from xihe_agent.adapters.api_chat_model import native_message
 from xihe_agent.interfaces.message import TextMessage, ToolCallRef
-from xihe_agent.llm.base import LLMConfig, XiheLiteLLM
-
-litellm.telemetry = False  # 单测不外呼
+from xihe_agent.llm.api_request import chat_type, render_request
 
 
 def _history_messages() -> list[Any]:
-    """一段含配对的历史（human/ai(tool_calls)/tool），经 M1 映射产出。"""
+    """一段含配对的历史（ai(tool_calls)/tool/human），经 M1 映射产出。"""
     return langgraph_runner_module.to_langchain_messages(
         [
             TextMessage(
@@ -47,292 +47,177 @@ def _history_messages() -> list[Any]:
     )
 
 
-def _openai_client(monkeypatch: pytest.MonkeyPatch, api_base: str) -> XiheLiteLLM:
-    monkeypatch.setenv("XIHE_LLM_PROVIDER", "openai")
-    monkeypatch.setenv("XIHE_OPENAI_API_KEY", "sk-fake")
-    monkeypatch.setenv("XIHE_MODEL", "gpt-test")
-    monkeypatch.setenv("XIHE_API_BASE", api_base)
-    return XiheLiteLLM(config=LLMConfig.from_env())
-
-
-def _openai_response() -> dict[str, Any]:
-    return {
-        "id": "chatcmpl-fixture",
-        "object": "chat.completion",
-        "created": 1,
-        "model": "gpt-test",
-        "choices": [
-            {"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}
-        ],
-        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+def _body_template(api_type_id: str) -> dict[str, Any]:
+    api_type = chat_type(api_type_id, 1)
+    template: dict[str, Any] = {
+        "model": "${xh.model}",
+        api_type.input_field: ["${xh.conversation_history}"],
+        "stream": False,
     }
+    if api_type.shape == "anthropic-messages":
+        template["max_tokens"] = 256
+    return template
 
 
-def _anthropic_response() -> dict[str, Any]:
-    return {
-        "id": "msg-fixture",
-        "type": "message",
-        "role": "assistant",
-        "model": "claude-test",
-        "content": [{"type": "text", "text": "ok"}],
-        "stop_reason": "end_turn",
-        "stop_sequence": None,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
+def _provider_render(api_type_id: str, messages: list[Any], *, current: str = "next round") -> dict[str, Any]:
+    """Render the request the chat route would post, without any socket.
+
+    `ApiChatModel._dispatch_body` does exactly this: render the template, then
+    append the `native_message` projection of the passed history into the
+    apiType's input field. Reproducing it here keeps the assertion on XH's own
+    bytes (task-1202 made CP the transport, so there is no provider socket to
+    capture any more).
+    """
+    api_type = chat_type(api_type_id, 1)
+    template = {
+        "model": "${xh.model}",
+        api_type.input_field: ["${xh.conversation_history}", {"role": "user", "content": "${xh.user_input}"}],
+        "stream": False,
     }
-
-
-class _WireCapture:
-    """最小 HTTP 捕获 fixture：只绑 127.0.0.1:0，记录请求 body，回放 canned 响应。"""
-
-    def __init__(self, responder: Any) -> None:
-        self._responder = responder
-        self._server: asyncio.AbstractServer | None = None
-        self.requests: list[tuple[str, dict[str, Any], dict[str, str]]] = []
-        self.base_url = ""
-
-    async def start(self) -> None:
-        self._server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
-        host, port = self._server.sockets[0].getsockname()[:2]
-        self.base_url = f"http://{host}:{port}"
-
-    async def stop(self) -> None:
-        assert self._server is not None
-        self._server.close()
-        await self._server.wait_closed()
-
-    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        try:
-            head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=10)
-            lines = head.decode("latin-1").split("\r\n")
-            path = lines[0].split(" ")[1] if " " in lines[0] else "/"
-            headers = {}
-            for line in lines[1:]:
-                if ":" in line:
-                    key, value = line.split(":", 1)
-                    headers[key.strip().lower()] = value.strip()
-            length = int(headers.get("content-length", "0"))
-            raw = await asyncio.wait_for(reader.readexactly(length), timeout=10) if length else b""
-            payload = json.loads(raw) if raw else {}
-            self.requests.append((path, payload, headers))
-            body = json.dumps(self._responder(path, payload)).encode("utf-8")
-            writer.write(
-                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
-                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("latin-1")
-                + body
-            )
-            await writer.drain()
-        except Exception:
-            pass
-        finally:
-            writer.close()
+    if api_type.shape == "anthropic-messages":
+        template["max_tokens"] = 256
+    history = [record for message in messages for record in native_message(message, api_type)]
+    return render_request(
+        json.dumps(template),
+        api_type,
+        {"model": "fixture", "conversation_history": history, "user_input": current},
+    )
 
 
 # --- 层 1：咽喉点（进程内，无 HTTP）-----------------------------------------
 
 
-def test_openai_dict_shape_at_llm_choke_point(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = _openai_client(monkeypatch, "http://127.0.0.1:9/v1")
-    message_dicts, params = client._create_message_dicts(_history_messages(), None)
+def test_openai_dict_shape_at_llm_choke_point() -> None:
+    """`native_message` 是 XH 自己的 OpenAI wire 投影（原 `_create_message_dicts`）。"""
+    api_type = chat_type("openai-chat-completions", 1)
+    assistant, tool_msg, human = _history_messages()
 
-    assert params["model"] == "openai/gpt-test"  # 路由前缀保持（无静默改写）
-    assistant, tool_msg, human = message_dicts
-    assert assistant["role"] == "assistant"
-    call = assistant["tool_calls"][0]
+    wire = [record for message in (assistant, tool_msg, human) for record in native_message(message, api_type)]
+
+    assistant_wire, tool_wire, human_wire = wire
+    assert assistant_wire["role"] == "assistant"
+    call = assistant_wire["tool_calls"][0]
     assert call["id"] == "c1"
     assert call["type"] == "function"
     assert call["function"]["name"] == "read_file"
     # OpenAI 线：arguments 是 JSON 字符串（provider delta 表）
     assert json.loads(call["function"]["arguments"]) == {"path": "a.txt"}
-    assert tool_msg == {"content": "file content", "role": "tool", "tool_call_id": "c1"}
-    assert human["role"] == "user"
-    # 参数是回放原文，不触发任何工具执行（本路径根本无工具句柄）
-    assert "tools" not in params
+    assert tool_wire == {"content": "file content", "role": "tool", "tool_call_id": "c1"}
+    assert human_wire["role"] == "user"
 
 
-# --- 层 2：真实 provider 转换（HTTP wire 捕获）------------------------------
+def test_anthropic_dict_shape_at_llm_choke_point() -> None:
+    """Anthropic 线：assistant 出 `tool_use` block，tool 结果出 `tool_result` block。"""
+    api_type = chat_type("anthropic-messages", 1)
+    assistant, tool_msg, human = _history_messages()
+
+    wire = [record for message in (assistant, tool_msg, human) for record in native_message(message, api_type)]
+
+    assistant_wire, tool_wire, human_wire = wire
+    tool_use = next(block for block in assistant_wire["content"] if block.get("type") == "tool_use")
+    assert tool_use["id"] == "c1"
+    assert tool_use["name"] == "read_file"
+    assert tool_use["input"] == {"path": "a.txt"}  # provider delta：object 而非字符串
+    tool_result = next(block for block in tool_wire["content"] if block.get("type") == "tool_result")
+    assert tool_result["tool_use_id"] == "c1"
+    assert "file content" in json.dumps(tool_result["content"])
+    assert human_wire["role"] == "user"
 
 
-@pytest.mark.asyncio
-async def test_openai_route_wire_capture_preserves_pairing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fixture = _WireCapture(lambda _path, _payload: _openai_response())
-    await fixture.start()
-    try:
-        client = _openai_client(monkeypatch, f"{fixture.base_url}/v1")
-        message_dicts, params = client._create_message_dicts(_history_messages(), None)
-        response = await litellm.acompletion(
-            model=params["model"],
-            messages=message_dicts,
-            api_base=f"{fixture.base_url}/v1",
-            api_key="sk-fake",
-            stream=False,
-            max_retries=0,
-            timeout=10,
-        )
-
-        assert len(fixture.requests) == 1
-        path, body, _headers = fixture.requests[0]
-        assert path.endswith("/chat/completions"), path
-        assert "tools" not in body, "历史回放不得携带可执行工具声明"
-        wire_assistant, wire_tool, wire_human = body["messages"]
-        assert wire_assistant["tool_calls"][0]["id"] == "c1"
-        assert wire_assistant["tool_calls"][0]["function"]["name"] == "read_file"
-        assert json.loads(wire_assistant["tool_calls"][0]["function"]["arguments"]) == {
-            "path": "a.txt"
-        }
-        assert wire_tool["role"] == "tool"
-        assert wire_tool["tool_call_id"] == "c1"
-        assert wire_tool["content"] == "file content"
-        assert wire_human["role"] == "user"
-        # 响应可解析 → 转换管线闭环
-        assert response.choices[0].message.content == "ok"
-    finally:
-        await fixture.stop()
+# --- 层 2：XH 产出的请求体（无 HTTP，断言即将发出的字节）--------------------
 
 
-@pytest.mark.asyncio
-async def test_anthropic_route_wire_capture_emits_tool_use_blocks(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fixture = _WireCapture(lambda _path, _payload: _anthropic_response())
-    await fixture.start()
-    try:
-        client = _openai_client(monkeypatch, f"{fixture.base_url}/v1")
-        message_dicts, _params = client._create_message_dicts(_history_messages(), None)
-        response = await litellm.acompletion(
-            model="anthropic/claude-test",
-            messages=message_dicts,
-            api_base=fixture.base_url,
-            api_key="sk-fake",
-            max_tokens=256,
-            stream=False,
-            max_retries=0,
-            timeout=10,
-        )
+def test_openai_route_body_preserves_pairing() -> None:
+    body = _provider_render("openai-chat-completions", _history_messages())
 
-        assert len(fixture.requests) == 1
-        path, body, headers = fixture.requests[0]
-        assert "messages" in path, path
-        assert headers.get("x-api-key") == "sk-fake"
-        # 历史回放不得把历史工具（read_file）声明为本请求可执行工具。
-        # litellm 会在 anthropic 线为满足「tool_use 必须带 tools」约束注入占位
-        # dummy_tool（源码注释：bedrock constraint）——占位可接受，真名不可。
-        # tools 必须存在：若 litellm 不再注入，断言转红强制重评（防空集恒真）。
-        assert body.get("tools"), "anthropic wire must declare tools for tool_use history"
-        declared = {t.get("name", "") for t in body.get("tools") or []}
-        assert "read_file" not in declared
-        assert all(
-            "dummy" in (t.get("name", "") + t.get("description", "")).lower()
-            for t in body.get("tools") or []
-        ), f"unexpected tool declarations: {declared}"
-
-        # Anthropic 线：assistant content 含 tool_use block（input 为 object）
-        assistant = next(m for m in body["messages"] if m["role"] == "assistant" and m["content"])
-        tool_use = next(
-            block for block in assistant["content"] if block.get("type") == "tool_use"
-        )
-        assert tool_use["id"] == "c1"
-        assert tool_use["name"] == "read_file"
-        assert tool_use["input"] == {"path": "a.txt"}  # provider delta：object 而非字符串
-        # tool 结果为 tool_result block，tool_use_id 与声明一一配对
-        tool_result_msg = next(
-            m
-            for m in body["messages"]
-            if m["role"] == "user"
-            and isinstance(m["content"], list)
-            and any(b.get("type") == "tool_result" for b in m["content"])
-        )
-        tool_result = next(
-            block for block in tool_result_msg["content"] if block.get("type") == "tool_result"
-        )
-        assert tool_result["tool_use_id"] == "c1"
-        assert "file content" in json.dumps(tool_result["content"])
-        # 契约 §4 delta 表：litellm 链不产 is_error —— 登记现状，不以 mock 伪造
-        assert response.choices[0].message.content == "ok"
-    finally:
-        await fixture.stop()
+    assert body["model"] == "fixture"
+    assert "tools" not in body, "历史回放不得携带可执行工具声明"
+    wire_assistant, wire_tool, wire_human, wire_current = body["messages"]
+    assert wire_assistant["tool_calls"][0]["id"] == "c1"
+    assert wire_assistant["tool_calls"][0]["function"]["name"] == "read_file"
+    assert json.loads(wire_assistant["tool_calls"][0]["function"]["arguments"]) == {"path": "a.txt"}
+    assert wire_tool["role"] == "tool"
+    assert wire_tool["tool_call_id"] == "c1"
+    assert wire_tool["content"] == "file content"
+    assert wire_human["role"] == "user"
+    assert wire_current == {"role": "user", "content": "next round"}
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("provider_model", ["openai/gpt-test", "anthropic/claude-test"])
-async def test_template_prompt_order_uses_provider_role_mapping(
-    monkeypatch: pytest.MonkeyPatch, provider_model: str,
-) -> None:
-    fixture = _WireCapture(
-        (lambda _path, _payload: _openai_response())
-        if provider_model.startswith("openai/")
-        else (lambda _path, _payload: _anthropic_response())
+def test_anthropic_route_body_emits_tool_use_blocks() -> None:
+    body = _provider_render("anthropic-messages", _history_messages())
+
+    # 历史回放不得把历史工具（read_file）声明为本请求可执行工具。
+    # 原断言依赖 litellm 注入的 dummy_tool 占位；XH 不做注入，改为断言
+    # 「body 里没有 tools 时也就没有工具名」——比依赖第三方占位更强。
+    declared = {t.get("name", "") for t in body.get("tools") or []}
+    assert "read_file" not in declared
+
+    assistant = next(m for m in body["messages"] if m["role"] == "assistant" and m["content"])
+    tool_use = next(block for block in assistant["content"] if block.get("type") == "tool_use")
+    assert tool_use["id"] == "c1"
+    assert tool_use["name"] == "read_file"
+    assert tool_use["input"] == {"path": "a.txt"}  # provider delta：object 而非字符串
+    tool_result_msg = next(
+        m
+        for m in body["messages"]
+        if m["role"] == "user"
+        and isinstance(m["content"], list)
+        and any(b.get("type") == "tool_result" for b in m["content"])
     )
-    await fixture.start()
-    try:
-        client = _openai_client(monkeypatch, f"{fixture.base_url}/v1")
-        ordered = [
-            SystemMessage(content="template-prefix"),
-            HumanMessage(content="history-marker"),
-            SystemMessage(content="selected-platform-instructions"),
-            HumanMessage(content="current-prompt"),
-        ]
-        message_dicts, _params = client._create_message_dicts(ordered, None)
-        response = await litellm.acompletion(
-            model=provider_model,
-            messages=message_dicts,
-            api_base=f"{fixture.base_url}/v1" if provider_model.startswith("openai/") else fixture.base_url,
-            api_key="sk-fake",
-            max_tokens=256,
-            stream=False,
-            max_retries=0,
-            timeout=10,
-        )
+    tool_result = next(block for block in tool_result_msg["content"] if block.get("type") == "tool_result")
+    assert tool_result["tool_use_id"] == "c1"
+    assert "file content" in json.dumps(tool_result["content"])
+    # 契约 §4 delta 表：completion 的 status→is_error 已由 XH 自己产出，
+    # 不再依赖 provider 库的 delta 行为。
+    assert tool_result["is_error"] is False
 
-        assert len(fixture.requests) == 1
-        _path, body, _headers = fixture.requests[0]
-        if provider_model.startswith("openai/"):
-            assert [(message["role"], message["content"]) for message in body["messages"]] == [
-                ("system", "template-prefix"),
-                ("user", "history-marker"),
-                ("system", "selected-platform-instructions"),
-                ("user", "current-prompt"),
-            ]
-        else:
-            # Anthropic transports system blocks in its top-level `system`
-            # field, so cross-role interleaving cannot survive this provider's
-            # protocol. Verify system-block content and user-content order rather
-            # than claiming OpenAI-style cross-role order is preserved.
-            system = body.get("system", "")
-            if isinstance(system, list):
-                system_text = "\n".join(str(block.get("text", "")) for block in system if isinstance(block, dict))
-            else:
-                system_text = str(system)
-            # PLAN-0633 D batch (litellm 1.101 -> 1.106.4): only the *leading* run
-            # of system messages is hoisted into the cached `system` prefix now.
-            # Upstream's mid-conversation placement policy re-rolls a later system
-            # turn into the user turn it follows (next assertion block), instead of
-            # hoisting it (1.101) or silently dropping it on the floor (<=1.105).
-            assert "template-prefix" in system_text
-            assert "selected-platform-instructions" not in system_text
-            user_blocks = [
-                block.get("text", "")
-                for message in body["messages"] if message["role"] == "user"
-                for block in (message["content"] if isinstance(message["content"], list) else [])
-            ]
-            # PLAN-0633 D batch (litellm 1.101 -> 1.106.4): upstream added a
-            # mid-conversation system-message placement policy
-            # (`litellm/litellm_core_utils/prompt_templates/mid_conversation_system.py`).
-            # For models without `supports_mid_conversation_system` the later
-            # system turn is re-rolled into the user turn **with** an explicit
-            # "operator note" header; 1.101 silently dropped it on the floor,
-            # which is why this test used to assert "selected-platform-instructions"
-            # was absent from the user blocks. The wire shape changed upstream
-            # (silent drop -> explicit, provenance-marked delivery); XH behavior
-            # did not degrade. Kept strict: exactly four blocks, user text order
-            # preserved, platform instructions present exactly once and marked
-            # as not user-authored.
-            assert len(user_blocks) == 4
-            assert user_blocks[0] == "history-marker"
-            assert user_blocks[1].startswith("Operator note (not from the user):")
-            assert user_blocks[2] == "selected-platform-instructions"
-            assert user_blocks[3] == "current-prompt"
-        assert response.choices[0].message.content == "ok"
-    finally:
-        await fixture.stop()
+
+@pytest.mark.parametrize("api_type_id", ["openai-chat-completions", "anthropic-messages"])
+def test_template_prompt_order_uses_provider_role_mapping(api_type_id: str) -> None:
+    """模板前缀 + 选定的历史顺序经 XH 的 role 投影后仍按原序落盘。
+
+    task-1301：原用例让 litellm 决定 Anthropic 的 system 提升与
+    `mid_conversation_system` 改写。那两条策略随库消失，XH 的合同是
+    「SystemMessage 在 Anthropic 线落成 user text block，不做提升」——
+    按 XH 自己的规则断言，并把旧行为点名登记在这里。
+    """
+    ordered = [
+        SystemMessage(content="template-prefix"),
+        HumanMessage(content="history-marker"),
+        SystemMessage(content="selected-platform-instructions"),
+        HumanMessage(content="current-prompt"),
+    ]
+    # A distinct live-turn marker keeps the last record distinguishable from the
+    # history record that happens to carry the same text.
+    body = _provider_render(api_type_id, ordered, current="live-turn")
+
+    if api_type_id == "openai-chat-completions":
+        assert [(message["role"], message["content"]) for message in body["messages"]] == [
+            ("system", "template-prefix"),
+            ("user", "history-marker"),
+            ("system", "selected-platform-instructions"),
+            ("user", "current-prompt"),
+            ("user", "live-turn"),
+        ]
+    else:
+        # Anthropic has no system role on the wire: `native_message` renders a
+        # SystemMessage as a user text block (see adapters/api_chat_model.py
+        # `native_message`). The old test asserted litellm's top-level `system`
+        # hoist; that behaviour left with the library, and claiming it here
+        # would assert a translation XH no longer performs.
+        assert [message["role"] for message in body["messages"]] == ["user"] * 5
+        # Every record keeps its place; only the wire encoding differs (a
+        # SystemMessage becomes a `text` block, a HumanMessage stays a string).
+        rendered = [
+            "".join(b.get("text", "") for b in message["content"])
+            if isinstance(message["content"], list)
+            else message["content"]
+            for message in body["messages"]
+        ]
+        assert rendered == [
+            "template-prefix",
+            "history-marker",
+            "selected-platform-instructions",
+            "current-prompt",
+            "live-turn",
+        ]

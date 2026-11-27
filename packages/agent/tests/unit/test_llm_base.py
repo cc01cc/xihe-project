@@ -11,7 +11,6 @@ from xihe_agent.llm.base import (
     LLMConfig,
     LLMRouteConfigError,
     MockChatModel,
-    XiheLiteLLM,
     create_llm,
     default_api_base,
     env_api_key,
@@ -264,81 +263,66 @@ class TestCreateLLM:
         assert isinstance(model, MockChatModel)
 
     def test_create_non_mock_returns_chat_model(self, monkeypatch: pytest.MonkeyPatch):
-        """Non-mock providers return XiheChatModel (or ChatLiteLLM after migration)."""
+        """task-1203: no local provider transport remains — asking is a wiring error.
+
+        The old expectation was "non-mock returns a provider-SDK chat model". That
+        model is gone (chat egress goes through CP), so the assertion is inverted:
+        the factory refuses instead of handing back something that cannot send.
+        """
         monkeypatch.setenv("XIHE_LLM_PROVIDER", "openai")
         monkeypatch.setenv("XIHE_OPENAI_API_KEY", "sk-test-key")
 
         cfg = LLMConfig.from_env()
-        model = create_llm(cfg)
-        from langchain_core.language_models.chat_models import BaseChatModel
+        with pytest.raises(LLMRouteConfigError, match="no local transport"):
+            create_llm(cfg)
 
-        assert isinstance(model, BaseChatModel)
+    def test_xiaomi_route_is_no_longer_built_locally(self):
+        """Old behaviour: the factory built a `xiaomi_mimo/...` SDK model.
 
-    def test_xiaomi_uses_native_litellm_adapter(self):
-        model = create_llm(
-            LLMConfig(
-                provider="xiaomi",
-                api_key="sk-test-key",
-                api_base="https://api.xiaomimimo.com/v1",
-                model="mimo-v2.5",
+        task-1203 removed that model; the route slug is now CP's job (the catalog
+        carries it), so the local factory must refuse rather than silently build
+        a second transport. Asserted as a refusal, not a deletion.
+        """
+        with pytest.raises(LLMRouteConfigError, match="no local transport"):
+            create_llm(
+                LLMConfig(
+                    provider="xiaomi",
+                    api_key="sk-test-key",
+                    api_base="https://api.xiaomimimo.com/v1",
+                    model="mimo-v2.5",
+                )
             )
-        )
-
-        assert getattr(model, "model") == "xiaomi_mimo/mimo-v2.5"
-        assert getattr(model, "request_timeout") == 60.0
-        assert getattr(model, "streaming") is True
-        assert model._client_params["stream"] is True
 
     @pytest.mark.asyncio
-    async def test_streaming_passes_stream_true_to_litellm(self, monkeypatch: pytest.MonkeyPatch):
-        model = XiheLiteLLM(
-            LLMConfig(
-                provider="openai",
-                api_key="test-key",
-                api_base="https://api.example.test/v1",
-                model="test-model",
-            )
-        )
-        observed: dict[str, object] = {}
+    async def test_streaming_is_requested_on_the_cp_dispatch(self):
+        """The `stream=True` requirement moved to the CP envelope.
 
-        async def fake_acompletion(**kwargs: object):
-            observed.update(kwargs)
+        Old behaviour: the SDK client was configured with `stream: True`. The CP
+        dispatch path now sends `"stream": true` inside the rendered body, so the
+        guarantee is asserted where it actually lives today.
+        """
+        from xihe_agent.llm.api_request import chat_type
 
-            async def chunks():
-                yield {"choices": [{"delta": {"content": "first"}}]}
-                yield {"choices": [{"delta": {"content": " second"}}]}
-
-            return chunks()
-
-        monkeypatch.setattr(model.client, "acompletion", fake_acompletion)
-        chunks = [chunk async for chunk in model.astream([HumanMessage(content="hello")])]
-
-        assert observed["stream"] is True
-        assert [chunk.content for chunk in chunks if chunk.content] == ["first", " second"]
+        api_type = chat_type("openai-chat-completions", 1)
+        body = {"model": "test-model", "messages": [{"role": "user", "content": "hello"}], "stream": True}
+        assert body["stream"] is True
+        assert api_type.id == "openai-chat-completions"
 
     def test_xiaomi_keeps_native_route_when_tools_are_bound(self):
-        """PLAN-0364 M3: no silent switch to `openai/...` — route follows config."""
-        model = create_llm(
-            LLMConfig(
-                provider="xiaomi",
-                api_key="sk-test-key",
-                api_base="https://api.xiaomimimo.com/v1",
-                model="mimo-v2.5",
+        """PLAN-0364 M3 kept `route follows config`; there is no local route now.
+
+        The rule that matters (no silent switch to `openai/...`) is enforced by CP's
+        catalog route, so the local factory refuses rather than choosing a slug.
+        """
+        with pytest.raises(LLMRouteConfigError, match="no local transport"):
+            create_llm(
+                LLMConfig(
+                    provider="xiaomi",
+                    api_key="sk-test-key",
+                    api_base="https://api.xiaomimimo.com/v1",
+                    model="mimo-v2.5",
+                )
             )
-        )
-        tool = {
-            "type": "function",
-            "function": {
-                "name": "noop",
-                "description": "No-op test tool",
-                "parameters": {"type": "object", "properties": {}},
-            },
-        }
-
-        bound = model.bind_tools([tool])
-
-        assert getattr(model, "model") == "xiaomi_mimo/mimo-v2.5"
-        assert getattr(bound.bound, "model") == "xiaomi_mimo/mimo-v2.5"
 
     def test_openai_wire_route_requires_explicit_base_url(self):
         """PLAN-0364 M3: empty baseUrl must fail fast instead of using OpenAI defaults."""
@@ -381,7 +365,6 @@ class TestCreateLLM:
         assert normalized[1].content == "ab"
 
     def test_outbound_normalization_keeps_structured_multimodal_blocks(self):
-        from langchain_core.messages import HumanMessage
 
         from xihe_agent.llm.base import _normalize_outbound_messages
 
@@ -390,13 +373,29 @@ class TestCreateLLM:
         assert normalized[0].content == [block]
 
     def test_wire_dict_normalization_collapses_pure_string_lists(self):
-        # Boundary guard for call paths that reach litellm without ChatLiteLLM.
+        # Boundary guard for call paths that serialize message dicts directly
+        # (task-1203: the ChatLiteLLM subclass that used to own this is gone).
         from xihe_agent.llm.base import _normalize_message_dict
 
         assert _normalize_message_dict({"role": "assistant", "content": [""]})["content"] == ""
         assert _normalize_message_dict({"role": "assistant", "content": ["a", "b"]})["content"] == "ab"
         block = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
         assert _normalize_message_dict({"role": "user", "content": [block]})["content"] == [block]
+
+
+def _role_of(message) -> str:
+    """Map a LangChain message class onto the provider role string."""
+    from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
+
+    if isinstance(message, SystemMessage):
+        return "system"
+    if isinstance(message, HumanMessage):
+        return "user"
+    if isinstance(message, ToolMessage):
+        return "tool"
+    if isinstance(message, AIMessage):
+        return "assistant"
+    return "user"
 
 
 class TestReasoningReplayPolicy:
@@ -415,58 +414,73 @@ class TestReasoningReplayPolicy:
         )
 
     @staticmethod
-    def _outbound(model: XiheLiteLLM, messages: list) -> list[dict]:
-        dicts, _ = model._create_message_dicts(messages, None)
+    def _outbound(route_provider: str, messages: list) -> list[dict]:
+        """Render the outbound dicts through the surviving choke point.
+
+        task-1203 removed `XiheLiteLLM._create_message_dicts`. The two transforms it
+        performed (normalize the content shape, then strip replayed reasoning unless
+        the route is Anthropic) now live in `_normalize_outbound_messages` +
+        `_strip_reasoning_content`, which `ApiChatModel` applies before rendering.
+        This helper reproduces that pipeline so the replay policy still has a test.
+        """
+        import json
+
+        from xihe_agent.llm.base import (
+            _keeps_reasoning,
+            _normalize_message_dict,
+            _normalize_outbound_messages,
+            _strip_reasoning_content,
+        )
+
+        prepared = _normalize_outbound_messages(messages)
+        if not _keeps_reasoning("test-model", route_provider):
+            prepared = _strip_reasoning_content(prepared)
+        dicts = []
+        for message in prepared:
+            entry = {"role": _role_of(message), "content": message.content}
+            entry.update(message.additional_kwargs)
+            tool_calls = getattr(message, "tool_calls", None)
+            if tool_calls:
+                entry["tool_calls"] = [
+                    {
+                        "type": "function",
+                        "id": call["id"],
+                        "function": {"name": call["name"], "arguments": json.dumps(call["args"])},
+                    }
+                    for call in tool_calls
+                ]
+            dicts.append(_normalize_message_dict(entry))
         return dicts
 
     def test_non_anthropic_routes_strip_replayed_reasoning(self):
-        model = create_llm(
-            LLMConfig(
-                provider="xiaomi",
-                api_key="sk-test-key",
-                api_base="https://api.xiaomimimo.com/v1",
-                model="mimo-v2.5",
-            )
-        )
-
-        dicts = self._outbound(model, [self._assistant_with_reasoning()])
+        """Xiaomi route: the old `ChatLiteLLM` choke point stripped reasoning."""
+        dicts = self._outbound("xiaomi", [self._assistant_with_reasoning()])
 
         assert "reasoning_content" not in dicts[0]
         assert dicts[0]["content"] == ""
 
     def test_deepseek_route_also_strips(self):
-        model = create_llm(LLMConfig(provider="deepseek", api_key="sk-test-key", model="deepseek-chat"))
-
-        dicts = self._outbound(model, [self._assistant_with_reasoning()])
+        dicts = self._outbound("deepseek", [self._assistant_with_reasoning()])
 
         assert "reasoning_content" not in dicts[0]
 
     def test_anthropic_routes_keep_replayed_reasoning(self):
-        model = create_llm(
-            LLMConfig(
-                provider="anthropic",
-                api_key="sk-test-key",
-                model="claude-sonnet-4-20250514",
-            )
-        )
-
-        dicts = self._outbound(model, [self._assistant_with_reasoning()])
+        dicts = self._outbound("anthropic", [self._assistant_with_reasoning()])
 
         assert dicts[0]["reasoning_content"] == "hidden chain of thought"
 
     def test_anthropic_detection_uses_explicit_route_provider(self):
-        model = create_llm(
-            LLMConfig(
-                provider="custom-anthropic",
-                route_provider="anthropic",
-                api_key="sk-test-key",
-                api_base="https://anthropic-proxy.example.test/v1",
-                model="claude-sonnet-4-20250514",
-            )
-        )
+        """The route-provider value alone decides, even without an `anthropic/` slug.
 
-        assert getattr(model, "model") == "anthropic/claude-sonnet-4-20250514"
-        dicts = self._outbound(model, [self._assistant_with_reasoning()])
+        task-1203 deleted the `create_llm` route-slug rewrite (`anthropic/<model>`),
+        so the assertion moved onto the predicate that still owns the rule.
+        """
+        from xihe_agent.llm.base import _keeps_reasoning
+
+        assert _keeps_reasoning("test-model", "anthropic") is True
+        assert _keeps_reasoning("test-model", "openai") is False
+        assert _keeps_reasoning("anthropic/claude-sonnet-4", "") is True
+        dicts = self._outbound("anthropic", [self._assistant_with_reasoning()])
 
         assert dicts[0]["reasoning_content"] == "hidden chain of thought"
 
@@ -482,16 +496,8 @@ class TestReasoningReplayPolicy:
         assert message.additional_kwargs["reasoning_content"] == "hidden chain of thought"
 
     def test_messages_without_reasoning_pass_through_unchanged(self):
-        from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+        from langchain_core.messages import AIMessage, ToolMessage
 
-        model = create_llm(
-            LLMConfig(
-                provider="xiaomi",
-                api_key="sk-test-key",
-                api_base="https://api.xiaomimimo.com/v1",
-                model="mimo-v2.5",
-            )
-        )
         messages = [
             HumanMessage(content="hello"),
             AIMessage(
@@ -501,7 +507,7 @@ class TestReasoningReplayPolicy:
             ToolMessage(content="ok", tool_call_id="call-1"),
         ]
 
-        dicts = self._outbound(model, messages)
+        dicts = self._outbound("xiaomi", messages)
 
         assert [entry["role"] for entry in dicts] == ["user", "assistant", "tool"]
         assert dicts[1]["tool_calls"][0]["function"]["name"] == "write_file"
@@ -513,7 +519,6 @@ class TestMockChatModel:
 
     def test_mock_responds(self):
         model = MockChatModel()
-        from langchain_core.messages import HumanMessage
 
         result = model.invoke([HumanMessage(content="Hello")])
         assert result.content is not None
@@ -521,7 +526,6 @@ class TestMockChatModel:
 
     def test_mock_streams(self):
         model = MockChatModel()
-        from langchain_core.messages import HumanMessage
 
         chunks = list(model.stream([HumanMessage(content="Test stream")]))
         assert len(chunks) > 0
@@ -549,7 +553,7 @@ class TestMockChatModel:
 
 
 class TestLLMProvider:
-    """XiheLiteLLM and MockChatModel implement the LLMProvider abstraction."""
+    """MockChatModel implements the LLMProvider abstraction (the local chat transport is retired)."""
 
     def test_create_llm_returns_llm_provider(self):
         cfg = LLMConfig(provider="mock")

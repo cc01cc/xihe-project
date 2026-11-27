@@ -171,17 +171,24 @@ async def test_summarize_uses_request_snapshot_identity(monkeypatch: pytest.Monk
     captured: dict[str, Any] = {}
 
     async def _redeem(payload: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
-        return {"provider": "openai", "model": "mock", "apiKey": "k", "baseUrl": "http://fake", "operation": "chat"}
+        return {
+            "provider": "openai",
+            "model": "mock",
+            "apiKey": "k",
+            "baseUrl": "http://fake",
+            "operation": "chat",
+            # task-1203: the summarize hop dispatches through CP, so the lease must
+            # name its apiType (the route fails closed without it).
+            "apiTypeId": "openai-chat-completions",
+            "apiTypeVersion": 1,
+        }
 
     monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", _redeem)
 
-    def _create_llm(config: Any) -> Any:
-        captured["config"] = config
-        return object()
-
-    monkeypatch.setattr(app_state, "create_llm", _create_llm)
-
-    async def _summarize(summarizer: Any, text: str, prior: str | None) -> tuple[str, dict[str, Any]]:
+    async def _summarize(api_type: Any, grant: dict[str, Any], dispatch: Any, text: str, prior: str | None, **kwargs: Any) -> tuple[str, dict[str, Any]]:
+        # task-1301: `create_llm` is gone from this hop; the run-snapshot sampling
+        # values now arrive as keyword arguments instead of an LLMConfig object.
+        captured.update({"text": text, **kwargs})
         return "[Goal] summarized", {"source": "real"}
 
     monkeypatch.setattr(misc_api, "summarize_with_llm", _summarize)
@@ -205,8 +212,9 @@ async def test_summarize_uses_request_snapshot_identity(monkeypatch: pytest.Monk
 
     assert response.status_code == 200
     assert resolver.calls == [("ws-sum", "u-sum")]
-    assert captured["config"].timeout == 12.0
-    assert captured["config"].max_tokens == 1024
+    assert captured["timeout"] == 12.0
+    assert captured["max_tokens"] == 1024
+    assert captured["text"] == "long text"
 
 
 @pytest.mark.asyncio
@@ -216,17 +224,20 @@ async def test_summarize_without_identity_uses_code_defaults(monkeypatch: pytest
     captured: dict[str, Any] = {}
 
     async def _redeem(payload: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
-        return {"provider": "openai", "model": "mock", "apiKey": "k", "baseUrl": "http://fake", "operation": "chat"}
+        return {
+            "provider": "openai",
+            "model": "mock",
+            "apiKey": "k",
+            "baseUrl": "http://fake",
+            "operation": "chat",
+            "apiTypeId": "openai-chat-completions",
+            "apiTypeVersion": 1,
+        }
 
     monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", _redeem)
 
-    def _create_llm(config: Any) -> Any:
-        captured["config"] = config
-        return object()
-
-    monkeypatch.setattr(app_state, "create_llm", _create_llm)
-
-    async def _summarize(summarizer: Any, text: str, prior: str | None) -> tuple[str, dict[str, Any]]:
+    async def _summarize(api_type: Any, grant: dict[str, Any], dispatch: Any, text: str, prior: str | None, **kwargs: Any) -> tuple[str, dict[str, Any]]:
+        captured.update({"text": text, **kwargs})
         return "[Goal] summarized", {"source": "real"}
 
     monkeypatch.setattr(misc_api, "summarize_with_llm", _summarize)
@@ -249,5 +260,5 @@ async def test_summarize_without_identity_uses_code_defaults(monkeypatch: pytest
     assert response.status_code == 200
     assert resolver.calls == []
     # LLMConfig defaults (60s / 4096) then clamped by the summarize 2048 cap.
-    assert captured["config"].timeout == 60.0
-    assert captured["config"].max_tokens == 2048
+    assert captured["timeout"] == 60.0
+    assert captured["max_tokens"] == 2048
