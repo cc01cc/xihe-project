@@ -50,7 +50,7 @@
  * Zero dependencies, Node 24+.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { hostname } from 'node:os';
@@ -91,6 +91,7 @@ import {
   launcherPidOf,
   listenerPidOf,
   makeRecordEntry,
+  processTable,
   recordAlive,
   resolveServiceIdentity,
 } from './lib/stack-identity.mjs';
@@ -202,6 +203,19 @@ function parseArgs(argv) {
     else if (arg === '--apply') args.apply = true;
     // `gc` 永远 dry-run（P0 不给自动化口），`--dry-run` 只是让调用方把意图写明，不改变行为。
     else if (arg === '--dry-run') args.dryRun = true;
+    // task-1343：`gc` 的三个分级读数（历史栈 / 孤儿进程 / 死锁巡检）。
+    else if (arg === '--stacks') args.stacks = true;
+    else if (arg === '--orphans') args.orphans = true;
+    else if (arg === '--min-idle-min') args.minIdleMin = Number(argv[(i += 1)]);
+    else if (arg.startsWith('--min-idle-min=')) args.minIdleMin = Number(arg.slice('--min-idle-min='.length));
+    else if (arg === '--stale-min') args.staleMin = Number(argv[(i += 1)]);
+    else if (arg.startsWith('--stale-min=')) args.staleMin = Number(arg.slice('--stale-min='.length));
+    // 测试缝（与 xh-heavy-lock 的 `--port-check` 同性质）：把容器/监听两层外部事实关掉，
+    // 让分级判定只依赖租约与文件 mtime。**只用于夹具**，正常调用不要传。
+    else if (arg === '--docker-check') args.dockerCheck = argv[(i += 1)];
+    else if (arg.startsWith('--docker-check=')) args.dockerCheck = arg.slice('--docker-check='.length);
+    else if (arg === '--listener-check') args.listenerCheck = argv[(i += 1)];
+    else if (arg.startsWith('--listener-check=')) args.listenerCheck = arg.slice('--listener-check='.length);
     else if (arg === '--stack' || arg === '--stack=') {
       args.stack = arg.includes('=') ? arg.slice('--stack='.length) : argv[(i += 1)];
     } else if (arg.startsWith('--stack=')) args.stack = arg.slice('--stack='.length);
@@ -215,10 +229,20 @@ function parseArgs(argv) {
     else rest.push(arg);
   }
   if (rest.length > 0) args.action = rest[0];
-  if (!['start', 'status', 'stop', 'acquire', 'release', 'gc', 'janitor'].includes(args.action)) usage(2);
+  if (!['start', 'status', 'stop', 'acquire', 'release', 'gc', 'janitor', 'selftest'].includes(args.action)) usage(2);
   // `gc` is a sweep tool: without an explicit --stack it inspects every registered stack.
   args.explicitStack = args.stack !== undefined || process.env.XIHE_STACK_ID !== undefined;
   if (!Number.isFinite(args.timeout) || args.timeout <= 0) throw new Error('--timeout must be a positive number of seconds');
+  if (args.minIdleMin !== undefined && (!Number.isFinite(args.minIdleMin) || args.minIdleMin < 0)) {
+    throw new Error('--min-idle-min must be a non-negative number of minutes');
+  }
+  if (args.staleMin !== undefined && (!Number.isFinite(args.staleMin) || args.staleMin < 0)) {
+    throw new Error('--stale-min must be a non-negative number of minutes');
+  }
+  if (args.stacks && args.orphans) throw new Error('--stacks 与 --orphans 是两条独立读数，不要混用');
+  for (const [flag, value] of [['--docker-check', args.dockerCheck], ['--listener-check', args.listenerCheck]]) {
+    if (value !== undefined && !['on', 'off'].includes(value)) throw new Error(`${flag} 只接受 on|off，得到 ${value}`);
+  }
   return args;
 }
 
@@ -1461,6 +1485,13 @@ async function status() {
  */
 async function statusAll() {
   const stacks = [];
+  /* task-1343：同一份分级判定（`stackActivityFacts` 纯函数），数据源与 `gc --stacks` 完全一致
+   * —— 一次 `docker ps` + 一次 `docker inspect`，不逐栈重复探测。 */
+  const allDocker = listPgContainers();
+  const allActivity = allDocker.ok
+    ? containerActivity(allDocker.containers.map((entry) => entry.name))
+    : { ok: false, error: allDocker.error, byName: {} };
+  const idleNow = Date.now();
   // One CP build per checkout in the current layout (BL-253: stacks share the classes dir), so
   // the overview prints it once and every live stack repeats it in its own row.
   const cpBuild = cpBuildFor(projectRoot);
@@ -1510,10 +1541,51 @@ async function statusAll() {
     // PLAN-0694 P0: 同一套核对链路，逐栈判定；`ok` 不再只看「端口在听」。
     const lease = leaseState({ d, p, cpVersion: stackCpBuild.runningCommit ?? null });
     const factsOk = services.every((row) => row.listening) && pgListening;
+    /* 分级四字段：与 `gc --stacks` 同一个纯函数 + 同一批数据源（租约心跳 / 目录 mtime /
+     * 本栈容器 StartedAt·FinishedAt / 本栈在线监听者启动时刻）。取不到 ⇒ unknown，不当作旧。 */
+    const activityStamps = [];
+    const { lease: leaseObj } = readLease(leaseFilePath);
+    if (Number.isFinite(Date.parse(leaseObj?.heartbeatAt ?? ''))) {
+      activityStamps.push({ source: 'lease-heartbeat', ms: Date.parse(leaseObj.heartbeatAt) });
+    }
+    const pidFileMs = newestMtimeMs(stackPidFile);
+    if (Number.isFinite(pidFileMs)) activityStamps.push({ source: 'pid-file-mtime', ms: pidFileMs });
+    const stackDirMs = newestMtimeMs(resolve(projectRoot, `.xihe-stacks/${d.index}`));
+    if (Number.isFinite(stackDirMs)) activityStamps.push({ source: 'stack-dir-mtime', ms: stackDirMs });
+    const stackContainers = allDocker.ok
+      ? allDocker.containers.filter((entry) => entry.name.startsWith(`${d.composeProject}-`))
+      : [];
+    for (const container of stackContainers) {
+      const ms = allActivity.byName[container.name]?.lastMs ?? null;
+      if (Number.isFinite(ms)) activityStamps.push({ source: `container:${container.name}`, ms });
+    }
+    for (const row of services) {
+      if (!row.listening) continue;
+      const startedMs = Date.parse(row.startedAt ?? '');
+      if (Number.isFinite(startedMs)) activityStamps.push({ source: `listener:${row.port}`, ms: startedMs });
+    }
+    const activity = stackActivityFacts({
+      now: idleNow,
+      stamps: activityStamps,
+      listeners: services.filter((row) => row.listening),
+      containers: stackContainers,
+      claim: (leaseObj && [leaseObj.who, leaseObj.owner, leaseObj.claimedBy]
+        .find((value) => typeof value === 'string' && value.trim() !== '')) ?? null,
+      reservation: [d.composeProject, ...stackContainers.map((entry) => entry.name)].find((name) => isReservedName(name)) ?? null,
+      hasTrace: existsSync(stackPidFile) || existsSync(leaseFilePath),
+      protectedSlot: JANITOR_PROTECTED_STACKS.has(d.stackId),
+    });
     stacks.push({
       stackId: d.stackId,
       pidFile: stackPidFile,
       pidFileExists: existsSync(stackPidFile),
+      // task-1343 四字段（契约：monitor 与 W3 直接读，不要改名）
+      lastActivityAt: activity.lastActivityAt,
+      idleMinutes: activity.idleMinutes,
+      hasRunningProcess: activity.hasRunningProcess,
+      reclaimable: activity.reclaimable,
+      activityTier: activity.tier,
+      activitySkipReason: activity.skipReason,
       cargoTargetDir: cargoTarget ?? null,
       cpBuild: stackCpBuild,
       uiBuild: stackUiBuild,
@@ -1917,6 +1989,532 @@ function listPgContainers() {
 }
 
 /**
+ * `gc --stacks` 的分级阈值：active < minIdle < idle <= staleMin < stale。
+ * 与 janitor 的 `DEFAULT_STALE_AFTER_MS`（10 min 心跳层）**不是同一个维度**：心跳只说明
+ * 「最近有人做过交叉核对」，这里问的是「这套栈还有没有人在用」。两者互不替代。
+ */
+const STACK_IDLE_DEFAULTS = Object.freeze({ minIdleMin: 30, staleMin: 180 });
+
+/** 显式 reservation / 保留前缀：名字命中即**永不**被回收（W3 / e2e / 显式认领）。 */
+const RESERVED_PREFIXES = Object.freeze(['xihe-w3-', 'xihe-e2e-']);
+
+/**
+ * 纯函数：idle 分钟 → 三档（+ unknown）。边界口径写死在这里，测试直接打这张表。
+ * `active < minIdle <= idle <= staleMin < stale`；`idleMinutes=null`（取不到任何活动时刻）⇒ unknown。
+ */
+export function classifyIdleTier(idleMinutes, {
+  minIdleMin = STACK_IDLE_DEFAULTS.minIdleMin,
+  staleMin = STACK_IDLE_DEFAULTS.staleMin,
+} = {}) {
+  if (idleMinutes === null || idleMinutes === undefined || !Number.isFinite(idleMinutes)) return 'unknown';
+  if (idleMinutes < minIdleMin) return 'active';
+  if (idleMinutes <= staleMin) return 'idle';
+  return 'stale';
+}
+
+/** 纯函数：名字是否是「别人正在用 / 显式保留」的栈容器。 */
+export function isReservedName(name) {
+  return RESERVED_PREFIXES.some((prefix) => String(name ?? '').startsWith(prefix));
+}
+
+/**
+ * 纯函数：容器「正在被某个测试/构建进程使用」的判据（task-1343 误伤复盘）。
+ *
+ * 为什么必须有这一条：栈级 lastActivity 分不清「没人管的历史残留」与「某个 cargo test
+ * 刚起、正在用的沙箱」——两者同 image、同 stack 标签、同 TempDir bind 形态。2026-11-27
+ * 的 651 个容器就属于后者，任何落在创建窗口内的 `--apply` 都会误伤。
+ *
+ * 判据是**进程链**而不是容器年龄：从容器 `State.Pid`（容器 1 号进程在宿主上的 pid）往上
+ * 找祖先，任一祖先的命令行命中测试/构建特征 ⇒ in-use。拿不到 pid 或进程表 ⇒ fail-closed
+ * （按 in-use 处理，不回收）。
+ */
+export const IN_USE_CMD_RE = /(^|[\\/\s"])(cargo|rustc|mvn|mvnw|vitest|pytest|playwright)(\.exe|\.cmd)?\b|node(\.exe)?\s+.*(test|spec)|xihe-runtime-[0-9a-f]+\.exe/i;
+
+export function isInUseByAncestor({ pid, table, maxDepth = 8 } = {}) {
+  if (!Number.isInteger(pid) || pid <= 0) return { inUse: true, reason: 'pid-unknown' };
+  if (!table || table.size === 0) return { inUse: true, reason: 'process-table-unavailable' };
+  let current = pid;
+  const seen = [];
+  for (let depth = 0; depth < maxDepth && current > 0; depth += 1) {
+    const info = table.get(current);
+    if (!info) {
+      /* 链断在中间（pid 已被回收/权限读不到）⇒ 不能证明没人用。深度 0 未命中属正常退出。 */
+      return depth === 0
+        ? { inUse: true, reason: 'pid-not-in-table' }
+        : { inUse: false, reason: 'chain-ended', chain: seen };
+    }
+    const cmd = String(info.commandLine ?? '');
+    seen.push({ pid: current, matched: IN_USE_CMD_RE.test(cmd) });
+    if (IN_USE_CMD_RE.test(cmd)) return { inUse: true, reason: `ancestor:${current}`, chain: seen };
+    current = Number(info.parentPid) || 0;
+  }
+  return { inUse: false, reason: 'no-ancestor-match', chain: seen };
+}
+
+/**
+ * 一套栈的「活动 + 可回收」四字段（`status --all` 与 `gc --stacks` **共用同一份判定**，
+ * 避免两个入口各算一套 idle —— 那正是「同一判据两份实现」的老坑）。
+ *
+ * 返回 `{ lastActivityAt, idleMinutes, hasRunningProcess, reclaimable, tier, skipReason }`。
+ * `reclaimable` 只表示「按 idle 分级可以回收」，**不代表已经回收**：`--apply` 另开关。
+ */
+export function stackActivityFacts({
+  now = Date.now(),
+  stamps = [],
+  listeners = [],
+  containers = [],
+  claim = null,
+  reservation = null,
+  hasTrace = false,
+  protectedSlot = false,
+  minIdleMin = STACK_IDLE_DEFAULTS.minIdleMin,
+  staleMin = STACK_IDLE_DEFAULTS.staleMin,
+} = {}) {
+  const lastActivityAt = stamps.length === 0
+    ? null
+    : new Date(Math.max(...stamps.map((entry) => entry.ms))).toISOString();
+  const idleMinutes = lastActivityAt === null ? null : Math.round((now - Date.parse(lastActivityAt)) / 60000);
+  const hasRunningProcess = listeners.length > 0 || containers.some((entry) => entry.state === 'running');
+  const tier = classifyIdleTier(idleMinutes, { minIdleMin, staleMin });
+  const claimReserved = claim !== null && /^reservation:/i.test(claim);
+  const skipReason = reservation !== null ? `reserved-prefix:${reservation}`
+    : claimReserved ? `reservation:${claim}`
+      : protectedSlot ? 'protected-slot'
+        : tier === 'unknown' ? 'activity-unknown'
+          : tier === 'idle' ? 'idle'
+            : null;
+  const reclaimable = tier === 'stale' && skipReason === null
+    && (hasTrace || containers.length > 0);
+  return { lastActivityAt, idleMinutes, hasRunningProcess, reclaimable, tier, skipReason };
+}
+
+/** 目录里最新一份文件 / 子目录的 mtime；读不到返回 null（不猜「刚活动过」）。 */
+export function newestMtimeMs(path) {
+  let newest = null;
+  try {
+    if (!existsSync(path)) return null;
+    const st = statSync(path);
+    if (!st.isDirectory()) return st.mtimeMs;
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const child = join(path, entry.name);
+      let childMs = null;
+      try {
+        const childSt = statSync(child);
+        childMs = childSt.isDirectory() ? newestMtimeMs(child) : childSt.mtimeMs;
+      } catch {
+        childMs = null;
+      }
+      if (childMs !== null && (newest === null || childMs > newest)) newest = childMs;
+    }
+    return newest;
+  } catch {
+    return newest;
+  }
+}
+
+/** 本机磁盘空闲（字节）。读不到返回 null —— 调用方必须把 null 说成「不知道」。 */
+function freeBytesOf(path) {
+  try {
+    const stats = statfsSync(path);
+    return Number(stats?.bavail ?? stats?.bfree ?? 0) * Number(stats?.bsize ?? 0);
+  } catch {
+    return null;
+  }
+}
+
+function formatBytes(bytes) {
+  if (bytes === null || bytes === undefined) return 'unknown';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = Number(bytes);
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+/**
+ * 每套栈容器组的上次活动时刻：`docker ps` 的 `{{.Status}}` 是人类文案（"Up 36 minutes"），
+ * 不可解析 ⇒ 只用 `docker inspect` 的 StartedAt / FinishedAt（ISO，机器可读）。
+ */
+function containerActivity(names) {
+  if (names.length === 0) return { ok: true, error: null, byName: {} };
+  const result = spawnSync(
+    'docker',
+    ['inspect', '--format', '{{.Name}}|{{.State.Status}}|{{.State.StartedAt}}|{{.State.FinishedAt}}', ...names],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  if (result.error || result.status !== 0) {
+    const error = (result.stderr ?? result.error?.message ?? '').trim() || `docker inspect exit ${result.status}`;
+    return { ok: false, error, byName: {} };
+  }
+  const byName = {};
+  for (const line of String(result.stdout ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim().replace(/^\//, '');
+    if (!trimmed) continue;
+    const [name, status, startedAt, finishedAt] = trimmed.split('|');
+    if (!name) continue;
+    const startedMs = Date.parse(startedAt ?? '');
+    const finishedMs = Date.parse(finishedAt ?? '');
+    const candidates = [startedMs, finishedMs].filter((value) => Number.isFinite(value));
+    byName[name] = {
+      status: status ?? '',
+      startedAt: Number.isFinite(startedMs) ? startedAt : null,
+      finishedAt: Number.isFinite(finishedMs) ? finishedAt : null,
+      lastMs: candidates.length > 0 ? Math.max(...candidates) : null,
+    };
+  }
+  return { ok: true, error: null, byName };
+}
+
+/**
+ * `gc --stacks`：按「最后活动时刻」把每套栈分成 active / idle / stale。
+ *
+ * 最后活动 = max(租约心跳, pid 文件/栈目录最新 mtime, 本栈容器 StartedAt/FinishedAt, 本栈端口监听者启动时刻)。
+ * **取最大值而非只看心跳**：心跳只由 `status` 续，没人核对 ≠ 没人用（正在被 e2e 打的栈心跳早已过期）。
+ * 一个时刻都取不到 ⇒ `tier=unknown`，绝不按「很旧」回收。
+ *
+ * 零副作用：`--dry-run`（默认）只读 `docker ps/inspect` 与文件 mtime；`--apply` 才真回收，
+ * 且只回收 `reclaimable`（stale + 非保留前缀 + 非保留槽位 + 有东西可回收）。
+ */
+async function gcStacks() {
+  const minIdleMin = args.minIdleMin ?? STACK_IDLE_DEFAULTS.minIdleMin;
+  const staleMin = args.staleMin ?? STACK_IDLE_DEFAULTS.staleMin;
+  const now = Date.now();
+  const targets = [];
+  const byPort = new Map();
+  for (const stackId of STACK_IDS) {
+    let d;
+    try {
+      d = deriveStack(stackId);
+    } catch {
+      continue;
+    }
+    if (args.explicitStack && d.stackId !== derived.stackId) continue;
+    targets.push(d);
+    for (const port of Object.values(d.ports)) byPort.set(port, d.stackId);
+  }
+
+  const listenersByStack = new Map(targets.map((d) => [d.stackId, []]));
+  const listenerPorts = args.listenerCheck === 'off' ? [] : stackListeners([...byPort.keys()]);
+  for (const listener of listenerPorts) {
+    const stackId = byPort.get(listener.port);
+    if (!stackId) continue;
+    const d = targets.find((candidate) => candidate.stackId === stackId);
+    if (!d) continue;
+    if (classifyListener(listener, { ports: d.ports }).kind !== 'kill') continue;
+    listenersByStack.get(stackId).push(listener);
+  }
+
+  const docker = args.dockerCheck === 'off'
+    ? { ok: false, error: 'not queried (--docker-check off)', containers: [] }
+    : listPgContainers();
+  const containerNames = docker.ok ? docker.containers.map((entry) => entry.name) : [];
+  const activity = containerActivity(containerNames);
+  /* in-use 判据：一次进程表 + 每个候选容器一次 `docker inspect --format {{.State.Pid}}`。
+   * 只在 `--apply` 或真的存在 reclaim 候选时才付这个成本（dry-run 也要报，所以要算）。 */
+  const procTable = processTable();
+  const inUseOf = (containerName) => {
+    const probe = spawnSync('docker', ['inspect', '--format', '{{.State.Pid}}', containerName], { encoding: 'utf8', windowsHide: true });
+    if (probe.status !== 0) return { inUse: true, reason: 'state-pid-unreadable' };
+    const pid = Number.parseInt(String(probe.stdout ?? '').trim(), 10);
+    return isInUseByAncestor({ pid, table: procTable });
+  };
+
+  const results = [];
+  for (const d of targets) {
+    const leaseFile = leasePath(projectRoot, d.stackId);
+    const { lease, corrupt } = readLease(leaseFile);
+    const stackPidFile = join(resolve(projectRoot, d.logDir), 'dev-stack-pids.json');
+    const stackStateDir = resolve(projectRoot, `.xihe-stacks/${d.index}`);
+    const containers = docker.ok
+      ? docker.containers.filter((entry) => entry.name.startsWith(`${d.composeProject}-`))
+      : [];
+    const listeners = listenersByStack.get(d.stackId) ?? [];
+
+    const stamps = [];
+    const push = (source, ms) => {
+      if (Number.isFinite(ms)) stamps.push({ source, ms });
+    };
+    push('lease-heartbeat', Date.parse(lease?.heartbeatAt ?? ''));
+    push('pid-file-mtime', newestMtimeMs(stackPidFile));
+    push('stack-dir-mtime', newestMtimeMs(stackStateDir));
+    for (const container of containers) push(`container:${container.name}`, activity.byName[container.name]?.lastMs ?? null);
+    for (const listener of listeners) push(`listener:${listener.port}`, Date.parse(listener.startedAt ?? ''));
+
+    const claim = (lease && [lease.who, lease.owner, lease.claimedBy]
+      .find((value) => typeof value === 'string' && value.trim() !== '')) ?? null;
+    const reservation = [d.composeProject, ...containers.map((entry) => entry.name)]
+      .find((name) => isReservedName(name)) ?? null;
+    const protectedSlot = JANITOR_PROTECTED_STACKS.has(d.stackId);
+    const facts = stackActivityFacts({
+      now, stamps, listeners, containers, claim, reservation, protectedSlot,
+      hasTrace: lease !== null || corrupt,
+      minIdleMin, staleMin,
+    });
+    let { skipReason } = facts;
+    let reclaimable = facts.reclaimable;
+    const { lastActivityAt, idleMinutes, hasRunningProcess, tier } = facts;
+    /* 误伤保护：任一容器当前被某个测试/构建进程使用 ⇒ 整栈不可回收。
+     * 只有已经判成「可回收」的栈才付 docker inspect 的成本。 */
+    const inUse = [];
+    if (reclaimable) {
+      for (const container of containers) {
+        const probe = inUseOf(container.name);
+        if (probe.inUse) inUse.push({ name: container.name, reason: probe.reason });
+      }
+      if (inUse.length > 0) {
+        reclaimable = false;
+        skipReason = `in-use:${inUse.map((entry) => entry.reason).join(',')}`;
+      }
+    }
+
+    results.push({
+      stackId: d.stackId,
+      index: String(d.index),
+      composeProject: d.composeProject,
+      tier,
+      lastActivityAt,
+      idleMinutes,
+      hasRunningProcess,
+      claim,
+      reservation,
+      protectedSlot,
+      reclaimable,
+      skipReason,
+      inUse,
+      activitySources: stamps.map((entry) => ({ source: entry.source, at: new Date(entry.ms).toISOString() })),
+      leaseExists: lease !== null,
+      leaseCorrupt: corrupt,
+      listeningPorts: listeners.map((entry) => entry.port),
+      containers: containers.map((entry) => ({
+        name: entry.name,
+        state: entry.state,
+        hostPort: entry.hostPort,
+        startedAt: activity.byName[entry.name]?.startedAt ?? null,
+        finishedAt: activity.byName[entry.name]?.finishedAt ?? null,
+      })),
+    });
+  }
+
+  const counts = {
+    active: results.filter((entry) => entry.tier === 'active').length,
+    idle: results.filter((entry) => entry.tier === 'idle').length,
+    stale: results.filter((entry) => entry.tier === 'stale').length,
+    unknown: results.filter((entry) => entry.tier === 'unknown').length,
+  };
+  const reclaimPlan = results.filter((entry) => entry.reclaimable);
+
+  const dockerPsSnapshot = () => (spawnSync(
+    'docker',
+    ['ps', '-a', '--filter', 'name=xihe-stack', '--format', '{{.Names}}|{{.State}}'],
+    { encoding: 'utf8', windowsHide: true },
+  ).stdout ?? '');
+  const beforeSnapshot = args.apply ? dockerPsSnapshot() : null;
+  const freeBefore = args.apply ? freeBytesOf(projectRoot) : null;
+
+  const applied = [];
+  const failures = [];
+  if (args.apply) {
+    for (const entry of reclaimPlan) {
+      /* 归属判定只按**名字前缀**（`<composeProject>-*`，由 `listPgContainers` 的 `name=xihe-stack`
+       * 过滤 + 本栈 composeProject 前缀得出），不看端口 —— 已退出的历史 PG 没有发布端口，
+       * 按端口过滤会把它们全漏掉，正是「历史栈收不掉」的成因。 */
+      const owned = entry.containers;
+      const stopArgs = [scriptPath, 'stop', '--stack', entry.index, '--cwd', projectRoot, ...(owned.length > 0 ? ['--with-pg'] : [])];
+      console.log(`[dev-stack] gc --apply stop ${entry.stackId} (idle ${entry.idleMinutes}m): node scripts/dev-stack.mjs ${stopArgs.slice(1).join(' ')}`);
+      const stopResult = spawnSync(process.execPath, stopArgs, { cwd: projectRoot, encoding: 'utf8', windowsHide: true });
+      for (const line of `${stopResult.stdout ?? ''}${stopResult.stderr ?? ''}`.split(/\r?\n/).filter(Boolean)) {
+        console.log(`    ${line}`);
+      }
+      if (stopResult.status !== 0) failures.push({ stackId: entry.stackId, stage: 'stop', exit: stopResult.status });
+      applied.push({ stackId: entry.stackId, stage: 'stop', exit: stopResult.status });
+
+      /* 卷永不删除、不 prune：只 `docker rm -f` 名字精确命中的容器。 */
+      for (const container of owned) {
+        const removed = spawnSync('docker', ['rm', '-f', container.name], { encoding: 'utf8', windowsHide: true });
+        const detail = `${removed.stdout ?? ''}${removed.stderr ?? ''}`.trim();
+        if (removed.status !== 0) failures.push({ stackId: container.name, stage: 'docker-rm', exit: removed.status, detail });
+        applied.push({ stackId: container.name, stage: 'docker-rm', exit: removed.status });
+        console.log(`[dev-stack] docker rm -f ${container.name} => exit ${removed.status}${detail ? ` ${detail}` : ''}`);
+      }
+    }
+  }
+
+  const afterSnapshot = args.apply ? dockerPsSnapshot() : null;
+  const freeAfter = args.apply ? freeBytesOf(projectRoot) : null;
+
+  /* `--apply` 后必须重扫再打印：否则「已回收」的栈仍以 RECLAIM 出现在清单里，
+   * 读的人会以为回收没生效（第一次实跑就踩到了）。 */
+  const displayResults = args.apply
+    ? results.map((entry) => {
+        const stillThere = entry.containers.filter((container) => {
+          const probe = spawnSync(
+            'docker',
+            ['inspect', '--format', '{{.State.Status}}', container.name],
+            { encoding: 'utf8', windowsHide: true },
+          );
+          return probe.status === 0;
+        });
+        if (stillThere.length === entry.containers.length) return entry;
+        return { ...entry, containers: stillThere, reclaimable: false, reclaimed: true };
+      })
+    : results;
+
+  if (args.json) {
+    console.log(JSON.stringify({
+      action: 'gc',
+      mode: 'stacks',
+      projectRoot,
+      dryRun: !args.apply,
+      killed: 0,
+      thresholds: { minIdleMin, staleMin },
+      dockerAvailable: docker.ok,
+      dockerError: docker.error,
+      containerActivityError: activity.error,
+      stacks: results.length,
+      counts,
+      reclaimable: reclaimPlan.map((entry) => entry.stackId),
+      findings: results,
+      applied,
+      failures,
+      diskFree: args.apply
+        ? { before: formatBytes(freeBefore), after: formatBytes(freeAfter) }
+        : null,
+      dockerPs: args.apply ? { before: beforeSnapshot, after: afterSnapshot } : null,
+    }, null, 2));
+  } else {
+    console.log(`[dev-stack] gc --stacks (${args.apply ? 'apply' : 'dry-run, read-only'}) cwd=${projectRoot}`
+      + ` minIdle=${minIdleMin}m stale=${staleMin}m`);
+    if (!docker.ok) console.log(`  WARN docker ps unavailable: ${docker.error}（容器侧判不了，不当作没有容器）`);
+    if (!activity.ok) console.log(`  WARN docker inspect unavailable: ${activity.error}（容器活动时刻未知）`);
+    for (const entry of displayResults) {
+      const label = entry.reclaimed ? 'RECLAIMED' : entry.reclaimable ? 'RECLAIM' : 'keep';
+      console.log(`  ${entry.stackId.padEnd(8)} ${label.padEnd(8)} tier=${entry.tier}` +
+        ` idle=${entry.idleMinutes === null ? '?' : `${entry.idleMinutes}m`}` +
+        ` running=${entry.hasRunningProcess}` +
+        `${entry.skipReason ? ` why-skip=${entry.skipReason}` : ''}`);
+      console.log(`    lastActivityAt ${entry.lastActivityAt ?? 'unknown'}` +
+        `${entry.claim ? ` claim=${entry.claim}` : ''}` +
+        ` ports=${entry.listeningPorts.join(',') || '-'}`);
+      for (const container of entry.containers) {
+        console.log(`    container ${container.name} state=${container.state}`
+          + ` started=${container.startedAt ?? '-'} finished=${container.finishedAt ?? '-'}`);
+      }
+    }
+    console.log(`[dev-stack] stacks=${results.length} active=${counts.active}/idle=${counts.idle}`
+      + `/stale=${counts.stale}/unknown=${counts.unknown} reclaimable=${reclaimPlan.length}`
+      + `${reclaimPlan.length > 0 ? ` (${reclaimPlan.map((entry) => entry.stackId).join(',')})` : ''}`);
+    if (!args.apply && reclaimPlan.length > 0) {
+      console.log('[dev-stack] 处置：node scripts/dev-stack.mjs gc --stacks --apply（默认关闭；W3 收口前不要开）');
+    }
+    if (args.apply) {
+      console.log(`[dev-stack] disk free ${formatBytes(freeBefore)} => ${formatBytes(freeAfter)}`);
+      console.log(`[dev-stack] applied ${applied.length} step(s), failures=${failures.length}`);
+      for (const failure of failures) {
+        console.log(`  FAIL ${failure.stackId} ${failure.stage} exit=${failure.exit ?? '?'} ${failure.detail ?? ''}`);
+      }
+    }
+  }
+}
+
+/**
+ * `gc --orphans`：本机 `mvn`/`cargo`/`node`/`java` 里「父进程已不在进程表」的数量。
+ * **只报不杀**：杀孤儿是另一件事，要单独授权（卡面要求 3）。
+ *
+ * 空表 = 探测失败 ⇒ exit 2 并明说「不知道」；把空表读成「没有孤儿」是本类工具最常见的假绿。
+ */
+/**
+ * `selftest`：本文件是「import 即执行」的脚本，测试无法 import 纯函数，
+ * 所以把纯判据的自测放在这里（CLI 可跑、零外部依赖、不改任何状态）。
+ * 退出码 0 = 全过，1 = 有失败；`--json` 输出逐条结果。
+ */
+function selftest() {
+  const cases = [];
+  const check = (name, actual, expected) => cases.push({
+    name,
+    ok: JSON.stringify(actual) === JSON.stringify(expected),
+    actual,
+    expected,
+  });
+  /* 分级边界 */
+  check('tier-29', classifyIdleTier(29), 'active');
+  check('tier-30', classifyIdleTier(30), 'idle');
+  check('tier-180', classifyIdleTier(180), 'idle');
+  check('tier-181', classifyIdleTier(181), 'stale');
+  check('tier-null', classifyIdleTier(null), 'unknown');
+  /* 保留前缀 */
+  check('reserved-w3', isReservedName('xihe-w3-postgres-1'), true);
+  check('reserved-e2e', isReservedName('xihe-e2e-postgres-1'), true);
+  check('reserved-normal', isReservedName('xihe-stack-4-postgres-1'), false);
+  /* in-use 判据 */
+  const table = new Map([
+    [100, { parentPid: 200, commandLine: 'docker-entrypoint.sh sleep infinity' }],
+    [200, { parentPid: 300, commandLine: '"C:\\Program Files\\nodejs\\node.exe" x.mjs' }],
+    [300, { parentPid: 0, commandLine: 'cargo test -p xihe-runtime' }],
+    [400, { parentPid: 0, commandLine: 'C:\\Windows\\explorer.exe' }],
+  ]);
+  check('in-use-via-cargo', isInUseByAncestor({ pid: 100, table }).inUse, true);
+  check('in-use-none', isInUseByAncestor({ pid: 400, table }).inUse, false);
+  check('in-use-pid-unknown', isInUseByAncestor({ pid: null, table }).inUse, true);
+  check('in-use-empty-table', isInUseByAncestor({ pid: 100, table: new Map() }).inUse, true);
+  check('in-use-pid-not-in-table', isInUseByAncestor({ pid: 999, table }).inUse, true);
+  const failed = cases.filter((entry) => !entry.ok);
+  if (args.json) console.log(JSON.stringify({ cases, failed: failed.length }, null, 2));
+  else {
+    for (const entry of cases) {
+      console.log(`  ${entry.ok ? 'PASS' : 'FAIL'} ${entry.name}` +
+        (entry.ok ? '' : ` actual=${JSON.stringify(entry.actual)} expected=${JSON.stringify(entry.expected)}`));
+    }
+    console.log(`[dev-stack] selftest ${cases.length - failed.length}/${cases.length} pass`);
+  }
+  if (failed.length > 0) process.exitCode = 1;
+}
+
+function gcOrphans() {
+  const table = processTable();
+  if (!table || table.size === 0) {
+    if (args.json) console.log(JSON.stringify({ action: 'gc', mode: 'orphans', projectRoot, unknown: true, orphans: null }, null, 2));
+    else console.log('[dev-stack] gc --orphans UNKNOWN：进程表探测失败（不当作「没有孤儿」）');
+    process.exitCode = 2;
+    return;
+  }
+  const FAMILIES = [
+    { family: 'mvn', re: /\bmvn(\.cmd)?\b|maven/i },
+    { family: 'cargo', re: /\bcargo\b|rustc/i },
+    { family: 'node', re: /\bnode(\.exe)?\b/i },
+    { family: 'java', re: /\bjava(w)?(\.exe)?\b/i },
+  ];
+  const families = { mvn: 0, cargo: 0, node: 0, java: 0 };
+  const orphans = [];
+  for (const [pid, info] of table) {
+    if (pid === process.pid) continue;
+    const cmd = String(info?.commandLine ?? '');
+    if (cmd === '') continue;
+    const match = FAMILIES.find((entry) => entry.re.test(cmd));
+    if (!match) continue;
+    families[match.family] += 1;
+    const parentPid = Number(info?.parentPid) || 0;
+    if (parentPid > 0 && table.has(parentPid)) continue;
+    orphans.push({ pid, parentPid, family: match.family, command: cmd.slice(0, 160) });
+  }
+  if (args.json) {
+    console.log(JSON.stringify({
+      action: 'gc', mode: 'orphans', projectRoot, unknown: false,
+      orphans: orphans.length, families, items: orphans,
+    }, null, 2));
+  } else {
+    console.log(`[dev-stack] gc --orphans (report-only, 不杀任何进程) cwd=${projectRoot}`);
+    console.log(`  scanned=${table.size} mvn=${families.mvn} cargo=${families.cargo} node=${families.node} java=${families.java}`);
+    for (const entry of orphans) {
+      console.log(`  ORPHAN ${entry.family.padEnd(5)} pid=${entry.pid} parent=${entry.parentPid} ${entry.command}`);
+    }
+    console.log(`[dev-stack] orphans=${orphans.length}`);
+  }
+}
+
+/**
  * 扫全部栈槽位的 janitor 事实。判定口径：
  *   stale = 租约可用 AND 心跳年龄 > TTL AND 记录进程全死 AND 四个服务端口无人监听。
  * 任何一条不满足都只报 `keep/skip-*`，并写明是哪条拦住（回执要能逐条复算）。
@@ -2186,6 +2784,9 @@ try {
   else if (args.action === 'acquire') await acquire();
   else if (args.action === 'release') await release();
   else if (args.action === 'janitor') await janitor();
+  else if (args.action === 'selftest') selftest();
+  else if (args.action === 'gc' && args.orphans) gcOrphans();
+  else if (args.action === 'gc' && args.stacks) await gcStacks();
   else await gc();
 } catch (error) {
   console.error(`[dev-stack] ERROR: ${error.message}`);
