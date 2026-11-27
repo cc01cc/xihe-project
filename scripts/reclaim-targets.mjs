@@ -32,7 +32,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 // 本模块自己的 `run(opts)` 是对外导出的预算计算入口，故 kernel 的子进程原语取别名引入。
 // 退出码沿用本文件头声明的合同（0/1/2/3），不换成 kernel 常量名，避免改变对外语义。
-import { parse, run as runProc } from "../packages/devkit-core/src/kernel/index.mjs";
+import { parse, run as runProc } from "../packages/devkit-core/src/kernel/index.mts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const A03_ROOT = path.resolve(HERE, "..");

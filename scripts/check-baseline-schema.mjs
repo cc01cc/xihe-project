@@ -37,7 +37,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { EXIT_CODES, parse, toPosix } from "../packages/devkit-core/src/kernel/index.mjs";
+import { EXIT_CODES, parse, toPosix } from "../packages/devkit-core/src/kernel/index.mts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(HERE, "..");

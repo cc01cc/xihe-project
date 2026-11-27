@@ -202,7 +202,9 @@ test('private layer forwards the public kernel through the declared file: depend
     const indexText = fs.readFileSync(path.join(privateDir, 'src', 'index.mjs'), 'utf8').trim();
     assert.equal(indexText, "export * from '@xihe/devkit-core/kernel';");
 
-    const kernelTarget = corePkg.exports['./kernel'];
+    // task-1280: entries are `{ types, default }`; resolve the runtime target.
+    const entry = corePkg.exports['./kernel'];
+    const kernelTarget = typeof entry === 'string' ? entry : entry?.default;
     assert.equal(typeof kernelTarget, 'string');
     const kernelFile = path.resolve(coreDir, kernelTarget);
     assert.equal(fs.existsSync(kernelFile), true);

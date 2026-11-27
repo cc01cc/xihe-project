@@ -25,7 +25,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parse, EXIT_CODES } from "../packages/devkit-core/src/kernel/index.mjs";
+import { parse, EXIT_CODES } from "../packages/devkit-core/src/kernel/index.mts";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CONFIG = join(SCRIPT_DIR, "length-gates.config.json");

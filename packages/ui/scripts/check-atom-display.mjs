@@ -31,7 +31,7 @@ import {
     diff,
     loadBaseline,
     writeBaseline as writeRatchetBaseline,
-} from "../../devkit-core/src/ratchet/index.mjs";
+} from "../../devkit-core/src/ratchet/index.mts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(HERE, "..");

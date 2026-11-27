@@ -7,7 +7,7 @@ import {
     ProcessRunError,
     resolveSpawnOptions,
     run,
-} from '../src/kernel/proc.mjs';
+} from '../src/kernel/proc.mts';
 
 test('resolveSpawnOptions suppresses a new console window by default', () => {
     const options = resolveSpawnOptions();

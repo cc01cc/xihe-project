@@ -12,7 +12,7 @@ import {
     toLf,
     toPosix,
     writeJson,
-} from '../src/kernel/fs.mjs';
+} from '../src/kernel/fs.mts';
 
 function tempDir(t) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'devkit-core-1143-'));

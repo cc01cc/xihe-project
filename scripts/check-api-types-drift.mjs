@@ -691,13 +691,24 @@ function run(opts) {
       return 1;
     }
     const payload = {
+      // Shared baseline envelope (check-baseline-schema requires schema +
+      // generatedAt + entries). The drift rows live under `entries.failures`
+      // and the read path below accepts both layouts, so a rewrite cannot
+      // silently produce a non-compliant baseline again.
+      schema: "xh-baseline/v1",
+      generatedAt: new Date().toISOString(),
       reviewedAt: new Date().toISOString().slice(0, 10),
       generatedFrom: "internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型）+ scripts/check-api-types-drift.mjs",
       note: "由 --update-baseline 生成；只许缩小（转绿条目必须删）。exclude 每条必须有 reason。",
       stats: { pairs: stats.pairs, assertions: stats.assertions, excludedLiteralUnion: stats.excludedLiteralUnion },
+      entries: {
+        failures: next.map((f) => ({ id: f.id, kind: f.kind, code: f.code, message: f.message.slice(0, 300) })),
+        exclude: (baseline.exclude || []).concat(excludedExplicit.map((name) => ({ name, reason: "TODO 填理由：说明这个同名对为什么不算漂移" }))),
+      },
+      // Read-side compatibility: existing code paths index `baseline.failures`.
+      failures: next.map((f) => ({ id: f.id, kind: f.kind, code: f.code, message: f.message.slice(0, 300) })),
       exclude: (baseline.exclude || []).concat(excludedExplicit.map((name) => ({ name, reason: "TODO 填理由：说明这个同名对为什么不算漂移" }))),
       ...(added.length > 0 ? { widenReason: String(opts.allowWiden), widenedBy: added.length } : {}),
-      failures: next.map((f) => ({ id: f.id, kind: f.kind, code: f.code, message: f.message.slice(0, 300) })),
     };
     writeFileSync(baselineAbs, JSON.stringify(payload, null, 1) + "\n", "utf8");
     human.push("  => 已重写基线（" + current.length + " 条）: " + opts.baseline);

@@ -28,7 +28,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse } from "../packages/devkit-core/src/kernel/index.mjs";
+import { parse } from "../packages/devkit-core/src/kernel/index.mts";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const DEFAULT_ROOT = join(HERE, "..", "packages", "control-plane", "src", "main", "java");

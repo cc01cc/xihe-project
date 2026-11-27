@@ -49,7 +49,7 @@ import {
     extractExtras,
     loadBaseline,
     writeBaseline,
-} from "../../devkit-core/src/ratchet/index.mjs";
+} from "../../devkit-core/src/ratchet/index.mts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const BASELINE = join(ROOT, "scripts", "write-invalidate-baseline.json");

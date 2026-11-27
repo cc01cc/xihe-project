@@ -31,7 +31,7 @@ function run(root, extra = []) {
 
 function writeProbe(root, name, { lines = 150, argv = true, devkit = false } = {}) {
     const body = [];
-    if (devkit) body.push("import { parse } from '../packages/devkit-core/src/kernel/index.mjs';");
+    if (devkit) body.push("import { parse } from '../packages/devkit-core/src/kernel/index.mts';");
     if (argv) body.push("const args = process.argv.slice(2);");
     while (body.length < lines) body.push(`// filler line ${body.length}`);
     const file = path.join(root, "scripts", name);

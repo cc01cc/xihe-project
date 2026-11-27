@@ -9,7 +9,7 @@ import {
     STRUCTURAL,
     USAGE,
     describe,
-} from '../src/kernel/exit-codes.mjs';
+} from '../src/kernel/exit-codes.mts';
 
 test('exit code constants match the existing repo contract', () => {
     assert.equal(OK, 0);

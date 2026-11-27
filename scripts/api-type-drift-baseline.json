@@ -1,4 +1,6 @@
 {
+ "schema": "xh-baseline/v1",
+ "generatedAt": "2026-11-26T00:00:00.000Z",
  "reviewedAt": "2026-11-26",
  "generatedFrom": "internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型）+ scripts/check-api-types-drift.mjs",
  "note": "由 --update-baseline 生成；只许缩小（转绿条目必须删）。exclude 每条必须有 reason。",
@@ -7,7 +9,431 @@
   "assertions": 132,
   "excludedLiteralUnion": 0
  },
- "exclude": [],
+ "entries": {
+  "failures": [
+   {
+    "id": "EXACT:CheckpointNestedRepoAffected",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:CheckpointNestedRepoAffected",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:CredentialBindResult",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:CredentialBindResult",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:CredentialCreateRequest",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:CredentialCreateRequest",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:CredentialDeleteReport",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:CredentialDeleteReport",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:CredentialEventView",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:CredentialEventView",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:CredentialReference",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:CredentialReference",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:CredentialSummary",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:CredentialSummary",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:PolicyDomainView",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:PolicyDomainView",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:PolicyDomainView",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:PolicyModeUpdateResponse",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:PolicyModeUpdateResponse",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:ProviderRequestFingerprintDiffView",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:ProviderRequestFingerprintDiffView",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:ProviderRequestFingerprintDiffView",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:ScheduledTaskCreateRequest",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:ScheduledTaskCreateRequest",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:ScheduledTaskCreateRequest",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:ScheduledTaskDisposeResult",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:ScheduledTaskDisposeResult",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:ScheduledTaskDisposeResult",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:ScheduledTaskListPage",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:ScheduledTaskListPage",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:ScheduledTaskListPage",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:Session",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:Session",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:Session",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorActivityItem",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorActivityItem",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorConnectionFact",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorConnectionFact",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorHistory",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorHistory",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorHistoryItem",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorHistoryItem",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorLastObservedRun",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorLastObservedRun",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorReadiness",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:SessionMonitorReadiness",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorReadiness",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorResponse",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:SessionMonitorResponse",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorResponse",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionMonitorSession",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionMonitorSession",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionParticipantListResponse",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:SessionParticipantListResponse",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionParticipantListResponse",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionParticipantView",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:SessionParticipantView",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionParticipantView",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionRunSummary",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:SessionRunSummary",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionRunSummary",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:SessionRunsResponse",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:SessionRunsResponse",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:SessionRunsResponse",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:WorkspaceEnvironment",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:WorkspaceEnvironment",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:WorkspaceEnvironment",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "EXACT:WorkspaceJobStartRequest",
+    "kind": "EXACT",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "HAND_TO_GEN:WorkspaceJobStartRequest",
+    "kind": "HAND_TO_GEN",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   },
+   {
+    "id": "GEN_TO_HAND:WorkspaceJobStartRequest",
+    "kind": "GEN_TO_HAND",
+    "code": "TS2344",
+    "message": "Type 'false' does not satisfy the constraint 'true'."
+   }
+  ],
+  "exclude": []
+ },
  "failures": [
   {
    "id": "EXACT:CheckpointNestedRepoAffected",
@@ -429,5 +855,6 @@
    "code": "TS2344",
    "message": "Type 'false' does not satisfy the constraint 'true'."
   }
- ]
+ ],
+ "exclude": []
 }

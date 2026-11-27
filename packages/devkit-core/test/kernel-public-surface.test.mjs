@@ -24,12 +24,20 @@ export function scanSurface(text) {
     return findings;
 }
 
+/**
+ * Sources are `.mts` since task-1280 (implementation carries its own types).
+ * Both extensions stay in the scan set so a partial rename can never shrink it
+ * to zero and report "no findings".
+ */
+const SOURCE_EXTENSIONS = ['.mts', '.mjs'];
+
 function walk(dir) {
     const out = [];
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) out.push(...walk(full));
-        else if (entry.isFile() && entry.name.endsWith('.mjs')) out.push(full);
+        else if (entry.isFile() && !entry.name.endsWith('.d.mts')
+            && SOURCE_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) out.push(full);
     }
     return out;
 }
@@ -41,7 +49,7 @@ test('the public-surface scanner is not a no-op', () => {
     assert.ok(scanSurface('path H:/work/x').length >= 1);
 });
 
-test('src/**/*.mjs contains no host path or internal workflow noun', () => {
+test('src/**/*.{mts,mjs} contains no host path or internal workflow noun', () => {
     const files = walk(srcRoot);
     assert.ok(files.length >= 5, `expected kernel sources to be scanned, got ${files.length}`);
     const violations = [];
@@ -57,6 +65,15 @@ test('the package exports map points at real files', () => {
     assert.equal(pkg.private, true);
     assert.equal(pkg.type, 'module');
     for (const target of Object.values(pkg.exports)) {
-        assert.equal(fs.existsSync(path.resolve(here, '..', target)), true, `missing export target ${target}`);
+        // task-1280: an entry may be `{ types, default }`; the runtime target is
+        // what must resolve — a declared `types` path is build output, not source.
+        const runtime = typeof target === 'string' ? target : target?.default;
+        assert.equal(typeof runtime, 'string', `export entry has no runtime target: ${JSON.stringify(target)}`);
+        assert.equal(fs.existsSync(path.resolve(here, '..', runtime)), true, `missing export target ${runtime}`);
+        // ...and the `types` target must be generated build output under dist/,
+        // not a second hand-written copy sitting next to the implementation.
+        if (typeof target === 'object' && target?.types) {
+            assert.match(target.types, /^\.\/dist\//, `types target must be generated (dist/): ${target.types}`);
+        }
     }
 });

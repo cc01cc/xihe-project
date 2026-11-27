@@ -5,13 +5,20 @@
   "type": "module",
   "description": "Public-safe scripting kernel (process, argv, exit codes, filesystem guards) for XH tooling",
   "exports": {
-    "./kernel": "./src/kernel/index.mjs",
-    "./ratchet": "./src/ratchet/index.mjs"
+    "./kernel": {
+      "types": "./dist/kernel/index.d.mts",
+      "default": "./src/kernel/index.mts"
+    },
+    "./ratchet": {
+      "types": "./dist/ratchet/index.d.mts",
+      "default": "./src/ratchet/index.mts"
+    }
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
     "check:boundary": "node scripts/check-devkit-boundary.mjs",
-    "check:typed-surface": "node --test test/typed-surface.test.mjs"
+    "check:typed-surface": "node --test test/typed-surface.test.mjs",
+    "build:types": "tsc -p tsconfig.json"
   },
   "engines": {
     "node": ">=24"

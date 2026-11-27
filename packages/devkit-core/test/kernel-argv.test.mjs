@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ArgvError, parse } from '../src/kernel/argv.mjs';
+import { ArgvError, parse } from '../src/kernel/argv.mts';
 
 test('parse reads boolean and string flags', () => {
     const { values, positionals } = parse(['--json', '--root', 'src'], {
