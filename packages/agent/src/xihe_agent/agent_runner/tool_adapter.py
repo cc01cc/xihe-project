@@ -24,43 +24,42 @@ from xihe_agent.agent_runner.credential_handoff import (
     RunScopedCredentialHandoff,
 )
 from xihe_agent.agent_runner.tool_adapter_support import (
-    _JSON_SCHEMA_TYPES,  # noqa: F401  re-exported
-    EVENT_STORE_FAILURES_KEY,  # noqa: F401  re-exported
-    EVENT_WRITER_V2_ENV,  # noqa: F401  re-exported
-    UNTRUSTED_CLOSE,  # noqa: F401  re-exported
-    UNTRUSTED_OPEN,  # noqa: F401  re-exported
+    _JSON_SCHEMA_TYPES,  # noqa: F401
+    EVENT_STORE_FAILURES_KEY,  # noqa: F401
+    EVENT_WRITER_V2_ENV,  # noqa: F401
+    UNTRUSTED_CLOSE,  # noqa: F401
+    UNTRUSTED_OPEN,  # noqa: F401
     LCToolAdapterSupport,
     _build_args_schema,
-    _command_text,  # noqa: F401  re-exported
-    _nested_agents_client,  # noqa: F401  re-exported
+    _command_text,  # noqa: F401
+    _nested_agents_client,  # noqa: F401
     _nested_agents_rules,
-    _normalize_touched_path,  # noqa: F401  re-exported
-    _python_type,  # noqa: F401  re-exported
-    _raise_if_event_store_failed,  # noqa: F401  re-exported
-    _record_event_store_failure,  # noqa: F401  re-exported
-    _run_correlation,  # noqa: F401  re-exported
-    _tool_event_payload,  # noqa: F401  re-exported
-    build_tool_event_result,  # noqa: F401  re-exported
-    event_writer_v2_enabled,  # noqa: F401  re-exported
+    _normalize_touched_path,  # noqa: F401
+    _python_type,  # noqa: F401
+    _raise_if_event_store_failed,  # noqa: F401
+    _record_event_store_failure,  # noqa: F401
+    _run_correlation,  # noqa: F401
+    _tool_event_payload,  # noqa: F401
+    build_tool_event_result,  # noqa: F401
+    event_writer_v2_enabled,  # noqa: F401
     wrap_untrusted_tool_output,
 )
 from xihe_agent.agent_runner.tool_preview import (
-    COMMAND_STDERR_PREVIEW_CHARS,
-    COMMAND_STDOUT_PREVIEW_CHARS,
-    RESULT_PREVIEW_LIMIT,
+    COMMAND_STDERR_PREVIEW_CHARS,  # noqa: F401
+    COMMAND_STDOUT_PREVIEW_CHARS,  # noqa: F401
+    RESULT_PREVIEW_LIMIT,  # noqa: F401
     bound_tool_preview,
 )
 from xihe_agent.context.diagnostics import (
-    TOP_N as DIAGNOSTICS_TOP_N,
+    TOP_N as DIAGNOSTICS_TOP_N,  # noqa: F401
 )
 from xihe_agent.context.diagnostics import (
-    Confidence,
     extract_command_result,
-    extract_diagnostics,
+    extract_diagnostics,  # noqa: F401
     format_diagnostics_block,
-    get_diagnostics_ledger,
-    make_bundle,
-    sort_diagnostics,
+    get_diagnostics_ledger,  # noqa: F401
+    make_bundle,  # noqa: F401
+    sort_diagnostics,  # noqa: F401
     truncate_middle,
 )
 from xihe_agent.context.loop_detection import LOOP_WINDOW_KEY, NO_PROGRESS_SIGNAL_KEY, LoopObservationWindow
@@ -81,19 +80,6 @@ from xihe_agent.interfaces.tool import (
     strict_json_loads,
 )
 
-__all__ = [
-    "COMMAND_STDERR_PREVIEW_CHARS",
-    "COMMAND_STDOUT_PREVIEW_CHARS",
-    "EVENT_STORE_FAILURES_KEY",
-    "EVENT_WRITER_V2_ENV",
-    "LCToolAdapter",
-    "RESULT_PREVIEW_LIMIT",
-    "wrap_untrusted_tool_output",
-    "bound_tool_preview",
-    "build_tool_event_result",
-    "event_writer_v2_enabled",
-    "_build_args_schema",
-]
 
 # PLAN-0410 T2.3: per-run ledger of required EventStore append failures kept on
 # the run's AgentContext.metadata (not a wire field; never sent back to CP).
@@ -108,49 +94,14 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
     # the annotated override of the inherited field.
     response_format: Literal["content", "content_and_artifact"] = "content_and_artifact"
 
-    def _build_diagnostics(
-        self,
-        parsed: tuple[str, str, int] | None,
-        kwargs: dict[str, Any],
-    ) -> dict[str, Any] | None:
-        """PLAN-0342 T1.1/T1.3/T1.4: L0/L2 bundle, or ``None`` when untriggered.
-
-        Only a non-zero, parseable command result yields a bundle; a miss
-        degenerates to an empty-item bundle with ``confidence: low`` (L2)
-        instead of guessing. A parsed zero exit records an observed clean pass
-        so a later reappearance re-injects (decision #3 regression signal).
-        """
-        # Kept on the concrete class (not the mixin) so tests can monkeypatch the
-        # module-level `extract_diagnostics` seam that this body resolves.
-        if parsed is None:
-            return None
-        stdout, stderr, exit_code = parsed
-        session_id = self._context.aggregate_id or "-"
-        if exit_code == 0:
-            get_diagnostics_ledger().new_items(session_id, [])
-            return None
-        items = extract_diagnostics(stdout, stderr, exit_code, command=_command_text(kwargs))
-        new_items = get_diagnostics_ledger().new_items(session_id, items)
-        confidence: Confidence = "high" if items else "low"
-        bundle = make_bundle(sort_diagnostics(new_items)[:DIAGNOSTICS_TOP_N], len(new_items), confidence)
-        logger.debug(
-            "diagnostics: exitCode={} parsed={} new={} attached={}",
-            exit_code,
-            len(items),
-            len(new_items),
-            len(bundle["items"]),
-        )
-        return bundle
-
     def _parse_input(
         self, tool_input: str | dict[str, Any], tool_call_id: str | None
     ) -> str | dict[str, Any]:
-        # Lives on the concrete class, not on the mixin: the `super()` below must
-        # resolve to LangChain's BaseTool, which is this class's own base.
+        # On the concrete class: `super()` must resolve to BaseTool.
         safe_schema = self._tool.spec.checkpoint_safe_schema
         if safe_schema is None:
             return super()._parse_input(tool_input, tool_call_id)
-        # String input is unreachable via the production graph: api_sender._call requires object args.
+        # String input is unreachable via the production graph (api_sender needs object args).
         try:
             safe_schema.project_input(tool_input)
         except (TypeError, ValueError):

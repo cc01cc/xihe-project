@@ -257,11 +257,58 @@ def build_tool_event_result(preview: str, meta: dict[str, Any]) -> Any:
     return result
 
 
+def _owner_module() -> Any:
+    """Late lookup of `xihe_agent.agent_runner.tool_adapter`.
+
+    `_build_diagnostics` resolves its diagnostics helpers through the host
+    module, so tests that monkeypatch `tool_adapter.extract_diagnostics`
+    (test_langgraph_runner.py) keep hitting the seam after the split.
+    """
+    from xihe_agent.agent_runner import tool_adapter
+
+    return tool_adapter
+
+
 class LCToolAdapterSupport:
     """Methods moved out of LCToolAdapter."""
     _context: Any
     _event_store: Any
     _tool: Any
+
+    def _build_diagnostics(
+        self,
+        parsed: tuple[str, str, int] | None,
+        kwargs: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """PLAN-0342 T1.1/T1.3/T1.4: L0/L2 bundle, or ``None`` when untriggered.
+
+        Only a non-zero, parseable command result yields a bundle; a miss
+        degenerates to an empty-item bundle with ``confidence: low`` (L2)
+        instead of guessing. A parsed zero exit records an observed clean pass
+        so a later reappearance re-injects (decision #3 regression signal).
+        """
+        host = _owner_module()
+        if parsed is None:
+            return None
+        stdout, stderr, exit_code = parsed
+        session_id = self._context.aggregate_id or "-"
+        if exit_code == 0:
+            host.get_diagnostics_ledger().new_items(session_id, [])
+            return None
+        items = host.extract_diagnostics(stdout, stderr, exit_code, command=_command_text(kwargs))
+        new_items = host.get_diagnostics_ledger().new_items(session_id, items)
+        confidence: Any = "high" if items else "low"
+        bundle = host.make_bundle(
+            host.sort_diagnostics(new_items)[: host.DIAGNOSTICS_TOP_N], len(new_items), confidence
+        )
+        logger.debug(
+            "diagnostics: exitCode={} parsed={} new={} attached={}",
+            exit_code,
+            len(items),
+            len(new_items),
+            len(bundle["items"]),
+        )
+        return bundle
 
 
 
