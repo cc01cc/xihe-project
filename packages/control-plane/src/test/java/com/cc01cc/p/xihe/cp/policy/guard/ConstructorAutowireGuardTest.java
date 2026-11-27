@@ -38,6 +38,9 @@ import org.junit.jupiter.api.Test;
 class ConstructorAutowireGuardTest {
 
     private static final Path MAIN_JAVA = Path.of("src", "main", "java");
+    /** Packages that hold @RestController types after task-1362 moved them out of the old controller/. */
+    private static final Set<String> CONTROLLER_DIRS = Set.of(
+            "controller", "workspace", "agent", "instance", "runtime", "credentials", "checkpoint");
 
     @Test
     @DisplayName("no bean under controller/ or service/ has >=2 constructors without @Autowired")
@@ -164,7 +167,8 @@ class ConstructorAutowireGuardTest {
             for (Path path : walk.filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().endsWith(".java"))
                     .toList()) {
-                String scope = scopeOf(path);
+                String text = read(path);
+                String scope = scopeOf(path, text);
                 if (scope == null) {
                     continue;
                 }
@@ -176,23 +180,30 @@ class ConstructorAutowireGuardTest {
                 String fileName = path.getFileName().toString();
                 scannedFileNames.add(fileName);
                 String simple = simpleName(path.getFileName().toString());
-                if (violates(read(path), simple)) {
+                if (violates(text, simple)) {
                     violations.add(scope + "/" + fileName + " ctors="
-                            + constructorCount(read(path), simple));
+                            + constructorCount(text, simple));
                 }
             }
         }
         return new ScanResult(controllerSources, serviceSources, violations, scannedFileNames);
     }
 
-    /** Only direct children of a directory literally named {@code controller} or {@code service}. */
-    private static String scopeOf(Path path) {
+    /**
+     * task-1362: controllers no longer all live in a directory named {@code controller}; after the
+     * capability-slice move they are @RestController types in workspace/agent/instance/runtime/
+     * credentials/checkpoint. Service scope is unchanged (direct child of {@code service}).
+     */
+    private static String scopeOf(Path path, String text) {
         Path parent = path.getParent();
         if (parent == null || parent.getFileName() == null) {
             return null;
         }
         String dir = parent.getFileName().toString();
-        return ("controller".equals(dir) || "service".equals(dir)) ? dir : null;
+        if ("service".equals(dir)) {
+            return "service";
+        }
+        return CONTROLLER_DIRS.contains(dir) && text.contains("@RestController") ? "controller" : null;
     }
 
     private static boolean whitelisted(String fileName) {

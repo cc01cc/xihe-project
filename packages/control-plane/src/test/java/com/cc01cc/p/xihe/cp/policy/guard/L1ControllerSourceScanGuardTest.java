@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,8 +36,11 @@ import org.junit.jupiter.api.Test;
  */
 class L1ControllerSourceScanGuardTest {
 
-    private static final Path CONTROLLER_DIR =
-            Path.of("src", "main", "java", "com", "cc01cc", "p", "xihe", "cp", "controller");
+    private static final Path CP_DIR =
+            Path.of("src", "main", "java", "com", "cc01cc", "p", "xihe", "cp");
+    /** task-1362: controller packages after the capability-slice move (the old controller/ is gone). */
+    private static final Set<String> CONTROLLER_DIRS = Set.of(
+            "controller", "workspace", "agent", "instance", "runtime", "credentials", "checkpoint");
     private static final List<String> FORBIDDEN = List.of(
             "userId.equals(",
             "ownerId.equals(",
@@ -133,13 +138,15 @@ class L1ControllerSourceScanGuardTest {
     }
 
     private static Map<String, Integer> scanControllers() throws IOException {
-        assertThat(Files.isDirectory(CONTROLLER_DIR))
-                .as("controller source directory missing: %s", CONTROLLER_DIR.toAbsolutePath())
+        assertThat(Files.isDirectory(CP_DIR))
+                .as("cp source directory missing: %s", CP_DIR.toAbsolutePath())
                 .isTrue();
         Map<String, Integer> counts = new LinkedHashMap<>();
-        try (var files = Files.list(CONTROLLER_DIR)) {
-            List<Path> sources = files
+        try (Stream<Path> walk = Files.walk(CP_DIR)) {
+            List<Path> sources = walk
+                    .filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith(".java"))
+                    .filter(L1ControllerSourceScanGuardTest::isControllerSource)
                     .sorted()
                     .toList();
             assertThat(sources).as("controller sources (a zero-file scan would be a false green)")
@@ -155,6 +162,19 @@ class L1ControllerSourceScanGuardTest {
             }
         }
         return counts;
+    }
+
+    private static boolean isControllerSource(Path path) {
+        Path parent = path.getParent();
+        if (parent == null || parent.getFileName() == null
+                || !CONTROLLER_DIRS.contains(parent.getFileName().toString())) {
+            return false;
+        }
+        try {
+            return Files.readString(path, StandardCharsets.UTF_8).contains("@RestController");
+        } catch (IOException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private static String key(String file, String pattern) {

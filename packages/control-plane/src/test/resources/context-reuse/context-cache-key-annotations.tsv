@@ -72,6 +72,7 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/RunCheckpointDescendantWarningTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/SessionForkFailureInjectionIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/SessionMultiToRunDerivationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/SessionTitleNamingIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/SessionWorkspaceBindingNegativeTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/UserQuestionControllerIntegrationTest.java	property-variant
@@ -83,8 +84,6 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/context/ContextEventReadContractIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/context/ContextLockTimeoutIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/context/ContextToolHistoryLiveChainTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/ExecutionModeAuthorityTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/WorkspaceCreateReadinessTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/credentials/CredentialRotationIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentChatIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentModelsIntegrationTest.java	property-variant
@@ -113,6 +112,8 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/service/DefaultAgentOwnerBoundaryIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/service/WorkspaceNestedReposCacheTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/service/WorkspaceRegistrationPushTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/ExecutionModeAuthorityTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/WorkspaceCreateReadinessTest.java	property-variant
 @Import	com/cc01cc/p/xihe/cp/AbstractReusableIntegrationTest.java	fixture-config
 @MockitoBean	com/cc01cc/p/xihe/cp/audit/CheckpointRevertAuditIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/auth/FirstAccountAdminBootstrapIntegrationTest.java	bean-override

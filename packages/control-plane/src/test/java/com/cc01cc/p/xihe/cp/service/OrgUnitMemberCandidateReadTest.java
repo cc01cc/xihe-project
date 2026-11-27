@@ -55,8 +55,8 @@ class OrgUnitMemberCandidateReadTest extends AbstractIntegrationTest {
                     + "|负责人|上下级角色");
 
     private static final List<String> ORG_MEMBER_FACES = List.of(
-            "controller/OrgUnitController.java",
-            "controller/OrgUnitWireView.java",
+            "instance/OrgUnitController.java",
+            "instance/OrgUnitWireView.java",
             "service/OrgUnitMemberService.java",
             "service/OrgUnitReadService.java",
             "repository/OrgUnitMemberRepository.java",
