@@ -259,8 +259,9 @@ DEV 文档可以指向本目录，但不能复制另一份冲突的契约正文�
 
 ### 8.5 与其他规则的关系
 
-- 决策小节不改变 §3 的双轴状态：契约状态与实现状态仍各自独立登记。
-- 公开面（`spec/`、`docs/`、`AGENTS.md`、OpenAPI）不出现 `D-` / `task-` / `BL-` 编号；
+- 决策小节不改变 §2 的双轴状态：契约状态与实现状态仍各自独立登记。
+- 公开面（`spec/`、`docs/`、`AGENTS.md`）正文不写 `D-` / `task-` / `BL-` 编号；
   台账编号与「文件#锚点」的对应只保留在 `internal/` 的 crosswalk。
+- `docs/api/openapi.yaml` 的 `description` 内仍有存量编号，其处置单独裁定，不在本规范范围内。
 - 锚点可解析性由 `cd A03-xihe && mise run lint:links` 校验（已启用 `--resolve-anchors`）：
   锚点写错或改标题未改引用即红。
