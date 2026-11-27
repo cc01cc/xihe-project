@@ -199,12 +199,20 @@ public class AgentRunTokenService {
      * Revoke the credential of one run. Called from inside the terminal transaction so a
      * rolled-back termination also rolls the revocation back.
      *
+     * <p>{@code greatest(CURRENT_TIMESTAMP, issued_at)}: {@code issued_at} is stamped from the JVM
+     * clock ({@link #issue}), while {@code CURRENT_TIMESTAMP} is the database clock. On a host whose
+     * containers trail the JVM by a couple of seconds (measured 2.6 s on the test PG under Docker
+     * Desktop) the raw DB clock would land *before* the issue stamp and V190's
+     * {@code ck_agent_run_tokens_revoke_after_issue} would reject a legitimately sequential
+     * issue→revoke pair. Clamping to the issue stamp keeps the invariant "never revoked before it
+     * was issued" true by construction and is a no-op when the two clocks agree.
+     *
      * @return the number of rows changed (0 when the run never had a token)
      */
     @Transactional
     public int revokeForRun(UUID runId) {
         int changed = entityManager.createNativeQuery(
-                        "update agent_run_tokens set revoked_at = CURRENT_TIMESTAMP"
+                        "update agent_run_tokens set revoked_at = greatest(CURRENT_TIMESTAMP, issued_at)"
                                 + " where run_id = cast(:runId as uuid) and revoked_at is null")
                 .setParameter("runId", runId.toString())
                 .executeUpdate();
