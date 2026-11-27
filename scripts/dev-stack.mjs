@@ -129,11 +129,22 @@ const SERVICES = ['cp', 'runtime', 'agent', 'ui'];
  * （`xh-codex-orchestration.md` §5.1：禁 stop/rm/prune/acquire）。要收它们必须显式改这个 env，
  * 让「动了保护槽位」在证据里一眼可见，而不是靠人记得。 */
 const JANITOR_PROTECTED_STACKS = new Set(
-  (process.env.XIHE_JANITOR_PROTECTED_STACKS ?? 'stack-1,stack-5')
+  (process.env.XIHE_JANITOR_PROTECTED_STACKS ?? 'stack-1,stack-2,stack-5')
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean),
 );
+/* task-1361：本次调用的有效保护名单。`--protect-none` 清空；否则 基名单 + `--protect` 追加。
+ * 默认基名单含 `stack-2`（验收锚点：`xh-mvp-verify` 的 A3 依赖它的 postgres 常驻）。 */
+function effectiveProtectedStacks(a = {}) {
+  if (a.protectNone) return new Set();
+  return new Set([...JANITOR_PROTECTED_STACKS, ...(a.protectNames ?? [])]);
+}
+/* fail-closed：栈名不可解析（空串 / 非字符串）一律按「受保护」处理，绝不当作可回收。 */
+function isProtectedStack(stackId, protectSet) {
+  if (typeof stackId !== 'string' || stackId.trim() === '') return true;
+  return protectSet.has(stackId);
+}
 const ENDPOINTS = {
   cp: '/api/v1/auth/bootstrap-status',
   runtime: '/health',
@@ -153,6 +164,8 @@ function usage(exitCode = 2) {
   console.log('  --json           machine-readable output');
   console.log('  --all            status: overview of EVERY stack that has a pid file or a listening port');
   console.log('  --apply          janitor: actually stop stale stacks + remove their PG containers (default dry-run)');
+  console.log('  --protect <name> gc/janitor: append a stack id to the static protection list (default stack-1,stack-2,stack-5)');
+  console.log('  --protect-none   gc/janitor: clear the static protection list (reverse-proof only; prints WARN)');
   console.log('  --help           this message');
   console.log('');
   console.log('lease verbs (PLAN-0694 P0; lease lives at <root>/.xihe-stacks/<n>/lease.json):');
@@ -210,6 +223,10 @@ function parseArgs(argv) {
     else if (arg.startsWith('--min-idle-min=')) args.minIdleMin = Number(arg.slice('--min-idle-min='.length));
     else if (arg === '--stale-min') args.staleMin = Number(argv[(i += 1)]);
     else if (arg.startsWith('--stale-min=')) args.staleMin = Number(arg.slice('--stale-min='.length));
+    // task-1361：验收锚点栈静态保护名单（默认含 stack-2）。--protect 追加、--protect-none 清空（留 WARN）。
+    else if (arg === '--protect') args.protectNames = [...(args.protectNames ?? []), argv[(i += 1)]];
+    else if (arg.startsWith('--protect=')) args.protectNames = [...(args.protectNames ?? []), arg.slice('--protect='.length)];
+    else if (arg === '--protect-none') args.protectNone = true;
     // 测试缝（与 xh-heavy-lock 的 `--port-check` 同性质）：把容器/监听两层外部事实关掉，
     // 让分级判定只依赖租约与文件 mtime。**只用于夹具**，正常调用不要传。
     else if (arg === '--docker-check') args.dockerCheck = argv[(i += 1)];
@@ -242,6 +259,9 @@ function parseArgs(argv) {
   if (args.stacks && args.orphans) throw new Error('--stacks 与 --orphans 是两条独立读数，不要混用');
   for (const [flag, value] of [['--docker-check', args.dockerCheck], ['--listener-check', args.listenerCheck]]) {
     if (value !== undefined && !['on', 'off'].includes(value)) throw new Error(`${flag} 只接受 on|off，得到 ${value}`);
+  }
+  for (const name of args.protectNames ?? []) {
+    if (typeof name !== 'string' || name.trim() === '') throw new Error('--protect 需要一个非空栈名');
   }
   return args;
 }
@@ -2182,6 +2202,10 @@ async function gcStacks() {
   const minIdleMin = args.minIdleMin ?? STACK_IDLE_DEFAULTS.minIdleMin;
   const staleMin = args.staleMin ?? STACK_IDLE_DEFAULTS.staleMin;
   const now = Date.now();
+  const protectSet = effectiveProtectedStacks(args);
+  if (args.protectNone) {
+    console.error('[dev-stack] WARN --protect-none：静态保护名单已清空（stack-1/2/5 也可被回收；仅供反证，勿在收口窗使用）');
+  }
   const targets = [];
   const byPort = new Map();
   for (const stackId of STACK_IDS) {
@@ -2247,7 +2271,7 @@ async function gcStacks() {
       .find((value) => typeof value === 'string' && value.trim() !== '')) ?? null;
     const reservation = [d.composeProject, ...containers.map((entry) => entry.name)]
       .find((name) => isReservedName(name)) ?? null;
-    const protectedSlot = JANITOR_PROTECTED_STACKS.has(d.stackId);
+    const protectedSlot = isProtectedStack(d.stackId, protectSet);
     const facts = stackActivityFacts({
       now, stamps, listeners, containers, claim, reservation, protectedSlot,
       hasTrace: lease !== null || corrupt,
@@ -2281,6 +2305,7 @@ async function gcStacks() {
       claim,
       reservation,
       protectedSlot,
+      protected: protectedSlot,
       reclaimable,
       skipReason,
       inUse,
@@ -2394,6 +2419,7 @@ async function gcStacks() {
       console.log(`  ${entry.stackId.padEnd(8)} ${label.padEnd(8)} tier=${entry.tier}` +
         ` idle=${entry.idleMinutes === null ? '?' : `${entry.idleMinutes}m`}` +
         ` running=${entry.hasRunningProcess}` +
+        ` protected=${entry.protected}` +
         `${entry.skipReason ? ` why-skip=${entry.skipReason}` : ''}`);
       console.log(`    lastActivityAt ${entry.lastActivityAt ?? 'unknown'}` +
         `${entry.claim ? ` claim=${entry.claim}` : ''}` +
@@ -2460,6 +2486,12 @@ function selftest() {
   check('in-use-pid-unknown', isInUseByAncestor({ pid: null, table }).inUse, true);
   check('in-use-empty-table', isInUseByAncestor({ pid: 100, table: new Map() }).inUse, true);
   check('in-use-pid-not-in-table', isInUseByAncestor({ pid: 999, table }).inUse, true);
+  /* task-1361：静态保护名单 + fail-closed（env 无关，只测纯逻辑） */
+  check('protected-none-empty', effectiveProtectedStacks({ protectNone: true }).size, 0);
+  check('protected-append', effectiveProtectedStacks({ protectNames: ['stack-9'] }).has('stack-9'), true);
+  check('protected-failclosed-empty', isProtectedStack('', new Set()), true);
+  check('protected-hit-stack2', isProtectedStack('stack-2', new Set(['stack-2'])), true);
+  check('protected-miss', isProtectedStack('stack-9', new Set(['stack-2'])), false);
   const failed = cases.filter((entry) => !entry.ok);
   if (args.json) console.log(JSON.stringify({ cases, failed: failed.length }, null, 2));
   else {

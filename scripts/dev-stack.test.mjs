@@ -63,21 +63,26 @@ function clearLeases() {
 }
 
 function runGc(args, extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv };
+  /* 夹具要测「默认保护名单」，所以清掉可能由外层 lane 设置的 env 覆盖（除非本测显式给定）。 */
+  if (!('XIHE_JANITOR_PROTECTED_STACKS' in extraEnv)) delete env.XIHE_JANITOR_PROTECTED_STACKS;
   const res = spawnSync(process.execPath, [
     script, 'gc', ...args, '--cwd', root, '--docker-check', 'off', '--listener-check', 'off',
   ], {
     encoding: 'utf8',
     windowsHide: true,
     timeout: 120000,
-    env: { ...process.env, ...extraEnv },
+    env,
   });
   return { code: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}` };
 }
 
 function readJson(out) {
   const start = out.indexOf('{');
-  assert.ok(start >= 0, `没有 JSON 输出：${out.slice(0, 400)}`);
-  return JSON.parse(out.slice(start));
+  const end = out.lastIndexOf('}');
+  assert.ok(start >= 0 && end > start, `没有 JSON 输出：${out.slice(0, 400)}`);
+  /* stderr（如 --protect-none 的 WARN）会被拼在 stdout(JSON) 之后，截到最后一个 } 再解析。 */
+  return JSON.parse(out.slice(start, end + 1));
 }
 
 test.after(() => rmSync(root, { recursive: true, force: true }));
@@ -113,18 +118,20 @@ test('阈值可参数化：同一份 90 分钟租约在默认阈值下 idle、�
   assert.deepEqual(readJson(loose.out).reclaimable.includes('stack-3'), true, loose.out);
 });
 
-test('保护槽位永不被回收：stack-1 / stack-5 即使极旧也只报 protected-slot', () => {
+test('保护槽位永不被回收：stack-1 / stack-2 / stack-5 即使极旧也只报 protected-slot', () => {
   clearLeases();
   writeLease(1, { heartbeatAgoMs: 30 * 86400000 });
+  writeLease(2, { heartbeatAgoMs: 30 * 86400000 }); // task-1361：验收锚点，默认保护
   writeLease(5, { heartbeatAgoMs: 30 * 86400000 });
   const got = runGc(['--stacks', '--json']);
   assert.equal(got.code, 0, got.out);
   const json = readJson(got.out);
-  for (const id of ['stack-1', 'stack-5']) {
+  for (const id of ['stack-1', 'stack-2', 'stack-5']) {
     const entry = json.findings.find((item) => item.stackId === id);
     assert.equal(entry.tier, 'stale', got.out);
     assert.equal(entry.reclaimable, false, `${id} 不得可回收：${got.out}`);
     assert.equal(entry.skipReason, 'protected-slot', got.out);
+    assert.equal(entry.protected, true, `${id} 必须自报 protected=true：${got.out}`);
   }
   assert.equal(json.reclaimable.length, 0, got.out);
 });
@@ -189,13 +196,52 @@ test('--stacks 与 --orphans 混用 ⇒ exit 2（两条独立读数不许揉成�
   assert.match(got.out, /不要混用/, got.out);
 });
 
+test('task-1361：--protect 追加保护（stack-6 极旧也只报 protected-slot）', () => {
+  clearLeases();
+  writeLease(6, { heartbeatAgoMs: 30 * 86400000 });
+  const base = readJson(runGc(['--stacks', '--json']).out).findings.find((e) => e.stackId === 'stack-6');
+  assert.equal(base.reclaimable, true, '默认下 stack-6 应可回收（非保护）');
+  const got = runGc(['--stacks', '--json', '--protect', 'stack-6']);
+  assert.equal(got.code, 0, got.out);
+  const entry = readJson(got.out).findings.find((e) => e.stackId === 'stack-6');
+  assert.equal(entry.reclaimable, false, got.out);
+  assert.equal(entry.skipReason, 'protected-slot', got.out);
+  assert.equal(entry.protected, true, got.out);
+});
+
+test('task-1361：--protect-none 反证恢复 reclaimable（stack-2 变可回收）+ WARN', () => {
+  clearLeases();
+  writeLease(2, { heartbeatAgoMs: 30 * 86400000 });
+  const got = runGc(['--stacks', '--json', '--protect-none']);
+  assert.equal(got.code, 0, got.out);
+  assert.match(got.out, /WARN --protect-none/, got.out);
+  const json = readJson(got.out);
+  const entry = json.findings.find((e) => e.stackId === 'stack-2');
+  assert.equal(entry.protected, false, got.out);
+  assert.equal(entry.reclaimable, true, `--protect-none 下 stack-2 应恢复可回收：${got.out}`);
+  assert.ok(json.reclaimable.includes('stack-2'), got.out);
+});
+
+test('task-1361：protected 栈 --apply 零动作（不 spawn stop、applied 为空）', () => {
+  clearLeases();
+  writeLease(2, { heartbeatAgoMs: 30 * 86400000 });
+  /* 只针对 protected 的 stack-2 跑 --apply：reclaimPlan 为空 ⇒ 不 spawn stop（不碰真实端口）。
+   * 这正是「protected 的容器不会被回收」的机制：apply 只对 reclaimable 的栈动作。 */
+  const got = runGc(['--stack', '2', '--stacks', '--json', '--apply']);
+  assert.equal(got.code, 0, got.out);
+  const json = readJson(got.out);
+  assert.equal(json.reclaimable.length, 0, got.out);
+  assert.deepEqual(json.applied, [], `protected 栈不得有任何 apply 动作：${got.out}`);
+  assert.doesNotMatch(got.out, /gc --apply stop/, `protected 栈不得 spawn stop：${got.out}`);
+});
+
 test('纯判据自测（分级边界 / 保留前缀 / in-use 父链）：selftest 全绿', () => {
   const res = spawnSync(process.execPath, [script, 'selftest', '--cwd', root], {
     encoding: 'utf8', windowsHide: true, timeout: 60000,
   });
   const out = `${res.stdout ?? ''}${res.stderr ?? ''}`;
   assert.equal(res.status, 0, out);
-  assert.match(out, /selftest 13\/13 pass/, out);
+  assert.match(out, /selftest 18\/18 pass/, out);
 });
 
 test('默认 gc（不带新 flag）行为不变：仍是只读 sweep 且 killed=0', () => {
