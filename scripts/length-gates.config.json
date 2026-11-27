@@ -386,7 +386,7 @@
                     "shrinkTo": "CP-12（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatController.java": {
-                    "lines": 3464,
+                    "lines": 446,
                     "maxLine": 170,
                     "threshold": 500,
                     "lineThreshold": 200,
@@ -395,7 +395,7 @@
                         "MethodLength"
                     ],
                     "registered": "2026-11-26",
-                    "shrinkTo": "CP-02（待立项，见 evidence 收缩清单）"
+                    "shrinkTo": "task-1265 已拆到 ≤500（实测 446 行）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java": {
                     "lines": 690,

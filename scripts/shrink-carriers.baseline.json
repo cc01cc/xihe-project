@@ -12,7 +12,7 @@
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatController.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatController.java",
       "owner": "task-1265",
-      "shrinkTo": "CP-02（待立项，见 evidence 收缩清单）"
+      "shrinkTo": "task-1265 已拆到 ≤500（实测 446 行）"
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java",
