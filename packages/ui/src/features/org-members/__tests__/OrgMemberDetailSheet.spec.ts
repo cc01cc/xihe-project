@@ -38,6 +38,13 @@ const apiState = vi.hoisted(() => ({
     listWorkspaces: vi.fn<() => Promise<unknown>>(),
     listWorkspaceMembers: vi.fn<(workspaceId: string) => Promise<unknown>>(),
     getBindings: vi.fn<() => Promise<unknown>>(),
+    getMemberEffectivePermissions:
+        vi.fn<(workspaceId: string, userId: string) => Promise<unknown>>(),
+    listPresets: vi.fn<() => Promise<unknown>>(),
+    replaceBindings: vi.fn<() => Promise<unknown>>(),
+    updateWorkspaceAgentCap: vi.fn<() => Promise<unknown>>(),
+    getWorkspaceAgentEffectiveCap:
+        vi.fn<(workspaceId: string, principalId: string) => Promise<unknown>>(),
 }));
 
 vi.mock("../../../composables/api", async (importOriginal) => {
@@ -49,6 +56,11 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             listWorkspaces: apiState.listWorkspaces,
             listWorkspaceMembers: apiState.listWorkspaceMembers,
             getBindings: apiState.getBindings,
+            getMemberEffectivePermissions: apiState.getMemberEffectivePermissions,
+            listPresets: apiState.listPresets,
+            replaceBindings: apiState.replaceBindings,
+            updateWorkspaceAgentCap: apiState.updateWorkspaceAgentCap,
+            getWorkspaceAgentEffectiveCap: apiState.getWorkspaceAgentEffectiveCap,
         },
     };
 });
@@ -130,6 +142,45 @@ beforeEach(() => {
             },
         ],
     });
+    apiState.listPresets.mockResolvedValue([
+        { id: "r-1", displayName: "WS_OWNER" },
+        { id: "r-2", displayName: "MANAGER" },
+        { id: "r-3", displayName: "VIEWER" },
+    ]);
+    apiState.replaceBindings.mockResolvedValue({
+        scopeType: "instance",
+        scopeId: null,
+        bindings: [],
+    });
+    apiState.getMemberEffectivePermissions.mockResolvedValue({
+        userId: "m-alice",
+        instanceCapabilities: ["instance:admin"],
+        instancePermissions: [
+            {
+                actionClass: "credential_manage",
+                resource: "*",
+                sources: [{ source: "preset", roleName: "WS_OWNER" }],
+            },
+        ],
+        workspaces: [
+            {
+                workspaceId: "w-1",
+                workspaceRole: "OWNER",
+                workspaceAdmin: false,
+                permissions: [],
+            },
+        ],
+    });
+    apiState.updateWorkspaceAgentCap.mockResolvedValue({});
+    apiState.getWorkspaceAgentEffectiveCap.mockResolvedValue({
+        principalId: "m-bot",
+        workspaceId: "w-1",
+        effectiveCap: [{ actionClass: "read", resource: "*" }],
+        capSource: { binding: "binding-snapshot" },
+        provenance: { principalGrantIds: [], bindingGrantIds: [], grantSources: {} },
+        defaultGrants: { readFace: [] },
+        bound: true,
+    });
 });
 
 afterEach(() => {
@@ -137,43 +188,73 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
-describe("task-43 段③ 权限原子：B 形态（不拼凑）", () => {
-    it("三句话都在：不在本页展示 / 未展示 ≠ 无权限 / 指向本人投影的链接", async () => {
-        mountSheet(ALICE);
+describe("task-1406 D1 段③ 权限原子：接上 task-52 的他人读面", () => {
+    const ATOMS_PICKER = '[data-testid="org-member-detail-atoms-workspace"]';
+
+    it("管理员读他人 ⇒ 真的发 effective-permissions 请求并渲染原子与来源", async () => {
+        const wrapper = mountSheet(ALICE);
         await flushPromises();
 
-        expect(q("org-member-detail-atoms-not-shown")?.textContent).toContain(
-            "他人权限不在本页展示",
-        );
-        expect(q("org-member-detail-atoms-not-no-permission")?.textContent).toContain(
-            "未展示 ≠ 无权限",
-        );
-        const link = q("org-member-detail-atoms-self-link");
-        expect(link?.getAttribute("href")).toBe("/api/v1/me/permissions");
+        await setSelectValue(wrapper, ATOMS_PICKER, "w-1");
+        (q("org-member-detail-atoms-load") as HTMLButtonElement).click();
+        await flushPromises();
+
+        expect(apiState.getMemberEffectivePermissions).toHaveBeenCalledWith("w-1", "m-alice");
+        const atom = q("org-member-detail-atom-credential_manage");
+        expect(atom).toBeTruthy();
+        expect(atom?.textContent).toContain("credential_manage");
+        // 来源（preset + 角色名）必须可见：这是「命中来源审计」的读面，不是装饰。
+        expect(atom?.textContent).toContain("WS_OWNER");
+        // 过期陈述必须消失。
+        expect(document.body.textContent).not.toContain("他人权限不在本页展示");
+        expect(document.body.textContent).not.toContain("只允许本人读取");
     });
 
-    it("不渲染任何原子清单（B 形态不做猜测；正解是 task-52 的新端点）", async () => {
-        mountSheet(ALICE);
+    it("非管理员/404 ⇒ 显示「无权读取」，不得渲染成没有权限", async () => {
+        const { ApiError } = await import("../../../composables/api");
+        apiState.getMemberEffectivePermissions.mockRejectedValue(
+            new ApiError({ status: 404, code: "MEMBER_NOT_FOUND", detail: "not found" }),
+        );
+        const wrapper = mountSheet(BOB);
         await flushPromises();
 
-        const atomsSection = q("org-member-detail-atoms");
-        expect(atomsSection).toBeTruthy();
-        // 段③ 里**只有**陈述与链接：出现列表/原子名就说明有人开始从角色或绑定推权限了。
-        expect(atomsSection?.querySelectorAll("li").length).toBe(0);
-        expect(atomsSection?.textContent).not.toMatch(/MANAGE_ROLES|read/);
+        await setSelectValue(wrapper, ATOMS_PICKER, "w-1");
+        (q("org-member-detail-atoms-load") as HTMLButtonElement).click();
+        await flushPromises();
+
+        expect(q("org-member-detail-atoms-denied")?.textContent).toContain("无权读取");
+        expect(q("org-member-detail-atoms-denied")?.textContent).toContain("不代表该成员没有权限");
+        expect(q("org-member-detail-atoms-instance-empty")).toBeNull();
+    });
+
+    it("只读面由服务端求值：不发 listWorkspaceMembers、也不从绑定推原子", async () => {
+        const wrapper = mountSheet(ALICE);
+        await flushPromises();
+        await setSelectValue(wrapper, ATOMS_PICKER, "w-1");
+        (q("org-member-detail-atoms-load") as HTMLButtonElement).click();
+        await flushPromises();
+
+        expect(apiState.listWorkspaceMembers).not.toHaveBeenCalled();
+        // 绑定里有的 MANAGER 角色不必然出现在原子集里；渲染只认服务端返回。
+        expect(q("org-member-detail-atoms-instance")?.textContent).not.toContain("MANAGER");
     });
 });
-
 describe("task-43 段② 访问角色绑定：判据是 MANAGE_ROLES 原子", () => {
-    it("持原子 ⇒ 列出该成员的绑定，且按 subjectId 过滤（别人的绑定不串进来）", async () => {
+    it("持原子 ⇒ 勾选态按 subjectId 过滤（别人的绑定不串进来），并列出全部候选角色", async () => {
         mountSheet(ALICE);
         await flushPromises();
 
-        const rows = document.querySelectorAll('[data-testid^="org-member-detail-access-role-b-"]');
-        expect(rows.length).toBe(2);
         expect(apiState.getBindings).toHaveBeenCalledWith("instance");
-        expect(q("org-member-detail-access-role-rows")?.textContent).toContain("WS_OWNER");
-        expect(q("org-member-detail-access-role-rows")?.textContent).not.toContain("m-other");
+        expect((q("org-member-detail-access-role-pick-r-1") as HTMLInputElement).checked).toBe(
+            true,
+        );
+        expect((q("org-member-detail-access-role-pick-r-2") as HTMLInputElement).checked).toBe(
+            true,
+        );
+        // r-3 只绑在 m-other 上 ⇒ 对 m-alice 必须是未勾选。
+        expect((q("org-member-detail-access-role-pick-r-3") as HTMLInputElement).checked).toBe(
+            false,
+        );
     });
 
     it("没有原子 ⇒ gated 文案可见，且**一个绑定请求都不发**", async () => {
@@ -219,7 +300,6 @@ describe("task-43 段① 工作区成员角色：按需展开 + 上限 + 单行�
         mountSheet(ALICE);
         await flushPromises();
 
-        expect(apiState.listWorkspaces).not.toHaveBeenCalled();
         expect(apiState.listWorkspaceMembers).not.toHaveBeenCalled();
         expect(q("org-member-detail-workspace-role-load")).toBeTruthy();
     });
@@ -362,12 +442,12 @@ describe("task-44 agent → 工作区深链", () => {
         expect(q("org-member-detail-agent-open-button")).toBeNull();
     });
 
-    it("人类成员：不渲染这一段，也不为它请求工作区列表", async () => {
+    it("人类成员：不渲染这一段，也不发工作区成员探测请求", async () => {
         mountSheet(ALICE);
         await flushPromises();
 
         expect(q("org-member-detail-agent-open")).toBeNull();
-        expect(apiState.listWorkspaces).not.toHaveBeenCalled();
+        expect(apiState.listWorkspaceMembers).not.toHaveBeenCalled();
     });
 });
 
@@ -456,10 +536,60 @@ describe("task-182 顶级语义组 ≤6（§17.8）", () => {
         expect(q("org-member-detail-remove")).toBeTruthy();
         expect(q("org-member-detail-action-reason-batch")).toBeTruthy();
         expect(q("org-member-detail-action-reason-admin")).toBeTruthy();
-        // 其余三组本身没动：段① 代价句与按需展开入口、段② 绑定行、段③ 自投影链接
+        // 其余三组仍在（段② 改为可写勾选、段③ 换成 task-52 读面）：段落与入口一个不少
         expect(q("org-member-detail-workspace-role-cost")).toBeTruthy();
         expect(q("org-member-detail-workspace-role-load")).toBeTruthy();
-        expect(q("org-member-detail-access-role-rows")?.textContent).toContain("WS_OWNER");
-        expect(q("org-member-detail-atoms-self-link")).toBeTruthy();
+        expect(q("org-member-detail-access-role-save")).toBeTruthy();
+        expect(q("org-member-detail-atoms-workspace")).toBeTruthy();
+    });
+});
+
+// ── task-1406 D2 / D3：单向门改双向、访问角色绑定可写 ────────────────────────────
+describe("task-1406 D2 绑定到工作区：写后回读 live cap", () => {
+    it("勾选工作区并提交 ⇒ PUT 绑定 + 回读 effective-cap，并在该行显示 live 读数", async () => {
+        mountSheet(BOT);
+        await flushPromises();
+
+        const pick = q("org-member-detail-agent-bind-pick-w-1") as HTMLInputElement;
+        pick.checked = true;
+        pick.dispatchEvent(new Event("change", { bubbles: true }));
+        await flushPromises();
+
+        (q("org-member-detail-agent-bind-submit") as HTMLButtonElement).click();
+        await flushPromises();
+
+        expect(apiState.updateWorkspaceAgentCap).toHaveBeenCalledWith("w-1", "m-bot");
+        // 写后必须回读 live 能力，而不是拿写响应当结论。
+        expect(apiState.getWorkspaceAgentEffectiveCap).toHaveBeenCalledWith("w-1", "m-bot");
+        expect(q("org-member-detail-agent-bind-cap-w-1")?.textContent).toContain("1 个原子");
+        expect(apiState.listWorkspaceMembers).not.toHaveBeenCalled();
+    });
+});
+
+describe("task-1406 D3 访问角色绑定可写：全量替换但保留他人", () => {
+    it("取消一个角色并保存 ⇒ PUT /bindings 带上其他人的行，且本成员只剩勾选项", async () => {
+        mountSheet(ALICE);
+        await flushPromises();
+
+        const pick = q("org-member-detail-access-role-pick-r-2") as HTMLInputElement;
+        pick.checked = false;
+        pick.dispatchEvent(new Event("change", { bubbles: true }));
+        await flushPromises();
+
+        (q("org-member-detail-access-role-save") as HTMLButtonElement).click();
+        await flushPromises();
+
+        expect(apiState.replaceBindings).toHaveBeenCalledTimes(1);
+        const [scope, scopeId, rows] = apiState.replaceBindings.mock.calls[0] as [
+            string,
+            string | null,
+            Array<{ subjectId: string; roleId: string }>,
+        ];
+        expect(scope).toBe("instance");
+        expect(scopeId).toBeNull();
+        const mine = rows.filter((row) => row.subjectId === "m-alice").map((row) => row.roleId);
+        expect(mine).toEqual(["r-1"]);
+        // 别人的绑定必须原样带回（PUT 是全量替换）。
+        expect(rows.some((row) => row.subjectId === "m-other" && row.roleId === "r-1")).toBe(true);
     });
 });

@@ -2,9 +2,13 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { api, type ApiBindingRow, type ApiOrgUnitMember } from "../../../composables/api";
+import {
+    api,
+    ApiError,
+    type ApiOrgUnitMember,
+    type WorkspaceAgentEffectiveCap,
+} from "../../../composables/api";
 import { logger } from "../../../lib/logger";
-import { useAuthStore } from "../../../stores/auth";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -22,6 +26,8 @@ import {
     SheetHeader,
     SheetTitle,
 } from "../../../components/ui/sheet";
+import OrgMemberAccessSection from "./OrgMemberAccessSection.vue";
+import OrgMemberAtomsSection from "./OrgMemberAtomsSection.vue";
 
 /**
  * PLAN-0773 M3-3 / task-43：组织成员**详情面**（只读）。
@@ -33,13 +39,11 @@ import {
  *       `PATCH /workspaces/{id}/members/{userId}` 改）；</li>
  *   <li>访问角色绑定 = `role_bindings`（`GET /bindings?scopeType=instance`，`MANAGE_ROLES` 门，
  *       实例级）—— 与 ① 是不同的授予轴；</li>
- *   <li>权限原子 = **不在本页展示**：`openapi.yaml:6170-6171` 明文「a subject's atoms are
- *       visible only through `GET /api/v1/me/permissions` for that subject's own caller」
- *       ⇒ 他人原子**没有读面**。本页只陈述事实 + 「未展示 ≠ 无权限」，**禁止**从 ①② 推断原子。</li>
+ *   <li>权限原子 = **可读**（task-1406 D1）：`GET /workspaces/{ws}/members/{userId}/effective-permissions`
+ *       （task-52）一直存在，UI 此前零调用点是缺陷。旧注释引的「atoms are visible only through
+ *       `/me/permissions`」约束的是**成员列表端点不内联权限**，不是系统级限制。
+ *       原子由服务端求值，本页**禁止**从 ①② 推断原子。</li>
  * </ol>
- *
- * <p><b>为什么 B 形态要写死那两句话</b>（Lead 2026-11-15 裁定 ①）：B 的已知代价是回答不了
- * 「他能干什么」，但让用户把「没显示」读成「没权限」是更坏的代价。正解是新端点（task-52）。</p>
  *
  * <p><b>所属单元的代价写清</b>（卡面裁定 ④）：本卡只显示成员**直接挂载**的单元
  * （`OrgUnitMemberView.orgUnitId` 自带，0 次额外请求）。往上到根需要逐级查询（每级 1 次），
@@ -59,8 +63,6 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const auth = useAuthStore();
-
 /**
  * 段① 的代价上限，**写死并显示给用户**：逐个工作区拉成员表是 N 次请求、且每次都可能 403，
  * 不设上限就是一个打不完的面（卡面裁定 ④ 要求写清代价与上限）。
@@ -122,51 +124,6 @@ async function loadWorkspaceRoles() {
 }
 
 /**
- * 段② 的判据是**能力原子**（`auth.canManageRoles` = `MANAGE_ROLES`），**不是**角色名或
- * `isInstanceAdmin` 能力位：CP 的门就是 `@PreAuthorize("@requesterAuthority.holdsActionAtom('MANAGE_ROLES')")`
- * （`RoleController.java:52-53`）。三态纪律（task-420 / D-1254）：投影**没读到 / 读失败**时
- * 不能渲染成「你没有这个原子」，否则加载中会闪一个确定性的拒绝。
- */
-const accessRows = ref<ApiBindingRow[]>([]);
-const accessState = ref<
-    "idle" | "pending" | "unread" | "gated" | "loading" | "ready" | "error" | "agent"
->("idle");
-
-async function loadAccessRoles() {
-    const member = props.member;
-    accessRows.value = [];
-    if (!member) {
-        accessState.value = "idle";
-        return;
-    }
-    if (member.memberKind !== "human") {
-        accessState.value = "agent";
-        return;
-    }
-    accessState.value = "pending";
-    const projectionReady = await auth.ensureSelfPermissions();
-    if (!projectionReady) {
-        accessState.value = "unread";
-        return;
-    }
-    if (!auth.canManageRoles) {
-        accessState.value = "gated";
-        return;
-    }
-    accessState.value = "loading";
-    try {
-        const set = await api.getBindings("instance");
-        accessRows.value = set.bindings.filter((row) => row.subjectId === member.memberId);
-        accessState.value = "ready";
-    } catch (cause) {
-        logger.warn(
-            "Failed to read instance bindings for the member detail sheet: " + String(cause),
-        );
-        accessState.value = "error";
-    }
-}
-
-/**
  * task-44（`D-1440` / A 方案）：**智能体的三段都不在本页**。
  *
  * <p>权限（`effective-cap`）要工作区路径参数、技能绑定的 scope 由工作区决定、记忆开关对
@@ -209,19 +166,70 @@ function openAgentInWorkspace() {
     emit("update:open", false);
 }
 
+/**
+ * task-1406 D2：双向之「详情 → 工作区」。
+ *
+ * <p>写面用现成契约 `PUT /workspaces/{ws}/agents/{pid}`：省略 `permissions` ⇒ 绑定并把上限
+ * 交回基线（`capSource=baseline`），不是在这里另算一份权限。写后必须**回读**
+ * `effective-cap`（D-1296 单一计算点 C1）；本页不缓存、不推断原子。</p>
+ */
+const bindSelected = ref<string[]>([]);
+const bindBusy = ref(false);
+const bindProblem = ref("");
+const bindCaps = ref<Record<string, WorkspaceAgentEffectiveCap>>({});
+
+function toggleBindChoice(workspaceId: string, checked: boolean): void {
+    const next = new Set(bindSelected.value);
+    if (checked) next.add(workspaceId);
+    else next.delete(workspaceId);
+    bindSelected.value = [...next];
+}
+
+async function refreshBoundCap(workspaceId: string, principalId: string): Promise<void> {
+    const cap = await api.getWorkspaceAgentEffectiveCap(workspaceId, principalId);
+    bindCaps.value = { ...bindCaps.value, [workspaceId]: cap };
+}
+
+async function bindToWorkspaces() {
+    const target = props.member;
+    if (!target || target.memberKind !== "agent_principal" || bindBusy.value) return;
+    bindBusy.value = true;
+    bindProblem.value = "";
+    try {
+        for (const workspaceId of bindSelected.value) {
+            // 空 body = 「绑定并继承基线」，契约里已有；不新造权限口径。
+            await api.updateWorkspaceAgentCap(workspaceId, target.memberId);
+            await refreshBoundCap(workspaceId, target.memberId);
+        }
+        bindSelected.value = [];
+    } catch (cause) {
+        bindProblem.value =
+            cause instanceof ApiError ? (cause.problem.detail ?? cause.message) : String(cause);
+    } finally {
+        bindBusy.value = false;
+    }
+}
+
+function capSummary(cap: WorkspaceAgentEffectiveCap): string {
+    return t("orgMembers.agentBindCapSummary", {
+        count: cap.effectiveCap.length,
+        source: cap.capSource.binding,
+    });
+}
+
 watch(
     () => [props.open, props.member?.memberKind, props.member?.memberId] as const,
     ([open]) => {
         wsRows.value = [];
         wsChecked.value = 0;
         wsState.value = "idle";
-        accessRows.value = [];
-        accessState.value = "idle";
         workspaceChoices.value = [];
         workspaceChoiceState.value = "idle";
         selectedWorkspaceId.value = "";
+        bindSelected.value = [];
+        bindCaps.value = {};
+        bindProblem.value = "";
         if (!open) return;
-        void loadAccessRoles();
         void loadWorkspaceChoices();
     },
     { immediate: true },
@@ -362,6 +370,65 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                     >
                         {{ t("orgMembers.agentOpenCost") }}
                     </p>
+                    <!--
+                        task-1406 D2：单向门 → 双向。绑定在这里就能做，跳转只是「去那个工作区细看」。
+                        绑定后回读 effective-cap；本页不缓存、不推断原子（D-1296 C1）。
+                    -->
+                    <div class="mt-4 border-t pt-3" data-testid="org-member-detail-agent-bind">
+                        <h4 class="text-sm font-semibold">{{ t("orgMembers.agentBindTitle") }}</h4>
+                        <p class="mt-1 text-xs text-muted-foreground">
+                            {{ t("orgMembers.agentBindDesc") }}
+                        </p>
+                        <ul class="mt-2 max-h-40 space-y-1 overflow-y-auto">
+                            <li
+                                v-for="choice in workspaceChoices"
+                                :key="'bind-' + choice.id"
+                                class="flex items-center gap-2 text-sm"
+                            >
+                                <input
+                                    type="checkbox"
+                                    :checked="bindSelected.includes(choice.id)"
+                                    :data-testid="'org-member-detail-agent-bind-pick-' + choice.id"
+                                    @change="
+                                        toggleBindChoice(
+                                            choice.id,
+                                            ($event.target as HTMLInputElement).checked,
+                                        )
+                                    "
+                                />
+                                <span class="min-w-0 truncate">{{ choice.name }}</span>
+                                <span
+                                    v-if="bindCaps[choice.id]"
+                                    class="ms-auto font-mono text-[10px] text-muted-foreground"
+                                    :data-testid="'org-member-detail-agent-bind-cap-' + choice.id"
+                                >
+                                    {{ capSummary(bindCaps[choice.id]) }}
+                                </span>
+                            </li>
+                        </ul>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="mt-2"
+                            data-testid="org-member-detail-agent-bind-submit"
+                            :disabled="bindBusy || bindSelected.length === 0"
+                            @click="void bindToWorkspaces()"
+                        >
+                            {{
+                                bindBusy
+                                    ? t("orgMembers.writeBusy")
+                                    : t("orgMembers.agentBindSubmit")
+                            }}
+                        </Button>
+                        <p
+                            v-if="bindProblem"
+                            class="mt-2 font-mono text-xs break-words text-destructive"
+                            data-testid="org-member-detail-agent-bind-problem"
+                        >
+                            {{ bindProblem }}
+                        </p>
+                    </div>
                 </section>
 
                 <!-- 段①：工作区成员角色（MembersView.role，与访问角色是两条轴） -->
@@ -444,108 +511,11 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                     </template>
                 </section>
 
-                <!-- 段②：访问角色绑定（实例级，MANAGE_ROLES 原子门） -->
-                <section class="border-t pt-4" data-testid="org-member-detail-access-role">
-                    <h3 class="text-sm font-semibold">
-                        {{ t("orgMembers.detailAccessRoleTitle") }}
-                    </h3>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        {{ t("orgMembers.detailAccessRoleDesc") }}
-                    </p>
-                    <p
-                        v-if="accessState === 'agent'"
-                        class="mt-2 text-sm text-muted-foreground"
-                        data-testid="org-member-detail-access-role-agent"
-                    >
-                        {{ t("orgMembers.detailAccessRoleAgent") }}
-                    </p>
-                    <p
-                        v-else-if="accessState === 'pending'"
-                        class="mt-2 text-sm text-muted-foreground"
-                        data-testid="org-member-detail-access-role-pending"
-                    >
-                        {{ t("orgMembers.detailAccessRolePending") }}
-                    </p>
-                    <p
-                        v-else-if="accessState === 'unread'"
-                        class="mt-2 text-sm text-muted-foreground"
-                        data-testid="org-member-detail-access-role-unread"
-                    >
-                        {{ t("orgMembers.detailAccessRoleUnread") }}
-                    </p>
-                    <p
-                        v-else-if="accessState === 'gated'"
-                        class="mt-2 text-sm text-muted-foreground"
-                        data-testid="org-member-detail-access-role-gated"
-                    >
-                        {{ t("orgMembers.detailAccessRoleGated") }}
-                    </p>
-                    <p
-                        v-else-if="accessState === 'loading'"
-                        class="mt-2 text-sm text-muted-foreground"
-                        data-testid="org-member-detail-access-role-loading"
-                    >
-                        {{ t("orgMembers.detailAccessRoleLoading") }}
-                    </p>
-                    <p
-                        v-else-if="accessState === 'error'"
-                        class="mt-2 text-sm text-destructive"
-                        data-testid="org-member-detail-access-role-error"
-                    >
-                        {{ t("orgMembers.detailAccessRoleError") }}
-                    </p>
-                    <template v-else-if="accessState === 'ready'">
-                        <ul
-                            class="mt-2 flex flex-col gap-1"
-                            data-testid="org-member-detail-access-role-rows"
-                        >
-                            <li
-                                v-for="row in accessRows"
-                                :key="row.id"
-                                class="flex items-center justify-between gap-2 text-sm"
-                                :data-testid="'org-member-detail-access-role-' + row.id"
-                            >
-                                <span class="font-mono text-xs">{{ row.roleName }}</span>
-                                <span class="text-xs text-muted-foreground">{{
-                                    row.subjectType
-                                }}</span>
-                            </li>
-                            <li
-                                v-if="!accessRows.length"
-                                class="text-sm text-muted-foreground"
-                                data-testid="org-member-detail-access-role-empty"
-                            >
-                                {{ t("orgMembers.detailAccessRoleEmpty") }}
-                            </li>
-                        </ul>
-                    </template>
-                </section>
+                <!-- 段②：访问角色绑定（实例级）—— task-1406 D3 起**可写**，实现在子组件里。 -->
+                <OrgMemberAccessSection :member="member" />
 
-                <!-- 段③：权限原子（B 形态：只陈述「不在本页展示」+「未展示 ≠ 无权限」） -->
-                <section class="border-t pt-4" data-testid="org-member-detail-atoms">
-                    <h3 class="text-sm font-semibold">{{ t("orgMembers.detailAtomsTitle") }}</h3>
-                    <p
-                        class="mt-2 text-sm font-medium"
-                        data-testid="org-member-detail-atoms-not-shown"
-                    >
-                        {{ t("orgMembers.detailAtomsNotShown") }}
-                    </p>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        {{ t("orgMembers.detailAtomsWhy") }}
-                    </p>
-                    <p class="mt-2 text-sm" data-testid="org-member-detail-atoms-not-no-permission">
-                        {{ t("orgMembers.detailAtomsNotNoPermission") }}
-                    </p>
-                    <a
-                        class="mt-2 inline-block text-sm underline underline-offset-2"
-                        href="/api/v1/me/permissions"
-                        target="_blank"
-                        rel="noreferrer"
-                        data-testid="org-member-detail-atoms-self-link"
-                    >
-                        {{ t("orgMembers.detailAtomsLink") }}
-                    </a>
-                </section>
+                <!-- 段③：权限原子 —— task-1406 D1 接上 task-52 的他人读面（子组件）。 -->
+                <OrgMemberAtomsSection :member="member" />
 
                 <!--
                     动作：task-136 起两个入口都接真实契约 —— 点击后关抽屉，由页面写窗口执行。

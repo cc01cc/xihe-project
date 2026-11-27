@@ -59,7 +59,12 @@ export const messages = {
             agentOpenEmpty: "你在任何工作区里都不是成员，暂时没有可打开的位置。",
             agentOpenHint:
                 "落地后会自动展开这个智能体；在该工作区没有管理权限时，面板只给只读视图。",
-            agentOpenCost: "这里不提供绑定操作：绑定归属取决于你打开的那个工作区。",
+            agentOpenCost: "跳转只是去那个工作区细看；绑定可以直接在下面的选择器里做。",
+            agentBindTitle: "绑定到工作区",
+            agentBindDesc:
+                "勾选工作区再提交：按契约把它绑定进去并继承基线能力，写后回读 live 能力上限。",
+            agentBindSubmit: "绑定所选工作区",
+            agentBindCapSummary: "live：{count} 个原子 · {source}",
             detailTitle: "成员详情",
             detailDesc: "只读视图：工作区成员角色、访问角色绑定、权限可得性与所属单元。",
             detailKindLabel: "类型",
@@ -87,12 +92,26 @@ export const messages = {
             detailAccessRoleLoading: "正在读取访问角色绑定…",
             detailAccessRoleEmpty: "该成员没有实例级访问角色绑定。",
             detailAccessRoleError: "访问角色绑定读取失败。",
-            detailAccessRoleAgent: "智能体的访问角色绑定在工作区范围内，实例级绑定对它不适用。",
+            detailAccessRoleAgent:
+                "智能体的访问角色是工作区范围：请用上方的「绑定到工作区」；实例级绑定对它不适用。",
+            detailAccessRoleWritable:
+                "直授原子面已刻意退役（410），能力改由访问角色绑定授予；保存会全量替换实例范围，但会保留其他人的绑定。",
+            detailAccessRoleSave: "保存绑定",
             detailAtomsTitle: "权限原子",
-            detailAtomsNotShown: "他人权限不在本页展示。",
-            detailAtomsWhy: "后端的权限投影只允许本人读取；本页不根据角色或绑定推断权限。",
-            detailAtomsNotNoPermission: "未展示 ≠ 无权限：这里没列出的权限，可能是有的。",
-            detailAtomsLink: "查看我自己的权限投影",
+            detailAtomsSourceHint:
+                "原子由服务端按工作区求值（task-52 读面），本页不根据角色或绑定推断。",
+            detailAtomsWorkspacePlaceholder: "选择要以哪个工作区求值",
+            detailAtomsLoad: "读取该成员的权限",
+            detailAtomsLoading: "正在读取该成员的权限…",
+            detailAtomsDeniedTitle: "无权读取",
+            detailAtomsDeniedDesc:
+                "服务端对该成员与你的组合返回 404（与「不存在」同形，不泄露存在性）⇒ 这不代表该成员没有权限。",
+            detailAtomsError: "权限读取失败",
+            detailAtomsWorkspaceError: "读取工作区列表失败，无法确定求值范围。",
+            detailAtomsInstanceTitle: "实例级",
+            detailAtomsWorkspaceTitle: "工作区范围（{name}）",
+            detailAtomsAtomCount: "{count} 个原子",
+            detailAtomsEmpty: "该范围没有有效原子。",
             detailActionsTitle: "可执行动作",
             detailActionChangeRole: "改角色",
             detailActionRemove: "移除成员",
@@ -247,7 +266,12 @@ export const messages = {
             agentOpenHint:
                 "The panel opens with this agent expanded; without management rights there it stays read-only.",
             agentOpenCost:
-                "No binding happens here: which workspace you open decides where a binding would land.",
+                "Jumping over is only for a closer look; you can bind right in the selector below.",
+            agentBindTitle: "Bind to workspaces",
+            agentBindDesc:
+                "Tick workspaces and submit: the agent is bound under the contract and inherits the baseline; the live cap is re-read after writing.",
+            agentBindSubmit: "Bind selected workspaces",
+            agentBindCapSummary: "live: {count} atoms · {source}",
             detailTitle: "Member detail",
             detailDesc:
                 "Read-only: workspace member role, access-role bindings, permission visibility and org unit.",
@@ -283,14 +307,26 @@ export const messages = {
             detailAccessRoleEmpty: "This member has no instance-scope access-role binding.",
             detailAccessRoleError: "Could not read access-role bindings.",
             detailAccessRoleAgent:
-                "An agent principal's access-role bindings live at workspace scope; instance-scope bindings do not apply to it.",
+                "An agent's access roles are workspace-scoped: use “Bind to workspaces” above; instance-scope bindings do not apply to it.",
+            detailAccessRoleWritable:
+                "Direct atom grants are deliberately retired (410); capabilities come from access-role bindings. Saving replaces the instance scope wholesale but keeps other subjects' bindings.",
+            detailAccessRoleSave: "Save bindings",
             detailAtomsTitle: "Permission atoms",
-            detailAtomsNotShown: "Another person's permissions are not shown on this page.",
-            detailAtomsWhy:
-                "The backend permission projection is readable only by the subject itself; this page never infers permissions from roles or bindings.",
-            detailAtomsNotNoPermission:
-                "Not shown is not the same as no permission: a permission missing here may still be held.",
-            detailAtomsLink: "View my own permission projection",
+            detailAtomsSourceHint:
+                "Atoms are evaluated server-side per workspace (the task-52 read face); this page never infers them from roles or bindings.",
+            detailAtomsWorkspacePlaceholder: "Pick the workspace to evaluate in",
+            detailAtomsLoad: "Read this member's permissions",
+            detailAtomsLoading: "Reading this member's permissions…",
+            detailAtomsDeniedTitle: "Not allowed to read",
+            detailAtomsDeniedDesc:
+                "The server answers 404 for this member/you pair (identical to “does not exist”, so existence never leaks) — this does not mean the member has no permissions.",
+            detailAtomsError: "Could not read permissions",
+            detailAtomsWorkspaceError:
+                "Could not list workspaces, so the evaluation scope is unknown.",
+            detailAtomsInstanceTitle: "Instance scope",
+            detailAtomsWorkspaceTitle: "Workspace scope ({name})",
+            detailAtomsAtomCount: "{count} atoms",
+            detailAtomsEmpty: "No effective atoms in this scope.",
             detailActionsTitle: "Available actions",
             detailActionChangeRole: "Change role",
             detailActionRemove: "Remove member",

@@ -51,6 +51,28 @@ export interface ApiUserCreated {
     /** 服务端只在调用方没给密码时下发一次；页面必须当场展示，不落库、不回显第二次。 */
     temporaryPassword?: string;
 }
+/** task-52 读面的形状（与 `GET /me/permissions` 同源，同 `resolveCapFor` 求值）。 */
+export interface ApiPermissionAtomSource {
+    source: string;
+    roleName?: string | null;
+    grantId?: string | null;
+}
+export interface ApiPermissionAtom {
+    actionClass: string;
+    resource: string;
+    sources: ApiPermissionAtomSource[];
+}
+export interface ApiMemberEffectivePermissions {
+    userId: string;
+    instanceCapabilities: string[];
+    instancePermissions: ApiPermissionAtom[];
+    workspaces: Array<{
+        workspaceId: string;
+        workspaceRole: string | null;
+        workspaceAdmin: boolean;
+        permissions: ApiPermissionAtom[];
+    }>;
+}
 
 export const orgApi = {
     async listAdminUsers(query: string): Promise<ApiAdminUser[]> {
@@ -72,6 +94,21 @@ export const orgApi = {
         if (input.username) body.username = input.username;
         if (input.name) body.name = input.name;
         return request<ApiUserCreated>("/users", { method: "POST", body: JSON.stringify(body) });
+    },
+    /**
+     * task-52 / task-1406 D1：**他人**的有效权限读面。此前 UI 零调用点，界面因此写着
+     * 「他人权限不在本页展示」—— 那是把成员列表端点的限制误读成系统级限制。
+     *
+     * <p>拒绝形态是 **404 `MEMBER_NOT_FOUND`**（故意与"不存在"同形，D-1437）：调用方必须
+     * 显示「无权读取」，不得显示「该成员没有权限」。</p>
+     */
+    getMemberEffectivePermissions(
+        workspaceId: string,
+        userId: string,
+    ): Promise<ApiMemberEffectivePermissions> {
+        return request<ApiMemberEffectivePermissions>(
+            `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}/effective-permissions`,
+        );
     },
     async listOrgUnits(params: { parentId?: string; q?: string } = {}): Promise<ApiOrgUnitNode[]> {
         const search = new URLSearchParams();
