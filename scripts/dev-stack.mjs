@@ -115,6 +115,12 @@ import {
   resolveDevAdminPasswordSafe,
 } from './lib/dev-admin-password.mjs';
 import { assertEnvValues, makeChildEnv } from './lib/env-values.mjs';
+import {
+  findChecksumMismatches,
+  redactDsn,
+  staleDbReport,
+  validateResetDbTarget,
+} from './lib/dev-stack-stale-db.mjs';
 
 // task-234 B：DSH 子 shell 不继承 User 级 env ⇒ 直启时 process.env 里没有
 // `XH_CARGO_TARGET_ROOT`，cargo 会回落 `<one>/.tmp/cargo-target` 使单根不变量失效。
@@ -159,6 +165,8 @@ function usage(exitCode = 2) {
   console.log('  --stack N        stack id (stack-1..stack-8); default XIHE_STACK_ID or stack-1');
   console.log('  --cwd <repo>     checkout to run (default: this script\'s project root)');
   console.log('  --with-pg        start (start) / stop (stop) this stack\'s PostgreSQL container');
+  console.log('  --reset-db       start: DROP schema public in THIS stack\'s xihe_<n> dev database, then re-run migrate');
+  console.log('                   (destructive, default OFF; refuses any database that is not this stack\'s xihe_<n>)');
   console.log(`  ${PG_DATABASE_ENV}  start/status/stop: use this database name instead of the derived xihe_<n>`);
   console.log('  --timeout <s>    readiness timeout for start (default 300)');
   console.log('  --json           machine-readable output');
@@ -213,6 +221,7 @@ function parseArgs(argv) {
     else if (arg === '--json') args.json = true;
     else if (arg === '--all') args.all = true;
     else if (arg === '--with-pg') args.withPg = true;
+    else if (arg === '--reset-db') args.resetDb = true;
     else if (arg === '--apply') args.apply = true;
     // `gc` 永远 dry-run（P0 不给自动化口），`--dry-run` 只是让调用方把意图写明，不改变行为。
     else if (arg === '--dry-run') args.dryRun = true;
@@ -263,6 +272,7 @@ function parseArgs(argv) {
   for (const name of args.protectNames ?? []) {
     if (typeof name !== 'string' || name.trim() === '') throw new Error('--protect 需要一个非空栈名');
   }
+  if (args.resetDb && args.action !== 'start') throw new Error('--reset-db 只用于 start');
   return args;
 }
 
@@ -460,6 +470,15 @@ const derived = (() => {
     process.exit(2);
   }
 })();
+// task-1385：`--reset-db` 是破坏性动作，库名闸放在**派生之后、任何 spawn 之前**。
+// 覆盖来源（XIHE_PG_DATABASE）可能把本栈指向别的库 ⇒ 只判「xihe_ 前缀」不够，必须等于本 stack 的 xihe_<index>。
+if (args.resetDb) {
+  const target = validateResetDbTarget({ database: derived.database, stackIndex: derived.index });
+  if (!target.ok) {
+    console.error(`[dev-stack] ERROR: --reset-db refused: ${target.reason}`);
+    process.exit(2);
+  }
+}
 const projectRoot = resolve(args.cwd ?? scriptProjectRoot);
 try {
   checkProjectRoot(projectRoot);
@@ -851,6 +870,9 @@ async function waitReady(timeoutSeconds, servicesToWait, launchers = {}) {
 //   ③ launcher 还活着但端口没起 → 真超时（编译慢/机器忙），加大 --timeout 有意义
 const FAIL_FAST_LOG_PATTERN = /\[IDENTITY\][^\n]*result=fail-fast/u;
 const LAUNCHER_LOG_TAIL_BYTES = 65536;
+// task-1385：Flyway 的校验和失配行在「迁移失败」现场，可能被后续 100+ 行堆栈挤出 64 KB 尾窗，
+// 所以识别用更大的尾窗（只读，不改变上面的 fail-fast 口径）。
+const STALE_DB_SCAN_BYTES = 512 * 1024;
 
 /** launcher 退出码；读不到（没落盘/被杀/非 Windows）返回 null。 */
 async function readLauncherExitCode(exitPath) {
@@ -887,8 +909,12 @@ async function classifyStartFailure(service, launcher, probe) {
   const logText = readLogTail(launcher.outPath) + readLogTail(launcher.errPath);
   const match = logText.match(FAIL_FAST_LOG_PATTERN);
   const failFast = Boolean(match);
-  const reason =
-    exitCode !== null && exitCode !== 0
+  // task-1385：陈旧 dev 库的判据是**日志事实**，优先于「退出码非 0」这个笼统分类 ——
+  // 否则 stack-5 只会被报成 launcher-exit-nonzero，处置出口全被藏起来。
+  const stale = findChecksumMismatches(readLogTail(launcher.outPath, STALE_DB_SCAN_BYTES));
+  const reason = stale.versions.length
+    ? 'stale-db'
+    : exitCode !== null && exitCode !== 0
       ? 'launcher-exit-nonzero'
       : failFast
         ? 'launcher-fail-fast'
@@ -903,6 +929,7 @@ async function classifyStartFailure(service, launcher, probe) {
     failFast,
     // 只取命中的那一行（该行按设计不含身份值），不把整段日志塞进 verdict。
     logLine: match ? (match[0] ?? '').slice(0, 200) : null,
+    staleDb: stale.versions.length ? { versions: stale.versions } : null,
     logs: { out: launcher.outPath, err: launcher.errPath },
   };
 }
@@ -917,6 +944,11 @@ function describeStartFailure(failure) {
     return `readiness timeout: ${stuck} never became ready, but ${stuck} launcher process is still alive — `
       + 'this is a slow start (compile/busy box), not a crash; raise --timeout if needed';
   }
+  if (reason === 'stale-db') {
+    const versions = (failure.staleDb?.versions ?? []).join(', ');
+    return `${where} launcher exited with code ${failure.exitCode ?? '?'} before the port became ready; `
+      + `Flyway reports Migration checksum mismatch for migration version ${versions} (dev DB predates the edit)`;
+  }
   if (reason === 'launcher-exit-nonzero') {
     return `${where} launcher exited with code ${failure.exitCode} before the port became ready`
       + (failure.failFast ? `; log shows the fail-fast contract: ${failure.logLine}` : '');
@@ -929,6 +961,12 @@ function describeStartFailure(failure) {
     return `${where} launcher exited 0 before the port became ready (service stopped itself; check the log)`;
   }
   return `${where} launcher exited before the port became ready (exit code not captured on this platform)`;
+}
+
+/** task-1385：给「改用新栈」一个**当前存在且不是本栈**的示例 id（不改任何库）。 */
+function nextStackSuggestion() {
+  const candidates = STACK_IDS.filter((id) => id !== derived.stackId);
+  return candidates.includes('stack-7') ? 'stack-7' : candidates[candidates.length - 1] ?? 'stack-7';
 }
 
 
@@ -958,6 +996,95 @@ async function ensurePg() {
     await sleep(1000);
   }
   throw new Error(`PostgreSQL did not listen on ${ports.postgres} within 60s`);
+}
+
+/**
+ * task-1385：解析本栈的 postgres 容器，并核对「项目标签 + 发布端口」两条所有权事实。
+ * 破坏性动作（drop schema）只允许发生在**确认属于本栈**的容器上。
+ */
+function resolvePostgresContainer() {
+  // 必须显式 `-p <composeProject>`：compose 默认按目录名推导项目名（会落到 stack-1 的 a03-xihe），
+  // 而 XIHE_COMPOSE_PROJECT 不是 compose 认识的键 —— 少了它会在 stack-5/7 上解析到空容器。
+  const ps = spawnSync('docker', ['compose', '-p', derived.composeProject, 'ps', '-q', 'postgres'], {
+    cwd: projectRoot,
+    env: childEnv,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  const id = String(ps.stdout ?? '').trim().split(/\r?\n/)[0];
+  if (!id) {
+    throw new Error(`no postgres container for ${derived.stackId}; start it first with --with-pg`);
+  }
+  const owner = String(
+    spawnSync('docker', ['inspect', '--format', '{{index .Config.Labels "com.docker.compose.project"}}', id], {
+      encoding: 'utf8',
+      windowsHide: true,
+    }).stdout ?? '',
+  ).trim();
+  const published = String(
+    spawnSync('docker', ['port', id, '5432/tcp'], { encoding: 'utf8', windowsHide: true }).stdout ?? '',
+  );
+  const portMatches = published
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .some((line) => line.endsWith(`:${ports.postgres}`));
+  if (owner !== derived.composeProject || !portMatches) {
+    throw new Error(
+      `postgres ownership mismatch for ${derived.stackId}: container=${id} project=${owner || '(none)'}`
+        + ` expected=${derived.composeProject} port=${ports.postgres}`,
+    );
+  }
+  return id;
+}
+
+/**
+ * task-1385：`--reset-db` 的唯一实现。默认不调用；调用前库名闸已在 context 段跑过。
+ *
+ * 只做两件事：drop schema public → create schema public；随后用最小事实
+ * （public schema 下的用户表数）自证「真的空了」。Flyway 迁移由 CP 启动时的既有链路完成。
+ */
+async function resetStackDatabase() {
+  const target = validateResetDbTarget({ database: derived.database, stackIndex: derived.index });
+  if (!target.ok) throw new Error(`--reset-db refused: ${target.reason}`);
+  const id = resolvePostgresContainer();
+  console.log(
+    `[dev-stack] --reset-db: target database=${derived.database} host=127.0.0.1 port=${ports.postgres} user=xihe`
+      + ` dsn=${redactDsn(derived.env.XIHE_CP_DATASOURCE_URL)}`,
+  );
+  console.log(
+    `[dev-stack] --reset-db: DESTRUCTIVE — dropping schema public in ${derived.database} (container ${id}); Ctrl-C now to abort`,
+  );
+  const dropped = spawnSync(
+    'docker',
+    [
+      'exec', id, 'psql', '-U', 'xihe', '-d', derived.database, '-v', 'ON_ERROR_STOP=1',
+      '-c', 'drop schema public cascade;',
+      '-c', 'create schema public;',
+    ],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  if (dropped.status !== 0) {
+    throw new Error(
+      `--reset-db failed (docker exec psql exit ${dropped.status}): `
+        + `${String(dropped.stderr ?? '').trim().slice(0, 400) || '(no stderr)'}`,
+    );
+  }
+  const counted = spawnSync(
+    'docker',
+    [
+      'exec', id, 'psql', '-U', 'xihe', '-d', derived.database, '-tAc',
+      "select count(*) from information_schema.tables where table_schema='public'",
+    ],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  const tables = Number(String(counted.stdout ?? '').trim());
+  if (counted.status !== 0 || tables !== 0) {
+    throw new Error(
+      `--reset-db post-check failed: exit=${counted.status} public_tables=${Number.isFinite(tables) ? tables : '?'}`,
+    );
+  }
+  console.log(`[dev-stack] --reset-db: schema public recreated on ${derived.database} (public tables=0); CP will migrate on boot`);
+  return { requested: true, database: derived.database, container: id, publicTablesAfter: tables };
 }
 
 async function stopPg() {
@@ -1194,6 +1321,9 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
   );
 
   const pg = await ensurePg();
+  // task-1385：reset 必须在「PG 已就绪」之后、任何服务 spawn 之前；这样 drop 完的 schema
+  // 由本次 CP 启动的 Flyway 一次性迁移，不会和正在启动的 CP 抢同一套表。
+  const resetDb = args.resetDb ? await resetStackDatabase() : null;
   const previous = readJson(pidFile) ?? {};
   const record = {
     stackId: derived.stackId,
@@ -1266,6 +1396,27 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
   const readyWaitBegan = Date.now();
   const { ready, state, failure } = await waitReady(args.timeout, SERVICES, launchers);
   const readyWaitSeconds = Math.round((Date.now() - readyWaitBegan) / 1000);
+  // task-1385：`--reset-db` 的收口自证 —— 只有「迁移后不再出现 mismatch」才算真的修好；
+  // 没起来时不做这项判定（失败分类已经给出了原因与出口）。
+  let resetDbVerify = null;
+  if (resetDb && ready) {
+    const cpTail = readLogTail(join(logDir, 'cp.out.log'), STALE_DB_SCAN_BYTES);
+    const mismatch = findChecksumMismatches(cpTail);
+    if (mismatch.versions.length) {
+      console.error(
+        `[dev-stack] --reset-db: Flyway still reports checksum mismatch for ${mismatch.versions.join(', ')};`
+          + ` see ${join(logDir, 'cp.out.log')}`,
+      );
+      process.exitCode = 2;
+      resetDbVerify = { ok: false, mismatches: mismatch.versions };
+    } else {
+      const applied = cpTail.match(/Successfully applied (\d+) migration/u);
+      resetDbVerify = { ok: true, applied: applied ? Number(applied[1]) : 0 };
+      console.log(
+        `[dev-stack] --reset-db: Flyway migrate OK (${applied ? `applied ${applied[1]} migration(s)` : 'schema already up to date'})`,
+      );
+    }
+  }
   // PLAN-0694 P0: 起栈后写租约——记录「谁、在哪、哪些 pid、CP 什么版本」的**声明**。
   // 写完不做自证；能不能算健康由 `status` 拿独立事实逐字段核对（核对不上就是 stale）。
   // task-75：这一步同时把 phase 从 starting 翻成 started —— **翻转点就在 waitReady 之后**，
@@ -1319,6 +1470,16 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
           // task-21: 失败必须带「分类 + launcher 退出码」，否则调用方只有 ready=false 可用，
           // 真原因（应用拒绝启动 / 编译慢 / 进程自己退了）全被抹平成同一个形状。
           failure,
+          resetDb: resetDb ? { ...resetDb, verify: resetDbVerify } : null,
+          staleDbRemedies: failure?.reason === 'stale-db'
+            ? staleDbReport({
+                stackId: derived.stackId,
+                database: derived.database,
+                versions: failure.staleDb?.versions ?? [],
+                composeProject: derived.composeProject,
+                nextStack: nextStackSuggestion(),
+              })
+            : null,
           services: rows,
           logDir,
           leasePath: written.path,
@@ -1357,6 +1518,25 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
     // task-21：把分类、退出码、具体日志文件一次说清；`status` 之后还能从 pid 记录里复读。
     const described = describeStartFailure(failure);
     console.error(`[dev-stack] start FAILED (${failure?.reason ?? 'unknown'}): ${described}`);
+    if (failure?.reason === 'stale-db') {
+      // task-1385：不要只丢原始堆栈。三选一必须是**可直接执行**的文本（库名/栈号已填）。
+      let container = '<postgres-container>';
+      try {
+        container = resolvePostgresContainer();
+      } catch {
+        /* 容器解析失败时保留占位符，报告里会给出查找命令 */
+      }
+      for (const line of staleDbReport({
+        stackId: derived.stackId,
+        database: derived.database,
+        versions: failure.staleDb?.versions ?? [],
+        container,
+        nextStack: nextStackSuggestion(),
+        composeProject: derived.composeProject,
+      })) {
+        console.error(`[dev-stack] ${line}`);
+      }
+    }
     if (failure?.logs) {
       console.error(`[dev-stack]   log: ${failure.logs.out}`);
       console.error(`[dev-stack]   log: ${failure.logs.err}`);
