@@ -197,22 +197,22 @@
                         "shrinkTo": "已由 task-1263 拆到 ≤1000"
                     },
                     "packages/runtime/src/container_runtime.rs": {
-                        "lines": 2726,
-                        "bytes": 104680,
+                        "lines": 270,
+                        "bytes": 10167,
                         "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）；task-1112 收账：sha2 0.11 强制逐字节 hex 改写（复用 checkpoint_store::sha256_hex_bytes），+33 B 为路径限定调用，无法消除",
-                        "shrinkTo": "后续结构级拆分卡（待立项）：容器内 runtime"
+                        "shrinkTo": "task-1269-已拆到≤1000"
                     },
                     "packages/runtime/src/executor.rs": {
-                        "lines": 2618,
-                        "bytes": 105458,
+                        "lines": 624,
+                        "bytes": 23421,
                         "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续结构级拆分卡（待立项）：执行路由"
+                        "shrinkTo": "task-1269-已拆到≤1000"
                     },
                     "packages/runtime/src/fs.rs": {
-                        "lines": 2506,
-                        "bytes": 90589,
+                        "lines": 672,
+                        "bytes": 23643,
                         "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续结构级拆分卡（待立项）：文件系统操作"
+                        "shrinkTo": "task-1269-已拆到≤1000"
                     },
                     "packages/runtime/src/hydrate.rs": {
                         "lines": 1356,
