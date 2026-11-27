@@ -137,7 +137,10 @@ export default defineConfig(({ mode }) => {
         test: {
             globals: true,
             environment: "jsdom",
-            setupFiles: ["src/tests/setup.ts"],
+            // task-1327 · 顺序有意义：`test-setup.ts` 先起 MSW 与设备默认的 `matchMedia`，
+            // 再由 `src/tests/setup.ts` 在顶层捕获它（canvas stub、Teleport 桩、body 复位）。
+            // 反证见 `src/mocks/__tests__/mswWiring.spec.ts`：运行时注册的 handler 必须被拦。
+            setupFiles: ["src/test-setup.ts", "src/tests/setup.ts"],
             include: ["src/**/*.spec.ts"],
             exclude: ["e2e/**", "node_modules/**"],
             testTimeout: 5000,
