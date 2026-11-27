@@ -113,6 +113,10 @@ public class ChatSubmissionService {
     private final com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService pluginCatalogSnapshots;
     // PLAN-0642 T2.1 (D42-03): runtime model resolution for an unbound Session.
     private final ChatModelResolutionService modelResolution;
+    // task-1232 split (cp-chat-submission-service): the admission primitives that persist() and
+    // preflight() share — row lock, ownership/archive/principal gates, idempotency + slot recheck.
+    // One owner so a later split of persist does not have to callback the class being emptied.
+    private final com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission admission;
     // D-1866 (task-24): rule-based session naming (no model call) at first user message.
     private final SessionTitleDeriver sessionTitleDeriver;
     /**
@@ -149,6 +153,7 @@ public class ChatSubmissionService {
                                  com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService pluginCatalogSnapshots,
                                  ChatModelResolutionService modelResolution,
                                  SessionTitleDeriver sessionTitleDeriver,
+                                 com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission admission,
                                  PlatformTransactionManager transactionManager) {
         this.chatRunRepository = chatRunRepository;
         this.inboxRepository = inboxRepository;
@@ -178,6 +183,7 @@ public class ChatSubmissionService {
         this.runConcurrencyGate = runConcurrencyGate;
         this.pluginCatalogSnapshots = pluginCatalogSnapshots;
         this.modelResolution = modelResolution;
+        this.admission = admission;
         this.sessionTitleDeriver = sessionTitleDeriver;
         this.traceTransaction = new TransactionTemplate(transactionManager);
         this.traceTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -738,7 +744,7 @@ public class ChatSubmissionService {
         // NULL snapshot still means "the parent Session has no bound agent identity" — restore the
         // gate A6 deleted with the column it (wrongly) assumed would disappear.
         if (parentSession.getAgentPermissionsSnapshot() == null) {
-            throw agentSessionForbidden();
+            throw com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission.agentSessionForbidden();
         }
 
         // PLAN-0630 M1: the delegation budget gate. Position is load-bearing (INV-8 + INV-1) and must
@@ -1198,7 +1204,7 @@ public class ChatSubmissionService {
                                 List<String> attachmentIds,
                                 boolean followUpAdmission, String messageVisibility, String deliveryJson,
                                 String preResolvedBranchId, Message preexistingUserMessage) {
-        Session session = bindOrValidateAgentSession(sessionId, userId, workspaceId);
+        Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
         // Resolve the admission responder once: it is both the Run principal stamp and the PRIMARY
         // Agent whose declared model intent feeds runtime resolution (D42-03 step 3).
         SessionParticipantService.Responder admissionResponder = sessionParticipantService.responderFor(
@@ -1232,7 +1238,7 @@ public class ChatSubmissionService {
             throw new CpApiException(HttpStatus.CONFLICT, "FOLLOW_UP_QUEUE_NOT_EMPTY",
                     "Follow-up queue must be drained before sending a normal Chat message");
         }
-        rejectConcurrentSubmission(sessionId, userId, idempotencyKey);
+        admission.rejectConcurrentSubmission(sessionId, userId, idempotencyKey);
         String branchId = preResolvedBranchId;
         if (branchId == null || branchId.isBlank()) {
             if (requestedBranchId == null || requestedBranchId.isBlank()) {
@@ -1358,7 +1364,7 @@ public class ChatSubmissionService {
     private Preflight preflight(String sessionId, String userId, String workspaceId,
                                 String requestedBranchId, boolean followUpAdmission,
                                 String idempotencyKey) {
-        Session session = bindOrValidateAgentSession(sessionId, userId, workspaceId);
+        Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
         // A template/revision conflict is also a refusal: keep it before the Message write.
         apiRequestTemplates.admissionSnapshot(session);
         if (session.getDeleteRequestedAt() != null) {
@@ -1370,7 +1376,7 @@ public class ChatSubmissionService {
             throw new CpApiException(HttpStatus.CONFLICT, "FOLLOW_UP_QUEUE_NOT_EMPTY",
                     "Follow-up queue must be drained before sending a normal Chat message");
         }
-        rejectConcurrentSubmission(sessionId, userId, idempotencyKey);
+        admission.rejectConcurrentSubmission(sessionId, userId, idempotencyKey);
         if (requestedBranchId == null || requestedBranchId.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId is required");
         }
@@ -1391,7 +1397,7 @@ public class ChatSubmissionService {
                 .filter(candidate -> userId.equals(candidate.getUserId())
                         && Objects.equals(workspaceId, candidate.getWorkspaceId())
                         && !candidate.isArchived())
-                .orElseThrow(ChatSubmissionService::agentSessionForbidden);
+                .orElseThrow(com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission::agentSessionForbidden);
         String effectiveVisibility =
                 messageVisibility == null ? Message.VISIBILITY_USER : messageVisibility;
         if (Message.VISIBILITY_USER.equals(effectiveVisibility)) {
@@ -1556,110 +1562,8 @@ public class ChatSubmissionService {
                 "Idempotency-Key already has a run for this session");
     }
 
-    /**
-     * 锁内准入判定（Session 行锁已由 {@link #bindOrValidateAgentSession} 持有）：
-     * 在插入 ChatRun 之前复查幂等键与在途 run 计数。幂等键命中时按 CHAT_IN_PROGRESS
-     * 拒绝，让重试方下一次在 controller 层拿到 replay，而不是撞唯一约束 500。
-     *
-     * <p>PLAN-0645 D45-01：原来的"每会话最多一条非终态 run"（单飞）改成
-     * "非终态 run 计数 &lt; cap"（{@link SessionRunConcurrencyGate}）。判定仍在
-     * Session 行锁内，因此跨请求/跨实例原子，且不需要 DB 约束（SQL 唯一索引无法表达
-     * "≤N"）。{@code cap=1} 逐项复现冻结的单飞行为，即回滚开关。</p>
-     *
-     * <p>PLAN-0442 的"上一 run 仍在释放租约"检查已删除：它补偿的是 cap=1 下
-     * "终态→releaseLease"的毫秒窗口；cap≥2 后它只会把并发重新堵回单飞。</p>
-     */
-    private void rejectConcurrentSubmission(String sessionId, String userId, String idempotencyKey) {
-        if (idempotencyKey != null && chatRunRepository
-                .findByUserIdAndSessionIdAndIdempotencyKey(userId, sessionId, idempotencyKey).isPresent()) {
-            throw new CpApiException(HttpStatus.CONFLICT, "CHAT_IN_PROGRESS",
-                    "Idempotency-Key already has a run for this session");
-        }
-        runConcurrencyGate.requireSlot(sessionId);
-    }
 
-    private Session bindOrValidateAgentSession(String sessionId, String userId, String workspaceId) {
-        UUID sessionUuid = UUID.fromString(sessionId);
-        dbLockTimeout.apply();
-        if (workspaceId == null) {
-            // PLAN-0647 D-678/D-686/D-697: a workspace-less (pure-chat) Session.
-            // The workspace binding gates below do not apply: there is no workspace to bind to, so
-            //   * the ROW's workspace must be NULL (never adopt a workspace Session), and
-            //   * the authorization snapshot is EXPECTED to be NULL (D-686: no tool face), which is
-            //     explicitly allowed here instead of falling into the "no bound identity" 403;
-            //   * no principal/workspace binding is resolved (D-47-04: owner-only, no workspace path).
-            // The run row keeps workspace_id = NULL; the PRIMARY participant is the only identity the
-            // admission needs (same invariant as the workspace path).
-            Session pureChat = sessionRepository.findByIdForUpdate(sessionUuid)
-                    .filter(candidate -> userId.equals(candidate.getUserId())
-                            && candidate.getWorkspaceId() == null
-                            && !candidate.isArchived())
-                    .orElseThrow(ChatSubmissionService::agentSessionForbidden);
-            entityManager.refresh(pureChat);
-            if (pureChat.getDeleteRequestedAt() != null) {
-                throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
-                        "Session is being deleted");
-            }
-            if (sessionParticipantService.responderFor(sessionUuid, null) == null) {
-                throw agentSessionForbidden();
-            }
-            return pureChat;
-        }
-        Session session = sessionRepository.findByIdForUpdate(sessionUuid)
-                .filter(candidate -> userId.equals(candidate.getUserId())
-                        && workspaceId.equals(candidate.getWorkspaceId())
-                        && !candidate.isArchived())
-                .orElseThrow(ChatSubmissionService::agentSessionForbidden);
-        entityManager.refresh(session);
-        if (session.getDeleteRequestedAt() != null) {
-            throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
-                    "Session is being deleted");
-        }
 
-        // PLAN-0689 A1 (T1.1 / design §3-B): the F6 "bind the principal of a principal-less
-        // placeholder on first Chat" path is deleted together with sessions.agent_principal_id (A7).
-        // The snapshot column survives (D-54) as the authorization input; a Session still carries no
-        // principal, so there is nothing to bind — the run responder comes from session_participants.
-        // The sessionUuid local stays (it is still used by the row lock above); no caller can name a
-        // run principal any more (A4b/T1.12), so the responder is resolved below, never passed in.
-
-        // PLAN-0689 A7/D-54 (P0-0): the snapshot column survives as the authorization input, so a NULL
-        // snapshot means this Session has no bound agent identity — fail closed before resolving it.
-        if (session.getAgentPermissionsSnapshot() == null) {
-            throw agentSessionForbidden();
-        }
-        GrantPrincipalPathResolver.AgentPath path;
-        try {
-            path = principalPathResolver.resolveAgent(userId, workspaceId, sessionId);
-        } catch (IllegalArgumentException e) {
-            throw agentSessionForbidden();
-        }
-
-        try {
-            agentPrincipalService.requireActiveWorkspaceBinding(path.principalId().toString(), workspaceId);
-        } catch (CpApiException e) {
-            // PLAN-0622 V15 (Lead ruling): a disabled principal is a state conflict (409), not a
-            // permission problem. Masking it as 403 would tell the caller to ask for access it
-            // already has.
-            if ("AGENT_PRINCIPAL_DISABLED".equals(e.getCode())) {
-                throw e;
-            }
-            throw agentSessionForbidden();
-        }
-        return session;
-    }
-
-    /**
-     * PLAN-0750 / G8 (task-155): the submission-time refusal when the Session has no active Agent
-     * principal binding for this Workspace. Carries the dedicated {@code AGENT_PRINCIPAL_MISSING}
-     * code (reused from the lease-time refusal — same "no principal" semantics) instead of a bare
-     * {@code FORBIDDEN}, so the UI can branch to "bind one in Workspace settings" guidance rather
-     * than a generic 403. Detail is the submission-time operator-facing wording.
-     */
-    private static CpApiException agentSessionForbidden() {
-        return new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRINCIPAL_MISSING",
-                "An active Agent principal bound to this Workspace is required");
-    }
 
     private Submission replay(ChatRun run) {
         Message message = messageRepository.findById(UUID.fromString(run.getUserMessageId()))

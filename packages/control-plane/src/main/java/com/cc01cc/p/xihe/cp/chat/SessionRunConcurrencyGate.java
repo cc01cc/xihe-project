@@ -213,7 +213,12 @@ public class SessionRunConcurrencyGate {
      *                        parked — parked ones block admission so the queue
      *                        cannot be jumped).
      */
-    void requireSlot(String sessionId) {
+    /**
+     * task-1232 split (cp-chat-submission-service): {@code public} only because
+     * {@code chat.submit.SubmissionAdmission} (the moved admission primitives) is the single caller
+     * that now owns this check; behaviour, wording and the 409 code are unchanged.
+     */
+    public void requireSlot(String sessionId) {
         int cap = maxConcurrentRuns();
         int occupancy = admissionOccupancy(sessionId);
         if (occupancy >= cap) {
