@@ -48,6 +48,21 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AccessContext;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AuthorizationResult;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.DependencyFailure;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.ForwardWait;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.GitToolArguments;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.JobTimeoutConfig;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.MappingRefresh;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpDispatch;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpResult;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpResultKind;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.RebuildOutcome;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.RemoteServerFailure;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.RemoteToolFetch;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.SystemToolSurface;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.TeamTaskToolArguments;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -1408,11 +1423,6 @@ public class McpProxyController {
     }
 
     /** The extracted and type-checked arguments of one team_task_* call (null = absent). */
-    private record TeamTaskToolArguments(
-            String taskId, String action, Long expectedRevision,
-            String ownerSessionId, String subject, String description, String status,
-            List<String> blockedBy, List<String> writeScopes) {
-    }
 
     /**
      * task-188 MVP5: validate the arguments of one team_task_* call before any dispatch is opened.
@@ -1994,14 +2004,6 @@ public class McpProxyController {
      * @param valueOrigin 预算的性质（per-call | config）
      * @param overriddenValue 本跳被忽略的值（ENV 生效时 = 派生值；per-call 压制 ENV 时 = ENV 值）
      */
-    record ForwardWait(
-            long seconds, String source, String valueOrigin, Long overriddenValue,
-            String toolName, String toolCallId, String runId) {
-
-        ForwardWait withIdentity(String toolName, String toolCallId, String runId) {
-            return new ForwardWait(seconds, source, valueOrigin, overriddenValue, toolName, toolCallId, runId);
-        }
-    }
 
     private static String idOrDash(String value) {
         return value == null || value.isBlank() ? "-" : value;
@@ -2050,7 +2052,6 @@ public class McpProxyController {
     }
 
     /** PLAN-0373 job 时限配置解析结果 + 各键四级来源（env/workspace/user/instance/default）。 */
-    record JobTimeoutConfig(long defaultSecs, long maxSecs, String defaultOrigin, String maxOrigin) {}
 
     /**
      * PLAN-0373 T1.3/T1.5：按 ConfigService 四级解析链读取 job-policy 默认值与硬上限
@@ -2694,9 +2695,7 @@ public class McpProxyController {
         }
     }
 
-    private enum McpResultKind { COMPLETED, TOOL_ERROR, PROTOCOL_ERROR }
 
-    private record McpResult(McpResultKind kind, String errorCode) {}
 
     /** Attach the safe policy snapshot to its MCP invocation when one exists. */
     private void attachPolicySummary(McpDispatch dispatch, String policySummary) {
@@ -2829,8 +2828,6 @@ public class McpProxyController {
      * {@code invocationId}/{@code dispatchAttemptId} are null when the invocation
      * or attempt could not be recorded; there is no Ledger fallback.
      */
-    private record McpDispatch(String toolCallId, UUID invocationId, UUID dispatchAttemptId,
-                               LineageInvocationService.Reservation lineageReservation) {}
 
     private long nextGeneration(String wsId) {
         return toolGenerations.computeIfAbsent(wsId, key -> new AtomicLong()).incrementAndGet();
@@ -3464,21 +3461,10 @@ public class McpProxyController {
         return null;
     }
 
-    private record AccessContext(
-            String workspaceId, String userId, String applicationSessionId,
-            boolean internalService) {
-        String auditSessionId() {
-            return applicationSessionId == null ? "mcp-init" : applicationSessionId;
-        }
-    }
 
     /** PLAN-0557: dependency outage facts carried into a Problem Details response.
      *  PLAN-0654: {@code upstreamStatus} carries the upstream HTTP status when known
      *  (null for transport classes); the upstream response body is never copied. */
-    private record DependencyFailure(
-            HttpStatus status, String code, String dependency, String reason,
-            boolean retryable, String detail, Integer upstreamStatus) {
-    }
 
     /**
      * PLAN-0686 G8: the validated arguments of one Git tool call. Missing fields carry their
@@ -3486,49 +3472,21 @@ public class McpProxyController {
      * when unspecified, {@code limit} is already inside 1..=200 (default 20), {@code range} is null
      * when unspecified.
      */
-    private record GitToolArguments(List<String> paths, int limit, String range) {
-    }
 
     /** PLAN-0557: either a usable catalog or the reason it could not be loaded. */
-    private record SystemToolSurface(List<Map<String, Object>> tools, DependencyFailure failure) {
-    }
 
     /**
      * PLAN-0583 T1.1：一次目录重建的摘要。{@code failure} 只用于 `tools/call` 兜底分流
      * （重建期间依赖不可用 → 503 族），`tools/list` 仍按既有语义部分失败照常合并。
      * PLAN-0654 T2.1: {@code remoteDiagnostics} 把每个失败 remote server 的事实带出 wire。
      */
-    private record MappingRefresh(
-            long generation, int stdioMerged, int stdioFailed, int remoteFailed,
-            DependencyFailure failure, List<Map<String, Object>> remoteDiagnostics) {
-    }
 
     /** PLAN-0654 T2.1: per-remote-server failure fact, assembled into a diagnostic entry. */
-    private record RemoteServerFailure(String reason, Integer upstreamStatus, boolean retryable) {
-    }
 
     /** PLAN-0583：remote 目录读取结果（工具面 + 依赖失败事实）。 */
-    private record RemoteToolFetch(List<Map<String, Object>> tools, DependencyFailure failure,
-                                   RemoteServerFailure remoteFailure) {
-    }
 
     /** PLAN-0583：未命中重建结果（命中到的 serverId + 是否真的重建过 + 依赖失败事实）。 */
-    private record RebuildOutcome(String serverId, boolean rebuilt, DependencyFailure failure) {
-    }
 
-    private record AuthorizationResult(AccessContext context, ResponseEntity<String> failure) {
-        static AuthorizationResult success(AccessContext context) {
-            return new AuthorizationResult(context, null);
-        }
-
-        static AuthorizationResult failure(ResponseEntity<String> failure) {
-            return new AuthorizationResult(null, failure);
-        }
-
-        boolean allowed() {
-            return context != null;
-        }
-    }
 
     private ResponseEntity<String> problem(HttpStatus status, String code, String detail) {
         return problem(status, code, detail, Map.of());
