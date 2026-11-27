@@ -220,7 +220,11 @@ function walkFiles(root) {
 
 function scanForbiddenPaths(root) {
   const violations = [];
-  const parentRef = /(?:\.\.\/)+scripts\/([A-Za-z0-9._-]+)/g;
+  // task-1321：原正则 `(?:\.\.\/)+scripts\/([A-Za-z0-9._-]+)` 要求 `scripts/` 紧跟在
+  // `../` 之后，于是 `../internal/A03-xihe/scripts/x.mjs` 这类「中间夹目录」的形状**完全不匹配**
+  // —— 而 A03 的 mise.toml 里那 32 行正是这一族，门因此长期绿着看不见真断裂面。
+  // 现在放行任意目录前缀：`<任意 ../ 组合>/<任意目录>/scripts/<f>`。
+  const parentRef = /(?:\.\.\/)+(?:[A-Za-z0-9._-]+\/)*scripts\/([A-Za-z0-9._-]+)/g;
   // 本文件自身按设计包含这些模式（规则字面量 + 说明），不参与自扫。
   const SELF_EXEMPT = new Set(["scripts/check-standalone.mjs"]);
   // 只把**本机工作区布局**的写死路径判为违规；Windows 盘符语法本身（如单元测试里的
