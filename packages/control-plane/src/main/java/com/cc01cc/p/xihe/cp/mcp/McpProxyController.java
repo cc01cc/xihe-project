@@ -48,7 +48,6 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
-import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AccessContext;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AuthorizationResult;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.DependencyFailure;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.GitToolArguments;
@@ -3477,30 +3476,22 @@ public class McpProxyController {
         }
     }
 
-    /** PLAN-0557: dependency outage facts carried into a Problem Details response.
-     *  PLAN-0654: {@code upstreamStatus} carries the upstream HTTP status when known
-     *  (null for transport classes); the upstream response body is never copied. */
-
     /**
-     * PLAN-0686 G8: the validated arguments of one Git tool call. Missing fields carry their
-     * defaults, so the dispatch handler never re-checks presence: {@code paths} is empty (not null)
-     * when unspecified, {@code limit} is already inside 1..=200 (default 20), {@code range} is null
-     * when unspecified.
+     * PLAN-0537 调用上下文：一次 MCP 请求的身份事实（工作区 / 用户 / 应用会话 / 是否内部服务）。
+     *
+     * <p>Stays in this class (not {@code proxy/McpProxyTypes}) because eight test classes reach
+     * it by binary name, {@code Class.forName("...McpProxyController$AccessContext")}. Moving the
+     * record keeps {@code javac} green (the lookup is a string) and only fails at run time, so the
+     * split has to treat that form of reference as a pin.</p>
      */
+    public record AccessContext(
+            String workspaceId, String userId, String applicationSessionId,
+            boolean internalService) {
 
-    /** PLAN-0557: either a usable catalog or the reason it could not be loaded. */
-
-    /**
-     * PLAN-0583 T1.1：一次目录重建的摘要。{@code failure} 只用于 `tools/call` 兜底分流
-     * （重建期间依赖不可用 → 503 族），`tools/list` 仍按既有语义部分失败照常合并。
-     * PLAN-0654 T2.1: {@code remoteDiagnostics} 把每个失败 remote server 的事实带出 wire。
-     */
-
-    /** PLAN-0654 T2.1: per-remote-server failure fact, assembled into a diagnostic entry. */
-
-    /** PLAN-0583：remote 目录读取结果（工具面 + 依赖失败事实）。 */
-
-    /** PLAN-0583：未命中重建结果（命中到的 serverId + 是否真的重建过 + 依赖失败事实）。 */
+        public String auditSessionId() {
+            return applicationSessionId == null ? "mcp-init" : applicationSessionId;
+        }
+    }
 
 
     private ResponseEntity<String> problem(HttpStatus status, String code, String detail) {

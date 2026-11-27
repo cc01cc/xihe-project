@@ -6,26 +6,24 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
+import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
 /**
- * task-1264（第二刀·使能刀）：{@code McpProxyController} 与其拆分出的各段共享的 15 个内部类型。
+ * task-1264（第二刀·使能刀）：{@code McpProxyController} 与其拆分出的各段共享的 13 个内部类型。
  *
  * <p>它们原本是 Controller 的 private 嵌套 record/enum，被各段方法体大量引用（连同其访问器）。
  * 提到本类的 public static 类型后，Controller 只加一行 {@code import}，方法体零改动；
  * 后续各段（Discover/Invoke/Dispatch/Transport/Approval）因此天然共享同一份类型定义，
  * 不需要在每个新类里复制一遍（副本会各自漂移）。
+ *
+ * <p>{@code AccessContext} 与 {@code ForwardWait} 刻意留回 Controller：测试分别按二进制名
+ * （{@code Class.forName("...McpProxyController$AccessContext")}，8 个测试类）与编译期类型名
+ * （{@code McpProxyController.ForwardWait}，McpProxyTest 3 处）引用它们；前者 {@code javac} 不报、
+ * 只在运行期炸。⇒ 切分时「测试引用的类型」也是一条钉子，不只看访问器。</p>
  */
 public final class McpProxyTypes {
 
     private McpProxyTypes() {
-    }
-
-    public static record AccessContext(
-            String workspaceId, String userId, String applicationSessionId,
-            boolean internalService) {
-        public String auditSessionId() {
-            return applicationSessionId == null ? "mcp-init" : applicationSessionId;
-        }
     }
 
     public static record DependencyFailure(
