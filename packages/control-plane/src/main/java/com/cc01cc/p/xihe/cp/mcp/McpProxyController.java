@@ -51,7 +51,6 @@ import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AccessContext;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AuthorizationResult;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.DependencyFailure;
-import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.ForwardWait;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.GitToolArguments;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.JobTimeoutConfig;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.MappingRefresh;
@@ -3461,6 +3460,22 @@ public class McpProxyController {
         return null;
     }
 
+
+    /**
+     * PLAN-301 M1 forward-hop wait: the seconds budget plus where each number came from.
+     *
+     * <p>Stays in this class (not {@code proxy/McpProxyTypes}) because {@code McpProxyTest}
+     * names the type as {@code McpProxyController.ForwardWait} — a compile-time reference, so
+     * moving it would break the test build even though the accessors are what the test uses.</p>
+     */
+    record ForwardWait(
+            long seconds, String source, String valueOrigin, Long overriddenValue,
+            String toolName, String toolCallId, String runId) {
+
+        ForwardWait withIdentity(String toolName, String toolCallId, String runId) {
+            return new ForwardWait(seconds, source, valueOrigin, overriddenValue, toolName, toolCallId, runId);
+        }
+    }
 
     /** PLAN-0557: dependency outage facts carried into a Problem Details response.
      *  PLAN-0654: {@code upstreamStatus} carries the upstream HTTP status when known

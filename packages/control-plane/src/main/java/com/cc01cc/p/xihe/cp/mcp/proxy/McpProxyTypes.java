@@ -81,14 +81,5 @@ public final class McpProxyTypes {
             List<String> blockedBy, List<String> writeScopes) {
     }
 
-    public static record ForwardWait(
-            long seconds, String source, String valueOrigin, Long overriddenValue,
-            String toolName, String toolCallId, String runId) {
-
-        public ForwardWait withIdentity(String toolName, String toolCallId, String runId) {
-            return new ForwardWait(seconds, source, valueOrigin, overriddenValue, toolName, toolCallId, runId);
-        }
-    }
-
     public static record JobTimeoutConfig(long defaultSecs, long maxSecs, String defaultOrigin, String maxOrigin) {}
 }
