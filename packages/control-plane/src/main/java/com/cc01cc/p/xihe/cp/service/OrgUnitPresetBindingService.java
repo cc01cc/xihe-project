@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.controller.OrgUnitWireView;
+import com.cc01cc.p.xihe.cp.instance.OrgUnitWireView;
 import com.cc01cc.p.xihe.cp.policy.OrgUnitGovernancePolicy;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;

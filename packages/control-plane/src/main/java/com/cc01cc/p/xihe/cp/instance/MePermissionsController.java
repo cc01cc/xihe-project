@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.controller;
+package com.cc01cc.p.xihe.cp.instance;
 
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
 import com.cc01cc.p.xihe.cp.config.TenantContext;

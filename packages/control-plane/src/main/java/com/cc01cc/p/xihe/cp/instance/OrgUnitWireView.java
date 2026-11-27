@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.controller;
+package com.cc01cc.p.xihe.cp.instance;
 
 import java.util.List;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.controller;
+package com.cc01cc.p.xihe.cp.instance;
 
 import com.cc01cc.p.xihe.cp.auth.ClientIpResolver;
 import org.springframework.security.access.prepost.PreAuthorize;
