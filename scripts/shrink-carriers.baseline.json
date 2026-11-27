@@ -386,83 +386,83 @@
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/api_chat_model.py": {
       "path": "packages/agent/src/xihe_agent/adapters/api_chat_model.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按模型适配/流式拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/approval_tool.py": {
       "path": "packages/agent/src/xihe_agent/adapters/approval_tool.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按审批 gate/preview 拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/mcp_client.py": {
       "path": "packages/agent/src/xihe_agent/adapters/mcp_client.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按会话/传输/工具调用拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/adapters/user_question_tool.py": {
       "path": "packages/agent/src/xihe_agent/adapters/user_question_tool.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按问题通道/回调拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/agent_runner/checkpoint_saver.py": {
       "path": "packages/agent/src/xihe_agent/agent_runner/checkpoint_saver.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按 checkpoint 读写/序列化拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/agent_runner/langgraph_runner.py": {
       "path": "packages/agent/src/xihe_agent/agent_runner/langgraph_runner.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按图构建/事件流拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆实测621行未达≤500余量归后续卡"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/agent_runner/tool_adapter.py": {
       "path": "packages/agent/src/xihe_agent/agent_runner/tool_adapter.py",
-      "owner": "task-1268",
-      "shrinkTo": "task-1268-已拆出-wire-helper-余-809-行"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/api/chat.py": {
       "path": "packages/agent/src/xihe_agent/api/chat.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按路由/请求编排/流式响应拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆实测1054行未达≤500余量归后续卡"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/app_state.py": {
       "path": "packages/agent/src/xihe_agent/app_state.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按进程单例/配置快照拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/config_client.py": {
       "path": "packages/agent/src/xihe_agent/config_client.py",
       "owner": "task-1268",
-      "shrinkTo": "task-1268-已拆到阈值内"
+      "shrinkTo": "task-1268-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/context/builder.py": {
       "path": "packages/agent/src/xihe_agent/context/builder.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按上下文装配步骤拆分"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/evaluation/gate_v2.py": {
       "path": "packages/agent/src/xihe_agent/evaluation/gate_v2.py",
       "owner": "task-1268",
-      "shrinkTo": "task-1268-已拆到阈值内"
+      "shrinkTo": "task-1268-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/interfaces/context.py": {
       "path": "packages/agent/src/xihe_agent/interfaces/context.py",
-      "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按契约类型分文件"
+      "owner": "task-1335",
+      "shrinkTo": "task-1335-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/llm/api_sender.py": {
       "path": "packages/agent/src/xihe_agent/llm/api_sender.py",
       "owner": "task-1268",
-      "shrinkTo": "task-1268-已拆到阈值内"
+      "shrinkTo": "task-1268-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/llm/base.py": {
       "path": "packages/agent/src/xihe_agent/llm/base.py",
       "owner": "task-1268",
-      "shrinkTo": "task-1268-已拆到阈值内"
+      "shrinkTo": "task-1268-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/main.py": {
       "path": "packages/agent/src/xihe_agent/main.py",
       "owner": "task-1268",
-      "shrinkTo": "task-1268-已拆到阈值内"
+      "shrinkTo": "task-1268-已拆到≤500且≤24000B"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/browser_tools.rs": {
       "path": "packages/runtime/src/browser_tools.rs",
