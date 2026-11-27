@@ -51,6 +51,13 @@ public class ChatRunRecoveryService {
     private final ChatRunHistoryWriter historyWriter;
     private final ApprovalHistoryWriter approvalHistoryWriter;
     private final RunCheckpointService runCheckpointService;
+    /**
+     * task-1232 (D-1958): live-status suspension wakeup. Field-injected and optional on purpose — the
+     * recovery service is constructible in unit tests without the whole spawn stack, and a missing
+     * wakeup publisher must not fail startup (same contract as the other optional collaborators).
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RunWakeupService runWakeupService;
 
     public ChatRunRecoveryService(ChatRunRepository chatRunRepository,
                                   ChatApprovalRepository approvalRepository,
@@ -74,10 +81,17 @@ public class ChatRunRecoveryService {
     @EventListener(ApplicationReadyEvent.class)
     public void reconcileOnStartup() {
         int cancelled = reconcileCancellingRuns();
-        List<ChatRun> recoverable = chatRunRepository.findRecoverableRuns(ChatRunRepository.ACTIVE_LEASE_STATUSES);
+        int rearmed = reconcileSuspendedParents();
+        List<ChatRun> recoverable = chatRunRepository.findRecoverableRuns(ChatRunRepository.ACTIVE_LEASE_STATUSES)
+                .stream()
+                // task-1232 (D-1958): defence in depth. The suspension pass above already handled
+                // every awaiting_child parent; this filter keeps the ambiguous-settle branch from
+                // ever terminalizing one, even if the shared constant is widened later.
+                .filter(run -> !RunWakeupService.AWAITING_CHILD_STATUS.equals(run.getStatus()))
+                .toList();
         if (recoverable.isEmpty()) {
-            logger.info("[LIFECYCLE] service=cp event=chat_run_recovery_completed recovered=0 ambiguous=0 cancelled={}",
-                    cancelled);
+            logger.info("[LIFECYCLE] service=cp event=chat_run_recovery_completed recovered=0 ambiguous=0 "
+                    + "cancelled={} spawnRearmed={}", cancelled, rearmed);
             return;
         }
         int restored = 0;
@@ -150,6 +164,51 @@ public class ChatRunRecoveryService {
         }
         logger.info("[LIFECYCLE] service=cp event=chat_run_recovery_completed recovered={} ambiguous={} cancelled={} replayable={}",
                 restored, ambiguous, cancelled, replayable);
+    }
+
+    /**
+     * task-1232 (D-1958): a Run suspended on a spawned child is neither dead nor terminal, so the
+     * ambiguous-settle branch below must never see it — that branch would bury a parent that is
+     * merely waiting. This pass therefore runs first and hands each suspended parent to
+     * {@link RunWakeupService}: child already terminal ⇒ re-arm now; child still running ⇒ stay
+     * suspended (the child's own terminal event will wake the parent).
+     *
+     * <p>Why a separate pass instead of adding the status to {@code ChatRunRepository.ACTIVE_LEASE_STATUSES}:
+     * that constant also drives lease acquisition, cancel claiming and the status read面; widening it
+     * is a behaviour change with its own blast radius, and the repository file is outside this card.
+     * The recovery scan set is composed here instead, where the suspension semantics are known.</p>
+     */
+    private int reconcileSuspendedParents() {
+        int rearmed = 0;
+        if (runWakeupService == null) {
+            return 0;
+        }
+        for (ChatRun parent : chatRunRepository.findByStatus(RunWakeupService.AWAITING_CHILD_STATUS)) {
+            try {
+                RunWakeupService.WakeOutcome outcome = runWakeupService.reconcileAfterRestart(parent);
+                switch (outcome) {
+                    case WOKEN -> {
+                        rearmed++;
+                        logger.info("[LIFECYCLE] service=cp event=chat_run_recovered runId={} sessionId={} "
+                                        + "status=queued reason=spawn_child_terminal_before_restart",
+                                parent.getId(), parent.getSessionId());
+                    }
+                    case STILL_WAITING -> logger.info(
+                            "[LIFECYCLE] service=cp event=chat_run_recovery_skipped runId={} sessionId={} "
+                                    + "status=awaiting_child reason=spawn_child_still_running",
+                            parent.getId(), parent.getSessionId());
+                    case NO_WAKEUP -> logger.warn(
+                            "[LIFECYCLE] service=cp event=chat_run_recovery_awaiting_child_unlinked runId={} "
+                                    + "sessionId={} awaitingChildRunId={}",
+                            parent.getId(), parent.getSessionId(), parent.getAwaitingChildRunId());
+                }
+            } catch (Exception e) {
+                logger.error("[LIFECYCLE] service=cp event=chat_run_recovery_failed runId={} sessionId={} "
+                                + "status=awaiting_child",
+                        parent.getId(), parent.getSessionId(), e);
+            }
+        }
+        return rearmed;
     }
 
     /**

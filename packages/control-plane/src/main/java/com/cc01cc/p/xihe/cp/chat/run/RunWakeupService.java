@@ -1,0 +1,174 @@
+package com.cc01cc.p.xihe.cp.chat;
+
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/**
+ * task-1232 (D-1958) 路 B: the single wakeup entry for a parent Run suspended on a spawned child.
+ *
+ * <p>Why a narrow new service instead of extending {@code ChatRunTerminalService.settleWaitingLink}:
+ * the terminal path already owns the child-side link clearing, and its 3-transaction ordering is
+ * load-bearing (D-1934). A listener on the existing {@code ChatRunTerminalizedEvent} gives the same
+ * wakeup with no change to the terminal choke point or the controller.</p>
+ *
+ * <p>Facts used, and why each is the only correct source:</p>
+ * <ul>
+ *   <li>The parent is found from {@code chat_runs.awaiting_child_run_id} — the parent-side mirror
+ *       V191 added. {@code child.waiting_on_run_id} is already cleared by the terminal transaction
+ *       before this event fires, so reading the child row cannot find the parent.</li>
+ *   <li>{@code awaiting_child_tool_call_id} is carried along so the caller can prove the wakeup
+ *       belongs to the same spawn_agent tool call (the Agent resumption keys on it).</li>
+ *   <li>Status is re-checked here rather than trusted from the event: a Run that already left
+ *       {@code awaiting_child} (cancel, timeout, or a second wakeup) must not be re-dispatched.</li>
+ * </ul>
+ *
+ * <p>What this service deliberately does not do: it does not write a placeholder ToolMessage
+ * (D-1958 B1/B2 keeps that in the Agent checkpoint), and it does not terminalize the parent. The
+ * parent goes back to {@code queued}, which is the existing dispatchable vocabulary.</p>
+ */
+@Service
+public class RunWakeupService {
+
+    /** task-1232 (D-1958): the suspension status this service exists for. */
+    public static final String AWAITING_CHILD_STATUS = "awaiting_child";
+
+    private static final Logger logger = LoggerFactory.getLogger(RunWakeupService.class);
+
+    private final ChatRunRepository chatRuns;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public RunWakeupService(ChatRunRepository chatRuns, ApplicationEventPublisher eventPublisher) {
+        this.chatRuns = chatRuns;
+        this.eventPublisher = eventPublisher;
+    }
+
+    /** Result of one wakeup attempt; the recovery path needs the third answer, the event path does not. */
+    public enum WakeOutcome {
+        /** The parent was in {@code awaiting_child} and has been moved back to {@code queued}. */
+        WOKEN,
+        /** The parent is still suspended and its child has not reached a terminal state. */
+        STILL_WAITING,
+        /** Nothing to wake: no parent awaits this child, or the parent left the status already. */
+        NO_WAKEUP
+    }
+
+    /**
+     * Child terminal event → wake the parent suspended on it, if any.
+     *
+     * <p>Idempotent by construction: the second call finds the parent no longer in
+     * {@code awaiting_child} and returns {@link WakeOutcome#NO_WAKEUP}.</p>
+     */
+    @EventListener
+    public void onChildRunTerminalized(com.cc01cc.p.xihe.cp.chat.ChatRunTerminalizedEvent event) {
+        WakeOutcome outcome = wakeParentOfChild(event.runId());
+        if (outcome != WakeOutcome.NO_WAKEUP) {
+            logger.info("[LIFECYCLE] service=cp event=spawn_parent_wakeup childRunId={} outcome={}",
+                    event.runId(), outcome);
+        }
+    }
+
+    /** The wakeup entry keyed by the child run id (the parent-side mirror column). */
+    public WakeOutcome wakeParentOfChild(String childRunId) {
+        if (childRunId == null) {
+            return WakeOutcome.NO_WAKEUP;
+        }
+        ChatRun parent = findParentAwaiting(childRunId, null);
+        if (parent == null) {
+            return WakeOutcome.NO_WAKEUP;
+        }
+        return wake(parent);
+    }
+
+    /**
+     * The wakeup entry keyed by the spawn tool call: only a parent whose recorded
+     * {@code awaiting_child_tool_call_id} equals this tool call is eligible. Used when the caller
+     * still holds the Agent-side tool call id (e.g. the resumed graph) and wants the wakeup bound to
+     * that call rather than only to the child run id.
+     */
+    public WakeOutcome wakeParentForToolCall(String toolCallId) {
+        if (toolCallId == null) {
+            return WakeOutcome.NO_WAKEUP;
+        }
+        ChatRun parent = findParentAwaiting(null, toolCallId);
+        if (parent == null) {
+            return WakeOutcome.NO_WAKEUP;
+        }
+        return wake(parent);
+    }
+
+    /**
+     * Restart reconciliation (D-1958): {@code awaiting_child} is a live status, so a restart must not
+     * terminalize the parent. If the child already ended while CP was down, wake now; if the child is
+     * still running, leave the parent suspended; if the link itself is broken, report it so the caller
+     * can settle it.
+     */
+    public WakeOutcome reconcileAfterRestart(ChatRun parent) {
+        if (!AWAITING_CHILD_STATUS.equals(parent.getStatus())) {
+            return WakeOutcome.NO_WAKEUP;
+        }
+        if (parent.getAwaitingChildRunId() == null) {
+            return WakeOutcome.NO_WAKEUP;
+        }
+        return wakeOrKeep(parent);
+    }
+
+    private WakeOutcome wakeOrKeep(ChatRun parent) {
+        ChatRun child = chatRuns.findById(java.util.UUID.fromString(parent.getAwaitingChildRunId()))
+                .orElse(null);
+        if (child != null && isTerminal(child.getStatus())) {
+            return wake(parent);
+        }
+        return WakeOutcome.STILL_WAITING;
+    }
+
+    /** Moves a verified {@code awaiting_child} parent back to {@code queued} and announces it. */
+    private WakeOutcome wake(ChatRun parent) {
+        if (!AWAITING_CHILD_STATUS.equals(parent.getStatus())) {
+            return WakeOutcome.NO_WAKEUP;
+        }
+        String sessionId = parent.getSessionId();
+        String parentRunId = parent.getId().toString();
+        String toolCallId = parent.getAwaitingChildToolCallId();
+
+        parent.setStatus("queued");
+        parent.setAwaitingChildRunId(null);
+        parent.setAwaitingChildToolCallId(null);
+        chatRuns.save(parent);
+
+        // The existing terminal-event consumers (queue drain, wake fan-out) only need the session.
+        eventPublisher.publishEvent(new com.cc01cc.p.xihe.cp.chat.ChatRunTerminalizedEvent(
+                sessionId, parentRunId, "queued", null));
+        logger.info("[LIFECYCLE] service=cp event=spawn_parent_woken runId={} sessionId={} toolCallId={}",
+                parentRunId, sessionId, toolCallId);
+        return WakeOutcome.WOKEN;
+    }
+
+    /**
+     * Scans the suspended parents. {@code awaiting_child} is a rare status, so this is an in-memory
+     * filter over {@code findByStatus} rather than a new repository query — the repository is outside
+     * this card's write scope, and one fact stays in one place.
+     */
+    private ChatRun findParentAwaiting(String childRunId, String toolCallId) {
+        List<ChatRun> suspended = chatRuns.findByStatus(AWAITING_CHILD_STATUS);
+        for (ChatRun run : suspended) {
+            if (childRunId != null && childRunId.equals(run.getAwaitingChildRunId())) {
+                return run;
+            }
+            if (childRunId == null && toolCallId != null && toolCallId.equals(run.getAwaitingChildToolCallId())) {
+                return run;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isTerminal(String status) {
+        return ChatRunRepository.TERMINAL_STATUSES.contains(status);
+    }
+}

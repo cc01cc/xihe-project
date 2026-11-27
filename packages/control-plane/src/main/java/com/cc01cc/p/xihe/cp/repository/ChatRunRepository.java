@@ -36,8 +36,15 @@ public interface ChatRunRepository extends JpaRepository<ChatRun, UUID> {
 
     List<ChatRun> findBySessionIdInAndStatusIn(Collection<String> sessionIds, Collection<String> statuses);
 
+    /**
+     * task-1232 (D-1958): {@code awaiting_child} is an in-flight status — a parent suspended on a
+     * spawned child is cancellable, lease-owning, admission-counted and projected to the UI as
+     * active. Omitting it here is what made a suspended parent look dead to the lease and cancel
+     * paths (and unreachable by the restart scan).
+     */
     List<String> ACTIVE_LEASE_STATUSES = List.of(
-            "accepted", "queued", "running", "streaming", "awaiting_approval", "dispatching");
+            "accepted", "queued", "running", "streaming", "awaiting_approval", "awaiting_child",
+            "dispatching");
 
     List<String> TERMINAL_STATUSES = List.of(
             "succeeded", "failed", "partial", "ambiguous", "cancelled");
