@@ -541,8 +541,8 @@
     },
     "fileSizeProfiles.runtime|packages/runtime/src/main.rs": {
       "path": "packages/runtime/src/main.rs",
-      "owner": null,
-      "shrinkTo": "后续结构级拆分卡（待立项）：入口/路由注册"
+      "owner": "task-1262",
+      "shrinkTo": "task-1262：按路由族拆到 ≤1000 行（入口/路由注册）"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/mcp_session.rs": {
       "path": "packages/runtime/src/mcp_session.rs",
