@@ -11,6 +11,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from xihe_agent.llm.api_request import ApiRequestError, ChatApiType, strict_json
+from xihe_agent.llm.error_classification import (
+    LLM_PROVIDER_ERROR,
+    LLM_PROVIDER_INVALID_RESPONSE,
+    LLM_TOOL_ARGUMENTS_TRUNCATED,
+)
 
 # PLAN-0416 T2.3: provider counters surfaced on the REGULAR usage wire. A counter
 # the provider did not return is *unknown* — never a synthesized 0.
@@ -100,7 +105,7 @@ def _langchain_usage(reported: dict[str, int]) -> dict[str, Any]:
 
 def _object(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+        raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
     return value
 
 
@@ -112,19 +117,19 @@ def _array(value: Any, *, nullable: bool = False) -> list[Any]:
     if value is None and nullable:
         return []
     if not isinstance(value, list):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+        raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
     return value
 
 
 def _text(value: Any) -> str:
     if not isinstance(value, str):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+        raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
     return value
 
 
 def _call(call_id: Any, name: Any, arguments: Any) -> dict[str, Any]:
     if not isinstance(call_id, str) or not call_id or not isinstance(name, str) or not name:
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+        raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
     try:
         args = strict_json(arguments) if isinstance(arguments, str) else arguments
     except ApiRequestError as exc:
@@ -132,29 +137,29 @@ def _call(call_id: Any, name: Any, arguments: Any) -> dict[str, Any]:
         # provider contract break, not a generic stream failure. Keep a bounded
         # redacted fragment for diagnosis under its own terminal code (D-206).
         raise ApiRequestError(
-            "LLM_TOOL_ARGUMENTS_TRUNCATED", 502, arguments if isinstance(arguments, str) else None
+            LLM_TOOL_ARGUMENTS_TRUNCATED, 502, arguments if isinstance(arguments, str) else None
         ) from exc
     if not isinstance(args, dict):
-        raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+        raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
     return {"id": call_id, "name": name, "args": args, "type": "tool_call"}
 
 
 def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
     data = _object(data)
     if data.get("error"):
-        raise ApiRequestError("LLM_PROVIDER_ERROR", 502)
+        raise ApiRequestError(LLM_PROVIDER_ERROR, 502)
     result = NativeResponse()
     if api_type.shape == "chat-completions":
         choices = _array(data.get("choices"))
         if len(choices) != 1:
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+            raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         choice = _object(choices[0])
         if not choice.get("finish_reason"):
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+            raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         result.finish_reason = _finish_reason(choice.get("finish_reason"))
         message = _object(choice.get("message"))
         if message.get("role") != "assistant":
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+            raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         result.records = [copy.deepcopy(message)]
         content = message.get("content")
         if content is not None:
@@ -163,7 +168,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             call = _object(call)
             function = _object(call.get("function"))
             if call.get("type") != "function":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+                raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
             result.calls.append(_call(call.get("id"), function.get("name"), function.get("arguments")))
         usage = _object(data.get("usage") or {})
         result.provider_usage = _reported(
@@ -179,7 +184,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
     elif api_type.shape == "anthropic-messages":
         blocks = _array(data.get("content"))
         if data.get("role") != "assistant" or not data.get("stop_reason"):
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+            raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         result.finish_reason = _finish_reason(data.get("stop_reason"))
         result.records = [{"role": "assistant", "content": copy.deepcopy(blocks)}]
         for block in blocks:
@@ -192,7 +197,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
                 _text(block.get("thinking"))
                 _text(block.get("signature"))
             elif block.get("type") != "redacted_thinking":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+                raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         usage = _object(data.get("usage") or {})
         result.provider_usage = _reported(
             usage,
@@ -206,7 +211,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
         result.usage = _langchain_usage(result.provider_usage)
     else:
         if data.get("status") != "completed":
-            raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+            raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         # Non-"completed" statuses are rejected above, so this is informational only:
         # an incomplete response never reaches the truncation check.
         result.finish_reason = _finish_reason(data.get("status"))
@@ -216,7 +221,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             item = _object(item)
             if item.get("type") == "message":
                 if item.get("role") != "assistant":
-                    raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+                    raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
                 for block in _array(item.get("content")):
                     block = _object(block)
                     if block.get("type") == "output_text":
@@ -224,7 +229,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             elif item.get("type") == "function_call":
                 result.calls.append(_call(item.get("call_id"), item.get("name"), item.get("arguments")))
             elif item.get("type") != "reasoning":
-                raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502)
+                raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         usage = _object(data.get("usage") or {})
         result.provider_usage = _reported(
             usage,

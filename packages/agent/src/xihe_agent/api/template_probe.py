@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from xihe_agent.api.shared import problem_details, verify_api_token
 from xihe_agent.llm.api_request import CHAT_TYPES, ApiRequestError, render_request
 from xihe_agent.llm.api_sender import ApiSender, CpDispatch
+from xihe_agent.llm.error_classification import LLM_PROVIDER_INVALID_RESPONSE
 
 router = APIRouter()
 
@@ -148,7 +149,7 @@ async def _run_probe(
         "requestId": request_id,
     }
     if error is None and response is None:
-        payload_out["errorCode"] = "LLM_PROVIDER_INVALID_RESPONSE"
+        payload_out["errorCode"] = LLM_PROVIDER_INVALID_RESPONSE
     return payload_out
 
 
