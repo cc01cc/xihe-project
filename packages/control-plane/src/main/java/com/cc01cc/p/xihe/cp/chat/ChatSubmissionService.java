@@ -122,14 +122,9 @@ public class ChatSubmissionService {
     private final com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence;
     // D-1866 (task-24): rule-based session naming (no model call) at first user message.
     private final SessionTitleDeriver sessionTitleDeriver;
-    /**
-     * task-931 (D-1934 / R65): the user Message must land in its own transaction. The admission
-     * transaction is then free to roll back on a downstream failure without taking the user's
-     * input with it. Programmatic transactions (not self-invocation) keep the isolation explicit:
-     * each REQUIRES_NEW block below commits before the next one starts, so no Session row lock
-     * from admission can deadlock the independent Message insert.
-     */
-    private final TransactionTemplate traceTransaction;
+    // task-1232 split cut 3: the task-931 three-transaction trace (refusal gates → user Message →
+    // admission, each REQUIRES_NEW) now lives in chat/submit; it owns its own TransactionTemplate.
+    private final com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace trace;
 
     public ChatSubmissionService(ChatRunRepository chatRunRepository,
                                  InboxRepository inboxRepository,
@@ -158,6 +153,7 @@ public class ChatSubmissionService {
                                  SessionTitleDeriver sessionTitleDeriver,
                                  com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission admission,
                                  com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence,
+                                 com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace trace,
                                  PlatformTransactionManager transactionManager) {
         this.chatRunRepository = chatRunRepository;
         this.inboxRepository = inboxRepository;
@@ -190,8 +186,7 @@ public class ChatSubmissionService {
         this.admission = admission;
         this.persistence = persistence;
         this.sessionTitleDeriver = sessionTitleDeriver;
-        this.traceTransaction = new TransactionTemplate(transactionManager);
-        this.traceTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.trace = trace;
     }
 
     public Submission create(String runId, String sessionId, String userId, String workspaceId,
@@ -252,14 +247,14 @@ public class ChatSubmissionService {
         //    failure (e.g. LLM_NOT_CONFIGURED from ChatModelResolutionService) rolls this back,
         //    but step 2 is already committed; the failure then gets its own terminal Run row so
         //    the conversation can say what happened after a reload.
-        Preflight preflight = inNewTransaction(() ->
-                preflight(sessionId, userId, workspaceId, branchId, false, idempotencyKey));
-        Message userMessage = inNewTransaction(() ->
-                persistUserMessage(sessionId, userId, workspaceId, preflight.branchId(),
+        com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace.Preflight preflight = trace.inNewTransaction(() ->
+                trace.preflight(sessionId, userId, workspaceId, branchId, false, idempotencyKey));
+        Message userMessage = trace.inNewTransaction(() ->
+                trace.persistUserMessage(sessionId, userId, workspaceId, preflight.branchId(),
                         content, attachmentsJson, attachmentIds, Message.VISIBILITY_USER, deliveryJson));
 
         try {
-            return inNewTransaction(() -> {
+            return trace.inNewTransaction(() -> {
                 Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                         workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                         providerConnectionId, connectionRevision, leaseOwner, requestId, content,
@@ -268,7 +263,7 @@ public class ChatSubmissionService {
                 return narrowToResponder(submission, sessionId, asParticipantId);
             });
         } catch (RuntimeException failure) {
-            recordFailedSubmission(runId, sessionId, userId, workspaceId, preflight.branchId(),
+            trace.recordFailedSubmission(runId, sessionId, userId, workspaceId, preflight.branchId(),
                     idempotencyKey, requestHash, provider, model, toolMode,
                     userMessage.getId().toString(), failure);
             throw failure;
@@ -1212,175 +1207,6 @@ public class ChatSubmissionService {
     }
 
 
-    /** task-931: what the preflight transaction proved before the Message may be written. */
-    private record Preflight(String branchId) {}
-
-    /**
-     * task-931 (D-1934 / R65): all *refusal* gates, in their own transaction.
-     *
-     * <p>This deliberately runs before the independent Message transaction. A refused send (wrong
-     * owner, missing/disabled principal, deleting Session, undrained follow-up queue, run cap,
-     * invalid branch) must still write nothing — that contract predates R65 and is pinned by
-     * existing tests. The gate is repeated inside admission so a race between the two transactions
-     * still cannot create a Run.</p>
-     */
-    private Preflight preflight(String sessionId, String userId, String workspaceId,
-                                String requestedBranchId, boolean followUpAdmission,
-                                String idempotencyKey) {
-        Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
-        // A template/revision conflict is also a refusal: keep it before the Message write.
-        apiRequestTemplates.admissionSnapshot(session);
-        if (session.getDeleteRequestedAt() != null) {
-            throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
-                    "Session deletion is in progress");
-        }
-        if (!followUpAdmission && followUpItemRepository.countBySessionIdAndStatusIn(
-                sessionId, SessionFollowUpItemRepository.OUTSTANDING_STATUSES) > 0) {
-            throw new CpApiException(HttpStatus.CONFLICT, "FOLLOW_UP_QUEUE_NOT_EMPTY",
-                    "Follow-up queue must be drained before sending a normal Chat message");
-        }
-        admission.rejectConcurrentSubmission(sessionId, userId, idempotencyKey);
-        if (requestedBranchId == null || requestedBranchId.isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId is required");
-        }
-        return new Preflight(branchPathService.resolveVisibility(sessionId, requestedBranchId).currentBranchId());
-    }
-
-    /**
-     * task-931 step 2: the user Message commits on its own, before model resolution or the Run
-     * insert. A retry of the immediately preceding failed user Message reuses that row instead of
-     * inserting a second copy — "retry" must not duplicate the user's words.
-     */
-    private Message persistUserMessage(String sessionId, String userId, String workspaceId,
-                                       String branchId, String content, String attachmentsJson,
-                                       List<String> attachmentIds, String messageVisibility,
-                                       String deliveryJson) {
-        UUID sessionUuid = UUID.fromString(sessionId);
-        Session session = sessionRepository.findByIdForUpdate(sessionUuid)
-                .filter(candidate -> userId.equals(candidate.getUserId())
-                        && Objects.equals(workspaceId, candidate.getWorkspaceId())
-                        && !candidate.isArchived())
-                .orElseThrow(com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission::agentSessionForbidden);
-        String effectiveVisibility =
-                messageVisibility == null ? Message.VISIBILITY_USER : messageVisibility;
-        if (Message.VISIBILITY_USER.equals(effectiveVisibility)) {
-            Message retryTarget = findFailedRetryTarget(sessionId, branchId, content,
-                    attachmentsJson, deliveryJson);
-            if (retryTarget != null) {
-                chatAttachmentService.linkToMessage(attachmentIds, retryTarget.getId().toString());
-                logger.info("[LIFECYCLE] service=cp event=chat_failed_message_reused sessionId={} messageId={}",
-                        sessionId, retryTarget.getId());
-                return retryTarget;
-            }
-        }
-        Message userMessage = new Message(sessionId, MessageRole.USER, content);
-        userMessage.setVisibility(effectiveVisibility);
-        userMessage.setBranchId(branchId);
-        userMessage.setAttachments(attachmentsJson);
-        userMessage.setDelivery(deliveryJson);
-        // No run_id yet: the Message is durable even if the Run never becomes admissible. The
-        // successful admission (or the failed trace) links it below.
-        messageRepository.save(userMessage);
-        if (Message.VISIBILITY_USER.equals(effectiveVisibility)) {
-            sessionTitleDeriver.applyToFirstMessage(session, content);
-        }
-        chatAttachmentService.linkToMessage(attachmentIds, userMessage.getId().toString());
-        return userMessage;
-    }
-
-    /**
-     * The newest visible user Message on this branch, when its Run failed. Same content / attachments
-     * / delivery ⇒ this send is the retry of that failed send, not a new turn.
-     */
-    private Message findFailedRetryTarget(String sessionId, String branchId, String content,
-                                          String attachmentsJson, String deliveryJson) {
-        List<Message> newest = messageRepository.findLatestPage(
-                sessionId, org.springframework.data.domain.PageRequest.of(0, 200));
-        for (Message candidate : newest) {
-            if (!Message.VISIBILITY_USER.equals(candidate.getVisibility())) {
-                continue;
-            }
-            if (!branchId.equals(candidate.getBranchId())) {
-                continue;
-            }
-            if (!Objects.equals(content, candidate.getContent())
-                    || !Objects.equals(attachmentsJson, candidate.getAttachments())
-                    || !Objects.equals(deliveryJson, candidate.getDelivery())) {
-                return null;
-            }
-            if (candidate.getRunId() == null || candidate.getRunId().isBlank()) {
-                return null;
-            }
-            ChatRun run = chatRunRepository.findById(UUID.fromString(candidate.getRunId())).orElse(null);
-            if (run != null && sessionId.equals(run.getSessionId())
-                    && "failed".equals(run.getStatus()) && run.getErrorCode() != null) {
-                return candidate;
-            }
-            return null;
-        }
-        return null;
-    }
-
-    /**
-     * task-931 step 3b: the admission transaction rolled back. Record the failure as its own
-     * terminal Run linked to the already-committed user Message, so the conversation still answers
-     * "who sent what, and why it failed" after a reload. A failure here must never replace the
-     * original error the caller is about to receive.
-     */
-    private void recordFailedSubmission(String runId, String sessionId, String userId, String workspaceId,
-                                        String branchId, String idempotencyKey, String requestHash,
-                                        String provider, String model, String toolMode,
-                                        String userMessageId, RuntimeException failure) {
-        try {
-            inNewTransaction(() -> {
-                ChatRun trace = new ChatRun(runId, sessionId, userId, workspaceId,
-                        idempotencyKey, requestHash, provider, model, toolMode, "failed");
-                trace.setOrigin(ChatRun.ORIGIN_USER_SUBMISSION);
-                trace.setBranchId(branchId);
-                trace.setUserMessageId(userMessageId);
-                trace.setTerminalOutcome("error");
-                trace.setTerminalAt(Instant.now());
-                trace.setErrorCode(failureCode(failure));
-                trace.setErrorDetail(failureDetail(failure));
-                chatRunRepository.saveAndFlush(trace);
-                Message message = messageRepository.findById(UUID.fromString(userMessageId)).orElse(null);
-                if (message != null) {
-                    message.setRunId(runId);
-                    messageRepository.save(message);
-                }
-                logger.info("[LIFECYCLE] service=cp event=chat_submission_failed_traced sessionId={} runId={} "
-                                + "messageId={} errorCode={}",
-                        sessionId, runId, userMessageId, trace.getErrorCode());
-                return Boolean.TRUE;
-            });
-        } catch (RuntimeException traceFailure) {
-            logger.error("[LIFECYCLE] service=cp event=chat_submission_failed_trace_write_failed "
-                            + "sessionId={} runId={} messageId={} failureType={}",
-                    sessionId, runId, userMessageId, traceFailure.getClass().getSimpleName());
-        }
-    }
-
-    private static String failureCode(RuntimeException failure) {
-        if (failure instanceof CpApiException api && api.getCode() != null && !api.getCode().isBlank()) {
-            return api.getCode();
-        }
-        if (failure instanceof DataIntegrityViolationException) {
-            return "CHAT_ADMISSION_CONFLICT";
-        }
-        return "CHAT_SUBMISSION_FAILED";
-    }
-
-    private static String failureDetail(RuntimeException failure) {
-        String detail = failure.getMessage();
-        if (detail == null || detail.isBlank()) {
-            detail = failure.getClass().getSimpleName();
-        }
-        return detail.length() <= 2000 ? detail : detail.substring(0, 2000);
-    }
-
-    private <T> T inNewTransaction(Supplier<T> work) {
-        return traceTransaction.execute(status -> work.get());
-    }
 
 
     /** PLAN-0689 A1: the String form of a Run's UUID principal, or {@code null}. */
