@@ -60,10 +60,10 @@
                         "shrinkTo": "后续拆分卡（待立项）：按图构建/事件流拆分"
                     },
                     "packages/agent/src/xihe_agent/agent_runner/tool_adapter.py": {
-                        "lines": 956,
-                        "bytes": 43510,
-                        "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按工具适配/事件 helper 拆分"
+                        "lines": 809,
+                        "bytes": 36924,
+                        "reason": "存量超长；task-1268 已拆出 wire helper，余量留给第二波",
+                        "shrinkTo": "task-1268-已拆一部分-余809行"
                     },
                     "packages/agent/src/xihe_agent/api/chat.py": {
                         "lines": 1131,
@@ -78,10 +78,10 @@
                         "shrinkTo": "后续拆分卡（待立项）：按进程单例/配置快照拆分"
                     },
                     "packages/agent/src/xihe_agent/config_client.py": {
-                        "lines": 588,
-                        "bytes": 25772,
+                        "lines": 482,
+                        "bytes": 21546,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按读取/重试拆分"
+                        "shrinkTo": "task-1268-已拆到阈值内"
                     },
                     "packages/agent/src/xihe_agent/context/builder.py": {
                         "lines": 472,
@@ -90,10 +90,10 @@
                         "shrinkTo": "后续拆分卡（待立项）：按上下文装配步骤拆分"
                     },
                     "packages/agent/src/xihe_agent/evaluation/gate_v2.py": {
-                        "lines": 577,
-                        "bytes": 21419,
+                        "lines": 471,
+                        "bytes": 17780,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按判据/报告拆分"
+                        "shrinkTo": "task-1268-已拆到阈值内"
                     },
                     "packages/agent/src/xihe_agent/interfaces/context.py": {
                         "lines": 1038,
@@ -102,22 +102,22 @@
                         "shrinkTo": "后续拆分卡（待立项）：按契约类型分文件"
                     },
                     "packages/agent/src/xihe_agent/llm/api_sender.py": {
-                        "lines": 759,
-                        "bytes": 37436,
+                        "lines": 414,
+                        "bytes": 19554,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按请求构造/发送拆分"
+                        "shrinkTo": "task-1268-已拆到阈值内"
                     },
                     "packages/agent/src/xihe_agent/llm/base.py": {
-                        "lines": 603,
-                        "bytes": 24991,
+                        "lines": 345,
+                        "bytes": 13297,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按协议/基类拆分"
+                        "shrinkTo": "task-1268-已拆到阈值内"
                     },
                     "packages/agent/src/xihe_agent/main.py": {
-                        "lines": 521,
-                        "bytes": 21005,
+                        "lines": 408,
+                        "bytes": 16765,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按 app 装配/lifespan 拆分"
+                        "shrinkTo": "task-1268-已拆到阈值内"
                     }
                 },
                 "$exempt": {}
@@ -161,10 +161,10 @@
                         "shrinkTo": "后续拆分卡（待立项）：按 API/回滚流程拆分"
                     },
                     "packages/runtime/src/checkpoint_revert.rs": {
-                        "lines": 2063,
-                        "bytes": 78452,
+                        "lines": 543,
+                        "bytes": 19043,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按回滚计划/执行拆分"
+                        "shrinkTo": "task-1331-已拆到≤1000"
                     },
                     "packages/runtime/src/checkpoint_store/blob.rs": {
                         "lines": 863,
@@ -215,10 +215,10 @@
                         "shrinkTo": "task-1269-已拆到≤1000"
                     },
                     "packages/runtime/src/hydrate.rs": {
-                        "lines": 1356,
-                        "bytes": 52303,
+                        "lines": 752,
+                        "bytes": 29735,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按 hydrate 流程拆分"
+                        "shrinkTo": "task-1331-已拆到≤1000"
                     },
                     "packages/runtime/src/job_engine/mod.rs": {
                         "lines": 1955,
@@ -245,10 +245,10 @@
                         "shrinkTo": "后续拆分卡（待立项）：按会话状态机/传输拆分"
                     },
                     "packages/runtime/src/process_guard.rs": {
-                        "lines": 1745,
-                        "bytes": 68715,
+                        "lines": 763,
+                        "bytes": 28239,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按进程守门/回收拆分"
+                        "shrinkTo": "task-1331-已拆到≤1000"
                     },
                     "packages/runtime/src/remote_mcp.rs": {
                         "lines": 1183,
@@ -263,10 +263,10 @@
                         "shrinkTo": "后续拆分卡（待立项）：按工作区/容器生命周期拆分"
                     },
                     "packages/runtime/src/ws_file_handler.rs": {
-                        "lines": 1552,
-                        "bytes": 60168,
+                        "lines": 797,
+                        "bytes": 30075,
                         "reason": "存量超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续拆分卡（待立项）：按文件事件处理拆分"
+                        "shrinkTo": "task-1331-已拆到≤1000"
                     }
                 },
                 "$exempt": {}

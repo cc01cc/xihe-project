@@ -417,7 +417,7 @@
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/agent_runner/tool_adapter.py": {
       "path": "packages/agent/src/xihe_agent/agent_runner/tool_adapter.py",
       "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按工具适配/事件 helper 拆分"
+      "shrinkTo": "task-1268-已拆出-wire-helper-余-809-行"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/api/chat.py": {
       "path": "packages/agent/src/xihe_agent/api/chat.py",
@@ -432,7 +432,7 @@
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/config_client.py": {
       "path": "packages/agent/src/xihe_agent/config_client.py",
       "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按读取/重试拆分"
+      "shrinkTo": "task-1268-已拆到阈值内"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/context/builder.py": {
       "path": "packages/agent/src/xihe_agent/context/builder.py",
@@ -442,7 +442,7 @@
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/evaluation/gate_v2.py": {
       "path": "packages/agent/src/xihe_agent/evaluation/gate_v2.py",
       "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按判据/报告拆分"
+      "shrinkTo": "task-1268-已拆到阈值内"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/interfaces/context.py": {
       "path": "packages/agent/src/xihe_agent/interfaces/context.py",
@@ -452,17 +452,17 @@
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/llm/api_sender.py": {
       "path": "packages/agent/src/xihe_agent/llm/api_sender.py",
       "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按请求构造/发送拆分"
+      "shrinkTo": "task-1268-已拆到阈值内"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/llm/base.py": {
       "path": "packages/agent/src/xihe_agent/llm/base.py",
       "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按协议/基类拆分"
+      "shrinkTo": "task-1268-已拆到阈值内"
     },
     "fileSizeProfiles.agent|packages/agent/src/xihe_agent/main.py": {
       "path": "packages/agent/src/xihe_agent/main.py",
       "owner": "task-1268",
-      "shrinkTo": "后续拆分卡（待立项）：按 app 装配/lifespan 拆分"
+      "shrinkTo": "task-1268-已拆到阈值内"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/browser_tools.rs": {
       "path": "packages/runtime/src/browser_tools.rs",
@@ -481,8 +481,8 @@
     },
     "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_revert.rs": {
       "path": "packages/runtime/src/checkpoint_revert.rs",
-      "owner": "task-1269",
-      "shrinkTo": "后续拆分卡（待立项）：按回滚计划/执行拆分"
+      "owner": "task-1331",
+      "shrinkTo": "task-1331-已拆到≤1000"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/checkpoint_store/blob.rs": {
       "path": "packages/runtime/src/checkpoint_store/blob.rs",
@@ -526,8 +526,8 @@
     },
     "fileSizeProfiles.runtime|packages/runtime/src/hydrate.rs": {
       "path": "packages/runtime/src/hydrate.rs",
-      "owner": "task-1269",
-      "shrinkTo": "后续拆分卡（待立项）：按 hydrate 流程拆分"
+      "owner": "task-1331",
+      "shrinkTo": "task-1331-已拆到≤1000"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/job_engine/mod.rs": {
       "path": "packages/runtime/src/job_engine/mod.rs",
@@ -551,8 +551,8 @@
     },
     "fileSizeProfiles.runtime|packages/runtime/src/process_guard.rs": {
       "path": "packages/runtime/src/process_guard.rs",
-      "owner": "task-1269",
-      "shrinkTo": "后续拆分卡（待立项）：按进程守门/回收拆分"
+      "owner": "task-1331",
+      "shrinkTo": "task-1331-已拆到≤1000"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/remote_mcp.rs": {
       "path": "packages/runtime/src/remote_mcp.rs",
@@ -566,8 +566,8 @@
     },
     "fileSizeProfiles.runtime|packages/runtime/src/ws_file_handler.rs": {
       "path": "packages/runtime/src/ws_file_handler.rs",
-      "owner": "task-1269",
-      "shrinkTo": "后续拆分卡（待立项）：按文件事件处理拆分"
+      "owner": "task-1331",
+      "shrinkTo": "task-1331-已拆到≤1000"
     }
   }
 }
