@@ -5,75 +5,90 @@ Two channels with distinct roles:
   - provider-reported usage (llm_usage events) is the calibration truth and
     updates after every call.
 
-Tokenizer resolution: `tokenizerRef` from llm-provider config contextPolicy
-names a HF tokenizer (e.g. "Qwen2Tokenizer" family via litellm's
-create_pretrained_tokenizer). Models without a ref fall back to litellm's
-per-model tokenizer, then to a conservative o200k estimate. All estimates are
-directionally safe for compaction triggering (overestimation only compresses
-earlier); provider truth recalibrates via usage events.
+Tokenizer resolution is data-driven (task-1203, D-1956): ``choose_encoding``
+maps a model id prefix onto a tiktoken encoding. OpenAI families use
+``o200k_base``; everything else uses ``cl100k_base``, which is what litellm
+used for those providers. All estimates are directionally safe for compaction
+triggering (overestimation only compresses earlier); provider truth recalibrates
+via usage events.
+
+Known deviation: ``deepseek-chat`` counted 228 tokens under litellm vs 244 with
+``o200k_base`` and 304 with ``cl100k_base`` — no encoding matches exactly. It is
+deliberately mapped to ``cl100k_base`` (304), i.e. ~33% MORE than litellm. That
+direction is the safe side: overestimation compresses earlier, never later.
 """
 
 from typing import Any
 
-import litellm
 from loguru import logger
 
-_O200K = None
+# Order matters: the first prefix that matches wins. Keep OpenAI families (which
+# really are o200k) ahead of the generic fallback.
+_ENCODING_BY_PREFIX: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("gpt-4o", "gpt-4.1", "gpt-5", "o1", "o3", "o4", "text-embedding-3"), "o200k_base"),
+)
+_FALLBACK_ENCODING = "cl100k_base"
+
+_ENCODINGS: dict[str, Any] = {}
+
+
+def choose_encoding(model: str | None) -> str:
+    """Return the tiktoken encoding name for ``model`` (data-driven, no litellm)."""
+    lowered = (model or "").strip().lower()
+    for prefixes, encoding in _ENCODING_BY_PREFIX:
+        if any(lowered.startswith(prefix) for prefix in prefixes):
+            return encoding
+    return _FALLBACK_ENCODING
+
+
+def _encoding(name: str):
+    if name not in _ENCODINGS:
+        import tiktoken
+
+        _ENCODINGS[name] = tiktoken.get_encoding(name)
+    return _ENCODINGS[name]
 
 
 def _o200k_encoding():
-    global _O200K
-    if _O200K is None:
-        import tiktoken
-
-        _O200K = tiktoken.get_encoding("o200k_base")
-    return _O200K
+    """Kept for callers that asked for the conservative OpenAI estimate."""
+    return _encoding("o200k_base")
 
 
 class TokenCounter:
     """Estimates token counts for the model bound to this counter."""
 
     def __init__(self, tokenizer_ref: str | None = None, model: str | None = None):
-        self._tokenizer = None
-        self._resolved = False
         self._tokenizer_ref = tokenizer_ref
         self._model = model
 
-    def _ensure_tokenizer(self) -> None:
-        if self._resolved:
-            return
-        self._resolved = True
-        if self._tokenizer_ref:
-            try:
-                self._tokenizer = litellm.create_pretrained_tokenizer(self._tokenizer_ref)
-                logger.info("TokenCounter using pretrained tokenizer ref={}", self._tokenizer_ref)
-                return
-            except Exception as e:
-                logger.warning(
-                    "TokenizerRef {} unavailable ({}); falling back to litellm tokenizer",
-                    self._tokenizer_ref,
-                    e,
-                )
-
     def estimate_text(self, text: str) -> int:
-        self._ensure_tokenizer()
+        encoding = choose_encoding(self._model)
         try:
-            if self._tokenizer is not None:
-                return litellm.token_counter(model=self._model, text=text, custom_tokenizer=self._tokenizer)
-            return litellm.token_counter(model=self._model, text=text)
+            return len(_encoding(encoding).encode(text))
         except Exception as e:
-            logger.debug("token_counter failed ({}); o200k estimate", e)
+            logger.debug("tiktoken encode failed ({}); o200k estimate", e)
             return len(_o200k_encoding().encode(text))
 
     def estimate_messages(self, messages: list[dict[str, Any]]) -> int:
         """Estimate the provider-visible payload size for a message array."""
-        self._ensure_tokenizer()
+        encoding = choose_encoding(self._model)
         try:
-            if self._tokenizer is not None:
-                return litellm.token_counter(model=self._model, messages=messages, custom_tokenizer=self._tokenizer)
-            return litellm.token_counter(model=self._model, messages=messages)
+            # Provider wire overhead per message plus one priming token; the same
+            # shape litellm accounted for, so budgets keep the same magnitude.
+            total = 3
+            for message in messages:
+                total += 3
+                content = message.get("content")
+                if isinstance(content, str):
+                    total += len(_encoding(encoding).encode(content))
+                elif isinstance(content, list):
+                    total += len(_encoding(encoding).encode(str(content)))
+                for value in message.values():
+                    if isinstance(value, str):
+                        total += len(_encoding(encoding).encode(value))
+            return total
         except Exception as e:
-            logger.debug("messages token_counter failed ({}); char/4 estimate", e)
+            logger.debug("messages estimate failed ({}); char/4 estimate", e)
             total = 0
             for m in messages:
                 content = m.get("content")
