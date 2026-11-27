@@ -57,7 +57,10 @@ export const cmHighlight = HighlightStyle.define([
     { tag: t.processingInstruction, color: "var(--muted-foreground)" },
     { tag: t.comment, color: "var(--muted-foreground)", fontStyle: "italic" },
     { tag: t.keyword, color: "var(--primary)" },
-    { tag: t.string, color: "var(--primary)" },
+    // task-1405 C7：JSON 编辑器此前 token 全落在灰阶（--primary/--foreground 的 chroma 恒为 0），
+    // 肉眼看不出「有高亮」。字符串改走 `--chart-1`（五套配色/明暗都有彩度），与 jsonFieldHighlight
+    // 的键/数字/布尔各自分色；Markdown 极少出现 `string` tag，观感影响可忽略。
+    { tag: t.string, color: "var(--chart-1)" },
     { tag: t.quote, color: "var(--muted-foreground)" },
 ]);
 

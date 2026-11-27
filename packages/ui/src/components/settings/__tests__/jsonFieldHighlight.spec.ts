@@ -91,17 +91,25 @@ describe("jsonFieldHighlight —— 必须覆盖 JSON 实际产出且 cmTheme �
     });
 });
 
-describe("jsonFieldHighlight —— 值的明度与 cmTheme 已定的一致", () => {
-    it("number / bool 用 --primary（与 cmTheme 的 string/null 同档）", () => {
+describe("jsonFieldHighlight —— task-1405 C7：token 必须带彩度，不再是灰阶", () => {
+    it("键 / 数字 / 布尔 / 变量各用一支 chart token（chroma > 0）", () => {
         const css = cssText();
-        // 若这里改成 --foreground，同一份 JSON 里 "str" 和 3 会落在两个明度上，
-        // 看起来像语义不同 —— 那是假信息。
-        expect(css).toContain("var(--primary)");
+        // 修前的实测把 key/string/punct 全落在 oklch(… 0 0)（chroma=0），肉眼只看到深浅。
+        for (const token of ["--chart-2", "--chart-3", "--chart-4"]) {
+            expect(css).toContain(`var(${token})`);
+        }
     });
 
-    it("propertyName 用 --foreground 且加重量（骨架靠字重而非新色相）", () => {
+    it("propertyName 仍加重量（骨架靠字重 + 色相双重区分）", () => {
         const css = cssText();
-        expect(css).toContain("var(--foreground)");
+        expect(css).toContain("var(--chart-2)");
         expect(css).toContain("font-weight: 600");
+    });
+
+    it("`${…}` 变量有独立装饰（MatchDecorator + 独立 class）", () => {
+        expect(JSON_HIGHLIGHT_CONTRACT.variableToken).toBe("var(--chart-5)");
+        // 组合扩展是数组：syntaxHighlighting + 变量装饰插件 + 变量主题。
+        expect(Array.isArray(jsonHighlighting)).toBe(true);
+        expect((jsonHighlighting as unknown[]).length).toBeGreaterThanOrEqual(3);
     });
 });

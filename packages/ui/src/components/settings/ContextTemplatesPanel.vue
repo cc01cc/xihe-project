@@ -427,7 +427,7 @@ async function save(publish: boolean) {
                 <SelectTrigger
                     data-testid="api-request-type"
                     :aria-label="t('common.apiType')"
-                    class="rounded-md border bg-background px-2 py-1 text-xs"
+                    class="rounded-md border bg-background px-2 py-1 text-sm"
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -444,79 +444,85 @@ async function save(publish: boolean) {
                 v-if="!readonly"
                 type="button"
                 data-testid="api-request-new"
-                class="rounded-md border px-3 py-1 text-xs"
+                class="rounded-md border px-3 py-1 text-sm"
                 :disabled="saving || types.length === 0"
                 @click="create"
             >
                 {{ t("settings.apiRequest.new") }}
             </button>
         </header>
-        <div class="grid min-h-80 md:grid-cols-[14rem_1fr]">
+        <div class="grid min-h-80 md:grid-cols-[18rem_1fr]">
             <nav
                 class="border-b p-2 md:border-b-0 md:border-r"
                 :aria-label="t('settings.apiRequest.templates')"
             >
                 <!-- task-964：用户层也列出实例内置（只读），行级复制成自己的可编辑模板。 -->
                 <div v-if="builtinRows.length" class="mb-2 space-y-1">
-                    <p class="px-3 text-xs font-semibold text-muted-foreground">
+                    <p class="px-3 text-sm font-semibold text-muted-foreground">
                         {{ t("settings.apiRequest.builtinSection") }}
                     </p>
                     <div
                         v-for="item in builtinRows"
                         :key="`builtin-${item.id}`"
-                        class="flex items-start gap-1 rounded-md hover:bg-muted"
+                        class="rounded-md hover:bg-muted"
                         :class="{ 'bg-muted': selected?.id === item.id }"
                         :data-testid="`api-request-builtin-row-${item.id}`"
                     >
                         <button
                             type="button"
-                            class="min-w-0 flex-1 rounded-md px-3 py-2 text-left text-sm"
+                            class="block w-full min-w-0 truncate rounded-md px-3 pb-0 pt-2 text-left text-sm"
+                            :title="builtinDisplayName(item)"
                             @click="selectBuiltinRow(item)"
                         >
                             {{ builtinDisplayName(item) }}
-                            <span class="text-xs text-muted-foreground"
+                        </button>
+                        <div class="flex items-center gap-1 px-3 pb-2">
+                            <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground"
                                 >v{{ item.version }} · {{ statusLabel(item.status) }}</span
                             >
-                        </button>
-                        <button
-                            v-if="!readonly"
-                            type="button"
-                            :data-testid="`api-request-copy-${item.id}`"
-                            :title="t('settings.apiRequest.copyToMine')"
-                            class="m-1 shrink-0 rounded border px-2 py-1 text-xs"
-                            @click="copyBuiltin(item)"
-                        >
-                            {{ t("settings.apiRequest.copyToMine") }}
-                        </button>
+                            <button
+                                v-if="!readonly"
+                                type="button"
+                                :data-testid="`api-request-copy-${item.id}`"
+                                :title="t('settings.apiRequest.copyToMine')"
+                                class="shrink-0 rounded border px-2 py-1 text-sm"
+                                @click="copyBuiltin(item)"
+                            >
+                                {{ t("settings.apiRequest.copyToMine") }}
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div
                     v-for="item in latest"
                     :key="item.id"
-                    class="flex items-start gap-1 rounded-md hover:bg-muted"
+                    class="rounded-md hover:bg-muted"
                     :class="{ 'bg-muted': selected?.id === item.id }"
                 >
                     <button
                         type="button"
-                        class="min-w-0 flex-1 rounded-md px-3 py-2 text-left text-sm"
+                        class="block w-full min-w-0 truncate rounded-md px-3 pb-0 pt-2 text-left text-sm"
+                        :title="templateDisplayName(item)"
                         @click="select(item)"
                     >
                         {{ templateDisplayName(item) }}
-                        <span class="text-xs text-muted-foreground"
+                    </button>
+                    <div class="flex items-center gap-1 px-3 pb-2">
+                        <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground"
                             >v{{ item.version }} · {{ statusLabel(item.status) }}</span
                         >
-                    </button>
-                    <!-- task-964 B2：内置行保留只读，复制出新 id 的草稿；用户改副本而不是改内置。 -->
-                    <button
-                        v-if="isBuiltinRow(item) && !readonly"
-                        type="button"
-                        :data-testid="`api-request-copy-${item.id}`"
-                        :title="t('settings.apiRequest.copyToMine')"
-                        class="m-1 shrink-0 rounded border px-2 py-1 text-xs"
-                        @click="copyBuiltin(item)"
-                    >
-                        {{ t("settings.apiRequest.copyToMine") }}
-                    </button>
+                        <!-- task-964 B2：内置行保留只读，复制出新 id 的草稿；用户改副本而不是改内置。 -->
+                        <button
+                            v-if="isBuiltinRow(item) && !readonly"
+                            type="button"
+                            :data-testid="`api-request-copy-${item.id}`"
+                            :title="t('settings.apiRequest.copyToMine')"
+                            class="shrink-0 rounded border px-2 py-1 text-sm"
+                            @click="copyBuiltin(item)"
+                        >
+                            {{ t("settings.apiRequest.copyToMine") }}
+                        </button>
+                    </div>
                 </div>
                 <!--
                     task-409 P2-2（D-949 #21 A）：空态原来只有一句话，没有出口。
@@ -529,14 +535,14 @@ async function save(publish: boolean) {
                     class="space-y-2 p-3"
                     data-testid="api-request-empty"
                 >
-                    <p class="text-xs text-muted-foreground">
+                    <p class="text-sm text-muted-foreground">
                         {{ t("settings.apiRequest.empty") }}
                     </p>
                     <button
                         v-if="!readonly"
                         type="button"
                         data-testid="api-request-empty-create"
-                        class="rounded-md border px-3 py-1 text-xs"
+                        class="rounded-md border px-3 py-1 text-sm"
                         :disabled="saving || types.length === 0"
                         :title="
                             types.length === 0
@@ -550,7 +556,7 @@ async function save(publish: boolean) {
                 </div>
             </nav>
             <div v-if="selected" class="min-w-0 space-y-3 p-4">
-                <div class="flex flex-wrap items-center gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
                     <span>{{ formatApiType(selected.apiTypeId, null, t) }}</span>
                     <Select
                         :model-value="String(selected?.version ?? '')"
@@ -588,7 +594,7 @@ async function save(publish: boolean) {
                         </SelectContent>
                     </Select>
                 </div>
-                <label class="block text-xs"
+                <label class="block text-sm"
                     >{{ t("settings.apiRequest.name")
                     }}<input
                         v-model="selected.name"
@@ -596,7 +602,7 @@ async function save(publish: boolean) {
                         class="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="readonly || selectedBuiltin"
                 /></label>
-                <label class="block text-xs"
+                <label class="block text-sm"
                     >{{ t("settings.apiRequest.description")
                     }}<input
                         v-model="selected.description"
@@ -612,38 +618,38 @@ async function save(publish: boolean) {
                         v-for="name in palette"
                         :key="name"
                         type="button"
-                        class="rounded border px-2 py-1 font-mono text-xs"
+                        class="rounded border px-2 py-1 font-mono text-sm"
                         @click="insertVariable(name)"
                     >
                         {{ name }}
                     </button>
                 </div>
-                <label class="block text-xs"
+                <label class="block text-sm"
                     >{{ t("settings.apiRequest.source")
                     }}<JsonFieldEditor
                         ref="editorRef"
                         v-model="selected.bodySource"
                         control-id="api-request-body-source"
                         test-id="api-request-body-source"
-                        host-class="min-h-80 max-h-[28rem]"
+                        host-class="min-h-[32rem] max-h-[60vh]"
                         :disabled="readonly || selectedBuiltin"
                     />
                 </label>
                 <ul
                     v-if="diagnostics.length"
                     role="alert"
-                    class="space-y-1 text-xs text-destructive"
+                    class="space-y-1 text-sm text-destructive"
                 >
                     <li v-for="(item, index) in diagnostics" :key="index">
                         {{ item.code }} · {{ item.path }} · {{ item.message }}
                     </li>
                 </ul>
-                <p class="text-xs text-muted-foreground">{{ t("settings.apiRequest.rawHelp") }}</p>
+                <p class="text-sm text-muted-foreground">{{ t("settings.apiRequest.rawHelp") }}</p>
                 <p
                     v-if="selectedBuiltin"
                     role="status"
                     data-testid="api-request-builtin-readonly"
-                    class="text-xs text-muted-foreground"
+                    class="text-sm text-muted-foreground"
                 >
                     {{ t("settings.apiRequest.builtinReadonly") }}
                 </p>
@@ -651,7 +657,7 @@ async function save(publish: boolean) {
                     <button
                         type="button"
                         data-testid="api-request-save-draft"
-                        class="rounded-md border px-3 py-2 text-xs disabled:opacity-60"
+                        class="rounded-md border px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="busy"
                         @click="save(false)"
                     >
@@ -660,7 +666,7 @@ async function save(publish: boolean) {
                     <button
                         type="button"
                         data-testid="api-request-publish"
-                        class="rounded-md bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-60"
+                        class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-60"
                         :disabled="busy"
                         @click="save(true)"
                     >
@@ -670,7 +676,7 @@ async function save(publish: boolean) {
                         v-if="busy"
                         role="status"
                         data-testid="api-request-saving"
-                        class="text-xs text-muted-foreground"
+                        class="text-sm text-muted-foreground"
                     >
                         {{ t("common.saving") }}
                     </span>
@@ -695,7 +701,7 @@ async function save(publish: boolean) {
                     v-if="!readonly && types.length > 0"
                     type="button"
                     data-testid="api-request-new-empty"
-                    class="rounded-md border px-3 py-1 text-xs"
+                    class="rounded-md border px-3 py-1 text-sm"
                     :disabled="saving"
                     @click="create"
                 >
@@ -703,6 +709,6 @@ async function save(publish: boolean) {
                 </button>
             </div>
         </div>
-        <p v-if="error" role="alert" class="p-3 text-xs text-destructive">{{ error }}</p>
+        <p v-if="error" role="alert" class="p-3 text-sm text-destructive">{{ error }}</p>
     </section>
 </template>

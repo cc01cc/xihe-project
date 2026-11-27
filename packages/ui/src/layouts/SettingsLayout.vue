@@ -32,6 +32,22 @@ import {
 } from "../lib/settingsIa";
 
 /**
+ * task-1405 C5：滚动所有权只在右侧内容列（`main#main-content` 是唯一 `overflow-y-auto`）。
+ * 鼠标停在左侧导航或页头时，滚轮没有可滚动的祖先 ⇒ 整页纹丝不动（用户报的「滚不动」）。
+ * 根容器统一接住 wheel：目标不在内容列内时，把同一次 deltaY 转给内容列；在内容列内保持原生滚动，
+ * 不重复处理（否则会一次滚两倍）。弹层/下拉被 teleport 到 body，不在本根内，不受影响。
+ */
+function onSettingsWheel(event: WheelEvent): void {
+    const main = mainScrollRef.value;
+    if (!main) return;
+    if (event.target instanceof Node && main.contains(event.target)) return;
+    if (main.scrollHeight <= main.clientHeight) return;
+    const before = main.scrollTop;
+    main.scrollTop = before + event.deltaY;
+    if (main.scrollTop !== before) event.preventDefault();
+}
+
+/**
  * PLAN-0752 T1.1：设置区独立布局（**不**复用 layouts/AppLayout.vue）。
  *
  * <p>为什么必须独立（design.md S1/S2）：AppLayout 的首个子节点就是工作区 Sidebar，
@@ -95,6 +111,8 @@ const domainLabel = computed(() => {
 });
 
 const drawerOpen = ref(false);
+/** task-1405 C5：内容列的滚动宿主；只在根容器的 wheel 转发里读它。 */
+const mainScrollRef = ref<HTMLElement | null>(null);
 /**
  * PLAN-0762 T3.4：⌘K 面板的开合状态归布局（**唯一实例**）—— 面板自己注册 ⌘K 监听并
  * 通过 `update:open` 回报；不要在任何子组件里再挂第二份，否则同一个键会被处理两次。
@@ -133,6 +151,7 @@ watch(
     -->
     <div
         class="flex h-full min-h-0 bg-background text-foreground"
+        @wheel="onSettingsWheel"
         :style="{
             '--settings-sidebar-width': '300px',
             '--sidebar-width': 'var(--settings-sidebar-width)',
@@ -263,6 +282,7 @@ watch(
                  --background oklch(0.97 0 0) 浅灰，这就是用户报的「都是灰色的背景」。 -->
             <main
                 id="main-content"
+                ref="mainScrollRef"
                 tabindex="-1"
                 class="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto bg-card px-6 py-6"
             >

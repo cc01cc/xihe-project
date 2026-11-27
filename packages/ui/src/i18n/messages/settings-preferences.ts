@@ -104,6 +104,31 @@ export const shardMessages = {
             summaryTimeoutMs: "摘要超时（毫秒）",
             tokenizerRef: "分词器引用",
         },
+        // task-1405：上下文策略 13 项平铺时缺「这组什么时候生效、改错会怎样」。
+        // 组说明 + 三个分组标签 + 逐键 tooltip 都在本分片；计数与默认值仍由组件计算。
+        ctxGroupIntro:
+            "当一次请求的输入占用超过「单次输入 Token 上限」时，会按软/硬阈值裁剪历史并生成摘要。改错这些值会直接导致上下文被过早截断，或摘要频繁失败/超时。留空表示使用代码默认值；没有默认值的键必须显式填写才会生效。",
+        ctxGroupThreshold: "阈值与压缩",
+        ctxGroupLimits: "读取与窗口上限",
+        ctxGroupSummary: "摘要生成",
+        ctxDefaultValue: "默认：{value}",
+        ctxNoDefault: "未设置（该键无默认）",
+        ctxHint: {
+            fingerprintEnabled:
+                "关闭后不再记录上下文指纹，运行记录里不显示上下文 hash（默认开启）。",
+            softThresholdPct: "输入占用达到该比例时开始压缩历史；需低于硬阈值。",
+            hardThresholdPct: "输入占用达到该比例必须压缩，否则本次运行被判超限。",
+            keepRecentMessages: "裁剪时始终保留的最近消息条数，其余按窗口回收。",
+            agentsMdMaxBytes: "每次读取 AGENTS.md 的字节上限，超出部分不会被注入上下文。",
+            envMaxBytes: "每次读取环境变量的字节上限，超出部分会被截断。",
+            maxInputTokens: "单次请求允许的输入 Token 上限，也是软/硬阈值的分母。",
+            pruneWindowChars: "被裁剪内容的字符窗口大小，越大保留越多、摘要开销越高。",
+            recoveryBand: "压缩后允许的回收带宽，用于判断是否还需继续压缩。",
+            maxConsecutiveIneffective: "连续压缩仍无效的次数上限，达到后停止继续压缩。",
+            summaryProvider: "摘要用大模型生成还是规则拼接；规则方式不消耗 Token。",
+            summaryModel: "模型摘要使用的模型名；摘要方式为规则时忽略。",
+            summaryTimeoutMs: "生成摘要的超时毫秒数，超时按摘要失败处理。",
+        },
         envLockedHint: "该键被环境变量覆盖：执行端使用 env 生效值，此处不可修改",
         configSourceTitle: "生效来源",
         // task-386（D-1232）：消费层实例模型旁标注凭据归属（只展示，不改行为）。
@@ -243,6 +268,42 @@ export const shardMessages = {
             summaryModel: "Summary model",
             summaryTimeoutMs: "Summary timeout (ms)",
             tokenizerRef: "Tokenizer ref",
+        },
+        // task-1405: the 13 context-policy keys need a "when does this take effect / what breaks"
+        // note plus per-key tooltips; the counts and default values are still computed in the component.
+        ctxGroupIntro:
+            "When a request's input exceeds the per-request token limit, history is pruned and summarized according to the soft/hard thresholds. Wrong values truncate context too early or make summaries fail or time out. Blanks fall back to built-in defaults; keys without a default must be set explicitly.",
+        ctxGroupThreshold: "Thresholds & compaction",
+        ctxGroupLimits: "Read & window limits",
+        ctxGroupSummary: "Summary generation",
+        ctxDefaultValue: "Default: {value}",
+        ctxNoDefault: "Not set (no built-in default)",
+        ctxHint: {
+            fingerprintEnabled:
+                "When off, no context fingerprint is recorded and run records show no context hash (on by default).",
+            softThresholdPct:
+                "Historical context starts compacting once input usage reaches this share; keep it below the hard threshold.",
+            hardThresholdPct:
+                "Run is over budget unless context is compacted at this share of the input limit.",
+            keepRecentMessages:
+                "Number of most recent messages always kept when pruning; the rest is reclaimed by the window.",
+            agentsMdMaxBytes:
+                "Per-read byte ceiling for AGENTS.md; anything over it is not injected into context.",
+            envMaxBytes: "Per-read byte ceiling for environment variables; the rest is truncated.",
+            maxInputTokens:
+                "Maximum input tokens per request; also the denominator for the soft/hard thresholds.",
+            pruneWindowChars:
+                "Character window of pruned content; larger keeps more but costs more to summarize.",
+            recoveryBand:
+                "Reclaim band allowed after compaction, used to decide whether more compaction is needed.",
+            maxConsecutiveIneffective:
+                "Cap on consecutive compactions that do not help; compaction stops once reached.",
+            summaryProvider:
+                "Whether summaries come from an LLM or rule concatenation; rule mode spends no tokens.",
+            summaryModel:
+                "Model name used for LLM summaries; ignored when the provider is rule-based.",
+            summaryTimeoutMs:
+                "Timeout in milliseconds for generating a summary; a timeout counts as summary failure.",
         },
         envLockedHint:
             "This key is overridden by an environment variable: the runtime uses the env value and it cannot be edited here",

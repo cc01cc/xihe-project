@@ -14,8 +14,10 @@ import { isDraftKeyDirty, isMaskedFieldKey } from "./configDraft";
 import { Button } from "../ui/button";
 import { FieldControl, FieldError, FieldRoot } from "reka-ui";
 import { FieldDescription, FieldLabel } from "../ui/field";
+import { contextPolicySections } from "./contextPolicySections";
+import { sourceDisplayFor, sourceTextForKey } from "./configSourceDisplay";
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 export interface DomainField {
     key: string;
@@ -83,6 +85,10 @@ interface FieldSection {
  * 一组且默认展开，页面观感与改前一致。</p>
  */
 const fieldSections = computed<FieldSection[]>(() => {
+    if (props.domain === "context-policy") {
+        // task-1405 C3：13 个键平铺时既看不出「这是什么」，也分不清阈值 / 读取上限 / 摘要三类。
+        return contextPolicySections(props.schema);
+    }
     if (props.domain !== "agent-runtime") {
         return [
             {
@@ -370,81 +376,12 @@ function readonlyValueText(field: DomainField): string {
     return formatJsonText(raw).text;
 }
 
-/**
- * 来源词表：同一来源的两种「说法」。
- * `layer` = 层名（生效层徽标、`sourceText()` 既有语义）；`badge` = 继承行的**来源类型短语**
- * （对齐 PLAN-0554 design.md:110 词表：`instance 默认` / `workspace 覆盖` / `user 覆盖` / `code default`；
- *  `workspace-default` 词表无对应短语，按"工作区默认"短语化。`env` / `none` 两面同文但**继承分支不可达**
- *  （`locked` 与 `source==="none"` 都在继承分支之前返回）。
- */
-const SOURCE_LABELS: Record<string, { layer: string; badge: string }> = {
-    env: { layer: "settings.configSourceEnv", badge: "settings.configSourceEnv" },
-    workspace: {
-        layer: "settings.configSourceWorkspace",
-        badge: "settings.configSourceWorkspaceOverride",
-    },
-    "workspace-default": {
-        layer: "settings.configSourceWorkspaceDefault",
-        badge: "settings.configSourceWorkspaceDefaultBadge",
-    },
-    user: { layer: "settings.configSourceUser", badge: "settings.configSourceUserOverride" },
-    instance: {
-        layer: "settings.configSourceInstance",
-        badge: "settings.configSourceInstanceDefault",
-    },
-    code: { layer: "settings.configSourceCode", badge: "settings.configSourceCodeDefault" },
-    none: { layer: "settings.configSourceNone", badge: "settings.configSourceNone" },
-};
-
-/** 来源文案；`face` 选「层名」还是「来源类型短语」—— 同一张词表，没有第二份 switch。 */
+/** 来源文案（词表与判定在 configSourceDisplay.ts；这里只留薄包装，调用点不变）。 */
 function sourceText(key: string, face: "layer" | "badge" = "layer"): string {
-    const source = props.meta?.[key]?.source;
-    const labels = source ? SOURCE_LABELS[source] : undefined;
-    return labels ? t(labels[face]) : "";
+    return sourceTextForKey(props.meta, key, t, face);
 }
-
-/**
- * task-251 / D-1046：**唯一的来源判定** —— 这一行的 badge 文案、说明文案、以及要不要显示 badge。
- * 全组件只此一处条件链；改任一分支，徽标与说明同时变（没有第二份抄写）。
- *
- * 继承行（design.md:105 要求 badge + 继承说明**并存**，verify 复核后裁定走 ⓐ）：
- *   badge = 来源类型短语（实例默认 / 工作区覆盖 / 代码默认），
- *   hint  = 「继承自上层」（不复述源名）⇒ 两句各说一件事，无同词/近义重复。
- * 自有层 / 锁定 / env / 只读行的文案一字不动。
- */
 function sourceDisplay(key: string): { badge: string; hint: string; showBadge: boolean } {
-    const item = props.meta?.[key];
-    if (!item) return { badge: "", hint: "", showBadge: false };
-    const badge = sourceText(key);
-    if (item.locked) return { badge, hint: t("settings.configSourceEnv"), showBadge: true };
-    if (item.adminLocked) {
-        return {
-            badge,
-            hint: t("settings.adminLockReason", { reason: item.lockReason ?? "" }),
-            showBadge: true,
-        };
-    }
-    if (props.layer === "instance") {
-        return {
-            badge,
-            hint: item.overridable
-                ? t("settings.configSourceOverridable")
-                : t("settings.configSourceInstanceOnly"),
-            showBadge: true,
-        };
-    }
-    if (item.source === "none") {
-        return { badge, hint: t("settings.configSourceNone"), showBadge: true };
-    }
-    if (props.layer && item.source !== props.layer) {
-        return {
-            badge: sourceText(key, "badge"),
-            hint: t("settings.configSourceInheritedAbove"),
-            showBadge: true,
-        };
-    }
-    if (!item.writable) return { badge, hint: t("settings.configSourceReadonly"), showBadge: true };
-    return { badge, hint: "", showBadge: true };
+    return sourceDisplayFor(props.meta, key, props.layer, t);
 }
 
 function lockedValue(key: string): string {
@@ -648,6 +585,39 @@ function effectiveLabel(field: DomainField, value: string): string {
     return hit ? hit.label : value;
 }
 
+/** task-1405 C4：`context-policy` 叶子键 `defaults.<leaf>`（合并读面已由 flattenEffective 拆好）。 */
+function contextLeafOf(field: DomainField): string | null {
+    if (props.domain !== "context-policy") return null;
+    if (!field.key.startsWith("defaults.")) return null;
+    return field.key.slice("defaults.".length);
+}
+
+/** task-1405 C4：每个键至少一句 tooltip（影响面）。 */
+function ctxFieldHint(field: DomainField): string | undefined {
+    const leaf = contextLeafOf(field);
+    if (!leaf) return undefined;
+    const key = `settings.ctxHint.${leaf}`;
+    return te(key) ? t(key) : undefined;
+}
+
+/** task-1405 C4：留空 = 代码默认（显示值）/ 该键无默认（显式标注）；读面未加载则不画。 */
+function defaultPlaceholder(field: DomainField): string | undefined {
+    if (!contextLeafOf(field) || !draftUnset(field)) return undefined;
+    const effective = effectiveValue(field);
+    if (effective === undefined) return undefined;
+    if (effective === "") return t("settings.ctxNoDefault");
+    return t("settings.ctxDefaultValue", { value: effectiveLabel(field, effective) });
+}
+
+/** 控件 tooltip：逐键说明在前，数值上界在后（两者都不是第二份 schema）。 */
+function controlTitle(field: DomainField): string | undefined {
+    const parts: string[] = [];
+    const hint = ctxFieldHint(field);
+    if (hint) parts.push(hint);
+    if (field.type === "number" && field.max !== undefined) parts.push(`≤ ${field.max}`);
+    return parts.length ? parts.join(" · ") : undefined;
+}
+
 /**
  * task-155：空草稿时 trigger 的占位文案 —— 继承态的唯一入口（模板只读这一个值）。
  *
@@ -660,6 +630,9 @@ function effectiveLabel(field: DomainField, value: string): string {
  */
 function selectPlaceholder(field: DomainField): string {
     if (!draftUnset(field)) return "";
+    if (contextLeafOf(field)) {
+        return defaultPlaceholder(field) ?? "";
+    }
     const effective = effectiveValue(field);
     if (effective === undefined) return field.allowCustom ? t("settings.notSet") : "";
     if (effective === "") return t("settings.notSet");
@@ -812,6 +785,14 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             >
                 {{ note }}
             </p>
+            <!-- task-1405 C3：上下文策略的组说明（触发条件 + 影响面），放在分组之前。 -->
+            <p
+                v-if="domain === 'context-policy'"
+                :data-testid="`config-domain-context-intro-${domain}`"
+                class="rounded-md border border-border bg-muted/40 px-2 py-1.5 text-xs text-muted-foreground"
+            >
+                {{ t("settings.ctxGroupIntro") }}
+            </p>
             <!--
                 task-1022：运行时阈值分组折叠。
 
@@ -854,7 +835,9 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                     :for="hasControl(field) ? controlId(field) : undefined"
                                     class="flex items-center gap-1 text-xs font-normal text-foreground"
                                 >
-                                    <span class="block truncate">{{ field.label }}</span>
+                                    <span class="block truncate" :title="ctxFieldHint(field)">{{
+                                        field.label
+                                    }}</span>
                                     <span
                                         v-if="isInstanceOnlyField(field)"
                                         :data-testid="`config-key-layer-badge-${domain}-${field.key}`"
@@ -972,6 +955,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                     :disabled="!isWritable(field.key) || isLayerReadonly(field)"
                                     class="min-w-0 flex-1"
                                     :placeholder="t('settings.customPlaceholder')"
+                                    :title="controlTitle(field)"
                                 />
                                 <Select
                                     v-else
@@ -989,6 +973,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                         :id="controlId(field)"
                                         :data-testid="`config-select-${domain}-${field.key}`"
                                         class="min-w-0 flex-1"
+                                        :title="controlTitle(field)"
                                     >
                                         <SelectValue :placeholder="selectPlaceholder(field)" />
                                     </SelectTrigger>
@@ -1038,6 +1023,8 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                 :data-testid="`config-textarea-${domain}-${field.key}`"
                                 :disabled="!isWritable(field.key) || isLayerReadonly(field)"
                                 class="min-w-0 flex-1"
+                                :placeholder="defaultPlaceholder(field)"
+                                :title="controlTitle(field)"
                             />
 
                             <FieldRoot
@@ -1059,7 +1046,8 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                         type="number"
                                         @update:model-value="(v) => onNumberDraft(field.key, v)"
                                         :max="field.max"
-                                        :title="field.max ? `≤ ${field.max}` : undefined"
+                                        :placeholder="defaultPlaceholder(field)"
+                                        :title="controlTitle(field)"
                                         :data-testid="`config-number-${domain}-${field.key}`"
                                     />
                                 </FieldControl>
@@ -1076,6 +1064,8 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                 :disabled="!isWritable(field.key) || isLayerReadonly(field)"
                                 class="min-w-0 flex-1"
                                 :type="field.type === 'password' ? 'password' : 'text'"
+                                :placeholder="defaultPlaceholder(field)"
+                                :title="controlTitle(field)"
                             />
 
                             <!-- task-23 / P2-6：多行值（JSON/textarea）的只读取值不再单行截断；其余类型保持 truncate。 -->
