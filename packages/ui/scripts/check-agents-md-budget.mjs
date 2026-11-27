@@ -4,7 +4,8 @@
  *
  * 判据：packages/ui/AGENTS.md 必须 ≤ 63,488 B（= DSH 会话指令注入预算 65,536 B − 2 KiB 余量）。
  * 依据 [实测] 2026-11-17：65,572 B 时注入被截断到 65,200 B，尾部「设置信息架构」等 5 行整块丢失
- * ——「读它的 agent 拿到截断版」是真实风险，本门防回涨。瘦身的登记册外置（B1）见 docs/lint-rule-registry.md。
+ * ——「读它的 agent 拿到截断版」是真实风险，本门防回涨。
+ * 瘦身的登记册外置（B1）见 docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md 附录 A。
  *
  * 退出码：0 合规 / 1 超预算（打印越界字节数与最大 3 行作为瘦身入口）/ 2 环境错误。
  * 用法：node scripts/check-agents-md-budget.mjs [文件]   // 可选文件参数仅作自检（over 路径）用

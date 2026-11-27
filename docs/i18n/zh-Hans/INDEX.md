@@ -24,6 +24,8 @@ sidebar_order: 0
 - [DEV-010: UI 架构](DEV-010-ui-architecture.md)
 - [DEV-011: UI 检查清单](DEV-011-ui-checklist.md)
 - [DEV-012: UI/UX 参考](DEV-012-ui-ux-references.md)
+- [DEV-041: UI 工程门（文件长度、lint 豁免、spec 类型）](DEV-041-ui-engineering-gates.md)
+- [DEV-042: UI 实现约定与陷阱](DEV-042-ui-implementation-notes.md)
 - [DEV-013: Agent 架构](DEV-013-agent-architecture.md)
 - [DEV-014: CP 架构](DEV-014-control-plane-architecture.md)
 - [DEV-015: Runtime 架构](DEV-015-runtime-architecture.md)
@@ -56,7 +58,10 @@ sidebar_order: 0
 
 ### 英文册（缺口与约定）
 
-英文册 [`en/`](../en/INDEX.md) 目前只收录已翻译的 19 篇；其余 12 篇（DEV-003/012/013/014/015/018/019/023/025/036/037 与 README）**保留中文原册**：英文页需要时链接到中文文件并标 `(zh)`，不维护过期英文残稿（约定见 DEV-033、DEV-034）。缺口普查、逐篇决定与翻译 backlog 记在 [PLAN-0763 证据](../../../../plans/PLAN-0763-XH-api-contract-docs/evidence/en-docs-gap.md)。
+英文册 [`en/`](../en/INDEX.md) 只收录已翻译篇目；其余文档**保留中文原册**：
+英文页需要时链接到中文文件并标 `(zh)`，不维护过期英文残稿（约定见 DEV-033、DEV-034）。
+缺口普查、逐篇决定与翻译 backlog 记在
+[PLAN-0763 证据](../../../../plans/PLAN-0763-XH-api-contract-docs/evidence/en-docs-gap.md)。
 
 ## 项目级 SPEC（Agent/GitHub-only）
 

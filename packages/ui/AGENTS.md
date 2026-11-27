@@ -8,6 +8,8 @@
 
 - [DEV-010](../../docs/i18n/zh-Hans/DEV-010-ui-architecture.md)
 - [DEV-011](../../docs/i18n/zh-Hans/DEV-011-ui-checklist.md)
+- [DEV-041](../../docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md)
+- [DEV-042](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)
 - [DEV-020](../../docs/i18n/zh-Hans/DEV-020-e2e-test-strategy.md)
 - [DEV-021](../../docs/i18n/zh-Hans/DEV-021-integration-test-strategy.md)
 
@@ -86,7 +88,9 @@ pnpm run build
 - 自检：`node scripts/check-lint-warnings.mjs --selftest`
   （覆盖区域链点名与 added 不参与判定等红线用例）；改动旗标后必须跑。
 
-**登记册外置**：完整登记册（主块 / 文件级 / 三档 / 测试块的表与 fence）在[`docs/lint-rule-registry.md`](docs/lint-rule-registry.md)；`check-lint-rule-registry.mjs` 读该文件。
+**登记册外置**：完整登记册（主块 / 文件级 / 三档 / 测试块的表与 fence）在
+[`DEV-041` 附录 A](../../docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md#附录-alint-规则豁免登记册)；
+`check-lint-rule-registry.mjs` 读该文件的 `lint-rule-registry` 标记区间。
 本文件只留分类判据与计数哨兵，计数以门读数为准。
 
 **范围与恢复**：
@@ -96,38 +100,24 @@ pnpm run build
 - 「修起来麻烦」不能当关闭理由；坏的规则（`no-shadow`、`no-map-spread`、`prefer-set-has` 等）留在共享档，不因「这是测试」变成好事。
 - 判据一句话：这条规则在测试域报的那一条，是不是真的坏。
 - `max-params` / `max-nested-calls` 在测试区的放宽不是 `off`，不进登记表，只是阈值按测试常态拉开。
-- 分类（格式化器冲突 / 风格取向 / 零命中 / 测试专用）与互斥对登记的完整细则见[`docs/ui-rules-detail.md`](docs/ui-rules-detail.md)。
+- 分类（格式化器冲突 / 风格取向 / 零命中 / 测试专用）与互斥对登记的完整细则见
+  [DEV-041 §3](../../docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md)。
 
 ## 单测稳定性判据
 
-- **判据**：同 commit、同机、`CI=1`、串行连跑 **3 轮** —— ① `Test Files` / `Tests` 计数一致 ② `failed` 三轮恒 0 ③ `skipped` 恒等④ `Duration` 极差 ≤5%。四条同时满足才叫「本机稳定」，**一次全绿不算**。
-- **能测出**：顺序性 / 随机 flake、明显性能回归、「修完只跑一次」的假绿。
-- **测不出**：慢机器 / CI（真实 `sleep` 类等待会先崩）、并发与分片 flake、时区 / 日期 / 随机种子边界、跨文件全局状态污染、真实网络 / DB（全 mock）。
-- **进阶检查**：`--sequence.shuffle`（随机顺序，可配 `--sequence.seed=<n>` 复现）与 `--maxWorkers=1`（单 worker）。
-- **至少跑 3 个种子**：单种子通过不构成稳定性证据；**3 个种子全绿**才算 shuffle 干净。
-- **经验值 ≠ 推导值**：`sleep(...)` 的真墙钟与 `nextTick()` 的「够用」轮数都是经验值，慢机会崩；改它们前先看文件内注释。
-- 本机基线读数与历史对照见 [`docs/ui-rules-detail.md`](docs/ui-rules-detail.md)。
+- **本机稳定**：同 commit、同机、`CI=1`、串行 3 轮；`Test Files` / `Tests` 一致、`failed=0`、`skipped` 恒等、`Duration` 极差 ≤5%。一次全绿不算。
+- **顺序依赖**：先 `--maxWorkers=1` 隔离，再 `--sequence.shuffle`；至少 3 个种子全绿才算 shuffle 干净。
+- **盲区**：慢机 / CI 墙钟、并发分片、时区与随机种子、跨文件全局污染、真实网络 / DB 不在本判据内。
+- 读数、经验值边界与排查顺序见 [DEV-042 §3](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)。
 
 ## 测试替身与浏览器验证
 
 ### async 组件替身（`defineAsyncComponent`）
 
-**症状**：替身形状给错时子组件不会挂，渲染成空注释节点并打`[Vue warn]: Component is missing template or render function: { default: … }`。
-此时业务断言不是在测页面，是在测一个不存在的元素 —— 红得莫名其妙，也**可能一路绿**。这条红被误判成页面 bug 已发生过多次，成本是把人引到错误的文件里。
-
-约定（`defineAsyncComponent` 的 loader 返回值）：
-
-1. **必须是模块形状**：`async () => ({ __esModule: true, default: comp })`。 只写 `{ default: comp }` 会被当成「组件本身」—— 它只对 `__esModule` /
-   `Symbol.toStringTag === "Module"` 解包 `.default` ⇒ 空注释节点 + 上面的警告。
-2. **组件用 `setup()` + `h()`**：与生产构建一致、不依赖模块解析条件。
-
-**可执行判据（先判替身，再判业务）**：spec 里出现 `defineAsyncComponent` 替身时，**必须先**断言目标子组件真的挂上（`find(...).exists()` 或 `findComponent(...).exists()`），
-**再**断言业务行为。差别是可读性而非「会不会红」：没有这条时，同一个错误替身会让红落在业务断言上（消息指向「元素找不到」⇒ 你会去查页面）；有这条时红落在替身判据上。
-
-**自检**：正负两侧都钉着，别只跑正例；四例覆盖正例、负例 A（裸对象 + 有存在性判据）、负例 C（同一个错误替身 + 没有判据）、以及一条被证伪的假设。脚本与读数落在内部证据库，路径不写进公开文档。
-
-**一条纠正**：「`vue` 是 runtime-only，所以替身不能写字符串 `template`」这半句在本包单测里不成立。Vitest 在 `node` 解析条件下把 `vue` 落到带编译器的开发构建 ⇒ 字符串 `template` 能正常编译。
-runtime-only 的是 `package.json` 的 `module` 字段，那是给浏览器打包用的。⇒ 第 2 条保留，但理由是「与生产构建一致、不依赖解析条件」。
+- **模块形状**：loader 返回 `async () => ({ __esModule: true, default: comp })`；裸 `{ default: comp }` 会渲染成空注释节点。
+- **判据**：先断言目标子组件 `exists()`，再断言业务行为；错误替身不得把红落到业务断言。
+- **组件写法**：用 `setup() + h()`；不要依赖“`vue` runtime-only 所以不能写字符串 template”的假设。
+- 症状、自检与反证见 [DEV-042 §4](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)。
 
 ### 真实浏览器
 
@@ -172,15 +162,18 @@ runtime-only 的是 `package.json` 的 `module` 字段，那是给浏览器打�
   **折叠态与宽度分开存**（收起不改宽度、展开回原宽）；登出清理 workspace 键。唯一实现入口 `composables/useWorkspaceLayout.ts`，不要另建第二份布局状态。
 - **dock 恒为正常列**（pinned 语义），**不是** absolute overlay；浮窗两模式已退场。`DockMode = "pinned"` 单值 ⇒ 任何地方写 `"floating"` 编译失败，这就是防复活的门闩；
   `deriveDockMode` 与 `dockModeManual` 已删；读侧把旧值 `"floating"` 归一为 pinned，写侧恒落 `"pinned"`。浮窗在旧设计里曾有效，但用户已改判产品形态；
-  随之作废的历史结论不要再当现行约束引用。历史与证据指针见[`docs/ui-rules-detail.md`](docs/ui-rules-detail.md)。
+  随之作废的历史结论不要再当现行约束引用。历史与证据指针见
+  [DEV-042 §5](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)。
 - 主列 640 是**提示线**不是硬底线：右栏开着且主列低于 `MAIN_COMFORT_MIN_WIDTH` 时先让导航面板，仍窄则主列破线两栏同行，首次破线一次性 `toast.info`，标记落 `xihe-main-floor-hint-shown`、登出随
-  `clearLayoutStorage` 清。出口不是浮窗、不关 dock、也不切单栏；单栏只剩移动壳一个入口。派生规则与公式见 [`docs/ui-rules-detail.md`](docs/ui-rules-detail.md)。
+  `clearLayoutStorage` 清。出口不是浮窗、不关 dock、也不切单栏；单栏只剩移动壳一个入口。
+  派生规则与公式见 [DEV-042 §5](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)。
 - `--xh-composer-h` 发布链已整段删除，消费方为 0 ⇒ 别再把它当现行契约引用，也不要补一个「假消费方」续命。
 - dockview 依赖保留但产品默认不使用：`WorkspaceDock.vue` 的 dockview 分支整段注释、`dockviewEnabled` 恒 false ⇒ 产品路径只有手写 dock 一条；
   `useDockview` prop 与 `globalThis.__xhUseDockview` 注入面默认 false。保留未删：`WorkspaceDockviewDock.vue`、`src/lib/dockview.ts`（含单测，仍须绿）、
   `styles/dockview-theme.css`、`dockview-vue` / `dockview-core` 依赖、`e2e/mock/pl0756-dockview.spec.ts`（已 skip）。**重新启用三步**：① 取消 import 与模板分支注释；
   ② 接 `import "dockview-vue/dist/styles/dockview.css"`（产品侧尚未引，且须排在`dockview-theme.css` 之前）；③ 先定键盘语义（dock 整体宽度 vs dockview 组边界）。
-  设计史、序列化往返与三条硬约束见 [`docs/ui-rules-detail.md`](docs/ui-rules-detail.md)。
+  设计史、序列化往返与三条硬约束见
+  [DEV-042 §5.3](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)。
 - 三处栏宽一律引用 `useWorkspaceLayout.ts` 常量（导航面板 / 文件树 / dock），不写字面量。
   分隔条统一：`role="separator"` + `aria-valuenow/min/max`、方向键走 `*_KEYBOARD_STEP`、
   `Home`/`End` 到边界、**双击复位默认宽**、拖拽时显示实时宽度浮标。
@@ -230,7 +223,8 @@ runtime-only 的是 `package.json` 的 `module` 字段，那是给浏览器打�
 - 「页面上点了保存没反应」这类问题，真栈 E2E 才能发现；预览页只解决「看」，不替代 E2E 证据。
 - **截图执行器** `packages/ui/scripts/ui-mock-shot.mjs` 是交付图的唯一拍法（自起自关 dev server，或 `--url` 复用已起的；连拍两次比 sha，抖动即非 0 退出）。
   **禁止手拍交付图**：手拍的 PNG 无法用「commit sha + 一条命令」重建。
-- 探活、脏树证明、批次比对判据等执行细节见 [`docs/ui-rules-detail.md`](docs/ui-rules-detail.md)。
+- 探活、脏树证明、批次比对判据等执行细节见
+  [DEV-042 §8–§9](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)。
 
 ## UI 交付前自审（截图五维）
 
@@ -258,7 +252,8 @@ runtime-only 的是 `package.json` 的 `module` 字段，那是给浏览器打�
 4. P0/P1 一律转卡，不许口头放过；P2 攒批
 ```
 
-两条读数注脚（rem 轴 vs spacing 轴、rail footer 间距公式）与配套判据脚本见[`docs/ui-rules-detail.md`](docs/ui-rules-detail.md)。
+两条读数注脚（rem 轴 vs spacing 轴、rail footer 间距公式）与配套判据脚本见
+[DEV-042 §6](../../docs/i18n/zh-Hans/DEV-042-ui-implementation-notes.md)。
 
 ## Session / Agent Principal
 

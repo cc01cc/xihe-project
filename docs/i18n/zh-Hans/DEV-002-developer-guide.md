@@ -883,7 +883,7 @@ XIHE_VERIFY_PASSWORD=<admin 密码> mise run xihe -- verify \
     `packages/ui/src/lib/formValidation`（用户 2026-11-23 裁定：**所有表单输入都要即时校验**，不许提交才报错）；未接入 ⇒ 红。存量基线
     `internal/A03-xihe/evidence/2026-11-24-form-validation/baseline.json` **只减不增**，`--write-baseline` 拒绝增长；基线条目消失只打 NOTE、不静默改写。接线读数：
     `files=224 controlled=110 violations=110 baseline=110` ⇒ exit 0（~0.45 s）。同一文件同批接进 `pnpm run lint`（`--gate form-validation=…`，另有独立 `pnpm run gate:form-validation`）⇒
-    包级门与 `mise run lint` 两条路都有执行者。**不写** `packages/ui/docs/lint-rule-registry.md`：那是 oxlint off 规则册，门名进去会与 `check-lint-rule-registry.mjs` 漂移（实测该门仍 0）。
+    包级门与 `mise run lint` 两条路都有执行者。**不写** `DEV-041-ui-engineering-gates.md` 附录 A：那是 oxlint off 规则册，门名进去会与 `check-lint-rule-registry.mjs` 漂移（实测该门仍 0）。
     <!-- task-927 -->
 
   ⚠️ 前三张门本体在 **one 侧** `internal/A03-xihe/scripts/`，`run` 行走 `node ../internal/...` 的既有挂法（同 `check:readme-symlinks` / `check:env-file-hygiene` / `check:dsd-reconcile`）：

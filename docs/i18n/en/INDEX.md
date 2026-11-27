@@ -64,6 +64,8 @@ These guides exist only as Chinese originals in [`zh-Hans`](../zh-Hans/) today. 
 - [DEV-025: Agent Evaluation](../zh-Hans/DEV-025-agent-evaluation.md)
 - [DEV-036: Lead Workflow on DSH](../zh-Hans/DEV-036-lead-workflow-on-dsh.md) (zh)
 - [DEV-037: Authorization Model](../zh-Hans/DEV-037-authorization-model.md) (zh)
+- [DEV-041: UI Engineering Gates](../zh-Hans/DEV-041-ui-engineering-gates.md) (zh, 待翻译)
+- [DEV-042: UI Implementation Notes](../zh-Hans/DEV-042-ui-implementation-notes.md) (zh, 待翻译)
 
 The Chinese [README](../zh-Hans/README.md) is **intentionally** zh-only: the repository root `README.md` is the English GitHub facade and the Chinese docs page is a separate artefact (DEV-030 §layout).
 
