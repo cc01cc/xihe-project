@@ -157,7 +157,7 @@ class Jackson2NodeInboundScanTest {
     @Test
     void theHandParsedWireBodyIsCarriedByAJackson2NodeYetIsNotBoundInbound() {
         JavaClass createBody = production.get(
-                "com.cc01cc.p.xihe.cp.controller.AgentPrincipalWireBody$CreateBody");
+                "com.cc01cc.p.xihe.cp.agent.AgentPrincipalWireBody$CreateBody");
         assertEquals(true, carriesJackson2Node(createBody),
                 "fixture premise: CreateBody must still be a Jackson-2 holder, otherwise this "
                         + "regression test has gone stale and can no longer prove anything");
@@ -171,7 +171,7 @@ class Jackson2NodeInboundScanTest {
                 .flatMap(type -> type.getMethods().stream())
                 .flatMap(method -> method.getParameters().stream())
                 .filter(parameter -> parameter.isAnnotatedWith(REQUEST_BODY))
-                .anyMatch(parameter -> "com.cc01cc.p.xihe.cp.controller.AgentPrincipalWireBody$CreateBody"
+                .anyMatch(parameter -> "com.cc01cc.p.xihe.cp.agent.AgentPrincipalWireBody$CreateBody"
                         .equals(parameter.getRawType().getName()));
         assertEquals(false, declaredAsRequestBody,
                 "CreateBody must stay hand-parsed: if it becomes an @RequestBody type, this gate "

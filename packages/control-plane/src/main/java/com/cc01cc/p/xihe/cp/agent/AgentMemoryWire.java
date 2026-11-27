@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.controller;
+package com.cc01cc.p.xihe.cp.agent;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
@@ -23,17 +23,17 @@ import java.util.Map;
  * <p>No workspace field (V107 / Lead ruling 2026-11-04): memory is subject-scoped, so a wire view that
  * carried {@code workspaceId} would claim a partition that no longer exists.</p>
  */
-final class AgentMemoryWire {
+public final class AgentMemoryWire {
 
     private AgentMemoryWire() {}
 
-    static Map<String, Object> envelope(AgentMemory memory) {
+    public static Map<String, Object> envelope(AgentMemory memory) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("memory", toView(memory));
         return response;
     }
 
-    static Map<String, Object> toView(AgentMemory memory) {
+    public static Map<String, Object> toView(AgentMemory memory) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", memory.getId().toString());
         view.put("origin", originBucket(memory.getOrigin()));
@@ -65,7 +65,7 @@ final class AgentMemoryWire {
     }
 
     /** {@code status=active|retired|all} (default {@code active}); an unknown value is a 400, not a fallback. */
-    static AgentMemoryService.MemoryStatus status(String raw) {
+    public static AgentMemoryService.MemoryStatus status(String raw) {
         if (raw == null || raw.isBlank()) {
             return AgentMemoryService.MemoryStatus.ACTIVE;
         }
@@ -78,7 +78,7 @@ final class AgentMemoryWire {
         };
     }
 
-    static ResponseEntity<Map<String, Object>> invalidRequest(String detail) {
+    public static ResponseEntity<Map<String, Object>> invalidRequest(String detail) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
 }
