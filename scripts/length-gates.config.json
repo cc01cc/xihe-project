@@ -1160,15 +1160,15 @@
                     "shrinkTo": "CP-25（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/provider/ProviderConnectionServiceTest.java": {
-                    "lines": 1012,
-                    "maxLine": 125,
+                    "lines": 745,
+                    "maxLine": 116,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-40（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "task-1267-已拆到≤800（实测745行）"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/scheduled/ScheduledTaskApiServiceTest.java": {
                     "lines": 955,

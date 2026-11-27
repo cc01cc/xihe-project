@@ -128,7 +128,7 @@
       <property name="files" value="[/\\]GrantPresetAdminApiIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/provider/ProviderConnectionServiceTest.java lines=1012 maxLine=125 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-40 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/provider/ProviderConnectionServiceTest.java lines=745 maxLine=116 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=task-1267-已拆到≤800 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ProviderConnectionServiceTest\.java$"/>
       <property name="checks" value="FileLength"/>
