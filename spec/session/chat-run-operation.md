@@ -9,7 +9,7 @@
 > Owner：CP ChatRun + Follow-up Queue + Run Guidance domains
 >
 > 消费者：Agent、Runtime、UI、Audit
-> 来源：PLAN-0387、PLAN-0442、PLAN-0463–0467、PLAN-0528、PLAN-0529、PLAN-0530、PLAN-0536、PLAN-0630、DEV-014、DEV-017、task-40 §3（D-1884/D-1885）
+> 来源：PLAN-0387、PLAN-0442、PLAN-0463–0467、PLAN-0528、PLAN-0529、PLAN-0530、PLAN-0536、PLAN-0630、DEV-014、DEV-017、task-40 §3
 > 更新日期：2026-11-19
 
 ## 三类对象
@@ -129,7 +129,7 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 - 不复用 EventStore/Operation audit；不复用 Follow-up Queue 状态；不新增 SSE 事件类型（候选①）；不改变取消/审批/续跑端点。
 - 续跑（0510）新 Run 读不到源 Run 的 pending Guidance（runId 隔离 + terminal 收敛）；已消费条目**不在**本表迁移。
 
-## Agent 发起的 TO（task-40 §3，D-1884 / D-1885）
+## Agent 发起的 TO（task-40 §3）
 
 **`POST /internal/v1/chat/runs/{runId}/to`**（服务间，`Authorization: Bearer <service token>`）
 
@@ -158,7 +158,7 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 - 反证在 `ChatSubmissionServiceIntegrationTest`：`agentHandoffLineIsAnnouncedWithoutMovingTheRunAssistantPointer`（指针仍等于模型回复 id；branch/participant 归属仍由同一点解析）、`agentHandoffLineNeverReentersTheMentionChain`（双向断言：MODEL_RESPONSE 恰一次进链，AGENT_HANDOFF 从不进链）。
 - 一个受众都没被动时（全 failed/ignored）`messageId=null`，会话里**不得**出现宣告性文字——「说了要通知谁但什么都没发生」正是本面要消灭的形状。
 
-### 与相邻机制边界
+### 与相邻机制边界（TO 面）
 
 - 不新增能力原子（Q2）、不新增事件名与计数维度（沿用 `wake_dispatch` 的 `outcome`/`reason`；CC 的丢弃原因沿用既有 `not_in_roster`/`disabled`，无 roster 协作者时沿用 `wake_roster_unreadable`）、不新增表与迁移、不改 SSE 载荷。
 - 跨会话目标不是请求错误：AGENT 侧落 `wake_dispatch{outcome=refused}`，其 `reason` 以 `cross_session:` 起头（完整串见 `WakeDispatchService:175`），响应桶里 `detail="cross_session"`；CC 侧只记日志 `triggerSource=cc outcome=ignored reason=not_in_roster`。两侧均不 wake、不计数为成功。
@@ -177,3 +177,12 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 - 事实矩阵：PLAN-0387 `evidence/consumer-matrix.md`。
 - Domain owner audit/retirement: PLAN-0462 and PLAN-0467; the historical Operation Ledger is not a runtime contract.
 - 真实状态机、取消和 recovery：PLAN-0387 T3.1/V7；Follow-up Queue admission/recovery：PLAN-0442 evidence。
+
+## 决策
+
+### agent-initiated-to-derives-identity-from-run
+
+- 裁定：`POST /internal/v1/chat/runs/{runId}/to` 的调用方身份只从 `chat_runs` 行派生，body 不带任何身份字段。
+- 边界：受众与投递语义与人发起 TO 同构；不新增能力原子，speak-as 仍是会话 owner。
+- 反例：允许 body 携带身份字段，或按他人名义发言。
+- 被否掉的替代方案：为 agent 发起 TO 另立能力原子——身份已由路径 `runId` 唯一确定。

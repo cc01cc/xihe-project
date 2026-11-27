@@ -5,7 +5,7 @@
 > Profile：`lifecycle`  
 > Owner：CP Session owner  
 > 消费者：UI、Agent、Context、Operation、Workspace  
-> 来源：PLAN-0387、PLAN-0348、PLAN-0660、PLAN-0689、PLAN-0665、D-1846、DEV-017  
+> 来源：PLAN-0387、PLAN-0348、PLAN-0660、PLAN-0689、PLAN-0665、DEV-017  
 > 更新日期：2026-11-19
 
 ## 领域边界
@@ -48,11 +48,11 @@ Session 负责连续对话上下文、消息、附件引用、模型绑定和 Ch
 
 1. **目标集合 = AGENT 参与者**：`toParticipantIds` MUST 只接受本 Session 的 **AGENT** 参与者；
    人类目标 MUST 以 `400 INVALID_REQUEST` 显式拒绝（人类作答受 BL-238 wake 授权缺陷阻塞，另立计划）。
-   > **task-65 supersede（2026-11-15，D-1438 ②）**：上面「只接受 AGENT / 人类 `400`」是 M1 的历史口径，
+   > **task-65 supersede（2026-11-15）**：上面「只接受 AGENT / 人类 `400`」是 M1 的历史口径，
    > 已作废。现行规则：本 Session 的**任意未停用参与者**都是合法投递目标（判据见上文「投递语义」第 1–3 条：
    > 参与者 + 未 disabled + 属于本 Session，**不是** speak-as）；HUMAN 目标 MUST 以
    > `202 + notifiedTargets[]`（`reason="notify"`）收口、MUST NOT 产生 run。
-   > 原文按 `D-1442` 保留、不再作为现行判据。
+   > 原文保留为历史记录、不再作为现行判据。
 2. **第一个目标承载提交**：集合首个目标 MUST 拥有本次 `user_submission` run（`runId` = `runIds[0]`）；
    其余目标 MUST 作为派生 run 派发，其 wake 审计 `triggerSource="to"`；MUST NOT 为未选中主体
    虚构 PRIMARY run。
@@ -119,7 +119,7 @@ Session 负责连续对话上下文、消息、附件引用、模型绑定和 Ch
 6. **契约面**：OpenAPI `SessionMessage.participantId` 可空；fork/复制消息 MUST NOT 复制归属
    （子会话花名册未复制，父 id 会悬空/撞 FK）。
 
-## 派生态 anchor 消息投影（task-1 / D-1846）
+## 派生态 anchor 消息投影
 
 > 用户 2026-11-18 裁定：「我认为应该是最开始的时间戳那儿作为状态 link 的消息组件，然后干完活儿回复，就自然会在最新的消息」。
 > 设计草案见 [`derived-state-anchor.md`](./derived-state-anchor.md)（v1）；本节点是**落地契约**，实施卡 = task-1。
@@ -268,3 +268,19 @@ anchor 是**呈现层投影**，MUST 由既有读面合成；MUST NOT 新增 SSE
    旧客户端（不带 `limit`/`before`）MUST 保持既有"返回全部可见消息的数组"契约不变。
 4. 分页 MUST **在可见性过滤之后**计数（内部 wake 消息、branch path 之外的消息不占页大小），
    且 MUST 使用游标而非 OFFSET（深分页禁止）。
+
+## 决策
+
+### derived-anchors-are-a-projection
+
+- 裁定：派生 anchor 是呈现层投影，由既有读面合成；不新增事件、durable 记录、路由或 run 状态词。
+- 边界：只覆盖本线程看不见的 `kind=SPAWN` 子会话；同会话 fan-out 的多个 run 由既有 run 头承担。
+- 反例：为 anchor 新增 SSE 事件或 durable 状态，或把它挂到对话流末尾。
+- 被否掉的替代方案：状态卡挂流末尾——会让历史位置出现空洞，每次读会话都重复看到同一张卡。
+
+### multi-target-to-is-per-recipient
+
+- 裁定：显式 TO 从单值扩到集合，集合内每个被点名主体各自回应；首个 AGENT 目标承载 `user_submission` run。
+- 边界：HUMAN 目标只通知、不承载 run；集合内只有 HUMAN 时以 `suppressed_no_responder` 终结，不回落 PRIMARY 代答。
+- 反例：为未选中主体虚构 PRIMARY run，或按 `origin` 推断「同一消息」。
+- 被否掉的替代方案：一条消息只允许单一目标——无法表达「同时找多个主体」。

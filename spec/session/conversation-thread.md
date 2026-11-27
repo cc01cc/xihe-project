@@ -1,6 +1,6 @@
 # Session conversation thread (MVP)
 
-> Status: `active` (MVP contract, PLAN-0646 / D-671, 2026-11-08)  
+> Status: `active` (MVP contract, PLAN-0646, 2026-11-08)  
 > Implementation: `partial` — user/agent scopes implemented; workspace audience (`workspace:message:receive`) is deferred (V4/V5).  
 > Owner: CP/Session owner  
 > Consumers: UI composer/sidebar (later), CP thread API, PLAN-0647 (session without workspace).
@@ -26,7 +26,7 @@
 | `agent` | `scope_id` 指向的 agent principal 的 owner（`owner_user_id`，缺省 `created_by_user_id`）可读；其他用户 → 404 | 同上，且创建时 `scope_id` 必须是自己的主体 | 同上 |
 | `workspace` | **fail-closed** `403 THREAD_SCOPE_UNRESOLVED`（V4 延后） | 创建与 attach 同样 403 | 同上 |
 
-- attach 语义（D-671 #3）：同 thread 重复 attach ⇒ **200 幂等**（`changed=false`）；attach 到另一 thread ⇒ **覆盖**（旧关系只解绑、不级联删除）；非 owner ⇒ `403 THREAD_WRITE_FORBIDDEN`。
+- attach 语义：同 thread 重复 attach ⇒ **200 幂等**（`changed=false`）；attach 到另一 thread ⇒ **覆盖**（旧关系只解绑、不级联删除）；非 owner ⇒ `403 THREAD_WRITE_FORBIDDEN`。
 - 读取路径**不得**读角色名/`isInstanceAdmin`/capability 字符串特判；`ThreadScopeResolutionScanTest` 静态钉死。
 
 ## 4. API（最小面）
@@ -40,3 +40,12 @@
 - session 创建路径（`SessionCreateRequest`/`POST /api/v1/sessions`）**不变**；thread 只能通过 attach 建立，存量会话零变更。
 - 不放大既有授权：thread scope 不是授权作用域，不替代 `GrantAuthorizationService`；workspace 档不接 `workspace:message:receive`（V4 延后，`superseded` 到全量 thread 语义）。
 - 交叉范围（0645/0648/0676）本 MVP 冻结，不实施。
+
+## 决策
+
+### thread-scope-is-addressing-not-authorization
+
+- 裁定：`conversation_threads.scope_type` 是通信寻址，不是授权作用域。
+- 边界：不新增授权原子，不进入 `role_bindings` / `grants`；`workspace` 档在服务层 fail-closed。
+- 反例：把 thread scope 当作授权层，或拿它替代 `GrantAuthorizationService`。
+- 被否掉的替代方案：让 thread scope 参与授权求值——会让通信分组变成第二个权限来源。

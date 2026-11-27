@@ -1,6 +1,6 @@
 # 共享任务板与 steer 通道（team-tasks / steers）
 
-task-188 MVP⑤（D-1821）冻结的两张面：**读** = 任务板只读投影，**写** = steer 复用既有 Follow-up 队列。
+task-188 MVP⑤ 冻结的两张面：**读** = 任务板只读投影，**写** = steer 复用既有 Follow-up 队列。
 本文件是这两张面的词汇与语义权威；`docs/api/openapi.yaml` 与 `docs/api/inventory.md` 同批登记，
 路由的机器判据在 CP 侧（`RouteContractParityTest`）。
 
@@ -9,7 +9,7 @@ task-188 MVP⑤（D-1821）冻结的两张面：**读** = 任务板只读投影�
 1. **板 = 树，不是会话**。板键是树根会话（`team_root_session_id`），每次读由
    `DelegationChainWalker.walkFromSession` 重算；行上存的是写时快照。同一棵树的任意会话 id 都能
    定位到同一块板。
-2. **只读**。这条面**没有任何写路由**（D-1821 面板只读裁定）。claim / complete / reopen / move /
+2. **只读**。这条面**没有任何写路由**（面板只读裁定）。claim / complete / reopen / move /
    reassign 全部走 agent 工具面（`team_task_*`，原子 `TEAM_TASK_MANAGE`，V172）与既有命令原语；
    驳回「UI 第二写入口」的理由与 R4 同源。
 3. **可读者 = 树根会话的人类 owner**。树成员是 agent principal，它们用工具面，不用这张 HTTP 口；
@@ -58,7 +58,7 @@ task-188 MVP⑤（D-1821）冻结的两张面：**读** = 任务板只读投影�
 6. **授权 = 关系**：调用者须拥树**根**会话（人类 owner 通道，同 follow-up 租户闸）。
    不可达/跨租户则 `404 SESSION_NOT_FOUND`；可达但不是本树 Lead 则 `403 STEER_FORBIDDEN`。
    顺序是「先授权后队列形状」，否则错误码会变成「这个 child 忙不忙 / 满没满」的探针。
-7. **`expectedRevision` = advisory-only**（D-1830）：随 item 持久化并回显（V173 专列
+7. **`expectedRevision` = advisory-only**：随 item 持久化并回显（V173 专列
    `expected_revision`），**不作 CAS 闸门**。给队列加全局 revision 是新机制（膨胀门不过）；要防
    陈旧插话属独立裁定，不在本批默认内。**不许塞进 `tool_timeouts`**：那是「工具名 → 秒数」的表，
    admission 真会按工具名读它，把无关整数塞进去等于伪造一个叫 `expectedRevision` 的工具。
@@ -104,7 +104,7 @@ task-188 MVP⑤（D-1821）冻结的两张面：**读** = 任务板只读投影�
 | B2 | 同 K1 同文重发；同 K1 异文重发 | 两响应 | 前者 `200` 且不重复写（无第二行、无新审计）；后者 `409 IDEMPOTENCY_KEY_REUSED` |
 | B3 | `sourceKind`/`fromSessionId` 归因存活 | `session_follow_up_item` 行 + `GET` 视图 | admission 清 `content` 后归因列仍在；`agent_steer` 行必有 `from_session_id`（CHECK 未退化） |
 | B4 | 非树根 owner 调 `POST /steers` | 响应 | `403 STEER_FORBIDDEN`；跨租户 child ⇒ `404`（不作存在性探针） |
-| B5 | 停栈前 park 的 steer → 重启后恢复 | 重启后队列与 child run | steer 续跑（D-1832 恢复路径）；**同时观察 D-1836**（见 C3） |
+| B5 | 停栈前 park 的 steer → 重启后恢复 | 重启后队列与 child run | steer 续跑（既有恢复路径）；**同时观察 `afterCommit` 风险**（见 C3） |
 
 **C 组（等待可续跑 G3-a，跨批）**
 
@@ -112,15 +112,45 @@ task-188 MVP⑤（D-1821）冻结的两张面：**读** = 任务板只读投影�
 |---|---|---|---|
 | C1 | run 进入 ask_user 等待期，CP 落盘 checkpoint（含 pending AI 消息两工具调用） | CP checkpoint 写入 + 闩状态 | 落盘成功、不上闩（判据 2）；对照：未注册 schema 的同形态仍闩死 |
 | C2 | kill CP → 重启 → 认领 waiting 行 | `GET /internal/v1/chat/runs/{runId}/user-questions/waiting` + agent resume | answered 直回信封不再问人（判据 5）；pending 重挂等待**不重发问题**（判据 6） |
-| C3 | 答案 durable 后 respond 失败 → park → 终态事件驱动重放 | `chat_run` 状态 + 日志 | 答案 durable 不丢、run 经排水恢复 `running`。**重点验 D-1836**：`afterCommit` 路径 `resumeQueued` 是否抛 `No active transaction`（停栈期单测驱动已复现，生产路径待判） |
+| C3 | 答案 durable 后 respond 失败 → park → 终态事件驱动重放 | `chat_run` 状态 + 日志 | 答案 durable 不丢、run 经排水恢复 `running`。**重点验 `afterCommit` 风险**：`resumeQueued` 是否抛 `No active transaction`（停栈期单测驱动已复现，生产路径待判） |
 | C4 | approval 对称口读事实 | `GET /internal/v1/chat/runs/{runId}/approval/waiting` | `approved/rejected` 读后行状态**零变化**；`dispatching/dispatch_unknown` 折叠为 wire `pending`；expired 惰性结算 |
 
 **D 组（agent 四工具直连，S3 后新增面）**
 
 | # | 操作序列 | 观察点 | 通过条件 |
 |---|---|---|---|
-| D1 | 配 `XIHE_CP_URL` 起 run，模型调用 `team_task_create` | agent 侧 callable → CP MCP `tools/call` | 工具在表（D-1835 条件成立）；CP 收到 `team_task_create` + 正确实参；三身份头齐全 |
+| D1 | 配 `XIHE_CP_URL` 起 run，模型调用 `team_task_create` | agent 侧 callable → CP MCP `tools/call` | 工具在表（`XIHE_CP_URL` 条件成立）；CP 收到 `team_task_create` + 正确实参；三身份头齐全 |
 | D2 | 不配 `XIHE_CP_URL` 起 run | run 工具表 | 四工具**零出现**（灰度门）；无意外传输面 |
 | D3 | 配 CP 但 CP 返回 `isError` | agent 侧信封 | CP `code` 原样透传，**不重分类**、不开造新 code |
 
 **执行顺序建议**：A→B→C→D。A/B 只需 CP+runtime 栈；C 需 kill/restart 编排；D 需 agent 真 LLM run（锚点④ provider 凭据）。
+
+## 决策
+
+### board-read-face-is-read-only
+
+- 裁定：任务板读面 `GET /api/v1/sessions/{sessionId}/team-tasks` 没有任何写路由。
+- 边界：claim / complete / reopen / move / reassign 全部走 agent 工具面与既有命令原语。
+- 反例：为板加第二条 HTTP 写入口。
+- 被否掉的替代方案：UI 第二写入口——与「一个原子四个面」冲突，且会让板变成第二个状态权威。
+
+### steer-reuses-follow-up-queue
+
+- 裁定：steer 就是 child 会话 Follow-up 队列里的一个普通 item，不另建队列。
+- 边界：归因靠 V173 两列（`source_kind='agent_steer'` + `from_session_id`）；容量、准入、结算、恢复与唤醒全部沿用既有实现。
+- 反例：为 steer 另造一半队列，或把来源塞进 `content`（admission 会清空）。
+- 被否掉的替代方案：新建 steer 专属队列——同一会话会出现两个写入点。
+
+### expected-revision-is-advisory-only
+
+- 裁定：steer 的 `expectedRevision` 随 item 持久化并回显，不作 CAS 闸门。
+- 边界：只影响 steer 插话；队列不做全局 revision，也不把该值塞进 `tool_timeouts`。
+- 反例：用 `expectedRevision` 拒绝插话，或把它伪装成工具超时表的一行。
+- 被否掉的替代方案：给队列加全局 revision——新机制换不来更强的防陈旧语义。
+
+### team-task-tools-need-cp-url
+
+- 裁定：只有配置了 `XIHE_CP_URL` 的 run 才出现四个 `team_task_*` 工具。
+- 边界：未配置时工具表零出现（灰度门）；CP 返回 `isError` 时原样透传 code，不重分类。
+- 反例：未配 CP 仍暴露工具，或把 CP 错误重映射成新 code。
+- 被否掉的替代方案：默认暴露工具并在调用时失败——会让模型把可发现误读为可调用。

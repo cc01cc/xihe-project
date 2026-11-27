@@ -53,7 +53,7 @@
 2. **正文最小化**：问题/回答正文不进日志、审计、problem detail 与 SSE 载荷（只留 `questionId` 与长度）；结算状态变化也不额外推送（hint 携带的是 id 与 state，不是正文）。
 3. **不泄露存在性**：问答读面对外统一 `404`（非 addressee 的 `GET`/`answer` 同样 404，不区分「不存在」与「无权」）。
 4. **端口可空注入**：`UserChannelPort` 无实现时（单测/无 SSE 场景）投递为 no-op，业务行为不变。
-5. **会话可见者与 addressee 拿同一投影**（裁定 D-197，2026-11-05 Lead）：读面字段集不按角色裁剪，差异只在作答权。理由是一致性——问题与回答最终都会作为消息进入会话流（relay 落地后），投影若对非 addressee 屏蔽 `answer` 会与消息流自相矛盾。若将来要按角色屏蔽字段，**先改本节再落码**。
+5. **会话可见者与 addressee 拿同一投影**（2026-11-05 Lead 裁定）：读面字段集不按角色裁剪，差异只在作答权。理由是一致性——问题与回答最终都会作为消息进入会话流（relay 落地后），投影若对非 addressee 屏蔽 `answer` 会与消息流自相矛盾。若将来要按角色屏蔽字段，**先改本节再落码**。
 
 ## 6 数据模型（user_questions，V128）
 
@@ -122,7 +122,7 @@
 ### 6a.4 relay 门、hint 与已知边界
 
 1. **relay 门**（`UserQuestionService.recordPending`，被拒一律**不破流、不推 hint**）：未知 run / 所有权不符 → `502 AGENT_EVENT_ID_MISMATCH`；**子 run → `409 SUBAGENT_QUESTION_REFUSED`**（只有 root run 可问）；同 run 已有 live approval → `409 QUESTION_APPROVAL_PENDING`；同 run 已有未决问句 → `409 QUESTION_ALREADY_PENDING`。CP 日志事件：`run_question_asked` / `run_question_refused` / `run_question_relay_refused` / `run_question_answered` / `run_question_expired` / `run_question_cancelled`（只带 questionId/runId 与长度）。
-2. **Agent 前置门（T5.16，LD-16=A）**：CP 派发子 run 时在 Chat 请求体带 `parentRunId`（root run **不带该键**）；`ask_user` 在发给 CP **之前**看到非空 `parentRunId` 就直接返回 `code=SUBAGENT_QUESTION_REFUSED` 的 error 结果——不产生 `session_question_asked` 事件、不进入等待。CP 侧的同码拒绝仍是兜底。
+2. **Agent 前置门（T5.16）**：CP 派发子 run 时在 Chat 请求体带 `parentRunId`（root run **不带该键**）；`ask_user` 在发给 CP **之前**看到非空 `parentRunId` 就直接返回 `code=SUBAGENT_QUESTION_REFUSED` 的 error 结果——不产生 `session_question_asked` 事件、不进入等待。CP 侧的同码拒绝仍是兜底。
 3. **结算不推送**：`user_question` hint 只在提问落库后推一次（`state=pending`）；`answered`/`expired`/`cancelled` 不改推 hint——作答方从 `POST answer` 的响应收敛，其他标签页/其他设备靠重读投影收敛。
 4. **`first_delivered_at` 无写点**：relay 推 hint 时没有回写该列，当前恒 NULL（重试投递也没有落点）。这是实现与 §6 列语义的**已知缺口**，不在本轮文档批次里改代码。
 5. **重复 hint 不保证去重**：同一行可能因重投递被再推一次（幂等靠读面，不靠 hint 计数）。
@@ -146,3 +146,12 @@
 - 实现任务：PLAN-0660 M5-A `T5.1`（游标端点）/ `T5.2`（未读派生）/ `T5.3`（撤只增写点）/ `T5.4`（SSE 底座）/ `T5.5`（推送接入）/ `T5.6`（UI 回接）；M5-B `T5.8–T5.13`（问答组件 CP 侧）。
 - 验收：`verify.md` V14（游标推进与 clamp）/ V15（用户级可见性与跨用户隔离）/ V16–V18（问答与 UI 面，原 0648 迁入）。
 - 证据落点：`evidence/m5-g1-gate.md`（M5-A 波次）、`evidence/m5-b-gate.md`（M5-B）。
+
+## 决策
+
+### one-projection-for-visible-and-addressee
+
+- 裁定：会话可见者与 addressee 拿同一读面投影，字段集不按角色裁剪，差异只在作答权。
+- 边界：问题与回答最终都会作为消息进入会话流；若将来要按角色屏蔽字段，先改本节再落码。
+- 反例：对非 addressee 屏蔽 `answer`，让投影与消息流各说一套。
+- 被否掉的替代方案：按角色裁剪字段——会与 relay 落地后的消息流自相矛盾。
