@@ -1,5 +1,5 @@
 # The UI is the only Node package in XH and is its own pnpm root.
-minimumReleaseAge: 10080
+minimumReleaseAge: 2880
 onlyBuiltDependencies:
     - esbuild
     - vue-demi
