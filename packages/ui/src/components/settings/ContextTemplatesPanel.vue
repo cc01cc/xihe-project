@@ -802,6 +802,7 @@ async function save(publish: boolean) {
                             </Select>
                             <input
                                 v-model="probeModel"
+                                :aria-label="t('settings.apiRequest.probeModel')"
                                 data-testid="api-request-probe-model"
                                 list="api-request-probe-models"
                                 :placeholder="t('settings.apiRequest.probeModel')"
