@@ -160,9 +160,19 @@ public class Session {
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
 
-    public JsonNode getAgentPermissionsSnapshot() { return agentPermissionsSnapshot; }
+    /**
+     * task-875: same contract as {@link WorkspaceAgent#getPermissionsSnapshot()} — the column may be
+     * the legacy array or a content-hash reference; callers always see resolved atoms.
+     */
+    public JsonNode getAgentPermissionsSnapshot() {
+        PermissionSetStore store = PermissionSetStore.current();
+        return store == null ? agentPermissionsSnapshot : store.resolve(agentPermissionsSnapshot);
+    }
     public void setAgentPermissionsSnapshot(JsonNode agentPermissionsSnapshot) {
-        this.agentPermissionsSnapshot = agentPermissionsSnapshot;
+        PermissionSetStore store = PermissionSetStore.current();
+        this.agentPermissionsSnapshot = store == null
+                ? agentPermissionsSnapshot
+                : store.store(agentPermissionsSnapshot);
     }
 
     public String getContextTemplateLayer() { return contextTemplateLayer; }

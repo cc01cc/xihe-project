@@ -75,8 +75,20 @@ public class WorkspaceAgent {
     public WorkspaceAgentId getId() { return id; }
     public void setId(WorkspaceAgentId id) { this.id = id; }
 
-    public JsonNode getPermissionsSnapshot() { return permissionsSnapshot; }
-    public void setPermissionsSnapshot(JsonNode permissionsSnapshot) { this.permissionsSnapshot = permissionsSnapshot; }
+    /**
+     * task-875: the column holds either the legacy atom array or, when the content-hash store is
+     * active, a {@code {"$permSet":"<sha256>"}} reference. Resolving here (and interning in the
+     * setter) is what lets every existing writer stay untouched while the storage deduplicates.
+     */
+    public JsonNode getPermissionsSnapshot() {
+        PermissionSetStore store = PermissionSetStore.current();
+        return store == null ? permissionsSnapshot : store.resolve(permissionsSnapshot);
+    }
+
+    public void setPermissionsSnapshot(JsonNode permissionsSnapshot) {
+        PermissionSetStore store = PermissionSetStore.current();
+        this.permissionsSnapshot = store == null ? permissionsSnapshot : store.store(permissionsSnapshot);
+    }
 
     public String getCapSource() { return capSource; }
     public void setCapSource(String capSource) { this.capSource = capSource; }
