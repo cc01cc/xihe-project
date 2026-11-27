@@ -24,7 +24,6 @@ from xihe_agent.agent_runner.conditional_faces import attach_conditional_faces
 from xihe_agent.agent_runner.guidance import GuidanceConsumer
 from xihe_agent.api.shared import problem_details, verify_api_token
 from xihe_agent.app_state import (
-    CP_API_TOKEN,
     CP_URL,
     _classify_llm_exception,
     _content_length,
@@ -43,9 +42,8 @@ from xihe_agent.app_state import (
     _validate_run_overrides,
     approval_tool,
     config_client,
-    context_provider,
-    cp_event_store_client,
     cp_context_service_client,
+    cp_event_store_client,
     run_cancel_registry,
     run_config_resolver,
     user_question_tool,
