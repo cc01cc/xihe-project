@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.3</version>
+        <version>4.1.2</version>
     </parent>
     
     <groupId>com.cc01cc.p.xihe</groupId>
@@ -23,10 +23,10 @@
         <springdoc.version>3.2.0</springdoc.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <mapstruct.version>1.6.3</mapstruct.version>
-        <!-- task-1292（LEAD 裁定）: 13.12.2 -> 13.13.0（发布 2026-11-19T10:39:41Z，+7d =
-             2026-11-26T10:39:41Z，已过冷却）。与 parent 4.1.2 -> 4.1.3 分两笔提交，
+        <!-- task-1092（LEAD 裁定）: 13.4.0 -> 13.12.2（发布 2026-11-12T15:15:15Z，12.45 d，已过 7 天冷却）。
+             13.13.0（发布 2026-11-19T10:39:41Z）待 2026-11-26T10:39:41Z 冷却到期后另补一笔，
              do not mix the two version intents in one change. -->
-        <flyway.version>13.13.0</flyway.version>
+        <flyway.version>13.12.2</flyway.version>
         <!-- task-1092: the Boot 4.1.2 BOM pins H2 2.4.240; 2.5.x is the held
              SQL-compatibility upgrade target, so it is pinned as a property
              override instead of a per-dependency <version>. -->
