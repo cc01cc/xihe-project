@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-11-18T00:00:00Z"
+exclude-newer = "2026-11-25T10:09:52Z"
 
 [[package]]
 name = "aiofile"
