@@ -99,7 +99,14 @@ export const useAuthStore = defineStore("auth", () => {
         lastError = ref<{ code: string; retryAfterSeconds?: number } | null>(null);
 
     const isAuthenticated = computed(() => !!token.value),
-        userName = computed(() => user.value?.name ?? user.value?.email ?? "User");
+        /** task-1414：name → username → email；三者皆无给本地化明确文案，不用 ''/'—'/硬编码英文冒充身份。 */
+        userName = computed(
+            () =>
+                user.value?.name ??
+                user.value?.username ??
+                user.value?.email ??
+                i18n.global.t("common.unnamedUser"),
+        );
     /**
      * PLAN-0610 W3-2b (decision #22): authority comes from the capability projection, never from a
      * role string. A cached pre-upgrade user carries no capabilities until

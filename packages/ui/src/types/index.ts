@@ -816,32 +816,11 @@ export interface Message {
     delivery?: MessageDelivery;
 }
 
-export interface ProviderConfig {
-    provider: string;
-    apiKey: string;
-    baseUrl?: string;
-}
-
-export interface ModelConfig {
-    provider: string;
-    model: string;
-    apiKey: string;
-    baseUrl?: string;
-}
-
 export interface ProviderInfo {
     id: string;
     name: string;
     defaultBaseUrl: string;
     description?: string;
-}
-
-export interface ThemeConfig {
-    mode: "dark" | "light" | "system";
-}
-
-export interface MCPConfig {
-    configJson: string;
 }
 
 export interface SessionModelBinding {
@@ -1236,7 +1215,8 @@ export const EMPTY_USER_CAPABILITIES: UserCapabilities = {
 
 export interface User {
     id: string;
-    email: string;
+    /** task-1414：跟 1413 的契约可空（`ApiAuthUser.email` / 生成物均为 `string | null`）。 */
+    email: string | null;
     /** PLAN-0581: stable handle shown by the admin surface. */
     username?: string;
     name?: string;

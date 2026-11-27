@@ -203,16 +203,16 @@
             "bytes": 24040
         },
         "src/stores/auth.ts": {
-            "lines": 797,
-            "bytes": 38358
+            "lines": 804,
+            "bytes": 38641
         },
         "src/stores/config.ts": {
             "lines": 867,
             "bytes": 41542
         },
         "src/types/index.ts": {
-            "lines": 1663,
-            "bytes": 52730
+            "lines": 1643,
+            "bytes": 52500
         },
         "src/views/resources/ResourceDetailView.vue": {
             "lines": 684,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-27T21:15:08.250Z"
+    "generatedAt": "2026-11-27T22:58:07.942Z"
 }

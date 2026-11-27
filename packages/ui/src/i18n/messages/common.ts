@@ -31,6 +31,9 @@ export const messages = {
             globalNav: "全局导航",
             skipToMain: "跳到主内容",
             delete: "删除",
+            // task-1414：账号可以没有 name/username/email（1413 把契约 email 改成可空）。
+            // 显示名三级取值全空时用这句明确文案，不用 ''／'—'／硬编码英文冒充身份。
+            unnamedUser: "未命名用户",
         },
     },
     "en-US": {
@@ -63,6 +66,7 @@ export const messages = {
             globalNav: "Global navigation",
             skipToMain: "Skip to main content",
             delete: "Delete",
+            unnamedUser: "Unnamed user",
         },
     },
 };
