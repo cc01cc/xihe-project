@@ -52,7 +52,8 @@ export async function apiErrorFromResponse(res: Response): Promise<never> {
     try {
         problem = (await res.json()) as Partial<ProblemDetails>;
     } catch {
-        /* non-JSON upstream error */
+        // 非 JSON 错误体：problem 保持空对象，随后仍抛 ApiError，不静默
+        problem = {};
     }
     const retryAfterHeader = res.headers?.get?.("Retry-After");
     const retryAfterHeaderSeconds =

@@ -461,7 +461,7 @@ public class WorkspaceController {
     // visibility is now the MANAGE_WORKSPACE_RUNTIME atom on the workspace fs: resource, which the
     // default seeds populate with exactly the old population (instance ADMIN + workspace WS_OWNER).
 
-    public record CreateWorkspaceRequest(
+    public record CreateWorkspaceRequest( // OK: 纯 DTO record，非 Spring 组件；两个构造器是 8 参/7 参向后兼容重载
             String name,
             String description,
             String profile,

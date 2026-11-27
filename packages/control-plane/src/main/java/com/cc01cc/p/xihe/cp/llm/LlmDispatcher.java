@@ -122,7 +122,7 @@ public class LlmDispatcher {
         try {
             return retry.executeCheckedSupplier(() -> attempt(ctx, statusSink, out,
                     attemptNo.incrementAndGet(), deadlineNanos, retryAfter));
-        } catch (Throwable failure) {
+        } catch (Throwable failure) { // OK: 兜住 retry 包装的受检异常，四个分支全部重抛或转结构化错误，无吞没
             if (failure instanceof RetryableAttemptException exhausted) {
                 return relayFinalError(exhausted, statusSink, out);
             }

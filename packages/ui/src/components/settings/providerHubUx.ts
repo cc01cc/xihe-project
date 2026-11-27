@@ -83,7 +83,8 @@ export function connectionDiscriminator(t: Translate, connection: ProviderConnec
             const host = new URL(raw).host;
             if (host) return host;
         } catch {
-            /* 非绝对 URL：退回原文，仍比 label 多一项可判别信息 */
+            // 非绝对 URL：退回原文，仍比 label 多一项可判别信息
+            return raw;
         }
         return raw;
     }
