@@ -63,7 +63,7 @@ function mountHarness() {
 const originalScrollIntoView = Element.prototype.scrollIntoView;
 
 beforeAll(() => {
-    Element.prototype.scrollIntoView = vi.fn<(argCount?: number) => void>();
+    Element.prototype.scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
 });
 
 afterAll(() => {

@@ -68,7 +68,7 @@ function checkpoint(overrides: Record<string, unknown> = {}) {
         sourceRunId: RUN_ID,
         sourceSessionId: SESSION_ID,
         predecessorRef: null,
-        state: "captured",
+        state: "captured" as const,
         changedCount: 3,
         changedFiles: [{ status: "M", path: "src/a.ts" }],
         opaqueNestedRepos: [],
@@ -94,7 +94,7 @@ describe("RunCheckpointMarker", () => {
         useCheckpointStore().mergeEvent({
             runId: RUN_ID,
             sessionId: SESSION_ID,
-            state: "captured",
+            state: "captured" as const,
             changedCount: 3,
             sliceRef: SLICE_REF,
         });
@@ -111,7 +111,7 @@ describe("RunCheckpointMarker", () => {
         useCheckpointStore().mergeEvent({
             runId: RUN_ID,
             sessionId: SESSION_ID,
-            state: "captured",
+            state: "captured" as const,
             changedCount: 1,
             sliceRef: SLICE_REF,
         });

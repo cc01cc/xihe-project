@@ -78,7 +78,17 @@ function mockDirectoryListing() {
     mockedApi.listDirectory.mockImplementation((_path: string, _wsId: string, rootId?: string) =>
         Promise.resolve({
             entries:
-                rootId === SECONDARY_ROOT.id ? [{ name: "beta.md", type: "file", size: 5 }] : [],
+                rootId === SECONDARY_ROOT.id
+                    ? [
+                          {
+                              name: "beta.md",
+                              path: "beta.md",
+                              type: "file",
+                              size: 5,
+                              modified: undefined,
+                          },
+                      ]
+                    : [],
         }),
     );
 }

@@ -244,7 +244,11 @@ beforeEach(() => {
         ],
     });
     mockedApi.getWorkspaceAgents.mockResolvedValue([]);
-    mockedApi.getAgentTemplates.mockResolvedValue({ templates: [] });
+    mockedApi.getAgentTemplates.mockResolvedValue({
+        layer: "workspace",
+        workspaceId: null,
+        templates: [],
+    });
     mockedApi.getSelfPermissions.mockResolvedValue({
         userId: "user-1",
         instanceCapabilities: [],

@@ -836,7 +836,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
             {},
             { to: ["Owner One"], mentions: [], cc: [], unresolved: ["@ghost"] },
         );
-        expect(wrapper.get('[data-testid="message-delivery-to"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="message-delivery-to"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="message-delivery-unresolved"]').text()).toContain(
             "@ghost",
         );

@@ -213,7 +213,12 @@ describe("task-1406 D1 段③ 权限原子：接上 task-52 的他人读面", ()
     it("非管理员/404 ⇒ 显示「无权读取」，不得渲染成没有权限", async () => {
         const { ApiError } = await import("../../../composables/api");
         apiState.getMemberEffectivePermissions.mockRejectedValue(
-            new ApiError({ status: 404, code: "MEMBER_NOT_FOUND", detail: "not found" }),
+            new ApiError({
+                status: 404,
+                code: "MEMBER_NOT_FOUND",
+                detail: "not found",
+                requestId: "test-req",
+            }),
         );
         const wrapper = mountSheet(BOB);
         await flushPromises();
@@ -416,7 +421,7 @@ describe("task-44 agent → 工作区深链", () => {
             path: "/workspace/w-2",
             query: { agent: "m-bot" },
         });
-        expect(wrapper.emitted("update:open")?.at(-1)).toEqual([false]);
+        expect(wrapper.emitted("update:open")?.slice(-1)[0]).toEqual([false]);
     });
 
     it("读工作区失败 ⇒ 失败文案（不是「你不在任何工作区」），且没有可点的跳转", async () => {
@@ -580,11 +585,8 @@ describe("task-1406 D3 访问角色绑定可写：全量替换但保留他人", 
         await flushPromises();
 
         expect(apiState.replaceBindings).toHaveBeenCalledTimes(1);
-        const [scope, scopeId, rows] = apiState.replaceBindings.mock.calls[0] as [
-            string,
-            string | null,
-            Array<{ subjectId: string; roleId: string }>,
-        ];
+        const [scope, scopeId, rows] = (apiState.replaceBindings.mock.calls[0] ??
+            []) as unknown as [string, string | null, Array<{ subjectId: string; roleId: string }>];
         expect(scope).toBe("instance");
         expect(scopeId).toBeNull();
         const mine = rows.filter((row) => row.subjectId === "m-alice").map((row) => row.roleId);

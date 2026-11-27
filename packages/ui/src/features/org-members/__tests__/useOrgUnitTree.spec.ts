@@ -33,7 +33,8 @@ let calls: string[] = [];
 function mockFetch(handler: (url: URL) => { status: number; body: unknown }) {
     calls = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-        const raw = typeof input === "string" ? input : input.url;
+        const raw =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const url = new URL(raw, "http://localhost");
         calls.push(url.pathname + url.search);
         const { status, body } = handler(url);

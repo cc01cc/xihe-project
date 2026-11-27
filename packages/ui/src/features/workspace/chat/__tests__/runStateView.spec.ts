@@ -63,7 +63,7 @@ describe("runStateView", () => {
             for (const status of statuses) {
                 const key = runStateLabelKey(status);
                 expect(key, status).toBeTruthy();
-                const text = i18n.global.t(key!, {}, { locale });
+                const text = i18n.global.t(key!, {}, { locale } as never);
                 expect(text, `${locale}:${status} (${key})`).not.toBe(key);
                 expect(text.length, `${locale}:${status}`).toBeGreaterThan(0);
             }
@@ -79,7 +79,7 @@ describe("runStateView", () => {
     ])("renders %s wording for the %s marker", (locale, status, expected) => {
         const key = runStateLabelKey(status);
         expect(key).toBeTruthy();
-        expect(i18n.global.t(key!, {}, { locale })).toContain(expected);
+        expect(i18n.global.t(key!, {}, { locale } as never)).toContain(expected);
     });
 });
 

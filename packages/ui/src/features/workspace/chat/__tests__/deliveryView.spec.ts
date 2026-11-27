@@ -282,7 +282,8 @@ describe("unresolved mention projection (task-66①)", () => {
         });
         expect(resolved?.unresolved).toEqual(["@Owner OneXX"]);
         expect(resolved?.to).toEqual(["Owner One"]);
-        expect(JSON.stringify(resolved)).not.toContain("part-", "no id ever reaches the screen");
+        // no id ever reaches the screen
+        expect(JSON.stringify(resolved)).not.toContain("part-");
     });
 
     it("drops blank and non-string payloads instead of rendering an empty marker", () => {
@@ -298,7 +299,7 @@ describe("unresolved mention projection (task-66①)", () => {
     });
 
     it("caps the list at the contract limit (maxItems: 20)", () => {
-        const many = Array.from({ length: 25 }, (unused, index) => "@tok" + index);
+        const many = Array.from({ length: 25 }, (_unused, index) => "@tok" + index);
         const resolved = resolveDelivery({ ...base2, delivery: { unresolved: many } });
         expect(resolved?.unresolved).toHaveLength(20);
     });

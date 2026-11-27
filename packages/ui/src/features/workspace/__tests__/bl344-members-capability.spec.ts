@@ -68,7 +68,8 @@ vi.mock("vue-sonner", () => ({
 /** 最小 fetch：工作区 + 成员列表（面板挂载即取，返回空列表即可）。 */
 function mockFetch() {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-        const url = typeof input === "string" ? input : input.url;
+        const url =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const parsed = new URL(url, "http://localhost");
         if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}`)) {
             return Promise.resolve(

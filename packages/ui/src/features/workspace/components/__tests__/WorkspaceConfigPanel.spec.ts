@@ -26,7 +26,8 @@ function jsonResponse(body: unknown, status = 200): Response {
 /** 默认：所有配置域读面返回空层；`/me/permissions` 交给用例自己定。 */
 function mockFetch(projection: { status: number; body?: unknown }) {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-        const url = typeof input === "string" ? input : input.url;
+        const url =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.includes("/me/permissions")) {
             return Promise.resolve(
                 projection.status === 200

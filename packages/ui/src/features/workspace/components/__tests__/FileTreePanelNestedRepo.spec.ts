@@ -72,7 +72,7 @@ vi.mock("../../stores/workspace", async (importOriginal) => ({
 vi.mock("../../../../stores/auth", () => ({ useAuthStore: () => authStub }));
 vi.mock("vue-sonner", () => ({ toast: toastStub }));
 vi.mock("../../../../composables/api", (importOriginal) => ({
-    ...(importOriginal as Record<string, unknown>),
+    ...(importOriginal as unknown as Record<string, unknown>),
     api: apiStub,
     ApiError: class extends Error {},
 }));

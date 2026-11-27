@@ -53,7 +53,7 @@ describe("VoiceOutput", () => {
                 props: { text: "Hello" },
                 global: { plugins: [createI18nInstance()] },
             });
-        wrapper.vm.isSpeaking = true;
+        (wrapper.vm as unknown as { isSpeaking: boolean }).isSpeaking = true;
         await wrapper.vm.$nextTick();
         await wrapper.find("button").trigger("click");
         expect(cancelSpy).toHaveBeenCalled();

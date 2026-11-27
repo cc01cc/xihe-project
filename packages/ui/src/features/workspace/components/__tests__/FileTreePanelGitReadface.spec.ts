@@ -53,7 +53,7 @@ const { wsStub, authStub, apiStub, toastStub } = vi.hoisted(() => ({
     apiStub: {
         listWorkspaceNestedRepos: vi.fn<() => Promise<unknown[]>>(async () => []),
         addWorkspaceRoot: vi.fn<() => Promise<unknown>>(async () => ({})),
-        getWorkspaceGitStatus: vi.fn<typeof apiModule.api.getWorkspaceGitStatus>(),
+        getWorkspaceGitStatus: vi.fn<() => Promise<unknown>>(),
     },
     toastStub: {
         success: vi.fn<(message?: string) => void>(),
@@ -68,7 +68,7 @@ vi.mock("../stores/workspace", async (importOriginal) => ({
 vi.mock("../../../../stores/auth", () => ({ useAuthStore: () => authStub }));
 vi.mock("vue-sonner", () => ({ toast: toastStub }));
 vi.mock("../../../../composables/api", (importOriginal) => ({
-    ...(importOriginal as Record<string, unknown>),
+    ...(importOriginal as unknown as Record<string, unknown>),
     api: apiStub,
     ApiError: class extends Error {},
 }));

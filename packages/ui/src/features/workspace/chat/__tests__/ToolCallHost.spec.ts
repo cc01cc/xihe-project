@@ -81,7 +81,7 @@ function makeToolCall(overrides: Record<string, unknown> = {}) {
 
 function mountHost(toolCall: Record<string, unknown>) {
     return mount(ToolCallHost, {
-        props: { toolCall },
+        props: { toolCall: toolCall as never },
         global: { plugins: [i18n] },
     });
 }

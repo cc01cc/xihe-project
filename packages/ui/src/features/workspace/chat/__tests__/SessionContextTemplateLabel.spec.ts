@@ -118,7 +118,7 @@ describe("SessionContextTemplate labels and width (DSD-1508 ③)", () => {
             false,
         );
         const summaries = wrapper.emitted("update:summary") ?? [],
-            last = summaries.at(-1)?.[0] as { label: string | null } | undefined;
+            last = summaries.slice(-1)[0]?.[0] as { label: string | null } | undefined;
         expect(last?.label).toBe("openai-chat-completions default v2");
         wrapper.unmount();
     });

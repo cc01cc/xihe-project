@@ -177,7 +177,7 @@ describe("task-498 深链文件树：auth hydrate 晚于挂载时必须自我重
 
         expect(apiState.listDirectory, "只发一次").toHaveBeenCalledTimes(1);
         expect(
-            apiState.listDirectory.mock.calls[0][1],
+            (apiState.listDirectory.mock.calls as unknown as unknown[][])[0][1],
             "发的是最终身份，不是被跳过的中间身份",
         ).toBe("ws-hop-b");
     });

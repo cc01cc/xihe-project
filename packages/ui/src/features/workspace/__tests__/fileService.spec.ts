@@ -332,7 +332,7 @@ describe("fetchAttachmentPreview", () => {
     it("aborts the in-flight request through the provided signal", async () => {
         const controller = new AbortController();
         fetchMock.mockImplementation(
-            (_url: string, init?: RequestInit) =>
+            (_input: string | URL | Request, init?: RequestInit) =>
                 new Promise<Response>((_resolve, reject) => {
                     init?.signal?.addEventListener("abort", () =>
                         reject(new DOMException("Aborted", "AbortError")),

@@ -76,7 +76,7 @@ function mountPanel(props: {
 }
 
 function t(key: string, named?: Record<string, string | number>): string {
-    return i18n.global.t(key, named);
+    return String(i18n.global.t(key, named as never));
 }
 
 describe("FollowUpQueuePanel", () => {

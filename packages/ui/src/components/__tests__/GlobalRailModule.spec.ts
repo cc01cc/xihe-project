@@ -112,9 +112,9 @@ describe("GlobalRailModule（task-259 回退 D-899）", () => {
         );
         await trigger.trigger("click");
         await flushPromises();
-        expect(wrapper.findComponent(GlobalRailModule).emitted("update:open")?.at(-1)).toEqual([
-            true,
-        ]);
+        expect(
+            wrapper.findComponent(GlobalRailModule).emitted("update:open")?.slice(-1)[0],
+        ).toEqual([true]);
         wrapper.unmount();
     });
 

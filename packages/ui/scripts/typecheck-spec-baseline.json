@@ -458,31 +458,13 @@
         "src/views/settings/__tests__/ToolFacesView.spec.ts"
     ],
     "files": {
-        "src/__tests__/ariaLabels.spec.ts": {
-            "TS2739": 1
-        },
-        "src/components/__tests__/BaseModal.spec.ts": {
-            "TS2345": 1
-        },
-        "src/components/__tests__/GlobalRail.spec.ts": {
-            "TS2339": 1
-        },
-        "src/components/__tests__/GlobalRailModule.spec.ts": {
-            "TS2550": 1
-        },
         "src/components/__tests__/KnowledgeBaseView.spec.ts": {
             "TS2339": 10
-        },
-        "src/components/__tests__/Select.spec.ts": {
-            "TS2322": 1
         },
         "src/components/__tests__/Sidebar.spec.ts": {
             "TS2339": 2,
             "TS2352": 2,
             "TS2550": 1
-        },
-        "src/components/__tests__/VoiceOutput.spec.ts": {
-            "TS2339": 1
         },
         "src/components/__tests__/WorkspacePicker.spec.ts": {
             "TS2345": 2,
@@ -654,65 +636,21 @@
             "TS2531": 1,
             "TS7006": 2
         },
-        "src/features/org-members/__tests__/OrgMemberDetailSheet.spec.ts": {
-            "TS2550": 1
-        },
-        "src/features/org-members/__tests__/OrgMembersView.spec.ts": {
-            "TS2339": 1
-        },
         "src/features/org-members/__tests__/OrgUnitWritePanel.task954.spec.ts": {
             "TS2339": 1,
             "TS2550": 3
         },
-        "src/features/org-members/__tests__/useOrgUnitTree.spec.ts": {
-            "TS2339": 1
-        },
-        "src/features/org-members/__tests__/useOrgUnitWrites.spec.ts": {
-            "TS2339": 1,
-            "TS2550": 1
-        },
         "src/features/workspace/__tests__/ScheduledTasksView.spec.ts": {
             "TS2339": 3
         },
-        "src/features/workspace/__tests__/WorkspaceChangesPanel.spec.ts": {
-            "TS2345": 1
-        },
-        "src/features/workspace/__tests__/WorkspaceMembersView.spec.ts": {
-            "TS2339": 1,
-            "TS2352": 1
-        },
-        "src/features/workspace/__tests__/WorkspaceResourcesView.spec.ts": {
-            "TS2769": 1
-        },
         "src/features/workspace/__tests__/WorkspaceSettingsView.spec.ts": {
             "TS2339": 4
-        },
-        "src/features/workspace/__tests__/WorkspaceView.spec.ts": {
-            "TS2345": 2
-        },
-        "src/features/workspace/__tests__/bl344-members-capability.spec.ts": {
-            "TS2339": 1
-        },
-        "src/features/workspace/__tests__/fileService.spec.ts": {
-            "TS2345": 1
-        },
-        "src/features/workspace/__tests__/fileTreeRoots.spec.ts": {
-            "TS2345": 1
-        },
-        "src/features/workspace/__tests__/mobileSurrogatesBreakpoint.spec.ts": {
-            "TS2345": 1
         },
         "src/features/workspace/__tests__/nestedRepos.spec.ts": {
             "TS2322": 1,
             "TS2345": 12,
             "TS2352": 1,
             "TS2493": 2
-        },
-        "src/features/workspace/__tests__/sessionSettingsExpandedSameScreen.spec.ts": {
-            "TS2339": 1
-        },
-        "src/features/workspace/__tests__/task498TreeHydrationRace.spec.ts": {
-            "TS2493": 1
         },
         "src/features/workspace/__tests__/useWorkspaceAgentSync.spec.ts": {
             "TS2322": 8
@@ -725,43 +663,18 @@
             "TS2339": 2,
             "TS2345": 2
         },
-        "src/features/workspace/__tests__/workspacePageContainerScope.spec.ts": {
-            "TS2322": 1
-        },
         "src/features/workspace/chat/__tests__/ApprovalModal.spec.ts": {
             "TS2339": 2,
             "TS2353": 5,
             "TS2769": 1
         },
-        "src/features/workspace/chat/__tests__/ApprovalModalErrorId.spec.ts": {
-            "TS2322": 1
-        },
-        "src/features/workspace/chat/__tests__/AttachmentPreviewDialog.spec.ts": {
-            "TS2550": 1
-        },
-        "src/features/workspace/chat/__tests__/ChatPanel.spec.ts": {
-            "TS2322": 1,
-            "TS2741": 1
-        },
-        "src/features/workspace/chat/__tests__/ChatPanelSteerMode.spec.ts": {
-            "TS2322": 1
-        },
         "src/features/workspace/chat/__tests__/CodeBlockToken.spec.ts": {
             "TS2345": 4,
             "TS2558": 1
         },
-        "src/features/workspace/chat/__tests__/FollowUpQueuePanel.spec.ts": {
-            "TS2769": 1
-        },
         "src/features/workspace/chat/__tests__/InputArea.spec.ts": {
             "TS2339": 2,
             "TS7006": 1
-        },
-        "src/features/workspace/chat/__tests__/InputAreaToCc.spec.ts": {
-            "TS2339": 1
-        },
-        "src/features/workspace/chat/__tests__/MessageItem.spec.ts": {
-            "TS2339": 1
         },
         "src/features/workspace/chat/__tests__/PdfPageCanvas.spec.ts": {
             "TS2339": 1,
@@ -771,18 +684,9 @@
         "src/features/workspace/chat/__tests__/RecipientField.spec.ts": {
             "TS2550": 6
         },
-        "src/features/workspace/chat/__tests__/RunCheckpointMarker.spec.ts": {
-            "TS2322": 1
-        },
         "src/features/workspace/chat/__tests__/SSEStream.spec.ts": {
             "TS2339": 2,
             "TS2554": 1
-        },
-        "src/features/workspace/chat/__tests__/SessionContextTemplate.spec.ts": {
-            "TS2550": 2
-        },
-        "src/features/workspace/chat/__tests__/SessionContextTemplateLabel.spec.ts": {
-            "TS2550": 1
         },
         "src/features/workspace/chat/__tests__/SessionItem.spec.ts": {
             "TS2741": 10
@@ -792,26 +696,10 @@
             "TS2339": 2,
             "TS2550": 2
         },
-        "src/features/workspace/chat/__tests__/SessionSettingsPanel.spec.ts": {
-            "TS2769": 1
-        },
-        "src/features/workspace/chat/__tests__/ToolCallHost.spec.ts": {
-            "TS2739": 1
-        },
         "src/features/workspace/chat/__tests__/chatStore.spec.ts": {
             "TS2322": 2,
             "TS2339": 4,
             "TS2345": 4
-        },
-        "src/features/workspace/chat/__tests__/deliveryView.spec.ts": {
-            "TS2554": 1,
-            "TS6133": 1
-        },
-        "src/features/workspace/chat/__tests__/derivedAnchors.spec.ts": {
-            "TS2550": 1
-        },
-        "src/features/workspace/chat/__tests__/runStateView.spec.ts": {
-            "TS2769": 1
         },
         "src/features/workspace/chat/__tests__/useSSE-bugs.spec.ts": {
             "TS18048": 3,
@@ -822,21 +710,11 @@
             "TS2339": 3,
             "TS2345": 2
         },
-        "src/features/workspace/components/__tests__/FileTreePanelGitReadface.spec.ts": {
-            "TS2304": 1,
-            "TS2352": 1
-        },
-        "src/features/workspace/components/__tests__/FileTreePanelNestedRepo.spec.ts": {
-            "TS2352": 1
-        },
         "src/features/workspace/components/__tests__/SessionParticipantsPanel.spec.ts": {
             "TS2322": 5,
             "TS2339": 1,
             "TS2345": 1,
             "TS2741": 4
-        },
-        "src/features/workspace/components/__tests__/UserQuestionCard.spec.ts": {
-            "TS2307": 1
         },
         "src/features/workspace/components/__tests__/WorkspaceAgentsPanel.spec.ts": {
             "TS2339": 3,
@@ -844,9 +722,6 @@
             "TS2493": 4,
             "TS2532": 18,
             "TS2554": 2
-        },
-        "src/features/workspace/components/__tests__/WorkspaceConfigPanel.spec.ts": {
-            "TS2339": 1
         },
         "src/features/workspace/components/__tests__/WorkspaceContainerTabs.spec.ts": {
             "TS2322": 1

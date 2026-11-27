@@ -108,7 +108,7 @@ const i18n = createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "zh-CN
 const RouterLinkStub = {
     props: { to: {} },
     setup(props: { to?: unknown }, ctx: { slots: { default?: () => unknown[] } }) {
-        return () => h("a", { href: String(props.to) }, ctx.slots.default?.());
+        return () => h("a", { href: String(props.to) }, ctx.slots.default?.() as never);
     },
 };
 

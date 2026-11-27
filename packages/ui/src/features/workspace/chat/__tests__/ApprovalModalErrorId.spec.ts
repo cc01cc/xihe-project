@@ -80,7 +80,7 @@ describe("approval-error 锚点唯一性判据", () => {
             expect(hits.id, `mode=${mode} 有 error 时`).toBeLessThanOrEqual(1);
             withError.unmount();
 
-            const withoutError = mount(ExclusiveChain, { props: { mode, error: null } });
+            const withoutError = mount(ExclusiveChain, { props: { mode, error: undefined } });
             expect(countAnchors(withoutError).id, `mode=${mode} 无 error 时`).toBe(0);
             withoutError.unmount();
         }

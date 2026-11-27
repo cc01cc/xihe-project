@@ -4,7 +4,6 @@ import { createPinia } from "pinia";
 import { defineComponent } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type * as apiModule from "../../../composables/api";
-import type { api } from "../../../composables/api";
 import { i18n } from "../../../i18n";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import SessionContextPanel from "../components/SessionContextPanel.vue";
@@ -93,7 +92,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             bindSessionDefaults: vi
                 .fn<typeof actual.api.bindSessionDefaults>()
                 .mockResolvedValue({} as never),
-            getSessionContext: vi.fn<typeof api.getSessionContext>().mockResolvedValue({} as never),
+            getSessionContext: vi.fn().mockResolvedValue({} as never),
         },
     };
 });

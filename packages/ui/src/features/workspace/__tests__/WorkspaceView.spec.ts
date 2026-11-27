@@ -721,6 +721,7 @@ it("lists only bound and enabled agents in the session selector", async () => {
             code: "INVALID_REQUEST",
             detail: "no usable default agent was resolved",
             status: 400,
+            requestId: "test-req",
         }),
     );
     const wrapper = mountView();
@@ -757,6 +758,7 @@ it("explains that the bound agents are disabled instead of claiming nothing is b
             code: "INVALID_REQUEST",
             detail: "no usable default agent was resolved",
             status: 400,
+            requestId: "test-req",
         }),
     );
     const wrapper = mountView();
@@ -804,6 +806,7 @@ it("says no default TO agent when usable agents exist but none is default", asyn
             code: "INVALID_REQUEST",
             detail: "no usable default agent was resolved",
             status: 400,
+            requestId: "test-req",
         }),
     );
     const wrapper = mountView();
@@ -830,6 +833,7 @@ it("says nothing is bound when the workspace has no agent at all", async () => {
             code: "INVALID_REQUEST",
             detail: "no usable default agent was resolved",
             status: 400,
+            requestId: "test-req",
         }),
     );
     const wrapper = mountView();

@@ -152,6 +152,7 @@ describe("WorkspaceChangesPanel slice timeline", () => {
             sliceRef: SLICE_REF,
             counts: { restore: 1, delete: 0, typeConflict: 0 },
             entries: [],
+            opaqueNestedRepos: [],
             truncated: false,
         });
         const wrapper = mountPanel();

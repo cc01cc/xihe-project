@@ -296,7 +296,7 @@ describe("G3 会话页有容器（反分支）", () => {
             SessionContextPanel: { template: '<div data-testid="session-context-panel-stub" />' },
         };
         const wrapper = mount(WorkspaceWorkbench, {
-            props: { workspaceId: WORKSPACE_ID, sessionId: null },
+            props: { workspaceId: WORKSPACE_ID, sessionId: null } as never,
             global: { plugins: [i18n], stubs },
         });
         await flushPromises();

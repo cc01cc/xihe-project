@@ -356,7 +356,7 @@ describe("composer 打磨（2026-11-04 用户裁定）", () => {
 
         expect(wrapper.find('[data-testid="cc-expand"]').exists()).toBe(true);
         await openCcBar(wrapper);
-        expect(wrapper.get('[data-testid="cc-input"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="cc-input"]').exists()).toBe(true);
         // 展开态且无 chips → 允许手动收起。
         expect(wrapper.find('[data-testid="cc-collapse"]').exists()).toBe(true);
         await wrapper.get('[data-testid="cc-collapse"]').trigger("click");

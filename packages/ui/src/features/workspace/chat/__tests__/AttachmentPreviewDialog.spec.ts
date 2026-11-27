@@ -401,7 +401,7 @@ describe("AttachmentPreviewDialog modal a11y and focus", () => {
         pressKey(dialogElement(wrapper), "Escape");
         await flushPromises();
 
-        expect(wrapper.emitted("update:open")?.at(-1)).toEqual([false]);
+        expect(wrapper.emitted("update:open")?.slice(-1)[0]).toEqual([false]);
         wrapper.unmount();
     });
 

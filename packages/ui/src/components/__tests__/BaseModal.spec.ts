@@ -12,11 +12,12 @@ const i18n = createI18n({
 });
 
 function mountModal(options: Parameters<typeof mount>[1] = {}) {
+    // reason: options 先按通用挂载类型收集再与组件泛型合并，TS 无法证明二者收敛。
     const wrapper = mount(BaseModal, {
         attachTo: document.body,
         ...options,
         global: { plugins: [i18n], ...(options.global ?? {}) },
-    });
+    } as never);
     mounted.push(wrapper);
     return wrapper;
 }

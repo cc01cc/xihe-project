@@ -285,7 +285,7 @@ describe("buildDerivedRunAnchors (task-1)", () => {
         });
         const second = buildDerivedRunAnchors({
             currentSessionId: "parent",
-            sessions: sessions.toReversed(),
+            sessions: sessions.slice().reverse(),
             derivedState,
         });
 

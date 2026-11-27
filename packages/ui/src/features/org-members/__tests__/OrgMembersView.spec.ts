@@ -51,7 +51,8 @@ function mockFetch(handler: FetchHandler) {
     calls = [];
     methods = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-        const raw = typeof input === "string" ? input : input.url;
+        const raw =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const url = new URL(raw, "http://localhost");
         calls.push(url.pathname + url.search);
         methods.push((init?.method ?? "GET").toUpperCase());

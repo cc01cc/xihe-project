@@ -111,7 +111,9 @@ describe("Session template identity", () => {
             wrapper.get('[data-testid="session-context-template-select"]').attributes("title"),
         ).toContain("new-template");
         const emittedSummaries = wrapper.emitted("update:summary") ?? [],
-            lastSummary = emittedSummaries.at(-1)?.[0] as { label: string | null } | undefined;
+            lastSummary = emittedSummaries.slice(-1)[0]?.[0] as
+                | { label: string | null }
+                | undefined;
         expect(lastSummary?.label).toContain("new-template");
         wrapper.unmount();
     });
@@ -128,7 +130,9 @@ describe("Session template summary adapter (M2)", () => {
             false,
         );
         const summaries = wrapper.emitted("update:summary") ?? [],
-            last = summaries.at(-1)?.[0] as { label: string | null; failed: boolean } | undefined;
+            last = summaries.slice(-1)[0]?.[0] as
+                | { label: string | null; failed: boolean }
+                | undefined;
         expect(last?.label).toContain("Template");
         expect(last?.failed).toBe(false);
         wrapper.unmount();

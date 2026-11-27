@@ -176,7 +176,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
     it("主区 = 工作台 → 资源；footer = 设置 → 登出（D-933 + PLAN-0772 第三入口）", async () => {
         patchAuth(true); // 即便管理员：D-933 —— 管理按钮已直接移除，不设替代入口。
         const wrapper = await mountRail();
-        expect(wrapper.get('[data-testid="global-rail"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="global-rail"]').exists()).toBe(true);
         // PLAN-0772 M2 起主区**不再只有工作台**：资源是第三个顶层入口。
         // （本用例原名为 "workbench only in the main area"，PLAN-0772 之后那句话已是假话 ⇒ task-293 改掉。）
         // `dc3603db6`（组织成员页）又加了 `org-members` 模块，但本断言没跟着改 ⇒ 本文件在 HEAD 上

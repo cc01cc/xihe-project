@@ -35,7 +35,7 @@ vi.mock("vue-router", () => ({
             path: `/workspace/${routeState.workspaceId}/members`,
             params: { workspaceId: routeState.workspaceId },
             query: routeState.query,
-        }) as RouteLocationNormalizedLoaded,
+        }) as unknown as RouteLocationNormalizedLoaded,
     useRouter: () => ({
         push: vi.fn<() => Promise<void>>(),
         replace: vi.fn<() => Promise<void>>(),
@@ -62,7 +62,8 @@ const AgentsPanelStub = {
 
 function mockMembersFetch() {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-        const url = typeof input === "string" ? input : input.url,
+        const url =
+                typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
             parsed = new URL(url, "http://localhost");
         if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}/members`)) {
             return Promise.resolve(new Response(JSON.stringify({ members: [] }), { status: 200 }));

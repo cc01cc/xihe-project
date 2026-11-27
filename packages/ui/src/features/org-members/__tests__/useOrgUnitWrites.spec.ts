@@ -30,7 +30,8 @@ let seen: Seen[] = [];
 function mockApi(reply: (req: Seen & { url: URL }) => Reply) {
     seen = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-        const raw = typeof input === "string" ? input : input.url;
+        const raw =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const url = new URL(raw, "http://localhost");
         const method = (init?.method ?? "GET").toUpperCase();
         const body = typeof init?.body === "string" ? init.body : "";
@@ -283,7 +284,7 @@ describe("加成员：先撞 409 再确认（J3）", () => {
         });
         await expect(writes.confirmMemberMove()).resolves.toBe(true);
 
-        const second = seen.filter((row) => row.method === "PUT").at(-1);
+        const second = seen.filter((row) => row.method === "PUT").slice(-1)[0];
         expect(JSON.parse(second?.body ?? "{}")).toEqual({ confirmAffected: true });
         expect(writes.pendingMove.value).toBeNull();
         expect(written).toEqual(["place-member"]);

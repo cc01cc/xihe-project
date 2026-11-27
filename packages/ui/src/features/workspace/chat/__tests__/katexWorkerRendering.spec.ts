@@ -72,7 +72,9 @@ describe("main.ts 的 KaTeX worker 接线（形态 + 解析）", () => {
             catchBlock,
             "initKaTeXWorker 必须有 try/catch 形态（否则解析失败会炸首屏）",
         ).not.toBeNull();
-        expect(catchBlock[1], "catch 里不得再调用 setKaTeXWorker").not.toContain("setKaTeXWorker");
+        expect(catchBlock?.[1] ?? "", "catch 里不得再调用 setKaTeXWorker").not.toContain(
+            "setKaTeXWorker",
+        );
     });
 
     it("2.0.28 的 exports 仍提供 workers/katexRenderer.worker 子路径（改名即红）", () => {

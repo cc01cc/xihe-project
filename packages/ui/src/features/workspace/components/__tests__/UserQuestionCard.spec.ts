@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { i18n } from "../../../../i18n";
 import UserQuestionCard from "../UserQuestionCard.vue";
-import type { UserQuestionView } from "../../../types/userQuestion";
+import type { UserQuestionView } from "../../../../types/userQuestion";
 
 /**
  * PLAN-0660 T5.20/T5.22 —— 问题卡的契约面。

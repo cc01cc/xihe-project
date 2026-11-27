@@ -55,7 +55,17 @@ describe("hardcoded English aria-labels (PLAN-0725)", () => {
     it("renders the localized close-tab label under zh-CN", () => {
         const wrapper = mount(EditorTabBar, {
             props: {
-                openFiles: [{ path: "a.ts", name: "a.ts" }],
+                openFiles: [
+                    {
+                        path: "a.ts",
+                        name: "a.ts",
+                        content: "",
+                        originalContent: "",
+                        language: "typescript",
+                        modified: false,
+                        loading: false,
+                    },
+                ],
                 activePath: "a.ts",
             },
             global: { plugins: [i18n] },

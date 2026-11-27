@@ -341,7 +341,7 @@ describe("SessionSettingsPanel expansion", () => {
 describe("SessionSettingsPanel read-only workspace (BL-311)", () => {
     function seedWorkspace(workspace: { workspaceRole?: string; canWrite?: boolean }) {
         useAuthStore().$patch({
-            workspace: { id: "workspace-1", name: "Workspace", ...workspace },
+            workspace: { id: "workspace-1", name: "Workspace", ...workspace } as never,
         });
     }
 
