@@ -75,11 +75,14 @@ impl WorkspaceEventWatchers {
         let overflow = Arc::new(AtomicBool::new(false));
         let sender_for_callback = sender.clone();
         let overflow_for_callback = overflow.clone();
-        let mut watcher = notify::recommended_watcher(move |event| {
-            if sender_for_callback.try_send(event).is_err() {
-                overflow_for_callback.store(true, Ordering::Release);
-            }
-        })
+        let mut watcher = RecommendedWatcher::new(
+            move |event| {
+                if sender_for_callback.try_send(event).is_err() {
+                    overflow_for_callback.store(true, Ordering::Release);
+                }
+            },
+            xihe_runtime::fs::watch_event_config(),
+        )
         .map_err(|_| "WATCHER_INIT_FAILED".to_string())?;
         watcher
             .watch(&root, RecursiveMode::Recursive)
@@ -232,6 +235,8 @@ fn change_type(kind: &EventKind) -> Option<&'static str> {
         EventKind::Create(_) => Some("created"),
         EventKind::Remove(_) => Some("deleted"),
         EventKind::Modify(_) => Some("modified"),
+        // Unknown notify kinds (for example Access events) are outside the
+        // workspace change contract; ignore them instead of inventing a change.
         _ => None,
     }
 }

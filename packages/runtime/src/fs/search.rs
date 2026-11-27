@@ -364,7 +364,7 @@ pub fn watch_directory(path: &str, workspace: &str) -> Result<Vec<FileEvent>> {
                 let _ = tx.send(event);
             }
         },
-        notify::Config::default(),
+        watch_event_config(),
     )
     .map_err(|e| RuntimeError::Watch(e.to_string()))?;
 

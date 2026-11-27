@@ -649,6 +649,18 @@ async fn call_file_service(
 mod ops;
 mod search;
 
+/// notify 9 changed `Config` from "all events" to an explicit `EventKindMask`.
+/// Pin the mask to exactly what notify v8 reported: create / remove / all modify
+/// plus open and close-after-write access events. Without this, a future default
+/// change could silently drop create/remove events (task-1294).
+pub fn watch_event_config() -> notify::Config {
+    notify::Config::default().with_event_kinds(
+        notify::EventKindMask::CORE
+            | notify::EventKindMask::ACCESS_OPEN
+            | notify::EventKindMask::ACCESS_CLOSE,
+    )
+}
+
 // task-1269: implementation moved into the submodules above (pure split, verbatim move).
 // Re-export the same names so every `crate::fs::*` call site stays untouched.
 pub use ops::{
@@ -669,4 +681,54 @@ mod tests {
     include!("fs/tests_search.rs");
     include!("fs/tests_ops.rs");
     include!("fs/tests_io.rs");
+
+    #[test]
+    fn watch_event_config_matches_notify_v8_event_set() {
+        let expected = notify::EventKindMask::CORE
+            | notify::EventKindMask::ACCESS_OPEN
+            | notify::EventKindMask::ACCESS_CLOSE;
+        assert_eq!(
+            watch_event_config().event_kinds(),
+            expected,
+            "watch_event_config must keep the v8 event set (create/remove/modify + open/close-write)"
+        );
+    }
+
+    #[test]
+    fn watch_directory_reports_create_modify_remove_event_kinds() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let root = dir.path().to_path_buf();
+        let writer_root = root.clone();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            let probe = writer_root.join("kinds-probe.txt");
+            std::fs::write(&probe, b"one").expect("create probe");
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            std::fs::OpenOptions::new()
+                .append(true)
+                .open(&probe)
+                .and_then(|mut file| std::io::Write::write_all(&mut file, b"two"))
+                .expect("modify probe");
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            std::fs::remove_file(&probe).expect("remove probe");
+        });
+        let events =
+            watch_directory(".", root.to_str().expect("utf8 root")).expect("watch directory");
+        writer.join().expect("writer thread");
+
+        let kinds: Vec<&str> = events.iter().map(|event| event.kind.as_str()).collect();
+        eprintln!("watch_directory event kinds: {kinds:?}");
+        assert!(
+            kinds.iter().any(|kind| kind.starts_with("Create")),
+            "no create event in {kinds:?}"
+        );
+        assert!(
+            kinds.iter().any(|kind| kind.starts_with("Modify")),
+            "no modify event in {kinds:?}"
+        );
+        assert!(
+            kinds.iter().any(|kind| kind.starts_with("Remove")),
+            "no remove event in {kinds:?}"
+        );
+    }
 }

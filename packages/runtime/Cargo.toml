@@ -57,7 +57,7 @@ chrono = "0.4.45"
 regex = "1.13.2"
 
 # === NEW: File watching ===
-notify = "8.2.1"
+notify = "9.0.0"
 
 # === NEW: Dotenv loading ===
 dotenvy = "0.15"
