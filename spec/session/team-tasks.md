@@ -1,6 +1,6 @@
 # 共享任务板与 steer 通道（team-tasks / steers）
 
-task-188 MVP⑤ 冻结的两张面：**读** = 任务板只读投影，**写** = steer 复用既有 Follow-up 队列。
+两张面：**读** = 任务板只读投影，**写** = steer 复用既有 Follow-up 队列。
 本文件是这两张面的词汇与语义权威；`docs/api/openapi.yaml` 与 `docs/api/inventory.md` 同批登记，
 路由的机器判据在 CP 侧（`RouteContractParityTest`）。
 
@@ -44,8 +44,7 @@ task-188 MVP⑤ 冻结的两张面：**读** = 任务板只读投影，**写** =
 
 1. **复用，不另建队列**（默认③）：steer 就是 child 会话 V49 队列里的一个普通 item，
    归因靠 V173 两列（`source_kind='agent_steer'` + `from_session_id` = 树根会话）。容量、准入、
-   结算、重启恢复、唤醒事件全部沿用既有实现 —— 只有一个写点（task-128 §4 警告的正是「两处各造
-   一半」）。
+   结算、重启恢复、唤醒事件全部沿用既有实现 —— 只有一个写点（两处各造一半会直接分叉）。
 2. **非抢占**：在途 child run 让队首 ineligible（既有 `anchor_not_terminal`），所以 steer 在
    **下一个 admission 边界**送达。它是「迟一点送达的持久指令」，**不是中断信号**；按中断理解
    会等一个永不到来的 abort。
@@ -75,17 +74,16 @@ task-188 MVP⑤ 冻结的两张面：**读** = 任务板只读投影，**写** =
 
 ## 5 承接与验证
 
-- 实现：task-188 S2（板/原子/迁移 V172）、S3（steer/归因迁移 V173）。
+- 实现：板/原子面（迁移 V172）、steer/归因面（迁移 V173）。
 - 迁移号取号三查与登记见 `internal/A03-xihe/docs/migration-numbers.md` §0/§4。
 - L0：`TeamTaskServiceTest` / `TeamTaskControllerTest` / `TeamTasksMigrationTest` /
   `SteerServiceTest` / `FollowUpItemSourceMigrationTest` + CP 四门
   （`RouteContractParityTest` / `DefaultSetAtomMatrixTest` / `PermissionAtomLabelsTest` /
   `DefaultSetMigrationParityTest`）。
-- 真栈判据（重启后 steer 续跑、板 CAS 并发）按 task-128 §5 口径用真栈用例验；停栈期只列判据。
-### 5.1 真栈判据清单（停栈期只列，11-22 解冻后执行）
+- 真栈判据（重启后 steer 续跑、板 CAS 并发）按 §5.1 口径用真栈用例验。
+### 5.1 真栈判据清单
 
 > 口径：每条判据必须给出「操作序列 + 观察点 + 通过条件」；不得写成「验一下 steer 能用」。
-> 依据 = `task-128` §5（真栈用例口径）；执行窗口见 `internal/A03-xihe/docs/l2-window-protocol.md`。
 
 **A 组（板 / CAS 并发，S2 承接）**
 
