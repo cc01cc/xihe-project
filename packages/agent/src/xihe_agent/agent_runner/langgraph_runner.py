@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import uuid4
 
-import litellm
 from langchain.agents.middleware import InputAgentState
 from langchain_core.messages import (
     AIMessage,
@@ -47,6 +46,7 @@ from xihe_agent.interfaces.message import Message, TextMessage
 from xihe_agent.interfaces.tool import ACQUIRE_CREDENTIAL_TOOL_NAME, BaseAgentTool
 from xihe_agent.interfaces.usage import RunUsage
 from xihe_agent.llm.api_request import ApiRequestError
+from xihe_agent.llm.error_classification import CONTEXT_OVERFLOW, classify_provider_exception
 
 # PLAN-0341 T1.2: assembly-layer fuse only — prune is the real governance.
 # Truncation must never orphan a tool result (window start lands on a tool
@@ -579,27 +579,33 @@ class LangGraphRunner(AgentRunner):
             if e.detail:
                 error_data["detail"] = e.detail
             yield AgentEvent(type="error", data=error_data)
-        except litellm.exceptions.ContextWindowExceededError as e:
-            failed = True
-            # PLAN-294 decision #10 (M3): provider-side overflow is a
-            # structured terminal outcome, not a crash — the CP compaction
-            # gate consumes CONTEXT_OVERFLOW as the reactive trigger and the
-            # retry passes the pre-run gate after compaction.
-            logger.info("LangGraph stream hit context window overflow: {}", e)
-            yield AgentEvent(
-                type="error",
-                data={"error": "Context window exceeded", "code": "CONTEXT_OVERFLOW", "retryable": True},
-            )
         except Exception as e:
             failed = True
-            # loguru 只认 opt(exception=...)/exception=，旧的 exc_info=e 不进 stacktrace
-            # （record.exception 恒为 null），违反「每个 catch 必须有日志 + stacktrace」。
-            logger.opt(exception=e).error("LangGraph stream failed")
-            # PLAN-0410 T2.3: this error already surfaces as the terminal
-            # outcome — drop the failure ledger so the post-run check below
-            # does not re-raise a duplicate of the same failure.
-            context.metadata.pop(EVENT_STORE_FAILURES_KEY, None)
-            yield AgentEvent(type="error", data={"error": str(e)})
+            # task-1232 / task-1203: the overflow shape is decided by the shared classifier, not by
+            # a vendor exception class. Provider-side overflow must stay a structured terminal
+            # outcome (PLAN-294 decision #10): the CP compaction gate consumes CONTEXT_OVERFLOW as
+            # the reactive trigger and the retry passes the pre-run gate after compaction. Without
+            # this branch the same provider body would surface as an uncaught-looking stream failure.
+            overflow = classify_provider_exception(
+                status_code=getattr(e, "status_code", None),
+                message=str(e),
+                error_type=type(e).__name__,
+            )
+            if overflow.code == CONTEXT_OVERFLOW:
+                logger.info("LangGraph stream hit context window overflow: {}", overflow.detail)
+                yield AgentEvent(
+                    type="error",
+                    data={"error": overflow.detail, "code": overflow.code, "retryable": overflow.retryable},
+                )
+            else:
+                # loguru 只认 opt(exception=...)/exception=，旧的 exc_info=e 不进 stacktrace
+                # （record.exception 恒为 null），违反「每个 catch 必须有日志 + stacktrace」。
+                logger.opt(exception=e).error("LangGraph stream failed")
+                # PLAN-0410 T2.3: this error already surfaces as the terminal
+                # outcome — drop the failure ledger so the post-run check below
+                # does not re-raise a duplicate of the same failure.
+                context.metadata.pop(EVENT_STORE_FAILURES_KEY, None)
+                yield AgentEvent(type="error", data={"error": str(e)})
         finally:
             credential_handoff.clear()
             # PLAN-0508: flush telemetry left over by teardown (e.g. the sender's
