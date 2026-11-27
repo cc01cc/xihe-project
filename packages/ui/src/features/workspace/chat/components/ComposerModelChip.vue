@@ -31,6 +31,11 @@ import { Button } from "../../../../components/ui/button";
  */
 const props = defineProps<{
     sessionId: string;
+    /**
+     * task-1366：本次消息的 TO 收件人显示名。多选时 chip 报「本次将作答 N 个模型」，
+     * 不再暗示存在「主智能体」——作答者是本次 TO 集合，不是某个固定主体。
+     */
+    responderNames?: string[];
     /** 宿主页的导航回调（`ChatPanel.openProviderSettings`）；本组件不自己拼路由。 */
     onOpenSettings?: () => void;
 }>();
@@ -89,10 +94,22 @@ const chip = computed(() => {
         const outOfCatalog = resolved.inDiscoveredList === false;
         const parts = [label, sourceLabel];
         if (outOfCatalog) parts.push(t("chat.composerMeta.modelOutOfCatalogBadge"));
-        const chipLabel = `${t("chat.composerMeta.model")}：${parts.join(" · ")}`;
+        const responders = (props.responderNames ?? []).filter(Boolean);
+        const multi = responders.length > 1;
+        const chipLabel = multi
+            ? `${t("chat.composerMeta.model")}：${t("chat.composerMeta.modelMultiResponder", {
+                  count: responders.length,
+              })}`
+            : `${t("chat.composerMeta.model")}：${parts.join(" · ")}`;
         const title = [
             t("chat.composerMeta.modelSourceHint", { source: sourceLabel, model: label }),
             t("chat.composerMeta.modelPrimaryHint"),
+            multi
+                ? t("chat.composerMeta.modelMultiResponderHint", {
+                      count: responders.length,
+                      names: responders.join("、"),
+                  })
+                : "",
             outOfCatalog ? t("chat.composerMeta.modelOutOfCatalogHint") : "",
             t("chat.composerMeta.modelChangeHint"),
         ]
@@ -105,8 +122,8 @@ const chip = computed(() => {
             inCatalog: resolved.inDiscoveredList,
             title,
             ariaLabel: `${chipLabel}。${t("chat.composerMeta.modelPrimaryHint")} ${t("chat.composerMeta.modelChangeHint")}`,
-            className:
-                "hidden min-w-0 max-w-96 items-center truncate rounded-md bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted",
+            // task-1366：正常态不再占一行 —— 日常入口由会话配置页签承载，这里只留警示态。
+            className: "hidden",
         };
     }
 

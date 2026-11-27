@@ -199,7 +199,7 @@ export const messages = {
             // task-135：composer 第 3 层元信息行（轮/步/tok-s、token 用量、缓存命中）。
             composerMeta: {
                 // task-941（R68）：chip 是「谁来作答」的那一个模型，不是收件人维度。
-                model: "主智能体模型",
+                model: "作答模型",
                 // task-941（R68）：TO/CC 与模型正交 —— 收件人决定谁读，不改变谁作答。
                 modelPrimaryHint: "本会话由该模型作答；TO/CC 决定谁来读，不改变模型。",
                 modelUnbound: "未绑定模型",
@@ -211,13 +211,13 @@ export const messages = {
                 speed: "{value} tok/s",
                 tokens: "{used} / {limit}",
                 cacheHit: "缓存命中 {percent}",
-                // task-140（J1~J3）：模型 chip 现在报「来源」而不只是模型名 ——
-                // 会话覆盖 / 主体默认 / 全局配置三档与 CP ChatModelResolutionService 同序，
-                // 全无时用 modelSourceNone；清单里没发现只加中性角标（不拦发送）。
-                modelSourceSession: "会话覆盖",
-                modelSourcePrincipal: "主体默认",
+                // task-140：来源三档与 CP ChatModelResolutionService 同序；task-1366 改名。
+                modelSourceSession: "会话设置",
+                modelSourcePrincipal: "智能体默认",
                 modelSourceProfile: "全局配置",
                 modelSourceNone: "无可用来源",
+                modelMultiResponder: "本次将作答 {count} 个模型",
+                modelMultiResponderHint: "本次将作答 {count} 个：{names}",
                 modelSourceHint: "来源：{source} · {model}",
                 modelSourceResolving: "正在判定模型来源…",
                 modelSourceUnknown: "来源未知",
@@ -837,7 +837,7 @@ export const messages = {
             // task-135: composer layer 3 meta row (rounds/steps/tok-s, token usage, cache hit).
             composerMeta: {
                 // task-941 (R68): this chip names the model that answers — not the recipients.
-                model: "Primary agent model",
+                model: "Answering model",
                 // task-941 (R68): TO/CC are orthogonal — recipients decide who reads, not who answers.
                 modelPrimaryHint:
                     "This session is answered by this model; TO/CC decide who reads it, not which model answers.",
@@ -851,14 +851,14 @@ export const messages = {
                 speed: "{value} tok/s",
                 tokens: "{used} / {limit}",
                 cacheHit: "cache hit {percent}",
-                // task-140 (J1~J3): the chip now names the SOURCE, not just the model —
-                // session override / agent default / global profile in the same order as
-                // CP ChatModelResolutionService; all-empty falls back to modelSourceNone.
-                // A model missing from the local catalog only earns a neutral badge.
-                modelSourceSession: "session override",
-                modelSourcePrincipal: "agent default",
+                // task-140: source order mirrors CP ChatModelResolutionService; task-1366 renames.
+                modelSourceSession: "session settings",
+                modelSourcePrincipal: "Agent default",
                 modelSourceProfile: "global profile",
                 modelSourceNone: "no source",
+                modelMultiResponder: "{count} models will answer",
+                modelMultiResponderHint:
+                    "{count} will answer: {names} (each resolved from its own session settings)",
                 modelSourceHint: "Source: {source} · {model}",
                 modelSourceResolving: "Resolving the model source…",
                 modelSourceUnknown: "source unknown",

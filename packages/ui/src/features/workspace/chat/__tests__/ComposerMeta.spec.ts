@@ -12,6 +12,7 @@ import {
 } from "../../../../test-utils/select";
 import { useChatStore } from "../stores/chat.ts";
 import InputArea from "../components/InputArea.vue";
+import ComposerModelChip from "../components/ComposerModelChip.vue";
 
 /**
  * task-133（DSD-1508 ①② / DSD-1507 ④）：composer 的三个「有源才说、无源不占位」判据。
@@ -135,6 +136,25 @@ const stubs = {
 
 const CHIP = '[data-testid="composer-model-chip"]';
 const TIER_CHIP = '[data-testid="composer-tier-chip"]';
+
+// task-1366：多 TO 时 chip 只说「本次将作答 N 个模型」并在 title 列全，不再暗示「主智能体」。
+it("reports the answering set size when multiple TO targets are selected", async () => {
+    modelSource.value = {
+        status: "ready",
+        provider: "openai",
+        model: "gpt-5",
+        source: "session",
+        inDiscoveredList: true,
+    };
+    const wrapper = mount(ComposerModelChip, {
+        props: { sessionId: "meta-session", responderNames: ["Alpha", "Beta"] },
+        global: { plugins: [sourceI18n] },
+    });
+    await flushPromises();
+    const chip = wrapper.find(CHIP);
+    expect(chip.text()).toBe("作答模型：本次将作答 2 个模型");
+    expect(chip.attributes("title")).toContain("Alpha、Beta");
+});
 
 function mountInputArea(props: Record<string, unknown> = {}) {
     return mount(InputArea, {
@@ -274,14 +294,14 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         const wrapper = mountInputArea();
         const chip = wrapper.find(CHIP);
         expect(chip.exists()).toBe(true);
-        expect(chip.text()).toBe("主智能体模型：openai · gpt-5 · 会话覆盖");
+        expect(chip.text()).toBe("作答模型：openai · gpt-5 · 会话设置");
         expect(chip.attributes("data-bound")).toBe("true");
         expect(chip.attributes("data-source")).toBe("session");
         expect(chip.attributes("data-in-catalog")).toBe("true");
         expect(chip.attributes("title")).toBe(
-            "来源：会话覆盖 · openai · gpt-5 本会话由该模型作答；TO/CC 决定谁来读，不改变模型。 点此打开模型设置",
+            "来源：会话设置 · openai · gpt-5 本会话由该模型作答；TO/CC 决定谁来读，不改变模型。 点此打开模型设置",
         );
-        expect(chip.attributes("aria-label")).toContain("openai · gpt-5 · 会话覆盖");
+        expect(chip.attributes("aria-label")).toContain("openai · gpt-5 · 会话设置");
         expect(chip.classes()).not.toContain("border-dashed");
         await chip.trigger("click");
         await flushPromises();
@@ -292,7 +312,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
             "openai · gpt-5",
         );
         expect(dialogEl(wrapper, "composer-model-source-dialog-source").text()).toContain(
-            "会话覆盖",
+            "会话设置",
         );
         await clickDialogButton(wrapper, "composer-model-source-dialog-open-settings");
         expect(wrapper.emitted("settings")).toHaveLength(1);
@@ -308,7 +328,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         const wrapper = mountInputArea();
         const chip = wrapper.find(CHIP);
         expect(chip.text()).toBe(
-            "主智能体模型：anthropic · claude-experimental · 会话覆盖 · 本地清单未发现",
+            "作答模型：anthropic · claude-experimental · 会话设置 · 本地清单未发现",
         );
         expect(chip.attributes("data-bound")).toBe("true");
         expect(chip.attributes("data-in-catalog")).toBe("false");
@@ -326,9 +346,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
             inDiscoveredList: true,
         });
         const wrapper = mountInputArea();
-        expect(wrapper.find(CHIP).text()).toBe(
-            "主智能体模型：deepseek · deepseek-flash · 主体默认",
-        );
+        expect(wrapper.find(CHIP).text()).toBe("作答模型：deepseek · deepseek-flash · 智能体默认");
         expect(wrapper.find(CHIP).attributes("data-source")).toBe("agent-principal");
 
         readySource({
@@ -340,7 +358,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         // 替身是普通对象（非响应式），换来源后重新挂载一次即可重新求值 computed。
         const profileWrapper = mountInputArea();
         expect(profileWrapper.find(CHIP).text()).toBe(
-            "主智能体模型：google · gemini-2.0-flash · 全局配置",
+            "作答模型：google · gemini-2.0-flash · 全局配置",
         );
         expect(profileWrapper.find(CHIP).attributes("data-source")).toBe("llm-profile");
         expect(profileWrapper.find(CHIP).attributes("data-in-catalog")).toBe("unknown");

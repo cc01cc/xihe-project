@@ -234,6 +234,8 @@
                 "chooseAgentEmpty",
                 "noBoundAgent",
                 "noEnabledAgent",
+                "noDefaultAgent",
+                "createSessionWithoutAgent",
                 "openAgentManagement",
                 "viewerReadOnly",
                 "agentLoadFailed",

@@ -153,8 +153,14 @@ const routeSessionId = computed(() => (route.params.sessionId as string | undefi
  * 未绑定 → CP 403「not bound」；已禁用 → CP 409 `AGENT_PRINCIPAL_DISABLED`。
  * 把它们列出来等于把用户送进一个必然失败的点击。
  */
-/** D27：空选择的原因（"none-bound" 未绑定 / "all-disabled" 已绑定但全被禁用）。 */
-const agentUnavailableReason = ref<"" | "none-bound" | "all-disabled">("");
+/** D27 + task-1366：none-bound / all-disabled / no-default 三态（旧实现把后者误判成 all-disabled）。 */
+const agentUnavailableReason = ref<"" | "none-bound" | "all-disabled" | "no-default">("");
+
+const agentUnavailableCopy = computed(() => {
+    if (agentUnavailableReason.value === "all-disabled") return t("workspace.noEnabledAgent");
+    if (agentUnavailableReason.value === "no-default") return t("workspace.noDefaultAgent");
+    return t("workspace.noBoundAgent");
+});
 /**
  * task-928：CP 对「解析不出可用默认智能体」的 400 带一句**可操作**文案（改默认的端点与配置键）。
  * task-1126：首屏只保留中文可执行文案；CP 原文进折叠区，避免把英文与端点直接上屏。
@@ -394,16 +400,21 @@ async function createSessionForWorkspace() {
     if (!result.missingDefault) return null;
     // 回退到手动选择：原因按列表**事实**分两类，且只在 CP 说「没有可用默认」后才说 ——
     // 这不是前端短路，是服务端结论的呈现。
-    agentUnavailableReason.value = workspaceAgents.value.some((agent) => agent.bound === true)
-        ? "all-disabled"
-        : "none-bound";
+    // task-1366：判据必须同时看 bound 与 disabled —— 有可用 agent 只是缺默认时，
+    // 说「已绑定的智能体已被禁用」是错误的归因（用户会去启用一个本来就能用的 agent）。
+    agentUnavailableReason.value =
+        boundWorkspaceAgents.value.length > 0
+            ? "no-default"
+            : workspaceAgents.value.some((agent) => agent.bound === true && agent.disabled === true)
+              ? "all-disabled"
+              : "none-bound";
     selectedAgentPrincipalId.value = "";
     showAgentSelection.value = true;
     return null;
 }
 
 async function confirmCreateAgentSession() {
-    if (!selectedAgentPrincipalId.value) return null;
+    // task-1366：选择 agent 不是建会话的强制路径 —— 空选择 = 先建空会话，稍后发消息/再选 TO。
     const result = await submitAgentSession(selectedAgentPrincipalId.value, false);
     return result.id;
 }
@@ -632,13 +643,7 @@ watch(isMobileViewport, (mobile) => {
                             class="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
                             data-testid="workspace-agent-unavailable-hint"
                         >
-                            <span>
-                                {{
-                                    agentUnavailableReason === "all-disabled"
-                                        ? t("workspace.noEnabledAgent")
-                                        : t("workspace.noBoundAgent")
-                                }}
-                            </span>
+                            <span>{{ agentUnavailableCopy }}</span>
                             <button
                                 type="button"
                                 class="rounded border border-amber-500/50 px-2 py-0.5"
@@ -821,6 +826,16 @@ watch(isMobileViewport, (mobile) => {
                         @click="showAgentSelection = false"
                     >
                         {{ t("workspace.cancel") }}
+                    </button>
+                    <!-- task-1366：TO 可选 —— 不选 agent 也能建会话并直接发消息。 -->
+                    <button
+                        type="button"
+                        data-testid="workspace-create-agentless-session"
+                        class="rounded-md border px-3 py-2 text-sm"
+                        :disabled="creatingAgentSession"
+                        @click="confirmCreateAgentSession"
+                    >
+                        {{ t("workspace.createSessionWithoutAgent") }}
                     </button>
                     <button
                         type="button"

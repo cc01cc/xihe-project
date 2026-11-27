@@ -258,15 +258,9 @@ const route = inject(routeLocationKey, null);
  */
 const workspaceLess = computed(() => isWorkspaceLessRoute(route));
 
-// task-555（判据⑤成员④）：附件类控件必须在**控件层**就不可用，不能只靠 ChatPanel 发送层兜底。
-//
-// 真栈实测（drivers/p96-fa-555.mjs，独立会话）：改动前「图片 / 附件 / 截取屏幕」三个按钮
-// visible=true、disabled=false —— 用户能点开、选完文件才在提交时被拦，属「可见且可选但必失败」。
-//
-// 修法选**移除入口**而不是「保留但禁用」：①与 F-A 处理发送/代发两栏同一口径（移除 + 可见原因）；
-// ②先试过给子组件传 `disabled`（fallthrough），实测只有 ScreenshotCapture 的根节点是单根 button
-// 能被禁用，ImageUpload / FileUpload 是多根组件 ⇒ attrs 被丢弃，两个按钮仍然可点（假绿风险）。
-// 一个永远点不动的按钮不会告诉用户"为什么"，而 composer 里的 workspaceLessNoTargets 已经写明原因。
+// task-555：附件控件必须在**控件层**不可用（真栈实测「可见可选但必失败」）。修法选移除入口而非
+// 保留禁用——ImageUpload/FileUpload 是多根组件，fallthrough 的 disabled 会被丢弃（假绿风险）；
+// 原因由 composer 的 workspaceLessNoTargets 文案承载，读数见 drivers/p96-fa-555.mjs。
 const attachmentLocked = computed(() => workspaceLess.value);
 
 /**
@@ -332,14 +326,13 @@ const activeToTargetIds = computed(() =>
         toTargetCandidates.value.some((item) => item.participantId === id),
     ),
 );
-
-/**
- * task-450（F-12 / D-1273）：用户**是否动过**定向栏。
- * wire 上「省略 toParticipantIds」= 旧单响应者路径（主体作答），「显式 []」= 谁都不通知（CP 抑制）。
- * 清空 chips 是**明确的用户意图**，不能退化成「没提收件人」——真栈实测过这个退化：
- * 清空后请求体根本没有该键，CP 于是 fanOut，智能体照常回话
- * （evidence/2026-11-14-instance-flow-audit/task450-empty-to-payload.json）。
- */
+const activeToTargetNames = computed(() =>
+    toTargetCandidates.value
+        .filter((c) => activeToTargetIds.value.includes(c.participantId))
+        .map((c) => c.displayName),
+);
+// task-450（D-1273）：清空 chips 必须显式发 []（省略该键 = 旧单响应者路径，CP 会照常 fanOut）；
+// 真栈退化读数见 evidence/2026-11-14-instance-flow-audit/task450-empty-to-payload.json。
 const toTargetsTouched = ref(false);
 
 /**
@@ -1050,7 +1043,11 @@ const toolbarActions = computed<ToolbarAction[]>(() => [
         key: "model",
         position: "left",
         component: markRaw(ComposerModelChip),
-        props: { sessionId: props.sessionId, onOpenSettings: openModelSettings },
+        props: {
+            sessionId: props.sessionId,
+            responderNames: activeToTargetNames.value,
+            onOpenSettings: openModelSettings,
+        },
     },
     {
         key: props.isStreaming ? "stop" : "send",

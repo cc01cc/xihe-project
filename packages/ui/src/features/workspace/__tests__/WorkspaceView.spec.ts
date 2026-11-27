@@ -140,6 +140,8 @@ const i18n = createI18n({
                 agentCapExceedsActor: globalCopy("workspace.agentCapExceedsActor"),
                 noBoundAgent: "No bound Agent",
                 noEnabledAgent: "The bound Agents are disabled",
+                noDefaultAgent: "This Workspace has no default TO Agent yet",
+                createSessionWithoutAgent: "Create without an Agent",
                 openAgentManagement: "Open Agent management",
                 agentSessionMissingDefault: globalCopy("workspace.agentSessionMissingDefault"),
                 agentSessionChooseAction: globalCopy("workspace.agentSessionChooseAction"),
@@ -796,6 +798,76 @@ it("explains that the bound agents are disabled instead of claiming nothing is b
         wrapper.find('[data-testid="workspace-agent-principal-select"]').exists(),
         "no selector when nothing is selectable",
     ).toBe(false);
+});
+
+// task-1366：第三态 —— 有可用 agent、只是工作区没设默认 TO。
+// 旧实现只看 bound 不看 disabled，会把这一态误报成「已绑定的智能体已被禁用」。
+it("says no default TO agent when usable agents exist but none is default", async () => {
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([
+        {
+            principalId: "agent-usable",
+            name: "Usable Agent",
+            templateId: null,
+            templateName: null,
+            createdAt: new Date().toISOString(),
+            permissionsSnapshot: [],
+            bound: true,
+            disabled: false,
+        },
+        {
+            principalId: "agent-disabled",
+            name: "Disabled Agent",
+            templateId: null,
+            templateName: null,
+            createdAt: new Date().toISOString(),
+            permissionsSnapshot: [],
+            bound: true,
+            disabled: true,
+        },
+    ]);
+    mockedApi.createSession.mockRejectedValue(
+        new ApiError({
+            code: "INVALID_REQUEST",
+            detail: "no usable default agent was resolved",
+            status: 400,
+        }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    const hint = wrapper.find('[data-testid="workspace-agent-unavailable-hint"]');
+    expect(hint.exists(), "the UI must explain why the default is missing").toBe(true);
+    expect(hint.text()).toMatch(/no default TO Agent/i);
+    expect(hint.text(), "a usable agent must not be reported as disabled").not.toMatch(/disabled/i);
+    expect(
+        wrapper.find('[data-testid="workspace-agent-principal-select"]').exists(),
+        "the picker must stay available as an optional entry",
+    ).toBe(true);
+});
+
+// task-1366：第一态 —— 一个都没绑。
+it("says nothing is bound when the workspace has no agent at all", async () => {
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([]);
+    mockedApi.createSession.mockRejectedValue(
+        new ApiError({
+            code: "INVALID_REQUEST",
+            detail: "no usable default agent was resolved",
+            status: 400,
+        }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    const hint = wrapper.find('[data-testid="workspace-agent-unavailable-hint"]');
+    expect(hint.exists()).toBe(true);
+    expect(hint.text()).toMatch(/No bound Agent/i);
+    expect(hint.text()).not.toMatch(/disabled/i);
 });
 
 /**
