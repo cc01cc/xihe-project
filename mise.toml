@@ -1511,3 +1511,16 @@ run = "node scripts/check-context-cache-key-annotations.mjs --check"
 description = "Spring TestContext cache-key annotation ratchet (task-29 gate; wired by task-1303). One row per (annotation, file) in the baseline TSV; current ⊆ baseline (unregistered annotation is red) and baseline ⊆ current (a vanished occurrence must delete its row, so the baseline cannot rot). reasonCode is derived from the annotation category, never hand-written. Generator = same script with --write; the aggregate only ever runs --check. Exit 0 clean / 1 drift (names the rows) / 2 usage or IO. Cross-checked by ContextReuseBucketingTest R4 on the same TSV."
 alias = "check:context-cache-key"
 
+# ── task-1304：拍图批次前置门的窗口协议入口（此前零执行者，ownerCard=null）──
+# 为什么不是无参任务：门第一条判据就是「脏树 × 所审页面」交集，没有 --pages 交集判不了，
+# 门会报 E_NO_PAGES exit 2。无参任务只会恒 exit 2，等于加一个永不绿的门。
+# 所以这里是**具名带参入口**：拍图批次开始时调用方传 --pages，失败即中止该批次。
+# **刻意不进 lint / validate 聚合**：它不是常驻门，需要活栈 stack-2 才有意义（约 5.6s + 活栈）。
+# 参数透传：mise 把 `mise run check:screenshot-preflight -- --pages A.vue` 里 `--` 之后的实参
+# 追加到 run 命令尾部，门自己解析 --pages（同 check:branch-scope 的 `--repo .` 形态）。
+[tasks."check:screenshot-preflight"]
+dir = "{{config_root}}"
+run = "node scripts/gate-screenshot-preflight.mjs"
+description = "Screenshot-batch preflight gate (task-2 gate; window-protocol entry wired by task-1304). MUST be given --pages <a.vue[,b.vue...]>: without it the page×dirty-set intersection cannot be judged and the gate exits 2 (E_NO_PAGES) — an unparameterised task would therefore be permanently red, which is why this task takes arguments instead of a bare run. Checks four things: CP subtree at HEAD (treeVerdict==equal, forged stamps rejected), all four services listening+ready+http 200, and the dirty tree intersected with the audited pages. Needs a live stack (stack-2); NOT in the lint/validate aggregates because it is a batch entry point, not a standing gate. Exit 0 pass / 2 error (this gate never emits fail=1). `--check-shared-source` is a separate assertion mode for the overlap same-source contract (exit 0 same / 1 diverged / 2 cannot judge)."
+alias = "check:screenshot-preflight"
+

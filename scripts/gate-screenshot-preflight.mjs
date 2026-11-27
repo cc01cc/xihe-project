@@ -180,18 +180,28 @@ function cpVerdictsOf(mod, cpBuild) {
 /* ───────────────────────── 读：脏树 ───────────────────────── */
 
 /** git status --porcelain -uall → [{code, path}]（rename 取新路径；带引号剥引号）。 */
+/**
+ * dirty 行解析：porcelain -uall → [{code,path}]（rename 取新路径；剥引号）。
+ * task-1304：把「解析」与「读 git」拆开，是为了让同源断言能逐字比较纯解析函数
+ * （另一侧 `scripts/xihe-cli/window-preflight.mjs` 的 `parseDirtyRows` 就是纯函数形态；
+ * 比较「读 git + 解析」的复合体永远不可能相等，那样的断言是假判据）。
+ */
+function parseDirtyRows(porcelain) {
+  return (String(porcelain ?? "").split(/\r?\n/).filter(Boolean)).map((line) => {
+    const rest = line.slice(2).replace(/^\s+/, "");
+    const arrow = rest.lastIndexOf(" -> ");
+    const raw = arrow >= 0 ? rest.slice(arrow + 4) : rest;
+    return { code: line.slice(0, 2), path: raw.trim().replace(/^"|"$/g, "") };
+  });
+}
+
 function dirtyRows() {
   const out = execFileSync("git", ["-C", ROOT, "status", "--porcelain", "-uall"], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  return (out ? out.split(/\r?\n/).filter(Boolean) : []).map((l) => {
-    const rest = l.slice(2).replace(/^\s+/, "");
-    const arrow = rest.lastIndexOf(" -> ");
-    const p = arrow >= 0 ? rest.slice(arrow + 4) : rest;
-    return { code: l.slice(0, 2), path: p.trim().replace(/^"|"$/g, "") };
-  });
+  return parseDirtyRows(out);
 }
 
 /** 页面标识 → 命中的脏路径（等值 / 后缀 / 子串三种写法都算命中，宁可多报）。 */
@@ -207,6 +217,89 @@ function overlapOf(dirty, pages) {
     if (matched.length) hits.push({ page, paths: matched.map((m) => m.path) });
   }
   return hits;
+}
+
+/* ───────────────────── 同源断言（task-1304 要求 4(b)）─────────────────────
+ *
+ * 为什么是 (b) 而不是 (a) 抽共享模块：真正与 `dirtyRows`/`overlapOf` 逐字重复的是
+ * `scripts/xihe-cli/window-preflight.mjs`（它的注释自称「逐字对齐 gate-screenshot-preflight」）。
+ * 那张文件不在本卡 write_scopes（本卡只有本脚本 + registry + mise.toml + 证据），抽模块还要
+ * 新建 `scripts/lib/<x>.mjs`（也不在写域）⇒ 抽不动，只能做字符串级同源断言把「声明同源」
+ * 变成「机器可验的同源」。代价如实写进证据 shared-source.md。
+ *
+ * 判据：两个文件的 `parseDirtyRows`/`overlapOf`（本文件的 `dirtyRows`/`overlapOf`）
+ * 规范化源码片段必须相等 ⇒ exit 0；不等 ⇒ exit 1 并逐行点名；读不出 ⇒ exit 2（判不了不许绿）。
+ */
+const SHARED_COUNTERPART = resolve(HERE, "xihe-cli", "window-preflight.mjs");
+
+/** 把函数体规范化成可逐字比较的形态：去注释/去引号风格差/折叠空白。 */
+function normalizedFunctionBody(source, names) {
+  const raw = [];
+  for (const name of names) {
+    const at = source.search(new RegExp(`(?:export\\s+)?function\\s+${name}\\s*\\(`));
+    if (at < 0) return { error: `找不到函数 ${name}` };
+    const open = source.indexOf("{", source.indexOf("(", at));
+    if (open < 0) return { error: `函数 ${name} 没有函数体` };
+    let depth = 0;
+    let end = -1;
+    for (let i = open; i < source.length; i += 1) {
+      if (source[i] === "{") depth += 1;
+      else if (source[i] === "}") {
+        depth -= 1;
+        if (depth === 0) { end = i + 1; break; }
+      }
+    }
+    if (end < 0) return { error: `函数 ${name} 大括号不平衡` };
+    raw.push(source.slice(open, end));
+  }
+  const normalize = (text) => text
+    // 注释：块注释与行注释
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|\s)\/\/.*$/gm, "")
+    // 引号风格：'…' → "…"（只改最外层，元素里的转义保持）
+    .replace(/'([^'\\\n]*(?:\\.[^'\\\n]*)*)'/g, (m, inner) => '"' + inner.replace(/"/g, '\\"') + '"')
+    .replace(/\s+/g, " ")
+    .replace(/\s*([{}();,:])\s*/g, "$1")
+    .trim();
+  return { value: normalize(raw.join("\u0000")) };
+}
+
+function checkSharedSource() {
+  const mine = readFileSync(fileURLToPath(import.meta.url), "utf8");
+  let theirs;
+  try {
+    theirs = readFileSync(SHARED_COUNTERPART, "utf8");
+  } catch (e) {
+    console.error("[shared-source] ERROR 读不到对照文件 " + SHARED_COUNTERPART + "：" + String(e?.message ?? e));
+    return 2;
+  }
+  const aDirty = normalizedFunctionBody(mine, ["parseDirtyRows"]);
+  const bDirty = normalizedFunctionBody(theirs, ["parseDirtyRows"]);
+  const aOverlap = normalizedFunctionBody(mine, ["overlapOf"]);
+  const bOverlap = normalizedFunctionBody(theirs, ["overlapOf"]);
+  for (const r of [aDirty, bDirty, aOverlap, bOverlap]) {
+    if (r.error) {
+      console.error("[shared-source] ERROR 无法解析：" + r.error + "（判不了不许当同源）");
+      return 2;
+    }
+  }
+  const rows = [
+    { pair: "parseDirtyRows / parseDirtyRows", mine: aDirty.value, theirs: bDirty.value },
+    { pair: "overlapOf / overlapOf", mine: aOverlap.value, theirs: bOverlap.value },
+  ];
+  const diverged = rows.filter((r) => r.mine !== r.theirs);
+  if (!diverged.length) {
+    console.log("[shared-source] PASS 两处判据逐字同源（" + rows.map((r) => r.pair).join("；") + "）");
+    console.log("  counterpart=" + SHARED_COUNTERPART);
+    return 0;
+  }
+  console.error("[shared-source] FAIL " + diverged.length + " 处判据已分叉：");
+  for (const r of diverged) {
+    console.error("  " + r.pair);
+    console.error("    gate=" + r.mine);
+    console.error("    cli =" + r.theirs);
+  }
+  return 1;
 }
 
 /* ───────────────────────── 判：一次算齐 ───────────────────────── */
@@ -434,6 +527,7 @@ function parseArgs(argv) {
     else if (a === "--json") { opts.json = true; opts.echo.push(a); }
     else if (a === "--no-write") { opts.write = false; opts.echo.push(a); }
     else if (a === "--help" || a === "-h") { opts.help = true; }
+    else if (a === "--check-shared-source") { opts.checkSharedSource = true; opts.echo.push(a); }
     else { opts.unknown = a; }
   }
   opts.command = ["node scripts/gate-screenshot-preflight.mjs", ...opts.echo].join(" ");
@@ -452,6 +546,8 @@ function printHelp() {
   console.log("  --out <file>          receipt 落点，默认 .local/receipts/screenshot-preflight.json");
   console.log("  --no-write            只打印不落盘");
   console.log("  --json                receipt JSON 打到 stdout");
+  console.log("  --check-shared-source 只验「脏树解析 / overlap 交集」与 xihe-cli/window-preflight.mjs 是否逐字同源");
+  console.log("                        （exit 0 同源 / 1 已分叉并点名 / 2 读不出，判不了不许绿）");
   console.log("");
   console.log("退出码：pass ⇒ 0，error ⇒ 2（本门不产 fail）。");
   console.log("");
@@ -463,6 +559,7 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) { printHelp(); process.exit(0); }
   if (opts.unknown) { console.error("未知参数 " + opts.unknown + "（--help 看用法）"); process.exit(2); }
+  if (opts.checkSharedSource) { process.exit(checkSharedSource()); }
 
   const { receipt, summary } = await evaluate(opts);
 
@@ -500,4 +597,4 @@ if (process.argv[1]?.endsWith("gate-screenshot-preflight.mjs")) {
   });
 }
 
-export { GATE_ID, ROOT, dirtyRows, evaluate, overlapOf, readStackStatus, subtreeSha };
+export { GATE_ID, ROOT, dirtyRows, evaluate, overlapOf, parseDirtyRows, readStackStatus, subtreeSha };
