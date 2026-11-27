@@ -49,6 +49,8 @@ import com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AuthorizationResult;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyAuth;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxySupport;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.DependencyFailure;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.GitToolArguments;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.JobTimeoutConfig;
@@ -223,6 +225,9 @@ public class McpProxyController {
     private final ConfigService configService;
     private final ToolTimeoutPolicy toolTimeoutPolicy;
     private final org.springframework.core.env.Environment environment;
+    /** task-1264 刀 3：横切支撑（问题响应 / 等待与时限 / 调用 id 归一 / 预览）与入站鉴权。 */
+    private final McpProxySupport support;
+    private final McpProxyAuth auth;
     private final Map<String, AtomicLong> toolGenerations = new ConcurrentHashMap<>();
     /**
      * PLAN-0583 T1.2：per-workspace 重建监视器（`ConcurrentHashMap` 取 key + `synchronized`
@@ -320,6 +325,9 @@ public class McpProxyController {
         this.runtimeCheckpointClient = runtimeCheckpointClient;
         this.teamTaskService = teamTaskService;
         this.pluginToolCatalogFilter = pluginToolCatalogFilter;
+        this.support = new McpProxySupport(objectMapper, configService, toolTimeoutPolicy,
+                environment, forwardTimeoutS);
+        this.auth = new McpProxyAuth(objectMapper, workspaceService, sessionService, this.support);
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -727,107 +735,40 @@ public class McpProxyController {
         return removed;
     }
 
-    /**
-     * PLAN-0557: classify a non-2xx system catalog response. A CP problem body from
-     * {@link #forwardToRuntime} already carries the precise reason; anything else is an
-     * upstream status.
-     */
-    private DependencyFailure dependencyFailureFromResponse(ResponseEntity<String> response) {
-        if (response.getStatusCode() == HttpStatus.SERVICE_UNAVAILABLE && response.getBody() != null) {
-            try {
-                JsonNode body = objectMapper.readTree(response.getBody());
-                String reason = body.path("reason").asText("");
-                if ("RUNTIME_UNAVAILABLE".equals(body.path("code").asText())
-                        && DEPENDENCY_REASONS.contains(reason)) {
-                    return dependencyFailure("runtime", reason, body.path("retryable").asBoolean(true));
-                }
-            } catch (JsonProcessingException e) {
-                logger.debug("Unable to inspect dependency problem body: {}", e.getMessage());
-            }
-        }
-        return classifyUpstreamStatus("runtime", response.getStatusCode().value());
+    DependencyFailure dependencyFailureFromResponse(ResponseEntity<String> response) {
+        return support.dependencyFailureFromResponse(response);
     }
 
-    private static DependencyFailure classifyUpstreamStatus(String dependency, int status) {
-        if (status == 401 || status == 403) {
-            return dependencyFailure(dependency, "auth_failed", false, status);
-        }
-        if (status == 408 || status == 504) {
-            return dependencyFailure(dependency, "timeout", true, status);
-        }
-        return dependencyFailure(dependency, "upstream_error", status >= 500, status);
+    static DependencyFailure classifyUpstreamStatus(String dependency, int status) {
+        return McpProxySupport.classifyUpstreamStatus(dependency, status);
     }
 
-    /** PLAN-0557: transport failures are unreachable/timeout; never a caller error. */
-    private static DependencyFailure classifyTransportFailure(String dependency, Exception error) {
-        boolean timeout = error instanceof HttpTimeoutException;
-        return dependencyFailure(dependency, timeout ? "timeout" : "unreachable", true);
+    static DependencyFailure classifyTransportFailure(String dependency, Exception error) {
+        return McpProxySupport.classifyTransportFailure(dependency, error);
     }
 
-    private static DependencyFailure dependencyFailure(String dependency, String reason, boolean retryable) {
-        return dependencyFailure(dependency, reason, retryable, null);
+    static DependencyFailure dependencyFailure(String dependency, String reason, boolean retryable) {
+        return McpProxySupport.dependencyFailure(dependency, reason, retryable);
     }
 
-    private static DependencyFailure dependencyFailure(
-            String dependency, String reason, boolean retryable, Integer upstreamStatus) {
-        boolean runtime = "runtime".equals(dependency);
-        return new DependencyFailure(
-                HttpStatus.SERVICE_UNAVAILABLE,
-                runtime ? "RUNTIME_UNAVAILABLE" : "AGENT_UNAVAILABLE",
-                dependency,
-                reason,
-                retryable,
-                null,
-                upstreamStatus);
+    static DependencyFailure dependencyFailure( String dependency, String reason, boolean retryable, Integer upstreamStatus) {
+        return McpProxySupport.dependencyFailure(dependency, reason, retryable, upstreamStatus);
     }
 
-    /**
-     * PLAN-0654 T2.2: map a Runtime remote-MCP problem code to the reason vocabulary.
-     * Runtime codes are the uppercase form of these reasons with the {@code REMOTE_MCP_}
-     * prefix; the prefix is stripped and the suffix lowercased. Unknown suffixes pass
-     * through unchanged (normalized) so a newer Runtime never loses information here.
-     */
     static String reasonFromRuntimeCode(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        String normalized = code.trim();
-        if (normalized.regionMatches(true, 0, "REMOTE_MCP_", 0, "REMOTE_MCP_".length())) {
-            normalized = normalized.substring("REMOTE_MCP_".length());
-        }
-        return normalized.toLowerCase(java.util.Locale.ROOT);
+        return McpProxySupport.reasonFromRuntimeCode(code);
     }
 
-    private String runtimeProblemCode(String body) {
-        try {
-            JsonNode node = objectMapper.readTree(body);
-            String code = node.path("code").asText(null);
-            return code == null || code.isBlank() ? null : code;
-        } catch (Exception e) {
-            return null;
-        }
+    String runtimeProblemCode(String body) {
+        return support.runtimeProblemCode(body);
     }
 
-    private Integer runtimeProblemUpstreamStatus(String body, int fallbackStatus) {
-        try {
-            JsonNode node = objectMapper.readTree(body);
-            if (node.has("upstreamStatus") && node.get("upstreamStatus").isNumber()) {
-                return node.get("upstreamStatus").asInt();
-            }
-        } catch (Exception e) {
-            // unparseable body: keep the status-based fallback
-        }
-        return fallbackStatus;
+    Integer runtimeProblemUpstreamStatus(String body, int fallbackStatus) {
+        return support.runtimeProblemUpstreamStatus(body, fallbackStatus);
     }
 
-    /** PLAN-0654: retryability by reason class, mirroring the existing status buckets. */
-    private static boolean retryableForReason(String reason, Integer upstreamStatus) {
-        return switch (reason) {
-            case "timeout", "unreachable", "dns_failed", "connect_refused", "tls_failed",
-                    "transport_failed" -> true;
-            case "upstream_error" -> upstreamStatus == null || upstreamStatus >= 500;
-            default -> false;
-        };
+    static boolean retryableForReason(String reason, Integer upstreamStatus) {
+        return McpProxySupport.retryableForReason(reason, upstreamStatus);
     }
 
 
@@ -2003,211 +1944,50 @@ public class McpProxyController {
      * @param overriddenValue 本跳被忽略的值（ENV 生效时 = 派生值；per-call 压制 ENV 时 = ENV 值）
      */
 
-    private static String idOrDash(String value) {
-        return value == null || value.isBlank() ? "-" : value;
+    static String idOrDash(String value) {
+        return McpProxySupport.idOrDash(value);
     }
 
-    /** CP 本跳 ENV 是否显式设置（`XIHE_MCP_FORWARD_TIMEOUT_S` / 同名配置项）。 */
-    private boolean forwardEnvExplicit() {
-        return environment != null
-                && environment.containsProperty("xihe.mcp.forward-timeout-s");
+    boolean forwardEnvExplicit() {
+        return support.forwardEnvExplicit();
     }
 
-    /**
-     * CP 自用转发等待（三条判断，决策 #27）：per-call 存在 → 用派生值（ENV 被压制）；
-     * 否则本跳 ENV 显式 → 用 ENV（压制派生值）；否则用派生值 B+2。
-     */
-    private ForwardWait forwardWaitFor(ToolTimeoutPolicy.ToolWaits waits, Long perCallSeconds) {
-        boolean perCall = perCallSeconds != null && perCallSeconds > 0;
-        boolean envExplicit = forwardEnvExplicit() && forwardTimeoutS > 0;
-        if (perCall) {
-            return new ForwardWait(waits.cpSeconds(), "cp", waits.origin(),
-                    envExplicit ? forwardTimeoutS : null, null, null, null);
-        }
-        if (envExplicit) {
-            return new ForwardWait(forwardTimeoutS, "env", waits.origin(), waits.cpSeconds(),
-                    null, null, null);
-        }
-        return new ForwardWait(waits.cpSeconds(), "cp", waits.origin(), null, null, null, null);
+    ForwardWait forwardWaitFor(ToolTimeoutPolicy.ToolWaits waits, Long perCallSeconds) {
+        return support.forwardWaitFor(waits, perCallSeconds);
     }
 
-    /**
-     * 输出上限授权（决策 #31②）：config 键 {@code agent-runtime.toolOutputLimitBytes}；
-     * 未配置 → null（不下发头，Runtime 侧沿用调用方值 / 沙盒默认）。
-     */
-    private Long resolveConfigOutputLimit(String wsId, String userId) {
-        try {
-            String raw = configService.resolve(
-                    ToolTimeoutPolicy.SYSTEM_TOOL_DOMAIN,
-                    ToolTimeoutPolicy.OUTPUT_LIMIT_KEY,
-                    uuidOrNull(userId),
-                    uuidOrNull(wsId));
-            return toolTimeoutPolicy.parsePositiveLong(raw);
-        } catch (Exception e) {
-            logger.warn("tool output limit config unavailable: {}", e.getMessage());
-            return null;
-        }
+    Long resolveConfigOutputLimit(String wsId, String userId) {
+        return support.resolveConfigOutputLimit(wsId, userId);
     }
 
     /** PLAN-0373 job 时限配置解析结果 + 各键四级来源（env/workspace/user/instance/default）。 */
 
-    /**
-     * PLAN-0373 T1.3/T1.5：按 ConfigService 四级解析链读取 job-policy 默认值与硬上限
-     * （env 覆盖优先，决策 #7/#8）；解析失败回落代码默认并署名 {@code default}。
-     */
-    private JobTimeoutConfig resolveJobTimeoutConfig(String wsId, String userId) {
-        UUID user = uuidOrNull(userId);
-        UUID ws = uuidOrNull(wsId);
-        String defaultRaw;
-        String maxRaw;
-        try {
-            defaultRaw = configService.resolve(JOB_POLICY_DOMAIN, JOB_DEFAULT_TIMEOUT_KEY, user, ws);
-            maxRaw = configService.resolve(JOB_POLICY_DOMAIN, JOB_MAX_TIMEOUT_KEY, user, ws);
-        } catch (Exception e) {
-            logger.warn("job timeout config unavailable, falling back to code defaults: {}",
-                    e.getMessage());
-            return new JobTimeoutConfig(JOB_CODE_DEFAULT_TIMEOUT_SECS,
-                    JOB_CODE_MAX_TIMEOUT_SECS, "default", "default");
-        }
-        long defaultSecs = parseJobTimeoutSeconds(
-                defaultRaw, JOB_CODE_DEFAULT_TIMEOUT_SECS, JOB_DEFAULT_TIMEOUT_KEY);
-        long maxSecs = parseJobTimeoutSeconds(
-                maxRaw, JOB_CODE_MAX_TIMEOUT_SECS, JOB_MAX_TIMEOUT_KEY);
-        return new JobTimeoutConfig(defaultSecs, maxSecs,
-                jobTimeoutOrigin(JOB_DEFAULT_TIMEOUT_KEY, user, ws),
-                jobTimeoutOrigin(JOB_MAX_TIMEOUT_KEY, user, ws));
+    JobTimeoutConfig resolveJobTimeoutConfig(String wsId, String userId) {
+        return support.resolveJobTimeoutConfig(wsId, userId);
     }
 
-    /** 配置字符串 → 秒数；空/非法/负值告警一次并回落代码默认（schema 侧已拦常规非法写入）。 */
-    private long parseJobTimeoutSeconds(String raw, long fallback, String key) {
-        if (raw == null || raw.isBlank()) {
-            return fallback;
-        }
-        try {
-            long value = Long.parseLong(raw.trim());
-            if (value < 0) {
-                logger.warn("job timeout config {}={} is negative; falling back to {}",
-                        key, value, fallback);
-                return fallback;
-            }
-            return value;
-        } catch (NumberFormatException e) {
-            logger.warn("job timeout config {}={} is not a number; falling back to {}",
-                    key, raw, fallback);
-            return fallback;
-        }
+    long parseJobTimeoutSeconds(String raw, long fallback, String key) {
+        return support.parseJobTimeoutSeconds(raw, fallback, key);
     }
 
-    /**
-     * 单键来源回填（P4 四级：env / workspace / instance / 默认；user 层镜像解析链但
-     * job-policy 不在 USER_WRITABLE，实际不可达）——与 {@code ConfigService.resolve}
-     * 的判定顺序一致，用于 job_timeout_clamp 日志署名。
-     */
-    private String jobTimeoutOrigin(String key, UUID userId, UUID ws) {
-        try {
-            if (configService.envOverriddenKeys(JOB_POLICY_DOMAIN).contains(key)) {
-                return "env";
-            }
-            if (ws != null
-                    && configService.layerEntries("workspace", JOB_POLICY_DOMAIN, null, ws)
-                            .containsKey(key)) {
-                return "workspace";
-            }
-            if (userId != null
-                    && configService.layerEntries("user", JOB_POLICY_DOMAIN, userId, null)
-                            .containsKey(key)) {
-                return "user";
-            }
-            if (configService.layerEntries("instance", JOB_POLICY_DOMAIN, null, null)
-                    .containsKey(key)) {
-                return "instance";
-            }
-        } catch (Exception e) {
-            logger.warn("job timeout origin unavailable for {}: {}", key, e.getMessage());
-        }
-        return "default";
+    String jobTimeoutOrigin(String key, UUID userId, UUID ws) {
+        return support.jobTimeoutOrigin(key, userId, ws);
     }
 
-    /**
-     * PLAN-0373 P2 钳制矩阵（决策 #2/#8，纯函数供单测）：
-     * 未传/负值 → 默认（上限已设时 {@code min(默认, 上限)}，保住硬上限不变式）；
-     * {@code >0} → {@code min(参数, 上限)}（上限 0 = 不钳）；显式 {@code 0} → 钳到上限
-     * （上限 0 时 = 0 = 不限，即决策 #8「上限未设」语义）。
-     */
     static long computeJobTimeoutValue(Long paramSecs, long defaultSecs, long maxSecs) {
-        if (paramSecs == null || paramSecs < 0) {
-            return maxSecs > 0 ? Math.min(defaultSecs, maxSecs) : defaultSecs;
-        }
-        if (paramSecs == 0L) {
-            return maxSecs;
-        }
-        return maxSecs > 0 ? Math.min(paramSecs, maxSecs) : paramSecs;
+        return McpProxySupport.computeJobTimeoutValue(paramSecs, defaultSecs, maxSecs);
     }
 
-    /** 从原始 tools/call body 提取模型参数 {@code timeout}（缺失/非数值 → null）。 */
-    private Long extractJobTimeoutParam(String body) {
-        try {
-            JsonNode args = objectMapper.readTree(body).path("params").path("arguments");
-            if (!args.isObject()) {
-                return null;
-            }
-            JsonNode node = args.path("timeout");
-            if (node.isNumber()) {
-                return node.asLong();
-            }
-            if (node.isTextual()) {
-                try {
-                    return Long.parseLong(node.asText().trim());
-                } catch (NumberFormatException e) {
-                    return null;
-                }
-            }
-            return null;
-        } catch (Exception e) {
-            logger.debug("Failed to extract job timeout param: {}", e.getMessage());
-            return null;
-        }
+    Long extractJobTimeoutParam(String body) {
+        return support.extractJobTimeoutParam(body);
     }
 
-    /**
-     * 把覆写值写回 {@code params.arguments.timeout} 并重序列化；解析失败或形状不符时
-     * 原样返回（不阻断派发，job_timeout_clamp 日志已记录生效值）。
-     */
-    private String writeJobTimeoutArgument(String payload, long value) {
-        try {
-            JsonNode parsed = objectMapper.readTree(payload);
-            JsonNode paramsNode = parsed.get("params");
-            if (!(paramsNode instanceof ObjectNode params)) {
-                return payload;
-            }
-            JsonNode argsNode = params.get("arguments");
-            ObjectNode args;
-            if (argsNode instanceof ObjectNode existing) {
-                args = existing;
-            } else if (argsNode == null || argsNode.isNull() || argsNode.isMissingNode()) {
-                args = objectMapper.createObjectNode();
-                params.set("arguments", args);
-            } else {
-                logger.warn("tools/call arguments is not an object; skipping job timeout override");
-                return payload;
-            }
-            args.put("timeout", value);
-            return parsed.toString();
-        } catch (Exception e) {
-            logger.warn("Job timeout override failed, forwarding unchanged: {}", e.getMessage());
-            return payload;
-        }
+    String writeJobTimeoutArgument(String payload, long value) {
+        return support.writeJobTimeoutArgument(payload, value);
     }
 
-    private static UUID uuidOrNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+    static UUID uuidOrNull(String value) {
+        return McpProxySupport.uuidOrNull(value);
     }
 
     /**
@@ -2711,74 +2491,28 @@ public class McpProxyController {
         }
     }
 
-    private String safePreview(String body) {
-        String preview = body == null ? "" : body;
-        return preview.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
-                ? preview
-                : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
+    String safePreview(String body) {
+        return support.safePreview(body);
     }
 
-    /**
-     * BL-220: {@code mcp_invocations.arguments_preview} 的形状约定是「纯参数对象」，与 Agent
-     * 事件侧（{@code McpRelayToolRecorder} 写 {@code payload.arguments}）一致。这里曾把整条
-     * JSON-RPC 信封写进 preview（两条写入路径双形状），spawn 的 {@code deriveSpawnContent}
-     * 只认纯参数 ⇒ 预算闸永远到不了。解析不出 {@code params.arguments} 时退回原文（读侧同时
-     * 容忍信封，双保险）。static + 包级可见以便单测直接钉形状。
-     */
     static String toolArgumentsPreview(String body, ObjectMapper mapper) {
-        JsonNode arguments = readToolArguments(body, mapper);
-        if (arguments != null && arguments.isObject()) {
-            String preview = arguments.toString();
-            return preview.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
-                    ? preview
-                    : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
-        }
-        String preview = body == null ? "" : body;
-        return preview.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
-                ? preview
-                : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
+        return McpProxySupport.toolArgumentsPreview(body, mapper);
     }
 
-    private static JsonNode readToolArguments(String body, ObjectMapper mapper) {
-        if (body == null || body.isBlank()) {
-            return null;
-        }
-        try {
-            JsonNode node = mapper.readTree(body);
-            JsonNode params = node == null ? null : node.get("params");
-            return params == null || !params.isObject() ? null : params.get("arguments");
-        } catch (Exception e) {
-            return null;
-        }
+    static JsonNode readToolArguments(String body, ObjectMapper mapper) {
+        return McpProxySupport.readToolArguments(body, mapper);
     }
 
-    /**
-     * CP and Runtime use one deterministic MCP tool-call correlation key.
-     */
-    private String canonicalToolCallId(String raw, String body) {
-        if (raw == null || raw.isBlank()) {
-            return UUID.nameUUIDFromBytes(body.getBytes(StandardCharsets.UTF_8)).toString();
-        }
-        try {
-            return UUID.fromString(raw).toString();
-        } catch (IllegalArgumentException e) {
-            return UUID.nameUUIDFromBytes(raw.getBytes(StandardCharsets.UTF_8)).toString();
-        }
+    String canonicalToolCallId(String raw, String body) {
+        return support.canonicalToolCallId(raw, body);
     }
 
-    private String canonicalToolCallIdFromHeader(HttpHeaders headers) {
-        String raw = headers.getFirst("X-Tool-Call-Id");
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        return canonicalToolCallId(raw.trim(), null);
+    String canonicalToolCallIdFromHeader(HttpHeaders headers) {
+        return support.canonicalToolCallIdFromHeader(headers);
     }
 
-    /** Header-first key; falls back to the body-derived id (legacy behavior). */
-    private String canonicalToolCallId(HttpHeaders headers, String body) {
-        String fromHeader = canonicalToolCallIdFromHeader(headers);
-        return fromHeader != null ? fromHeader
-                : UUID.nameUUIDFromBytes(body.getBytes(StandardCharsets.UTF_8)).toString();
+    String canonicalToolCallId(HttpHeaders headers, String body) {
+        return support.canonicalToolCallId(headers, body);
     }
 
     private void copyDomainCorrelationHeaders(HttpHeaders headers, HttpRequest.Builder builder) {
@@ -3181,168 +2915,28 @@ public class McpProxyController {
         return mapper.getNodeFactory().numberNode(1);
     }
 
-    /**
-     * Resolve the request subject before any workspace-scoped MCP operation.
-     * User JWTs provide the user and workspace; the internal Agent principal
-     * provides neither, so its workspace is resolved to the persisted owner.
-     *
-     * <p>PLAN-0537: the logical MCP is stateless (PLAN-0308 决策 #34) and CP no
-     * longer issues {@code mcp-session-id}. Any inbound value is a protocol
-     * error, so it fails closed before identity resolution instead of being
-     * silently ignored.
-     */
-    private AuthorizationResult authorize(HttpHeaders headers, String body) {
-        if (headerValue(headers, "mcp-session-id") != null) {
-            return AuthorizationResult.failure(problem(
-                    HttpStatus.FORBIDDEN, "MCP_SESSION_INVALID",
-                    "The logical MCP endpoint is stateless and does not accept mcp-session-id"));
-        }
-
-        String headerWorkspaceId = headerValue(headers, "X-Workspace-Id");
-        String bodyWorkspaceId = bodyValue(body, "workspaceId");
-        if (conflicts(headerWorkspaceId, bodyWorkspaceId)) {
-            return AuthorizationResult.failure(problem(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", "Workspace context does not match MCP session"));
-        }
-
-        String applicationSessionId = firstNonBlank(
-                headerValue(headers, "X-Session-Id"), bodyValue(body, "sessionId"));
-        UUID applicationSessionUuid = null;
-        if (applicationSessionId != null) {
-            try {
-                applicationSessionUuid = UUID.fromString(applicationSessionId);
-                if (!applicationSessionUuid.toString().equalsIgnoreCase(applicationSessionId)) {
-                    throw new IllegalArgumentException("Session ID is not a canonical UUID");
-                }
-            } catch (IllegalArgumentException e) {
-                logger.warn("MCP request rejected: malformed application Session ID requestId={}",
-                        MDC.get(RequestIdFilter.MDC_KEY));
-                return AuthorizationResult.failure(problem(
-                        HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
-            }
-        }
-        String claimedUserId = firstNonBlank(
-                headerValue(headers, "X-User-Id"), bodyValue(body, "userId"));
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        boolean internalService = isInternalService(authentication);
-
-        String workspaceId;
-        String userId;
-        if (internalService) {
-            // task-1231: the credential is the identity; a contradicting claim is refused, not overridden.
-            var runContext = com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication.contextOf(authentication);
-            String declaredWorkspaceId = firstNonBlank(headerWorkspaceId, bodyWorkspaceId);
-            if (runContext.isPresent() && !runContext.orElseThrow().covers(declaredWorkspaceId, applicationSessionId)) {
-                return AuthorizationResult.failure(problem(HttpStatus.FORBIDDEN, "RUN_CONTEXT_MISMATCH", "Request context does not match the run credential"));
-            }
-            workspaceId = runContext.map(com.cc01cc.p.xihe.cp.auth.RunTokenContext::workspaceText).orElse(declaredWorkspaceId);
-            if (workspaceId == null) {
-                return AuthorizationResult.failure(problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Workspace context is required"));
-            }
-
-            Workspace workspace;
-            try {
-                workspace = workspaceService.requireActiveWorkspace(workspaceId);
-            } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
-                return AuthorizationResult.failure(problem(e.getStatus(), e.getCode(), e.getMessage()));
-            }
-
-            if (applicationSessionId != null) {
-                Optional<String> sessionOwner = sessionService.findMcpSessionOwner(
-                        applicationSessionUuid, workspaceId, null);
-                if (sessionOwner.isEmpty()) {
-                    return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
-                }
-                if (claimedUserId != null && !claimedUserId.equals(sessionOwner.orElseThrow())) {
-                    return AuthorizationResult.failure(problem(
-                            HttpStatus.FORBIDDEN, "FORBIDDEN", "Session owner does not match user context"));
-                }
-                userId = sessionOwner.orElseThrow();
-            } else {
-                if (claimedUserId != null) {
-                    return AuthorizationResult.failure(problem(
-                            HttpStatus.FORBIDDEN, "FORBIDDEN", "User context requires an owned session"));
-                }
-                // PLAN-0610 W4b: the owner is the WS_OWNER binding (workspaces.owner_id is gone).
-                userId = workspaceService.ownerIdOf(workspace.getId());
-                if (userId == null) {
-                    return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace has no owner"));
-                }
-            }
-        } else {
-            userId = TenantContext.getUserId();
-            // PLAN-0559: the tenant comes from the request context resolved by
-            // TenantContextInterceptor (header → legacy claim → default), not
-            // from a workspace claim on the user-level access token.
-            String effectiveWorkspaceId = TenantContext.getWorkspaceId();
-            if (userId == null || effectiveWorkspaceId == null) {
-                return AuthorizationResult.failure(problem(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authorization required"));
-            }
-            if (conflicts(effectiveWorkspaceId, headerWorkspaceId)
-                    || conflicts(effectiveWorkspaceId, bodyWorkspaceId)) {
-                return AuthorizationResult.failure(problem(
-                        HttpStatus.FORBIDDEN, "FORBIDDEN", "Workspace context does not match user context"));
-            }
-            workspaceId = effectiveWorkspaceId;
-            if (claimedUserId != null && !claimedUserId.equals(userId)) {
-                return AuthorizationResult.failure(problem(
-                        HttpStatus.FORBIDDEN, "FORBIDDEN", "User context does not match authenticated user"));
-            }
-            if (applicationSessionId != null) {
-                if (sessionService.findMcpSessionOwner(applicationSessionUuid, workspaceId, userId).isEmpty()) {
-                    return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
-                }
-            }
-            if ("tools/call".equals(extractMethod(body))
-                    && !WorkspaceRole.canWrite(TenantContext.getWorkspaceRole())
-                    && !VIEWER_READ_ONLY_TOOLS.contains(extractToolName(body))) {
-                return AuthorizationResult.failure(problem(
-                        HttpStatus.FORBIDDEN, "WORKSPACE_READ_ONLY", "Viewer cannot call this tool"));
-            }
-        }
-
-        if (!workspaceService.isWorkspaceMember(workspaceId, userId)) {
-            return AuthorizationResult.failure(problem(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found"));
-        }
-
-        return AuthorizationResult.success(new AccessContext(
-                workspaceId, userId, applicationSessionId, internalService));
+    AuthorizationResult authorize(HttpHeaders headers, String body) {
+        return auth.authorize(headers, body);
     }
 
-    private boolean isInternalService(Authentication authentication) {
-        return CapabilityAuthorities.hasCapability(authentication,
-                CapabilityAuthorities.CAP_INTERNAL_SERVICE);
+    boolean isInternalService(Authentication authentication) {
+        return auth.isInternalService(authentication);
     }
 
-    private String headerValue(HttpHeaders headers, String name) {
-        return firstNonBlank(headers.getFirst(name), null);
+    String headerValue(HttpHeaders headers, String name) {
+        return auth.headerValue(headers, name);
     }
 
-    private String bodyValue(String body, String field) {
-        if (body == null || body.isBlank()) {
-            return null;
-        }
-        try {
-            JsonNode root = objectMapper.readTree(body);
-            JsonNode value = root == null ? null : root.get(field);
-            return value != null && value.isTextual() ? firstNonBlank(value.asText(), null) : null;
-        } catch (Exception e) {
-            logger.debug("Failed to parse MCP request metadata field {}: {}", field, e.getMessage());
-            return null;
-        }
+    String bodyValue(String body, String field) {
+        return auth.bodyValue(body, field);
     }
 
-    private String firstNonBlank(String... values) {
-        for (String value : values) {
-            if (value != null && !value.isBlank()) {
-                return value;
-            }
-        }
-        return null;
+    String firstNonBlank(String... values) {
+        return auth.firstNonBlank(values);
     }
 
-    private boolean conflicts(String first, String second) {
-        return first != null && second != null && !first.equals(second);
+    boolean conflicts(String first, String second) {
+        return auth.conflicts(first, second);
     }
 
     @SuppressWarnings("unchecked")
@@ -3359,47 +2953,16 @@ public class McpProxyController {
         return null;
     }
 
-    private String extractJsonPayload(String body) {
-        if (body == null) {
-            return "{}";
-        }
-        String trimmed = body.trim();
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-            return trimmed;
-        }
-        for (String line : trimmed.split("\n")) {
-            if (line.startsWith("data:")) {
-                String data = line.substring(5).trim();
-                if (data.startsWith("{")) {
-                    return data;
-                }
-            }
-        }
-        return trimmed;
+    String extractJsonPayload(String body) {
+        return auth.extractJsonPayload(body);
     }
 
-    private String extractMethod(String body) {
-        try {
-            JsonNode root = objectMapper.readTree(body);
-            return root.path("method").asText();
-        } catch (Exception e) {
-            logger.debug("Failed to parse MCP method: {}", e.getMessage());
-            return "";
-        }
+    String extractMethod(String body) {
+        return auth.extractMethod(body);
     }
 
-    private String extractToolName(String body) {
-        try {
-            JsonNode root = objectMapper.readTree(body);
-            String method = root.path("method").asText();
-            if ("tools/call".equals(method)) {
-                return root.path("params").path("name").asText();
-            }
-            return null;
-        } catch (Exception e) {
-            logger.debug("Failed to extract tool name: {}", e.getMessage());
-            return null;
-        }
+    String extractToolName(String body) {
+        return auth.extractToolName(body);
     }
 
     private String extractProtocolVersion(String body) {
@@ -3451,12 +3014,8 @@ public class McpProxyController {
         }
     }
 
-    private String extractBearerToken(HttpHeaders headers) {
-        String auth = headers.getFirst("Authorization");
-        if (auth != null && auth.startsWith("Bearer ")) {
-            return auth.substring(7);
-        }
-        return null;
+    String extractBearerToken(HttpHeaders headers) {
+        return auth.extractBearerToken(headers);
     }
 
 
@@ -3467,7 +3026,7 @@ public class McpProxyController {
      * names the type as {@code McpProxyController.ForwardWait} — a compile-time reference, so
      * moving it would break the test build even though the accessors are what the test uses.</p>
      */
-    record ForwardWait(
+    public record ForwardWait(
             long seconds, String source, String valueOrigin, Long overriddenValue,
             String toolName, String toolCallId, String runId) {
 
@@ -3494,51 +3053,15 @@ public class McpProxyController {
     }
 
 
-    private ResponseEntity<String> problem(HttpStatus status, String code, String detail) {
-        return problem(status, code, detail, Map.of());
+    ResponseEntity<String> problem(HttpStatus status, String code, String detail) {
+        return support.problem(status, code, detail);
     }
 
-    private ResponseEntity<String> dependencyProblem(DependencyFailure failure) {
-        Map<String, Object> extra = new LinkedHashMap<>();
-        extra.put("dependency", failure.dependency());
-        extra.put("reason", failure.reason());
-        extra.put("retryable", failure.retryable());
-        return problem(failure.status(), failure.code(), failure.detail(), extra);
+    ResponseEntity<String> dependencyProblem(DependencyFailure failure) {
+        return support.dependencyProblem(failure);
     }
 
-    private ResponseEntity<String> problem(
-            HttpStatus status, String code, String detail, Map<String, Object> extra) {
-        String requestId = MDC.get(RequestIdFilter.MDC_KEY);
-        if (requestId == null || requestId.isBlank()) {
-            requestId = UUID.randomUUID().toString();
-        }
-        ObjectNode problem = objectMapper.createObjectNode();
-        problem.put("type", "https://xihe.dev/problems/" + code.toLowerCase(Locale.ROOT));
-        problem.put("title", "Request failed");
-        problem.put("status", status.value());
-        problem.put("code", code);
-        problem.put("detail", detail == null ? "Request failed" : detail);
-        for (Map.Entry<String, Object> entry : extra.entrySet()) {
-            Object value = entry.getValue();
-            if (value instanceof Boolean bool) {
-                problem.put(entry.getKey(), bool);
-            } else if (value instanceof Integer number) {
-                problem.put(entry.getKey(), number);
-            } else {
-                problem.put(entry.getKey(), String.valueOf(value));
-            }
-        }
-        problem.put("requestId", requestId);
-        String body;
-        try {
-            body = objectMapper.writeValueAsString(problem);
-        } catch (JsonProcessingException e) {
-            logger.error("MCP Problem Details serialization failed code={} requestId={}", code, requestId, e);
-            throw new IllegalStateException("Failed to serialize MCP Problem Details", e);
-        }
-        return ResponseEntity.status(status)
-                .contentType(MediaType.parseMediaType("application/problem+json"))
-                .header(RequestIdFilter.HEADER, requestId)
-                .body(body);
+    ResponseEntity<String> problem( HttpStatus status, String code, String detail, Map<String, Object> extra) {
+        return support.problem(status, code, detail, extra);
     }
 }
