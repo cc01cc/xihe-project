@@ -23,13 +23,12 @@ const props = defineProps<{
     tabs: readonly { id: string; label: string; closable: boolean }[];
     activeId: string | null;
     /**
-     * 是否允许在**没有页签**时也渲染一条空行。
+     * 无页签时是否仍渲染这一行（默认 `false`）。
      *
-     * 默认 `false`：**空容器不渲染页签行**。理由（Lead 2026-11-15 提醒）：一条「看起来有页签行、
-     * 里面一个 tab 都没有」的空带是最难查的假绿 —— 判据「容器数 == 页签行数」会被它骗过。
-     * 所以无页签 ⇒ 不渲染（而不是渲染空壳）；只有显式 `allowEmpty` 的调用方才画空行。
+     * <p>task-1409：右栏在没有页签时仍需要行内的「+」把面板加回来，所以它显式打开；
+     * 中栏没有这种需求 —— 空就整行不渲染，不再出现「此容器暂无页签」这种占一整行的空壳。</p>
      */
-    allowEmpty?: boolean;
+    emptyRow?: boolean;
     /**
      * task-155：溢出策略上限（可见页签数），照右栏 WorkspaceDock 的既有形态（上限 + 下拉）。
      * 不传 = 全部渲染（既有行为）：右栏行在 WorkspaceDock 内自切 rowTabs/overflowTabs 不传，
@@ -175,7 +174,7 @@ const activeTab = computed<string>({
 
 <template>
     <nav
-        v-if="tabs.length > 0 || allowEmpty"
+        v-if="tabs.length > 0 || emptyRow"
         class="flex h-8 shrink-0 items-center gap-1 border-b bg-card px-2"
         data-testid="workspace-container-tabs"
         :data-container="containerId"
@@ -318,8 +317,5 @@ const activeTab = computed<string>({
         <div class="ml-auto flex shrink-0 items-center gap-1">
             <slot name="actions" />
         </div>
-        <span v-if="allowEmpty && tabs.length === 0" class="text-xs text-muted-foreground">
-            {{ t("workspace.containerEmpty") }}
-        </span>
     </nav>
 </template>

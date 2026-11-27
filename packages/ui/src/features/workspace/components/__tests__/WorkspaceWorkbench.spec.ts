@@ -6,7 +6,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import WorkspaceWorkbench from "../WorkspaceWorkbench.vue";
-import { shouldOpenAgentsDockFromDeepLink } from "../workspaceDockTabs";
+import { shouldRedirectAgentDeepLink } from "../workspaceDockTabs";
 import {
     MAIN_MIN_WIDTH,
     RAIL_WIDTH,
@@ -37,6 +37,8 @@ vi.mock("vue-sonner", () => ({
  * 就永远只能测到"没有深链"那一支。hook 里用 `vi.hoisted` 保证 mock 工厂拿到同一个对象。
  */
 const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
+const routerReplace = vi.hoisted(() => vi.fn<(target?: unknown) => Promise<void>>());
+const routerPush = vi.hoisted(() => vi.fn<(target?: unknown) => Promise<void>>());
 
 vi.mock("vue-router", () => ({
     createRouter: () => ({
@@ -50,8 +52,8 @@ vi.mock("vue-router", () => ({
     createWebHistory: () => ({}),
     useRoute: () => ({ params: {}, path: "/workspace/workspace-1", query: routeQuery.value }),
     useRouter: () => ({
-        push: vi.fn<Router["push"]>(),
-        replace: vi.fn<Router["replace"]>(),
+        push: routerPush as unknown as Router["push"],
+        replace: routerReplace as unknown as Router["replace"],
     }),
 }));
 
@@ -600,28 +602,24 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="dock-tab-context"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="dock-sticky-panel-context"]').exists()).toBe(false);
         // 反证：同一个入口对合法 id 仍然生效（不是把 openDockTab 整个禁掉）。
-        (wrapper.vm as unknown as { openDockTab: (id: string) => void }).openDockTab("agents");
+        (wrapper.vm as unknown as { openDockTab: (id: string) => void }).openDockTab("code");
         await flushPromises();
-        expect(wrapper.get('[data-testid="dock-tab-agents"]').attributes("aria-selected")).toBe(
+        expect(wrapper.get('[data-testid="dock-tab-code"]').attributes("aria-selected")).toBe(
             "true",
         );
     });
 
-    it("opens the agents panel through openDockTab and mounts exactly one copy (PLAN-0626 M3)", async () => {
-        // M3 entry point: the toolbar's "Agent management" reaches the dock through the
-        // same `openDockTab` hop M2 uses for `context`. One mount is the whole point of the
-        // normalisation — two would put two elements behind every panel testid.
+    it("rejects the retired `agents` dock tab (task-1409: the members page is its only host)", async () => {
+        // 迁页残留清理：`agents` 已退出 dock 值域，任何旧入口（旧载荷回放 / exposed 手调）
+        // 都不许把页签塞回页签行；它不会渲染、也不会挂载面板。
         const wrapper = mountWorkbench();
         await flushPromises();
 
         (wrapper.vm as unknown as { openDockTab: (id: string) => void }).openDockTab("agents");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="dock-tab-agents"]').attributes("aria-selected")).toBe(
-            "true",
-        );
-        expect(wrapper.findAll('[data-testid="agents-panel-stub"]')).toHaveLength(1);
-        expect(wrapper.find('[data-testid="dock-sticky-panel-agents"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="dock-tab-agents"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agents-panel-stub"]').exists()).toBe(false);
     });
 
     it("opens the session-config container tab from the chat-summary hop and focuses instead of duplicating (task-129)", async () => {
@@ -1263,50 +1261,41 @@ describe("WorkspaceWorkbench 文件树归属右栏容器（D-1777/D-1778 反转 
     });
 });
 
-// ── task-44（D-1440 / A 方案）：深链 `/workspace/{id}?agent=<pid>` 的**入口端** ──────────
-// `/workspace/{id}/agents` 这个路由不存在（卡面已改），智能体面板的真实宿主是 dock 的
-// `agents` 页签；页签状态归 `useWorkspaceLayout`，没有任何 URL 面能表达它 ⇒ 深链要落地，
-// 只能在这里把"URL 说哪个主体"接到"布局开哪个页签"。这两条就是那个接线的正反面。
-describe("WorkspaceWorkbench task-44 deep link (?agent=)", () => {
+// ── task-1409（用户 2026-11-28 裁 (a)）：深链 `/workspace/{id}?agent=<pid>` 改指成员页 ──────
+// dock 的 `agents` 页签已退役；成员页的合并成员列表是它的唯一宿主。深链不再动布局，
+// 而是把 `?agent=` 带到 `/workspace/{id}/members`，由成员页展开该主体。
+describe("WorkspaceWorkbench task-1409 deep link (?agent=) → members page", () => {
     const PRINCIPAL_ID = "12121212-1212-4212-8212-121212121212";
 
-    it("opens the agents dock tab and forwards the principal to the panel", async () => {
+    it("redirects the principal to the members page instead of opening a dock tab", async () => {
         routeQuery.value = { agent: PRINCIPAL_ID };
+        routerReplace.mockClear();
         const wrapper = mountWorkbench();
         await flushPromises();
 
-        const panel = wrapper.find('[data-testid="agents-panel-stub"]');
-        expect(panel.exists()).toBe(true);
-        expect(panel.attributes("data-expand-principal")).toBe(PRINCIPAL_ID);
-        await expectStored(() => {
-            expect(storedLayout().dockTabs).toContain("agents");
-            expect(storedLayout().activeDockTab).toBe("agents");
+        expect(routerReplace).toHaveBeenCalledWith({
+            name: "workspace-members",
+            params: { workspaceId: "workspace-1" },
+            query: { agent: PRINCIPAL_ID },
         });
-    });
-
-    it("without the query nothing is opened (a deep link must not become the default layout)", async () => {
-        const wrapper = mountWorkbench();
-        await flushPromises();
-
+        // 布局不被深链改写：页签集合里不会出现（已被值域拒绝的）agents。
+        expect(wrapper.find('[data-testid="dock-tab-agents"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="agents-panel-stub"]').exists()).toBe(false);
     });
 
-    it("the deep-link decision is a pure predicate: mobile never opens the dock", () => {
-        // 「手机不动布局」原本只是 workbench 里的一句 early return —— 手机没有 dock、布局也从不
-        // 持久化 ⇒ 在集成用例里**看不见也不会红**（D-1046：不会红的判据等于没有判据）。
-        // 抽成纯函数后才有一条能咬住的用例：把返回值改成 true，这条立刻红。
-        expect(shouldOpenAgentsDockFromDeepLink(PRINCIPAL_ID, false)).toBe(true);
-        expect(shouldOpenAgentsDockFromDeepLink(PRINCIPAL_ID, true)).toBe(false);
-        expect(shouldOpenAgentsDockFromDeepLink(null, false)).toBe(false);
-    });
-
-    it("mounting on a mobile viewport with ?agent= does not crash and renders no dock panel", async () => {
-        routeQuery.value = { agent: PRINCIPAL_ID };
-        mountWorkbench({ isMobile: true });
+    it("without the query nothing is redirected", async () => {
+        routerReplace.mockClear();
+        const wrapper = mountWorkbench();
         await flushPromises();
 
-        // 手机没有 dock（那里由管理弹窗承载）⇒ 不渲染任何 dock 面板内容。
-        expect(document.querySelector('[data-testid="agents-panel-stub"]')).toBeNull();
+        expect(routerReplace).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="agents-panel-stub"]').exists()).toBe(false);
+    });
+
+    it("the deep-link decision is a pure predicate: only a non-empty principal redirects", () => {
+        // 抽成纯函数才有一条能咬住的用例（D-1046：不会红的判据等于没有判据）。
+        expect(shouldRedirectAgentDeepLink(PRINCIPAL_ID)).toBe(true);
+        expect(shouldRedirectAgentDeepLink(null)).toBe(false);
     });
 });
 

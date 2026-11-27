@@ -86,11 +86,10 @@ export const DOCK_INLINE_MIN_VIEWPORT = 1800;
  * 三条入口开的都是它），面板本体仍是同一份 `SessionContextPanel`。`approval` stays a
  * reserved name: approvals keep the modal (D26-14).
  *
- * PLAN-0626 M3 (D26-05): `agents` (工作区 Agent 管理) extends the same value domain — no
- * second tab array, no second tab-id type. Its panel is sticky too (it owns a create form);
- * the whole-page routes and `openTabs` are untouched, so existing deep links keep working.
- *
  * PLAN-0659 T1.4: `delegation`（委派 DAG）同样复用这一份值域与 `DOCK_MAX_TABS` 上限。
+ *
+ * task-1409：`agents` 已退出值域（宿主 = `/workspace/{id}/members` 的合并成员列表；
+ * `isDockTabId` 对未知 id 返回 false ⇒ 历史 localStorage 的 `agents` 直接丢弃，D-1953）。
  *
  * task-65 A 段（`D-1777` / `D-1778`）：`files`（文件树）加入这一份值域 —— 用户 2026-11-17
  * 「右侧容器显示目录树组件」「中栏容器和右栏容器几乎是等价的」。树此前是**容器级特例**
@@ -106,10 +105,9 @@ export const DOCK_TAB_IDS = [
     "changes",
     "monitor",
     "members",
-    "agents",
     "delegation",
 ] as const;
-/** 静态面板 id：`DOCK_TAB_IDS` 的 7 个值（与会话无关的面板 IA；`context` 已退役，见上）。 */
+/** 静态面板 id：`DOCK_TAB_IDS` 的 6 个值（与会话无关的面板 IA；`context`/`agents` 已退役，见上）。 */
 export type StaticDockTabId = (typeof DOCK_TAB_IDS)[number];
 
 /**

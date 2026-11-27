@@ -21,7 +21,6 @@ import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import WorkspaceCreateDialog from "../components/WorkspaceCreateDialog.vue";
-import WorkspaceAgentManagementDialog from "../components/WorkspaceAgentManagementDialog.vue";
 import MobileWorkspaceSheet from "../components/MobileWorkspaceSheet.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import MobileChangesSheet from "../components/MobileChangesSheet.vue";
@@ -86,8 +85,7 @@ const routeWorkspaceId = computed(() => {
  */
 const onSessionRoute = computed(() => route.name === "workspace-session");
 
-const showCreateDialog = ref(false),
-    showAgentManagementDialog = ref(false);
+const showCreateDialog = ref(false);
 const showSourceImportDialog = ref(false),
     showMobileFiles = ref(false),
     showMobileChanges = ref(false),
@@ -201,17 +199,15 @@ function handleOpenContextPanel(): void {
 }
 
 /**
- * PLAN-0626 M3 (D26-05): the workspace Agent management surface is a dock panel. Every
- * desktop entry (toolbar button, "no usable agent" hint) opens the `agents` tab; only
- * mobile — which has no dock — falls back to the modal shell around the same panel body.
- * There is deliberately no desktop path that mounts a second copy of the panel.
+ * task-1409（用户 2026-11-28 裁 (a)）：工作区 Agent 管理的唯一宿主是
+ * `/workspace/{id}/members` 的合并成员列表（`WorkspaceAgentsPanel`），dock 的 `agents`
+ * 页签已退役。桌面入口一律落到成员页；手机本来就由成员页承载，不再走对话框。
  */
 function handleOpenAgentsPanel(): void {
-    if (isMobileViewport.value) {
-        showAgentManagementDialog.value = true;
-        return;
-    }
-    workbenchRef.value?.openDockTab("agents");
+    void router.push({
+        name: "workspace-members",
+        params: { workspaceId: workspaceId.value },
+    });
 }
 
 const agentSessionActionLabel = computed(() =>
@@ -508,7 +504,6 @@ watch([workspaceId, routeSessionId], () => {
 // 现在只对 files/chat 成立。
 watch(isMobileViewport, (mobile) => {
     if (mobile) return;
-    showAgentManagementDialog.value = false;
     showMobileFiles.value = false;
     showMobileChanges.value = false;
 });
@@ -737,18 +732,6 @@ watch(isMobileViewport, (mobile) => {
                 showSourceImportDialog = false;
                 void ws.refreshTree();
             "
-        />
-
-        <!--
-            PLAN-0626 M3 (D26-05): mobile-only host. A <768 viewport has no dock, so the same
-            panel body is wrapped in a modal here; `v-if` guarantees a desktop page never holds
-            a second copy next to the dock's (duplicate-mount incident, 2026-11-02).
-        -->
-        <WorkspaceAgentManagementDialog
-            v-if="isMobileViewport"
-            :open="showAgentManagementDialog"
-            :workspace-id="workspaceId"
-            @close="showAgentManagementDialog = false"
         />
 
         <!-- task-124：结构性互斥 —— 桌面视口下这台替身**根本不存在**（原先只靠 `md:hidden`

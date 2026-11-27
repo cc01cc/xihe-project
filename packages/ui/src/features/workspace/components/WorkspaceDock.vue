@@ -381,7 +381,7 @@ function handleResizeKeydown(event: KeyboardEvent) {
             container-id="right"
             :tabs="rowTabs"
             :active-id="activeTab || null"
-            allow-empty
+            empty-row
             testid-prefix="dock-tab-"
             close-testid-prefix="dock-tab-close-"
             close-active-only

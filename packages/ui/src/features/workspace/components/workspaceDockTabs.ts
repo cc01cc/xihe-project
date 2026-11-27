@@ -9,18 +9,18 @@ export interface DockTab {
 }
 
 /**
- * task-44（`D-1440` / A 方案）：深链 `?agent=<pid>` 要不要去开 dock 的 `agents` 页签。
+ * task-1409（用户 2026-11-28 裁 (a)）：深链 `?agent=<pid>` 要不要改指成员页。
  *
- * <p><b>为什么抽成纯函数</b>：它原本只是 workbench 里的一句
- * `if (principalId === null || props.isMobile) return`，而手机视口既没有 dock、布局也从不
- * 持久化 ⇒ 那条守卫在单测里**看不见、也不会红**，等于没有判据（`D-1046`）。抽出来之后
- * 「手机不动布局」由一条纯函数用例守住：把返回值改成 `true`，它就红。</p>
+ * <p><b>落点变更</b>：旧形态把它接到 dock 的 `agents` 页签，而那个页签是迁页残留（成员页
+ * 早已承载同一个 `WorkspaceAgentsPanel`）。现在深链改指
+ * `/workspace/{id}/members?agent=<pid>`，由成员页把该主体展开在合并后的成员列表里。</p>
+ *
+ * <p><b>为什么仍是纯函数</b>：它原本只是 workbench 里的一句 early return，设备视口/空值
+ * 守卫在单测里看不见也不会红（`D-1046`：不会红的判据等于没有判据）。抽出来后「无目标
+ * 不跳转」由一条纯函数用例守住：把返回值改成恒 true，它就红。</p>
  */
-export function shouldOpenAgentsDockFromDeepLink(
-    agentId: string | null,
-    isMobile: boolean,
-): boolean {
-    return agentId !== null && !isMobile;
+export function shouldRedirectAgentDeepLink(agentId: string | null): agentId is string {
+    return agentId !== null;
 }
 
 /** i18n key per dock panel; the workbench localizes them before passing down. */
@@ -37,7 +37,6 @@ export const DOCK_TAB_LABEL_KEYS: Record<DockTabId, string> = {
     changes: "workspace.panelChanges",
     monitor: "workspace.panelMonitor",
     members: "workspace.panelMembers",
-    agents: "workspace.panelAgents",
     delegation: "workspace.panelDelegation",
 };
 

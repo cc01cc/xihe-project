@@ -16,7 +16,7 @@ const i18n = createI18n({
                 // task-38：nav 的 landmark 名 = 部件名（不是容器名）。
                 containerTabsLabelMain: sourceI18n.global.t("workspace.containerTabsLabelMain"),
                 containerTabsLabelRight: "右栏容器页签行",
-                containerEmpty: sourceI18n.global.t("workspace.containerEmpty"),
+                containerRight: sourceI18n.global.t("workspace.containerRight"),
                 // task-155：溢出下拉触发器。
                 containerOverflow: "更多页签",
                 tabClose: "关闭页签",
@@ -47,15 +47,21 @@ describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => 
         expect(wrapper.find('[data-testid="workspace-container-tabs"]').exists()).toBe(false);
     });
 
-    it("allowEmpty 显式打开时才画空行（调用方明确要求时才允许）", () => {
+    /**
+     * task-1409 W2（用户 2026-11-28 实测）：「此容器暂无页签」占一整行的空壳必须消失。
+     * 唯一合法的空行形态是**只承载行尾动作的窄条**（右栏 0 页签时还要靠它把面板加回来），
+     * 因此 `emptyRow` 只允许调用方在确实需要行尾动作时显式打开，且行内不再有任何占位文案。
+     */
+    it("emptyRow 只画动作窄条，不再出现「此容器暂无页签」占位文案", () => {
         const wrapper = mountRow({
-            containerId: "main",
+            containerId: "right",
             tabs: [],
             activeId: null,
-            allowEmpty: true,
+            emptyRow: true,
         });
         expect(wrapper.find('[data-testid="workspace-container-tabs"]').exists()).toBe(true);
-        expect(wrapper.text()).toContain("此容器暂无页签");
+        expect(wrapper.findAll('[role="tab"]')).toHaveLength(0);
+        expect(wrapper.text()).not.toContain("此容器暂无页签");
     });
 
     it("选中与关闭都只 emit，不自己改状态（布局 writer 不在这里）", async () => {

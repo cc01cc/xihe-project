@@ -524,7 +524,7 @@ describe("WorkspaceDock · 浮窗形态退场后的形态契约（task-94 S1）"
  * 此时右栏要有空态 + 仍可点的「+」，而不是一整片空白。
  */
 describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () => {
-    it("0 页签时页签行仍渲染（allowEmpty）、给空态提示，「+」不置灰", () => {
+    it("0 页签时页签行仍渲染（emptyRow，承载行尾「+」）、给空态提示，「+」不置灰", () => {
         const wrapper = mountDock({ tabs: [], activeTab: "" });
 
         expect(wrapper.find('[data-testid="workspace-container-tabs"]').exists()).toBe(true);
@@ -542,8 +542,8 @@ describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () 
         const wrapper = mountDock();
         await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
 
-        // task-6（DSD-1453）：静态面板 7 个（context 退役）+ 无会话 ⇒ 不列会话配置。
-        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(7);
+        // task-6（DSD-1453）+ task-1409：静态面板 6 个（context / agents 均退役）+ 无会话 ⇒ 不列会话配置。
+        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(6);
         // task-140：手写 div 换成 reka 原语后，角色与键盘（Esc / 上下键 / roving focus）
         // 都由原语给；这里钉住契约，防止有人为了「少一层组件」再退回裸 div。
         expect(wrapper.get('[data-testid="dock-reopen-menu"]').attributes("role")).toBe("menu");
@@ -565,7 +565,7 @@ describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () 
     });
 
     /**
-     * task-129（D-1907 rev10）：会话配置是**容器组件**，与静态面板同列在一张选择器里（task-6 后 7 个）；
+     * task-129（D-1907 rev10）：会话配置是**容器组件**，与静态面板同列在一张选择器里（task-1409 后 6 个）；
      * id 走 138 的三元组（容器 + 会话），**testid 不能拼 id**（里面带 `:sid`，会变成每次会话
      * 都不同的选择器），故用稳定的 `dock-reopen-item-session-config`。
      */
@@ -573,8 +573,8 @@ describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () 
         const wrapper = mountDock({ sessionId: "sess-a" });
         await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
 
-        // 7 个静态面板 + 会话配置 = 8。
-        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(8);
+        // 6 个静态面板 + 会话配置 = 7。
+        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(7);
         const item = wrapper.get('[data-testid="dock-reopen-item-session-config"]');
         expect(item.text()).toContain("Session config");
         expect(item.attributes("aria-checked")).toBe("false");
@@ -587,7 +587,7 @@ describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () 
         const wrapper = mountDock({ sessionId: null });
         await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
 
-        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(7);
+        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(6);
         expect(wrapper.find('[data-testid="dock-reopen-item-session-config"]').exists()).toBe(
             false,
         );

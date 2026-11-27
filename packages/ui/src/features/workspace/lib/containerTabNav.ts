@@ -40,10 +40,10 @@ export function rowEntryTabId(row: ContainerRow): string | null {
 /**
  * 可遍历的行 = **真的渲染了页签行**的行（顺序 = 调用方给的渲染顺序）。
  *
- * <p>为什么必须过滤而不是直接用容器常量表：空容器**不渲染页签行**（`WorkspaceContainerTabs`
- * 的 `allowEmpty` 默认 false，`task-174` 定的），所以 `CONTAINER_IDS` 里的两格与 DOM 里的行数
- * 不是一回事（右栏在 <1800 收起时就没有行）；照 DOM 顺序会「跳过一行跳到不相邻的容器」，
- * 照常量表会把焦点送到不存在的行上。</p>
+ * <p>为什么必须过滤而不是直接用容器常量表：空容器**不一定渲染可聚焦的页签行**
+ * （`WorkspaceContainerTabs` 的 `emptyRow` 只在需要行尾动作时打开，任务 1409），
+ * 所以 `CONTAINER_IDS` 里的两格与 DOM 里的行数不是一回事（右栏在 <1800 收起时就没有行）；
+ * 照 DOM 顺序会「跳过一行跳到不相邻的容器」，照常量表会把焦点送到不存在的行上。</p>
  */
 export function focusableRows(rows: readonly ContainerRow[]): readonly ContainerRow[] {
     return rows.filter((row) => rowEntryTabId(row) !== null);

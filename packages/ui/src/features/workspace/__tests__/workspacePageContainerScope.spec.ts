@@ -296,7 +296,7 @@ describe("G3 会话页有容器（反分支）", () => {
             global: { plugins: [i18n], stubs },
         });
         await flushPromises();
-        // 容器行本体（nav）在场，且 data-container="main" —— allowEmpty 让 0 页签时也渲染。
+        // 容器行本体（nav）在场，且 data-container="main" —— emptyRow 让 0 页签时也保留动作窄条。
         const rows = wrapper.findAll('[data-testid="workspace-container-tabs"]');
         expect(rows.length).toBeGreaterThan(0);
         expect(rows.some((row) => row.attributes("data-container") === "main")).toBe(true);

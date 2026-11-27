@@ -183,7 +183,6 @@ const i18n = createI18n({
                 containerPlusNew: "New tab: choose a panel type",
                 dockTabOpen: "Open",
                 dockEmptyHint: "No panels are open yet. Use + above to pick one.",
-                containerEmpty: "No tabs in this container",
                 tabClose: globalCopy("workspace.tabClose"),
                 containerTabsLabelMain: globalCopy("workspace.containerTabsLabelMain"),
                 containerMain: globalCopy("workspace.containerMain"),
@@ -644,7 +643,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         );
     });
 
-    it("opens the Workspace Agent management panel from the toolbar", async () => {
+    it("drops a persisted `agents` dock tab and mounts no agent panel on this page (task-1409)", async () => {
         mockedApi.getWorkspaceAgents.mockResolvedValue([
             {
                 principalId: "agent-1",
@@ -657,8 +656,8 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
                 disabled: false,
             },
         ]);
-        // task-174 A1（`D-1538`）：工具栏 `Bot` 入口已退役，智能体面板改由 dock 页签 /
-        // 成员页「智能体」tab 打开 ⇒ 这里直接以布局预置打开该面板（原本靠点工具栏图标）。
+        // task-1409：`agents` 已退出 dock 值域 ⇒ 读侧必须直接丢弃历史布局里的这个页签，
+        // 且本页不再挂载任何智能体面板（唯一宿主是成员页的合并成员列表）。
         localStorage.setItem(
             "xihe-layout-ws:workspace-1",
             JSON.stringify({
@@ -671,37 +670,11 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         const wrapper = mountView();
         await flushPromises();
 
-        // PLAN-0626 M3 (D26-05): 打开的是 dock 的 `agents` 页签；面板体只存在一次
-        // exists exactly once and the mobile modal host is not mounted on desktop at all.
-        expect(wrapper.get('[data-testid="dock-tab-agents"]').attributes("aria-selected")).toBe(
-            "true",
-        );
+        expect(wrapper.find('[data-testid="dock-tab-agents"]').exists()).toBe(false);
         expect(wrapper.findAll('[data-testid="workspace-agent-management-dialog"]')).toHaveLength(
-            1,
+            0,
         );
         expect(wrapper.findComponent(WorkspaceAgentManagementDialog).exists()).toBe(false);
-        expect(mockedApi.getWorkspaceAgents).toHaveBeenCalledWith("workspace-1");
-    });
-
-    it("opens the workspace Agent panel with no creation entry (bind-only)", async () => {
-        // task-174 A1（`D-1538`）：智能体面板由 dock 页签打开（工具栏入口已退役）。
-        localStorage.setItem(
-            "xihe-layout-ws:workspace-1",
-            JSON.stringify({
-                dockCollapsed: false,
-                dockFocus: false,
-                dockTabs: ["agents"],
-                activeDockTab: "agents",
-            }),
-        );
-        const wrapper = mountView();
-        await flushPromises();
-
-        // task-928（用户裁定 2026-11-24）：工作区**只绑不建** ⇒ 面板里没有创建表单，
-        // 只有可绑定候选区（主体创建入口在组织侧）。
-        expect(wrapper.find('[data-testid="agent-principal-create-form"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="agent-bindable-candidates"]').exists()).toBe(true);
-        expect(mockedApi.createAgentPrincipal).not.toHaveBeenCalled();
     });
 });
 

@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useWindowSize } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import {
@@ -61,7 +61,7 @@ import WorkspaceDockPanelContent from "./WorkspaceDockPanelContent.vue";
 import WorkspaceShellDockview from "./WorkspaceShellDockview.vue";
 import FileTreePanel from "./FileTreePanel.vue";
 import FileEditor from "./FileEditor.vue";
-import { dockTabLabel, shouldOpenAgentsDockFromDeepLink, type DockTab } from "./workspaceDockTabs";
+import { dockTabLabel, shouldRedirectAgentDeepLink, type DockTab } from "./workspaceDockTabs";
 
 /**
  * PLAN-0582 S2: the workspace workbench skeleton. It owns the workspace-scoped
@@ -486,7 +486,7 @@ const filesPanelOpen = computed(() => layout.value.dockTabs.includes("files"));
  * 行是否存在只由 `dockOpen` 决定。</p>
  *
  * <p>为什么改：此前 rail 被提到整栏位置、与 `WorkspaceDock` 做 `v-if`/`v-else-if` 互斥 ⇒
- * 折叠树把**整个右栏**（行 + monitor/code/changes/members/agents/delegation）换成 40px rail。
+ * 折叠树把**整个右栏**（行 + monitor/code/changes/members/delegation）换成 40px rail。
  * 真浏览器实测（1920×1080，手写路径，dockTabs=[files,monitor,code]）折叠后：
  * `workspace-container-tabs[data-container="right"]` false、`workspace-aux-panel` false、
  * `dock-active-panel` false、`dock-tab-code|monitor` 命中 **0** ⇒「折叠树」等于「右栏消失」，
@@ -824,18 +824,15 @@ function setActiveDockTab(id: string): void {
 }
 
 /**
- * task-44（D-1440 / A 方案）：深链 `/workspace/{id}?agent=<principalId>` 的落地端。
+ * task-1409（用户 2026-11-28 裁 (a)）：深链 `/workspace/{id}?agent=<principalId>` 的落地端。
  *
- * <p>为什么落点不是 `/workspace/{id}/agents`：**那个路由不存在**（`router/index.ts` 的
- * `/workspace/:workspaceId` 子路由里没有它）。智能体面板的真实宿主是 dock 的 `agents`
- * 页签，而页签状态归 `useWorkspaceLayout`（每个工作区一份、落 localStorage）—— 没有任何
- * URL 面能表达"打开哪个页签"。所以深链要落地，只能在这里把两者接起来：**URL 说目标主体，
- * 布局承担"哪个页签"**。为对齐卡面去新建一个空路由是被明令禁止的。</p>
- *
- * <p>手机视口没有 dock（那里由 `WorkspaceAgentManagementDialog` 承载），所以不碰布局 ——
- * 静默 return 是**有意的**：在手机上强行改桌面布局会把用户的页签集合写坏。</p>
+ * <p>旧形态把它接到 dock 的 `agents` 页签，而那个页签是迁页残留 —— 成员页早已承载同一个
+ * `WorkspaceAgentsPanel`。现在深链**改指成员页**：`/workspace/{id}/members?agent=<pid>`，
+ * 由成员页把该主体展开在合并后的成员列表里（`WorkspaceAgentsPanel#expandPrincipalId`）。
+ * 不再碰布局，也就不会把用户的页签集合写坏。</p>
  */
 const route = useRoute();
+const router = useRouter();
 /**
  * task-936（R67）：会话页的右栏开关已上移到 `WorkspaceView` 的会话头（顶栏右侧）。
  * 这里按**路由 name** 让位（不匹配 sessionId 段），保证同一屏只有一颗开关。
@@ -850,8 +847,14 @@ const deepLinkAgentId = computed<string | null>(() => {
 watch(
     deepLinkAgentId,
     (principalId) => {
-        if (!shouldOpenAgentsDockFromDeepLink(principalId, props.isMobile)) return;
-        openDockTab("agents");
+        if (!shouldRedirectAgentDeepLink(principalId) || !props.workspaceId) return;
+        // 已在成员页时由成员页自己消费 query，避免自我重定向。
+        if (route.name === "workspace-members") return;
+        void router.replace({
+            name: "workspace-members",
+            params: { workspaceId: props.workspaceId },
+            query: { agent: principalId },
+        });
     },
     { immediate: true },
 );
@@ -1204,7 +1207,7 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                             container-id="main"
                             :tabs="mainContainerTabs"
                             :active-id="mainContainerActiveId"
-                            allow-empty
+                            empty-row
                             :max-visible-tabs="8"
                             @select="selectWorkspaceTab($event)"
                             @close="closeWorkspaceTab($event)"
@@ -1213,8 +1216,9 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                             <!--
                                 task-140（D-1907 rev7）：main 行「+」= **组件选择器**，与右栏「+」
                                 同一个组件、同一组选项（`WorkspaceContainerAddButton`）。仍落在行尾
-                                actions 槽的簇内首项（紧贴页签右侧）；0 页签时行仍渲染
-                                （allowEmpty，D-1757 裁③ 只给 main）。
+                                    actions 槽的簇内首项（紧贴页签右侧）。task-1409：0 页签时这一行
+                                收成**只承载行尾动作的窄条**（不再有「此容器暂无页签」占位文案）——
+                                行尾的面板簇与右栏开合图标必须活在这里，不能随空态一起退场。
                             -->
                             <template #actions>
                                 <WorkspaceContainerAddButton
@@ -1396,16 +1400,6 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                         id="delegation"
                         :session-id="sessionId"
                         :workspace-id="workspaceId"
-                        @close="collapseDock"
-                        @mention="emit('mention', $event)"
-                    />
-                </template>
-                <template #agents>
-                    <WorkspaceDockPanelContent
-                        id="agents"
-                        :session-id="sessionId"
-                        :workspace-id="workspaceId"
-                        :agent-id="deepLinkAgentId"
                         @close="collapseDock"
                         @mention="emit('mention', $event)"
                     />
