@@ -21,8 +21,8 @@
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionService.java",
-      "owner": "task-1266",
-      "shrinkTo": "CP-07（待立项，见 evidence 收缩清单）"
+      "owner": "task-1232",
+      "shrinkTo": "CP-07-task-1232已拆实测645行未达≤500余量归后续卡"
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueueService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueueService.java",
@@ -91,8 +91,8 @@
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java",
-      "owner": "task-1266",
-      "shrinkTo": "CP-54（待立项，见 evidence 收缩清单）"
+      "owner": "task-1362",
+      "shrinkTo": "CP-54-task-1362已迁实测538行未达≤500余量归后续卡"
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPreset.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPreset.java",
@@ -132,7 +132,7 @@
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java",
       "owner": "task-1264",
-      "shrinkTo": "CP-01（待立项，见 evidence 收缩清单）"
+      "shrinkTo": "CP-01-task-1264已拆实测643行未达≤500余量归后续卡"
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/operation/JobStateService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/operation/JobStateService.java",
@@ -217,7 +217,7 @@
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java",
       "owner": "task-1266",
-      "shrinkTo": "task-1266-已拆到≤500（实测414行）"
+      "shrinkTo": "task-1266-已拆到≤500实测372行"
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java",
@@ -246,8 +246,8 @@
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionService.java",
-      "owner": "task-1266",
-      "shrinkTo": "CP-39（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-39-task-1373已减实测706行未达≤500余量归后续卡"
     },
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WakeDispatchService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WakeDispatchService.java",
@@ -257,7 +257,7 @@
     "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java": {
       "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java",
       "owner": "task-1266",
-      "shrinkTo": "task-1266-已拆到≤500（实测454行）"
+      "shrinkTo": "task-1266-已拆到≤500实测436行"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiYamlContractTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiYamlContractTest.java",
@@ -266,8 +266,8 @@
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-32（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-32-task-1373已减实测1066行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ApprovalIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ApprovalIntegrationTest.java",
@@ -281,38 +281,38 @@
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-03（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-03-task-1373已减实测3723行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-30（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-30-task-1373已减实测1115行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionServiceIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionServiceIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-16（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-16-task-1373已减实测1441行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueuePostgresIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueuePostgresIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-28（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-28-task-1373已减实测1142行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-70（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-70-task-1373已减实测567行余量在行宽229"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-33（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-33-task-1373已减实测1072行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-35（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-35-task-1373已减实测1052行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/ConfigControllerTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/ConfigControllerTest.java",
@@ -331,8 +331,8 @@
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-49（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-49-task-1373已减实测947行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/mcp/McpProxyTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/mcp/McpProxyTest.java",
@@ -346,8 +346,8 @@
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantAuthorizationServiceIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantAuthorizationServiceIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-44（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-44-task-1373已减实测969行未达≤800余量归后续卡"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantPresetAdminApiIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantPresetAdminApiIntegrationTest.java",
@@ -366,8 +366,8 @@
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/AgentTemplateSnapshotIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/AgentTemplateSnapshotIntegrationTest.java",
-      "owner": "task-1267",
-      "shrinkTo": "CP-69（待立项，见 evidence 收缩清单）"
+      "owner": "task-1373",
+      "shrinkTo": "CP-69-task-1373已减实测792行已达800内转后续删抑制"
     },
     "checkstyleBaselines.control-plane-test|packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/InstanceOwnershipIntegrationTest.java": {
       "path": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/InstanceOwnershipIntegrationTest.java",

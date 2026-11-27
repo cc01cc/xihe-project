@@ -409,15 +409,15 @@
                     "shrinkTo": "CP-41（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionService.java": {
-                    "lines": 1740,
+                    "lines": 645,
                     "maxLine": 117,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-07（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-07-task-1232已拆实测645行未达≤500余量归后续卡"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueueService.java": {
                     "lines": 749,
@@ -563,15 +563,15 @@
                     "shrinkTo": "CP-20（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java": {
-                    "lines": 588,
+                    "lines": 538,
                     "maxLine": 135,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-54（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-54-task-1362已迁实测538行未达≤500余量归后续卡"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/GrantPreset.java": {
                     "lines": 100,
@@ -652,16 +652,16 @@
                     "shrinkTo": "CP-57（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java": {
-                    "lines": 3822,
-                    "maxLine": 199,
+                    "lines": 643,
+                    "maxLine": 164,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength",
                         "MethodLength"
                     ],
-                    "registered": "2026-11-27",
-                    "shrinkTo": "CP-01（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-01-task-1264已拆实测643行未达≤500余量归后续卡"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/operation/JobStateService.java": {
                     "lines": 913,
@@ -840,15 +840,15 @@
                     "shrinkTo": "CP-65（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java": {
-                    "lines": 414,
+                    "lines": 372,
                     "maxLine": 199,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-27",
-                    "shrinkTo": "task-1266-已拆到≤500（实测414行）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "task-1266-已拆到≤500实测372行"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentTemplateService.java": {
                     "lines": 912,
@@ -907,15 +907,15 @@
                     "shrinkTo": "CP-17（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionService.java": {
-                    "lines": 718,
+                    "lines": 706,
                     "maxLine": 125,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-39（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-39-task-1373已减实测706行未达≤500余量归后续卡"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WakeDispatchService.java": {
                     "lines": 607,
@@ -929,15 +929,15 @@
                     "shrinkTo": "CP-51（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceService.java": {
-                    "lines": 454,
+                    "lines": 436,
                     "maxLine": 196,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-27",
-                    "shrinkTo": "task-1266-已拆到≤500（实测454行）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "task-1266-已拆到≤500实测436行"
                 }
             }
         },
@@ -960,15 +960,15 @@
                     "shrinkTo": "CP-24（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java": {
-                    "lines": 1081,
+                    "lines": 1066,
                     "maxLine": 127,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-32（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-32-task-1373已减实测1066行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ApprovalIntegrationTest.java": {
                     "lines": 958,
@@ -993,18 +993,18 @@
                     "shrinkTo": "CP-27（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java": {
-                    "lines": 3726,
+                    "lines": 3723,
                     "maxLine": 150,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-03（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-03-task-1373已减实测3723行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java": {
-                    "lines": 1118,
+                    "lines": 1115,
                     "maxLine": 206,
                     "threshold": 800,
                     "lineThreshold": 200,
@@ -1012,63 +1012,63 @@
                         "FileLength",
                         "LineLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-30（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-30-task-1373已减实测1115行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ChatSubmissionServiceIntegrationTest.java": {
-                    "lines": 1457,
+                    "lines": 1441,
                     "maxLine": 139,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-16（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-16-task-1373已减实测1441行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/FollowUpQueuePostgresIntegrationTest.java": {
-                    "lines": 1143,
+                    "lines": 1142,
                     "maxLine": 138,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-28（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-28-task-1373已减实测1142行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java": {
-                    "lines": 571,
+                    "lines": 567,
                     "maxLine": 229,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "LineLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-70（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-70-task-1373已减实测567行余量在行宽229"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java": {
-                    "lines": 1074,
+                    "lines": 1072,
                     "maxLine": 141,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-33（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-33-task-1373已减实测1072行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java": {
-                    "lines": 1053,
+                    "lines": 1052,
                     "maxLine": 147,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-35（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-35-task-1373已减实测1052行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/config/ConfigControllerTest.java": {
                     "lines": 891,
@@ -1104,15 +1104,15 @@
                     "shrinkTo": "CP-38（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java": {
-                    "lines": 948,
+                    "lines": 947,
                     "maxLine": 139,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-49（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-49-task-1373已减实测947行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/mcp/McpProxyTest.java": {
                     "lines": 2657,
@@ -1138,15 +1138,15 @@
                     "shrinkTo": "CP-14（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantAuthorizationServiceIntegrationTest.java": {
-                    "lines": 977,
+                    "lines": 969,
                     "maxLine": 123,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-44（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-44-task-1373已减实测969行未达≤800余量归后续卡"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantPresetAdminApiIntegrationTest.java": {
                     "lines": 1176,
@@ -1182,15 +1182,15 @@
                     "shrinkTo": "CP-48（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/AgentTemplateSnapshotIntegrationTest.java": {
-                    "lines": 801,
+                    "lines": 792,
                     "maxLine": 120,
                     "threshold": 800,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
-                    "shrinkTo": "CP-69（待立项，见 evidence 收缩清单）"
+                    "registered": "2026-11-28",
+                    "shrinkTo": "CP-69-task-1373已减实测792行已达800内转后续删抑制"
                 },
                 "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/InstanceOwnershipIntegrationTest.java": {
                     "lines": 896,

@@ -38,7 +38,7 @@
       <property name="files" value="[/\\]OpenApiYamlContractTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java lines=1081 maxLine=127 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-32 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java lines=1066 maxLine=127 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-32-task-1373已减实测1066行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]AgentSpawnPrincipalContractTest\.java$"/>
       <property name="checks" value="FileLength"/>
@@ -53,37 +53,37 @@
       <property name="files" value="[/\\]ApprovalServiceTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java lines=3726 maxLine=150 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-03 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java lines=3723 maxLine=150 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-03-task-1373已减实测3723行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ChatControllerTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java lines=1118 maxLine=206 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-30 checks=FileLength|LineLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatIntegrationTest.java lines=1115 maxLine=206 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-30-task-1373已减实测1115行未达≤800余量归后续卡 checks=FileLength|LineLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ChatIntegrationTest\.java$"/>
       <property name="checks" value="(FileLength|LineLength)"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatSubmissionServiceIntegrationTest.java lines=1457 maxLine=139 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-16 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatSubmissionServiceIntegrationTest.java lines=1441 maxLine=139 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-16-task-1373已减实测1441行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ChatSubmissionServiceIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/FollowUpQueuePostgresIntegrationTest.java lines=1143 maxLine=138 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-28 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/FollowUpQueuePostgresIntegrationTest.java lines=1142 maxLine=138 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-28-task-1373已减实测1142行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]FollowUpQueuePostgresIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java lines=571 maxLine=229 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-70 checks=LineLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java lines=567 maxLine=229 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-70-task-1373已减实测567行余量在行宽229 checks=LineLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ForkPropagationTest\.java$"/>
       <property name="checks" value="LineLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java lines=1074 maxLine=141 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-33 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/SessionForkIntegrationTest.java lines=1072 maxLine=141 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-33-task-1373已减实测1072行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]SessionForkIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java lines=1053 maxLine=147 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-35 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java lines=1052 maxLine=147 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-35-task-1373已减实测1052行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]TerminalInboxAtomicityIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
@@ -103,7 +103,7 @@
       <property name="files" value="[/\\]ContextProjectionServiceTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java lines=948 maxLine=139 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-49 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java lines=947 maxLine=139 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-49-task-1373已减实测947行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ContextTemplateIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
@@ -118,7 +118,7 @@
       <property name="files" value="[/\\]DomainSchemaMigrationTest\.java$"/>
       <property name="checks" value="(FileLength|LineLength)"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/GrantAuthorizationServiceIntegrationTest.java lines=977 maxLine=123 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-44 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/GrantAuthorizationServiceIntegrationTest.java lines=969 maxLine=123 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-44-task-1373已减实测969行未达≤800余量归后续卡 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]GrantAuthorizationServiceIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
@@ -138,7 +138,7 @@
       <property name="files" value="[/\\]ScheduledTaskApiServiceTest\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/AgentTemplateSnapshotIntegrationTest.java lines=801 maxLine=120 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-69 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/AgentTemplateSnapshotIntegrationTest.java lines=792 maxLine=120 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-69-task-1373已减实测792行已达800内转后续删抑制 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]AgentTemplateSnapshotIntegrationTest\.java$"/>
       <property name="checks" value="FileLength"/>
