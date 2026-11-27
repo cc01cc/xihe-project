@@ -1,0 +1,295 @@
+package com.cc01cc.p.xihe.cp.service;
+
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.ContextPolicyValidator;
+import com.cc01cc.p.xihe.cp.policy.DelegationPolicyValidator;
+import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.http.HttpStatus;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.UUID;
+
+/**
+ * PrincipalSettingsSupport — split out of {@link AgentPrincipalService} (task-1266 第 1 波).
+ *
+ * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
+ * the core service; this class reaches them through {@code s}.</p>
+ */
+class PrincipalSettingsSupport {
+    private final AgentPrincipalService s;
+
+    PrincipalSettingsSupport(AgentPrincipalService s) {
+        this.s = s;
+    }
+
+    public JsonNode updatePrincipalHooks(String actorUserId, UUID principalId, JsonNode hooks) {
+        return applyPrincipalSettings(actorUserId, principalId,
+                new AgentPrincipalService.PrincipalSettingsPatch(hooks, true, null, false, null, false)).hooks();
+    }
+
+    public AgentPrincipalService.PrincipalSettings applyPrincipalSettings(String actorUserId, UUID principalId,
+                                                    AgentPrincipalService.PrincipalSettingsPatch patch) {
+        return applySettings(actorUserId, principalId, patch, true);
+    }
+
+    public AgentPrincipalService.PrincipalSettings applyInstancePrincipalSettings(String actorUserId, UUID principalId,
+                                                            AgentPrincipalService.PrincipalSettingsPatch patch) {
+        return applySettings(actorUserId, principalId, patch, false);
+    }
+
+    AgentPrincipalService.PrincipalSettings applySettings(String actorUserId, UUID principalId,
+                                            AgentPrincipalService.PrincipalSettingsPatch patch, boolean requireWorkspaceContext) {
+        UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
+        s.lifecycle.requireUser(actorId);
+        // Validate before the lookup: a malformed document must never need a row to be rejected
+        // (the pre-0629 contract asserted by AgentPrincipalHooksServiceTest). D-196 keeps that order:
+        // body shape is a 400 regardless of context, so this stays ahead of the scope-aware 409.
+        JsonNode checkedHooks = patch.hooksPresent()
+                ? HookAdvisorRegistry.validateSubscriptions(patch.hooks()) : null;
+        JsonNode checkedPolicy = patch.contextPolicyPresent()
+                ? ContextPolicyValidator.validate(patch.contextPolicy()) : null;
+        JsonNode checkedDelegation = patch.delegationPolicyPresent()
+                ? DelegationPolicyValidator.validate(patch.delegationPolicy()) : null;
+        // task-974 / R35: the persona is a plain string (or an explicit null clear); the wire edge
+        // already refused non-strings, and a bounded length keeps an unbounded blob off the jsonb.
+        String checkedSystemPrompt = patch.systemPromptPresent()
+                ? normalizeSystemPrompt(patch.systemPrompt()) : null;
+        // task-413: the allow-list shape is a body-shape rule, so it is validated here (before the
+        // lookup) exactly like the documents. The both-or-neither rule needs the STORED halves, so it
+        // runs after the lookup on the merged pair — one rule function, no second copy.
+        boolean modelIntentPresent = patch.defaultModelProviderPresent()
+                || patch.defaultModelNamePresent() || patch.allowedModelsPresent();
+        JsonNode checkedAllowedModels = patch.allowedModelsPresent()
+                ? s.creation.normalizeModelIntent(null, null, patch.allowedModels()) : null;
+        AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId)
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
+        // task-173 (V170 / D-1540 ①): same rule as disable — the instance prefix only addresses
+        // INSTANCE-owned rows, everything else is the identical 404 an unknown id answers.
+        if (!requireWorkspaceContext && !principal.isInstanceOwned()) {
+            throw new CpApiException(HttpStatus.NOT_FOUND,
+                    "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found");
+        }
+        // D-196/BL-336: same scope-aware gate as disable — a personal (instance-scope) principal stays
+        // writable without a workspace context; a workspace-scoped one needs the explicit context.
+        if (requireWorkspaceContext) {
+            s.lifecycle.requireWorkspaceContextFor(principal);
+            // task-173 (V170): the user prefix stops here for a platform agent, whatever atoms the
+            // caller holds; the instance prefix is the single writer (Lead ruling). Preset guards are
+            // excluded on purpose: their documents are immutable for EVERYONE, and that refusal
+            // (GUARD_HOOKS_IMMUTABLE / GUARD_CONTEXT_POLICY_IMMUTABLE / GUARD_MODEL_INTENT_IMMUTABLE)
+            // says more than "wrong door", so it must keep answering from the document side. The door
+            // rule below would answer first and mask those codes.
+            if (!AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+                s.lifecycle.requireUserPrefixRefusesInstanceOwned(principal);
+            }
+        }
+        if (patch.hooksPresent()) {
+            requireMutableHooks(principal);
+        }
+        if (patch.contextPolicyPresent()) {
+            requireMutableContextPolicy(principal);
+        }
+        if (patch.delegationPolicyPresent()) {
+            requireMutableDelegationPolicy(principal);
+        }
+        if (modelIntentPresent) {
+            requireMutableModelIntent(principal);
+        }
+        if (patch.systemPromptPresent()) {
+            requireMutableSystemPrompt(principal);
+        }
+        s.lifecycle.requireLifecycleAuthority(actorId, principal);
+        if (patch.hooksPresent()) {
+            principal.setHooks(checkedHooks);
+        }
+        if (patch.contextPolicyPresent()) {
+            principal.setContextPolicy(checkedPolicy);
+        }
+        if (patch.delegationPolicyPresent()) {
+            principal.setDelegationPolicy(checkedDelegation);
+        }
+        if (modelIntentPresent) {
+            // Merge-then-validate: a present key replaces, an absent key keeps the stored half, an
+            // explicit null clears. Only the pair rule is re-checked here (the allow-list was already
+            // shape-checked above), so "change just the model name" is legal while clearing one half
+            // alone is the same 400 INVALID_AGENT_PRINCIPAL create answers.
+            String mergedProvider = patch.defaultModelProviderPresent()
+                    ? patch.defaultModelProvider() : principal.getDefaultModelProvider();
+            String mergedModel = patch.defaultModelNamePresent()
+                    ? patch.defaultModelName() : principal.getDefaultModelName();
+            if (patch.defaultModelProviderPresent() || patch.defaultModelNamePresent()) {
+                s.creation.normalizeModelIntent(mergedProvider, mergedModel, null);
+            }
+            if (patch.defaultModelProviderPresent()) {
+                principal.setDefaultModelProvider(blankToNull(mergedProvider));
+            }
+            if (patch.defaultModelNamePresent()) {
+                principal.setDefaultModelName(blankToNull(mergedModel));
+            }
+            if (patch.allowedModelsPresent()) {
+                principal.setAllowedModels(checkedAllowedModels);
+            }
+        }
+        if (patch.systemPromptPresent()) {
+            // Only ONE snapshot key changes; every other key (templateId, permissions, hooks…)
+            // survives byte-for-byte because the document is copied, not rebuilt.
+            principal.setTemplateSnapshot(
+                    snapshotWithSystemPrompt(principal.getTemplateSnapshot(), checkedSystemPrompt));
+        }
+        s.agentPrincipalRepository.saveAndFlush(principal);
+        if (patch.hooksPresent()) {
+            ObjectNode detail = s.objectMapper.createObjectNode();
+            detail.put("hooks", checkedHooks == null ? "null" : checkedHooks.toString());
+            s.auditLogger.recordDurableChange(actorId.toString(), null,
+                    "agent_principal_hooks_updated", "agent_principal", principalId.toString(),
+                    detail.toString());
+        }
+        if (patch.contextPolicyPresent()) {
+            ObjectNode detail = s.objectMapper.createObjectNode();
+            detail.put("contextPolicy", checkedPolicy == null ? "null" : checkedPolicy.toString());
+            s.auditLogger.recordDurableChange(actorId.toString(), null,
+                    "agent_principal_context_policy_updated", "agent_principal", principalId.toString(),
+                    detail.toString());
+        }
+        if (patch.delegationPolicyPresent()) {
+            ObjectNode detail = s.objectMapper.createObjectNode();
+            detail.put("delegationPolicy", checkedDelegation == null ? "null" : checkedDelegation.toString());
+            s.auditLogger.recordDurableChange(actorId.toString(), null,
+                    "agent_principal_delegation_policy_updated", "agent_principal", principalId.toString(),
+                    detail.toString());
+        }
+        if (modelIntentPresent) {
+            ObjectNode detail = s.objectMapper.createObjectNode();
+            detail.put("defaultModelProvider", principal.getDefaultModelProvider());
+            detail.put("defaultModelName", principal.getDefaultModelName());
+            detail.put("allowedModels", principal.getAllowedModels() == null
+                    ? "null" : principal.getAllowedModels().toString());
+            s.auditLogger.recordDurableChange(actorId.toString(), null,
+                    "agent_principal_model_intent_updated", "agent_principal", principalId.toString(),
+                    detail.toString());
+        }
+        if (patch.systemPromptPresent()) {
+            ObjectNode detail = s.objectMapper.createObjectNode();
+            // Audit carries the size and a hash, never the body: the persona may hold sensitive
+            // operator copy and the audit log is a different read surface.
+            detail.put("systemPromptLength",
+                    checkedSystemPrompt == null ? 0 : checkedSystemPrompt.length());
+            detail.put("systemPromptSha256", sha256Of(checkedSystemPrompt));
+            detail.put("systemPromptCleared", checkedSystemPrompt == null);
+            s.auditLogger.recordDurableChange(actorId.toString(), null,
+                    "agent_principal_system_prompt_updated", "agent_principal", principalId.toString(),
+                    detail.toString());
+        }
+        return new AgentPrincipalService.PrincipalSettings(principal.getHooks(), principal.getContextPolicy(),
+                principal.getDelegationPolicy(), principal.getDefaultModelProvider(),
+                principal.getDefaultModelName(), principal.getAllowedModels(),
+                s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"));
+    }
+
+    static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    static String normalizeSystemPrompt(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        if (value.length() > AgentPrincipalService.SYSTEM_PROMPT_MAX_LENGTH) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_AGENT_PRINCIPAL",
+                    "systemPrompt must be at most " + AgentPrincipalService.SYSTEM_PROMPT_MAX_LENGTH + " characters");
+        }
+        return value;
+    }
+
+    ObjectNode snapshotWithSystemPrompt(JsonNode snapshot, String systemPrompt) {
+        ObjectNode updated = snapshot != null && snapshot.isObject()
+                ? ((ObjectNode) snapshot).deepCopy() : s.objectMapper.createObjectNode();
+        if (systemPrompt == null) {
+            updated.putNull("systemPrompt");
+        } else {
+            updated.put("systemPrompt", systemPrompt);
+        }
+        return updated;
+    }
+
+    void requireMutableSystemPrompt(AgentPrincipal principal) {
+        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_SYSTEM_PROMPT_IMMUTABLE",
+                    "A preset guard's persona is fixed; it comes from the template, not the API");
+        }
+    }
+
+    static String sha256Of(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte part : digest) {
+                hex.append(Character.forDigit((part >> 4) & 0xF, 16));
+                hex.append(Character.forDigit(part & 0xF, 16));
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is a required JVM algorithm", e);
+        }
+    }
+
+    void requireMutableHooks(AgentPrincipal principal) {
+        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_HOOKS_IMMUTABLE",
+                    "A preset guard's hook subscriptions are fixed; they come from the template, not the API");
+        }
+    }
+
+    void requireMutableContextPolicy(AgentPrincipal principal) {
+        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_CONTEXT_POLICY_IMMUTABLE",
+                    "A preset guard's memory policy is fixed; a guard is a system asset, "
+                            + "so its context policy is not a user setting");
+        }
+    }
+
+    void requireMutableDelegationPolicy(AgentPrincipal principal) {
+        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_DELEGATION_POLICY_IMMUTABLE",
+                    "A preset guard's delegation budget is fixed; a guard is a system asset, "
+                            + "so its delegation policy is not a user setting");
+        }
+    }
+
+    public JsonNode readDelegationPolicy(String principalIdValue) {
+        return s.agentPrincipalRepository.findById(s.lifecycle.parseUuid(principalIdValue, "INVALID_AGENT_PRINCIPAL"))
+                .map(AgentPrincipal::getDelegationPolicy)
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
+    }
+
+    public String readPrincipalName(String principalIdValue) {
+        return s.agentPrincipalRepository.findById(s.lifecycle.parseUuid(principalIdValue, "INVALID_AGENT_PRINCIPAL"))
+                .map(AgentPrincipal::getName)
+                .orElse(null);
+    }
+
+    void requireMutableModelIntent(AgentPrincipal principal) {
+        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_MODEL_INTENT_IMMUTABLE",
+                    "A preset guard's model intent is fixed; a guard is a system asset, "
+                            + "so its judge model is not a user setting");
+        }
+    }
+
+    void requireMutableCap(AgentPrincipal principal) {
+        if (com.cc01cc.p.xihe.cp.entity.AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            throw new CpApiException(org.springframework.http.HttpStatus.FORBIDDEN, "GUARD_CAP_IMMUTABLE",
+                    "A preset guard's capability is fixed; it cannot be narrowed or widened through a binding");
+        }
+    }
+}
