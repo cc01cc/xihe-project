@@ -254,7 +254,7 @@ class SessionTierResolutionTest {
      * 因此「档位名称」与「后端名称」在 CP 里必须互不可见：一旦某个文件同时出现两者，就是「按档位选后端」的分支开始长出来。
      *
      * <p>为什么不用 grep 判据：测试要跟着源码走，不看同目录是否恰好有别的构建产物；先扫整棵
-     * {@code src/main/java}，再用「后端名字面量只允许出现在三个工作区环境面文件里」把范围钉死，
+     * {@code src/main/java}，再用「后端名字面量只允许出现在工作区环境面这四个文件里」把范围钉死，
      * 顺带防住本测试在空树上假绿。</p>
      */
     @Test
@@ -290,10 +290,13 @@ class SessionTierResolutionTest {
         }
 
         // 后端名字面量只允许出现在工作区环境面（校验/映射/文案）；新增文件必须显式改这张白名单。
+        // task-1383：WorkspaceService 拆分后，建/根两条路径的后端字面量搬到 service/workspace/ 下，
+        // 白名单随实际集合更新（仍是**精确集合**，不放宽成「任意字符串」）。
         Set<String> allowed = Set.of(
-                "com/cc01cc/p/xihe/cp/service/WorkspaceService.java",
                 "com/cc01cc/p/xihe/cp/controller/WorkspaceController.java",
-                "com/cc01cc/p/xihe/cp/service/WorkspaceBackendPolicy.java");
+                "com/cc01cc/p/xihe/cp/service/WorkspaceBackendPolicy.java",
+                "com/cc01cc/p/xihe/cp/service/workspace/WorkspaceCreationSupport.java",
+                "com/cc01cc/p/xihe/cp/service/workspace/WorkspaceRootSupport.java");
         assertEquals(allowed, backendSurface,
                 "后端名字面量只允许出现在工作区环境面；新增出现点 = 重新设计，不是顺手加");
 

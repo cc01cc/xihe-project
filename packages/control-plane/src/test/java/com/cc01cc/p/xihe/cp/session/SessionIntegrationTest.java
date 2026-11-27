@@ -61,6 +61,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -96,6 +97,9 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private SessionService sessionService;
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService;
 
     @Autowired
     private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnections;
@@ -268,7 +272,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void createSessionRequiresExplicitWorkspaceBoundPrincipalAndStoresEffectiveCap() throws Exception {
+    void createSessionAllowsPrincipalLessSessionAndStillGatesAnExplicitUnboundPrincipal() throws Exception {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("Session API principal");
         principal.setCreatedByUserId(userId);
@@ -300,10 +304,14 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         headers.set("X-Workspace-Id", workspaceId);
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
 
+        // task-1365 判据（建会话允许空）：缺 agentPrincipalId 时先走默认链，解析不到就是
+        // 「无 TO 会话」——201 落地，不再是 400。这是本断言从 400 改成 201 的依据，不是历史遗留。
         ResponseEntity<Map> missingPrincipal = restTemplate.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
                 new HttpEntity<>(Map.of("title", "Missing principal"), headers), Map.class);
-        assertEquals(HttpStatus.BAD_REQUEST, missingPrincipal.getStatusCode());
-        assertEquals(before, sessionRepository.count());
+        assertEquals(HttpStatus.CREATED, missingPrincipal.getStatusCode(),
+                String.valueOf(missingPrincipal.getBody()));
+        assertEquals(before + 1, sessionRepository.count(),
+                "a principal-less Session is a legal state since task-1365");
 
         // 2026-11-04 P0（task-24）：裸会话已被禁止，建会话必须带显式 provider 绑定，
         // 否则 CP 在写行前返回 400 PROVIDER_REQUIRED（原断言期待 201 是旧契约）。
@@ -327,6 +335,47 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         // task-1373: no per-Session cap column any more; the binding row above is the only cap.
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), "default"));
+    }
+
+    /**
+     * task-1365 判据的另一半：无 TO 的会话不仅能建，还能收消息——消息落库、但不产生 ChatRun。
+     *
+     * <p>这是 task-1383 补的反证：只把 400 改 201 只能证明「建得出来」，证不了「建出来还能用」。
+     * 真实 PG + 真实 HTTP 面，避免 mock 绿。
+     */
+    @Test
+    void messageToPrincipalLessSessionPersistsAndStartsNoRun() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(authToken);
+        headers.set("X-Workspace-Id", workspaceId);
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+
+        var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
+                providerConnections, "USER", userId,
+                "ses-no-agent-" + UUID.randomUUID().toString().substring(0, 8));
+        ResponseEntity<Map> created = restTemplate.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
+                new HttpEntity<>(Map.of("title", "No agent session",
+                        "modelProvider", chatConnection.getProviderId(),
+                        "modelName", "gpt-test",
+                        "providerConnectionId", chatConnection.getId().toString()), headers),
+                Map.class);
+        assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
+        String sessionId = (String) created.getBody().get("id");
+        assertNull(created.getBody().get("agentPrincipalId"),
+                "no default agent resolved ⇒ the Session simply has no TO");
+        String branchId = branchPathService.ensureRootBranchId(sessionId);
+
+        ResponseEntity<Map> sent = restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+                new HttpEntity<>(Map.of("sessionId", sessionId, "branchId", branchId,
+                        "content", "hello without an agent"), headers),
+                Map.class);
+        assertEquals(HttpStatus.ACCEPTED, sent.getStatusCode(), String.valueOf(sent.getBody()));
+        assertEquals("message_only", sent.getBody().get("status"));
+        assertNull(sent.getBody().get("runId"), "no TO must not start a run");
+        assertTrue(messageRepository.countBySessionId(sessionId) >= 1, "the message itself still lands");
+        assertTrue(chatRunRepository.findBySessionIdOrderByCreatedAtDescIdDesc(
+                        sessionId, org.springframework.data.domain.PageRequest.of(0, 10)).isEmpty(),
+                "a principal-less Session must leave chat_runs at 0 rows");
     }
 
     /** Session hard delete removes MCP invocation history owned by that session. */
@@ -576,3 +625,5 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         }
     }
 }
+
+
