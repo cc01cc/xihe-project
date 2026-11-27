@@ -2,7 +2,7 @@
 
 V1 is pinned to ``tongyi-embedding-vision-flash-2026-03-06`` at dimension 768
 via the dedicated Multimodal-Embedding endpoint. This is a native HTTP sender,
-not the LiteLLM OpenAI-compatible ``aembedding`` path (spec §Operation Type).
+not the OpenAI-compatible embedding path (spec §Operation Type).
 The API key lives only inside a request-scoped instance built from a redeemed
 credential grant; nothing here is cached on the process.
 """

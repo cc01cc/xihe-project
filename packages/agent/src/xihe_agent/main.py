@@ -15,7 +15,6 @@ import sys
 from contextlib import asynccontextmanager, suppress
 from uuid import uuid4
 
-import litellm
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -49,21 +48,6 @@ def get_env(name: str) -> str | None:  # re-exported for compatibility
     from xihe_agent.app_state import get_env as _get_env
 
     return _get_env(name)
-
-
-# LiteLLM's logger defaults to DEBUG (its own LITELLM_LOG fallback) and the
-# token_counter DEBUG record stringifies the full messages/text payload,
-# including ask_user question/answer bodies. `suppress_debug_info` only hides
-# the banner; pin the library loggers at WARNING so a payload line cannot be
-# emitted even when the Agent loguru level is debug. This is defense in depth:
-# log_redact.patch_record also redacts token_counter payloads at the sink.
-litellm.suppress_debug_info = True  # type: ignore[attr-defined]
-with suppress(Exception):
-    litellm.set_verbose = False  # type: ignore[attr-defined]
-for _litellm_logger_name in ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy"):
-    logging.getLogger(_litellm_logger_name).setLevel(logging.WARNING)
-
-
 
 
 def get_log_level_env(*names: str, default: str) -> str:

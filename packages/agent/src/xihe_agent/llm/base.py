@@ -4,7 +4,6 @@ import os
 from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-import litellm
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -118,38 +117,6 @@ def _strip_reasoning_content(messages: Sequence[BaseMessage]) -> list[BaseMessag
             stripped.append(message)
     return stripped
 
-
-def _install_wire_normalizer() -> None:
-    """Normalize provider payloads at the litellm boundary (idempotent).
-
-    Some call paths reach ``litellm`` without going through ``ChatLiteLLM``; normalizing the
-    ``messages`` argument here covers every caller. Providers such as Xiaomi MiMo reject
-    ``content: [""]`` with HTTP 400 while accepting ``content: ""``.
-    """
-    if getattr(litellm.acompletion, "_xihe_normalized", False):
-        return
-    original_acompletion = litellm.acompletion
-    original_completion = litellm.completion
-
-    async def normalized_acompletion(*args: Any, **kwargs: Any) -> Any:
-        messages = kwargs.get("messages")
-        if isinstance(messages, list):
-            kwargs["messages"] = [_normalize_message_dict(m) for m in messages]
-        return await original_acompletion(*args, **kwargs)
-
-    def normalized_completion(*args: Any, **kwargs: Any) -> Any:
-        messages = kwargs.get("messages")
-        if isinstance(messages, list):
-            kwargs["messages"] = [_normalize_message_dict(m) for m in messages]
-        return original_completion(*args, **kwargs)
-
-    normalized_acompletion._xihe_normalized = True  # type: ignore[attr-defined]
-    normalized_completion._xihe_normalized = True  # type: ignore[attr-defined]
-    litellm.acompletion = normalized_acompletion
-    litellm.completion = normalized_completion
-
-
-_install_wire_normalizer()
 
 # PLAN-0307 decisions #21/#39: the config table holds no provider credentials.
 # These env keys are the offline fallback (dev / CP unavailable); the normal

@@ -121,12 +121,12 @@ def resolve_context_policy(
 
 
 def _is_trusted_tokenizer_ref(ref: str) -> bool:
-    """Allow litellm/tiktoken-style names and bare local identifiers only."""
+    """Allow tiktoken-style names and bare local identifiers only."""
     lowered = ref.lower()
-    if lowered.startswith(("tiktoken:", "litellm:", "local:")):
+    if lowered.startswith(("tiktoken:", "local:")):
         return True
     # Reject remote URLs and path traversal.
     if "://" in ref or ".." in ref or ref.startswith("/"):
         return False
-    # Bare name (HF family via litellm create_pretrained_tokenizer) — allow alnum/_- only.
+    # Bare name (an HF-style tokenizer id) — allow alnum/_-./ only.
     return all(c.isalnum() or c in "_-./" for c in ref) and len(ref) <= 128

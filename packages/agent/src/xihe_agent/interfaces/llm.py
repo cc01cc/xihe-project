@@ -1,7 +1,7 @@
 """LLM provider abstraction.
 
-Isolates the rest of the agent module from `BaseChatModel` and provider-specific
-implementations such as `ChatLiteLLM`.
+Isolates the rest of the agent module from `BaseChatModel` and the concrete
+provider-specific implementations behind it.
 """
 
 from abc import ABC, abstractmethod

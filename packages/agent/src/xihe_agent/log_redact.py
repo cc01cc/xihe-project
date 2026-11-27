@@ -22,10 +22,10 @@ _SENSITIVE_KEY = re.compile(
     re.IGNORECASE,
 )
 
-# LiteLLM token_counter logs `messages in token_counter: ...` / `text in
-# token_counter: ...` at DEBUG with the full payload. Quieting the LiteLLM
-# logger in main.py is the primary defense; these boundary patterns are the
-# fallback for any library that formats a message payload into the log text.
+# A token-counting helper used to log `messages in token_counter: ...` /
+# `text in token_counter: ...` at DEBUG with the full payload. That library is
+# gone (task-1203), but these boundary patterns stay as the fallback for any
+# dependency that formats a message payload into the log text.
 _TOKEN_COUNTER_PAYLOAD = re.compile(
     r"(?i)((?:messages|text) in token_counter:\s*).*$",
 )
