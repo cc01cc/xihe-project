@@ -12,7 +12,7 @@
 | `workspace_jobs` | Job 的 canonical durable row；`id` 是 domain `jobId`，保存 Workspace/Session/Run scope、幂等与状态 |
 | `workspace_job_history` | 单 Job 的 append-only 状态变化 |
 | `state` JSONB | CP 管理的 Job state/error/output metadata；不是跨域 Operation extension |
-| `JobHandle` | Runtime backend 的 opaque handle；不作为 CP 业务 identity（契约见 [`../../../plans/PLAN-0390-XH-execution-job-backends/spec/job-handle-contract.md`](../../../plans/PLAN-0390-XH-execution-job-backends/spec/job-handle-contract.md)） |
+| `JobHandle` | Runtime backend 的 opaque handle；不作为 CP 业务 identity（契约见 [`../../../plans/archive/PLAN-0390-XH-execution-job-backends/spec/job-handle-contract.md`](../../../plans/archive/PLAN-0390-XH-execution-job-backends/spec/job-handle-contract.md)） |
 | ChatRun/Session | 可选 initiator/provenance；不决定所有 Job 的生命周期 |
 
 `jobId` 是唯一 canonical domain identity（`workspace_jobs.id`）。Runtime backend handle 用 `runtimeJobId` 表示，不可与 domain ID 混用。V53 的 `operation_item_id` transition anchor 已由 V56 删除；旧 Ledger 历史不回填。
