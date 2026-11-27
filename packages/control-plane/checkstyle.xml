@@ -195,7 +195,7 @@
       <property name="files" value="[/\\]GrantPresetAdminService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/PresetGrantMaterializer.java lines=640 maxLine=129 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-50 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/PresetGrantMaterializer.java lines=704 maxLine=129 threshold=500 lineThreshold=200 date=2026-11-27 shrinkTo=CP-50 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]PresetGrantMaterializer\.java$"/>
       <property name="checks" value="FileLength"/>

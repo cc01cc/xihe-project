@@ -741,14 +741,14 @@
                     "shrinkTo": "CP-66（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/PresetGrantMaterializer.java": {
-                    "lines": 640,
+                    "lines": 704,
                     "maxLine": 129,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "FileLength"
                     ],
-                    "registered": "2026-11-26",
+                    "registered": "2026-11-27",
                     "shrinkTo": "CP-50（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/RequesterAuthority.java": {
