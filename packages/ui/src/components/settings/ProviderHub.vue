@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
 import ProviderConnectionDiscriminator from "./ProviderConnectionDiscriminator.vue";
+import ApiTypeDetail from "./ApiTypeDetail.vue";
 // BL-476 L1 pilot: the first native select element replaced by the vendored
 // reka-based `Select` (see src/components/ui/VENDOR.md). Keep this pilot small:
 // the remaining native selects stay untouched until the L2 batch.
@@ -10,7 +11,7 @@ import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { logger } from "../../lib/logger";
 import { validateField } from "../../lib/formValidation";
-import { formatApiType, formatApiTypeTechnical } from "../../lib/apiTypeLabels";
+import { formatApiType } from "../../lib/apiTypeLabels";
 import {
     createProviderHubLabels,
     createVerifyTimeoutWatcher,
@@ -1644,15 +1645,11 @@ onMounted(() => {
                             <dt class="text-xs text-muted-foreground">
                                 {{ t("settings.providerHub.apiTypeReadonly") }}
                             </dt>
-                            <dd data-testid="provider-connection-readonly-type" class="break-all">
-                                {{
-                                    formatApiTypeTechnical(
-                                        activeConnection.apiTypeId,
-                                        activeConnection.apiTypeVersion,
-                                    )
-                                }}
-                                · {{ operationLabel(activeConnection.operation) }}
-                            </dd>
+                            <ApiTypeDetail
+                                :connection="activeConnection"
+                                :input-types="apiInputTypes"
+                                :operation-label="operationLabel(activeConnection.operation)"
+                            />
                         </div>
                         <div>
                             <dt class="text-xs text-muted-foreground">

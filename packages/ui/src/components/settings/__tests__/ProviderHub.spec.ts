@@ -239,6 +239,64 @@ describe("ProviderHub master-detail", () => {
         wrapper.unmount();
     });
 
+    it("renders the registry requestShape with the template-boundary note (task-1363)", async () => {
+        vi.mocked(request).mockImplementation((input) => {
+            const url = typeof input === "string" ? input : input.url;
+            const path = new URL(url, "http://localhost").pathname;
+            if (path.includes("api-input-types")) {
+                return Promise.resolve({
+                    types: [
+                        {
+                            apiTypeId: "other-type",
+                            version: 1,
+                            operation: "chat",
+                            method: "POST",
+                            path: "/chat/completions",
+                            requiredBaseSuffix: "/v1",
+                            requestShape: "chat-completions-request",
+                            responseShape: "chat-completions-response",
+                            streamShape: "chat-completions-sse",
+                        },
+                    ],
+                } as never);
+            }
+            return Promise.resolve({
+                domain: "llm-provider",
+                entries: {},
+                envOverridden: {},
+            } as never);
+        });
+        const wrapper = await mountHub();
+        const rows = wrapper.findAll('[data-testid="provider-connection-example"]');
+        await rows[1]!.get("button[aria-pressed]").trigger("click");
+        await flushPromises();
+
+        const shape = wrapper.get('[data-testid="provider-connection-request-shape"]');
+        expect(shape.text()).toContain("chat-completions-request");
+        expect(shape.text()).toContain(i18n.global.t("settings.providerHub.requestShapeNote"));
+        const catalogNote = wrapper.get(
+            '[data-testid="provider-connection-api-type-catalog-note"]',
+        );
+        expect(catalogNote.text()).toContain(
+            i18n.global.t("settings.providerHub.apiTypeCatalogNote"),
+        );
+
+        // 中英各一处：两条文案在两种 locale 下都不是空串且互不相同。
+        const zhShapeNote = i18n.global.t("settings.providerHub.requestShapeNote");
+        const zhCatalogNote = i18n.global.t("settings.providerHub.apiTypeCatalogNote");
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = "en";
+        const enShapeNote = i18n.global.t("settings.providerHub.requestShapeNote");
+        const enCatalogNote = i18n.global.t("settings.providerHub.apiTypeCatalogNote");
+        i18n.global.locale.value = previousLocale;
+        expect(zhShapeNote).not.toBe("");
+        expect(enShapeNote).not.toBe("");
+        expect(zhShapeNote).not.toBe(enShapeNote);
+        expect(zhCatalogNote).not.toBe(enCatalogNote);
+
+        wrapper.unmount();
+    });
+
     it("filters key/scope navigation and shows an explicit no-match detail", async () => {
         const wrapper = await mountHub();
         await wrapper.get('[data-testid="provider-connection-search"]').setValue("workspace");
@@ -639,7 +697,9 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     });
 
     /** request mock：/models 返回目录，/config/ 返回层 entries，其余走 api-input-types。 */
-    function mockHubFetch(options: { profile?: string; modelParams?: string } = {}) {
+    function mockHubFetch(
+        options: { profile?: string; modelParams?: string; inputTypes?: unknown[] } = {},
+    ) {
         vi.mocked(request).mockImplementation((input) => {
             const url = typeof input === "string" ? input : input.url,
                 parsed = new URL(url, "http://localhost");
@@ -656,7 +716,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
                     envOverridden: {},
                 } as never);
             }
-            return Promise.resolve({ types: [] } as never);
+            return Promise.resolve({ types: options.inputTypes ?? [] } as never);
         });
     }
 

@@ -81,6 +81,10 @@ export const shardMessages = {
             scopeInstance: "Instance",
             scopeUser: "User",
             apiTypeReadonly: "接口类型 · 只读",
+            requestShapeLabel: "响应/流式形状",
+            requestShapeNote: "以模板正文为准，shape 只说明响应/流式形状",
+            apiTypeCatalogNote:
+                "API 类型目录是编译期资产：自定义请走「复制为我的模板」，实例层不可新建类型",
             endpoint: "请求地址",
             defaultEndpoint: "Provider 默认地址",
             credential: "凭据",
@@ -336,6 +340,11 @@ export const shardMessages = {
             scopeInstance: "Instance",
             scopeUser: "User",
             apiTypeReadonly: "API type · Read-only",
+            requestShapeLabel: "Response / stream shape",
+            requestShapeNote:
+                "The template body is authoritative; shape only describes the response and streaming form",
+            apiTypeCatalogNote:
+                "API types are a build-time catalog: customise by copying to my template; new types cannot be created at instance level",
             endpoint: "Endpoint",
             defaultEndpoint: "Provider default URL",
             credential: "Credential",

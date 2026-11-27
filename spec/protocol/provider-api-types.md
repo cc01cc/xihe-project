@@ -19,6 +19,15 @@
 - `apiTypeId` renames replace the id outright with no alias and no compatibility branch (D-1953: XH is pre-MVP and keeps no compatibility layers). An id that is not in the registry has no
   shape, and every caller MUST fail closed instead of inferring a family.
 
+### Division of responsibility (D-1962 甲层)
+
+- An `apiType` decides three things and only three things: the **response shape**, the **streaming shape**, and the **auth scheme** (which header carries the credential and whether a version
+  header is required). Those are registry facts; a connection inherits them from its `apiTypeId + version` and cannot override them.
+- A template decides exactly one thing: the **request body**. `bodySource` plus `${xh.*}` bindings may restructure, rename or drop request fields; a template MUST NOT imply a different
+  response or streaming shape, and the system MUST reject one that does.
+- The type catalog is a **build-time asset** shipped with the release. Users customise by copying a catalogue type into a personal template (「复制为我的模板」); no instance-level or UI surface
+  creates a new `apiType`, and `requestShape` is displayed as registry text, never as an editable field or a schema the UI parses.
+
 ## Connection Identity
 
 - Owner scopes are USER and WORKSPACE for current public writes. The database identity is `(ownerType,ownerId,providerId,connectionKey)`; the concrete connection identity is its UUID.
