@@ -65,7 +65,7 @@ com.cc01cc.p.xihe.cp.context.BranchConcurrencyIntegrationTest	async-sse	异步/S
 com.cc01cc.p.xihe.cp.context.ContextEventReadContractIntegrationTest	dynamic-property-source	自带 @DynamicPropertySource（context key 唯一）
 com.cc01cc.p.xihe.cp.context.ContextLockTimeoutIntegrationTest	dynamic-property-source,async-sse	自带 @DynamicPropertySource（context key 唯一）；异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.context.EventStoreServiceIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
-com.cc01cc.p.xihe.cp.controller.WorkspaceMemberEffectivePermissionsTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.workspace.WorkspaceMemberEffectivePermissionsTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
 com.cc01cc.p.xihe.cp.files.ChatAttachmentIntegrationTest	dynamic-property-source	自带 @DynamicPropertySource（context key 唯一）
 com.cc01cc.p.xihe.cp.files.SessionForkRecoveryServiceIntegrationTest	dynamic-property-source,mockito-bean,before-all	自带 @DynamicPropertySource（context key 唯一）；Boot4 bean override：@MockitoBean/@MockitoSpyBean；@BeforeAll/@AfterAll 静态夹具
 com.cc01cc.p.xihe.cp.mcp.CredentialToolAcquisitionContractTest	dynamic-property-source,before-all	自带 @DynamicPropertySource（context key 唯一）；@BeforeAll/@AfterAll 静态夹具
@@ -112,7 +112,7 @@ com.cc01cc.p.xihe.cp.config.FirstRunContentSeedIntegrationTest	dynamic-property-
 com.cc01cc.p.xihe.cp.config.FirstRunContentSeedBackfillIntegrationTest	dynamic-property-source,before-all	自带 @DynamicPropertySource（context key 唯一，指向本地 direct-attach 探针桩）；@AfterAll 停桩（task-148 新建）
 com.cc01cc.p.xihe.cp.config.FirstRunContentSeedOnboardingIntegrationTest	dynamic-property-source,test-property-source,before-all	自带 @DynamicPropertySource（探针桩）+ @TestPropertySource（seed-admin=false 变体）；@AfterAll 停桩并退出 template-only 隔离（task-752/756）
 com.cc01cc.p.xihe.cp.config.UserPreferenceLayoutContractTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-120 迁移 7311d4897 时未登记；task-194 补登）
-com.cc01cc.p.xihe.cp.controller.ExecutionModeAuthorityTest	dynamic-property-source,before-all	@DynamicPropertySource + @BeforeAll 静态探针（task-120 迁移 7311d4897 时未登记；task-194 补登）
+com.cc01cc.p.xihe.cp.workspace.ExecutionModeAuthorityTest	dynamic-property-source,before-all	@DynamicPropertySource + @BeforeAll 静态探针（task-120 迁移 7311d4897 时未登记；task-194 补登）
 com.cc01cc.p.xihe.cp.policy.CapabilityAuthorityPipelineTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-118 迁移 a8a6f557c 时未登记；task-194 补登）
 com.cc01cc.p.xihe.cp.policy.CrossWorkspaceGrantGateTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-118 迁移 a8a6f557c 时未登记；task-194 补登）
 com.cc01cc.p.xihe.cp.policy.JdbcOrgUnitGrantSourceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-33 f6c7e54fc 新建即 per-class，未登记；task-194 补登）

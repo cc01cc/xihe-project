@@ -89,8 +89,8 @@
       "owner": "task-1266",
       "shrinkTo": "CP-20（待立项，见 evidence 收缩清单）"
     },
-    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/controller/WorkspaceAgentController.java": {
-      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/controller/WorkspaceAgentController.java",
+    "checkstyleBaselines.control-plane-main|packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java": {
+      "path": "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java",
       "owner": "task-1266",
       "shrinkTo": "CP-54（待立项，见 evidence 收缩清单）"
     },

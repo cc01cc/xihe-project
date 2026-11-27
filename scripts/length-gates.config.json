@@ -562,7 +562,7 @@
                     "registered": "2026-11-26",
                     "shrinkTo": "CP-20（待立项，见 evidence 收缩清单）"
                 },
-                "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/controller/WorkspaceAgentController.java": {
+                "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java": {
                     "lines": 588,
                     "maxLine": 135,
                     "threshold": 500,

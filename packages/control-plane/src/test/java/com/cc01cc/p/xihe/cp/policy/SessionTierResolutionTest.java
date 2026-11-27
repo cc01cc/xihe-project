@@ -293,7 +293,7 @@ class SessionTierResolutionTest {
         // task-1383：WorkspaceService 拆分后，建/根两条路径的后端字面量搬到 service/workspace/ 下，
         // 白名单随实际集合更新（仍是**精确集合**，不放宽成「任意字符串」）。
         Set<String> allowed = Set.of(
-                "com/cc01cc/p/xihe/cp/controller/WorkspaceController.java",
+                "com/cc01cc/p/xihe/cp/workspace/WorkspaceController.java",
                 "com/cc01cc/p/xihe/cp/service/WorkspaceBackendPolicy.java",
                 "com/cc01cc/p/xihe/cp/service/workspace/WorkspaceCreationSupport.java",
                 "com/cc01cc/p/xihe/cp/service/workspace/WorkspaceRootSupport.java");

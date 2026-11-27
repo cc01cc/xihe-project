@@ -115,7 +115,7 @@
       <property name="files" value="[/\\]ContextService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/controller/WorkspaceAgentController.java lines=588 maxLine=135 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-54 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java lines=588 maxLine=135 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-54 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]WorkspaceAgentController\.java$"/>
       <property name="checks" value="FileLength"/>
