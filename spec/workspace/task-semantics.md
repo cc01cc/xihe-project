@@ -1,18 +1,48 @@
 # Workspace 任务板语义（Task Board Semantics）
 
-> 契约状态：`active`（由 PLAN-0686 M0 T0.3 冻结，2026-11-07）；实现状态：`unimplemented`（M1 实施；建表 V134 在 PLAN-0689 V133 之后）；Profile：`workspace/lifecycle/protocol`；Owner：CP 任务板（durable record + API）；来源：PLAN-0686 决策 D-23~D-27；更新：2026-11-07。
+> 契约状态：`active`（由 PLAN-0686 M0 T0.3 冻结，2026-11-07）；实现状态：`unimplemented`（M1 实施；建表 V134 在 PLAN-0689 V133 之后）；Profile：`workspace/lifecycle/protocol`；Owner：CP 任务板（durable record + API）；来源：PLAN-0686；更新：2026-11-07。
 > 消费者：CP 任务板 API/durable record、UI 任务板、Agent workspace 工具（后续）、Security（`WORKSPACE_TASK_READ`/`WORKSPACE_TASK_WRITE` 原子与默认授予集）。
 
 本文件是 workspace 级任务板的唯一权威；PLAN-0686 M1 实施不得自行改语义。
 
 范围：workspace 级 durable task board；不引入 session/run，不接死表 `task_plans`/`task_items`。
 
-## 1. 裁定（D-23~D-27）
-- **D-23 owner**：唯一归属键 `workspace_id`；`owner_user_id UUID NULL`，FK `users(id) ON DELETE SET NULL`。unowned 合法；owner 目标只校验 `users(id)`，不额外做 workspace 成员校验；**不得改用 principal**（PLAN-0689 正从会话面移除 principal，workspace 层不重新引入）。
-- **D-24 状态机**：落库仅 `todo|in_progress|done`；`blocked` 不落库，由未完成 `blocked_by` 派生（任一依赖非 `done` 即 true），仅用于展示/筛选，不改状态。
-- **D-25 冲突/环**：CAS 冲突 → `409 WORKSPACE_TASK_REVISION_CONFLICT`（回 `currentRevision`）；自依赖/成环 → `400 WORKSPACE_TASK_DEP_CYCLE`；依赖必须同 workspace（缺失/跨区 → `400 WORKSPACE_TASK_DEP_INVALID`）。
-- **D-26 原子/审计**：`WORKSPACE_TASK_READ` / `WORKSPACE_TASK_WRITE`；默认集见 §5；命中审计落 `audit_logs.action='authorization_atom_hit'`（D-47，0 新表）；动作写 `workspace_task_*`，detail 仅 `actor_user_id/workspace_id/task_id/revision/changed_fields`，**无 session_id/run_id**。
-- **D-27 SSE/读回**：事件 `workspace_task.created|updated|deleted`（snake_case 点分）；载荷=完整任务视图+revision；列表 cursor `after`/`limit`（默认 50、上限 200），`snapshot_required` 累计上限 500。
+## 决策
+
+### ownership-key
+
+- 裁定：唯一归属键 `workspace_id`；`owner_user_id UUID NULL`，FK `users(id) ON DELETE SET NULL`；unowned 合法。
+- 边界：owner 目标只校验 `users(id)`，不额外做 workspace 成员校验。
+- 反例：改用 principal 作归属键，或对 owner 额外要求 workspace 成员关系。
+- 被否掉的替代方案：以 principal 作归属键——workspace 层不重新引入正被会话面移除的概念。
+
+### status-machine
+
+- 裁定：落库仅 `todo|in_progress|done`。
+- 边界：`blocked` 不落库，由未完成 `blocked_by` 派生（任一依赖非 `done` 即 true），仅用于展示/筛选，不改状态。
+- 反例：把 `blocked` 写成第四种落库状态，或让它参与状态转移门禁。
+- 被否掉的替代方案：落库 `blocked` 列——与依赖表形成第二事实源。
+
+### conflict-and-cycle
+
+- 裁定：CAS 冲突 → `409 WORKSPACE_TASK_REVISION_CONFLICT`（回 `currentRevision`）；自依赖/成环 → `400 WORKSPACE_TASK_DEP_CYCLE`。
+- 边界：依赖必须同 workspace；跨区或缺失 → `400 WORKSPACE_TASK_DEP_INVALID`；DB 只保证 FK/PK/自依赖，成环由 service 校验。
+- 反例：以最后写入覆盖 revision 冲突，或允许依赖跨 workspace。
+- 被否掉的替代方案：依赖可跨 workspace——契约与错误码都要求同 workspace。
+
+### atoms-and-audit
+
+- 裁定：`WORKSPACE_TASK_READ` / `WORKSPACE_TASK_WRITE`；命中审计复用 `audit_logs.action='authorization_atom_hit'`，0 新表。
+- 边界：授权只经 `holdsActionAtom` + workspace 上下文；detail 仅 `actor_user_id/workspace_id/task_id/revision/changed_fields`，无 `session_id`/`run_id`。
+- 反例：为任务板新建审计表，或在 detail 里写入 session/run 归属。
+- 被否掉的替代方案：新建任务专用审计表——既有 `authorization_atom_hit` 已能表达命中。
+
+### sse-and-cursor
+
+- 裁定：事件 `workspace_task.created|updated|deleted`（snake_case 点分）；载荷=完整任务视图 + revision。
+- 边界：列表 cursor `after`/`limit`（默认 50、上限 200）；`snapshot_required` 累计上限 500。
+- 反例：分页无上限，或在超过累计上限时静默继续翻页。
+- 被否掉的替代方案：不设累计上限的全量 refetch——会让一次重连无界放大读面。
 
 ## 2. 表结构
 ```sql
@@ -41,7 +71,7 @@ CREATE TABLE workspace_task_deps (
 CREATE INDEX idx_workspace_task_deps_blocked_by ON workspace_task_deps (blocked_by_task_id);
 ```
 
-- 同 workspace 仅 service 校验；DB 只保证 FK/PK/自依赖。V134 只建两表；无对死表 FK。
+- 同 workspace 仅 service 校验；DB 只保证 FK/PK/自依赖（判据见 [`conflict-and-cycle`](#conflict-and-cycle)）。V134 只建两表；无对死表 FK。
 - `revision` 变更（含 `blocked_by` 增删）统一 CAS +1；**迁移（V134）前置 = PLAN-0689 `V133` 已落**，未落不抢号。
 - 无 `session_id`/`run_id`；所有新 G6 文件 `rg` 0 命中。
 

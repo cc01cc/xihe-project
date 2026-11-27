@@ -24,7 +24,7 @@
 
 ## Checkpoint slice
 
-- shadow repo：`<hostRoot>/.xihe-shadow/<rootId>.git`（PLAN-0639 起 rootId 取代 workspaceId；存量单根 rootId=workspaceId 路径逐字节不变）。每根一影子库（D-1），不 bind 到 Sandbox，也不读写用户仓库 `.git`。
+- shadow repo：`<hostRoot>/.xihe-shadow/<rootId>.git`（PLAN-0639 起 rootId 取代 workspaceId；存量单根 rootId=workspaceId 路径逐字节不变）。每根一影子库，不 bind 到 Sandbox，也不读写用户仓库 `.git`。
 - ref：`refs/xihe/slices/<capturedAtEpochMs>-<commitHash>`；独立 root commit，无 parent 分支语义。
 - capture：短 capture lock → isolated Git index → write-tree → noChange 或新 slice；restore：preview diff → explicit execute → delete then restore → suspects 复核。
 - nested repo 默认 **L1 文件级展开**（PLAN-0361）：跳过子仓 `.git`，子仓文件作普通 blob 进父切片、可按文件恢复；`opaqueNestedRepos[]` 在 L1 下为空。策略 `flatten`（默认）/`opaque`（旧 gitlink）/`reject`。超过大小/凭据/Runtime 文件排除规则的内容显式 skipped，不静默进入 slice。
@@ -44,3 +44,12 @@
 
 - Runtime implementation：`checkpoint.rs`、`storage.rs`、DEV-015。
 - round-trip：PLAN-0389 T3.1/V7，当前未完成真实证据。
+
+## 决策
+
+### one-shadow-repo-per-root
+
+- 裁定：每个声明根一份影子库，路径键是 `rootId`。
+- 边界：存量单根的 `rootId = workspaceId`，路径逐字节不变；影子库不 bind 到 Sandbox，也不读写用户仓库 `.git`。
+- 反例：让两个根共用一份影子库，或把影子库写进用户 `.git`。
+- 被否掉的替代方案：以 `workspaceId` 作影子库键——多根场景下会产生根间串史。
