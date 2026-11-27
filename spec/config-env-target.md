@@ -49,7 +49,7 @@
 ## 5 验证映射
 
 - 启动校验的键集合与行为以 `§6` 为准；CP / Agent / Runtime 各自的校验器（`SecurityDefaultsValidator`、`security_defaults.py`、`security_defaults.rs`）实现本清单。
-- 变更 `§6` 时，三模块实现 + `DEV-003` + 本文件须同批更新；**例外**：数据库口令类键（`XIHE_CP_DATASOURCE_PASSWORD*`）是 CP 专属——Agent / Runtime 不连数据库，`security_defaults.py` / `security_defaults.rs` 无对应实现，只改 `SecurityDefaultsValidator` 与本文件（`task-98` / `DSD-1491` ②，2026-11-20）。
+- 变更 `§6` 时，三模块实现 + `DEV-003` + 本文件须同批更新；**例外**：数据库口令类键（`XIHE_CP_DATASOURCE_PASSWORD*`）是 CP 专属——Agent / Runtime 不连数据库，`security_defaults.py` / `security_defaults.rs` 无对应实现，只改 `SecurityDefaultsValidator` 与本文件（`task-98`，2026-11-20）。
 
 ## 6 危险默认键清单（prod fail-fast）
 
@@ -68,3 +68,12 @@
 | `XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY` | 为 `true` | 置 `false` |
 | `XIHE_CP_DATASOURCE_PASSWORD` | 未配置（空）且未开下一行的 dev 豁免开关 | 提供 CP 连接数据库的口令；打包启动器（`Launcher.java:1076`）每次生成并注入 |
 | `XIHE_CP_DATASOURCE_PASSWORD_ALLOW_BLANK` | 为 `true` 时豁免上一行的空白口令检查（**仅非 `prod` 生效**；`XIHE_ENV=prod` 下该开关被忽略） | dev 栈 PG 免密（`POSTGRES_HOST_AUTH_METHOD: trust`）时置 `true`（`.env.dev` 已内置）；prod 不得依赖它 |
+
+## 决策
+
+### db-password-keys-are-cp-only
+
+- 裁定：数据库口令类键是 CP 专属，Agent / Runtime 的校验器不实现同名检查。
+- 边界：变更这类键只改 `SecurityDefaultsValidator`、`DEV-003` 与本文件；其余 `§6` 键仍要求三模块同批同步。
+- 反例：把 CP 专属键抄进 Agent / Runtime 的校验器，制造无人消费的伪校验。
+- 被否掉的替代方案：为三模块保留同一份键清单——会迫使两个不连数据库的模块声明无效约束。
