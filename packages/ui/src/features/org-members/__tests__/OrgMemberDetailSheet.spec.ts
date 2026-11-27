@@ -364,7 +364,7 @@ describe("task-43 身份 / 所属单元 / 动作（三成员对照）", () => {
         mountSheet(BOB, "平台组");
         await flushPromises();
 
-        expect(q("org-member-detail-unit-cost")?.textContent).toContain("逐级查询");
+        expect(q("org-member-detail-unit-cost")?.textContent).toContain("不推算");
     });
 
     /**
@@ -387,8 +387,8 @@ describe("task-43 身份 / 所属单元 / 动作（三成员对照）", () => {
         expect(wrapper.emitted("remove")?.[0]?.[0]).toMatchObject({ memberId: "m-bob" });
 
         // 「入口在页面工具条与成员行内」是现在的实情；能力位限制与写面开放无关，仍然成立。
-        expect(q("org-member-detail-action-reason-batch")?.textContent).toContain("页面顶部工具条");
-        expect(q("org-member-detail-action-reason-admin")?.textContent).toContain("管理员能力位");
+        expect(q("org-member-detail-action-reason-batch")?.textContent).toContain("顶部工具条");
+        expect(q("org-member-detail-action-reason-admin")?.textContent).toContain("管理权限");
     });
 });
 
@@ -517,7 +517,7 @@ describe("task-182 顶级语义组 ≤6（§17.8）", () => {
         expect(q("org-member-detail-id")?.textContent).toContain("m-alice");
         // 原 unit（旧第 2 组）：并入 identity 之后仍在，且确实在 identity 之内
         expect(q("org-member-detail-unit-name")?.textContent).toContain("研发部");
-        expect(q("org-member-detail-unit-cost")?.textContent).toContain("逐级查询");
+        expect(q("org-member-detail-unit-cost")?.textContent).toContain("不推算");
         expect(
             document.querySelector(
                 '[data-testid="org-member-detail-identity"] [data-testid="org-member-detail-unit"]',
@@ -591,5 +591,29 @@ describe("task-1406 D3 访问角色绑定可写：全量替换但保留他人", 
         expect(mine).toEqual(["r-1"]);
         // 别人的绑定必须原样带回（PUT 是全量替换）。
         expect(rows.some((row) => row.subjectId === "m-other" && row.roleId === "r-1")).toBe(true);
+    });
+});
+
+// ── task-1407 F4 / F5：危险操作形态与文案对齐 ───────────────────────────────
+describe("task-1407 动作区形态", () => {
+    it("F4：移除按钮是危险态（destructive），不与改角色同形", async () => {
+        mountSheet(ALICE);
+        await flushPromises();
+
+        const remove = q("org-member-detail-remove") as HTMLButtonElement;
+        const changeRole = q("org-member-detail-change-role") as HTMLButtonElement;
+        expect(remove.className).toContain("bg-destructive");
+        expect(changeRole.className).not.toContain("bg-destructive");
+    });
+
+    it("F5：放了按钮就不再写「这里不再重复放按钮」", async () => {
+        mountSheet(ALICE);
+        await flushPromises();
+
+        expect(q("org-member-detail-change-role")).toBeTruthy();
+        expect(q("org-member-detail-remove")).toBeTruthy();
+        const reason = q("org-member-detail-action-reason-batch")?.textContent ?? "";
+        expect(reason).not.toContain("不再重复放按钮");
+        expect(reason).toContain("同一套写面");
     });
 });

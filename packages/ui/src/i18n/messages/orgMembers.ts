@@ -70,14 +70,12 @@ export const messages = {
             detailKindLabel: "类型",
             detailIdLabel: "成员标识",
             detailUnitLabel: "所属单元",
-            detailUnitCost:
-                "只显示成员直接挂载的单元。往上到根单元要逐级查询（每级 1 次请求），本页不推算链路。",
+            detailUnitCost: "只显示成员直接挂载的单元，不推算到根的完整链路。",
             detailWorkspaceRoleTitle: "工作区成员角色",
             detailWorkspaceRoleDesc: "逐个查你可见的工作区；这不是「他属于哪些工作区」的全集。",
             detailWorkspaceRoleLoad: "查询工作区角色",
             detailWorkspaceRoleLoading: "正在查询工作区角色…",
-            detailWorkspaceRoleCap:
-                "已查 {checked} 个工作区（上限 {cap}）。未查的工作区不参与展示，也不代表没有角色。",
+            detailWorkspaceRoleCap: "已查 {checked} 个可见工作区（上限 {cap}）。",
             detailWorkspaceRoleEmpty: "在你可见的工作区里没查到该成员的角色。",
             detailWorkspaceRoleError: "工作区清单读取失败，未能查询。",
             detailWorkspaceRoleDenied: "无权查看",
@@ -116,9 +114,8 @@ export const messages = {
             detailActionChangeRole: "改角色",
             detailActionRemove: "移除成员",
             detailActionsBatchReason:
-                "改角色与移除成员的入口在页面顶部工具条与成员行内；这里不再重复放按钮。",
-            detailActionsAdminReason:
-                "即使写面开放，也需在目标工作区具备管理员能力位；实例管理员覆盖全部工作区。",
+                "这里的两个按钮与顶部工具条、成员行内是同一套写面；移除会先要求确认。",
+            detailActionsAdminReason: "改角色与移除都需要相应管理权限；实例管理员覆盖全部工作区。",
             // task-136（J1/J2/J3）：写面接真实契约后的文案。服务端原文刻意不改写 ——
             // code/detail/requestId 由组件原样渲染，这里只提供标签。键名不出现在模板注释里（test-utils 裸键护栏）。
             writeHint:
@@ -279,14 +276,13 @@ export const messages = {
             detailIdLabel: "Member id",
             detailUnitLabel: "Org unit",
             detailUnitCost:
-                "Shows only the unit the member is attached to. Walking up to the root costs one request per level, so this sheet does not derive the chain.",
+                "Shows only the unit the member is attached to, not the full chain to the root.",
             detailWorkspaceRoleTitle: "Workspace member role",
             detailWorkspaceRoleDesc:
                 "Probes the workspaces you can see; this is not the full set of workspaces the member belongs to.",
             detailWorkspaceRoleLoad: "Probe workspace roles",
             detailWorkspaceRoleLoading: "Probing workspace roles…",
-            detailWorkspaceRoleCap:
-                "Probed {checked} workspace(s) (cap {cap}). Probed-out workspaces are not shown and do not mean the member has no role there.",
+            detailWorkspaceRoleCap: "Probed {checked} visible workspace(s) (cap {cap}).",
             detailWorkspaceRoleEmpty:
                 "No role found for this member in the workspaces you can see.",
             detailWorkspaceRoleError: "Could not read the workspace list, so nothing was probed.",
@@ -331,9 +327,9 @@ export const messages = {
             detailActionChangeRole: "Change role",
             detailActionRemove: "Remove member",
             detailActionsBatchReason:
-                "Role changes and removal live in the page toolbar and on each member row; this sheet does not duplicate them.",
+                "These two buttons use the same write surface as the toolbar and the member row; removal asks for confirmation first.",
             detailActionsAdminReason:
-                "Even once writes open, this needs an administrator capability on the target workspace; an instance administrator covers every workspace.",
+                "Changing roles and removal both need management rights; an instance administrator covers every workspace.",
             // task-136 (J1/J2/J3): copy for the write surface. The server raw text is never rewritten —
             // code/detail/requestId are rendered verbatim by the component; these are labels only.
             writeHint:

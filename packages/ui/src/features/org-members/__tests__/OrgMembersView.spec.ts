@@ -66,6 +66,11 @@ function mockFetch(handler: FetchHandler) {
 }
 
 function happyHandler(url: URL) {
+    // task-1407：抽屉动作现在会真的打开「改角色」写窗口 ⇒ 该窗口按真实路径读预设目录。
+    // 夹具给空目录（不是 `{}`），否则 `roleCatalog.value.filter` 会在渲染期抛错。
+    if (url.pathname.endsWith("/presets")) {
+        return { status: 200, body: [] };
+    }
     if (url.pathname.endsWith("/org-units")) {
         if (url.searchParams.get("parentId") === "u-root") {
             return { status: 200, body: { nodes: [CHILD] } };
@@ -688,6 +693,31 @@ describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400
         // 反证：当前实现若只恢复 id 不补拉，这里必然找不到子节点（且 parentId 请求数为 0）。
         expect(calls.some((path) => path.includes("parentId=u-root"))).toBe(true);
         expect(wrapper.find('[data-testid="org-tree-label-u-child"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+});
+
+/**
+ * task-1407 F1/F3：详情（抽屉）与写面（Dialog）容器语义统一 —— 点「改角色」时
+ * 抽屉**不得收起**，写窗口叠在抽屉之上；两个入口仍只有一个实现（页面写窗口）。
+ */
+describe("OrgMembersView — 详情动作不收起抽屉（task-1407）", () => {
+    it("点「改角色」⇒ 抽屉仍在、写窗口同时打开", async () => {
+        mockFetch(happyHandler);
+        const wrapper = await mountView();
+        await selectRoot(wrapper);
+
+        await wrapper.get('[data-testid="org-member-open-m-1"]').trigger("click");
+        await flushPromises();
+        expect(document.body.querySelector('[data-testid="org-member-detail"]')).toBeTruthy();
+
+        await wrapper.get('[data-testid="org-member-detail-change-role"]').trigger("click");
+        await flushPromises();
+
+        // F3 反证：改前这里恒为 null（detailOpen=false）。
+        expect(document.body.querySelector('[data-testid="org-member-detail"]')).toBeTruthy();
+        // F1：写窗口是 Dialog，叠在抽屉上，而不是把抽屉换掉。
+        expect(document.body.querySelector('[data-testid="org-write-dialog"]')).toBeTruthy();
         wrapper.unmount();
     });
 });

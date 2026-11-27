@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { Trash2 } from "@lucide/vue";
 import {
     api,
     ApiError,
@@ -518,9 +519,11 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                 <OrgMemberAtomsSection :member="member" />
 
                 <!--
-                    动作：task-136 起两个入口都接真实契约 —— 点击后关抽屉，由页面写窗口执行。
-                    task-182 J1：这里是**页脚操作区**（SheetFooter 是 div），不再占顶级语义组名额；
-                    两个入口与两条原因文案一条都没删。
+                    动作：task-136 起两个入口都接真实契约（写窗口是唯一实现点）。
+                    task-1407 F3：点击**不再关抽屉** —— 写窗口叠在抽屉之上，用户改完仍在原上下文里；
+                    原先「先关抽屉再开弹窗」让"看着的"和"要填的"永远不在同一屏。
+                    task-1407 F4：移除类是危险操作，必须有危险态（destructive + 图标），
+                    且写窗口里还有一次 409/确认门，不与「改角色」同形。
                 -->
                 <SheetFooter class="mt-4 border-t p-0 pt-4" data-testid="org-member-detail-actions">
                     <h3 class="text-sm font-semibold">{{ t("orgMembers.detailActionsTitle") }}</h3>
@@ -537,12 +540,13 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                         </Button>
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="destructive"
                             size="sm"
                             data-testid="org-member-detail-remove"
                             :disabled="!member"
                             @click="member && emit('remove', member)"
                         >
+                            <Trash2 class="mr-1 size-3" aria-hidden="true" />
                             {{ t("orgMembers.detailActionRemove") }}
                         </Button>
                     </div>

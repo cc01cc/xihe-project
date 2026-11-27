@@ -121,12 +121,10 @@ const detailOpen = ref(false);
 const createOpen = ref(false);
 
 function onDetailChangeRole(member: ApiOrgUnitMember): void {
-    detailOpen.value = false;
     emit("request-write", "roles", member);
 }
 
 function onDetailRemove(member: ApiOrgUnitMember): void {
-    detailOpen.value = false;
     emit("request-write", "remove-member", member);
 }
 
