@@ -506,7 +506,7 @@
     },
     "fileSizeProfiles.runtime|packages/runtime/src/checkpoint.rs": {
       "path": "packages/runtime/src/checkpoint.rs",
-      "owner": null,
+      "owner": "task-1263",
       "shrinkTo": "后续结构级拆分卡（待立项）：checkpoint 域"
     },
     "fileSizeProfiles.runtime|packages/runtime/src/container_runtime.rs": {

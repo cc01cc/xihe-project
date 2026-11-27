@@ -194,7 +194,7 @@
                         "lines": 6037,
                         "bytes": 237584,
                         "reason": "结构级超长；本卡只建门不拆分（task-1043 划界）",
-                        "shrinkTo": "后续结构级拆分卡（待立项）：checkpoint 域"
+                        "shrinkTo": "已由 task-1263 拆到 ≤1000"
                     },
                     "packages/runtime/src/container_runtime.rs": {
                         "lines": 2726,
