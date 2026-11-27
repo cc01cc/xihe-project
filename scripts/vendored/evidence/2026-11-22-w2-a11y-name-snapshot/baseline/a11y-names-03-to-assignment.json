@@ -1,0 +1,461 @@
+{
+  "task": "task-762",
+  "face": {
+    "id": "03-to-assignment",
+    "label": "③ TO 指派（发送栏）"
+  },
+  "locales": {
+    "zh-CN": [
+      {
+        "role": "button",
+        "name": "↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭"
+      },
+      {
+        "role": "button",
+        "name": "查看工作区环境"
+      },
+      {
+        "role": "button",
+        "name": "抄送"
+      },
+      {
+        "role": "button",
+        "name": "打开 README"
+      },
+      {
+        "role": "button",
+        "name": "打开会话配置"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "发送"
+      },
+      {
+        "role": "button",
+        "name": "放大面板"
+      },
+      {
+        "role": "button",
+        "name": "附件"
+      },
+      {
+        "role": "button",
+        "name": "更多操作"
+      },
+      {
+        "role": "button",
+        "name": "更多操作"
+      },
+      {
+        "role": "button",
+        "name": "工作台"
+      },
+      {
+        "role": "button",
+        "name": "关闭 文件"
+      },
+      {
+        "role": "button",
+        "name": "关闭 a11y names"
+      },
+      {
+        "role": "button",
+        "name": "关闭辅助面板"
+      },
+      {
+        "role": "button",
+        "name": "截取屏幕"
+      },
+      {
+        "role": "button",
+        "name": "解释选中的文件"
+      },
+      {
+        "role": "button",
+        "name": "列出文件"
+      },
+      {
+        "role": "button",
+        "name": "切换导航面板"
+      },
+      {
+        "role": "button",
+        "name": "上传文件"
+      },
+      {
+        "role": "button",
+        "name": "设置"
+      },
+      {
+        "role": "button",
+        "name": "收起导航面板"
+      },
+      {
+        "role": "button",
+        "name": "收起文件树"
+      },
+      {
+        "role": "button",
+        "name": "收起右栏"
+      },
+      {
+        "role": "button",
+        "name": "刷新文件树"
+      },
+      {
+        "role": "button",
+        "name": "搜索会话"
+      },
+      {
+        "role": "button",
+        "name": "添加 Workspace"
+      },
+      {
+        "role": "button",
+        "name": "图片"
+      },
+      {
+        "role": "button",
+        "name": "退出登录"
+      },
+      {
+        "role": "button",
+        "name": "委派"
+      },
+      {
+        "role": "button",
+        "name": "未绑定模型. 发送前需绑定 provider 连接（点此打开模型设置）"
+      },
+      {
+        "role": "button",
+        "name": "相当于 @，会作为重要通知送达，不会被免打扰屏蔽（可多选）"
+      },
+      {
+        "role": "button",
+        "name": "新建会话"
+      },
+      {
+        "role": "button",
+        "name": "新建文件"
+      },
+      {
+        "role": "button",
+        "name": "新建页签，选择面板类型"
+      },
+      {
+        "role": "button",
+        "name": "新建页签，选择面板类型"
+      },
+      {
+        "role": "button",
+        "name": "语音输入"
+      },
+      {
+        "role": "button",
+        "name": "在此工作区新建会话"
+      },
+      {
+        "role": "button",
+        "name": "展开导航面板"
+      },
+      {
+        "role": "button",
+        "name": "重试"
+      },
+      {
+        "role": "button",
+        "name": "资源"
+      },
+      {
+        "role": "button",
+        "name": "自动化任务"
+      },
+      {
+        "role": "button",
+        "name": "组织成员"
+      },
+      {
+        "role": "button",
+        "name": "Mock Workspace"
+      },
+      {
+        "role": "combobox",
+        "name": "发送"
+      },
+      {
+        "role": "combobox",
+        "name": "权限档位"
+      },
+      {
+        "role": "link",
+        "name": "工作区"
+      },
+      {
+        "role": "link",
+        "name": "跳到主内容"
+      },
+      {
+        "role": "tab",
+        "name": "监控"
+      },
+      {
+        "role": "tab",
+        "name": "文件"
+      },
+      {
+        "role": "tab",
+        "name": "a11y names"
+      },
+      {
+        "role": "textbox",
+        "name": "搜索会话..."
+      }
+    ],
+    "en-US": [
+      {
+        "role": "button",
+        "name": "↑↓ to choose · Enter to confirm · Tab to complete · Esc to close"
+      },
+      {
+        "role": "button",
+        "name": "Add workspace"
+      },
+      {
+        "role": "button",
+        "name": "Attachment"
+      },
+      {
+        "role": "button",
+        "name": "Automations"
+      },
+      {
+        "role": "button",
+        "name": "Capture Screen"
+      },
+      {
+        "role": "button",
+        "name": "Cc"
+      },
+      {
+        "role": "button",
+        "name": "Close a11y names"
+      },
+      {
+        "role": "button",
+        "name": "Close Files"
+      },
+      {
+        "role": "button",
+        "name": "Close the auxiliary panel"
+      },
+      {
+        "role": "button",
+        "name": "Collapse navigation panel"
+      },
+      {
+        "role": "button",
+        "name": "Collapse the file tree"
+      },
+      {
+        "role": "button",
+        "name": "Collapse the right panel"
+      },
+      {
+        "role": "button",
+        "name": "Delegate"
+      },
+      {
+        "role": "button",
+        "name": "Equivalent to @ — delivered as an important notification, not muted by do-not-disturb (multi-select)"
+      },
+      {
+        "role": "button",
+        "name": "Expand navigation panel"
+      },
+      {
+        "role": "button",
+        "name": "Expand panel"
+      },
+      {
+        "role": "button",
+        "name": "Explain selected file"
+      },
+      {
+        "role": "button",
+        "name": "Image"
+      },
+      {
+        "role": "button",
+        "name": "List files"
+      },
+      {
+        "role": "button",
+        "name": "Logout"
+      },
+      {
+        "role": "button",
+        "name": "Mock Workspace"
+      },
+      {
+        "role": "button",
+        "name": "More actions"
+      },
+      {
+        "role": "button",
+        "name": "More actions"
+      },
+      {
+        "role": "button",
+        "name": "New file"
+      },
+      {
+        "role": "button",
+        "name": "New session"
+      },
+      {
+        "role": "button",
+        "name": "New session in this workspace"
+      },
+      {
+        "role": "button",
+        "name": "New tab: choose a panel type"
+      },
+      {
+        "role": "button",
+        "name": "New tab: choose a panel type"
+      },
+      {
+        "role": "button",
+        "name": "No model bound. Bind a provider connection before sending (click to open model settings)"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open README"
+      },
+      {
+        "role": "button",
+        "name": "Open session config"
+      },
+      {
+        "role": "button",
+        "name": "Org members"
+      },
+      {
+        "role": "button",
+        "name": "Refresh the file tree"
+      },
+      {
+        "role": "button",
+        "name": "Resources"
+      },
+      {
+        "role": "button",
+        "name": "Retry"
+      },
+      {
+        "role": "button",
+        "name": "Search sessions"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Settings"
+      },
+      {
+        "role": "button",
+        "name": "Toggle navigation panel"
+      },
+      {
+        "role": "button",
+        "name": "Upload file"
+      },
+      {
+        "role": "button",
+        "name": "View workspace environment"
+      },
+      {
+        "role": "button",
+        "name": "Voice input"
+      },
+      {
+        "role": "button",
+        "name": "Workbench"
+      },
+      {
+        "role": "combobox",
+        "name": "Permission tier"
+      },
+      {
+        "role": "combobox",
+        "name": "Send"
+      },
+      {
+        "role": "link",
+        "name": "Skip to main content"
+      },
+      {
+        "role": "link",
+        "name": "Workspace"
+      },
+      {
+        "role": "tab",
+        "name": "a11y names"
+      },
+      {
+        "role": "tab",
+        "name": "Files"
+      },
+      {
+        "role": "tab",
+        "name": "Monitor"
+      },
+      {
+        "role": "textbox",
+        "name": "Search sessions..."
+      }
+    ]
+  }
+}

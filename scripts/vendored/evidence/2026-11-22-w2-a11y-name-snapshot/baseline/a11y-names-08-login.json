@@ -1,0 +1,53 @@
+{
+  "task": "task-762",
+  "face": {
+    "id": "08-login",
+    "label": "⑧ 首装 / 登录"
+  },
+  "locales": {
+    "zh-CN": [
+      {
+        "role": "button",
+        "name": "登录"
+      },
+      {
+        "role": "link",
+        "name": "查看首启管理员账号"
+      },
+      {
+        "role": "link",
+        "name": "注册"
+      },
+      {
+        "role": "textbox",
+        "name": "密码"
+      },
+      {
+        "role": "textbox",
+        "name": "邮箱/用户名"
+      }
+    ],
+    "en-US": [
+      {
+        "role": "button",
+        "name": "Login"
+      },
+      {
+        "role": "link",
+        "name": "Register"
+      },
+      {
+        "role": "link",
+        "name": "View first-run administrator account"
+      },
+      {
+        "role": "textbox",
+        "name": "Email/Username"
+      },
+      {
+        "role": "textbox",
+        "name": "Password"
+      }
+    ]
+  }
+}

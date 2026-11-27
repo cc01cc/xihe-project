@@ -1,0 +1,31 @@
+# vendored — 禁止手改（基线副本，由 task-1322 从 one 仓复制）
+# upstream: internal/A03-xihe/scripts/e2e-evidence-path-baseline.txt
+# sha256: 0628c803d14054f949499153ac56948d9e1fb7ae692e96d2a5fa7375d49c3d69  synced: 2026-11-27
+# 改上游后重跑: task-1322 vendor-copy2.mjs
+# e2e 证据落点基线（只减不增）：file:line CODE landing
+# 由 `node internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs --update-baseline` 生成；
+# 修掉一处就重跑 --update-baseline 让基线收缩，不允许手工新增行。
+
+packages/ui/e2e/mock/bl317b-mobile-members.spec.ts:134  E_EVIDENCE_MACHINE_ABSOLUTE  H:/zeotmp/t56-bl318/bl317b-390-entry.png
+packages/ui/e2e/mock/bl317b-mobile-members.spec.ts:175  E_EVIDENCE_MACHINE_ABSOLUTE  H:/zeotmp/t56-bl318/bl317b-390-sheet.png
+packages/ui/e2e/mock/bl317b-mobile-members.spec.ts:247  E_EVIDENCE_MACHINE_ABSOLUTE  H:/zeotmp/t56-bl318/bl317b-1920.png
+packages/ui/e2e/mock/pl0773-tree-capabilities.spec.ts:70  E_EVIDENCE_NOT_PERSISTED  ../../../.tmp/xh/m0-4/virtualization.png
+packages/ui/e2e/mock/run-budget-exhausted.spec.ts:133  E_EVIDENCE_NOT_PERSISTED  test-results/run-budget-exhausted-mobile.png
+packages/ui/e2e/mock/run-budget-exhausted.spec.ts:89  E_EVIDENCE_NOT_PERSISTED  test-results/run-budget-exhausted.png
+packages/ui/e2e/mock/three-width-overflow.spec.ts:176  E_EVIDENCE_MACHINE_ABSOLUTE  H:/zeotmp/t56-bl318/bl341-${size.width}.png
+packages/ui/e2e/real/plan-0559-tabs.spec.ts:153  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0559-tab-a.png
+packages/ui/e2e/real/plan-0559-tabs.spec.ts:158  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0559-tab-b.png
+packages/ui/e2e/real/plan-0559-tabs.spec.ts:248  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0559-viewer.png
+packages/ui/e2e/real/plan-0585-principal-grants.spec.ts:232  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0610-w5c/01-old-bookmark-redirect.png
+packages/ui/e2e/real/plan-0585-principal-grants.spec.ts:271  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0610-w5c/02-non-admin-bookmark.png
+packages/ui/e2e/real/plan-0585-principal-grants.spec.ts:286  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0610-w5c/03-f02-link.png
+packages/ui/e2e/real/plan-0602-i18n.spec.ts:172  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0602/01-fresh-boot-zh.png
+packages/ui/e2e/real/plan-0602-i18n.spec.ts:191  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0602/02-back-to-zh.png
+packages/ui/e2e/real/plan-0602-i18n.spec.ts:219  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0602/03-switched-en.png
+packages/ui/e2e/real/plan-0602-i18n.spec.ts:292  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0602/04-reload-en.png
+packages/ui/e2e/real/plan-0602-i18n.spec.ts:335  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0602/05-fallback-fr.png
+packages/ui/e2e/real/plan-0602-i18n.spec.ts:363  E_EVIDENCE_NOT_PERSISTED  test-results/plan-0602/06-mobile-en.png
+packages/ui/e2e/real/plan0639-multi-root.spec.ts:256  E_EVIDENCE_NOT_PERSISTED  test-results/plan0639-multi-root-tree.png
+packages/ui/e2e/real/plan0639-multi-root.spec.ts:263  E_EVIDENCE_NOT_PERSISTED  test-results/plan0639-multi-root-file-open.png
+packages/ui/e2e/real/usage-line.spec.ts:116  E_EVIDENCE_NOT_PERSISTED  usage-line-header.png
+packages/ui/e2e/real/workspace-members.spec.ts:157  E_EVIDENCE_NOT_PERSISTED  test-results/members-owner-list.png

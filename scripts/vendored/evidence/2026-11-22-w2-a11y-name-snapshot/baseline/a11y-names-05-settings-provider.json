@@ -1,0 +1,229 @@
+{
+  "task": "task-762",
+  "face": {
+    "id": "05-settings-provider",
+    "label": "⑤ 设置（Provider/模型）"
+  },
+  "locales": {
+    "zh-CN": [
+      {
+        "role": "button",
+        "name": "＋ 新建连接"
+      },
+      {
+        "role": "button",
+        "name": "查看"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "打开模块页面菜单"
+      },
+      {
+        "role": "button",
+        "name": "个人配置 5 个入口"
+      },
+      {
+        "role": "button",
+        "name": "工作区默认 3 个入口"
+      },
+      {
+        "role": "button",
+        "name": "工作台"
+      },
+      {
+        "role": "button",
+        "name": "切换导航面板"
+      },
+      {
+        "role": "button",
+        "name": "设置"
+      },
+      {
+        "role": "button",
+        "name": "实例配置 15 个入口"
+      },
+      {
+        "role": "button",
+        "name": "搜索设置项"
+      },
+      {
+        "role": "button",
+        "name": "退出登录"
+      },
+      {
+        "role": "button",
+        "name": "展开导航面板"
+      },
+      {
+        "role": "button",
+        "name": "资源"
+      },
+      {
+        "role": "button",
+        "name": "自动化任务"
+      },
+      {
+        "role": "button",
+        "name": "组织成员"
+      },
+      {
+        "role": "link",
+        "name": "模型配置"
+      },
+      {
+        "role": "link",
+        "name": "嵌入模型"
+      },
+      {
+        "role": "link",
+        "name": "设置"
+      },
+      {
+        "role": "link",
+        "name": "跳到主内容"
+      },
+      {
+        "role": "link",
+        "name": "用户偏好"
+      },
+      {
+        "role": "link",
+        "name": "智能体配置"
+      },
+      {
+        "role": "link",
+        "name": "RAG 设置"
+      },
+      {
+        "role": "textbox",
+        "name": "搜索 Provider 连接"
+      }
+    ],
+    "en-US": [
+      {
+        "role": "button",
+        "name": "＋ New connection"
+      },
+      {
+        "role": "button",
+        "name": "Automations"
+      },
+      {
+        "role": "button",
+        "name": "Expand navigation panel"
+      },
+      {
+        "role": "button",
+        "name": "Instance settings 15 entries"
+      },
+      {
+        "role": "button",
+        "name": "Logout"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Open module pages menu"
+      },
+      {
+        "role": "button",
+        "name": "Org members"
+      },
+      {
+        "role": "button",
+        "name": "Personal settings 5 entries"
+      },
+      {
+        "role": "button",
+        "name": "Resources"
+      },
+      {
+        "role": "button",
+        "name": "Search settings"
+      },
+      {
+        "role": "button",
+        "name": "Settings"
+      },
+      {
+        "role": "button",
+        "name": "Show"
+      },
+      {
+        "role": "button",
+        "name": "Toggle navigation panel"
+      },
+      {
+        "role": "button",
+        "name": "Workbench"
+      },
+      {
+        "role": "button",
+        "name": "Workspace default 3 entries"
+      },
+      {
+        "role": "link",
+        "name": "Agent configuration"
+      },
+      {
+        "role": "link",
+        "name": "Embedding"
+      },
+      {
+        "role": "link",
+        "name": "Model configuration"
+      },
+      {
+        "role": "link",
+        "name": "RAG Settings"
+      },
+      {
+        "role": "link",
+        "name": "Settings"
+      },
+      {
+        "role": "link",
+        "name": "Skip to main content"
+      },
+      {
+        "role": "link",
+        "name": "User Preference"
+      },
+      {
+        "role": "textbox",
+        "name": "Search provider connections"
+      }
+    ]
+  }
+}

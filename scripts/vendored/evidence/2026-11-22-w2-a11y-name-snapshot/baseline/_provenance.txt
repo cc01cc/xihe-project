@@ -1,0 +1,13 @@
+# vendored — 禁止手改（a11y 快照副本，由 task-1322 从 one 仓复制）
+# upstream: internal/A03-xihe/evidence/2026-11-22-w2-a11y-name-snapshot/baseline
+# synced: 2026-11-27
+# 说明：JSON 文件原样复制（门用 JSON.parse，不能带头注释）；本清单即 provenance。
+
+a11y-names-01-session-list.json  sha256=44b0a7a74c890514318fddfb687445d20c77e7fb84ab6f8ee97a4f4523753dcd
+a11y-names-02-chat-composer.json  sha256=85ed2cd0b3a5f8af7e3d2d85cb3c46cf05ac067b5347e59678ab58f0e5ca124a
+a11y-names-03-to-assignment.json  sha256=681b93eea12ab00197cb2dfd20a2f4f3e2de7400f3e8633f8d0f049af087be0c
+a11y-names-04-members.json  sha256=d2df4766bee1df3bafef80cf019dd30af620540c40878d58912af68e4103b7ed
+a11y-names-05-settings-provider.json  sha256=abec611eedec7b7e93040102c3d796a1a9a18cfaa9583a7b1516345afce298b6
+a11y-names-06-approval.json  sha256=9dc81ca68e978da76394c9c12a7987b31a7e7a30533232eb569f689ce4178e08
+a11y-names-07-runtime-environment.json  sha256=7cffde955c4bd70525ac6842450174ac2d98b0aa84765bd9a8572054d7daace1
+a11y-names-08-login.json  sha256=5906b661a381afad265a4465f9bb3f45b7b41ac080e50d32d3de55c2826942f8
