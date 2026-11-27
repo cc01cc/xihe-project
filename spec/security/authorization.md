@@ -19,7 +19,7 @@
 4. Tool face / action class；
 5. built-in hard guard（L0，任何模式/规则不可覆盖）；
 6. **带 grant scope 的 grants 一跳查表**：主体 `source ∈ {assigned, spawn, template, credential_binding, agent_default, plugin_binding}` 且 `(scope_type='instance' OR (scope_type='workspace' AND scope_id=当前 ws))` 的原子并集 并按 `(actionClass × resource)` 逐对求值，**主体派生链每一级都必须持有该原子，任一级缺即拒**（path intersection；`policy/GrantIntersectionEvaluator.java:97` 的 javadoc 与 `:103-120` 三重循环一致）；命中 → 过，未命中 → deny（制度拒，**不进入 approval、不建 pending approval**）。其中 `assigned` = 一次**预设导入**的结果（V186 起取代 `preset`），导入后主体可独立微调；`preset` 自 V186 起**只保留在 provenance 词表**（历史行可解释），**不再参与判定**——改预设内容不会改变已导入主体的权限（R39）。另有**写入期**前置上限：绑定 cap 必须 ⊆ 主体已持原子且 ⊆ 操作者已持原子，越界 403 `AGENT_PERMISSION_SCOPE_EXCEEDED`（`service/AgentPrincipalService.java:539-563`）——这是落库前的边界校验，**不是读期语义**；判据本体见 `../docs/i18n/zh-Hans/DEV-037-authorization-model.md` §4；
-    - **唯一的显式例外：会话级临时能力令牌（task-124）**。它**不是第六个求值层**，只是在「本会话 + 本 leaf 主体 + 行未撤销未过期」的条件下，对行里列出的那些 `(actionClass, resource)` **替代各级持有判断**；未列出的动作类仍按上面逐级求交，资源前缀语义照旧。活跃性是 SQL 谓词（无定时任务、无缓存），写面要「会话创建者 + `session:permission:configure` + 原子子集」，生命周期随 `sessions` 级联。机制与判据见 `../docs/i18n/zh-Hans/DEV-037-authorization-model.md` §11；
+    - **唯一的显式例外：会话级临时能力令牌**。它**不是第六个求值层**，只是在「本会话 + 本 leaf 主体 + 行未撤销未过期」的条件下，对行里列出的那些 `(actionClass, resource)` **替代各级持有判断**；未列出的动作类仍按上面逐级求交，资源前缀语义照旧。活跃性是 SQL 谓词（无定时任务、无缓存），写面要「会话创建者 + `session:permission:configure` + 原子子集」，生命周期随 `sessions` 级联。机制与判据见 `../docs/i18n/zh-Hans/DEV-037-authorization-model.md` §11；
 7. **approval-policy `askActionClasses[]`**：在册且 `mode=manual` → `ASK`；`mode=auto` → 放行并记 `allowed_by`；不在册 → 授权过后直过；
 8. audit：grant 决策与 `allowed_by` 记录。
 
@@ -29,17 +29,17 @@
 
 - 资源串 **MUST** 采用「命名空间 + 值」形态；命名空间来自单一注册表。**未登记前缀出现在 grant 资源里 MUST fail-closed**。
 - 当前资源族：`fs:<workspaceId>[/<rel>]`、`credential:*` / `credential:<uuid>`、`skill:*` / `skill:<uuid>`、`mcp:*` / `mcp:<canonicalServerId>`，以及裸路径 / URL / `*`；`phys:` 是求值键，不是可写资源族。
-- **`mcp:` 是通道闸，不是被作用对象（task-870）**：经外部 MCP 网关的工具调用 **MUST** 在 `PolicyRequest.resources` **追加** `mcp:<canonicalServerId>`，与工具参数派生的对象资源**同时**求值（`(actionClass × 对象资源) AND (actionClass × mcp:<sid>)`），**MUST NOT** 用 `mcp:` 替换对象资源（替换会让 `write × mcp:server` 覆盖该 server 上任意对象，是放宽）。`*` 与路径通配 **MUST NOT** 覆盖 `mcp:`——否则任何持有 `write@*` 的预设（包括所有 agent 预设）都会静默穿过通道闸；只有 `mcp:*` / `mcp:<id>` 能覆盖 `mcp:<id>`。`mcp:` 的 canonical 形态为「UUID 优先；非 UUID 取稳定小写 slug，损失性归一化带 8 位 hash 后缀」；写面拒绝非 canonical 值并给出建议形态。
+- **`mcp:` 是通道闸，不是被作用对象**：经外部 MCP 网关的工具调用 **MUST** 在 `PolicyRequest.resources` **追加** `mcp:<canonicalServerId>`，与工具参数派生的对象资源**同时**求值（`(actionClass × 对象资源) AND (actionClass × mcp:<sid>)`），**MUST NOT** 用 `mcp:` 替换对象资源（替换会让 `write × mcp:server` 覆盖该 server 上任意对象，是放宽）。`*` 与路径通配 **MUST NOT** 覆盖 `mcp:`——否则任何持有 `write@*` 的预设（包括所有 agent 预设）都会静默穿过通道闸；只有 `mcp:*` / `mcp:<id>` 能覆盖 `mcp:<id>`。`mcp:` 的 canonical 形态为「UUID 优先；非 UUID 取稳定小写 slug，损失性归一化带 8 位 hash 后缀」；写面拒绝非 canonical 值并给出建议形态。
 - **`mcp:` 只按 catalog 行正向枚举**：只有能解析到 `mcp_remote_servers`（UUID）或 `mcp_stdio_servers`（name）一行的 serverId 才追加；CP 自有网关 id（`__system__` / `__cp__`）没有 catalog 行，结构上天然不追加（内置 `write_file` / `read_file` 不受通道闸影响）。写面 **MUST** 拒绝 `__` 前缀的 server 名（否则持 `MANAGE_WORKSPACE_MCP` 者可注册一个叫 `__system__` 的 server 来继承内置排除）。默认集：`mcp:*` 只授予 `SUPER_ADMIN` / `ADMIN` / `WS_OWNER`；agent 预设不含通配，按 server 显式授权（升级后未显式授权的 agent 对 MCP 全拒，fail-closed）。
 - 命名空间 **MUST NOT** 使用 `workspace:` 或 `session:`：二者是 context（workspace 由 grant scope 表达，session 是会话容器），不是对象身份。注意能力原子 `workspace:admin` 与 action atom `session:permission:configure` 是原子名，不是资源命名空间。
 - **`fs:` / `phys:` 双轨**：授权 **MUST** 只书写 `fs:<声明键>`；`phys:` 只在求值期由声明键展开，**MUST NOT 落入 grants 表、MUST NOT 接受 API 提交**。提交 `phys:` grant **MUST** 返回 `400 INVALID_GRANT_RESOURCE`。理由是物理键是宿主绝对路径，换机器 / 容器 / 恢复备份都会变，写进长期授权会把权限绑死在某台机器上。求值期两侧都是 `fs:` 时 **MUST** 展开成 `phys:` 比物理身份，**MUST NOT** 回退成字符串比较。
 - **`credential:*` 语义**：`credential:*` 只用于凭证**管理面**（`credential_manage` 等原子的 canonical resource），**MUST NOT** 被解释成「可使用全部凭证」的授权。使用请求 **MUST** 携带具体 `credential:<uuid>`；**判定请求的 resource** 为 `credential:*` 且 actionClass 为 `credential_use` 时 **MUST** 拒绝（`policy/ToolFaceRegistry.java:423-445`、`policy/PolicyRequest.java:28-37`）；grant 侧的宽行只是 ceiling 写法，**MUST NOT** 让请求跳过具体 uuid。
 - **组织树**：`OrgUnitAccess.Scope`（ltree 路径）永久留在 conditions / visibility scope 面，**MUST NOT** 进入资源轴。资源注册表 **MAY** 预留 `tree` matcher 类型，但当前 **MUST NOT** 注册 `org:` 命名空间。理由：组织树回答「能看见哪些数据」，不是「能对哪个对象做哪个动作」；进资源轴会同时破坏 404 语义与「读取面按 ltree `<@` 过滤」的查询范围语义。将来确实要把某个单元当授权对象时，只加一行注册（`org:` + `tree` matcher + canonicalizer），不改表、不改解析器、不改求值器。
 
-- **`agent-unit:` 是求值期派生的层级键，不是 `org:`（task-935）**：委派层级判据需要「这次 spawn 的目标是否落在调用方自己的单元子树内」，它注册为**独立命名空间** `agent-unit:`（`Matcher.TREE` + `Grantability.EVALUATION_ONLY`），值形如 `agent-unit:root/team`，由 `org_unit_members` 在求值时派生，**MUST NOT** 写入 `grants` 表、**MUST NOT** 接受 API 提交（与 `phys:` 同型）。`org:` 仍按上一条 **MUST NOT** 注册：两者并列不是笔误 —— `org:` 回答「能看见哪些单元」（visibility scope），`agent-unit:` 回答「能在哪个单元内派生」（action × resource）。层级判据 **MUST** 只经 `PolicyRequest.resources` 追加（`PolicyEngine.allowsByGrant` 的 `additionalResources` 形参，只追加不替换）进入求值，**MUST NOT** 另写 `if (isDescendant)` 之类旁路判断。`tree` matcher 按 `/` 分段覆盖后代，故 `agent-unit:root/team` 覆盖 `agent-unit:root/team/child`、不覆盖 `agent-unit:root/other`。
+- **`agent-unit:` 是求值期派生的层级键，不是 `org:`**：委派层级判据需要「这次 spawn 的目标是否落在调用方自己的单元子树内」，它注册为**独立命名空间** `agent-unit:`（`Matcher.TREE` + `Grantability.EVALUATION_ONLY`），值形如 `agent-unit:root/team`，由 `org_unit_members` 在求值时派生，**MUST NOT** 写入 `grants` 表、**MUST NOT** 接受 API 提交（与 `phys:` 同型）。`org:` 仍按上一条 **MUST NOT** 注册：两者并列不是笔误 —— `org:` 回答「能看见哪些单元」（visibility scope），`agent-unit:` 回答「能在哪个单元内派生」（action × resource）。层级判据 **MUST** 只经 `PolicyRequest.resources` 追加（`PolicyEngine.allowsByGrant` 的 `additionalResources` 形参，只追加不替换）进入求值，**MUST NOT** 另写 `if (isDescendant)` 之类旁路判断。`tree` matcher 按 `/` 分段覆盖后代，故 `agent-unit:root/team` 覆盖 `agent-unit:root/team/child`、不覆盖 `agent-unit:root/other`。
 
-- **分身由动作原子 `action:clone` 控制（task-935 / task-966）**：Agent 预设默认含、人类预设默认不含（人类账户不允许分身，智能体允许）。`spawn_agent` 未显式指定目标时语义即「分身」，因此自 spawn 路径 **MUST** 求值 `action:clone × agent-unit:<调用方子树>`。
-  **当前实现（2026-11-24 核准，task-966 `cc806c85d`）**：`spawn_agent` 的 MCP 参数只有一个键（`ChatSubmissionService.validateSpawnMcpArguments` 断言 `arguments.size() == 1`），**没有目标参数**，故每一次自 spawn 都是「分身」，一律要求 `clone`；这与「同一主会话内复用不要求 clone」并不冲突——后者要求的能力（显式目标选择）尚不存在，由 **task-961** 落地。961 合入时 **MUST** 按「有无显式目标」区分：有目标 ⇒ 只需 `action:spawn_agent`（委派），无目标 ⇒ 追加 `action:clone`（分身），且该区分 **MUST** 由请求资源表达，**MUST NOT** 写成 service 内的实例计数 if-else。
+- **分身由动作原子 `action:clone` 控制**：Agent 预设默认含、人类预设默认不含（人类账户不允许分身，智能体允许）。`spawn_agent` 未显式指定目标时语义即「分身」，因此自 spawn 路径 **MUST** 求值 `action:clone × agent-unit:<调用方子树>`。
+  **当前实现（2026-11-24 核准，`cc806c85d`）**：`spawn_agent` 的 MCP 参数只有一个键（`ChatSubmissionService.validateSpawnMcpArguments` 断言 `arguments.size() == 1`），**没有目标参数**，故每一次自 spawn 都是「分身」，一律要求 `clone`；这与「同一主会话内复用不要求 clone」并不冲突——后者要求的能力（显式目标选择）尚不存在，由后续计划落地。该能力合入时 **MUST** 按「有无显式目标」区分：有目标 ⇒ 只需 `action:spawn_agent`（委派），无目标 ⇒ 追加 `action:clone`（分身），且该区分 **MUST** 由请求资源表达，**MUST NOT** 写成 service 内的实例计数 if-else。
 
 **新增资源类别 playbook**：注册表加一行（namespace + matcher + canonicalizer）→ 提取器加一个 key → 校验器接受该前缀 → 单测 / golden 加用例 → 文档登记一行。**MUST NOT** 因此改表、改求值器或做迁移；真正的成本在确定 canonical 形态（什么算同一个资源），不在代码。
 
@@ -47,7 +47,7 @@
 
 条件是**授权之外的额外限制**，挂在 policy 层、与 grant 分开存，判定时读请求上下文里的字段。它**只能收窄，不能放宽**：条件永不授予权限，也不参与 `(actionClass, resource)` 匹配。
 
-**MVP 底线（task-863 已实现）**：本阶段只实现两条 fail-closed 规则，五算子尚未实现。
+**MVP 底线**：本阶段只实现两条 fail-closed 规则，五算子尚未实现。
 
 - **未登记的条件 key ⇒ deny**：条件 key 必须来自单一注册表（`policy/condition/ConditionKeys.java`）。不在表中的 key（含 null、空白、大小写或空格不符）使承载该条件的 grant 行**不成立**；**MUST NOT** 忽略未知 key 或按通过处理。
 - **缺字段 ⇒ 算不满足**：条件声明的上下文字段在请求上下文里不存在或为空时，该条件判为不满足 ⇒ 收窄失败 ⇒ deny。
@@ -85,8 +85,8 @@
 | 3 | 是不是管理面 | 能力原子只判当前主体的持有情况，**MUST NOT** 逐级求交 | §2 第 3 步 | 已实现 |
 | 4 | 要做什么、对什么做 | 工具面映射成 actionClass，配资源串解析 | §2 第 4 步、§2.1 | 已实现 |
 | 5 | 硬闸 | built-in hard guard，先于一切授权，任何模式/规则不可覆盖 | §2 第 5 步 | 已实现 |
-| 6 | 动作与资源同时命中 | `(actionClass × resource)` **唯一匹配点**，链上每级都持有，任一级缺即拒 | §2 第 6 步 | 已实现（三源快照未去重，见 task-834） |
-| 7 | 条件 | §2.2 只收窄不放宽 | §2.2 | **部分**：fail-closed 两条底线已实现（task-863：未登记 key⇒deny、缺字段⇒不满足、拒绝带 reason 码 + 层级）；五算子未实现 |
+| 6 | 动作与资源同时命中 | `(actionClass × resource)` **唯一匹配点**，链上每级都持有，任一级缺即拒 | §2 第 6 步 | 已实现（三源快照未去重） |
+| 7 | 条件 | §2.2 只收窄不放宽 | §2.2 | **部分**：fail-closed 两条底线已实现（未登记 key⇒deny、缺字段⇒不满足、拒绝带 reason 码 + 层级）；五算子未实现 |
 | 8 | 审批 | 批准权走 `(action:approve, resource)` | §2.3、`approval.md` §3.1 | **部分**：ASK 只按动作类；批准者仍硬编码 run 属主；`action:approve` 原子不存在 |
 | 9 | 执行 | 执行期不再判权限 | §2 第 8 步 | 已实现 |
 | 10 | 记录 | 拒绝原因可解释 | §2 第 8 步、DEV-037 §10 explain | 部分：explain 已落，求值失败仍只有 WARN |

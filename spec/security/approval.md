@@ -40,9 +40,9 @@ Pending/replayable 状态包括 `pending`、`dispatching` 和 `dispatch_unknown`
 - 四条硬不变式：① 批准者 **MUST NOT** 是请求方自己，也 **MUST NOT** 在其 spawn 链上（上游或下游都不行）；② 批准 **MUST** 绑定到具体请求，不可复用到别的 `(action, resource)`；③ 一次性，用过即失效，**MUST NOT** 被「永久记住」而跨会话生效——要长期放行只能显式加一条 grant；④ **MUST** 有过期时间，超时或拒绝都按拒绝处理（与 §3 fail-closed 一致）。
 - 不变式 ③ 与 §2 的复用等级不矛盾：`saved` / `reject_always` 物化的规则行自 PLAN-0407 T2.8 起**不再参与授权裁决**，因此「永久记住」本来就不产生跨会话放行；本节只是把这条行为事实写成规范判据。
 
-## 4. 重启后的审批对齐（proposed，task-109 / F-28）
+## 4. 重启后的审批对齐
 
-> 本节是 `proposed` 目标态契约，不代表当前实现已完成。来源：task-109；现状证据与时序见 `internal/A03-xihe/evidence/2026-11-19-task109-approval-restart/README.md`。Owner：CP/Security；消费者：CP 恢复/对账服务、Agent approval relay、UI。
+> 本节是 `proposed` 目标态契约，不代表当前实现已完成。Owner：CP/Security；消费者：CP 恢复/对账服务、Agent approval relay、UI。
 
 ### 4.1 三态判据（互斥且穷尽）
 
