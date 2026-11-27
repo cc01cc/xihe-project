@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceExecutionSpec;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceLifecycleOperation;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
+import com.cc01cc.p.xihe.cp.runtime.RuntimeHeartbeatState;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceFileClient;

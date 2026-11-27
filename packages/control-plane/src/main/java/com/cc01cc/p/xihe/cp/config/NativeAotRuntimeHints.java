@@ -95,7 +95,7 @@ public class NativeAotRuntimeHints implements RuntimeHintsRegistrar {
         "com.cc01cc.p.xihe.cp.service.SessionDerivedStateService$Response",
         "com.cc01cc.p.xihe.cp.service.SessionDerivedStateService$ActiveChild",
         "com.cc01cc.p.xihe.cp.service.SessionDerivedStateService$TerminalNotice",
-        "com.cc01cc.p.xihe.cp.controller.RuntimeExecutionSpecController$WorkspaceExecutionSpecResponse",
+        "com.cc01cc.p.xihe.cp.runtime.RuntimeExecutionSpecController$WorkspaceExecutionSpecResponse",
         "com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient$ChangedFile",
         // request side (Jackson deserialization; canonical constructor)
         "com.cc01cc.p.xihe.cp.chat.SessionRequests$CreateSessionRequest",
@@ -104,8 +104,8 @@ public class NativeAotRuntimeHints implements RuntimeHintsRegistrar {
         "com.cc01cc.p.xihe.cp.checkpoint.AgentGraphCheckpointService$PutCheckpointRequest",
         "com.cc01cc.p.xihe.cp.checkpoint.AgentGraphCheckpointService$PutWritesRequest",
         "com.cc01cc.p.xihe.cp.checkpoint.AgentGraphCheckpointService$WriteValue",
-        "com.cc01cc.p.xihe.cp.controller.RuntimeHeartbeatState$RuntimeHeartbeatRequest",
-        "com.cc01cc.p.xihe.cp.controller.RuntimeWorkspaceEventController$PublishWorkspaceEventRequest",
+        "com.cc01cc.p.xihe.cp.runtime.RuntimeHeartbeatState$RuntimeHeartbeatRequest",
+        "com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceEventController$PublishWorkspaceEventRequest",
         "com.cc01cc.p.xihe.cp.provider.ProviderConnectionController$ConnectionRequest",
         "com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseController$RedeemRequest",
     };
