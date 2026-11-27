@@ -265,13 +265,11 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
 
         Session session = new Session(workspaceId.toString(), userId, "unit session");
         session.setId(UUID.fromString(sessionId));
-        session.setAgentPermissionsSnapshot(atoms("read", "write", "SPAWN_AGENT"));
         com.cc01cc.p.xihe.cp.service.SessionReadService.SessionPathView sessionPathView =
                 new com.cc01cc.p.xihe.cp.service.SessionReadService.SessionPathView(
                         session.getId(), session.getUserId(), session.getWorkspaceId(),
                         principalId.toString(), session.getSpawnedFromSessionId(),
-                        session.getSpawnedFromRunId(), session.getSpawnedAt(), session.getKind(),
-                        session.getAgentPermissionsSnapshot());
+                        session.getSpawnedFromRunId(), session.getSpawnedAt(), session.getKind());
         when(resolver.resolveAgent(userId, workspaceId.toString(), sessionId))
                 .thenReturn(new GrantPrincipalPathResolver.AgentPath(principalId, List.of(sessionPathView)));
 
@@ -308,7 +306,6 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
     private Session saveAgentSession(UUID wsId, String ownerId, String title, ArrayNode cap) {
         Session session = new Session(wsId.toString(), ownerId, title);
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(cap);
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionIds.add(saved.getId());

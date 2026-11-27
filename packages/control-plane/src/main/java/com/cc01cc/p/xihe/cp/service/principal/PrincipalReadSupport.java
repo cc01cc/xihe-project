@@ -43,7 +43,7 @@ class PrincipalReadSupport {
                                 principal.getContextPolicy() == null
                                         ? null : principal.getContextPolicy().deepCopy(),
                                 rolesByPrincipal.getOrDefault(principal.getId(), List.of()),
-                                binding.getCapSource(), binding.isDefault()))
+                                binding.getCapSource()))
                         .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                                 "AGENT_PRINCIPAL_INCONSISTENT", "Workspace Agent binding has no principal")))
                 .forEach(view -> merged.put(view.principalId(), view));
@@ -87,15 +87,14 @@ class PrincipalReadSupport {
                 listPrincipals(actorUserId, null).stream()
                         .map(AgentPrincipalService.AgentPrincipalView::principalId)
                         .toList());
-        UUID workspaceDefault = s.binding.workspaceDefaultAgentPrincipalId(workspaceId);
         return pool.stream()
                 .filter(principal -> !reachable.contains(principal.getId()))
-                .map(principal -> bindableCandidate(actorId, principal, workspaceDefault))
+                .map(principal -> bindableCandidate(actorId, principal))
                 .sorted(AgentPrincipalService.BINDABLE_CANDIDATE_ORDER)
                 .toList();
     }
 
-    AgentPrincipalService.BindableCandidate bindableCandidate(UUID actorId, AgentPrincipal principal, UUID workspaceDefault) {
+    AgentPrincipalService.BindableCandidate bindableCandidate(UUID actorId, AgentPrincipal principal) {
         boolean disabled = principal.getDisabledAt() != null;
         // Only these two refusals are reachable: the pool can only hold USER-owned rows (INSTANCE rows
         // are dropped by listPrincipals), and V170's cross-axis CHECK forbids a SYSTEM_PRESET origin on
@@ -106,8 +105,7 @@ class PrincipalReadSupport {
                         ? "AGENT_PRINCIPAL_OWNER_MISMATCH"
                         : null;
         return new AgentPrincipalService.BindableCandidate(principal.getId(), principal.getName(), principal.getOwnership(),
-                disabled, principal.getId().equals(workspaceDefault),
-                unbindableReason == null, unbindableReason);
+                disabled, unbindableReason == null, unbindableReason);
     }
 
     AgentPrincipalService.WorkspaceAgentView unboundView(AgentPrincipal principal, JsonNode cap,
@@ -119,9 +117,7 @@ class PrincipalReadSupport {
                 principal.getContextPolicy() == null ? null : principal.getContextPolicy().deepCopy(),
                 roleIds,
                 // no cap binding ⇒ no stored provenance; the view answers null (bound=false).
-                null,
-                // task-106: an unbound row can never be the workspace default.
-                false);
+                null);
     }
 
     java.util.Map<UUID, List<UUID>> roleBindingsByPrincipal(UUID workspaceId) {

@@ -346,7 +346,6 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     private Session createSession(String title, String kind, RunFixture parent) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(permissionSnapshot.deepCopy());
         if (kind != null) {
             session.setKind(kind);
             session.setSpawnedFromSessionId(parent.session().getId());

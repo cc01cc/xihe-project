@@ -909,7 +909,6 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     private void createAgentSession(String sessionId, String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.fromString(sessionId));
-        session.setAgentPermissionsSnapshot(principalPermissions.deepCopy());
         ChatBindingTestSupport.bindNewChatConnection(
                 session, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(session);

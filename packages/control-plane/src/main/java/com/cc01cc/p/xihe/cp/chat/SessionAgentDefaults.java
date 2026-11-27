@@ -25,8 +25,6 @@ import java.util.UUID;
  *   <li><b>env</b> — {@code AGENT_RUNTIME_DEFAULTAGENTPRINCIPALID}-style override;</li>
  *   <li><b>administrator lock</b> — a pinned instance value ends the chain exactly as it does in
  *       {@code ConfigService.resolve};</li>
- *   <li><b>workspace default binding</b> — {@code workspace_agents.is_default} (V177), the answer the
- *       users actually pick in the UI;</li>
  *   <li><b>workspace</b> / <b>workspace-default</b> / <b>user</b> / <b>instance</b> layers of
  *       {@code agent-runtime.defaultAgentPrincipalId};</li>
  * </ol>
@@ -48,7 +46,7 @@ public class SessionAgentDefaults {
     /** D-928 config domain that owns the key (same domain as {@code defaultParticipants}). */
     public static final String DOMAIN = "agent-runtime";
 
-    /** task-106: the config key the chain reads when no workspace default binding is set. */
+    /** task-106: the config key the chain reads when the caller names no agent. */
     public static final String KEY = "defaultAgentPrincipalId";
 
     private static final Logger logger = LoggerFactory.getLogger(SessionAgentDefaults.class);
@@ -94,8 +92,7 @@ public class SessionAgentDefaults {
         }
         throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "agentPrincipalId is required: no usable default agent was resolved for this session. "
-                        + "Set one with PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}/default, "
-                        + "or configure " + DOMAIN + "." + KEY + " (workspace > workspace-default > user > "
+                        + "Configure " + DOMAIN + "." + KEY + " (workspace > workspace-default > user > "
                         + "instance). A default only counts while the principal is enabled and bound to "
                         + "the workspace.");
     }
@@ -130,12 +127,9 @@ public class SessionAgentDefaults {
             return chain;
         }
         if (workspaceUuid != null) {
-            // The workspace-level default binding is the strongest layer D-928 did not have yet:
-            // "this workspace picked a default agent" outranks a hand-set config value at the same
-            // workspace scope, because the former is a first-class product action (PUT .../default).
-            UUID boundDefault = agentPrincipalService.workspaceDefaultAgentPrincipalId(workspaceUuid);
-            chain.add(new Candidate("workspace-default-binding",
-                    boundDefault == null ? null : boundDefault.toString()));
+            // task-1373: the "workspace default binding" layer is gone with the binding default flag
+            // (V193). A workspace's default agent is no longer a single bindable flag — the roster is
+            // the many-to-many answer, so this chain starts at the config layers.
             chain.add(new Candidate("workspace",
                     configService.layerEntries("workspace", DOMAIN, null, workspaceUuid).get(KEY)));
             chain.add(new Candidate("workspace-default",

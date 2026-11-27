@@ -181,12 +181,8 @@ public class AgentPrincipalService {
     }
     @Transactional
     public boolean unbindWorkspace(String actorUserId, UUID workspaceId, UUID principalId) { return this.binding.unbindWorkspace(actorUserId, workspaceId, principalId); }
-    @Transactional
-    public UUID setWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) { return this.binding.setWorkspaceDefaultAgent(actorUserId, workspaceId, principalId); }
-    @Transactional
-    public UUID clearWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) { return this.binding.clearWorkspaceDefaultAgent(actorUserId, workspaceId, principalId); }
-    @Transactional(readOnly = true)
-    public UUID workspaceDefaultAgentPrincipalId(UUID workspaceId) { return this.binding.workspaceDefaultAgentPrincipalId(workspaceId); }
+    // task-1373: the workspace default-agent flag is gone (dropped by V193), so the set/clear/read
+    // trio has no repository method and no product face left to delegate to.
     @Transactional(readOnly = true)
     public boolean isSessionAgentUsable(UUID workspaceId, UUID principalId) { return this.binding.isSessionAgentUsable(workspaceId, principalId); }
     @Transactional(readOnly = true)
@@ -353,9 +349,7 @@ public class AgentPrincipalService {
                                      // PLAN-0629: the workspace-scoped roles that authorize this row.
                                      java.util.List<UUID> roleIds,
                                      // D-1109: provenance of the frozen cap (null = no cap row).
-                                     String capSource,
-                                     // task-106: the workspace default for new sessions (V177).
-                                     boolean isDefault) {}
+                                     String capSource) {}
     /**
      * task-930: one bindable-candidate row ({@link #listBindableCandidates}).
      *
@@ -372,7 +366,7 @@ public class AgentPrincipalService {
      * {@code bindable=false} with the write face's own refusal code.</p>
      */
     public record BindableCandidate(UUID principalId, String name, String ownership,
-                                    boolean disabled, boolean isDefault,
+                                    boolean disabled,
                                     boolean bindable, String unbindableReason) {}
     record ActiveWorkspaceBinding(AgentPrincipal principal, WorkspaceAgent workspaceAgent) {}
 }

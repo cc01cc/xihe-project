@@ -127,10 +127,15 @@ class CrossPrincipalCapIntersectionTest {
                 ToolShape.STRUCTURED, USER_ID.toString(), WORKSPACE_ID.toString(), "session-leaf");
     }
 
+    /**
+     * task-1373: a SessionPathView no longer carries a frozen cap — the chain ceiling is resolved from
+     * each hop's live workspace binding. {@code cap} stays in the signature so the fixtures read the
+     * same, and is intentionally unused.
+     */
     private static SessionReadService.SessionPathView session(UUID id, UUID principalId,
                                                               ArrayNode cap) {
         return new SessionReadService.SessionPathView(id, USER_ID.toString(), WORKSPACE_ID.toString(),
-                principalId.toString(), null, null, null, null, cap);
+                principalId.toString(), null, null, null, null);
     }
 
     private static AuthorizationGrant grant(ArrayNode permissions) {

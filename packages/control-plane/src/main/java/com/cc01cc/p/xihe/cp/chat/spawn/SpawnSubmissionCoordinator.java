@@ -255,10 +255,10 @@ public class SpawnSubmissionCoordinator {
         if (arguments.targetAgentPrincipalId() == null && parentRun.getAgentPrincipalId() == null) {
             throw parentPrincipalMissing();
         }
-        // PLAN-0689 A7/D-54 (P0-0c): the snapshot column survives as the authorization input, so a
-        // NULL snapshot still means "the parent Session has no bound agent identity" — restore the
-        // gate A6 deleted with the column it (wrongly) assumed would disappear.
-        if (parentSession.getAgentPermissionsSnapshot() == null) {
+        // task-1373 (was A7/D-54 P0-0c): the snapshot column is gone, so "the parent Session has no
+        // bound agent identity" is read from its PRIMARY participant row — the same source
+        // SessionReadService and GrantAuthorizationService use now. Fail closed, unchanged code.
+        if (sessionParticipantService.responderPrincipalIdFor(parentSession.getId(), null) == null) {
             throw com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission.agentSessionForbidden();
         }
 
@@ -302,13 +302,9 @@ public class SpawnSubmissionCoordinator {
         childSession.setSpawnedFromSessionId(parentSession.getId());
         childSession.setSpawnedFromRunId(parentRun.getId());
         childSession.setSpawnedAt(Instant.now());
-        // PLAN-0689 A7/D-54 (P0-0): the snapshot column survives as the authorization input; write the
-        // PRIMARY's binding-time cap from the same single entry the create/fork paths use.
-        childSession.setAgentPermissionsSnapshot(agentPrincipalService.resolveCapFor(
-                childAgentPrincipalId, parentRun.getWorkspaceId()));
-        if (sessionSnapshotAudit != null) {
-            sessionSnapshotAudit.frozen(childSession);
-        }
+        // task-1373: no per-Session cap column any more — the child's cap is resolved live from its own
+        // principal at run time. The D-49 active-binding gate stays explicit here (fail-closed).
+        agentPrincipalService.requireActiveWorkspaceBinding(childAgentPrincipalId, parentRun.getWorkspaceId());
         childSession.setModelProvider(parentSession.getModelProvider());
         childSession.setModelName(parentSession.getModelName());
         childSession.setProviderConnectionId(parentSession.getProviderConnectionId());

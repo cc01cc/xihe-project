@@ -247,9 +247,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         session.setId(UUID.randomUUID());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnections,
                 apiRequestTemplates, user.getId().toString());
-        if (session.getAgentPermissionsSnapshot() == null) {
-            session.setAgentPermissionsSnapshot(MAPPER.createArrayNode());
-        }
         Session savedSession = sessions.saveAndFlush(session);
         bindPrimaryParticipant(savedSession.getId().toString(), savedPrincipal.getId().toString());
 

@@ -276,7 +276,6 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
         Session session = new Session(fixture.workspace.getId().toString(),
                 fixture.owner.getId().toString(), title);
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(cap);
         Session saved = sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(saved.getId().toString(), fixture.principalId.toString());
         return saved;

@@ -256,7 +256,6 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         session.setModelName("wire-model");
         session.setProviderConnectionId(connection.getId().toString());
         session.setConnectionRevision(connection.getRevision());
-        session.setAgentPermissionsSnapshot(capNode());
         // A published user template carrying the listing component is what admission snapshots, so
         // the capture path has a component to freeze (same fixture shape as the M2a freeze suite).
         String templateId = UUID.randomUUID().toString();

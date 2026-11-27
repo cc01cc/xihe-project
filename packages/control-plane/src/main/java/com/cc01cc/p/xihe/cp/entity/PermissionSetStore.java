@@ -23,17 +23,16 @@ import java.util.TreeSet;
 /**
  * task-875: content-hash shared storage for the permission snapshots.
  *
- * <p>The three-level model is unchanged — every carrier (grants rows, the binding's
- * {@code permissions_snapshot}, each session's {@code agent_permissions_snapshot}) still freezes its
- * own point-in-time value and the evaluator still intersects all of them. Only the <b>bytes</b>
- * change: an identical canonical atom set is stored once in {@code permission_sets}, and the carrier
- * column holds {@code {"$permSet":"<sha256>"}} instead of a second copy.</p>
+ * <p>Carriers today: grants rows and the binding's {@code permissions_snapshot}. (task-1373 dropped
+ * the per-session carrier column in V193, so only two carriers remain.) Only the <b>bytes</b>
+ * change: an identical canonical atom set is stored once in {@code permission_sets}, and the
+ * carrier column holds {@code {"$permSet":"<sha256>"}} instead of a second copy.</p>
  *
- * <p>The hook lives in the entity accessors, not in the writers. Every reader and writer of the two
- * carrier columns reaches them through {@code getPermissionsSnapshot()} /
- * {@code getAgentPermissionsSnapshot()} (verified: {@code GrantAuthorizationService:109/111},
- * {@code SessionReadService:63}, {@code WorkspaceAgentController:413}); there is no JPQL or native
- * projection of the raw column. One place therefore owns "what shape is this column in".</p>
+ * <p>The hook lives in the entity accessors, not in the writers. Every reader and writer of the
+ * carrier columns reaches them through {@code getPermissionsSnapshot()}
+ * ({@code GrantAuthorizationService}, {@code WorkspaceAgentController}, the binding service); there
+ * is no JPQL or native projection of the raw column. One place therefore owns "what shape is this
+ * column in".</p>
  *
  * <p><b>Fail-open to the legacy shape, never silently.</b> The table only exists under Flyway; the H2
  * lane disables Flyway and has no such table. Availability is therefore probed once on a dedicated
@@ -271,10 +270,8 @@ public class PermissionSetStore {
             Integer bindings = jdbc.queryForObject(
                     "SELECT count(*) FROM workspace_agents WHERE permissions_snapshot->>'" + REF_KEY + "' = ?",
                     Integer.class, hash);
-            Integer sessions = jdbc.queryForObject(
-                    "SELECT count(*) FROM sessions WHERE agent_permissions_snapshot->>'" + REF_KEY + "' = ?",
-                    Integer.class, hash);
-            return (bindings == null ? 0 : bindings) + (sessions == null ? 0 : sessions);
+            // task-1373: the session carrier is gone (V193), so the count covers bindings only.
+            return bindings == null ? 0 : bindings;
         } catch (RuntimeException e) {
             disable(e);
             return null;

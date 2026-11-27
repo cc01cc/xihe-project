@@ -55,7 +55,6 @@ class SessionReadServiceTest {
 
         assertNull(view.agentPrincipalId(),
                 "missing PRIMARY must be null, never sessions.agent_principal_id");
-        assertNull(view.agentPermissionsSnapshot());
     }
 
     private static Session session() {

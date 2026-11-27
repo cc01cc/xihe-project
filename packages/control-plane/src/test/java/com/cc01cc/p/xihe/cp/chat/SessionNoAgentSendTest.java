@@ -54,7 +54,6 @@ class SessionNoAgentSendTest {
         when(session.getWorkspaceId()).thenReturn(WS_ID);
         when(session.isArchived()).thenReturn(false);
         when(session.getDeleteRequestedAt()).thenReturn(null);
-        when(session.getAgentPermissionsSnapshot()).thenReturn(null);
         when(sessionRepository.findByIdForUpdate(sessionUuid)).thenReturn(Optional.of(session));
 
         Session admitted = admission.bindOrValidateAgentSession(sessionUuid.toString(), USER_ID, WS_ID);

@@ -213,7 +213,6 @@ class DelegationTimeoutPropagationIntegrationTest extends AbstractIntegrationTes
         Session parentSession = new Session(workspaceId, userId,
                 "delegation timeout parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository,
                 apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);

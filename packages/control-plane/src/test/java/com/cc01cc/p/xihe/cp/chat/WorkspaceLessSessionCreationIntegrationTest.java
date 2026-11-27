@@ -98,8 +98,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
 
         Session row = sessions.findById(UUID.fromString(sessionId)).orElseThrow();
         assertNull(row.getWorkspaceId(), "D-678: no interceptor fallback may assign a workspace");
-        assertNull(row.getAgentPermissionsSnapshot(),
-                "D-686: the snapshot is null (no cap is derived for a workspace-less Session)");
         assertEquals(userId, row.getUserId());
     }
 
@@ -303,7 +301,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         String sessionId = createWorkspaceless();
         String branchId = rootBranch(sessionId);
         Session row = sessions.findById(UUID.fromString(sessionId)).orElseThrow();
-        assertNull(row.getAgentPermissionsSnapshot(), "D-686 keeps the snapshot null");
         ProviderConnection connection = providerConnections.findById(UUID.fromString(connectionId)).orElseThrow();
         ChatSubmissionService.Submission submission = chatSubmissionService.create(
                 UUID.randomUUID().toString(), sessionId, userId, null, branchId,

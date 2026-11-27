@@ -87,6 +87,9 @@ class AgentPrincipalMigrationTest {
                     "SELECT created_at::text FROM grants WHERE id = '" + grantId + "'::uuid"));
             assertEquals("read", scalarString(connection,
                     "SELECT read_state FROM grants WHERE id = '" + grantId + "'::uuid"));
+            // This class pins "current" to V87 (see migrateToCurrent), i.e. the V42 window. The
+            // session-level cap column still exists there; the V193 drop is asserted on the HEAD schema
+            // by DomainSchemaMigrationTest.
             assertEquals(grantPermissions, scalarString(connection,
                     "SELECT agent_permissions_snapshot::text FROM sessions WHERE id = '" + rootSessionId + "'::uuid"));
             assertEquals(grantPermissions, scalarString(connection,

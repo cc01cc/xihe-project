@@ -46,7 +46,6 @@ class SessionSnapshotAuditIntegrationTest extends AbstractIntegrationTest {
         // 「根数量查不到 ⇒ 照实记 0」那条口径（不拿默认值填空）。
         Session session = new Session(null, userId.toString(), "t");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(null);
 
         audit.frozen(session);
 

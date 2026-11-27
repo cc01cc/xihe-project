@@ -596,7 +596,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         Session parentSession = new Session(workspaceId, userId,
                 "T25 parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(capNode());
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
@@ -631,7 +630,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         fork.setSpawnedFromSessionId(UUID.fromString(parentSessionId));
         fork.setSpawnedFromRunId(UUID.fromString(parentRunId));
         fork.setSpawnedAt(Instant.now());
-        fork.setAgentPermissionsSnapshot(capNode());
         return sessionRepository.saveAndFlush(fork);
     }
 

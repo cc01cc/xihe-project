@@ -46,8 +46,7 @@ class ImportServiceTest {
         assertEquals(0, result.getSkipped());
         assertNull(result.getLastError());
         verifyNoInteractions(grantDefaultService);
-        verify(sessionRepo).save(argThat(session -> "workspace-1".equals(session.getWorkspaceId())
-                && session.getAgentPermissionsSnapshot() == null));
+        verify(sessionRepo).save(argThat(session -> "workspace-1".equals(session.getWorkspaceId())));
     }
 
     @Test

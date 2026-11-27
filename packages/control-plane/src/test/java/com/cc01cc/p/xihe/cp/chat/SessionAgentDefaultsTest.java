@@ -26,8 +26,8 @@ import static org.mockito.Mockito.when;
 /**
  * task-106（用户裁定 2026-11-20 00:28，方案 A）：建会话不带 {@code agentPrincipalId} 时的默认智能体解析链。
  *
- * <p>契约（D-928 同序）：env &gt; 管理员锁 &gt; 工作区默认绑定（{@code workspace_agents.is_default}）
- * &gt; workspace &gt; workspace-default &gt; user &gt; instance；每个候选都要过
+ * <p>契约（D-928 同序）：env &gt; 管理员锁 &gt; workspace &gt; workspace-default &gt; user &gt;
+ * instance（task-1373 删掉了「工作区默认绑定」那层）；每个候选都要过
  * {@link AgentPrincipalService#isSessionAgentUsable} 复验，不可用则 WARN 跳过继续往下找；
  * 全链为空才 400 {@code INVALID_REQUEST}，且文案要给出可操作出口（不再是一句裸的
  * "agentPrincipalId is required"）。workspaceless 会话跳过三层工作区来源（D-687）。</p>
@@ -39,7 +39,6 @@ class SessionAgentDefaultsTest {
     private static final String WORKSPACE = "22222222-2222-4222-8222-222222222222";
     private static final String AGENT_ENV = "33333333-3333-4333-8333-333333333333";
     private static final String AGENT_LOCKED = "44444444-4444-4444-8444-444444444444";
-    private static final String AGENT_BOUND = "55555555-5555-4555-8555-555555555555";
     private static final String AGENT_WORKSPACE_ROW = "66666666-6666-4666-8666-666666666666";
     private static final String AGENT_WORKSPACE_DEFAULT_ROW = "77777777-7777-4777-8777-777777777777";
     private static final String AGENT_USER_ROW = "88888888-8888-4888-8888-888888888888";
@@ -82,21 +81,11 @@ class SessionAgentDefaultsTest {
         assertEquals(AGENT_LOCKED, defaults.resolve(USER, WORKSPACE),
                 "锁定的 instance 值止链，与 ConfigService.resolve 同构");
         verify(configService, never()).layerEntries(any(), any(), any(), any());
-        verify(agentPrincipalService, never()).workspaceDefaultAgentPrincipalId(any());
     }
 
-    @Test
-    void workspaceDefaultBindingOutranksWorkspaceConfigRow() {
-        when(agentPrincipalService.workspaceDefaultAgentPrincipalId(WORKSPACE_UUID))
-                .thenReturn(UUID.fromString(AGENT_BOUND));
-        when(configService.layerEntries("workspace", DOMAIN, null, WORKSPACE_UUID))
-                .thenReturn(Map.of(KEY, AGENT_WORKSPACE_ROW));
-        when(agentPrincipalService.isSessionAgentUsable(WORKSPACE_UUID, UUID.fromString(AGENT_BOUND)))
-                .thenReturn(true);
-
-        assertEquals(AGENT_BOUND, defaults.resolve(USER, WORKSPACE),
-                "工作区里显式点选的默认智能体优先于同作用域的手配 config 值");
-    }
+    // task-1373: `workspaceDefaultBindingOutranksWorkspaceConfigRow` is deleted with the binding flag it
+    // asserted (workspace_agents.is_default + V193). A workspace no longer nominates one default agent,
+    // so the chain starts at the workspace config layer — covered by the two tests below.
 
     @Test
     void fallsBackToWorkspaceDefaultRowWhenWorkspaceRowMissing() {
@@ -112,12 +101,12 @@ class SessionAgentDefaultsTest {
     @Test
     void malformedUuidIsSkippedWithWarnAndChainContinues() {
         when(configService.envOverridden(DOMAIN)).thenReturn(Map.of(KEY, "not-a-uuid"));
-        when(agentPrincipalService.workspaceDefaultAgentPrincipalId(WORKSPACE_UUID))
-                .thenReturn(UUID.fromString(AGENT_BOUND));
-        when(agentPrincipalService.isSessionAgentUsable(WORKSPACE_UUID, UUID.fromString(AGENT_BOUND)))
+        when(agentPrincipalService.isSessionAgentUsable(WORKSPACE_UUID, UUID.fromString(AGENT_WORKSPACE_ROW)))
                 .thenReturn(true);
+        when(configService.layerEntries("workspace", DOMAIN, null, WORKSPACE_UUID))
+                .thenReturn(Map.of(KEY, AGENT_WORKSPACE_ROW));
 
-        assertEquals(AGENT_BOUND, defaults.resolve(USER, WORKSPACE),
+        assertEquals(AGENT_WORKSPACE_ROW, defaults.resolve(USER, WORKSPACE),
                 "配错格式是配置问题，不该让建会话直接失败");
     }
 
@@ -142,7 +131,6 @@ class SessionAgentDefaultsTest {
                 .thenReturn(true);
 
         assertEquals(AGENT_USER_ROW, defaults.resolve(USER, null));
-        verify(agentPrincipalService, never()).workspaceDefaultAgentPrincipalId(any());
         verify(configService, never()).layerEntries(eq("workspace"), any(), any(), any());
         verify(configService, never()).layerEntries(eq("workspace-default"), any(), any(), any());
     }
@@ -156,7 +144,9 @@ class SessionAgentDefaultsTest {
         assertEquals("INVALID_REQUEST", failure.getCode());
         assertTrue(failure.getMessage().contains("no usable default agent"),
                 () -> "文案要点明没有可用的默认智能体：" + failure.getMessage());
-        assertTrue(failure.getMessage().contains("PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}/default"),
+        // task-1373: the PUT .../default product face is gone with the binding flag, so the actionable
+        // exit the text must name is the config key, not the removed endpoint.
+        assertTrue(failure.getMessage().contains("agent-runtime.defaultAgentPrincipalId"),
                 () -> "文案要给出可操作出口：" + failure.getMessage());
     }
 

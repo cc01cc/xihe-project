@@ -332,10 +332,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
 
         Session firstSession = saveAgentSession(first);
         Session secondSession = saveAgentSession(second);
-        JsonNode firstSessionCap = objectMapper.valueToTree(
-                firstSession.getAgentPermissionsSnapshot());
-        JsonNode secondSessionCap = objectMapper.valueToTree(
-                secondSession.getAgentPermissionsSnapshot());
 
         ConfigEntity templatesRow = configJpaRepository.findById(memberTemplateRowId).orElseThrow();
         templatesRow.setConfigValue(templateConfig(
@@ -365,14 +361,10 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         assertSnapshotFields(firstAfter, USER_PROMPT);
         assertSnapshotFields(secondAfter, USER_PROMPT);
 
-        assertEquals(firstSessionCap, objectMapper.valueToTree(
-                        sessionRepository.findById(firstSession.getId()).orElseThrow()
-                                .getAgentPermissionsSnapshot()),
-                "Session permission caps are frozen at creation");
-        assertEquals(secondSessionCap, objectMapper.valueToTree(
-                        sessionRepository.findById(secondSession.getId()).orElseThrow()
-                                .getAgentPermissionsSnapshot()),
-                "Session permission caps are frozen at creation");
+        // task-1373: sessions.agent_permissions_snapshot is gone, so "the session cap is frozen at
+        // creation" no longer exists to assert — the cap now follows the principal's live binding.
+        assertNotNull(sessionRepository.findById(firstSession.getId()).orElseThrow());
+        assertNotNull(sessionRepository.findById(secondSession.getId()).orElseThrow());
     }
 
     @Test
@@ -655,7 +647,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         Session session = new Session(workspaceId.toString(), memberUserId.toString(),
                 "Snapshot session " + principal.getName());
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(atoms("read", "write"));
         Session saved = sessionRepository.save(session);
         sessionIds.add(saved.getId());
         return saved;

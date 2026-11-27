@@ -298,7 +298,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
         sessionId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, userId, "Chat Test");
         session.setId(UUID.fromString(sessionId));
-        session.setAgentPermissionsSnapshot(permissions.deepCopy());
         ChatBindingTestSupport.bind(session, chatConnection(), apiRequestTemplates);
         sessionRepository.save(session);
         bindPrimaryParticipant(sessionId, sessionPrincipal.getId().toString());
@@ -367,7 +366,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @Test
     void chatRejectsSessionWithoutStableAgentPrincipalBeforeCreatingRun() {
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        session.setAgentPermissionsSnapshot(null);
         sessionRepository.saveAndFlush(session);
 
         Map<String, Object> request = Map.of(
@@ -3527,7 +3525,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
         String pureSessionId = UUID.randomUUID().toString();
         Session pure = new Session(null, userId, "Pure Chat");
         pure.setId(UUID.fromString(pureSessionId));
-        pure.setAgentPermissionsSnapshot(sessionPrincipal.getTemplateSnapshot().get("permissions").deepCopy());
         ChatBindingTestSupport.bind(pure, chatConnection(), apiRequestTemplates);
         sessionRepository.save(pure);
         bindPrimaryParticipant(pureSessionId, sessionPrincipal.getId().toString());

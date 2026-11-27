@@ -29,7 +29,6 @@ class SessionSnapshotAuditTest {
     private static Session session() {
         Session session = new Session("ws-1", "user-1", "t");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(null);
         return session;
     }
 

@@ -347,7 +347,6 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         ensureWorkspace();
         Session parent = new Session(workspaceId, userId, "Spawn null-principal parent");
         parent.setId(UUID.randomUUID());
-        parent.setAgentPermissionsSnapshot(capNode());
         ChatBindingTestSupport.bindNewChatConnection(parent, providerConnectionRepository,
                 apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parent);
@@ -516,7 +515,6 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         Session parentSession = new Session(workspaceId, userId,
                 "Spawn lifecycle parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(capNode());
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());

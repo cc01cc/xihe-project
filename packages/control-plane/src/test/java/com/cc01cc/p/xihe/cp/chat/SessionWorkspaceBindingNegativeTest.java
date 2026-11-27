@@ -202,7 +202,6 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
         sessionA = UUID.randomUUID().toString();
         Session session = new Session(workspaceA, userId, "PLAN-0348 session");
         session.setId(UUID.fromString(sessionA));
-        session.setAgentPermissionsSnapshot(permissions.deepCopy());
         ChatBindingTestSupport.bind(session, chatConnection, apiRequestTemplates);
         sessionRepository.save(session);
         bindPrimaryParticipant(sessionA, principal.getId().toString());

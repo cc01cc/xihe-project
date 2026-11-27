@@ -305,7 +305,6 @@ class ForkPropagationTest extends AbstractIntegrationTest {
         ensureWorkspace();
         Session parent = new Session(workspaceId, userId, "Fork root parent");
         parent.setId(UUID.randomUUID());
-        parent.setAgentPermissionsSnapshot(capNode());
         ChatBindingTestSupport.bindNewChatConnection(parent, providerConnectionRepository, apiRequestTemplates, userId);
         parent = sessionRepository.saveAndFlush(parent);
         bindPrimaryParticipant(parent.getId().toString(), principalId.toString());
@@ -331,7 +330,6 @@ class ForkPropagationTest extends AbstractIntegrationTest {
         ensureWorkspace();
         Session parent = new Session(workspaceId, userId, "Fork child delete source");
         parent.setId(UUID.randomUUID());
-        parent.setAgentPermissionsSnapshot(capNode());
         parent.setModelProvider("openai");
         parent.setModelName("gpt-test");
         ChatBindingTestSupport.bind(parent, ChatBindingTestSupport.ensureChatConnection(providerConnectionRepository, "USER", userId, "fork-openai-" + UUID.randomUUID().toString().substring(0, 8), "openai"), apiRequestTemplates);
@@ -449,7 +447,6 @@ class ForkPropagationTest extends AbstractIntegrationTest {
         Session parentSession = new Session(workspaceId, userId,
                 "Fork propagation parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(capNode());
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
@@ -477,7 +474,6 @@ class ForkPropagationTest extends AbstractIntegrationTest {
         derived.setSpawnedFromSessionId(parentSessionId);
         derived.setSpawnedFromRunId(parentRunId);
         derived.setSpawnedAt(Instant.now());
-        derived.setAgentPermissionsSnapshot(capNode());
         ChatBindingTestSupport.bindNewChatConnection(derived, providerConnectionRepository, apiRequestTemplates, userId);
         Session saved = sessionRepository.saveAndFlush(derived);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());

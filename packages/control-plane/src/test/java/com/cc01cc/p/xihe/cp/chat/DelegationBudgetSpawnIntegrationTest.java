@@ -335,7 +335,6 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         Session parentSession = new Session(workspaceId, userId,
                 "Delegation budget parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(capNode());
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository,
                 apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);

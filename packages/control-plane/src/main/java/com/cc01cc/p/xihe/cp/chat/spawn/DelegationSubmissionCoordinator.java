@@ -12,7 +12,6 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -153,10 +152,11 @@ public class DelegationSubmissionCoordinator {
                     "Delegation approval grant is invalid or no longer usable");
         }
 
-        // Chosen principal: must be visible/bound in this workspace; resolveCapFor fails closed with
-        // its own 404/409 code, which the contract maps verbatim.
-        JsonNode childPermissions = agentPrincipalService.resolveCapFor(
-                UUID.fromString(agentPrincipalId), UUID.fromString(parentRun.getWorkspaceId()));
+        // Chosen principal: must be visible/bound in this workspace. task-1373: the per-Session cap
+        // column is gone, so only the D-49 active-binding gate is needed here (it fails closed with
+        // its own 404/409 code, which the contract maps verbatim).
+        agentPrincipalService.requireActiveWorkspaceBinding(
+                agentPrincipalId, parentRun.getWorkspaceId());
 
         String requestHash = ChatRequestHash.calculate(objectMapper, task,
                 parentRun.getProvider(), parentRun.getModel(), parentRun.getToolMode(),
@@ -169,12 +169,6 @@ public class DelegationSubmissionCoordinator {
         childSession.setSpawnedFromSessionId(parentSession.getId());
         childSession.setSpawnedFromRunId(parentRun.getId());
         childSession.setSpawnedAt(Instant.now());
-        // PLAN-0689 A7/D-54 (P0-3): retained snapshot = the child PRIMARY's binding-time cap;
-        // resolveCapFor above already carried the D-49 active-binding gate.
-        childSession.setAgentPermissionsSnapshot(childPermissions);
-        if (sessionSnapshotAudit != null) {
-            sessionSnapshotAudit.frozen(childSession);
-        }
         childSession.setModelProvider(parentSession.getModelProvider());
         childSession.setModelName(parentSession.getModelName());
         childSession.setProviderConnectionId(parentSession.getProviderConnectionId());

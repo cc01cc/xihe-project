@@ -412,7 +412,6 @@ class EffectiveCapReadTest extends AbstractReusableIntegrationTest {
     private Session saveAgentSession(String permissionsJson) throws Exception {
         Session session = new Session(workspaceId.toString(), userId.toString(), "Effective cap asymmetry");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(objectMapper.readTree(permissionsJson));
         Session saved = sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;

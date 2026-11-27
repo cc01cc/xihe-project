@@ -623,9 +623,9 @@ public class PresetGrantMaterializer {
      * {@code workspace_agents} row in the same transaction). Idempotent: an unchanged atom set
      * writes nothing, so the input-side cap writers never see audit churn.</p>
      *
-     * <p>副本3 ({@code sessions.agent_permissions_snapshot}) and {@code liveSessionTokens} are
-     * intentionally <b>not</b> touched here: a session's cap is frozen at creation (DEV-037 §11),
-     * so a later grant change must not widen an already-issued session.</p>
+     * <p>{@code liveSessionTokens} is not touched here (it is a live ledger). Since task-1373 there is
+     * no per-session cap copy at all: a session's ceiling follows the PRIMARY participant's current
+     * binding cap — a deliberate behaviour change recorded in the task-1373 evidence.</p>
      */
     private void syncBaselineBindingSnapshots(String subjectType, UUID subjectId) {
         if (!GrantPrincipalPathResolver.AGENT_PRINCIPAL.equals(subjectType)) {

@@ -101,7 +101,6 @@ class FailedMessageTraceTest extends AbstractIntegrationTest {
 
         Session session = new Session(workspace.getId().toString(), user.getId().toString(), "trace");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         Session saved = sessionRepository.saveAndFlush(session);
         sessionParticipantService.ensurePrimaryParticipant(saved.getId(),
                 principal.getId().toString());

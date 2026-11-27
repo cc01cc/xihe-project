@@ -214,7 +214,6 @@ class TeamTaskCreatePersistenceTest extends AbstractReusableIntegrationTest {
     private Session saveSession(UUID spawnedFrom, String spawnedFromRunId, String title) {
         Session session = new Session(workspaceId, userId, title + " " + UUID.randomUUID());
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(atomSnapshot());
         if (spawnedFrom != null) {
             session.setKind(Session.KIND_SPAWN);
             session.setSpawnedFromSessionId(spawnedFrom);

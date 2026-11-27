@@ -104,7 +104,6 @@ class WorkspaceAgentBindableCandidatesTest {
         WorkspaceAgent bindingRow = new WorkspaceAgent(bound.getId().toString(), workspaceId.toString(),
                 new ObjectMapper().createArrayNode());
         when(bindings.findByIdWorkspaceId(workspaceId)).thenReturn(List.of(bindingRow));
-        when(bindings.findByIdWorkspaceIdAndIsDefaultTrue(workspaceId)).thenReturn(Optional.empty());
         when(principals.findById(bound.getId())).thenReturn(Optional.of(bound));
         when(principals.findByOwnerUserId(any())).thenReturn(List.of());
         when(principals.findByCreatedByUserId(anyString())).thenReturn(seeded);
@@ -162,7 +161,6 @@ class WorkspaceAgentBindableCandidatesTest {
         assertTrue(row.disabled());
         assertFalse(row.bindable());
         assertEquals("AGENT_PRINCIPAL_DISABLED", row.unbindableReason());
-        assertFalse(row.isDefault(), "an unbound row can never be the workspace default");
     }
 
     @Test

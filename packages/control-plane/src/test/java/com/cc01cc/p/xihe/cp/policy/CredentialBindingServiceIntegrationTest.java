@@ -206,7 +206,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
     }
 
     @Test
-    void bindingAppliesToNewSessionsOnly() {
+    void bindingAppliesImmediatelyToExistingAndNewSessions() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
         // 2026-11-04 P0（task-24）：裸会话被禁止 —— 这两个 createAgentSession 必须带显式 provider 绑定。
         var chatConnection = ChatBindingTestSupport.ensureChatConnection(providerConnections, "USER",
@@ -215,7 +215,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
                 "before-binding", chatConnection.getProviderId(), "gpt-test",
                 chatConnection.getId().toString(), fixture.principalId.toString());
         sessionIds.add(before.getId());
-        assertFalse(snapshotContains(before.getAgentPermissionsSnapshot(), fixture.credentialResource),
+        assertFalse(snapshotContains(liveCap(fixture), fixture.credentialResource),
                 "a session created before the binding must not carry the atom");
 
         credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
@@ -225,12 +225,20 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
                 "after-binding", chatConnection.getProviderId(), "gpt-test",
                 chatConnection.getId().toString(), fixture.principalId.toString());
         sessionIds.add(after.getId());
-        assertTrue(snapshotContains(after.getAgentPermissionsSnapshot(), fixture.credentialResource),
+        assertTrue(snapshotContains(liveCap(fixture), fixture.credentialResource),
                 "a new session picks up the binding (0494 #13)");
 
         Session reloaded = sessionRepository.findById(before.getId()).orElseThrow();
-        assertFalse(snapshotContains(reloaded.getAgentPermissionsSnapshot(), fixture.credentialResource),
-                "an existing session snapshot stays frozen");
+        // task-1373: sessions.agent_permissions_snapshot is gone (V193) ⇒ there is no frozen copy left,
+        // so an existing session follows the live cap too. Recorded behaviour change, not a silent one.
+        assertEquals(before.getId(), reloaded.getId());
+        assertTrue(snapshotContains(liveCap(fixture), fixture.credentialResource),
+                "with the session snapshot column dropped, an existing session follows the live cap");
+    }
+
+    /** task-1373: the session's authorization input is now its principal's live cap. */
+    private JsonNode liveCap(Fixture fixture) {
+        return agentPrincipalService.resolveCapFor(fixture.principalId, fixture.workspaceId);
     }
 
     @Test

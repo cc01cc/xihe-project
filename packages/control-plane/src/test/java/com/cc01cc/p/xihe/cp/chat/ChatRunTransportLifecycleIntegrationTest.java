@@ -363,7 +363,6 @@ class ChatRunTransportLifecycleIntegrationTest extends AbstractIntegrationTest {
     private ChatRun createRun(String suffix) {
         Session session = new Session(workspaceId, userId, "Transport " + suffix);
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(permissionSnapshot.deepCopy());
         session = sessions.saveAndFlush(session);
 
         String requestId = UUID.randomUUID().toString();

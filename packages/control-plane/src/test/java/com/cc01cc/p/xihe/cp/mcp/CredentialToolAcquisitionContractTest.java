@@ -185,7 +185,6 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
 
         Session session = new Session(workspaceId, userId, "acquire-contract-session");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(credentialUseSnapshot(leaseCredential, revealCredential));
         session.setApprovalMode("manual");
         sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(session.getId().toString(), principalId.toString());

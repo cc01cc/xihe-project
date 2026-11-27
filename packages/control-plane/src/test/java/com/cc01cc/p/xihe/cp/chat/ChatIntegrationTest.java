@@ -351,7 +351,6 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         String sessionId = UUID.randomUUID().toString();
         createSession(sessionId);
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        session.setAgentPermissionsSnapshot(null);
         sessionRepository.saveAndFlush(session);
         clearPrimary(sessionId);
         openSse(sessionId);
@@ -372,7 +371,6 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         String sessionId = UUID.randomUUID().toString();
         createSession(sessionId);
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        session.setAgentPermissionsSnapshot(null);
         sessionRepository.saveAndFlush(session);
         clearPrimary(sessionId);
         openSse(sessionId);
@@ -964,7 +962,6 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     private void createSession(String sessionId) {
         Session session = new Session(workspaceId, userId, "Integration Chat");
         session.setId(UUID.fromString(sessionId));
-        session.setAgentPermissionsSnapshot(principalPermissions.deepCopy());
         session.setModelProvider("custom-openai-compatible");
         session.setModelName("wire-model");
         ChatBindingTestSupport.bind(session, chatConnection(), apiRequestTemplates);

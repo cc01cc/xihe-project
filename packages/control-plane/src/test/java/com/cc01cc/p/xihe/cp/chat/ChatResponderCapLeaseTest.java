@@ -91,7 +91,6 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         session.setWorkspaceId(workspaceId);
         session.setUserId(ownerId);
         session.setTitle("P623 cap session");
-        session.setAgentPermissionsSnapshot(json.createObjectNode().put("frozen", "c3"));
         sessionRow = sessions.saveAndFlush(session);
         sessionId = sessionRow.getId();
 

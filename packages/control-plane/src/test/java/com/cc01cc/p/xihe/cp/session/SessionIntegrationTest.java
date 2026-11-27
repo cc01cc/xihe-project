@@ -324,9 +324,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(principal.getId(),
                 sessionParticipantRepository.primaryPrincipalId(session.getId()).orElse(null),
                 "PLAN-0689 A7: Session creation writes the PRIMARY participant");
-        assertEquals(1, session.getAgentPermissionsSnapshot().size());
-        assertEquals("action:read",
-                session.getAgentPermissionsSnapshot().get(0).path("actionClass").asText());
+        // task-1373: no per-Session cap column any more; the binding row above is the only cap.
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), "default"));
     }

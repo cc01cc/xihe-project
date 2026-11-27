@@ -317,7 +317,6 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
 
         Session session = new Session(workspaceId, userId, "Bare execution Session");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(capability);
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionId = saved.getId().toString();

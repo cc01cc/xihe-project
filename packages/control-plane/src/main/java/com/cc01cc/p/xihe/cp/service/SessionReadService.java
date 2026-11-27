@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,8 +38,7 @@ public class SessionReadService {
             UUID spawnedFromSessionId,
             UUID spawnedFromRunId,
             Instant spawnedAt,
-            String kind,
-            JsonNode agentPermissionsSnapshot) {}
+            String kind) {}
 
     @Transactional(readOnly = true)
     public Optional<SessionPathView> findById(UUID id) {
@@ -56,11 +54,7 @@ public class SessionReadService {
                     session.getSpawnedFromSessionId(),
                     session.getSpawnedFromRunId(),
                     session.getSpawnedAt(),
-                    session.getKind(),
-                    // PLAN-0689 A7/D-54 (single-column ruling): the per-Session cap snapshot is
-                    // retained for good as an authorization-intersection input, so this read stays;
-                    // A7 drops only the identity column (sessions.agent_principal_id).
-                    session.getAgentPermissionsSnapshot());
+                    session.getKind());
         });
     }
 

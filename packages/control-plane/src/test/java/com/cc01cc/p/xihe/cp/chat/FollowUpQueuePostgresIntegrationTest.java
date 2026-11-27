@@ -1020,7 +1020,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
 
         Session session = new Session(workspaceId, userId, "Follow-up session");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnectionRepository, apiRequestTemplates, userId);
         Session persisted = sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(persisted.getId().toString(), principal.getId().toString());

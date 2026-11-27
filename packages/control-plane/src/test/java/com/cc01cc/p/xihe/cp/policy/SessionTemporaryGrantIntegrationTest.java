@@ -340,7 +340,6 @@ class SessionTemporaryGrantIntegrationTest extends AbstractReusableIntegrationTe
     private Session newSession(ArrayNode cap) {
         Session session = new Session(workspaceId.toString(), userId, "Temp grant session");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(cap);
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionIds.add(saved.getId());

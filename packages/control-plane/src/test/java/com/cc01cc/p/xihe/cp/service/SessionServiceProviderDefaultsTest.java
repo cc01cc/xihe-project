@@ -92,8 +92,8 @@ class SessionServiceProviderDefaultsTest {
     }
 
     private void stubCapAndSave() {
-        when(agentPrincipalService.resolveCapFor(anyString(), anyString()))
-                .thenReturn(JsonNodeFactory.instance.objectNode());
+        // task-1373: create no longer resolves a cap payload (the per-Session column is gone, V193); the
+        // D-49 gate it carried is now requireActiveWorkspaceBinding, a void call on the mock.
         when(sessionRepository.save(any(Session.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -129,6 +129,8 @@ class SessionServiceProviderDefaultsTest {
         assertEquals("instance", session.getContextTemplateLayer());
         assertEquals(UUID.fromString(TEMPLATE_ID), session.getContextTemplateId());
         assertEquals(3, session.getContextTemplateVersion());
+        // task-1373: the D-49 fail-closed gate that used to ride on resolveCapFor stays explicit.
+        verify(agentPrincipalService).requireActiveWorkspaceBinding(PRINCIPAL, WORKSPACE);
     }
 
     @Test
@@ -152,8 +154,6 @@ class SessionServiceProviderDefaultsTest {
 
     @Test
     void missingDefaultsRejectsBareSession() {
-        when(agentPrincipalService.resolveCapFor(anyString(), anyString()))
-                .thenReturn(JsonNodeFactory.instance.objectNode());
         when(sessionProviderDefaults.resolve(USER, WORKSPACE, PRINCIPAL))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_REQUIRED",
                         "No provider binding"));
@@ -169,8 +169,6 @@ class SessionServiceProviderDefaultsTest {
 
     @Test
     void ambiguousConnectionsFailWithReadable400() {
-        when(agentPrincipalService.resolveCapFor(anyString(), anyString()))
-                .thenReturn(JsonNodeFactory.instance.objectNode());
         ProviderConnection first = mock(ProviderConnection.class);
         ProviderConnection second = mock(ProviderConnection.class);
         when(apiRequestTemplates.effectiveConnections(anyString(), anyString(), anyString()))

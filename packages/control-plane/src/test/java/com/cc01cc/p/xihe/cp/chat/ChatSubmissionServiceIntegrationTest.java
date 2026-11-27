@@ -166,7 +166,6 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         assertEquals(principal.getId(),
                 sessionParticipantRepository.primaryPrincipalId(rolledBack.getId()).orElse(null),
                 "PLAN-0689 A7: the binding predates admission and is not rolled back with the Run");
-        assertNotNull(rolledBack.getAgentPermissionsSnapshot());
         assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isEmpty());
         assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(persistedSession.getId().toString()).isEmpty());
     }
@@ -220,8 +219,6 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(),
                 workspace.getId().toString(), objectMapper.readTree(
                 "[{\"actionClass\":\"read\"},{\"actionClass\":\"write\"}]")));
-        persistedSession.setAgentPermissionsSnapshot(objectMapper.createArrayNode()
-                .add(objectMapper.createObjectNode().put("actionClass", "read")));
         saveBoundSession(persistedSession, principal);
 
         String runId = UUID.randomUUID().toString();
@@ -235,8 +232,6 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "PLAN-0689 A7: conversation identity is the session_participants PRIMARY row");
         assertEquals(principal.getId(), submission.run().getAgentPrincipalId(),
                 "the Run is stamped with the PRIMARY responder, not with a client-named principal");
-        assertEquals(1, bound.getAgentPermissionsSnapshot().size());
-        assertEquals("read", bound.getAgentPermissionsSnapshot().get(0).path("actionClass").asText());
         assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
         assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(persistedSession.getId().toString()).size());
 
@@ -283,7 +278,6 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         Session unchanged = sessionRepository.findById(persistedSession.getId()).orElseThrow();
         assertTrue(sessionParticipantRepository.primaryPrincipalId(unchanged.getId()).isEmpty(),
                 "a refused historical-session admission leaves no PRIMARY participant");
-        assertNull(unchanged.getAgentPermissionsSnapshot());
         assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isEmpty());
         assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(persistedSession.getId().toString()).size());
     }
@@ -895,19 +889,12 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         authorizationGrantRepository.saveAndFlush(grant);
     }
 
-    private Session boundSession(Session session, AgentPrincipal principal) {
-        if (session.getAgentPermissionsSnapshot() == null) {
-            session.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
-        }
-        return session;
-    }
-
     /**
-     * PLAN-0689 A7: a "bound" Session now means both the frozen cap AND the PRIMARY participant row.
-     * The old fixtures only set the Session column, which no longer exists.
+     * PLAN-0689 A7: a "bound" Session means its PRIMARY participant row. task-1373 removed the
+     * per-Session cap column, so there is nothing else to freeze at binding time.
      */
     private Session saveBoundSession(Session session, AgentPrincipal principal) {
-        Session saved = sessionRepository.saveAndFlush(boundSession(session, principal));
+        Session saved = sessionRepository.saveAndFlush(session);
         addPrimaryParticipant(saved, principal);
         return saved;
     }
@@ -993,7 +980,6 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         Session parent = new Session(workspace.getId().toString(), user.getId().toString(),
                 "Null principal parent");
         parent.setId(UUID.randomUUID());
-        parent.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         saveBoundChatSession(parent, user);
         saveBoundSession(parent, principal);
         String parentRunId = UUID.randomUUID().toString();
@@ -1036,7 +1022,6 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         Session parent = new Session(workspace.getId().toString(), user.getId().toString(),
                 "Delegation Parent");
         parent.setId(UUID.randomUUID());
-        parent.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         saveBoundChatSession(parent, user);
         saveBoundSession(parent, principal);
 
@@ -1096,7 +1081,6 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         Session parent = new Session(workspace.getId().toString(), user.getId().toString(),
                 "Replay Parent");
         parent.setId(UUID.randomUUID());
-        parent.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         saveBoundChatSession(parent, user);
         saveBoundSession(parent, principal);
         String parentRunId = UUID.randomUUID().toString();
@@ -1179,7 +1163,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     @Test
     void noParticipantFailsAdmissionClosedAndKeepsNoAttribution() {
         ChatFixture fixture = createChatFixture("attribution-none");
-        sessionRepository.saveAndFlush(boundSession(fixture.session(), fixture.principal()));
+        sessionRepository.saveAndFlush(fixture.session());
         String rejectedRunId = UUID.randomUUID().toString();
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> submit(rejectedRunId, fixture.session(), fixture.user(), fixture.workspace(),

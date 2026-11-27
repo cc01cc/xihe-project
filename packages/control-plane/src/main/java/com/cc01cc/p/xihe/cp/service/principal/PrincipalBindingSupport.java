@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.service;
 
-import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
@@ -183,82 +182,20 @@ class PrincipalBindingSupport {
         detail.put("authorizationAction", "MANAGE_WORKSPACE_AGENTS");
         detail.put("principalId", principalId.toString());
         detail.set("permissionsBefore", binding.getPermissionsSnapshot().deepCopy());
-        // task-106: an unbound row cannot stay the workspace default — the fallback chain would keep
-        // resolving a principal that no longer has a binding. The clear is recorded on its own so the
-        // two durable facts stay separable in the audit trail.
-        boolean wasDefault = binding.isDefault();
+        // task-1373: there is no per-workspace "default agent" flag any more (the column and its
+        // partial unique index were dropped by V193), so unbinding has one durable fact to record.
         s.workspaceAgentRepository.delete(binding);
         // PLAN-0629: revoking the binding revokes the role binding too — otherwise the read path
         // would keep reporting reach for a principal that was just unbound.
         revokeWorkspaceRoleBinding(principalId, workspaceId, actorId);
         s.auditLogger.recordDurableChange(actorId.toString(), workspaceId.toString(),
                 "workspace_agent_unbound", "agent_principal", principal.getId().toString(), detail.toString());
-        if (wasDefault) {
-            s.auditLogger.recordDurableChange(actorId.toString(), workspaceId.toString(),
-                    "workspace_agent_default_cleared", "agent_principal", principalId.toString(),
-                    s.lifecycle.defaultDetail(principalId));
-        }
         return true;
     }
 
-    public UUID setWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) {
-        UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
-        s.lifecycle.requireUser(actorId);
-        lockInstanceMutex();
-        s.workspaceService.requireActiveWorkspace(workspaceId.toString());
-        s.lifecycle.requireWorkspaceMember(actorId, workspaceId);
-        s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
-        AgentPrincipal principal = s.lifecycle.requireActivePrincipal(principalId);
-        s.lifecycle.requireBindingAuthority(actorId, principal);
-        WorkspaceAgent binding = s.workspaceAgentRepository
-                .findByIdForUpdate(new WorkspaceAgentId(principalId, workspaceId))
-                .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_NOT_BOUND",
-                        "Agent principal is not bound to this workspace; bind it before marking it the default"));
-        UUID previous = workspaceDefaultAgentPrincipalId(workspaceId);
-        if (binding.isDefault()) {
-            return previous;
-        }
-        s.workspaceAgentRepository.clearDefault(workspaceId);
-        s.workspaceAgentRepository.markDefault(workspaceId, principalId);
-        s.auditLogger.recordDurableChange(actorId.toString(), workspaceId.toString(),
-                "workspace_agent_default_changed", "agent_principal", principalId.toString(),
-                "principalId=" + AuditLogger.escapeField(principalId.toString())
-                        + ";from=" + AuditLogger.escapeField(previous == null ? null : previous.toString())
-                        + ";to=" + AuditLogger.escapeField(principalId.toString()));
-        return previous;
-    }
-
-    public UUID clearWorkspaceDefaultAgent(String actorUserId, UUID workspaceId, UUID principalId) {
-        UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
-        s.lifecycle.requireUser(actorId);
-        lockInstanceMutex();
-        s.workspaceService.requireActiveWorkspace(workspaceId.toString());
-        s.lifecycle.requireWorkspaceMember(actorId, workspaceId);
-        s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
-        AgentPrincipal principal = s.lifecycle.requireActivePrincipal(principalId);
-        s.lifecycle.requireBindingAuthority(actorId, principal);
-        WorkspaceAgent binding = s.workspaceAgentRepository
-                .findByIdForUpdate(new WorkspaceAgentId(principalId, workspaceId))
-                .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_NOT_BOUND",
-                        "Agent principal is not bound to this workspace; bind it before clearing the default"));
-        if (!binding.isDefault()) {
-            return null;
-        }
-        s.workspaceAgentRepository.clearDefault(workspaceId);
-        s.auditLogger.recordDurableChange(actorId.toString(), workspaceId.toString(),
-                "workspace_agent_default_cleared", "agent_principal", principalId.toString(),
-                s.lifecycle.defaultDetail(principalId));
-        return principalId;
-    }
-
-    public UUID workspaceDefaultAgentPrincipalId(UUID workspaceId) {
-        if (workspaceId == null) {
-            return null;
-        }
-        return s.workspaceAgentRepository.findByIdWorkspaceIdAndIsDefaultTrue(workspaceId)
-                .map(row -> row.getId().getPrincipalId())
-                .orElse(null);
-    }
+    // task-1373: the set/clear/read default-agent trio is deleted together with the binding default
+    // flag (V193). A workspace no longer nominates ONE default agent; the session default chain
+    // reads config layers, and the responder is a roster question (session_participants).
 
     public boolean isSessionAgentUsable(UUID workspaceId, UUID principalId) {
         if (principalId == null) {

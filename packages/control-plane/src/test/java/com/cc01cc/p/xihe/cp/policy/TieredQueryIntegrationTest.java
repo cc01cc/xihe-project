@@ -229,7 +229,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         Session root = newBoundRootSession();
         ChatRun rootRun = newRun(root, "running");
         Session child = newChildSession(root, rootRun, Session.KIND_SPAWN);
-        child.setAgentPermissionsSnapshot(readCapNode());
         sessionRepository.saveAndFlush(child);
         newRun(child, "running");
         // binding + session caps allow read, but the principal holds no grant row at all
@@ -246,7 +245,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         Session root = newBoundRootSession();
         ChatRun rootRun = newRun(root, "running");
         Session child = newChildSession(root, rootRun, Session.KIND_SPAWN);
-        child.setAgentPermissionsSnapshot(readCapNode());
         sessionRepository.saveAndFlush(child);
         newRun(child, "running");
         Session unrelated = newRootSession("tier2-unrelated");
@@ -326,7 +324,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
 
     private Session newBoundRootSession() {
         Session root = newRootSession("tier2-bound-root");
-        root.setAgentPermissionsSnapshot(readCapNode());
         Session saved = sessionRepository.saveAndFlush(root);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;

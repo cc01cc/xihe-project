@@ -3,12 +3,12 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.service.SessionReadService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -107,8 +107,31 @@ public class GrantAuthorizationService {
             List<Set<GrantIntersectionEvaluator.PermissionAtom>> permissionPath = new ArrayList<>();
             permissionPath.add(evaluator.union(principalGrants));
             permissionPath.add(evaluator.parse(binding.getPermissionsSnapshot()));
-            for (SessionReadService.SessionPathView session : path.sessionPath()) {
-                permissionPath.add(evaluator.parse(session.agentPermissionsSnapshot()));
+            // task-1373: the per-session cap copy is gone (V193), so each hop's ceiling is read from
+            // the hop's PRIMARY participant (session_participants) + that principal's CURRENT
+            // workspace binding cap — never from a per-session copy. Same reason as D-1865: attaching
+            // Session under a foreign ancestor may only ADD a ceiling, never remove one.
+            //
+            // Two deliberate differences from the old frozen copy (both fail-closed):
+            //   * a hop whose principal has no binding row now denies outright (the old NULL snapshot
+            //     made `evaluator.parse(null)` throw, which the catch below turned into a refusal);
+            //   * the ceiling follows the binding as it is NOW, so narrowing an ancestor binding takes
+            //     effect immediately for its descendants (a widening of an ancestor binding also
+            //     applies immediately — recorded as Task-1373 behaviour change, not a silent one).
+            for (SessionReadService.SessionPathView hop : path.sessionPath()) {
+                if (hop.id().toString().equals(request.sessionId())) {
+                    continue; // the leaf's own binding cap is already the layer above
+                }
+                WorkspaceAgent hopBinding = hop.agentPrincipalId() == null ? null
+                        : workspaceAgentRepository.findById(
+                                new WorkspaceAgentId(UUID.fromString(hop.agentPrincipalId()), workspaceId))
+                                .orElse(null);
+                if (hopBinding == null) {
+                    logger.warn("[POLICY] event=grant_evaluation_fail_closed reason=ancestor_binding_missing"
+                            + " sessionId={}", hop.id());
+                    return false;
+                }
+                permissionPath.add(evaluator.parse(hopBinding.getPermissionsSnapshot()));
             }
             // DSD-1509 ②: a live session temporary grant is the one explicit exception to "every
             // level holds the atom". Leaf-only by construction (G3): we read the request's own

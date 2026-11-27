@@ -257,20 +257,15 @@ public class SessionService {
         if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
             agentPrincipalId = sessionAgentDefaults.resolveOrNull(userId, workspaceId);
         }
-        // D-686 (workspaceless): the snapshot is null and explicitly not applicable — no owner cap is
-        // fabricated, because "no workspace" must not look like "workspace with zero permissions".
-        // Every authorization reader turns null into a fail-closed refusal (GrantIntersectionEvaluator
-        // throws -> GrantAuthorizationService catches -> false). A NULL never means "unrestricted".
-        com.fasterxml.jackson.databind.JsonNode cap = (workspaceId == null || agentPrincipalId == null
-                || agentPrincipalId.isBlank()) ? null : agentPrincipalService.resolveCapFor(agentPrincipalId, workspaceId);
+        // D-686 (workspaceless) / task-1373: there is no per-Session cap column any more, so nothing is
+        // stored here — but the active-binding gate the old `resolveCapFor` carried (D-49, fail-closed)
+        // must stay, otherwise creating a Session with an agent principal whose binding was revoked
+        // would start succeeding. `requireActiveWorkspaceBinding` is that gate without the cap payload.
+        if (workspaceId != null && agentPrincipalId != null && !agentPrincipalId.isBlank()) {
+            agentPrincipalService.requireActiveWorkspaceBinding(agentPrincipalId, workspaceId);
+        }
         Session session = new Session(workspaceId, userId, normalizeTitle(title));
         session.setId(UUID.randomUUID());
-        // PLAN-0689 A7/D-54: retained snapshot = the PRIMARY's cap at binding time; resolveCapFor
-        // above carries the D-49 active-binding gate (fail-closed).
-        session.setAgentPermissionsSnapshot(cap);
-        if (sessionSnapshotAudit != null) {
-            sessionSnapshotAudit.frozen(session);
-        }
         // 2026-11-04 P0（task-24）：显式传值优先；只有三件套全空时才按权威顺序补默认
         // （agent 主体默认 → 生效 llm-provider profile）。补不到 ⇒ 400 PROVIDER_REQUIRED，
         // 裸会话从此是不允许落地的状态。
@@ -357,16 +352,10 @@ public class SessionService {
                     "A fork requires a stable AgentPrincipal on the source Session");
         }
 
-        com.fasterxml.jackson.databind.JsonNode currentCap = agentPrincipalService.resolveCapFor(
-                agentPrincipalId, workspaceId);
+        // task-1373: no per-Session cap column any more; keep the D-49 active-binding gate only.
+        agentPrincipalService.requireActiveWorkspaceBinding(agentPrincipalId, workspaceId);
         Session child = new Session(workspaceId, userId, normalizeTitle("Fork of " + source.getTitle()));
         child.setId(childSessionId);
-        // PLAN-0689 A7/D-54: same retained snapshot semantics as create; resolveCapFor above carries
-        // the D-49 active-binding gate (fail-closed).
-        child.setAgentPermissionsSnapshot(currentCap);
-        if (sessionSnapshotAudit != null) {
-            sessionSnapshotAudit.frozen(child);
-        }
         child.setModelProvider(source.getModelProvider());
         child.setModelName(source.getModelName());
         child.setApprovalMode(source.getApprovalMode());

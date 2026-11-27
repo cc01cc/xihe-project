@@ -34,13 +34,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 2026-11-04 ruling (task-25): {@code AGENT_DELEGATOR} actually reaches the run's authorization
- * surface, and the frozen Session snapshot keeps "granted later" from silently applying to old
- * Sessions.
+ * surface.
  *
- * <p><b>验收顺序是契约的一部分</b>（快照冻结，见 {@code Session.agentPermissionsSnapshot}）：
- * 绑定 {@code AGENT_DELEGATOR} + 工作区能力上限含 {@code SPAWN_AGENT} → 创建会话 →
- * 会话快照含该原子。反向断言同样重要：事后授予/改上限都<b>不会</b>改写已存在会话的快照——
- * {@code GrantIntersectionEvaluator.allows} 对权限路径取交集，旧快照缺原子即恒 deny。</p>
+ * <p><b>验收顺序是契约的一部分</b>：绑定 {@code AGENT_DELEGATOR} + 工作区能力上限含
+ * {@code SPAWN_AGENT} → 创建会话 → 该会话的授权面含该原子。task-1373 删掉了
+ * {@code sessions.agent_permissions_snapshot} 之后，会话的授权面就是它的 PRIMARY participant
+ * 的 live cap：<b>事后授予对已存在会话同样立即生效</b>（此前被冻结快照挡住）。这是本卡记录在案的
+ * 行为放宽，反向断言也因此从「旧会话不变」改成「旧会话跟随」。</p>
  *
  * <p>两条真实的"缩小/提权"规则（不是测试取巧）：
  * ① 授予角色受「you cannot grant what you do not hold」约束，所以本测试把操作者提升为实例
@@ -59,6 +59,7 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
     @Autowired private PresetGrantMaterializer roleGrantMaterializer;
     @Autowired private GrantPresetBindingRepository roleBindings;
     @Autowired private SessionRepository sessionRepository;
+    @Autowired private com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository sessionParticipantRepository;
     @Autowired private ProviderConnectionRepository providerConnections;
 
     private String ownerToken;
@@ -99,23 +100,24 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
     }
 
     @Test
-    void grantIsEffectiveImmediatelyButAnExistingSessionSnapshotStaysFrozen() {
-        // 1) 先建会话：此时没有委派角色，cap 也为空 ⇒ 快照不含原子（基线）。
+    void grantIsEffectiveImmediatelyIncludingExistingSessions() {
+        // 1) 先建会话：此时没有委派角色，cap 也为空 ⇒ 不含原子（基线）。
         String principalId = createAgent("LateDelegator", List.of());
         bindAgentToWorkspace(principalId, "[]");
         String existingSessionId = createSession(principalId);
         assertFalse(sessionSnapshot(existingSessionId).contains(SPAWN_AGENT),
-                "基线：未授予委派角色时快照不应含 SPAWN_AGENT");
+                "基线：未授予委派角色时不应含 SPAWN_AGENT");
 
         // 2) 事后授予（真实绑定 + 物化），并把工作区 cap 提到含 SPAWN_AGENT。
         grantDelegatorRole(principalId);
         bindAgentToWorkspace(principalId, SPAWN_ATOM_JSON);
 
-        // 3) live cap 立即生效，但旧会话的冻结快照不变 ⇒ 旧会话仍不能委派。
+        // 3) task-1373：会话不再持有冻结快照 ⇒ 授予对**已存在会话**同样立即生效。
+        //    （快照列被删前这里断言的是相反的一条；行为放宽已记录在 task-1373 证据 README。）
         assertTrue(agentPrincipalService.resolveCapFor(principalId, workspaceId).toString()
                 .contains(SPAWN_AGENT), "授予 + cap 之后的 live cap 应立即可见");
-        assertFalse(sessionSnapshot(existingSessionId).contains(SPAWN_AGENT),
-                "事后授予/改上限不得改写已存在会话的快照（交集求值下这是安全属性）");
+        assertTrue(sessionSnapshot(existingSessionId).contains(SPAWN_AGENT),
+                "已存在会话的授权面跟随 live cap（V193 删除快照列后的新语义）");
 
         // 4) 验收顺序：绑定 → 建会话 → 断言；新会话拿到该原子。
         assertTrue(sessionSnapshot(createSession(principalId)).contains(SPAWN_AGENT),
@@ -186,9 +188,18 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
         return String.valueOf(response.getBody().get("id"));
     }
 
+    /**
+     * task-1373: a Session no longer freezes a cap column. The authorization input for an existing
+     * Session is now its PRIMARY participant's live cap, so this reads exactly that.
+     */
     private String sessionSnapshot(String sessionId) {
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        return String.valueOf(session.getAgentPermissionsSnapshot());
+        UUID principal = sessionParticipantRepository.primaryPrincipalId(session.getId()).orElse(null);
+        if (principal == null) {
+            return "[]";
+        }
+        return String.valueOf(agentPrincipalService.resolveCapFor(principal,
+                UUID.fromString(session.getWorkspaceId())));
     }
 
     private ResponseEntity<Map> exchange(HttpMethod method, String path, String body) {

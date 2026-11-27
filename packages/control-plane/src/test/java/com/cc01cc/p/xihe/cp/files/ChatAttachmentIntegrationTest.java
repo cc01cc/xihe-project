@@ -43,7 +43,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -146,7 +145,6 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         Session placeholder = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
         assertTrue(sessionParticipantRepository.primaryPrincipalId(placeholder.getId()).isEmpty(),
                 "PLAN-0689 A7: an upload-only placeholder carries no PRIMARY participant");
-        assertNull(placeholder.getAgentPermissionsSnapshot());
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", UUID.fromString(sessionId), "default"));
         Map<String, Object> result = uploadResponse.getBody();

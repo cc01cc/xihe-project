@@ -378,7 +378,6 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
     private Session newSession(String title) {
         Session session = new Session(workspaceId, userId, title + " " + UUID.randomUUID());
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnectionRepository,
                 apiRequestTemplates, userId);
         Session saved = sessionRepository.saveAndFlush(session);
@@ -394,7 +393,6 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         session.setSpawnedFromSessionId(parent.getId());
         session.setSpawnedFromRunId(spawnedFromRunId);
         session.setSpawnedAt(java.time.Instant.now());
-        session.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnectionRepository,
                 apiRequestTemplates, userId);
         Session saved = sessionRepository.saveAndFlush(session);

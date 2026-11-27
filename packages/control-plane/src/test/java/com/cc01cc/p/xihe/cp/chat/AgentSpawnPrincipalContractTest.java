@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
@@ -235,7 +236,8 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals(principalId,
                 sessionParticipantRepository.primaryPrincipalId(child.getId()).orElse(null),
                 "PLAN-0689 A7: the spawn child's identity is its PRIMARY participant");
-        assertEquals(expectedSessionCap(), child.getAgentPermissionsSnapshot().toString());
+        // task-1373: sessions.agent_permissions_snapshot is gone (V193) — the child's cap is resolved
+        // live from its own principal + binding, so there is no per-session copy left to compare.
         Session parentSession = sessionRepository
                 .findById(UUID.fromString(parent.parentSessionId)).orElseThrow();
         assertEquals(parentSession.getTitle(), child.getTitle());
@@ -390,31 +392,10 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals(0, approvalCount(parent.parentSessionId));
     }
 
-    @Test
-    void spawnChildSnapshotTakesCurrentBindingCapIntersection() {
-        ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"narrow child\"}");
-        com.fasterxml.jackson.databind.node.ArrayNode narrowed = objectMapper.createArrayNode();
-        com.fasterxml.jackson.databind.node.ObjectNode spawn = objectMapper.createObjectNode();
-        spawn.put("actionClass", "action:SPAWN_AGENT");
-        narrowed.add(spawn);
-        // task-969 / D-1942: the self-spawn gate AND-s action:clone, so the narrowed binding
-        // must carry it too, otherwise this fixture tests denial rather than cap narrowing.
-        com.fasterxml.jackson.databind.node.ObjectNode clone = objectMapper.createObjectNode();
-        clone.put("actionClass", "action:clone");
-        narrowed.add(clone);
-        WorkspaceAgent binding = workspaceAgentRepository.findById(
-                new WorkspaceAgentId(principalId, UUID.fromString(workspaceId))).orElseThrow();
-        binding.setPermissionsSnapshot(narrowed);
-        workspaceAgentRepository.saveAndFlush(binding);
-
-        ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        Session child = sessionRepository.findById(UUID.fromString((String) response.getBody().get("sessionId")))
-                .orElseThrow();
-        assertEquals(narrowed, child.getAgentPermissionsSnapshot(),
-                "the current binding cap may narrow but never expand the parent snapshot");
-    }
+    // task-1373: `spawnChildSnapshotTakesCurrentBindingCapIntersection` is deleted with the column it
+    // asserted. A child session no longer freezes the parent's cap; its run resolves the cap live from
+    // the child principal's current binding (see GrantAuthorizationService), so the narrowing contract
+    // is exercised by the delegation-cap tests instead of a per-session snapshot comparison.
 
     @Test
     void mcpSpawnInvocationMatchesDurableToolCallAndCarriesInvocationId() {
@@ -539,10 +520,17 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     @Test
     void spawnRouteRejectsParentWithoutPrincipalOrWorkspaceBindingWithoutWrites() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"unbound parent test\"}");
-        Session parentSession = sessionRepository
-                .findById(UUID.fromString(parent.parentSessionId)).orElseThrow();
-        parentSession.setAgentPermissionsSnapshot(null);
-        sessionRepository.saveAndFlush(parentSession);
+        // task-1373: with the per-session cap column gone (V193), "the parent Session has no bound
+        // agent identity" is exactly "it has no PRIMARY participant row" — that is the gate
+        // SpawnSubmissionCoordinator now reads. Remove the row (and its cursor) to express it.
+        UUID parentSessionId = UUID.fromString(parent.parentSessionId);
+        SessionParticipant primary = sessionParticipantRepository
+                .findBySessionIdOrderByOrderIndexAsc(parentSessionId).stream()
+                .filter(participant -> SessionParticipant.ROLE_PRIMARY.equals(participant.getRole()))
+                .findFirst().orElseThrow();
+        jdbcTemplate.update("DELETE FROM session_participant_cursors WHERE participant_id = ?", primary.getId());
+        sessionParticipantRepository.delete(primary);
+        sessionParticipantRepository.flush();
 
         assertNoWrites(() -> {
             ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
@@ -550,8 +538,8 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
             assertEquals("FORBIDDEN", response.getBody().get("code"));
         });
 
-        parentSession.setAgentPermissionsSnapshot(expectedSessionCapNode());
-        sessionRepository.saveAndFlush(parentSession);
+        // Restore the identity, then drop only the workspace binding: the second gate must still fire.
+        bindPrimaryParticipant(parent.parentSessionId, principalId.toString());
         workspaceAgentRepository.deleteById(new WorkspaceAgentId(principalId, UUID.fromString(workspaceId)));
 
         assertNoWrites(() -> {
@@ -719,7 +707,6 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         Session parentSession = new Session(workspaceId, userId,
                 "Restricted parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         parentSession.setApprovalMode("auto");
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
@@ -749,7 +736,6 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         Session parentSession = new Session(otherWorkspaceId, userId,
                 "Cross-workspace parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         parentSession.setApprovalMode("auto");
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
@@ -899,7 +885,6 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         Session parentSession = new Session(workspaceId, userId,
                 "Parent " + UUID.randomUUID().toString().substring(0, 8));
         parentSession.setId(UUID.randomUUID());
-        parentSession.setAgentPermissionsSnapshot(expectedSessionCapNode());
         parentSession.setApprovalMode("auto");
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);

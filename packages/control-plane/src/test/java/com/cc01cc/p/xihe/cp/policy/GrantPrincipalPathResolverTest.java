@@ -73,8 +73,7 @@ class GrantPrincipalPathResolverTest {
         SessionReadService.SessionPathView sessionView = new SessionReadService.SessionPathView(
                 session.getId(), session.getUserId(), session.getWorkspaceId(),
                 principalId.toString(), session.getSpawnedFromSessionId(),
-                session.getSpawnedFromRunId(), session.getSpawnedAt(), session.getKind(),
-                session.getAgentPermissionsSnapshot());
+                session.getSpawnedFromRunId(), session.getSpawnedAt(), session.getKind());
         when(sessionReadService.findById(sessionId)).thenReturn(Optional.of(sessionView));
 
         ChatRun run = new ChatRun(runId.toString(), sessionId.toString(), userId.toString(),
@@ -131,7 +130,7 @@ class GrantPrincipalPathResolverTest {
                                                            UUID parentRunId, String kind) {
         return new SessionReadService.SessionPathView(id, userId.toString(), workspaceId.toString(),
                 principalId == null ? null : principalId.toString(), parentSessionId, parentRunId,
-                kind == null ? null : SPAWNED_AT, kind, null);
+                kind == null ? null : SPAWNED_AT, kind);
     }
 
     /** A ChatRun view owned by the fixture user/Workspace, so only the Session link varies. */

@@ -179,7 +179,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         Session rootSession = saveAgentSession(workspaceId, userId, "Root agent", atoms("read", "write"));
         Session unboundSession = new Session(workspaceId.toString(), userId, "Unbound agent session");
         unboundSession.setId(UUID.randomUUID());
-        unboundSession.setAgentPermissionsSnapshot(atoms("read", "write"));
         sessionRepository.saveAndFlush(unboundSession);
         sessionIds.add(unboundSession.getId());
         assertFalse(grantAuthorizationService.allows(request(workspaceId, userId,
@@ -221,12 +220,10 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertTrue(grantAuthorizationService.allows(request(workspaceId, userId, rootSession,
                         "write", "src/main.java")),
                 "principal grant, Workspace binding cap, and Session cap jointly permit the action");
-        rootSession.setAgentPermissionsSnapshot(atoms("read"));
         sessionRepository.saveAndFlush(rootSession);
         assertFalse(grantAuthorizationService.allows(request(workspaceId, userId, rootSession,
                         "write", "src/main.java")),
                 "the Session instance cap further narrows the Workspace binding cap");
-        rootSession.setAgentPermissionsSnapshot(atoms("read", "write"));
         sessionRepository.saveAndFlush(rootSession);
         AgentPrincipal activePrincipal = agentPrincipalRepository.findById(principalId).orElseThrow();
         activePrincipal.setDisabledAt(Instant.now());
@@ -297,7 +294,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         grantRepository.deleteById(malformedGrantId);
 
         setBindingCap(workspaceId, atoms("read", "write"));
-        rootSession.setAgentPermissionsSnapshot(atoms("read"));
         sessionRepository.saveAndFlush(rootSession);
         Session spawnSession = saveDerivedSession(workspaceId, userId, rootSession, parentRun,
                 Session.KIND_SPAWN, atoms("write"));
@@ -312,7 +308,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 request(workspaceId, userId, forkSession, "write", "src/main.java")),
                 "a fork points to its source but does not inherit the source agent grant path");
 
-        rootSession.setAgentPermissionsSnapshot(atoms("read", "write"));
         sessionRepository.saveAndFlush(rootSession);
         assertFalse(inFlightDecision, "a committed capability change does not revise an already returned decision");
         assertTrue(grantAuthorizationService.allows(spawnWrite),
@@ -388,7 +383,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                         request(workspaceId, userId, grandChild, "read", "src/main.java")),
                 "an intermediate spawn cap denies an action the root Session would allow");
 
-        memberSession.setAgentPermissionsSnapshot(atoms("read"));
         sessionRepository.saveAndFlush(memberSession);
         assertFalse(grantAuthorizationService.allows(
                         request(workspaceId, userId, grandChild, "write", "src/main.java")),
@@ -810,7 +804,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     private Session saveAgentSession(UUID wsId, String ownerId, String title, ArrayNode cap) {
         Session session = new Session(wsId.toString(), ownerId, title);
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(cap);
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionIds.add(saved.getId());
@@ -825,7 +818,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         session.setSpawnedFromRunId(parentRun.getId());
         session.setSpawnedAt(Instant.now());
         session.setKind(kind);
-        session.setAgentPermissionsSnapshot(cap);
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionIds.add(saved.getId());

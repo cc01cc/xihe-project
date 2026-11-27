@@ -448,7 +448,6 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
         Session session = new Session(workspaceId, userId,
                 title + " " + UUID.randomUUID().toString().substring(0, 8));
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnectionRepository,
                 apiRequestTemplates, userId);
         Session saved = sessionRepository.saveAndFlush(session);

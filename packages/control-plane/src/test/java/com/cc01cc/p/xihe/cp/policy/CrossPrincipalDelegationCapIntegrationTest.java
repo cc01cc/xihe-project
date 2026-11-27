@@ -170,12 +170,10 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
                         + "denials above are the ancestor cap deciding and not an under-provisioned leaf");
 
         // (4) The ceiling is re-read per decision instead of being cached at admission.
-        root.setAgentPermissionsSnapshot(atoms(READ));
         sessionRepository.saveAndFlush(root);
         assertFalse(allows(child, WRITE),
                 "narrowing the parent cap re-denies the next tool-boundary evaluation of the child");
         assertTrue(allows(child, READ));
-        root.setAgentPermissionsSnapshot(atoms(READ, WRITE));
         sessionRepository.saveAndFlush(root);
         assertTrue(allows(child, WRITE), "and widening it back restores the intersection");
     }
@@ -239,9 +237,17 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
                 String.class, principal, workspaceId);
     }
 
+    /**
+     * task-1373: a Session no longer freezes a cap column. Its authorization level is its PRIMARY
+     * participant's workspace binding cap — the same row every hop of the path is intersected with.
+     */
     private List<String> snapshotAtoms(Session session) {
-        return sessionRepository.findById(session.getId()).orElseThrow()
-                .getAgentPermissionsSnapshot().findValuesAsText("actionClass");
+        return jdbcTemplate.queryForList(
+                "SELECT a->>'actionClass' FROM workspace_agents w,"
+                        + " jsonb_array_elements(w.permissions_snapshot) a"
+                        + " WHERE w.workspace_id = ? AND w.principal_id = (SELECT principal_id"
+                        + " FROM session_participants WHERE session_id = ? AND role = 'PRIMARY')",
+                String.class, workspaceId, session.getId());
     }
 
     // -- fixtures -----------------------------------------------------------------------
@@ -281,7 +287,6 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
         Session session = new Session(workspaceId.toString(), userId,
                 (kind == null ? "root" : kind) + " delegated session");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(snapshot);
         if (kind != null) {
             session.setKind(kind);
             session.setSpawnedFromSessionId(parentSessionId);

@@ -123,9 +123,9 @@ class DomainSchemaMigrationTest {
                 "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'sessions' AND column_name = 'agent_principal_id'"),
                 "PLAN-0689 V133: session identity lives on session_participants.PRIMARY; the column is dropped");
-        assertEquals("jsonb", scalarString(
-                "SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' "
-                        + "AND table_name = 'sessions' AND column_name = 'agent_permissions_snapshot'"));
+        assertEquals(0, scalarInt("SELECT count(*) FROM information_schema.columns"
+                + " WHERE table_schema = 'public' AND table_name = 'sessions'"
+                + " AND column_name = 'agent_permissions_snapshot'"));
         assertEquals(0, scalarInt(
                 "SELECT count(*) FROM pg_constraint WHERE conname = 'fk_sessions_agent_principal' "
                         + "AND contype = 'f'"),

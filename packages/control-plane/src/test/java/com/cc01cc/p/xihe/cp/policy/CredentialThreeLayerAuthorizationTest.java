@@ -110,12 +110,10 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         assertTrue(grantAuthorizationService.allows(request),
                 "principal grant ∩ binding cap ∩ Session snapshot all carry the atom");
 
-        session.setAgentPermissionsSnapshot(atomsOf("read"));
         sessionRepository.saveAndFlush(session);
         assertFalse(grantAuthorizationService.allows(request),
                 "the Session snapshot layer must reject while it lacks the atom");
 
-        session.setAgentPermissionsSnapshot(credentialAtom);
         sessionRepository.saveAndFlush(session);
         grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId));
@@ -185,7 +183,6 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
 
         Session session = new Session(workspaceId.toString(), userId, "cred-layer-session");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(sessionSnapshot);
         sessionRepository.saveAndFlush(session);
         // PLAN-0689 A7: grant evaluation resolves the Session's agent path through the
         // PRIMARY participant row; the dropped sessions.agent_principal_id column cannot

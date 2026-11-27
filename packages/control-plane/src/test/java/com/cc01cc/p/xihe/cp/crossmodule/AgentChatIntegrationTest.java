@@ -524,7 +524,6 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         String sessionId = UUID.randomUUID().toString();
         Session session = new Session(null, userId, "pure chat");
         session.setId(UUID.fromString(sessionId));
-        session.setAgentPermissionsSnapshot(null);
         com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.bindNewChatConnection(
                 session, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(session);
@@ -552,7 +551,6 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     private void createAgentSession(String sessionId, String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.fromString(sessionId));
-        session.setAgentPermissionsSnapshot(principalPermissions.deepCopy());
         com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.bindNewChatConnection(
                 session, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(session);

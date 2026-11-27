@@ -198,10 +198,8 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(principalId,
                 sessionParticipantRepository.primaryPrincipalId(child.getId()).orElse(null),
                 "PLAN-0689 A7: the fork child's identity is its PRIMARY participant");
-        assertEquals(1, child.getAgentPermissionsSnapshot().size(),
-                "fork takes the current Workspace cap, not the parent's old snapshot");
-        assertEquals("action:read",
-                child.getAgentPermissionsSnapshot().get(0).path("actionClass").asText());
+        // task-1373: no per-Session cap column any more — a fork's cap is resolved live from its own
+        // principal + binding, so there is no frozen copy to compare here.
         assertEquals(source.session().getId(), child.getSpawnedFromSessionId());
         assertEquals(UUID.fromString(source.runId()), child.getSpawnedFromRunId());
 

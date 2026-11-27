@@ -181,9 +181,18 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
                 String.class, principalId, workspaceId);
     }
 
+    /**
+     * task-1373: a Session no longer freezes a cap column. Its authorization level is its PRIMARY
+     * participant's workspace binding cap — the same row {@code GrantAuthorizationService} intersects
+     * for every hop of the path.
+     */
     private List<String> snapshot(Session session) {
-        return sessionRepository.findById(session.getId()).orElseThrow()
-                .getAgentPermissionsSnapshot().findValuesAsText("actionClass");
+        return jdbcTemplate.queryForList(
+                "SELECT a->>'actionClass' FROM workspace_agents w,"
+                        + " jsonb_array_elements(w.permissions_snapshot) a"
+                        + " WHERE w.workspace_id = ? AND w.principal_id = (SELECT principal_id"
+                        + " FROM session_participants WHERE session_id = ? AND role = 'PRIMARY')",
+                String.class, workspaceId, session.getId());
     }
 
     // ── fixtures ────────────────────────────────────────────────────────────
@@ -221,7 +230,6 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
     private Session saveSession(ArrayNode permissionsSnapshot) {
         Session session = new Session(workspaceId.toString(), userId, "Three-way root agent");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(permissionsSnapshot);
         Session saved = sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;
@@ -241,7 +249,6 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
         child.setSpawnedFromRunId(parentRun.getId());
         child.setSpawnedAt(Instant.now());
         child.setKind(Session.KIND_SPAWN);
-        child.setAgentPermissionsSnapshot(permissionsSnapshot);
         Session saved = sessionRepository.saveAndFlush(child);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;

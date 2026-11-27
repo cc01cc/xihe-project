@@ -90,7 +90,6 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
     void workspaceRunAndSessionCarryTheSameNonNullWorkspace() {
         Session session = new Session(workspaceId, userId, "ws parity");
         session.setId(UUID.randomUUID());
-        session.setAgentPermissionsSnapshot(com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnections, apiRequestTemplates, userId);
         sessions.saveAndFlush(session);
         sessionParticipantService.ensurePrimaryParticipant(session.getId(), principalId);

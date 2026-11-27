@@ -467,7 +467,6 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         // skill listing / read face (no tool or MCP call), so this scenario's minimal atom set is the
         // empty array — not a blanket grant. The PRIMARY bind below is the same session id the run
         // reads back through ChatController (A7 reads PRIMARY, never the dropped Session column).
-        session.setAgentPermissionsSnapshot(objectMapper.createArrayNode());
         Session persisted = sessions.saveAndFlush(session);
         bindPrimaryParticipant(persisted.getId().toString(), principal.getId().toString());
         return new Fixture(user, workspace, persisted, principal);

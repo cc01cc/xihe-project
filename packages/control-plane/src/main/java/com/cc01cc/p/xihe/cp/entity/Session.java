@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.entity;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -9,8 +8,6 @@ import jakarta.persistence.PostPersist;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -32,10 +29,6 @@ public class Session {
     @Column(name = "user_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String userId;
-
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "agent_permissions_snapshot", columnDefinition = "jsonb")
-    private JsonNode agentPermissionsSnapshot;
 
     @Column(name = "context_template_layer", length = 16)
     private String contextTemplateLayer;
@@ -159,21 +152,6 @@ public class Session {
 
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
-
-    /**
-     * task-875: same contract as {@link WorkspaceAgent#getPermissionsSnapshot()} — the column may be
-     * the legacy array or a content-hash reference; callers always see resolved atoms.
-     */
-    public JsonNode getAgentPermissionsSnapshot() {
-        PermissionSetStore store = PermissionSetStore.current();
-        return store == null ? agentPermissionsSnapshot : store.resolve(agentPermissionsSnapshot);
-    }
-    public void setAgentPermissionsSnapshot(JsonNode agentPermissionsSnapshot) {
-        PermissionSetStore store = PermissionSetStore.current();
-        this.agentPermissionsSnapshot = store == null
-                ? agentPermissionsSnapshot
-                : store.store(agentPermissionsSnapshot);
-    }
 
     public String getContextTemplateLayer() { return contextTemplateLayer; }
     public void setContextTemplateLayer(String contextTemplateLayer) { this.contextTemplateLayer = contextTemplateLayer; }
