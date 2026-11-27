@@ -36,6 +36,76 @@ class ChatRunSupport {
         }
     }
 
+    /**
+     * task-1365：默认 TO 可以多选。显式 {@code as} 仍然只解析那一个（旧客户端/点选「对谁说」的
+     * 语义不变）；没有 {@code as} 时按每个成员自己的 {@code respond_policy} 求值：
+     * ALWAYS 全响应，WHEN_MENTIONED/JUDGE 仅在本消息 @ 到时响应，MUTED 永不响应。
+     *
+     * <p>空列表 = 这条消息没有 TO：调用方只落消息、不建 run（{@code chat_runs} 0 行）。
+     * 一个成员都没有、或成员策略字段为空时回落到旧的 PRIMARY 解析，零成员的会话因此得到空列表。</p>
+     */
+    List<SessionParticipantService.Responder> respondersFor(String userId, String workspaceId,
+                                                           String sessionId, String content,
+                                                           String asParticipantId) {
+        UUID sessionUuid = UUID.fromString(sessionId);
+        if (asParticipantId != null && !asParticipantId.isBlank()) {
+            SessionParticipantService.Responder explicit =
+                    c.sessionParticipantService.responderFor(sessionUuid, asParticipantId);
+            return explicit == null ? List.of() : List.of(explicit);
+        }
+        List<MentionParser.RosterEntry> roster = mentionRoster(userId, workspaceId, sessionId);
+        java.util.Set<UUID> mentioned = new java.util.HashSet<>();
+        for (MentionParser.Mention mention : MentionParser.parse(
+                content == null ? "" : content, roster).mentions()) {
+            mentioned.add(mention.participantId());
+        }
+        List<SessionParticipantService.Responder> responders = new ArrayList<>();
+        try {
+            for (SessionParticipantService.ParticipantView view
+                    : c.sessionParticipantService.list(userId, workspaceId, sessionId).participants()) {
+                if (!SessionParticipant.KIND_AGENT.equals(view.principalKind())
+                        || view.disabledAt() != null) {
+                    continue;
+                }
+                String policy = view.respondPolicy();
+                if (SessionParticipant.RESPOND_MUTED.equals(policy)) {
+                    continue;
+                }
+                boolean responds = SessionParticipant.RESPOND_ALWAYS.equals(policy)
+                        || ((SessionParticipant.RESPOND_WHEN_MENTIONED.equals(policy)
+                                || SessionParticipant.RESPOND_JUDGE.equals(policy))
+                                && mentioned.contains(view.participantId()));
+                if (responds) {
+                    responders.add(new SessionParticipantService.Responder(
+                            view.participantId(), view.principalKind(), view.principalId()));
+                }
+            }
+        } catch (RuntimeException noRoster) {
+            ChatController.logger.warn("[LIFECYCLE] service=cp event=responder_roster_unavailable "
+                            + "sessionId={} requestId={} reason={}", sessionId, requestIdOrNull(),
+                    noRoster.getClass().getSimpleName());
+            responders.clear();
+        }
+        if (responders.isEmpty()) {
+            SessionParticipantService.Responder legacy =
+                    c.sessionParticipantService.responderFor(sessionUuid, null);
+            return legacy == null ? List.of() : List.of(legacy);
+        }
+        // 旧语义里 PRIMARY 是缺省回答者：多回答者时仍让它排在第一位，run 归属不变。
+        String primaryId = primaryParticipantId(userId, workspaceId, sessionId);
+        if (primaryId != null) {
+            for (int i = 0; i < responders.size(); i++) {
+                if (primaryId.equalsIgnoreCase(responders.get(i).participantId().toString())) {
+                    if (i > 0) {
+                        responders.add(0, responders.remove(i));
+                    }
+                    break;
+                }
+            }
+        }
+        return List.copyOf(responders);
+    }
+
     List<MentionParser.RosterEntry> mentionRoster(String userId, String workspaceId,
                                                           String sessionId) {
         try {

@@ -295,10 +295,20 @@ final class ChatRunSubmissionFlow {
             c.chatSubmissionService.patchUnresolvedDelivery(q.userMessage, mentions.unresolvedTokens());
             // PLAN-0665 M1: TO targets own their run — the mention/cc round skips them so one
             // message can never create two runs for the same participant.
-            Set<UUID> toTargetIds = q.toParticipantIds.isEmpty() ? Set.of() : new HashSet<>(q.toParticipantIds);
+            Set<UUID> toTargetIds = q.toParticipantIds.isEmpty() ? new HashSet<>() : new HashSet<>(q.toParticipantIds);
+            // task-1365：没有显式 TO 时，除主回答者外的策略性 responder 也各得一个 run
+            // （ALWAYS 全响应；WHEN_MENTIONED 仅在被 @ 时进入这个列表）。
+            List<UUID> extraResponders = new ArrayList<>();
+            if (q.toParticipantIds.isEmpty() && q.responders != null && q.responders.size() > 1) {
+                for (int i = 1; i < q.responders.size(); i++) {
+                    extraResponders.add(q.responders.get(i).participantId());
+                }
+                // 同一个成员不能既由 targetedFanOut 派生 run，又被 mention/cc 扇出再派生一次。
+                toTargetIds.addAll(extraResponders);
+            }
             // PLAN-0665 M1: an explicit TO selection outranks the mention suppression — the caller
             // named exactly who should answer, so the first target always owns this run.
-            boolean suppressPrimary = q.toParticipantIds.isEmpty()
+            boolean suppressPrimary = extraResponders.isEmpty() && q.toParticipantIds.isEmpty()
                     && MentionParser.suppressesPrimary(mentions,
                             q.responder == null ? null : q.responder.participantId(), q.explicitAsParticipant);
             if (suppressPrimary) {
@@ -377,6 +387,14 @@ final class ChatRunSubmissionFlow {
             // independent session's TO/CC round runs exactly like a workspace session's.
             c.wakeFanOutService.fanOut(UUID.fromString(q.sessionId), q.workspaceId, q.userId, q.runId,
                     q.content, roster, q.ccParticipantIds, toTargetIds);
+            WakeFanOutService.TargetedWake extraWake = extraResponders.isEmpty() ? null
+                    : c.wakeFanOutService.targetedFanOut(UUID.fromString(q.sessionId), q.workspaceId,
+                            q.userId, q.runId, q.content, extraResponders);
+            if (extraWake != null && !extraWake.failedTargets().isEmpty()) {
+                ChatController.logger.warn("[LIFECYCLE] service=cp event=responder_fanout_partial "
+                                + "q.requestId={} q.sessionId={} q.runId={} failed={}",
+                        q.requestId, q.sessionId, q.runId, extraWake.failedTargets());
+            }
             q.handedOff = true;
             Map<String, Object> acceptedBody = c.support.runAcceptedBody(q.chatRun, "accepted", q.sessionId,
                     q.userMessage.getId(), q.runId, null);
@@ -394,6 +412,11 @@ final class ChatRunSubmissionFlow {
                                 q.userId, q.runId, q.content, remainingTargets);
                 c.support.putTargetBuckets(acceptedBody, targeted, runIds, q.toParticipantIds.size(),
                         q.sessionId, q.runId);
+            } else if (extraWake != null) {
+                List<String> runIds = new ArrayList<>();
+                runIds.add(q.runId);
+                c.support.putTargetBuckets(acceptedBody, extraWake, runIds,
+                        extraResponders.size() + 1, q.sessionId, q.runId);
             }
             return ResponseEntity.accepted().body(acceptedBody);
     }

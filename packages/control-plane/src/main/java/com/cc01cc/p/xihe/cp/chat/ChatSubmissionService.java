@@ -231,6 +231,26 @@ public class ChatSubmissionService {
         return submission;
     }
 
+    /**
+     * task-1365（用户裁定 2026-11-27）：没有 TO 的发送只落消息，不建 run。
+     *
+     * <p>复用失败重试同一条 {@link SubmissionTrace#persistUserMessage} 路径：消息单独提交，
+     * {@code run_id} 保持 NULL；admission 的拒绝门槛（会话归属、删除中、待处理队列、并发槽、
+     * 分支合法）仍在写入前执行，所以被拒的发送依旧零落库。</p>
+     */
+    @Transactional
+    public Message createMessageOnly(String sessionId, String userId, String workspaceId,
+                                     String branchId, String idempotencyKey, String requestHash,
+                                     String content, String attachmentsJson,
+                                     List<String> attachmentIds, String deliveryJson) {
+        com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace.Preflight preflight =
+                trace.inNewTransaction(() -> trace.preflight(
+                        sessionId, userId, workspaceId, branchId, false, idempotencyKey));
+        return trace.inNewTransaction(() -> trace.persistUserMessage(
+                sessionId, userId, workspaceId, preflight.branchId(), content, attachmentsJson,
+                attachmentIds, Message.VISIBILITY_USER, deliveryJson));
+    }
+
     /** Creates a queue child atomically without treating its own outstanding item as a normal Chat conflict. */
     @Transactional
     public Submission createFollowUp(String runId, String sessionId, String userId, String workspaceId,

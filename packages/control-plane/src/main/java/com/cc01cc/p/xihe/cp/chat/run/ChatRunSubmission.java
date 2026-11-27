@@ -48,6 +48,8 @@ final class ChatRunSubmission {
     String idempotencyKey;
     SessionParticipant toRunOwner;
     SessionParticipantService.Responder responder;
+    List<SessionParticipantService.Responder> responders;
+    boolean messageOnly;
     String requestId;
     String runId;
     boolean transportOnlyFailure;
@@ -295,11 +297,15 @@ final class ChatRunSubmission {
     }
 
     ResponseEntity<Map<String, Object>> prepare() {
-        responder = 
-                c.sessionParticipantService.responderFor(UUID.fromString(sessionId), asParticipantId);
+        // task-1365: 默认 TO 可多选。显式 as 仍只解析那一个；没有 as 时按 respond_policy 求值。
+        responders = c.support.respondersFor(userId, workspaceId, sessionId, content, asParticipantId);
+        responder = responders.isEmpty() ? null : responders.get(0);
+        // 没有 TO、没有显式「谁都不答」、也解析不出任何回答者 ⇒ 这条消息只落库，不建 run。
+        // 显式 TO=[] 保留 D-1273 语义（仍旧建 run 并终结为 suppressed_no_responder）。
+        messageOnly = responders.isEmpty() && toParticipantIds.isEmpty() && !explicitNoResponder;
         requestId = c.diagnostics.currentRequestId();
         runId = UUID.randomUUID().toString();
-        if (!c.sseManager.hasEmitter(sessionId)) {
+        if (!messageOnly && !c.sseManager.hasEmitter(sessionId)) {
             ChatController.logger.warn("[LIFECYCLE] service=cp event=chat_sse_rejected requestId={} sessionId={} runId={} errorCode=SSE_SUBSCRIPTION_REQUIRED",
                     requestId, sessionId, runId);
             c.lifecycle.countRunRejected(runId, "SSE_SUBSCRIPTION_REQUIRED");
@@ -307,8 +313,8 @@ final class ChatRunSubmission {
         }
 
         // Circuit breaker check
-        CircuitBreaker agentBreaker = c.healthMonitor.getAgentBreaker();
-        if (!agentBreaker.allowRequest()) {
+        CircuitBreaker agentBreaker = messageOnly ? null : c.healthMonitor.getAgentBreaker();
+        if (!messageOnly && !agentBreaker.allowRequest()) {
             ChatController.logger.warn("[LIFECYCLE] service=cp event=chat_run_rejected requestId={} sessionId={} runId={} errorCode=AGENT_CIRCUIT_OPEN",
                     requestId, sessionId, runId);
             c.lifecycle.countRunRejected(runId, "AGENT_CIRCUIT_OPEN");
@@ -328,12 +334,15 @@ final class ChatRunSubmission {
 
         // LLM readiness is separate from HTTP liveness. Do not let an
         // unknown/non-ready Agent enter the async or transport queue path.
-        HealthMonitor.ServiceHealth agentHealth = c.healthMonitor.getAgentHealth();
-        transportOnlyFailure = "down".equals(agentHealth.status())
-                && "ready".equals(agentHealth.llmReady());
-        if (!transportOnlyFailure && !c.healthMonitor.isAgentLlmReady()) {
-            return c.diagnostics.llmNotReadyResponse(requestId, runId, c.healthMonitor.getAgentLlmReady(),
-                    userId, workspaceId);
+        // 只落消息的发送不触发任何 Agent 调用，健康/就绪检查对它没有意义。
+        if (!messageOnly) {
+            HealthMonitor.ServiceHealth agentHealth = c.healthMonitor.getAgentHealth();
+            transportOnlyFailure = "down".equals(agentHealth.status())
+                    && "ready".equals(agentHealth.llmReady());
+            if (!transportOnlyFailure && !c.healthMonitor.isAgentLlmReady()) {
+                return c.diagnostics.llmNotReadyResponse(requestId, runId, c.healthMonitor.getAgentLlmReady(),
+                        userId, workspaceId);
+            }
         }
 
 
@@ -406,6 +415,10 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
 
+        if (messageOnly) {
+            return prepareMessageOnly();
+        }
+
         // PLAN-0622 D28 (verify V7 / D14): borrow this run's governor slots on the **request
         // thread**, before anything is persisted, so an over-limit POST /chat answers
         // 429 RESOURCE_EXHAUSTED (Retry-After + resourceKind + scope) instead of 202 followed by
@@ -431,5 +444,33 @@ final class ChatRunSubmission {
         admittedLeases.addAll(runAdmission.leases());
         c.governor.bindToRun(runId, admittedLeases);
         return null;
+    }
+
+    /**
+     * task-1365：没有 TO 的发送 —— 只把用户消息落库，返回 202，不建 {@code chat_runs} 行。
+     *
+     * <p>落点在建 run 之前：runId 本应同时被 SSE、消息关联与 governor 租约使用，所以这里既不
+     * acquire governor，也不要求 SSE 订阅；消息通过 {@code SubmissionTrace.persistUserMessage}
+     * 单独提交（与失败重试复用同一条路径），{@code run_id} 保持 NULL。</p>
+     */
+    private ResponseEntity<Map<String, Object>> prepareMessageOnly() {
+        Message only = c.chatSubmissionService.createMessageOnly(
+                sessionId, userId, workspaceId, branchId, idempotencyKey, requestHash,
+                content, attachmentsJson, attachmentIds,
+                ChatDeliveryPayload.toJson(c.objectMapper, toParticipantIds, asParticipantId,
+                        ccParticipantIds));
+        userMessage = only;
+        handedOff = true;
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("status", "message_only");
+        body.put("origin", ChatRun.ORIGIN_USER_SUBMISSION);
+        body.put("sessionId", sessionId);
+        body.put("messageId", only.getId());
+        body.put("runId", null);
+        body.put("agentPrincipalId", null);
+        ChatController.logger.info("[LIFECYCLE] service=cp event=chat_message_only requestId={} "
+                        + "sessionId={} messageId={} cause=no_responder",
+                requestId, sessionId, only.getId());
+        return ResponseEntity.accepted().body(body);
     }
 }
