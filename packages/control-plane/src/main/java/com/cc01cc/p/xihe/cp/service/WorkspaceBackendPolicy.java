@@ -70,6 +70,19 @@ public class WorkspaceBackendPolicy {
 
     public static final String MXC_NOT_INSTALLED = "MXC_NOT_INSTALLED";
     public static final String MXC_HOST_RESOURCE_EXHAUSTED = "MXC_HOST_RESOURCE_EXHAUSTED";
+
+    /**
+     * D-1961 D1 (乙档): {@code windows-host} runs with no sandbox by design
+     * ({@code job_host_adapter.rs:3} "no sandbox, no policy"). It is never reached implicitly —
+     * {@code WorkspaceService.normalizeExecutionMode} falls back to {@code windows-mxc} for
+     * direct_attach and {@code docker} otherwise — so the only thing that was missing is a durable
+     * statement that the caller knew this. The acknowledgement does not narrow permissions; the
+     * runtime behaviour is unchanged. It is never implied: absent or {@code false} is a refusal.
+     */
+    public static final String HOST_ISOLATION_ACK_REQUIRED = "HOST_ISOLATION_ACK_REQUIRED";
+
+    /** The one execution mode that has no filesystem or network isolation at all. */
+    public static final String WINDOWS_HOST = "windows-host";
     public static final String MXC_HOST_RESOURCE_DETAIL =
             "Host resources are insufficient for MXC (Windows error 0x800700E8). "
                     + "Free memory/disk or close background workloads, then retry; "
@@ -242,6 +255,22 @@ public class WorkspaceBackendPolicy {
         if (!dockerEnabled()) {
             throw new CpApiException(HttpStatus.CONFLICT, "BACKEND_DISABLED", CREATION_DETAIL);
         }
+    }
+
+    /**
+     * D-1961 D1: declaration-time gate for {@code windows-host}. Other execution modes (including
+     * ones that do not exist yet) ignore the acknowledgement silently; the match is exact on a
+     * trimmed, case-insensitive {@code windows-host} so a future mode never inherits this by accident.
+     */
+    public static void requireNoIsolationAck(String executionMode, boolean acknowledged) {
+        if (!WINDOWS_HOST.equalsIgnoreCase(executionMode == null ? "" : executionMode.trim()) || acknowledged) {
+            return;
+        }
+        throw new CpApiException(
+                HttpStatus.BAD_REQUEST,
+                HOST_ISOLATION_ACK_REQUIRED,
+                "windows-host has no filesystem or network isolation: the request must set "
+                        + "acknowledgeNoIsolation=true to state that the caller knows this");
     }
 
     /**

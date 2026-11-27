@@ -41,9 +41,6 @@ import java.util.UUID;
 @RequestMapping("/api/v1/workspaces")
 public class WorkspaceController {
 
-    /** D-1961 D1: stable code the UI localizes; the create call is refused without the ack. */
-    public static final String HOST_ISOLATION_ACK_REQUIRED = "HOST_ISOLATION_ACK_REQUIRED";
-
     private final WorkspaceService workspaceService;
     private final WorkspaceBackendPolicy backendPolicy;
     private final WorkspaceNestedReposService nestedReposService;
@@ -240,20 +237,9 @@ public class WorkspaceController {
             String hostPath = request == null ? null : request.hostPath();
             List<Map<String, String>> roots = request == null ? null : request.roots();
             String executionMode = request == null ? null : request.executionMode();
-            // D-1961 D1 (乙档): windows-host has no sandbox by design (job_host_adapter.rs:3
-            // "no sandbox, no policy"), and it is never reached implicitly (WorkspaceService
-            // normalizeExecutionMode falls back to windows-mxc for direct_attach and docker
-            // otherwise). The only thing missing was a durable statement that the user knew
-            // this, so creation of a host workspace must carry acknowledgeNoIsolation=true.
-            // It is an acknowledgement, not a permission narrowing: the runtime behaviour is
-            // unchanged. Other execution modes ignore the field silently.
-            if ("windows-host".equalsIgnoreCase(executionMode == null ? null : executionMode.trim())
-                    && !(request != null && request.isNoIsolationAcknowledged())) {
-                return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
-                        HOST_ISOLATION_ACK_REQUIRED,
-                        "windows-host has no filesystem or network isolation: the request must set"
-                                + " acknowledgeNoIsolation=true to state that the caller knows this");
-            }
+            // D-1961 D1: the ack rule lives in WorkspaceBackendPolicy (next to the other backend gates).
+            WorkspaceBackendPolicy.requireNoIsolationAck(executionMode,
+                    request != null && request.isNoIsolationAcknowledged());
             Workspace workspace = workspaceService.createWorkspace(
                     name, description, userId, profile, image,
                     storageMode, hostPath, roots, executionMode, idempotencyKey);
@@ -485,11 +471,8 @@ public class WorkspaceController {
             List<Map<String, String>> roots,
             String executionMode,
             Boolean acknowledgeNoIsolation) {
-        /**
-         * D-1961 D1: absent means false — the ack is never implied. Named differently from the
-         * record component because a record cannot declare an accessor with the same name and a
-         * different return type ({@code Boolean} vs {@code boolean}).
-         */
+        /** D-1961 D1: absent means false. Name differs from the component: a record cannot override
+         *  an accessor with a different return type ({@code Boolean} vs {@code boolean}). */
         public boolean isNoIsolationAcknowledged() {
             return Boolean.TRUE.equals(acknowledgeNoIsolation);
         }
