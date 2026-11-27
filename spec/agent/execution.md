@@ -59,21 +59,21 @@ PLAN-0492 实现。预算只约束「本次 Run 的累计消耗」，与输入�
 4. **终态与可读性**：CP relay MUST 将 `dimension` 记入 durable 终态（`errorDetail=budgetDimension=<dim>`、run history payload），Run 收敛为 `failed`（若已有助手内容则 `partial`）；UI 以本地化原因呈现耗尽维度，接管走普通发送/Follow-up Queue，不恢复旧 Run 图状态、不新增接管机制。
 5. **不变式**：预算耗尽 MUST NOT 替代授权/审批/沙盒门禁；预算上限 MUST NOT 被非 instance 层扩大（键级锁 + 钳制）。
 
-## 记账口径与两个数（task-101/B，2026-11-19）
+## 记账口径与两个数
 
 1. **两个数并存**：`totalTokens` 是 provider 报的**真实消费**（语义不变），`budgetConsumed` 是**口径内记账**。预算判定只用后者；两者同批写入，缺一不可。
-2. **`budgetAccounting` 配置键**（`growth` 默认 / `cumulative` 回滚开关）：`growth` = 每次 `(input − cache_read) + output`（缓存命中的前缀不重复计费）；`cumulative` = `input + output`（B 之前的规则，逐字节一致）。
+2. **`budgetAccounting` 配置键**（`growth` 默认 / `cumulative` 回滚开关）：`growth` = 每次 `(input − cache_read) + output`（缓存命中的前缀不重复计费）；`cumulative` = `input + output`（旧口径，逐字节保持）。
 3. **字段缺失 fail-open**：provider 不报 cache 计数（字段 `absent`）⇒ 按 `input + output` 全额计，**绝不当 0 计**；上报 `0` 是真实未命中，同样全额计但记 `0` 的 cache。判据是「字段在不在」，不是「值是不是 0」。**禁止自算 tokenizer**。
 4. **与单次闸分工**：预算闸管**累计**，`CONTEXT_OVERFLOW` 单次闸管**峰值**，互不替代、阈值不改。缓存全命中的 900k 上下文可能只记账 2k，此时只有单次闸能拦下。
-5. **可复算恒等式**：`Σ(旧口径 − B 口径) = Σ cache_read`（按 run 逐次调用对齐）；durable 面为 `context_events` 的 `llm.usage`（带 `inputTokens` / `cacheReadInputTokens` / `outputTokens` / `budgetConsumed`）与 `chat_runs.budget_consumed`（可空；历史行 NULL，**不是 0**）。
+5. **可复算恒等式**：`Σ(cumulative 口径 − growth 口径) = Σ cache_read`（按 run 逐次调用对齐）；durable 面为 `context_events` 的 `llm.usage`（带 `inputTokens` / `cacheReadInputTokens` / `outputTokens` / `budgetConsumed`）与 `chat_runs.budget_consumed`（可空；历史行 NULL，**不是 0**）。
 
 验证映射：Agent `tests/unit/test_run_budget_accounting.py`、`tests/unit/test_langgraph_runner_budget.py`、`tests/unit/test_run_budget_resolution.py`、`tests/unit/test_chat_budget_error_sse.py`；CP `ConfigServiceTest`（预算键/越权/默认）、`ChatIntegrationTest#budgetExhaustedConvergesToFailedWithDurableDimension`；host E2E `packages/ui/e2e/real/run-budget-exhaustion.spec.ts`（`--batch=run-budget`）。
 
-## 上下文压缩开关与保真断言（task-110/B，2026-11-19）
+## 上下文压缩开关与保真断言
 
 上下文压缩 = 把**陈旧工具结果正文**换成占位符（既有 prune 语义，PLAN-0341 I5 tombstones 不变）；本节只新增「何时压」的开关与「压完必须还在」的断言，MUST NOT 改变占位符之外的裁切规则。
 
-1. **`contextCompaction` 配置键**（`context-policy` 域，默认 `overflow`）：`overflow` = 每次 Run 都压（task-110 之前的行为，逐字节一致）；`budget` = 仅当组装后历史达到 `0.8 × maxInputTokens` 才压（阈值随模型窗口解析，未解析时按代码默认窗口 128k）；`off` = 回滚开关，生产截断点与 runner 侧装配保险丝都不压。非法值记日志后回落 `overflow`，不静默改成别的模式。
+1. **`contextCompaction` 配置键**（`context-policy` 域，默认 `overflow`）：`overflow` = 每次 Run 都压（既有 prune 行为，逐字节一致）；`budget` = 仅当组装后历史达到 `0.8 × maxInputTokens` 才压（阈值随模型窗口解析，未解析时按代码默认窗口 128k）；`off` = 回滚开关，生产截断点与 runner 侧装配保险丝都不压。非法值记日志后回落 `overflow`，不静默改成别的模式。
 2. **触发点与顺序**：生产截断点（`api/chat.py`）在 `truncate_for_run` 之前求值——先压工具正文、再量 inbound cap，顺序仍是 prune → inbound cap（PLAN-0670 T2c.1）。触发估算复用同一套本地估值器（不引入第二套 tokenizer），且只决定**是否**压，不改 inbound cap、不改 `CONTEXT_OVERFLOW` 单次闸阈值。
 3. **保真三元组**：压缩前后逐项比较**工具调用清单**（`tool_call_id` / `tool_calls[].id`）、**审批 id**（`approvalRequestId`）、**文件路径**；三者是事实位，MUST NOT 被摘要或占位符吞掉。被替换的正文若含事实，占位符后追加一行 `[preserved facts] approvalRequestId=… path=…`，使 markdown 级读取仍能看见事实；不含事实的正文保持裸占位符（形状不变）。
 4. **失败不静默降级**：压完三元组不等 ⇒ 丢弃压缩结果、按**未压缩**历史继续，并记 `context_compaction_reverted reason=fidelity_mismatch`；压缩路径抛错 ⇒ 同样回退并记 `pruner_error`（含 stacktrace）。两种情形都在既有 `context.prune` 事件的 `compaction` 子对象里写 `reverted/reason/error/applied/mode/estimatedInputTokens/thresholdTokens`——不新增事件类型（CP 事件分类不在本节写范围），空 tombstones 的 `context.prune` 对投影是 no-op，故回退事件不会污染重建。
@@ -82,7 +82,7 @@ PLAN-0492 实现。预算只约束「本次 Run 的累计消耗」，与输入�
 
 验证映射：Agent `tests/unit/test_context_compaction.py`（三模式 + 保真红/绿 + 抛错回退 + 节省可算）、`tests/unit/test_context_policy.py`（`contextCompaction` 解析与回落）、`tests/unit/test_tool_result_masking.py`（裸占位符形状不变）。
 
-## provider 失败分类与 CONTEXT_OVERFLOW / LLM_OUTPUT_TRUNCATED 的可达性（task-27/Q-45，2026-11-19）
+## provider 失败分类与 CONTEXT_OVERFLOW / LLM_OUTPUT_TRUNCATED 的可达性
 
 1. **单一实现**：provider 失败到错误码的映射只有一处 —— `packages/agent/src/xihe_agent/llm/error_classification.py` 里的**数据表**（`OVERFLOW_CODE_VALUES` / `OVERFLOW_PHRASES` / `OVERFLOW_PHRASE_GROUPS` / `EXCLUSION_*` / `SAFE_OVERFLOW_PARAMS` / `EXCEPTION_RULES`）。两条 transport 同源：raw-httpx 的真实聊天面 `ApiSender.stream` 非 2xx 分支调用 `classify_rejected_body(status, body)`；litellm 旁路（judge / worker / summarize）`app_state._classify_llm_exception` 调用 `classify_provider_exception(status_code, message, error_type)`。新增错误码 MUST 改这张表，MUST NOT 在调用点再写 if 链。
 2. **判定顺序**：状态优先级不变（401/403 ⇒ `LLM_CREDENTIALS_INVALID`，≥500 ⇒ `LLM_PROVIDER_UNREACHABLE`）；只有 400/413 进入白名单判定；排除规则（`string_above_max_length`、`invalid 'user'` + `string too long`、非 `messages/input/prompt` 的 `param`）先于 T1/T2；再比对 `error.code == context_length_exceeded`，再比对短语表；**未识别一律 fail closed 到 `LLM_REQUEST_REJECTED`**（一次误判要白压一次上下文并重跑）。422/429 恒不参与；错误体按 64 KiB 有界读取，超出即当解析失败。
