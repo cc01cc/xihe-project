@@ -1213,6 +1213,36 @@
       "mode": "report-only",
       "command": "node ../internal/A03-xihe/scripts/check-deps-cooldown.mjs",
       "addedBy": "task-1344 (四生态 48h 冷却：pnpm/uv 走原生配置，cargo/maven 走本门；默认不触网，--live 才查 crates.io / Maven Central)"
+    },
+    {
+      "id": "check:swallowed-error",
+      "category": "process",
+      "since": "task-1347",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/scripts/check-swallowed-error.mjs",
+        "args": []
+      },
+      "mode": "report-only",
+      "command": "node scripts/check-swallowed-error.mjs",
+      "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 2 OVER+1 STALE 后转 enforce)"
+    },
+    {
+      "id": "check:agent-import-boundary",
+      "category": "process",
+      "since": "task-1347",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "internal/A03-xihe/scripts/check-agent-import-boundary.mjs",
+        "args": []
+      },
+      "mode": "report-only",
+      "command": "node ../internal/A03-xihe/scripts/check-agent-import-boundary.mjs",
+      "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 findings=3 后转 enforce)"
     }
   ]
 }
