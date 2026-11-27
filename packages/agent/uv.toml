@@ -3,4 +3,4 @@
 # 本时间戳不再手写：由 `node internal/A03-xihe/scripts/check-deps-cooldown.mjs --roll`
 # 按 `deps-cooldown.json` 的 windowHours 自动写 `now - windowHours`；窗口宽度只改那份 JSON。
 # 历史（窗口 7 天时代）：2026-09-26（PLAN-0417 T2.x）、2026-11-03（PLAN-0633 D33-04）两次滚动。
-exclude-newer = "2026-11-25T09:27:56Z"
+exclude-newer = "2026-11-25T10:09:52Z"
