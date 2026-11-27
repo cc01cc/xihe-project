@@ -52,6 +52,10 @@ import java.util.List;
  * sufficient: the hard bound {@code executing ≤ cap} is enforced structurally by
  * the resume gate ({@link #canResume}) plus the drain, not by this admission
  * snapshot.</p>
+ *
+ * <p>task-1232 (D-1958): a Run suspended on a spawned child ({@code awaiting_child}) is a
+ * <b>spawn join</b>, not a human wait — it owns its slot. The child owns one too, so freeing
+ * the parent's slot would let one spawn consume two slots for the price of one.</p>
  */
 @Component
 public class SessionRunConcurrencyGate {
@@ -68,6 +72,9 @@ public class SessionRunConcurrencyGate {
      */
     private static final List<String> APPROVAL_LIVE_STATES =
             List.of("pending", "dispatching", "dispatch_unknown");
+
+    /** task-1232 (D-1958): spawn join — a non-terminal status that deliberately owns a slot. */
+    private static final String AWAITING_CHILD_STATUS = "awaiting_child";
 
     private static final Logger logger = LoggerFactory.getLogger(SessionRunConcurrencyGate.class);
 
@@ -118,6 +125,10 @@ public class SessionRunConcurrencyGate {
      * waiting: its human interaction was already answered/decided.
      */
     private boolean isWaiting(ChatRun run) {
+        if (AWAITING_CHILD_STATUS.equals(run.getStatus())) {
+            // task-1232 (D-1958): a spawn join is not a human wait — it owns a slot (see class doc).
+            return false;
+        }
         if ("awaiting_approval".equals(run.getStatus())) {
             return true;
         }

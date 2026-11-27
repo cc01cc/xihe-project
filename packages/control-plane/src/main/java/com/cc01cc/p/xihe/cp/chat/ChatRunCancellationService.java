@@ -48,9 +48,16 @@ public class ChatRunCancellationService {
 
     private static final Logger logger = LoggerFactory.getLogger(ChatRunCancellationService.class);
 
-    /** 非终态 run 状态（含 cancelling：已在取消中，等待 release 即可）。 */
+    /**
+     * 非终态 run 状态（含 cancelling：已在取消中，等待 release 即可）。
+     *
+     * <p>task-1232 (D-1958): {@code awaiting_child} is a suspension, not a terminal state — the
+     * parent waits for a spawned child and must stay cancellable, counted by the admission gate
+     * and projected to the UI as an active run.
+     */
     public static final List<String> NON_TERMINAL_STATUSES = List.of(
-            "accepted", "queued", "running", "streaming", "awaiting_approval", "dispatching", "cancelling");
+            "accepted", "queued", "running", "streaming", "awaiting_approval", "awaiting_child",
+            "dispatching", "cancelling");
 
     private static final Duration CANCEL_TIMEOUT = Duration.ofSeconds(5);
 

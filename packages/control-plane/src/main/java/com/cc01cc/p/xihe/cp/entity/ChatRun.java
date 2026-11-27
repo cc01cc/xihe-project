@@ -195,6 +195,20 @@ public class ChatRun {
     private String waitingToolCallId;
 
     /**
+     * task-1232 (D-1958, V191): the parent-side half of the spawn join — which child run this
+     * run is suspended on, and which parent tool call (spawn_agent) the suspension belongs to.
+     * Written only when the parent enters {@code awaiting_child}; cleared in the same transaction
+     * that wakes it. The child-side mirror stays {@link #waitingOnRunId}.
+     */
+    @Column(name = "awaiting_child_run_id", columnDefinition = "uuid")
+    @Convert(converter = UuidStringConverter.class)
+    private String awaitingChildRunId;
+
+    @Column(name = "awaiting_child_tool_call_id", columnDefinition = "uuid")
+    @Convert(converter = UuidStringConverter.class)
+    private String awaitingChildToolCallId;
+
+    /**
      * PLAN-0630 M2 (V105): the durable wake edge — which run's output woke this run.
      * Written only for {@code trigger_source ∈ {chain, judge}} wake runs (same transaction as the
      * run row); NULL = root. Spawn rows never write it — their parent already lives on
@@ -372,6 +386,12 @@ public class ChatRun {
     public void setWaitingOnRunId(String waitingOnRunId) { this.waitingOnRunId = waitingOnRunId; }
     public String getWaitingToolCallId() { return waitingToolCallId; }
     public void setWaitingToolCallId(String waitingToolCallId) { this.waitingToolCallId = waitingToolCallId; }
+    public String getAwaitingChildRunId() { return awaitingChildRunId; }
+    public void setAwaitingChildRunId(String awaitingChildRunId) { this.awaitingChildRunId = awaitingChildRunId; }
+    public String getAwaitingChildToolCallId() { return awaitingChildToolCallId; }
+    public void setAwaitingChildToolCallId(String awaitingChildToolCallId) {
+        this.awaitingChildToolCallId = awaitingChildToolCallId;
+    }
     public String getParentRunId() { return parentRunId; }
     public void setParentRunId(String parentRunId) { this.parentRunId = parentRunId; }
     public String getContinuationSourceRunId() { return continuationSourceRunId; }

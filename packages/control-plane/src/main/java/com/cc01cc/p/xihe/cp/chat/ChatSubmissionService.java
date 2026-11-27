@@ -715,6 +715,16 @@ public class ChatSubmissionService {
                     childAgentPrincipalIdFor(arguments, parentRun), parentRun.getWorkspaceId());
         }
 
+        // task-1232 A2 (D-1958): a Run may spawn at most one child. The V39 unique index only refuses
+        // a repeat of the SAME toolCallId (the idempotent replay above); a second, different toolCallId
+        // from the same Run used to create a second child silently. The spawn edge is counted from the
+        // durable session provenance while lockSpawnParent holds the parent Run row lock, so two
+        // concurrent spawns cannot both pass. Refusal is explicit — never a silent replay.
+        if (!sessionRepository.findBySpawnedFromRunIdAndKind(parentRun.getId(), Session.KIND_SPAWN).isEmpty()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_LIMIT_REACHED",
+                    "This Run already spawned a child; a Run may spawn at most one child");
+        }
+
         // PLAN-0407 T2.5：cancel 获胜拒绝新 spawn——门在 child Session 创建之前，
         // 拒绝路径零写入。PLAN-0464 把同一门提到 invocation 读取之前，使死 run
         // 报 admission conflict 而不是 lookup miss（行锁内状态不可能并发变化）。

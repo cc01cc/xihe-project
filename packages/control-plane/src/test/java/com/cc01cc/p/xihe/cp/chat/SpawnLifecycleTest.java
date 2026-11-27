@@ -368,6 +368,38 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 "no NULL-principal spawn run may be written");
     }
 
+    /**
+     * task-1232 A2 (D-1958): a Run may spawn at most one child. The idempotent replay of the SAME
+     * toolCallId keeps returning the existing child (unchanged behaviour); a second, different
+     * toolCallId must be refused with {@code SPAWN_LIMIT_REACHED} instead of writing a second child.
+     */
+    @Test
+    void secondSpawnFromSameRunIsRefusedAndIdempotentReplayStillWorks() {
+        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"first child\"}");
+        ChatSubmissionService.SpawnResult first = spawnDirect(parent.parentRunId(), parent.toolCallId());
+
+        ChatSubmissionService.SpawnResult replay = spawnDirect(parent.parentRunId(), parent.toolCallId());
+        assertEquals(first.runId(), replay.runId(), "same toolCallId must replay the existing child");
+
+        String secondCallId = UUID.randomUUID().toString();
+        SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, parent.parentSessionId(),
+                parent.parentRunId(), workspaceId, userId, secondCallId,
+                ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"second child\"}");
+        ChatSubmissionService.SpawnInvocation second =
+                submissionService.prepareSpawnInvocation(parent.parentRunId(), secondCallId);
+        CpApiException refused = assertThrows(CpApiException.class,
+                () -> submissionService.createSpawnFromParent(parent.parentRunId(), secondCallId,
+                        new ChatSubmissionService.SpawnAuthorization(second.authorizationBody(), null, null)));
+        assertEquals("SPAWN_LIMIT_REACHED", refused.getCode());
+        assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+
+        long spawnChildren = chatRunRepository.findAll().stream()
+                .filter(run -> ChatRun.ORIGIN_SPAWN.equals(run.getOrigin()))
+                .filter(run -> parent.parentRunId().equals(run.getWaitingOnRunId()))
+                .count();
+        assertEquals(1, spawnChildren, "one Run keeps exactly one spawned child after the refusal");
+    }
+
     private ParentFixture fixture(String toolName, String argumentsPreview) {
         ensureWorkspace();
         Session parentSession = new Session(workspaceId, userId,
