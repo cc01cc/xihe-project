@@ -61,6 +61,15 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.startsWith("Agent")) {
             return "principal";
         }
+        // task-1362 P0: task-1266 (b422a58ea) / task-1326 (50b2df8df) split AgentPrincipalService
+        // into `cp.service.principal.Principal*Support` helpers without registering them here, so the
+        // cp architecture import aborted on develop HEAD 0de61899f with "Unassigned mixed-package
+        // production type: ...PrincipalLifecycleSupport" (and five siblings). All six are the
+        // principal subject face, so they join the same slice as Agent*/InstanceAgentPrincipal.
+        // The only other `Principal*` types sit in non-MIXED packages (chat/policy) and are unaffected.
+        if (name.startsWith("Principal")) {
+            return "principal";
+        }
         // PLAN-0629 M1-6: the passive-write seam (`PassiveMemoryJudge`) lives in `cp.service` but
         // belongs to the agent-memory feature, whose whole family (`AgentMemory*`) resolves to the
         // `principal` slice above — the judge only decides whether an already-produced summary is
@@ -119,6 +128,14 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.startsWith("GrantPreset") || name.startsWith("GrantPresetAdmin") || name.startsWith("GrantPresetController")
                 || name.startsWith("PresetGrantMaterializer") || name.startsWith("SystemGrantPreset")
                 || name.startsWith("MePermissions")) {
+            return "policy";
+        }
+        // task-1362 P0: task-875 (b34bf7323) / task-1373 (fc6fc00e8) added the content-hash
+        // permission-snapshot store under `cp.entity` without registering it here, so the cp
+        // architecture import aborted on develop HEAD 0de61899f with "Unassigned mixed-package
+        // production type: ...PermissionSetStore". It backs the same RBAC snapshot family as
+        // GrantPreset/MePermissions, so it joins the policy slice.
+        if (name.startsWith("PermissionSet")) {
             return "policy";
         }
         // task-999 (task-996 follow-up): the preset-governance compare/realign face is the next
