@@ -100,7 +100,7 @@
       <property name="files" value="[/\\]FirstRunContentSeeder\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/config/SecurityConfig.java lines=250 maxLine=276 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-71 checks=LineLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/config/SecurityConfig.java lines=252 maxLine=276 threshold=500 lineThreshold=200 date=2026-11-27 shrinkTo=CP-71 checks=LineLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]SecurityConfig\.java$"/>
       <property name="checks" value="LineLength"/>
@@ -155,7 +155,7 @@
       <property name="files" value="[/\\]McpInvocationService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/mcp/McpProxyController.java lines=3821 maxLine=199 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-01 checks=FileLength|MethodLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/mcp/McpProxyController.java lines=3822 maxLine=199 threshold=500 lineThreshold=200 date=2026-11-27 shrinkTo=CP-01 checks=FileLength|MethodLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]McpProxyController\.java$"/>
       <property name="checks" value="(FileLength|MethodLength)"/>

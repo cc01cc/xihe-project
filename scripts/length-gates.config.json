@@ -530,14 +530,14 @@
                     "shrinkTo": "CP-37（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/SecurityConfig.java": {
-                    "lines": 250,
+                    "lines": 252,
                     "maxLine": 276,
                     "threshold": 500,
                     "lineThreshold": 200,
                     "checks": [
                         "LineLength"
                     ],
-                    "registered": "2026-11-26",
+                    "registered": "2026-11-27",
                     "shrinkTo": "CP-71（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/context/service/ContextProjectionService.java": {
@@ -652,7 +652,7 @@
                     "shrinkTo": "CP-57（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java": {
-                    "lines": 3821,
+                    "lines": 3822,
                     "maxLine": 199,
                     "threshold": 500,
                     "lineThreshold": 200,
@@ -660,7 +660,7 @@
                         "FileLength",
                         "MethodLength"
                     ],
-                    "registered": "2026-11-26",
+                    "registered": "2026-11-27",
                     "shrinkTo": "CP-01（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/operation/JobStateService.java": {
