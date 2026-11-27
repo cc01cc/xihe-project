@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "contract": "job-handle-v1",
+  "description": "Backend-neutral JobHandle conformance fixture. PLAN-0392/0394/0395 must satisfy every case with their own adapter; PLAN-0390 only validates this file is self-consistent.",
+  "statusEnum": ["pending", "running", "succeeded", "failed", "timed_out", "cancelled", "unknown"],
+  "cleanupStatusEnum": ["not_started", "running", "completed", "failed"],
+  "cancelOutcomeEnum": ["cancelled", "not_found", "unconfirmed", "already_terminal"],
+  "backendKinds": ["docker", "windows-mxc", "windows-host"],
+  "cases": [
+    {
+      "id": "start-success",
+      "given": { "operation": "start", "backendKind": "*" },
+      "expect": { "jobSnapshot.status": "running", "handle.opaqueHandleId": "non-empty", "handle.runtimeBootId": "non-empty" }
+    },
+    {
+      "id": "start-unsupported-backend",
+      "given": { "operation": "start", "backendKind": "windows-host", "capability": { "canStart": false, "available": false } },
+      "expect": { "error.code": "PROCESS_BACKEND_LAUNCH_PENDING", "noProcessSpawned": true }
+    },
+    {
+      "id": "output-cursor-monotonic",
+      "given": { "operation": "output", "offset": 0, "limit": 65536 },
+      "expect": { "chunk.nextOffset": ">= chunk.offset", "chunk.sizeBytes": "<= chunk.nextOffset - chunk.offset" }
+    },
+    {
+      "id": "output-truncated-boundary",
+      "given": { "operation": "output", "offset": 0, "limit": 1048576, "producedBytes": 2097152 },
+      "expect": { "chunk.truncated": true, "chunk.nextOffset - chunk.offset": 1048576 }
+    },
+    {
+      "id": "cancel-terminal-idempotent",
+      "given": { "operation": "cancel", "jobSnapshot.status": "succeeded" },
+      "expect": { "cancel.outcome": "already_terminal", "changed": false }
+    },
+    {
+      "id": "cancel-missing-handle",
+      "given": { "operation": "cancel", "handle": "missing" },
+      "expect": { "cancel.outcome": "not_found" }
+    },
+    {
+      "id": "cancel-process-tree-unconfirmed",
+      "given": { "operation": "cancel", "processTreeAliveAfterCancel": true },
+      "expect": { "cancel.outcome": "unconfirmed" }
+    },
+    {
+      "id": "cleanup-explicit-result",
+      "given": { "operation": "cleanup" },
+      "expect": { "cleanup.outcome": ["completed", "failed"], "cleanup.processes": "integer >= 0" }
+    },
+    {
+      "id": "capability-unavailable-has-reason",
+      "given": { "operation": "capabilities", "available": false },
+      "expect": { "capability.unavailableReason": "non-empty" }
+    },
+    {
+      "id": "no-transport-detail-leak",
+      "given": { "operation": "status" },
+      "expect": { "forbiddenKeysAbsent": ["containerPath", "containerIp", "networkMode", "sandboxUrl", "policyPath", "wrapperPid", "containerId"] }
+    }
+  ]
+}

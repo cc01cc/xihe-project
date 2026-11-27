@@ -126,25 +126,39 @@
     // ---- PLAN-0390 fixture 一致性（PLAN-0393/0394/0395 M2） ----
 
     /// Fixture 驱动的 10 条一致性用例；`XIHE_JOB_CONFORMANCE_BACKEND`
-    /// （缺省 `windows-host`）选择适配器。fixture 路径可用
-    /// `XIHE_JOB_CONFORMANCE_FIXTURE` 覆盖，否则按仓库相对位置解析。
+    /// （缺省 `windows-host`）选择适配器。
+    ///
+    /// task-1337: 解析顺序为「仓内优先」——
+    /// `XIHE_JOB_CONFORMANCE_FIXTURE` → `<CARGO_MANIFEST_DIR>/fixtures/…` →
+    /// （向后兼容）向上找 `plans/archive/PLAN-0390-…/fixture/…` → 都没有则 panic。
+    /// 仓内那份是 one 侧原文的逐字节副本（`fixtures/README.md` 记 sha256），
+    /// 这样 A03 单独 `git archive` 出来的树也能跑这条一致性面。
     fn conformance_fixture() -> serde_json::Value {
-        let path = std::env::var("XIHE_JOB_CONFORMANCE_FIXTURE").unwrap_or_else(|_| {
-            let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-            manifest
-                .ancestors()
-                .map(|ancestor| {
-                    ancestor.join(
-                        "plans/archive/PLAN-0390-XH-execution-job-backends/fixture/job-handle-conformance.json",
-                    )
-                })
-                .find(|candidate| candidate.is_file())
-                .unwrap_or_else(|| panic!("job-handle conformance fixture was not found above {manifest:?}"))
-                .to_string_lossy()
-                .into_owned()
-        });
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let path = std::env::var("XIHE_JOB_CONFORMANCE_FIXTURE")
+            .map(PathBuf::from)
+            .or_else(|_| {
+                let bundled = manifest.join("fixtures/job-handle-conformance.json");
+                if bundled.is_file() {
+                    return Ok(bundled);
+                }
+                manifest
+                    .ancestors()
+                    .map(|ancestor| {
+                        ancestor.join(
+                            "plans/archive/PLAN-0390-XH-execution-job-backends/fixture/job-handle-conformance.json",
+                        )
+                    })
+                    .find(|candidate| candidate.is_file())
+                    .ok_or_else(|| {
+                        format!(
+                            "job-handle conformance fixture was not found in {manifest:?}/fixtures or above it"
+                        )
+                    })
+            })
+            .unwrap_or_else(|detail| panic!("{detail}"));
         let bytes = std::fs::read(&path)
-            .unwrap_or_else(|error| panic!("cannot read conformance fixture {path}: {error}"));
+            .unwrap_or_else(|error| panic!("cannot read conformance fixture {}: {error}", path.display()));
         serde_json::from_slice(&bytes).expect("fixture json")
     }
 
