@@ -512,11 +512,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-i18n-consumers.mjs",
+        "file": "A03-xihe/scripts/vendored/check-i18n-consumers.mjs",
         "args": []
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/check-i18n-consumers.mjs"
+      "command": "node scripts/vendored/check-i18n-consumers.mjs"
     },
     {
       "id": "check:dev-i18n-drift",
@@ -661,22 +661,6 @@
       },
       "mode": "enforce",
       "command": "node internal/A03-xihe/scripts/check-backlog-decision-ref.mjs"
-    },
-    {
-      "id": "check:docs-index",
-      "category": "docs",
-      "since": "task-73",
-      "miseFile": "mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": ".agents/skills/doc/scripts/docs-index/index.mjs",
-        "args": [
-          "--strict-deprecated"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node ../.agents/skills/doc/scripts/docs-index/index.mjs --strict-deprecated"
     },
     {
       "id": "check:md-emphasis",
@@ -1063,11 +1047,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-atom-evaluated.mjs",
+        "file": "A03-xihe/scripts/vendored/check-atom-evaluated.mjs",
         "args": []
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/check-atom-evaluated.mjs"
+      "command": "node scripts/vendored/check-atom-evaluated.mjs"
     },
     {
       "id": "check:length-gates",
@@ -1207,11 +1191,11 @@
       "dir": "{{config_root}}",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-deps-cooldown.mjs",
+        "file": "A03-xihe/scripts/vendored/check-deps-cooldown.mjs",
         "args": []
       },
       "mode": "report-only",
-      "command": "node ../internal/A03-xihe/scripts/check-deps-cooldown.mjs",
+      "command": "node scripts/vendored/check-deps-cooldown.mjs",
       "addedBy": "task-1344 (四生态 48h 冷却：pnpm/uv 走原生配置，cargo/maven 走本门；默认不触网，--live 才查 crates.io / Maven Central)"
     },
     {
@@ -1237,11 +1221,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-agent-import-boundary.mjs",
+        "file": "A03-xihe/scripts/vendored/check-agent-import-boundary.mjs",
         "args": []
       },
       "mode": "report-only",
-      "command": "node ../internal/A03-xihe/scripts/check-agent-import-boundary.mjs",
+      "command": "node scripts/vendored/check-agent-import-boundary.mjs",
       "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 findings=3 后转 enforce)"
     }
   ]

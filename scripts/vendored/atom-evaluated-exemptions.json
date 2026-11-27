@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "note": "Only-shrink exemption list for check:atom-evaluated. An entry is 'known and owned', never 'pre-approved'. Every entry needs atom / reason / ownerCard / reviewBy (YYYY-MM-DD); an expired reviewBy, an entry for an atom that now has an evaluation site, or entries.length > maxEntries is red. Currently empty: task-966 closed the last real gap (ACTION_CLONE) and the remaining audit hits were false positives of the three accepted forms.",
+  "maxEntries": 0,
+  "entries": []
+}

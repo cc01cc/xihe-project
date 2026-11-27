@@ -45,6 +45,8 @@ const SKIP_DIRS = new Set([
   ".xihe-stacks", ".pytest_cache", "__pycache__", ".tmp",
 ]);
 const MAX_SCAN_BYTES = 512 * 1024;
+/** 最近一次扫描因 `*.test.mjs` 夹具豁免跳过的文件数（task-1333）。 */
+let fixtureFilesSkippedLast = 0;
 
 const report = {
   plan: "PLAN-0612",
@@ -227,6 +229,10 @@ function scanForbiddenPaths(root) {
   const parentRef = /(?:\.\.\/)+(?:[A-Za-z0-9._-]+\/)*scripts\/([A-Za-z0-9._-]+)/g;
   // 本文件自身按设计包含这些模式（规则字面量 + 说明），不参与自扫。
   const SELF_EXEMPT = new Set(["scripts/check-standalone.mjs"]);
+  // task-1333：`*.test.mjs` 里的这些形状是**夹具字面量**（用来驱动本门判据自身的正/负例），
+  // 不是可执行引用 —— 整类不参与自扫，逐文件计数后由 main 打进读数，避免「跳过 = 静默」。
+  const FIXTURE_EXEMPT = /\.test\.mjs$/;
+  let fixtureFilesSkipped = 0;
   // 只把**本机工作区布局**的写死路径判为违规；Windows 盘符语法本身（如单元测试里的
   // `H:\test` / `\\?\H:\Work`）是路径解析用例的合法样本，不算机器耦合，仅统计上报。
   const MACHINE_LAYOUT = [
@@ -251,6 +257,10 @@ function scanForbiddenPaths(root) {
     // 排除面：**只对 MACHINE_LAYOUT 生效**（XIHE_ONE_ROOT / legacy message / parentRef 对下列路径仍全量生效）。
     // 每条必须带理由与日期 —— 裸路径表会变成"没人记得为什么"的豁免黑洞（task-119）。
     const machineLayoutExempt = MACHINE_LAYOUT_EXEMPT.find((entry) => rel.startsWith(entry.prefix));
+    if (FIXTURE_EXEMPT.test(rel)) {
+      fixtureFilesSkipped += 1;
+      continue;
+    }
     let text = "";
     try {
       text = readFileSync(file, "utf8");
@@ -290,6 +300,7 @@ function scanForbiddenPaths(root) {
     });
   }
   report.sampleDrivePaths = sampleDrivePaths;
+  fixtureFilesSkippedLast = fixtureFilesSkipped;
   return violations;
 }
 
@@ -298,7 +309,11 @@ function scanForbiddenPaths(root) {
  * 而门本体要 `git archive` + 两次子进程（~20s/次）⇒ 反证不可能靠跑整条门来验证
  * 那个**局部**判据。导出 `scanForbiddenPaths` 后，反证可以在临时树上直接调用同一份实现，
  * 既不是另写模拟，也不必跑慢流程。（导入即执行的老写法是 task-1179 也踩过的同一类坑） */
-export { scanForbiddenPaths };
+/** 最近一次 scanForbiddenPaths 因「夹具豁免」跳过的 `*.test.mjs` 文件数（判据读数用）。 */
+function fixtureFilesSkippedCount() {
+  return fixtureFilesSkippedLast;
+}
+export { scanForbiddenPaths, fixtureFilesSkippedCount };
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
@@ -309,9 +324,12 @@ try {
     ok = checkStandaloneRuntime(report.extractRoot);
     const violations = scanForbiddenPaths(report.extractRoot);
     report.violations = violations;
+    report.fixtureFilesSkipped = fixtureFilesSkippedCount();
     record("forbidden-path scan（例外面 3 条：docs/ · packages/ui/e2e/ · packages/ui/src/preview/，见 MACHINE_LAYOUT_EXEMPT）", {
       ok: violations.length === 0,
-      note: violations.length === 0 ? "0 violation" : `${violations.length} violation(s)`,
+      note:
+        (violations.length === 0 ? "0 violation" : `${violations.length} violation(s)`) +
+        `；test 夹具豁免 ${report.fixtureFilesSkipped} 个文件（*.test.mjs 不参与自扫）`,
       violations: violations.slice(0, 40),
     });
     ok = ok && violations.length === 0;

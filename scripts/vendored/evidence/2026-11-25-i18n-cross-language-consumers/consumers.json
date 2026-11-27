@@ -1,0 +1,537 @@
+{
+  "schema": 1,
+  "card": "task-1047",
+  "generatedAt": "2026-11-25",
+  "note": "consumers.md 的机器可读副本；改消费方必须同批改本文件与 consumers.md。",
+  "scanRoots": [
+    "A03-xihe/packages/ui/src/i18n/messages"
+  ],
+  "domains": [
+    {
+      "id": "agentBindings",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "agentPrincipalDetail",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "agentPrincipals",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "authErrors",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "chat",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "common",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "credentials",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "errors",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "files",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "knowledge",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "login",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "monitor",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "multimodal",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "nav",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "onboarding",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "orgMembers",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "register",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "resources",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "sessionSettings",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-agent",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-instance-data",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-llm",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-observability",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-overview",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-preferences",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-presets",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settings-provider",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "settingsLlm",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "sidebar",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "standaloneChat",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "standaloneDialog",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "steer",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "tabs",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "teamBoard",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "userQuestions",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "validation",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "workspace-agents",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed",
+        "cp-session-title"
+      ]
+    },
+    {
+      "id": "workspace-files",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed",
+        "cp-session-title"
+      ]
+    },
+    {
+      "id": "workspace-lifecycle",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed",
+        "cp-session-title"
+      ]
+    },
+    {
+      "id": "workspace-settings",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed",
+        "cp-session-title"
+      ]
+    },
+    {
+      "id": "workspace-shell",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed",
+        "cp-session-title"
+      ]
+    },
+    {
+      "id": "workspaceAgents",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "workspaceNav",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    },
+    {
+      "id": "workspacePicker",
+      "consumers": [
+        "check-naming-terms",
+        "check-retired-surfaces",
+        "check-a11y-label-refs",
+        "flatten-keys",
+        "test-ui-changed"
+      ]
+    }
+  ],
+  "consumers": [
+    {
+      "id": "cp-session-title",
+      "path": "A03-xihe/packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/chat/SessionTitleDefaultTitleConsistencyTest.java",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/index.ts",
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "sessionDefaultTitle",
+      "verdict": "fixed-1047"
+    },
+    {
+      "id": "check-naming-terms",
+      "path": "internal/A03-xihe/scripts/check-naming-terms.mjs",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/index.ts",
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "containerMain",
+      "verdict": "ok-now-flat-only"
+    },
+    {
+      "id": "check-retired-surfaces",
+      "path": "internal/A03-xihe/scripts/check-retired-surfaces.mjs",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/index.ts",
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "knowledgeGap",
+      "verdict": "ok-now-flat-only"
+    },
+    {
+      "id": "check-a11y-label-refs",
+      "path": "internal/A03-xihe/scripts/check-a11y-label-refs.mjs",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/index.ts",
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "resourceCredentials",
+      "verdict": "ok-now-flat-only"
+    },
+    {
+      "id": "flatten-keys",
+      "path": "A03-xihe/packages/ui/src/i18n/flatten-keys.ts",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/index.ts",
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "sessionDefaultTitle",
+      "verdict": "ok-now-flat-only"
+    },
+    {
+      "id": "test-ui-changed",
+      "path": "A03-xihe/packages/ui/scripts/test-ui-changed.mjs",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "workspace",
+      "verdict": "path-prefix-only"
+    },
+    {
+      "id": "i18n-scan",
+      "path": "A03-xihe/scripts/i18n-scan.mjs",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/index.ts",
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "sessionDefaultTitle",
+      "verdict": "fixed-1047"
+    },
+    {
+      "id": "check-i18n-fixture-copies",
+      "path": "A03-xihe/scripts/check-i18n-fixture-copies.mjs",
+      "readTargets": [
+        "A03-xihe/packages/ui/src/i18n/index.ts",
+        "A03-xihe/packages/ui/src/i18n/messages"
+      ],
+      "keyHint": "sessionDefaultTitle",
+      "verdict": "fixed-1047"
+    }
+  ]
+}

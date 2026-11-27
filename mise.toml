@@ -593,7 +593,7 @@ description = "Run all linters"
 alias = "lint"
 
 [tasks."check:i18n-consumers"]
-run = "node ../internal/A03-xihe/scripts/check-i18n-consumers.mjs"
+run = "node scripts/vendored/check-i18n-consumers.mjs"
 description = "i18n cross-language consumer manifest gate (task-1047): messages/** domain units and internal/A03-xihe/evidence consumer manifest must agree both ways (A), every registered consumer file must exist (B), the scan face must be non-empty and its roots must be directories not single .ts files (C/D), and every consumer must still reach its anchor key through its declared read targets (E). Empty extraction = exit 1 via fail-closed, never green. Wired into mise run lint via scripts/lint-run.mjs. Selftest: --selftest (10 cases)."
 alias = "check:i18n-consumers"
 
@@ -679,8 +679,8 @@ description = "DEV-038 resource-family count gate (task-898 delivered; wired by 
 alias = "check:doc-count-claims"
 
 [tasks."check:atom-evaluated"]
-run = "node ../internal/A03-xihe/scripts/check-atom-evaluated.mjs"
-description = "Every declared action atom must have an evaluation site (task-968 / D-1940 family). Atoms are read from ToolFaceRegistry's `public static final String ACTION_X = \"bare\";` declarations; the scan face is the control-plane main source tree minus the catalog/labels/presets/registry declaration files, with comments and string literals stripped. Three accepted forms: face mount (`new Face(CONST, …)` or an EXTRA_ACTION_CLASSES value), constant reference, bare `holdsActionAtom('BARE')`. None of the three ⇒ E_ATOM_UNEVALUATED exit 1 and the row prints `atom | bare | face/const/bare`. Exemptions in atom-evaluated-exemptions.json are owned (atom/reason/ownerCard/reviewBy) and only-shrink (entries > maxEntries, stale entry, or expired reviewBy ⇒ exit 1). Nothing scanned ⇒ exit 2. Selftest: node ../internal/A03-xihe/scripts/check-atom-evaluated.mjs --selftest. Current reading at wiring (2026-11-24): atoms=44 evaluated=44 exemptions=0/0 scannedFiles=733 => exit 0. Cost ~1.8 s."
+run = "node scripts/vendored/check-atom-evaluated.mjs"
+description = "Every declared action atom must have an evaluation site (task-968 / D-1940 family). Atoms are read from ToolFaceRegistry's `public static final String ACTION_X = \"bare\";` declarations; the scan face is the control-plane main source tree minus the catalog/labels/presets/registry declaration files, with comments and string literals stripped. Three accepted forms: face mount (`new Face(CONST, …)` or an EXTRA_ACTION_CLASSES value), constant reference, bare `holdsActionAtom('BARE')`. None of the three ⇒ E_ATOM_UNEVALUATED exit 1 and the row prints `atom | bare | face/const/bare`. Exemptions in atom-evaluated-exemptions.json are owned (atom/reason/ownerCard/reviewBy) and only-shrink (entries > maxEntries, stale entry, or expired reviewBy ⇒ exit 1). Nothing scanned ⇒ exit 2. Selftest: node scripts/vendored/check-atom-evaluated.mjs --selftest. Current reading at wiring (2026-11-24): atoms=44 evaluated=44 exemptions=0/0 scannedFiles=733 => exit 0. Cost ~1.8 s."
 alias = "check:atom-evaluated"
 
 [tasks."check:form-validation"]
@@ -1115,13 +1115,9 @@ alias = "check:branch-scope"
 # 脚本在 ONE 侧缓做区（跨仓，用 `git rev-parse --git-common-dir` 定位，不是相对路径）：
 #   internal/A03-xihe/deferred/font-self-hosted/scripts/run-font-gate.mjs
 # 手动复跑（恢复前自查）：`node <ONE 根>/internal/A03-xihe/deferred/font-self-hosted/scripts/run-font-gate.mjs`
-# 现在直接跑本任务会 exit 2（E_ENV：找不到 A03-xihe/scripts/run-font-gate.mjs）—— **这是预期的**，
-# 因为它已搬走；恢复步骤见 internal/A03-xihe/deferred/font-self-hosted/README.md 第 3、4 节。
-[tasks."check:font"]
-run = "node ../internal/A03-xihe/deferred/font-self-hosted/scripts/run-font-gate.mjs"
-description = "Font subset coverage gate — REMOVED from validate by D-1132 (font self-hosting deferred, BL-622); task kept for manual re-runs per D-1133. Scripts live in ONE-side internal/A03-xihe/deferred/font-self-hosted/"
-alias = "check:font"
-
+# task-1333：`check:font` 任务已从 A03 移除 —— 门脚本只在 one 侧
+# `internal/A03-xihe/deferred/font-self-hosted/`，A03 单 clone 内无法执行（D-1132/D-1133 已延期）。
+# 恢复步骤见 internal/A03-xihe/deferred/font-self-hosted/README.md 第 3、4 节。
 [tasks."check:ports"]
 run = "node scripts/check-ports-parity.mjs --require-mirror"
 description = "Compare the built-in xihe port table with ONE's allocation table (fail-closed: a missing ONE workspace exits 2 instead of looking green; a standalone clone should run the bare script without --require-mirror)"
@@ -1515,6 +1511,6 @@ alias = "check:screenshot-preflight"
 # 默认 report-only 且不触网；--live 才发 HTTP，--enforce 才判红。
 [tasks."check:deps-cooldown"]
 dir = "{{config_root}}"
-run = "node ../internal/A03-xihe/scripts/check-deps-cooldown.mjs"
+run = "node scripts/vendored/check-deps-cooldown.mjs"
 description = "Four-ecosystem dependency cooldown gate (task-1344). pnpm/uv assert their native 48h windows; cargo/maven have no native switch, so candidates are checked against crates.io created_at / Maven Central Last-Modified. Offline by default; --live does the HTTP lookups, --enforce makes violations exit 1. Unfetchable dates report E_NO_PUBLISHED_AT, never a guess. Deliberately absent from [tasks.lint].depends: it runs as a registry gate via scripts/lint-run.mjs."
 alias = "check:deps-cooldown"

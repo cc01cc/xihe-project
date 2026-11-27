@@ -1,0 +1,7 @@
+{
+    "$comment": "task-1344 · 供应链冷却期唯一来源。MVP 前四生态统一 48 小时、不分 major/minor 档；改窗口只改这里，脚本与门都从这里读。",
+    "uv": { "windowHours": 48 },
+    "pnpm": { "windowHours": 48 },
+    "cargo": { "windowHours": 48 },
+    "maven": { "windowHours": 48 }
+}

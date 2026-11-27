@@ -61,9 +61,9 @@ export const I18N_INDEX_FILE = "packages/ui/src/i18n/index.ts";
  * 沿用既有先例（`check-i18n-fixture-copies.mjs` 的基线就读
  * `internal/A03-xihe/evidence/2026-11-13-i18n-fixture-copies/baseline-len6.json`）。
  */
+// task-1333：清单随副本落在 HERE/evidence（上游为 HERE/../evidence，下沉一层后会指到 scripts/evidence）。
 export const DEFAULT_MANIFEST = join(
     HERE,
-    "..",
     "evidence",
     "2026-11-25-i18n-cross-language-consumers",
     "consumers.json",
