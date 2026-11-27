@@ -1,0 +1,29 @@
+{
+  // Type gate for the packaged CLI. `noEmit` because Node 24 loads `.mts` natively
+  // (type stripping), so there is no build step and no `dist/`.
+  //
+  // Scope honesty: `strict` is off. The 28 modules were plain JavaScript; turning strict on
+  // would require annotating every parameter and would turn this card into a rewrite. What
+  // this gate does enforce: module resolution (every import exists and lands on a real
+  // export), `.mts` extension consistency, and syntax. Tightening to strict is follow-up work.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "types": ["node"],
+    "typeRoots": ["../../packages/ui/node_modules/@types"]
+  },
+  "include": ["**/*.mts"],
+  "exclude": ["__tests__/**"]
+}

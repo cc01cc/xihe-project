@@ -230,7 +230,7 @@ function overlapOf(dirty, pages) {
  * 判据：两个文件的 `parseDirtyRows`/`overlapOf`（本文件的 `dirtyRows`/`overlapOf`）
  * 规范化源码片段必须相等 ⇒ exit 0；不等 ⇒ exit 1 并逐行点名；读不出 ⇒ exit 2（判不了不许绿）。
  */
-const SHARED_COUNTERPART = resolve(HERE, "xihe-cli", "window-preflight.mjs");
+const SHARED_COUNTERPART = resolve(HERE, "xihe-cli", "window-preflight.mts");
 
 /** 把函数体规范化成可逐字比较的形态：去注释/去引号风格差/折叠空白。 */
 function normalizedFunctionBody(source, names) {

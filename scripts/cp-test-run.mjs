@@ -55,7 +55,7 @@ import {
   tryCreateLock,
 } from './lib/file-lock.mjs';
 import { processTable } from './lib/stack-identity.mjs';
-import { pidIsAlive } from './xihe-cli/token-store.mjs';
+import { pidIsAlive } from './xihe-cli/token-store.mts';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const PACKAGE_DIR = path.join(ROOT, 'packages', 'control-plane');

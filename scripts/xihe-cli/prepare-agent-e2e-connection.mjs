@@ -12,7 +12,7 @@
  * Exit codes: 0 ready · 1 failure · 2 usage error. Never prints tokens or the apiKey.
  */
 import { pathToFileURL } from 'node:url';
-import { CliError } from './provider.mjs';
+import { CliError } from './provider.mts';
 
 function usageError(message) {
   return new CliError('INVALID_ARGUMENT', message, {}, 2);
