@@ -144,21 +144,21 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 | **唤醒策略** | `wake policy`（字段 `wakePolicy`；枚举 **`ALL_MESSAGES`** / **`MENTION`**，默认 `MENTION`） | 该会话成员在**什么事件下被唤起**（每条消息 / 仅被 @ 时）；**看得见 ≠ 会被唤醒** | 不要用「可见性/权限」解释唤醒（那是 scope/membership/cap）；不要与**回应策略**互换；不要把它当「通知设置」；不要写 `ALL`/`EVERY` 等别名（枚举大小写与值固定） |
 | **回应策略** | `respond policy`（字段 `respondPolicy`；枚举 **`ALWAYS`** / **`WHEN_MENTIONED`** / **`JUDGE`** / **`MUTED`**，默认 `WHEN_MENTIONED`；`JUDGE` 为 0624 预留、`MUTED` 是 0623 静音开关） | 被唤醒后**是否/如何发言**（总是答 / 被点名才答 / 静音），与能力上限独立 | 不要指「能不能看到消息」（那是唤醒/可见性）；不要当成 cap 的一部分（**cap 决定允许什么，policy 决定主动做什么**）；不要写成「人格/persona」；不要自造 MENTIONED_ONLY 之类的值（枚举只有那四个） |
 | **守卫** | `guard agent`（代码标识以 CP 轨道定稿为准；本地写作 `guard_agent`） | **预制的 agent 主体**（system preset）：cap 只读、可发言，裁决**进入 approval 流程**，不是用户可编辑的人设 | 不要指既有的「路径守卫 / HardGuard L0 守卫条件 / 授权守卫」（§1 与 DEV-014 大量使用该义）；不要指 workspace 授权预设里的「守护者」；不要造「守护者 / 门卫 / 看门人」等同义词 |
-| **主体共享范围** | `principal scope`（`agent_principals.scope`，值 **`PERSONAL` / `WORKSPACE` / `INSTANCE`**；**已删除**——D-174 2026-11-05 / V126 删列与两 CHECK，本条仅留作防混用） | 描述**"这是谁的主体、给谁用"**的三档归属标注；**不是** principal 自带的授权范围（BL-29「绑定式 scope」） | 不要写成「principal 自带 scope/权限范围」——有效范围来自**绑定**（`workspace_agents`）∩ grants；不要与 authorization scope、OAuth/provider scope 混用；不要新增第四档或别名（如 `PRIVATE`/`GLOBAL`）；**UI 文案必须与连接 scope 区分**——现有 `settings.providerHub.scopeUser: "User"` / `scopeWorkspace: "Workspace"`（`packages/ui/src/i18n/index.ts:2825-2827`）说的是**连接** scope，agent scope 若要上 UI 必须带 `agent` 限定（现写作「个人智能体 / 工作区智能体 / 实例智能体」，既满足限定又用正名），并另建 `agentScope*` 文案键与 testid，不得复用连接 scope 的键 |
+| **主体共享范围** | `principal scope`（`agent_principals.scope`，值 **`PERSONAL` / `WORKSPACE` / `INSTANCE`**；**已删除**——2026-11-05 / V126 删列与两 CHECK，本条仅留作防混用） | 描述**"这是谁的主体、给谁用"**的三档归属标注；**不是** principal 自带的授权范围（该缺陷「绑定式 scope」） | 不要写成「principal 自带 scope/权限范围」——有效范围来自**绑定**（`workspace_agents`）∩ grants；不要与 authorization scope、OAuth/provider scope 混用；不要新增第四档或别名（如 `PRIVATE`/`GLOBAL`）；**UI 文案必须与连接 scope 区分**——现有 `settings.providerHub.scopeUser: "User"` / `scopeWorkspace: "Workspace"`（`packages/ui/src/i18n/index.ts:2825-2827`）说的是**连接** scope，agent scope 若要上 UI 必须带 `agent` 限定（现写作「个人智能体 / 工作区智能体 / 实例智能体」，既满足限定又用正名），并另建 `agentScope*` 文案键与 testid，不得复用连接 scope 的键  <!-- D-174 BL-29 --> |
 
 | **主对话主体** | `PRIMARY participant`（`role=PRIMARY`；部分唯一索引 `uq_session_participants_primary`，每会话**唯一**） | 会话里默认的对话对象：随会话创建**自动播种**（含游标），**不可移除、不可转让** | 不要与 `membership` 的 OWNER 混用（D23-02 明确会话角色永不用 OWNER）；不要说「会话所有者」；不要说「可以把 PRIMARY 转让给另一个参与者」 |
 | **普通成员 / 守卫** | `MEMBER` / `GUARD`（`role` 枚举，约束 `ck_session_participants_role`） | 0623 内两者**同面**：都可被 @、策略可改、可移除；GUARD 的**特有约束留 0625**（D23-24） | 不要在 0623 里声称 GUARD 有特殊权限或特殊能力；不要新增第四种会话角色（如 OWNER / OBSERVER） |
 | **参与者游标** | `participant cursor`（表 `session_participant_cursors`；`lastReadEventSeq` 是唯一存储事实；`mentionCount` 是**读时派生值**，PLAN-0660 T5.3/V112 已 drop 该列） | 服务端持有的已读位置：**指针不是计数器**（计数由 `context_events` 的 `wake_dispatch ∧ outcome=notify ∧ sequence > lastReadEventSeq` 聚合重算），客户端不累计；无游标行时 API 返回 `readCursor=null`；推进只能由该 HUMAN 本人 `PATCH …/cursor`（advance-only + clamp） | 不要把客户端本地已读当真相；不要用「未读条数」代替指针；不要在没有游标行时返回空对象（约定是 `null`）；**不要**再把 `mention_count` 当列或写入点 |
 | **软停用** | `soft disable`（`disabledAt`；`DELETE` 或 `PATCH` `disabled=true`） | 移除参与者**只置停用**：行、游标、审计都保留，`GET` 仍返回（带 `disabledAt`）；**不是硬删除**（D23-26） | 不要说「删除参与者/硬删」；不要假设删除后行消失；不要把它与 Workspace 成员移除混为一谈（那是 `grant_preset_bindings`） |
-| **显示名** | `displayName`（**读时派生、不落库**；无独立 `display_name` 列） | AGENT → `agent_principals.name`；HUMAN → 账号 `username`（V82 起 NOT NULL；PLAN-0684/D-183 后为**唯一**显示源，`name` 与 email 不再参与投影）；解析不出为 `null` ⇒ UI 显示「未知用户」 | **绝不要用 UUID 当人名**；不要把它当可编辑字段；不要回退到 `name` 或邮箱（单源 username，无兜底链） |
+| **显示名** | `displayName`（**读时派生、不落库**；无独立 `display_name` 列） | AGENT → `agent_principals.name`；HUMAN → 账号 `username`（V82 起 NOT NULL；PLAN-0684/该裁定后为**唯一**显示源，`name` 与 email 不再参与投影）；解析不出为 `null` ⇒ UI 显示「未知用户」 | **绝不要用 UUID 当人名**；不要把它当可编辑字段；不要回退到 `name` 或邮箱（单源 username，无兜底链）  <!-- D-183 --> |
 | **以某参与者身份发言** | `speakAs`（`capabilities`）/ `asParticipantId`（请求）/ `selfOwned`（每行投影） | **代发 ≠ 提及**：代发是以某参与者身份**发出消息**，提及只是把话题指向他（插入 `@名字`）；管理员可加人但**不可代发**（D23-08）；`speakAs` = 至少一行 `selfOwned=true`（同一判定，前端不得自行判定） | 不要把「代发」写成「提及/艾特/转发」；不要以为 `manage`（管理参与者）权限含代发；不要用「切换发言人」指代它（那是 UI 动作，不是授权概念） |
 | **观察者视角** | observer view（`GET /api/v1/events` **未带** `asParticipantId`） | 收**全部**参与者的事件流；与之相对是「参与者视角」（只收该参与者） | 不要把多主体流当单主体渲染（D23-28）；不要把它当兼容层/降级路径（它是语义）；不要在观察者视角里伪造「当前发言人」 |
 | **run 级归属** | run-level attribution（`chat_runs.agent_principal_id`） | 每条 run 记录**本次回应者**（不是会话级属性）；未带 `asParticipantId` ⇒ PRIMARY 的主体；两者皆无 ⇒ `null` | 会话级主体列已由 V133 删除；不要与 `session_participants` PRIMARY（会话身份）或 `runs.agent_principal_id`（单次归属）混用；不要因 run 为空就回填成 PRIMARY |
 | **对话线** | conversation thread（表 `conversation_threads`；wire/UI 仍叫 thread） | 跨 session 延续的一段对话；`1 thread : N session`，session 仍是工作现场（文件/checkpoint/run 隔离） | 不要当消息表或群组概念；不要说「一个 session 必须/只能有一条线」（至多一条，存量可为 NULL） |
 | **通信作用域** | message scope（`conversation_threads.scope_type` ∈ `user` / `agent` / `workspace`，小写） | 一条对话线按哪一层**寻址**（谁可见/谁可写），**不是**授权 scope；MVP 只解析 user/agent，workspace 档 fail-closed | 不要与 `agent_principals.scope`（大写 PERSONAL/WORKSPACE/INSTANCE）、`grant_preset_bindings.scope_type`、`policy.AccessScope`（instance/workspace）混用 |
-**HUMAN 与 AGENT 的等价面（2026-11-17 用户裁定 `D-1780` / `D-1783`）**
+**HUMAN 与 AGENT 的等价面（2026-11-17 用户裁定）** <!-- D-1780 D-1783 -->
 
-「实人与智能体等价」是**逐操作**判定的，不是一句全称判断：等价面 = 作为一个**被寻址的成员**（同一张表、同一套投递/游标/寻址）；不等价面 = 作为一个**能增殖的主体**（结构性地不对称）。下表每行给依据 `file:line`；第五行的不对称必须在操作面可见（落点 `task-130` / `task-134`，本条不展开）。
+「实人与智能体等价」是**逐操作**判定的，不是一句全称判断：等价面 = 作为一个**被寻址的成员**（同一张表、同一套投递/游标/寻址）；不等价面 = 作为一个**能增殖的主体**（结构性地不对称）。下表每行给依据 `file:line`；第五行的不对称必须在操作面可见（落点该任务，本条不展开）。 <!-- task-130 task-134 -->
 
 | 操作 | 对 HUMAN | 对 AGENT | 等价（在哪个面上） | 依据 |
 | --- | --- | --- | --- | --- |
@@ -168,9 +168,9 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 | 能被 PRIMARY 认作 responder | 是 | 是（按 kind 分支但两支都合法：HUMAN 分支是**清空 agent 戳**而非「不许当 responder」，人的归属由 PLAN-0669 participant attribution 承载） | 是——**responder 资格面**：资格等价，记法不同 | `ChatSubmissionService.java:219-223,962-966` |
 | 复制出一个自己（`spawn`） | **不能** | 能（`KIND_SPAWN` 子会话；正名「派生会话」，不叫「分身」） | **否**——**增殖面**：唯一结构性不对称 | `Session.java:21-22`；`ChatSubmissionService.java:706-712` |
 
-警示：不要把「成员资格等价」读成「两者完全可替」——人能进表、被 @、持游标、当 responder，但**人不能 spawn**；这正是 `D-1780` 的模型（等价面 = 被寻址；不等价面 = 能增殖）。
+警示：不要把「成员资格等价」读成「两者完全可替」——人能进表、被 @、持游标、当 responder，但**人不能 spawn**；这正是该裁定的模型（等价面 = 被寻址；不等价面 = 能增殖）。 <!-- D-1780 -->
 
-不偏离约束与落地入口：workspace internal `xh-backlog-and-debt.md` 的 BL-18「身份与权限模型」（不入库分发）；2026-09-23 G2 已将 BL-18 冻结入 PLAN-0407 承接（执行中，未完成）。
+不偏离约束与落地入口：workspace internal `xh-backlog-and-debt.md` 的该缺陷「身份与权限模型」（不入库分发）；2026-09-23 G2 已将该缺陷冻结入 PLAN-0407 承接（执行中，未完成）。 <!-- BL-18 -->
 
 ### 1.2 工作区存储与 checkpoint（2026-10-25 增补）
 
@@ -178,7 +178,7 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 |---|---|---|---|
 | **root** | Runtime 进程的存储基目录 | **host root（宿主存储基目录）**；`XIHE_WORKSPACE_HOST_ROOT` 是历史名 | 裸 `root` 指某个 workspace 的目录 |
 | | managed workspace 内容目录 | **workspace path**（`<hostRoot>/<storageRef>`） | 把 host root 说成 workspace path |
-| | 一个 Workspace 的多个物理根 | **multi-root（多根，BL-94）** | 用“多建几个 Workspace”冒充多根 |
+| | 一个 Workspace 的多个物理根 | **multi-root（多根，该缺陷）** | 用“多建几个 Workspace”冒充多根  <!-- BL-94 --> |
 | **storage mode** | XH 管理的副本 | **`managed_import`**（**已冻结，解冻后恢复**：PLAN-0618 起不可用于新建/执行） | 说成“用户自选目录就地打开” |
 | | 用户目录就地挂载 | **`direct_attach`** | 说成 host root 的子目录 |
 | **reason** | Runtime capture 返回的原因 | **capture reason** | 裸 `reason` 与 gate/durable 混用 |
@@ -195,7 +195,7 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 | **待答数** | `pendingCount`（`GET /api/v1/user-questions` 响应字段） | 与列表**同过滤条件**的派生计数，用于徽标 | 不要说「未读计数」（未读属参与者游标那套，见「参与者游标」行）；不要假设它落库（派生值，不落计数器） |
 | **用户通道** | `user channel`（`GET /api/v1/user-events`；`UserChannelPort`） | 用户级 SSE 通道：按 user 订阅、**不绑工作区**、无 replay | 不要与「会话频道 / Session SSE」混用（后者有 replay 与参与者语义）；不要说它承载业务事实 |
 | **失效提示** | `refresh hint`（通道事件 `user_question` / `participant_notified`） | 只告诉客户端「某投影变了，去重读」，**不是事实源** | 不要叫「通知 / notification」（易被当成可独立依赖的事实）；不要用 hint 拼装状态；不要假设丢 hint 会被补发（无 replay） |
-| **问答响应视图** | `UserQuestionView`（形状口径 `<对象> 响应视图`，见 §1 `projection` C 行） | `GET /{id}` 与 `answer` 返回的投影：对 addressee 与会话可见读者**字段完全一致** | 不要写成 `<对象> projection`；不要说「读者看到裁剪版」（契约无字段级裁剪，差异只在作答权，D-197） |
+| **问答响应视图** | `UserQuestionView`（形状口径 `<对象> 响应视图`，见 §1 `projection` C 行） | `GET /{id}` 与 `answer` 返回的投影：对 addressee 与会话可见读者**字段完全一致** | 不要写成 `<对象> projection`；不要说「读者看到裁剪版」（契约无字段级裁剪，差异只在作答权，该裁定）  <!-- D-197 --> |
 | **子 run 拒绝** | `SUBAGENT_QUESTION_REFUSED`（`code` 字段） | 非 root run 调 `ask_user` 的固定拒绝码：CP relay 门与 Agent 前置门同码 | 不要另造「子智能体不能提问」之类自由文案当错误码；不要只在 UI 判（服务端 fail-closed） |
 
 **1.4 授权模型正名（2026-11-20 增补）**（不设三级标题：英文册无对侧小节，避免制造标题分叉）
@@ -267,15 +267,15 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 | 阶段 | 动作 |
 |---|---|
 | 本文档发布（2026-09-16） | 未实施 XH PLAN README/spec 按 §1–§3 对齐；完成包不强制回写 |
-| 2026-09-17 增补 | 新增 §1.1（principal / membership / 协作≠委托）、`owner` 第三义（资源归属）、`role` 分域；未实施 PLAN 与 docs 按新正名；实现归 backlog BL-18（原标注不实施；2026-09-23 G2 冻结入 PLAN-0407 承接，执行中） |
+| 2026-09-17 增补 | 新增 §1.1（principal / membership / 协作≠委托）、`owner` 第三义（资源归属）、`role` 分域；未实施 PLAN 与 docs 按新正名；实现归 backlog 该缺陷（原标注不实施；2026-09-23 G2 冻结入 PLAN-0407 承接，执行中）  <!-- BL-18 --> |
 | 2026-09-21 增补 | 新增 `scope` / `interrupted` / `runtimeBootId` 分义；§2.3 明确 **durable job 续看 ≠ Workspace `unpause` / `run resume`**（0390） |
 | 2026-09-30 增补（PLAN-0426） | 新增 `projection` 六义分义（A durable 记录 / B 可重建读模型 / C 响应视图 / D UI 本地视图 / E 映射 / F1 有界预览 / F2 安全摘要）；适用范围扩展至根级 `spec/`；裸 `projection`/「投影」叙述禁用，标识符与历史记录除外 |
 | 2026-10-10（PLAN-0474） | 将 Runtime 概念正名为“工作区生命周期操作锁 / workspace operation lock”，更新 zh-Hans/en 与 proposed Security/Workspace glossary；不改变授权语义 |
-| 2026-11-02 增补（PLAN-0622） | 新增 **§1.1a**：`agent principal` / `human principal` / `service principal` 三类主体细分、`session participant`（区别于 `membership`）、`wake policy` / `respond policy`（看得见 ≠ 会被唤醒）、`guard agent`（预制主体，与既有「路径守卫」义区分）、`principal scope` 三档（BL-29 绑定式 scope）；每条带反例。同步 `spec/agent/principal-workspace-binding.md`（scope 三档 + 三段授权）与 `spec/security/principal-workspace-scope.md`（`CREATE_OWN_AGENT` 原子） |
+| 2026-11-02 增补（PLAN-0622） | 新增 **§1.1a**：`agent principal` / `human principal` / `service principal` 三类主体细分、`session participant`（区别于 `membership`）、`wake policy` / `respond policy`（看得见 ≠ 会被唤醒）、`guard agent`（预制主体，与既有「路径守卫」义区分）、`principal scope` 三档（该缺陷绑定式 scope）；每条带反例。同步 `spec/agent/principal-workspace-binding.md`（scope 三档 + 三段授权）与 `spec/security/principal-workspace-scope.md`（`CREATE_OWN_AGENT` 原子）  <!-- BL-29 --> |
 | 2026-11-02 对账修正（PLAN-0622 M0.3，依据 `evidence/m0-3-term-reconcile.md`） | `service principal` canonical 改 `CAP_INTERNAL_SERVICE`、`ROLE_INTERNAL_SERVICE` 标 legacy 别名；`membership` 补实现注记（`grant_preset_bindings` / `workspace_users` 已删 V89 / `WorkspaceMembershipService` 仅投影）；`human principal` 注明代码侧无 `humanPrincipal` 类；`principal scope` 反例补"UI 文案与连接 scope 区分"（`scopeUser`/`scopeWorkspace` 已被连接 scope 占用） |
 | 2026-11-02 补录（PLAN-0623） | §1.1a 补 0623 词条：`PRIMARY participant` / `MEMBER`·`GUARD` / `participant cursor` / `soft disable` / `displayName` / `speakAs`·`asParticipantId`·`selfOwned` / observer view / run-level attribution（`chat_runs.agent_principal_id`）/ `participant source`；并回填既有三行的代码标识（`session_participants` 表、`wakePolicy` 枚举 `ALL_MESSAGES`/`MENTION`、`respondPolicy` 枚举 `ALWAYS`/`WHEN_MENTIONED`/`JUDGE`/`MUTED`，均以 `V92__session_participants.sql` 为准）。**未新增**「提及/@」「群聊」「发言者」「成员」「软删」等同义新词（理由见 §1.1a 各反例） |
 | 2026-11-02 正名（用户批准）：agent = 智能体 | §1.1a 顶部新增正名行 `agent = 智能体`（禁「代理」「AI 成员」）；「agent 主体」改「**智能体主体**」并补"主体停用 ≠ 进程崩"；新增「**智能体运行时**」（进程组件，与主体是两个词）与「**智能体管理**」（管理面，管理 ≠ 代发）；`principal scope` 反例的 UI 文案示例同步为「个人智能体 / 工作区智能体 / 实例智能体」；UI zh locale 描述性 "Agent" 全量 sweep 为「智能体」（`packages/ui/src/i18n/index.ts` zh 块 57 处；`AGENTS.md` 文件名、标识符、en 块不动） |
-| 2026-11-10 收口（PLAN-0750 M4 / task-226） | 术语一致性：`智能体主体 / agent principal` 与 M3 正名核对**一致**（两语均无需改动）；`principal scope` / 「主体共享范围」行标注**已删除**（D-174 2026-11-05 / V126 删列与两 CHECK），原句保留以继续承担「别与连接 scope 混用」的防错价值 |
+| 2026-11-10 收口（PLAN-0750 M4 / 该任务） | 术语一致性：`智能体主体 / agent principal` 与 M3 正名核对**一致**（两语均无需改动）；`principal scope` / 「主体共享范围」行标注**已删除**（2026-11-05 / V126 删列与两 CHECK），原句保留以继续承担「别与连接 scope 混用」的防错价值  <!-- D-174 task-226 --> |
 | 已完成 PLAN / archive / review | **不改**历史证据用词；再次编辑该文件时顺带对齐 |
 | 代码标识符 | PLAN-0474 将 Runtime 内部 `ExecutionLease` 改为 `WorkspaceOperationLock`；不保留无已知消费者的兼容别名 |
 
@@ -284,7 +284,7 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 - 契约层正名 `ensure`：DEV-031、PLAN-0329
 - 工作区生命周期操作锁 / unpause：PLAN-0345 `spec/workspace-lifecycle.md`、PLAN-0474
 - Job scope / interrupted / runtimeBootId：`spec/workspace/execution-job.md`、PLAN-0390
-- 主体/成员/归属与 Agent 主体化：workspace internal `xh-backlog-and-debt.md` BL-18（不入库分发；承接 PLAN-0407，执行中）
+- 主体/成员/归属与 Agent 主体化：workspace internal `xh-backlog-and-debt.md` 该缺陷（不入库分发；承接 PLAN-0407，执行中） <!-- BL-18 -->
 - prune / compaction：PLAN-0341
 - checkpoint 命名：PLAN-0356
 - 文档布局：DEV-030

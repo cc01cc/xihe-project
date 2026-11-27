@@ -106,7 +106,7 @@ status: active
 ### 6.2 Three column widths and viewport clamping (PLAN-0582)
 
 - [ ] Navigation panel **220–360** (default 280), file tree **200–320** (default 240, collapsed 40), dock **320–480** (default 360)
-- [ ] **Assert widths rail-vs-rail, or with a tolerance — never an exact integer on a rendered width**: `store px → rendered px error ≤1%+1px; collapsed ≤2.5%`. Why: reka drives the layout in **percent** (inline `flex: <p> 1 0px`), so px→% quantizes, and the resize handle's `-ml-1` takes part in grow distribution; the **collapsed tier is a different source of error** (`data-state=collapsed` ⇒ layout is 4.44%, so the same absolute error is ~2.4% of 40px) — do not merge the two tiers into one number. Five-tier readings and the three falsified hypotheses: task-28
+- [ ] **Assert widths rail-vs-rail, or with a tolerance — never an exact integer on a rendered width**: `store px → rendered px error ≤1%+1px; collapsed ≤2.5%`. Why: reka drives the layout in **percent** (inline `flex: <p> 1 0px`), so px→% quantizes, and the resize handle's `-ml-1` takes part in grow distribution; the **collapsed tier is a different source of error** (`data-state=collapsed` ⇒ layout is 4.44%, so the same absolute error is ~2.4% of 40px) — do not merge the two tiers into one number. Five-tier readings and the three falsified hypotheses: this task <!-- task-28 -->
 - [ ] Separator semantics: `role="separator"` + `aria-valuenow/min/max`; arrow keys ±16, `Home`/`End` jump to bounds; **double-click restores the default width**; a live width bubble is shown while dragging
 - [ ] **Viewport clamping never writes back**: the panel renders 260 at 1280–1439 and 240 at 1024–1279; returning to a wide viewport restores the user's value — prove it by comparing `localStorage` `xihe-layout-global.navWidth` before and after
 - [ ] **Anti-squeeze** (spec §1.5-C; the main column is the protected quantity; shipped with S3b + S5-W2): ① hard floor **640** (`MAIN_MIN_WIDTH`) outranks everything, **including a manual expansion preference**; ② **720 comfort line** (only while a pinned dock squeezes the row): the **file tree** yields first → if still <720 the **navigation panel** yields next — the order is fixed (`file tree → navigation panel`, `navYielded` collapses the panel to the rail); ③ if still under **640**, the dock **renders** as `floating` (the dock is **not closed**, the user's pinned choice is kept) with a one-shot notice (`workspace.squeezeFloatingNotice`) — never silently; ④ if still under 640 after floating, the file tree then the navigation panel yield in turn (the nav panel is the last lever and yields even if the user re-opened it) — the floor is never breached
@@ -140,11 +140,11 @@ The page canvas token `--background` = `oklch(0.985 0 0)` ≈ `rgb(250,250,250)`
 - [ ] Both zh-Hans and en locales have corresponding keys
 - [ ] Link text does not show raw keys (e.g., `login.login`)
 - [ ] Form validation error messages have corresponding translations
-- [ ] Zero key-set difference between locales (measured 2026-11-10: `packages/ui/src/i18n/index.ts` zh 2307 / en 2307) — machine check: `mise run lint:i18n` (a standing gate since task-96; read-only, silent on success)
+- [ ] Zero key-set difference between locales (measured 2026-11-10: `packages/ui/src/i18n/index.ts` zh 2307 / en 2307) — machine check: `mise run lint:i18n` (a standing gate since this task; read-only, silent on success) <!-- task-96 -->
 - [ ] A key's `{placeholder}` set is identical on both sides (drift renders "undefined" at runtime)
-- **Known trap (measured 2026-11-10)**: a wrong prefix inside a same-named family only shows up at runtime — the second line of `ApprovalModal.vue`'s "handled in another window" notice used `chat.approvalResolvedElsewhereDraftKept` while the key lives under `workspace.*`, so users saw the bare key (fixed in `efa527a0`). Scan recipe: key diff + placeholder drift + static `t("…")` references; the scanner is now a standing repo gate: `mise run lint:i18n` (`A03-xihe/scripts/i18n-scan.mjs`, task-96).
-- **Known trap (measured 2026-11-10) | ellipsis glyph**: a hand-written `Loading...` (three ASCII dots) and the actual i18n value `common.loading` = `加载中…` (**single U+2026 character**) are different strings ⇒ a `text=Loading...` / `textContent` assertion fails even though the page renders it (task-112: the product was already fixed and the test still failed). **Rules**: ① assert on structural anchors first (`data-testid`, role, `aria-*`); ② when text must be asserted, take the value from the i18n source instead of a literal; ③ if a literal is unavoidable, match only a punctuation-free stable prefix. Same family of character diffs: full-width vs half-width brackets, `：`vs`:`, `·`vs`-`, and non-breaking spaces (U+00A0).
-- **New-gate first-day false-positive audit (measured 2026-11-10, task-96 / task-148)**: on day one `mise run lint:i18n` **false-positived 3 times** under its `literal-brace` rule — the vue-i18n literal interpolation `{'@'}` in `chat.delivery.mentioned`, and the mcpServers JSON sample in `settings.jsonPlaceholder` (one per locale); it only became usable after "allow when the brace content is an identifier / a `'…'` literal / contains a quote". Three requirements: ① **audit for false positives on day one** — run the gate on the real repo and classify every hit as a real defect or a rule false positive; **shipping with un-triaged noise means nobody reads it later** (a gate nobody reads is not a gate); ② **false-positive criteria** — a real leftover placeholder is a non-identifier brace (`{...}`, `{ … }`, `${x}`); legitimate braces are declared interpolation params `{name}`, vue-i18n literals `{'@'}`, and JSON samples (a quote inside the braces); ③ **every allow-rule needs a positive unit test** — here `legitimate braces (vue-i18n literals, JSON samples) are not false positives` exists alongside the negative case asserting `{...}` still fails; **changing the rule means changing both**.
+- **Known trap (measured 2026-11-10)**: a wrong prefix inside a same-named family only shows up at runtime — the second line of `ApprovalModal.vue`'s "handled in another window" notice used `chat.approvalResolvedElsewhereDraftKept` while the key lives under `workspace.*`, so users saw the bare key (fixed in `efa527a0`). Scan recipe: key diff + placeholder drift + static `t("…")` references; the scanner is now a standing repo gate: `mise run lint:i18n` (`A03-xihe/scripts/i18n-scan.mjs`, this task). <!-- task-96 -->
+- **Known trap (measured 2026-11-10) | ellipsis glyph**: a hand-written `Loading...` (three ASCII dots) and the actual i18n value `common.loading` = `加载中…` (**single U+2026 character**) are different strings ⇒ a `text=Loading...` / `textContent` assertion fails even though the page renders it (this task: the product was already fixed and the test still failed). **Rules**: ① assert on structural anchors first (`data-testid`, role, `aria-*`); ② when text must be asserted, take the value from the i18n source instead of a literal; ③ if a literal is unavoidable, match only a punctuation-free stable prefix. Same family of character diffs: full-width vs half-width brackets, `：`vs`:`, `·`vs`-`, and non-breaking spaces (U+00A0). <!-- task-112 -->
+- **New-gate first-day false-positive audit (measured 2026-11-10, this task)**: on day one `mise run lint:i18n` **false-positived 3 times** under its `literal-brace` rule — the vue-i18n literal interpolation `{'@'}` in `chat.delivery.mentioned`, and the mcpServers JSON sample in `settings.jsonPlaceholder` (one per locale); it only became usable after "allow when the brace content is an identifier / a `'…'` literal / contains a quote". Three requirements: ① **audit for false positives on day one** — run the gate on the real repo and classify every hit as a real defect or a rule false positive; **shipping with un-triaged noise means nobody reads it later** (a gate nobody reads is not a gate); ② **false-positive criteria** — a real leftover placeholder is a non-identifier brace (`{...}`, `{ … }`, `${x}`); legitimate braces are declared interpolation params `{name}`, vue-i18n literals `{'@'}`, and JSON samples (a quote inside the braces); ③ **every allow-rule needs a positive unit test** — here `legitimate braces (vue-i18n literals, JSON samples) are not false positives` exists alongside the negative case asserting `{...}` still fails; **changing the rule means changing both**. <!-- task-96 task-148 -->
 
 ## 9. E2E Screenshot Baselines
 
@@ -163,12 +163,13 @@ The page canvas token `--background` = `oklch(0.985 0 0)` ≈ `rgb(250,250,250)`
 
 > **Assertion trap (measured 2026-11-10) | redirects drop the query string**: since `6002ea60` (PLAN-0752 M1) `/settings/config` is `redirect: () => defaultLayerPath("instance")`, which **does not carry the query** ⇒ `goto("/settings/config?tab=tool-faces")` silently loses its parameter, so a test can **land on the right page while asserting a different state** (an old read-only view vs the domain page's default tab). **Rules**: ① before asserting, check whether the path is a component route or a redirect in `router/index.ts`, and whether the redirect forwards `query`/`params`; ② for tests aimed at legacy entries, also assert the landed URL (`page.url()`) or the target page testid instead of content alone; ③ during migration, point tests straight at the final address (and in new code never push a legacy literal — reuse the SSOT helper from `lib/settingsIa`).
 
-> **Assertion trap (measured 2026-11-10) | Vue boolean attributes bound as `:attr="cond"`**: Vue has two attribute paths — a name that exists as a DOM property (`key in el`) goes through `patchDOMProp`, which coerces booleans correctly; everything else goes through `patchAttr`, whose boolean check is the **seven-name** `isSpecialBooleanAttr` list (`itemscope,allowfullscreen,formnovalidate,ismap,nomodule,novalidate,readonly`, `@vue/shared` 3.5.44) — **not** `isBooleanAttr`. A boolean attribute outside that list receives `false` and is rendered as `attr="false"`, and HTML only checks a boolean attribute's **presence** ⇒ the control stays disabled forever while looking "set to false". **Measured in this repo's jsdom**: `inert: false` ⇒ `inert="false"` (attribute still present; task-122 failed with `expected 'false' to be undefined`); `disabled` / `hidden` / `readonly` / `required` / `multiple: false` ⇒ attribute correctly removed (they are DOM properties and take the other path). **Executable rules**: ① always bind `:attr="cond || undefined"` (or `cond ? '' : undefined`) — never bet on whether a given attribute has a DOM implementation in the current environment; ② the unit test must assert the attribute is **absent** in the false state — `expect(el.hasAttribute("inert")).toBe(false)`; `toHaveAttribute` alone passes on `attr="false"` because the attribute really is there; ③ for new HTML attributes (`inert` / `popover` / `commandfor` / `anchor`) write rule-① style instead of copying today's browser behaviour — "does it have a DOM property" shifts with browser and jsdom versions.
+> **Assertion trap (measured 2026-11-10) | Vue boolean attributes bound as `:attr="cond"`**: Vue has two attribute paths — a name that exists as a DOM property (`key in el`) goes through `patchDOMProp`, which coerces booleans correctly; everything else goes through `patchAttr`, whose boolean check is the **seven-name** `isSpecialBooleanAttr` list (`itemscope,allowfullscreen,formnovalidate,ismap,nomodule,novalidate,readonly`, `@vue/shared` 3.5.44) — **not** `isBooleanAttr`. A boolean attribute outside that list receives `false` and is rendered as `attr="false"`, and HTML only checks a boolean attribute's **presence** ⇒ the control stays disabled forever while looking "set to false". **Measured in this repo's jsdom**: `inert: false` ⇒ `inert="false"` (attribute still present; this task failed with `expected 'false' to be undefined`); `disabled` / `hidden` / `readonly` / `required` / `multiple: false` ⇒ attribute correctly removed (they are DOM properties and take the other path). **Executable rules**: ① always bind `:attr="cond || undefined"` (or `cond ? '' : undefined`) — never bet on whether a given attribute has a DOM implementation in the current environment; ② the unit test must assert the attribute is **absent** in the false state — `expect(el.hasAttribute("inert")).toBe(false)`; `toHaveAttribute` alone passes on `attr="false"` because the attribute really is there; ③ for new HTML attributes (`inert` / `popover` / `commandfor` / `anchor`) write rule-① style instead of copying today's browser behaviour — "does it have a DOM property" shifts with browser and jsdom versions. <!-- task-122 -->
 
-> **Interaction trap (measured 2026-11-12) | `AlertDialogAction` closes first and wipes the pending decision**: `AlertDialogAction` wraps reka-ui's `DialogClose` and closes **unconditionally** on click; the close synchronously fires `@update:open` first, so a "payload to submit on confirm" held in a ref is cleared by that handler before **your own click handler** runs — it then reads `null`, the confirm dialog is already gone, and **no request is ever sent** (task-312). **How to recognise it**: all copy assertions pass while the request never fires — the dialog did open and the wording did match, yet the call count stays 0 (`expected "vi.fn()" to be called 1 times, but got 0 times`). That red is routinely misread as "the mock isn't wired", because nothing on screen looks wrong, so the fix people reach for is a more realistic mock — which cannot help. **First check**: log the payload inside the click handler; `null` means this trap. **Fix**: never let `AlertDialogAction` carry an action with a side effect — use a plain `Button` and control the close order yourself (grab payload → close → submit); measured in `components/settings/PersonalSkillCreateDialog.vue`.
+> **Interaction trap (measured 2026-11-12) | `AlertDialogAction` closes first and wipes the pending decision**: `AlertDialogAction` wraps reka-ui's `DialogClose` and closes **unconditionally** on click; the close synchronously fires `@update:open` first, so a "payload to submit on confirm" held in a ref is cleared by that handler before **your own click handler** runs — it then reads `null`, the confirm dialog is already gone, and **no request is ever sent** (this task). **How to recognise it**: all copy assertions pass while the request never fires — the dialog did open and the wording did match, yet the call count stays 0 (`expected "vi.fn()" to be called 1 times, but got 0 times`). That red is routinely misread as "the mock isn't wired", because nothing on screen looks wrong, so the fix people reach for is a more realistic mock — which cannot help. **First check**: log the payload inside the click handler; `null` means this trap. **Fix**: never let `AlertDialogAction` carry an action with a side effect — use a plain `Button` and control the close order yourself (grab payload → close → submit); measured in `components/settings/PersonalSkillCreateDialog.vue`. <!-- task-312 -->
 
 
-## 10. Attention budget and the danger-red two-stage criterion (user ruling 2026-11-03; `task-109` probe 2026-11-17)
+## 10. Attention budget and the danger-red two-stage criterion (user ruling 2026-11-03; probe 2026-11-17）
+> 依据：task-109
 
 > **This section exists on the zh-Hans side as well; the two sides are structurally divergent.** The zh-Hans file numbers it
 > `## 10. 注意力预算` — do not translate an English section number back into a zh-Hans one, or you will edit the wrong section.
@@ -204,7 +205,8 @@ Decision question: **if this element disappeared, would the user take a wrong ac
 
 All-neutral does not mean nothing can be found. Low-frequency actions stay discoverable through **a fixed position + a text label + empty-state guidance**, not through colour; once colour is gone those channels must still be there.
 
-### Focus-state evidence discipline (2026-11-15, `D-1435`; measured in `task-40`)
+### Focus-state evidence discipline (2026-11-15, ; measured in )
+> 依据：D-1435 · task-40
 
 When capturing an acceptance shot of a focus ring, **use only the keyboard path (Tab / `tab=<n>`); never scripted `focus()`, and never a mouse-driven step inside the same shot**. This is not a preference — it is what was measured:
 
@@ -218,7 +220,8 @@ When capturing an acceptance shot of a focus ring, **use only the keyboard path 
 
 **Two hard constraints**: (1) a focus image must go through `tab`; (2) `focus=` is allowed only when the target sits behind dozens of tab stops (measured: 53 Tab presses on one page), and it **must not share a shot with `expand`/`hover`** (the script hard-blocks this). **A fake focus image is the worst class of evidence: `:focus=true`, an activeElement present, a PNG written — it looks entirely normal.**
 
-### Danger red: two orthogonal axes, judged separately (2026-11-17, `task-109` judgement + `check-danger-entry.mjs`)
+### Danger red: two orthogonal axes, judged separately (2026-11-17, judgement + `check-danger-entry.mjs`)
+> 依据：task-109
 
 The ladder's "red only at the confirmation step" (axis B) and "only mistakes deserve colour" (axis A) are **independent**.
 Collapsing them into one judgement produces the classic error: reading "this should have had a confirmation" as "this should not be red".
@@ -252,7 +255,7 @@ are two separate judgements with different verdicts.
 
 #### Executable criterion (`internal/A03-xihe/scripts/check-danger-entry.mjs`)
 
-The criterion text is the script's exported `CRITERION` constant, kept word-for-word identical to this section (`D-1767`: only document what a machine can check).
+The criterion text is the script's exported `CRITERION` constant, kept word-for-word identical to this section (this ruling: only document what a machine can check). <!-- D-1767 -->
 **Verbatim source (do not reword the punctuation or arrows — these lines *are* the machine criterion)**:
 
 ```js
@@ -280,7 +283,8 @@ node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # reke
 **The criterion must be able to go red**: `--selftest` runs a **bidirectional mutation** — moving the confirm-surface red onto the entry must flip to `RED`;
 moving the entry red back onto the confirm surface must flip to `GREEN`. A criterion that only verifies one direction is a biased instrument, and the next defect passes through it.
 
-#### Two readings: public bucket vs shape reading (`task-142`, 2026-11-17)
+#### Two readings: public bucket vs shape reading （2026-11-17）
+> 依据：task-142
 
 Every reading carries two numbers. They have **different jobs and are never merged**:
 
@@ -293,10 +297,11 @@ A mismatch between the two is **expected** (a `CONFIRM_SURFACE` entry usually ha
 What you watch is the **change** in shape readings: ① a `rawState` downgrade; ② the number of dangerous readings dropping while no bucket grew — the element became `NONE` (it vanished from the reading table).
 The report prints the shape section by default; `--raw` prints the whole table; `--json` carries a `raw` section.
 
-**Why it has to be printed** (`task-137` measurement): after fixing the bundled foreground literal in `ConfirmModal`, `rawState = STATE_GATED` went 5 → 6,
+**Why it has to be printed** (this task measurement): after fixing the bundled foreground literal in `ConfirmModal`, `rawState = STATE_GATED` went 5 → 6, <!-- task-137 -->
 while the public buckets only recorded `CONFIRM_SURFACE` 17 → 18 — a reader could see the latter and nothing printed the former.
 
-#### Baseline and keys (`task-143`)
+#### Baseline and keys
+> 依据：task-143
 
 The baseline key is `file:(id||tag)`; `id` is the **verbatim** `data-testid` (template literals keep their interpolation, e.g.
 `provider-connection-delete-${defaultConnection.id}`). When two entries share a key base, `#1/#2` is appended by line order and the collision is printed (never silent).
@@ -304,7 +309,8 @@ The baseline key is `file:(id||tag)`; `id` is the **verbatim** `data-testid` (te
 - **Never key by line number**: 3 of the 8 baseline lines drifted within one working session (1340→1347 / 1921→1928 / 2256→2335+). Inserting one import creates a paired "gone + added" false red.
 - **Accepting and rekeying are separate operations**: `--write-baseline` accepts the current state (no boundary check); `--migrate-baseline` rekeys it and refuses to write unless the content multiset `file+tokens+conditional` still matches the old baseline **entry for entry** (**exit 3**). Rekeying is fine; smuggling in new entries is not.
 
-#### Three ways a confirm surface is recognised (`task-149`, 2026-11-17)
+#### Three ways a confirm surface is recognised （2026-11-17）
+> 依据：task-149
 
 | Source | Rule | Why it is needed |
 | --- | --- | --- |
@@ -316,7 +322,8 @@ The baseline key is `file:(id||tag)`; `id` is the **verbatim** `data-testid` (te
 **The derivation rule is "every slot exit is inside a modal", not "the template mentions a modal primitive"**: the latter pulls in `Sidebar.vue` (desktop slot in a plain div, only the mobile branch goes into `SheetContent`) and `FileNodeMenu.vue` (slot in a plain element, the `BaseModal`s are siblings).
 Measured on fixtures (`fixture-m-not-shell` + `fixture-n-not-shell-user`): under the loose rule the host's **entry red reads as `CONFIRM_SURFACE`**, `--selftest` fails both anchors and exits 1 — **a false compliant is worse than a false positive, and it is silent** (the report only shows "fewer violations"). Derived names are printed in the report (`推导出的模态外壳：…`) so they cannot become a second invisible allowlist.
 
-#### The `cn('…')` fallback must gate per token (`task-149` ③)
+#### The `cn('…')` fallback must gate per token ( ③)
+> 依据：task-149
 
 When a `:class` expression has no object, no ternary and no array (the common vendor form `cn('…default classes…', props.class)`), the old code judged the whole literal "always on",
 so every per-token gate inside the literal was lost: `data-[variant=destructive]:text-destructive` means "red only under the destructive variant" but was read as red at the entry
@@ -329,7 +336,8 @@ The variant anchor was also widened to `(?:^|[\s:])` because `dark:data-[variant
 1. The confirm arm of an inline two-stage confirmation (the second button rendered by a `v-if` on the same row) is not inside a confirm container and is reported as `ENTRY_STATIC`;
    the scan annotates it with the `<v-if condition>` so a human can judge. It deliberately does **not** treat every conditional branch as compliant — that would remove the bite from the entire "red at the entry" category.
 2. A hand-written confirm box using `role="dialog"` is not whitelisted (a generic dialog is not the confirmation stage); use `role="alertdialog"` + `aria-modal` instead.
-## 11. UI review dimensions (screenshot review, user ruling 2026-11-11, D-926 / D-927)
+## 11. UI review dimensions (screenshot review, user ruling 2026-11-11, / )
+> 依据：D-926 · D-927
 
 > The user's words: after UI work is done, review it from screenshots first — "button layout and whether each button means something; fonts, icons, overall interaction and static elements".
 > This section expands that into **six checkable dimensions**; only judgements decidable from a screenshot are listed — anything else belongs to E2E/unit tests.
@@ -345,7 +353,8 @@ The variant anchor was also widened to `(?:^|[\s:])` because `dark:data-[variant
 | **E Content & truth** | Copy, counts, empty states, i18n | Nielsen H2/H10 | counts/badges match visible data; empty states offer an exit; no hardcoded strings; sample values have real shapes | "8 settings in this domain" with zero fields; empty state with no action |
 | **F Layout & adaptivity** | Overflow, scrolling, collapsed states, breakpoints | Apple HIG (44pt) / Material (48dp) targets | **page-level** horizontal overflow at 1280/1600/1920: `documentElement.scrollWidth ≤ innerWidth` at all three (criterion + exemptions: see "F criterion, made checkable" at the end of this section); scrollbars do not cover content; collapsed panel keeps a readable entry; mobile targets ≥44px | overflow at 320px; no way back after collapsing; stacked mobile buttons; **treating a long line inside `PRE.shiki` as "overflow"** |
 
-### F criterion, made checkable (2026-11-17, `task-90` measurements + `task-100` probe)
+### F criterion, made checkable (2026-11-17, measurements + probe)
+> 依据：task-90 · task-100
 
 **The criterion is page-level only — not "no element may ever cross the viewport edge."** The original wording "no horizontal overflow" never said which of the two it meant; this fills that gap.
 
@@ -360,7 +369,7 @@ document.documentElement.scrollWidth <= window.innerWidth
 **Criterion (2), parallel to (1), either failing ⇒ red: the count of out-of-viewport elements with no clipping ancestor must be 0.**
 Criterion (1) alone misses the `position: fixed` family: it does not grow `documentElement.scrollWidth`, yet the viewport still cuts it.
 
-**The two axes are not the same thing** (`task-90`, 1280×800 mock session page):
+**The two axes are not the same thing** (this task, 1280×800 mock session page): <!-- task-90 -->
 
 | Axis | Reading | Verdict |
 | --- | --- | --- |
@@ -398,9 +407,10 @@ Four fixtures, two counter-paired sets, proving the exemption really applies rat
 | `fixture-c-shiki-like` (`PRE.shiki` + a 314-char line) | **GREEN** | designed behaviour is not misjudged | docW 1280; both out-of-viewport elements sit under `PRE.shiki[auto]` ⇒ unclipped 0 |
 | `fixture-d-shiki-plus-unclipped` (shiki **present** + a separate 2000px unclipped block) | **RED** | the exemption **is not a blanket pass** | docW 2000; unclipped 1 ⇒ "there is a PRE on the page, so let it go" is caught by this fixture |
 
-**The probe is mutation-checked too**: delete `overflow-x: auto` from `fixture-b`'s container (a single-line `edit`), and the same fixture flips from GREEN to **RED** (exit 1); after restoring, sha256 is byte-for-byte identical — i.e. "green" is not vacuously true. That is exactly what `D-1767` asks for: **only criteria with a machine judge earn a place in the doc; a criterion without a probe becomes "the doc says no overflow, nobody actually measures" a year later.**
+**The probe is mutation-checked too**: delete `overflow-x: auto` from `fixture-b`'s container (a single-line `edit`), and the same fixture flips from GREEN to **RED** (exit 1); after restoring, sha256 is byte-for-byte identical — i.e. "green" is not vacuously true. That is exactly what this ruling asks for: **only criteria with a machine judge earn a place in the doc; a criterion without a probe becomes "the doc says no overflow, nobody actually measures" a year later.** <!-- D-1767 -->
 
-### 11.1 Live evidence must pass review in the same batch (register §4 item 5, `task-24`)
+### 11.1 Live evidence must pass review in the same batch (register §4 item 5）
+> 依据：task-24
 
 **Constituting boundary**: "live evidence" means any artifact used as proof that something is verified — E2E screenshots, real-run screenshots, probe reading reports, delivered images. "Passed review" means that **in the same batch** the screenshots got at least **four of the six dimensions** (A–F) of this section, each with a dimension name, the criterion sentence, the reading or screenshot path, and a severity (P0/P1/P2/OK). **Does not count as evidence**: a screenshot directory with no conclusions, a `probe-readings.json` with no verdict, green UI unit tests (a unit test is not a real browser), reusing a previous batch review verdict, or one sentence saying it looks fixed.
 
@@ -411,7 +421,7 @@ Four fixtures, two counter-paired sets, proving the exemption really applies rat
 grep -cE "^\|.*\| (P0|P1|P2|OK) \|" internal/A03-xihe/evidence/<batch>/README.md
 ```
 
-**Counter-example anchor (the criterion must be able to go red, otherwise it is decoration)**: shipping only a `shots/` directory whose `README.md` has no severity-carrying review rows ⇒ **red (evidence incomplete)**; review rows whose screenshot paths belong to another batch ⇒ red. A correct sample: `internal/A03-xihe/evidence/2026-11-19-ui-live-review/README.md` — every row of the §1 defect table carries severity + dimension + page + phenomenon + reading (8 rows match the expression above), §2 gives per-defect readings, `probe.mjs` recomputes, screenshots live in `shots/`. The counter-lesson: the batches before `task-38` shipped screenshots that **never went through review**, and the four defects (two-row top bar, one row per hint, cc unfindable, a second box around the field) were all reported by the user looking at a screenshot — that is why this item exists.
+**Counter-example anchor (the criterion must be able to go red, otherwise it is decoration)**: shipping only a `shots/` directory whose `README.md` has no severity-carrying review rows ⇒ **red (evidence incomplete)**; review rows whose screenshot paths belong to another batch ⇒ red. A correct sample: `internal/A03-xihe/evidence/2026-11-19-ui-live-review/README.md` — every row of the §1 defect table carries severity + dimension + page + phenomenon + reading (8 rows match the expression above), §2 gives per-defect readings, `probe.mjs` recomputes, screenshots live in `shots/`. The counter-lesson: the batches before this task shipped screenshots that **never went through review**, and the four defects (two-row top bar, one row per hint, cc unfindable, a second box around the field) were all reported by the user looking at a screenshot — that is why this item exists. <!-- task-38 -->
 
 **Severity**: **P0 blocker** (inert control / contradictory data / unreachable path) · **P1 obvious** (hierarchy, consistency, WCAG AA violation) · **P2 polish** (spacing, weight, minor differences). P0/P1 become tasks; P2 accumulates.
 
@@ -496,7 +506,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # base
 
 Unit: **occurrences, not lines** — `grep -o` puts every match on its own line, so `wc -l` counts occurrences.
 The previous `grep -rn … | wc -l` counted **lines**, which reads two arbitrary values on one line as 1 and
-contradicted "2 instances" in the prose above and in audit report §7 (corrected by task-25 after measuring).
+contradicted "2 instances" in the prose above and in audit report §7 (corrected by this task after measuring). <!-- task-25 -->
 Executor: `node internal/A03-xihe/scripts/check-motion-arbitrary-values.mjs` (ONE repo, read-only, ~0.2 s) —
 exits 1 on any hit and names `file:line`; its face additionally covers `.ts` and ignores comments; an exemption
 must be **registered per token** and its family must be listed in the `VENDOR.md` family table (E1–E3, see the
@@ -553,20 +563,21 @@ Likewise **`opacity` breathing may only target non-text, non-icon surfaces** (`b
 
 ### 12.9 Who executes the criterion, and known limitations
 
-- **Executor**: `internal/A03-xihe/evidence/2026-11-18-motion-audit/motion-inventory.mjs` (enumerate → named rules → assert "four classes sum to the measured total"; **the exit code is the criterion**). **Changing this section's criteria means changing that script in the same batch**, otherwise this section becomes another unverified document (same as `D-1767`).
+- **Executor**: `internal/A03-xihe/evidence/2026-11-18-motion-audit/motion-inventory.mjs` (enumerate → named rules → assert "four classes sum to the measured total"; **the exit code is the criterion**). **Changing this section's criteria means changing that script in the same batch**, otherwise this section becomes another unverified document (same as this ruling). <!-- D-1767 -->
 - **Known limitations (state them, or the next reader treats them as bugs)**:
   1. The counting unit is the **application site**, not "the number of visually distinct animations": element reuse in virtual scrolling makes one code site produce many visible animations.
   2. `transition` / `<Transition>` are only registered in the audit report's supporting layer, not classified site by site (larger surface, half of it vendor).
   3. Vendor (`src/components/ui/**`) is **judged but never edited**: its header requires byte-alignment with upstream ⇒ inconsistencies are resolved on the in-house side, or by a batch that edits vendor and records it.
 
 
-## 13. Top-bar chrome and input-field visual weight (user ruling 2026-11-19, `task-38`)
+## 13. Top-bar chrome and input-field visual weight (user ruling 2026-11-19）
+> 依据：task-38
 
 > Source: the user pointed at four defects on a real screenshot — the top bar is two rows, hint sentences each
 > occupy a row, CC is impossible to find, and a second rectangle appears with the caret while typing.
 > None of these were covered by any criterion (grepping `DEV-010`/`DEV-011` for "top bar / one row / two rows / nav"
 > returned nothing), which is why self-reviews never caught them. This section turns them into criteria **with a
-> measurement method** (`D-1871`: a criterion without a measurement method is not a criterion).
+> measurement method** (this ruling: a criterion without a measurement method is not a criterion). <!-- D-1871 -->
 
 ### 13.1 The top bar is one row
 
@@ -602,7 +613,7 @@ back into the `workspace-toolbar` content band ⇒ both "nav-actions exists insi
 
 Real reading: the §F-1 table in `internal/A03-xihe/evidence/2026-11-19-ui-live-review/README.md` — at 1366×768 the session page measured `workspace-secondary-nav` y0–32 (h=32) + `workspace-toolbar` y32–72 (**h=40**) + container tabs 32 = **3 bands / 104px**, while the other 5 pages show a single 32px band; re-run `node internal/A03-xihe/evidence/2026-11-19-ui-live-review/probe.mjs`, raw readings in `probe-readings.json` beside it.
 
-**The static guard does not exist (stated as fact)**: the `packages/ui/src/features/workspace/__tests__/TopBarSingleRow.spec.ts` cited here previously is **not in the repo** — on 2026-11-19 `task-24` checked with `find A03-xihe/packages/ui/src -name "*TopBar*"` and a repo-wide grep, 0 hits; the mount point now lives in `WorkspaceWorkbench.vue:1228` (`id="workspace-nav-actions"`, inside the container-tab row's `#actions` slot at `:1209`), which `task-118` (D-1907 rev7) moved out of `WorkspaceSecondaryNav.vue:68` and `WorkspaceToolbar.vue:314` — both files now only carry the migration note (`WorkspaceSecondaryNav.vue:63-64`, `WorkspaceToolbar.vue:52`). ⇒ going red currently depends on a real-browser reading alone; do not cite a spec that does not exist.
+**The static guard does not exist (stated as fact)**: the `packages/ui/src/features/workspace/__tests__/TopBarSingleRow.spec.ts` cited here previously is **not in the repo** — on 2026-11-19 this task checked with `find A03-xihe/packages/ui/src -name "*TopBar*"` and a repo-wide grep, 0 hits; the mount point now lives in `WorkspaceWorkbench.vue:1228` (`id="workspace-nav-actions"`, inside the container-tab row's `#actions` slot at `:1209`), which this task (this ruling rev7) moved out of `WorkspaceSecondaryNav.vue:68` and `WorkspaceToolbar.vue:314` — both files now only carry the migration note (`WorkspaceSecondaryNav.vue:63-64`, `WorkspaceToolbar.vue:52`). ⇒ going red currently depends on a real-browser reading alone; do not cite a spec that does not exist. <!-- task-24 task-118 D-1907 -->
 
 ### 13.2 Three weight tiers for input fields
 
@@ -656,7 +667,7 @@ the target, **settle before reading**, then read `getComputedStyle`:
 > ⇒ **Criterion**: any `doubles` reading (including `doubles = 0`) must also state the **per-stop settle duration**, otherwise that 0
 > does not count; settle floor **220 ms** (longer than the vendor default 150 ms transition). This repo's measurement uses 220 ms.
 
-> **Fifth required item: "which layer are you reading" (the cascade fills back in, `D-1880` ②)** — any focus-visual change
+> **Fifth required item: "which layer are you reading" (the cascade fills back in, this ruling②)** — any focus-visual change <!-- D-1880 -->
 > **must measure the settled final `outline` / `box-shadow`**, never just the declaration you deleted. Two measured counter-examples:
 >
 > 1. **Deleting a utility lets `@layer base` take over**: removing only the vendor `TabsTrigger` declaration
@@ -672,7 +683,7 @@ the target, **settle before reading**, then read `getComputedStyle`:
 > and one quantity must come with **at least a two-layer comparison** (own layer plus parent or child), otherwise
 > "fixed" cannot be told apart from "the cascade filled it back in".
 >
-> **Decide the drawing layer first and read both properties (`task-75`, measured pitfall)**: a focus ring may be drawn by the global `@layer base` rule `*:focus-visible { outline }` (`main.css:247`) or by the component's own `focus-visible:ring-*` utility. A reading must give `outline` / `outlineStyle` **and** `boxShadow` / `--tw-ring-shadow` together, and state which rule draws it on that surface.
+> **Decide the drawing layer first and read both properties (this task, measured pitfall)**: a focus ring may be drawn by the global `@layer base` rule `*:focus-visible { outline }` (`main.css:247`) or by the component's own `focus-visible:ring-*` utility. A reading must give `outline` / `outlineStyle` **and** `boxShadow` / `--tw-ring-shadow` together, and state which rule draws it on that surface. <!-- task-75 -->
 > Measured counter-example: the collapsed-region "technical details" trigger has **no** ring utility ⇒ `boxShadow` is always `none` and `--tw-ring-shadow` always `0 0 #0000`, while the ring really exists (`outline: 2px solid`). **Reading only `box-shadow` turns "ring present" into "ring absent"** — it already happened once: two delivered frames shipped with a `boxShadow=none` reading line.
 > **The genuinely invisible sample is the double `none`**: `styles/dockview-theme.css:32` records `outline-style:none` **and** `box-shadow:none` inside dockview regions — that is what an invisible focus indicator looks like.
 
@@ -696,7 +707,7 @@ the target, **settle before reading**, then read `getComputedStyle`:
 
 ### 13.4 Hint copy must not occupy a whole row
 
-**Constituting boundary**: a full-row hint is **a permanent explanation paragraph in the chrome, one per field, occupying a whole row** (the `composer-*-hint` family) — all three features must hold at once: permanent, one per field, full width. **Not covered**: one-shot `role="status"` notices (dismissible, not permanent chrome), the explanation rendered when a control is missing (`composer-workspace-less-hint`, task-547 F-A: an independent session must say why two controls are absent), empty-state and error copy (§11 dimension A), and the tooltip overlay itself. **One change touches four surfaces**: moving a hint into a tooltip changes its copy source, keyboard path, motion tier and AT readability at the same time, so all four must be checked together.
+**Constituting boundary**: a full-row hint is **a permanent explanation paragraph in the chrome, one per field, occupying a whole row** (the `composer-*-hint` family) — all three features must hold at once: permanent, one per field, full width. **Not covered**: one-shot `role="status"` notices (dismissible, not permanent chrome), the explanation rendered when a control is missing (`composer-workspace-less-hint`, this task F-A: an independent session must say why two controls are absent), empty-state and error copy (§11 dimension A), and the tooltip overlay itself. **One change touches four surfaces**: moving a hint into a tooltip changes its copy source, keyboard path, motion tier and AT readability at the same time, so all four must be checked together. <!-- task-547 -->
 
 **Criterion**: a field explanation rendered as a **permanent full-width row** is retired — it moves into a tooltip
 (the in-stack `components/ui/tooltip/*`, reka-ui primitives; **no hand-rolled tooltip**), with all four holding:
@@ -706,7 +717,7 @@ the target, **settle before reading**, then read `getComputedStyle`:
 3. **motion tier**: §12.4 **T0, 80–120ms, `ease`|`ease-out`** — no invented durations;
 4. **AT-readable**: the text stays in the DOM permanently (`sr-only`), not only while the overlay is open.
 
-**Exceptions (registered as facts, not as loosening)**: `composer-workspace-less-hint` (task-547 F-A: an independent
+**Exceptions (registered as facts, not as loosening)**: `composer-workspace-less-hint` (this task F-A: an independent <!-- task-547 -->
 session must *say* why two controls are missing) and the one-shot `role="status"` notices
 (`chat-to-empty-hint`, `compose-deeplink-unsat-hint`: dismissible, not permanent chrome) **stay as rows**.
 
@@ -718,25 +729,26 @@ session must *say* why two controls are missing) and the one-shot `role="status"
 
 ## 14. User-facing copy must not contain reviewer-shaped strings
 
-> Source: `D-1879` ruling 2 (2026-11-19, `task-47`). **This is a criterion, not a style preference.**
+> Source: this ruling ruling 2 (2026-11-19, this task). **This is a criterion, not a style preference.** <!-- D-1879 task-47 -->
 
 **Criterion**: text a user can read must not contain any of these **shapes**: class names, shell commands, contract/spec file names, `file:line`, endpoint paths, permission atoms or enum constants, internal ticket ids, or internal jargon (`读面` / "read face", `契约` / "contract") used as body copy.
 
-**Why shapes rather than an enumerated word list**: earlier criteria enumerated known bad field names, while the actual leakage is a **shape**. `task-47` measured one page leaking a class name, a `grep` command, `openapi.yaml`, `lib/legacyRoutes.ts:34` and `/api/v1/rag/*` at once — **none of them was on any pre-enumerated list** ⇒ **enumeration never catches up with new shapes** (the headline conclusion of `task-39`).
+**Why shapes rather than an enumerated word list**: earlier criteria enumerated known bad field names, while the actual leakage is a **shape**. This task measured one page leaking a class name, a `grep` command, `openapi.yaml`, `lib/legacyRoutes.ts:34` and `/api/v1/rag/*` at once — **none of them was on any pre-enumerated list** ⇒ **enumeration never catches up with new shapes** (the headline conclusion of this task). <!-- task-47 task-39 -->
 
-**Category error (the real cause)**: **verifiability belongs to the test surface and the evidence pack, not to product copy.** Copy is read by users; "how to verify this claim" is read by reviewers. Writing the reviewer's verification duty into user body text forces every user-facing sentence to carry its own citation ⇒ **the output necessarily degenerates into an engineering work log**, and **the tests actively preserve that deformation** (`task-47`'s spec asserted `toContain("怎么核")` / `toContain("CP")`; changing the copy without the assertions invites the next person to change it back).
+**Category error (the real cause)**: **verifiability belongs to the test surface and the evidence pack, not to product copy.** Copy is read by users; "how to verify this claim" is read by reviewers. Writing the reviewer's verification duty into user body text forces every user-facing sentence to carry its own citation ⇒ **the output necessarily degenerates into an engineering work log**, and **the tests actively preserve that deformation** (this task's spec asserted `toContain("怎么核")` / `toContain("CP")`; changing the copy without the assertions invites the next person to change it back). <!-- task-47 -->
 
-### 14.1 Measurement (five required fields; the fifth added by `D-1880`, on top of `D-1876` / `D-1879` ruling 3)
+### 14.1 Measurement (five required fields; the fifth added by , on top of / ruling 3)
+> 依据：D-1880 · D-1876 · D-1879
 
 | Required field | Value for this criterion |
 | --- | --- |
 | **What to measure** | number of regex hits in rendered text, **naming both the matching shape and the offending string** |
-| **Where to measure** | Two axes: (1) `document.querySelector("main").innerText` — the enforce axis, unchanged legacy ledger; (2) every direct child subtree of `document.body` that does **not** contain `main` (the portal family), read per block with **its identity attached** (report-only by default; `--portals-enforce` merges it into the ledger). Root priority `main` → the face's declared `container` → `body` fallback, and **which root was actually used must land in the reading**: `/members` had no `<main>` in the early version — `task-81` later made the page root a `main` (`src/features/org-members/pages/OrgMembersView.vue:65`, with `:54-57` recording that the old sentence expired) — so the old version silently fell back to `body` and mixed the whole navigation chrome into the 2937 characters while the report only printed a character count. **Not `textContent`** — it swallows `sr-only`, `display:none` subtrees and script text ⇒ false positives |
+| **Where to measure** | Two axes: (1) `document.querySelector("main").innerText` — the enforce axis, unchanged legacy ledger; (2) every direct child subtree of `document.body` that does **not** contain `main` (the portal family), read per block with **its identity attached** (report-only by default; `--portals-enforce` merges it into the ledger). Root priority `main` → the face's declared `container` → `body` fallback, and **which root was actually used must land in the reading**: `/members` had no `<main>` in the early version — this task later made the page root a `main` (`src/features/org-members/pages/OrgMembersView.vue:65`, with `:54-57` recording that the old sentence expired) — so the old version silently fell back to `body` and mixed the whole navigation chrome into the 2937 characters while the report only printed a character count. **Not `textContent`** — it swallows `sr-only`, `display:none` subtrees and script text ⇒ false positives  <!-- task-81 --> |
 | **Which layers to read** | (1) **rendered-text layer = the only criterion layer**; (2) component source layer (`t()` key reference integrity, owned by `lint:i18n`); (3) i18n source layer (**for locating only, never a criterion**). **Every reading must state which layer it read** |
 | **When to measure** | after route `networkidle` **plus expanding every `role=tab`**; one-shot `role="status"` notices and toasts **do not count** (transient by design) |
-| **What red looks like** | name the surface / shape / offending string, e.g. `条目 noDocList 命中「类名」形态：RagProxyController`. **It must be able to go red**: `task-47` ran the mutation test — injecting `RagProxyController` back into body copy turns 2 assertions red while the other 6 stay green. `task-75` adds the **counter-example anchor** `--anchor`: inject one leak-shaped string visible only inside a portal subtree, with both sides pinned — before the change the `main` root must report 0 hits (proving the blind spot is real), after the change the portal axis must report it (proving convergence). **A 0-hit reading after the change is not a convergence proof** |
+| **What red looks like** | name the surface / shape / offending string, e.g. `条目 noDocList 命中「类名」形态：RagProxyController`. **It must be able to go red**: this task ran the mutation test — injecting `RagProxyController` back into body copy turns 2 assertions red while the other 6 stay green. This task adds the **counter-example anchor** `--anchor`: inject one leak-shaped string visible only inside a portal subtree, with both sides pinned — before the change the `main` root must report 0 hits (proving the blind spot is real), after the change the portal axis must report it (proving convergence). **A 0-hit reading after the change is not a convergence proof**  <!-- task-47 task-75 --> |
 
-The blind spot is conditioned by **viewport and interaction together** (`task-75`, measured): the same code mounts in different places at 1920 vs 390 (the mobile changes Sheet hangs off `document.body`, the desktop dock lives inside `main`), and a portal **only exists once it has been opened**. Three optional matrix fields were added:
+The blind spot is conditioned by **viewport and interaction together** (this task, measured): the same code mounts in different places at 1920 vs 390 (the mobile changes Sheet hangs off `document.body`, the desktop dock lives inside `main`), and a portal **only exists once it has been opened**. Three optional matrix fields were added: <!-- task-75 -->
 
 | Field | Purpose | Measured reading |
 | --- | --- | --- |
@@ -760,19 +772,20 @@ jargon: read face             读面 | \bread-face\b | \bread face\b   (i)
 jargon: contract              契约 | \bcontracts?\b                  (i)
 ```
 
-**The last two must cover both languages (added by `task-57`)**: they originally matched only the Chinese terms, so the English run came back **all zeros** —
+**The last two must cover both languages (added by this task)**: they originally matched only the Chinese terms, so the English run came back **all zeros** — <!-- task-57 -->
 that was not cleanliness, it was a **false green caused by an incomplete criterion** (`The read face returned none of these fields` was on screen and the gate could not see it).
 **General shape**: when the criterion is written per-language but the reading is taken per-language, a 0 reading must first raise suspicion about the criterion, not about the product.
 The other half of the same lesson: `findLeaks()` used to add only the `g` flag and drop `i`, so case-insensitive English forms leaked through anyway.
 Both copies (canonical `src/lib/copyLeakPatterns.ts` and the Node gate) are aligned item-by-item by `src/lib/__tests__/copyLeakPatterns.spec.ts` — **change one side and it goes red**.
 
-**Implementation anchors**: `LEAK_PATTERNS` (9 shapes) plus the two negative assertions in `packages/ui/src/views/resources/__tests__/KnowledgeResourceView.spec.ts`; the machine gate `packages/ui/scripts/check-copy-leak.mjs` (`report-only`, see `task-51`).
+**Implementation anchors**: `LEAK_PATTERNS` (9 shapes) plus the two negative assertions in `packages/ui/src/views/resources/__tests__/KnowledgeResourceView.spec.ts`; the machine gate `packages/ui/scripts/check-copy-leak.mjs` (`report-only`, see this task). <!-- task-51 -->
 
 ### 14.3 The scan matrix must be persisted
 
-Scan surface = **`route × tab/layer`**; the grid list is **committed** (`matrix.json`). **Scanning only the route default state misses content**: `task-47` measured that `/resources/skills` defaults to the "moved to workspace settings" notice (66 characters of rendered body) with the real panel behind `role=tab`, which produced the wrong conclusion "1 of 9 pages leaks"; after expanding the tabs, **4 surfaces leak**.
+Scan surface = **`route × tab/layer`**; the grid list is **committed** (`matrix.json`). **Scanning only the route default state misses content**: this task measured that `/resources/skills` defaults to the "moved to workspace settings" notice (66 characters of rendered body) with the real panel behind `role=tab`, which produced the wrong conclusion "1 of 9 pages leaks"; after expanding the tabs, **4 surfaces leak**. <!-- task-47 -->
 
-### 14.4 Counter-example anchors (both directions pinned, `D-1876`)
+### 14.4 Counter-example anchors (both directions pinned）
+> 依据：D-1876
 
 - **Scanning the i18n source gives false positives**: 66 source hits, mostly **comments** and **migrated/unmounted** surfaces. Measured: `MANAGE_PERSONAL_SKILLS` and internal ticket id `P-189-3` were identified from source but **never appeared on any rendered page** ⇒ **a source-level inventory is not render-level evidence**.
 - **Scanning the default state gives false negatives**: see §14.3. **The instrument not seeing it is not the same as it not existing.**
@@ -781,11 +794,12 @@ Scan surface = **`route × tab/layer`**; the grid list is **committed** (`matrix
 
 Technical detail the **user deliberately expands** is not a violation: diagnostic surfaces follow the existing ruling in `packages/ui/AGENTS.md` ("error surface: code → copy") by putting `technicalDetail` inside a **collapsed-by-default** control with a label saying it is technical detail. The criterion is the **body text the user reads**; collapsed content is not body text, but **it must be visibly identifiable as technical detail** and must never be mixed into body copy.
 
-**The exception covers collapsed content only ⇒ an error code that stays on screen is a violation** (Lead ruling ②, 2026-11-19, ledger §14 `fc327a318`). First-hand evidence: `task-58`'s trigger judged the `session` cell red on its very first real run (shape 权限原子/枚举常量, sample `CHECKPOINT_UNAVAILABLE`, clean on the confirmation run) — that was the change panel's **always-on-screen** code, not build/HMR noise.
+**The exception covers collapsed content only ⇒ an error code that stays on screen is a violation** (Lead ruling ②, 2026-11-19, ledger §14 `fc327a318`). First-hand evidence: this task's trigger judged the `session` cell red on its very first real run (shape 权限原子/枚举常量, sample `CHECKPOINT_UNAVAILABLE`, clean on the confirmation run) — that was the change panel's **always-on-screen** code, not build/HMR noise. <!-- task-58 -->
 Current wording: **the two diagnostic shapes converge into one** — `code` and `technicalDetail` go into the same collapsed-by-default control (`packages/ui/AGENTS.md` §错误面). The rejected alternative was a DOM-surface allowlist for the gate: it would move §14.1's **single judgement layer from rendered text to the DOM axis**, i.e. dismantle the criterion to avoid editing a few specs.
 Consequence on the copy side: once the code is collapsed, “visible and copyable” only holds **after expanding**, so any copy that asks the user to “provide the error code” must also name the action (expand Technical details). `errors.unknownCode` was changed in both locales in the same batch.
 
-### 14.6 Some cells the gate cannot reach must be labelled, not skipped silently (`task-57`)
+### 14.6 Some cells the gate cannot reach must be labelled, not skipped silently
+> 依据：task-57
 
 The copy under "resource detail › instance layer › fields the API did not return" renders **only when the wire is missing keys**. On the real stack every instance list is empty (`credentials` 0 rows, `agent-principals` 0 rows, `mcp` **404**), so the gate cannot reach that cell; it is covered by the mock-lane spec (`e2e/mock/resource-detail.spec.ts`).
 
@@ -796,11 +810,12 @@ Such cells carry `via: "mock"` in the matrix and the gate prints **`MOCK … (no
 
 This is the **dual** of §14.4 ("the instrument not seeing it is not the same as it not existing"): **an instrument reporting 0 is not the same as an instrument having looked.**
 
-### 14.7 Copy provenance must never come from the model's self-report (`task-59`; Lead approved into the ledger as F-24, 2026-11-19)
+### 14.7 Copy provenance must never come from the model's self-report (; Lead approved into the ledger as F-24, 2026-11-19）
+> 依据：task-59
 
 **Criterion**: any **factual claim** put into product copy (what the UI did, what it covers, why there was no result) must be sourced from an **instrument reading** — the CP log, an API response, rendered text or a durable record **from the same run**. It must **never** be sourced from the model describing its own behaviour.
 
-This is not a metaphor for `D-1879`, it is a **new shape** of it: before, we inferred on the model's behalf; here somebody used **the model's word as an instrument reading**. First-hand evidence (same-run comparison, `task-59`): the CP recorded **`tools=0`** for that run and its durable records contained only USER + ASSISTANT, while the model's `reasoning` listed a tool set — "workspace file tools, git, team tasks" — **that does not exist**. Writing from the self-report yields sentences like "retrieval found nothing in your workspace files": **something that never happened is reported as having happened, and the user is handed a wrong next step along with it**.
+This is not a metaphor for this ruling, it is a **new shape** of it: before, we inferred on the model's behalf; here somebody used **the model's word as an instrument reading**. First-hand evidence (same-run comparison, this task): the CP recorded **`tools=0`** for that run and its durable records contained only USER + ASSISTANT, while the model's `reasoning` listed a tool set — "workspace file tools, git, team tasks" — **that does not exist**. Writing from the self-report yields sentences like "retrieval found nothing in your workspace files": **something that never happened is reported as having happened, and the user is handed a wrong next step along with it**. <!-- D-1879 task-59 -->
 
 **Operable criterion (three steps, reproducible by a second person)**:
 
@@ -813,7 +828,8 @@ This is not a metaphor for `D-1879`, it is a **new shape** of it: before, we inf
 - **The honest half**: that sentence contains **none of the nine shapes** (clean prose ⇒ `check:copy-leak` stays green). Anyone claiming "the regex will catch self-report copy automatically" is selling a false green.
 - **The half that does go red**: step 1 pins this criterion on the **capability axis**, not the text axis — that run's `tools=0` contradicts the sentence outright, so a review card **judges it red under this rule**, recomputed with the same read-only probe (list the run's durable records and tool count). Like §14.6, this rule **states out loud that the nine shapes do not cover it**, so the next person does not assume the regex has their back.
 
-### 14.8 An instrument returning nothing is not the same as nothing being there — two addressing traps (`task-59` / `task-64`)
+### 14.8 An instrument returning nothing is not the same as nothing being there — two addressing traps
+> 依据：task-59 · task-64
 
 Both bit during the same night, with the same symptom: the instrument reports empty or 404, and the next sentence concludes "this surface does not exist".
 
@@ -824,11 +840,12 @@ Both bit during the same night, with the same symptom: the instrument reports em
 
 **General shape**: a 404 or an empty result is **not** evidence that a product surface is missing. To write "there is none", you must show **complete addressing** — same headers and parameters, plus a known-existing control that hits.
 
-P-9 in `task-59` was corrected exactly this way: the 404s first read as "there is no knowledge-base surface"; after adding the header and `branchId` the surfaces were all there, and the real finding was that **retrieval never happened that run** (`tools=0`). The two conclusions produce different copy, and the wrong one sends users looking for an entry point that does not exist.
+P-9 in this task was corrected exactly this way: the 404s first read as "there is no knowledge-base surface"; after adding the header and `branchId` the surfaces were all there, and the real finding was that **retrieval never happened that run** (`tools=0`). The two conclusions produce different copy, and the wrong one sends users looking for an entry point that does not exist. <!-- task-59 -->
 
-## 15. Four main-landmark criteria (measured in `task-81`, 2026-11-19, `D-1869`①)
+## 15. Four main-landmark criteria (measured in , 2026-11-19, ①)
+> 依据：task-81 · D-1869
 
-> Source: `task-81` gave the native element to the 4 surfaces that lacked a main landmark (`/members`, `/login`, `/register`, `/onboarding`); the full table and the accessibility-tree readings live in `internal/A03-xihe/evidence/2026-11-19-task81-main-landmark/README.md` (A03 commit `c7092cc007`). Industry basis = W3C APG · Main Landmark, four rules: one main per page / main is a top-level landmark / if a page has more than one, each must carry a unique label / use the HTML `main` element. All four criteria below were hit first and pinned afterwards; a criterion without a measurement method equals no criterion (`D-1871`).
+> Source: this task gave the native element to the 4 surfaces that lacked a main landmark (`/members`, `/login`, `/register`, `/onboarding`); the full table and the accessibility-tree readings live in `internal/A03-xihe/evidence/2026-11-19-task81-main-landmark/README.md` (A03 commit `c7092cc007`). Industry basis = W3C APG · Main Landmark, four rules: one main per page / main is a top-level landmark / if a page has more than one, each must carry a unique label / use the HTML `main` element. All four criteria below were hit first and pinned afterwards; a criterion without a measurement method equals no criterion (this ruling). <!-- D-1871 task-81 -->
 
 ### 15.1 Derive the inventory from the router, not from the directory
 
@@ -854,35 +871,37 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 - **Measurement**: count nodes in the **platform accessibility tree**, not in source — CDP `Accessibility.getFullAXTree`, counting **only nodes whose `ignored` is not `true`** (a hidden main does not exist for assistive tech and must not be counted). This round 5 surfaces each reported exactly 1, and `/workbench` served as the **control surface**, whose only purpose was to prove the change did not introduce a second main.
 - **Counter-example anchor**: candidate A (a blanket main inside `ModuleStage`) would have produced **two nested mains on the 24 surfaces that already have one**, breaking APG rule three and the rule that no more than one visible main may exist — that is a **machine-checkable criterion, not a taste call**. Rejected in the same batch: B `SidebarInset` (it does carry a main, but it is a sidebar-semantic container, these 4 surfaces have no rail, and it measures zero references in product code — **the count is zero only after comments are stripped**; the remaining hits are the three explanatory comments listed in §15.2 plus the vendor barrel itself), C `role="main"` (APG says use the native element, which also gives one free checkable constraint: `<main>` must not sit inside sectioning content), D a third-party landmark library (paying coupling and exit cost for four tags is not defensible).
 
-## 16. Four landmark-nesting, label-uniqueness and ablation criteria (measured in `task-84` / `task-89`, 2026-11-19, `D-1869`①)
+## 16. Four landmark-nesting, label-uniqueness and ablation criteria (measured in / , 2026-11-19, ①)
+> 依据：task-84 · task-89 · D-1869
 
-> Source: four criteria returned by `task-84` (the rail got its `navigation` landmark plus a skip-link) and `task-89` (three unnamed landmarks named plus two paired specs), recorded in `5c780b6f0` (§27). Tables and readings live in `internal/A03-xihe/evidence/2026-11-19-task89-landmark-labels/README.md` (A03 commit `79769f95a`). All four were hit first and pinned afterwards; a criterion without a measurement method equals no criterion (`D-1871`).
+> Source: four criteria returned by this task (the rail got its `navigation` landmark plus a skip-link) and this task (three unnamed landmarks named plus two paired specs), recorded in `5c780b6f0` (§27). Tables and readings live in `internal/A03-xihe/evidence/2026-11-19-task89-landmark-labels/README.md` (A03 commit `79769f95a`). All four were hit first and pinned afterwards; a criterion without a measurement method equals no criterion (this ruling). <!-- D-1871 task-84 task-89 -->
 
 ### 16.1 The top-level four constrains `banner` / `main` / `complementary` / `contentinfo` itself, not `nav` nesting
 
 - **Boundary**: APG says “banner, main, complementary and contentinfo landmarks should be top level landmarks” — the object is **those four roles** and whether they sit at the top level, **not** a rule forbidding a `nav` inside a banner; the same page of APG also says “Landmark roles can be nested to identify parent/child relationships”. So a **breadcrumb nested inside a `banner`, or navigation nested inside a `complementary`, is not a defect**; the only defects are an unnamed landmark and two landmarks of one role sharing a name. **A breadcrumb must be a labeled `nav`** (APG: “A nav element labeled Breadcrumb … makes it a navigation landmark”) ⇒ **demoting it to `region` is a violation**, while lifting it out of the `banner` means touching the sticky layout. Criterion = keep the nesting and give each landmark its own unique label, **neither move nor demote**.
 - **Measurement**: count the **platform accessibility tree** (CDP `Accessibility.getFullAXTree`, counting only nodes whose `ignored` is not `true`), and per surface take each landmark's `role`, accessible name and **whether any landmark remains in its ancestor chain**; the test for “these four are top level” is **that their ancestor chain holds no landmark** (measured: the `banner` has no landmark ancestor). Which component renders whose DOM is **measured, never guessed**: node `backendNodeId` → `DOM.resolveNode` → climb `parentElement` and read `__vueParentComponent.type.__name` — that step is how this card measured that **the `/workbench` surface has no `banner` landmark at all** (the unnamed `banner` landmarks sit on `settings-group` and `resources`). **A card sentence saying “surface X has element Y” is a claim to verify**: measured treatment outranks transcribed treatment.
-- **Counter-example anchor**: put a **labeled** `nav` inside `main` ⇒ the instrument must report “navigation nested inside main” (measured in `task-84`); the mirror-image false defect is treating a `nav` inside a `banner` **as a violation to fix** — that path demotes the breadcrumb to `region` for a literal green and directly breaks the APG breadcrumb rule.
+- **Counter-example anchor**: put a **labeled** `nav` inside `main` ⇒ the instrument must report “navigation nested inside main” (measured in this task); the mirror-image false defect is treating a `nav` inside a `banner` **as a violation to fix** — that path demotes the breadcrumb to `region` for a literal green and directly breaks the APG breadcrumb rule. <!-- task-84 -->
 
 ### 16.2 Multiple `navigation` landmarks are legal, their labels must differ — never use “only one allowed” as the criterion
 
 - **Boundary**: a page may carry several `navigation` landmarks and APG requires “If a page includes more than one navigation landmark, each should have a unique label”. **“Only one `navigation`” is not a criterion** — applying it demotes the primary navigation to `region` to buy a literal green, which is a **false green**. **A single `main` / `form` needs no name**: the labeling requirement only holds when one role is used more than once, and naming a lone landmark is noise.
 - **Measurement**: a surface is green only when three things hold at once — the rail's `navigation` is **exactly 1 and carries a label**, `main` is **exactly 1**, and **the `navigation` labels on that page are all different**; the accessible name must be the i18n **resolved value** (not a bare key, not hard-coded Chinese), labels always go through `t()`, and zh/en land in the same batch.
-- **Counter-example anchor**: **delete any one newly added `aria-label` ⇒ the instrument must report an unnamed landmark** (measured in `task-89`: `settings-group` reported an unnamed `navigation`, exit 1). The other half is treating “more than one `navigation`” as a red flag ⇒ that would squash the 3 legal navigation landmarks on `settings-group` into 1.
+- **Counter-example anchor**: **delete any one newly added `aria-label` ⇒ the instrument must report an unnamed landmark** (measured in this task: `settings-group` reported an unnamed `navigation`, exit 1). The other half is treating “more than one `navigation`” as a red flag ⇒ that would squash the 3 legal navigation landmarks on `settings-group` into 1. <!-- task-89 -->
 
 ### 16.3 Ablation must happen after assembly: absence is not removal
 
 - **Boundary**: “the label was absent in the before census” only proves **it was not installed then**, not that the instrument still catches it after the label is installed and then removed. **Absence is not removal** — the first is a baseline, only the second is a criterion, so the “must reproduce” half **may not be satisfied by the before baseline**.
-- **Measurement**: delete that one line at source → run the instrument → it must exit 1 and name the landmark → **write the original bytes back in full from memory**, then `git diff --quiet` `<scope>` to prove the tree is **byte-identical** (not “looks the same”). DOM injection is banned for creating or deleting nodes: deletions and insertions made by `addInitScript` are patched away or re-created by re-render on surfaces the framework owns, which is why the first version of both anchors in `task-84` **failed falsely**.
-- **Counter-example anchor**: the first version of `task-89` used the before census as its “must reproduce” half and was rejected, which is why the ledger now carries the sentence “ablation must happen after assembly; absence is not removal”. **The reworked measurement**: delete the `aria-label` line in `SettingsSidebar` ⇒ exit 1 with exactly 1 criterion red; after writing it back, `git diff --quiet` passes.
+- **Measurement**: delete that one line at source → run the instrument → it must exit 1 and name the landmark → **write the original bytes back in full from memory**, then `git diff --quiet` `<scope>` to prove the tree is **byte-identical** (not “looks the same”). DOM injection is banned for creating or deleting nodes: deletions and insertions made by `addInitScript` are patched away or re-created by re-render on surfaces the framework owns, which is why the first version of both anchors in this task **failed falsely**. <!-- task-84 -->
+- **Counter-example anchor**: the first version of this task used the before census as its “must reproduce” half and was rejected, which is why the ledger now carries the sentence “ablation must happen after assembly; absence is not removal”. **The reworked measurement**: delete the `aria-label` line in `SettingsSidebar` ⇒ exit 1 with exactly 1 criterion red; after writing it back, `git diff --quiet` passes. <!-- task-89 -->
 
 ### 16.4 Reusing gate readings and their time axis: `lease` plus the recorded `HEAD`
 
 - **Boundary**: the “before” reading of a gate **may be reused across cards**, but **both conditions must hold**: ① the same `lease` (`dev-stack.mjs status` reports an identical `startedAt`); ② `git diff --name-only <recorded-HEAD>..HEAD -- <scope>` **= 0**. Satisfying only one of them compares different bytes. **The `session` face cannot be compared across time even inside one window**: it drifts with server-side session data and has nothing to do with code (measured 464 / 430 / 430 / 464 across four points — it moved both across and within windows).
-- **Measurement**: the report generator's diff basis **must be pinned to the `HEAD` recorded in the reading**; using the current `HEAD` as the basis means the criterion can never be reproduced once the card's own commit lands (this bit `task-89` once on its own output, and the fix was to pin `census.A03HEAD`). The gate's other readings stay as they were: `findings` always 0, portal hits 0, `--portals-enforce` off.
-- **Counter-example anchor**: treating “the same window” as “comparable” ⇒ `task-89` reported 16/17 surfaces field-for-field identical with only the `session` face moving 464 → 430, and that noise was misread as a regression; treating cross-card reuse as unconditional ⇒ the earlier card's reading sits on an old `lease` and the comparison spans two different sets of bytes.
+- **Measurement**: the report generator's diff basis **must be pinned to the `HEAD` recorded in the reading**; using the current `HEAD` as the basis means the criterion can never be reproduced once the card's own commit lands (this bit this task once on its own output, and the fix was to pin `census.A03HEAD`). The gate's other readings stay as they were: `findings` always 0, portal hits 0, `--portals-enforce` off. <!-- task-89 -->
+- **Counter-example anchor**: treating “the same window” as “comparable” ⇒ this task reported 16/17 surfaces field-for-field identical with only the `session` face moving 464 → 430, and that noise was misread as a regression; treating cross-card reuse as unconditional ⇒ the earlier card's reading sits on an old `lease` and the comparison spans two different sets of bytes. <!-- task-89 -->
 
-## 17. Form design standard (user ruling 2026-11-21, `task-172`)
+## 17. Form design standard (user ruling 2026-11-21）
+> 依据：task-172
 
 > Origin: four questions about the "agent configuration" dialog — is this new UI / does shadcn-vue ship a form recommendation / what does industry practice say / is this UI acceptable. This section only turns the *form* face into checkable items; colour, focus and motion still follow §10 / §12 / §13.
 >
@@ -909,7 +928,7 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 
 **Counterexamples**
 
-- `.apd-two-col` at `APD:1078-1083` is `grid-template-columns: 7.5rem minmax(0, 1fr)`; the comment at `APD:1075` records that `task-137` introduced it for the 768px config dialog. It is applied to all six blocks — `apd-identity:646`, `apd-persona:685`, `apd-model:702`, `apd-delegation:827`, `apd-memory:862`, `apd-hooks:895` — four of which are editable.
+- `.apd-two-col` at `APD:1078-1083` is `grid-template-columns: 7.5rem minmax(0, 1fr)`; the comment at `APD:1075` records that this task introduced it for the 768px config dialog. It is applied to all six blocks — `apd-identity:646`, `apd-persona:685`, `apd-model:702`, `apd-delegation:827`, `apd-memory:862`, `apd-hooks:895` — four of which are editable. <!-- task-137 -->
 - The read-only block adds a second label column of its own: `dt class="w-20"` (80px) at `APD:652` and `APD:676`. The block holds four keys — name, state badge `APD:660`, ownership badge `APD:664`, created at `APD:676` — one over the ≤3 line.
 
 **Acceptance**
@@ -928,7 +947,7 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 **Counterexamples**
 
 - `DelegationPolicyFields.vue:84` renders a single hint line and no field-level labels at all, so readers have to guess what each input means.
-- `AgentModelBindingFields.vue` does have `<Label :for>` (`:200`, `:229`, `:260`), but the same text is also pushed into the `SelectValue` placeholder (`:214`, `:244`, `:277`), so an empty state looks already chosen (same family as `task-139` D7).
+- `AgentModelBindingFields.vue` does have `<Label :for>` (`:200`, `:229`, `:260`), but the same text is also pushed into the `SelectValue` placeholder (`:214`, `:244`, `:277`), so an empty state looks already chosen (same family as this task D7). <!-- task-139 -->
 - The hook kind is a `Select` over `ADVISOR_KINDS = ["guard"]` (`AgentPrincipalDetailDrawer.vue:174`) with a `__custom__` option (`:176`) that opens a custom-tag `Input` (`apd-hooks-custom-tag`, `:1087-1097`); the control's accessible name comes from `t(K + 'hooksKindLabel')` (`:1070`, text at `i18n/index.ts:8252`) and the custom option from `hooksKindCustom` (`:1083`, `i18n/index.ts:8253`). So the earlier "only a placeholder, no label" no longer holds — but the custom leg is still free text.
 
 **Acceptance**
@@ -969,7 +988,7 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 
 - A Playwright run against the real stack can decide it: change a field, assert the dirty indicator is visible, close the dialog, assert either an intercept prompt or the explicit "unsaved" wording.
 - No static gate can decide this one; it needs the real stack.
-- Executor = `mise run e2e:ui-baseline` (`e2e-host` boots a throwaway native stack and runs the six `@host` cases this card adds to `e2e/real/ui-baseline.spec.ts`: beforeunload, the route-leave guard, the drawer close confirmation, one positive and one negative each, with the collected count pinned by `--expect-tests=6`; task block at `mise.toml:467-470`, aliases `e2e:ui-baseline` / `test:e2e:ui-baseline`). **Real-run readings (2026-11-21, two runs, both `exit 1`)**: the in-window run was `3 failed / 3 passed`, where 2152/2163 were invalid reds (landing path `/settings` renders zero `config-text-*` ⇒ the helper threw `NO_CONFIG_TEXT_MSG`, so the case body never ran); after task-37 moved the landing path to `/settings/instance/context-policy` and aligned the drawer save key with task-34's single commit point (`apd-hooks-save` → `apd-save-all`), the rerun read **`2 failed / 4 passed (22.8s)`**: 2136 ✗ at assertion level (`fired` = 0, tracked as `task-190` J7), 2152 ✗ at assertion level (url lands on `/login`, tracked as `task-190` J1, **product gap: the 17.4 guard does not fire**) — **both reds are product gaps (J7 / J1), not executor or wiring problems**, 2145 ✓ / 2163 ✓ / 2171 ✓ (moved from helper-level red to green) / 2190 ✓. This card adds only those six; the three matrix cases above still run by hand or in preview per T-2318 and stay out of the host lane. The first half, a visible dirty indicator, has no object in the repository today: **it waits for `task-151` to name the testid, then this card adds the assertion; until then that criterion is UNCOVERED (not PASS)**.
+- Executor = `mise run e2e:ui-baseline` (`e2e-host` boots a throwaway native stack and runs the six `@host` cases this card adds to `e2e/real/ui-baseline.spec.ts`: beforeunload, the route-leave guard, the drawer close confirmation, one positive and one negative each, with the collected count pinned by `--expect-tests=6`; task block at `mise.toml:467-470`, aliases `e2e:ui-baseline` / `test:e2e:ui-baseline`). **Real-run readings (2026-11-21, two runs, both `exit 1`)**: the in-window run was `3 failed / 3 passed`, where 2152/2163 were invalid reds (landing path `/settings` renders zero `config-text-*` ⇒ the helper threw `NO_CONFIG_TEXT_MSG`, so the case body never ran); after this task moved the landing path to `/settings/instance/context-policy` and aligned the drawer save key with this task's single commit point (`apd-hooks-save` → `apd-save-all`), the rerun read **`2 failed / 4 passed (22.8s)`**: 2136 ✗ at assertion level (`fired` = 0, tracked as this task J7), 2152 ✗ at assertion level (url lands on `/login`, tracked as this task J1, **product gap: the 17.4 guard does not fire**) — **both reds are product gaps (J7 / J1), not executor or wiring problems**, 2145 ✓ / 2163 ✓ / 2171 ✓ (moved from helper-level red to green) / 2190 ✓. This card adds only those six; the three matrix cases above still run by hand or in preview per T-2318 and stay out of the host lane. The first half, a visible dirty indicator, has no object in the repository today: **it waits for this task to name the testid, then this card adds the assertion; until then that criterion is UNCOVERED (not PASS)**. <!-- task-190 task-151 task-37 task-34 -->
 
 ### 17.5 Inline errors, per-block degradation
 
@@ -998,7 +1017,7 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 **Counterexamples**
 
 - The hook advisor kind's custom leg is still free text: `apd-hooks-kind` is a `Select` (`ADVISOR_KINDS = ["guard"]`, `APD:174`) plus a `__custom__` option (`APD:176`) that opens `apd-hooks-custom-tag` (`APD:1087-1097`, placeholder `hooksCustomPlaceholder`), and the value is `trim()`-ed straight into the list (`APD:568-570`), so one misspelling becomes another "kind". The `on` whitelist is only `approval.ask` today (`ADVISOR_EVENTS`, `APD:175`, itself a `Select`), which shows the value set is finite to begin with.
-- The bare machine enums in settings and the sidebar (domain slugs, English action names) are the mirror image of this rule; see `task-139` D3 and the R rule family in `check-ui-rulings`.
+- The bare machine enums in settings and the sidebar (domain slugs, English action names) are the mirror image of this rule; see this task D3 and the R rule family in `check-ui-rulings`. <!-- task-139 -->
 
 **Acceptance**
 
@@ -1014,7 +1033,7 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 
 **Counterexamples**
 
-- `ConfigDomainPanel.vue:786-798`, `:807`, `:817-819`: when a layer has no override, `entries` is empty, the selector renders blank, and there is neither an "inherit" item nor a placeholder; the `__unset__` fallback item only appears when `allowCustom` is set. Sixteen settings selects therefore open blank (`task-139` D1, P0).
+- `ConfigDomainPanel.vue:786-798`, `:807`, `:817-819`: when a layer has no override, `entries` is empty, the selector renders blank, and there is neither an "inherit" item nor a placeholder; the `__unset__` fallback item only appears when `allowCustom` is set. Sixteen settings selects therefore open blank (this task D1, P0). <!-- task-139 -->
 - A related symptom: the "not selected" text and the field label are byte-identical (`AgentModelBindingFields.vue:214` and siblings), so the empty state reads as already chosen.
 
 **Acceptance**
@@ -1054,17 +1073,18 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 | 17.1 | yes (static) | `check-form-contract.mjs` rule A: an editable section matching a two-column grid | new gate draft | **landed** = `F1` 2 violations / 2 debt, `F2` 2 / 0 |
 | 17.2 | yes (component test) | assert label[for] resolves and placeholder differs from label | component spec | static face = `F11` 11 / 0 (write controls without an associated label); component cases for a placeholder restating its label still missing |
 | 17.3 | yes (static) | rule B: a Switch / Checkbox and a save testid inside one section | new gate draft | this family is `F7` and measured 0 (0 / 0): the rule needs the switch and the save button in one section without a form root, and real call sites are not shaped like that, so **the criterion is dead** — rule-1 must redo the shape test; never cite it as machine-checked |
-| 17.4 | no, needs the real stack | Playwright: edit a field, dirty indicator, intercept on close | real-stack spec | **executor wired (2026-11-21)**: `mise run e2e:ui-baseline` (`A03-xihe/mise.toml:467`, `--expect-tests=6`, report-only, kept out of lint-run and validate-run) runs the six `@host` cases in this file; adding the `⑥E1'` anchor took `check-decision-test-map` from 1 violation to 0. The six have now run twice on a real stack (2026-11-21, both `exit 1`): in-window `3 failed / 3 passed` (2152/2163 were invalid reds from the landing-path drift), then `2 failed / 4 passed (22.8s)` after the landing fix plus the task-34 commit-point alignment — 2136 ✗ (`task-190` J7, `beforeunload` count 0), 2152 ✗ (`task-190` J1 product gap: the route guard does not intercept, url lands on `/login`), 2145/2163/2171/2190 ✓. The visible dirty indicator is still **UNCOVERED (not PASS)**, pending the testid from `task-151` |
+| 17.4 | no, needs the real stack | Playwright: edit a field, dirty indicator, intercept on close | real-stack spec | **executor wired (2026-11-21)**: `mise run e2e:ui-baseline` (`A03-xihe/mise.toml:467`, `--expect-tests=6`, report-only, kept out of lint-run and validate-run) runs the six `@host` cases in this file; adding the `⑥E1'` anchor took `check-decision-test-map` from 1 violation to 0. The six have now run twice on a real stack (2026-11-21, both `exit 1`): in-window `3 failed / 3 passed` (2152/2163 were invalid reds from the landing-path drift), then `2 failed / 4 passed (22.8s)` after the landing fix plus this task's commit-point alignment — 2136 ✗ (this task J7, `beforeunload` count 0), 2152 ✗ (this task J1 product gap: the route guard does not intercept, url lands on `/login`), 2145/2163/2171/2190 ✓. The visible dirty indicator is still **UNCOVERED (not PASS)**, pending the testid from this task  <!-- task-190 task-151 task-34 --> |
 | 17.5 | partly (static + real stack) | rule C: an ErrorBlock call site without retry is red; offline retry on the real stack | new gate draft + real stack | static face landed = `F3` 10 / 2 and `F8` 3 / 0 (save button with no disabled guard); the offline-then-retry round trip still needs the real stack |
 | 17.6 | yes (static) | rule D: an enum field whose testid lands on a text input is red | new gate draft | **landed** = `F4` 4 / 0, `F5` 4 / 0, `F6` 23 (20 enum roots + 3 length) / 32 |
-| 17.7 | yes (component test) | layered selector must expose inherit plus effective value, at least five cases | component spec | static face = `F9` 0 / 10 (a bare input with no tier hint); component face is only the `lockLayered` case in `ConfigDomainPanel.spec.ts`, which pins that the locked tier renders no tier control; the effective-value and inherit-entry cases follow `task-155` |
+| 17.7 | yes (component test) | layered selector must expose inherit plus effective value, at least five cases | component spec | static face = `F9` 0 / 10 (a bare input with no tier hint); component face is only the `lockLayered` case in `ConfigDomainPanel.spec.ts`, which pins that the locked tier renders no tier control; the effective-value and inherit-entry cases follow this task  <!-- task-155 --> |
 | 17.8 | yes (static) | rule E: more than six top-level sections inside a dialog | new gate draft | the section count shares the `F7` shape test and likewise measures 0 ⇒ **not landed**, rule-1 must add the counting rule |
 
 > Rule bodies, positive and negative self-tests and false-positive boundaries are in `internal/A03-xihe/evidence/2026-11-21-form-contract-gate/README.md`; this section only records who owns which item and what runs it today. Until a rule is landed, the reviewer runs the unlanded items by hand and writes the rule number into the review record.
 
 > Reading convention for the executor column (measured 2026-11-21 04:1x): the gate is `internal/A03-xihe/scripts/check-form-contract.mjs`, report-only, wired as `check:form-contract` in `one/mise.toml`, not in the commit path; `--selftest` passes 42/42; the whole tree of 602 files reports 26 violations / 36 debt / 2 `NOT_STATIC`. The `F6` count moves with whatever files concurrent batches touch (rule-1 handed over at 27 violations and `F6` 24, this card re-measured 26 and `F6` 23; the difference sits in the length family, not in a changed criterion). **A zero from `F7` does not mean the repository is clean** — the shape never matched, which is how this table is worded.
 
-## 18. P-3 four-dimension criteria (information density / layout / discoverability / focus consistency; registered by `task-736`, 2026-11-22)
+## 18. P-3 four-dimension criteria (information density / layout / discoverability / focus consistency; registered by , 2026-11-22）
+> 依据：task-736
 
 > Background: MVP acceptance gap P-3 records that "information density / layout / discoverability / focus consistency were never registered". The product side has already fixed two spots (`e721fb469` replaced the domain-page blocking banner with the vendor Alert; `59b14f25b` moved the focus outline into the base layer and added missing rings), but the criteria side had only the four landmark items in §16, so a future round could not tell whether either fix regressed. This section writes each dimension in **three parts**: criterion (measurable) → counter-example (what must be judged red) → reading method (testid / command / viewport). Every threshold reuses an already-registered value; no new numbers are invented. Stored readings carry their measurement date and must not be quoted as readings of the current `HEAD` until they are re-run.
 
@@ -1115,7 +1135,7 @@ P-9 in `task-59` was corrected exactly this way: the 404s first read as "there i
 
 **Counter-example**
 
-- Measured 2026-11-19: `/resources/skills` rendered only the 66-character "moved to workspace settings" notice in its default state, with the real panel behind a tab (§14.3) ⇒ 0 actionable exits in the default layer, red. That shape was removed by `task-145`; it stays here as a counter-example, not as a current defect.
+- Measured 2026-11-19: `/resources/skills` rendered only the 66-character "moved to workspace settings" notice in its default state, with the real panel behind a tab (§14.3) ⇒ 0 actionable exits in the default layer, red. That shape was removed by this task; it stays here as a counter-example, not as a current defect. <!-- task-145 -->
 - A deep-link fallback layer that is blank or is another notice card ⇒ red; a `workspace-layer-moved` node that reappears without a clickable action ⇒ red (the existing spec reverse-looks-up 0).
 - **Rejected wording**: "users should be able to find it" or "the entry is not obvious enough" — not judgeable, must not be registered.
 

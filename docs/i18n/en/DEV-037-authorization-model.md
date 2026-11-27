@@ -79,9 +79,9 @@ Context **MAY** be read by conditions (§4.1), but **MUST NOT** become a third m
 ### 2.2 Canonical names and display names: one atom, two vocabularies
 
 - **Canonical names belong to the contract side.** The `action:<class>` / `cap:<...>` spellings, and the upper-case capability atoms such as `MANAGE_WORKSPACE_MCP`, are what the API contract, audit records, stored rows, and permission-atom evaluation use. They are an implementation vocabulary, and a review must be able to trace a decision back to these exact strings.
-- **The UI always shows a display name.** Every surface that renders an atom goes through `atomDisplayLabel` (or an equivalent localization function): registered atoms get their localized label, and unregistered atoms collapse to "Other permission". **Never** fall back to the bare canonical string — task-949 removed exactly that `return bare` path, because printing `action:xxx` to a user is the same family of defect as treating an implementation constraint as product design.
+- **The UI always shows a display name.** Every surface that renders an atom goes through `atomDisplayLabel` (or an equivalent localization function): registered atoms get their localized label, and unregistered atoms collapse to "Other permission". **Never** fall back to the bare canonical string — this task removed exactly that `return bare` path, because printing `action:xxx` to a user is the same family of defect as treating an implementation constraint as product design. <!-- task-949 -->
 - **One exception: hook subscription `on`.** `advisors[].on` is an open action class, not a permission atom. Recognized values are localized; the rest (for example `approval.ask`) stay as written, because translating them would hide which tool action is subscribed. Canonical prefixes and upper-case atoms on the snapshot surface still go through `atomDisplayLabel`.
-- **Enforced, not remembered.** task-949 landed the static gate `check:atom-display` (`packages/ui/scripts/check-atom-display.mjs`, a member of `mise run lint`): a template that interpolates `.actionClass` without a localizer fails, and the existing surfaces are pinned in `packages/ui/scripts/atom-display-baseline.json`. **The baseline may only shrink** — migrating a surface requires deleting its baseline entry in the same change.
+- **Enforced, not remembered.** this task landed the static gate `check:atom-display` (`packages/ui/scripts/check-atom-display.mjs`, a member of `mise run lint`): a template that interpolates `.actionClass` without a localizer fails, and the existing surfaces are pinned in `packages/ui/scripts/atom-display-baseline.json`. **The baseline may only shrink** — migrating a surface requires deleting its baseline entry in the same change. <!-- task-949 -->
 
 ## 3. The nine-step evaluation chain
 
@@ -135,7 +135,7 @@ This section is the **current** chain. The MVP target inserts "condition" betwee
 
 A condition is a second check stored in the policy layer, separate from grants. It reads fields from the request context and **can only narrow, never widen**: it never grants permission and never participates in `(actionClass, resource)` matching.
 
-**MVP baseline (implemented by task-863)** — this stage implements only the two fail-closed rules; the five operators are not implemented yet:
+**MVP baseline (implemented by this task)** — this stage implements only the two fail-closed rules; the five operators are not implemented yet: <!-- task-863 -->
 
 - **Unregistered condition key ⇒ deny**: the key must come from the single registry (`policy/condition/ConditionKeys.java`). A key outside it (including null, blank, or a case/whitespace variant) makes the carrying grant row inapplicable; unknown keys **MUST NOT** be ignored or treated as passing.
 - **Missing field ⇒ not satisfied**: when the context field a condition reads is absent or blank, the condition is not satisfied ⇒ narrowing fails ⇒ deny.
@@ -191,7 +191,7 @@ Only two things differ from §3: step 7 adds "condition", and step 8 "approval" 
 | 4 | What is done, to what | tool-face mapping + resource string parsing (§3 step 4) | implemented |
 | 5 | Hard guard | L0 hard guard, ahead of all grants (§3 step 5) | implemented |
 | 6 | Both axes match | the only matching point; every level on the chain must hold (§3 step 6) | implemented |
-| 7 | Condition | §4.1, narrow only | **partial**: the two fail-closed baseline rules are implemented (task-863); the five operators are not |
+| 7 | Condition | §4.1, narrow only | **partial**: the two fail-closed baseline rules are implemented (this task); the five operators are not  <!-- task-863 --> |
 | 8 | Approval | §4.2, approver right via `(action:approve, resource)` | **partial**: action class only; approver hard-coded |
 | 9 | Execution | Runtime no longer judges permissions (§3 step 8) | implemented |
 | 10 | Record | denial reasons explainable (§3 step 9, §10) | partial: evaluation failures still only WARN |
@@ -224,11 +224,11 @@ applies only to `LAYER_WORKSPACE` and returns immediately for every other layer
 
 ## 5. Resources and the atom catalog
 
-- Atom catalog: **44 action atoms + 3 capability atoms** (`policy/PermissionAtomCatalog.java`; task-935 adds `action:clone`).
+- Atom catalog: **44 action atoms + 3 capability atoms** (`policy/PermissionAtomCatalog.java`; this task adds `action:clone`). <!-- task-935 -->
 - Action classes with a tool-face entry: **7** — `read`, `write`, `exec`, `network`, `credential_use`, `spawn_agent`, `team_task_manage` (`policy/ToolFaceRegistry.java:280-296`). The `delete` action class exists, but no tool maps to it today and `WRITE_TOOLS` contains no delete tool (`policy/ToolFaceRegistry.java:193-195`, `:254`), so that atom is unreachable through the tool chain.
 - Resource families (the value shapes on the resource axis): `fs:` declaration keys (**the only path form that may be written to a grant**), `phys:` evaluation keys (expanded only at evaluation time), `credential:` (`credential:*` or `credential:<uuid>`), `skill:` (`skill:*` or `skill:<uuid>`), `mcp:` (`mcp:*` or `mcp:<canonicalServerId>`, see §5.5), plus bare paths / URLs / `*`. Namespaces and matchers are registered once in `policy/ResourceNamespaces.java`; `fs:` / `phys:` parsing stays in `policy/ResourceIdentity.java`.
 
-Default action-atom counts for the built-in grant presets ([measured]; task-935's `action:clone` is agent-only):
+Default action-atom counts for the built-in grant presets ([measured]; this task's `action:clone` is agent-only): <!-- task-935 -->
 
 | Grant preset | Default action atoms | Category | Definition |
 |---|---|---|---|
@@ -249,7 +249,7 @@ PEP coverage: only 7 of the 42 atoms (about 17%) have a tool-face entry; the Win
 
 ### 5.1 Resource namespaces and name collisions
 
-A resource string has the canonical shape "namespace + value": `fs:<workspaceId>[/<rel>]`, `credential:<uuid>`, `skill:<uuid>`, `mcp:<serverId>`, and so on. The namespace registry (the single registration point delivered by task-830 and extended to `mcp:` by task-870) is the source of truth: **an unregistered prefix in a grant resource must fail closed**; "it looks like a prefix" is not enough. The registry also declares matcher types (`exact` / `prefix` / `tree`); only `exact` and `prefix` are active today, and `tree` is a reserved type with no `org:` namespace registered (see §5.4).
+A resource string has the canonical shape "namespace + value": `fs:<workspaceId>[/<rel>]`, `credential:<uuid>`, `skill:<uuid>`, `mcp:<serverId>`, and so on. The namespace registry (the single registration point delivered by this task and extended to `mcp:` by this task) is the source of truth: **an unregistered prefix in a grant resource must fail closed**; "it looks like a prefix" is not enough. The registry also declares matcher types (`exact` / `prefix` / `tree`); only `exact` and `prefix` are active today, and `tree` is a reserved type with no `org:` namespace registered (see §5.4). <!-- task-830 task-870 -->
 
 **Two name collisions must be kept apart**:
 
@@ -267,7 +267,7 @@ Once the registry lands, `workspace:` / `session:` as resource prefixes should b
 
 Rationale: `phys:` is a host absolute path. It changes when the machine, container, or restored backup changes. Writing it into a grant would pin the permission to one machine, while a grant is a long-lived authorization and must not drift with deployment. The write face `policy/GrantResourcePattern.java` accepts only `*`, `credential:*` / `credential:<uuid>`, and `fs:` declaration keys; every other shape is 400. The evaluation face `policy/ResourceIdentity.java:104-130` expands two `fs:` sides to `phys:` and compares, and **never** falls back to string comparison.
 
-Two acceptance criteria (pinned by task-830 tests, not reimplemented here): (1) submitting a `phys:` grant must return 400; (2) the same `fs:` declaration key must still hit the same grant after expansion under two different host roots.
+Two acceptance criteria (pinned by this task tests, not reimplemented here): (1) submitting a `phys:` grant must return 400; (2) the same `fs:` declaration key must still hit the same grant after expansion under two different host roots. <!-- task-830 -->
 
 ### 5.3 `credential:*` is for the management surface only
 
@@ -279,7 +279,7 @@ The distinction is "which credentials may be managed" versus "which single crede
 
 The org tree is **visibility scope** (`OrgUnitAccess.Scope`, an ltree path) and permanently stays in conditions / context: it answers "which org units may be seen", not "which object may receive which action". Putting it on the resource axis would break two things at once: 404 semantics (a non-member must be told "does not exist", not "not permitted") and query-scope semantics (the read face filters by ltree `<@`, rather than doing per-row resource-prefix matching).
 
-The resource registry **does not register an `org:` namespace**: visibility scope stays in conditions / context. task-935 registers a different namespace, `agent-unit:` (`tree` matcher, `EVALUATION_ONLY`), with values such as `agent-unit:root/team`. It answers "is this spawn target inside the caller's own unit subtree". It is derived from `org_unit_members` at evaluation time and is never written to a grant; seeing both is not a typo: `org:` answers "which units may I see", `agent-unit:` answers "inside which unit may I derive".
+The resource registry **does not register an `org:` namespace**: visibility scope stays in conditions / context. This task registers a different namespace, `agent-unit:` (`tree` matcher, `EVALUATION_ONLY`), with values such as `agent-unit:root/team`. It answers "is this spawn target inside the caller's own unit subtree". It is derived from `org_unit_members` at evaluation time and is never written to a grant; seeing both is not a typo: `org:` answers "which units may I see", `agent-unit:` answers "inside which unit may I derive". <!-- task-935 -->
 
 ### 5.6 Delegation hierarchy: `action:spawn × agent-unit:<subtree>`
 
@@ -296,7 +296,7 @@ An external MCP server enters the judgement as a **channel resource**: every gat
 1. **Append, never replace.** Replacing the object resource with `mcp:<sid>` would let `write × mcp:server` cover any object on that server — a widening, not a narrowing. Acceptance counterexample: an agent holding only `mcp:<sid>` + `mcp:*` and no object resource must still be refused when it calls a write tool.
 2. **`*` does not cover `mcp:`.** The channel gate must be granted explicitly; otherwise every preset holding `write@*` (including every agent preset) would silently pass it. Only `mcp:*` / `mcp:<id>` cover `mcp:<id>`.
 
-**Positive enumeration**: only a serverId that resolves to a catalog row (an `mcp_remote_servers` UUID or an `mcp_stdio_servers` name) is appended. CP-owned gateway ids (`__system__` / `__cp__`) have no catalog row and are excluded structurally — built-in `write_file` / `read_file` are unaffected by the channel gate (the task-853 first-install regression guard). The write face rejects `__`-prefixed server names so a holder of `MANAGE_WORKSPACE_MCP` cannot register a same-named server to inherit the built-in exclusion.
+**Positive enumeration**: only a serverId that resolves to a catalog row (an `mcp_remote_servers` UUID or an `mcp_stdio_servers` name) is appended. CP-owned gateway ids (`__system__` / `__cp__`) have no catalog row and are excluded structurally — built-in `write_file` / `read_file` are unaffected by the channel gate (this task's first-install regression guard). The write face rejects `__`-prefixed server names so a holder of `MANAGE_WORKSPACE_MCP` cannot register a same-named server to inherit the built-in exclusion. <!-- task-853 -->
 
 **Canonical shape**: a UUID is lowercased verbatim; a non-UUID (legacy `mcp-config` key / stdio name) becomes a stable lowercase slug, with an 8-hex SHA-256 suffix when the reduction is lossy (case, spaces, punctuation, truncation). The function is idempotent; the write face accepts only the canonical value and returns 400 with the suggested form otherwise. Cost: **renaming a stdio server's config key changes the canonical id and invalidates the old grant** — fail-closed and visible, never a silent widening.
 
@@ -391,14 +391,14 @@ Counterfactual (what happens if the requirement is pushed back into a role model
 |---|---|---|
 | 1 Judgement lives in the evaluator, not in grant presets | A reviewer who assumes "editing a grant-preset definition = changing the authorization surface" will miss the two things that really decide an allow: materialized `grants` rows with `source='preset'`, and each level's snapshot on the subject derivation chain. Editing `grants` by hand around `PresetGrantMaterializer`, or changing a grant preset without catching snapshots up, produces "the preset changed but the authorization surface did not" | By design: grant-preset/binding edits go through `/api/v1/presets`, `/bindings`, and the materializer; snapshot catch-up is pitfall 4 |
 | 2 No explicit deny | Cannot write an absolute "never allow"; today only HardGuard's hard-coded rules cover critical paths | By design |
-| 3 A denial cannot explain itself | A failed decision only logs WARN (`policy/GrantAuthorizationService.java:119-121`); there is no decision chain saying "which level lacks which atom" | explain is being built (task-110) |
+| 3 A denial cannot explain itself | A failed decision only logs WARN (`policy/GrantAuthorizationService.java:119-121`); there is no decision chain saying "which level lacks which atom" | explain is being built (this task)  <!-- task-110 --> |
 | 4 Three snapshots drift | `grants` rows, a binding's `permissionsSnapshot`, and a session's `agentPermissionsSnapshot` are three copies; changing a grant without catching snapshots up produces "changed but ineffective" or "revoked but still allowed" | Untouched |
 | 5 Revocation is delayed | Capability atoms use the `cp.capability-cache-ttl-ms` short TTL cache (default 30000 ms); revocation takes effect at worst 30 s late | By design (configurable) |
 | 6 Incomplete PEP coverage | Only 7 of 42 atoms have a tool-face entry; the `delete` atom is unreachable through the tool chain; the Windows host channel has neither sandbox nor policy gate | Evidence recorded (`internal/A03-xihe/evidence/2026-11-20-pep-coverage/README.md`); the fix is not ruled |
 | 7 Path-prefix boundary semantics | Grants write only `fs:` declaration keys; evaluation expands them to `phys:` physical identity (never string equality); `phys:` never enters grants and is never accepted by the API; `*` still goes through the layered matcher — one mistake is a boundary escape | By design |
 | 8 Delegation can escalate | Widening a session tier needs "holds `session:permission:configure` + is the session creator"; narrowing is open to any participant | Implemented (`policy/SessionPermissionGuard.java:20-34`) |
 | 9 Atom-catalog growth | Atom names and action classes keep evolving (this repo has grown from a dozen to 42); adding an atom has no mandatory process | Untouched |
-| 10 No model-analysis toolchain | No Cedar-analyzer-like "prove there is no hole"; only golden cases and human review | Golden design is being built (task-110) |
+| 10 No model-analysis toolchain | No Cedar-analyzer-like "prove there is no hole"; only golden cases and human review | Golden design is being built (this task)  <!-- task-110 --> |
 
 Advantages (the positive reasons for the in-house choice, each checkable):
 
@@ -423,11 +423,12 @@ Conditions in §2.2 / §4.1 narrow only and do not participate in matching; appr
 
 | Mechanism | Purpose | Status (2026-11-20) |
 |---|---|---|
-| explain (decision-chain explanation) | State "which level matched, which level lacks which atom" | **Landed (task-125 / DSD-1497 mechanism 1, 2026-11-20)**: `POST /api/v1/authorization/explain`, sharing one kernel with the judgement; criteria in §10 |
-| golden (judgement regression baseline) | A fixed triple-to-ALLOW/DENY case set | **Landed (task-110 / DSD-1497)**: `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json`, 59 lines (30 allow / 29 deny); `AuthzGoldenBaselineTest` decides each line; since task-125 explain recomputes the same 59 lines |
+| explain (decision-chain explanation) | State "which level matched, which level lacks which atom" | **Landed (this task / DSD-1497 mechanism 1, 2026-11-20)**: `POST /api/v1/authorization/explain`, sharing one kernel with the judgement; criteria in §10  <!-- task-125 --> |
+| golden (judgement regression baseline) | A fixed triple-to-ALLOW/DENY case set | **Landed (this task / DSD-1497)**: `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json`, 59 lines (30 allow / 29 deny); `AuthzGoldenBaselineTest` decides each line; since this task explain recomputes the same 59 lines  <!-- task-110 task-125 --> |
 | PEP inventory | Which tool faces and channels are actually wired to the judgement | Evidence produced (`internal/A03-xihe/evidence/2026-11-20-pep-coverage/README.md`) |
 
-## 10. Explainability: the explain surface (DSD-1497 mechanism 1, task-125)
+## 10. Explainability: the explain surface (DSD-1497 mechanism 1）
+> 依据：task-125
 
 "Why was this denied" is not answered by guessing from logs. A read-only endpoint answers it directly: `POST /api/v1/authorization/explain`, request `{actionClass, resource, sessionId?}`, response `{allowed, deepestMissingLevel, missingAtom, missingLevels[], matchedGrantRefs[], evaluatedLevels[]}`.
 
@@ -474,7 +475,8 @@ Why change the kernel for this instead of recomputing in the controller: recompu
 | `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/ExplainMatchesGoldenBaselineTest.java` | Proof that the 59-line baseline and explain agree |
 | `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantExplanationKernelTest.java` | Level index and reason assertions for six missing-surface cases (intersection / two-level parent chain / fs prefix / instance-only / capability atom / empty grants) |
 
-## 11. Session-level temporary capability tokens (task-124 / DSD-1509 2)
+## 11. Session-level temporary capability tokens ( / DSD-1509 2)
+> 依据：task-124
 
 - **One sentence**: this is the only explicit exception in intersection-grant authorization. A temporary table keyed by the **leaf session** makes a few `(actionClass, resource)` pairs reachable **inside that one session**. It is not a sixth evaluation layer; for those pairs it **replaces** the "every level must hold" judgement, while all other action classes still go through the per-level intersection.
 - **Why it exists**: DSD-1500 R2 removed exec from both `AGENT_USER` (instance level) and `WS_EDITOR` (workspace level), while session snapshots are frozen at creation and cannot gain atoms afterward. Without this token, "a running session needs a one-off exec" would only have the option "give the principal permanent exec", which puts back what DSD-1500 removed.

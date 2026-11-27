@@ -42,7 +42,7 @@ updated: 2026-10-31
 | `/workspace/:workspaceId` | WorkspaceView（AppLayout 内） | 工作台（文件树 / 主区 / dock 三栏）；可处于无 Session 空态 |
 | `/workspace/:workspaceId/session/:sessionId` | WorkspaceView（AppLayout 内） | 选中该 Workspace 内的 Session 并显示会话页面 |
 | `/workspace/:workspaceId/environment` | WorkspaceEnvironmentView（AppLayout 内） | Workspace 执行环境 |
-| `/workspace/:workspaceId/settings` | WorkspaceSettingsView（AppLayout 内，PLAN-0560） | 四个**真 tab**：配置（per-workspace 层域）/ 本工作区 MCP / 本工作区技能 / 常规（OWNER 可改名/删除）；成员已升为一级页（`task-236`），旧 `?tab=members` 重定向过去；旧 `?tab=credentials\|knowledge` 回落「常规」并给迁移提示条（不 404、不静默跳走）；MCP 与技能的本工作区层由 `D-1432` / task-41 搬回本页 |
+| `/workspace/:workspaceId/settings` | WorkspaceSettingsView（AppLayout 内，PLAN-0560） | 四个**真 tab**：配置（per-workspace 层域）/ 本工作区 MCP / 本工作区技能 / 常规（OWNER 可改名/删除）；成员已升为一级页（该任务），旧 `?tab=members` 重定向过去；旧 `?tab=credentials\|knowledge` 回落「常规」并给迁移提示条（不 404、不静默跳走）；MCP 与技能的本工作区层由该裁定搬回本页  <!-- task-236 D-1432 task-41 --> |
 | `/workspace/:workspaceId/scheduled-tasks` | ScheduledTasksView（AppLayout 内） | 定时任务；作为**中间标签栏**的一个标签参与路由投影（`router/index.ts`） |
 
 所有 Workspace 路由共用 `AppLayout`。`AppLayout` 是**两层左栏 + 主区**：最左 `GlobalRail`（可折叠：56px 纯图标 ↔ 图标 + 文字）+ 导航面板（默认 **280px**，可收起/可拖 220–360）+ 主区。工作台内容由 `WorkspaceWorkbench` 承载（结构见 §2 的 `WorkspaceView` 条），顶部有**中间标签栏** `WorkspaceTabBar`（现有路由的投影，不新增路由；`chat` 恒开、其余三个为按 workspace 持久化的打开集合）。无 tab 上下文访问 `/workspace` 时渲染**显式工作区选择面** `WorkspacePicker`（PLAN-0608）。Chat 是 Workspace feature 内的 Session 视图，不再有独立 `/chat` 路由；旧的未匹配路径回退到 `/workspace`。Session id 不能替代 Workspace id（PLAN-222，归档 plans/archive/20260911/PLAN-222-XH-lazy-workspace-execution.md）。
@@ -106,11 +106,11 @@ flowchart LR
 
 会话是**多主体**的（人类参与者 + 多个 Agent principal），同一条线程会混多个产出者。四个 UI 契约（全部是**呈现层投影**，不改 SSE wire、不改投递后端、不新增设计 token）：
 
-- **run 分组（T1.1）**：`chat/runView.ts` 提供 `runShortCode`（**仅展示**，任何断言/身份一律用全文 `runId`）与 `formatRunDuration`（`createdAt → terminalAt`，在途不显示耗时、不挂定时器）。`MessageList` 按相邻 `runId` 分段：分组态下每个 run 一条 `RunGroupHeader`（run 短码 · 主体名 · 状态 · 耗时），组内消息缩进（`run-group-body` 左边框）；**run 数 ≤1 不分组**（单 run 不增噪音）；**失败/取消默认折叠**为单行 run 头，点击可展开。数据源：`GET /chat/sessions/{id}/runs` 摘要 + message 自带 `runStatus/terminalOutcome` 兜底；`ChatPanel.sessionRuns` 在**会话激活期只有追平循环一个消费者**（每个 tick 写摘要；终态点仅在无追平循环时补拉）——同一事件两个消费者会让调用次数语义漂移（BL-228 教训）。
+- **run 分组（T1.1）**：`chat/runView.ts` 提供 `runShortCode`（**仅展示**，任何断言/身份一律用全文 `runId`）与 `formatRunDuration`（`createdAt → terminalAt`，在途不显示耗时、不挂定时器）。`MessageList` 按相邻 `runId` 分段：分组态下每个 run 一条 `RunGroupHeader`（run 短码 · 主体名 · 状态 · 耗时），组内消息缩进（`run-group-body` 左边框）；**run 数 ≤1 不分组**（单 run 不增噪音）；**失败/取消默认折叠**为单行 run 头，点击可展开。数据源：`GET /chat/sessions/{id}/runs` 摘要 + message 自带 `runStatus/terminalOutcome` 兜底；`ChatPanel.sessionRuns` 在**会话激活期只有追平循环一个消费者**（每个 tick 写摘要；终态点仅在无追平循环时补拉）——同一事件两个消费者会让调用次数语义漂移（该缺陷教训）。 <!-- BL-228 -->
 - **actor 徽标（T1.2）**：`chat/actorView.ts#actorOf` 只从**服务端归因**派生（`Message.participantId` → 会话参与者花名册行）；无归因 ⇒ 不渲染、不猜 PRIMARY。`hasMultipleActors`（≥2 个不同产出者）决定是否给**过程行**（`ProcessRow` 的思考/工具卡）挂徽标：首字母圆点 + 名字，`data-actor-principal-id`/`data-actor-kind` 是 DOM 断言面。**颜色中立**（不引入 per-principal 色值，D31-10 裁定）：可辨靠首字母 + 名字 + kind。
-- **投递语义（T1.3）**：`chat/deliveryView.ts` 输出消息头三态 `发送→(A) · @被@者(高亮 chip) · 抄送→(B,C)`。TO/CC 来自 composer 发送参数（`asParticipantId` / `cc`），由 `ChatPanel` 写成 `Message.delivery` 的**本地发送态视图**（不落 localStorage、不进 wire）；`@` 从正文 + 花名册重建（长名优先、只认完整 token）。三态去重（@ 不再进抄送名单）；只有 `role=user` 做 @ 重建。**限制（BL-239，P3）**：投递语义没有持久载体 ⇒ 会话重载后 TO/CC 丢失，@ 仍在。
+- **投递语义（T1.3）**：`chat/deliveryView.ts` 输出消息头三态 `发送→(A) · @被@者(高亮 chip) · 抄送→(B,C)`。TO/CC 来自 composer 发送参数（`asParticipantId` / `cc`），由 `ChatPanel` 写成 `Message.delivery` 的**本地发送态视图**（不落 localStorage、不进 wire）；`@` 从正文 + 花名册重建（长名优先、只认完整 token）。三态去重（@ 不再进抄送名单）；只有 `role=user` 做 @ 重建。**限制（该缺陷，P3）**：投递语义没有持久载体 ⇒ 会话重载后 TO/CC 丢失，@ 仍在。 <!-- BL-239 -->
 - **委派 DAG（T1.4）**：`chat/delegationGraph.ts` 把 sessions 投影成父→子图（`kind=SPAWN` + `spawnedFromSessionId`，与 0655 会话树同源）；节点状态来自父会话 derived-state、预算来自根会话 delegation-usage。`DelegationDagPanel` 在右栏 dock（tab `delegation`，工具栏入口），SVG 自绘边（不引图库）；**截断/孤儿/环三种脏数据显式化**（`truncated` 提示、孤儿不硬挂、环按当前会话为根并防递归）。根=当前会话祖先链顶端；DFS 序、`depth` 从 0。
-- **投影前提**：会话列表必须透传 OpenAPI `Session` 契约里 required 的 `kind`/`spawnedFromSessionId`/`spawnedAt`（`api.ts#normalizeSession`，曾丢过这三个字段导致 0655 树/0659 DAG 在真实链路恒空，`d880d705` 修复）。历史消息无 `participantId` 归因（**BL-197**）时：身份行与 actor 徽标都不渲染——不猜。
+- **投影前提**：会话列表必须透传 OpenAPI `Session` 契约里 required 的 `kind`/`spawnedFromSessionId`/`spawnedAt`（`api.ts#normalizeSession`，曾丢过这三个字段导致 0655 树/0659 DAG 在真实链路恒空，`d880d705` 修复）。历史消息无 `participantId` 归因（**该缺陷**）时：身份行与 actor 徽标都不渲染——不猜。 <!-- BL-197 -->
 
 ### 4.1 Workspace 级事件 SSE（PLAN-0350）
 
@@ -124,7 +124,7 @@ flowchart LR
 - **附件**：`services/attachmentService.ts`（函数模块）批量上传 `POST /api/v1/sessions/{sessionId}/attachments` + 前端白名单/500 MiB 大小校验；上传入口在 `InputArea`（`ChatPanel.handleSend` 只负责发消息 + 透传 fileIds）；`InputArea` 有文本则合并发送、无文本则纯附件消息；`MessageItem` 用 `/api/v1/files/{fileId}` 渲染；workspace 文件经 `POST /api/v1/files/upload` 可写，单文件上限 64 MiB（附件只读约定见 DEV-017）。
 - **图片**：拖拽/选择自动 Canvas 压缩（`maxDimension(file, 2048)`）；PDF 经 pdfjs-dist（动态 import）预览 + 文本提取。
 - **i18n**：`t()` 国际化，`zh-CN`/`en-US` 双 locale；约定 `t()` 消息避免 `{...}` 占位（部分历史文案仍含，已知例外）。
-- **主题**：dark / light / system（`ConfigSettings` 下拉选择）；reka-ui（shadcn-vue 封装层共存）+ Tailwind v4 HSL 变量。**默认视觉语言 = B（密集，D31-M2）**：token 在 `packages/ui/src/styles/main.css` 的 `:root`（正文 14px / 行高 20px、间距 4px 步进、圆角主档 4px、唯一强调色 `#2450c8`；D-1842 之前是 3.5px 步进 + 行高 1.55，见 `main.css:290` 的 `@theme` 注释），A/C 仅经 `?variant=a|c` 作对比与回归覆盖，组件不得散落新色值。
+- **主题**：dark / light / system（`ConfigSettings` 下拉选择）；reka-ui（shadcn-vue 封装层共存）+ Tailwind v4 HSL 变量。**默认视觉语言 = B（密集，D31-M2）**：token 在 `packages/ui/src/styles/main.css` 的 `:root`（正文 14px / 行高 20px、间距 4px 步进、圆角主档 4px、唯一强调色 `#2450c8`；该裁定之前是 3.5px 步进 + 行高 1.55，见 `main.css:290` 的 `@theme` 注释），A/C 仅经 `?variant=a|c` 作对比与回归覆盖，组件不得散落新色值。 <!-- D-1842 -->
 - **反馈**：Toast（vue-sonner）为主要反馈渠道；另有确认弹窗（ApprovalModal/ConfirmModal）与表单内联错误；日志 console / IndexedDB 10k 两路有效，telemetry 发送当前禁用（详见 DEV-004）。
 
 ## 6. ChatRun 与 toolMode
@@ -160,14 +160,14 @@ workspace 文件管理 UI 基于 reka-ui 无头原语 + 仓库内本地拷贝式
 
 设置区不再是「一组路由各挂一页」：**层 × 域**是唯一骨架——**层由路由决定**（`/settings/instance/**` 与 `/settings/user/**` 各自是独立页面，URL 可分享、浏览器后退可用），域决定页签。
 
-- **矩阵单一来源**：`packages/ui/src/lib/settingsIa.ts`（本模块只做**查询与分组**：`LAYER_DOMAINS` **由 `stores/config` 提供**）、`settingsLayerForPath()`（兜底页按路径推层，避免 404 顶着错的层标题）、`settingsDomainPath()`（域 → 设置区路由）。矩阵现状（2026-11-14 复核，与 `stores/config.ts:164-192` 一致）：**instance 11 / user 8 / workspace-default 3 / per-workspace 3**（`D-1122` 49A 与 PLAN-0766 T2.4 让模型 4 域退出工作区层，`task-485` 再撤 `agent-templates`、并把 `agent-profile` **迁出设置区**：旧路径 `/settings/{instance,user}/agent-profile` 302 → `/members`）。**`INSTANCE_DOMAINS` 仍是域宇宙 12 域**（域类不减、矩阵格减），别把两个数写成同一个。
-- **组页（一页多段、域不合并）**：注册表 `lib/settingsIa.ts#SETTINGS_GROUPS` 现有 `model-config`（llm-provider / context-policy / api-request-templates）与 `agent-config`（agent-templates / agent-runtime，`task-485` 新增）两组；组 id **不是域 id**、不进 `INSTANCE_DOMAINS`/`LAYER_DOMAINS`；某层是否成组 = `groupDomainsForLayer()` 与该层矩阵求交集后 **≥2** 个成员；通用壳 `views/settings/SettingsGroupView.vue`，新增组 = 注册表一行 + `router/index.ts` 的 `SETTINGS_GROUP_VIEWS` 一行 + i18n 三键。
+- **矩阵单一来源**：`packages/ui/src/lib/settingsIa.ts`（本模块只做**查询与分组**：`LAYER_DOMAINS` **由 `stores/config` 提供**）、`settingsLayerForPath()`（兜底页按路径推层，避免 404 顶着错的层标题）、`settingsDomainPath()`（域 → 设置区路由）。矩阵现状（2026-11-14 复核，与 `stores/config.ts:164-192` 一致）：**instance 11 / user 8 / workspace-default 3 / per-workspace 3**（该裁定 49A 与 PLAN-0766 T2.4 让模型 4 域退出工作区层，该任务再撤 `agent-templates`、并把 `agent-profile` **迁出设置区**：旧路径 `/settings/{instance,user}/agent-profile` 302 → `/members`）。**`INSTANCE_DOMAINS` 仍是域宇宙 12 域**（域类不减、矩阵格减），别把两个数写成同一个。 <!-- D-1122 task-485 -->
+- **组页（一页多段、域不合并）**：注册表 `lib/settingsIa.ts#SETTINGS_GROUPS` 现有 `model-config`（llm-provider / context-policy / api-request-templates）与 `agent-config`（agent-templates / agent-runtime，该任务新增）两组；组 id **不是域 id**、不进 `INSTANCE_DOMAINS`/`LAYER_DOMAINS`；某层是否成组 = `groupDomainsForLayer()` 与该层矩阵求交集后 **≥2** 个成员；通用壳 `views/settings/SettingsGroupView.vue`，新增组 = 注册表一行 + `router/index.ts` 的 `SETTINGS_GROUP_VIEWS` 一行 + i18n 三键。 <!-- task-485 -->
 - **路由**（`packages/ui/src/router/index.ts`）：`/settings/:layer/:domain` 承载 instance/user，`/workspace/:workspaceId/settings` 用 `?tab=` 承载工作区层，`/settings/*` 兜底 404；旧 `/settings/knowledge` **已直接删除**（决策 10：一次性改、不留 redirect）。知识库在 CP 侧是**后端缺口 G3**（无库实体），资源区落点 `/resources/knowledge` 是缺口说明页；`KnowledgeBaseView` 当前没有任何可达页面挂载它，行为由组件级用例钉住。
-- **左栏**：`components/settings/SettingsSidebar.vue`（**按层分组、可折叠；不做层切换器**——层写在地址里，当前层默认展开，展开另一层只是「看一眼」，点其条目即跳该层路由）。**资源组已整体搬出设置区**（PLAN-0772 M2 / `task-188`）：`SettingsResourceNav.vue` 现在是**资源模块**左栏的行渲染件（`ResourcesLayout` 传 `activeId`），设置区不再有它；搬走后设置区左栏条目只剩「配置域 + 实例运维与安全」，入口数 = 域数 − 组折叠 + 组入口（实例层再减按权限过滤的项，`SettingsSidebar.vue:190-203` 是唯一过滤算法、`:209-214` 是唯一计数算法）。**可复算读数**：用户层 8 − 3（两个组各折叠 3 域 → 2 条组入口）= **5**；实例层 11 − 3 + 2 运维 + 5 安全 = **15**，再按权限减 —— 缺 `MANAGE_ROLES` 少 `roles` ⇒ **14**，也非实例管理员再少 `config-locks` ⇒ **13**。`e2e/mock/resources-ia.spec.ts` 钉着实例管理员视角的 **14**。全局设置只有**实例 / 用户**两层，工作区设置在各工作区内部（见本节「工作区层入口是 tab 不是新页」一条），左栏不出现工作区层。
+- **左栏**：`components/settings/SettingsSidebar.vue`（**按层分组、可折叠；不做层切换器**——层写在地址里，当前层默认展开，展开另一层只是「看一眼」，点其条目即跳该层路由）。**资源组已整体搬出设置区**（PLAN-0772 M2 / 该任务）：`SettingsResourceNav.vue` 现在是**资源模块**左栏的行渲染件（`ResourcesLayout` 传 `activeId`），设置区不再有它；搬走后设置区左栏条目只剩「配置域 + 实例运维与安全」，入口数 = 域数 − 组折叠 + 组入口（实例层再减按权限过滤的项，`SettingsSidebar.vue:190-203` 是唯一过滤算法、`:209-214` 是唯一计数算法）。**可复算读数**：用户层 8 − 3（两个组各折叠 3 域 → 2 条组入口）= **5**；实例层 11 − 3 + 2 运维 + 5 安全 = **15**，再按权限减 —— 缺 `MANAGE_ROLES` 少 `roles` ⇒ **14**，也非实例管理员再少 `config-locks` ⇒ **13**。`e2e/mock/resources-ia.spec.ts` 钉着实例管理员视角的 **14**。全局设置只有**实例 / 用户**两层，工作区设置在各工作区内部（见本节「工作区层入口是 tab 不是新页」一条），左栏不出现工作区层。 <!-- task-188 -->
 - **权限两面不许混用**：`components/settings/SettingsPermissionGate.vue` —— `variant="no-atom"` 是信息条（`data-testid="settings-no-atom-notice"`，页面照常取数：CP 侧本就没有这个原子）；`variant="atom-denied"` 是 403 卡片（`data-testid="settings-atom-denied"`，点名缺失原子、明写「不是后端缺口」，主体不挂载 ⇒ 不发无谓请求）。五页判定表与请求数断言见 `internal/A03-xihe/docs/settings-m2-migration-matrix.md` §8.2（跨仓路径，one 私有层）。
-- **工作区层入口是 tab 不是新页**：`features/workspace/pages/WorkspaceSettingsView.vue` 有 **`config` / `mcp` / `skills` / `general`** 四个**真 tab**（`type SettingsTab`，`:55`；`data-testid="ws-settings-tab-*"`，计数判据写死 **4**）——MCP 与技能的**本工作区层**由 `D-1432`（task-41）搬回本页（面板 `data-testid="ws-settings-mcp"` / `ws-settings-skills`，`:434` / `:441`；MCP 面板权限门 `:readonly="!auth.canWriteWorkspace"`，技能面板无写面）。**成员已升为一级页** `/workspace/:id/members`（`task-236`，旧 `?tab=members` 重定向过去）；**per-workspace 配置层由 PLAN-0773 M4-1 接回**（`?tab=config`，域集由 `LAYER_DOMAINS.workspace` 单向给出）——~~「`config` 随 task-253 退役」~~ 那句是旧表述，与代码不符，已更正（`task-468` / `D-1330` 同源：把过期断言误判成产品缺陷的根因之一）。`credentials` / `knowledge` **不是 tab**：旧 `?tab=<资源>` 落到这页时**静默回落「常规」**（`task-145` / `DSD-1511`：MVP 前不留「请到别处」的空壳），页面不 404、不额外发请求，也不再写任何搬移说明（原迁移提示条 `ws-settings-resource-moved` 与其直链已整块删除）。资源区同理：MCP / 技能的 WORKSPACE 层深链 `?layer=WORKSPACE` **静默回落该资源的默认可见层**（`visibleLayersForResource()` / `defaultLayerForResource()`：mcp → 实例层、skills → 用户层），指路卡 `WorkspaceLayerMovedNotice` 随同一裁定删除。`config` / `mcp` / `skills` **不是**遗留名：它们是真入口，不回落。`?tab=` 的白名单只有 `tabFromQuery()`（`:77`）一处，它是「哪些算 tab」的唯一判据。
+- **工作区层入口是 tab 不是新页**：`features/workspace/pages/WorkspaceSettingsView.vue` 有 **`config` / `mcp` / `skills` / `general`** 四个**真 tab**（`type SettingsTab`，`:55`；`data-testid="ws-settings-tab-*"`，计数判据写死 **4**）——MCP 与技能的**本工作区层**由该裁定（该任务）搬回本页（面板 `data-testid="ws-settings-mcp"` / `ws-settings-skills`，`:434` / `:441`；MCP 面板权限门 `:readonly="!auth.canWriteWorkspace"`，技能面板无写面）。**成员已升为一级页** `/workspace/:id/members`（该任务，旧 `?tab=members` 重定向过去）；**per-workspace 配置层由 PLAN-0773 M4-1 接回**（`?tab=config`，域集由 `LAYER_DOMAINS.workspace` 单向给出）——~~「`config` 随该任务退役」~~ 那句是旧表述，与代码不符，已更正（该任务同源：把过期断言误判成产品缺陷的根因之一）。`credentials` / `knowledge` **不是 tab**：旧 `?tab=<资源>` 落到这页时**静默回落「常规」**（该任务 / `DSD-1511`：MVP 前不留「请到别处」的空壳），页面不 404、不额外发请求，也不再写任何搬移说明（原迁移提示条 `ws-settings-resource-moved` 与其直链已整块删除）。资源区同理：MCP / 技能的 WORKSPACE 层深链 `?layer=WORKSPACE` **静默回落该资源的默认可见层**（`visibleLayersForResource()` / `defaultLayerForResource()`：mcp → 实例层、skills → 用户层），指路卡 `WorkspaceLayerMovedNotice` 随同一裁定删除。`config` / `mcp` / `skills` **不是**遗留名：它们是真入口，不回落。`?tab=` 的白名单只有 `tabFromQuery()`（`:77`）一处，它是「哪些算 tab」的唯一判据。 <!-- task-41 D-1432 task-236 task-468 D-1330 task-145 task-253 -->
 - **证据**：PLAN-0752 `tasks.md` M2–M4 已完成；浏览器量测脚本在 `one/.tmp/xh/task-{78,81,82,89,91}/verify.cjs`（临时目录，不随仓分发，捕获见任务台账）。
-- **本节复核记录**：2026-11-14 按 `task-485`（矩阵与 `agent-config` 组）、`task-509`（缺口文案去内部标识）、`task-510`（抽屉换 vendor `Sheet`、加载态 `Skeleton`、页签 vendor `Tabs`）与本轮 `resources-ia.spec.ts` 计数读数回填；四处「计数 / 组 / 工作区层 tab / 资源组归属」均已对过代码。
+- **本节复核记录**：2026-11-14 按该任务（矩阵与 `agent-config` 组）、（缺口文案去内部标识）、（抽屉换 vendor `Sheet`、加载态 `Skeleton`、页签 vendor `Tabs`）与本轮 `resources-ia.spec.ts` 计数读数回填；四处「计数 / 组 / 工作区层 tab / 资源组归属」均已对过代码。 <!-- task-485 task-509 task-510 -->
 
 ## 10. 布局与区域命名契约（2026-11-10 用户裁定）
 
@@ -181,7 +181,7 @@ workspace 文件管理 UI 基于 reka-ui 无头原语 + 仓库内本地拷贝式
 
 | 中文正名 | 英文/代码 | testid | 判据 | 现状（2026-11-11 回填） |
 | --- | --- | --- | --- | --- |
-| 全局导航条 | `GlobalRail` | `global-rail` | 唯一、最左、切模块、可折叠（56px 图标 ↔ 图标+文字） | **已落地**（`f97bdf039`，T2.1）：`components/sidebar/GlobalRail.vue` —— `SidebarProvider` + `collapsible="icon"` + `SidebarRail` 双态（持久化键 `xihe-global-rail-open`）、testid `global-rail`；`App.vue:69` 常驻。旧 `components/sidebar/NavRail.vue` **产品零挂载**（唯一 import = 无入口引用的设计稿 `src/preview/mock/screens/S1SettingsAfter.vue` + 单测 `NavRail.spec.ts`；两者已随本次删除移除），且已违反 D-933（admin 入口）/ D-899（语言入口）⇒ **已删除**（`38c5b833`，5 文件 −1,369 行；task-38 只读判定 + 用户 2026-11-11 批准；证据见 `internal/A03-xihe/evidence/2026-11-11-navrail-residue/removal.md`） |
+| 全局导航条 | `GlobalRail` | `global-rail` | 唯一、最左、切模块、可折叠（56px 图标 ↔ 图标+文字） | **已落地**（`f97bdf039`，T2.1）：`components/sidebar/GlobalRail.vue` —— `SidebarProvider` + `collapsible="icon"` + `SidebarRail` 双态（持久化键 `xihe-global-rail-open`）、testid `global-rail`；`App.vue:69` 常驻。旧 `components/sidebar/NavRail.vue` **产品零挂载**（唯一 import = 无入口引用的设计稿 `src/preview/mock/screens/S1SettingsAfter.vue` + 单测 `NavRail.spec.ts`；两者已随本次删除移除），且已违反该裁定（admin 入口）/ （语言入口）⇒ **已删除**（`38c5b833`，5 文件 −1,369 行；该任务只读判定 + 用户 2026-11-11 批准；证据见 `internal/A03-xihe/evidence/2026-11-11-navrail-residue/removal.md`）  <!-- D-933 D-899 task-38 --> |
 | 模块舞台 | `ModuleStage` | `module-stage` | 全局导航右侧容器，一次只装一个模块 | **已落地**（`f97bdf039`，T2.2）：`layouts/ModuleStage.vue:13`（testid `module-stage`），`App.vue:66-68` 包裹唯一 `router-view`；模块内部布局仍归各模块自己的 layout（`AppLayout` / `SettingsLayout`） |
 | 模块内导航 | `SettingsNav` / `WorkspaceNav` | `settings-nav` / `workspace-nav` | 模块内部的分区/列表导航 | **部分**：`settings-nav-*` 已符合（`components/settings/SettingsResourceNav.vue`）；工作区侧无 `workspace-nav` |
 | 内容列 | `ListPane` / `MainPane` / `ContextPane` | `list-pane` / `main-pane` / `context-pane` | 可折叠、可调宽的数据列 | **未落地**：现分四段 —— 导航面板（`sidebar-resizer`）/ 文件树（`tree-resizer`）/ 主区（路由容器 `workspace-route-viewport`）/ dock（`dock-resizer`，即 `ContextPane`） |
@@ -234,8 +234,8 @@ workspace 文件管理 UI 基于 reka-ui 无头原语 + 仓库内本地拷贝式
 
 | 页面类别 | 几条 | 组件链 | 有容器吗 | 有工作区导航 |
 | --- | --- | --- | --- | --- |
-| 工作区内容页 | 5 个（环境 / 定时任务 / 资源 / 成员 / 设置） | `pages/WorkspaceShell.vue` = 工作区导航 `WorkspaceSecondaryNav`（判据 `route.meta?.workspaceSecondaryNav !== false`）+ `<div class="min-h-0 flex-1 overflow-y-auto"><RouterView /></div>` + 工作区状态栏（六页共有，`D-1527`） | **没有容器、没有右栏**：这 5 页不 import 任何容器或 `WorkspaceWorkbench` ⇒ 没有容器行 | 有 |
-| 会话页面（2 条路由，同一个组件、同一个页面类别） | 2 条：`/workspace/:id`（`name` `workspace`，即导航里的「会话」入口，带 `meta.workspacePage`；无 `:sessionId` 时 `sessionId` 回退到 `sessionStore.currentSession`，见 `pages/WorkspaceView.vue:233-242`）与 `/workspace/:id/session/:sessionId`（`name` `workspace-session`，`meta.workspaceSecondaryNav = false`） | `pages/WorkspaceView.vue` → `features/workspace/components/WorkspaceWorkbench.vue` | **有**，两栏：`CONTAINER_IDS = ["main","right"]`（`features/workspace/lib/containers.ts:32-33`）；右栏行仅在 `dockOpen = !layout.dockCollapsed` 时渲染（`WorkspaceWorkbench.vue:239`、`:499`） | 无（会话页面连壳层那一条也不画，`D-1907` rev7 / `task-118`） |
+| 工作区内容页 | 5 个（环境 / 定时任务 / 资源 / 成员 / 设置） | `pages/WorkspaceShell.vue` = 工作区导航 `WorkspaceSecondaryNav`（判据 `route.meta?.workspaceSecondaryNav !== false`）+ `<div class="min-h-0 flex-1 overflow-y-auto"><RouterView /></div>` + 工作区状态栏（六页共有，该裁定） | **没有容器、没有右栏**：这 5 页不 import 任何容器或 `WorkspaceWorkbench` ⇒ 没有容器行 | 有  <!-- D-1527 --> |
+| 会话页面（2 条路由，同一个组件、同一个页面类别） | 2 条：`/workspace/:id`（`name` `workspace`，即导航里的「会话」入口，带 `meta.workspacePage`；无 `:sessionId` 时 `sessionId` 回退到 `sessionStore.currentSession`，见 `pages/WorkspaceView.vue:233-242`）与 `/workspace/:id/session/:sessionId`（`name` `workspace-session`，`meta.workspaceSecondaryNav = false`） | `pages/WorkspaceView.vue` → `features/workspace/components/WorkspaceWorkbench.vue` | **有**，两栏：`CONTAINER_IDS = ["main","right"]`（`features/workspace/lib/containers.ts:32-33`）；右栏行仅在 `dockOpen = !layout.dockCollapsed` 时渲染（`WorkspaceWorkbench.vue:239`、`:499`） | 无（会话页面连壳层那一条也不画，该裁定 rev7 / 该任务）  <!-- D-1907 task-118 --> |
 
 ⇒ 因此两件事必须分开说：①「工作区页面也设两栏容器」是**错的说法** —— 容器属于**工作台组件**，不在工作区页面里；②「会话页面」也不是第二类「承载页」 —— 上面那片页面类别本来就叫**会话页面**，那 2 条路由只是它的两个入口（带 `:sessionId` 与不带），**不存在「工作台承载页 / 承载页 / 承接页」这个类别**（2026-11-20 用户纠正，见 `D1469`）。
 
@@ -243,13 +243,13 @@ workspace 文件管理 UI 基于 reka-ui 无头原语 + 仓库内本地拷贝式
 
 | # | 正名 | 英文 | 代码锚点 | 禁用说法及原因 |
 | --- | --- | --- | --- | --- |
-| 1 | 工作台 | `Workbench` | `sidebar.workbench`、`D-924` | 禁用「工作区」：模块名与对象名混用（`D-924` 改的正是这一处） |
+| 1 | 工作台 | `Workbench` | `sidebar.workbench`、该裁定 | 禁用「工作区」：模块名与对象名混用（该裁定改的正是这一处）  <!-- D-924 --> |
 | 2 | 工作区 | `Workspace` | `/workspace/:workspaceId` | 禁用「项目」「空间」：非本系统术语 |
 | 3 | 工作区页面 | `Workspace Page` | `WorkspaceShell.vue` + `meta.workspacePage` | 禁用「工作台首页」「工作区详情页」：听起来像另一个页面 |
 | 4 | 会话页面（会话页） | `Session Page` | router: `workspace`（`/workspace/:id`）与 `workspace-session`（`session/:sessionId`），同一组件 `WorkspaceView.vue` | 禁用「聊天页」「chat 页」「对话页」：三说法混用，「对话」已是页签名；禁用「工作台承载页 / 承载页 / 承接页」：不存在这个页面类别（`D1469`） |
 | 5 | 主栏容器 | `Main Container` | `CONTAINER_IDS[0] = "main"` | 禁用「中栏容器」（只有两栏，「中」无意义）、「主区」「内容区」（与上层主区撞名） |
 | 6 | 右栏容器 | `Right Container` | `CONTAINER_IDS[1] = "right"` | 禁用「右栏」「侧栏」「dock」：§10.1 纪律 1 禁无定语栏名；dock 是实现名不是界面名 |
-| 7 | 面板 | `Panel` | `DOCK_TAB_IDS`、`pane:<container>:<view>` | 禁用把面板叫容器：`D-1777` 两栏是容器，面板是容器内页签内容 |
+| 7 | 面板 | `Panel` | `DOCK_TAB_IDS`、`pane:<container>:<view>` | 禁用把面板叫容器：该裁定两栏是容器，面板是容器内页签内容  <!-- D-1777 --> |
 | 8 | 容器页签行 | `Container Tab Row` | `WorkspaceContainerTabs.vue` | 禁用「二级页签」「上排页签」：与工作台页签栏不在同一层级 |
 | 9 | 工作台页签栏 | `Workspace Tab Bar` | `WorkspaceTabBar.vue` | 禁用「中间标签栏」「顶部页签」：描述位置而非身份 |
 | 10 | 全局导航 | `Global navigation` | `GlobalRail.vue` | 禁用「全局条」：导航类部件正名一律「定语 + 导航」，缺「导航」词根的短称不许用（`DSD-1490`）；「栏 / 条 / 带」这类形态后缀在行文里可用，但不作称呼表条目名。另禁「左侧栏」「rail 栏」 |
@@ -272,11 +272,11 @@ workspace 文件管理 UI 基于 reka-ui 无头原语 + 仓库内本地拷贝式
 
 **与 §10.1 既有四行表的关系**：新增补充、不删旧行；「内容列」四段现状（导航面板 / 文件树 / 主区 / dock）是**未落地**的 `ListPane`-`MainPane`-`ContextPane` 设想，本节的两栏容器是**已落地**的 `main` / `right`，两者不是同一层东西，不得互相替换引用。
 
-**附：i18n 两处对齐（同批另行落地，本节只登记口径）**：`containerMain`「内容」→「主栏」、`containerRight`「右栏」→「右栏容器」（英文 `Content`→`Main column`、`Right panel`→`Right container`）；理由 =「内容」在主栏里不成立（主栏也可承载文件树等面板，`D-1777`/`D-1778` 两容器等价），「右栏」违反 §10.1 纪律 1。同步点见 `D1468` §五。同日另补四条对齐：`workspace.tabBarAriaLabel`（aria 专用键「工作台导航」，可见文案 `tabBarLabel`「工作台页签」不改）、`workspace.containerTabsLabelMain` / `containerTabsLabelRight`（容器页签行 landmark 名一律用**部件名**，不得是容器名、不得是疑问句）、`containerSwitcherLabel` 改「容器切换行」、`settings.ia.drawerTitle`（窄屏抽屉标题，与按钮键 `menuButton`「目录」拆开）。
+**附：i18n 两处对齐（同批另行落地，本节只登记口径）**：`containerMain`「内容」→「主栏」、`containerRight`「右栏」→「右栏容器」（英文 `Content`→`Main column`、`Right panel`→`Right container`）；理由 =「内容」在主栏里不成立（主栏也可承载文件树等面板，该裁定两容器等价），「右栏」违反 §10.1 纪律 1。同步点见 `D1468` §五。同日另补四条对齐：`workspace.tabBarAriaLabel`（aria 专用键「工作台导航」，可见文案 `tabBarLabel`「工作台页签」不改）、`workspace.containerTabsLabelMain` / `containerTabsLabelRight`（容器页签行 landmark 名一律用**部件名**，不得是容器名、不得是疑问句）、`containerSwitcherLabel` 改「容器切换行」、`settings.ia.drawerTitle`（窄屏抽屉标题，与按钮键 `menuButton`「目录」拆开）。 <!-- D-1777 D-1778 -->
 
 ### 10.2 三层布局模型与 MVP 范围
 
-- **全局层**：`GlobalRail` + `ModuleStage`。**MVP 的全局导航只放两个模块：工作台 / 设置页**（2026-11-10 用户裁定「先这俩」；2026-11-11 命名修正 D-924：**模块名改「工作台」，避免与「工作区」混淆**）。模块清单扩展**待裁定**（§10.6）。
+- **全局层**：`GlobalRail` + `ModuleStage`。**MVP 的全局导航只放两个模块：工作台 / 设置页**（2026-11-10 用户裁定「先这俩」；2026-11-11 命名修正该裁定：**模块名改「工作台」，避免与「工作区」混淆**）。模块清单扩展**待裁定**（§10.6）。 <!-- D-924 -->
 - **工作台模块**：承载**会话（含不属于任何工作区的会话）+ 工作区**（工作区列表/切换/新建/导入/成员）。「工作区」只是工作台下的一个对象，不是模块名。
 - **主体工作区**：左（会话/任务列表 `ListPane`）+ 中（`MainPane`）+ 右（`ContextPane`，即现 dock）；左右可折叠。
 - **设置页**：左 = 设置导航（`SettingsNav`，**不是**全局导航）+ 右 = 内容。**MVP 两栏，不做右栏**（见 §10.5）。
@@ -297,7 +297,7 @@ workspace 文件管理 UI 基于 reka-ui 无头原语 + 仓库内本地拷贝式
 
 | 项 | 状态 | 位置 |
 | --- | --- | --- |
-| 两处分隔条 + a11y | 已实现 | 导航 `layouts/AppLayout.vue:449-461`（`sidebar-resizer`）、dock `features/workspace/components/WorkspaceDock.vue:342-359`（`dock-resizer`）：`role="separator"` + `aria-orientation` + `aria-valuenow/min/max`。文件树不再有独立分隔条 —— D-1777/D-1778（`e88bfd492`）把它并进右栏 `files` 面板，宽度即 dock 宽，`tree-resizer` 已整段删除；其「不存在」由 `WorkspaceWorkbench.spec.ts:1176` 的正向判据钉住 |
+| 两处分隔条 + a11y | 已实现 | 导航 `layouts/AppLayout.vue:449-461`（`sidebar-resizer`）、dock `features/workspace/components/WorkspaceDock.vue:342-359`（`dock-resizer`）：`role="separator"` + `aria-orientation` + `aria-valuenow/min/max`。文件树不再有独立分隔条 —— 该裁定（`e88bfd492`）把它并进右栏 `files` 面板，宽度即 dock 宽，`tree-resizer` 已整段删除；其「不存在」由 `WorkspaceWorkbench.spec.ts:1176` 的正向判据钉住  <!-- D-1777 D-1778 --> |
 | 4–6px 命中区 / 无箭头按钮 | 已实现 | 两处均 `w-1`（4px）+ `cursor-col-resize` + `hover:bg-primary/20` / `focus-visible:bg-primary/30` |
 | 键盘 ±16 / `Home`·`End` | 已实现 | 常量 `composables/useWorkspaceLayout.ts:55/41/48`；dock 显式处理 `WorkspaceDock.vue:313-318`（`Home`→MIN、`End`→MAX）；导航与文件树经 `composables/useSplitterPanelBridge.ts:73` 的 `RESIZE_KEYS` |
 | 拖拽 px 浮标 | 已实现（dock） | `WorkspaceDock.vue:361+`，`data-testid="dock-resize-bubble"`，仅显示不持久化 |
@@ -313,15 +313,16 @@ workspace 文件管理 UI 基于 reka-ui 无头原语 + 仓库内本地拷贝式
 
 见 §7 顶部横幅：**MVP 阶段不新增移动端适配与功能**，既有实现与既有用例照原样保留并继续跑。本节不重复正文。
 
-### 10.5 不做项：设置页右栏 `ContextPane`（BL-566）
+### 10.5 不做项：设置页右栏 `ContextPane`
+> 依据：BL-566
 
-设置页右栏（挂域说明 / 继承链 / 来源）= **MVP 不做**，登记 **BL-566**（编号由 Lead 确认；登记动作不在本卡）。设置页现状见 §9；本节只钉「不做」这个结论，避免后续被当成漏做。
+设置页右栏（挂域说明 / 继承链 / 来源）= **MVP 不做**，登记 **该缺陷**（编号由 Lead 确认；登记动作不在本卡）。设置页现状见 §9；本节只钉「不做」这个结论，避免后续被当成漏做。 <!-- BL-566 -->
 
 ### 10.6 待裁定
 
 下列三项中标「待裁定」的实施方不得自行选择；已裁定项就地标注裁定来源与日期（见第 3 条）：
 
-1. **全局导航后续模块清单**：MVP 只放「工作台 / 设置页」两个；第三个模块何时进、进什么，待用户裁定。（模块命名 D-924）
+1. **全局导航后续模块清单**：MVP 只放「工作台 / 设置页」两个；第三个模块何时进、进什么，待用户裁定。（模块命名该裁定） <!-- D-924 -->
 2. **设置页右栏参数**：`ContextPane` 挂什么、默认宽、是否可折叠 —— 与 §10.5 的「不做」配套，等桌面 MVP 验收后另定。
 3. ~~**`shadcn-vue Sidebar` 三档固定宽 vs 现有 220–360 自由拖拽**~~ → **已裁定：全局导航采 `Sidebar`**（来源：PLAN-0762「已消解冲突」+ 决策 1，2026-11-10 用户裁定「可全量用 `Sidebar`、可固定宽」；落地 `f97bdf039`，2026-11-11）。**边界（不得扩读）**：仅全局导航与设置页左导航走 `Sidebar` 的 CSS 变量档宽；**工作区内部 220–360 连续拖拽模型不变**，三列几何仍归 `useWorkspaceLayout.ts` 单一 owner。
 

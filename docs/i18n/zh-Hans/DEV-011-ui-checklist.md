@@ -110,7 +110,7 @@ status: active
 ### 6.2 三处栏宽与夹取（PLAN-0582）
 
 - [ ] 导航面板 **220–360**（默认 280）、文件树 **200–320**（默认 240、收起 40）、dock **320–480**（默认 360）
-- [ ] **栏宽只许比 rail-vs-rail，或按容差断言**：`store px → 渲染 px 的误差 ≤1%+1px；折叠档 ≤2.5%；禁止对渲染宽断言整数。` 原因：reka 侧 layout 是百分比（内联 `flex: <p> 1 0px`）、px→% 必然量化，且 resize handle 的 `-ml-1` 参与 grow 分配；**折叠档与展开档不同源**（`data-state=collapsed` 时 layout 只有 4.44%，同一绝对误差在 40px 上放大到 ~2.4%），别把两个口径合成一个数。五档读数与被证伪的三条假设见 task-28
+- [ ] **栏宽只许比 rail-vs-rail，或按容差断言**：`store px → 渲染 px 的误差 ≤1%+1px；折叠档 ≤2.5%；禁止对渲染宽断言整数。` 原因：reka 侧 layout 是百分比（内联 `flex: <p> 1 0px`）、px→% 必然量化，且 resize handle 的 `-ml-1` 参与 grow 分配；**折叠档与展开档不同源**（`data-state=collapsed` 时 layout 只有 4.44%，同一绝对误差在 40px 上放大到 ~2.4%），别把两个口径合成一个数。五档读数与被证伪的三条假设见该任务 <!-- task-28 -->
 - [ ] 分隔条语义齐：`role="separator"` + `aria-valuenow/min/max`；方向键 ±16、`Home`/`End` 到边界；**双击恢复默认宽**；拖拽时显示实时宽度浮标
 - [ ] **窄屏夹取不回写**：1280–1439 面板显示 260、1024–1279 显示 240；回到宽屏恢复用户原值 —— 用 `localStorage` 的 `xihe-layout-global.navWidth` 前后对照证明原值未被覆盖
 - [ ] **防挤压**（spec §1.5-C，主列是被保护量；已随 S3b + S5-W2 实现）：① 主列硬底线 **640**（`MAIN_MIN_WIDTH`）压倒一切，**包括用户手动展开偏好**；② **720 舒适线**（仅 pinned dock 挤压时触发）：先让**文件树**让位 → 仍 <720 再让**导航面板**让位，顺序固定 `文件树 → 导航面板`（`navYielded` 把面板收成 rail）；③ 仍 <**640** → dock **渲染**转 `floating`（**不关 dock**，用户 pinned 选择保留）并给一次性提示（`workspace.squeezeFloatingNotice`），**不静默**；④ floating 后仍 <640 → 文件树、再导航面板依次让位（导航面板是最后杠杆，即使被手动重开也让位）——底线不可破
@@ -144,11 +144,11 @@ status: active
 - [ ] `zh-CN` 和 `en-US` 两个 locale 均有对应 key
 - [ ] 链接文字不出现原始 key（如 `login.login`）
 - [ ] 表单验证错误信息有对应翻译
-- [ ] 中英两侧键集合差集 = 0（2026-11-10 实测：`packages/ui/src/i18n/index.ts` zh 2307 / en 2307）—— 机器判据：`mise run lint:i18n`（task-96 起为常驻门禁，只读、通过时零输出）
+- [ ] 中英两侧键集合差集 = 0（2026-11-10 实测：`packages/ui/src/i18n/index.ts` zh 2307 / en 2307）—— 机器判据：`mise run lint:i18n`（该任务起为常驻门禁，只读、通过时零输出） <!-- task-96 -->
 - [ ] 同一键在两侧的 `{placeholder}` 集合一致（漂移会让运行时渲染出 undefined）
-- **已知陷阱（2026-11-10 实测）**：同名族前缀写错只有运行时才暴露 —— `ApprovalModal.vue` 的「另一窗口已处理」第二条提示曾写作 `chat.approvalResolvedElsewhereDraftKept`，而键实际在 `workspace.*`，用户看到的是**裸 key**（已修 `efa527a0`）。扫描口径：键差集 + 占位漂移 + 源码 `t("…")` 静态引用三查，脚本已转正为仓库门禁 `mise run lint:i18n`（`A03-xihe/scripts/i18n-scan.mjs`，task-96）。
-- **已知陷阱（2026-11-10 实测）｜省略号字形**：手写的 `加载中...`（三个半角句点）与实际 i18n 值 `common.loading` = `加载中…`（**U+2026 单字符省略号**）不是同一个字符串 ⇒ `text=加载中...` / `textContent` 断言会「页面明明显示了却匹配不到」（task-112 实测：产品已修好，用例仍红，两条现象同时存在）。**判据**：① 断言优先用 `data-testid` / role / `aria-*` 等结构锚点；② 必须断言文案时取 i18n 同源常量，不手写字面量；③ 确需手写时只匹配不含标点的稳定前缀（如 `加载中`）。同族字符差异：全角/半角括号、`：`vs`:`、`·`vs`-`、不间断空格（U+00A0）。
-- **新门禁首日误报审计（2026-11-10 实测，task-96 / task-148）**：`mise run lint:i18n` 上线首日在 `literal-brace` 规则上**误报 3 处** —— `chat.delivery.mentioned` 的 vue-i18n 字面量插值 `{'@'}`、`settings.jsonPlaceholder` 的 mcpServers JSON 样板（中英各一）；规则改成「花括号内是标识符 / 是 `'…'` 字面量 / 含引号 ⇒ 放行」之后才可用。三条要求：① **新门禁上线第一天必须做误报审计** —— 拿真仓跑一遍，把每条命中判成「真缺陷」或「规则误报」，**误报不清零就上线 = 以后没人看**（没人看的门禁等于没有门禁）；② **误报判定口径** —— 真·漏替换是非标识符花括号（`{...}`、`{ … }`、`${x}`）；合法花括号是已声明的插值参数 `{name}`、vue-i18n 字面量 `{'@'}`、JSON 样板（花括号内含引号）；③ **每条放行规则都要有正例单测** —— 本次 `legitimate braces (vue-i18n literals, JSON samples) are not false positives` 与「`{...}` 仍会红」的负例成对存在，**改规则必须同时改这两条**。
+- **已知陷阱（2026-11-10 实测）**：同名族前缀写错只有运行时才暴露 —— `ApprovalModal.vue` 的「另一窗口已处理」第二条提示曾写作 `chat.approvalResolvedElsewhereDraftKept`，而键实际在 `workspace.*`，用户看到的是**裸 key**（已修 `efa527a0`）。扫描口径：键差集 + 占位漂移 + 源码 `t("…")` 静态引用三查，脚本已转正为仓库门禁 `mise run lint:i18n`（`A03-xihe/scripts/i18n-scan.mjs`，该任务）。 <!-- task-96 -->
+- **已知陷阱（2026-11-10 实测）｜省略号字形**：手写的 `加载中...`（三个半角句点）与实际 i18n 值 `common.loading` = `加载中…`（**U+2026 单字符省略号**）不是同一个字符串 ⇒ `text=加载中...` / `textContent` 断言会「页面明明显示了却匹配不到」（该任务实测：产品已修好，用例仍红，两条现象同时存在）。**判据**：① 断言优先用 `data-testid` / role / `aria-*` 等结构锚点；② 必须断言文案时取 i18n 同源常量，不手写字面量；③ 确需手写时只匹配不含标点的稳定前缀（如 `加载中`）。同族字符差异：全角/半角括号、`：`vs`:`、`·`vs`-`、不间断空格（U+00A0）。 <!-- task-112 -->
+- **新门禁首日误报审计（2026-11-10 实测，该任务）**：`mise run lint:i18n` 上线首日在 `literal-brace` 规则上**误报 3 处** —— `chat.delivery.mentioned` 的 vue-i18n 字面量插值 `{'@'}`、`settings.jsonPlaceholder` 的 mcpServers JSON 样板（中英各一）；规则改成「花括号内是标识符 / 是 `'…'` 字面量 / 含引号 ⇒ 放行」之后才可用。三条要求：① **新门禁上线第一天必须做误报审计** —— 拿真仓跑一遍，把每条命中判成「真缺陷」或「规则误报」，**误报不清零就上线 = 以后没人看**（没人看的门禁等于没有门禁）；② **误报判定口径** —— 真·漏替换是非标识符花括号（`{...}`、`{ … }`、`${x}`）；合法花括号是已声明的插值参数 `{name}`、vue-i18n 字面量 `{'@'}`、JSON 样板（花括号内含引号）；③ **每条放行规则都要有正例单测** —— 本次 `legitimate braces (vue-i18n literals, JSON samples) are not false positives` 与「`{...}` 仍会红」的负例成对存在，**改规则必须同时改这两条**。 <!-- task-96 task-148 -->
 
 ## 9. E2E 截图基准
 
@@ -167,9 +167,9 @@ status: active
 
 > **断言陷阱（2026-11-10 实测）｜redirect 丢 query**：`/settings/config` 自 `6002ea60`（PLAN-0752 M1）起是 `redirect: () => defaultLayerPath("instance")`，**不携带 query** ⇒ `goto("/settings/config?tab=tool-faces")` 的参数静默失效，用例会「**落到了正确页面，但断言的是另一个状态**」（旧页某只读态 vs 域页默认页签）。**判据**：① 断言前先核该路径在 `router/index.ts` 里是组件路由还是 redirect，redirect 是否透传 `query`/`params`；② 指向旧入口的用例同时断言落地 URL（`page.url()`）或目标页 testid，不要只断言内容；③ 迁移期把用例直接指向最终地址（新代码同理：导航不要 push 旧入口字面量，复用 `lib/settingsIa` 的 SSOT 函数）。
 
-> **断言陷阱（2026-11-10 实测）｜Vue 布尔属性写成 `:attr="cond"`**：Vue 给元素设属性走两条路——属性名是 DOM 属性（`key in el`）走 `patchDOMProp`，布尔值被正确强制；否则走 `patchAttr`，而 `patchAttr` 的布尔判定用的是**七项小名单** `isSpecialBooleanAttr`（`itemscope,allowfullscreen,formnovalidate,ismap,nomodule,novalidate,readonly`，`@vue/shared` 3.5.44），**不是** `isBooleanAttr`。不在名单里的布尔属性拿到 `false` 会被渲染成 `attr="false"`，而 HTML 对布尔属性**只看存在性** ⇒ 控件被永久禁用，且看起来「已经设成 false 了」。**本仓库 jsdom 实测**：`inert: false` ⇒ `inert="false"`（属性仍在，task-122 就红在 `expected 'false' to be undefined`）；`disabled` / `hidden` / `readonly` / `required` / `multiple: false` ⇒ 属性被正确移除（它们是 DOM 属性，走另一条路）。**判据（可执行）**：① 一律写 `:attr="cond || undefined"`（或 `cond ? '' : undefined`），不要赌某个属性在当前环境有没有 DOM 实现；② 单测必须断言**假态下属性不存在**——`expect(el.hasAttribute("inert")).toBe(false)`；只写 `toHaveAttribute` 抓不到 `attr="false"`（属性确实在，断言会过）；③ 遇到新 HTML 属性（`inert` / `popover` / `commandfor` / `anchor` 这类）先按①写，别照抄浏览器当前行为——「有没有 DOM 属性」随浏览器与 jsdom 版本变化。
+> **断言陷阱（2026-11-10 实测）｜Vue 布尔属性写成 `:attr="cond"`**：Vue 给元素设属性走两条路——属性名是 DOM 属性（`key in el`）走 `patchDOMProp`，布尔值被正确强制；否则走 `patchAttr`，而 `patchAttr` 的布尔判定用的是**七项小名单** `isSpecialBooleanAttr`（`itemscope,allowfullscreen,formnovalidate,ismap,nomodule,novalidate,readonly`，`@vue/shared` 3.5.44），**不是** `isBooleanAttr`。不在名单里的布尔属性拿到 `false` 会被渲染成 `attr="false"`，而 HTML 对布尔属性**只看存在性** ⇒ 控件被永久禁用，且看起来「已经设成 false 了」。**本仓库 jsdom 实测**：`inert: false` ⇒ `inert="false"`（属性仍在，该任务就红在 `expected 'false' to be undefined`）；`disabled` / `hidden` / `readonly` / `required` / `multiple: false` ⇒ 属性被正确移除（它们是 DOM 属性，走另一条路）。**判据（可执行）**：① 一律写 `:attr="cond || undefined"`（或 `cond ? '' : undefined`），不要赌某个属性在当前环境有没有 DOM 实现；② 单测必须断言**假态下属性不存在**——`expect(el.hasAttribute("inert")).toBe(false)`；只写 `toHaveAttribute` 抓不到 `attr="false"`（属性确实在，断言会过）；③ 遇到新 HTML 属性（`inert` / `popover` / `commandfor` / `anchor` 这类）先按①写，别照抄浏览器当前行为——「有没有 DOM 属性」随浏览器与 jsdom 版本变化。 <!-- task-122 -->
 
-> **交互陷阱（2026-11-12 实测）｜`AlertDialogAction` 自动关闭先清空"待确认"状态**：`AlertDialogAction` 是 reka-ui `DialogClose` 的包装，点下即**无条件关闭**；关闭会**同步先触发 `@update:open`**，如果"确认后要提交的 payload"存在 ref 里，它会被这个 `@update:open` 处理器清空 ⇒ **我们自己的 click handler 跑的时候读到 `null`，于是点了确认、一个请求都没发**（`task-312` 实测）。**怎么认出它**：确认框的**文案断言全过**（框确实开了、字也对），唯独请求计数是 **0** —— 红字是 `expected "vi.fn()" to be called 1 times, but got 0 times`。**这类红最容易被误判成"mock 没接上"**：屏幕上一点异常都看不出来，于是有人去改 mock，mock 越改越像真的、问题却还在。**排查方向**：先在 click handler 里打印它收到的 payload —— 是 `null` 就是本陷阱。**改法**：不要让 `AlertDialogAction` 承担"确认后必须执行副作用"的动作，改用普通 `Button` 并显式控制关闭顺序（先取 payload → 再关 → 再提交），实测处 `components/settings/PersonalSkillCreateDialog.vue`。
+> **交互陷阱（2026-11-12 实测）｜`AlertDialogAction` 自动关闭先清空"待确认"状态**：`AlertDialogAction` 是 reka-ui `DialogClose` 的包装，点下即**无条件关闭**；关闭会**同步先触发 `@update:open`**，如果"确认后要提交的 payload"存在 ref 里，它会被这个 `@update:open` 处理器清空 ⇒ **我们自己的 click handler 跑的时候读到 `null`，于是点了确认、一个请求都没发**（该任务实测）。**怎么认出它**：确认框的**文案断言全过**（框确实开了、字也对），唯独请求计数是 **0** —— 红字是 `expected "vi.fn()" to be called 1 times, but got 0 times`。**这类红最容易被误判成"mock 没接上"**：屏幕上一点异常都看不出来，于是有人去改 mock，mock 越改越像真的、问题却还在。**排查方向**：先在 click handler 里打印它收到的 payload —— 是 `null` 就是本陷阱。**改法**：不要让 `AlertDialogAction` 承担"确认后必须执行副作用"的动作，改用普通 `Button` 并显式控制关闭顺序（先取 payload → 再关 → 再提交），实测处 `components/settings/PersonalSkillCreateDialog.vue`。 <!-- task-312 -->
 
 ---
 
@@ -203,7 +203,8 @@ status: active
 ### 可发现性例外
 全灰 ≠ 什么都找不到。低频操作的可发现性靠**位置固定 + 文字标签 + 空态引导**，不靠颜色；颜色退出后，这些通道必须还在。
 
-### 焦点态取证纪律（2026-11-15，`D-1435`；`task-40` 实测）
+### 焦点态取证纪律（2026-11-15，； 实测）
+> 依据：D-1435 · task-40
 
 拍「焦点环」这类验收图时，**只能用键盘路径（Tab / `tab=<n>`），不得用脚本 `focus()`，更不得在同一个镜头里先做点击/展开/悬停**。理由不是偏好，是实测：
 
@@ -217,7 +218,8 @@ status: active
 
 **两条硬约束**：① 焦点图必须走 `tab`；② `focus=` 只在目标位于数十个 tab stop 之后（实测某页需 53 次 Tab）时使用，且**禁止与 `expand`/`hover` 同镜头**（脚本已硬拦）。**假焦点图是最坏的一类证据：`:focus=true`、有 activeElement、PNG 也生成了，看起来完全正常。**
 
-### 危险红「入口 / 确认」两档判据（2026-11-17，`task-109` 判定 + `check-danger-entry.mjs`）
+### 危险红「入口 / 确认」两档判据（2026-11-17， 判定 + `check-danger-entry.mjs`）
+> 依据：task-109
 
 `:153` 的「红，只在**确认时**出现」与 `:155` 的「会误操作才上色」是**两条正交的轴**。混成一句判就会出现本卡开头那种错：
 把「本该有确认」当场「不该红」。所以先分轴、再给机器判据。
@@ -251,7 +253,7 @@ status: active
 
 #### 可执行判据（`internal/A03-xihe/scripts/check-danger-entry.mjs`）
 
-判据文本以脚本导出的 `CRITERION` 常量与本节同字为准（`D-1767`：有机器判据才配进文档）。
+判据文本以脚本导出的 `CRITERION` 常量与本节同字为准（该裁定：有机器判据才配进文档）。 <!-- D-1767 -->
 **逐字原文（勿改写标点/箭头，机器判据就是这几行）**：
 
 ```js
@@ -276,7 +278,8 @@ node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # 换�
 **判据必须能红**：`--selftest` 含**双向变异** —— 把确认面红搬到入口 ⇒ 必须变 `RED`；把入口红搬回确认面 ⇒ 必须变 `GREEN`。
 只朝一个方向验的判据会把仪器调成偏心版，下一个缺陷照样过。
 
-#### 两套读数：公开分档 vs 形态读数（`task-142`，2026-11-17）
+#### 两套读数：公开分档 vs 形态读数（2026-11-17）
+> 依据：task-142
 
 每个读数带两个数，**分工不同、不合并成一个数**：
 
@@ -289,10 +292,11 @@ node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # 换�
 要盯的是形态读数的**变化**：① `rawState` 掉档；② 有危险红的条数下降而分档没涨 —— 元素被判 `NONE`（= 从读数表里消失）。
 报告默认印「形态读数」节，`--raw` 给全表，`--json` 带 `raw` 节。
 
-**为什么必须打印**（`task-137` 实证）：修 `ConfirmModal` 的捆绑前景字面量后，`rawState=STATE_GATED` 涨了 1（5→6），
+**为什么必须打印**（该任务实证）：修 `ConfirmModal` 的捆绑前景字面量后，`rawState=STATE_GATED` 涨了 1（5→6）， <!-- task-137 -->
 而公开分档只把 `CONFIRM_SURFACE` 17→18 记了一笔 —— 读者看得见后者，前者当时在**任何** CLI 输出里都印不出来。
 
-#### 基线与键（`task-143`）
+#### 基线与键
+> 依据：task-143
 
 基线键 = `file:(id||tag)`；`id` 取 `data-testid` **原文**（模板字面量保留插值表达式，如
 `provider-connection-delete-${defaultConnection.id}`），同一基座撞车时按行序加 `#1/#2`，且撞车会印出来（不静默）。
@@ -300,7 +304,8 @@ node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # 换�
 - **不用行号做键**：本基线 8 条里有 3 条行号在半天内就漂了（1340→1347 / 1921→1928 / 2256→2335+）—— 插一行 import 就能造出「消失 + 新增」成对假红。
 - **收账与迁移分开**：`--write-baseline` 是收账（不问边界）；`--migrate-baseline` 是迁移（内容多重集 `file+tokens+conditional` 必须与旧基线**逐条相等**，否则 **exit 3 拒写**）—— 换键可以，顺手收新东西不行。
 
-#### 确认面的三种识别（`task-149`，2026-11-17）
+#### 确认面的三种识别（2026-11-17）
+> 依据：task-149
 
 | 来源 | 规则 | 为什么需要 |
 | --- | --- | --- |
@@ -312,7 +317,8 @@ node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # 换�
 **推导判据是「每个 slot 出口都在模态内」，不是「模板里有模态原语」**：后者会把 `Sidebar.vue`（桌面支 slot 在普通 div、只有移动支进 `SheetContent`）与 `FileNodeMenu.vue`（slot 在普通元素、几个 `BaseModal` 是并列兄弟）推导进来。
 夹具实测（`fixture-m-not-shell` + `fixture-n-not-shell-user`）：宽松判据下宿主的**入口红被读成 `CONFIRM_SURFACE`**，`--selftest` 两条 FAIL、exit 1 —— **假合规比假阳性更坏，而且它是静默的**（报告上只表现为「违规少了」）。推导名单会打进报告（`推导出的模态外壳：…`），避免它变成第二份看不见的白名单。
 
-#### `cn('…')` 兜底必须逐 token 判门控（`task-149` ③）
+#### `cn('…')` 兜底必须逐 token 判门控（ ③）
+> 依据：task-149
 
 `:class` 里既无对象、无三元、也不是数组时（vendor 常见 `cn('…默认类…', props.class)`），旧实现整条判「始终开着」，
 于是字面量内部的**逐 token 门控全部失效**：`data-[variant=destructive]:text-destructive` 本表示「只在 destructive 变体下红」，
@@ -326,7 +332,8 @@ node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # 换�
 1. 行内两段式确认的**确认臂**（同一行 `v-if` 出来的第二个按钮）不在确认面容器内，扫描器读作 `ENTRY_STATIC`，
    靠输出的 `<v-if 条件>` 标注供人判读。**不把条件分支一律判合规** —— 那会让「入口红」整类失去咬合力。
 2. 手写 `role="dialog"` 的确认框不在白名单（generic dialog ≠ 确认阶段）；这类框请改用 `role="alertdialog"` + `aria-modal`。
-## 11. UI 审阅维度（截图审阅，2026-11-11 用户裁定 D-926 / D-927）
+## 11. UI 审阅维度（截图审阅，2026-11-11 用户裁定 / ）
+> 依据：D-926 · D-927
 
 > 用户原话：UI 开发完成后先截图自审 ——「各个按钮的布局 以及是否有意义；字体，图标，整体交互以及静态元素」。
 > 本节把这句话展开成**可判**的六维；判据只收「看一眼截图能下结论」的，不能判的留给 E2E/单测。
@@ -342,7 +349,8 @@ node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # 换�
 | **E 内容与真实性** | 文案、计数、空态、i18n | Nielsen H2/H10 | 计数/徽标与可见数据一致；空态有出口；无硬编码中英文；示例值是真实形状 | 「本域 8 项配置」却 0 字段；空态只有一行字没按钮 |
 | **F 布局与自适应** | 溢出、滚动、折叠态、断点 | Apple HIG（44pt）/ Material（48dp）触控；响应式 | **页面级**无横向溢出：1280/1600/1920 三档均 `documentElement.scrollWidth ≤ innerWidth`（口径与例外见本节末「F 维可判口径」）；滚动条不遮内容；面板折叠后仍有可读入口；移动端触控目标≥44px | 320px 溢出；折叠后无法恢复；移动端按钮叠在一起；**把 `PRE.shiki` 内层长行判成「溢出」** |
 
-### F 维「无横向溢出」的可判口径（2026-11-17，`task-90` 实测 + `task-100` 探针）
+### F 维「无横向溢出」的可判口径（2026-11-17， 实测 + 探针）
+> 依据：task-90 · task-100
 
 **判据只认页面级，不认「任何元素都不得超出视口」。** 原文「无横向溢出」没写是哪种口径 —— 这一句就是补那个缺口。
 
@@ -356,7 +364,7 @@ document.documentElement.scrollWidth <= window.innerWidth
 **判据 ②（与 ① 并列，缺一即红）：无裁剪祖先的出视口元素数 = 0。**
 只判 ① 会漏掉 `position: fixed` 一类：它不撑 `documentElement.scrollWidth`，但照样被视口切掉。
 
-**两条轴不是一回事**（`task-90` 1280×800 mock 会话页实测）：
+**两条轴不是一回事**（该任务 1280×800 mock 会话页实测）： <!-- task-90 -->
 
 | 轴 | 读数 | 结论 |
 | --- | --- | --- |
@@ -394,9 +402,10 @@ node internal/A03-xihe/scripts/check-ui-overflow.mjs --fixtures
 | `fixture-c-shiki-like`（`PRE.shiki` + 314 字符长行） | **GREEN** | 设计行为不被误判 | docW 1280；出视口 2 个全在 `PRE.shiki[auto]` ⇒ unclipped 0 |
 | `fixture-d-shiki-plus-unclipped`（shiki **在场** + 另有 2000px 无裁剪块） | **RED** | 例外**不是免死金牌** | docW 2000；unclipped 1 ⇒ 仅因页面上有 PRE 就放过整页会被这条抓住 |
 
-**探针自己也会被变异验证**：把 `fixture-b` 容器的 `overflow-x: auto` 删掉（单行 `edit`），同一份夹具立刻从 GREEN 变 **RED**（exit 1），还原后 sha256 逐字节相同 —— 即「绿」不是恒真的。这就是 `D-1767` 要的东西：**有机器判据才配进文档；没有探针的口径一年后就是「文档说不能溢出、实际没人测」。**
+**探针自己也会被变异验证**：把 `fixture-b` 容器的 `overflow-x: auto` 删掉（单行 `edit`），同一份夹具立刻从 GREEN 变 **RED**（exit 1），还原后 sha256 逐字节相同 —— 即「绿」不是恒真的。这就是该裁定要的东西：**有机器判据才配进文档；没有探针的口径一年后就是「文档说不能溢出、实际没人测」。** <!-- D-1767 -->
 
-### 11.1 真机证据必须同批过审阅（register §四 第 5 条，`task-24`）
+### 11.1 真机证据必须同批过审阅（register §四 第 5 条）
+> 依据：task-24
 
 **构成边界**：「真机证据」= 任何以「已验」为验收依据的产物 —— E2E 截图、真机 run 截图、探针读数报告、交付图。「过审阅」= **同一批**里对这批截图按本节六维（A–F）中的**至少四维**各给一条结论（维名 + 判据 + 读数或截图路径 + 分档）。**不构成证据**：只有图没有结论的截图目录、只有 `probe-readings.json` 没有判词的读数、UI 单测绿（单测不是真机）、拿历史批次的审阅结论顶替当批、文档里一句「看起来修好了」。
 
@@ -407,7 +416,7 @@ node internal/A03-xihe/scripts/check-ui-overflow.mjs --fixtures
 grep -cE "^\|.*\| (P0|P1|P2|OK) \|" internal/A03-xihe/evidence/<批次>/README.md
 ```
 
-**反例锚点（判据必须能红，否则是装饰）**：只交 `shots/` 目录、`README.md` 里没有带分档的审阅行 ⇒ **判红（证据不完整）**；审阅行引用的截图路径属于别的批次 ⇒ 判红。做对的样本：`internal/A03-xihe/evidence/2026-11-19-ui-live-review/README.md` —— §1 缺陷清单每行带「分档 + 维 + 页面 + 现象 + 读数」（如上式实测匹配 ≥ 4 行），§2 逐条给读数，`probe.mjs` 可复算，截图在 `shots/`。反面教训：`task-38` 之前的多批真机截图**没有过审阅**，四条缺陷（顶栏两行 / 提示各占一行 / 抄送找不到 / 输入框第二套方框）全靠用户看图指出 —— 这就是本条存在的原因。
+**反例锚点（判据必须能红，否则是装饰）**：只交 `shots/` 目录、`README.md` 里没有带分档的审阅行 ⇒ **判红（证据不完整）**；审阅行引用的截图路径属于别的批次 ⇒ 判红。做对的样本：`internal/A03-xihe/evidence/2026-11-19-ui-live-review/README.md` —— §1 缺陷清单每行带「分档 + 维 + 页面 + 现象 + 读数」（如上式实测匹配 ≥ 4 行），§2 逐条给读数，`probe.mjs` 可复算，截图在 `shots/`。反面教训：该任务之前的多批真机截图**没有过审阅**，四条缺陷（顶栏两行 / 提示各占一行 / 抄送找不到 / 输入框第二套方框）全靠用户看图指出 —— 这就是本条存在的原因。 <!-- task-38 -->
 
 **分档**：**P0 阻断**（点不动 / 数据矛盾 / 路径不可达）· **P1 明显**（层级、一致性、无障碍 AA 违例）· **P2 打磨**（间距、字重、微差）。P0/P1 一律转卡，P2 攒批。
 
@@ -491,7 +500,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 ```
 
 口径：**按出现次数计**——`grep -o` 让每个匹配单独成行，`wc -l` 才是次数。旧写法 `grep -rn … | wc -l` 数的是
-**行**，同一行里两个任意值会读成 1，与上方散文和盘点报告 §7 的「2 处」自相矛盾（task-25 实测纠口径）。
+**行**，同一行里两个任意值会读成 1，与上方散文和盘点报告 §7 的「2 处」自相矛盾（该任务实测纠口径）。 <!-- task-25 -->
 执行者：`node internal/A03-xihe/scripts/check-motion-arbitrary-values.mjs`（ONE 仓、只读、~0.2 s）——
 命中即 exit 1 并点名 `file:line`；面另含 `.ts`、注释不计；豁免必须**逐条 token 登记**且所在族登记在
 `VENDOR.md` 族表（E1–E3，见该脚本文件头），**不许整目录放行**。
@@ -547,18 +556,19 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 ### 12.9 判据的执行者与已知局限
 
-- **执行者**：`internal/A03-xihe/evidence/2026-11-18-motion-audit/motion-inventory.mjs`（枚举 → 具名规则判定 → 断言「四类之和 == 实测总数」，**退出码即判据**）。**改本节判据必须同批改它**，否则本节又是一份没人验的文档（同 `D-1767`）。
+- **执行者**：`internal/A03-xihe/evidence/2026-11-18-motion-audit/motion-inventory.mjs`（枚举 → 具名规则判定 → 断言「四类之和 == 实测总数」，**退出码即判据**）。**改本节判据必须同批改它**，否则本节又是一份没人验的文档（同该裁定）。 <!-- D-1767 -->
 - **已知局限（照实写，否则下次被当缺陷）**：
   1. 盘点口径是**应用点**，不是「视觉上可见的动效数」：虚拟滚动里同一元素复用会让一处代码产生多次可见动画。
   2. `transition` / `<Transition>` 只在盘点报告旁证层登记，未逐处归类（体量更大，且一半在 vendor）。
   3. vendor 侧（`src/components/ui/**`）**只判不修**：文件头要求与上游字节对齐 ⇒ 不一致要靠改 in-house 侧，或同批改 vendor 并留记录。
 
 
-## 13. 顶栏 chrome 与输入域视觉权重（2026-11-19 用户裁定，`task-38`）
+## 13. 顶栏 chrome 与输入域视觉权重（2026-11-19 用户裁定）
+> 依据：task-38
 
 > 来源：用户在真机截图上指出四条 —— 顶栏两行、提示各占一行、抄送找不到、输入框随光标出现第二套方框。
 > 这四条此前**没有任何判据覆盖**（`DEV-010`/`DEV-011` 全文 grep「顶栏|一行|单行|两行|导航」为空），所以自审查不出来。
-> 本节把它们落成**带度量方式**的判据（`D-1871`：判据不写度量方式 = 等于没写）。
+> 本节把它们落成**带度量方式**的判据（该裁定：判据不写度量方式 = 等于没写）。 <!-- D-1871 -->
 
 ### 13.1 顶栏单行
 
@@ -585,7 +595,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 真实读数：`internal/A03-xihe/evidence/2026-11-19-ui-live-review/README.md` §F-1 表 —— 1366×768 实测会话页 `workspace-secondary-nav` y0–32（h=32）+ `workspace-toolbar` y32–72（**h=40**）+ 容器页签 32 = **3 条带 / 104px**，其余 5 页只有 1 条 32px；复算 `node internal/A03-xihe/evidence/2026-11-19-ui-live-review/probe.mjs`，原始读数在同目录 `probe-readings.json`。
 
-**静态守卫尚未存在（照实写）**：本条此前引用的 `packages/ui/src/features/workspace/__tests__/TopBarSingleRow.spec.ts` **在仓内不存在** —— 2026-11-19 `task-24` 用 `find A03-xihe/packages/ui/src -name "*TopBar*"` 与全仓 grep 核实均 0 命中；真实的挂载点是 `WorkspaceWorkbench.vue:1228` 的 `id="workspace-nav-actions"`（在容器页签行的 `#actions` 槽里，`:1209`）—— `task-118`（D-1907 rev7）把它从 `WorkspaceSecondaryNav.vue:68` 与 `WorkspaceToolbar.vue:314` 迁出，这两处现在只剩迁移说明（`WorkspaceSecondaryNav.vue:63-64`、`WorkspaceToolbar.vue:52`）。⇒ 本条判红目前只能靠真机读数，别把不存在的单测当已有守卫。
+**静态守卫尚未存在（照实写）**：本条此前引用的 `packages/ui/src/features/workspace/__tests__/TopBarSingleRow.spec.ts` **在仓内不存在** —— 2026-11-19 该任务用 `find A03-xihe/packages/ui/src -name "*TopBar*"` 与全仓 grep 核实均 0 命中；真实的挂载点是 `WorkspaceWorkbench.vue:1228` 的 `id="workspace-nav-actions"`（在容器页签行的 `#actions` 槽里，`:1209`）—— 该任务（该裁定 rev7）把它从 `WorkspaceSecondaryNav.vue:68` 与 `WorkspaceToolbar.vue:314` 迁出，这两处现在只剩迁移说明（`WorkspaceSecondaryNav.vue:63-64`、`WorkspaceToolbar.vue:52`）。⇒ 本条判红目前只能靠真机读数，别把不存在的单测当已有守卫。 <!-- task-24 task-118 D-1907 -->
 
 ### 13.2 输入域三级视觉权重
 
@@ -622,7 +632,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 > 后果是**系统性假阴**：有环被读成没环，「焦点指示缺失」读不出来。
 > ⇒ **判据**：任何 `doubles` 读数（含 `doubles = 0`）必须同时给出**每站 settle 时长**，否则该 0 不算数；settle 下限 **220ms**（> vendor 默认 150ms 过渡）。本仓实测用的是 220ms。
 
-> **第五项必填：「在哪些层读」（级联会补位，`D-1880` ②）** —— 焦点视觉类改动**必须量结算后的最终 `outline` / `box-shadow`**，
+> **第五项必填：「在哪些层读」（级联会补位，该裁定②）** —— 焦点视觉类改动**必须量结算后的最终 `outline` / `box-shadow`**， <!-- D-1880 -->
 > 不许只看自己删掉的那条声明。两个已实测的反例：
 >
 > 1. **删 utility ⇒ base 层补位**：只删 vendor `TabsTrigger` 的 `focus-visible:outline-1 outline-ring`，
@@ -635,7 +645,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 > ⇒ **判据**：读数必须写明「量的是哪一层元素的盒子」（含 `padding` 与定位上下文），且**同一量要给出至少两层的对照**
 > （自己这层 + 父/子一层），否则无法区分「修好了」与「被级联补位了」。
 >
-> **绘制层必须先定，两个属性都读（`task-75` 实测踩坑）**：焦点环可能由 `@layer base` 的全局 `*:focus-visible { outline }`（`main.css:247`）画，也可能由组件自带的 `focus-visible:ring-*` utility 画。读数必须**同时**给出 `outline` / `outlineStyle` 与 `boxShadow` / `--tw-ring-shadow`，并写明该面的环由哪条规则画。
+> **绘制层必须先定，两个属性都读（该任务实测踩坑）**：焦点环可能由 `@layer base` 的全局 `*:focus-visible { outline }`（`main.css:247`）画，也可能由组件自带的 `focus-visible:ring-*` utility 画。读数必须**同时**给出 `outline` / `outlineStyle` 与 `boxShadow` / `--tw-ring-shadow`，并写明该面的环由哪条规则画。 <!-- task-75 -->
 > 实测反例：折叠区「技术详情」触发器**没有** ring utility ⇒ `boxShadow` 恒 `none`、`--tw-ring-shadow` 恒 `0 0 #0000`，而环真实存在（`outline: 2px solid`）。**只读 `box-shadow` 会把「有环」判成「无环」** —— 已经发生过一次：两张交付图配着一行 `boxShadow=none` 的读数。
 > **真不可见的样本是双 `none`**：`styles/dockview-theme.css:32` 记录 dockview 区域内 `outline-style:none` **且** `box-shadow:none`，那才叫焦点不可见。
 
@@ -649,7 +659,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 ### 13.4 提示语不得整幅占行
 
-**构成边界**：「整幅占行的提示语」= **常驻 chrome 里、每个字段一条、独占一整行**的说明段落（`composer-*-hint` 这类）—— 三个特征要同时成立：常驻、每字段一条、占满一行。**不属**本节：一次性 `role="status"` 通知（可关闭、非长期 chrome）、缺控件时的解释句（`composer-workspace-less-hint`，task-547 F-A：独立会话少了两栏**必须说出来**）、空态与错误文案（§11 A 维）、tooltip 浮层本身。**一处改动四个面**：提示语从成行改成 tooltip，等于同时动了文案来源、键盘路径、动效档与 AT 可读性，四条必须一起核。
+**构成边界**：「整幅占行的提示语」= **常驻 chrome 里、每个字段一条、独占一整行**的说明段落（`composer-*-hint` 这类）—— 三个特征要同时成立：常驻、每字段一条、占满一行。**不属**本节：一次性 `role="status"` 通知（可关闭、非长期 chrome）、缺控件时的解释句（`composer-workspace-less-hint`，该任务 F-A：独立会话少了两栏**必须说出来**）、空态与错误文案（§11 A 维）、tooltip 浮层本身。**一处改动四个面**：提示语从成行改成 tooltip，等于同时动了文案来源、键盘路径、动效档与 AT 可读性，四条必须一起核。 <!-- task-547 -->
 
 **判据**：字段说明**长期占一整行**的形态废止 —— 收进 tooltip（栈内 `components/ui/tooltip/*`，reka-ui 原语，**禁止手搓**），并四条同时成立：
 
@@ -658,7 +668,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 3. **动效档**：按 §12.4 **T0 即时 80–120ms / `ease`|`ease-out`**，不得自造时长；
 4. **AT 可读**：说明文本必须在 DOM 里常驻（`sr-only`），不得只在浮层打开时存在。
 
-**例外（照实登记，不是放宽判据）**：`composer-workspace-less-hint`（task-547 F-A：独立会话少了两栏**必须说出来**）与一次性 `role="status"` 提示（`chat-to-empty-hint`、`compose-deeplink-unsat-hint`：带关闭按钮、非长期 chrome）**保持成行**。
+**例外（照实登记，不是放宽判据）**：`composer-workspace-less-hint`（该任务 F-A：独立会话少了两栏**必须说出来**）与一次性 `role="status"` 提示（`chat-to-empty-hint`、`compose-deeplink-unsat-hint`：带关闭按钮、非长期 chrome）**保持成行**。 <!-- task-547 -->
 
 **度量方式**：真机 Tab 到 `composer-*-hint-trigger` ⇒ `[data-testid="composer-*-hint"]` 的 `getBoundingClientRect().height > 0`；且 composer 区常驻说明段落计数（`.space-y-1.5 > p` 中 `[data-testid*="hint"]` 者）为 **0**。
 
@@ -666,25 +676,26 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 ## 14. 面向用户的文案不得出现「审查者形态」的字符串
 
-> 来源：`D-1879` 裁定二（2026-11-19，`task-47`）。**本节是判据，不是文风偏好。**
+> 来源：该裁定二（2026-11-19，该任务）。**本节是判据，不是文风偏好。** <!-- D-1879 task-47 -->
 
 **判据**：用户能读到的正文里**不得出现**下列形态 —— 类名、shell 命令、契约/规范文件名、`文件:行号`、接口路径、权限原子与枚举常量、内部票号，以及把内部黑话（「读面」「契约」）当正文用。
 
-**为什么用「形态」而不是枚举具体词**：此前这类判据枚举的是「坏字段名」，而实际泄露的是**形态**。`task-47` 实测同一页同时泄露类名、`grep` 命令、`openapi.yaml`、`lib/legacyRoutes.ts:34` 与 `/api/v1/rag/*` —— **没有一条在预先枚举的清单里** ⇒ **枚举永远追不上新形态**（`task-39` 主结论）。
+**为什么用「形态」而不是枚举具体词**：此前这类判据枚举的是「坏字段名」，而实际泄露的是**形态**。该任务实测同一页同时泄露类名、`grep` 命令、`openapi.yaml`、`lib/legacyRoutes.ts:34` 与 `/api/v1/rag/*` —— **没有一条在预先枚举的清单里** ⇒ **枚举永远追不上新形态**（该任务主结论）。 <!-- task-47 task-39 -->
 
-**类别错误（这是本条真正的成因）**：**可核验性属于测试面与证据面，不属于文案面。** 文案是给用户读的；「这条结论怎么验」是审查者读的。把审查者的验证义务写进用户正文，等于要求每个面向用户的句子自带出处 ⇒ **产物必然长成工程工作日志**，而且**测试会主动维持这个畸形**（`task-47` 的 spec 曾断言 `toContain("怎么核")` / `toContain("CP")`，改文案不改断言会让下一个人把文案改回去）。
+**类别错误（这是本条真正的成因）**：**可核验性属于测试面与证据面，不属于文案面。** 文案是给用户读的；「这条结论怎么验」是审查者读的。把审查者的验证义务写进用户正文，等于要求每个面向用户的句子自带出处 ⇒ **产物必然长成工程工作日志**，而且**测试会主动维持这个畸形**（该任务的 spec 曾断言 `toContain("怎么核")` / `toContain("CP")`，改文案不改断言会让下一个人把文案改回去）。 <!-- task-47 -->
 
-### 14.1 度量方式（五必填：`D-1880` 扩的第五项，`D-1876`/`D-1879` 裁定三）
+### 14.1 度量方式（五必填： 扩的第五项，/ 裁定三）
+> 依据：D-1880 · D-1876 · D-1879
 
 | 必填项 | 本条的取值 |
 | --- | --- |
 | **量什么** | 渲染文本过 9 条正则的命中数，**命中项与命中串都要点名** |
-| **在哪量** | 两把轴：① `document.querySelector("main").innerText`（判红轴，老账不变）；② `document.body` 直接子层里**不含 `main`** 的每棵子树（portal 族）逐块取 `innerText`，**每块带身份**（默认只报不判红，`--portals-enforce` 才并账）。取文根优先级 `main` → 面声明的 `container` → `body` 兜底，**实际用了哪一把必须落进读数**：`/members` 早期没有 `<main>`（`task-81` 起页面根就是 `main`：`src/features/org-members/pages/OrgMembersView.vue:65`，`:54-57` 的注释记着「旧说法已过期」），旧版静默落 body，2937 字符里混着整条导航 chrome，报告却只写字符数。**不用 `textContent`** —— 它把 `sr-only`、`display:none` 子树与脚本串一起吞进来 ⇒ 假阳 |
+| **在哪量** | 两把轴：① `document.querySelector("main").innerText`（判红轴，老账不变）；② `document.body` 直接子层里**不含 `main`** 的每棵子树（portal 族）逐块取 `innerText`，**每块带身份**（默认只报不判红，`--portals-enforce` 才并账）。取文根优先级 `main` → 面声明的 `container` → `body` 兜底，**实际用了哪一把必须落进读数**：`/members` 早期没有 `<main>`（该任务起页面根就是 `main`：`src/features/org-members/pages/OrgMembersView.vue:65`，`:54-57` 的注释记着「旧说法已过期」），旧版静默落 body，2937 字符里混着整条导航 chrome，报告却只写字符数。**不用 `textContent`** —— 它把 `sr-only`、`display:none` 子树与脚本串一起吞进来 ⇒ 假阳  <!-- task-81 --> |
 | **在哪些层读** | ① **渲染文本层 = 唯一判据层**；② 组件源码层（`t()` 键引用完整性，归 `lint:i18n`）；③ i18n 源层（**仅供定位，不作判据**）。**读数必须写明读的是哪一层** |
 | **何时量** | 路由 `networkidle` 后 **+ 逐个展开 `role=tab`**；一次性 `role="status"` 与 toast **不计**（按设计是临时的） |
-| **红的样子** | 逐条点名「面 / 正则名 / 命中串」，例：`条目 noDocList 命中「类名」形态：RagProxyController`。**必须能红**：`task-47` 已做变异验证 —— 把 `RagProxyController` 注回正文，2 条断言转红、其余 6 绿。`task-75` 再加**反例锚点** `--anchor`：把一条只在 portal 内可见的泄露串注入 body 级子树，判据两侧都钉 —— 改前（`main` 一把根）必须 0 命中（证盲区真实存在），改后（portal 轴）必须报出（证收敛）。「改后 0 命中」不算通过 |
+| **红的样子** | 逐条点名「面 / 正则名 / 命中串」，例：`条目 noDocList 命中「类名」形态：RagProxyController`。**必须能红**：该任务已做变异验证 —— 把 `RagProxyController` 注回正文，2 条断言转红、其余 6 绿。该任务再加**反例锚点** `--anchor`：把一条只在 portal 内可见的泄露串注入 body 级子树，判据两侧都钉 —— 改前（`main` 一把根）必须 0 命中（证盲区真实存在），改后（portal 轴）必须报出（证收敛）。「改后 0 命中」不算通过  <!-- task-47 task-75 --> |
 
-盲区是**视口 + 交互两个条件**一起决定的（`task-75` 实测）：同一段代码在 1920 与 390 下挂载位置不同（移动变更 Sheet 挂 `document.body`，桌面 dock 在 `main` 内），而 portal **只在被点开之后存在**。所以矩阵加三个可选字段：
+盲区是**视口 + 交互两个条件**一起决定的（该任务实测）：同一段代码在 1920 与 390 下挂载位置不同（移动变更 Sheet 挂 `document.body`，桌面 dock 在 `main` 内），而 portal **只在被点开之后存在**。所以矩阵加三个可选字段： <!-- task-75 -->
 
 | 字段 | 作用 | 实测读数 |
 | --- | --- | --- |
@@ -708,19 +719,20 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 内部术语（契约）     契约 | \bcontracts?\b                  （i）
 ```
 
-**后两条必须中英同形（`task-57` 补，2026-11-19）**：原先只写中文 `读面` / `契约`，于是英文界面跑出来是**全 0** ——
+**后两条必须中英同形（该任务补，2026-11-19）**：原先只写中文 `读面` / `契约`，于是英文界面跑出来是**全 0** —— <!-- task-57 -->
 那不是干净，是**判据不全造成的假绿**（`The read face returned none of these fields` 就在屏上，门看不见它）。
 **一般形态**：判据按语言写、读数按语言量，两者不一致时**先怀疑判据**，不要把 0 当结论。
 同一教训的另一半：`findLeaks()` 原先只补 `g` 旗标、丢掉 `i` —— 大小写不敏感的英文形态照样漏。
 两侧（TS 正规来源 `src/lib/copyLeakPatterns.ts` 与 Node 门脚本）由 `src/lib/__tests__/copyLeakPatterns.spec.ts` 逐条对齐，**改一侧必红**。
 
-**实现锚点**：`packages/ui/src/views/resources/__tests__/KnowledgeResourceView.spec.ts` 的 `LEAK_PATTERNS`（9 条）与两条负断言；机器门 `packages/ui/scripts/check-copy-leak.mjs`（`report-only`，见 `task-51`）。
+**实现锚点**：`packages/ui/src/views/resources/__tests__/KnowledgeResourceView.spec.ts` 的 `LEAK_PATTERNS`（9 条）与两条负断言；机器门 `packages/ui/scripts/check-copy-leak.mjs`（`report-only`，见该任务）。 <!-- task-51 -->
 
 ### 14.3 扫描矩阵必须落盘
 
-扫描面 = **`route × tab/layer`**，格子清单**入库**（`matrix.json`）。**只扫路由默认态会漏**：`task-47` 实测 `/resources/skills` 的默认层是「已迁到工作区设置」提示（渲染正文仅 66 字符），面板在 `role=tab` 之后；据此误判「9 页里只有 1 页泄露」，展开 tab 后实际 **4 个面命中**。
+扫描面 = **`route × tab/layer`**，格子清单**入库**（`matrix.json`）。**只扫路由默认态会漏**：该任务实测 `/resources/skills` 的默认层是「已迁到工作区设置」提示（渲染正文仅 66 字符），面板在 `role=tab` 之后；据此误判「9 页里只有 1 页泄露」，展开 tab 后实际 **4 个面命中**。 <!-- task-47 -->
 
-### 14.4 反例锚点（两个方向都要钉，`D-1876`）
+### 14.4 反例锚点（两个方向都要钉）
+> 依据：D-1876
 
 - **扫 i18n 源会假阳**：源级命中 66 行，绝大多数是**注释**与**已迁走/未挂载**的面。实证：从源里认到的 `MANAGE_PERSONAL_SKILLS` 与内部票号 `P-189-3`，**在任何已渲染页面上都没出现** ⇒ **源级盘点 ≠ 渲染级证据**。
 - **扫默认态会假阴**：见 §14.3。**仪器看不见 ≠ 不存在。**
@@ -729,11 +741,12 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 **用户主动展开**的技术细节不算违规：诊断面按 `packages/ui/AGENTS.md`「错误面：错误码 → 文案」的既有口径，把 `technicalDetail` 收进**默认折叠**的控件，并带入口标签说明它是技术细节。判据是「**用户读到的正文**」—— 折叠里的内容不是正文，但**必须让用户看得出那是技术细节**，不得混在正文里。
 
-**豁免只给折叠内容 ⇒ 常在屏的错误码就是违规**（Lead 2026-11-19 裁 ②，总账 §十四 ``fc327a318`）。实证一手：`task-58` 的触发者在真栈首跑就判红格子 `session`（形态「权限原子/枚举常量」，样例 `CHECKPOINT_UNAVAILABLE`，复跑归零）—— 那是变更面板**常在屏**的码，不是构建在途噪音。
+**豁免只给折叠内容 ⇒ 常在屏的错误码就是违规**（Lead 2026-11-19 裁 ②，总账 §十四 `fc327a318`）。实证一手：该任务的触发者在真栈首跑就判红格子 `session`（形态「权限原子/枚举常量」，样例 `CHECKPOINT_UNAVAILABLE`，复跑归零）—— 那是变更面板**常在屏**的码，不是构建在途噪音。 <!-- task-58 -->
 现口径：**两种诊断面收敛成一种** —— `code` 与 `technicalDetail` 一起进默认折叠区（`packages/ui/AGENTS.md` §错误面）。被否决的替代 = 给门加 DOM 面白名单：那会把 §14.1 的**唯一判据层从渲染文本换成 DOM 轴**，为了少改几个 specs 把判据自己拆掉。
 副作用（文案侧）：码进折叠区后「可见可复制」只在展开后成立 ⇒ 凡要求用户「提供错误码」的文案必须同时给出动作（展开「技术详情」）；`errors.unknownCode` 中英两侧已同批改。
 
-### 14.6 有些格子门跑不到 —— 必须显式标出来（`task-57`）
+### 14.6 有些格子门跑不到 —— 必须显式标出来
+> 依据：task-57
 
 「资源详情 › 实例层 › 接口没返回这几个字段」这段文案，**只在 wire 少键时才渲染**。真栈上实例层三个列表全空（`credentials` 0 行、`agent-principals` 0 行、`mcp` **404**），门到不了那一格 ⇒ 由 mock 车道 spec 覆盖（`e2e/mock/resource-detail.spec.ts`）。
 
@@ -744,11 +757,12 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 这一条是 §14.4「仪器看不见 ≠ 不存在」的**对偶**：**仪器扫到 0 也不等于扫过了**。
 
-### 14.7 文案出处不得取自模型自述（`task-59` 提出，Lead 2026-11-19 批准入总账 F-24）
+### 14.7 文案出处不得取自模型自述（ 提出，Lead 2026-11-19 批准入总账 F-24）
+> 依据：task-59
 
 **判据**：写进产品文案的**事实性说法**（界面做了什么、覆盖了什么、为什么没结果），出处必须是**仪器读数** —— 同轮的 CP 日志 / API 响应 / 渲染文本 / durable 记录。**不得取自模型对自己行为的自述。**
 
-这不是 `D-1879` 的比喻，是它的**新形态**：以前是「我们替模型推定」，这次是**直接把模型的话当仪器读数**。一手实证（同轮内对照，`task-59`）：CP 对该 run 记 **`tools=0`**、durable 记录只有 USER + ASSISTANT 两条，而模型 `reasoning` 列出「workspace file tools, git, team tasks」这份**不存在的**工具清单。按自述写文案，就会产出「检索未命中你的工作区文件」这类句子 —— **把一件根本没做的事写成做过，还顺手给用户一个错误的下一步**。
+这不是该裁定的比喻，是它的**新形态**：以前是「我们替模型推定」，这次是**直接把模型的话当仪器读数**。一手实证（同轮内对照，该任务）：CP 对该 run 记 **`tools=0`**、durable 记录只有 USER + ASSISTANT 两条，而模型 `reasoning` 列出「workspace file tools, git, team tasks」这份**不存在的**工具清单。按自述写文案，就会产出「检索未命中你的工作区文件」这类句子 —— **把一件根本没做的事写成做过，还顺手给用户一个错误的下一步**。 <!-- D-1879 task-59 -->
 
 **可操作判据（三步，第二人能复算）**：
 
@@ -761,7 +775,8 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 - **诚实的一半**：这句**不含九形态里的任何一条**（形式干净的中文 ⇒ `check:copy-leak` 全绿）。谁说「正则会自动拦住建模型自述的文案」，那是假绿。
 - **能红的一半**：14.7 的第 1 条把判据钉在**能力轴**而不是文本轴 —— 该 run 的 CP `tools=0` 与这句话直接矛盾 ⇒ **审读卡按本条判红**，读数用同一把只读探针（列该 run 的 durable 记录与工具计数）即可复算。本条与 §14.6 同类：**明说自己不在九形态覆盖内**，免得下一个人以为正则兜得住。
 
-### 14.8 仪器「取不到」不是「没有」—— 两条寻址坑与判据（`task-59` / `task-64`）
+### 14.8 仪器「取不到」不是「没有」—— 两条寻址坑与判据
+> 依据：task-59 · task-64
 
 两条都在同一晚咬过，症状都是「仪器报空 / 报 404，于是下一句结论写成『这个面不存在』」：
 
@@ -771,11 +786,12 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 | `branchId` 是必填 query | 漏它 ⇒ **404**（不是全量列表） | 写探针前先查 `docs/api/openapi.yaml` 该操作的 `required`（本例在 `openapi.yaml:4109`）。**404 的第一候选解释是「我的寻址不完整」，不是「资源不存在」** |
 
 **一般形态**：404 / 空结果 **不构成**「产品面不存在」的证据。要写「没有」，必须给出**寻址完整**的证据 —— 同头同参 + 一个已知存在的对照组命中。
-`task-59` 的 P-9 就是这么纠正的：最初按 404 读成「没有知识库面」，补上头与 `branchId` 后面全在，真实现象是**检索这一轮根本没发生**（`tools=0`）。两个结论给出的文案完全不同，错的那个还会把用户支去一个不存在的入口。
+该任务的 P-9 就是这么纠正的：最初按 404 读成「没有知识库面」，补上头与 `branchId` 后面全在，真实现象是**检索这一轮根本没发生**（`tools=0`）。两个结论给出的文案完全不同，错的那个还会把用户支去一个不存在的入口。 <!-- task-59 -->
 
-## 15. main landmark 四条判据（`task-81` 实测，2026-11-19，`D-1869`①）
+## 15. main landmark 四条判据（ 实测，2026-11-19，①）
+> 依据：task-81 · D-1869
 
-> 来源：`task-81` 给 4 个缺 main landmark 的面补上原生元素（`/members`、`/login`、`/register`、`/onboarding`）；整表与读屏实测在 `internal/A03-xihe/evidence/2026-11-19-task81-main-landmark/README.md`（A03 提交 `c7092cc007`）。业界口径 = W3C APG · Main Landmark 四则：每页**一个** main / main 是**顶层**地标 / 一页多于一个则**每个必须有唯一标签** / **用 HTML `main` 元素**。下面四条都是**先踩后钉**，不是先想好再补证据；判据不写度量方式 = 等于没写（`D-1871`）。
+> 来源：该任务给 4 个缺 main landmark 的面补上原生元素（`/members`、`/login`、`/register`、`/onboarding`）；整表与读屏实测在 `internal/A03-xihe/evidence/2026-11-19-task81-main-landmark/README.md`（A03 提交 `c7092cc007`）。业界口径 = W3C APG · Main Landmark 四则：每页**一个** main / main 是**顶层**地标 / 一页多于一个则**每个必须有唯一标签** / **用 HTML `main` 元素**。下面四条都是**先踩后钉**，不是先想好再补证据；判据不写度量方式 = 等于没写（该裁定）。 <!-- D-1871 task-81 -->
 
 ### 15.1 清单从路由反推，不从目录反推
 
@@ -801,35 +817,37 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 - **度量方式**：数**平台无障碍树**里的 main 节点，不是数源码 —— CDP `Accessibility.getFullAXTree`，**只数 `ignored` 不为 `true` 的节点**（`display:none` / hidden 的 main 对读屏不存在，不能算数）。本轮 5 面各 = 1，其中 `/workbench` 是**控制面**，它存在的唯一目的就是证明改动**没冒出第二个 main**。
 - **反例锚点**：候选 A（`ModuleStage` 一把套）会让**已有 main 的 24 个真渲染面出现两层 main**，直接违反 APG 第三条与「不得有多于一个可见 main」—— 这是**机器判据，不是审美**。同批否决：B `SidebarInset`（自带 main，但它是 sidebar 语义容器、这 4 面没有侧栏，且实测在产品代码里零引用 —— **口径 = 剥掉注释后为 0**：剩下的命中是 §15.2 列的 3 条解释性注释与 vendor barrel 本身）、C `role="main"`（APG 明写用原生元素；原生 `<main>` 还白送一条可检约束：不得嵌在 sectioning 内容里）、D 第三方 landmark 库（为 4 个标签付耦合与退出成本不成立）。
 
-## 16. 地标嵌套、标签唯一与消融的四条判据（`task-84` / `task-89` 实测，2026-11-19，`D-1869`①）
+## 16. 地标嵌套、标签唯一与消融的四条判据（ / 实测，2026-11-19，①）
+> 依据：task-84 · task-89 · D-1869
 
-> 来源：`task-84`（rail 加 `navigation` 地标 + skip-link）与 `task-89`（三处无名地标补标签 + 两个配对测试）交回来的四条，裁定入册 `5c780b6f0`（§27）。整表与读数在 `internal/A03-xihe/evidence/2026-11-19-task89-landmark-labels/README.md`（A03 提交 `79769f95a`）。四条都是**先踩后钉**；判据不写度量方式 = 等于没写（`D-1871`）。
+> 来源：该任务（rail 加 `navigation` 地标 + skip-link）与该任务（三处无名地标补标签 + 两个配对测试）交回来的四条，裁定入册 `5c780b6f0`（§27）。整表与读数在 `internal/A03-xihe/evidence/2026-11-19-task89-landmark-labels/README.md`（A03 提交 `79769f95a`）。四条都是**先踩后钉**；判据不写度量方式 = 等于没写（该裁定）。 <!-- D-1871 task-84 task-89 -->
 
 ### 16.1 顶层四则约束的是 `banner` / `main` / `complementary` / `contentinfo` 本身，不禁止 `nav` 嵌套
 
 - **构成边界**：APG 写 “banner, main, complementary and contentinfo landmarks should be top level landmarks” —— 约束对象是**这四个角色本身**在不在顶层，**不是**「禁止 `nav` 进 banner」的规则；同页 APG 又写 “Landmark roles can be nested to identify parent/child relationships”。所以**面包屑嵌在 `banner` 里、导航嵌在 `complementary` 里都不是缺陷**，缺陷只有「无名」与「同角色重名」。**面包屑必须是带标签的 `nav`**（APG：“A nav element labeled Breadcrumb … makes it a navigation landmark”）⇒ **降成 `region` 是违反**，而移出 `banner` 要动 sticky 布局。判据 = 保留嵌套 + 各自唯一标签，**不移不降**。
 - **度量方式**：数**平台无障碍树**（CDP `Accessibility.getFullAXTree`，只数 `ignored` 不为 `true` 的节点），每面取每个地标节点的 `role` + 可访问名 + **祖先里还有没有地标**；「这四个在顶层」的判据是**其祖先链上没有地标**（实测 `banner` 祖先为空）。谁的 DOM 由谁渲染**靠量不靠猜**：节点 `backendNodeId` → `DOM.resolveNode` → 沿 `parentElement` 读 `__vueParentComponent.type.__name` —— 本卡靠这一步测出 **`/workbench` 面根本没有 `banner` 地标**（无名 `banner` 在 `settings-group` 与 `resources` 两面）。**卡面写「某面有某元素」是待证事实**：按实测处理优先于按转述处理。
-- **反例锚点**：把**带标签**的 `nav` 塞进 `main` 内 ⇒ 仪器必须报出「navigation 嵌在 main 内」（`task-84` 已实测）；反向的假缺陷是把 `nav` 嵌在 `banner` 内**当成违规去修** —— 那会为字面绿把面包屑降级成 `region`，直接违反 APG 面包屑条。
+- **反例锚点**：把**带标签**的 `nav` 塞进 `main` 内 ⇒ 仪器必须报出「navigation 嵌在 main 内」（该任务已实测）；反向的假缺陷是把 `nav` 嵌在 `banner` 内**当成违规去修** —— 那会为字面绿把面包屑降级成 `region`，直接违反 APG 面包屑条。 <!-- task-84 -->
 
 ### 16.2 多个 `navigation` 合法，标签必须互异 —— 禁止拿「只许一个」当判据
 
 - **构成边界**：一页可以有多个 `navigation`，APG 要求“If a page includes more than one navigation landmark, each should have a unique label”。**「只许一个 `navigation`」不是判据** —— 按它执行会把主导航降级成 `region` 换字面绿，即**假绿**。**单实例 `main` / `form` 不必命名**：标签要求只在「同一角色用了多次」时成立，硬加名字是噪音。
 - **度量方式**：每面三条同时成立才算绿 —— rail 的 `navigation` **恰 1 且带标签**、`main` **恰 1**、**同页 `navigation` 标签互不相同**；可访问名必须是 i18n **解析结果**（不是裸键、不是硬编码中文），标签一律走 `t()`，zh/en 同批。
-- **反例锚点**：**删掉任一行新增的 `aria-label` ⇒ 仪器必须报出无名地标**（`task-89` 实测：`settings-group` 报 `navigation` 无名，exit 1）。另一半是把「多个 `navigation`」当红点 ⇒ 会把 `settings-group` 那 3 个合法导航压成 1 个。
+- **反例锚点**：**删掉任一行新增的 `aria-label` ⇒ 仪器必须报出无名地标**（该任务实测：`settings-group` 报 `navigation` 无名，exit 1）。另一半是把「多个 `navigation`」当红点 ⇒ 会把 `settings-group` 那 3 个合法导航压成 1 个。 <!-- task-89 -->
 
 ### 16.3 消融必须发生在装配之后：缺席不等于摘除
 
 - **构成边界**：「改前 census 里没有这个标签」只证明**它当时没装**，不证明「装上再摘掉后仪器还抓得到」。**缺席 ≠ 摘除** —— 前者是基线，后者才是判据，所以「必现」这半**不许用改前基线顶替**。
-- **度量方式**：源码级删掉那一行 → 跑仪器 → 必须 exit 1 并点名该地标 → **用内存里的原字节整份写回**，再 `git diff --quiet` `<scope>` 证**逐字节一致**（不是「看起来一样」）。禁止用 DOM 注入造删节点：`addInitScript` 的删改在框架接管面上会被 patch 抹掉或被重渲染造回来，`task-84` 第一版两条锚点都因此**假失败**。
-- **反例锚点**：`task-89` 第一版拿改前 census 当「必现」被驳回，台账因此立一句「消融必须发生在装配之后，缺席不等于摘除」。**返工后实测**：删 `SettingsSidebar` 那行 `aria-label` ⇒ exit 1、判据红点恰 1 条；写回后 `git diff --quiet` 通过。
+- **度量方式**：源码级删掉那一行 → 跑仪器 → 必须 exit 1 并点名该地标 → **用内存里的原字节整份写回**，再 `git diff --quiet` `<scope>` 证**逐字节一致**（不是「看起来一样」）。禁止用 DOM 注入造删节点：`addInitScript` 的删改在框架接管面上会被 patch 抹掉或被重渲染造回来，该任务第一版两条锚点都因此**假失败**。 <!-- task-84 -->
+- **反例锚点**：该任务第一版拿改前 census 当「必现」被驳回，台账因此立一句「消融必须发生在装配之后，缺席不等于摘除」。**返工后实测**：删 `SettingsSidebar` 那行 `aria-label` ⇒ exit 1、判据红点恰 1 条；写回后 `git diff --quiet` 通过。 <!-- task-89 -->
 
 ### 16.4 门读数的复用与时间性：`lease` + 读数记录的 `HEAD`
 
 - **构成边界**：门的「改前」读数**可跨卡复用**，但**必须两条同时成立**：① 同一 `lease`（`dev-stack.mjs status` 的 `startedAt` 一致）；② `git diff --name-only <recorded-HEAD>..HEAD -- <scope>`（即读数里记录的那个 HEAD） **= 0**。只满足一条就是拿不同字节比。**`session` 面即使同窗也不可跨时间比**：它跟服务端会话数据漂移、与代码无关（实测 464 / 430 / 430 / 464 四点，跨窗与同窗都变过）。
-- **度量方式**：报告生成器的差集基准**必须钉在读数里记录的 `HEAD`**；拿当下 `HEAD` 作基准 ⇒ 本卡提交一落地，那条判据就永远复现不了（`task-89` 被自己这条绊过一次，改成钉 `census.A03HEAD`）。门的其它读数照旧：`findings` 恒 0、portal 命中 0、`--portals-enforce` 关。
-- **反例锚点**：把「同窗」当「可比」⇒ `task-89` 交出 16/17 面逐字段相同、只有 `session` 面 464 → 430，噪声被误读成回归；把「跨卡复用」当无条件 ⇒ 上卡读数落在旧 `lease`，比出来的是两份不同字节。
+- **度量方式**：报告生成器的差集基准**必须钉在读数里记录的 `HEAD`**；拿当下 `HEAD` 作基准 ⇒ 本卡提交一落地，那条判据就永远复现不了（该任务被自己这条绊过一次，改成钉 `census.A03HEAD`）。门的其它读数照旧：`findings` 恒 0、portal 命中 0、`--portals-enforce` 关。 <!-- task-89 -->
+- **反例锚点**：把「同窗」当「可比」⇒ 该任务交出 16/17 面逐字段相同、只有 `session` 面 464 → 430，噪声被误读成回归；把「跨卡复用」当无条件 ⇒ 上卡读数落在旧 `lease`，比出来的是两份不同字节。 <!-- task-89 -->
 
-## 17. 表单设计规范（2026-11-21 用户裁定，`task-172`）
+## 17. 表单设计规范（2026-11-21 用户裁定）
+> 依据：task-172
 
 > 起因：对「智能体配置」弹窗的四问 —— 这是新 UI 吗 / shadcn-vue 有没有表单推荐 / 业界经验怎么说 / 这个 UI 合适吗。本节只把「表单」这一面钉成可判条目；配色、焦点环、动效仍按 §10 / §12 / §13 判，不在这里重写。
 >
@@ -856,7 +874,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 **现状反例**
 
-- `APD:1078-1083` 的 `.apd-two-col` = `grid-template-columns: 7.5rem minmax(0, 1fr)`（注释 `APD:1075` 写明是 `task-137` 为 config 档 768px 引入），被 `apd-identity:646`、`apd-persona:685`、`apd-model:702`、`apd-delegation:827`、`apd-memory:862`、`apd-hooks:895` 六块全量套用，其中四块是可编辑面。
+- `APD:1078-1083` 的 `.apd-two-col` = `grid-template-columns: 7.5rem minmax(0, 1fr)`（注释 `APD:1075` 写明是该任务为 config 档 768px 引入），被 `apd-identity:646`、`apd-persona:685`、`apd-model:702`、`apd-delegation:827`、`apd-memory:862`、`apd-hooks:895` 六块全量套用，其中四块是可编辑面。 <!-- task-137 -->
 - 只读块内还嵌了第二层标签列：`APD:652` 与 `APD:676` 的 `dt class="w-20"`（80px），块内键 = 名称 / 状态徽标 `APD:660` / 归属徽标 `APD:664` / 创建时间 `APD:676` 共 4 个，超了 ≤3 的线。
 
 **改后判据**
@@ -875,7 +893,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 **现状反例**
 
 - `DelegationPolicyFields.vue:84` 整块只有一句 hint，没有任何字段级标签 ⇒ 读者只能靠 hint 猜每个输入是什么。
-- `AgentModelBindingFields.vue` 有 `<Label :for>`（`:200`、`:229`、`:260`），但同一文案又被塞进 `SelectValue` 的 placeholder（`:214`、`:244`、`:277`）⇒ 空态看起来像已经选好（同族缺陷 `task-139` D7 已登记）。
+- `AgentModelBindingFields.vue` 有 `<Label :for>`（`:200`、`:229`、`:260`），但同一文案又被塞进 `SelectValue` 的 placeholder（`:214`、`:244`、`:277`）⇒ 空态看起来像已经选好（同族缺陷该任务 D7 已登记）。 <!-- task-139 -->
 - 钩子 kind 是 `Select`（`ADVISOR_KINDS = ["guard"]`，`AgentPrincipalDetailDrawer.vue:174`）+ `__custom__` 项（`:176`）展开的自定义标签 `Input`（`apd-hooks-custom-tag`，`:1087-1097`）；控件的可访问名取 `t(K + 'hooksKindLabel')`（`:1070`，文案 `i18n/index.ts:3988`），自定义项文案 `hooksKindCustom`（`:1083`，`i18n/index.ts:3989`）⇒ 原「只有 placeholder、无标签」已不成立；但自定义腿仍是自由文本。
 
 **改后判据**
@@ -916,7 +934,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 - Playwright 真栈可判：改一个字段 → 断言 dirty 指示可见 → 关闭弹窗 → 断言出现拦截提示，或（若裁定不拦截）断言关闭前有「未保存」明写文案。
 - 纯静态门判不了这条，必须真栈。
-- 执行者 = `mise run e2e:ui-baseline`（`e2e-host` 自起一次性原生栈，跑 `e2e/real/ui-baseline.spec.ts` 里本卡新增的 6 条 `@host` 用例：beforeunload / 路由离开守卫 / 抽屉关闭确认，各一正一负，收集数由 `--expect-tests=6` 钉住；任务原文见 `mise.toml:467-470`，别名 `e2e:ui-baseline` / `test:e2e:ui-baseline`）。**真跑读数（2026-11-21，两次，均为 `exit 1`）**：窗口 1 首跑 `3 failed / 3 passed`，其中 2152/2163 是无效红（落点 `/settings` 下 `config-text-*` 计数 0 ⇒ 辅助函数抛 `NO_CONFIG_TEXT_MSG`，用例未进入用例体）；task-37 把落点改为 `/settings/instance/context-policy`、并把抽屉保存键对齐 task-34 统一提交点（`apd-hooks-save` → `apd-save-all`）后复跑 ⇒ **`2 failed / 4 passed (22.8s)`**：2136 ✗ 断言级（`beforeunload` 计数 `fired` = 0，归 `task-190` J7）、2152 ✗ 断言级（切路由后 url 落 `/login`，归 `task-190` J1 **产品缺口：17.4 守卫未生效**）——**两条红均属产品缺口（J7 / J1），不是执行器或接线问题**、2145 ✓ / 2163 ✓ / 2171 ✓（由辅助函数级红转绿）/ 2190 ✓。本卡只新增这 6 条；上面矩阵三条仍按 T-2318 人工或预览跑，不进 host 车道。前半「可见 dirty 指示」今天仓库里没有对象：**等到 `task-151` 定 testid，本卡补断言；在此之前该判据为 UNCOVERED（不是 PASS）**。
+- 执行者 = `mise run e2e:ui-baseline`（`e2e-host` 自起一次性原生栈，跑 `e2e/real/ui-baseline.spec.ts` 里本卡新增的 6 条 `@host` 用例：beforeunload / 路由离开守卫 / 抽屉关闭确认，各一正一负，收集数由 `--expect-tests=6` 钉住；任务原文见 `mise.toml:467-470`，别名 `e2e:ui-baseline` / `test:e2e:ui-baseline`）。**真跑读数（2026-11-21，两次，均为 `exit 1`）**：窗口 1 首跑 `3 failed / 3 passed`，其中 2152/2163 是无效红（落点 `/settings` 下 `config-text-*` 计数 0 ⇒ 辅助函数抛 `NO_CONFIG_TEXT_MSG`，用例未进入用例体）；该任务把落点改为 `/settings/instance/context-policy`、并把抽屉保存键对齐该任务统一提交点（`apd-hooks-save` → `apd-save-all`）后复跑 ⇒ **`2 failed / 4 passed (22.8s)`**：2136 ✗ 断言级（`beforeunload` 计数 `fired` = 0，归该任务 J7）、2152 ✗ 断言级（切路由后 url 落 `/login`，归该任务 J1 **产品缺口：17.4 守卫未生效**）——**两条红均属产品缺口（J7 / J1），不是执行器或接线问题**、2145 ✓ / 2163 ✓ / 2171 ✓（由辅助函数级红转绿）/ 2190 ✓。本卡只新增这 6 条；上面矩阵三条仍按 T-2318 人工或预览跑，不进 host 车道。前半「可见 dirty 指示」今天仓库里没有对象：**等到该任务定 testid，本卡补断言；在此之前该判据为 UNCOVERED（不是 PASS）**。 <!-- task-190 task-151 task-37 task-34 -->
 
 ### 17.5 错误就地、按区块降级
 
@@ -945,7 +963,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 **现状反例**
 
 - 钩子 advisor kind 的自定义腿仍是自由文本：`apd-hooks-kind` 是 `Select`（`ADVISOR_KINDS = ["guard"]`，`APD:174`）加 `__custom__` 项（`APD:176`）展开的 `Input`（`apd-hooks-custom-tag`，`APD:1087-1097`，placeholder `hooksCustomPlaceholder`），值 `trim()` 后入列表（`APD:568-570`）⇒ 打错一个字就是另一个「类型」；而 on 白名单今天只有 `approval.ask`（`ADVISOR_EVENTS`，`APD:175`，也是 `Select`），说明取值本就有限。
-- 侧栏/设置页那批裸机器枚举（domain slug、action 英文）同属本条的镜像缺陷，详见 `task-139` D3 与 `check-ui-rulings` 的 R 规则族。
+- 侧栏/设置页那批裸机器枚举（domain slug、action 英文）同属本条的镜像缺陷，详见该任务 D3 与 `check-ui-rulings` 的 R 规则族。 <!-- task-139 -->
 
 **改后判据**
 
@@ -961,7 +979,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 **现状反例**
 
-- `ConfigDomainPanel.vue:786-798`、`:807`、`:817-819`：层内未覆盖时 `entries` 为空，选择器渲染空白，既无「继承」项也无 placeholder；`__unset__` 兜底项只在 `allowCustom` 时出现 ⇒ 16 个设置页下拉打开前是一片空白（`task-139` D1，P0）。
+- `ConfigDomainPanel.vue:786-798`、`:807`、`:817-819`：层内未覆盖时 `entries` 为空，选择器渲染空白，既无「继承」项也无 placeholder；`__unset__` 兜底项只在 `allowCustom` 时出现 ⇒ 16 个设置页下拉打开前是一片空白（该任务 D1，P0）。 <!-- task-139 -->
 - 同一病灶的旁证：「未选」与「字段标签」逐字相同（`AgentModelBindingFields.vue:214` 等），空态被读成已选。
 
 **改后判据**
@@ -1001,17 +1019,18 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 | 17.1 | 可（静态） | `check-form-contract.mjs` 规则 A：可编辑 section 命中双列 grid | 新门草案 | **已落地** = `F1` 违规 2 / 债 2、`F2` 违规 2 / 债 0 |
 | 17.2 | 可（组件单测） | 每个可编辑控件断言 label[for] 命中且 placeholder 不等于 label | 组件 spec | 静态面 = `F11` 违规 11 / 债 0（写控件缺关联 label）；「placeholder 复述标签」的组件正反例仍缺 |
 | 17.3 | 可（静态） | 规则 B：同一 section 内 Switch / Checkbox 与 Save testid 并存 | 新门草案 | 该族 = `F7`，实测恒 0（违规 0 / 债 0）：判据要求开关与保存键同在一个 section 且无表单根，真实站点不是这个形状 ⇒ **判据失效**，待 rule-1 重做形状判定；不得当作「已机判」引用 |
-| 17.4 | 不可静态，需真栈 | Playwright：改字段 → dirty 指示 → 关闭拦截 | 真栈 spec | **执行者已接（2026-11-21）**：`mise run e2e:ui-baseline`（任务 `[tasks."e2e:ui-baseline"]` 在 `A03-xihe/mise.toml:467`，`--expect-tests=6`，report-only，不进 lint-run / validate-run）跑本文件 6 条 `@host` 用例；同批补 `⑥E1'` 断言锚点后 `check-decision-test-map` 违规 1 → 0。6 条已在窗口 1 与窗后各真跑一次（2026-11-21，两次均 `exit 1`）：窗口 1 `3 failed / 3 passed`（2152/2163 为落点漂移导致的无效红），落点修正 + 对齐 task-34 提交点后 `2 failed / 4 passed (22.8s)` —— 2136 ✗ 归 `task-190` J7（`beforeunload` 计数 0）、2152 ✗ 归 `task-190` J1 产品缺口（路由守卫未拦截，url 落 `/login`），2145/2163/2171/2190 ✓；「可见 dirty 指示」= **UNCOVERED（不是 PASS）**，等到 `task-151` 定 testid 再补断言 |
+| 17.4 | 不可静态，需真栈 | Playwright：改字段 → dirty 指示 → 关闭拦截 | 真栈 spec | **执行者已接（2026-11-21）**：`mise run e2e:ui-baseline`（任务 `[tasks."e2e:ui-baseline"]` 在 `A03-xihe/mise.toml:467`，`--expect-tests=6`，report-only，不进 lint-run / validate-run）跑本文件 6 条 `@host` 用例；同批补 `⑥E1'` 断言锚点后 `check-decision-test-map` 违规 1 → 0。6 条已在窗口 1 与窗后各真跑一次（2026-11-21，两次均 `exit 1`）：窗口 1 `3 failed / 3 passed`（2152/2163 为落点漂移导致的无效红），落点修正 + 对齐该任务提交点后 `2 failed / 4 passed (22.8s)` —— 2136 ✗ 归该任务 J7（`beforeunload` 计数 0）、2152 ✗ 归该任务 J1 产品缺口（路由守卫未拦截，url 落 `/login`），2145/2163/2171/2190 ✓；「可见 dirty 指示」= **UNCOVERED（不是 PASS）**，等到该任务定 testid 再补断言  <!-- task-190 task-151 task-34 --> |
 | 17.5 | 半可（静态 + 真栈） | 规则 C：ErrorBlock 调用点缺 retry 即红；断网重试走真栈 | 新门草案 + 真栈 | 静态面已落地 = `F3` 违规 10 / 债 2、`F8` 违规 3 / 债 0（保存按钮无 disabled 兜底）；断网 → 重试成功的端到端仍需真栈 |
 | 17.6 | 可（静态） | 规则 D：枚举字段 testid 落在文本输入即红 | 新门草案 | **已落地** = `F4` 违规 4 / 债 0、`F5` 违规 4 / 债 0、`F6` 违规 23（枚举词根 20 + 长度 3）/ 债 32 |
-| 17.7 | 可（组件单测） | 分层选择器必须有继承项与生效值，≥5 例 | 组件 spec | 静态面 = `F9` 违规 0 / 债 10（只有输入框、无档位提示）；组件面只有 `ConfigDomainPanel.spec.ts` 的 `lockLayered` 一条（钉「锁死面不渲染档位控件」），生效值 + 继承项正例随 `task-155` |
+| 17.7 | 可（组件单测） | 分层选择器必须有继承项与生效值，≥5 例 | 组件 spec | 静态面 = `F9` 违规 0 / 债 10（只有输入框、无档位提示）；组件面只有 `ConfigDomainPanel.spec.ts` 的 `lockLayered` 一条（钉「锁死面不渲染档位控件」），生效值 + 继承项正例随该任务  <!-- task-155 --> |
 | 17.8 | 可（静态） | 规则 E：弹窗内顶级 section 超过 6 个 | 新门草案 | 顶级 section 计数与 `F7` 同形状判定，同样恒 0 ⇒ **未落地**，待 rule-1 补计数规则 |
 
 > 门草案的判据正文、正反自测与误报边界见 `internal/A03-xihe/evidence/2026-11-21-form-contract-gate/README.md`；本节只登记「哪条归谁、今天谁在跑」。静态门落地前，未落地的条目按评审清单人工执行，评审记录里要写出命中的规则编号。
 
 > 执行者列的读数口径（2026-11-21 04:1x 实测）：门 = `internal/A03-xihe/scripts/check-form-contract.mjs`，report-only，执行者 `one/mise.toml` 的 `check:form-contract`，未进提交路径；`--selftest` 42/42 全过；整树 602 个文件 = 违规 26 / 债 36 / `NOT_STATIC` 2。`F6` 的条数会随并发批次改动的被扫文件浮动（rule-1 交卡 违规 27 / `F6` 24 → 本卡复跑 违规 26 / `F6` 23，差的 1 条在长度族，不是判据漂移）。**报 0 的 `F7` 不等于仓库干净**，它是判据形状没命中，本表已按此措辞。
 
-## 18. P-3 四维判据（信息密度 / 布局 / 可发现性 / 焦点一致性；`task-736` 入册，2026-11-22）
+## 18. P-3 四维判据（信息密度 / 布局 / 可发现性 / 焦点一致性； 入册，2026-11-22）
+> 依据：task-736
 
 > 背景：MVP 验收缺口 P-3 记录「信息密度 / 布局 / 可发现性 / 焦点一致性四个维度从未入册」；产品侧已修过两处（`e721fb469` 域页层阻断提示条换 vendor Alert、`59b14f25b` 焦点轮廓搬进 base 层并补环），但判据侧只有 §16 四条地标判据，修了也无法判定是否回归。本节把四维写成**每条三段**：判据（可度量）→ 反例（什么必须判红）→ 读数方式（testid / 命令 / 视口）。阈值一律沿用已入册的存量口径，不新造数字；存量读数标注测量日期，复跑前不得当成当前 `HEAD` 的读数。
 
@@ -1062,7 +1081,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # 基�
 
 **反例**
 
-- 2026-11-19 实测 `/resources/skills` 默认态只渲染 66 字符的「已迁到工作区设置」提示、真正面板在页签之后（§14.3）⇒ 默认层可操作出口 0，判红。该形态已由 `task-145` 改掉，留作反例而非当前缺陷。
+- 2026-11-19 实测 `/resources/skills` 默认态只渲染 66 字符的「已迁到工作区设置」提示、真正面板在页签之后（§14.3）⇒ 默认层可操作出口 0，判红。该形态已由该任务改掉，留作反例而非当前缺陷。 <!-- task-145 -->
 - 深链回落层是空白或又一张提示卡 ⇒ 判红；`workspace-layer-moved` 节点重新出现却没有可点 action ⇒ 判红（现有 spec 会反查为 0）。
 - **被否决的写法**：「用户应该能找到」「入口不够明显」——不可判定，不得入册。
 

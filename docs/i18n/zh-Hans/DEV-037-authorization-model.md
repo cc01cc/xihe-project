@@ -79,9 +79,9 @@ tags:
 ### 2.2 canonical 名与展示名：一个原子，两套词汇
 
 - **canonical 名只属于契约侧**：`action:<动作类>` / `cap:<…>` 这类拼写，以及 `MANAGE_WORKSPACE_MCP` 之类的大写能力原子，用在 API 契约、审计记录、存储行与权限原子求值里。它们是实现词汇，评审必须能把一次判定回查到这些确切字符串。
-- **界面上屏一律是展示名**：每一处渲染原子的面板都走 `atomDisplayLabel`（或同等的本地化函数）：已登记的原子给本地化名，未登记的原子收敛为「其他权限」。**绝不回落裸名**——task-949 删掉的正是 `actionLabel` 里那句 `return bare`，因为把 `action:xxx` 直接印给用户，与「把实现约束当产品设计」是同一族缺陷。
+- **界面上屏一律是展示名**：每一处渲染原子的面板都走 `atomDisplayLabel`（或同等的本地化函数）：已登记的原子给本地化名，未登记的原子收敛为「其他权限」。**绝不回落裸名**——该任务删掉的正是 `actionLabel` 里那句 `return bare`，因为把 `action:xxx` 直接印给用户，与「把实现约束当产品设计」是同一族缺陷。 <!-- task-949 -->
 - **唯一例外是 hook 订阅的 `on`**：`advisors[].on` 属开放动作类，不是权限原子。认识的值走本地化，其余（例如 `approval.ask`）保持原样，硬翻译反而看不出订阅的是哪个工具动作。快照面上的 canonical 前缀与大写原子仍一律走 `atomDisplayLabel`。
-- **靠门禁固化，不靠记性**：task-949 落地静态门 `check:atom-display`（`packages/ui/scripts/check-atom-display.mjs`，是 `mise run lint` 的成员）：模板里出现未包本地化函数的 `.actionClass` 插值即失败，存量面钉在 `packages/ui/scripts/atom-display-baseline.json`。**基线只减不增**——迁移某个面时必须在同一批变更里删掉它的基线条目。
+- **靠门禁固化，不靠记性**：该任务落地静态门 `check:atom-display`（`packages/ui/scripts/check-atom-display.mjs`，是 `mise run lint` 的成员）：模板里出现未包本地化函数的 `.actionClass` 插值即失败，存量面钉在 `packages/ui/scripts/atom-display-baseline.json`。**基线只减不增**——迁移某个面时必须在同一批变更里删掉它的基线条目。 <!-- task-949 -->
 
 ## 3. 求值链九步
 
@@ -135,7 +135,7 @@ tags:
 
 条件是挂在 policy 层、与 grant 分开存的第二道判断。它读请求上下文里的字段，**只能收窄，不能放宽**：条件永不授予权限，也不参与 `(actionClass, resource)` 匹配。
 
-**MVP 底线（task-863 已实现）**——本阶段只做两条 fail-closed 规则，五算子尚未实现：
+**MVP 底线（该任务已实现）**——本阶段只做两条 fail-closed 规则，五算子尚未实现： <!-- task-863 -->
 
 - **未登记的条件 key ⇒ deny**：key 必须来自单一注册表（`policy/condition/ConditionKeys.java`）。不在表中（含 null、空白、大小写或空格不符）⇒ 承载该条件的 grant 行不成立；**不得忽略未知 key、不得按通过处理**。
 - **缺字段 ⇒ 算不满足**：条件声明的上下文字段不存在或为空 ⇒ 该条件不满足 ⇒ 收窄失败 ⇒ deny。
@@ -191,7 +191,7 @@ tags:
 | 4 | 要做什么、对什么做 | 工具面映射 + 资源串解析（§3 第 4 步） | 已实现 |
 | 5 | 硬闸 | L0 hard guard，先于一切授权（§3 第 5 步） | 已实现 |
 | 6 | 动作与资源同时命中 | 唯一匹配点，链上每级都持有（§3 第 6 步） | 已实现 |
-| 7 | 条件 | §4.1 只收窄 | **部分**：fail-closed 两条底线已实现（task-863）；五算子未实现 |
+| 7 | 条件 | §4.1 只收窄 | **部分**：fail-closed 两条底线已实现（该任务）；五算子未实现  <!-- task-863 --> |
 | 8 | 审批 | §4.2，批准权走 `(action:approve, resource)` | **部分**：只按动作类；批准者硬编码 |
 | 9 | 执行 | Runtime 不再判权限（§3 第 8 步） | 已实现 |
 | 10 | 记录 | 拒绝原因可解释（§3 第 9 步、§10） | 部分：求值失败仍只有 WARN |
@@ -220,11 +220,11 @@ tags:
 
 ## 5. 资源与原子目录
 
-- 原子目录：**44 个动作原子 + 3 个能力原子**（`policy/PermissionAtomCatalog.java`；task-935 新增 `action:clone`）。
+- 原子目录：**44 个动作原子 + 3 个能力原子**（`policy/PermissionAtomCatalog.java`；该任务新增 `action:clone`）。 <!-- task-935 -->
 - 有工具面入口的动作类 **7 个**：`read`、`write`、`exec`、`network`、`credential_use`、`spawn_agent`、`team_task_manage`（`policy/ToolFaceRegistry.java:280-296`）。`delete` 动作类存在，但当前没有任何工具映射到它，`WRITE_TOOLS` 也不含删除工具（`policy/ToolFaceRegistry.java:193-195`、`:254`）——即该原子在工具链上不可达。
 - 资源族（资源轴的取值形态）：`fs:` 声明键（**唯一可写入 grant 的路径形态**）、`phys:` 求值键（只在求值期展开）、`credential:`（`credential:*` 或 `credential:<uuid>`）、`skill:`（`skill:*` 或 `skill:<uuid>`）、`mcp:`（`mcp:*` 或 `mcp:<canonicalServerId>`，见 §5.5），以及裸路径 / URL / `*`。命名空间与 matcher 统一由 `policy/ResourceNamespaces.java` 注册；`fs:` / `phys:` 的解析仍在 `policy/ResourceIdentity.java`。
 
-内置授权预设的默认动作原子数（[实测]；task-935 的 `action:clone` 只进 Agent 预设）：
+内置授权预设的默认动作原子数（[实测]；该任务的 `action:clone` 只进 Agent 预设）： <!-- task-935 -->
 
 | 授权预设 | 默认动作原子数 | 类别 | 定义处 |
 |---|---|---|---|
@@ -245,7 +245,7 @@ PEP 覆盖面：42 个原子里只有 7 个（约 17%）有工具面入口；Win
 
 ### 5.1 资源命名空间与名字撞车
 
-资源串的规范形态是「命名空间 + 值」：`fs:<workspaceId>[/<rel>]`、`credential:<uuid>`、`skill:<uuid>`、`mcp:<serverId>` 等。命名空间注册表（task-830 落地、task-870 扩到 `mcp:` 的单一注册点）是判据来源：**未登记的前缀出现在 grant 资源里必须 fail-closed**，不允许「看起来像前缀就当资源」。注册表同时声明 matcher 类型（`exact` / `prefix` / `tree`）；当前只启用 `exact` / `prefix`，`tree` 只是预留类型，不注册 `org:` 命名空间（见 §5.4）。
+资源串的规范形态是「命名空间 + 值」：`fs:<workspaceId>[/<rel>]`、`credential:<uuid>`、`skill:<uuid>`、`mcp:<serverId>` 等。命名空间注册表（该任务落地、扩到 `mcp:` 的单一注册点）是判据来源：**未登记的前缀出现在 grant 资源里必须 fail-closed**，不允许「看起来像前缀就当资源」。注册表同时声明 matcher 类型（`exact` / `prefix` / `tree`）；当前只启用 `exact` / `prefix`，`tree` 只是预留类型，不注册 `org:` 命名空间（见 §5.4）。 <!-- task-830 task-870 -->
 
 **两个撞名必须分清**：
 
@@ -263,7 +263,7 @@ PEP 覆盖面：42 个原子里只有 7 个（约 17%）有工具面入口；Win
 
 理由：`phys:` 是宿主绝对路径，换机器、换容器、恢复备份都会变。把它写进 grant，等于把权限绑死在某一台机器上；而 grant 是长期授权，不能随部署漂移。写入面 `policy/GrantResourcePattern.java` 只接受 `*`、`credential:*` / `credential:<uuid>` 与 `fs:` 声明键，其他形态一律 400；求值面 `policy/ResourceIdentity.java:104-130` 在两侧都是 `fs:` 时展开成 `phys:` 再比，**绝不回退成字符串比较**。
 
-两条验收判据（由 task-830 的测试钉住，不在本篇重复实现）：① 提交 `phys:` grant 必须 400；② 同一个 `fs:` 声明键在两个不同 host root 下展开后，仍命中同一条授权。
+两条验收判据（由该任务的测试钉住，不在本篇重复实现）：① 提交 `phys:` grant 必须 400；② 同一个 `fs:` 声明键在两个不同 host root 下展开后，仍命中同一条授权。 <!-- task-830 -->
 
 ### 5.3 `credential:*` 只用于管理面
 
@@ -275,7 +275,7 @@ PEP 覆盖面：42 个原子里只有 7 个（约 17%）有工具面入口；Win
 
 组织树是 **visibility scope**（`OrgUnitAccess.Scope`，ltree 路径），永久留在 conditions / context 面：它回答「能看见哪些组织单元」，不回答「能对哪个对象做哪个动作」。把它塞进资源轴会同时破坏两件事：404 语义（非成员必须得到「不存在」而不是「无权限」）与查询范围语义（读取面按 ltree `<@` 过滤，而不是逐行做资源前缀匹配）。
 
-资源注册表**不注册 `org:` 命名空间**：可见范围仍是 conditions / context。task-935 注册的是另一个命名空间 `agent-unit:`（`tree` matcher、`EVALUATION_ONLY`），值形如 `agent-unit:root/team`，回答的是「这次 spawn 的目标是否在调用方自己的单元子树内」。它由 `org_unit_members` 在求值时派生，不写入 grant；`org:` 与 `agent-unit:` 并列出现不是笔误：前者回答「能看见哪些单元」，后者回答「能在哪个单元内派生」。
+资源注册表**不注册 `org:` 命名空间**：可见范围仍是 conditions / context。该任务注册的是另一个命名空间 `agent-unit:`（`tree` matcher、`EVALUATION_ONLY`），值形如 `agent-unit:root/team`，回答的是「这次 spawn 的目标是否在调用方自己的单元子树内」。它由 `org_unit_members` 在求值时派生，不写入 grant；`org:` 与 `agent-unit:` 并列出现不是笔误：前者回答「能看见哪些单元」，后者回答「能在哪个单元内派生」。 <!-- task-935 -->
 
 ### 5.6 委派层级：`action:spawn × agent-unit:<子树>`
 
@@ -292,7 +292,7 @@ PEP 覆盖面：42 个原子里只有 7 个（约 17%）有工具面入口；Win
 1. **只追加、不替换**。若用 `mcp:<sid>` 替换对象资源，`write × mcp:server` 就能覆盖该 server 上任意对象——那是放宽，不是收窄。验收反例：只持 `mcp:<sid>` + `mcp:*`、不持对象资源的 agent 调写工具，必须仍被拒。
 2. **`*` 不覆盖 `mcp:`**。通道闸必须显式授予；否则任何持有 `write@*` 的预设（包括所有 agent 预设）都会静默穿过它。只有 `mcp:*` / `mcp:<id>` 能覆盖 `mcp:<id>`。
 
-**正向枚举**：只有能解析到 catalog 一行（`mcp_remote_servers` 的 UUID 或 `mcp_stdio_servers` 的 name）的 serverId 才追加。CP 自有网关 id（`__system__` / `__cp__`）没有 catalog 行，结构上天然不追加——内置 `write_file` / `read_file` 不受通道闸影响（task-853 首装回归守卫）。写面拒绝 `__` 前缀的 server 名，防止持 `MANAGE_WORKSPACE_MCP` 者注册同名 server 继承内置排除。
+**正向枚举**：只有能解析到 catalog 一行（`mcp_remote_servers` 的 UUID 或 `mcp_stdio_servers` 的 name）的 serverId 才追加。CP 自有网关 id（`__system__` / `__cp__`）没有 catalog 行，结构上天然不追加——内置 `write_file` / `read_file` 不受通道闸影响（该任务首装回归守卫）。写面拒绝 `__` 前缀的 server 名，防止持 `MANAGE_WORKSPACE_MCP` 者注册同名 server 继承内置排除。 <!-- task-853 -->
 
 **canonical 形态**：UUID 原样小写；非 UUID（legacy `mcp-config` key / stdio name）取稳定小写 slug，损失性归一化（大小写、空格、标点、截断）追加 8 位 SHA-256 后缀。函数幂等；写面只接受 canonical 值，非 canonical 直接 400 并给出建议形态。代价：**改 stdio server 的配置 key 会改变 canonical id，旧 grant 随即失效**——fail-closed、可见，绝不静默放宽。
 
@@ -387,14 +387,14 @@ PEP 覆盖面：42 个原子里只有 7 个（约 17%）有工具面入口；Win
 |---|---|---|
 | 1 判据在求值器、不在授权预设 | 审查者若以为「改授权预设定义 = 改授权面」，会漏掉真正决定放行的两样东西：`grants` 里 `source='preset'` 的物化行，与主体派生链每一级的快照；绕过 `PresetGrantMaterializer` 手改 `grants`，或只改授权预设而快照未追平，都会出现「改了授权预设不动授权面」 | 设计如此：改授权预设/绑定走 `/api/v1/presets`、`/bindings` 与物化器；快照追平见坑 4 |
 | 2 无显式 Deny | 写不出「永远不许」的绝对禁令；目前只有 HardGuard 的硬编码规则兜住关键路径 | 设计如此 |
-| 3 拒了说不出理由 | 判定失败只有 WARN 日志（`policy/GrantAuthorizationService.java:119-121`），没有「哪一级缺哪个原子」的决策链 | explain 设计在办（task-110） |
+| 3 拒了说不出理由 | 判定失败只有 WARN 日志（`policy/GrantAuthorizationService.java:119-121`），没有「哪一级缺哪个原子」的决策链 | explain 设计在办（该任务）  <!-- task-110 --> |
 | 4 三源快照不同步 | grants 行、binding 的 `permissionsSnapshot`、session 的 `agentPermissionsSnapshot` 三处副本；改了 grant 不追平快照，就会出现「改了没生效」或「撤了还在」 | 未动 |
 | 5 撤销有延迟 | 能力原子走 `cp.capability-cache-ttl-ms`（默认 30000 ms）短 TTL 缓存，撤权最坏晚 30 s 生效 | 设计如此（可配） |
 | 6 PEP 覆盖不全 | 42 个原子只有 7 个有工具面入口；`delete` 原子在工具链上不可达；Windows host 通道无 sandbox 也无 policy 门 | 已留证据（`internal/A03-xihe/evidence/2026-11-20-pep-coverage/README.md`），修法未裁 |
 | 7 路径前缀边界语义 | 授权只写 `fs:` 声明键；求值时归一成 `phys:` 物理身份再比（永不比字符串），`phys:` 永不入 grants、永不接受 API 提交；`*` 通配仍交分层匹配器 —— 写错一处就是越界 | 设计如此 |
 | 8 委派可能提权 | 会话档位放宽需「持有 `session:permission:configure` 原子 + 是会话创建者」；收紧任意参与者可做 | 已实现（`policy/SessionPermissionGuard.java:20-34`） |
 | 9 原子目录膨胀 | 原子名与动作类持续演进（本仓已从十余条长到 42 条），新增原子没有强制流程 | 未动 |
-| 10 缺模型分析工具链 | 没有 Cedar analyzer 一类的「证明无漏洞」手段，只能靠 golden 用例与人工审查 | golden 设计在办（task-110） |
+| 10 缺模型分析工具链 | 没有 Cedar analyzer 一类的「证明无漏洞」手段，只能靠 golden 用例与人工审查 | golden 设计在办（该任务）  <!-- task-110 --> |
 
 优势（选中自研的正面理由，逐条可核）：
 
@@ -419,11 +419,12 @@ PEP 覆盖面：42 个原子里只有 7 个（约 17%）有工具面入口；Win
 
 | 机制 | 作用 | 现状（2026-11-20） |
 |---|---|---|
-| explain（决策链解释） | 说清「哪一级命中、哪一级缺哪个原子」 | **已落地（task-125 / DSD-1497 机制①，2026-11-20）**：`POST /api/v1/authorization/explain`，与判据共用一个内核，判据见本篇 §10 |
-| golden（判据回归基线） | 固化的三元组到 ALLOW / DENY 用例集 | **已落地（task-110 / DSD-1497）**：`packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json` 59 行（放行 30 / 拒绝 29），`AuthzGoldenBaselineTest` 逐行裁决；task-125 起 explain 对同一 59 行复算 |
+| explain（决策链解释） | 说清「哪一级命中、哪一级缺哪个原子」 | **已落地（该任务 / DSD-1497 机制①，2026-11-20）**：`POST /api/v1/authorization/explain`，与判据共用一个内核，判据见本篇 §10  <!-- task-125 --> |
+| golden（判据回归基线） | 固化的三元组到 ALLOW / DENY 用例集 | **已落地（该任务 / DSD-1497）**：`packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json` 59 行（放行 30 / 拒绝 29），`AuthzGoldenBaselineTest` 逐行裁决；该任务起 explain 对同一 59 行复算  <!-- task-110 task-125 --> |
 | PEP 清单 | 哪些工具面与通道真的连了判据 | 已产出证据（`internal/A03-xihe/evidence/2026-11-20-pep-coverage/README.md`） |
 
-## 10. 可解释性：explain 面（DSD-1497 机制①，task-125）
+## 10. 可解释性：explain 面（DSD-1497 机制①）
+> 依据：task-125
 
 「为什么这次被拒」在 XH 不是靠读日志猜，而是有一个只读端点当场回答：`POST /api/v1/authorization/explain`，请求 `{actionClass, resource, sessionId?}`，响应 `{allowed, deepestMissingLevel, missingAtom, missingLevels[], matchedGrantRefs[], evaluatedLevels[]}`。
 
@@ -469,7 +470,8 @@ explain 不是第二套判据。`GrantIntersectionEvaluator` 里只有一个 `de
 | `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/AuthorizationExplainController.java` | HTTP 面（`POST /api/v1/authorization/explain`）与 wire 形状 |
 | `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/ExplainMatchesGoldenBaselineTest.java` | 59 行基线与 explain 的对齐证明 |
 | `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantExplanationKernelTest.java` | 六类缺失面（交汇 / 父链两级 / fs 前缀 / instance-only / 能力原子 / 空 grants）的级号与 reason 断言 |
-## 11. 会话级临时能力令牌（task-124 / DSD-1509 ②）
+## 11. 会话级临时能力令牌（ / DSD-1509 ②）
+> 依据：task-124
 
 - **一句话**：交集授权只有这一处显式例外——一张按**叶子会话**键控的临时表，把有限几个 `(actionClass, resource)` 在**这一个会话里**变成可达；它不是第六个求值层，而是在那几对上**替代**「每一级都要持有」的判断，其余动作类照常逐级求交。
 - **为什么需要它**：DSD-1500 R2 把 exec 从 `AGENT_USER`（实例级）与 `WS_EDITOR`（工作区级）同时撤掉，而会话快照在创建时冻结，旧会话无法事后补原子；没有这条令牌，「已在跑的会话需要一次性执行」就只剩「给主体常驻 exec」一条路，等于把 DSD-1500 撤掉的东西装回去。
