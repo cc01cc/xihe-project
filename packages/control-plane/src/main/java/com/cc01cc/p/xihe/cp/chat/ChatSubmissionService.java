@@ -675,7 +675,7 @@ public class ChatSubmissionService {
         requireWorkspaceSpawn(parentRun, parentSession);
         // Admission runs before any durable read: a terminal/dead parent run
         // rejects the spawn with the domain conflict code, not a lookup miss.
-        requireActiveParentRunForSpawn(parentRun);
+        SessionRunConcurrencyGate.requireActiveParentRunForSpawn(parentRun);
 
         // PLAN-0464 T2.1: provenance comes from the 0463 invocation row plus the
         // locked Chat domain, never from a Ledger root/item.
@@ -715,15 +715,8 @@ public class ChatSubmissionService {
                     childAgentPrincipalIdFor(arguments, parentRun), parentRun.getWorkspaceId());
         }
 
-        // task-1232 A2 (D-1958): a Run may spawn at most one child. The V39 unique index only refuses
-        // a repeat of the SAME toolCallId (the idempotent replay above); a second, different toolCallId
-        // from the same Run used to create a second child silently. The spawn edge is counted from the
-        // durable session provenance while lockSpawnParent holds the parent Run row lock, so two
-        // concurrent spawns cannot both pass. Refusal is explicit — never a silent replay.
-        if (!sessionRepository.findBySpawnedFromRunIdAndKind(parentRun.getId(), Session.KIND_SPAWN).isEmpty()) {
-            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_LIMIT_REACHED",
-                    "This Run already spawned a child; a Run may spawn at most one child");
-        }
+        SessionRunConcurrencyGate.requireSingleSpawnChild(
+                sessionRepository.findBySpawnedFromRunIdAndKind(parentRun.getId(), Session.KIND_SPAWN), parentRun);
 
         // PLAN-0407 T2.5：cancel 获胜拒绝新 spawn——门在 child Session 创建之前，
         // 拒绝路径零写入。PLAN-0464 把同一门提到 invocation 读取之前，使死 run
@@ -1195,19 +1188,6 @@ public class ChatSubmissionService {
 
     private static CpApiException agentSpawnForbidden(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", detail);
-    }
-
-    /**
-     * PLAN-0407 T2.5：spawn 准入门。调用方必须已持 parent Run 行锁
-     * （{@link ChatRunRepository#findByIdForUpdate}）——与 cancel 的条件更新在同一行
-     * 序列化：cancel 先认领则此处拒绝，spawn 先提交则 cancel 的传播看到已提交 child。
-     * 只放行在途且未被认领的状态；幂等 replay 在本门之前返回。
-     */
-    private static void requireActiveParentRunForSpawn(ChatRun parentRun) {
-        if (!ChatRunRepository.ACTIVE_LEASE_STATUSES.contains(parentRun.getStatus())) {
-            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_PARENT_RUN_NOT_ACTIVE",
-                    "Parent run no longer accepts spawn: " + parentRun.getStatus());
-        }
     }
 
     private Submission persist(String origin, String runId, String sessionId, String userId, String workspaceId,

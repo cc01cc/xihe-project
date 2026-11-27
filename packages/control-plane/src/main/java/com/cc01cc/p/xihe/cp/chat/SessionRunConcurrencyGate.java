@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.UserQuestionRepository;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Collection;
 
 /**
  * PLAN-0645 (D45-01): the single owner of "how many ChatRuns may one Session have
@@ -225,5 +227,31 @@ public class SessionRunConcurrencyGate {
     /** True when the Session has room for one more in-flight Run. */
     boolean hasSlot(String sessionId) {
         return admissionOccupancy(sessionId) < maxConcurrentRuns();
+    }
+
+    /**
+     * PLAN-0407 T2.5 spawn 准入门（task-1232 从 {@code ChatSubmissionService} 搬来，行为逐字不变）。
+     * 调用方必须已持 parent Run 行锁（{@link ChatRunRepository#findByIdForUpdate}）——与 cancel 的
+     * 条件更新在同一行序列化：cancel 先认领则此处拒绝，spawn 先提交则 cancel 的传播看到已提交 child。
+     * 只放行在途且未被认领的状态；幂等 replay 在本门之前返回。
+     */
+    static void requireActiveParentRunForSpawn(ChatRun parentRun) {
+        if (!ChatRunRepository.ACTIVE_LEASE_STATUSES.contains(parentRun.getStatus())) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_PARENT_RUN_NOT_ACTIVE",
+                    "Parent run no longer accepts spawn: " + parentRun.getStatus());
+        }
+    }
+
+    /**
+     * task-1232 A2 (D-1958): 一个 Run 最多一个 spawn 子。V39 唯一索引只拒绝同一 toolCallId 的重放
+     * （上面的幂等 replay），第二个不同 toolCallId 曾经会静默建出第二个 child。spawn 边从持久化的
+     * session provenance 计数，且调用方已持 parent Run 行锁，因此并发 spawn 无法同时通过。
+     * 拒绝必须显式，禁止静默返回既有 run。
+     */
+    static void requireSingleSpawnChild(Collection<Session> spawnChildren, ChatRun parentRun) {
+        if (!spawnChildren.isEmpty()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_LIMIT_REACHED",
+                    "This Run already spawned a child; a Run may spawn at most one child");
+        }
     }
 }
