@@ -1,0 +1,211 @@
+package com.cc01cc.p.xihe.cp.service;
+
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.policy.PathKey;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * WorkspaceProbeSupport — split out of {@link WorkspaceService} (task-1266 第 1 波 1b).
+ *
+ * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
+ * the core service; this class reaches them through {@code s}.</p>
+ */
+class WorkspaceProbeSupport {
+    private final WorkspaceService s;
+
+    WorkspaceProbeSupport(WorkspaceService s) {
+        this.s = s;
+    }
+
+    public Map<String, Object> capabilitySnapshot(Workspace workspace) {
+        if (!"direct_attach".equals(workspace.getStorageMode())) {
+            return Map.of(
+                    "contractVersion", "v1",
+                    "backendKind", "docker",
+                    "backendRevision", "builtin",
+                    "maturity", "stable",
+                    "executionMode", "docker",
+                    "available", true);
+        }
+        try {
+            return probeDirectAttachSnapshot("direct_attach", workspace.getHostPath(),
+                    workspace.getExecutionMode());
+        } catch (CpApiException e) {
+            WorkspaceService.logger.warn("DIRECT_ATTACH_CAPABILITY_UNAVAILABLE workspaceId={} executionMode={} code={}",
+                    workspace.getId(), workspace.getExecutionMode(), e.getCode());
+            return Map.of(
+                    "contractVersion", "v1",
+                    "backendKind", workspace.getExecutionMode(),
+                    "backendRevision", "builtin",
+                    "maturity", "experimental",
+                    "executionMode", workspace.getExecutionMode(),
+                    "available", false,
+                    "reason", e.getCode());
+        }
+    }
+
+    public Map<String, Object> preflightDirectAttach(String storageMode, String hostPath,
+            String executionMode) {
+        String requested = storageMode == null || storageMode.isBlank() ? "direct_attach" : storageMode;
+        String normalizedStorageMode = s.creation.normalizeStorageMode(requested);
+        if (!"direct_attach".equals(normalizedStorageMode)) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_STORAGE_MODE",
+                    "capability preflight only supports storageMode=direct_attach");
+        }
+        String normalizedExecutionMode = s.creation.normalizeExecutionMode(executionMode, normalizedStorageMode);
+        String normalizedHostPath = s.creation.normalizeHostPath(hostPath, normalizedStorageMode);
+        final Map<String, Object> snapshot;
+        try {
+            snapshot = probeDirectAttachSnapshotWithRetry(normalizedStorageMode,
+                    normalizedHostPath, normalizedExecutionMode);
+        } catch (CpApiException e) {
+            // probeDirectAttachSnapshot only throws for transport/parse failures;
+            // a reachable Runtime reporting unavailable is returned normally.
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_GATEWAY,
+                    "RUNTIME_UNAVAILABLE",
+                    "Runtime capability probe is unavailable",
+                    e);
+        }
+        Map<String, Object> body = new LinkedHashMap<>(snapshot);
+        body.put("checkedAt", Instant.now().toString());
+        return body;
+    }
+
+    Map<String, Object> probeDirectAttach(String storageMode, String hostPath, String executionMode) {
+        Map<String, Object> snapshot = probeDirectAttachSnapshotWithRetry(storageMode, hostPath,
+                executionMode);
+        if (!Boolean.TRUE.equals(snapshot.get("available"))) {
+            String reason = snapshot.get("reason") instanceof String value ? value : "CAPABILITY_UNAVAILABLE";
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "DIRECT_ATTACH_UNAVAILABLE",
+                    "direct attach backend is unavailable: " + reason);
+        }
+        return snapshot;
+    }
+
+    Map<String, Object> probeDirectAttachSnapshotWithRetry(String storageMode,
+            String hostPath, String executionMode) {
+        Map<String, Object> snapshot = probeDirectAttachSnapshot(storageMode, hostPath,
+                executionMode);
+        for (int attempt = 1; attempt < WorkspaceService.DIRECT_ATTACH_PROBE_ATTEMPTS
+                && isTransientProbeTimeout(snapshot); attempt++) {
+            WorkspaceService.logger.warn("DIRECT_ATTACH_PROBE_TRANSIENT_TIMEOUT executionMode={} attempt={} reason={}",
+                    executionMode, attempt, snapshot.get("reason"));
+            snapshot = probeDirectAttachSnapshot(storageMode, hostPath, executionMode);
+        }
+        return snapshot;
+    }
+
+    boolean isTransientProbeTimeout(Map<String, Object> snapshot) {
+        if (Boolean.TRUE.equals(snapshot.get("available"))) {
+            return false;
+        }
+        Object reason = snapshot.get("reason");
+        return reason instanceof String text && text.startsWith(WorkspaceService.SANDBOX_PROBE_TIMEOUT_REASON);
+    }
+
+    Map<String, Object> probeDirectAttachSnapshot(String storageMode, String hostPath,
+            String executionMode) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(s.serviceToken);
+            Map<String, String> body = Map.of(
+                    "storageMode", storageMode,
+                    // task-1164: the Runtime's path grammar rejects the canonical drive root `c:`
+                    // (Rust `is_absolute()` is false there) with 400, which used to surface as
+                    // 502 RUNTIME_UNAVAILABLE. Restore the root separator ONLY on this outbound
+                    // hop; comparisons and stored values stay on PathKey.lexical.
+                    "hostPath", PathKey.runtimeHostPath(hostPath),
+                    "executionMode", executionMode);
+            ResponseEntity<String> response = s.restTemplate.postForEntity(
+                    s.runtimeUrl + "/internal/v1/runtime/capabilities/direct-attach/probe",
+                    new HttpEntity<>(body, headers), String.class);
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                WorkspaceService.logger.error("DIRECT_ATTACH_PROBE_REJECTED executionMode={} status={}",
+                        executionMode, response.getStatusCode());
+                throw new CpApiException(
+                        org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                        "DIRECT_ATTACH_PROBE_FAILED",
+                        "Runtime direct-attach probe was rejected");
+            }
+            final JsonNode root;
+            try {
+                root = s.objectMapper.readTree(response.getBody());
+            } catch (JsonProcessingException e) {
+                WorkspaceService.logger.error("DIRECT_ATTACH_PROBE_INVALID_RESPONSE executionMode={} reason={}",
+                        executionMode, e.getMessage(), e);
+                throw new CpApiException(
+                        org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                        "DIRECT_ATTACH_PROBE_FAILED",
+                        "Runtime direct-attach probe returned invalid JSON");
+            }
+            return s.objectMapper.convertValue(root, new TypeReference<Map<String, Object>>() {});
+        } catch (CpApiException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            WorkspaceService.logger.error("DIRECT_ATTACH_PROBE_FAILED executionMode={} reason={}", executionMode, e.getMessage(), e);
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "DIRECT_ATTACH_PROBE_FAILED",
+                    "Runtime direct-attach probe failed");
+        }
+    }
+
+    String normalizeProfile(String profile) {
+        String normalized = profile == null || profile.isBlank()
+                ? "coding" : profile.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!WorkspaceService.ALLOWED_PROFILES.contains(normalized)) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_PROFILE",
+                    "profile must be one of: strict, coding, isolated");
+        }
+        return normalized;
+    }
+
+    String normalizeImage(String image) {
+        String normalized = image == null || image.isBlank() ? WorkspaceService.DEFAULT_IMAGE : image.trim();
+        if (!WorkspaceService.ALLOWED_IMAGES.contains(normalized)) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_IMAGE",
+                    "image must be one of the allowlisted images: xihe/workspace:latest");
+        }
+        return normalized;
+    }
+
+    String normalizeProfileForExecution(String profile, String executionMode) {
+        if (!"docker".equals(executionMode) && profile != null && !profile.isBlank()) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_PROFILE",
+                    "profile is only allowed for docker execution");
+        }
+        return normalizeProfile(profile);
+    }
+
+    String normalizeImageForExecution(String image, String executionMode) {
+        if (!"docker".equals(executionMode) && image != null && !image.isBlank()) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_IMAGE",
+                    "image is only allowed for docker execution");
+        }
+        return normalizeImage(image);
+    }
+}
