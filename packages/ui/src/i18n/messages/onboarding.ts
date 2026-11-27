@@ -62,7 +62,7 @@ export const messages = {
             firstRunRewritten: "Account changes saved. Sign in with the new password.",
             firstRunUnavailable:
                 "The first-run account is unavailable (seeding off, more than one account, " +
-                "or the password is not from this boot). Run mise run reset-admin to reset " +
+                "or the password is not from this boot); run mise run reset-admin to reset " +
                 "the administrator password.",
             firstRunConsumed:
                 "The first-run password was already disclosed or the account was rewritten. " +

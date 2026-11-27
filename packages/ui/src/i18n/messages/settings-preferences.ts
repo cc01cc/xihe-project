@@ -284,7 +284,7 @@ export const shardMessages = {
             softThresholdPct:
                 "Historical context starts compacting once input usage reaches this share; keep it below the hard threshold.",
             hardThresholdPct:
-                "Run is over budget unless context is compacted at this share of the input limit.",
+                "The run is over budget unless context is compacted at this share of the input limit.",
             keepRecentMessages:
                 "Number of most recent messages always kept when pruning; the rest is reclaimed by the window.",
             agentsMdMaxBytes:
