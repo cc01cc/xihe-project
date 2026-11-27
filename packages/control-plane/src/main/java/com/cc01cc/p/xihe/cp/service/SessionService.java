@@ -255,15 +255,14 @@ public class SessionService {
         // default is skipped; when nothing usable is left the 400 keeps its INVALID_REQUEST code and only
         // the text became actionable (no new error code, no CLI mock churn).
         if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
-            agentPrincipalId = sessionAgentDefaults.resolve(userId, workspaceId);
+            agentPrincipalId = sessionAgentDefaults.resolveOrNull(userId, workspaceId);
         }
         // D-686 (workspaceless): the snapshot is null and explicitly not applicable — no owner cap is
         // fabricated, because "no workspace" must not look like "workspace with zero permissions".
         // Every authorization reader turns null into a fail-closed refusal (GrantIntersectionEvaluator
         // throws -> GrantAuthorizationService catches -> false). A NULL never means "unrestricted".
-        com.fasterxml.jackson.databind.JsonNode cap = workspaceId == null
-                ? null
-                : agentPrincipalService.resolveCapFor(agentPrincipalId, workspaceId);
+        com.fasterxml.jackson.databind.JsonNode cap = (workspaceId == null || agentPrincipalId == null
+                || agentPrincipalId.isBlank()) ? null : agentPrincipalService.resolveCapFor(agentPrincipalId, workspaceId);
         Session session = new Session(workspaceId, userId, normalizeTitle(title));
         session.setId(UUID.randomUUID());
         // PLAN-0689 A7/D-54: retained snapshot = the PRIMARY's cap at binding time; resolveCapFor
@@ -275,7 +274,7 @@ public class SessionService {
         // 2026-11-04 P0（task-24）：显式传值优先；只有三件套全空时才按权威顺序补默认
         // （agent 主体默认 → 生效 llm-provider profile）。补不到 ⇒ 400 PROVIDER_REQUIRED，
         // 裸会话从此是不允许落地的状态。
-        if (isBlank(providerConnectionId) && isBlank(modelProvider) && isBlank(modelName)) {
+        if (agentPrincipalId != null && !agentPrincipalId.isBlank() && isBlank(providerConnectionId) && isBlank(modelProvider) && isBlank(modelName)) {
             SessionProviderDefaults.Defaults defaults =
                     sessionProviderDefaults.resolve(userId, workspaceId, agentPrincipalId);
             modelProvider = defaults.modelProvider();

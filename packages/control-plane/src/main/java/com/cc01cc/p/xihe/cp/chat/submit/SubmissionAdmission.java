@@ -4,11 +4,8 @@ import com.cc01cc.p.xihe.cp.chat.SessionRunConcurrencyGate;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,26 +38,17 @@ public final class SubmissionAdmission {
     private final ChatRunRepository chatRunRepository;
     private final EntityManager entityManager;
     private final DbLockTimeout dbLockTimeout;
-    private final SessionParticipantService sessionParticipantService;
-    private final GrantPrincipalPathResolver principalPathResolver;
-    private final AgentPrincipalService agentPrincipalService;
     private final SessionRunConcurrencyGate runConcurrencyGate;
 
     public SubmissionAdmission(SessionRepository sessionRepository,
                                ChatRunRepository chatRunRepository,
                                EntityManager entityManager,
                                DbLockTimeout dbLockTimeout,
-                               SessionParticipantService sessionParticipantService,
-                               GrantPrincipalPathResolver principalPathResolver,
-                               AgentPrincipalService agentPrincipalService,
                                SessionRunConcurrencyGate runConcurrencyGate) {
         this.sessionRepository = sessionRepository;
         this.chatRunRepository = chatRunRepository;
         this.entityManager = entityManager;
         this.dbLockTimeout = dbLockTimeout;
-        this.sessionParticipantService = sessionParticipantService;
-        this.principalPathResolver = principalPathResolver;
-        this.agentPrincipalService = agentPrincipalService;
         this.runConcurrencyGate = runConcurrencyGate;
     }
 
@@ -90,9 +78,8 @@ public final class SubmissionAdmission {
                 throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
                         "Session is being deleted");
             }
-            if (sessionParticipantService.responderFor(sessionUuid, null) == null) {
-                throw agentSessionForbidden();
-            }
+            // task-1365：没有 TO 的纯聊会话也是合法会话 —— 「没有成员关系」只意味着解析不出 TO，
+            // 不再阻止发消息。是否真的派发 run 由提交面按「有没有 responder」决定。
             return pureChat;
         }
         Session session = sessionRepository.findByIdForUpdate(sessionUuid)
@@ -113,29 +100,9 @@ public final class SubmissionAdmission {
         // The sessionUuid local stays (it is still used by the row lock above); no caller can name a
         // run principal any more (A4b/T1.12), so the responder is resolved below, never passed in.
 
-        // PLAN-0689 A7/D-54 (P0-0): the snapshot column survives as the authorization input, so a NULL
-        // snapshot means this Session has no bound agent identity — fail closed before resolving it.
-        if (session.getAgentPermissionsSnapshot() == null) {
-            throw agentSessionForbidden();
-        }
-        GrantPrincipalPathResolver.AgentPath path;
-        try {
-            path = principalPathResolver.resolveAgent(userId, workspaceId, sessionId);
-        } catch (IllegalArgumentException e) {
-            throw agentSessionForbidden();
-        }
-
-        try {
-            agentPrincipalService.requireActiveWorkspaceBinding(path.principalId().toString(), workspaceId);
-        } catch (CpApiException e) {
-            // PLAN-0622 V15 (Lead ruling): a disabled principal is a state conflict (409), not a
-            // permission problem. Masking it as 403 would tell the caller to ask for access it
-            // already has.
-            if ("AGENT_PRINCIPAL_DISABLED".equals(e.getCode())) {
-                throw e;
-            }
-            throw agentSessionForbidden();
-        }
+        // task-1365（用户裁定 2026-11-27）：「会话有没有智能体」不再是一道发消息的准入门。
+        // 这里原本有两道 403：① snapshot 为 null（无绑定身份的会话）；② 主体没有 active 工作区绑定。
+        // 现在两者都不再拦发送：没有 TO 的会话只落消息、不派发 run；有 TO 时由 responder 解析决定谁跑。
         return session;
     }
 

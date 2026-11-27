@@ -101,6 +101,22 @@ public class SessionAgentDefaults {
     }
 
     /**
+     * task-1365（用户裁定 2026-11-27）：**没有 TO 的会话也是合法会话**。
+     * 链路与 {@link #resolve} 一致，只是「一条都没解析到」时返回 {@code null} 而不是抛 400。
+     */
+    @Transactional(readOnly = true)
+    public String resolveOrNull(String userId, String workspaceId) {
+        try {
+            return resolve(userId, workspaceId);
+        } catch (CpApiException noUsableDefault) {
+            logger.info("[task-1365] event=session_created_without_agent userId={} workspaceId={}",
+                    userId, workspaceId);
+            return null;
+        }
+    }
+
+
+    /**
      * The ordered candidate list. Kept separate from {@link #resolve} so the chain shape is readable in
      * one place; entries with a {@code null} value are "this layer has no row" and are skipped.
      */
