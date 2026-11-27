@@ -36,7 +36,7 @@ CP 当前仍使用 User JWT 作为 API caller 身份；Agent runtime 已有 stab
   - **创建授权（两扇门，PLAN-0750 M1，2026-11-10 用户裁定）**：① **用户级创建** = **无显式 workspace 上下文**（`source=default` 视为无上下文）⇒ 由本原子授权（缺 ⇒ 403），**不再返回 409 `WORKSPACE_CONTEXT_REQUIRED`**；② **工作区档创建** = 显式 workspace 上下文 ⇒ 仍为 `MANAGE_WORKSPACE_AGENTS`（该 ws）；③ `INSTANCE` 档主体仍只由 `CREATE_ACCOUNT`（resource `*`）创建。三者独立、永不别名合并（design 决策 #3/#7）；绑定 = `MANAGE_WORKSPACE_AGENTS` + 具体 workspace UUID；使用（**无额外原子**：成员身份 + 可见性 + grants ∩ binding cap）不变。
   - **作用域与形态**：instance scope、resource `*`、`instanceOnly`、非 capability，只表达「建自己的主体」，**不蕴含**任何工作区或实例管理权；默认集显式列入 `USER`（`ADMIN`/`SUPER_ADMIN` 派生继承）。
   - **命中来源审计**：创建审计的 `detail.authorizationAction` 记录**实际授权原子**（`CREATE_OWN_AGENT` 或 `MANAGE_WORKSPACE_AGENTS`），禁止硬编码 —— 硬编码会把用户级创建记成工作区管理员授权。
-  - **历史**：BL-312（option B，2026-11-09）曾把它从词表/种子/数据面整体移除（V147 删 `role_permissions` 3 行 + 数据面物化行）；PLAN-0750 M1 推翻该移除并重新定义语义（旧 `PERSONAL` 档形状已随 D-174/V126 作废，**不复活**）。
+  - **历史**：BL-312（option B，2026-11-09）曾把它从词表/种子/数据面整体移除（V147 删 `role_permissions` 3 行 + 数据面物化行）；PLAN-0750 M1 推翻该移除并重新定义语义（旧 `PERSONAL` 档形状已随 V126 作废，**不复活**）。
   - **不变式**：`PERSONAL` 主体的绑定必须由 `owner_user_id` 本人执行（防 A 把 B 的私有主体带进 Workspace）；违反 → `403`（不泄露存在性）；授权判定仍唯一由 `GrantAuthorizationService` 承担，本原子不引入第二裁决点。
 - **policy rules 裁决退役**：退役 = rules 裁决路径（规则求值产 allow/ask/deny 的授权用途）与 `/api/v1/policy/rules` CRUD；**保留** = HardGuard L0（代码内置、任何模式/规则不可覆盖：路径逃逸 / 关键路径删除 / 凭据嗅探）、`policy_rules` 表与 `PolicyRuleService` 的审批复用存储和 `policy_revision` 失效源（含审批存储侧 `ApprovalGrantWriter.RulePlan`）、`/api/v1/policy/domains` 词表与 ToolFace 分类；rules 中的 ask 语义迁入 `askActionClasses[]`，allow/deny 归查表自然取代；permission-rules UI 页退役归 PLAN-0374 T3.4（PLAN-0407 spec §9 [d18][d19][d21]）。行为翻转：原「无规则默认 ASK」→ 无权限集命中 = **拒不弹**，词表外 actionClass 同拒 [d21]。
 - **凭据原子与命名空间（PLAN-0496）**：词表含三个 credential 原子 `credential_use`（租约/工具获取）/ `credential_reveal`（明文展示）/ `credential_manage`（登记/替换/删除/绑定）；旧单字 `credential` 已退役（dev 期直接切换：ADMIN 默认集换为三原子 + `credential:*`，USER 默认集不含，ask 默认清单的旧空转条目清除）。credential 原子的 resource **MUST** 为 `credential:<uuid>`（精确）或 `credential:*`（宽授权，默认仅进 ADMIN 类默认集）；裸 `*`、部分通配（如 `credential:ab*`）与异前缀资源在写入/解析边界拒绝。铸造与绑定写入边界的覆盖规则：`credential:*` 覆盖任意 `credential:<id>`、精确 id 相等才覆盖（非凭据原子维持既有精确/`*` 规则不变）；未覆盖的 credential 原子在写入边界**按边界显式报错**（2026-10-13 裁定：铸造 422 列未覆盖 id、绑定 403 `CREDENTIAL_ATOMS_NOT_OWNED_BY_OPERATOR`、角色模板保存 403 且 detail 透传未覆盖项），求交/派生读路径维持静默收窄。求交请求 **MUST** 携带具体 `credential:<uuid>`；`credential:*` 或裸 `*` 请求 fail-fast 拒绝（fail-closed）。绑定（direct grant）写路径：动作授权 `credential_manage@credential:<id>`，仅新增原子受操作者天花板约束，principal grant 与 Workspace cap 同事务同步（全有全无），引用存在性经 0495 `existsForOwner` 校验（悬空拒绝）；绑定**只影响新会话**，既有会话权限快照冻结（0494 #13；断言 `CredentialBindingServiceIntegrationTest`）。授权判定仍唯一由 `GrantAuthorizationService` 内核承担，本计划不建第二裁决点。
@@ -47,4 +47,20 @@ CP 当前仍使用 User JWT 作为 API caller 身份；Agent runtime 已有 stab
 - Tier-2 内容访问：先适用同一链规则，再经唯一评估内核 `GrantAuthorizationService.allows` 判定；无显式 grant 即 403；workspace 文件内容仍走既有 workspace 文件通道。
 - 内部路由 `GET /internal/v1/queries/tier1/status` 与 `GET /internal/v1/queries/tier2/access`（service Bearer）。评估内核唯一，PLAN-0408 消费本 API，不建第二套（PLAN-0407 spec/authorization-and-derivation.md §5 [d2]）。
 
-- **通信作用域与授权作用域分离（PLAN-0646 MVP, D-671）**：`conversation_threads.scope_type` 的 `user|agent|workspace` 是**通信寻址**，不是授权 scope；不新增授权原子、不进入 `role_bindings`/`grants`。MVP 只解析 `user`/`agent` 两档（按线/主体归属），`workspace` 档在服务层 fail-closed（`403 THREAD_SCOPE_UNRESOLVED`），能力受众（`workspace:message:receive`）与快照/审计审计面属 V4/V5，延后到全量 thread 语义。
+- **通信作用域与授权作用域分离（PLAN-0646 MVP）**：`conversation_threads.scope_type` 的 `user|agent|workspace` 是**通信寻址**，不是授权 scope；不新增授权原子、不进入 `role_bindings`/`grants`。MVP 只解析 `user`/`agent` 两档（按线/主体归属），`workspace` 档在服务层 fail-closed（`403 THREAD_SCOPE_UNRESOLVED`），能力受众（`workspace:message:receive`）与快照/审计审计面属 V4/V5，延后到全量 thread 语义。
+
+## 决策
+
+### communication-scope-is-not-authorization
+
+- 裁定：`conversation_threads.scope_type` 是通信寻址，不是授权 scope。
+- 边界：不新增授权原子，不进入 `role_bindings` / `grants`；MVP 只解析 `user` / `agent` 两档。
+- 反例：按 thread scope 生成 grant 行，或让它决定 `PolicyRequest` 的资源。
+- 被否掉的替代方案：复用 thread scope 表达授权范围——会让通信分组成为第二权限来源。
+
+### scope-columns-retired
+
+- 裁定：`agent_principals.scope` 三档列与 CHECK 已整体删除，不复活。
+- 边界：存量 `PERSONAL` 档形状只作历史记录；归属与可见性由 `owner_user_id` / `created_by_user_id` 表达。
+- 反例：重新引入 `scope` 列，或按档位名做授权特判。
+- 被否掉的替代方案：保留档位列——同一语义会有列与绑定两个出处。

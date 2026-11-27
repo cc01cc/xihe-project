@@ -27,7 +27,7 @@ DEV-032 提出 `human/agent/service/system` 四类 principal，以及独立的 A
 
 ## 4. 单机本地模式例外（PLAN-0526，**已移除**）
 
-> **PLAN-0758（D-787）已移除本地模式**：`XIHE_LOCAL_MODE`、`LocalModeService`、`/auth/local-login`、`/auth/local-password-reset` 与 register 的省密分支全部删除；`bootstrap-status` 只回 `{initialized}`。本节保留为历史口径快照，**不再是目标契约**；当前注册策略无本地模式例外（`closed` 一律 403 `REGISTRATION_CLOSED`）。设计存档见 `internal/A03-xihe/docs/localmode-enablement.md`（`status: deprecated`）。
+> **PLAN-0758 已移除本地模式**：`XIHE_LOCAL_MODE`、`LocalModeService`、`/auth/local-login`、`/auth/local-password-reset` 与 register 的省密分支全部删除；`bootstrap-status` 只回 `{initialized}`。本节保留为历史口径快照，**不再是目标契约**；当前注册策略无本地模式例外（`closed` 一律 403 `REGISTRATION_CLOSED`）。设计存档见 `internal/A03-xihe/docs/localmode-enablement.md`（`status: deprecated`）。
 
 ## 5 登录暴力破解防护（PLAN-0558）
 
@@ -51,3 +51,12 @@ DEV-032 提出 `human/agent/service/system` 四类 principal，以及独立的 A
 - 角色变更（PLAN-0580）**MUST** 只自增 access epoch，**MUST NOT** 撤销 refresh —— 降权不应把用户登出，refresh 重新签发时按 DB 当前角色与当前 epoch 取值。
 - 非活跃账号的拒绝 **MUST** 复用既有 401 语义（access：`AUTHORIZATION_REQUIRED`；refresh/login：既有无效凭证形态），**MUST NOT** 产生 5xx，也 **MUST NOT** 通过错误码或 detail 泄露账号是否存在/被停用/被删除。
 - 注册策略：`XIHE_AUTH_REGISTRATION_POLICY ∈ {open(默认), closed}`，非法值 **MUST** 启动 fail-fast；`closed` 时公开注册 **MUST** 返回 403 `REGISTRATION_CLOSED`，判定 **MUST** 在登录/注册限流之后、任何用户行创建之前。
+
+## 决策
+
+### local-mode-removed
+
+- 裁定：删除本地模式整套入口与省密分支，注册策略不再有本地模式例外。
+- 边界：`bootstrap-status` 只回 `{initialized}`；`closed` 一律 403 `REGISTRATION_CLOSED`。
+- 反例：保留 `/auth/local-login` 或 register 的省密分支作为后门。
+- 被否掉的替代方案：保留本地模式作为开发便利——它会绕过认证契约，且无法在生产面收口。
