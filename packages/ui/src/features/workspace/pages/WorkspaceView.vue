@@ -568,10 +568,12 @@ watch(isMobileViewport, (mobile) => {
             >
                 {{ t("workspace.viewerReadOnly") }}
             </span>
+            <!-- task-1381：会话配置摘要从聊天列的独立横条并入这里（SessionSettingsPanel 用 Teleport 落进来）。 -->
+            <div id="session-topbar-actions" class="ml-auto flex min-w-0 items-center gap-1" />
             <button
                 type="button"
                 data-testid="workspace-dock-toggle"
-                class="ml-auto inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :aria-pressed="workbenchDockOpen"
                 :aria-label="
                     workbenchDockOpen

@@ -147,25 +147,14 @@ describe("SessionSettingsPanel collapsed summary", () => {
         expect(summary.attributes("aria-expanded")).toBeUndefined();
         // D-1907 rev10：摘要条是「会话配置」的快捷开关，文案不再指向侧栏/会话设置面板。
         expect(summary.attributes("aria-label")).toBe("打开会话配置");
-        // task-134（DSD-1507 ③）：摘要行不再渲染「审批模式 …」段 —— 状态读数只剩档位徽标
-        // （D-1908 一）。断言钉**内容**而不是「徽标在」：可见文本 = 继承态 + 具体档位名，
-        // title = 具体档位名；同时反向钉住审批段真的没了。
-        const tierBadge = summary.get('[data-testid="session-tier-badge"]');
-        expect(tierBadge.text()).toBe(
-            i18n.global.t("sessionSettings.tierInherited", {
-                tier: i18n.global.t("sessionSettings.tierWorkspace"),
-            }),
-        );
-        expect(tierBadge.attributes("title")).toBe(i18n.global.t("sessionSettings.tierWorkspace"));
+        // task-1381：全继承时摘要行不出文字，只留一个「配置」图标；完整值进 title。
+        expect(summary.find('[data-testid="session-settings-summary-icon"]').exists()).toBe(true);
+        expect(summary.find('[data-testid="session-tier-badge"]').exists()).toBe(false);
+        expect(summary.attributes("title")).toContain("主路径");
         expect(summary.find('[data-testid="session-settings-summary-approval"]').exists()).toBe(
             false,
         );
-        expect(summary.get('[data-testid="session-context-template-current"]').text()).toContain(
-            "user-template v2",
-        );
-        expect(summary.get('[data-testid="session-settings-summary-branch"]').text()).toContain(
-            "主路径",
-        );
+        expect(summary.attributes("title")).toContain("user-template v2");
         // Collapsed by default: the four legacy always-on rows are gone.
         // 2026-11-03: on desktop the panel is now NOT MOUNTED at all (the dock owns it);
         // asserting "exists but hidden" would have kept the duplicate-instance bug alive —
@@ -203,7 +192,7 @@ describe("SessionSettingsPanel collapsed summary", () => {
         const summaryText = wrapper.get('[data-testid="session-settings-summary"]').text();
         expect(summaryText.split("模板未绑定").length - 1).toBe(1);
         expect(wrapper.get('[data-testid="session-context-template-current"]').text()).toContain(
-            "—",
+            "模板未绑定",
         );
         wrapper.unmount();
     });
@@ -214,8 +203,8 @@ describe("SessionSettingsPanel collapsed summary", () => {
 
         const values = wrapper.get('[data-testid="session-settings-summary"] span.flex');
         expect(values.classes()).toContain("whitespace-nowrap");
-        expect(wrapper.get('[data-testid="session-context-template-current"]').classes()).toContain(
-            "truncate",
+        expect(wrapper.get('[data-testid="session-settings-summary"]').classes()).toContain(
+            "min-w-0",
         );
         wrapper.unmount();
     });
@@ -305,9 +294,9 @@ describe("SessionSettingsPanel expansion", () => {
         const wrapper = mountPanel();
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="session-context-template-current"]').text()).toContain(
-            "Workspace Template v3",
-        );
+        expect(
+            wrapper.get('[data-testid="session-settings-summary"]').attributes("title"),
+        ).toContain("Workspace Template v3");
         expect(wrapper.find('[data-testid="session-settings-risk-template"]').exists()).toBe(false);
         wrapper.unmount();
     });
@@ -318,10 +307,10 @@ describe("SessionSettingsPanel expansion", () => {
         const wrapper = mountPanel();
         await flushPromises();
 
-        const current = wrapper.get('[data-testid="session-context-template-current"]');
+        const title = wrapper.get('[data-testid="session-settings-summary"]').attributes("title");
         // No raw template id flash on the first frame.
-        expect(current.text()).not.toContain("user-template");
-        expect(current.text()).toContain("—");
+        expect(title).not.toContain("user-template");
+        expect(title).toContain("—");
         // Loading is not a risk: the chip must not flash either.
         expect(wrapper.find('[data-testid="session-settings-risk-template"]').exists()).toBe(false);
         wrapper.unmount();

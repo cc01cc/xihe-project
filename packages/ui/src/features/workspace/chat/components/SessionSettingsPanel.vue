@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, CircleAlert } from "@lucide/vue";
+import { ChevronDown, CircleAlert, Settings2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { logger } from "../../../../lib/logger";
 import { usePolicyStore } from "../../../../stores/policy";
@@ -10,6 +10,7 @@ import { useAuthStore } from "../../../../stores/auth";
 import type { SessionPolicyMode } from "../../../../types";
 import SessionContextTemplate from "./SessionContextTemplate.vue";
 import SessionTierBadge from "./SessionTierBadge.vue";
+import { useSessionTierStore } from "../../../../stores/sessionTier";
 import SessionContextPanel from "../../components/SessionContextPanel.vue";
 
 export interface SettingsBranchOption {
@@ -117,6 +118,24 @@ const branchDetached = computed(
 );
 
 /**
+ * task-1381：摘要行只显示**偏离默认**的项，全继承时只留一个「配置」图标。
+ * 电话端/无 topbar 宿主时保持就地渲染（`SessionSettingsPanel.spec` 的独立挂载形态）。
+ */
+const tierStore = useSessionTierStore();
+const tierInherited = computed(() => {
+    const state = props.sessionId ? tierStore.getState(props.sessionId) : null;
+    return !state?.loaded || (state.source === "workspace" && state.canConfigure);
+});
+const teleportTargetFound = ref(false);
+onMounted(() => {
+    teleportTargetFound.value = Boolean(document.getElementById("session-topbar-actions"));
+});
+const teleported = computed(() => !props.isMobile && teleportTargetFound.value);
+const hasDeviation = computed(
+    () => !tierInherited.value || templateRisk.value || branchDetached.value,
+);
+
+/**
  * 折叠态（移动端 sheet）的 title 读数：与摘要行可见内容同口径（模板 + 分支）。
  * task-134（DSD-1507 ③）：审批模式已从摘要行移除，title 不再拼它 —— 否则「看不见的文案」
  * 与「悬停才看的文案」会各说一套。
@@ -199,77 +218,67 @@ async function closeAutoApproval() {
         class="shrink-0 border-b bg-background/80"
         :aria-label="t('sessionSettings.title')"
     >
-        <button
-            type="button"
-            data-testid="session-settings-summary"
-            class="flex h-8 w-full min-w-0 items-center gap-2 px-3 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            :aria-expanded="isMobile ? open : undefined"
-            :aria-controls="isMobile ? panelId : undefined"
-            :aria-label="isMobile ? undefined : t('sessionSettings.openInPanel')"
-            :title="isMobile ? summaryText : t('sessionSettings.openInPanel')"
-            @click="handleSummaryClick"
-        >
-            <ChevronDown
-                class="size-3.5 shrink-0 transition-transform"
-                :class="open ? 'rotate-180' : ''"
-                aria-hidden="true"
-            />
-            <span class="sr-only">{{
-                isMobile
-                    ? open
-                        ? t("sessionSettings.collapse")
-                        : t("sessionSettings.expand")
-                    : t("sessionSettings.openInPanel")
-            }}</span>
-            <span class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap">
-                <!--
-                    D-1908 一：档位 + 继承来源在摘要行上必须是**一个**读数（三态 + 降级子态）。
-                    task-134（DSD-1507 ③）：过渡期的「审批模式 …」段已删（D-1908 注释原文
-                    「彻底移除要走单独一张卡」，本卡即那张卡）；本行现在恒为 档位徽标 + 请求模板 + 分支。
-                    mode 仍驱动「自动放行」安全横幅，但不再在摘要行上重复渲染成文案。
-                -->
-                <SessionTierBadge :session-id="sessionId" />
-                <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
+        <Teleport to="#session-topbar-actions" :disabled="!teleported">
+            <button
+                type="button"
+                data-testid="session-settings-summary"
+                class="flex min-w-0 items-center gap-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                :class="teleported ? 'h-7 rounded px-1.5' : 'h-8 w-full px-3'"
+                :aria-expanded="isMobile ? open : undefined"
+                :aria-controls="isMobile ? panelId : undefined"
+                :aria-label="isMobile ? undefined : t('sessionSettings.openInPanel')"
+                :title="summaryText"
+                @click="handleSummaryClick"
+            >
+                <ChevronDown
+                    v-if="!teleported"
+                    class="size-3.5 shrink-0 transition-transform"
+                    :class="open ? 'rotate-180' : ''"
+                    aria-hidden="true"
+                />
+                <span class="sr-only">{{
+                    isMobile
+                        ? open
+                            ? t("sessionSettings.collapse")
+                            : t("sessionSettings.expand")
+                        : t("sessionSettings.openInPanel")
+                }}</span>
                 <span
-                    class="min-w-0 truncate"
-                    data-testid="session-context-template-current"
-                    :title="templateDisplay"
+                    class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap"
                 >
-                    {{ t("chat.contextTemplateLabel") }}
-                    <span
-                        class="font-medium"
-                        :class="
-                            templateRisk ? 'text-amber-800 dark:text-amber-300' : 'text-foreground'
-                        "
-                    >
-                        {{ templateDisplay }}
-                    </span>
+                    <!-- task-1381：只显示偏离默认的项；全继承时只剩一个「配置」图标。 -->
+                    <Settings2
+                        v-if="!hasDeviation"
+                        class="size-3.5 shrink-0"
+                        data-testid="session-settings-summary-icon"
+                        aria-hidden="true"
+                    />
+                    <SessionTierBadge v-if="!tierInherited" :session-id="sessionId" />
                 </span>
-                <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
-                <span class="shrink-0" data-testid="session-settings-summary-branch">
-                    {{ t("chat.branchSelectorLabel") }}
-                    <span class="font-medium text-foreground">{{ branchLabel }}</span>
+                <span
+                    v-if="templateRisk"
+                    data-testid="session-settings-risk-template"
+                    class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
+                    :title="templateRiskText"
+                >
+                    <CircleAlert class="size-3 shrink-0" aria-hidden="true" />
+                    <span class="truncate" data-testid="session-context-template-current">{{
+                        templateRiskText
+                    }}</span>
                 </span>
-            </span>
-            <span
-                v-if="templateRisk"
-                data-testid="session-settings-risk-template"
-                class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
-                :title="templateRiskText"
-            >
-                <CircleAlert class="size-3 shrink-0" aria-hidden="true" />
-                <span class="truncate">{{ templateRiskText }}</span>
-            </span>
-            <span
-                v-if="branchDetached"
-                data-testid="session-settings-risk-branch"
-                class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
-                :title="t('sessionSettings.branchDetached')"
-            >
-                <CircleAlert class="size-3 shrink-0" aria-hidden="true" />
-                <span class="truncate">{{ t("sessionSettings.branchDetached") }}</span>
-            </span>
-        </button>
+                <span
+                    v-if="branchDetached"
+                    data-testid="session-settings-risk-branch"
+                    class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
+                    :title="t('sessionSettings.branchDetached')"
+                >
+                    <CircleAlert class="size-3 shrink-0" aria-hidden="true" />
+                    <span class="truncate" data-testid="session-settings-summary-branch">{{
+                        t("sessionSettings.branchDetached")
+                    }}</span>
+                </span>
+            </button>
+        </Teleport>
 
         <!-- Safety warning: auto approval must stay visible while the panel is collapsed. -->
         <div
