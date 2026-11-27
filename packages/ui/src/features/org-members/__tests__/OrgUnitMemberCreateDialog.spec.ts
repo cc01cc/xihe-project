@@ -25,7 +25,8 @@ type Handler = (url: URL, method: string) => { status: number; body?: unknown };
 function mockApi(handler: Handler): void {
     calls = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-        const raw = typeof input === "string" ? input : input.url;
+        const raw =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const url = new URL(raw, "http://localhost");
         const method = (init?.method ?? "GET").toUpperCase();
         calls.push({
