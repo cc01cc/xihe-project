@@ -31,6 +31,9 @@ vi.mock("vue-router", () => ({
     }),
     createWebHistory: () => ({}),
     useRoute: () => ({
+        // task-1372：会话页顶栏只在 `workspace-session` 路由渲染；夹具必须是会话路由，
+        // 否则页签行那颗 toggle 会顶上来，测到的是另一个挂载点。
+        name: "workspace-session",
         params: { workspaceId: "workspace-1" },
         path: "/workspace/workspace-1",
         query: {},
@@ -1024,5 +1027,29 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
         expect(toggle.element.tagName).toBe("BUTTON");
         expect(toggle.attributes("aria-pressed")).toBe("false");
         expect(toggle.attributes("aria-label")).toBeTruthy();
+    });
+
+    /**
+     * task-1372（用户裁定）：右栏开合开关必须在**页级 topbar**，且同一屏只允许一颗。
+     *
+     * <p>旧形态挂在 `WorkspaceView` 的 `#center` slot 里（中栏第一行），toggle 的右缘 =
+     * 中栏右缘 ⇒ 右栏开合/侧栏/窗口缩放都会改变它的 x。现在它由 `WorkspaceWorkbench` 的
+     * `session-topbar` 渲染：topbar 在**两栏之上**、宽度 = 页面内容区宽度。</p>
+     */
+    it("右栏开关在页级 topbar，同一屏恒为 1 颗，且与页签行同源", async () => {
+        const wrapper = await mountWithSession();
+        expect(wrapper.find('[data-testid="session-topbar"]').exists()).toBe(true);
+        const toggles = wrapper.findAll('[data-testid="workspace-dock-toggle"]');
+        expect(toggles.length).toBe(1);
+        // 它必须落在 topbar 内（而不是中栏 slot、也不在容器页签行）。
+        const topbar = wrapper.get('[data-testid="session-topbar"]');
+        expect(topbar.find('[data-testid="workspace-dock-toggle"]').exists()).toBe(true);
+        // 状态只有一个来源：点它翻的就是 WorkspaceWorkbench 的 dockOpen。
+        expect(toggles[0].attributes("aria-pressed")).toBe("false");
+        await toggles[0].trigger("click");
+        expect(
+            wrapper.get('[data-testid="workspace-dock-toggle"]').attributes("aria-pressed"),
+        ).toBe("true");
+        expect(wrapper.findAll('[data-testid="workspace-dock-toggle"]').length).toBe(1);
     });
 });

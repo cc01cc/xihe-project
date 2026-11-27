@@ -81,9 +81,8 @@ const routeWorkspaceId = computed(() => {
     return value && value !== "new" ? value : "";
 });
 /**
- * task-936（R67）：只有会话路由才由本页顶栏承载右栏开关。
- * 工作区首页（name=`workspace`）仍由 `WorkspaceWorkbench` 的容器页签行承担，
- * 否则同一屏会出现两颗（2026-11-24 真浏览器实测 root 页 2 颗）。
+ * task-1372（用户裁定）：只有会话路由由页级 topbar 承载右栏开关；工作区首页仍由
+ * `WorkspaceWorkbench` 的容器页签行承担 —— 同一屏恒为 1 颗（两边互斥的 `v-if`）。
  */
 const onSessionRoute = computed(() => route.name === "workspace-session");
 
@@ -184,16 +183,13 @@ function handleParticipantMention(name: string): void {
  */
 const workbenchRef = ref<InstanceType<typeof WorkspaceWorkbench> | null>(null);
 /**
- * task-936（R67）：会话页顶栏的右栏开关。
- *
- * <p>状态只由 `WorkspaceWorkbench` 持有（`layout.dockCollapsed` 的单一 writer），这里经
- * `defineExpose` 读同一份；**不复制**第二个 ref，也不落第二把 localStorage 键。</p>
+ * task-1372：右栏开关的状态只有 `WorkspaceWorkbench#dockOpen` 一个来源（`layout.dockCollapsed`），
+ * 这里经 `defineExpose` 读同一份；**不复制**第二个 ref，也不落第二把 localStorage 键。
  */
 const workbenchDockOpen = computed(() => workbenchRef.value?.dockOpen ?? false);
 function toggleWorkbenchDock(): void {
     workbenchRef.value?.toggleDock();
 }
-
 function handleOpenContextPanel(): void {
     workbenchRef.value?.openSessionConfigTab(sessionId.value);
 }
@@ -532,211 +528,198 @@ watch(isMobileViewport, (mobile) => {
             {{ t("workspace.noWorkspaceFootnote") }}
         </p>
     </div>
-    <div v-else class="flex h-full min-w-0">
-        <WorkspaceWorkbench
-            ref="workbenchRef"
-            :workspace-id="workspaceId"
-            :session-id="sessionId"
-            :is-mobile="isMobileViewport"
-            :sse-connecting="workspaceEvents.isConnecting.value"
-            :mobile-changes-open="showMobileChanges"
-            :mobile-aux-tab="mobileAuxTab"
-            @agents="handleOpenAgentsPanel"
-            @files="showMobileFiles = true"
-            @mobile-toggle-changes="handleToggleChanges"
-            @mobile-toggle-monitor="handleToggleMonitor"
-            @mobile-toggle-members="handleToggleMembers"
-            @mention="handleParticipantMention"
+    <div v-else class="flex h-full min-w-0 flex-col">
+        <!--
+            task-1372（用户裁定）：右栏开合开关放在**页级顶栏**，两栏之上 —— 它不再随中栏宽度
+            移动（旧形态挂在中栏第一行，右栏开合/侧栏折叠/窗口缩放都会改 x）。
+            同一屏只有一颗 toggle 的结构性保证：本行 `v-if="sessionId && onSessionRoute"`，
+            而 `WorkspaceWorkbench` 容器页签行那颗是 `v-if="!onSessionRoute"` ⇒ 两者互斥。
+            状态仍只有 `WorkspaceWorkbench#dockOpen` 一个来源（`defineExpose` 读同一份）。
+        -->
+        <div
+            v-if="sessionId && onSessionRoute"
+            data-testid="session-topbar"
+            class="flex h-8 shrink-0 items-center gap-2 border-b bg-muted/5 pl-3 pr-0 text-xs text-muted-foreground"
         >
-            <template #center>
-                <!-- Conversation is the main column; the workbench renders it for desktop.
+            <span
+                data-testid="workspace-session-title"
+                class="sr-only"
+                :data-workspace-id="auth.workspace?.id"
+                :data-role="auth.workspaceRole"
+                :data-can-write="String(auth.canWriteWorkspace)"
+                :title="sessionTitle"
+                >{{ sessionTitle }}</span
+            >
+            <span
+                v-if="!auth.canWriteWorkspace"
+                data-testid="workspace-viewer-badge"
+                class="rounded border border-amber-500/40 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-300"
+            >
+                {{ t("workspace.viewerReadOnly") }}
+            </span>
+            <button
+                type="button"
+                data-testid="workspace-dock-toggle"
+                class="ml-auto inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :aria-pressed="workbenchDockOpen"
+                :aria-label="
+                    workbenchDockOpen
+                        ? t('workspace.dockToggleClose')
+                        : t('workspace.dockToggleOpen')
+                "
+                :title="
+                    workbenchDockOpen
+                        ? t('workspace.dockToggleClose')
+                        : t('workspace.dockToggleOpen')
+                "
+                @click="toggleWorkbenchDock"
+            >
+                <PanelRightClose v-if="workbenchDockOpen" class="size-3.5" aria-hidden="true" />
+                <PanelRightOpen v-else class="size-3.5" aria-hidden="true" />
+            </button>
+        </div>
+        <div class="flex min-h-0 min-w-0 flex-1">
+            <WorkspaceWorkbench
+                ref="workbenchRef"
+                :workspace-id="workspaceId"
+                :session-id="sessionId"
+                :is-mobile="isMobileViewport"
+                :sse-connecting="workspaceEvents.isConnecting.value"
+                :mobile-changes-open="showMobileChanges"
+                :mobile-aux-tab="mobileAuxTab"
+                @agents="handleOpenAgentsPanel"
+                @files="showMobileFiles = true"
+                @mobile-toggle-changes="handleToggleChanges"
+                @mobile-toggle-monitor="handleToggleMonitor"
+                @mobile-toggle-members="handleToggleMembers"
+                @mention="handleParticipantMention"
+            >
+                <template #center>
+                    <!-- Conversation is the main column; the workbench renders it for desktop.
                      `min-h-0` is load-bearing: as a flex item this column must be allowed to
                      shrink to the row height. Without it `min-height:auto` makes it grow to the
                      transcript's content height, `h-full` inside it resolves to that height
                      instead of the viewport's, and the message scroller ends up as tall as all
                      messages (60 of them ⇒ `scrollHeight == clientHeight`, nothing scrolls). -->
-                <div
-                    class="flex min-h-0 min-w-0 flex-1 flex-col"
-                    data-testid="workspace-conversation"
-                >
-                    <!-- PLAN-0676 T2：SSE 链路三态横幅（limit / disconnected / reconnecting）。
+                    <div
+                        class="flex min-h-0 min-w-0 flex-1 flex-col"
+                        data-testid="workspace-conversation"
+                    >
+                        <!-- PLAN-0676 T2：SSE 链路三态横幅（limit / disconnected / reconnecting）。
                        这是「事件流出问题但页面看起来正常」的唯一可见出口——t56 的 BL-335 只覆盖
                        了 limit 态，disconnected/reconnecting 之前完全不可见。 -->
-                    <!-- PLAN-0712 / BL-335 dedupe: pageNoticeState is undefined for `limit`
+                        <!-- PLAN-0712 / BL-335 dedupe: pageNoticeState is undefined for `limit`
                         (the shell AppLayout banner owns it); rendering the component with an
                         undefined state would fall back to the module-level limit flag and
                         duplicate the shell banner. Render page-level only for the other two
                         states. -->
-                    <SseSubscriberLimitNotice
-                        v-if="pageNoticeState"
-                        :state="pageNoticeState"
-                        :code="workspaceEvents.connectionErrorCode.value ?? undefined"
-                        :workspace-name="auth.workspace?.name"
-                        :on-retry="workspaceEvents.retry"
-                    />
-                    <!--
-                        会话头 = 页面身份行（task-134 / DSD-1507 ①）。**状态不在这里**：
-                        原 task-60 F-1 的「文件事件已连接」徽标（workspace-event-status）与
-                        「只限启动目录」提示（session-sandbox-enforcement）都搬到下面底部状态栏
-                        （WorkspaceStatusBar：连接态沿用同一条派生链 useWorkspaceEventStatus，
-                        沙箱读数只在 windows-host 无 FS 限制时占位）。用户原话（2026-11-20）：
-                        「毫无意义、状态应在底部」。
-
-                        task-936（R66/R67/R69）：这条行的职责再收敛一次 ——
-                        ① 标题只保留 `sr-only` 版本（可见标题唯一归属容器页签行，避免同名两处）；
-                        ② token/费用/来源整段下沉到底部状态栏（`WorkspaceStatusBar` 已渲染 in/out），
-                        本行不再承载任何计量；
-                        ③ 右栏开合开关从「主栏容器页签行」迁到这里（会话页顶栏右侧），
-                        状态仍由 `WorkspaceWorkbench` 单一持有（`defineExpose` 暴露，不复制第二份）。
+                        <SseSubscriberLimitNotice
+                            v-if="pageNoticeState"
+                            :state="pageNoticeState"
+                            :code="workspaceEvents.connectionErrorCode.value ?? undefined"
+                            :workspace-name="auth.workspace?.name"
+                            :on-retry="workspaceEvents.retry"
+                        />
+                        <!--
+                        task-1372：会话身份行与右栏开合开关都已上移到页级 topbar
+                        （`WorkspaceWorkbench` 的 `session-topbar`），本列不再渲染任何身份行。
+                        **状态不在这里**：连接态/沙箱读数仍在底部状态栏（WorkspaceStatusBar）。
                     -->
-                    <div
-                        class="h-8 shrink-0 border-b px-3 flex items-center gap-2 text-xs text-muted-foreground bg-muted/5"
-                        :title="`workspace=${workspaceId}`"
-                    >
-                        <!--
-                            S3a (review P1-2): 工作区名只在面板头与文件树头出现；本行是会话级。
-                            task-936：可见标题已由容器页签行承担，这里保留 `sr-only` 标题作为
-                            会话页的可访问标题（e2e 也以它作稳定锚点），视觉上不再重复。
-                        -->
-                        <span
-                            data-testid="workspace-session-title"
-                            class="sr-only"
-                            :data-workspace-id="auth.workspace?.id"
-                            :data-role="auth.workspaceRole"
-                            :data-can-write="String(auth.canWriteWorkspace)"
-                            :title="sessionTitle"
-                            >{{ sessionTitle }}</span
-                        >
-                        <span
-                            v-if="!auth.canWriteWorkspace"
-                            data-testid="workspace-viewer-badge"
-                            class="rounded border border-amber-500/40 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-300"
-                        >
-                            {{ t("workspace.viewerReadOnly") }}
-                        </span>
-                        <!--
-                            task-936（R67）：会话页顶栏唯一的右栏开合开关。
-                            `aria-pressed` 与容器页签行同源（`WorkspaceWorkbench#dockOpen`），
-                            容器行那颗在本路由不渲染（见 WorkspaceWorkbench），所以同一屏只有一颗。
-                        -->
-                        <button
-                            v-if="sessionId && onSessionRoute"
-                            type="button"
-                            data-testid="workspace-dock-toggle"
-                            class="ml-auto inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            :aria-pressed="workbenchDockOpen"
-                            :aria-label="
-                                workbenchDockOpen
-                                    ? t('workspace.dockToggleClose')
-                                    : t('workspace.dockToggleOpen')
-                            "
-                            :title="
-                                workbenchDockOpen
-                                    ? t('workspace.dockToggleClose')
-                                    : t('workspace.dockToggleOpen')
-                            "
-                            @click="toggleWorkbenchDock"
-                        >
-                            <PanelRightClose
-                                v-if="workbenchDockOpen"
-                                class="size-3.5"
-                                aria-hidden="true"
-                            />
-                            <PanelRightOpen v-else class="size-3.5" aria-hidden="true" />
-                        </button>
-                    </div>
-                    <!-- PLAN-0622 D27：工作区没有「可用」agent 时必须说明**真实原因**，
+                        <!-- PLAN-0622 D27：工作区没有「可用」agent 时必须说明**真实原因**，
                          不能一律说"尚未绑定"（用户会去重复绑定一个已经绑好的 agent）。 -->
-                    <div
-                        v-if="agentUnavailableReason"
-                        class="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
-                        data-testid="workspace-agent-unavailable-hint"
-                    >
-                        <span>
-                            {{
-                                agentUnavailableReason === "all-disabled"
-                                    ? t("workspace.noEnabledAgent")
-                                    : t("workspace.noBoundAgent")
-                            }}
-                        </span>
-                        <button
-                            type="button"
-                            class="rounded border border-amber-500/50 px-2 py-0.5"
-                            data-testid="workspace-agent-unavailable-manage"
-                            @click="handleOpenAgentsPanel"
+                        <div
+                            v-if="agentUnavailableReason"
+                            class="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
+                            data-testid="workspace-agent-unavailable-hint"
                         >
-                            {{ t("workspace.openAgentManagement") }}
-                        </button>
-                    </div>
-                    <!-- task-928：CP 解析不出可用默认时的可操作文案（原样上屏，不改写）。 -->
-                    <div
-                        v-if="agentSessionNotice"
-                        class="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
-                        data-testid="workspace-agent-session-notice"
-                        role="alert"
-                    >
-                        <p>{{ agentSessionNotice.copy }}</p>
-                        <button
-                            type="button"
-                            class="mt-2 rounded border border-amber-500/50 px-2 py-0.5"
-                            data-testid="workspace-agent-session-action"
-                            @click="openAgentSessionRecovery"
+                            <span>
+                                {{
+                                    agentUnavailableReason === "all-disabled"
+                                        ? t("workspace.noEnabledAgent")
+                                        : t("workspace.noBoundAgent")
+                                }}
+                            </span>
+                            <button
+                                type="button"
+                                class="rounded border border-amber-500/50 px-2 py-0.5"
+                                data-testid="workspace-agent-unavailable-manage"
+                                @click="handleOpenAgentsPanel"
+                            >
+                                {{ t("workspace.openAgentManagement") }}
+                            </button>
+                        </div>
+                        <!-- task-928：CP 解析不出可用默认时的可操作文案（原样上屏，不改写）。 -->
+                        <div
+                            v-if="agentSessionNotice"
+                            class="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
+                            data-testid="workspace-agent-session-notice"
+                            role="alert"
                         >
-                            {{ agentSessionActionLabel }}
-                        </button>
-                        <Collapsible
-                            v-if="agentSessionNotice.code || agentSessionNotice.technicalDetail"
-                        >
-                            <CollapsibleTrigger as-child>
-                                <button
-                                    type="button"
-                                    class="mt-2 block rounded text-xs text-muted-foreground underline underline-offset-2"
-                                    data-testid="workspace-agent-session-detail-toggle"
-                                >
-                                    {{ t("errors.technicalDetail") }}
-                                </button>
-                            </CollapsibleTrigger>
-                            <CollapsibleContent>
-                                <p
-                                    v-if="agentSessionNotice.code"
-                                    class="mt-1 text-xs text-muted-foreground"
-                                >
-                                    {{ t("errors.errorCodeLabel") }}
-                                    <code
-                                        class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                            <p>{{ agentSessionNotice.copy }}</p>
+                            <button
+                                type="button"
+                                class="mt-2 rounded border border-amber-500/50 px-2 py-0.5"
+                                data-testid="workspace-agent-session-action"
+                                @click="openAgentSessionRecovery"
+                            >
+                                {{ agentSessionActionLabel }}
+                            </button>
+                            <Collapsible
+                                v-if="agentSessionNotice.code || agentSessionNotice.technicalDetail"
+                            >
+                                <CollapsibleTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="mt-2 block rounded text-xs text-muted-foreground underline underline-offset-2"
+                                        data-testid="workspace-agent-session-detail-toggle"
                                     >
-                                        {{ agentSessionNotice.code }}
-                                    </code>
-                                </p>
-                                <pre
-                                    v-if="agentSessionNotice.technicalDetail"
-                                    class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                                    data-testid="workspace-agent-session-detail-body"
-                                >
+                                        {{ t("errors.technicalDetail") }}
+                                    </button>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent>
+                                    <p
+                                        v-if="agentSessionNotice.code"
+                                        class="mt-1 text-xs text-muted-foreground"
+                                    >
+                                        {{ t("errors.errorCodeLabel") }}
+                                        <code
+                                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                                        >
+                                            {{ agentSessionNotice.code }}
+                                        </code>
+                                    </p>
+                                    <pre
+                                        v-if="agentSessionNotice.technicalDetail"
+                                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                                        data-testid="workspace-agent-session-detail-body"
+                                    >
                                     {{ agentSessionNotice.technicalDetail }}</pre>
-                            </CollapsibleContent>
-                        </Collapsible>
+                                </CollapsibleContent>
+                            </Collapsible>
+                        </div>
+                        <ChatPanel
+                            v-if="sessionId"
+                            ref="chatPanelRef"
+                            :session-id="sessionId"
+                            tool-mode="workspace"
+                            @open-context-panel="handleOpenContextPanel"
+                        />
+                        <div v-else class="flex flex-1 flex-col items-center justify-center gap-2">
+                            <p class="text-sm text-muted-foreground">
+                                {{ t("workspace.noSession") }}
+                            </p>
+                            <button
+                                class="px-3 py-1.5 text-xs rounded bg-primary text-primary-foreground hover:opacity-90"
+                                data-testid="workspace-create-session"
+                                @click="createSessionForWorkspace()"
+                            >
+                                {{ t("workspace.createSession") }}
+                            </button>
+                        </div>
                     </div>
-                    <ChatPanel
-                        v-if="sessionId"
-                        ref="chatPanelRef"
-                        :session-id="sessionId"
-                        tool-mode="workspace"
-                        @open-context-panel="handleOpenContextPanel"
-                    />
-                    <div v-else class="flex flex-1 flex-col items-center justify-center gap-2">
-                        <p class="text-sm text-muted-foreground">{{ t("workspace.noSession") }}</p>
-                        <button
-                            class="px-3 py-1.5 text-xs rounded bg-primary text-primary-foreground hover:opacity-90"
-                            data-testid="workspace-create-session"
-                            @click="createSessionForWorkspace()"
-                        >
-                            {{ t("workspace.createSession") }}
-                        </button>
-                    </div>
-                </div>
-            </template>
-        </WorkspaceWorkbench>
+                </template>
+            </WorkspaceWorkbench>
+        </div>
 
         <FileImportDialog v-if="ws.showImportDialog" />
         <WorkspaceSourceImportDialog
