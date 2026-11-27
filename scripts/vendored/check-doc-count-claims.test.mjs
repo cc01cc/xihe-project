@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-doc-count-claims.test.mjs
+// upstream: .agents/skills/doc/scripts/check-doc-count-claims.test.mjs
 // sha256: 1d5e2854babd205aea605a911379d03851595aa3aa7691b238c7cde29368fbde  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// 改上游后重跑: node scripts/sync-vendored.mjs --repo A03-xihe --skill doc --file check-doc-count-claims.test.mjs --upstream-path .agents/skills/doc/scripts/check-doc-count-claims.test.mjs ｜ 正文与上游逐字节相同
 /** task-898: fixtures for the DEV-038 resource-family count gate. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

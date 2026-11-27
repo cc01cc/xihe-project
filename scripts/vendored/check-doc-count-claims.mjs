@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-doc-count-claims.mjs
-// sha256: fd686662827b3e56c4068ea97be89522e69ccef770e710e8e5b56db84e131475  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 本副本另含 --root 覆写，正文与上游有差异
+// upstream: .agents/skills/doc/scripts/check-doc-count-claims.mjs
+// sha256: 4c64e759473f54e04e85f00b23406c8768da41ce902483ef155fea635c6b9d85  synced: 2026-11-28
+// 改上游后重跑: node scripts/sync-vendored.mjs --repo A03-xihe --skill doc --file check-doc-count-claims.mjs --upstream-path .agents/skills/doc/scripts/check-doc-count-claims.mjs ｜ 本副本另含 --root / XIHE_A03_ROOT 覆写与旧兜底深度（HERE 未搬家），正文与上游有差异
 /**
  * task-898 / D-1930: DEV-038 resource-family count gate.
  *
