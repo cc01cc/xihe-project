@@ -261,9 +261,7 @@ public class AgentPrincipalService {
     public boolean isOwnedBy(UUID principalId, UUID userId) {
         return this.reads.isOwnedBy(principalId, userId);
     }
-
     /** task-106: the durable-audit detail shape for default-flag changes (ids only, escaped). */
-
     static final java.util.Comparator<WorkspaceAgentView> WORKSPACE_AGENT_LIST_ORDER = java.util.Comparator
             .comparing((WorkspaceAgentView view) -> view.name() == null
                     ? "" : view.name().toLowerCase(java.util.Locale.ROOT))
@@ -273,7 +271,6 @@ public class AgentPrincipalService {
             .comparing((BindableCandidate candidate) -> candidate.name() == null
                     ? "" : candidate.name().toLowerCase(java.util.Locale.ROOT))
             .thenComparing(candidate -> candidate.principalId().toString());
-
     /** task-448: effective cap plus hit source and grant provenance (the single evaluation result). */
     record CapEvaluation(Set<GrantIntersectionEvaluator.PermissionAtom> effective,
                                  String bindingSource, List<UUID> principalGrantIds,
@@ -309,7 +306,6 @@ public class AgentPrincipalService {
     }
     /** 2026-11-04 P0（task-24）：主体的默认模型身份；未设置时两个字段都为 null。 */
     public record DefaultModel(String provider, String model) {}
-
     /**
      * task-448: live-cap read-face result. {@code effectiveCap} is byte-identical to
      * {@link #resolveCapFor}; {@code bindingSource} is the hit source of the binding atoms
@@ -323,13 +319,10 @@ public class AgentPrincipalService {
                                      String bindingSource, List<UUID> principalGrantIds,
                                      List<UUID> bindingGrantIds, Map<String, String> grantSources,
                                      boolean bound, boolean disabled) {}
-
     /** task-1015: durable-audit marker for the system-materialized workspace default roster. */
     static final String DEFAULT_MATERIALIZE_SOURCE = "default-materialize";
-
     /** task-974 / R35: the persona is a bounded plain-text document in the frozen snapshot. */
     static final int SYSTEM_PROMPT_MAX_LENGTH = 65_536;
-
     /**
      * One PATCH's parsed documents. The presence flags exist because a present-but-null document means
      * "clear the column" while an absent one means "leave it alone" — {@code JsonNode} alone cannot say both.
@@ -358,9 +351,7 @@ public class AgentPrincipalService {
     public record PrincipalSettings(JsonNode hooks, JsonNode contextPolicy, JsonNode delegationPolicy,
                                     String defaultModelProvider, String defaultModelName,
                                     JsonNode allowedModels, String systemPrompt) {}
-
     /** D25-02/D25-08: preset guards (and any future hook-only preset) never get their cap rewritten. */
-
     Set<GrantIntersectionEvaluator.PermissionAtom> retainCovered(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
@@ -372,7 +363,6 @@ public class AgentPrincipalService {
         }
         return Set.copyOf(result);
     }
-
     /** PLAN-0622 M1.2 wire projection of a principal (list route, not the workspace binding). */
     public record AgentPrincipalView(UUID principalId, String name, String templateId, String templateName,
                                      Instant createdAt, UUID ownerUserId,
