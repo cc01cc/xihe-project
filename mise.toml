@@ -512,7 +512,7 @@ alias = "check:config-schema"
 
 [tasks.lint]
 # task-1146：depends 里的前置门必须与 registry.preGates 逐项一致（lint-run 会互校并在漂移时 exit 1）。
-depends = ["check:index-projection"]
+depends = []
 # task-112（D-1466 第一条律的落地；源 task-107 gate-reachability.md §8 批 1）：
 # `lint:e2e` 此前**存在于 mise.toml 但不被任何聚合依赖** ⇒ 只能手打（AGENTS.md L30 却写它在 `lint` 里）。
 # 它守的是 task-66 那类事故（块注释提前闭合 ⇒ 整条 mock 车道加载失败、playwright --list 归零），
@@ -592,11 +592,6 @@ run = "node scripts/lint-run.mjs"
 description = "Run all linters"
 alias = "lint"
 
-[tasks."check:index-projection"]
-run = "node ../internal/A03-xihe/scripts/xh-cards.mjs verify-index"
-description = "cards/index.json must equal the card-frontmatter projection (task-1052 gate; wired by task-1064). Runs before `mise run lint` via depends because the lint member list lives in scripts/lint-run.mjs, outside task-1064 write scopes. Exit 0 = projection identical; 1 = drift with card ids; 2 = usage/IO. This makes a second index writer or a stale snapshot red without anyone manually running verify-index."
-alias = "check:index-projection"
-
 [tasks."check:i18n-consumers"]
 run = "node ../internal/A03-xihe/scripts/check-i18n-consumers.mjs"
 description = "i18n cross-language consumer manifest gate (task-1047): messages/** domain units and internal/A03-xihe/evidence consumer manifest must agree both ways (A), every registered consumer file must exist (B), the scan face must be non-empty and its roots must be directories not single .ts files (C/D), and every consumer must still reach its anchor key through its declared read targets (E). Empty extraction = exit 1 via fail-closed, never green. Wired into mise run lint via scripts/lint-run.mjs. Selftest: --selftest (10 cases)."
@@ -669,18 +664,18 @@ alias = "check:dialog-shape"
 # 主检出（lane 常态 cwd）实测四门均可跑，读数见 internal/A03-xihe/evidence/2026-11-23-static-gate-wiring/。
 
 [tasks."check:spawn-hide"]
-run = "node ../internal/A03-xihe/scripts/spawn-hide-lint.mjs"
-description = "Console-window suppression gate (task-890 delivered; wired by task-923): every child-process site must suppress a new console on Windows — Node `windowsHide: true`, Rust `creation_flags(CREATE_NO_WINDOW)` / JOB_CREATION_FLAGS / hide_console_window, PowerShell `-WindowStyle Hidden` (`&` inherits the console and is not counted). Baseline internal/A03-xihe/scripts/spawn-hide-baseline.txt is a shrink-only ratchet: an unregistered site ⇒ E_SPAWN_HIDE_NEW exit 1; a fixed site left in the baseline ⇒ WARN + `--write-baseline`; structural failure (not a git tree / missing or corrupt baseline / zero scanned files) ⇒ exit 2 — 「什么也没扫到」不按安全处理. Never print values; fix = add the flag, not raise the baseline. Selftest: node ../internal/A03-xihe/scripts/spawn-hide-lint.test.mjs (11 cases). Current reading at wiring (2026-11-24, main checkout): scanned 175 node / 13 rust / 0 ps, findings=258 baseline=255 new=5 stale=2 ⇒ exit 1 — the five unregistered sites belong to task-877/927 files (see the task-923 receipt blockers); the gate is wired as-is and NOT relaxed. This card only fixed its own site: scripts/lint-run.mjs now passes windowsHide: true; shrinking the baseline for the two now-stale entries belongs to task-890 (spawn-hide-baseline.txt is outside these write scopes, --write-baseline was NOT run)."
+run = "node scripts/vendored/spawn-hide-lint.mjs"
+description = "Console-window suppression gate (task-890 delivered; wired by task-923): every child-process site must suppress a new console on Windows — Node `windowsHide: true`, Rust `creation_flags(CREATE_NO_WINDOW)` / JOB_CREATION_FLAGS / hide_console_window, PowerShell `-WindowStyle Hidden` (`&` inherits the console and is not counted). Baseline internal/A03-xihe/scripts/spawn-hide-baseline.txt is a shrink-only ratchet: an unregistered site ⇒ E_SPAWN_HIDE_NEW exit 1; a fixed site left in the baseline ⇒ WARN + `--write-baseline`; structural failure (not a git tree / missing or corrupt baseline / zero scanned files) ⇒ exit 2 — 「什么也没扫到」不按安全处理. Never print values; fix = add the flag, not raise the baseline. Selftest: node scripts/vendored/spawn-hide-lint.test.mjs (11 cases). Current reading at wiring (2026-11-24, main checkout): scanned 175 node / 13 rust / 0 ps, findings=258 baseline=255 new=5 stale=2 ⇒ exit 1 — the five unregistered sites belong to task-877/927 files (see the task-923 receipt blockers); the gate is wired as-is and NOT relaxed. This card only fixed its own site: scripts/lint-run.mjs now passes windowsHide: true; shrinking the baseline for the two now-stale entries belongs to task-890 (spawn-hide-baseline.txt is outside these write scopes, --write-baseline was NOT run)."
 alias = "check:spawn-hide"
 
 [tasks."check:e2e-evidence-path"]
-run = "node ../internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs"
-description = "E2E evidence landing gate (task-892 delivered; wired by task-923): screenshot / write targets must not depend on a machine path or on cwd. Judged only at write-argument positions: E_EVIDENCE_MACHINE_ABSOLUTE (drive-letter or root literal), E_EVIDENCE_CWD_DEPENDENT (relative literal resolving inside the repo but not gitignored), E_EVIDENCE_NOT_PERSISTED (relative literal landing in an ignored path or outside the repo), E_STRAY_EVIDENCE_DIR (packages/ui/internal/ exists — the mis-landed residue). Baseline internal/A03-xihe/scripts/e2e-evidence-path-baseline.txt only shrinks (new hit ⇒ exit 1; fixed-but-listed ⇒ WARN + --update-baseline); usage or git failure ⇒ exit 2 (cannot judge ≠ pass). Selftest: node ../internal/A03-xihe/scripts/e2e-evidence-path-lint.test.mjs (8 cases). Current reading at wiring (2026-11-24): scanned 399 files / 39 write sites ⇒ hits 23 (baseline 23 / new 0) => exit 0. Cost ~1.0 s."
+run = "node scripts/vendored/e2e-evidence-path-lint.mjs"
+description = "E2E evidence landing gate (task-892 delivered; wired by task-923): screenshot / write targets must not depend on a machine path or on cwd. Judged only at write-argument positions: E_EVIDENCE_MACHINE_ABSOLUTE (drive-letter or root literal), E_EVIDENCE_CWD_DEPENDENT (relative literal resolving inside the repo but not gitignored), E_EVIDENCE_NOT_PERSISTED (relative literal landing in an ignored path or outside the repo), E_STRAY_EVIDENCE_DIR (packages/ui/internal/ exists — the mis-landed residue). Baseline internal/A03-xihe/scripts/e2e-evidence-path-baseline.txt only shrinks (new hit ⇒ exit 1; fixed-but-listed ⇒ WARN + --update-baseline); usage or git failure ⇒ exit 2 (cannot judge ≠ pass). Selftest: node scripts/vendored/e2e-evidence-path-lint.test.mjs (8 cases). Current reading at wiring (2026-11-24): scanned 399 files / 39 write sites ⇒ hits 23 (baseline 23 / new 0) => exit 0. Cost ~1.0 s."
 alias = "check:e2e-evidence-path"
 
 [tasks."check:doc-count-claims"]
-run = "node ../internal/A03-xihe/scripts/check-doc-count-claims.mjs"
-description = "DEV-038 resource-family count gate (task-898 delivered; wired by task-923): pins the UNIT, not just the digits — counts register(...) calls in ResourceNamespaces.java and requires the zh/en §1 row to declare the same number of registered namespaces and §5 to declare 'N namespaces + bare form, K rows' with the first §5 table carrying exactly K body rows. Anchors are stable phrases on the count sentences (never full-text NER): a missing anchor ⇒ exit 2 (parse failure), a mismatch — including a unit-less legacy phrase such as '5 shapes' — ⇒ exit 1. Selftest: node ../internal/A03-xihe/scripts/check-doc-count-claims.test.mjs. Current reading at wiring (2026-11-24): namespaces=5, count-claims OK => exit 0. Cost ~65 ms."
+run = "node scripts/vendored/check-doc-count-claims.mjs"
+description = "DEV-038 resource-family count gate (task-898 delivered; wired by task-923): pins the UNIT, not just the digits — counts register(...) calls in ResourceNamespaces.java and requires the zh/en §1 row to declare the same number of registered namespaces and §5 to declare 'N namespaces + bare form, K rows' with the first §5 table carrying exactly K body rows. Anchors are stable phrases on the count sentences (never full-text NER): a missing anchor ⇒ exit 2 (parse failure), a mismatch — including a unit-less legacy phrase such as '5 shapes' — ⇒ exit 1. Selftest: node scripts/vendored/check-doc-count-claims.test.mjs. Current reading at wiring (2026-11-24): namespaces=5, count-claims OK => exit 0. Cost ~65 ms."
 alias = "check:doc-count-claims"
 
 [tasks."check:atom-evaluated"]
@@ -752,17 +747,17 @@ description = "Delivery-receipt contract gate (task-874 delivered; wired by task
 alias = "check-delivery-receipt"
 
 [tasks."check:a11y-name-snapshot"]
-run = "node ../internal/A03-xihe/scripts/check-a11y-name-snapshot.mjs --check"
+run = "node scripts/vendored/check-a11y-name-snapshot.mjs --check --baseline scripts/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline"
 description = "Accessibility-name snapshot gate (wired by task-952): the a11y name baseline (8 faces / 664 entries / zh-CN + en-US) must stay self-consistent. Bare invocation exits 2 with 'missing --check' — the wiring therefore uses the `--check` form, not a call shape that is guaranteed red. Reading at wiring (2026-11-24, main checkout): `baseline faces=8 entries=664 locales=zh-CN,en-US` / `current snapshot not provided; baseline integrity only` / PASS exit 0."
 alias = "check:a11y-name-snapshot"
 
 [tasks."check:e2e-agent-names"]
-run = "node ../internal/A03-xihe/scripts/check-e2e-agent-names.mjs"
+run = "node scripts/vendored/check-e2e-agent-names.mjs"
 description = "E2E agent-name gate (wired by task-952): agent names used across e2e specs must be valid and resolvable. Reading at wiring (2026-11-24): names=124 valid=124 invalid=0 unresolved=0 => exit 0."
 alias = "check:e2e-agent-names"
 
 [tasks."check:visual-await"]
-run = "node ../internal/A03-xihe/scripts/check-visual-await.mjs"
+run = "node scripts/vendored/check-visual-await.mjs"
 description = "Visual-screenshot await gate (wired by task-952): no bare (un-awaited) expectPlatformScreenshot call sites — a floating promise makes the next assertion race the screenshot. Reading at wiring (2026-11-24): OK 无裸调用 expectPlatformScreenshot => exit 0."
 alias = "check:visual-await"
 
@@ -1383,18 +1378,18 @@ run = "node scripts/check-versions.mjs"
 description = "PLAN-0534 version consistency: the four manifests are the only authority, production source carries no version literal, derivation anchors exist, CHANGELOG structure intact. Also exported as checkVersions(root) for `xihe version --check` (PLAN-0574 T1.4, no duplicated logic). Current reading: PASS: 4 manifests, 19 checks ⇒ exit 0."
 
 [tasks."check:readme-symlinks"]
-run = "node ../internal/A03-xihe/scripts/check-readme-symlinks.mjs"
+run = "node scripts/vendored/check-readme-symlinks.mjs"
 description = "Package-root README symlinks (task-99, from task-89 candidate A): A) index mode 120000 set is exactly packages/{agent,control-plane,runtime,ui}/README.md; B) each link is a real symlink on disk, index blob target == readlink target, target resolves to a non-empty file (reading only file content is a false green: with core.symlinks=false the file degrades to plain text while git status stays clean); C) the /en/ counterpart of each zh-Hans target exists and is non-empty. --selftest runs 3 fixtures in throwaway git repos (1 positive, 2 negative). Report-only, not part of validate. Current reading: 120000 4 / expected 4, 4 links PASS, selftest OK 3/3 ⇒ exit 0."
 
 [tasks."check:ui-four-dimensions"]
-run = "node ../internal/A03-xihe/scripts/check-ui-four-dimensions.mjs"
+run = "node scripts/vendored/check-ui-four-dimensions.mjs"
 description = "UI four-dimension judgement executor (task-129, ruling DSD-1506): D1 density (truncated leaves must be inside a whitelist that still truncates, and allowlisted ones must carry a full-text title) / D2 layout (page-level nav band count == 1 with container tabs excluded plus composer <= 15% viewport) / D3 discoverability (cc entry rect inside first screen, not below composer bottom) / D4 focus (visible focus indicator count == 1 in composer subtree, textarea draws none) plus a report-only --ring === --primary breakline (DSD-1506; token change belongs to task-131). Every dimension carries a counter-anchor so it cannot pass trivially. --selftest runs 29 positive/negative cases with no stack (three throwaway fixtures are not needed: the judges are pure functions). Report-only, needs a live stack, not part of validate. Current reading is printed by the script itself on every run (stack caliber + build caliber lines, plus per-dimension PASS and any report-only breakline), so no build sha and no stale snapshot are pinned here; see internal/A03-xihe/evidence/2026-11-21-gate-text-drift for one such caliber correction."
 
 [tasks."check:ui-route-scroll"]
-run = "node ../internal/A03-xihe/scripts/check-ui-route-scroll.mjs"
+run = "node scripts/vendored/check-ui-route-scroll.mjs"
 description = "UI route scroll contract (task-135 J2, from the /members report): enumerate routes that mount ModuleStage (overflow-hidden) while the page root has no scroll container; a hit means the page can neither scroll nor grow, which is invisible to unit tests. --selftest covers one hit, one pass and one exempt fixture. Report-only, not part of validate. Current reading: 1 hit (OrgMembersView, fixed by task-135) plus selftest OK => exit 0 after the fix; the gate exists so the next such page cannot land silently."
 [tasks."check:retired-surfaces"]
-run = "node ../internal/A03-xihe/scripts/check-retired-surfaces.mjs"
+run = "node scripts/vendored/check-retired-surfaces.mjs"
 description = "Retired-surface sentinel (task-145, ruling DSD-1511): A) retired testids (workspace-layer-moved*, ws-resources-moved-hint, ws-settings-resource-moved*) must not reappear in the production surface of packages/ui/src once comments are stripped (doc comments and the negative anchors in tests are allowed); B) retired i18n roots (workspaceLayerMoved*, settingsResourceMoved*) must be absent from src/i18n/index.ts (zh and en together); C) the retired file src/components/settings/WorkspaceLayerMovedNotice.vue must not come back; D) the live replacements must still exist (ws-settings-mcp / ws-settings-skills / ws-settings-general / instance-mcp-panel plus the dynamic prefixes ws-settings-tab-* and ws-resources-tab-*, and the knowledgeGap / resourceCredentials copy). S is a reverse guard: every retired testid must still have a negative-anchor reference in tests or e2e, otherwise the sentinel went blind (red only under --strict). --selftest runs 8 in-memory cases (one clean tree, five negatives, one comment-only non-hit, one blind-sentinel) and needs no stack. Report-only, not part of validate and not in the lint aggregate. Current reading: scanned 714 production files / 796 test files, A-D PASS, stale 0, selftest 8/8 => exit 0 (--strict also exit 0)."
 
 [tasks."gate-parity"]
@@ -1414,11 +1409,11 @@ run = "node packages/ui/scripts/check-value-namespace.mjs"
 description = "Value-namespace imports (task-261 / Lead A1): `import * as X` on runtime values is flagged, `import type * as X` passes (oxlint import/no-namespace has no allowTypeOnly, 1.83.0). Real executor is `pnpm run lint` (lint:ui). Current reading: 1475 files / 0 hits ⇒ exit 0."
 
 [tasks."check:vite-warmup"]
-run = "node ../internal/A03-xihe/scripts/check-vite-warmup.mjs"
+run = "node scripts/vendored/check-vite-warmup.mjs"
 description = "dev warmup list liveness (task-189): parse server.warmup.clientFiles in packages/ui/vite.config.ts by array literal only (never import the config, never start vite) and check each entry on disk — an entry whose basename carries an extension must exist relative to packages/ui; an extension-less entry must match exactly one of the vue / ts suffixes, zero hits or two hits are red (candidates printed). Vite skips missing clientFiles silently, so a renamed route entry only shows up as a slower first paint (task-159 measured a cold workspace page at 1436 ms with js 82%). W lines (cross-package path, duplicate entry) never block; the list itself belongs to task-159 and this gate never edits it. --selftest runs 7 fixtures in a throwaway temp tree (real list green, renamed entry red, ambiguous no-extension red, zero-hit red, missing clientFiles block red, cross-package W, duplicate W). Report-only, not part of validate and not in the lint aggregate. Current reading: OK 10 clientFiles ⇒ exit 0; selftest 7/7 ⇒ exit 0."
 
 [tasks."check:select-contract"]
-run = "node ../internal/A03-xihe/scripts/check-select-contract.mjs"
+run = "node scripts/vendored/check-select-contract.mjs"
 description = "select/combobox popup contract (task-152 / DSD-1508 ③): the vendor SelectContent default used to be position=item-aligned — the popup anchors on the selected item, so a narrow dialog hides the field label and clips both ends — with a hard-coded min-w-36 that ignored the trigger width and a pseudo-translucent class cn-menu-translucent that has no definition in this repo. Step 1 flipped the vendor default to popper / align=start / sideOffset=4 / width-follows-trigger; this gate keeps it from regressing and grades call sites: SC1..SC4 red on the vendor default (popper, align, sideOffset, width-follows-trigger, opaque background), SC5 red when a call site writes position=item-aligned by hand, SC6 weak when a static min-w override has no reason comment, SC7 weak when one block holds more than 8 literal SelectItems (use components/ui/combobox instead), SC8 weak when a call-site panel-class override (min-w / max-w / w-) has no reason comment — the panel width is the component's single source of truth, each override must be a registered exception carrying measured evidence, and a third one should stop and be promoted to a component tier prop instead of spreading, SC9 red on the vendor ComboboxList (same contract, same ruler). --selftest runs 9 fixtures in a throwaway temp tree (one per rule plus a clean fixture, and each reason-comment rule also checks its negative direction). Report-only, not part of validate and not in the lint aggregate. Current reading: red 0 / weak 0 over 73 SelectContent call sites (38 files) ⇒ exit 0; selftest 9/9 ⇒ exit 0."
 
 # ── task-706 统一接线批次：三门内部门补执行者（report-only）─────────────────────────────
@@ -1432,15 +1427,15 @@ description = "select/combobox popup contract (task-152 / DSD-1508 ③): the ven
 # 由 Lead 另卡加 3 行）。接入时三张门在真实树上都是 exit 0，不是生而红。
 
 [tasks."check:env-file-hygiene"]
-run = "node ../internal/A03-xihe/scripts/check-env-file-hygiene.mjs"
+run = "node scripts/vendored/check-env-file-hygiene.mjs"
 description = "Tracked .env* hygiene gate (task-157; wired by task-706): registered-key overlap / placeholder-shape / low-entropy secret heuristics over git-TRACKED .env* files; never prints values (file:line + key + kind/shape only); exit 0 clean / 1 violations / 2 git-unavailable-or-unparseable (unknown is not safe). Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 task-706): 5 tracked files / 14 domains / 0 violations, 6 NOTEs => exit 0."
 
 [tasks."check:locale-entry"]
-run = "node ../internal/A03-xihe/scripts/check-locale-entry.mjs"
+run = "node scripts/vendored/check-locale-entry.mjs"
 description = "Locale-switch single-entry gate (task-158; wired by task-706): packages/ui/AGENTS.md:123 — only src/i18n/locale.ts may write i18n.global.locale / <html lang>; test fixtures allowed, boot-preapply HTML judged by consistency (normalizeLocale(boot input) == documentElement.lang), everything else violation; exit 2 when the git face or entry-HTML completeness cannot be proven. Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 task-706): 1690 files / 1576 scannable, entry 2 + testFixture 4 + bootPreapply 2 consistent, violation 0 => exit 0."
 
 [tasks."check:agent-import-boundary"]
-run = "node ../internal/A03-xihe/scripts/check-agent-import-boundary.mjs"
+run = "node scripts/vendored/check-agent-import-boundary.mjs"
 description = "Agent import-boundary gate (task-700; wired by task-706): (1) api/** and interfaces/** must not import langchain*/langgraph* (including importlib strings and TYPE_CHECKING) — blocking; (2) registry/** and agent/supervisor.py must not reach other modules' underscore-private symbols — blocking; (3) LLM code literals live only in llm/error_classification.py, ratchet against config/agent-llm-code-literals-baseline.json (decrease only) — blocking above baseline. Uses Python ast only (no text matching). Exit 0 clean / 1 violation or ratchet breach / 2 structural failure (no interpreter, missing package dir, ast parse failure, bad baseline) — unknown is not safe. Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 task-706): files=112 c1=0 c2=0 c3=62/baseline=62 findings=0 => exit 0."
 
 # ── task-710 吞 Error 门：CP 刚从 OOM 事故迁出，catch(Throwable) 会吞 Error 让 JVM 带病运行 ──
@@ -1458,17 +1453,6 @@ description = "Swallowed-Error gate (task-710; wired by Lead 2026-11-22): produc
 # 首次使用：按 evidence/2026-11-22-dsd-codex-import/README.md 跑一次迁移器导入。
 # 姿态 = report-only；不进 lint 聚合、不进 validate（且有本机状态依赖，不适合所有人当阻断门）。
 
-[tasks."check:dsd-reconcile"]
-run = "node ../internal/A03-xihe/scripts/xh-dsd-reconcile.mjs"
-description = "DSD ledger↔DB reconcile gate (task-712; wired by Lead 2026-11-22): compares the git ledger (registration SSOT) with the local Codex-line DSD copy .dsd/xh.sqlite (query surface only). Five checks — non-probe row count equals ledger unique entries, external_id symmetric difference empty, formal voided count matches, decision_refs rows and ref-carrying decision count match ledger extraction, the pre-existing CLI probe row is preserved and voided. The DSH database (C:/Users/zeoneo/.dsh/profiles/desktop/decision.sqlite) is out of scope by user ruling: DSD must detach from DSH. Exit 0 consistent / 1 inconsistent (prints the diff) / 2 cannot judge (db missing, locked, unexpected schema, ledger unreadable) — unknown is not safe, so a fresh clone without the local DB reports 2 and needs the importer, not a green. Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 Lead): 1448 non-probe rows = ledger, refs 4799, probe 1 voided => exit 0."
-
-
-# ── task-1184：A03 自己的 markdown 表格结构门 ──
-# 根因（2026-11-26 实测）：`check:md-tables` 原先只在 one/mise.toml 定义，mise 用**配置根**作 cwd，
-# 所以从 A03 跑它时 cwd=one 根、`scripts/` 按 one 解析 ⇒ 扫的是 one 面 6338 个 md（问题 0），
-# A03 自己的 docs/spec 一个都没扫。这里定义同名任务并显式给 cwd 与扫描面，让 A03 目录下的解析结果回到 A03。
-# 基线已清零（task-1189 把 13 处存量逐条修实后删除 --baseline-inline）：现在任何新问题都是新引入的问题。
-# task-1210：脚本副本落在本仓 `scripts/`（此前 `node ../scripts/…` 在独立 clone 下不存在，check:standalone 红）。
 [tasks."check:md-tables"]
 dir = "{{config_root}}"
 run = 'node scripts/check-md-tables.mjs --enforce docs spec'

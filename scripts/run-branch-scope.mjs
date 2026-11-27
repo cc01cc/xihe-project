@@ -2,8 +2,8 @@
 /**
  * run-branch-scope.mjs — 跨仓调用 ONE 侧 check:branch-scope 的薄包装（task-69 发现）
  *
- * 为什么需要它：mise 任务原来写的是 `node ../internal/A03-xihe/scripts/check-branch-scope.mjs`，
- * 这在主 checkout 成立（A03-xihe/../internal = one/internal），但**在 worktree 里必挂**：
+ * 为什么需要它：mise 任务原来直接写的是 ONE 侧 `check-branch-scope.mjs` 的父仓相对路径，
+ * 这在主 checkout 成立（父仓 internal = one/internal），但**在 worktree 里必挂**：
  * A03-xihe/.worktrees/<slot>/../internal = A03-xihe/.worktrees/internal（不存在）⇒
  * MODULE_NOT_FOUND，而且报错在 node 启动阶段，看起来像「门坏了」。
  * 实测 2026-11-11 队列头 c0d8f056 的 W2 门梯：check:branch-scope exit=1 / 0.2s / MODULE_NOT_FOUND。

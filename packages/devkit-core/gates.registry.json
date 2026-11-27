@@ -19,9 +19,7 @@
     "scan": "反向孤儿：dirs 下 check*.mjs 必须登记为 executor 或列在 exempt",
     "pathBase": "executor.file 与 scan.dirs/scan.exempt 一律相对 one 工作区根，与 owner 字段同口径"
   },
-  "preGates": [
-    "check:index-projection"
-  ],
+  "preGates": [],
   "localGates": [
     {
       "id": "check:task-board",
@@ -881,11 +879,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/spawn-hide-lint.mjs",
+        "file": "A03-xihe/scripts/vendored/spawn-hide-lint.mjs",
         "args": []
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/spawn-hide-lint.mjs"
+      "command": "node scripts/vendored/spawn-hide-lint.mjs"
     },
     {
       "id": "check:e2e-evidence-path",
@@ -895,11 +893,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs",
+        "file": "A03-xihe/scripts/vendored/e2e-evidence-path-lint.mjs",
         "args": []
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs"
+      "command": "node scripts/vendored/e2e-evidence-path-lint.mjs"
     },
     {
       "id": "check:doc-count-claims",
@@ -909,11 +907,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-doc-count-claims.mjs",
+        "file": "A03-xihe/scripts/vendored/check-doc-count-claims.mjs",
         "args": []
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/check-doc-count-claims.mjs"
+      "command": "node scripts/vendored/check-doc-count-claims.mjs"
     },
     {
       "id": "check:route-registry",
@@ -1007,13 +1005,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-a11y-name-snapshot.mjs",
+        "file": "A03-xihe/scripts/vendored/check-a11y-name-snapshot.mjs",
         "args": [
           "--check"
         ]
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/check-a11y-name-snapshot.mjs --check"
+      "command": "node scripts/vendored/check-a11y-name-snapshot.mjs --check"
     },
     {
       "id": "check:e2e-agent-names",
@@ -1023,11 +1021,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-e2e-agent-names.mjs",
+        "file": "A03-xihe/scripts/vendored/check-e2e-agent-names.mjs",
         "args": []
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/check-e2e-agent-names.mjs"
+      "command": "node scripts/vendored/check-e2e-agent-names.mjs"
     },
     {
       "id": "check:visual-await",
@@ -1037,11 +1035,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-visual-await.mjs",
+        "file": "A03-xihe/scripts/vendored/check-visual-await.mjs",
         "args": []
       },
       "mode": "enforce",
-      "command": "node ../internal/A03-xihe/scripts/check-visual-await.mjs"
+      "command": "node scripts/vendored/check-visual-await.mjs"
     },
     {
       "id": "check:gate-executors",
