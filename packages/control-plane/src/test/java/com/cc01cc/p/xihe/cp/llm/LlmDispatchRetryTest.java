@@ -127,6 +127,7 @@ class LlmDispatchRetryTest {
         when(credentials.decryptForDelivery(any())).thenReturn("fixture-token");
         ApiInputTypeService apiTypes = mock(ApiInputTypeService.class);
         when(apiTypes.require("openai-chat-completions", 1)).thenReturn(Map.of(
+                "operation", "chat",
                 "shape", "chat-completions",
                 "path", "/chat/completions",
                 "requiredBaseSuffix", "/v1",

@@ -72,6 +72,33 @@ class LlmUsageScannerTest {
         assertTrue(usage.isEmpty());
     }
 
+    // task-1252: the embedding family reports the input side under two different names and never
+    // produces an output side. A zero outputTokens would be read downstream as "model generated 0
+    // tokens", so it must stay null.
+    @Test
+    void openaiEmbeddingsMapsPromptTokensAndKeepsOutputNull() {
+        LlmUsage usage = scan("openai-embeddings", "{\"prompt_tokens\":7}");
+        assertEquals(7L, usage.inputTokens());
+        assertTrue(usage.outputTokens() == null, "an embedding has no completion side");
+        assertEquals(7L, usage.totalTokens());
+    }
+
+    @Test
+    void openaiEmbeddingsFallsBackToInputTokensAndCacheNames() {
+        LlmUsage usage = scan("openai-embeddings",
+                "{\"input_tokens\":11,\"cache_read_input_tokens\":4}");
+        assertEquals(11L, usage.inputTokens());
+        assertEquals(4L, usage.cacheReadInputTokens());
+        assertTrue(usage.outputTokens() == null);
+    }
+
+    @Test
+    void openaiEmbeddingsWithoutUsageStaysEmpty() {
+        LlmUsage usage = scan("openai-embeddings", "{}");
+        assertTrue(usage.isEmpty());
+        assertTrue(usage.totalTokens() == null);
+    }
+
     @Test
     void streamScannerReadsUsageFromDataLinesOnly() {
         LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner("chat-completions", mapper);

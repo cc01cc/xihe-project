@@ -20,6 +20,8 @@ import java.nio.charset.StandardCharsets;
  *   <li>{@code responses}: {@code input_tokens}/{@code output_tokens}, cache in
  *       {@code input_tokens_details.cached_tokens};</li>
  *   <li>{@code dashscope-multimodal-embedding}: {@code input_tokens}/{@code output_tokens}.</li>
+ *   <li>{@code openai-embeddings}: {@code prompt_tokens} only — an embedding call has no
+ *       completion side, so {@code output_tokens} stays null rather than 0 (task-1252).</li>
  * </ul>
  */
 public final class LlmUsageScanner {
@@ -47,6 +49,22 @@ public final class LlmUsageScanner {
                     counter(usage, "output_tokens"),
                     counter(usage.path("input_tokens_details"), "cached_tokens"),
                     null);
+            /*
+             * Embeddings report the input side under two different names depending on family, and
+             * never produce output tokens. Reading only one name would silently record null usage
+             * for the other family, so both are accepted and the missing one stays null.
+             */
+            case "openai-embeddings" -> {
+                Long input = counter(usage, "prompt_tokens");
+                if (input == null) {
+                    input = counter(usage, "input_tokens");
+                }
+                Long cacheRead = counter(usage.path("prompt_tokens_details"), "cached_tokens");
+                if (cacheRead == null) {
+                    cacheRead = counter(usage, "cache_read_input_tokens");
+                }
+                yield new LlmUsage(input, null, cacheRead, null);
+            }
             default -> new LlmUsage(
                     counter(usage, "input_tokens"),
                     counter(usage, "output_tokens"),

@@ -18,12 +18,14 @@ public final class ApiTypeShapes {
     public static final String ANTHROPIC_MESSAGES = "anthropic-messages";
     public static final String RESPONSES = "responses";
     public static final String DASHSCOPE_MULTIMODAL_EMBEDDING = "dashscope-multimodal-embedding";
+    public static final String OPENAI_EMBEDDINGS = "openai-embeddings";
 
     private static final Map<String, String> SHAPES = Map.of(
             "openai-chat-completions", CHAT_COMPLETIONS,
             "anthropic-messages", ANTHROPIC_MESSAGES,
             "openai-responses", RESPONSES,
-            "dashscope-multimodal-embedding", DASHSCOPE_MULTIMODAL_EMBEDDING);
+            "dashscope-multimodal-embedding", DASHSCOPE_MULTIMODAL_EMBEDDING,
+            "openai-embeddings", OPENAI_EMBEDDINGS);
 
     private ApiTypeShapes() {
     }

@@ -52,6 +52,9 @@ public class LlmDispatcher {
 
     private static final int CHUNK = 8192;
     private static final int MAX_ERROR_BODY = 64 * 1024;
+    /** Registry {@code operation} values (task-1252): an endpoint may only dispatch its own family. */
+    private static final String OPERATION_CHAT = "chat";
+    private static final String OPERATION_EMBEDDING = "embedding";
 
     private final ChatRunRepository chatRuns;
     private final ProviderConnectionService connections;
@@ -106,7 +109,24 @@ public class LlmDispatcher {
     /** Forward one dispatch, retrying only while the three-condition gate allows it. */
     public LlmDispatchResult dispatch(LlmDispatchRequest request, IntConsumer statusSink, OutputStream out)
             throws IOException, InterruptedException {
-        AttemptContext ctx = resolve(request);
+        return forward(request, statusSink, out, OPERATION_CHAT);
+    }
+
+    /**
+     * Forward one embedding request (task-1252). Same body-read-only, same credential handling, same
+     * three-condition retry gate as {@link #dispatch}: the only differences are that the apiType must
+     * be declared {@code operation=embedding} and that a streaming body is rejected (the embedding
+     * wire family has no stream shape, so accepting one would relay a partial body as if complete).
+     */
+    public LlmDispatchResult embed(LlmDispatchRequest request, IntConsumer statusSink, OutputStream out)
+            throws IOException, InterruptedException {
+        return forward(request, statusSink, out, OPERATION_EMBEDDING);
+    }
+
+    private LlmDispatchResult forward(LlmDispatchRequest request, IntConsumer statusSink,
+                                      OutputStream out, String expectedOperation)
+            throws IOException, InterruptedException {
+        AttemptContext ctx = resolve(request, expectedOperation);
         AtomicInteger attemptNo = new AtomicInteger();
         AtomicLong retryAfter = new AtomicLong(-1L);
         long deadlineNanos = System.nanoTime()
@@ -280,7 +300,7 @@ public class LlmDispatcher {
         return builder.build();
     }
 
-    private AttemptContext resolve(LlmDispatchRequest request) {
+    private AttemptContext resolve(LlmDispatchRequest request, String expectedOperation) {
         if (request == null || isBlank(request.runId())) {
             throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_RUN_REQUIRED",
                     "runId is required");
@@ -323,6 +343,15 @@ public class LlmDispatcher {
                     "provider connection is bound to a different API Type");
         }
         Map<String, Object> definition = apiTypes.require(request.apiTypeId(), request.apiTypeVersion());
+        // The endpoint chooses the wire family; the registry is the authority on the apiType. A chat
+        // apiType must not be sent to /embed and vice versa, otherwise a caller could push an
+        // embedding body at a chat endpoint and get a relayed 4xx counted as embedding usage.
+        String operation = String.valueOf(definition.get("operation"));
+        if (!expectedOperation.equals(operation)) {
+            throw new LlmDispatchException(HttpStatus.CONFLICT, "API_TYPE_OPERATION_MISMATCH",
+                    "apiType " + request.apiTypeId() + " is operation=" + operation
+                            + ", this endpoint serves " + expectedOperation);
+        }
         String shape = String.valueOf(definition.get("shape"));
         String path = String.valueOf(definition.get("path"));
         String requiredSuffix = String.valueOf(definition.get("requiredBaseSuffix"));
@@ -342,6 +371,12 @@ public class LlmDispatcher {
         if (payload.length == 0) {
             throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_BODY_REQUIRED",
                     "rendered request body is empty");
+        }
+        if (OPERATION_EMBEDDING.equals(expectedOperation) && readBoolean(payload, "stream")) {
+            // The embedding family has no streamShape; relaying a half-body as a complete vector
+            // response would be worse than refusing it.
+            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_EMBED_STREAM_UNSUPPORTED",
+                    "embedding requests must not set stream=true");
         }
         String apiKey = connection.getCredentialId() == null
                 ? null

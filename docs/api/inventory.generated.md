@@ -5,9 +5,9 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**392** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 287 · 服务间 105
+- 规模：**393** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 287 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（392 / 392 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（393 / 393 个操作带 tag）。
 
 ## public（287 operations · 公开 · 17 tags）
 
@@ -383,7 +383,7 @@
 | `POST /api/v1/telemetry/logs` | `ingestTelemetry` | `bearerAuth` | Ingest telemetry events | 公开 |
 | `GET /api/v1/version` | `deploymentVersion` | `bearerAuth` | Deployment identity and module versions | 公开 |
 
-## internal（105 operations · 服务间 · 3 tags）
+## internal（106 operations · 服务间 · 3 tags）
 
 ### service-agent（30）
 
@@ -463,7 +463,7 @@
 | `POST /internal/v1/runtime/workspaces/{workspaceId}/release` | `releaseRuntimeWorkspace` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/runtime/workspaces/{workspaceId}/status` | `getRuntimeWorkspaceStatus` | `bearerAuth` | — | 服务间 |
 
-### service-misc（37）
+### service-misc（38）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -489,6 +489,7 @@
 | `POST /internal/v1/credentials/rotation/runs` | `runCredentialRotationBatch` | `bearerAuth` | Re-encrypt one batch of credentials under the current key version | 服务间 |
 | `GET /internal/v1/credentials/rotation/status` | `getCredentialRotationStatus` | `bearerAuth` | Credential key-ring rotation status | 服务间 |
 | `POST /internal/v1/llm/dispatch` | `dispatchLlmRequest` | `bearerAuth` | Forward a rendered LLM request to its provider (CP passthrough) | 服务间 |
+| `POST /internal/v1/llm/embed` | `dispatchLlmEmbedding` | `bearerAuth` | Forward a rendered embedding request to its provider (CP passthrough) | 服务间 |
 | `POST /internal/v1/mcp/invocations/{invocationId}/late-termination` | `recordMcpInvocationLateTermination` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/oauth/token` | `brokerOAuthToken` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}` | `listPluginKv` | `bearerAuth` | List a plugin KV namespace (PLAN-0691 T1.5 API-4) | 服务间 |

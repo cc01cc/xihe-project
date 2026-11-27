@@ -3720,6 +3720,53 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /internal/v1/llm/embed:
+    post:
+      tags: [service-misc]
+      operationId: dispatchLlmEmbedding
+      summary: Forward a rendered embedding request to its provider (CP passthrough)
+      description: 'Service-to-service only (same /internal/v1/** Bearer), the embedding sibling of /internal/v1/llm/dispatch (task-1252). Same carrier and same read-only rule: the rendered request travels as base64, CP decodes and forwards those exact bytes unchanged (never re-serializing, never injecting a field), and the provider body is relayed byte-for-byte as a single JSON document rather than an event stream. The apiType must be declared operation=embedding in the API Type registry; a chat apiType is refused with 409 API_TYPE_OPERATION_MISMATCH, and stream=true is refused with 400 LLM_EMBED_STREAM_UNSUPPORTED. The caller cannot supply a key or a base URL: the credential is resolved in CP from the run''s bound connection, attached to the outbound request in memory only, and never stored, audited or logged. CP scans usage on the side (prompt_tokens / input_tokens normalize to inputTokens; an embedding reports no outputTokens, which stays null rather than 0) and records an llm.usage event plus a metadata-tier chat_run_provider_requests row.'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [runId, apiTypeId, apiTypeVersion, connectionRevision, bodyBase64]
+              properties:
+                runId: { type: string, format: uuid }
+                apiTypeId: { type: string }
+                apiTypeVersion: { type: integer }
+                connectionRevision: { type: integer, format: int64 }
+                bodyBase64: { type: string, format: byte, description: 'base64 of the exact rendered embedding request bytes; CP decodes and forwards them unchanged' }
+      responses:
+        '200':
+          description: Provider embedding response body, relayed byte-for-byte
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object: { type: string, example: list }
+                  model: { type: string }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        object: { type: string, example: embedding }
+                        index: { type: integer }
+                        embedding: { type: array, items: { type: number } }
+                  usage:
+                    type: object
+                    properties:
+                      prompt_tokens: { type: integer }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /internal/v1/provider-leases/redeem:
     post:
       tags: [service-misc]
