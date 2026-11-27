@@ -165,8 +165,10 @@ one turn span several runs.
 - `GET/POST /api/v1/instance/mcp`, `PATCH/DELETE /api/v1/instance/mcp/{name}`
   - 来源：instance MCP registry（**未实现：契约先行**）
   - 调用方：UI：`InstanceMcpPanel`（实例设置 MCP 面板，GET/POST/DELETE）、`ResourceDetailView.vue:loadMcp()` 的 INSTANCE 层（404 进 catch ⇒ 错误态）
-- 备注：4 操作 = 2 shape，全部由 `RouteContractParityTest.PLANNED_APIS` 登记为 planned（PLAN-0771 M3 / 该裁定），**真栈 HTTP 404**。openapi 的 summary 带 `[PLANNED - not implemented]` 前缀，并由生成 <!-- D-1008 -->
-器带进 `docs/api/inventory.generated.md` ⇒ **派生件与契约件都不得被读成「实现在跑」**（该任务(b) 同批口径）。实现落地那次提交须同批删 PLANNED_APIS 条目与该前缀（该裁定「代码落地即删」）。 <!-- task-62 D-932 -->
+- 备注：4 操作 = 2 shape，全部由 `RouteContractParityTest.PLANNED_APIS` 登记为 planned（PLAN-0771 M3 / 该裁定），**真栈 HTTP 404**。openapi 的 summary 带 `[PLANNED - not implemented]` 前缀，
+  并由生成 <!-- D-1008 -->
+器带进 `docs/api/inventory.generated.md` ⇒ **派生件与契约件都不得被读成「实现在跑」**（该任务(b) 同批口径）。实现落地那次提交须同批删 PLANNED_APIS 条目与该前缀（该裁定「代码落地即删」）。
+    <!-- task-62 D-932 -->
 
 - `GET /api/v1/workspaces/{workspaceId}/nested-repos`
   - 来源：Workspace nested-repos discovery（**new**, PLAN-0641 M1 T2.3 / contract F2）
@@ -177,7 +179,8 @@ one turn span several runs.
   - 说明：unchanged under ; lists all active Workspace memberships, `POST` creates another active Workspace with optional `storageMode/hostPath/executionMode` and `Idempotency-Key`; response
     `hostPath` is canonical and returned only to owner/admin, otherwise null. `ownerId` is derived from the workspace's earliest-granted `WS_OWNER` role binding since PLAN-0610 W4b/V89 (
     `workspaces.owner_id` no longer exists; null when a workspace has no owner binding). PLAN-0614 blank start: register/login/refresh never create a workspace, so a fresh account sees `[]` here and
-`AuthResponse.workspaceId` is `null` until the user creates the first workspace. （**该缺陷**）：授权 = 调用者是该工作区 `WS_OWNER` ∪ `cap:workspace:admin`（owner 原子集本含该能力原子；自定义角色 <!-- BL-174 -->
+`AuthResponse.workspaceId` is `null` until the user creates the first workspace. （**该缺陷**）：授权 = 调用者是该工作区 `WS_OWNER` ∪ `cap:workspace:admin`（owner 原子集本含该能力原子；
+    自定义角色 <!-- BL-174 -->
     需删工作区授 `workspace:admin`，**不接受**内容原子 `delete`——EDITOR 可删文件但不可删工作区）；拒绝 `403 WORKSPACE_FORBIDDEN`，工作区不存在仍是 `404 WORKSPACE_NOT_FOUND`；软删 `deleted_at`
     （WorkspaceStorage 不动，Runtime 通知 after-commit best-effort）；审计 `workspace_deleted` 记 `actor=<uuid> owner=<uuid|none> crossOwner=<true|false>`（跨归属删除可辨识）
   - 权限：user Bearer
@@ -251,11 +254,13 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 
 - `POST /api/v1/agent-principals`, `GET /api/v1/agent-principals?workspaceId=`, `POST /api/v1/agent-principals/{principalId}/disable`
 - 来源：Agent principal creation（**改写**, PLAN-0622 M1；**PLAN-0629 该任务加 `roleIds`**；**该裁定 tier 移除 2026-11-05**） <!-- task-12 D-174 -->
-- 说明：body `{name, templateId?, defaultModelProvider?, defaultModelName?, allowedModels?, hooks?, roleIds?}`（`roleIds` 缺省/null ⇒ 默认实例种子角色 `AGENT_USER`（V127 引入；该缺陷 2026-11-09 移除 <!-- BL-312 -->
+- 说明：body `{name, templateId?, defaultModelProvider?, defaultModelName?, allowedModels?, hooks?, roleIds?}`（`roleIds` 缺省/null ⇒ 默认实例种子角色 `AGENT_USER`（V127 引入；该缺陷
+  2026-11-09 移除 <!-- BL-312 -->
     `CREATE_OWN_AGENT`、**PLAN-0750 M1（V148，2026-11-10）又以用户级语义恢复**，故人侧基础注册集重新含该原子），绑定到工作区时另加 `WS_EDITOR`；每个 id 一次性校验：不存在 / instance 管理员角色（
     `PermissionAtomCatalog.agentPrincipalForbiddenAtoms`，如 ADMIN、SUPER_ADMIN）/ 比调用者自身权限更宽 ⇒ `403 ROLE_NOT_GRANTABLE`，授予子集另过 `GrantabilityGuard` ⇒ `403 PRIVILEGE_ESCALATION` 点名原
     子，绑定经 `role_bindings` + `RoleGrantMaterializer` 物化为 `source=role` 的 grants）（`allowedModels=null` 表示不限；**`hooks` 见下一行**——创建面接受订阅文档，模板自带的 `hooks` 是缺省值，调用方
-给出即覆盖）；**创建两扇门（PLAN-0750 M1，2026-11-10 用户裁定；取代该裁定的单一路径）**：① **用户级创建** = 无显式 workspace 上下文（`source=default` 视为无上下文，G3）⇒ 由 instance 原子 <!-- D-174 -->
+给出即覆盖）；**创建两扇门（PLAN-0750 M1，2026-11-10 用户裁定；取代该裁定的单一路径）**：① **用户级创建** = 无显式 workspace 上下文（`source=default` 视为无上下文，G3）⇒ 由 instance 原子
+    <!-- D-174 -->
 `CREATE_OWN_AGENT` 授权（缺 ⇒ 403），**不再返回 409**、不需要任何工作区；② **工作区档创建** = 显式 workspace 上下文（G3=(b)：只走 header，不加 body 字段）⇒ 维持该裁定原文：该 ws <!-- D-174 -->
     `MANAGE_WORKSPACE_AGENTS`（缺 ⇒ 403）。两门独立、永不别名合并；两条路径都：body 带旧 `scope` 字段 ⇒ `400 INVALID_REQUEST`（无兼容分支）、**不写 owner（`owner_user_id` 保持 NULL，G2=(b)）**、**不自
     动绑工作区**（可达性走既有 bind 面）、审计 `detail.authorizationAction` 记录**实际授权原子**（`CREATE_OWN_AGENT` 或 `MANAGE_WORKSPACE_AGENTS`）。响应
@@ -278,8 +283,10 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 来源：Agent principal hook subscriptions（**new**, PLAN-0625 M2 / D25-09/14）
   - 说明：同一条 （body 取 `{hooks?, contextPolicy?}`，记忆策略见下一行）写 hooks：`hooks = {advisors:[{kind, on:[actionClass]}]}`，`hooks:null` = 清空全部订阅。`kind` 是开放串（D25-10 只留接口缝，不
 做插件加载），`on` 必须命中冻结动作类白名单（D25-12，当前仅 `approval.ask`），否则 400 而不是存下一个永不触发的订阅。授权复用 principal 生命周期面（**owner 本人或 N1**；** <!-- D-174 BL-331 -->
-（2026-11-05 用户裁定方案 A）：再加上「绑定该 principal 的 workspace 里持 `MANAGE_WORKSPACE_AGENTS` 的管理员」——与 cap `PUT`/`DELETE` 同族，workspace 拥有 binding 即拥有其生命周期写权；实例级 <!-- D-206 -->
-`MANAGE_AGENT_PRINCIPALS` 保留为越级通道，两者是并集不是替换**，非授权者得 `403 AGENT_PRINCIPAL_OWNER_MISMATCH`；**该缺陷（2026-11-05）→ 由该裁定（2026-11-06）修正为「按主体 scope <!-- BL-326 D-196 BL-336 -->
+（2026-11-05 用户裁定方案 A）：再加上「绑定该 principal 的 workspace 里持 `MANAGE_WORKSPACE_AGENTS` 的管理员」——与 cap `PUT`/`DELETE` 同族，workspace 拥有 binding 即拥有其生命周期写权；
+    实例级 <!-- D-206 -->
+`MANAGE_AGENT_PRINCIPALS` 保留为越级通道，两者是并集不是替换**，非授权者得 `403 AGENT_PRINCIPAL_OWNER_MISMATCH`；**该缺陷（2026-11-05）→ 由该裁定（2026-11-06）修正为「按主体 scope <!--
+    BL-326 D-196 BL-336 -->
     求值」**：门序 = 存在性 `404` → **仅当主体是 workspace 作用域**且无显式 workspace 上下文时 `409 WORKSPACE_CONTEXT_REQUIRED` → 授权 `403`。**个人主体（instance 作用域，含预设守卫）不需要 workspace
     上下文**——它天生没有 workspace，D22 的无条件前置会把个人 agent 的 disable/PATCH 变成 API 上不可达（产品回归，已修）。**残余 oracle 如实登记**：判 scope 必须先读行，所以无上下文的调用者仍能用 404（
     不存在）vs 409（存在且 workspace 作用域）区分；可接受（UUIDv4 不可猜，且改前 403/404 的区分泄露更多）。同一门序同样适用于 `POST …/disable`；**预设守卫（`origin=SYSTEM_PRESET`）的订阅来自模板，API
@@ -440,14 +447,16 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 
 - `GET /api/v1/scheduled-tasks`
   - 来源：Global automation read face（跨工作区聚合）
-- 说明：**new (该任务)**：只读聚合，可见集 = **调用者自己的 Workspace membership bindings**（`WorkspaceMembershipService.workspaceRolesOf`，服务端求值；客户端不得传 scope，`instance:admin` 不例外 <!-- task-163 -->
+- 说明：**new (该任务)**：只读聚合，可见集 = **调用者自己的 Workspace membership bindings**（`WorkspaceMembershipService.workspaceRolesOf`，服务端求值；客户端不得传 scope，`instance:admin`
+  不例外 <!-- task-163 -->
     ）；行按 keyset `created_at DESC, id DESC` 倒序，仅 `origin='user'`（V94:13-14：系统投影行归会话面）——不复用 `ScheduledTaskListPage`（那里的 workspaceId 在外壳、行内没有，聚合必须逐行带
     `workspaceId`+`origin`）。列表 `prompt` 摘要 80 字符（workspace 面 120、detail 全文）、17 字段读 DTO 不变。`size`≤200（默认 100）+ 不透明 `cursor`；跨面或篡改游标 `400 INVALID_CURSOR`
   - 权限：user Bearer（无 Workspace 路径参数，凭 membership 定可见集）
 
 - `/api/v1/...`, `GET /files/{fileId}`
   - 说明：unchanged ; Workspace upload max 64 MiB (Chat attachments use separate route/cap). **PLAN-0612 M4**：`upload` 到既有 docker 工作区（后端冻结）→ `503 BACKEND_DISABLED`；附件下载（CP 本地存
-储）不受影响。**PLAN-0683 / 该缺陷**： 支持单段 `Range: bytes=…` → 206（body ≤ 8 MiB 预览预算，`Content-Range` total 为真实文件长度）；多段/非 bytes/畸形 → `400 INVALID_RANGE`；不可满足 → <!-- BL-381 -->
+储）不受影响。**PLAN-0683 / 该缺陷**： 支持单段 `Range: bytes=…` → 206（body ≤ 8 MiB 预览预算，`Content-Range` total 为真实文件长度）；多段/非 bytes/畸形 → `400 INVALID_RANGE`；不可满足 →
+    <!-- BL-381 -->
     `416 RANGE_NOT_SATISFIABLE`（两者都带 `Content-Range: bytes */total`）；无 Range 保持 200 全文
 
 - `/api/v1/...`
@@ -490,7 +499,8 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 调用方：系统角色（`is_system`，**7 个**）**仅可改 `displayName`**，其余字段 409 `SYSTEM_ROLE_IMMUTABLE`；自定义角色 `name` 唯一（409 `ROLE_NAME_EXISTS`）、`atoms` 非空且必须在目录内（400
     `INVALID_ROLE_ATOMS`/`UNKNOWN_ACTION_CLASS`）；有绑定删除 409 `ROLE_IN_USE`；改原子=同事务重算所有持有者 `source=role` 行 + 能力缓存双失效 + 受影响主体 `token_version+1`；审计
     `access_role_created/updated/deleted`
-- 备注：**2026-11-04 裁定（该任务）**：新增内置角色 AGENT_DELEGATOR（V109，workspace 作用域，单原子 SPAWN_AGENT，给 agent 主体显式授予用）；SPAWN_AGENT 的 scopeClass 由 instance 改 oth（原归 <!-- task-25 -->
+- 备注：**2026-11-04 裁定（该任务）**：新增内置角色 AGENT_DELEGATOR（V109，workspace 作用域，单原子 SPAWN_AGENT，给 agent 主体显式授予用）；SPAWN_AGENT 的 scopeClass 由 instance 改
+  oth（原归 <!-- task-25 -->
     instance-only 属过度收紧，且 gentPrincipalForbiddenAtoms() 因此无条件拦掉 agent）；原子总数不变（18）。**2026-11-04 PLAN-0651 M1**：原子总数 18→19（D51-26），`RoleAtomView` 增 `displayName`
 （D51-37）。**2026-11-05 PLAN-0673 M2/M3（V125）**：动作原子 27→28（`GRANT_ANY_ATOM`），ADMIN seed 增 `MANAGE_ROLES`（该裁定）； <!-- D-168 -->
 `RoleAdminApiIntegrationTest#theGateIsTheManageRolesAtomWhichAdminNowHoldsBoundedByTheSubset`。**2026-11-20 该任务（DSD-1485）**：`POST/PATCH /api/v1/presets` 的 `atoms` 兼容对象形态 <!-- task-81 -->
@@ -594,11 +604,13 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 调用方：UI session creation (`api.createSession` now uses the path form when a tab workspace is selected); PLAN-0608 owns UI picker
 - 备注：**该缺陷**：缺工作区上下文在**所有** workspace 作用域端点统一为 `409 WORKSPACE_CONTEXT_REQUIRED`（含 `GET /api/v1/sessions`、`POST /api/v1/chat` <!-- BL-181 -->
     、messages/approvals/policy/config/files/context 等，共 35 处原 `401 AUTHORIZATION_REQUIRED` 已收敛）；`401` 只留给凭据缺失/失效。UI 侧 409 不登出、不清 token，回到 `/workspace` 选择面
-**该缺陷**：主体缺失守卫（`)ConfigController`×5 / `PolicyRuleService`、`WorkspaceJobController`×4 / `ScheduledTaskController`×7 / `McpSessionStatusController` 共 12 处，`@PreAuthorize` 之后正常 <!-- BL-182 -->
+**该缺陷**：主体缺失守卫（`)ConfigController`×5 / `PolicyRuleService`、`WorkspaceJobController`×4 / `ScheduledTaskController`×7 / `McpSessionStatusController` 共 12 处，`@PreAuthorize`
+    之后正常 <!-- BL-182 -->
     不可达）统一为 `403 FORBIDDEN` + `event=context_guard_without_principal` warn（含 detail/path/requestId），detail 文案保留；401 只留给凭据缺失/失效。
 
 - `POST /api/v1/sessions`
-- 说明：**PLAN-0647 该裁定**: body gains optional `workspaceId` — omitted/null with no `X-Workspace-Id` creates a **workspace-less** (pure-chat) session; explicit UUID is an explicit workspace <!-- D-678 -->
+- 说明：**PLAN-0647 该裁定**: body gains optional `workspaceId` — omitted/null with no `X-Workspace-Id` creates a **workspace-less** (pure-chat) session; explicit UUID is an explicit
+  workspace <!-- D-678 -->
     surface (membership + write-role gate)，无「首个活跃工作区」fallback。 now requires explicit `agentPrincipalId`, validates active Workspace binding and snapshots principal-grants ∩ Workspace cap;
     **2026-11-04 P0**：`providerConnectionId`/`modelProvider`/`modelName` 全缺时由 CP 按默认绑定补齐（agent 主体 `defaultModel*` → 生效 `llm-provider` profile），补不到 ⇒ `400 PROVIDER_REQUIRED`（裸会
     话不再允许落地；显式传值优先，不覆盖）； Session/list/detail views return `agentPrincipalId`; principal-null attachment/import/MCP placeholder Sessions remain possible only through their existing
@@ -663,7 +675,8 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 - 来源：（**new**, 该任务 MVP⑤ S3；默认③） <!-- task-188 D-1821 -->
   - 说明：required `Idempotency-Key` (1..128) + `{text (1..8192), expectedRevision?}`; `202` enqueue / `200` same-key replay, both returning the EXISTING `FollowUpQueueSnapshot` (item view gains
     `sourceKind`/`fromSessionId` via V173). 语义：steer 复用 V49 durable FIFO 落在 **child 会话**队列，归因列 `source_kind='agent_steer'` + `from_session_id` = 树根会话；**非抢占**（在途 child run 让
-队首 ineligible ⇒ 下一个 admission 边界送达，不是中断信号）。授权 = 关系判定（调用者须拥树根会话），非角色特判；不可达会话回 404（不做存在性探针）。`expectedRevision` = **advisory-only**（该裁定： <!-- D-1830 -->
+队首 ineligible ⇒ 下一个 admission 边界送达，不是中断信号）。授权 = 关系判定（调用者须拥树根会话），非角色特判；不可达会话回 404（不做存在性探针）。`expectedRevision` =
+    **advisory-only**（该裁定： <!-- D-1830 -->
     随 item 持久化并回显，不作闸门）。排队/容量/键冲突照既有码透传：409 `FOLLOW_UP_NOT_AVAILABLE` / `FOLLOW_UP_QUEUE_FULL` / `IDEMPOTENCY_KEY_REUSED` / `SESSION_DELETING`；403 `STEER_FORBIDDEN`；不新
     增 SSE（默认⑧）
   - 调用方：UI ChatPanel composer 插话入口（ui-1 api.ts steerSession）
@@ -683,7 +696,8 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 说明：Requires `sessionId`, explicit `branchId`, and `content`; selected branch is part of the idempotency request hash and persists on the Run/user Message before enqueue; requires active SSE and
     run-level active Agent principal + Workspace binding, up to `maxConcurrentRunsPerSession` (default 2) concurrent runs per session (PLAN-0645 M0/M1; cap full ⇒ `409 CHAT_IN_PROGRESS`; rollback =
     set the key back to `1`, restoring frozen single-flight), `202` + `origin=user_submission` + `runId`; admission conflicts are owned by `chat_runs` unique indexes as `409 CHAT_IN_PROGRESS`/
-`IDEMPOTENCY_KEY_CONFLICT`; 无 PRIMARY 的会话不接受 per-run `agentPrincipalId`（多余字段被忽略，见该缺陷；400 vs 忽略待 V2 实测确认，不在此断言）；session-not-found does not lazy-create a <!-- BL-444 -->
+`IDEMPOTENCY_KEY_CONFLICT`; 无 PRIMARY 的会话不接受 per-run `agentPrincipalId`（多余字段被忽略，见该缺陷；400 vs 忽略待 V2 实测确认，不在此断言）；session-not-found does not lazy-create a
+    <!-- BL-444 -->
     Session. **PLAN-0630 M5b (D30-14)** accepts optional `cc: string[]` (participantId UUIDs) = 旁听名单: non-UUID entries → `400 INVALID_REQUEST`; non-participant/disabled ids ignored fail-closed;
     each resolved observer gets a `wake_dispatch` outcome=`notify` event on the same wake round (it is the only source of the derived `readCursor.mentionCount`; there is no `mention_count` column —
     V112 dropped it) but **no Run** (an agent observer still answers only when actually `@`-mentioned). cc is notify-only and not part of the idempotency request hash
@@ -707,13 +721,15 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 
 - `GET /api/v1/chat/sessions/{sessionId}/runs`
   - 说明：**new, PLAN-0464 T2.1**; newest-first page (`page`/`size` ≤200) of Session ChatRun rows with `status`/`terminalOutcome`/`errorCode`/`createdAt`/`terminalAt` plus spawn waiting link
-`waitingOnRunId`/`waitingToolCallId` on the child run; no historical Ledger backfill; **该缺陷（2026-11-05）读面放开到 Session owner 或 enabled invited HUMAN participant（manager 不含，其余 <!-- BL-299 -->
+`waitingOnRunId`/`waitingToolCallId` on the child run; no historical Ledger backfill; **该缺陷（2026-11-05）读面放开到 Session owner 或 enabled invited HUMAN participant（manager 不含，其余
+    <!-- BL-299 -->
     404）**，只读 run 元数据、与 `messages` 已暴露的 run 字段同域
   - 权限：user Bearer + current workspace + Session owner **或 invited HUMAN participant**
   - 调用方：UI ChatPanel refresh-recovery builds waiting projection from child ChatRun rows
 
 - `GET /api/v1/chat/sessions/{sessionId}/dispatch-queue`
-- 说明：**new, 该任务（面 B）**; 恢复投放队列的位置读面：FIFO 顺序的 `{runId, position}`（position 0 起 = 「前面还有 N 个」），空队列返回 200 + 空数组（调用方据此撤标记，不靠 404 <!-- task-161 D-1786 D-1785 -->
+- 说明：**new, 该任务（面 B）**; 恢复投放队列的位置读面：FIFO 顺序的 `{runId, position}`（position 0 起 = 「前面还有 N 个」），空队列返回 200 + 空数组（调用方据此撤标记，不靠 404 <!--
+  task-161 D-1786 D-1785 -->
     推断）；队列为 CP 实例内存态（无 durable 行、无 Flyway），单实例 dev 栈下即事实；只暴露排队事实，不含任何正文
   - 权限：user Bearer + current workspace + Session owner **或 invited HUMAN participant**（同 runs 读面）
 - 调用方：UI ChatPanel 显示「排队中，前面还有 N 个」并按 runId 跳到对应等待卡（该裁定最低形态：事实标记 + 跳转，无实时推送） <!-- D-1785 -->
@@ -731,7 +747,8 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
     `version, status, source, capturedAt, snapshotSource, maxSkills, truncated, diagnostics, items[skillId, qualifiedName, name, description, version, contentHash, oversize, tier]`), never the skill
     body; **来源（skill-wiring 裁定 2026-11-04）**：`skill_bindings` 按会话主 agent principal 解析（含其 owner 的 USER 层），模板的 `skill_catalog` component 只提供
     `maxSkills/includeDescriptions/sort`，无 component 时用冻结默认值 —— 因此「模板无 component」是常态而非「无 listing」；`null` = 该 Run 未捕获（pre-M2a 行 / 无主体 / 主体在 admission 时无 live
-binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 实时解析且不回写；`status: empty` = 捕获到且为空；该值不参与任何决策（dispatch 从同一文档渲染，D28-39）；**该任务（该裁定①）预 <!-- task-105 D-1869 -->
+binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 实时解析且不回写；`status: empty` = 捕获到且为空；该值不参与任何决策（dispatch 从同一文档渲染，D28-39）；
+    **该任务（该裁定①）预 <!-- task-105 D-1869 -->
     算可见**：同响应再带两个数 `tokenCount`（= `chat_runs.token_count`，provider 真实累计，语义不变）与 `budgetConsumed`（= `chat_runs.budget_consumed`，记账值；`null` = 未记录，绝不返回 0 —— 0 是「确
     实没消耗」），外加让「可调」成立的三项 `runMaxTokens` / `runMaxTokensCeiling` / `budgetAccounting`（按该 Run 的 `(workspace, user)` 作用域实时解析 `agent-runtime`；`chat_runs` 不存 per-run 配置快
     照 ⇒ 读时生效值，契约里已写明）
@@ -739,7 +756,8 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 调用方：UI — reconnect/reload recovery; returns origin, run status, lease expiry, and pending approvals; 预算卡（另卡）读 tokenCount/budgetConsumed 两个数
 
 - `GET /api/v1/chat/runs/{runId}/context-fingerprint`
-- 说明：**new, PLAN-0666 M1b (该缺陷)**; returns the per-run layered context fingerprint recorded at the **first dispatch** (`chat_runs.context_fingerprint`, V113), or, with `?against=`, the <!-- BL-269 -->
+- 说明：**new, PLAN-0666 M1b (该缺陷)**; returns the per-run layered context fingerprint recorded at the **first dispatch** (`chat_runs.context_fingerprint`, V113), or, with `?against=`, the
+  <!-- BL-269 -->
     per-layer diff between two runs of the same Session (`409 DIFF_SESSION_MISMATCH` otherwise). Layers: template/skills/history/memory/userInput/attachments/config/outbound; `tools` is
     `unavailable: agent_side` (v2: Agent-reported). Read-side envelope expresses absence explicitly (`available=false + reason ∈ {pre_plan, not_dispatched}`); stored document status is exactly
     `ok|disabled|error` (two-level model; absence never mapped to disabled/error). v1 records first dispatch only — an overflow re-dispatch does not overwrite (write-once SQL guard). No prompt/body
@@ -785,7 +803,8 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 调用方：UI session policy control — reads one session's tier (`view`/`workspace`/`full`, V176) and its derived fixed mode set (`manual`, `auto`)
 
 - `/api/v1/policy/mode`
-- 说明：unchanged under ; **该缺陷：写面保持 owner-only（participant 404），读面放宽不得外溢**；**该缺陷：拒绝码两态——`VIEWER` 成员 ⇒ `403 WORKSPACE_READ_ONLY`（workspace 写门先拒），`EDITOR` 非 <!-- BL-299 BL-309 -->
+- 说明：unchanged under ; **该缺陷：写面保持 owner-only（participant 404），读面放宽不得外溢**；**该缺陷：拒绝码两态——`VIEWER` 成员 ⇒ `403 WORKSPACE_READ_ONLY`（workspace 写门先拒），
+  `EDITOR` 非 <!-- BL-299 BL-309 -->
     owner ⇒ `404 SESSION_NOT_FOUND`（owner-only not-区分）**
   - 权限：user Bearer + current workspace/user + workspace write role (VIEWER gate) + session ownership
   - 调用方：UI session policy control — writes only the selected session's tier (`tier` preferred, legacy `mode` translated) and returns `scope: session` + the derived `mode`; the tier is persisted on
@@ -796,7 +815,8 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 说明：（body 仅 `{tier}`）。响应恒为**六键** `SessionTierState`：`tier`（绝不 null，读不到时给 fail-closed `view`）/ `source` ∈ `session|workspace|none` / `workspaceTier`（**task-107b 前恒
     null**，工作区层仍说 `approval-policy.mode`）/ `canConfigure`（只答"能否放宽"：原子 `session:permission:configure` ∧ 会话创建者，经守卫 preview 求值不写审计）/ `denyReason` ∈
     `viewer|not-owner|no-atom`（null = 可配；**不是**守卫原码）/ `available`（task-107b 前 = 全集 `view/workspace/full`，无上限可求交）。写面落 `sessions.permission_tier`（V176 SSOT），同一次写内派生
-`sessions.approval_mode`（view/workspace→manual、full→auto，单向）。403 = 守卫原码 + `denyReason`；409 `WORKSPACE_CONTEXT_REQUIRED` 先于守卫（该缺陷）。**PATCH 不在 `WorkspaceWriteGuard` 的 <!-- BL-181 -->
+`sessions.approval_mode`（view/workspace→manual、full→auto，单向）。403 = 守卫原码 + `denyReason`；409 `WORKSPACE_CONTEXT_REQUIRED` 先于守卫（该缺陷）。**PATCH 不在 `WorkspaceWriteGuard` 的
+    <!-- BL-181 -->
     workspace 写名单 ⇒ 不被拦截器按 VIEWER 拒，守卫自身 403 才是门**
 - 权限：user Bearer + current workspace + Session owner **或 invited HUMAN participant**（读，该缺陷口径）；写完全复用 `SessionPermissionGuard`（放宽 = 原子 ∧ 创建者，收紧/幂等 = 任一 <!-- BL-299 -->
 participant，该裁定 rev3） <!-- D-1908 -->
@@ -807,7 +827,8 @@ participant，该裁定 rev3） <!-- D-1908 -->
   - 说明：`DELETE …/temporary-grants/{grantId}`。行 = `{id,sessionId,principalId,atoms, grantedBy,grantedAt,expiresAt,revokedAt}`（列表只回 live 行、最新在前）。POST body
     `{atoms:[{actionClass,resource?}], ttlSeconds?}`（atoms 1–20 且字段闭集，能力原子一律 400；ttl `[60,28800]` 默认 900，越界 400 不截断）⇒ 201。**语义 = 交集授权的唯一显式例外**：live 行里列出的
     `(actionClass,resource)` 在**该 leaf 会话内**替代「各级都要持有该原子」的判断；未列出的动作类仍逐级求交，资源前缀（含 `fs:` 声明键）照常匹配。live = `revoked_at IS NULL AND expires_at > now `（SQL
-谓词，无定时任务、无缓存 ⇒ 撤销/过期下一次判定即生效）。read = owner 或 invited HUMAN participant（该缺陷口径，否则 404 `SESSION_NOT_FOUND`）；DELETE = 任一可读者，打 `revoked_at` 不删行，absent/ <!-- BL-299 -->
+谓词，无定时任务、无缓存 ⇒ 撤销/过期下一次判定即生效）。read = owner 或 invited HUMAN participant（该缺陷口径，否则 404 `SESSION_NOT_FOUND`）；DELETE = 任一可读者，打 `revoked_at` 不删行，
+    absent/ <!-- BL-299 -->
     已撤销/过期/他会话 id 全返 404 `TEMPORARY_GRANT_NOT_FOUND`（不做存在性预言）；409 `WORKSPACE_CONTEXT_REQUIRED`
   - 权限：写：会话创建者（`sessions.user_id`）∧ 工作区持有 `session:permission:configure` ∧ 子集门（`fs:` 按根内前缀、能力原子拒绝，越界 403 `PRIVILEGE_ESCALATION`）；主体恒为该会话 PRIMARY agent
     principal，跨会话不继承；随 `sessions` 级联清理
@@ -845,15 +866,18 @@ participant，该裁定 rev3） <!-- D-1908 -->
     `usage`/`done`/`error`/`approval_request`/`run_checkpoint`/`transport_*`/`context_overflow_retry`/`derived_state_changed`）**必带 `runId`**（CP 在 `dispatchRelayedEvent` 出口对缺失值补戳，producer
     显式值优先）；同一连接可承载 `maxConcurrentRunsPerSession`（默认 2）条 run，客户端必须按 `runId` 分流实时气泡，会话级事件（`heartbeat`/`context_sources_changed`/`context_compaction_circuit`）不带
     run 语义；child terminal sends best-effort `derived_state_changed` on the parent Session channel with exact `{sessionId,runId,state,at}` (IDs/state identify the child, `at=terminal_at`
-)；**PLAN-0676 T3 (该缺陷)：审批决定成功后在同一会话频道再发一条 `approval_decided {approvalId,approved,decision,decidedBy,decidedAt}`（不带工具参数与反馈正文）——多标签页/多浏览器据此撤掉待办卡（ <!-- BL-333 -->
-有草稿时保留卡片并禁用提交），避免二次作答拿到幂等 200 或 409 冲突**；**该缺陷（A′）：会话多连接**——注册表键 `(sessionId, viewerKey, connectionInstance)`，可选请求头 `X-XH-SSE-Connection-Id` <!-- BL-306 -->
+)；**PLAN-0676 T3 (该缺陷)：审批决定成功后在同一会话频道再发一条 `approval_decided {approvalId,approved,decision,decidedBy,decidedAt}`（不带工具参数与反馈正文）——
+    多标签页/多浏览器据此撤掉待办卡（ <!-- BL-333 -->
+有草稿时保留卡片并禁用提交），避免二次作答拿到幂等 200 或 409 冲突**；**该缺陷（A′）：会话多连接**——注册表键 `(sessionId, viewerKey, connectionInstance)`，可选请求头 `X-XH-SSE-Connection-Id`
+    <!-- BL-306 -->
     （per-tab 实例；缺失/非法 ⇒ server 生成 UUID，旧客户端仍兼容）；事件 fan-out 到全部存活连接，坏连接只移除自己、不中断广播；同 id 重连只替换该 entry；每 session 存活上限默认 8（
     `sse.multiConnection.maxPerSession`），超限的**新**连接 `409 SSE_CONNECTION_LIMIT`（不踢已有连接，同键替换豁免）；服务端回退开关 `sse.multiConnection.enabled=false` 恢复单 entry（仅客户端停发
     header 不构成回退）
   - 调用方：UI treats it only as a refresh hint and refetches the parent derived-state API; `done` ends run, not SSE; `heartbeat` (15s) is transport-only
 
 - `GET /api/v1/user-questions`
-- 说明：**该缺陷第 1 批（补录，PLAN-0660 T5.4）** — **user-level persistent SSE**（`text/event-stream`）；只认 user Bearer，**不需要 `X-Workspace-Id`**（通道按用户、跨工作区切换保持）；首帧恒为 <!-- BL-320 -->
+- 说明：**该缺陷第 1 批（补录，PLAN-0660 T5.4）** — **user-level persistent SSE**（`text/event-stream`）；只认 user Bearer，**不需要 `X-Workspace-Id`**（通道按用户、跨工作区切换保持）；
+  首帧恒为 <!-- BL-320 -->
     `connected` `{serverTime}`，**无 replay**；事件名是**封闭公开集** `connected` / `participant_notified`（`{sessionId,participantId}`，纯通知、不起 Run）/ `user_question`（
     `{questionId,sessionId,state}`，与 同 addressee-only 过滤）；内部 `wake_*` 名永不过此通道；`user_question` **只在提问落库后推一次**（`state=pending`），`answered`/`expired`/`cancelled` **不重推**
     （T5.25 对账：结算靠作答响应与读面收敛，见 `spec/protocol/event-stream.md` §4）。缺失/失效凭据 → `401 AUTHORIZATION_REQUIRED`（开流之前）
@@ -885,7 +909,8 @@ participant，该裁定 rev3） <!-- D-1908 -->
 - `/export`
   - 说明：**new (PLAN-0635 M3)**: 真实现——CP 侧由既有消息读面（`MessageReadService.streamSessionMessages` → `SessionExportStreamRenderer`）游标流式生成 Markdown（**不经 Agent / 不调模型 / 不产生
     run**），`text/markdown` + `Content-Disposition: attachment`；有界导出：≤2000 条可见消息、单条 ≤20000 字符、整篇 ≤2000000 字符，截断在文档头以 `messagesTruncated`/`contentTruncated` 披露
-；**该缺陷（2026-11-05）**：413 `EXPORT_TOO_LARGE` 预检已移除（它按 **session 全量行数**判断、不分 branch/可见性，会误挡"20k 会话里只有 50 条可见"的合法导出）；导出对已授权 session/branch **恒 <!-- BL-295 -->
+；**该缺陷（2026-11-05）**：413 `EXPORT_TOO_LARGE` 预检已移除（它按 **session 全量行数**判断、不分 branch/可见性，会误挡"20k 会话里只有 50 条可见"的合法导出）；导出对已授权 session/branch
+    **恒 <!-- BL-295 -->
     200**，唯一上限表达是 renderer 的 2000 条 + 文档头披露；流式读取使内存与会话总条数解耦；`branchId` 必填且为 UUID（缺/非法 → 400），可见性走既有 branch 解析
   - 权限：user Bearer + Session owner/current Workspace
 
@@ -951,8 +976,10 @@ participant，该裁定 rev3） <!-- D-1908 -->
 - `/api/v1/config/**`, `/api/v1/providers`, `PUT /api/v1/config/workspace/{domain}`, `PUT /api/v1/config/workspace-default/{domain}`, `DELETE /api/v1/config/workspace-default/{domain}/{key}`,
   `GET /config/{domain}?layer=workspace-default`, `GET /config/{domain}/meta`, `/api/v1/config-locks`, `DELETE /config/instance/{domain}/{key}`
   - 说明：（`instance` / `user` 两层 + **PLAN-0766 共享 `workspace-default` 层** + **已废弃的 `workspace` 层**； 已删除 → `provider-connections` + `provider-catalog`）。**2026-11-10 用户裁定
-（PLAN-0763 该任务）**：workspace 配置层不再属于全局配置 API，工作区级设置将迁入各工作区内； 保留但标 `deprecated: true`，四个 `layer` 参数保留 `workspace` 值并在描述里标注废弃（删 enum <!-- task-250 D-800 -->
-属破坏式变更）；移除前置 = ① UI 停止调用 workspace 层（该任务）② 工作区设置页改造上线（该任务）。**PLAN-0766（该裁定）**：`workspace-default` 是部署级共享默认层（wire 值 <!-- task-253 task-247 D-928 D-931 -->
+（PLAN-0763 该任务）**：workspace 配置层不再属于全局配置 API，工作区级设置将迁入各工作区内； 保留但标 `deprecated: true`，四个 `layer` 参数保留 `workspace` 值并在描述里标注废弃（删 enum <!--
+    task-250 D-800 -->
+属破坏式变更）；移除前置 = ① UI 停止调用 workspace 层（该任务）② 工作区设置页改造上线（该任务）。**PLAN-0766（该裁定）**：`workspace-default` 是部署级共享默认层（wire 值 <!-- task-253
+    task-247 D-928 D-931 -->
     `workspace-default`，每键一行、适用于所有工作区）；数据库优先级 `workspace > workspace-default > user > instance`，env overlay 与管理员 lock pin 仍在所有数据库层之上，code default 最后；恰好八个可
     写域 = `WORKSPACE_WRITABLE ∩ UI_DOMAINS`（llm-provider/context-policy/embedding/rag/agent-runtime/approval-policy/agent-templates/job-policy；`context-templates` 是 service-only 内部层，只有自己的
 模板 API、没有通用配置读面，该任务起明确排除），写入路由 、 ，动作原子 `MANAGE_WORKSPACE_DEFAULT_CONFIG`（默认授予集 = 实例管理员，SUPER_ADMIN + ADMIN，V153 种子）；非该八域写入（含 <!-- task-183 -->
@@ -964,7 +991,8 @@ participant，该裁定 rev3） <!-- D-1908 -->
 - `GET /api/v1/config/bundle/export`, `POST /api/v1/config/bundle/import`
   - 来源：Config bundle（zip 导入导出）
   - 权限：user Bearer（导出 `cap:instance:admin`、导入 `WRITE_INSTANCE_CONTENT`）
-- 调用方：DSD-1480 / 该任务最小竖切：bundle = `manifest.json`（`formatVersion` / `layer` / `createdAt` / `files[path,sha256,bytes]`）+ `config/instance.jsonc`（与 `GET /api/v1/config/export` 同字 <!-- task-84 -->
+- 调用方：DSD-1480 / 该任务最小竖切：bundle = `manifest.json`（`formatVersion` / `layer` / `createdAt` / `files[path,sha256,bytes]`）+ `config/instance.jsonc`（与 `GET /api/v1/config/export`
+  同字 <!-- task-84 -->
     节，manifest 记其 sha256 与字节数）；导入先全量核验再写，`MANIFEST_MISMATCH` / `INVALID_BUNDLE_ENTRY` / `UNSUPPORTED_BUNDLE_VERSION` 一律零写入，未知/缺失/绝对路径/`..`/symlink 条目拒绝；只做
     config 段（其它段 `UNSUPPORTED_BUNDLE_SECTION`），provider-connections 永不从 bundle 恢复且列入 `skipped`；单请求上限 1 MiB，超限 413
 
@@ -980,7 +1008,8 @@ participant，该裁定 rev3） <!-- D-1908 -->
 - `GET /api/v1/config/api-request-templates`, `PUT /api/v1/config/{layer}/api-request-templates`, `GET /api/v1/config/{domain}`, `PUT /api/v1/config/{instance|user|workspace}/{domain}`, `/config/**`,
   `PUT /config/workspace/{domain}`
   - 来源：API request templates
-- 说明：（**该缺陷第 3 批 / 2026-11-05 Lead 裁定**：这两条是 与 在 `domain=api-request-templates` 的**具体示例写法（intentionally kept-by-design）**，控制器并不单独注册它们；保留是为了把本域的专属 <!-- BL-320 -->
+- 说明：（**该缺陷第 3 批 / 2026-11-05 Lead 裁定**：这两条是 与 在 `domain=api-request-templates` 的**具体示例写法（intentionally kept-by-design）**，控制器并不单独注册它们；
+  保留是为了把本域的专属 <!-- BL-320 -->
     query / 不可变修订语义写清楚，删除反而是把"契约更详细"当缺陷）；**2026-11-10 更新**：`{layer}` 的 `workspace` 值仍在契约里但标 deprecated（见 行），移除与 同批；PLAN-0766 的共享默认层对
     `api-request-templates` 不可写（不在八域内，400 `DOMAIN_NOT_WORKSPACE_WRITABLE`），该域保持 instance-only
   - 权限：user/admin + owner/workspace ACL
@@ -1026,14 +1055,16 @@ participant，该裁定 rev3） <!-- D-1908 -->
     pending|enabled|degraded|suspended|disabled；创建时 builtin 插件默认授 `plugin:invoke`（`grantSource=default`），第三方插件必须显式传 `grantedAtoms`（否则 403 `PLUGIN_GRANT_DENIED`），超出
     manifest `requestedAtoms` ⇒ 422 `PLUGIN_MANIFEST_INVALID`；重复绑定 409 `PLUGIN_CONFLICT`、他工作区 403 `PLUGIN_GRANT_DENIED`（不泄露存在性）、未知/非法 id 404 `PLUGIN_NOT_FOUND`。PATCH 只写
     operator 半区（`enabled`|`disabled`；`pending`/`degraded`/`suspended` 直写 ⇒ 400 `INVALID_REQUEST`；插件未启用时 enable ⇒ 409）。attach 幂等（同 pair 重复 attach 不涨 revision；detach 后 re-attach
-⇒ revision+1；`pending`/`disabled` ⇒ 409），detach 204 且幂等。绑定删净后 才可卸载（**该裁定③**：仍有绑定 ⇒ 409 `PLUGIN_CONFLICT`，物理删除靠复合 FK `RESTRICT` 兜底）。**该裁定**：全部插件路由 <!-- D-65 D-66 -->
+⇒ revision+1；`pending`/`disabled` ⇒ 409），detach 204 且幂等。绑定删净后 才可卸载（**该裁定③**：仍有绑定 ⇒ 409 `PLUGIN_CONFLICT`，物理删除靠复合 FK `RESTRICT` 兜底）。**该裁定**：
+    全部插件路由 <!-- D-65 D-66 -->
     `@ConditionalOnProperty(cp.plugin.enabled=true)`，flag 关 ⇒ 404
   - 权限：user Bearer（当前仅 `isAuthenticated()`；T1.3 接入 `plugin:*` 原子前不额外鉴权）
   - 调用方：UI 插件页（T1.5）；lane C 消费 `plugin_binding` grant source 串
   - 备注：**生效原子 = granted ∩ manifest.requestedAtoms**（真实授权表 T1.3）；`catalogVersion` 当前 = 会话内 revision 高水位（T1.6 换真序列）
 
 - `GET /api/v1/chat/runs/{runId}/provider-request-fingerprint`
-- 说明：**new, PLAN-0679 T2.3**; returns the provider-layer fingerprint of the run's provider steps (`chat_run_provider_requests`; **该任务 (该裁定①)** 改为一 (run, provider step) 一行、主键 <!-- task-103 D-1869 -->
+- 说明：**new, PLAN-0679 T2.3**; returns the provider-layer fingerprint of the run's provider steps (`chat_run_provider_requests`; **该任务 (该裁定①)** 改为一 (run, provider step) 一行、主键
+  <!-- task-103 D-1869 -->
     `(run_id, provider_step)`，重发次数 = 行数−1，`steps[]` 按 provider 顺序给出每步的 request 元数据与 audit 事实：
     `tier/httpStatus/streamed/finishReason/ttftMs/totalMs/requestSha256+requestBytes/responseSha256+responseBytes/errorSha256+errorBytes/cacheReadInputTokens/cacheWriteInputTokens/requestParams/`
     `toolSurface`；顶层 `fingerprint`/`request` 仍是第一步的 v1 形状), or, with `?against=`, the per-layer diff between two runs of the same Session (`409 DIFF_SESSION_MISMATCH` otherwise). Layers:
@@ -1181,9 +1212,11 @@ participant，该裁定 rev3） <!-- D-1908 -->
 - `POST /lineages`, `GET /lineages/{threadId}`, `PUT /{threadId}/checkpoints`, `GET /{threadId}/checkpoints`, `GET /{threadId}/checkpoints/{checkpointId}`, `POST /{threadId}/writes`,
   `DELETE /{threadId}`
   - 来源：(CP 提供服务端)
-- 说明：**该缺陷第 1 批（补录）** — CP 拥有的 LangGraph checkpoint 存储面，6 条 path / 7 个 operation： （建或返回既有 lineage，幂等）、 、 （按 checkpointId 幂等 upsert：同键同值跳过，同键异值 → <!-- BL-320 -->
+- 说明：**该缺陷第 1 批（补录）** — CP 拥有的 LangGraph checkpoint 存储面，6 条 path / 7 个 operation： （建或返回既有 lineage，幂等）、 、 （按 checkpointId 幂等 upsert：同键同值跳过，
+  同键异值 → <!-- BL-320 -->
     `409 CHECKPOINT_KEY_CONFLICT` `CHECKPOINT_KEY_BOUND_TO_OTHER_DATA`；存储 read-back 缺失 → `404 CHECKPOINT_TARGET_NOT_FOUND` `CONFLICTED_CHECKPOINT_ROW_MISSING`）、 （分页：`beforeCheckpointId`/
-`limit`/`filterSource`/`filterStep`）、 （**两种 404 不同义**，该任务起读 `branch` 区分：checkpoint 本身缺失 → `404 CHECKPOINT_NOT_FOUND`（空结果、无 `branch`）；外层 lineage/scope 不可用 → <!-- task-142 -->
+`limit`/`filterSource`/`filterStep`）、 （**两种 404 不同义**，该任务起读 `branch` 区分：checkpoint 本身缺失 → `404 CHECKPOINT_NOT_FOUND`（空结果、无 `branch`）；外层 lineage/scope 不可用 →
+    <!-- task-142 -->
     `CHECKPOINT_LINEAGE_NOT_FOUND` `THREAD_NOT_BOUND_TO_OWNER`、`CHECKPOINT_SCOPE_MISMATCH` `SESSION_OWNER_TRIPLE_UNMATCHED`、`CHECKPOINT_TARGET_NOT_FOUND` `BRANCH_MISSING_FOR_SESSION`）、 （幂等键 =
     V72 saver key `uq_agent_graph_checkpoint_writes_saver_key (thread_id, checkpoint_ns, checkpoint_id, task_id, write_index)`；`channel` 是**比对字段、不在键里**（`taskPath` 同理），`writeIndex` 省略
     时取 `writes[]` 下标。语义是**同键同值幂等跳过 / 同键异值 409 拒绝**，不是覆盖：同键上 `taskPath`/`channel`/`payloadType`/字节任一不同 → `409 CHECKPOINT_WRITE_CONFLICT`
@@ -1422,7 +1455,8 @@ participant，该裁定 rev3） <!-- D-1908 -->
 
 ## Chat SSE Contract (PLAN-230)
 
-- **Workspace SSE 上限与断连（该缺陷, PLAN-0676）**：workspace 事件流为 `GET /api/v1/workspaces/{id}/events`。连接上限按 **workspace** 计数（非按用户），触顶/断连时 CP 以 429 或中断告知；**UI <!-- BL-332 BL-335 -->
+- **Workspace SSE 上限与断连（该缺陷, PLAN-0676）**：workspace 事件流为 `GET /api/v1/workspaces/{id}/events`。连接上限按 **workspace** 计数（非按用户），触顶/断连时 CP 以 429 或中断告知；
+  **UI <!-- BL-332 BL-335 -->
   不再静默**——`SseSubscriberLimitNotice` 渲染三态（`limit`/`disconnected`/`reconnecting`）并给重试入口，解析逻辑在 `features/workspace/composables/sseSubscriberLimit`。多标签页共用一条上游连接（
   `useSharedEventLeader`，Web Locks 主路径 + `storage-leader` 降级）。契约（路径/结构）不变，本条仅说明既有行为。
 - **Persistence**: `GET /api/v1/events?sessionId=` is a session-scoped long-lived SSE. `done` terminates a *run*, not the SSE. Only client disconnect, session deletion, or explicit server termination
@@ -1445,7 +1479,8 @@ participant，该裁定 rev3） <!-- D-1908 -->
   persists the durable `chat_run_transport_attempts` row before relaying (`GET /api/v1/chat/runs/{runId}/attempts` is the authoritative read surface; ordering vs other events is not guaranteed).
   Elapsed/duration come from the Agent's single-process monotonic clock only — `startedAt/endedAt` are display facts and never subtracted cross-process; running/partial rows without summary keep
   `durationMs` null. Wire bytes are fixed null in v1.
-- **Provider-request fingerprint (PLAN-0679 + 该任务)**: the Agent emits `provider_request_fingerprint` **once per dispatched provider step, after the attempt** (success, provider error or <!-- task-103 -->
+- **Provider-request fingerprint (PLAN-0679 + 该任务)**: the Agent emits `provider_request_fingerprint` **once per dispatched provider step, after the attempt** (success, provider error or
+  <!-- task-103 -->
   cancellation) on the same transport sink as the telemetry events, carrying `{"document": <six-layer hash/count/bytes diagnostic>, "request": <apiType/model/counts/role histogram/source summary>,`
   `"audit": <tier/httpStatus/streamed/finishReason/ttftMs/totalMs/cacheRead/cacheWrite/requestParams/toolSurface + verbatim body bytes>}`；六层 document 仍只含 hash/count/bytes（零提示词内容），an
   over-cap document fails open with `document={"status":"error","reasonCode":"FINGERPRINT_TOO_LARGE"}`（audit 块不参与该上限）。**正文口径（用户裁定 2026-11-19 10:5x，DEV-004
@@ -1627,7 +1662,8 @@ participant，该裁定 rev3） <!-- D-1908 -->
   defaults `ALL_MESSAGES`/`ALWAYS`) plus a cursor starting at `MAX(context_events.sequence)` (history counts as read); principal-null sessions stay empty.
 - **Routes (implemented M1a)**: `GET` returns `{participants:[…], capabilities:{view,manage,mention}}` (`manage` = Session owner || `MANAGE_WORKSPACE_AGENTS`; no new catalog atom, no V93);
   `POST/PATCH` return `SessionParticipantView` (AGENT-only `displayName`/`defaultModelProvider`/`defaultModelName`/`source`, HUMAN keeps them null; `displayName` = AGENT 的 `agent_principals.name` /
-HUMAN 的账号 `username`（PLAN-0684/该裁定：V82 起 NOT NULL 的唯一显示源，`name` 与 email 不再参与投影，缺失时 null 而非 UUID）、每行 `selfOwned`（能否代发，与 `capabilities.speakAs` 同一判定）、 <!-- D-183 -->
+HUMAN 的账号 `username`（PLAN-0684/该裁定：V82 起 NOT NULL 的唯一显示源，`name` 与 email 不再参与投影，缺失时 null 而非 UUID）、每行 `selfOwned`（能否代发，与 `capabilities.speakAs`
+    同一判定）、 <!-- D-183 -->
   `readCursor` is `null` until a cursor row exists); `DELETE` is a **soft disable (D23-26)** — `disabled_at` set, row + `order_index` + cursor kept, GET still returns it, second DELETE is an
   idempotent 204. `POST /api/v1/chat` accepts `asParticipantId` (**D23-08**): the caller must own the conversation and may speak only as themselves (HUMAN) or as an AGENT they own; otherwise **403
   `PARTICIPANT_CAP_DENIED`** (adding a member never grants speaking rights) with `SessionParticipantView` / `SessionParticipantListResponse` / `SessionParticipantCreateRequest` /
@@ -1671,7 +1707,8 @@ HUMAN 的账号 `username`（PLAN-0684/该裁定：V82 起 NOT NULL 的唯一显
 - **Wake chain (delivered)**: depth 3 (configurable since PLAN-0630 M1 — see the `wakeChainMaxDepth` entry above), path-scoped cycle detection, and `wake_dispatch{outcome=chain_refused, reason=…}`
   refusals that never create a run. `reason` vocabulary (all under the single `wake_chain_refused` name — zero new event names, PLAN-0630 V12): `cycle` / `depth_exceeded` / `ancestor_missing` /
   `delegation_limit_exceeded` / `tree_broken` / `duplicate` / `parent_invalid` / `root_principal_missing` / `policy_unreadable`; diagnostic context rides the separate `detail=` field, never the reason
-token. This vocabulary is chain-admission only. A second, upstream refusal source exists beside it (该任务): when the assistant text carries an `@` token the roster cannot resolve, the chain path <!-- task-63 -->
+token. This vocabulary is chain-admission only. A second, upstream refusal source exists beside it (该任务): when the assistant text carries an `@` token the roster cannot resolve, the chain
+    path <!-- task-63 -->
   writes one `wake_dispatch{outcome=refused, reason=mention_unresolved, participantId="", parentRunId=<the run whose output carried the token>}` row per token and wakes nobody (the token is never
   handed to chain admission, so it is NOT one of the `wake_chain_refused` reasons above) — before that the token was dropped in silence, which made "I named someone and nothing happened" unreadable.
   No new event name, outcome value, counter field or route: `spec/session/chat-session.md` §7「不扩契约」 is exactly the rule this rides, and the raw token text is never copied into the payload

@@ -115,7 +115,8 @@ updated: 2026-11-06
 
 ### 1.1 主体与授权预设（2026-09-17 增补）
 
-XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账户与授权预设），与开发者**协作**，**不绑定某个 user**。**协作 ≠ 委托**——「Agent 代表某 user 执行」不是目标模型；若确需受托，另立显式 *delegation* 概念。
+XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账户与授权预设），与开发者**协作**，**不绑定某个 user**。**协作 ≠ 委托**——「Agent 代表某 user 执行」不是目标模型；若确需受托，另立显式
+    *delegation* 概念。
 
 该段描述的是目标模型。当前 user-only schema 与独立 Agent principal 仍存在实现差距，认证、principal、授权、能力策略、审批和审计的统一契约见根级 `spec/security/`（PLAN-0386，当前为 proposed）。
 
@@ -126,7 +127,8 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 | 授权预设 | **授权预设 / grant preset** | 见 §1 `grant preset` 两义 | 裸 `role` / 「角色」不带域 |
 | 归属 | **资源归属 owner** | `(owner_type, owner_id)`；目标态可含 `AGENT` | 与 workspace 授权预设 owner、工作区生命周期操作锁持有者混用 |
 
-历史形态（不阻碍目标，但新代码不得加深）：`sessions.user_id`、`workspace_users.user_id`、`provider_connections.owner_id` 均为 user-only 形态；`ledger_operations.actor_type`（表名历史形态 `session_operations`，V33 改名）已含 `agent`（`V2`），方向一致。
+历史形态（不阻碍目标，但新代码不得加深）：`sessions.user_id`、`workspace_users.user_id`、`provider_connections.owner_id` 均为 user-only 形态；`ledger_operations.actor_type`（表名历史形态
+    `session_operations`，V33 改名）已含 `agent`（`V2`），方向一致。
 
 #### 1.1a 主体细分、会话成员与策略（PLAN-0622 增补）
 
@@ -158,7 +160,8 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 | **通信作用域** | message scope（`conversation_threads.scope_type` ∈ `user` / `agent` / `workspace`，小写） | 一条对话线按哪一层**寻址**（谁可见/谁可写），**不是**授权 scope；MVP 只解析 user/agent，workspace 档 fail-closed | 不要与 `agent_principals.scope`（大写 PERSONAL/WORKSPACE/INSTANCE）、`grant_preset_bindings.scope_type`、`policy.AccessScope`（instance/workspace）混用 |
 **HUMAN 与 AGENT 的等价面（2026-11-17 用户裁定）** <!-- D-1780 D-1783 -->
 
-「实人与智能体等价」是**逐操作**判定的，不是一句全称判断：等价面 = 作为一个**被寻址的成员**（同一张表、同一套投递/游标/寻址）；不等价面 = 作为一个**能增殖的主体**（结构性地不对称）。下表每行给依据 `file:line`；第五行的不对称必须在操作面可见（落点该任务，本条不展开）。 <!-- task-130 task-134 -->
+「实人与智能体等价」是**逐操作**判定的，不是一句全称判断：等价面 = 作为一个**被寻址的成员**（同一张表、同一套投递/游标/寻址）；不等价面 = 作为一个**能增殖的主体**（结构性地不对称）。
+    下表每行给依据 `file:line`；第五行的不对称必须在操作面可见（落点该任务，本条不展开）。 <!-- task-130 task-134 -->
 
 | 操作 | 对 HUMAN | 对 AGENT | 等价（在哪个面上） | 依据 |
 | --- | --- | --- | --- | --- |
@@ -212,7 +215,8 @@ XH 目标形态是**多主体协作**：Agent 是独立主体（有自己的账�
 - **与 `scope_type`**：`scope_type` 只有 `instance` / `workspace` 两档，落在 `grant_preset_bindings` 上且显式不继承；它与「资源前缀」是两回事，不可互称。
 - **与授权预设**：授权预设决定**原子集合**（`grant_preset_atoms`），不决定「哪些资源」；加授权预设不放大资源面，资源面只由 grant 的 `resource` 决定。
 - **与能力原子**：能力原子不进 grants、不参与工具面授权，只回答「这个主体是不是实例/工作区管理员」。
-- **出现场合**：`A03-xihe/spec/security/authorization.md`（契约）、`DEV-014-control-plane-architecture.md` §8e / §8e-2（架构）、`DEV-037-authorization-model.md`（判据本体与逐维对比），以及任务卡与 decision 记录里描述授权模型时。
+- **出现场合**：`A03-xihe/spec/security/authorization.md`（契约）、`DEV-014-control-plane-architecture.md` §8e / §8e-2（架构）、`DEV-037-authorization-model.md`（判据本体与逐维对比），
+  以及任务卡与 decision 记录里描述授权模型时。
 
 论证与依据：`DEV-037-authorization-model.md` 给出正名理由、三条「为什么不是 RBAC」反例与九族成熟模型对比。
 
