@@ -16,7 +16,8 @@ Known deviation: ``deepseek-chat`` measured 228 tokens on the retired SDK table
 vs 244 with ``o200k_base`` and 304 with ``cl100k_base`` — no encoding matches
 exactly. It is deliberately mapped to ``cl100k_base`` (304), i.e. ~33% MORE. That
 direction is the safe side: overestimation compresses earlier, never later
-(see ``evidence/2026-11-26-remove-litellm/tokenizer-counts.txt``).
+(see ``evidence/2026-11-26-remove-litellm/tokenizer-counts.txt`` — the dir name
+keeps its historical label, the reading inside is what matters).
 """
 
 from typing import Any

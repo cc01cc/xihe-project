@@ -9,9 +9,8 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
-from langchain_litellm import ChatLiteLLM
 from loguru import logger
-from pydantic import BaseModel, PrivateAttr
+from pydantic import BaseModel
 
 if TYPE_CHECKING:
     from xihe_agent.config_client import ConfigClient
@@ -92,7 +91,7 @@ def _keeps_reasoning(model: str, *route_values: str) -> bool:
 
     Anthropic requires the same-chain thinking blocks across tool turns; the replay
     is delivered as ``additional_kwargs["reasoning_content"]`` (the only outbound
-    channel — ``thinking`` content blocks are already skipped by ``langchain_litellm``).
+    channel — ``thinking`` content blocks are already skipped upstream).
     """
     for value in route_values:
         if value.strip().lower() in {"anthropic", "claude"}:
@@ -422,74 +421,6 @@ def _to_langchain_messages(messages: list[dict[str, Any]]) -> list[BaseMessage]:
     return result
 
 
-class XiheLiteLLM(ChatLiteLLM, LLMProvider):
-    _config: LLMConfig = PrivateAttr()
-
-    def __init__(
-        self,
-        config: LLMConfig | None = None,
-        **kwargs: Any,
-    ):
-        cfg = config or LLMConfig.from_env()
-        model = cfg.model
-        route_provider = cfg.route_provider or ("xiaomi_mimo" if cfg.provider == "xiaomi" else cfg.provider)
-        if route_provider in _WIRE_SLUGS_REQUIRING_EXPLICIT_BASE and not (cfg.api_base or "").strip():
-            raise LLMRouteConfigError(
-                f"Base URL is required for route '{route_provider}'; refusing the implicit OpenAI default endpoint"
-            )
-        if "/" not in model and cfg.provider and cfg.provider != "mock":
-            # Route slug comes from the CP-issued grant (catalog `litellmProvider`).
-            # No tool-driven rewriting: PLAN-0364 M3 removed the silent switch to
-            # `openai/...`; a tool/route mismatch is surfaced by litellm instead.
-            model = f"{route_provider}/{model}"
-        llm_kwargs: dict[str, Any] = {
-            "model": model,
-            "streaming": True,
-            "temperature": cfg.temperature,
-            "max_tokens": cfg.max_tokens,
-            "request_timeout": cfg.timeout,
-            "api_key": cfg.api_key or None,
-            "api_base": cfg.api_base or None,
-            "max_retries": 0,
-            # PLAN-294 decision #14: without this, most OpenAI-compatible
-            # providers omit the usage chunk in streaming mode and the real
-            # prompt/completion token counts never reach RunUsage.
-            "stream_options": {"include_usage": True},
-        }
-        llm_kwargs = {k: v for k, v in llm_kwargs.items() if v is not None}
-        super().__init__(**llm_kwargs)
-        self._config = cfg
-
-    # Single choke point for every sync/async path (ChatLiteLLM builds the provider
-    # payload here), so normalizing once covers _generate/_stream/_astream/_agenerate.
-    def _create_message_dicts(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None,
-    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-        prepared = _normalize_outbound_messages(messages)
-        # PLAN-0371 (BL-19): reasoning replay is an Anthropic contract requirement only;
-        # non-Anthropic routes shed the token cost (and the cross-provider acceptance risk).
-        if not _keeps_reasoning(self.model, self._config.provider, self._config.route_provider):
-            prepared = _strip_reasoning_content(prepared)
-        return super()._create_message_dicts(prepared, stop)
-
-    async def complete(self, request: LLMRequest) -> str:
-        messages = _to_langchain_messages(request.messages)
-        result = await self.ainvoke(messages)
-        return str(result.content)
-
-    async def stream_complete(self, request: LLMRequest) -> AsyncIterator[LLMToken]:
-        messages = _to_langchain_messages(request.messages)
-        async for chunk in self.astream(messages):
-            token_text = _stream_token_text(chunk.content)
-            if token_text:
-                yield LLMToken(content=token_text)
-
-    def with_model(self, model: str) -> LLMProvider:
-        return XiheLiteLLM(config=self._config.with_model(model))
-
-
 class MockChatModel(BaseChatModel, LLMProvider):
     _bound_tools: list[BaseTool] = []
 
@@ -562,9 +493,18 @@ class MockChatModel(BaseChatModel, LLMProvider):
         return "xihe-mock"
 
 
-def create_llm(config: LLMConfig | None = None) -> "MockChatModel | XiheLiteLLM":
-    """Build the concrete chat model; both variants are BaseChatModel + LLMProvider."""
+def create_llm(config: LLMConfig | None = None) -> "MockChatModel":
+    """Build a local chat model for offline/dev paths.
+
+    task-1203: real chat egress is CP-mediated (`ApiChatModel` + `ApiSender`), so
+    there is no provider SDK model left to build here. Non-mock providers have no
+    local transport any more — asking for one is a wiring error, not a fallback
+    (D-1953). Mock stays for tests and offline runs.
+    """
     cfg = config or LLMConfig.from_env()
     if cfg.provider == "mock":
         return MockChatModel()
-    return XiheLiteLLM(config=cfg)
+    raise LLMRouteConfigError(
+        f"no local transport for provider '{cfg.provider}': chat egress goes through CP "
+        "(ApiChatModel + ApiSender); build one of those instead"
+    )

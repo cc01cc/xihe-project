@@ -24,6 +24,8 @@ from xihe_agent.app_state import (
     user_question_tool,
 )
 from xihe_agent.config_snapshot import ConfigSnapshotUnavailableError, RunConfigSnapshot, snapshot_metrics
+from xihe_agent.llm.api_request import chat_type
+from xihe_agent.llm.api_sender import CpDispatch
 from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.summarize import summarize_with_llm
 from xihe_agent.version import agent_version, build_commit
@@ -130,6 +132,11 @@ async def summarize(request: Request):
     credential_lease: str | None = data.get("credentialLease") or None
     provider_connection_id: str | None = data.get("providerConnectionId") or None
     connection_revision = data.get("connectionRevision")
+    # task-1203 / D-1956: this hop is CP→Agent, authorised by the inbound service
+    # token. The per-run token belongs to the Agent→CP direction, so when CP echoes
+    # one we reuse it for the outbound dispatch; absent just means "send under the
+    # CP-issued lease" (the redeem below is the actual authority).
+    run_token: str = (request.headers.get("X-Run-Token") or "").strip()
     text: str = data.get("text") or ""
     prior_summary: str | None = data.get("priorSummary") or None
     # PLAN-0590 spec §8: CP sends the run identity with the summarize hop.
@@ -170,23 +177,31 @@ async def summarize(request: Request):
     # the code defaults as fallback — never from the process-bound cache.
     summarize_model = str(grant.get("model") or model_override or "")
     model_params = parse_model_params(run_llm_entries, summarize_model) or {}
-    request_config = LLMConfig(
-        provider=str(grant.get("provider", provider_override or "")),
-        route_provider=str(grant.get("routeProvider", grant.get("provider", ""))),
-        api_key=str(grant.get("apiKey") or ""),
-        api_base=str(grant.get("baseUrl") or ""),
-        model=summarize_model,
-        timeout=float(model_params.get("timeout", run_llm_config.timeout)),
-        max_tokens=min(int(model_params.get("maxTokens", run_llm_config.max_tokens)), 2048),
-        temperature=float(model_params.get("temperature", run_llm_config.temperature)),
+    timeout_seconds = float(model_params.get("timeout", run_llm_config.timeout))
+    max_tokens = min(int(model_params.get("maxTokens", run_llm_config.max_tokens)), 2048)
+    temperature = float(model_params.get("temperature", run_llm_config.temperature))
+    api_type = chat_type(str(grant.get("apiTypeId") or ""), int(grant.get("apiTypeVersion") or 0))
+    # task-1203: summarize is CP-mediated now — no provider-SDK model instance, no
+    # provider credential in this process (D-1953).
+    dispatch = CpDispatch(
+        cp_url=CP_URL,
+        run_token=run_token,
+        run_id=run_id,
+        connection_revision=int(connection_revision or 0),
     )
-    # Late-bound through app_state so config-refresh replacement (and tests)
-    # keep the pre-split `main.create_llm` semantics.
-    import xihe_agent.app_state as state
-
-    summarizer = state.create_llm(request_config)  # type: ignore[attr-defined]
     try:
-        summary, usage = await summarize_with_llm(summarizer, text, prior_summary)
+        summary, usage = await summarize_with_llm(
+            api_type,
+            grant,
+            dispatch,
+            text,
+            prior_summary,
+            request_id=request_id,
+            timeout=timeout_seconds,
+            model=summarize_model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
     except Exception as exc:
         error_code, error_detail, retryable = _classify_llm_exception(exc)
         logger.warning(
@@ -198,9 +213,10 @@ async def summarize(request: Request):
         return problem_details(request_id, 502, error_code, error_detail, retryable=retryable)
 
     # PLAN-0343 decision #10: pricing lookup key is provider/model.
-    usage_model = request_config.model
-    if usage_model and request_config.provider and "/" not in usage_model:
-        usage_model = f"{request_config.provider}/{usage_model}"
+    usage_model = summarize_model
+    usage_provider = str(grant.get("provider") or provider_override or "")
+    if usage_model and usage_provider and "/" not in usage_model:
+        usage_model = f"{usage_provider}/{usage_model}"
     usage["model"] = usage_model
     logger.info(
         "[LIFECYCLE] service=agent event=summarize_completed requestId={} sessionId={} summaryChars={} source={}",

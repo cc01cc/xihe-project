@@ -8,11 +8,14 @@ the text plus 0343-shaped usage. No events, no persistence, no approval/SC data
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from loguru import logger
 
+from xihe_agent.llm.api_request import validate_body
+from xihe_agent.llm.api_sender import ApiSender, CpDispatch
 from xihe_agent.llm.token_counter import TokenCounter
 
 # PLAN-0354 spec §8: the six content sections. [Constraints] is deliberately
@@ -99,13 +102,71 @@ def extract_usage(result: Any, prompt_text: str) -> dict[str, Any]:
     }
 
 
-async def summarize_with_llm(llm: Any, text: str, prior_summary: str | None) -> tuple[str, dict[str, Any]]:
-    """One bounded LLM call; returns (sectioned summary, usage)."""
+async def summarize_with_llm(
+    api_type: Any,
+    grant: dict[str, Any],
+    dispatch: CpDispatch,
+    text: str,
+    prior_summary: str | None,
+    *,
+    request_id: str,
+    timeout: float,
+    model: str,
+    max_tokens: int,
+    temperature: float,
+) -> tuple[str, dict[str, Any]]:
+    """One bounded, CP-mediated completion; returns (sectioned summary, usage).
+
+    task-1203: summarize no longer builds a provider-SDK model instance. It renders the
+    same chat body and sends it through the CP dispatch endpoint (base64 envelope,
+    per-run/per-connection authority), so the Agent holds no provider credential
+    and no LLM SDK on this hop either.
+    """
     messages = build_summarize_messages(text, prior_summary)
     prompt_text = "\n".join(str(getattr(m, "content", "")) for m in messages)
-    result = await llm.ainvoke(messages)
-    summary = _content_text(getattr(result, "content", "")).strip()
-    usage = extract_usage(result, prompt_text)
+    body: dict[str, Any] = {
+        "model": model,
+        "messages": [
+            {
+                "role": "system" if isinstance(m, SystemMessage) else "user",
+                "content": m.content,
+            }
+            for m in messages
+        ],
+        "stream": False,
+        "max_tokens": int(max_tokens),
+        "temperature": float(temperature),
+    }
+    try:
+        validate_body(body, api_type)
+    except Exception:
+        # Some shapes name the limit differently; drop it rather than sending an
+        # invalid field and let the provider default apply.
+        body.pop("max_tokens", None)
+        validate_body(body, api_type)
+    sender = ApiSender(
+        api_type, grant, request_id, timeout, dispatch=dispatch
+    )
+    result = None
+    async for _chunk, _reasoning, parsed in sender.stream(body):
+        if parsed is not None:
+            result = parsed
+            break
+    if result is None:
+        raise RuntimeError("summarize dispatch returned no completed response")
+    summary = _content_text(result.text).strip()
+    # NativeResponse carries provider counters under `usage`; `extract_usage`
+    # reads `usage_metadata` (the LangChain shape), so expose that view.
+    reported = getattr(result, "provider_usage", None) or getattr(result, "usage", None) or {}
+    usage_metadata = {
+        "input_tokens": reported.get("input_tokens", reported.get("prompt_tokens", 0)),
+        "output_tokens": reported.get("output_tokens", reported.get("completion_tokens", 0)),
+    }
+    usage_metadata["total_tokens"] = reported.get(
+        "total_tokens",
+        usage_metadata["input_tokens"] + usage_metadata["output_tokens"],
+    )
+    usage = extract_usage(SimpleNamespace(usage_metadata=usage_metadata), prompt_text)
     logger.info(
         "[LIFECYCLE] service=agent event=summarize_llm_completed summaryChars={} inputTokens={} outputTokens={} source={}",
         len(summary),
