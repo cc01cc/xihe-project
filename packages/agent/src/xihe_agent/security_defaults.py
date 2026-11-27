@@ -36,12 +36,22 @@ def collect_violations(environ: Mapping[str, str] | None = None) -> list[str]:
             "XIHE_CP_JWT_SECRET: factory/placeholder secret is in use "
             "(generate a random secret, e.g. `openssl rand -base64 48`)"
         )
-    if env.get("XIHE_CP_API_TOKEN") == DEV_TOKEN:
-        violations.append("XIHE_CP_API_TOKEN: dev token `dev-token-not-secure` is in use (set a strong service token)")
-    if env.get("XIHE_AGENT_API_TOKEN") == DEV_TOKEN:
-        violations.append(
-            "XIHE_AGENT_API_TOKEN: dev token `dev-token-not-secure` is in use (set a strong service token)"
+    # task-1247: the fallback chain (service_token.resolve_service_token / CP @Value default /
+    # runtime channel.rs unwrap_or_else) resolves a MISSING or BLANK token to the public
+    # dev token, so prod must judge all three shapes. Before this, only an explicit
+    # `dev-token-not-secure` was flagged and a forgotten token started in prod (fail-open).
+    violations.extend(
+        _service_token_violations(
+            "XIHE_CP_API_TOKEN",
+            (env.get("XIHE_CP_API_TOKEN") or "").strip(),
         )
+    )
+    violations.extend(
+        _service_token_violations(
+            "XIHE_AGENT_API_TOKEN",
+            (env.get("XIHE_AGENT_API_TOKEN") or "").strip(),
+        )
+    )
     if (env.get("XIHE_CP_OAUTH_ALLOW_DEV_KEY") or "").lower() == "true":
         violations.append(
             "XIHE_CP_OAUTH_ALLOW_DEV_KEY: must be `false` in prod (dev fallback encryption key would be accepted)"
@@ -53,20 +63,27 @@ def collect_violations(environ: Mapping[str, str] | None = None) -> list[str]:
         )
     if (env.get("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY") or "").lower() == "true":
         violations.append(
-            "XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY: must be `false` in prod "
-            "(dev fallback encryption key would be accepted)"
+            "XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY: must be `false` in prod (dev fallback encryption key would be accepted)"
         )
     if not (env.get("XIHE_CP_OAUTH_ENCRYPTION_KEY") or "").strip():
         violations.append("XIHE_CP_OAUTH_ENCRYPTION_KEY: required in prod (provide a base64 key)")
     if not (env.get("XIHE_CP_PROVIDER_CREDENTIALS_KEY") or "").strip():
         violations.append("XIHE_CP_PROVIDER_CREDENTIALS_KEY: required in prod (provide a base64 key)")
-    if not (env.get("XIHE_CP_CREDENTIALS_KEY") or "").strip() and not (
-        env.get("XIHE_CP_CREDENTIALS_KEY_RING") or ""
-    ).strip():
-        violations.append(
-            "XIHE_CP_CREDENTIALS_KEY: required in prod (provide a base64 key or a key ring)"
-        )
+    if (
+        not (env.get("XIHE_CP_CREDENTIALS_KEY") or "").strip()
+        and not (env.get("XIHE_CP_CREDENTIALS_KEY_RING") or "").strip()
+    ):
+        violations.append("XIHE_CP_CREDENTIALS_KEY: required in prod (provide a base64 key or a key ring)")
     return violations
+
+
+def _service_token_violations(key: str, value: str) -> list[str]:
+    """task-1247: prod must fail closed on 缺失 / 空串 / 等于公开串，三种形态文案可区分。"""
+    if not value:
+        return [f"{key}: required in prod (set a strong service token)"]
+    if value == DEV_TOKEN:
+        return [f"{key}: dev token `dev-token-not-secure` is in use (set a strong service token)"]
+    return []
 
 
 def enforce_security_defaults(environ: Mapping[str, str] | None = None) -> bool:

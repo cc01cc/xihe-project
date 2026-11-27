@@ -66,14 +66,11 @@ public final class SecurityDefaultsValidator {
             violations.add("XIHE_CP_JWT_SECRET: factory/placeholder secret is in use "
                     + "(generate a random secret, e.g. `openssl rand -base64 48`)");
         }
-        if (DEV_TOKEN.equals(lookup.apply("XIHE_CP_API_TOKEN"))) {
-            violations.add("XIHE_CP_API_TOKEN: dev token `dev-token-not-secure` is in use "
-                    + "(set a strong service token)");
-        }
-        if (DEV_TOKEN.equals(lookup.apply("XIHE_AGENT_API_TOKEN"))) {
-            violations.add("XIHE_AGENT_API_TOKEN: dev token `dev-token-not-secure` is in use "
-                    + "(set a strong service token)");
-        }
+        // task-1247: InternalTokenFilter's @Value default resolves a MISSING token to the public
+        // `dev-token-not-secure`, but this only compared against that string. prod must judge
+        // 缺失 / 空串 / 等于公开串 三种形态, or a forgotten token starts in prod (fail-open).
+        violations.addAll(serviceTokenViolations("XIHE_CP_API_TOKEN", lookup.apply("XIHE_CP_API_TOKEN")));
+        violations.addAll(serviceTokenViolations("XIHE_AGENT_API_TOKEN", lookup.apply("XIHE_AGENT_API_TOKEN")));
         if ("true".equalsIgnoreCase(lookup.apply("XIHE_CP_OAUTH_ALLOW_DEV_KEY"))) {
             violations.add("XIHE_CP_OAUTH_ALLOW_DEV_KEY: must be `false` in prod "
                     + "(dev fallback encryption key would be accepted)");
@@ -114,6 +111,20 @@ public final class SecurityDefaultsValidator {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    /** task-1247: prod service token — 缺失/空串 and the public dev string are both violations,
+     * with distinct wording so the operator can tell "forgot to set it" from "dev token in use". */
+    private static List<String> serviceTokenViolations(String key, String rawValue) {
+        String value = rawValue == null ? "" : rawValue.strip();
+        if (value.isEmpty()) {
+            return List.of(key + ": required in prod (set a strong service token)");
+        }
+        if (DEV_TOKEN.equals(value)) {
+            return List.of(key + ": dev token `dev-token-not-secure` is in use "
+                    + "(set a strong service token)");
+        }
+        return List.of();
     }
 
     /**

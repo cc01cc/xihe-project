@@ -72,6 +72,8 @@ class SecurityDefaultsValidatorTest {
         System.setProperty("XIHE_ENV", "prod");
         System.setProperty("XIHE_CP_JWT_SECRET", "a-real-random-secret");
         System.setProperty("XIHE_CP_API_TOKEN", "strong-service-token");
+        // task-1247: 缺失 token 现在也是违规，所以「安全值」用例必须把两个 token 都设上。
+        System.setProperty("XIHE_AGENT_API_TOKEN", "strong-service-token");
         System.setProperty("XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false");
         System.setProperty("XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false");
         System.setProperty("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false");
@@ -125,7 +127,9 @@ class SecurityDefaultsValidatorTest {
         Map<String, String> env = new HashMap<>();
         env.put("XIHE_CP_JWT_SECRET", "a-real-random-secret");
         env.put("XIHE_CP_API_TOKEN", "strong-service-token");
-        env.put("XIHE_CP_AGENT_API_TOKEN", "strong-service-token");
+        // task-1247: 原来是 `XIHE_CP_AGENT_API_TOKEN` 拼错（从没被读过），等于这条用例一直在
+        // 依赖「token 缺失不算违规」的旧行为；改成真正的变量名。
+        env.put("XIHE_AGENT_API_TOKEN", "strong-service-token");
         env.put("XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false");
         env.put("XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false");
         env.put("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false");
@@ -198,5 +202,64 @@ class SecurityDefaultsValidatorTest {
         env.put("XIHE_CP_CREDENTIALS_KEY", "base64-key");
         assertTrue(SecurityDefaultsValidator.collectViolations(env::get).stream()
                 .anyMatch(item -> item.startsWith("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY")));
+    }
+
+    /*
+     * task-1247: the fallback chain resolves a MISSING / BLANK service token to the public
+     * `dev-token-not-secure`, but the validator only compared against that string. Case D is the
+     * decisive shape: prod, every other secret configured, only XIHE_*_API_TOKEN forgotten.
+     */
+    private static final Map<String, String> CASE_D_ENV = Map.of(
+            "XIHE_CP_JWT_SECRET", "a-real-random-secret",
+            "XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false",
+            "XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false",
+            "XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false",
+            "XIHE_CP_OAUTH_ENCRYPTION_KEY", "base64-key",
+            "XIHE_CP_PROVIDER_CREDENTIALS_KEY", "base64-key",
+            "XIHE_CP_CREDENTIALS_KEY", "base64-key",
+            "XIHE_CP_CREDENTIALS_FINGERPRINT_KEY", "base64-key",
+            "XIHE_CP_DATASOURCE_PASSWORD", "pg-password");
+
+    private static List<String> tokenViolations(Map<String, String> env) {
+        return SecurityDefaultsValidator.collectViolations(env::get).stream()
+                .filter(item -> item.startsWith("XIHE_CP_API_TOKEN")
+                        || item.startsWith("XIHE_AGENT_API_TOKEN"))
+                .toList();
+    }
+
+    @Test
+    void prodWithMissingServiceTokenRefusesToStart() {
+        List<String> token = tokenViolations(CASE_D_ENV);
+        assertTrue(token.stream().anyMatch(item -> item.startsWith("XIHE_CP_API_TOKEN")), token::toString);
+        assertTrue(token.stream().anyMatch(item -> item.startsWith("XIHE_AGENT_API_TOKEN")), token::toString);
+
+        Map<String, String> prod = new HashMap<>(CASE_D_ENV);
+        prod.put("XIHE_ENV", "prod");
+        prod.forEach(System::setProperty);
+        assertThrows(IllegalStateException.class, SecurityDefaultsValidator::enforce);
+    }
+
+    @Test
+    void blankServiceTokenDiffersFromDevTokenInMessage() {
+        Map<String, String> blank = new HashMap<>(CASE_D_ENV);
+        blank.put("XIHE_CP_API_TOKEN", "");
+        blank.put("XIHE_AGENT_API_TOKEN", "   ");
+        String cpBlank = tokenViolations(blank).stream()
+                .filter(item -> item.startsWith("XIHE_CP_API_TOKEN")).findFirst().orElseThrow();
+        assertTrue(cpBlank.contains("required in prod"), cpBlank);
+
+        Map<String, String> dev = new HashMap<>(CASE_D_ENV);
+        dev.put("XIHE_CP_API_TOKEN", "dev-token-not-secure");
+        String cpDev = tokenViolations(dev).stream()
+                .filter(item -> item.startsWith("XIHE_CP_API_TOKEN")).findFirst().orElseThrow();
+        assertTrue(cpDev.contains("dev token"), cpDev);
+    }
+
+    @Test
+    void devWithMissingServiceTokenOnlyWarns() {
+        Map<String, String> dev = new HashMap<>(CASE_D_ENV);
+        dev.put("XIHE_ENV", "dev");
+        dev.forEach(System::setProperty);
+        SecurityDefaultsValidator.enforce();
     }
 }

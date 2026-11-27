@@ -34,18 +34,23 @@ pub fn collect_violations(lookup: &dyn Fn(&str) -> Option<String>) -> Vec<String
                 .to_string(),
         );
     }
-    if lookup("XIHE_CP_API_TOKEN").as_deref() == Some(DEV_TOKEN) {
-        violations.push(
-            "XIHE_CP_API_TOKEN: dev token `dev-token-not-secure` is in use (set a strong service token)"
-                .to_string(),
-        );
-    }
-    if lookup("XIHE_AGENT_API_TOKEN").as_deref() == Some(DEV_TOKEN) {
-        violations.push(
-            "XIHE_AGENT_API_TOKEN: dev token `dev-token-not-secure` is in use (set a strong service token)"
-                .to_string(),
-        );
-    }
+    // task-1247: `channel.rs` resolves a MISSING token with `unwrap_or_else(|| DEV_TOKEN)`, so the
+    // validator must judge 缺失 / 空串 / 等于公开串 三种形态. Comparing only against DEV_TOKEN let a
+    // forgotten token start in prod with the public string (fail-open).
+    violations.extend(service_token_violations(
+        "XIHE_CP_API_TOKEN",
+        lookup("XIHE_CP_API_TOKEN")
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
+    ));
+    violations.extend(service_token_violations(
+        "XIHE_AGENT_API_TOKEN",
+        lookup("XIHE_AGENT_API_TOKEN")
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
+    ));
     if lookup("XIHE_CP_OAUTH_ALLOW_DEV_KEY").as_deref() == Some("true") {
         violations.push(
             "XIHE_CP_OAUTH_ALLOW_DEV_KEY: must be `false` in prod \
@@ -118,6 +123,22 @@ fn is_blank(value: Option<String>) -> bool {
     value.map(|item| item.trim().is_empty()).unwrap_or(true)
 }
 
+/// task-1247: one service token in prod — 缺失/空串 and the public dev string are both violations,
+/// with distinct wording so the operator can tell `forgot to set it` from `dev token is in use`.
+fn service_token_violations(key: &str, value: String) -> Vec<String> {
+    if value.is_empty() {
+        return vec![format!(
+            "{key}: required in prod (set a strong service token)"
+        )];
+    }
+    if value == DEV_TOKEN {
+        return vec![format!(
+            "{key}: dev token `dev-token-not-secure` is in use (set a strong service token)"
+        )];
+    }
+    Vec::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,5 +206,66 @@ mod tests {
                 .iter()
                 .any(|item| item.starts_with("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY"))
         );
+    }
+
+    /// task-1247 case D：prod + 其余密钥全配好 + 只漏 service token。
+    /// 改前：零违规（channel.rs 会以公开串启动）；改后：两条 required-in-prod。
+    #[test]
+    fn missing_service_token_is_a_prod_violation() {
+        let lookup = lookup_of(&[
+            ("XIHE_CP_JWT_SECRET", "a-real-random-secret"),
+            ("XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false"),
+            ("XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false"),
+            ("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false"),
+            ("XIHE_CP_OAUTH_ENCRYPTION_KEY", "base64-key"),
+            ("XIHE_CP_PROVIDER_CREDENTIALS_KEY", "base64-key"),
+            ("XIHE_CP_CREDENTIALS_KEY", "base64-key"),
+        ]);
+        let violations = collect_violations(&lookup);
+        assert_eq!(violations.len(), 2, "{violations:?}");
+        assert!(
+            violations
+                .iter()
+                .any(|item| item.starts_with("XIHE_CP_API_TOKEN")
+                    && item.contains("required in prod"))
+        );
+        assert!(
+            violations
+                .iter()
+                .any(|item| item.starts_with("XIHE_AGENT_API_TOKEN")
+                    && item.contains("required in prod"))
+        );
+    }
+
+    #[test]
+    fn blank_service_token_is_named_required_not_dev_token() {
+        let lookup = lookup_of(&[
+            ("XIHE_CP_JWT_SECRET", "a-real-random-secret"),
+            ("XIHE_CP_OAUTH_ENCRYPTION_KEY", "base64-key"),
+            ("XIHE_CP_PROVIDER_CREDENTIALS_KEY", "base64-key"),
+            ("XIHE_CP_CREDENTIALS_KEY", "base64-key"),
+            ("XIHE_CP_API_TOKEN", "   "),
+        ]);
+        let cp = collect_violations(&lookup)
+            .into_iter()
+            .find(|item| item.starts_with("XIHE_CP_API_TOKEN"))
+            .expect("blank token must be a violation");
+        assert!(cp.contains("required in prod"), "{cp}");
+    }
+
+    #[test]
+    fn strong_service_tokens_pass_unchanged() {
+        let lookup = lookup_of(&[
+            ("XIHE_CP_JWT_SECRET", "a-real-random-secret"),
+            ("XIHE_CP_API_TOKEN", "strong-service-token"),
+            ("XIHE_AGENT_API_TOKEN", "strong-service-token"),
+            ("XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false"),
+            ("XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false"),
+            ("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false"),
+            ("XIHE_CP_OAUTH_ENCRYPTION_KEY", "base64-key"),
+            ("XIHE_CP_PROVIDER_CREDENTIALS_KEY", "base64-key"),
+            ("XIHE_CP_CREDENTIALS_KEY", "base64-key"),
+        ]);
+        assert!(collect_violations(&lookup).is_empty());
     }
 }
