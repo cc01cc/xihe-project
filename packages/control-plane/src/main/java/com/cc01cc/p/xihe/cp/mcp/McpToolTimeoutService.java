@@ -61,17 +61,17 @@ public class McpToolTimeoutService {
     }
 
     /** TTL 刷新后返回只读视角（未命中为空表）；代理 tools/list、tools/call 与 run payload 共用。 */
-    Map<String, String> mappingFor(String wsId) {
+    public Map<String, String> mappingFor(String wsId) {
         refreshCacheIfNeeded(wsId);
         return toolServerCache.getOrDefault(wsId, Collections.emptyMap());
     }
 
     /** 返回可变映射（populate 路径写入 SPAWN_AGENT_TOOL 等条目后由调用方 putMapping 固化）。 */
-    Map<String, String> mappingForUpdate(String wsId) {
+    public Map<String, String> mappingForUpdate(String wsId) {
         return toolServerCache.computeIfAbsent(wsId, k -> new ConcurrentHashMap<>());
     }
 
-    void putMapping(String wsId, Map<String, String> mapping) {
+    public void putMapping(String wsId, Map<String, String> mapping) {
         toolServerCache.put(wsId, mapping);
         cacheTimestamps.put(wsId, Instant.now());
         mappingEpochs.computeIfAbsent(wsId, key -> new AtomicLong()).incrementAndGet();
@@ -81,19 +81,19 @@ public class McpToolTimeoutService {
      * PLAN-0583 T1.2：当前映射世代——`tools/list` 整表固化或 TTL 清空都会让它前进，
      * 因此它标识「这一份映射内容」而不是「离上次刷新多久」。
      */
-    long mappingEpoch(String wsId) {
+    public long mappingEpoch(String wsId) {
         AtomicLong epoch = mappingEpochs.get(wsId);
         return epoch == null ? 0L : epoch.get();
     }
 
     /** 同一世代内是否已经做过一次未命中重建（串行与并发都只重建一次）。 */
-    boolean rebuiltForCurrentEpoch(String wsId) {
+    public boolean rebuiltForCurrentEpoch(String wsId) {
         Long rebuilt = rebuiltEpochs.get(wsId);
         return rebuilt != null && rebuilt == mappingEpoch(wsId);
     }
 
     /** 记录「当前世代已完成一次未命中重建」；须在重建的 {@link #putMapping} 之后调用。 */
-    void markRebuiltForCurrentEpoch(String wsId) {
+    public void markRebuiltForCurrentEpoch(String wsId) {
         rebuiltEpochs.put(wsId, mappingEpoch(wsId));
     }
 
@@ -101,7 +101,7 @@ public class McpToolTimeoutService {
      * 配置侧预算输入（spec S1）：remote 行 → {@code tool_timeout_s}；
      * 系统工具 → {@code agent-runtime.systemToolTimeoutS}（决策 #22a/#24）。
      */
-    Integer resolveConfigTimeoutSeconds(String wsId, String serverId, String userId) {
+    public Integer resolveConfigTimeoutSeconds(String wsId, String serverId, String userId) {
         if (serverId != null && !"__system__".equals(serverId)) {
             Optional<McpServer> server = remoteServer(wsId, serverId);
             if (server.isPresent()) {
