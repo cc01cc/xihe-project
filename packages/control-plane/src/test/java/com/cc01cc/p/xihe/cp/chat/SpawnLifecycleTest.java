@@ -419,7 +419,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         parentSession.setId(UUID.randomUUID());
         parentSession.setModelProvider("provider");
         parentSession.setModelName("model");
-        parentSession.setProviderConnectionId("spawn-lifecycle-connection");
+        parentSession.setProviderConnectionId(UUID.randomUUID().toString());
         sessionRepository.saveAndFlush(parentSession);
         String parentRunId = saveRun(parentSession, "awaiting_child");
 
@@ -428,6 +428,8 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         childSession.setKind(Session.KIND_SPAWN);
         childSession.setSpawnedFromSessionId(parentSession.getId());
         childSession.setSpawnedFromRunId(UUID.fromString(parentRunId));
+        // V40 ck_sessions_provenance_shape: spawn provenance needs all three columns + kind.
+        childSession.setSpawnedAt(java.time.Instant.now());
         sessionRepository.saveAndFlush(childSession);
         String childRunId = saveRun(childSession, "running");
         String toolCallId = UUID.randomUUID().toString();
