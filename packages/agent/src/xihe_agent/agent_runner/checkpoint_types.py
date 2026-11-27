@@ -1,0 +1,136 @@
+"""Shared checkpoint saver types, errors and frozen constants (task-1335).
+
+Moved verbatim out of `checkpoint_saver.py` so the saver and its mixin modules
+can import them without a cycle. `checkpoint_saver` re-exports every name, so
+`monkeypatch.setattr(..., "checkpoint_saver._PENDING_WRITE_NOT_FOUND_BACKOFF_SECONDS")`
+and existing imports keep working.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Protocol
+
+from loguru import logger
+
+
+class CheckpointSaverAttrs(Protocol):
+    """Attribute surface shared by the saver's mixins (typing only, no behaviour).
+
+    The runtime class is split across `checkpoint_*` mixin modules (task-1335);
+    each mixin calls sibling methods/attributes that live on a different mixin.
+    Declaring them here lets every mixin type-check as if it were the concrete
+    class, without a runtime base class or any metaclass machinery.
+    """
+
+    _base_url: str
+    _headers: dict[str, str]
+    _owner: dict[str, Any]
+    _source_run_id: str | None
+    _probe_id: str | None
+    _producer_version: str
+    _unsafe_state_seen: Any
+    _thread_id: str | None
+    _lineage_id: str | None
+    _schema_version: int | None
+    _trace_metadata: dict[str, Any] | None
+    serde: Any
+    _checkpoint_safe_schemas: dict[str, Any]
+    _event_sequence_provider: Any
+    _LIST_PAGE_SIZE: int
+
+    # Sibling members are declared permissively on purpose: this Protocol is a
+    # typing surface only (see the class docstring), so an exact signature here
+    # would restate each implementing module's signature and turn every harmless
+    # difference into an `override` error. Callers are checked against the
+    # concrete method in the module that defines it.
+    def _accept_lineage(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _config_parts(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _require_thread(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _checkpoint_config(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _safe_metadata(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _metadata_for_write(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _tuple(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _load_typed_payload(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _validate_trace_metadata(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _checkpoint_for_storage(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _value_for_storage(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _safe_bounded_id(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _safe_message_id(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _is_safe_checkpoint_channel(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _require_checkpoint_safe_write_channel(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _list_sync(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _list_async(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _page_limit(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _validate_list_page(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _add_filter_params(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _request_sync(self, *args: Any, **kwargs: Any) -> Any: ...
+    async def _arequest(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _filter_is_storable(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _iter_async(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _safe_originating_tool_call_id(self, *args: Any, **kwargs: Any) -> Any: ...
+    def _safe_messages_for_storage(self, *args: Any, **kwargs: Any) -> Any: ...
+    def get_tuple(self, *args: Any, **kwargs: Any) -> Any: ...
+    async def aget_tuple(self, *args: Any, **kwargs: Any) -> Any: ...
+
+    @property
+    def thread_id(self) -> str: ...
+
+    @property
+    def trace_metadata(self) -> dict[str, Any]: ...
+
+
+class CheckpointStoreError(RuntimeError):
+    """A generic saver failure that deliberately excludes request/response data."""
+
+
+class CheckpointUnsafeStateError(CheckpointStoreError):
+    """The current graph state is usable in memory but unsafe to persist."""
+
+
+class CheckpointNotFoundError(CheckpointStoreError):
+    """The referenced graph checkpoint is not (yet) visible to CP.
+
+    ``put`` and ``put_writes`` are separate requests; a write can reach CP before
+    the checkpoint insert is visible, which CP correctly rejects with 404 (the
+    writes table has an FK to the checkpoint row). Callers retry briefly rather
+    than aborting the whole run.
+    """
+
+
+# `schemaVersion` on a CP lineage is the Agent graph-state schema version. It is
+# intentionally separate from Flyway's database schema version.
+SUPPORTED_STATE_SCHEMA_VERSION = 1
+SUPPORTED_LANGGRAPH_CHECKPOINT_VERSIONS = {2, 4}
+SAFE_REACT_CONTROL_CHANNELS = {
+    "__start__",
+    "branch:to:model",
+    "branch:to:tools",
+    "branch:to:__end__",
+}
+# The LangGraph saver API includes a method named ``list``; inside
+# ``CpAgentCheckpointSaver`` that method shadows the builtin for annotations written
+# in the class body. Bind the builtin once at module scope so those annotations stay
+# valid and keep their element types (otherwise mypy degrades them to an unusable
+# ``list?[...]`` partial type).
+_BuiltinList = list
+
+
+SAFE_REACT_NODE_NAMES = {"__input__", "__start__", "__end__", "__interrupt__", "model", "tools"}
+# PLAN-0510（2026-10-16 用户裁定 A+）：LangGraph 内部任务调度通道承载 `Send`（"下一步派哪些
+# 任务"），与设计里已刻意置空的 `pending_sends` 同类——不写入 checkpoint（恢复时由框架按图
+# 状态重算），但每次跳过都要留痕，便于核查"确实只跳过了框架调度信息"。
+FRAMEWORK_SCHEDULING_CHANNELS = {"__pregel_tasks"}
+
+# Bounded readiness retry for pending writes whose checkpoint is not yet visible
+# to CP (see CheckpointNotFoundError). Total wait ~5s across the attempts.
+_PENDING_WRITE_NOT_FOUND_RETRIES = 6
+_PENDING_WRITE_NOT_FOUND_BACKOFF_SECONDS = 0.25
+
+
+def _log_framework_channel_skip(channel: Any, value: Any) -> None:
+    logger.info(
+        "[LIFECYCLE] service=agent event=checkpoint_framework_channel_skipped"
+        " channel={} valueType={} reason=framework_scheduling",
+        channel,
+        type(value).__name__,
+    )
