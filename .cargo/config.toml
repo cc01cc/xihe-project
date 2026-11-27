@@ -1,10 +1,11 @@
 # 构建产物外置：裸 `cargo build` / `cargo check` / rust-analyzer 也写到仓库外的共享 target，
 # 避免 `packages/runtime/target` 再次长到 GB 级（现状根因见 task-16 / DEV-002 §6）。
 #
-# target-dir 的相对路径按「本文件所在 .cargo 目录的父目录」解析：
-#   A03-xihe/.cargo/config.toml 的父目录 = A03-xihe，故 `../.tmp` = <one>/.tmp
-# 即实际落盘：<one>/.tmp/cargo-target/main（gitignored，不写入仓库内部）。
-# 不写死盘符：仓库可整体迁移；需要临时覆盖时用 CARGO_TARGET_DIR 环境变量（优先级高于本文件）。
+# task-1378（2026-11-27）：兜底必须与 `XH_CARGO_TARGET_ROOT` 是**同一个绝对路径**，否则
+# 「wrapper 去 G、裸 cargo 去 H」会产出双份 target（task-80 的坑换个方向再挖一遍）。
+# 用户原裁定是 target 回 H；但清完 zeotmp 后 H 仍只有 18.8 GB 空闲、回收站占 25.8 GB，
+# 一次全量 debug 构建（9–20 GB）会压穿 ⇒ 本卡改为**两侧都留 G**，切 H 等回收站清空后单独做。
+# 需要临时覆盖时仍用 CARGO_TARGET_DIR 环境变量（优先级高于本文件）。
 # worktree 仍由 scripts/worktree-env.ps1 单独外置（按 worktree 名），不共用此目录。
 [build]
-target-dir = "../.tmp/cargo-target/main"
+target-dir = "G:/zeolib/cargo-target/main"
