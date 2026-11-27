@@ -594,14 +594,13 @@ async function handleCreate() {
             name: name.value.trim(),
             description: description.value.trim() || null,
             storageMode: storageMode.value,
-            // Managed import uses the server default executionMode (docker); only
-            // direct-attach sends an explicit Windows execution mode.
-            // PLAN-0639 M1 / task-957 R45+R49: direct-attach sends every declared root,
-            // ordered (root[0] = primary). CP already stores WorkspaceRoot rows by position.
             ...(isDirectAttach.value
                 ? {
                       executionMode: executionMode.value,
                       roots: validRootPaths.value.map((path) => ({ path })),
+                      ...(executionMode.value === "windows-host"
+                          ? { acknowledgeNoIsolation: hostRiskAck.value }
+                          : {}),
                   }
                 : {}),
             idempotencyKey: idempotencyKey.value,

@@ -246,6 +246,8 @@ export const workspaceApi = {
         hostPath?: string;
         roots?: { path: string; alias?: string | null }[];
         executionMode?: WorkspaceExecutionMode;
+        /** D-1961 D1: windows-host has no isolation; creation states the caller knows it. */
+        acknowledgeNoIsolation?: boolean;
         idempotencyKey?: string;
     }): Promise<ApiWorkspace> {
         const body: Record<string, unknown> = {};
@@ -257,6 +259,11 @@ export const workspaceApi = {
         // PLAN-0639 M1: multi-root creation.  Mutually exclusive with hostPath.
         if (input.roots !== undefined) body.roots = input.roots;
         if (input.executionMode !== undefined) body.executionMode = input.executionMode;
+        // D-1961 D1: only windows-host carries the acknowledgement. Sending `false` on the other
+        // modes would look like a general-purpose field CP filters — it is not one: keep it off.
+        if (input.executionMode === "windows-host" && input.acknowledgeNoIsolation !== undefined) {
+            body.acknowledgeNoIsolation = input.acknowledgeNoIsolation;
+        }
         // image is server-allowlisted (v1: xihe/workspace:latest); UI keeps it read-only.
         return normalizeWorkspaceResponse(
             await request<unknown>("/workspaces", {
