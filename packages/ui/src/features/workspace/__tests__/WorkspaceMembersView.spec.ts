@@ -15,6 +15,7 @@ const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 
 const routeState = vi.hoisted(() => ({
     workspaceId: "55555555-5555-4555-8555-555555555555",
+    query: {} as Record<string, string>,
 }));
 
 vi.mock("vue-router", () => ({
@@ -33,7 +34,7 @@ vi.mock("vue-router", () => ({
             name: "workspace-members",
             path: `/workspace/${routeState.workspaceId}/members`,
             params: { workspaceId: routeState.workspaceId },
-            query: {},
+            query: routeState.query,
         }) as RouteLocationNormalizedLoaded,
     useRouter: () => ({
         push: vi.fn<() => Promise<void>>(),
@@ -50,6 +51,15 @@ vi.mock("vue-sonner", () => ({
     },
 }));
 
+const AgentsPanelStub = {
+    name: "WorkspaceAgentsPanel",
+    props: {
+        workspaceId: { type: String, default: "" },
+        expandPrincipalId: { type: String, default: null },
+    },
+    template: `<div data-testid="agents-panel-stub" :data-expand-principal="expandPrincipalId" />`,
+};
+
 function mockMembersFetch() {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
         const url = typeof input === "string" ? input : input.url,
@@ -64,7 +74,7 @@ function mockMembersFetch() {
 async function mountPage() {
     const { default: WorkspaceMembersView } = await import("../pages/WorkspaceMembersView.vue");
     const wrapper = mount(WorkspaceMembersView, {
-        global: { plugins: [i18n] },
+        global: { plugins: [i18n], stubs: { WorkspaceAgentsPanel: AgentsPanelStub } },
     });
     await flushPromises();
     return wrapper;
@@ -72,6 +82,7 @@ async function mountPage() {
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    routeState.query = {};
     localStorage.clear();
     sessionStorage.clear();
     vi.clearAllMocks();
@@ -188,19 +199,34 @@ describe("WorkspaceMembersView（M4-3 / task-236）", () => {
     });
 });
 
-describe("成员页页签触控目标（task-10 / batch-2 ④）", () => {
-    it("两个页签触发器不小于 24px 高（实测原为 21.8px：只有文本行盒）", async () => {
-        // 判据：WCAG 2.2 SC 2.5.8 = 24×24 CSS px。读数来自 ui-2 的 batch-3 rect 表（3.5px 栅格时代）：
-        // `members-tab-*` = 40.5 × **21.8**（21.7 是当时的 text-sm 行盒，盒高由内容撑 ——
-        // vendor `TabsTrigger` 的 h-8 挂在 `group-data-horizontal/tabs` 上，line 变体下没落地）。
-        // 现值 `--spacing` = 4px（main.css:290 @theme 默认，D-1842 删了 3.5px 覆盖）
-        // ⇒ `min-h-7` = 7 步 = 28px；`h-6` 今天是 24px，压在下限上零余量，仍不算 24 档。
-        // jsdom 不求值 Tailwind ⇒ 这里钉类名；改后真实 rect 由 ui-2 复测。
+/**
+ * task-1410 N1（用户 2026-11-28 裁 (a)）：成员与智能体是同一张表的两种 `member_kind`，
+ * 不再拆成两个 tab。反证：合并后每种主体只出现一次，且没有「成员 / 智能体」导航。
+ */
+describe("合并的成员列表（task-1410 N1）", () => {
+    it("没有两个 tab，人类与智能体面板同屏挂在同一份列表下", async () => {
         const wrapper = await mountPage();
-        for (const testid of ["members-tab-members", "members-tab-agents"]) {
-            const tab = wrapper.get(`[data-testid="${testid}"]`);
-            expect(tab.classes(), testid).toContain("min-h-7");
-        }
+
+        expect(wrapper.find('[data-testid="members-tab-members"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="members-tab-agents"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="workspace-members-list"]').exists()).toBe(true);
+        // 一套真相：人类面板与智能体面板各挂一次（不复制第二份状态）。
+        expect(wrapper.findAllComponents(WorkspaceMembersPanel)).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="agents-panel-stub"]')).toHaveLength(1);
+        // 「类型」列头仍然在（与 /members 同构）。
+        expect(wrapper.get('[data-testid="workspace-members-list-header"]').text()).toContain(
+            "类型",
+        );
+        wrapper.unmount();
+    });
+
+    it("?agent=<pid>（task-1409 深链新落点）把该主体交给智能体面板展开", async () => {
+        routeState.query = { agent: "principal-123" };
+        const wrapper = await mountPage();
+
+        expect(
+            wrapper.get('[data-testid="agents-panel-stub"]').attributes("data-expand-principal"),
+        ).toBe("principal-123");
         wrapper.unmount();
     });
 });

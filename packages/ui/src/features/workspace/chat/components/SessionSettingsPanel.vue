@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { ChevronDown, CircleAlert, Settings2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { logger } from "../../../../lib/logger";
+import { settingsDomainPath } from "../../../../lib/settingsIa";
 import { usePolicyStore } from "../../../../stores/policy";
 import { useSessionStore } from "../../../../stores/session";
 import { useAuthStore } from "../../../../stores/auth";
@@ -74,6 +76,21 @@ const autoApproval = computed(() => mode.value === "auto");
 const session = computed(
     () => sessionStore.sessions.find((item) => item.id === props.sessionId) ?? null,
 );
+/**
+ * task-1410 N3（用户 2026-11-28 更正）：该会话 `providerConnectionId` / `modelProvider` /
+ * `modelName` 与模板三列全为 null —— 这是**真的没绑**，不是「走连接默认」的继承态。
+ * 徽章必须说清缺的是「可用模型连接」，并可点开指路到 Provider 面（自动补绑端点
+ * `POST /sessions/{id}/bind-defaults` 由 task-1412 单独修，本卡不改 CP）。
+ */
+const providerUnbound = computed(
+    // 严格判 `null`：`undefined` 表示这一份投影没有携带该字段（读不到 ≠ 没绑）。
+    () => Boolean(session.value) && session.value?.providerConnectionId === null,
+);
+const router = useRouter();
+const providerSettingsPath = settingsDomainPath("user", "llm-provider");
+function openProviderSettings(): void {
+    void router?.push(providerSettingsPath);
+}
 const templateValue = computed(() => {
     if (templateSummary.value.label) return templateSummary.value.label;
     const bound = session.value;
@@ -124,7 +141,9 @@ const branchDetached = computed(
 const tierStore = useSessionTierStore();
 const tierInherited = computed(() => {
     const state = props.sessionId ? tierStore.getState(props.sessionId) : null;
-    return !state?.loaded || (state.source === "workspace" && state.canConfigure);
+    // task-1410 N2：`none`（工作区未设默认值）同样是默认态，不是偏离 —— 摘要行不再重复
+    // 「继承中 · 未设默认值」，这一句只在会话配置面板的档位控件旁出现一次。
+    return !state?.loaded || (state.source !== "session" && state.canConfigure);
 });
 const teleportTargetFound = ref(false);
 onMounted(() => {
@@ -132,7 +151,8 @@ onMounted(() => {
 });
 const teleported = computed(() => !props.isMobile && teleportTargetFound.value);
 const hasDeviation = computed(
-    () => !tierInherited.value || templateRisk.value || branchDetached.value,
+    () =>
+        !tierInherited.value || templateRisk.value || providerUnbound.value || branchDetached.value,
 );
 
 /**
@@ -256,7 +276,7 @@ async function closeAutoApproval() {
                     <SessionTierBadge v-if="!tierInherited" :session-id="sessionId" />
                 </span>
                 <span
-                    v-if="templateRisk"
+                    v-if="templateRisk && !providerUnbound"
                     data-testid="session-settings-risk-template"
                     class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
                     :title="templateRiskText"
@@ -277,6 +297,21 @@ async function closeAutoApproval() {
                         t("sessionSettings.branchDetached")
                     }}</span>
                 </span>
+            </button>
+            <!--
+                task-1410 N3：缺的是「可用模型连接」，不是「模板未绑定」这种甩锅会话的说法。
+                徽章可点开，直接指路到 Provider 面；必修的动作（补绑）由用户自己在那里完成。
+            -->
+            <button
+                v-if="providerUnbound"
+                type="button"
+                data-testid="session-settings-risk-provider"
+                class="inline-flex max-w-44 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300"
+                :title="t('chat.composerMeta.modelUnboundHint')"
+                @click="openProviderSettings"
+            >
+                <CircleAlert class="size-3 shrink-0" aria-hidden="true" />
+                <span class="truncate">{{ t("chat.composerMeta.modelUnbound") }}</span>
             </button>
         </Teleport>
 

@@ -21,13 +21,7 @@ import VoiceInput from "../../../../components/multimodal/VoiceInput.vue";
 import RecipientField from "./RecipientField.vue";
 import SessionTierSelect from "./SessionTierSelect.vue";
 import ComposerModelChip from "./ComposerModelChip.vue";
-// task-38 C2/C3（DEV-011 §13.4）：说明与「空候选」解释都走栈内 tooltip 原语（reka-ui），不手搓浮层。
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from "../../../../components/ui/tooltip";
+import ComposerRecipientEmpty from "./ComposerRecipientEmpty.vue";
 import InputToolbar, { type ToolbarAction } from "./InputToolbar.vue";
 import { uploadAttachments, validateAttachment } from "../../../../services/attachmentService";
 import DelegationDialog, {
@@ -1702,6 +1696,14 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                     hint-testid="composer-send-hint"
                     @update:model-value="onToTargetsFieldChange"
                 />
+                <!-- task-1410 N5：无候选不静默消失；与抄送同形（组件只画这一种禁用态）。 -->
+                <ComposerRecipientEmpty
+                    v-else
+                    testid="to-expand-empty"
+                    :label="t('chat.input.toTargetsLabel')"
+                    :hint="t('chat.input.toHint')"
+                    hint-testid="to-empty-hint"
+                />
                 <!--
                     PLAN-0630 M5b (D30-14)：cc 栏 = 旁听名单（多选 chips）。被 @ 的参与者会自动
                     出现在这里；点 × 移除（同一个 @ 不再自动加回，直到它从文本里消失）；+ 下拉手动添加。
@@ -1719,29 +1721,13 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                     现在空态给**可发现的禁用态入口**：aria-disabled 保持可聚焦（与 SettingsResourceNav.vue:132
                     同一模式，opacity 顶回 100% 以满足 DEV-011:165 的 ≥3:1），一句说明走同一个 tooltip 原语。
                 -->
-                <div v-if="!showCcSection" class="flex shrink-0 items-center gap-1">
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger as-child>
-                                <button
-                                    type="button"
-                                    data-testid="cc-expand-empty"
-                                    aria-disabled="true"
-                                    class="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-full bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground opacity-100 shadow-xs"
-                                >
-                                    <Plus class="size-3" aria-hidden="true" />
-                                    {{ t("chat.input.ccLabel") }}
-                                    <span class="sr-only" data-testid="cc-empty-hint">
-                                        {{ t("chat.input.ccEmptyHint") }}
-                                    </span>
-                                </button>
-                            </TooltipTrigger>
-                            <TooltipContent side="top">{{
-                                t("chat.input.ccEmptyHint")
-                            }}</TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                </div>
+                <ComposerRecipientEmpty
+                    v-if="!showCcSection"
+                    testid="cc-expand-empty"
+                    :label="t('chat.input.ccLabel')"
+                    :hint="t('chat.input.ccEmptyHint')"
+                    hint-testid="cc-empty-hint"
+                />
                 <div v-else class="flex min-w-0 shrink-0 items-center gap-1">
                     <button
                         v-if="!ccBarVisible"

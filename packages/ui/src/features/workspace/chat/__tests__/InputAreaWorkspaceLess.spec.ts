@@ -273,7 +273,8 @@ const CAPABILITY_PROBES: CapabilityProbe[] = [
     },
     {
         capability: "发送多选（TO）",
-        probe: '[data-testid="to-targets-bar"]',
+        // task-1410 N5：无候选时 TO 以禁用态入口出现（与抄送同形），能力仍在。
+        probe: '[data-testid="to-targets-bar"], [data-testid="to-expand-empty"]',
         workspace: "present",
         workspaceLess: "present",
     },

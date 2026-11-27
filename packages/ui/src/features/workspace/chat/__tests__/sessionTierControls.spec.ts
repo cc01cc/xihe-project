@@ -246,14 +246,13 @@ describe("D-1908 二/七 · 三档选择器取代独立审批模式下拉", () =
 });
 
 describe("D-1908 一 · 继承来源徽标三态（+ 无工作区默认值的降级形态）", () => {
-    it("继承态：徽标写『继承中 · 工作区默认：X』，选择器显示继承值本身", async () => {
+    it("继承态（工作区默认）：摘要行不重复默认态（task-1410 N2），选择器显示继承值本身", async () => {
         const summary = mountSummaryPanel();
         const selector = mountSelectorPanel();
         await flushPromises();
 
-        expect(summary.get(TIER_BADGE).text()).toBe(
-            translate("sessionSettings.tierInherited", { tier: tierLabel("workspace") }),
-        );
+        // 默认态不是偏离 ⇒ 摘要行只留「配置」图标，不再重复「继承中 · 工作区默认：X」。
+        expect(summary.find(TIER_BADGE).exists()).toBe(false);
         // 选择器显示的是继承来的值（不是空、不是占位），用户才看得出「当前是什么态」。
         expect(selectModelValue(selector, TIER_SELECT)).toBe("workspace");
         expect(summary.find('[data-testid="session-tier-fallback"]').exists()).toBe(false);
@@ -274,7 +273,7 @@ describe("D-1908 一 · 继承来源徽标三态（+ 无工作区默认值的降
         expect(selectModelValue(selector, TIER_SELECT)).toBe("full");
     });
 
-    it("无工作区默认值：徽标降级、回落最严档并给出可见提示（不静默）", async () => {
+    it("无工作区默认值：摘要行不重复默认态（task-1410 N2），选择器回落最严档并给出可见提示", async () => {
         getSessionTierMock.mockResolvedValue(
             tierState({ tier: "view", source: "none", workspaceTier: null }),
         );
@@ -283,9 +282,8 @@ describe("D-1908 一 · 继承来源徽标三态（+ 无工作区默认值的降
         const selector = mountSelectorPanel();
         await flushPromises();
 
-        expect(summary.get(TIER_BADGE).text()).toBe(
-            translate("sessionSettings.tierNoWorkspaceDefault"),
-        );
+        // 默认态不占用摘要行（只显示偏离默认的项）；完整解释在面板里出现一次。
+        expect(summary.find(TIER_BADGE).exists()).toBe(false);
         // 回落取严：无默认值 ⇒ "view"，不能取 full。
         expect(selectModelValue(selector, TIER_SELECT)).toBe("view");
         const fallback = selector.get('[data-testid="session-tier-fallback"]');

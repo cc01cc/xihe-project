@@ -53,6 +53,7 @@ const messages = {
                 // task-114：夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
                 toTargetsLabel: "发送",
+                toHint: "不选即由默认 TO 作答；选了就相当于 {'@'}，作为重要通知送达，不会被免打扰屏蔽（可多选）",
                 toEmptyHint: "本条不会通知任何参与者（消息仍会记录在当前会话）",
                 toEmptyHintDismiss: "知道了",
                 ccLabel: "抄送",
@@ -528,6 +529,26 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
         const ids = candidates!.map((item) => item.participantId);
         expect(ids).not.toContain("part-self-human");
         expect(ids).toContain(HUMAN_ID);
+        wrapper.unmount();
+    });
+
+    /**
+     * task-1410 N5（用户 2026-11-28 裁）：TO 无候选时**不能整条静默消失**。
+     * 会话只有创建者一人 ⇒ 「发送」栏仍可见，禁用态 + 说明「不选即由默认 TO 作答」，
+     * 与抄送栏的空态同形（`cc-expand-empty`）。
+     */
+    it("TO 无候选：仍渲染禁用态入口并说明「不选即由默认 TO 作答」", async () => {
+        storeState.participants = [selfHumanRow()];
+        const wrapper = mountInputArea();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="to-targets-bar"]').exists()).toBe(false);
+        const entry = wrapper.find('[data-testid="to-expand-empty"]');
+        expect(entry.exists(), "空候选不许把「发送」整条抹掉").toBe(true);
+        expect(entry.attributes("aria-disabled")).toBe("true");
+        expect(wrapper.get('[data-testid="to-empty-hint"]').text()).toContain("默认 TO");
+        // 反证两侧同形：抄送空态也仍在。
+        expect(wrapper.find('[data-testid="cc-expand-empty"]').exists()).toBe(true);
         wrapper.unmount();
     });
 

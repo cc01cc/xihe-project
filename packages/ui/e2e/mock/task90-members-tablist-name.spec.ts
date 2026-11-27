@@ -45,53 +45,42 @@ async function gotoMembers(page: Page, dark: boolean): Promise<void> {
     await settle(page);
 }
 
-/** 装着成员页两个页签的那个 tablist（用 `:has` 限定，避免抓到导航的 tablist）。 */
-const MEMBERS_TABLIST = '[role="tablist"]:has([data-testid="members-tab-members"])';
-
-test.describe("task-90 ① 成员页 tablist 的组名", () => {
-    test("成员页那个 tablist 自身带非空 aria-label", async ({ page }) => {
+/**
+ * task-1410 N1（用户 2026-11-28 裁 (a)）**取代** task-90 ①：成员页不再用两个 tab 区分
+ * 人类与智能体（契约里 human 与 agent_principal 本就是一张表），所以「tablist 组名」这个
+ * 被测量对象已不存在。本 spec 保留同一份「不是空断言」的结构，改为钉合并列表与类型列，
+ * 并**反证**旧 tab 不会回流。
+ */
+test.describe("task-1410 ① 成员页是合并列表（原 task-90 tablist 判据的承接面）", () => {
+    test("没有「成员 / 智能体」tab，合并列表与类型列在场", async ({ page }) => {
         await setupMockAuth(page);
         await gotoMembers(page, false);
 
-        // 先钉「页签确实在用 vendor TabsList」：没有 tablist 时下面的断言会红在
-        // 「元素不存在」上，那是替身/渲染问题，不是本卡的无障碍缺陷 —— 两条分开。
-        const list = page.locator(MEMBERS_TABLIST);
-        await expect(list, "成员页应有 vendor TabsList 承载的两个页签").toHaveCount(1);
-
-        const label = await list.getAttribute("aria-label");
-        expect(
-            label,
-            "组名必须落在 [role=tablist] 自身：挂到 <Tabs> 根上会落到无 role 的外层 div，" +
-                "tablist 的可访问名仍为空 ⇒ 屏幕阅读器念不到组名（task-81 / task-90 病因）",
-        ).toBeTruthy();
-        expect(label?.trim().length, "组名不得是空白字符串").toBeGreaterThan(0);
-
-        // 两个页签都在这个组内（组名归属正确，不是抓了个空壳）
-        await expect(page.getByTestId("members-tab-members")).toHaveCount(1);
-        await expect(page.getByTestId("members-tab-agents")).toHaveCount(1);
+        await expect(page.getByTestId("workspace-members-list")).toHaveCount(1);
+        const oldTabs = page.locator(
+            '[data-testid="members-tab-members"], [data-testid="members-tab-agents"]',
+        );
+        await expect(oldTabs, "合并后不该再有两个一级 tab").toHaveCount(0);
+        await expect(page.getByTestId("workspace-members-list-header")).toContainText("类型");
+        // 人类与智能体两个面板都在同一份列表里各挂一次（一套真相）。
+        await expect(page.getByTestId("ws-members-panel")).toHaveCount(1);
+        await expect(page.getByTestId("workspace-agent-management-dialog")).toHaveCount(1);
     });
 
-    test("全页「带名字的 tablist」恰好 1 个 —— 组名没有漏挂到别处，也没有挂两遍", async ({
+    test("成员页不新增带名字的 tablist（旧的页签组名不再存在，也没有漏挂到别处）", async ({
         page,
     }) => {
         await setupMockAuth(page);
         await gotoMembers(page, false);
 
-        // 本页实测有 2 个 tablist：工作区导航（aria-label 为空，task-83 已登记为另一件事）
-        // 与成员页页签（本卡修好后有名字）。⇒ 「带名字的」只应有 1 个。
-        // 若把 label 移回 <Tabs> 根：这个数变成 0（外层 div 无 role，不算 tablist）⇒ 红。
-        // 若两处都挂：这个数仍是 1，但上一用例的真实缺陷（tablist 名为空）已在上面被钉住。
-        await expect(
-            page.locator('[role="tablist"]'),
-            "本页 tablist 总数（导航 + 页签）",
-        ).toHaveCount(2);
-
-        const named = page.locator('[role="tablist"][aria-label]');
-        await expect(named, "带 aria-label 的 tablist 必须恰好 1 个（成员页页签）").toHaveCount(1);
-        await expect(named.locator('[data-testid="members-tab-members"]')).toHaveCount(1);
+        // 本页剩下的 tablist 只有工作区导航那条（task-83 已登记为另一件事）。
+        const membersOwnedTablist = page.locator(
+            '[role="tablist"]:has([data-testid="members-tab-members"])',
+        );
+        await expect(membersOwnedTablist).toHaveCount(0);
     });
 
-    test("深色主题下组名同样在（改位置不依赖配色）", async ({ page }) => {
+    test("深色主题下合并列表同样可见（不依赖配色）", async ({ page }) => {
         await setupMockAuth(page);
         await gotoMembers(page, true);
         await page.waitForFunction(
@@ -99,7 +88,6 @@ test.describe("task-90 ① 成员页 tablist 的组名", () => {
             undefined,
             { timeout: EXPECT_TIMEOUT_MS },
         );
-        const label = await page.locator(MEMBERS_TABLIST).getAttribute("aria-label");
-        expect(label, "深色下组名不得因主题分支丢失").toBeTruthy();
+        await expect(page.getByTestId("workspace-members-list")).toBeVisible();
     });
 });

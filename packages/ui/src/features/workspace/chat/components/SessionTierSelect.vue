@@ -106,6 +106,14 @@ const fallbackHintText = computed<string | null>(() => {
     if (tier.value === "view") parts.push(t("sessionSettings.tierAgentDefaultReadOnly"));
     return parts.join(" · ");
 });
+/**
+ * task-1410 N2：正文只留一句「继承中 · 工作区未设默认值」——它是**默认态**，不是告警，
+ * 不用告警色、也不把「Agent 默认只读，可在此调整」再占一行。完整解释仍经
+ * `aria-describedby` 指向的 sr-only 节点可达（`fallbackHintText` 全文）。
+ */
+const fallbackVisibleText = computed<string | null>(() =>
+    inheritsWithoutDefault.value ? t("sessionSettings.tierNoWorkspaceDefault") : null,
+);
 
 /** compact：四段常显说明压成一句（只读原因 → 越层 → 无工作区回落 → 错误），全空则不渲染提示节点。 */
 const compactHintText = computed<string | null>(() => {
@@ -204,12 +212,15 @@ async function handleChange(value: unknown): Promise<void> {
         <!-- 无工作区默认值 ⇒ 回落最严档，且必须说出来（不静默降级，D-1908 一）。 -->
         <p
             v-if="!compact && fallbackHintText"
-            :id="fallbackHintId"
             data-testid="session-tier-fallback"
-            class="mt-1 line-clamp-2 text-xs text-amber-800 dark:text-amber-300"
+            class="mt-1 line-clamp-2 text-xs text-muted-foreground"
         >
-            {{ fallbackHintText }}
+            {{ fallbackVisibleText }}
         </p>
+        <!-- 全文（含「Agent 默认只读」）只走可访问描述，不再视觉占位。 -->
+        <span v-if="!compact && fallbackHintText" :id="fallbackHintId" class="sr-only">{{
+            fallbackHintText
+        }}</span>
         <p
             v-if="!compact && errorMessage"
             data-testid="session-tier-error"

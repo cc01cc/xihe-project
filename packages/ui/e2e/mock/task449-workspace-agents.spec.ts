@@ -54,17 +54,15 @@ const PIDS = MOCK_AGENT_PRINCIPAL_IDS;
  * `WorkspaceAgentsPanel` ⇒ 本文件 6 条断言「自始至终没有成立过」（不是坏了，是从没绿过）。
  * 旁证：`resources-ia.spec.ts` 按「旧资源路径必须 404」断言，两条互相矛盾，本身即过期信号。</p>
  *
- * <p>承接面（Lead 2026-11-15 定向）：成员页 `/workspace/{id}/members` 的**智能体页签**
- * `members-tab-agents` —— `WorkspaceMembersView.vue:87-90` 明写「同一组件、同一逻辑：不复制智能体状态」，
- * 挂的正是 `WorkspaceAgentsPanel` ⇒ **6 条的断言原意整体保留**，一个判据都不用改写
- * （task-206 已在这条入口上跑过迁移，`openAgentsPanel` 同形）。</p>
+ * <p>承接面（Lead 2026-11-15 定向）：成员页 `/workspace/{id}/members` 的合并成员列表 ——
+ * task-1410 起 `WorkspaceAgentsPanel` 与人类成员同页常驻（不再有「智能体」页签），
+ * **6 条的断言原意整体保留**，一个判据都不用改写。</p>
  */
 async function openAgentsPanel(page: Page): Promise<void> {
     await page.goto(`/workspace/${MOCK_AGENT_WORKSPACE_ID}/members`);
     await expect(page.getByTestId("workspace-members-page")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await page.getByTestId("members-tab-agents").click({ timeout: ACTION_TIMEOUT_MS });
     // 面板挂载是后续所有断言的前提；在这里等一次，避免每条用例各自吃满默认超时（只放宽等待，不改判据）。
     await expect(page.getByTestId(`workspace-agent-${PIDS.explicit}`)).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,

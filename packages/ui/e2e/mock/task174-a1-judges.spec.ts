@@ -42,38 +42,19 @@ test.describe("task-174 A1", () => {
         expect(dockToggleCount, "A1：唯一开合入口 = 1").toBe(1);
     });
 
-    test("成员页「智能体」tab 可切换", async ({ page }) => {
+    test("成员页是合并列表：没有「成员 / 智能体」两个 tab，智能体面板常驻", async ({ page }) => {
         await setupMockAuth(page, {});
         await page.goto("/workspace/" + WORKSPACE_ID + "/members");
-        const agentsTab = page.locator('[data-testid="members-tab-agents"]');
-        const membersTab = page.locator('[data-testid="members-tab-members"]');
-        await expect(agentsTab).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        const before = {
-            membersSelected: await membersTab.getAttribute("aria-selected"),
-            agentsSelected: await agentsTab.getAttribute("aria-selected"),
-        };
-        await agentsTab.click();
-        await expect(agentsTab).toHaveAttribute("aria-selected", "true", {
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-        const after = {
-            membersSelected: await membersTab.getAttribute("aria-selected"),
-            agentsSelected: await agentsTab.getAttribute("aria-selected"),
-        };
-        await agentsTab.focus();
-        const focused = await page.evaluate(
-            () =>
-                (document.activeElement as HTMLElement | null)?.getAttribute("data-testid") ?? null,
-        );
-        await page.keyboard.press("ArrowLeft");
-        const afterArrow = await page.evaluate(
-            () =>
-                (document.activeElement as HTMLElement | null)?.getAttribute("data-testid") ?? null,
-        );
-        log("a1-members", { before, after, focused, afterArrow });
-        expect(before.agentsSelected).not.toBe("true");
-        expect(after.agentsSelected).toBe("true");
-        expect(focused).toBe("members-tab-agents");
+        const list = page.getByTestId("workspace-members-list");
+        await expect(list).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        const tabCount = await page
+            .locator('[data-testid="members-tab-members"], [data-testid="members-tab-agents"]')
+            .count();
+        log("a1-members", { tabs: tabCount });
+        // task-1410 N1：一套真相 —— 两个 tab 都为 0，合并列表与智能体面板同时在。
+        expect(tabCount, "合并后不再有「成员 / 智能体」导航").toBe(0);
+        await expect(page.getByTestId("ws-members-panel")).toHaveCount(1);
+        await expect(page.getByTestId("workspace-agent-management-dialog")).toHaveCount(1);
     });
 
     test("窄屏溢出菜单三页面入口仍在（C3 守卫 task-217）", async ({ page }) => {

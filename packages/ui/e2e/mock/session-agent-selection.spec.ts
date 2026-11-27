@@ -68,15 +68,13 @@ async function mockMissingDefaultAgent(page: Page): Promise<void> {
  * 成员页 `WorkspaceMembersView.vue:87-90` 渲染**同一个** `WorkspaceAgentsPanel`（「不复制智能体状态」），
  * 面板内 testid（`workspace-agent-management-dialog` / `agent-principal-*` / `workspace-agent-*`）不变。</p>
  *
- * <p>**为什么是点击而不是深链**：成员页 `:34` 明写「深链参数不新增」，`activeTab` 默认 `members`
- * ⇒ 只能点 `members-tab-agents`。旧的 viewport 二选一（桌面 / `-mobile`）随之去掉 —— 成员页是路由页，
- * 移动端同样直达。</p>
+ * <p>task-1410：成员页是一份合并列表（人类 + 智能体），`WorkspaceAgentsPanel` 恒挂载 ⇒
+ * 不再有「智能体」页签要点；成员页是路由页，移动端同样直达。</p>
  *
  * <p>就绪门沿用原文的 `heading「已绑定智能体」`：点页签后才挂载面板 ⇒ 这个门仍然必要。</p>
  */
 async function openAgentsPanel(page: Page): Promise<void> {
     await page.goto("/workspace/11111111-1111-4111-8111-111111111111/members");
-    await page.getByTestId("members-tab-agents").click();
     await expect(page.getByRole("heading", { name: "已绑定智能体" })).toBeVisible({
         timeout: ACTION_TIMEOUT_MS,
     });

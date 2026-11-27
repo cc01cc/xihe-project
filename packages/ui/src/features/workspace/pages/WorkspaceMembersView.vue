@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../../stores/auth";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import WorkspaceAgentsPanel from "../components/WorkspaceAgentsPanel.vue";
 import WorkspaceMembersPanel from "../components/WorkspaceMembersPanel.vue";
 
@@ -28,12 +27,16 @@ const { t } = useI18n();
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
 
 /**
- * task-174 A1（`D-1538`）：工具栏 `Bot` 入口退役后，智能体管理的入口归到成员页 ——
- * 成员页承载两个一级 tab：**成员**（默认，既有面板不动）与**智能体**（`WorkspaceAgentsPanel`，
- * 与此前 dock 面板 `agents` 分支同一组件、同一份逻辑，不复制状态）。
- * 默认 tab 固定为「成员」：刷新/直连的行为与本次改动前一致，深链参数不新增。
+ * task-1410 N1（用户 2026-11-28 裁 (a)）：**不再有「成员 / 智能体」两个 tab** ——
+ * 契约里 human 与 agent_principal 本就是一张表（`member_kind` 区分，M3-2），
+ * 把「智能体」拆成第二个 tab 等于把「智能体不是成员」写进导航。
+ * 现在是一份**合并的成员列表**：人类行来自 `WorkspaceMembersPanel`，智能体行来自
+ * `WorkspaceAgentsPanel`，各自带「类型」徽标（人类 / 智能体），与 `/members` 同构。
  */
-const activeTab = ref<"members" | "agents">("members");
+const agentFromQuery = computed<string | null>(() => {
+    const value = route.query.agent;
+    return typeof value === "string" && value.length > 0 ? value : null;
+});
 
 // 与设置页 tab 时代完全同一份 readonly 推导：角色未解析 = undefined（面板首帧禁用表单），
 // 解析后 EDITOR 只读、OWNER 可管理。
@@ -68,50 +71,44 @@ onMounted(() => {
             </div>
         </header>
         <div class="mx-auto w-full max-w-6xl px-6 py-6">
-            <Tabs v-model="activeTab">
-                <!--
-                    task-90（与 task-81 P1-2 同一病因，这里是**漏改的姊妹页**）：
-                    `aria-label` 必须落在**有 `role=tablist` 的那个元素**上（即 `TabsList`）。
-
-                    改前实测：label 挂在 `<Tabs>` 根上。reka 的 `TabsRoot.cjs` **不输出任何
-                    `role`**（源码 `grep -c role` = 0 命中），而 vendor `Tabs.vue` 只是把 attrs
-                    透传给 `TabsRoot` ⇒ label 落到一个**无 role 的外层 div** 上，
-                    `[role="tablist"]` 自身的可访问名仍是空 ⇒ 屏幕阅读器**不会播报这个分组名**。
-                    「有 aria-label」看起来满足了，实际没说话（比完全没有更危险）。
-
-                    为什么不是「两边都挂」：同一个组名挂在两个元素上会让读屏念两遍，且外层那个
-                    无 role 的 label 仍是无意义属性 ⇒ 只保留 tablist 这一处。
-                -->
-                <!--
-                    task-10 / batch-2 ④（触控）：SC 2.5.8 要 24×24 CSS px。实测（ui-2 batch-3 rect 表，
-                    钉在 3.5px 栅格时代）这两个触发器是 40.5 × **21.8** —— 高度只有文本行盒（当时
-                    text-sm 行高 1.55 × 14 = 21.7），因为 vendor `TabsTrigger` 的 `h-8` 挂在
-                    `group-data-horizontal/tabs` 上，`variant="line"` 下没落到这层 ⇒ 盒高由内容撑。
-                    加 `min-h-7`：本仓 `--spacing` = 4px（`styles/main.css:290` 的 `@theme` 默认，
-                    D-1842 删掉了此前的 3.5px 覆盖）⇒ **7 步 = 28px**（`h-6`/`min-h-6` 今天是 24px，
-                    恰好压在下限上、零余量，仍不当 24 档用）。
-                    `inline-flex items-center` 自带，所以撑高后文案仍居中。
-                -->
-                <TabsList variant="line" :aria-label="t('workspace.membersTabLabel')">
-                    <TabsTrigger data-testid="members-tab-members" value="members" class="min-h-7">
-                        {{ t("workspace.membersTabMembers") }}
-                    </TabsTrigger>
-                    <TabsTrigger data-testid="members-tab-agents" value="agents" class="min-h-7">
-                        {{ t("workspace.membersTabAgents") }}
-                    </TabsTrigger>
-                </TabsList>
-                <TabsContent value="members" class="mt-4">
-                    <WorkspaceMembersPanel
-                        v-if="auth.canViewMembers !== false"
-                        :workspace-id="workspaceId"
-                        :readonly="panelReadonly"
-                    />
-                </TabsContent>
-                <TabsContent value="agents" class="mt-4">
-                    <!-- 同一组件、同一逻辑：不复制智能体状态。 -->
-                    <WorkspaceAgentsPanel :key="workspaceId" :workspace-id="workspaceId" />
-                </TabsContent>
-            </Tabs>
+            <!--
+                task-1410 N1：一份合并的成员列表。人类与智能体是同一张表的两种 `member_kind`，
+                所以这里不再有「成员 / 智能体」两个 tab —— 类型由每个分段右侧的「类型」列说明。
+                `?agent=<pid>`（task-1409 深链的新落点）交给智能体章去展开该主体。
+            -->
+            <div
+                class="mb-2 flex items-center justify-between border-b pb-2 text-xs font-medium text-muted-foreground"
+                data-testid="workspace-members-list-header"
+            >
+                <span>{{ t("workspace.membersTitle") }}</span>
+                <span>{{ t("orgMembers.colKind") }}</span>
+            </div>
+            <div
+                v-if="auth.canViewMembers !== false"
+                class="space-y-4"
+                data-testid="workspace-members-list"
+            >
+                <div
+                    class="flex items-center justify-between rounded-md bg-muted/30 px-4 py-2 text-sm"
+                    data-testid="workspace-members-section-human"
+                >
+                    <span>{{ t("workspace.membersTitle") }}</span>
+                    <span class="text-muted-foreground">{{ t("orgMembers.kindHuman") }}</span>
+                </div>
+                <WorkspaceMembersPanel :workspace-id="workspaceId" :readonly="panelReadonly" />
+                <div
+                    class="flex items-center justify-between rounded-md bg-muted/30 px-4 py-2 text-sm"
+                    data-testid="workspace-members-section-agent"
+                >
+                    <span>{{ t("workspace.boundAgents") }}</span>
+                    <span class="text-muted-foreground">{{ t("orgMembers.kindAgent") }}</span>
+                </div>
+                <WorkspaceAgentsPanel
+                    :key="workspaceId"
+                    :workspace-id="workspaceId"
+                    :expand-principal-id="agentFromQuery"
+                />
+            </div>
         </div>
     </section>
 </template>

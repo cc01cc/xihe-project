@@ -196,7 +196,7 @@ test.describe("PLAN-0626 M3: workspace Agent management in the dock `agents` tab
         //   ② `modal-backdrop` count=0 —— 成员页是**路由页**、不是浮层，该断言在此**恒真**（D-1281 要消灭的
         //      正是「看着还在、其实什么都没验」的绿）。页签选中态由 `task174-a1-judges.spec.ts:52-57` 承担。
         await page.goto(`/workspace/${WORKSPACE_ID}/members`);
-        await page.getByTestId("members-tab-agents").click();
+        // task-1410：成员页是一份合并列表，`WorkspaceAgentsPanel` 恒挂载 ⇒ 不再有「智能体」页签要点。
 
         const panel = page.getByTestId("workspace-agent-management-dialog");
         await expect(panel).toBeVisible();

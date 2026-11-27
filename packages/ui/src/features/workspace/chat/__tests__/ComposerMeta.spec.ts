@@ -367,20 +367,21 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
     it("全无来源时是警示态：虚线 + amber，aria 写明发送前需绑定", async () => {
         const wrapper = mountInputArea();
         const chip = wrapper.find(CHIP);
-        expect(chip.text()).toBe("未绑定模型");
+        // task-1410 N4：主语是作答智能体，且说清缺的是「可用模型连接」。
+        expect(chip.text()).toBe("无可用模型连接");
         expect(chip.attributes("data-bound")).toBe("false");
         expect(chip.attributes("data-source")).toBe("none");
         expect(chip.classes()).toContain("border-dashed");
         expect(chip.classes()).toContain("border-amber-500/60");
         expect(chip.attributes("title")).toBe(
-            "来源：无可用来源 · 未绑定模型 发送前需绑定 provider 连接（点此打开模型设置）",
+            "来源：无可用来源 · 无可用模型连接 当前没有可用模型连接；点此打开模型设置补上连接",
         );
-        expect(chip.attributes("aria-label")).toContain("发送前需绑定 provider 连接");
+        expect(chip.attributes("aria-label")).toContain("当前没有可用模型连接");
         await chip.trigger("click");
         await flushPromises();
         expect(wrapper.emitted("settings")).toBeUndefined();
         expect(dialogEl(wrapper, "composer-model-source-dialog-model").text()).toContain(
-            "未绑定模型",
+            "无可用模型连接",
         );
         await clickDialogButton(wrapper, "composer-model-source-dialog-open-settings");
         expect(wrapper.emitted("settings")).toHaveLength(1);

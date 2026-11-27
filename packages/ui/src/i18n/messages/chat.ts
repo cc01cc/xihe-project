@@ -115,7 +115,7 @@ export const messages = {
                 // task-102：**两条都要回答「会不会被免打扰屏蔽」**——只让 ccHint 说，读者会以为只有抄送免打扰。
                 // 事实两侧都不吃 muted：HUMAN TO 在 `WakeDispatchService:181-185` 直接 return notify，
                 // **早于** `:205` 的 `RESPOND_MUTED` 闸；CC 走 `WakeFanOutService:485 notifyObserver`（该文件 MUTED 零命中）。
-                toHint: "相当于 {'@'}，会作为重要通知送达，不会被免打扰屏蔽（可多选）",
+                toHint: "不选即由默认 TO 作答；选了相当于 {'@'}，作为重要通知送达，不受免打扰影响（可多选）",
                 // 用户裁定 P-6 原话：抄送就是普通抄送通知，**不会被免打扰屏蔽**（task-65 起代码已实现）。
                 ccHint: "普通抄送通知（不会被免打扰屏蔽）",
                 // task-38 C3（DEV-011 §13.4）：候选为空时入口**不许静默消失** —— 禁用态入口 + 这一句说明。
@@ -186,9 +186,9 @@ export const messages = {
             approvalExpiredNotice: "这条审批已过期，已自动关闭；如需继续请重新发起。",
             providerAutoBound: "已自动绑定",
             failedSendTarget: "连接：{connection} · 模型：{model}",
-            providerBindingGuideTitle: "会话尚未绑定模型",
+            providerBindingGuideTitle: "作答智能体没有可用模型连接",
             providerBindingGuideProviderRequired:
-                "这个会话还没有绑定 provider 连接，CP 会拒绝发送。可以尝试按智能体默认模型 / 生效配置自动绑定，或前往设置手动选择。",
+                "作答智能体还没有可用模型连接，CP 会拒绝发送。可自动绑定，或去设置手动选择。",
             providerBindingGuideProfileConflict:
                 "生效的 LLM Provider 配置没有可用连接，无法自动绑定。请前往设置检查 Provider 与连接状态。",
             providerBindingGuideRetry: "自动绑定",
@@ -202,9 +202,9 @@ export const messages = {
                 model: "作答模型",
                 // task-941（R68）：TO/CC 与模型正交 —— 收件人决定谁读，不改变谁作答。
                 modelPrimaryHint: "本会话由该模型作答；TO/CC 决定谁来读，不改变模型。",
-                modelUnbound: "未绑定模型",
+                modelUnbound: "无可用模型连接",
                 // task-133（DSD-1507 ④）：未绑定 chip 是警示态且可点，这两句进 title / aria-label。
-                modelUnboundHint: "发送前需绑定 provider 连接（点此打开模型设置）",
+                modelUnboundHint: "当前没有可用模型连接；点此打开模型设置补上连接",
                 modelChangeHint: "点此打开模型设置",
                 rounds: "轮 {value}",
                 steps: "步 {value}",
@@ -750,7 +750,7 @@ export const messages = {
                 toTargetsLabel: "Send",
                 // task-102: BOTH hints answer the same question (do-not-disturb). Only ccHint used to,
                 // which read as "only CC bypasses DND" — both bypass it (see zh block for CP line refs).
-                toHint: "Equivalent to {'@'} — delivered as an important notification, not muted by do-not-disturb (multi-select)",
+                toHint: "Leave empty and the default TO answers; selecting is equivalent to {'@'} (multi-select)",
                 ccHint: "Ordinary CC notification (not muted by do-not-disturb)",
                 // task-38 C3: when there is nobody to cc the entry must NOT vanish silently.
                 ccEmptyHint:
@@ -824,9 +824,9 @@ export const messages = {
                 "This approval request expired and was closed automatically; start it again if you still need it.",
             providerAutoBound: "Auto-bound",
             failedSendTarget: "Connection: {connection} · Model: {model}",
-            providerBindingGuideTitle: "This session has no model binding",
+            providerBindingGuideTitle: "The answering agent has no usable model connection",
             providerBindingGuideProviderRequired:
-                "This session has no provider connection, so the server refuses to send. Try auto-binding from the agent default model / effective profile, or pick one in Settings.",
+                "The answering agent has no usable model connection, so sending is refused. Auto-bind or pick one in Settings.",
             providerBindingGuideProfileConflict:
                 "The effective LLM Provider profile has no usable connection, so auto-binding is impossible. Check the provider and its connections in Settings.",
             providerBindingGuideRetry: "Auto-bind",
@@ -841,10 +841,10 @@ export const messages = {
                 // task-941 (R68): TO/CC are orthogonal — recipients decide who reads, not who answers.
                 modelPrimaryHint:
                     "This session is answered by this model; TO/CC decide who reads it, not which model answers.",
-                modelUnbound: "No model bound",
+                modelUnbound: "No usable model connection",
                 // task-133 (DSD-1507 ④): the unbound chip is a warning state and is clickable.
                 modelUnboundHint:
-                    "Bind a provider connection before sending (click to open model settings)",
+                    "No usable model connection; click to open model settings and add one",
                 modelChangeHint: "Click to open model settings",
                 rounds: "rounds {value}",
                 steps: "steps {value}",

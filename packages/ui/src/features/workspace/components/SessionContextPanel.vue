@@ -67,14 +67,12 @@ const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch }
                 testid 保留历史名 `session-settings-section-approval`：既有 spec 与 e2e 用它定位
                 「档位所在的那一行」，改名只会扩大破坏面（D26-09 testid 稳定纪律）。
             -->
-            <div
-                class="flex min-w-0 items-center gap-2 px-3 py-2"
-                data-testid="session-settings-section-approval"
-            >
-                <span class="w-16 shrink-0 truncate text-muted-foreground">{{
+            <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-approval">
+                <!-- task-1410 N2：标签在控件**之上**（其它表单字段同形），不再读成「值下面跟说明」。 -->
+                <span class="mb-1 block truncate text-muted-foreground">{{
                     t("sessionSettings.tierLabel")
                 }}</span>
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0">
                     <SessionTierSelect :session-id="sessionId" />
                 </div>
             </div>

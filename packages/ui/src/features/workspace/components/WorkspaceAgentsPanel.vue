@@ -198,13 +198,8 @@ task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体�
                     {{ t("workspace.refreshAgents") }}
                 </button>
             </div>
-            <!-- task-417 P1-6（408 盘点）：下面每行的能力徽标是 **CP 记录的冻结上限快照**，不是当前生效权限。
-     列表读面给 permissionsSnapshot + capSource（WorkspaceAgentController:294-297）。
-     **task-469 更新**：原注释「真源 resolveCapFor 没有公开读面」**已过期** —— cp-2 task-448
-     落了 `GET /workspaces/{ws}/agents/{pid}/effective-cap`（WorkspaceAgentController:84，
-     契约 EffectiveCapView / openapi:6994）。现在**详情/编辑区打开时读一次 live** 并单独标注
-     （见下方 workspace-agent-effective-cap）；**列表仍用快照**（避免每行一次请求），
-     两者并存不互相覆盖。UI 仍不得拿快照声称「这就是它现在的权限」。 -->
+            <!-- task-417 P1-6：列表徽标是 CP 的**冻结上限快照**，不是当前生效权限；
+     详情/编辑区打开时另读 live（task-448 的 effective-cap），两者不互相覆盖。 -->
             <p
                 class="text-xs text-muted-foreground"
                 data-testid="workspace-agent-cap-snapshot-hint"
