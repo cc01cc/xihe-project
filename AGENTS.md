@@ -15,7 +15,7 @@
 
 ## Tech Stack
 
-各包技术栈与版本以 package manifest/toolchain 为准；全局架构和模块边界见 `DEV-001` 与对应模块 DEV 文档。
+技术栈与版本以 manifest/toolchain 为准；架构与模块边界见 `DEV-001` 与模块 DEV 文档。
 
 ## Setup
 
@@ -42,27 +42,23 @@
 - **两套 lint 口径不是一回事**：包级 `pnpm run lint`（cwd `packages/ui`）只覆盖 UI 包； <!-- BL-630 -->
   仓根 `scripts/**` 归 `mise run lint:scripts` ⇒ 收尾跑 `mise run lint`。
   门清单唯一来源是 `gates.registry.json`，**门数以 `node scripts/lint-run.mjs --list` 为准**，不在文档里抄数。
-  `oxlint` 按 cwd 发现配置：在 `packages/ui` 里跑仓根脚本会报 `options.typeAware` 错误，别读成「没有门」。
+  `oxlint` 按 cwd 发现配置：在 `packages/ui` 跑仓根脚本会报 `options.typeAware`，别读成「没有门」。
 - UI 单测增量 `mise run test:ui:changed`（收尾默认），全量留里程碑。
 
 ## Gates
 
-### 门的分档：validate 门段
-`check:openapi:lint` 在 validate 门段（errors-only、基线 0），exit 1 ⇒ validate 恒红，不是 report-only；
+validate 门段：`check:openapi:lint` 在 validate 门段（errors-only、基线 0），exit 1 ⇒ validate 恒红，不是 report-only；
 `test:cp:baseline` / `test:runtime:lib:gate` / `ignored` 三档不接 validate。
 validate 是 keep-going 聚合器：门段并行、test 串行、逐门报退出；存量红点按基线归卡，不阻塞收尾。
 
-### 门的分档：config-schema 与 migration-immutability
-两者默认阻断且都在 `mise run lint`；后者无 env 开关，只能成对 `--allow-published-edit <V号> --reason` 关门。
+config-schema 与 migration-immutability：两者默认阻断且都在 `mise run lint`；后者无 env 开关，只能成对 `--allow-published-edit <V号> --reason` 关门。
 
-### 门的分档：三个 report-only
-`check:e2e-bypass` / `check:ui-copy` / `check:i18n-fixture-copies`（+ `check:dev-i18n-drift`）恒 exit 0，
+三个 report-only：`check:e2e-bypass` / `check:ui-copy` / `check:i18n-fixture-copies`（+ `check:dev-i18n-drift`）恒 exit 0，
 显式 `--enforce` 才阻断，不接聚合；连续两窗 findings=0 再议转阻断。 <!-- task-172 -->
 
-### 门的分档：其余阻断门与运维判据
-既定四门、`check:gate-executors`、四模块长度门（元门 `check:length-gates`）、`ledger:validate`、
+其余阻断门与运维判据：既定四门、`check:gate-executors`、四模块长度门（元门 `check:length-gates`）、`ledger:validate`、
 `test:cp:migration`、`test:cp:baseline`、栈运维判据 —— 逐条口径见 `DEV-002` §5；XH 治理面细则仅内部工作区可见。 <!-- task-923 -->
-新增门必须同批接执行面：mise task + `LINT_GATES` 成员 + UI `pnpm run lint --gate`；只交门本体不接线即假绿。
+新增门必须同批接线：mise task + `LINT_GATES` 成员 + UI `pnpm run lint --gate`；只交门本体不接线即假绿。
 
 ## Architecture
 
