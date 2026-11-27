@@ -2,7 +2,7 @@ import { config } from "@vue/test-utils";
 import { server } from "./mocks/server";
 
 // Start MSW server for API integration tests
-beforeAll(() => server.listen({ onUnhandledRequest: "warn" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "warn" }));
 afterAll(() => server.close());
 afterEach(() => server.resetHandlers());
 
