@@ -52,15 +52,28 @@ public class SessionProviderDefaults {
         // (AgentPrincipalService.defaultModel requires an active workspace binding, D-49). With no
         // workspace it is explicitly not applicable — skip it instead of relaxing that binding gate;
         // the user -> instance llm-provider profile below remains the only default source.
-        AgentPrincipalService.DefaultModel agentDefault = workspaceId == null
-                ? null
-                : agentPrincipalService.defaultModel(uuid(agentPrincipalId), uuid(workspaceId));
+        //
+        // task-1412: the SAME "not applicable" verdict holds for a MISSING agent principal. The old
+        // ternary only asked the workspace half, so a workspace-bound Session without a PRIMARY
+        // participant carried a null id into defaultModel -> requireActivePrincipal -> JPA
+        // findById(null). Spring Data rejects that with an IllegalArgumentException that the controller
+        // does not catch (it only catches CpApiException), so the endpoint answered 500 — the exact
+        // opposite of the documented "null means no agent default, so the chain falls through to the
+        // effective llm-provider profile and then fails closed with PROVIDER_REQUIRED". A blank id is a
+        // property of the caller, never a value to pass on: both ids are checked here, and the strict
+        // parser below makes it impossible for a null to reach a JPA lookup even if a future caller
+        // forgets the guard.
+        AgentPrincipalService.DefaultModel agentDefault = hasText(workspaceId) && hasText(agentPrincipalId)
+                ? agentPrincipalService.defaultModel(
+                        requireUuid(agentPrincipalId, "agentPrincipalId"),
+                        requireUuid(workspaceId, "workspaceId"))
+                : null;
         if (agentDefault != null && hasText(agentDefault.provider()) && hasText(agentDefault.model())) {
             return new Defaults(agentDefault.provider().trim(), agentDefault.model().trim(), null,
                     "agent-principal");
         }
         ConfigService.ResolvedLlmProfile profile =
-                configService.resolveLlmProfile(uuid(userId), uuid(workspaceId));
+                configService.resolveLlmProfile(optionalUuid(userId), optionalUuid(workspaceId));
         if (profile != null) {
             return new Defaults(profile.providerId(), profile.model(), profile.providerConnectionId(),
                     "llm-profile");
@@ -74,10 +87,33 @@ public class SessionProviderDefaults {
         return value != null && !value.isBlank();
     }
 
-    private static UUID uuid(String value) {
+    /**
+     * For an id that is ABOUT TO BE LOOKED UP (JPA {@code findById}). A missing id is a caller bug, so
+     * it answers 400 {@code INVALID_REQUEST} in place instead of returning null and letting Spring Data
+     * turn it into an unhandled 500 (task-1412). Callers that legitimately have "no such layer" use
+     * {@link #optionalUuid(String)} instead.
+     */
+    private static UUID requireUuid(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    field + " is required");
+        }
+        return parse(value);
+    }
+
+    /**
+     * For an id whose absence is a meaningful "this layer does not apply" (D-687 workspaceless Sessions,
+     * the user -> instance profile chain). Null here is consumed by {@code ConfigService}, which tests
+     * the id before querying — it never becomes a JPA lookup key.
+     */
+    private static UUID optionalUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
+        return parse(value);
+    }
+
+    private static UUID parse(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException e) {
