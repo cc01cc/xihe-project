@@ -295,6 +295,36 @@ public class McpProxyController extends McpProxyControllerRules {
                 this.attempt, this.transport, this.approval, audit, policy, objectMapper,
                 catalogService, toolTimeoutService, toolTimeoutPolicy, agentSpawnExecutionService,
                 mcpInvocationService, lineageInvocationService, environment);
+        wireSegments();
+    }
+
+    /**
+     * task-1356：把段与段之间的协作者真正接上。
+     *
+     * <p>{@code bind(...)} 只填了本类持有的字段，**没有**调用各段的 {@code wire(...)}；
+     * 于是 {@code McpProxyInvoke.catalog} / {@code McpProxyApproval.transport} 等引用一直是 null，
+     * 第一次 {@code tools/call} 就在 {@code McpProxyInvoke:165} 抛
+     * {@code NullPointerException: ... because "this.catalog" is null}，对外表现为
+     * {@code POST /api/v1/mcp} 500、{@code /api/v1/approvals/pending} 502。
+     *
+     * <p>顺序按依赖方向固定：transport → catalog → attempt → dispatch → approval → invoke。
+     * 这些是纯 setter，顺序本身不会失败；固定它只是为了让「谁先依赖谁」在代码里可读，
+     * 并让后加入的段有一个明确的插入点。
+     */
+    private void wireSegments() {
+        transport.wire(attempt);
+        transport.wire(catalog);
+        transport.wire(dispatch);
+        catalog.wire(transport);
+        attempt.wire(dispatch);
+        dispatch.wire(transport);
+        dispatch.wire(attempt);
+        approval.wire(transport);
+        invoke.wire(transport);
+        invoke.wire(attempt);
+        invoke.wire(catalog);
+        invoke.wire(dispatch);
+        invoke.wire(approval);
     }
 
     /** task-1264：拆分后的 proxy 段只读访问器 —— 这些状态必须只有一个来源（本类）。 */
