@@ -87,7 +87,7 @@ public interface GrantPresetBindingRepository extends JpaRepository<GrantPresetB
 
     @Modifying
     @Query("delete from GrantPresetBinding b where b.subjectType = :subjectType and b.subjectId = :subjectId")
-    void deleteBySubject(@Param("subjectType") String subjectType, @Param("subjectId") UUID subjectId);
+    int deleteBySubject(@Param("subjectType") String subjectType, @Param("subjectId") UUID subjectId);
 
     @Modifying
     @Query("delete from GrantPresetBinding b where b.roleId = :roleId")

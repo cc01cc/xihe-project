@@ -10,7 +10,9 @@ import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.entity.InstanceOwner;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.UserStatus;
+import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
+import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -67,6 +69,7 @@ public class UserAdminService {
 
     private final UserRepository users;
     private final InstanceOwnerRepository owners;
+    private final GrantPresetBindingRepository bindings;
     private final GrantDefaultService grantDefaultService;
     private final PasswordEncoder passwordEncoder;
     private final AuditLogger audit;
@@ -83,6 +86,7 @@ public class UserAdminService {
 
     public UserAdminService(UserRepository users,
                             InstanceOwnerRepository owners,
+                            GrantPresetBindingRepository bindings,
                             GrantDefaultService grantDefaultService,
                             PasswordEncoder passwordEncoder,
                             AuditLogger audit,
@@ -91,6 +95,7 @@ public class UserAdminService {
                             PlatformTransactionManager transactionManager) {
         this.users = users;
         this.owners = owners;
+        this.bindings = bindings;
         this.grantDefaultService = grantDefaultService;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
@@ -206,6 +211,15 @@ public class UserAdminService {
      * one transaction. v1 is irreversible (decision #3); a second call on an
      * already-deleted row is a no-op so a retried request does not bump the epochs
      * again.
+     *
+     * <p>task-1525: the subject's {@code grant_preset_bindings} rows are removed in the same
+     * transaction. Nothing can read them after the account is gone — capability projection
+     * already filters {@code users.deleted_at is null} — but a surviving row makes every future
+     * full-set {@code PUT /api/v1/bindings?scope=instance} that echoes the current set fail with
+     * {@code 409 USER_DELETED}. Deleting the rows is the single口径: an orphan cannot exist, so
+     * the replacement path needs no "skip deleted subjects in the existing set" branch. The
+     * instance mutex this service already holds is the same one the binding writer takes, so the
+     * delete adds no lock-order risk.
      */
     @Transactional
     public void softDelete(String actorUserId, UUID targetUserId) {
@@ -220,9 +234,12 @@ public class UserAdminService {
         target.setStatus(UserStatus.DISABLED);
         revokeSessions(target);
         User saved = users.save(target);
+        int bindingsRemoved = bindings.deleteBySubject(AuthzContext.SUBJECT_USER, saved.getId());
         audit.recordDurableChange(actorUserId, null, "user_soft_deleted", RESOURCE_TYPE,
-                saved.getId().toString(), "from=ACTIVE to=DISABLED");
-        logger.info("[LIFECYCLE] service=cp event=user_soft_deleted target={}", saved.getId());
+                saved.getId().toString(),
+                "from=ACTIVE to=DISABLED bindings_removed=" + bindingsRemoved);
+        logger.info("[LIFECYCLE] service=cp event=user_soft_deleted target={} bindingsRemoved={}",
+                saved.getId(), bindingsRemoved);
     }
 
     /**

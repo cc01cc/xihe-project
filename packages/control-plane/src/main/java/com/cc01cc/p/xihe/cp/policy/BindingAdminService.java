@@ -174,6 +174,11 @@ public class BindingAdminService {
         }
         lockInstanceMutex();
 
+        // task-1525: validation is request-scoped. A row already in the table is reconciled by the
+        // full-set diff below (deleted when absent from the request), never re-validated as if the
+        // caller had asked to grant it. Soft delete (UserAdminService#softDelete) plus V200 keep
+        // orphan subjects out of the table entirely, so there is no second "tolerate stored
+        // orphans"口径 to maintain.
         Map<BindingKey, UUID> desired = validateAndCollect(requested);
 
         List<GrantPresetBinding> existing = bindingsInScope(scope);
