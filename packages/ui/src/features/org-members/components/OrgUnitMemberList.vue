@@ -51,12 +51,18 @@ const members = ref<ApiOrgUnitMember[]>([]),
     includeDescendants = ref(true);
 
 let loadSeq = 0;
+const loadedUnitId = ref<string | null>(null);
 
 async function load() {
     if (!props.unit) return;
     const unit = props.unit;
+    if (loadedUnitId.value !== unit.id) {
+        loadedUnitId.value = unit.id;
+        members.value = [];
+    }
     const seq = ++loadSeq;
-    loading.value = true;
+    // 写后刷新同单元时不要切回整表 loading：新建成员行内的一次性密码必须在刷新后仍可见。
+    loading.value = members.value.length === 0;
     error.value = "";
     errorDetail.value = "";
     try {
