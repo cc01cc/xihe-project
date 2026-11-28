@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 import OrgUnitTreePanel from "../components/OrgUnitTreePanel.vue";
 import OrgUnitMemberList from "../components/OrgUnitMemberList.vue";
-import OrgUnitWritePanel from "../components/OrgUnitWritePanel.vue";
-import type { ApiOrgUnitMember, ApiOrgUnitNode } from "../../../composables/api";
-import type { OrgWriteKind } from "../composables/useOrgUnitWrites";
+import type { ApiOrgUnitNode } from "../../../composables/api";
 
 const { t } = useI18n();
 
@@ -23,29 +21,14 @@ function onSelect(unit: ApiOrgUnitNode) {
 }
 
 /**
- * 写面（task-136）：六个操作接真实契约，入口在 `OrgUnitWritePanel`。
- *
- * <p>**写成功后不在这里改任何本地副本**（J5 / task-43 裁定）：只 bump 两个刷新令牌，
- * 让树与成员列表各自重取 —— `name/depth/hasChildren/orgUnitId` 都是服务端算的，
- * 本地拼一份等于制造第二套真相。</p>
+ * task-1449：写操作全部下沉到树节点与成员表行内。
+ * 写成功后只 bump 成员表令牌，让服务端读面重新算 name/depth/hasChildren/orgUnitId；
+ * 树自己的写后重取由 `OrgUnitTreePanel` 内部完成（J5，禁乐观更新）。
  */
-const treeRefresh = ref(0),
-    memberRefresh = ref(0),
-    writePanel = ref<InstanceType<typeof OrgUnitWritePanel> | null>(null),
-    treePanel = ref<InstanceType<typeof OrgUnitTreePanel> | null>(null);
+const memberRefresh = ref(0);
 
-function onWritten(kind: OrgWriteKind): void {
-    treeRefresh.value += 1;
+function onTreeWritten(): void {
     memberRefresh.value += 1;
-    if (kind !== "create-unit" || !selectedUnit.value) return;
-    // 新单元挂在选中单元下；该单元若在树上收起，重取后新节点仍不可见 ⇒ 展开它（只展开，不塞节点）。
-    const parentId = selectedUnit.value.id;
-    void nextTick(() => treePanel.value?.expandUnit(parentId));
-}
-
-/** 详情抽屉的写入口 → 页面写窗口（预选该成员）。 */
-function onMemberWrite(mode: "remove-member" | "roles", member: ApiOrgUnitMember): void {
-    void writePanel.value?.openForMember(mode, member);
 }
 </script>
 
@@ -99,24 +82,17 @@ function onMemberWrite(mode: "remove-member" | "roles", member: ApiOrgUnitMember
             class="mx-auto grid w-full max-w-6xl grid-cols-1 gap-0 px-6 pb-6 lg:h-[420px] lg:shrink-0 lg:grid-cols-[320px_1fr]"
         >
             <div class="min-h-0 rounded-md border lg:me-4" data-testid="org-tree-scope">
-                <OrgUnitTreePanel ref="treePanel" :refresh-token="treeRefresh" @select="onSelect" />
+                <OrgUnitTreePanel @select="onSelect" @written="onTreeWritten" />
             </div>
             <!--
-                task-1400 M1：六个写操作按钮从页面顶部的独立横条**下沉进成员表**——
-                工具条现在长在右栏边框内的第一行（与成员表同一个盒子），不再是浮在
-                两栏之上的独立区域。行高用 `grid-rows-[auto_1fr]`：工具条取内容高、
-                成员表吃掉剩下的整块，lg 的 420px 行高仍然成立；矮屏（单列、高度 auto）
-                时 1fr 按内容收，不会把表压成 0。
+                task-1449：顶部动作栏整体退役；右栏只剩成员表。
+                新建/添加成员、改角色、移出都在表内完成，成员表自己吃满 420px 行高。
             -->
-            <div class="grid min-h-0 grid-rows-[auto_1fr] rounded-md border max-lg:mt-4">
-                <div class="border-b px-3 py-2">
-                    <OrgUnitWritePanel ref="writePanel" :unit="selectedUnit" @written="onWritten" />
-                </div>
+            <div class="flex min-h-0 flex-col rounded-md border max-lg:mt-4">
                 <OrgUnitMemberList
                     class="min-h-0"
                     :unit="selectedUnit"
                     :refresh-token="memberRefresh"
-                    @request-write="onMemberWrite"
                 />
             </div>
         </div>

@@ -1,16 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, ChevronRight, LoaderCircle, Search } from "@lucide/vue";
+import {
+    ChevronDown,
+    ChevronRight,
+    FolderInput,
+    LoaderCircle,
+    Pencil,
+    Plus,
+    Search,
+} from "@lucide/vue";
 import { Tree, TreeItem } from "../../../components/ui/tree";
 import { useOrgUnitTree, type OrgTreeItem } from "../composables/useOrgUnitTree";
-import type { ApiOrgUnitNode } from "../../../composables/api";
+import { api, type ApiOrgUnitNode } from "../../../composables/api";
+import { toOrgWriteProblem, type OrgWriteProblemView } from "../composables/useOrgUnitWrites";
 
 const props = defineProps<{
     /** 写操作成功后的重取令牌：父页 bump 时作废子层并重拉（J5，禁乐观更新）。 */
     refreshToken?: number;
 }>();
-const emit = defineEmits<{ select: [unit: ApiOrgUnitNode] }>();
+const emit = defineEmits<{ select: [unit: ApiOrgUnitNode]; written: [] }>();
 const { t } = useI18n();
 
 const tree = useOrgUnitTree();
@@ -22,6 +31,134 @@ const query = ref("");
  * 所以这里存条目本身，既驱动 `<Tree>`（浅底/加粗）也给左侧指示条用。
  */
 const selectedItem = ref<OrgTreeItem | null>(null);
+
+type NodeMode = "create" | "rename" | "move";
+
+const nodeMode = ref<NodeMode | null>(null);
+const nodeTarget = ref<OrgTreeItem | null>(null);
+const nodeName = ref("");
+const nodeParent = ref("__top__");
+const nodeBusy = ref(false);
+const nodeProblem = ref<OrgWriteProblemView | null>(null);
+const nodeNotice = ref("");
+
+function resetNodeAction(): void {
+    nodeMode.value = null;
+    nodeTarget.value = null;
+    nodeName.value = "";
+    nodeParent.value = "__top__";
+    nodeProblem.value = null;
+}
+
+function focusNodeInput(): void {
+    void nextTick(() => document.getElementById("org-tree-node-name-input")?.focus());
+}
+
+function beginCreate(item: OrgTreeItem): void {
+    nodeNotice.value = "";
+    nodeProblem.value = null;
+    nodeMode.value = "create";
+    nodeTarget.value = item;
+    nodeName.value = "";
+    focusNodeInput();
+}
+
+function beginRename(item: OrgTreeItem): void {
+    nodeNotice.value = "";
+    nodeProblem.value = null;
+    nodeMode.value = "rename";
+    nodeTarget.value = item;
+    nodeName.value = item.label;
+    focusNodeInput();
+}
+
+function beginMove(item: OrgTreeItem): void {
+    nodeNotice.value = "";
+    nodeProblem.value = null;
+    nodeMode.value = "move";
+    nodeTarget.value = item;
+    nodeParent.value = item.unit.parentId ?? "__top__";
+}
+
+function cancelNodeAction(): void {
+    resetNodeAction();
+}
+
+function collectUnits(
+    items: readonly OrgTreeItem[],
+    out: Array<{ id: string; label: string }> = [],
+): Array<{ id: string; label: string }> {
+    for (const item of items) {
+        out.push({ id: item.key, label: item.label });
+        collectUnits(item.children, out);
+    }
+    return out;
+}
+
+const moveChoices = computed(() => {
+    const target = nodeTarget.value?.key;
+    return collectUnits(tree.roots.value).filter((row) => row.id !== target);
+});
+
+async function submitNodeAction(): Promise<void> {
+    const target = nodeTarget.value;
+    const mode = nodeMode.value;
+    if (!target || !mode) return;
+    const name = nodeName.value.trim();
+    if ((mode === "create" || mode === "rename") && !name) return;
+    nodeBusy.value = true;
+    nodeProblem.value = null;
+    nodeNotice.value = "";
+    try {
+        if (mode === "create") {
+            const created = await api.createOrgUnit({ name, parentId: target.key });
+            tree.rememberExpanded([...new Set([...tree.expandedIds.value, target.key])]);
+            if (query.value) {
+                query.value = "";
+                await tree.search("");
+            }
+            await refreshTree();
+            await tree.ensureChildren(target.key);
+            const next = findItem(tree.roots.value, created.id);
+            if (next) {
+                selectedItem.value = next;
+                emit("select", next.unit);
+            }
+        } else if (mode === "rename") {
+            const updated = await api.renameOrgUnit(target.key, name);
+            if (selectedItem.value?.key === target.key) {
+                selectedItem.value.unit = updated;
+                selectedItem.value.label = updated.name;
+                emit("select", updated);
+            }
+            if (query.value) {
+                query.value = "";
+                await tree.search("");
+            }
+            await refreshTree();
+        } else {
+            const parentId = nodeParent.value === "__top__" ? null : nodeParent.value;
+            const updated = await api.moveOrgUnit(target.key, parentId);
+            if (selectedItem.value?.key === target.key) {
+                selectedItem.value.unit = updated;
+                selectedItem.value.label = updated.name;
+                emit("select", updated);
+            }
+            if (query.value) {
+                query.value = "";
+                await tree.search("");
+            }
+            await refreshTree();
+        }
+        nodeNotice.value = t("orgMembers.writeOk");
+        resetNodeAction();
+        emit("written");
+    } catch (cause) {
+        nodeProblem.value = toOrgWriteProblem(cause);
+    } finally {
+        nodeBusy.value = false;
+    }
+}
 
 /**
  * 层级缩进：**步长 16 + 基准 8**，与工作区文件树同一套（\`TreeNodeList.vue\` 的
@@ -184,14 +321,24 @@ onMounted(async () => {
  * 顺序不能换 —— 先 invalidate 再 loadRoots，否则 loadRoots 刚建的树会被 ensureChildren 的
  * `childrenLoaded` 短路（写操作改的 name/depth/hasChildren 都在子层）。
  */
+async function refreshTree(): Promise<void> {
+    const selectedKey = selectedItem.value?.key ?? null;
+    tree.invalidateChildren();
+    await tree.loadRoots();
+    // task-1418：与 onMounted 同一份补拉逻辑（顺序无关），别再写第二个 for 循环。
+    await tree.restoreExpanded();
+    if (!selectedKey) return;
+    const next =
+        findItem(tree.roots.value, selectedKey) ??
+        (tree.searchResults.value ? findItem(tree.searchResults.value, selectedKey) : null);
+    if (!next) return;
+    selectedItem.value = next;
+    emit("select", next.unit);
+}
+
 watch(
     () => props.refreshToken,
-    async () => {
-        tree.invalidateChildren();
-        await tree.loadRoots();
-        // task-1418：与 onMounted 同一份补拉逻辑（顺序无关），别再写第二个 for 循环。
-        await tree.restoreExpanded();
-    },
+    () => void refreshTree(),
 );
 
 /**
@@ -256,6 +403,13 @@ function retryChildren(item: OrgTreeItem) {
                     class="w-full rounded-md border bg-background py-1.5 pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 />
             </div>
+            <p
+                v-if="nodeNotice"
+                data-testid="org-tree-notice"
+                class="mt-2 text-xs text-muted-foreground"
+            >
+                {{ nodeNotice }}
+            </p>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
             <p
@@ -309,7 +463,7 @@ function retryChildren(item: OrgTreeItem) {
                         v-slot="{ isExpanded, handleToggle, handleSelect }"
                         v-bind="fi.bind"
                         :data-testid="'org-tree-node-' + fi.value.key"
-                        class="relative flex min-h-8 w-full items-center gap-1 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[selected]:bg-accent data-[selected]:font-semibold"
+                        class="group relative flex min-h-8 w-full items-center gap-1 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[selected]:bg-accent data-[selected]:font-semibold"
                         :style="{ paddingLeft: indentOf(fi.level) + 'px' }"
                     >
                         <!--
@@ -396,9 +550,161 @@ function retryChildren(item: OrgTreeItem) {
                                 class="min-w-0 flex-1 truncate text-left"
                                 :data-testid="'org-tree-label-' + fi.value.key"
                                 @click.stop="pick(fi.value, handleSelect)"
+                                @dblclick.stop="beginRename(fi.value)"
+                                @keydown.f2.prevent="beginRename(fi.value)"
                             >
                                 {{ fi.value.label }}
                             </button>
+                            <span
+                                class="absolute end-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded bg-card/90 px-0.5 transition"
+                                :class="
+                                    fi.value.key === selectedItem?.key
+                                        ? 'pointer-events-auto opacity-100'
+                                        : 'pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'
+                                "
+                            >
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-7 min-w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                                    :aria-label="t('orgMembers.writeNewUnit')"
+                                    :title="t('orgMembers.writeNewUnit')"
+                                    :data-testid="'org-tree-add-child-' + fi.value.key"
+                                    @click.stop="beginCreate(fi.value)"
+                                >
+                                    <Plus class="size-4" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-7 min-w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                                    :aria-label="t('orgMembers.writeRename')"
+                                    :title="t('orgMembers.writeRename')"
+                                    :data-testid="'org-tree-rename-' + fi.value.key"
+                                    @click.stop="beginRename(fi.value)"
+                                >
+                                    <Pencil class="size-3.5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-7 min-w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                                    :aria-label="t('orgMembers.writeMove')"
+                                    :title="t('orgMembers.writeMove')"
+                                    :data-testid="'org-tree-move-' + fi.value.key"
+                                    @click.stop="beginMove(fi.value)"
+                                >
+                                    <FolderInput class="size-3.5" />
+                                </button>
+                            </span>
+                            <div
+                                v-if="nodeMode && nodeTarget?.key === fi.value.key"
+                                class="absolute start-2 top-full z-30 mt-1 w-72 rounded-md border bg-popover p-2 shadow-lg"
+                                @click.stop
+                            >
+                                <p class="text-xs font-medium">
+                                    {{
+                                        nodeMode === "create"
+                                            ? t("orgMembers.writeNewUnit")
+                                            : nodeMode === "rename"
+                                              ? t("orgMembers.writeRename")
+                                              : t("orgMembers.writeMove")
+                                    }}
+                                </p>
+                                <div v-if="nodeMode !== 'move'" class="mt-1 flex gap-1">
+                                    <input
+                                        id="org-tree-node-name-input"
+                                        v-model="nodeName"
+                                        type="text"
+                                        maxlength="120"
+                                        class="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                        :aria-label="t('orgMembers.writeNameLabel')"
+                                        :data-testid="'org-tree-node-name-' + fi.value.key"
+                                        @keydown.enter.prevent="void submitNodeAction()"
+                                        @keydown.esc.prevent="cancelNodeAction"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="inline-flex min-h-7 items-center rounded-md border px-2 text-xs hover:bg-accent disabled:opacity-50"
+                                        :disabled="nodeBusy || !nodeName.trim()"
+                                        :data-testid="'org-tree-node-submit-' + fi.value.key"
+                                        @click="void submitNodeAction()"
+                                    >
+                                        {{
+                                            nodeBusy
+                                                ? t("orgMembers.writeBusy")
+                                                : t("orgMembers.writeSubmit")
+                                        }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="inline-flex min-h-7 items-center rounded-md px-2 text-xs hover:bg-accent"
+                                        :disabled="nodeBusy"
+                                        @click="cancelNodeAction"
+                                    >
+                                        {{ t("orgMembers.writeCancel") }}
+                                    </button>
+                                </div>
+                                <div v-else class="mt-1 space-y-1">
+                                    <select
+                                        v-model="nodeParent"
+                                        class="w-full rounded-md border bg-background px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                        :aria-label="t('orgMembers.writeParentLabel')"
+                                        :data-testid="'org-tree-node-parent-' + fi.value.key"
+                                    >
+                                        <option value="__top__">
+                                            {{ t("orgMembers.writeParentTop") }}
+                                        </option>
+                                        <option
+                                            v-for="row in moveChoices"
+                                            :key="row.id"
+                                            :value="row.id"
+                                        >
+                                            {{ row.label }}
+                                        </option>
+                                    </select>
+                                    <div class="flex justify-end gap-1">
+                                        <button
+                                            type="button"
+                                            class="inline-flex min-h-7 items-center rounded-md border px-2 text-xs hover:bg-accent disabled:opacity-50"
+                                            :disabled="nodeBusy"
+                                            :data-testid="'org-tree-node-submit-' + fi.value.key"
+                                            @click="void submitNodeAction()"
+                                        >
+                                            {{
+                                                nodeBusy
+                                                    ? t("orgMembers.writeBusy")
+                                                    : t("orgMembers.writeSubmit")
+                                            }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="inline-flex min-h-7 items-center rounded-md px-2 text-xs hover:bg-accent"
+                                            :disabled="nodeBusy"
+                                            @click="cancelNodeAction"
+                                        >
+                                            {{ t("orgMembers.writeCancel") }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <p
+                                    v-if="nodeMode === 'create'"
+                                    class="mt-1 text-[11px] text-muted-foreground"
+                                >
+                                    {{ t("orgMembers.writeNewUnitDesc") }}
+                                </p>
+                                <p
+                                    v-else-if="nodeMode === 'move'"
+                                    class="mt-1 text-[11px] text-muted-foreground"
+                                >
+                                    {{ t("orgMembers.writeParentScan") }}
+                                </p>
+                                <p
+                                    v-if="nodeProblem"
+                                    class="mt-1 font-mono text-[11px] break-words text-destructive"
+                                    :data-testid="'org-tree-node-problem-' + fi.value.key"
+                                >
+                                    {{ nodeProblem.code || nodeProblem.status }} ·
+                                    {{ nodeProblem.detail || "—" }}
+                                </p>
+                            </div>
                         </template>
                     </TreeItem>
                 </template>

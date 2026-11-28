@@ -7,7 +7,7 @@ export const messages = {
             // task-509 补提交：403 卡**仍点名缺失原子**（`OrgMembersView.spec.ts` 与
             // `packages/ui/AGENTS.md` 的 atom-denied 口径都要求点名），只把内部术语换成用户话。
             title: "组织成员",
-            desc: "按组织架构查看人类成员与智能体。新建、改名、搬移单元，添加或移出成员、修改角色都可以在这里完成；保存失败时会显示原因，并保留你已填写的内容。",
+            desc: "按组织架构查看人类成员与智能体。在左树节点上用 + 新建子单元、就地改名或搬移；在成员表内新建或添加成员、编辑角色、移出成员。保存失败时会显示原因，并保留你已填写的内容。",
             // task-1010：本页不再自带「智能体主体」列表，只留一个去实例设置「平台智能体」页的入口。
             // task-1018：「平台级智能体」与设置页的「平台智能体」是两个名字 ⇒ 统一成后者；
             // 末尾补一句「个人智能体在哪」，让 0 个平台智能体与本页的成员列表不再互相矛盾。
@@ -31,6 +31,29 @@ export const messages = {
             colName: "名称",
             colKind: "类型",
             colUnit: "所在单元",
+            colRole: "角色",
+            colActions: "操作",
+            currentUnit: "当前单元：{name}",
+            roleLoading: "正在读取角色…",
+            roleGated: "需实例管理员",
+            roleUnread: "角色读取失败",
+            roleNone: "无角色",
+            roleAgentScoped: "工作区范围",
+            roleEdit: "编辑角色",
+            rolePopoverTitle: "分配实例访问角色",
+            rolePopoverHint: "保存会全量替换该成员的实例角色绑定，并保留其他人的绑定。",
+            roleNoneAvailable: "没有可分配的角色。",
+            roleSave: "保存角色",
+            actionsDetail: "详情",
+            actionsRemove: "移出",
+            inlineCreate: "＋ 新建成员",
+            inlineAttach: "＋ 添加已有成员",
+            addInlineHint: "新建会创建账号或智能体；添加已有成员只把未归属主体放进当前单元。",
+            createIntoUnit: "创建后放进：{name}",
+            createPendingPlace: "主体已创建，但还没加入当前单元；重试只会重发加入，不会重复建号。",
+            createRetryPlace: "重试加入",
+            attachTitle: "添加已有成员",
+            attachIntoUnit: "加入：{name}",
             kindHuman: "人类",
             kindAgent: "智能体",
             superAdminBadge: "实例超管",
@@ -113,7 +136,7 @@ export const messages = {
             detailActionChangeRole: "改角色",
             detailActionRemove: "移除成员",
             detailActionsBatchReason:
-                "这里的两个按钮与顶部工具条、成员行内是同一套写面；移除会先要求确认。",
+                "这里的两个按钮与成员表行内的操作是同一套写面；移除会先要求确认。",
             detailActionsAdminReason: "改角色与移除都需要相应管理权限；实例管理员覆盖全部工作区。",
             // task-136（J1/J2/J3）：写面接真实契约后的文案。服务端原文刻意不改写 ——
             // code/detail/requestId 由组件原样渲染，这里只提供标签。键名不出现在模板注释里（test-utils 裸键护栏）。
@@ -210,7 +233,7 @@ export const messages = {
     "en-US": {
         orgMembers: {
             title: "Org members",
-            desc: "Browse humans and agent principals by org structure. Create, rename or move units, add or remove members, and change roles here; if saving fails, the reason is shown and your input is kept.",
+            desc: "Browse humans and agent principals by org structure. Use + on a tree node to create a sub-unit, rename or move in place; create or attach members, edit roles and remove them inside the member table. Failures show the reason and keep your input.",
             // task-1010: this page no longer embeds the agent-principals list; it only links to settings.
             // task-1018: one name for the instance-scoped set, plus where personal agents live.
             platformAgentsHint:
@@ -232,6 +255,32 @@ export const messages = {
             colName: "Name",
             colKind: "Type",
             colUnit: "Unit",
+            colRole: "Role",
+            colActions: "Actions",
+            currentUnit: "Current unit: {name}",
+            roleLoading: "Reading roles…",
+            roleGated: "Instance administrator required",
+            roleUnread: "Could not read roles",
+            roleNone: "No role",
+            roleAgentScoped: "Workspace scope",
+            roleEdit: "Edit roles",
+            rolePopoverTitle: "Assign instance access roles",
+            rolePopoverHint:
+                "Saving replaces this member's instance role bindings wholesale and keeps other subjects' bindings.",
+            roleNoneAvailable: "No role available to assign.",
+            roleSave: "Save roles",
+            actionsDetail: "Details",
+            actionsRemove: "Remove",
+            inlineCreate: "+ New member",
+            inlineAttach: "+ Attach existing",
+            addInlineHint:
+                "New creates an account or agent; attach only places an unassigned subject into the current unit.",
+            createIntoUnit: "Created into: {name}",
+            createPendingPlace:
+                "The subject was created but is not in this unit yet; retry only re-sends the placement, not the account creation.",
+            createRetryPlace: "Retry placement",
+            attachTitle: "Attach existing member",
+            attachIntoUnit: "Add to: {name}",
             kindHuman: "Human",
             kindAgent: "Agent",
             superAdminBadge: "Instance super admin",
@@ -326,7 +375,7 @@ export const messages = {
             detailActionChangeRole: "Change role",
             detailActionRemove: "Remove member",
             detailActionsBatchReason:
-                "These two buttons use the same write surface as the toolbar and the member row; removal asks for confirmation first.",
+                "These two buttons use the same write surface as the inline member-row actions; removal asks for confirmation first.",
             detailActionsAdminReason:
                 "Changing roles and removal both need management rights; an instance administrator covers every workspace.",
             // task-136 (J1/J2/J3): copy for the write surface. The server raw text is never rewritten —

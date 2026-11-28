@@ -529,6 +529,7 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                     <h3 class="text-sm font-semibold">{{ t("orgMembers.detailActionsTitle") }}</h3>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         <Button
+                            v-if="member?.memberKind === 'human'"
                             type="button"
                             variant="outline"
                             size="sm"

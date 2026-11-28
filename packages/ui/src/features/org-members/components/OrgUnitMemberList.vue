@@ -3,12 +3,22 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "../../../components/ui/dialog";
 import { Switch } from "../../../components/ui/switch";
 import {
     api,
     ApiError,
+    type ApiBindingRow,
     type ApiOrgUnitMember,
     type ApiOrgUnitNode,
+    type ApiPreset,
 } from "../../../composables/api";
 import {
     classifyOrgTreeError,
@@ -18,28 +28,18 @@ import {
 } from "../composables/useOrgUnitTree";
 import { useAuthStore } from "../../../stores/auth";
 import OrgMemberDetailSheet from "./OrgMemberDetailSheet.vue";
-import OrgUnitMemberCreateDialog from "./OrgUnitMemberCreateDialog.vue";
+import OrgMemberRoleCell from "./OrgMemberRoleCell.vue";
+import OrgUnitMemberAttachRow from "./OrgUnitMemberAttachRow.vue";
+import OrgUnitMemberCreateRow from "./OrgUnitMemberCreateRow.vue";
 
 const props = defineProps<{
     unit: ApiOrgUnitNode | null;
     /** 写操作成功后的重取令牌（J5）。 */
     refreshToken?: number;
 }>();
-/**
- * 详情面板的两个写入口落到页面的写窗口上（一个操作只有一处实现）⇒ 这里只转发意图，
- * 不自己发请求。
- */
-const emit = defineEmits<{
-    "request-write": [mode: "remove-member" | "roles", member: ApiOrgUnitMember];
-}>();
 const { t } = useI18n();
 const auth = useAuthStore();
 
-/**
- * task-1400 M3「超管标识」：列表契约只给 `memberKind/memberId/displayName`，**不携带**
- * 别人的实例身份；能从本地确定知道的只有「这一行是不是我自己，而我是实例超管」。
- * 因此只给本人显示标记，不按 displayName 猜、也不给其他人编造身份。
- */
 function isSelfSuperAdmin(member: ApiOrgUnitMember): boolean {
     return auth.isInstanceSuper && !!auth.user && member.memberId === auth.user.id;
 }
@@ -48,16 +48,8 @@ const members = ref<ApiOrgUnitMember[]>([]),
     loading = ref(false),
     error = ref<OrgTreeErrorKind | "">(""),
     errorDetail = ref(""),
-    /**
-     * 设计裁定（design §5.1）：「含子单元成员」默认开 —— 避免"点了父节点以为看全了"。
-     *
-     * **刻意不持久化**：开关只作用于当前这次列表查询（每次进页面都回到「含」）。
-     * 理由：持久化会把「上次关过」变成一个用户想不起来的隐性状态，从而**重新制造**
-     * "点了父节点发现人少了"这个要修的体验；默认开 + 可见的勾选框，语义比记忆用户偏好更稳。
-     */
     includeDescendants = ref(true);
 
-/** 并发读的落地守卫：unit / 开关快速切换时只让最后一次结果写进表格。 */
 let loadSeq = 0;
 
 async function load() {
@@ -71,8 +63,6 @@ async function load() {
         const rows = await api.listOrgUnitMembers(unit.id, {
             includeDescendants: includeDescendants.value,
         });
-        // task-922 A：读面只带 orgUnitId；未展开的单元不在树的注册表里 ⇒ 先把这些名字补齐，
-        // 再落表。否则「所在单元」列会显示 UUID（而切换开关并不会把树展开）。
         await resolveOrgUnitNames(
             unit,
             rows.map((row) => row.orgUnitId),
@@ -96,42 +86,189 @@ watch(
     { immediate: true },
 );
 
-/** 写后重取（J5）：只换令牌不换 unit ⇒ 上面的 watch 不会触发，需要单独一条。 */
 watch(
     () => props.refreshToken,
     () => void load(),
 );
 
-/**
- * 成员行的「所在单元」解析：树节点注册表 + 本表按需补齐（`resolveOrgUnitNames`）。
- * 真的解析不到时给 em dash —— **不把 UUID 当名字显示**（task-922 A 的判据）。
- */
 function unitDisplayName(id: string): string {
     return orgUnitNames.value.get(id) ?? "—";
 }
 
-/**
- * task-43：成员**详情面**（抽屉）。点开 = 只读视图：工作区成员角色 / 访问角色绑定 /
- * 权限可得性（B 形态）/ 所属单元 —— 四段各自的数据来源不同，见 `OrgMemberDetailSheet` 的头注释。
- */
 const detailMember = ref<ApiOrgUnitMember | null>(null);
 const detailUnitName = ref("");
 const detailOpen = ref(false);
-/** task-1400 M5：表头的「＋ 新建成员」→ 单表单对话框（类型是表单里的字段）。 */
-const createOpen = ref(false);
 
-function onDetailChangeRole(member: ApiOrgUnitMember): void {
-    emit("request-write", "roles", member);
+const createOpen = ref(false);
+const attachOpen = ref(false);
+const removingMember = ref<ApiOrgUnitMember | null>(null);
+const removeBusy = ref(false);
+const removeProblem = ref("");
+
+const instanceBindings = ref<ApiBindingRow[]>([]);
+const presets = ref<ApiPreset[]>([]);
+const rolesState = ref<"idle" | "loading" | "gated" | "error" | "ready">("idle");
+const roleEditMemberId = ref<string | null>(null);
+const roleBusyId = ref<string | null>(null);
+const roleProblemByMember = ref<Record<string, string>>({});
+
+const rolePresetOptions = computed(() =>
+    presets.value.map((preset) => ({
+        id: preset.id,
+        name: preset.displayName || preset.name,
+    })),
+);
+
+function problemText(cause: unknown): string {
+    if (cause instanceof ApiError) {
+        const detail = cause.problem.detail ?? cause.message;
+        return `${cause.problem.code ? cause.problem.code + " · " : ""}${detail}`;
+    }
+    return String(cause);
 }
 
-function onDetailRemove(member: ApiOrgUnitMember): void {
-    emit("request-write", "remove-member", member);
+async function loadRoles(): Promise<void> {
+    if (!props.unit) {
+        rolesState.value = "idle";
+        return;
+    }
+    rolesState.value = "loading";
+    try {
+        await auth.ensureSelfPermissions();
+        if (!auth.canManageRoles) {
+            instanceBindings.value = [];
+            presets.value = [];
+            rolesState.value = "gated";
+            return;
+        }
+        const [set, catalog] = await Promise.all([api.getBindings("instance"), api.listPresets()]);
+        instanceBindings.value = set.bindings;
+        presets.value = catalog;
+        rolesState.value = "ready";
+    } catch {
+        instanceBindings.value = [];
+        presets.value = [];
+        rolesState.value = "error";
+    }
+}
+
+watch(
+    () => [props.unit?.id, props.refreshToken],
+    () => void loadRoles(),
+    { immediate: true },
+);
+
+watch(
+    () => props.unit?.id,
+    () => {
+        createOpen.value = false;
+        attachOpen.value = false;
+        removingMember.value = null;
+        roleEditMemberId.value = null;
+        detailOpen.value = false;
+    },
+);
+
+function rolesFor(member: ApiOrgUnitMember): Array<{ id: string; name: string }> {
+    return instanceBindings.value
+        .filter((row) => row.subjectId === member.memberId)
+        .map((row) => ({
+            id: row.roleId,
+            name:
+                row.roleName ||
+                presets.value.find((preset) => preset.id === row.roleId)?.displayName ||
+                row.roleId,
+        }));
+}
+
+function onRoleOpenChange(member: ApiOrgUnitMember, value: boolean): void {
+    if (value) roleEditMemberId.value = member.memberId;
+    else if (roleEditMemberId.value === member.memberId) roleEditMemberId.value = null;
+}
+
+async function onRoleSave(member: ApiOrgUnitMember, roleIds: string[]): Promise<void> {
+    if (!auth.canManageRoles) return;
+    roleBusyId.value = member.memberId;
+    const nextProblems = { ...roleProblemByMember.value };
+    delete nextProblems[member.memberId];
+    roleProblemByMember.value = nextProblems;
+    try {
+        const subjectType =
+            instanceBindings.value.find((row) => row.subjectId === member.memberId)?.subjectType ??
+            (member.memberKind === "human" ? "user" : "agent_principal");
+        const kept = instanceBindings.value
+            .filter((row) => row.subjectId !== member.memberId)
+            .map((row) => ({
+                subjectType: row.subjectType,
+                subjectId: row.subjectId,
+                roleId: row.roleId,
+            }));
+        const mine = roleIds.map((roleId) => ({
+            subjectType,
+            subjectId: member.memberId,
+            roleId,
+        }));
+        await api.replaceBindings("instance", null, [...kept, ...mine]);
+        await loadRoles();
+        roleEditMemberId.value = null;
+    } catch (cause) {
+        roleProblemByMember.value = {
+            ...roleProblemByMember.value,
+            [member.memberId]: problemText(cause),
+        };
+    } finally {
+        roleBusyId.value = null;
+    }
+}
+
+function onMemberCreated(): void {
+    void load();
+    void loadRoles();
+}
+
+function onMemberAttached(): void {
+    void load();
+    void loadRoles();
+}
+
+function beginRemove(member: ApiOrgUnitMember): void {
+    removeProblem.value = "";
+    removingMember.value = member;
+}
+
+async function confirmRemove(): Promise<void> {
+    const member = removingMember.value;
+    const unit = props.unit;
+    if (!member || !unit) return;
+    removeBusy.value = true;
+    removeProblem.value = "";
+    try {
+        await api.removeOrgUnitMember(unit.id, member.memberId, member.memberKind);
+        removingMember.value = null;
+        await load();
+        await loadRoles();
+    } catch (cause) {
+        removeProblem.value = problemText(cause);
+    } finally {
+        removeBusy.value = false;
+    }
 }
 
 function openDetail(member: ApiOrgUnitMember) {
     detailMember.value = member;
     detailUnitName.value = unitDisplayName(member.orgUnitId);
     detailOpen.value = true;
+}
+
+function onDetailChangeRole(member: ApiOrgUnitMember): void {
+    if (member.memberKind !== "human") return;
+    detailOpen.value = false;
+    roleEditMemberId.value = member.memberId;
+}
+
+function onDetailRemove(member: ApiOrgUnitMember): void {
+    detailOpen.value = false;
+    beginRemove(member);
 }
 
 const errorTitle = computed(() =>
@@ -155,7 +292,11 @@ const errorDesc = computed(() =>
         <div class="flex flex-wrap items-center gap-3 border-b px-4 py-3">
             <div class="min-w-0">
                 <p class="truncate text-sm font-semibold" data-testid="org-member-scope">
-                    {{ unit ? unit.name : t("orgMembers.membersTitle") }}
+                    {{
+                        unit
+                            ? t("orgMembers.currentUnit", { name: unit.name })
+                            : t("orgMembers.membersTitle")
+                    }}
                 </p>
             </div>
             <label
@@ -169,16 +310,6 @@ const errorDesc = computed(() =>
                     @update:model-value="includeDescendants = $event"
                 />
             </label>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="org-member-create"
-                :disabled="!unit"
-                @click="createOpen = true"
-            >
-                {{ t("orgMembers.createEntry") }}
-            </Button>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
             <p v-if="!unit" data-testid="org-member-hint" class="p-4 text-sm text-muted-foreground">
@@ -204,19 +335,16 @@ const errorDesc = computed(() =>
                     {{ t("orgMembers.retry") }}
                 </button>
             </div>
-            <p
-                v-else-if="!members.length"
-                data-testid="org-member-empty"
-                class="p-4 text-sm text-muted-foreground"
-            >
-                {{ t("orgMembers.membersEmpty") }}
-            </p>
             <table v-else class="w-full text-sm" data-testid="org-member-table">
                 <thead>
                     <tr class="border-b text-left text-muted-foreground">
                         <th class="px-4 py-2 font-medium">{{ t("orgMembers.colName") }}</th>
                         <th class="px-4 py-2 font-medium">{{ t("orgMembers.colKind") }}</th>
                         <th class="px-4 py-2 font-medium">{{ t("orgMembers.colUnit") }}</th>
+                        <th class="px-4 py-2 font-medium">{{ t("orgMembers.colRole") }}</th>
+                        <th class="px-4 py-2 text-right font-medium">
+                            {{ t("orgMembers.colActions") }}
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -229,7 +357,8 @@ const errorDesc = computed(() =>
                         <td class="px-4 py-2">
                             <button
                                 type="button"
-                                class="text-left underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 rounded-sm"
+                                class="rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                                :title="member.memberId"
                                 :data-testid="'org-member-open-' + member.memberId"
                                 @click="openDetail(member)"
                             >
@@ -259,8 +388,98 @@ const errorDesc = computed(() =>
                         <td class="px-4 py-2" :data-testid="'org-member-unit-' + member.memberId">
                             {{ unitDisplayName(member.orgUnitId) }}
                         </td>
+                        <td class="px-4 py-2">
+                            <OrgMemberRoleCell
+                                :member="member"
+                                :roles="rolesFor(member)"
+                                :presets="rolePresetOptions"
+                                :state="rolesState"
+                                :busy="roleBusyId === member.memberId"
+                                :problem="roleProblemByMember[member.memberId]"
+                                :open="roleEditMemberId === member.memberId"
+                                @save="onRoleSave(member, $event)"
+                                @update:open="onRoleOpenChange(member, $event)"
+                            />
+                        </td>
+                        <td class="px-4 py-2 text-right whitespace-nowrap">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                :data-testid="'org-member-detail-' + member.memberId"
+                                @click="openDetail(member)"
+                            >
+                                {{ t("orgMembers.actionsDetail") }}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="text-destructive"
+                                :data-testid="'org-member-remove-' + member.memberId"
+                                @click="beginRemove(member)"
+                            >
+                                {{ t("orgMembers.actionsRemove") }}
+                            </Button>
+                        </td>
                     </tr>
+                    <tr v-if="!members.length" data-testid="org-member-empty">
+                        <td colspan="5" class="px-4 py-6 text-sm text-muted-foreground">
+                            {{ t("orgMembers.membersEmpty") }}
+                        </td>
+                    </tr>
+                    <OrgUnitMemberCreateRow
+                        v-if="unit && createOpen"
+                        :unit="unit"
+                        :refresh="onMemberCreated"
+                        @close="createOpen = false"
+                        @cancel="createOpen = false"
+                    />
+                    <OrgUnitMemberAttachRow
+                        v-if="unit && attachOpen"
+                        :unit="unit"
+                        @attached="onMemberAttached"
+                        @close="attachOpen = false"
+                        @cancel="attachOpen = false"
+                    />
                 </tbody>
+                <tfoot v-if="unit">
+                    <tr class="border-t">
+                        <td colspan="5" class="px-4 py-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <Button
+                                    v-if="!createOpen"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    data-testid="org-member-add-new"
+                                    @click="
+                                        attachOpen = false;
+                                        createOpen = true;
+                                    "
+                                >
+                                    {{ t("orgMembers.inlineCreate") }}
+                                </Button>
+                                <Button
+                                    v-if="!attachOpen"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    data-testid="org-member-add-existing"
+                                    @click="
+                                        createOpen = false;
+                                        attachOpen = true;
+                                    "
+                                >
+                                    {{ t("orgMembers.inlineAttach") }}
+                                </Button>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ t("orgMembers.addInlineHint") }}
+                                </p>
+                            </div>
+                        </td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
         <OrgMemberDetailSheet
@@ -271,11 +490,61 @@ const errorDesc = computed(() =>
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
         />
-        <OrgUnitMemberCreateDialog
-            :unit="unit"
-            :open="createOpen"
-            :refresh="load"
-            @update:open="createOpen = $event"
-        />
+        <Dialog
+            :open="removingMember !== null"
+            @update:open="
+                (value) => {
+                    if (!value) removingMember = null;
+                }
+            "
+        >
+            <DialogContent width="form" data-testid="org-member-remove-dialog">
+                <DialogHeader>
+                    <DialogTitle>{{ t("orgMembers.writeConfirmRemoveTitle") }}</DialogTitle>
+                    <DialogDescription>
+                        {{ removingMember?.displayName ?? t("orgMembers.actionsRemove") }}
+                    </DialogDescription>
+                </DialogHeader>
+                <p class="text-sm text-muted-foreground">
+                    {{ t("orgMembers.writeConfirmRemoveOther") }}
+                </p>
+                <p
+                    v-if="removingMember && auth.user?.id === removingMember.memberId"
+                    class="text-xs text-destructive"
+                >
+                    {{ t("orgMembers.writeConfirmRemoveSelf") }}
+                </p>
+                <p
+                    v-if="removeProblem"
+                    class="font-mono text-xs break-words text-destructive"
+                    data-testid="org-member-remove-problem"
+                >
+                    {{ removeProblem }}
+                </p>
+                <DialogFooter>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        :disabled="removeBusy"
+                        @click="removingMember = null"
+                    >
+                        {{ t("orgMembers.writeCancel") }}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        data-testid="org-member-remove-confirm"
+                        :disabled="removeBusy"
+                        @click="void confirmRemove()"
+                    >
+                        {{
+                            removeBusy
+                                ? t("orgMembers.writeBusy")
+                                : t("orgMembers.writeConfirmRemove")
+                        }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
