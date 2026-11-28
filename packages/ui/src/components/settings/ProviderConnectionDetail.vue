@@ -284,7 +284,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                             <MoreHorizontal class="size-4" aria-hidden="true" />
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="w-40">
+                    <DropdownMenuContent class="w-40">
                         <DropdownMenuItem
                             :disabled="!canSetDefault || savingDefault"
                             data-testid="provider-connection-detail-set-default"
