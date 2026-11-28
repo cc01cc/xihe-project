@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { useConfigStore } from "../../stores/config";
 import { safeRedirect } from "../../router/safeRedirect";
+import { api } from "../../composables/api";
 import { Sun } from "@lucide/vue";
 
 const { t } = useI18n(),
@@ -23,6 +24,18 @@ const identifier = ref(""),
 /** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
 const authErrorDetail = computed(() => (errorMsg.value ? (auth.errorDetail ?? null) : null));
+
+onMounted(async () => {
+    try {
+        const bootstrap = await api.bootstrapStatus();
+        if (!bootstrap.initialized) {
+            await router.replace({ name: "onboarding", query: { firstRun: "1" } });
+        }
+    } catch {
+        // The bootstrap probe is an entry hint, not a login gate. If it fails,
+        // keep this page usable instead of replacing it with a blank state.
+    }
+});
 
 function rateLimitMessage(): string | null {
     if (auth.lastError?.code !== "AUTH_RATE_LIMITED") return null;
@@ -177,20 +190,6 @@ async function handleSubmit() {
                         t("login.register")
                     }}</router-link>
                 </p>
-                <!-- task-1398 缺陷 B：首启入口原来是一行小字链接，首访用户容易直接漏过。
-                    这里改成独立卡片，链接文案直接写「首次部署？…」，仍由用户显式点击——
-                    本卡不做自动跳转，
-                    因为「已初始化且口令为本 boot 生成」的自动识别要等 disclose 幂等（另卡）。 -->
-                <div
-                    class="rounded-md border bg-muted/40 px-3 py-3 text-center"
-                    data-testid="first-run-entry"
-                >
-                    <router-link
-                        :to="{ name: 'onboarding', query: { firstRun: '1' } }"
-                        class="inline-block text-sm font-medium text-primary hover:underline"
-                        >{{ t("onboarding.firstRunEntry") }}</router-link
-                    >
-                </div>
             </form>
         </div>
     </main>

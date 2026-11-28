@@ -2,7 +2,6 @@ export const messages = {
     "zh-CN": {
         onboarding: {
             title: "配置初始超级管理员账号",
-            firstRunEntry: "首次部署？配置初始超级管理员账号",
             firstRunTitle: "首启管理员账号",
             firstRunIntro: "仅在本机首启时可查看或改写管理员账号。",
             firstRunReveal: "查看账号",
@@ -43,7 +42,6 @@ export const messages = {
     "en-US": {
         onboarding: {
             title: "Set up the initial administrator account",
-            firstRunEntry: "First deployment? Set up the initial administrator account",
             firstRunTitle: "First-run administrator account",
             firstRunIntro: "View or rewrite the administrator account only on the local first run.",
             firstRunReveal: "View account",
