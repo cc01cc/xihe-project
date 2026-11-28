@@ -50,9 +50,6 @@ public class ConfigJsoncIo {
     @Autowired
     private ConfigLockService configLocks;
 
-    @Autowired
-    private ConfigDomainSchema schemaValidator;
-
     /** The config service's transactional layer writer. */
     @FunctionalInterface
     public interface LayerWriter {
@@ -172,7 +169,9 @@ public class ConfigJsoncIo {
     }
 
     private Set<String> adminLockedKeys(String domain) {
-        boolean applicable = schemaValidator.hasSchema(domain) && ConfigPolicy.isAdminLockApplicable(domain);
+        // task-1537 item 1: no config-schemas read on the config write/import path. A domain has
+        // lockable keys exactly when the declaration table says so.
+        boolean applicable = ConfigPolicy.isAdminLockApplicable(domain);
         return applicable ? configLocks.lockReasons(domain).keySet() : Set.of();
     }
 
