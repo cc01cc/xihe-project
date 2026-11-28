@@ -22,6 +22,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Loads {@code config-schemas/*.json} for structure/codegen purposes only.
+ *
+ * <p>task-1537: the generic config write path no longer validates through these JSON Schemas; the
+ * single validation source is {@code config_keys.type} + {@code config_keys.constraint}
+ * ({@link ConfigKeyValueValidator}). These files remain (a) the input to the UI catalog generators
+ * {@code gen-config-schema.mjs} / {@code gen-mock-schema-catalog.mjs} and (b) a human-readable
+ * structure example. They are NOT a second validator — do not add validation branches that read
+ * them back.</p>
+ */
 @Component
 public class ConfigDomainSchema {
 
