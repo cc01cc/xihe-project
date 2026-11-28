@@ -751,7 +751,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             variant="ghost"
             :data-testid="`config-domain-toggle-${domain}`"
             :aria-expanded="expanded"
-            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-medium hover:bg-muted/60 aria-expanded:bg-muted/40"
+            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-semibold hover:bg-muted/60 aria-expanded:bg-muted/40"
             @click="toggle"
         >
             <!-- task-138：箭头色取 `text-foreground/60`，对 --muted 底实测浅 4.903 / 深 6.144（达标）。 -->
@@ -766,7 +766,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                     <span
                         v-if="!expanded && schema.length > 0"
                         :data-testid="`config-domain-field-count-${domain}`"
-                        class="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] leading-none font-normal text-muted-foreground"
+                        class="shrink-0 rounded border border-border px-1.5 py-0.5 text-xs leading-none font-normal text-muted-foreground"
                     >
                         {{ t("settings.configCardFieldCount", { count: schema.length }) }}
                     </span>

@@ -7,7 +7,8 @@ export const i18nRoot = "settings";
 
 export const shardMessages = {
     "zh-CN": {
-        providerPartitionKicker: "模型提供方",
+        // task-1457：分区壳只留「标题 + 说明」两行；kicker 位保留但不再显示。
+        providerPartitionKicker: "",
         providerPartitionTitle: "LLM 连接与默认身份",
         providerPartitionDesc:
             "自上而下：先在连接管理新建连接并就地设定默认（默认连接置顶、每连接默认模型置顶、每模型参数就地配置）。",
@@ -60,8 +61,8 @@ export const shardMessages = {
             title: "Provider 连接",
             desc: "连接模型服务。密钥由 Control Plane 加密保存，不写入浏览器存储。",
             loading: "加载 Provider Catalog...",
-            searchPlaceholder: "搜索已连接的 Provider",
-            searchLabel: "搜索 Provider 连接",
+            searchPlaceholder: "搜索连接",
+            searchLabel: "搜索连接",
             connect: "＋ 新建连接",
             navLabel: "Provider 连接导航",
             connected: "已连接",
@@ -259,7 +260,8 @@ export const shardMessages = {
         },
     },
     "en-US": {
-        providerPartitionKicker: "Model Providers",
+        // task-1457: section shell keeps title + description only; the kicker slot stays empty.
+        providerPartitionKicker: "",
         providerPartitionTitle: "LLM Connections & Default Identity",
         providerPartitionDesc:
             "Top-down: create connections in Connections and set defaults in place (default connection pinned, each connection's default model pinned, per-model parameters inline).",
@@ -317,8 +319,8 @@ export const shardMessages = {
             title: "Provider Connections",
             desc: "Connect model services. Keys are encrypted by the Control Plane and never written to browser storage.",
             loading: "Loading Provider Catalog...",
-            searchPlaceholder: "Search connected providers",
-            searchLabel: "Search provider connections",
+            searchPlaceholder: "Search connections",
+            searchLabel: "Search connections",
             connect: "＋ New connection",
             navLabel: "Provider connection navigation",
             connected: "Connected",

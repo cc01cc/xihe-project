@@ -1331,18 +1331,8 @@ onMounted(() => {
 </script>
 
 <template>
-    <section data-testid="provider-hub" class="space-y-6 rounded-xl border bg-card p-5 sm:p-7">
-        <header>
-            <div class="text-xs font-semibold tracking-widest text-primary">
-                {{ t("settings.providerHub.kicker") }}
-            </div>
-            <!-- task-29（L-3）：20px 孤档落既有 sm(14)，小节标题角色内唯一尺寸（ui-type-scale-decision §4.5 倾向2）。 -->
-            <h3 class="mt-1 text-sm font-semibold tracking-tight">
-                {{ t("settings.providerHub.title") }}
-            </h3>
-            <p class="mt-1.5 text-sm text-muted-foreground">{{ t("settings.providerHub.desc") }}</p>
-        </header>
-
+    <!-- task-1457：外层 ModelProviderPartition 已提供唯一卡片框与分节标题，这里只渲染内容。 -->
+    <section data-testid="provider-hub" class="space-y-6">
         <div v-if="loading" class="py-10 text-center text-sm text-muted-foreground">
             {{ t("settings.providerHub.loading") }}
         </div>
