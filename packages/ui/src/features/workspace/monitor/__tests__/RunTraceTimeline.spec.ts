@@ -172,7 +172,8 @@ describe("RunTraceTimeline", () => {
         expect(provenance.attributes("data-provenance-status")).toBe("partial");
         expect(provenance.text()).toContain("Provider Connection: 未知");
         expect(provenance.text()).toContain("API 类型: 未知");
-        expect(provenance.text()).toContain("上下文模板层: 未知");
+        // task-1420：这三列存的是 API 请求模板的 pin，措辞随 monitor.ts 改成「请求模板」。
+        expect(provenance.text()).toContain("请求模板层: 未知");
     });
 
     it("preserves API time order and shows only allowlisted trace fields", () => {
