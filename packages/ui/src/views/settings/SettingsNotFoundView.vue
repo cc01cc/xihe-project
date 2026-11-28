@@ -2,6 +2,7 @@
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { Button } from "../../components/ui/button";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import { defaultLayerPath } from "../../lib/settingsIa";
 
 /**
@@ -19,11 +20,18 @@ const backPath =
 </script>
 
 <template>
-    <section data-testid="settings-not-found" class="mx-auto max-w-xl rounded-lg border p-6">
-        <h2 class="text-lg font-medium">{{ t("settings.ia.notFoundTitle") }}</h2>
-        <p class="mt-2 text-sm text-muted-foreground">{{ t("settings.ia.notFoundBody") }}</p>
-        <Button class="mt-4" variant="outline" as-child>
-            <router-link :to="backPath">{{ t("settings.ia.backToDefault") }}</router-link>
-        </Button>
-    </section>
+    <SettingsSectionCard
+        data-testid="settings-not-found"
+        class="mx-auto max-w-xl"
+        :title="t('settings.ia.notFoundTitle')"
+        :heading-level="2"
+        :padded="false"
+    >
+        <div class="px-6 pt-4 pb-6">
+            <p class="text-sm text-muted-foreground">{{ t("settings.ia.notFoundBody") }}</p>
+            <Button class="mt-4" variant="outline" as-child>
+                <router-link :to="backPath">{{ t("settings.ia.backToDefault") }}</router-link>
+            </Button>
+        </div>
+    </SettingsSectionCard>
 </template>

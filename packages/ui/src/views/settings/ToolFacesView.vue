@@ -15,6 +15,7 @@ import {
     CollapsibleTrigger,
 } from "../../components/ui/collapsible";
 import { usePolicyAdminStore } from "../../stores/policyAdmin";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import {
     Select,
     SelectContent,
@@ -300,15 +301,13 @@ onMounted(() => {
             </Collapsible>
         </div>
 
-        <section
-            class="rounded-lg border border-border bg-card"
+        <SettingsSectionCard
             aria-labelledby="tool-faces-heading"
+            :title="t('settings.toolFacesTitle')"
+            :heading-level="2"
+            title-id="tool-faces-heading"
+            :padded="false"
         >
-            <div class="border-b border-border px-4 py-3">
-                <h2 id="tool-faces-heading" class="text-sm font-medium">
-                    {{ t("settings.toolFacesTitle") }}
-                </h2>
-            </div>
             <p v-if="policyAdmin.toolFacesLoading" class="p-4 text-sm text-muted-foreground">
                 {{ t("common.loading") }}
             </p>
@@ -388,130 +387,137 @@ onMounted(() => {
                         </button>
                     </div>
 
-                    <form
+                    <SettingsSectionCard
                         v-if="classifyTarget?.tool === face.tool"
-                        :data-testid="`settings-tool-face-classify-form-${face.tool}`"
-                        class="mt-3 space-y-3 rounded-lg border border-border bg-muted/20 p-3"
-                        @submit.prevent="submitClassify"
+                        variant="nested"
+                        class="mt-3"
+                        :title="t('settings.toolFacesClassifyTitle')"
+                        :heading-level="3"
+                        body-class="space-y-3"
                     >
-                        <h3 class="text-sm font-medium">
-                            {{ t("settings.toolFacesClassifyTitle") }}
-                        </h3>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div class="space-y-1.5">
-                                <label
-                                    :for="`tool-face-action-class-${face.tool}`"
-                                    class="text-sm font-medium"
-                                >
-                                    {{ t("settings.toolFacesActionClass") }}
-                                </label>
-                                <input
-                                    :id="`tool-face-action-class-${face.tool}`"
-                                    v-model="classifyActionClass"
-                                    :data-testid="`settings-tool-face-classify-action-class-${face.tool}`"
-                                    type="text"
-                                    list="tool-face-action-class-suggestions"
-                                    autocomplete="off"
-                                    maxlength="64"
-                                    class="w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                                    :disabled="policyAdmin.classifyingTool"
-                                />
-                            </div>
-                            <div class="space-y-1.5">
-                                <label
-                                    :for="`tool-face-shape-${face.tool}`"
-                                    class="text-sm font-medium"
-                                >
-                                    {{ t("settings.toolFacesShape") }}
-                                </label>
-                                <Select
-                                    :model-value="classifyShape"
-                                    :disabled="policyAdmin.classifyingTool"
-                                    @update:model-value="
-                                        (value) =>
-                                            (classifyShape = String(value) as ApprovalPolicyShape)
-                                    "
-                                >
-                                    <SelectTrigger
-                                        :id="`tool-face-shape-${face.tool}`"
-                                        :data-testid="`settings-tool-face-classify-shape-${face.tool}`"
-                                        class="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                        <form
+                            :data-testid="`settings-tool-face-classify-form-${face.tool}`"
+                            class="space-y-3"
+                            @submit.prevent="submitClassify"
+                        >
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div class="space-y-1.5">
+                                    <label
+                                        :for="`tool-face-action-class-${face.tool}`"
+                                        class="text-sm font-medium"
                                     >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="structured">{{
-                                            t("chat.approvalShapeStructured")
-                                        }}</SelectItem>
-                                        <SelectItem value="interpreter">{{
-                                            t("chat.approvalShapeInterpreter")
-                                        }}</SelectItem>
-                                        <SelectItem value="opaque">{{
-                                            t("chat.approvalShapeOpaque")
-                                        }}</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                        {{ t("settings.toolFacesActionClass") }}
+                                    </label>
+                                    <input
+                                        :id="`tool-face-action-class-${face.tool}`"
+                                        v-model="classifyActionClass"
+                                        :data-testid="`settings-tool-face-classify-action-class-${face.tool}`"
+                                        type="text"
+                                        list="tool-face-action-class-suggestions"
+                                        autocomplete="off"
+                                        maxlength="64"
+                                        class="w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                                        :disabled="policyAdmin.classifyingTool"
+                                    />
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label
+                                        :for="`tool-face-shape-${face.tool}`"
+                                        class="text-sm font-medium"
+                                    >
+                                        {{ t("settings.toolFacesShape") }}
+                                    </label>
+                                    <Select
+                                        :model-value="classifyShape"
+                                        :disabled="policyAdmin.classifyingTool"
+                                        @update:model-value="
+                                            (value) =>
+                                                (classifyShape = String(
+                                                    value,
+                                                ) as ApprovalPolicyShape)
+                                        "
+                                    >
+                                        <SelectTrigger
+                                            :id="`tool-face-shape-${face.tool}`"
+                                            :data-testid="`settings-tool-face-classify-shape-${face.tool}`"
+                                            class="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="structured">{{
+                                                t("chat.approvalShapeStructured")
+                                            }}</SelectItem>
+                                            <SelectItem value="interpreter">{{
+                                                t("chat.approvalShapeInterpreter")
+                                            }}</SelectItem>
+                                            <SelectItem value="opaque">{{
+                                                t("chat.approvalShapeOpaque")
+                                            }}</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
-                        </div>
-                        <p class="text-xs text-muted-foreground">
-                            {{ t("settings.toolFacesForbidden") }}
-                        </p>
-                        <div v-if="classifyValidation" class="space-y-1">
-                            <p
-                                :data-testid="`settings-tool-face-classify-validation-${face.tool}`"
-                                class="text-sm text-destructive"
-                                role="alert"
-                            >
-                                {{ classifyValidation.copy }}
+                            <p class="text-xs text-muted-foreground">
+                                {{ t("settings.toolFacesForbidden") }}
                             </p>
-                            <Collapsible v-if="classifyValidation.technicalDetail">
-                                <CollapsibleTrigger as-child>
-                                    <button
-                                        type="button"
-                                        data-testid="settings-tool-face-classify-validation-detail-toggle"
-                                        class="mt-1 text-xs text-muted-foreground underline underline-offset-2"
-                                    >
-                                        {{ t("errors.technicalDetail") }}
-                                    </button>
-                                </CollapsibleTrigger>
-                                <CollapsibleContent>
-                                    <pre
-                                        data-testid="settings-tool-face-classify-validation-detail-body"
-                                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                                        >{{ classifyValidation.technicalDetail }}</pre>
-                                </CollapsibleContent>
-                            </Collapsible>
-                        </div>
-                        <div class="flex flex-wrap justify-end gap-2">
-                            <button
-                                type="button"
-                                :data-testid="`settings-tool-face-classify-cancel-${face.tool}`"
-                                class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                :disabled="policyAdmin.classifyingTool"
-                                @click="closeClassify"
-                            >
-                                {{ t("settings.toolFacesClassifyCancel") }}
-                            </button>
-                            <button
-                                type="submit"
-                                :data-testid="`settings-tool-face-classify-submit-${face.tool}`"
-                                class="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                                :disabled="policyAdmin.classifyingTool"
-                            >
-                                <LoaderCircle
-                                    v-if="policyAdmin.classifyingTool"
-                                    class="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                                {{ t("settings.toolFacesClassifySubmit") }}
-                            </button>
-                        </div>
-                    </form>
+                            <div v-if="classifyValidation" class="space-y-1">
+                                <p
+                                    :data-testid="`settings-tool-face-classify-validation-${face.tool}`"
+                                    class="text-sm text-destructive"
+                                    role="alert"
+                                >
+                                    {{ classifyValidation.copy }}
+                                </p>
+                                <Collapsible v-if="classifyValidation.technicalDetail">
+                                    <CollapsibleTrigger as-child>
+                                        <button
+                                            type="button"
+                                            data-testid="settings-tool-face-classify-validation-detail-toggle"
+                                            class="mt-1 text-xs text-muted-foreground underline underline-offset-2"
+                                        >
+                                            {{ t("errors.technicalDetail") }}
+                                        </button>
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent>
+                                        <pre
+                                            data-testid="settings-tool-face-classify-validation-detail-body"
+                                            class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                                            >{{ classifyValidation.technicalDetail }}</pre>
+                                    </CollapsibleContent>
+                                </Collapsible>
+                            </div>
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <button
+                                    type="button"
+                                    :data-testid="`settings-tool-face-classify-cancel-${face.tool}`"
+                                    class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    :disabled="policyAdmin.classifyingTool"
+                                    @click="closeClassify"
+                                >
+                                    {{ t("settings.toolFacesClassifyCancel") }}
+                                </button>
+                                <button
+                                    type="submit"
+                                    :data-testid="`settings-tool-face-classify-submit-${face.tool}`"
+                                    class="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                                    :disabled="policyAdmin.classifyingTool"
+                                >
+                                    <LoaderCircle
+                                        v-if="policyAdmin.classifyingTool"
+                                        class="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                    {{ t("settings.toolFacesClassifySubmit") }}
+                                </button>
+                            </div>
+                        </form>
+                    </SettingsSectionCard>
                 </li>
             </ul>
             <datalist id="tool-face-action-class-suggestions">
                 <option v-for="item in actionClassSuggestions" :key="item" :value="item" />
             </datalist>
-        </section>
+        </SettingsSectionCard>
     </div>
 </template>

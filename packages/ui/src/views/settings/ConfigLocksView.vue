@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { request } from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import { INSTANCE_DOMAINS, type ConfigDomain } from "../../stores/config";
 import { SearchableCombobox, type SearchableComboboxOption } from "@/components/ui/combobox";
 
@@ -152,33 +153,17 @@ watch(domain, () => {
 <template>
     <div data-testid="config-locks-view" class="max-w-5xl">
         <template v-if="!isAdmin">
-            <div
+            <SettingsSectionCard
                 data-testid="config-locks-forbidden"
-                class="max-w-md mx-auto mt-16 border rounded-xl bg-card p-6 text-center"
+                class="mx-auto mt-16 max-w-md"
+                :title="t('settings.configLockForbiddenTitle')"
+                :heading-level="2"
+                :padded="false"
             >
-                <div
-                    class="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-rose-500/50 bg-rose-500/10 text-rose-600"
-                    aria-hidden="true"
-                >
-                    <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                    >
-                        <rect x="4" y="10" width="16" height="10" rx="2" />
-                        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                    </svg>
-                </div>
-                <h2 class="text-base font-semibold">
-                    {{ t("settings.configLockForbiddenTitle") }}
-                </h2>
-                <p class="mt-1 text-sm text-muted-foreground">
+                <p class="px-6 pt-4 pb-6 text-sm text-muted-foreground">
                     {{ t("settings.configLockForbiddenBody") }}
                 </p>
-            </div>
+            </SettingsSectionCard>
         </template>
 
         <template v-else>
@@ -321,14 +306,15 @@ watch(domain, () => {
                 </table>
             </div>
 
-            <section
+            <SettingsSectionCard
                 v-if="selectedKey"
                 data-testid="config-lock-form"
-                class="mt-4 border rounded-lg p-4 space-y-3"
+                variant="nested"
+                class="mt-4"
+                :title="t('settings.configLockFormTitle', { key: selectedKey.key })"
+                :heading-level="2"
+                body-class="space-y-3"
             >
-                <h2 class="text-sm font-semibold">
-                    {{ t("settings.configLockFormTitle", { key: selectedKey.key }) }}
-                </h2>
                 <div class="flex flex-col gap-1">
                     <label class="text-xs text-muted-foreground" for="config-lock-value">
                         {{ t("settings.configLockValue") }}
@@ -396,7 +382,7 @@ watch(domain, () => {
                         {{ t("settings.configLockCancel") }}
                     </button>
                 </div>
-            </section>
+            </SettingsSectionCard>
         </template>
     </div>
 </template>

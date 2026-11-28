@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { formatDateTime, formatTime } from "../../lib/dateFormat";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
 import SettingsPermissionGate from "../../components/settings/SettingsPermissionGate.vue";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import { api, type VersionInfo } from "../../composables/api";
 
 const { t } = useI18n();
@@ -132,18 +133,19 @@ onUnmounted(() => {
             </button>
         </div>
 
-        <div
+        <SettingsSectionCard
             data-testid="settings-version-card"
-            class="mb-4 rounded-lg border border-border bg-card p-4"
+            class="mb-4"
+            :title="t('settings.versionInfo')"
+            :heading-level="3"
         >
-            <div class="flex items-center justify-between gap-3">
-                <span class="font-medium">{{ t("settings.versionInfo") }}</span>
+            <template #actions>
                 <span v-if="versionInfo" class="text-xs text-muted-foreground">
                     {{ versionInfo.stackId }} · {{ versionInfo.releaseChannel }}
                 </span>
-            </div>
+            </template>
 
-            <div v-if="versionInfo" class="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+            <div v-if="versionInfo" class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                 <div class="flex items-center gap-2">
                     <span class="text-muted-foreground">{{ t("settings.moduleCp") }}:</span>
                     <span>{{ formatVersion(versionInfo.modules.cp?.version) }}</span>
@@ -184,13 +186,13 @@ onUnmounted(() => {
                 </div>
             </div>
 
-            <div v-else-if="versionError" class="mt-2 text-sm text-destructive">
+            <div v-else-if="versionError" class="text-sm text-destructive">
                 {{ t("settings.versionUnavailable") }}
             </div>
-            <div v-else class="mt-2 text-sm text-muted-foreground">
+            <div v-else class="text-sm text-muted-foreground">
                 {{ t("common.loading") }}
             </div>
-        </div>
+        </SettingsSectionCard>
 
         <SettingsErrorSurface
             :cause="statusCause"
@@ -224,23 +226,20 @@ onUnmounted(() => {
         </div>
 
         <div class="space-y-3">
-            <div
+            <SettingsSectionCard
                 v-for="svc in services"
                 :key="svc.key"
-                class="rounded-lg border border-border bg-card p-4"
+                :title="svc.name"
+                :description="svc.key"
+                :heading-level="3"
+                :padded="false"
             >
-                <div class="flex items-center justify-between">
+                <template #actions>
                     <div class="flex items-center gap-3">
                         <span
                             class="inline-block size-3 rounded-full"
                             :class="statusColor(svc.status)"
                         />
-                        <div>
-                            <span class="font-medium">{{ svc.name }}</span>
-                            <span class="ml-2 text-xs text-muted-foreground">{{ svc.key }}</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3">
                         <span
                             v-if="svc.responseMs !== undefined"
                             class="text-xs text-muted-foreground"
@@ -258,14 +257,14 @@ onUnmounted(() => {
                             {{ statusText(svc.status) }}
                         </span>
                     </div>
-                </div>
+                </template>
 
                 <div
                     v-if="
                         svc.status === 'up' &&
                         (svc.version || svc.database || svc.connections !== undefined || svc.url)
                     "
-                    class="mt-3 pt-3 border-t border-border/50 grid grid-cols-2 gap-2 text-sm"
+                    class="grid grid-cols-2 gap-2 p-4 text-sm"
                 >
                     <div v-if="svc.version" class="flex items-center gap-2">
                         <span class="text-muted-foreground">{{ t("settings.version") }}:</span>
@@ -301,13 +300,10 @@ onUnmounted(() => {
                     </div>
                 </div>
 
-                <div
-                    v-if="svc.status === 'down' && svc.error"
-                    class="mt-2 text-sm text-destructive"
-                >
+                <div v-if="svc.status === 'down' && svc.error" class="p-4 text-sm text-destructive">
                     {{ svc.error }}
                 </div>
-            </div>
+            </SettingsSectionCard>
         </div>
     </div>
 </template>

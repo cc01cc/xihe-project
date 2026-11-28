@@ -6,6 +6,7 @@ import { useConfigStore } from "../../stores/config";
 import ConfigLayerPanels from "../../components/settings/ConfigLayerPanels.vue";
 import LanguageSwitcher from "../../components/settings/LanguageSwitcher.vue";
 import BackToChatButton from "../../components/settings/BackToChatButton.vue";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import { logger } from "../../lib/logger";
 import { useAuthStore } from "../../stores/auth";
 
@@ -190,15 +191,14 @@ async function handleImportFile(event: Event) {
                 </div>
 
                 <div class="space-y-1">
-                    <div
+                    <SettingsSectionCard
                         v-if="showImportExport"
-                        class="border rounded-lg mb-2 overflow-hidden"
                         data-testid="config-import-export"
+                        class="mb-2"
+                        :title="t('settings.importExport')"
+                        :heading-level="3"
                     >
-                        <div class="px-4 py-3 text-sm font-medium bg-muted/30">
-                            {{ t("settings.importExport") }}
-                        </div>
-                        <div class="px-4 pb-3 space-y-2">
+                        <div class="space-y-2">
                             <div class="flex flex-wrap items-center gap-3">
                                 <button
                                     data-testid="config-export-button"
@@ -247,7 +247,7 @@ async function handleImportFile(event: Event) {
                                 </li>
                             </ul>
                         </div>
-                    </div>
+                    </SettingsSectionCard>
 
                     <ConfigLayerPanels :layer="activeTab" @switch-layer="switchTab" />
                 </div>

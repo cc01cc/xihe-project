@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { formatDateTime } from "../../lib/dateFormat";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
 import SettingsPermissionGate from "../../components/settings/SettingsPermissionGate.vue";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import { TriangleAlert, Repeat2 } from "@lucide/vue";
 import {
     Select,
@@ -358,13 +359,17 @@ onMounted(() => {
         />
 
         <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <section class="min-w-0 rounded-lg border border-border bg-card">
-                <div class="flex items-center justify-between border-b border-border px-4 py-3">
-                    <h2 class="text-sm font-medium">{{ t("settings.auditOperations") }}</h2>
+            <SettingsSectionCard
+                class="min-w-0"
+                :title="t('settings.auditOperations')"
+                :heading-level="2"
+                :padded="false"
+            >
+                <template #actions>
                     <span class="text-xs text-muted-foreground">{{
                         auditStore.totalElements
                     }}</span>
-                </div>
+                </template>
                 <div v-if="auditStore.loading" class="p-4 text-sm text-muted-foreground">
                     {{ t("common.loading") }}
                 </div>
@@ -433,12 +438,14 @@ onMounted(() => {
                         {{ t("settings.auditNext") }}
                     </button>
                 </footer>
-            </section>
+            </SettingsSectionCard>
 
-            <section class="min-w-0 rounded-lg border border-border bg-card">
-                <div class="border-b border-border px-4 py-3">
-                    <h2 class="text-sm font-medium">{{ t("settings.auditTrace") }}</h2>
-                </div>
+            <SettingsSectionCard
+                class="min-w-0"
+                :title="t('settings.auditTrace')"
+                :heading-level="2"
+                :padded="false"
+            >
                 <div v-if="auditStore.detailLoading" class="p-4 text-sm text-muted-foreground">
                     {{ t("common.loading") }}
                 </div>
@@ -714,7 +721,7 @@ onMounted(() => {
                         </ul>
                     </div>
                 </div>
-            </section>
+            </SettingsSectionCard>
         </div>
     </div>
 </template>

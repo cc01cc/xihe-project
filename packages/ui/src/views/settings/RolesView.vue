@@ -12,6 +12,7 @@ import { useAuthStore } from "../../stores/auth";
 import { logger } from "../../lib/logger";
 import { presetErrorMessage } from "../../components/settings/roleErrorMessages";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import RoleEditorDialog from "../../components/settings/RoleEditorDialog.vue";
 import RoleBindingsPanel from "../../components/settings/RoleBindingsPanel.vue";
 import { Badge } from "../../components/ui/badge";
@@ -230,17 +231,17 @@ watch(
     <div class="mx-auto w-full max-w-6xl px-6 py-6">
         <div data-testid="roles-view">
             <template v-if="!canManageRoles">
-                <div
+                <SettingsSectionCard
                     data-testid="roles-forbidden"
-                    class="mx-auto mt-16 max-w-md rounded-xl border bg-card p-6 text-center"
+                    class="mx-auto mt-16 max-w-md"
+                    :title="t('settings.presetsForbiddenTitle')"
+                    :heading-level="2"
+                    :padded="false"
                 >
-                    <h2 class="text-base font-semibold">
-                        {{ t("settings.presetsForbiddenTitle") }}
-                    </h2>
-                    <p class="mt-1 text-sm text-muted-foreground">
+                    <p class="px-6 pt-4 pb-6 text-sm text-muted-foreground">
                         {{ t("settings.presetsForbiddenBody") }}
                     </p>
-                </div>
+                </SettingsSectionCard>
             </template>
 
             <template v-else>

@@ -219,29 +219,29 @@
             "bytes": 28858
         },
         "src/views/settings/AuditView.vue": {
-            "lines": 720,
-            "bytes": 33846
+            "lines": 727,
+            "bytes": 33873
         },
         "src/views/settings/AuthorizationOverviewView.vue": {
             "lines": 990,
             "bytes": 45220
         },
         "src/views/settings/RolesView.vue": {
-            "lines": 560,
-            "bytes": 24463
+            "lines": 561,
+            "bytes": 24539
         },
         "src/views/settings/SettingsDomainView.vue": {
             "lines": 586,
             "bytes": 29772
         },
         "src/views/settings/ToolFacesView.vue": {
-            "lines": 517,
-            "bytes": 25524
+            "lines": 523,
+            "bytes": 26192
         }
     },
     "$exempt": {
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T12:33:42.756Z"
+    "generatedAt": "2026-11-28T12:47:54.936Z"
 }
