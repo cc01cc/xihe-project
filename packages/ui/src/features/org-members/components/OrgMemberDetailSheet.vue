@@ -9,6 +9,7 @@ import {
     type ApiOrgUnitMember,
     type WorkspaceAgentEffectiveCap,
 } from "../../../composables/api";
+import { useMemberWorkspaceRoles } from "../composables/useMemberWorkspaceRoles";
 import { logger } from "../../../lib/logger";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
@@ -29,6 +30,7 @@ import {
 } from "../../../components/ui/sheet";
 import OrgMemberAccessSection from "./OrgMemberAccessSection.vue";
 import OrgMemberAtomsSection from "./OrgMemberAtomsSection.vue";
+import OrgMemberInstanceAgentSection from "./OrgMemberInstanceAgentSection.vue";
 
 /**
  * PLAN-0773 M3-3 / task-43：组织成员**详情面**（只读）。
@@ -51,7 +53,11 @@ import OrgMemberAtomsSection from "./OrgMemberAtomsSection.vue";
  * 故**不推算链路**，并在界面上写明。</p>
  */
 const props = defineProps<{
-    member: ApiOrgUnitMember | null;
+    /**
+     * task-1496：列表行额外带 `ownership`（主体目录派生）。实例主体区只在 `INSTANCE` 时出现，
+     * 用户主体的写面仍走用户/工作区前缀，不在这里开第二套。
+     */
+    member: (ApiOrgUnitMember & { ownership?: "USER" | "INSTANCE" | null }) | null;
     open: boolean;
     /** 成员直接挂载单元的名字：调用方从树节点注册表解析；解析不到由调用方回退传 id。 */
     unitName: string;
@@ -65,68 +71,17 @@ const emit = defineEmits<{
     /** task-136：写面已接真实契约 ⇒ 两个动作交给页面的写窗口（本抽屉不自己发请求）。 */
     "change-role": [member: ApiOrgUnitMember];
     remove: [member: ApiOrgUnitMember];
+    /** task-1496：实例主体已退役 ⇒ 宿主重拉列表（退役后主体不应再出现在成员表里）。 */
+    retired: [member: ApiOrgUnitMember];
 }>();
 
 const { t } = useI18n();
 /**
- * 段① 的代价上限，**写死并显示给用户**：逐个工作区拉成员表是 N 次请求、且每次都可能 403，
- * 不设上限就是一个打不完的面（卡面裁定 ④ 要求写清代价与上限）。
+ * 段① 的取数与代价上限在 `useMemberWorkspaceRoles`：逐个工作区拉成员表是 N 次请求、
+ * 每次都可能 403 ⇒ 上限写死并显示给用户（卡面裁定 ④）。
  */
-const WORKSPACE_PROBE_CAP = 5;
-
-type WorkspaceRoleRow = {
-    workspaceId: string;
-    workspaceName: string;
-    role: string | null;
-    denied: boolean;
-};
-
-const wsRows = ref<WorkspaceRoleRow[]>([]);
-const wsChecked = ref(0);
-const wsState = ref<"idle" | "loading" | "done" | "error">("idle");
-
-async function loadWorkspaceRoles() {
-    const member = props.member;
-    if (!member || member.memberKind !== "human" || wsState.value === "loading") return;
-    wsState.value = "loading";
-    wsRows.value = [];
-    wsChecked.value = 0;
-    let workspaces;
-    try {
-        workspaces = await api.listWorkspaces();
-    } catch (cause) {
-        logger.warn("Failed to list workspaces for the member detail sheet: " + String(cause));
-        wsState.value = "error";
-        return;
-    }
-    for (const workspace of workspaces.slice(0, WORKSPACE_PROBE_CAP)) {
-        wsChecked.value += 1;
-        let row: WorkspaceRoleRow;
-        try {
-            const members = await api.listWorkspaceMembers(workspace.id);
-            const hit = members.find((candidate) => candidate.userId === member.memberId);
-            row = {
-                workspaceId: workspace.id,
-                workspaceName: workspace.name,
-                role: hit?.role ?? null,
-                denied: false,
-            };
-        } catch (cause) {
-            // 逐个容错：某个工作区 403 不能把整段打成错误 —— 「无权查看」与「查不到」是两件事。
-            logger.warn(
-                "Failed to read members of workspace " + workspace.id + ": " + String(cause),
-            );
-            row = {
-                workspaceId: workspace.id,
-                workspaceName: workspace.name,
-                role: null,
-                denied: true,
-            };
-        }
-        wsRows.value = [...wsRows.value, row];
-    }
-    wsState.value = "done";
-}
+const { wsRows, wsState, wsCapParams, loadWorkspaceRoles, resetWorkspaceRoles } =
+    useMemberWorkspaceRoles(() => props.member);
 
 /**
  * task-44（`D-1440` / A 方案）：**智能体的三段都不在本页**。
@@ -223,11 +178,15 @@ function capSummary(cap: WorkspaceAgentEffectiveCap): string {
 }
 
 watch(
-    () => [props.open, props.member?.memberKind, props.member?.memberId] as const,
+    () =>
+        [
+            props.open,
+            props.member?.memberKind,
+            props.member?.memberId,
+            props.member?.ownership,
+        ] as const,
     ([open]) => {
-        wsRows.value = [];
-        wsChecked.value = 0;
-        wsState.value = "idle";
+        resetWorkspaceRoles();
         workspaceChoices.value = [];
         workspaceChoiceState.value = "idle";
         selectedWorkspaceId.value = "";
@@ -243,8 +202,6 @@ watch(
 const kindLabel = computed(() =>
     props.member?.memberKind === "human" ? t("orgMembers.kindHuman") : t("orgMembers.kindAgent"),
 );
-
-const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_PROBE_CAP }));
 </script>
 
 <template>
@@ -435,6 +392,15 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                         </p>
                     </div>
                 </section>
+
+                <!-- task-1496：「实例主体」写面独立成组件，避免把本抽屉推过 file-size 阈值。 -->
+                <OrgMemberInstanceAgentSection
+                    v-if="
+                        member.memberKind === 'agent_principal' && member.ownership === 'INSTANCE'
+                    "
+                    :member="member"
+                    @retired="emit('retired', $event)"
+                />
 
                 <!-- 段①：工作区成员角色（MembersView.role，与访问角色是两条轴） -->
                 <section class="border-t pt-4" data-testid="org-member-detail-workspace-role">
