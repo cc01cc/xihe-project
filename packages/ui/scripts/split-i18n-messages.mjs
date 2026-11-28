@@ -14,12 +14,19 @@
 //   node scripts/split-i18n-messages.mjs --shard settings --check
 //     → task-1062：把单根大域（settings / workspace）按 `messages/<域>.shards.json` 的语义族
 //       清单切成平铺兄弟分片；--check 校验分片与清单/源文件三向一致（不落盘）。
+//   node scripts/split-i18n-messages.mjs --shard settings --write-manifest
+//     → task-1500：分片文件里已存在、清单尚未登记的键，按文件顺序补进所属组，并重算
+//       expectedLeaves。键只能跟着它已经在的分片走，不做语义猜测；清单里的键在分片里
+//       消失则直接报错（丢键不是漂移）。
+//   node scripts/split-i18n-messages.mjs --shard all --check
+//     → 对 `messages/*.shards.json` 全部域逐个跑 --check；任一域 findings>0 即 exit 1。
 //   node scripts/split-i18n-messages.mjs --selftest
 //     → task-1498：正反夹具，钉住生成器只写规范 locale 根键（`zh-Hans` / `en`），
 //       旧值 `zh-CN` / `en-US` 一律拒绝。1440 的根键规范化靠这里防复发。
 //
 // 可复跑：若 `index.ts` 已无域字面量（已是聚合入口），直接走「已拆分」校验，不重写文件。
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -218,6 +225,15 @@ function renderIndex(source, domains) {
 
 function shardManifestPath(domain, messagesDir = MESSAGES_DIR) {
     return path.join(messagesDir, `${domain}.shards.json`);
+}
+
+/** 全部有分片清单的域（`messages/*.shards.json` → 域名，排序稳定）。 */
+export function listShardDomains(messagesDir = MESSAGES_DIR) {
+    return fs
+        .readdirSync(messagesDir)
+        .filter((name) => name.endsWith(".shards.json"))
+        .map((name) => name.slice(0, -".shards.json".length))
+        .sort();
 }
 
 function readShardManifest(domain, messagesDir = MESSAGES_DIR) {
@@ -449,9 +465,126 @@ function checkShardFiles(manifest, messagesDir = MESSAGES_DIR) {
     return { findings, leaves };
 }
 
+/**
+ * task-1500：把「分片文件里已有、清单没登记」的键补回所属组，并重算 expectedLeaves。
+ *
+ * <p>为什么不按语义重新分组：新键的归属已经由 1460 写进哪个分片文件决定，脚本再猜一次
+ * 只会制造第二次漂移。这里只做两件事——补齐清单、把叶子数从文件真值重算。
+ * 反向保护：清单登记了但分片文件里没有 ⇒ 报错（那可能是真丢键，不许静默抹掉登记）。</p>
+ */
+export function syncShardManifest(domain, messagesDir = MESSAGES_DIR) {
+    const manifestPath = shardManifestPath(domain, messagesDir);
+    const raw = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    readShardManifest(domain, messagesDir);
+    const assigned = new Set(raw.groups.flatMap((group) => group.keys));
+    const appended = [];
+    const leavesByLocale = Object.fromEntries(LOCALES.map((locale) => [locale, 0]));
+    for (const group of raw.groups) {
+        const filePath = path.join(messagesDir, `${group.file}.ts`);
+        if (!fs.existsSync(filePath)) {
+            throw new Error(`E_MISSING_SHARD ${group.file}.ts（无法回填清单）`);
+        }
+        const actual = readShardFile(filePath);
+        const fileKeys = actual.perLocale[ZH]?.keys ?? [];
+        const lost = group.keys.filter((key) => !fileKeys.includes(key));
+        if (lost.length > 0) {
+            throw new Error(
+                `E_MANIFEST_KEY_LOST ${group.file}.ts 清单登记但分片文件里没有：${lost.join(", ")}` +
+                    "（这可能是真丢键，先人工确认再回填）",
+            );
+        }
+        for (const key of fileKeys) {
+            if (group.keys.includes(key)) continue;
+            if (assigned.has(key)) {
+                throw new Error(`E_KEY_ALREADY_ASSIGNED ${key} 已在别的分片组里（清单形状坏了）`);
+            }
+            group.keys.push(key);
+            assigned.add(key);
+            appended.push({ file: group.file, key });
+        }
+        const zhKeys = actual.perLocale[ZH]?.keys ?? [];
+        const enKeys = actual.perLocale[EN]?.keys ?? [];
+        if ([...zhKeys].sort().join("\u0000") !== [...enKeys].sort().join("\u0000")) {
+            throw new Error(`E_SHARD_KEY_SET ${group.file}.ts zh/en 键集合不一致，拒绝回填`);
+        }
+        const zhLeaves = actual.perLocale[ZH]?.leaves ?? 0;
+        const enLeaves = actual.perLocale[EN]?.leaves ?? 0;
+        if (zhLeaves !== enLeaves) {
+            throw new Error(
+                `E_SHARD_LEAF_UNBALANCED ${group.file}.ts zh=${zhLeaves} en=${enLeaves}`,
+            );
+        }
+        leavesByLocale[ZH] += zhLeaves;
+        leavesByLocale[EN] += enLeaves;
+    }
+    if (leavesByLocale[ZH] !== leavesByLocale[EN]) {
+        throw new Error(
+            `E_LEAF_TOTAL_UNBALANCED ${domain} zh=${leavesByLocale[ZH]} en=${leavesByLocale[EN]}`,
+        );
+    }
+    const beforeLeaves = raw.expectedLeaves;
+    raw.expectedLeaves = leavesByLocale[ZH];
+    raw.$comment = String(raw.$comment ?? "").replace(
+        /--shard <domain> --write 消费/,
+        "--shard <domain> --write 消费、--write-manifest 回填",
+    );
+    fs.writeFileSync(manifestPath, JSON.stringify(raw, null, 4) + "\n", "utf8");
+    return { domain, beforeLeaves, afterLeaves: raw.expectedLeaves, appended };
+}
+
 function runShardMode(options) {
     const messagesDir = options.i18nDir ? path.join(options.i18nDir, "messages") : MESSAGES_DIR;
-    const manifest = readShardManifest(options.shard, messagesDir);
+    if (options.shard === "all") {
+        if (!options.check && !options.writeManifest) {
+            throw new Error(
+                "--shard all 只支持 --check 或 --write-manifest（整域重切分片没有单一目标文件）",
+            );
+        }
+        const domains = listShardDomains(messagesDir);
+        if (domains.length === 0) throw new Error("[split-i18n] 找不到任何 *.shards.json");
+        let totalFindings = 0;
+        for (const domain of domains) {
+            if (options.writeManifest) {
+                const synced = syncShardManifest(domain, messagesDir);
+                console.log(
+                    `[split-i18n] manifest=${domain} leaves ${synced.beforeLeaves}→${synced.afterLeaves} ` +
+                        `appended=${synced.appended.length}` +
+                        (synced.appended.length > 0
+                            ? `（${synced.appended.map((item) => item.file + ":" + item.key).join(", ")}）`
+                            : ""),
+                );
+            }
+            const manifest = readShardManifest(domain, messagesDir);
+            const { findings, leaves } = checkShardFiles(manifest, messagesDir);
+            for (const item of findings) console.log(`[${domain}] ${item}`);
+            const blocking = findings.filter((item) => !item.startsWith("W_"));
+            totalFindings += blocking.length;
+            console.log(
+                `[split-i18n] shard=${domain} groups=${manifest.groups.length} ` +
+                    `leaves ${ZH}=${leaves[ZH]} ${EN}=${leaves[EN]} ` +
+                    `expected=${manifest.expectedLeaves} findings=${blocking.length}`,
+            );
+        }
+        console.log(
+            `[split-i18n] domains=${domains.length} findings=${totalFindings}` +
+                (options.writeManifest ? "（已回填清单）" : ""),
+        );
+        if (totalFindings > 0) process.exitCode = 1;
+        return;
+    }
+    let manifest = readShardManifest(options.shard, messagesDir);
+    if (options.writeManifest) {
+        const synced = syncShardManifest(options.shard, messagesDir);
+        console.log(
+            `[split-i18n] manifest=${options.shard} leaves ${synced.beforeLeaves}→${synced.afterLeaves} ` +
+                `appended=${synced.appended.length}` +
+                (synced.appended.length > 0
+                    ? `（${synced.appended.map((item) => item.file + ":" + item.key).join(", ")}）`
+                    : ""),
+        );
+        manifest = readShardManifest(options.shard, messagesDir);
+        if (!options.check && !options.write) return;
+    }
     if (options.check) {
         const { findings, leaves } = checkShardFiles(manifest, messagesDir);
         const blocking = findings.filter((item) => !item.startsWith("W_"));
@@ -586,6 +719,63 @@ export function selftest() {
     }
     expect("旧根键源必须被拒绝（不留双向兼容）", rejected);
 
+    /* task-1500：清单回填正反两向（临时目录，不碰产品树）。 */
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "xh-shard-manifest-"));
+    try {
+        const dir = path.join(tmp, "messages");
+        fs.mkdirSync(dir);
+        const manifestPath = path.join(dir, "settings.shards.json");
+        const manifest = {
+            $comment: "fixture",
+            domain: "settings",
+            root: "settings",
+            expectedLeaves: 2,
+            groups: [
+                { file: "settings-a", family: "a", keys: ["a"] },
+                { file: "settings-b", family: "b", keys: ["c"] },
+            ],
+        };
+        const shardText = (keys) =>
+            "export const shardMessages = {\n" +
+            `    "${ZH}": {${keys.map((key) => ` ${key}: "x",`).join("")}\n    },\n` +
+            `    "${EN}": {${keys.map((key) => ` ${key}: "x",`).join("")}\n    },\n};\n`;
+        fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 4) + "\n", "utf8");
+        fs.writeFileSync(path.join(dir, "settings-a.ts"), shardText(["a", "b"]), "utf8");
+        fs.writeFileSync(path.join(dir, "settings-b.ts"), shardText(["c"]), "utf8");
+
+        const synced = syncShardManifest("settings", dir);
+        expect("回填只补缺失键", synced.appended.length === 1, JSON.stringify(synced.appended));
+        expect(
+            "回填键落在它已存在的分片组",
+            synced.appended[0]?.file === "settings-a" && synced.appended[0]?.key === "b",
+            JSON.stringify(synced.appended),
+        );
+        expect("回填重算 expectedLeaves", synced.afterLeaves === 3, String(synced.afterLeaves));
+        const written = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+        expect(
+            "回填后清单键序稳定（新键追加在组尾）",
+            JSON.stringify(written.groups[0].keys) === JSON.stringify(["a", "b"]),
+            JSON.stringify(written.groups[0].keys),
+        );
+        expect(
+            "回填后清单 expectedLeaves",
+            written.expectedLeaves === 3,
+            String(written.expectedLeaves),
+        );
+
+        written.groups[0].keys = ["a", "b", "ghost"];
+        fs.writeFileSync(manifestPath, JSON.stringify(written, null, 4) + "\n", "utf8");
+        let lostRejected = false;
+        try {
+            syncShardManifest("settings", dir);
+        } catch {
+            lostRejected = true;
+        }
+        expect("清单登记但分片缺失的键必须报错（真丢键不静默抹登记）", lostRejected);
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+
     return bad;
 }
 
@@ -598,10 +788,12 @@ function parseArgs(argv) {
         check: false,
         i18nDir: null,
         selftest: false,
+        writeManifest: false,
     };
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === "--write") options.write = true;
+        else if (arg === "--write-manifest") options.writeManifest = true;
         else if (arg === "--check") options.check = true;
         else if (arg === "--selftest") options.selftest = true;
         else if (arg === "--shard") options.shard = argv[++i];

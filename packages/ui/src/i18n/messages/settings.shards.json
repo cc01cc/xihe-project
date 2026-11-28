@@ -1,8 +1,8 @@
 {
-    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费。禁止手改键清单。",
+    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填。禁止手改键清单。",
     "domain": "settings",
     "root": "settings",
-    "expectedLeaves": 1320,
+    "expectedLeaves": 1338,
     "source": "settings.ts",
     "groups": [
         {
@@ -315,7 +315,10 @@
                 "ctxGroupSummary",
                 "ctxDefaultValue",
                 "ctxNoDefault",
-                "ctxHint"
+                "ctxHint",
+                "jsonFieldDoubleQuotes",
+                "configSourceThisLayer",
+                "codeFont"
             ]
         },
         {
