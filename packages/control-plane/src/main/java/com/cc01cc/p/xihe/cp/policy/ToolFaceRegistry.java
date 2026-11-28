@@ -113,6 +113,19 @@ public class ToolFaceRegistry {
     // plain action atom (validated against {@link #builtinActionClasses()}, never an authority).
     public static final String ACTION_SESSION_PERMISSION_CONFIGURE = "session:permission:configure";
     /**
+     * task-1541 (DEV-017 第五步): who may change a <b>session's</b> frozen configuration snapshot.
+     *
+     * <p>Scope class {@code both}: the grant names the workspace whose sessions it covers, so a
+     * workspace-scoped binding is meaningful (decision #27). Not agent-forbidden — it is a
+     * workspace-domain act, the same family as {@code WRITE_WORKSPACE_CONTENT}.</p>
+     *
+     * <p><b>A session's creator needs no atom.</b> {@code role=OWNER} on the session participant row
+     * (task-1528) is the owner predicate; this atom only widens the write face to workspace
+     * administrators who are not that session's creator. A second "owner switch" is deliberately
+     * not introduced.</p>
+     */
+    public static final String ACTION_MANAGE_SESSION_CONFIG = "MANAGE_SESSION_CONFIG";
+    /**
      * task-835: the approval-gate atom. The authorization criterion is
      * {@code (action:approve, the resource of THIS approval request)} — never a hard-coded
      * "is the run owner" branch. Its canonical resource is the request-scoped sentinel
@@ -458,6 +471,10 @@ public class ToolFaceRegistry {
                 // reason V157/V162/V172 document: GrantIntersectionEvaluator validates against this
                 // vocabulary, and MemoryWriteAtomTest asserts actionAtoms() == this set.
                 ACTION_SESSION_PERMISSION_CONFIGURE,
+                // task-1541 (V207): the session-config write face. Same batch as its catalog
+                // entry, label and seed rows — GrantIntersectionEvaluator validates against this
+                // vocabulary, and MemoryWriteAtomTest asserts actionAtoms() == this set.
+                ACTION_MANAGE_SESSION_CONFIG,
                 // task-835 (approval contract §2.3): approval authority is an atom, so the
                 // vocabulary must know it before any evaluator can ask (action:approve, resource).
                 ACTION_APPROVE,
