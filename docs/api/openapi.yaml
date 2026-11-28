@@ -4817,6 +4817,10 @@ paths:
         Runtime always answers `200`, including `available:false` with its `reason` (for example
         `MXC_EXECUTABLE_MISSING`) — that is a valid result, not an error. Only an unreachable
         Runtime or invalid JSON maps to `502 RUNTIME_UNAVAILABLE`, reusing Problem Details.
+        A Runtime `4xx` for the hostPath itself (missing, not a directory, or not accessible) is a
+        path verdict, not a service outage: it maps to `400 INVALID_HOST_PATH` and its `detail`
+        names the offending `hostPath`, so a caller never reads "Runtime unavailable" for a bad
+        directory.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -4835,7 +4839,7 @@ paths:
                     properties:
                       checkedAt: { type: string, format: date-time, description: CP read timestamp (ISO-8601). }
         '400':
-          description: 'INVALID_STORAGE_MODE / INVALID_EXECUTION_MODE / INVALID_REQUEST (storageMode must be direct_attach; hostPath is required)'
+          description: 'INVALID_STORAGE_MODE / INVALID_EXECUTION_MODE / INVALID_REQUEST (storageMode must be direct_attach; hostPath is required) / INVALID_HOST_PATH (the Runtime rejected this hostPath: it does not exist, is not a directory, or is not accessible; `detail` names the hostPath)'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '401': { $ref: '#/components/responses/Problem' }
         '502':
@@ -10952,7 +10956,7 @@ components:
         changed: { type: boolean, description: 'false when the task was already cancelled (idempotent remove/delete).' }
         task: { $ref: '#/components/schemas/ScheduledTask' }
     DirectAttachProbeRequest: { type: object, required: [storageMode, hostPath, executionMode], properties: { storageMode: { type: string, enum: [direct_attach] }, hostPath: { type: string }, executionMode: { type: string, enum: [windows-mxc, windows-host] } } }
-    WorkspaceCapabilityPreflightRequest: { type: object, required: [hostPath], properties: { storageMode: { type: string, enum: [direct_attach], default: direct_attach, description: Omitted defaults to direct_attach; managed_import is rejected with 400 INVALID_STORAGE_MODE. }, hostPath: { type: string, description: Absolute host directory to attach; invalid/missing values return 400 INVALID_REQUEST. }, executionMode: { type: string, enum: [windows-mxc, windows-host], default: windows-mxc, description: Omitted defaults to windows-mxc on direct_attach. } } }
+    WorkspaceCapabilityPreflightRequest: { type: object, required: [hostPath], properties: { storageMode: { type: string, enum: [direct_attach], default: direct_attach, description: Omitted defaults to direct_attach; managed_import is rejected with 400 INVALID_STORAGE_MODE. }, hostPath: { type: string, description: 'Absolute host directory to attach; missing/blank returns 400 INVALID_REQUEST, and a directory the Runtime cannot canonicalize or confirm as a directory returns 400 INVALID_HOST_PATH (never 502 RUNTIME_UNAVAILABLE).' }, executionMode: { type: string, enum: [windows-mxc, windows-host], default: windows-mxc, description: Omitted defaults to windows-mxc on direct_attach. } } }
     WorkspaceJobCapability:
       type: object
       description: |

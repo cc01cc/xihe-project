@@ -8,8 +8,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.HttpClientErrorException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -71,8 +73,14 @@ class WorkspaceProbeSupport {
             snapshot = probeDirectAttachSnapshotWithRetry(normalizedStorageMode,
                     normalizedHostPath, normalizedExecutionMode);
         } catch (CpApiException e) {
-            // probeDirectAttachSnapshot only throws for transport/parse failures;
-            // a reachable Runtime reporting unavailable is returned normally.
+            // task-1575: a Runtime 4xx is a PATH verdict, not a service outage. Keep its
+            // 400 INVALID_HOST_PATH (which names the offending hostPath) instead of folding it
+            // into 502 RUNTIME_UNAVAILABLE, so the UI never tells the user to restart a healthy
+            // Runtime after they picked a directory that does not exist / is not a directory /
+            // is not accessible. Only transport, parse and 5xx failures stay service-class.
+            if (e.getStatus().is4xxClientError()) {
+                throw e;
+            }
             throw new CpApiException(
                     org.springframework.http.HttpStatus.BAD_GATEWAY,
                     "RUNTIME_UNAVAILABLE",
@@ -157,6 +165,11 @@ class WorkspaceProbeSupport {
             return s.objectMapper.convertValue(root, new TypeReference<Map<String, Object>>() {});
         } catch (CpApiException e) {
             throw e;
+        } catch (HttpClientErrorException e) {
+            // task-1575: the Runtime probe rejects a bad hostPath with 4xx (INVALID_REQUEST today);
+            // that is a path verdict. Preserve the class as 400 INVALID_HOST_PATH and name the
+            // hostPath so the caller can attribute it to the exact root, instead of shipping 502.
+            throw probePathRejected(hostPath, executionMode, e);
         } catch (RuntimeException e) {
             WorkspaceService.logger.error("DIRECT_ATTACH_PROBE_FAILED executionMode={} reason={}", executionMode, e.getMessage(), e);
             throw new CpApiException(
@@ -164,6 +177,33 @@ class WorkspaceProbeSupport {
                     "DIRECT_ATTACH_PROBE_FAILED",
                     "Runtime direct-attach probe failed");
         }
+    }
+
+    private CpApiException probePathRejected(String hostPath, String executionMode,
+            HttpClientErrorException e) {
+        String runtimeCode = null;
+        String runtimeDetail = null;
+        try {
+            JsonNode problem = s.objectMapper.readTree(e.getResponseBodyAsString());
+            if (problem != null && problem.path("code").isTextual()) {
+                runtimeCode = problem.path("code").asText();
+            }
+            if (problem != null && problem.path("detail").isTextual()) {
+                runtimeDetail = problem.path("detail").asText();
+            }
+        } catch (JsonProcessingException ignored) {
+            // Body unreadable: the status alone still proves this is a path verdict, not an outage.
+        }
+        WorkspaceService.logger.warn(
+                "DIRECT_ATTACH_PROBE_PATH_REJECTED executionMode={} hostPath={} status={} runtimeCode={}",
+                executionMode, hostPath, e.getStatusCode(), runtimeCode);
+        String upstream = runtimeDetail == null || runtimeDetail.isBlank()
+                ? "Runtime rejected the hostPath"
+                : runtimeDetail;
+        return new CpApiException(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_HOST_PATH",
+                "hostPath " + hostPath + " is not a usable directory: " + upstream);
     }
 
     String normalizeProfile(String profile) {
