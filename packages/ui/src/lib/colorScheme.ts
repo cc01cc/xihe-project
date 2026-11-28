@@ -13,7 +13,7 @@
  * 本文件只管颜色 token，不碰字号与几何；两者可同时生效（`?variant=a&color=slate`）。
  *
  * 状态存在哪里：
- * - 生效面 = `<html data-xh-color="<scheme>">`（**恒被设置**，包括默认 neutral —— 属性即当前值，
+ * - 生效面 = `<html data-xh-color="<scheme>">`（**恒被设置**，包括默认方案 —— 属性即当前值，
  *   便于 devtools 与 E2E 直接读，不再有"没有属性 = 默认"的隐式态）；
  * - 持久面 = localStorage `xihe-color-scheme`（同一个键从"旧候选对比"继承下来，语义变了：
  *   以前"只删不读"，现在读 5 值并回写归一化后的值）；
@@ -25,13 +25,13 @@
  *
  * | 旧值 | 新值 | 说明 |
  * | --- | --- | --- |
- * | `c1` | `neutral` | 自有蓝灰板已下线，落官方默认方案 |
- * | `c2` / `c2′` / `c2p` | `neutral` | 旧默认色板，同样落默认 |
- * | `c3` | `neutral` | 自有弱灰板已下线 |
- * | `default` / `off` / `none` | `neutral` | 历史清除值 |
- * | 其他未知串 | `neutral` | 不抛错、不写日志噪音；下次写入即被归一 |
+ * | `c1` | `DEFAULT_COLOR_SCHEME` | 自有蓝灰板已下线，落当前默认方案 |
+ * | `c2` / `c2′` / `c2p` | `DEFAULT_COLOR_SCHEME` | 旧默认色板，同样落当前默认 |
+ * | `c3` | `DEFAULT_COLOR_SCHEME` | 自有弱灰板已下线 |
+ * | `default` / `off` / `none` | `DEFAULT_COLOR_SCHEME` | 历史清除值 |
+ * | 其他未知串 | `DEFAULT_COLOR_SCHEME` | 不抛错、不写日志噪音；下次写入即被归一 |
  *
- * 也就是说：**旧值不再可见（用户看到的是官方 neutral），但不会报错**，且键会被就地改写为
+ * 也就是说：**旧值不再可见（用户看到的是当前默认方案，当前为 gray），但不会报错**，且键会被就地改写为
  * 归一化后的值，第二次启动起走正常分支（不留"每次启动都迁移"的隐藏分支）。
  */
 
@@ -46,7 +46,7 @@ export type ColorScheme = (typeof COLOR_SCHEMES)[number];
  * 默认方案 —— **单一常量**：用户看完五个方案后圈定哪个，只改这一行（以及
  * `components.json` 的 `tailwind.baseColor`，二者必须一致）。别在组件里另写默认值。
  */
-export const DEFAULT_COLOR_SCHEME: ColorScheme = "neutral";
+export const DEFAULT_COLOR_SCHEME: ColorScheme = "gray";
 
 /** 历史清除值：等价于"没选过"，落默认。 */
 const CLEAR_VALUES = new Set(["default", "off", "none", ""]);
@@ -97,7 +97,8 @@ export function resolveColorScheme(search: string): ColorScheme | null {
     return isColorScheme(fromQuery) ? fromQuery : null;
 }
 
-/** 把方案投影到 `<html data-xh-color>`。传 `null` 即移除属性（= 落 `:root` 默认，等价 neutral）。 */
+/** 把方案投影到 `<html data-xh-color>`。传 `null` 即移除属性（= 落 `:root` 的 neutral token；
+ *  产品默认由 {@link DEFAULT_COLOR_SCHEME} 显式设置，不依赖移除属性）。 */
 export function applyColorScheme(scheme: ColorScheme | null): void {
     if (typeof document === "undefined") return;
     const root = document.documentElement;

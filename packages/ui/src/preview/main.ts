@@ -12,6 +12,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import { setCustomComponents } from "markstream-vue";
 import { i18n } from "../i18n";
+import { initColorScheme } from "../lib/colorScheme";
 import MarkstreamCodeBlockAdapter from "../features/workspace/chat/components/MarkstreamCodeBlockAdapter.vue";
 import UiPreviewApp from "./UiPreviewApp.vue";
 import { installPreviewStores } from "./previewStores";
@@ -36,5 +37,6 @@ app.use(previewRouter);
 app.use(i18n);
 
 installPreviewStores();
+initColorScheme();
 
 app.mount("#ui-preview-root");
