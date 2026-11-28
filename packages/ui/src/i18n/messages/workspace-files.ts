@@ -18,12 +18,19 @@ export const shardMessages = {
         // task-88 ②：右栏「+」升级为「新建页签 → 选面板类型」的唯一入口（旧语义的重开是它的子集）。
         containerPlusNew: "新建页签，选择面板类型",
         blankTab: "新页签",
+        // task-1534（Codex 新建标签页形态）：搜索框 + 「打开」磁贴 + `…` 完整列表。
         panelPickerTitle: "选择面板",
-        panelPickerHint: "选中后面板会替换当前空白页签。",
-        panelPickerSearch: "搜索面板…",
+        panelPickerHint: "选中后面板会替换当前空白页签。↑↓ 选择，Enter 打开，Esc 清空。",
+        panelPickerSearch: "搜索面板或输入名称",
+        panelPickerOpenGroup: "打开",
+        panelPickerResults: "搜索结果",
+        panelPickerAllPanels: "全部面板",
+        panelPickerPinToggle: "钉住到「打开」",
+        panelPickerCustomize: "自定义",
+        panelPickerReset: "重置为默认设置",
+        panelPickerMoveUp: "上移磁贴",
+        panelPickerMoveDown: "下移磁贴",
         panelPickerEmpty: "没有匹配的面板。",
-        panelPickerMulti: "可多开",
-        panelPickerSingleton: "单实例",
         // task-155：容器页签行溢出下拉触发器（照右栏 dockOverflow 形态，主栏页签语义）。
         containerOverflow: "更多页签",
         // task-184（BL-561 扩展 / D-1600 ③）：跨组移动做不了时的播报。**不做静默 no-op**。
@@ -167,12 +174,20 @@ export const shardMessages = {
         containerPlusReopen: "Reopen a closed panel",
         containerPlusNew: "New tab: choose a panel type",
         blankTab: "New tab",
+        // task-1534: search box + "Open" tile grid + the `…` full list.
         panelPickerTitle: "Choose a panel",
-        panelPickerHint: "The selected panel replaces this blank tab.",
-        panelPickerSearch: "Search panels…",
+        panelPickerHint:
+            "The selected panel replaces this blank tab. ↑↓ to move, Enter to open, Esc to clear.",
+        panelPickerSearch: "Search panels or type a name",
+        panelPickerOpenGroup: "Open",
+        panelPickerResults: "Search results",
+        panelPickerAllPanels: "All panels",
+        panelPickerPinToggle: "Pin to Open",
+        panelPickerCustomize: "Customize",
+        panelPickerReset: "Reset to defaults",
+        panelPickerMoveUp: "Move tile up",
+        panelPickerMoveDown: "Move tile down",
         panelPickerEmpty: "No matching panel.",
-        panelPickerMulti: "Multi-instance",
-        panelPickerSingleton: "Singleton",
         // task-155: overflow dropdown trigger for container tab rows (right-row form, main-tab semantics).
         containerOverflow: "More tabs",
         // task-184 (BL-561 extension / D-1600 ③): announced when a cross-container move cannot run.

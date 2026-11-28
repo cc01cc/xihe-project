@@ -72,6 +72,7 @@ import {
 } from "../lib/dockTabMoves";
 import { capturePanelScroll, restorePanelScroll } from "../lib/panelScroll";
 import { endDockTabDrag, useDockTabDrag } from "../composables/useDockTabDrag";
+import { installPanelShortcuts } from "../composables/usePanelShortcuts";
 import WorkspaceDockPanelContent from "./WorkspaceDockPanelContent.vue";
 import WorkspaceShellDockview from "./WorkspaceShellDockview.vue";
 import { useWorkbenchDockGeometry } from "./useWorkbenchDockGeometry";
@@ -802,11 +803,16 @@ function activateDockTab(id: DockTabId, container: ContainerId): void {
     }
 }
 
-/** Opening a tab that is already open keeps it, activates it and expands the dock. */
-function openDockTab(id: DockTabId): void {
+/**
+ * 打开（或聚焦）一个 dock 页签。
+ *
+ * <p>返回「有没有真的打开」：额度满而被拒 ⇒ `false`，调用方据此决定要不要吞掉按键
+ * （task-1534 的快捷键：没打开就 `preventDefault` 等于把键抢走做一次 no-op）。</p>
+ */
+function openDockTab(id: DockTabId): boolean {
     // task-6（DSD-1453）：静态 context 页签退役后，任何按旧 id 的调用（旧载荷回放、exposed
     // 手写调用）都不许把页签塞回页签行 —— 值域校验是这条红线的唯一落点。
-    if (!isDockTabId(id)) return;
+    if (!isDockTabId(id)) return false;
     const tabs = layout.value.dockTabs;
     const container = containerOfDockTab(id);
     if (!tabs.includes(id)) {
@@ -816,25 +822,58 @@ function openDockTab(id: DockTabId): void {
         const used = tabs.filter((tab) => containerOfDockTab(tab) === container).length;
         if (!canOpenPaneTab(container, used)) {
             toast.warning(t("workspace.dockTabsFull"));
-            return;
+            return false;
         }
         layout.value.dockTabs = [...tabs, id];
     }
     activateDockTab(id, container);
+    return true;
 }
+
+/**
+ * task-1534：按 **view** 打开面板（快捷键通道与选择器共用 `panelTabIdFor` 的同一份 id 规则）。
+ *
+ * <p>落哪个容器仍由 `openTarget` 这一真源决定（`D-1777`），不在键位层再写一遍容器判断。</p>
+ */
+function openPanelByView(view: string): boolean {
+    if (props.isMobile) return false;
+    const id = panelTabIdFor(layout.value.openTarget, view);
+    return id === null ? false : openDockTab(id);
+}
+
+/**
+ * task-1534：装上面板快捷键（`Ctrl+Alt+*`，键位与注册表同源）。
+ *
+ * <p>与 `Ctrl+Alt+Arrow*`（容器页签行的跨组移动）不重叠 —— 那族键位在注册表里登记为
+ * **保留**，面板若去抢会在建表时直接抛错，而不是运行时互相覆盖。</p>
+ */
+let uninstallPanelShortcuts: (() => void) | null = null;
+onMounted(() => {
+    uninstallPanelShortcuts = installPanelShortcuts(openPanelByView);
+});
+onBeforeUnmount(() => {
+    uninstallPanelShortcuts?.();
+    uninstallPanelShortcuts = null;
+});
 
 /** 空白页签内的面板选择：目录复用注册表，不维护第二份清单。 */
 const panelChoices = computed(() => {
-    const entries: Array<{ id: string; label: string; multiInstance: boolean }> = DOCK_TAB_IDS.map(
-        (id) => ({
-            id,
-            label: dockTabLabel(id, t),
-            multiInstance: dockPanelDefinition(id)?.multiInstance === true,
-        }),
-    );
+    // task-1534：目录带 `view`（钉住偏好与快捷键都按 view 索引；这里 id 恒等于 view）。
+    const entries: Array<{
+        id: string;
+        view: string;
+        label: string;
+        multiInstance: boolean;
+    }> = DOCK_TAB_IDS.map((id) => ({
+        id,
+        view: id,
+        label: dockTabLabel(id, t),
+        multiInstance: dockPanelDefinition(id)?.multiInstance === true,
+    }));
     if (sessionConfigTabId.value !== null) {
         entries.push({
             id: SESSION_CONFIG_VIEW,
+            view: SESSION_CONFIG_VIEW,
             label: t("workspace.panelSessionConfig"),
             multiInstance: false,
         });
