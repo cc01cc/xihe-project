@@ -25,6 +25,20 @@ export const shardMessages = {
         // D-1432 / task-41：搬回来的两个资源页签（只承载「本工作区」层）。
         settingsTabMcp: "本工作区 MCP",
         settingsTabSkills: "本工作区技能",
+        // task-1505：工作区只维护关闭清单；注册面在实例资源区的「工具 → MCP」。
+        mcpWorkspaceSubtitle: "实例注册的服务默认继承；这里只维护开关。",
+        mcpWorkspaceEnabled: "启用",
+        mcpWorkspaceDisabled: "已关闭",
+        mcpWorkspaceEnable: "启用 {name}",
+        mcpWorkspaceDisable: "关闭 {name}",
+        mcpWorkspaceOwnerOnly: "只有工作区所有者可以开关 MCP 工具",
+        mcpWorkspaceReadonly: "当前角色只能查看 MCP 工具",
+        mcpWorkspaceEmptyTitle: "实例尚未提供 MCP 工具",
+        mcpWorkspaceEmptyHint: "MCP 由实例管理员统一注册；工作区只维护开关。",
+        mcpWorkspaceEmptyAction: "前往设置 → 工具 → MCP",
+        mcpWorkspaceLoadFailed: "MCP 工具清单加载失败",
+        mcpWorkspaceToggleFailed: "保存失败，已回滚",
+        mcpWorkspaceSettingsFailed: "关闭清单读取失败，暂不能修改",
         settingsConfigLoading: "正在加载本工作区的配置…",
         settingsConfigLoadFailed: "本工作区配置加载失败",
         settingsConfigLoadFailedHint: "稍后可重试；这次失败已显式呈现，没有被忽略。",
@@ -261,6 +275,23 @@ export const shardMessages = {
         settingsTabConfig: "Configuration",
         settingsTabMcp: "Workspace MCP",
         settingsTabSkills: "Workspace skills",
+        // task-1505: the workspace only keeps the disabled list; registration lives under
+        // instance resources → Tools → MCP.
+        mcpWorkspaceSubtitle:
+            "Servers registered at the instance level are inherited by default; only the switches live here.",
+        mcpWorkspaceEnabled: "Enabled",
+        mcpWorkspaceDisabled: "Disabled",
+        mcpWorkspaceEnable: "Enable {name}",
+        mcpWorkspaceDisable: "Disable {name}",
+        mcpWorkspaceOwnerOnly: "Only the workspace owner can switch MCP tools",
+        mcpWorkspaceReadonly: "Your role can only view MCP tools",
+        mcpWorkspaceEmptyTitle: "The instance does not provide MCP tools yet",
+        mcpWorkspaceEmptyHint:
+            "An instance admin registers MCP centrally; the workspace only keeps switches.",
+        mcpWorkspaceEmptyAction: "Go to Settings → Tools → MCP",
+        mcpWorkspaceLoadFailed: "Failed to load the MCP tool list",
+        mcpWorkspaceToggleFailed: "Save failed; the switch was rolled back",
+        mcpWorkspaceSettingsFailed: "Could not read the disabled list; editing is unavailable",
         settingsConfigLoading: "Loading this workspace configuration…",
         settingsConfigLoadFailed: "Failed to load this workspace configuration",
         settingsConfigLoadFailedHint:

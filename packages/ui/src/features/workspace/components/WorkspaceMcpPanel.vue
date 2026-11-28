@@ -1,299 +1,263 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { toast } from "vue-sonner";
-import McpStdioServerList from "../../../components/settings/McpStdioServerList.vue";
-import { api } from "../../../composables/api";
+import { useRouter } from "vue-router";
+import { Switch } from "../../../components/ui/switch";
 import { logger } from "../../../lib/logger";
+import { resourcePath } from "../../../lib/settingsIa";
+import {
+    fetchWorkspaceMcpDisabled,
+    fetchWorkspaceMcpEffective,
+    saveWorkspaceMcpDisabled,
+    type WorkspaceMcpTool,
+} from "../../../services/workspaceMcp";
 
-// PLAN-0560 T2.8: MCP 区块从全局设置 Workspace tab 迁入工作区设置页；data-testid
-// （mcp-*、remote-mcp-*）保持不变以免既有 E2E 失效。
+/**
+ * task-1505 / tool-and-mcp-design §7：工作区「工具」页里的 MCP 开关列表。
+ *
+ * <p>实例注册表是 MCP 的唯一注册点，工作区默认全继承；本面板**只维护关闭清单**：
+ * 不提供新建 / 编辑 / 删除入口，也不展示凭据引用与出口地址（`mcp-effective` 本就不返回）。
+ * 注册与地址管理在实例资源区的「工具 → MCP」。</p>
+ *
+ * <p>写失败按**逐行回滚**处理：先把开关切成目标态，PUT 失败后只把这一行恢复并给行内提示，
+ * 不整表刷新 —— 用户其它行的操作与滚动位置都保留。</p>
+ */
 const props = withDefaults(
     defineProps<{
         workspaceId: string;
         readonly?: boolean;
+        /** 关闭清单的写权限（工作区 owner / `workspace:admin` 能力位）；CP 仍是权威。 */
+        canManage?: boolean;
     }>(),
-    { readonly: false },
+    { readonly: false, canManage: false },
 );
 
-const { t } = useI18n();
+const { t, te } = useI18n();
+const router = useRouter();
 
-const mcpJson = ref(""),
-    mcpError = ref(""),
-    mcpSaving = ref(false);
-type RemoteMcpServer = {
-    id: string;
-    name: string;
-    url: string;
-    oauth: {
-        clientId: string;
-        authorizationEndpoint: string;
-        tokenEndpoint: string;
-        scope: string;
-        redirectUri?: string;
-    };
-};
-type AuthorizationStatus = "required" | "authorizing" | "authorized" | "failed";
-const oauthStatus = ref<Record<string, AuthorizationStatus>>({}),
-    oauthError = ref("");
+interface Row extends WorkspaceMcpTool {
+    pending: boolean;
+    error: string;
+}
 
-const builtInTools = [
-    "read_file",
-    "write_file",
-    "list_directory",
-    "execute_command",
-    "glob",
-    "grep",
-    "edit_file",
-    "delete_file",
-    "delete_directory",
-    "read_file_range",
-    "mkdir",
-    "move_file",
-    "copy_file",
-    "get_file_info",
-    "watch_directory",
-    "extract_pdf_text",
-    "apply_patch",
-    "start_background_process",
-    "list_background_processes",
-    "get_background_process",
-    "cancel_background_process",
-    "read_command_output",
-];
+const rows = ref<Row[]>([]);
+const loading = ref(true);
+const loadError = ref("");
+/** `null` = 关闭清单尚未读成功；此时禁止写，避免 PUT 覆盖掉没读到的条目。 */
+const disabledNames = ref<Set<string> | null>(null);
+const settingsError = ref("");
 
-async function loadMcpConfig() {
-    try {
-        const resp = await api.getMcpConfig(props.workspaceId);
-        if (resp.mcpServers) {
-            const value =
-                typeof resp.mcpServers === "string" ? JSON.parse(resp.mcpServers) : resp.mcpServers;
-            mcpJson.value = JSON.stringify(
-                value.mcpServers ? value : { mcpServers: value },
-                null,
-                2,
-            );
-        } else {
-            mcpJson.value = JSON.stringify({ mcpServers: {} }, null, 2);
-        }
-    } catch (e) {
-        logger.warn("Failed to load MCP config, using empty default", e);
-        mcpJson.value = JSON.stringify({ mcpServers: {} }, null, 2);
+const writable = computed(() => !props.readonly && props.canManage);
+const canToggle = computed(() => writable.value && disabledNames.value !== null);
+const readOnlyReason = computed(() => {
+    if (writable.value && settingsError.value) {
+        return t("workspace.mcpWorkspaceSettingsFailed");
     }
-}
-
-function getRemoteServers(): RemoteMcpServer[] {
-    try {
-        const parsed = JSON.parse(mcpJson.value) as Record<string, unknown>;
-        const servers = (
-            parsed.mcpServers && typeof parsed.mcpServers === "object" ? parsed.mcpServers : parsed
-        ) as Record<string, Record<string, unknown>>;
-        return Object.entries(servers).flatMap(([id, server]) => {
-            if (typeof server.url !== "string" || !server.url) return [];
-            const oauth = (
-                typeof server.oauth === "object" && server.oauth !== null ? server.oauth : {}
-            ) as Record<string, unknown>;
-            const value = (key: string) => oauth[key] ?? server[key],
-                clientId = value("clientId") ?? value("client_id"),
-                authorizationEndpoint =
-                    value("authorizationEndpoint") ?? value("authorization_endpoint"),
-                tokenEndpoint = value("tokenEndpoint") ?? value("token_endpoint"),
-                scope = value("scope");
-            if (
-                [clientId, authorizationEndpoint, tokenEndpoint, scope].some(
-                    (item) => typeof item !== "string" || !item,
-                )
-            )
-                return [];
-            const redirectUri = value("redirectUri") ?? value("redirect_uri");
-            return [
-                {
-                    id,
-                    name: typeof server.name === "string" ? server.name : id,
-                    url: server.url,
-                    oauth: {
-                        clientId: clientId as string,
-                        authorizationEndpoint: authorizationEndpoint as string,
-                        tokenEndpoint: tokenEndpoint as string,
-                        scope: scope as string,
-                        redirectUri: typeof redirectUri === "string" ? redirectUri : undefined,
-                    },
-                },
-            ];
-        });
-    } catch (e) {
-        logger.warn("Failed to parse remote MCP OAuth configuration", e);
-        return [];
-    }
-}
-
-function oauthStatusFor(serverId: string): AuthorizationStatus {
-    return (
-        oauthStatus.value[serverId] ??
-        (sessionStorage.getItem(`xihe-oauth-authorized:${serverId}`) === "true"
-            ? "authorized"
-            : "required")
-    );
-}
-
-async function handleOAuthCallback() {
-    const params = new URLSearchParams(window.location.search),
-        state = params.get("state"),
-        code = params.get("code"),
-        error = params.get("error");
-    if (!state || (!code && !error)) return;
-    const pendingKey = `xihe-oauth-pending:${state}`,
-        serverId = sessionStorage.getItem(pendingKey);
-    if (!serverId) return;
-    oauthStatus.value[serverId] = "authorizing";
-    try {
-        if (error) throw new Error(error);
-        const result = await api.completeOAuthSession(state, code as string);
-        if (result.status !== "authorized") throw new Error("OAuth callback was not authorized");
-        sessionStorage.setItem(`xihe-oauth-authorized:${serverId}`, "true");
-        oauthStatus.value[serverId] = "authorized";
-    } catch (e) {
-        logger.warn("Remote MCP OAuth callback failed", e);
-        oauthStatus.value[serverId] = "failed";
-        oauthError.value = t("settings.authorizationFailed");
-    } finally {
-        sessionStorage.removeItem(pendingKey);
-        window.history.replaceState(
-            {},
-            document.title,
-            `${window.location.pathname}${window.location.hash}`,
-        );
-    }
-}
-
-async function authorizeRemoteServer(server: RemoteMcpServer) {
-    oauthError.value = "";
-    oauthStatus.value[server.id] = "authorizing";
-    try {
-        const redirectUri =
-            server.oauth.redirectUri || `${window.location.origin}${window.location.pathname}`;
-        const result = await api.startOAuthSession({
-            workspaceId: props.workspaceId,
-            serverId: server.id,
-            remoteEndpoint: server.url,
-            clientId: server.oauth.clientId,
-            authorizationEndpoint: server.oauth.authorizationEndpoint,
-            tokenEndpoint: server.oauth.tokenEndpoint,
-            redirectUri,
-            scope: server.oauth.scope,
-        });
-        sessionStorage.setItem(`xihe-oauth-pending:${result.state}`, server.id);
-        window.location.assign(result.authorizationUrl);
-    } catch (e) {
-        logger.warn(`Failed to start OAuth for remote MCP server ${server.id}`, e);
-        oauthStatus.value[server.id] = "failed";
-        oauthError.value = t("settings.authorizationFailed");
-    }
-}
-
-async function saveMcpConfig() {
-    mcpSaving.value = true;
-    mcpError.value = "";
-    try {
-        const parsed = JSON.parse(mcpJson.value);
-        // api.saveMcpConfig takes the JSON string (it wraps it in { mcpServers }).
-        await api.saveMcpConfig(props.workspaceId, JSON.stringify(parsed.mcpServers ?? parsed));
-        toast.success(t("common.saved"));
-    } catch (e) {
-        if (e instanceof SyntaxError) {
-            mcpError.value = t("settings.invalidJson");
-        } else {
-            toast.error(t("settings.saveFailed"));
-        }
-    } finally {
-        mcpSaving.value = false;
-    }
-}
-
-onMounted(async () => {
-    await handleOAuthCallback();
-    await loadMcpConfig();
+    if (props.readonly) return t("workspace.mcpWorkspaceReadonly");
+    return t("workspace.mcpWorkspaceOwnerOnly");
 });
+
+function transportLabel(value: string): string {
+    const normalized = value.replace(/[^a-z]/gi, "").toLowerCase();
+    const key = `settings.instanceResources.mcp.transport${normalized.replace(/^./, (char) =>
+        char.toUpperCase(),
+    )}`;
+    return normalized.length > 0 && te(key) ? t(key) : value;
+}
+
+function toRows(tools: WorkspaceMcpTool[], disabled: Set<string>): Row[] {
+    const next: Row[] = tools.map((tool) => ({
+        ...tool,
+        enabled: tool.enabled && !disabled.has(tool.name),
+        pending: false,
+        error: "",
+    }));
+    // CP 的 effective 只返回「已启用且未关闭」⇒ 已关闭的名字要补行，否则 owner 无法重新打开。
+    const known = new Set(next.map((row) => row.name));
+    for (const name of disabled) {
+        if (known.has(name)) continue;
+        next.push({
+            name,
+            transport: "",
+            providerLabel: "",
+            enabled: false,
+            pending: false,
+            error: "",
+        });
+    }
+    return next.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+async function load(): Promise<void> {
+    loading.value = true;
+    loadError.value = "";
+    settingsError.value = "";
+    try {
+        const tools = await fetchWorkspaceMcpEffective(props.workspaceId);
+        let disabled = new Set<string>();
+        if (writable.value) {
+            try {
+                disabled = new Set(await fetchWorkspaceMcpDisabled(props.workspaceId));
+                disabledNames.value = disabled;
+            } catch (cause) {
+                // 读不到关闭清单就不允许写：整体 PUT 会把没读到的条目重新打开。
+                disabledNames.value = null;
+                settingsError.value = t("workspace.mcpWorkspaceSettingsFailed");
+                logger.warn("Failed to read workspace MCP disabled list", cause);
+            }
+        }
+        rows.value = toRows(tools, disabled);
+    } catch (cause) {
+        loadError.value = t("workspace.mcpWorkspaceLoadFailed");
+        rows.value = [];
+        logger.warn("Failed to load effective workspace MCP tools", cause);
+    } finally {
+        loading.value = false;
+    }
+}
+
+let writeChain: Promise<void> = Promise.resolve();
+
+/**
+ * 逐行开关：先落目标态，PUT 失败只回滚这一行。写请求串行 —— 每次 PUT 都是整体关闭清单，
+ * 并发发送会让后到的旧快照覆盖新状态。
+ */
+async function toggleRow(row: Row, next: boolean): Promise<void> {
+    if (!canToggle.value || row.pending) return;
+    const previous = row.enabled;
+    row.enabled = next;
+    row.pending = true;
+    row.error = "";
+    // 前一笔异常不能卡死队列：吞掉上一环的 rejection，本笔自己把失败处理成行内回滚。
+    writeChain = writeChain
+        .catch(() => undefined)
+        .then(async () => {
+            const disabled = rows.value.filter((item) => !item.enabled).map((item) => item.name);
+            try {
+                await saveWorkspaceMcpDisabled(props.workspaceId, disabled);
+                disabledNames.value = new Set(disabled);
+            } catch (cause) {
+                if (row.enabled === next) row.enabled = previous;
+                row.error = t("workspace.mcpWorkspaceToggleFailed");
+                logger.warn(`Failed to update workspace MCP switch for ${row.name}`, cause);
+            } finally {
+                row.pending = false;
+            }
+        });
+    await writeChain;
+}
+
+function goToInstanceMcp(): void {
+    void router.push({ path: resourcePath("mcp"), query: { layer: "INSTANCE" } });
+}
+
+onMounted(load);
+watch(() => props.workspaceId, load);
 </script>
 
 <template>
-    <div class="border rounded-lg mb-2 overflow-hidden">
-        <div class="px-4 py-3 text-sm font-medium bg-muted/30">
-            {{ t("settings.domainMcp") }}
-        </div>
-        <div class="px-4 pb-3 space-y-3">
-            <McpStdioServerList :workspace-id="props.workspaceId" />
-            <div class="space-y-2">
-                <div class="flex flex-wrap gap-2 mb-3">
-                    <span
-                        v-for="tool in builtInTools"
-                        :key="tool"
-                        class="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary"
-                    >
-                        {{ tool }}
-                    </span>
-                </div>
-                <textarea
-                    v-model="mcpJson"
-                    data-testid="mcp-config-textarea"
-                    class="w-full h-48 px-4 py-3 rounded-lg border bg-background font-mono text-sm resize-y disabled:opacity-60"
-                    :disabled="readonly"
-                />
-                <p v-if="mcpError" class="text-xs text-destructive">
-                    {{ mcpError }}
+    <div class="border rounded-lg mb-2 overflow-hidden" data-testid="workspace-mcp-panel">
+        <div class="flex items-start justify-between gap-3 px-4 py-3 bg-muted/30">
+            <div class="min-w-0">
+                <div class="text-sm font-medium">{{ t("settings.domainMcp") }}</div>
+                <p class="mt-0.5 text-xs text-muted-foreground">
+                    {{ t("workspace.mcpWorkspaceSubtitle") }}
                 </p>
-                <div v-if="!readonly" class="flex gap-2">
-                    <button
-                        data-testid="mcp-config-save"
-                        class="px-3 py-1 text-xs bg-primary text-primary-foreground rounded hover:opacity-90 disabled:opacity-50"
-                        :disabled="mcpSaving"
-                        @click="saveMcpConfig"
-                    >
-                        {{ mcpSaving ? t("common.saving") : t("common.save") }}
-                    </button>
-                </div>
-                <div v-if="getRemoteServers().length" class="border-t pt-3 space-y-2">
-                    <div class="text-sm font-medium">
-                        {{ t("settings.remoteMcp") }}
-                    </div>
-                    <div
-                        v-for="server in getRemoteServers()"
-                        :key="server.id"
-                        class="flex items-center justify-between gap-3 text-sm"
-                        :data-testid="`remote-mcp-${server.id}`"
-                    >
-                        <span>{{ server.name }}</span>
-                        <span class="flex items-center gap-2">
-                            <span class="text-xs text-muted-foreground">
-                                {{
-                                    oauthStatusFor(server.id) === "authorized"
-                                        ? t("settings.authorized")
-                                        : oauthStatusFor(server.id) === "authorizing"
-                                          ? t("settings.authorizing")
-                                          : oauthStatusFor(server.id) === "failed"
-                                            ? t("settings.authorizationFailed")
-                                            : t("settings.authorizationRequired")
-                                }}
-                            </span>
-                            <button
-                                v-if="!readonly"
-                                class="px-3 py-1 text-xs border rounded hover:bg-muted disabled:opacity-50"
-                                :disabled="oauthStatusFor(server.id) === 'authorizing'"
-                                @click="authorizeRemoteServer(server)"
-                            >
-                                {{
-                                    oauthStatusFor(server.id) === "authorized"
-                                        ? t("settings.authorized")
-                                        : t("settings.authorize")
-                                }}
-                            </button>
-                        </span>
-                    </div>
-                    <p v-if="oauthError" class="text-xs text-destructive">
-                        {{ oauthError }}
-                    </p>
-                </div>
             </div>
+            <button
+                v-if="loadError"
+                type="button"
+                class="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                @click="load"
+            >
+                {{ t("common.retry") }}
+            </button>
+        </div>
+
+        <div class="px-4 pb-3">
+            <p v-if="loading" class="py-2 text-xs text-muted-foreground">
+                {{ t("common.loading") }}
+            </p>
+
+            <p v-else-if="loadError" role="alert" class="py-2 text-xs text-destructive">
+                {{ loadError }}
+            </p>
+
+            <div v-else-if="rows.length === 0" data-testid="workspace-mcp-empty" class="py-3">
+                <p class="text-sm font-medium">{{ t("workspace.mcpWorkspaceEmptyTitle") }}</p>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    {{ t("workspace.mcpWorkspaceEmptyHint") }}
+                    <button
+                        type="button"
+                        class="text-primary underline-offset-2 hover:underline"
+                        @click="goToInstanceMcp"
+                    >
+                        {{ t("workspace.mcpWorkspaceEmptyAction") }}
+                    </button>
+                </p>
+            </div>
+
+            <ul v-else class="divide-y divide-border">
+                <li
+                    v-for="row in rows"
+                    :key="row.name"
+                    data-testid="workspace-mcp-row"
+                    :data-name="row.name"
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
+                >
+                    <span class="min-w-0 truncate text-sm font-medium" :title="row.name">
+                        {{ row.name }}
+                    </span>
+                    <span
+                        v-if="row.transport"
+                        class="rounded border px-1.5 py-px text-xs text-muted-foreground"
+                    >
+                        {{ transportLabel(row.transport) }}
+                    </span>
+                    <!--
+                        CP MVP 的 `label` 目前回落到服务名；同名时不再重复渲染第二遍。
+                    -->
+                    <span
+                        v-if="row.providerLabel && row.providerLabel !== row.name"
+                        class="truncate text-xs text-muted-foreground"
+                    >
+                        {{ row.providerLabel }}
+                    </span>
+                    <span
+                        class="text-xs"
+                        :class="row.enabled ? 'text-foreground' : 'text-muted-foreground'"
+                    >
+                        {{
+                            row.enabled
+                                ? t("workspace.mcpWorkspaceEnabled")
+                                : t("workspace.mcpWorkspaceDisabled")
+                        }}
+                    </span>
+                    <Switch
+                        v-if="canToggle"
+                        class="ml-auto"
+                        :model-value="row.enabled"
+                        :disabled="row.pending"
+                        :aria-label="
+                            row.enabled
+                                ? t('workspace.mcpWorkspaceDisable', { name: row.name })
+                                : t('workspace.mcpWorkspaceEnable', { name: row.name })
+                        "
+                        @update:model-value="(next: boolean) => toggleRow(row, next)"
+                    />
+                    <p v-if="row.error" class="w-full text-xs text-destructive">
+                        {{ row.error }}
+                    </p>
+                </li>
+            </ul>
+
+            <p
+                v-if="!canToggle && rows.length > 0"
+                data-testid="workspace-mcp-readonly-reason"
+                class="mt-1 text-xs text-muted-foreground"
+            >
+                {{ readOnlyReason }}
+            </p>
         </div>
     </div>
 </template>

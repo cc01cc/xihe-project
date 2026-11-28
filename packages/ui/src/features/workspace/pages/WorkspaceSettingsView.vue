@@ -487,6 +487,7 @@ onMounted(async () => {
                         <WorkspaceMcpPanel
                             :workspace-id="workspaceId"
                             :readonly="!auth.canWriteWorkspace"
+                            :can-manage="auth.canManageWorkspace"
                         />
                     </div>
 
