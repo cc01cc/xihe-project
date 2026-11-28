@@ -294,6 +294,7 @@ const {
     selectedKeys,
     selectedCount,
     setSelectedKeys,
+    hasActiveFilters,
     clearFilters,
     batchBusy,
     batchResults,
@@ -536,41 +537,6 @@ const errorDesc = computed(() =>
                 >
                     {{ t("orgMembers.directoryPartial", { detail: directoryError }) }}
                 </p>
-                <OrgMemberFilterBar
-                    :search="search"
-                    :kind="kindFilter"
-                    :unit="unitFilter"
-                    :ownership="ownershipFilter"
-                    :role="roleFilter"
-                    :kind-options="kindOptions"
-                    :unit-options="unitOptions"
-                    :ownership-options="ownershipOptions"
-                    :role-options="roleOptions"
-                    :role-disabled="roleFilterDisabled"
-                    :role-reason="roleFilterReason"
-                    @update:search="search = $event"
-                    @update:kind="kindFilter = $event"
-                    @update:unit="unitFilter = $event"
-                    @update:ownership="ownershipFilter = $event"
-                    @update:role="roleFilter = $event"
-                    @clear="clearFilters"
-                />
-                <OrgMemberBatchBar
-                    :selected-count="selectedCount"
-                    :busy="batchBusy"
-                    :results="batchResults"
-                    :unit-choices="unitChoices"
-                    :unit-choices-state="unitChoicesState"
-                    :role-options="rolePresetOptions"
-                    :move-blocked-reason="batchMoveBlockedReason"
-                    :remove-blocked-reason="batchMoveBlockedReason"
-                    :role-blocked-reason="batchRoleBlockedReason"
-                    @move="moveSelected"
-                    @remove="removeSelected"
-                    @change-role="changeRoleSelected"
-                    @load-units="loadUnitChoices(true)"
-                    @clear-results="clearBatchResults"
-                />
                 <DataTable
                     :rows="filteredMembers"
                     :columns="columns"
@@ -594,9 +560,53 @@ const errorDesc = computed(() =>
                     table-test-id="org-member-table"
                     empty-mode="row"
                     empty-test-id="org-member-empty"
+                    :filters-active="hasActiveFilters"
+                    :clear-filters-label="t('orgMembers.filterClear')"
+                    clear-filters-test-id="org-member-filter-clear"
+                    clear-filters-class="mb-3 me-4"
+                    filter-bar-class="border-b"
                     @sort="toggleNameSort"
                     @update:selected-keys="setSelectedKeys"
+                    @clear-filters="clearFilters"
                 >
+                    <template #filters>
+                        <OrgMemberFilterBar
+                            :search="search"
+                            :kind="kindFilter"
+                            :unit="unitFilter"
+                            :ownership="ownershipFilter"
+                            :role="roleFilter"
+                            :kind-options="kindOptions"
+                            :unit-options="unitOptions"
+                            :ownership-options="ownershipOptions"
+                            :role-options="roleOptions"
+                            :role-disabled="roleFilterDisabled"
+                            :role-reason="roleFilterReason"
+                            @update:search="search = $event"
+                            @update:kind="kindFilter = $event"
+                            @update:unit="unitFilter = $event"
+                            @update:ownership="ownershipFilter = $event"
+                            @update:role="roleFilter = $event"
+                        />
+                    </template>
+                    <template #toolbar>
+                        <OrgMemberBatchBar
+                            :selected-count="selectedCount"
+                            :busy="batchBusy"
+                            :results="batchResults"
+                            :unit-choices="unitChoices"
+                            :unit-choices-state="unitChoicesState"
+                            :role-options="rolePresetOptions"
+                            :move-blocked-reason="batchMoveBlockedReason"
+                            :remove-blocked-reason="batchMoveBlockedReason"
+                            :role-blocked-reason="batchRoleBlockedReason"
+                            @move="moveSelected"
+                            @remove="removeSelected"
+                            @change-role="changeRoleSelected"
+                            @load-units="loadUnitChoices(true)"
+                            @clear-results="clearBatchResults"
+                        />
+                    </template>
                     <template #cell-name="{ row }">
                         <div class="flex min-w-0 items-center gap-2">
                             <button

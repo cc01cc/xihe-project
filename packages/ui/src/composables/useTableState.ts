@@ -1,4 +1,4 @@
-import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
+import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from "vue";
 
 export type TableSortDirection = "asc" | "desc";
 
@@ -25,8 +25,9 @@ export interface UseTableStateOptions<T, F extends Record<string, unknown>> {
     rows: MaybeRefOrGetter<readonly T[]>;
     columns: MaybeRefOrGetter<readonly TableColumn<T>[]>;
     rowKey: (row: T) => string;
-    filters?: MaybeRefOrGetter<F>;
+    initialFilters?: F;
     filter?: (row: T, filters: F) => boolean;
+    pruneSelectionOnFilterChange?: boolean;
     initialSort?: TableSortState | null;
     selectable?: (row: T) => boolean;
     initialSelectedKeys?: Iterable<string>;
@@ -96,6 +97,8 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
     options: UseTableStateOptions<T, F>,
 ) {
     const sort = ref<TableSortState | null>(options.initialSort ?? null);
+    const initialFilters = { ...(options.initialFilters ?? {}) } as F;
+    const filters = ref<F>({ ...initialFilters }) as Ref<F>;
     const selectedKeys = ref<Set<string>>(
         options.initialSelectedKeys ? new Set(options.initialSelectedKeys) : new Set<string>(),
     );
@@ -103,8 +106,7 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
     const filteredRows = computed(() => {
         const allRows = toValue(options.rows);
         if (!options.filter) return [...allRows];
-        const filters = options.filters ? toValue(options.filters) : ({} as F);
-        return allRows.filter((row) => options.filter?.(row, filters) ?? true);
+        return allRows.filter((row) => options.filter?.(row, filters.value) ?? true);
     });
 
     const sortedRows = computed(() => {
@@ -133,6 +135,21 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
 
     function setSelectedKeys(keys: Iterable<string>): void {
         selectedKeys.value = new Set(keys);
+    }
+
+    function setFilter<K extends keyof F>(key: K, value: F[K]): void {
+        if (Object.is(filters.value[key], value)) return;
+        filters.value = { ...filters.value, [key]: value } as F;
+    }
+
+    const hasActiveFilters = computed(() => {
+        const keys = Object.keys(initialFilters) as Array<keyof F>;
+        return keys.some((key) => !Object.is(filters.value[key], initialFilters[key]));
+    });
+
+    function clearFilters(): void {
+        if (!hasActiveFilters.value) return;
+        filters.value = { ...initialFilters } as F;
     }
 
     function clearSelection(): void {
@@ -191,8 +208,11 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
         return sort.value.direction === "asc" ? "ascending" : "descending";
     }
 
+    const selectionSource = computed(() =>
+        options.pruneSelectionOnFilterChange === false ? toValue(options.rows) : filteredRows.value,
+    );
     watch(
-        () => toValue(options.rows).map((row) => options.rowKey(row)),
+        () => selectionSource.value.map((row) => options.rowKey(row)),
         (keys) => {
             const live = new Set(keys);
             const next = new Set([...selectedKeys.value].filter((key) => live.has(key)));
@@ -203,6 +223,10 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
     return {
         sortKey,
         sortDirection,
+        filters,
+        hasActiveFilters,
+        setFilter,
+        clearFilters,
         filteredRows,
         rows: sortedRows,
         toggleSort,

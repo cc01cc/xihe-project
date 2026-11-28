@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "@lucide/vue";
 import { cn } from "@/lib/utils";
+import { Button } from "../button";
 import {
     nextTableSelectionKeys,
     resolveTableSelectionState,
@@ -21,10 +22,16 @@ interface DataTableProps<T> {
     tableTestId?: string;
     emptyTestId?: string;
     wrapperClass?: string;
+    tableWrapperClass?: string;
     tableClass?: string;
     headClass?: string;
     headerCellClass?: string;
     bodyCellClass?: string;
+    filterBarClass?: string;
+    filtersActive?: boolean;
+    clearFiltersLabel?: string;
+    clearFiltersTestId?: string;
+    clearFiltersClass?: string;
     rowClass?: string | ((row: T) => string);
     rowAttrs?: (row: T) => Record<string, string | number | boolean | undefined>;
     selectable?: boolean | ((row: T) => boolean);
@@ -48,11 +55,15 @@ const props = withDefaults(defineProps<DataTableProps<T>>(), {
     headClass: "border-b text-left text-muted-foreground",
     headerCellClass: "px-4 py-2",
     bodyCellClass: "px-4 py-2",
+    filterBarClass: "mb-3",
+    filtersActive: false,
+    clearFiltersClass: "",
 });
 
 const emit = defineEmits<{
     (event: "update:selectedKeys", keys: Set<string>): void;
     (event: "sort", key: string): void;
+    (event: "clear-filters"): void;
 }>();
 
 const selectionEnabled = computed(() => Boolean(props.selectable));
@@ -129,123 +140,155 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
 
 <template>
     <div :class="cn(wrapperClass)">
-        <div v-if="loading" class="p-4 text-sm text-muted-foreground">
-            {{ loadingText }}
-        </div>
         <div
-            v-else-if="rows.length === 0 && emptyMode === 'block'"
-            :data-testid="emptyTestId"
-            class="p-8 text-center text-sm text-muted-foreground"
+            v-if="$slots.filters"
+            :class="cn('flex flex-wrap items-end justify-between gap-3', filterBarClass)"
         >
-            <slot name="empty">{{ emptyText }}</slot>
+            <div class="min-w-0 flex-1">
+                <slot name="filters" />
+            </div>
+            <Button
+                v-if="filtersActive"
+                type="button"
+                variant="ghost"
+                size="sm"
+                :class="cn(clearFiltersClass)"
+                :data-testid="clearFiltersTestId"
+                @click="emit('clear-filters')"
+            >
+                {{ clearFiltersLabel }}
+            </Button>
         </div>
-        <table v-else :data-testid="tableTestId" :class="cn(tableClass)">
-            <thead :class="cn(headClass)">
-                <tr>
-                    <th v-if="selectionEnabled" scope="col" :class="cn(headerCellClass, 'w-10')">
-                        <input
-                            type="checkbox"
-                            :checked="allSelected"
-                            :indeterminate="someSelected"
-                            :aria-checked="
-                                selectionState === 'some'
-                                    ? 'mixed'
-                                    : selectionState === 'all'
-                                      ? 'true'
-                                      : 'false'
-                            "
-                            :aria-label="selectAllLabel"
-                            :disabled="selectAllDisabled"
-                            :data-testid="selectAllTestId"
-                            @change="toggleAll()"
-                        />
-                    </th>
-                    <th
-                        v-for="column in columns"
-                        :key="column.key"
-                        scope="col"
-                        :style="column.width ? { width: column.width } : undefined"
-                        :aria-sort="column.sortable ? ariaSort(column.key) : undefined"
-                        :class="headerClass(column)"
-                    >
-                        <slot :name="`header-${column.key}`" :column="column">
-                            <button
-                                v-if="column.sortable"
-                                type="button"
-                                class="inline-flex items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                                :data-testid="column.sortTestId"
-                                @click="emit('sort', column.key)"
-                            >
-                                {{ column.label }}
-                                <ArrowUp
-                                    v-if="sortKey === column.key && sortDirection === 'asc'"
-                                    aria-hidden="true"
-                                    class="size-3.5"
-                                />
-                                <ArrowDown
-                                    v-else-if="sortKey === column.key && sortDirection === 'desc'"
-                                    aria-hidden="true"
-                                    class="size-3.5"
-                                />
-                                <ArrowUpDown v-else aria-hidden="true" class="size-3.5" />
-                            </button>
-                            <template v-else>{{ column.label }}</template>
-                        </slot>
-                    </th>
-                </tr>
-            </thead>
-            <tbody>
-                <template v-for="(row, index) in rows" :key="rowKey(row)">
-                    <tr
-                        v-bind="rowBindings(row)"
-                        :class="cn('border-b last:border-0', rowClassValue(row))"
-                    >
-                        <td v-if="selectionEnabled" :class="cn(bodyCellClass, 'align-top')">
+        <slot name="toolbar" />
+        <div :class="cn(tableWrapperClass)">
+            <div v-if="loading" class="p-4 text-sm text-muted-foreground">
+                {{ loadingText }}
+            </div>
+            <div
+                v-else-if="rows.length === 0 && emptyMode === 'block'"
+                :data-testid="emptyTestId"
+                class="p-8 text-center text-sm text-muted-foreground"
+            >
+                <slot name="empty">{{ emptyText }}</slot>
+            </div>
+            <table v-else :data-testid="tableTestId" :class="cn(tableClass)">
+                <thead :class="cn(headClass)">
+                    <tr>
+                        <th
+                            v-if="selectionEnabled"
+                            scope="col"
+                            :class="cn(headerCellClass, 'w-10')"
+                        >
                             <input
                                 type="checkbox"
-                                :checked="isRowSelected(row)"
-                                :disabled="
-                                    !isSelectable(row) || (rowSelectDisabled?.(row) ?? false)
+                                :checked="allSelected"
+                                :indeterminate="someSelected"
+                                :aria-checked="
+                                    selectionState === 'some'
+                                        ? 'mixed'
+                                        : selectionState === 'all'
+                                          ? 'true'
+                                          : 'false'
                                 "
-                                :title="rowSelectDisabledTitle?.(row)"
-                                :aria-label="rowSelectLabel?.(row)"
-                                :data-testid="rowSelectTestId?.(row)"
-                                @change="
-                                    toggleRow(row, ($event.target as HTMLInputElement).checked)
-                                "
+                                :aria-label="selectAllLabel"
+                                :disabled="selectAllDisabled"
+                                :data-testid="selectAllTestId"
+                                @change="toggleAll()"
                             />
-                        </td>
-                        <td v-for="column in columns" :key="column.key" :class="cellClass(column)">
-                            <slot
-                                :name="`cell-${column.key}`"
-                                :row="row"
-                                :value="cellText(row, column)"
-                                :index="index"
-                            >
-                                {{ cellText(row, column) }}
+                        </th>
+                        <th
+                            v-for="column in columns"
+                            :key="column.key"
+                            scope="col"
+                            :style="column.width ? { width: column.width } : undefined"
+                            :aria-sort="column.sortable ? ariaSort(column.key) : undefined"
+                            :class="headerClass(column)"
+                        >
+                            <slot :name="`header-${column.key}`" :column="column">
+                                <button
+                                    v-if="column.sortable"
+                                    type="button"
+                                    class="inline-flex items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                                    :data-testid="column.sortTestId"
+                                    @click="emit('sort', column.key)"
+                                >
+                                    {{ column.label }}
+                                    <ArrowUp
+                                        v-if="sortKey === column.key && sortDirection === 'asc'"
+                                        aria-hidden="true"
+                                        class="size-3.5"
+                                    />
+                                    <ArrowDown
+                                        v-else-if="
+                                            sortKey === column.key && sortDirection === 'desc'
+                                        "
+                                        aria-hidden="true"
+                                        class="size-3.5"
+                                    />
+                                    <ArrowUpDown v-else aria-hidden="true" class="size-3.5" />
+                                </button>
+                                <template v-else>{{ column.label }}</template>
                             </slot>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template v-for="(row, index) in rows" :key="rowKey(row)">
+                        <tr
+                            v-bind="rowBindings(row)"
+                            :class="cn('border-b last:border-0', rowClassValue(row))"
+                        >
+                            <td v-if="selectionEnabled" :class="cn(bodyCellClass, 'align-top')">
+                                <input
+                                    type="checkbox"
+                                    :checked="isRowSelected(row)"
+                                    :disabled="
+                                        !isSelectable(row) || (rowSelectDisabled?.(row) ?? false)
+                                    "
+                                    :title="rowSelectDisabledTitle?.(row)"
+                                    :aria-label="rowSelectLabel?.(row)"
+                                    :data-testid="rowSelectTestId?.(row)"
+                                    @change="
+                                        toggleRow(row, ($event.target as HTMLInputElement).checked)
+                                    "
+                                />
+                            </td>
+                            <td
+                                v-for="column in columns"
+                                :key="column.key"
+                                :class="cellClass(column)"
+                            >
+                                <slot
+                                    :name="`cell-${column.key}`"
+                                    :row="row"
+                                    :value="cellText(row, column)"
+                                    :index="index"
+                                >
+                                    {{ cellText(row, column) }}
+                                </slot>
+                            </td>
+                        </tr>
+                        <tr
+                            v-if="expandedKeys?.has(rowKey(row))"
+                            :data-testid="rowExpandedTestId?.(row)"
+                            class="border-b bg-muted/30 last:border-0"
+                        >
+                            <td :colspan="columnSpan" :class="bodyCellClass">
+                                <slot name="row-expanded" :row="row" :index="index" />
+                            </td>
+                        </tr>
+                    </template>
+                    <tr v-if="rows.length === 0" :data-testid="emptyTestId">
+                        <td :colspan="columnSpan" class="px-4 py-6 text-sm text-muted-foreground">
+                            <slot name="empty">{{ emptyText }}</slot>
                         </td>
                     </tr>
-                    <tr
-                        v-if="expandedKeys?.has(rowKey(row))"
-                        :data-testid="rowExpandedTestId?.(row)"
-                        class="border-b bg-muted/30 last:border-0"
-                    >
-                        <td :colspan="columnSpan" :class="bodyCellClass">
-                            <slot name="row-expanded" :row="row" :index="index" />
-                        </td>
-                    </tr>
-                </template>
-                <tr v-if="rows.length === 0" :data-testid="emptyTestId">
-                    <td :colspan="columnSpan" class="px-4 py-6 text-sm text-muted-foreground">
-                        <slot name="empty">{{ emptyText }}</slot>
-                    </td>
-                </tr>
-                <slot name="body-extra" />
-            </tbody>
-            <tfoot v-if="$slots.footer">
-                <slot name="footer" />
-            </tfoot>
-        </table>
+                    <slot name="body-extra" />
+                </tbody>
+                <tfoot v-if="$slots.footer">
+                    <slot name="footer" />
+                </tfoot>
+            </table>
+        </div>
     </div>
 </template>

@@ -56,19 +56,15 @@ const loading = ref(false);
 const reloading = ref(false);
 const permissionsReady = ref(false);
 const loadCause = ref<unknown>(null);
-const ownerFilter = ref<CredentialOwnerType | "ALL">("ALL");
-const statusFilter = ref<CredentialStatus | "ALL">("ALL");
-const search = ref("");
 const createOpen = ref(false);
 const linkTarget = ref<UnifiedCredentialRow | null>(null);
 
 const ownerOrder: readonly CredentialOwnership[] = ["USER", "WORKSPACE", "INSTANCE"];
-
-const tableFilters = computed<CredentialTableFilters>(() => ({
-    ownership: ownerFilter.value,
-    status: statusFilter.value,
-    search: search.value,
-}));
+const initialFilters: CredentialTableFilters = {
+    ownership: "ALL",
+    status: "ALL",
+    search: "",
+};
 
 const orderedRows = computed(() => sortRows(rows.value));
 
@@ -89,7 +85,7 @@ const table = useTableState({
     rows: orderedRows,
     columns: credentialColumns,
     rowKey: (row) => row.id,
-    filters: tableFilters,
+    initialFilters,
     filter: (row, filters) => {
         if (filters.ownership !== "ALL" && row.ownership !== filters.ownership) return false;
         if (filters.status !== "ALL" && row.status !== filters.status) return false;
@@ -102,7 +98,22 @@ const table = useTableState({
     },
 });
 
+const ownerFilter = computed({
+    get: () => table.filters.value.ownership,
+    set: (value: CredentialOwnerType | "ALL") => table.setFilter("ownership", value),
+});
+const statusFilter = computed({
+    get: () => table.filters.value.status,
+    set: (value: CredentialStatus | "ALL") => table.setFilter("status", value),
+});
+const search = computed({
+    get: () => table.filters.value.search,
+    set: (value: string) => table.setFilter("search", value),
+});
+
 const filteredRows = table.rows;
+const hasActiveFilters = table.hasActiveFilters;
+const clearFilters = table.clearFilters;
 
 function credentialRowAttrs(row: UnifiedCredentialRow): Record<string, string> {
     return { "data-testid": `credentials-row-${row.id}` };
@@ -290,71 +301,6 @@ onMounted(async () => {
                 retry-key="settings.errorSurface.retry"
             />
 
-            <div
-                data-testid="credentials-filters"
-                class="mb-3 flex flex-wrap items-end justify-between gap-3"
-            >
-                <div class="flex flex-1 flex-wrap items-end gap-2">
-                    <div class="relative min-w-56 flex-1 sm:max-w-72">
-                        <Search
-                            class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            v-model="search"
-                            data-testid="credentials-search"
-                            class="pl-8"
-                            :placeholder="t('credentials.searchPlaceholder')"
-                            :aria-label="t('credentials.searchPlaceholder')"
-                        />
-                    </div>
-                    <Select v-model="ownerFilter">
-                        <SelectTrigger
-                            data-testid="credentials-filter-owner"
-                            class="w-36"
-                            :aria-label="t('credentials.owner')"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="ALL">{{
-                                t("credentials.filterOwnerAll")
-                            }}</SelectItem>
-                            <SelectItem
-                                v-for="ownership in visibleOwnerships"
-                                :key="ownership"
-                                :value="ownership"
-                            >
-                                {{ ownerLabel(ownership) }}
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Select v-model="statusFilter">
-                        <SelectTrigger
-                            data-testid="credentials-filter-status"
-                            class="w-36"
-                            :aria-label="t('credentials.status')"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="ALL">{{
-                                t("credentials.filterStatusAll")
-                            }}</SelectItem>
-                            <SelectItem value="active">{{
-                                t("credentials.statusActive")
-                            }}</SelectItem>
-                            <SelectItem value="disabled">{{
-                                t("credentials.statusDisabled")
-                            }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-                <span class="text-xs text-muted-foreground">
-                    {{ filteredRows.length }} / {{ rows.length }}
-                </span>
-            </div>
-
             <DataTable
                 :rows="filteredRows"
                 :columns="credentialColumns"
@@ -365,13 +311,83 @@ onMounted(async () => {
                 :empty-text="t('credentials.empty')"
                 empty-test-id="credentials-empty"
                 table-test-id="credentials-table"
-                wrapper-class="overflow-x-auto rounded-lg border border-border bg-card"
+                table-wrapper-class="overflow-x-auto rounded-lg border border-border bg-card"
                 table-class="w-full text-left text-sm"
                 head-class="border-b border-border text-xs text-muted-foreground"
                 header-cell-class="px-4 py-3"
                 body-cell-class="px-4 py-3"
                 row-class="border-b border-border last:border-0 hover:bg-muted/50"
+                :filters-active="hasActiveFilters"
+                :clear-filters-label="t('orgMembers.filterClear')"
+                clear-filters-test-id="credentials-filter-clear"
+                @clear-filters="clearFilters"
             >
+                <template #filters>
+                    <div
+                        data-testid="credentials-filters"
+                        class="flex flex-wrap items-end justify-between gap-3"
+                    >
+                        <div class="flex flex-1 flex-wrap items-end gap-2">
+                            <div class="relative min-w-56 flex-1 sm:max-w-72">
+                                <Search
+                                    class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <Input
+                                    v-model="search"
+                                    data-testid="credentials-search"
+                                    class="pl-8"
+                                    :placeholder="t('credentials.searchPlaceholder')"
+                                    :aria-label="t('credentials.searchPlaceholder')"
+                                />
+                            </div>
+                            <Select v-model="ownerFilter">
+                                <SelectTrigger
+                                    data-testid="credentials-filter-owner"
+                                    class="w-36"
+                                    :aria-label="t('credentials.owner')"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="ALL">{{
+                                        t("credentials.filterOwnerAll")
+                                    }}</SelectItem>
+                                    <SelectItem
+                                        v-for="ownership in visibleOwnerships"
+                                        :key="ownership"
+                                        :value="ownership"
+                                    >
+                                        {{ ownerLabel(ownership) }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <Select v-model="statusFilter">
+                                <SelectTrigger
+                                    data-testid="credentials-filter-status"
+                                    class="w-36"
+                                    :aria-label="t('credentials.status')"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="ALL">{{
+                                        t("credentials.filterStatusAll")
+                                    }}</SelectItem>
+                                    <SelectItem value="active">{{
+                                        t("credentials.statusActive")
+                                    }}</SelectItem>
+                                    <SelectItem value="disabled">{{
+                                        t("credentials.statusDisabled")
+                                    }}</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <span class="text-xs text-muted-foreground">
+                            {{ filteredRows.length }} / {{ rows.length }}
+                        </span>
+                    </div>
+                </template>
                 <template #cell-label="{ row }">
                     <span class="font-medium">{{ row.label }}</span>
                     <span

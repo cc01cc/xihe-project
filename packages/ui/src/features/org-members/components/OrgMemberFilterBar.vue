@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { Button } from "../../../components/ui/button";
 import {
     Select,
     SelectContent,
@@ -31,23 +29,13 @@ const emit = defineEmits<{
     "update:unit": [value: string];
     "update:ownership": [value: MemberOwnershipFilter];
     "update:role": [value: string];
-    clear: [];
 }>();
 
 const { t } = useI18n();
-
-const active = computed(
-    () =>
-        props.search.trim() !== "" ||
-        props.kind !== "all" ||
-        props.unit !== "all" ||
-        props.ownership !== "all" ||
-        props.role !== "all",
-);
 </script>
 
 <template>
-    <div class="flex flex-wrap items-end gap-2 border-b px-4 py-3" data-testid="org-member-filters">
+    <div class="flex flex-wrap items-end gap-2 px-4 py-3" data-testid="org-member-filters">
         <label
             class="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted-foreground"
             for="org-member-filter-search"
@@ -145,16 +133,6 @@ const active = computed(
                 </SelectContent>
             </Select>
         </label>
-        <Button
-            v-if="active"
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-testid="org-member-filter-clear"
-            @click="emit('clear')"
-        >
-            {{ t("orgMembers.filterClear") }}
-        </Button>
         <p v-if="roleDisabled && roleReason" class="w-full text-xs text-muted-foreground">
             {{ roleReason }}
         </p>

@@ -62,11 +62,13 @@ export function memberRowKey(member: Pick<ApiOrgUnitMember, "memberKind" | "memb
 export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
     const { t } = useI18n();
 
-    const search = ref("");
-    const kindFilter = ref<MemberKindFilter>("all");
-    const unitFilter = ref("all");
-    const ownershipFilter = ref<MemberOwnershipFilter>("all");
-    const roleFilter = ref("all");
+    const initialFilters: OrgMemberTableFilters = {
+        search: "",
+        kind: "all",
+        unit: "all",
+        ownership: "all",
+        role: "all",
+    };
     const kindOptions = computed(() => [
         { value: "all", label: t("orgMembers.filterAll") },
         { value: "human", label: t("orgMembers.kindHuman") },
@@ -109,14 +111,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
               ? t("orgMembers.roleUnread")
               : "",
     );
-
-    const tableFilters = computed<OrgMemberTableFilters>(() => ({
-        search: search.value,
-        kind: kindFilter.value,
-        unit: unitFilter.value,
-        ownership: ownershipFilter.value,
-        role: roleFilter.value,
-    }));
 
     function matchesUnit(member: OrgMemberRow, filter: string): boolean {
         if (filter === "all") return true;
@@ -184,7 +178,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         rows: options.members,
         columns: tableColumns,
         rowKey: memberRowKey,
-        filters: tableFilters,
+        initialFilters,
         filter: (member, filters) => {
             if (filters.kind !== "all" && member.memberKind !== filters.kind) return false;
             if (
@@ -201,6 +195,27 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         selectable: options.selectable,
     });
 
+    const search = computed({
+        get: () => table.filters.value.search,
+        set: (value: string) => table.setFilter("search", value),
+    });
+    const kindFilter = computed({
+        get: () => table.filters.value.kind,
+        set: (value: MemberKindFilter) => table.setFilter("kind", value),
+    });
+    const unitFilter = computed({
+        get: () => table.filters.value.unit,
+        set: (value: string) => table.setFilter("unit", value),
+    });
+    const ownershipFilter = computed({
+        get: () => table.filters.value.ownership,
+        set: (value: MemberOwnershipFilter) => table.setFilter("ownership", value),
+    });
+    const roleFilter = computed({
+        get: () => table.filters.value.role,
+        set: (value: string) => table.setFilter("role", value),
+    });
+
     const filteredMembers = table.rows;
     const sortDir = table.sortDirection;
     const nameSort = computed(() => table.ariaSort("name"));
@@ -210,6 +225,8 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
     const allSelected = table.allSelected;
     const someSelected = table.someSelected;
     const clearSelection = table.clearSelection;
+    const clearFilters = table.clearFilters;
+    const hasActiveFilters = table.hasActiveFilters;
     const toggleRow = table.toggleRow;
     const toggleAll = table.toggleAll;
 
@@ -217,21 +234,11 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         table.toggleSort("name");
     }
 
-    function clearFilters(): void {
-        search.value = "";
-        kindFilter.value = "all";
-        unitFilter.value = "all";
-        ownershipFilter.value = "all";
-        roleFilter.value = "all";
-        clearSelection();
-    }
-
-    watch([kindFilter, unitFilter, ownershipFilter, roleFilter, search], clearSelection);
     watch(
         () => options.unit.value?.id,
         () => {
-            unitFilter.value = "all";
-            roleFilter.value = "all";
+            table.setFilter("unit", "all");
+            table.setFilter("role", "all");
             clearSelection();
         },
     );
@@ -488,6 +495,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         roleOptions,
         roleFilterDisabled,
         roleFilterReason,
+        hasActiveFilters,
         columns: tableColumns,
         filteredMembers,
         toggleNameSort,
