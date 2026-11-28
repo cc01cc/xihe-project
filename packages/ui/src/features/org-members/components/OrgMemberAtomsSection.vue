@@ -32,21 +32,33 @@ defineProps<{
 
 const { t } = useI18n();
 
-/** 展示名 + 原始码：`check-atom-display` 只认 `atomDisplayLabel(` 这个本地化入口。 */
+/**
+ * 展示名 + 原始码：`check-atom-display` 只认 `atomDisplayLabel(` 这个本地化入口。
+ *
+ * <p>task-1554：未登记词表的原子本地化结果就是原始码本身，再拼一次括号就成了
+ * `instance:admin (instance:admin)` 这种双写。显示名与技术名相同 ⇒ 只印一次。</p>
+ */
 function atomDisplayLabel(code: string): string {
-    return `${formatPermissionAtom(code, t)} (${code})`;
+    const display = formatPermissionAtom(code, t);
+    return display === code ? display : `${display} (${code})`;
 }
 
 function atomLabel(atom: PermissionAtomRow): string {
     return atom.label || atomDisplayLabel(atom.actionClass);
 }
+
+/** 行内完整文本：窄列下会被截断，`title` 保留原文供悬停查看。 */
+function atomTitle(atom: PermissionAtomRow): string {
+    const label = atomLabel(atom);
+    return atom.resource && atom.resource !== "*" ? `${label} @ ${atom.resource}` : label;
+}
 </script>
 
 <template>
-    <div class="grid gap-2" :class="kind === 'human' ? 'sm:grid-cols-3' : ''">
+    <div class="grid min-w-0 gap-2" :class="kind === 'human' ? 'sm:grid-cols-3' : ''">
         <section
             v-if="kind === 'human'"
-            class="rounded-md border p-2"
+            class="min-w-0 rounded-md border p-2"
             data-testid="org-member-detail-perm-self"
         >
             <p class="flex items-center gap-1 text-xs font-medium">
@@ -64,18 +76,20 @@ function atomLabel(atom: PermissionAtomRow): string {
                 <summary class="cursor-pointer text-xs text-muted-foreground">
                     {{ t("orgMembers.detailPermShowAtoms") }}
                 </summary>
-                <ul class="mt-1 flex flex-col gap-0.5">
+                <ul class="mt-1 flex min-w-0 flex-col gap-0.5">
                     <li
                         v-for="atom in selfAtoms"
                         :key="'self-' + atom.actionClass + (atom.resource ?? '')"
-                        class="text-[11px]"
+                        class="flex min-w-0 items-baseline gap-1 text-[11px]"
+                        :title="atomTitle(atom)"
                     >
-                        {{ atomLabel(atom) }}
+                        <span class="min-w-0 truncate">{{ atomLabel(atom) }}</span>
                         <span
                             v-if="atom.resource && atom.resource !== '*'"
-                            class="text-muted-foreground"
-                            >@ {{ atom.resource }}</span
+                            class="shrink-0 text-muted-foreground"
                         >
+                            @ {{ atom.resource }}
+                        </span>
                     </li>
                 </ul>
             </details>
@@ -83,7 +97,7 @@ function atomLabel(atom: PermissionAtomRow): string {
 
         <section
             v-if="kind === 'human'"
-            class="rounded-md border p-2"
+            class="min-w-0 rounded-md border p-2"
             data-testid="org-member-detail-perm-ceiling"
         >
             <p class="flex items-center gap-1 text-xs font-medium">
@@ -101,11 +115,12 @@ function atomLabel(atom: PermissionAtomRow): string {
                 <summary class="cursor-pointer text-xs text-muted-foreground">
                     {{ t("orgMembers.detailPermShowAtoms") }}
                 </summary>
-                <ul class="mt-1 flex flex-col gap-0.5">
+                <ul class="mt-1 flex min-w-0 flex-col gap-0.5">
                     <li
                         v-for="atom in ceilingAtoms"
                         :key="'ceil-' + atom.actionClass + (atom.resource ?? '')"
-                        class="text-[11px]"
+                        class="min-w-0 truncate text-[11px]"
+                        :title="atomTitle(atom)"
                     >
                         {{ atomLabel(atom) }}
                     </li>
@@ -113,7 +128,10 @@ function atomLabel(atom: PermissionAtomRow): string {
             </details>
         </section>
 
-        <section class="rounded-md border p-2" data-testid="org-member-detail-perm-effective">
+        <section
+            class="min-w-0 rounded-md border p-2"
+            data-testid="org-member-detail-perm-effective"
+        >
             <p class="flex items-center gap-1 text-xs font-medium">
                 {{ t("orgMembers.detailPermEffective") }}
                 <Badge variant="outline">{{ t("orgMembers.detailPermEffectiveBadge") }}</Badge>
@@ -132,18 +150,20 @@ function atomLabel(atom: PermissionAtomRow): string {
                 <summary class="cursor-pointer text-xs text-muted-foreground">
                     {{ t("orgMembers.detailPermShowAtoms") }}
                 </summary>
-                <ul class="mt-1 flex flex-col gap-0.5">
+                <ul class="mt-1 flex min-w-0 flex-col gap-0.5">
                     <li
                         v-for="atom in effectiveAtoms"
                         :key="'eff-' + atom.actionClass + (atom.resource ?? '')"
-                        class="text-[11px]"
+                        class="flex min-w-0 items-baseline gap-1 text-[11px]"
+                        :title="atomTitle(atom)"
                     >
-                        {{ atomLabel(atom) }}
+                        <span class="min-w-0 truncate">{{ atomLabel(atom) }}</span>
                         <span
                             v-if="atom.resource && atom.resource !== '*'"
-                            class="text-muted-foreground"
-                            >@ {{ atom.resource }}</span
+                            class="shrink-0 text-muted-foreground"
                         >
+                            @ {{ atom.resource }}
+                        </span>
                     </li>
                 </ul>
             </details>

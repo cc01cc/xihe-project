@@ -5,6 +5,7 @@ import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { Label } from "../../../components/ui/label";
+import { ScrollArea } from "../../../components/ui/scroll-area";
 import {
     api,
     ApiError,
@@ -179,58 +180,76 @@ watch(
             >
                 {{ t("orgMembers.detailPackWritable") }}
             </p>
-            <ul class="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto">
-                <li
-                    v-for="preset in presets"
-                    :key="preset.id"
-                    class="rounded-md border p-2"
-                    :data-testid="'org-member-detail-permission-pack-' + preset.id"
-                >
-                    <div class="flex items-center gap-2">
-                        <Checkbox
-                            :id="'org-member-detail-permission-pack-pick-' + preset.id"
-                            :model-value="selected.includes(preset.id)"
-                            :data-testid="'org-member-detail-permission-pack-pick-' + preset.id"
-                            @update:model-value="toggle(preset.id, $event === true)"
-                        />
-                        <Label
-                            :for="'org-member-detail-permission-pack-pick-' + preset.id"
-                            class="min-w-0 flex-1 truncate text-sm font-normal"
-                        >
-                            {{ preset.label }}
-                        </Label>
-                        <span class="ms-auto text-[10px] text-muted-foreground">
-                            {{
-                                t("orgMembers.detailPackAtomCount", { count: preset.atoms.length })
-                            }}
-                        </span>
-                    </div>
-                    <details class="ms-6 mt-1">
-                        <summary class="cursor-pointer text-xs text-muted-foreground">
-                            {{ t("orgMembers.detailPackShowAtoms") }}
-                        </summary>
-                        <div v-if="preset.atoms.length" class="mt-1 flex flex-wrap gap-1">
-                            <Badge
-                                v-for="atom in preset.atoms"
-                                :key="preset.id + '-' + atom.name"
-                                variant="secondary"
+            <!--
+                task-1554：固定高度无边界 ⇒ 用户读不出「这里还能滚」，5 项时底部被切半行。
+                改为带边框的滚动区（栈内 ScrollArea，不自造滚动样式）。
+
+                高度口径：条目节距 = `min-h-16`（4rem）+ `gap-1`（0.25rem）= 4.25rem。
+                6 项内容 = 6×4rem + 5×0.25rem = 25.25rem；加边框上下各 1px ⇒ 窗口 25.375rem。
+                窗口止于第 6 项底边、第 7 项起点之前，底部没有半行。
+                该高度只在条目超过 6 时启用（此时必然溢出、滚动条可见）；6 项以内不设高度，
+                容器贴合内容，不留空白。纵向不留内边距（`px-2` 只留横向），
+                否则窗口会被内边距推离整项边界而露出半行。
+            -->
+            <ScrollArea
+                class="mt-2 rounded-md border"
+                :class="presets.length > 6 ? 'h-[25.375rem]' : ''"
+            >
+                <ul class="flex flex-col gap-1 px-2">
+                    <li
+                        v-for="preset in presets"
+                        :key="preset.id"
+                        class="flex min-h-16 flex-col justify-center rounded-md border p-2"
+                        :data-testid="'org-member-detail-permission-pack-' + preset.id"
+                    >
+                        <div class="flex items-center gap-2">
+                            <Checkbox
+                                :id="'org-member-detail-permission-pack-pick-' + preset.id"
+                                :model-value="selected.includes(preset.id)"
+                                :data-testid="'org-member-detail-permission-pack-pick-' + preset.id"
+                                @update:model-value="toggle(preset.id, $event === true)"
+                            />
+                            <Label
+                                :for="'org-member-detail-permission-pack-pick-' + preset.id"
+                                class="min-w-0 flex-1 truncate text-sm font-normal"
                             >
-                                {{ atom.displayName ?? atom.name }}
-                            </Badge>
+                                {{ preset.label }}
+                            </Label>
+                            <span class="ms-auto text-[10px] text-muted-foreground">
+                                {{
+                                    t("orgMembers.detailPackAtomCount", {
+                                        count: preset.atoms.length,
+                                    })
+                                }}
+                            </span>
                         </div>
-                        <p v-else class="mt-1 text-xs text-muted-foreground">
-                            {{ t("orgMembers.detailPackNoAtoms") }}
-                        </p>
-                    </details>
-                </li>
-                <li
-                    v-if="!presets.length"
-                    class="text-sm text-muted-foreground"
-                    data-testid="org-member-detail-permission-pack-empty"
-                >
-                    {{ t("orgMembers.detailPackEmpty") }}
-                </li>
-            </ul>
+                        <details class="ms-6 mt-1">
+                            <summary class="cursor-pointer text-xs text-muted-foreground">
+                                {{ t("orgMembers.detailPackShowAtoms") }}
+                            </summary>
+                            <div v-if="preset.atoms.length" class="mt-1 flex flex-wrap gap-1">
+                                <Badge
+                                    v-for="atom in preset.atoms"
+                                    :key="preset.id + '-' + atom.name"
+                                    variant="secondary"
+                                >
+                                    {{ atom.displayName ?? atom.name }}
+                                </Badge>
+                            </div>
+                            <p v-else class="mt-1 text-xs text-muted-foreground">
+                                {{ t("orgMembers.detailPackNoAtoms") }}
+                            </p>
+                        </details>
+                    </li>
+                    <li
+                        v-if="!presets.length"
+                        class="text-sm text-muted-foreground"
+                        data-testid="org-member-detail-permission-pack-empty"
+                    >
+                        {{ t("orgMembers.detailPackEmpty") }}
+                    </li>
+                </ul>
+            </ScrollArea>
             <Button
                 type="button"
                 size="sm"
