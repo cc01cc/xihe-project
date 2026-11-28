@@ -894,7 +894,7 @@ export const messages = {
                 modelConnectionUnready: "Connection not ready (missing key or unverified) · Fix it",
                 modelConnectionUnreadyHint:
                     "Model connections exist, but none is READY; add the key or finish verification.",
-                modelAgentUnbound: "Agent has no model · Choose one for it",
+                modelAgentUnbound: "Agent has no model bound · Choose one for it",
                 modelAgentUnboundHint:
                     "A model connection is ready, but this agent has no model bound; choose one for it.",
                 modelConnectionUnknown: "Model connection status unknown · Review",

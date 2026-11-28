@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useConfigStore } from "../../../../stores/config";
@@ -7,6 +7,7 @@ import { useAuthStore } from "../../../../stores/auth";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { primaryAgentPrincipalId } from "../modelDisplay";
 import type { SessionParticipantView } from "../../../../types/participant";
+import { logger } from "../../../../lib/logger";
 import Dialog from "../../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../../components/ui/dialog/DialogContent.vue";
 import DialogDescription from "../../../../components/ui/dialog/DialogDescription.vue";
@@ -95,8 +96,69 @@ const unboundResponders = computed(() =>
     responderAgents.value.filter((item) => !hasModelBinding(item)),
 );
 
-/** 连接未就绪时的设置落点：给没有绑定模型的智能体补绑定。 */
-const settingsTarget = computed(() => ({ path: "/members" }));
+const chatConnections = computed(() =>
+    configStore.providerConnections.filter((item) => item.operation === "chat"),
+);
+
+const modelAvailability = computed<"loading" | "unknown" | "none" | "unready" | "ready">(() => {
+    if (!configStore.providerConnectionsLoaded) {
+        return configStore.providerConnectionsError ? "unknown" : "loading";
+    }
+    if (chatConnections.value.length === 0) return "none";
+    return chatConnections.value.some((item) => item.enabled && item.status === "READY")
+        ? "ready"
+        : "unready";
+});
+
+watch(
+    () => unboundResponders.value.length > 0,
+    (needsAvailability) => {
+        if (
+            !needsAvailability ||
+            configStore.providerConnectionsLoaded ||
+            configStore.providerConnectionsError
+        )
+            return;
+        void configStore.loadProviderConnections().catch((cause: unknown) => {
+            logger.warn("Failed to load provider connections for composer status", cause);
+        });
+    },
+    { immediate: true },
+);
+
+const chipState = computed<
+    "loading" | "unknown" | "no-connection" | "connection-unready" | "agent-unbound"
+>(() => {
+    if (unboundResponders.value.length === 0) return "loading";
+    if (modelAvailability.value === "unknown") return "unknown";
+    if (modelAvailability.value === "none") return "no-connection";
+    if (modelAvailability.value === "unready") return "connection-unready";
+    if (modelAvailability.value === "loading") return "loading";
+    return "agent-unbound";
+});
+
+const STATUS_COPY = {
+    unknown: {
+        label: "chat.composerMeta.modelConnectionUnknown",
+        hint: "chat.composerMeta.modelConnectionUnknownHint",
+    },
+    "no-connection": {
+        label: "chat.composerMeta.modelNoConnection",
+        hint: "chat.composerMeta.modelNoConnectionHint",
+    },
+    "connection-unready": {
+        label: "chat.composerMeta.modelConnectionUnready",
+        hint: "chat.composerMeta.modelConnectionUnreadyHint",
+    },
+    "agent-unbound": {
+        label: "chat.composerMeta.modelAgentUnbound",
+        hint: "chat.composerMeta.modelAgentUnboundHint",
+    },
+} as const;
+
+const settingsTarget = computed(() => ({
+    path: chipState.value === "agent-unbound" ? "/members" : "/settings/instance/model-config",
+}));
 
 const MODEL_SOURCE_LABEL_KEYS = {
     session: "chat.composerMeta.modelSourceSession",
@@ -132,28 +194,32 @@ const chip = computed<ChipState>(() => {
     // 没有参与者 / 没有任何作答智能体 ⇒ 不显示任何连接状态（空态由输入区那行承载）。
     if (!hasRecipient.value) return HIDDEN_CHIP;
 
+    const state = chipState.value;
+    if (state === "loading") return HIDDEN_CHIP;
+
     // 按参与者逐个求值后聚合：列出没有模型绑定的作答智能体，**点名对象**。
     const unbound = unboundResponders.value;
-    if (unbound.length > 0) {
-        const names = unbound
-            .map((item) => item.displayName ?? item.principalId)
-            .filter(Boolean)
-            .join("、");
-        const label = `${names} · ${t("chat.composerMeta.modelAgentUnbound")}`;
-        const hint = t("chat.composerMeta.modelAgentUnboundHint");
-        return {
-            label,
-            bound: false,
-            source: "agent-unbound",
-            inCatalog: null,
-            title: `${label} ${hint}`,
-            ariaLabel: `${label}. ${hint}`,
-            className: WARN_CHIP_CLASS,
-        };
-    }
+    const copy = STATUS_COPY[state];
+    const baseLabel = t(copy.label);
+    const names =
+        state === "agent-unbound"
+            ? unbound
+                  .map((item) => item.displayName ?? item.principalId)
+                  .filter(Boolean)
+                  .join("、")
+            : "";
+    const label = names ? `${names} · ${baseLabel}` : baseLabel;
+    const hint = t(copy.hint);
 
-    // 所有作答智能体都有模型绑定 ⇒ 无警示（正常态按 task-1366 不占行）。
-    return HIDDEN_CHIP;
+    return {
+        label,
+        bound: false,
+        source: state,
+        inCatalog: null,
+        title: `${label} ${hint}`,
+        ariaLabel: `${label}. ${hint}`,
+        className: WARN_CHIP_CLASS,
+    };
 });
 
 const open = ref(false);
@@ -185,7 +251,9 @@ const dialogHint = computed(() => {
     const resolved = source.value;
     if (resolved.status === "loading") return t("chat.composerMeta.modelSourceResolving");
     if (resolved.status === "unavailable") return t("chat.composerMeta.modelSourceUnknownHint");
-    if (unboundResponders.value.length > 0) return t("chat.composerMeta.modelAgentUnboundHint");
+    if (chipState.value !== "loading") {
+        return t(STATUS_COPY[chipState.value].hint);
+    }
     if (resolved.inDiscoveredList === false) return t("chat.composerMeta.modelOutOfCatalogHint");
     return t("chat.composerMeta.modelPrimaryHint");
 });
