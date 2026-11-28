@@ -187,9 +187,9 @@ export const messages = {
             approvalExpiredNotice: "这条审批已过期，已自动关闭；如需继续请重新发起。",
             providerAutoBound: "已自动绑定",
             failedSendTarget: "连接：{connection} · 模型：{model}",
-            providerBindingGuideTitle: "作答智能体没有可用模型连接",
+            providerBindingGuideTitle: "智能体没有可用模型连接",
             providerBindingGuideProviderRequired:
-                "作答智能体还没有可用模型连接，CP 会拒绝发送。可自动绑定，或去设置手动选择。",
+                "智能体还没有可用模型连接。发送会由 CP 返回真实错误；可自动绑定，或去设置手动选择。",
             providerBindingGuideProfileConflict:
                 "生效的 LLM Provider 配置没有可用连接，无法自动绑定。请前往设置检查 Provider 与连接状态。",
             providerBindingGuideRetry: "自动绑定",
@@ -199,10 +199,10 @@ export const messages = {
             stop: "停止生成",
             // task-135：composer 第 3 层元信息行（轮/步/tok-s、token 用量、缓存命中）。
             composerMeta: {
-                // task-941（R68）：chip 是「谁来作答」的那一个模型，不是收件人维度。
-                model: "作答模型",
+                // task-941（R68）：chip 是当前生效模型，不是收件人维度。
+                model: "模型",
                 // task-941（R68）：TO/CC 与模型正交 —— 收件人决定谁读，不改变谁作答。
-                modelPrimaryHint: "本会话由该模型作答；TO/CC 决定谁来读，不改变模型。",
+                modelPrimaryHint: "本会话使用该模型；TO/CC 决定谁来读，不改变模型。",
                 modelChangeHint: "点此打开模型设置",
                 rounds: "轮 {value}",
                 steps: "步 {value}",
@@ -214,8 +214,8 @@ export const messages = {
                 modelSourcePrincipal: "智能体默认",
                 modelSourceProfile: "全局配置",
                 modelSourceNone: "无可用来源",
-                modelMultiResponder: "本次将作答 {count} 个模型",
-                modelMultiResponderHint: "本次将作答 {count} 个：{names}",
+                modelMultiResponder: "本次将使用 {count} 个模型",
+                modelMultiResponderHint: "本次将使用 {count} 个：{names}",
                 modelSourceHint: "来源：{source} · {model}",
                 modelSourceResolving: "正在判定模型来源…",
                 modelSourceUnknown: "来源未知",
@@ -835,9 +835,9 @@ export const messages = {
                 "This approval request expired and was closed automatically; start it again if you still need it.",
             providerAutoBound: "Auto-bound",
             failedSendTarget: "Connection: {connection} · Model: {model}",
-            providerBindingGuideTitle: "The answering agent has no usable model connection",
+            providerBindingGuideTitle: "The agent has no usable model connection",
             providerBindingGuideProviderRequired:
-                "The answering agent has no usable model connection, so sending is refused. Auto-bind or pick one in Settings.",
+                "The agent has no usable model connection. Sending will surface the CP error; auto-bind or pick one in Settings.",
             providerBindingGuideProfileConflict:
                 "The effective LLM Provider profile has no usable connection, so auto-binding is impossible. Check the provider and its connections in Settings.",
             providerBindingGuideRetry: "Auto-bind",
@@ -847,11 +847,11 @@ export const messages = {
             stop: "Stop generating",
             // task-135: composer layer 3 meta row (rounds/steps/tok-s, token usage, cache hit).
             composerMeta: {
-                // task-941 (R68): this chip names the model that answers — not the recipients.
-                model: "Answering model",
+                // task-941 (R68): this chip names the effective model — not the recipients.
+                model: "Model",
                 // task-941 (R68): TO/CC are orthogonal — recipients decide who reads, not who answers.
                 modelPrimaryHint:
-                    "This session is answered by this model; TO/CC decide who reads it, not which model answers.",
+                    "This session uses this model; TO/CC decide who reads it, not which model is used.",
                 modelChangeHint: "Click to open model settings",
                 rounds: "rounds {value}",
                 steps: "steps {value}",
@@ -863,9 +863,9 @@ export const messages = {
                 modelSourcePrincipal: "Agent default",
                 modelSourceProfile: "global profile",
                 modelSourceNone: "no source",
-                modelMultiResponder: "{count} models will answer",
+                modelMultiResponder: "{count} models will be used",
                 modelMultiResponderHint:
-                    "{count} will answer: {names} (each resolved from its own session settings)",
+                    "{count} will be used: {names} (each resolved from its own session settings)",
                 modelSourceHint: "Source: {source} · {model}",
                 modelSourceResolving: "Resolving the model source…",
                 modelSourceUnknown: "source unknown",

@@ -368,6 +368,19 @@ async function handleSend(
     });
     if (props.sessionId !== sessionId) return null;
     if (result) {
+        if ((result as { status?: string }).status === "message_only") {
+            activeBranchId = undefined;
+            activeRunId = undefined;
+            chatStore.setSessionRunState(sessionId, "idle");
+            agentStore.setStatus("idle");
+            disconnect();
+            connectSession(sessionId);
+            return {
+                ...result,
+                status: "succeeded",
+                runId: undefined,
+            } as unknown as ChatRunResponse;
+        }
         if (terminalEpoch !== epochBeforeSend) {
             // This run's terminal event (success, error, timeout) already reached the client
             // while the `202` body was still in flight. Recording the run now would flip the
