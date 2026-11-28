@@ -2,9 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { ChevronRight } from "@lucide/vue";
 import type { ConfigDomain, ConfigKeyMeta, ConfigLayer } from "../../stores/config";
 import { isInstanceOnlyForUser, settingsDomainPath } from "../../lib/settingsIa";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 import JsonFieldEditor from "./JsonFieldEditor.vue";
 import { formatJsonText } from "./jsonFieldFormat";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -732,71 +732,41 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
 <template>
     <!-- task-190：`data-draft-dirty` 是「本域草稿是否有未保存编辑」的可断言出口（e2e / 单测读它，
          不必去点保存按钮再比 toast）。 -->
-    <div
+    <SettingsSectionCard
+        v-model:open="expanded"
+        :title="title"
+        :description="!expanded ? summary || t('settings.configCardExpandHint') : undefined"
+        collapsible
+        :toggle-test-id="`config-domain-toggle-${domain}`"
         :data-testid="`config-domain-${domain}`"
         :data-draft-dirty="draftDirty ? 'true' : 'false'"
-        class="border rounded-lg mb-2 overflow-hidden bg-card"
+        body-class="space-y-2"
     >
-        <!--
-            task-169 / F-10（用户审阅：「折叠卡只有一个远距箭头，页面像没加载」）：
-            折叠态把箭头搬到标签**同行**（原先在 1080 px 卡的最右端，离标签 ~1000 px），
-            并在标题下补一行**摘要**（有级联摘要显示摘要，没有就显示「展开查看全部设置」），
-            让默认态先给内容线索再谈展开。计数徽标数的是**本卡字段数**（H4 行徽标口径）。
-        -->
-        <!-- task-1447：整卡统一 `bg-muted` —— vendor ghost Button 展开态自带 `aria-expanded:bg-muted`，
-             卡片同底后表头与表体不再是「上灰下白」。hover 用 `foreground/5`：`muted/50` 叠在 muted 上
-             与静止态同色，看不出反馈。标题仍用 vendor `Button`，三处覆盖：`h-auto`（两行内容定高）、
-             `whitespace-normal`（摘要行可截断）、`items-start`（箭头贴首行）。 -->
-        <Button
-            variant="ghost"
-            :data-testid="`config-domain-toggle-${domain}`"
-            :aria-expanded="expanded"
-            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-semibold hover:bg-muted/60 aria-expanded:bg-muted/40"
-            @click="toggle"
-        >
-            <!-- task-138：箭头色取 `text-foreground/60`，对 --muted 底实测浅 4.903 / 深 6.144（达标）。 -->
-            <ChevronRight
-                class="mt-0.5 size-4 shrink-0 text-foreground/60 transition-transform"
-                :class="expanded ? 'rotate-90' : ''"
-                aria-hidden="true"
-            />
-            <span class="min-w-0 flex-1">
-                <span class="flex items-center gap-2">
-                    <span class="truncate">{{ title }}</span>
-                    <span
-                        v-if="!expanded && schema.length > 0"
-                        :data-testid="`config-domain-field-count-${domain}`"
-                        class="shrink-0 rounded border border-border px-1.5 py-0.5 text-xs leading-none font-normal text-muted-foreground"
-                    >
-                        {{ t("settings.configCardFieldCount", { count: schema.length }) }}
-                    </span>
-                </span>
-                <span
-                    v-if="!expanded"
-                    :data-testid="`config-domain-preview-${domain}`"
-                    class="mt-0.5 block truncate text-xs font-normal text-muted-foreground"
-                >
-                    {{ summary || t("settings.configCardExpandHint") }}
-                </span>
+        <template #title-extra>
+            <span
+                v-if="!expanded && schema.length > 0"
+                :data-testid="`config-domain-field-count-${domain}`"
+                class="shrink-0 rounded border border-border px-1.5 py-0.5 text-xs leading-none font-normal text-muted-foreground"
+            >
+                {{ t("settings.configCardFieldCount", { count: schema.length }) }}
             </span>
-        </Button>
-        <div v-if="expanded" class="px-4 pb-3 space-y-2">
-            <p
-                v-if="note"
-                :data-testid="`config-domain-note-${domain}`"
-                class="text-xs text-muted-foreground"
-            >
-                {{ note }}
-            </p>
-            <!-- task-1405 C3：上下文策略的组说明（触发条件 + 影响面），放在分组之前。 -->
-            <p
-                v-if="domain === 'model-config'"
-                :data-testid="`config-domain-context-intro-${domain}`"
-                class="border-l-2 border-border pl-2.5 text-xs leading-5 text-muted-foreground"
-            >
-                {{ t("settings.ctxGroupIntro") }}
-            </p>
-            <!--
+        </template>
+        <p
+            v-if="note"
+            :data-testid="`config-domain-note-${domain}`"
+            class="text-xs text-muted-foreground"
+        >
+            {{ note }}
+        </p>
+        <!-- task-1405 C3：上下文策略的组说明（触发条件 + 影响面），放在分组之前。 -->
+        <p
+            v-if="domain === 'model-config'"
+            :data-testid="`config-domain-context-intro-${domain}`"
+            class="border-l-2 border-border pl-2.5 text-xs leading-5 text-muted-foreground"
+        >
+            {{ t("settings.ctxGroupIntro") }}
+        </p>
+        <!--
                 task-1022：运行时阈值分组折叠。
 
                 `agent-config` 有 20+ 个阈值（循环保护 / 运行预算 / 硬上限），平铺时
@@ -807,354 +777,351 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                 用 `<details>` 而不是 `v-if`：折叠态字段仍在 DOM 里 —— 依赖「字段存在」的
                 既有单测继续有效，锚点跳转/清空覆盖等按 key 找行的逻辑也不用改。
             -->
-            <template v-for="section in fieldSections" :key="section.id">
-                <details
-                    class="rounded-md border"
-                    :open="section.openByDefault"
-                    :data-testid="`config-group-${domain}-${section.id}`"
+        <template v-for="section in fieldSections" :key="section.id">
+            <details
+                class="rounded-md border"
+                :open="section.openByDefault"
+                :data-testid="`config-group-${domain}-${section.id}`"
+            >
+                <summary
+                    class="cursor-pointer select-none bg-muted/40 px-2.5 py-2 text-xs font-medium text-foreground/70 hover:bg-muted/60"
                 >
-                    <summary
-                        class="cursor-pointer select-none bg-muted/40 px-2.5 py-2 text-xs font-medium text-foreground/70 hover:bg-muted/60"
+                    {{ t(section.labelKey) }} ·
+                    {{ t("settings.configGroupCount", { count: section.fields.length }) }}
+                </summary>
+                <div class="space-y-2 border-t border-border/60 p-2.5">
+                    <div
+                        v-for="field in section.fields"
+                        :key="field.key"
+                        :ref="(el) => setRowRef(field.key, el)"
+                        :data-testid="`config-field-${domain}-${field.key}`"
+                        :tabindex="-1"
+                        class="flex min-w-0 items-center gap-2 outline-none"
+                        :class="
+                            anchorHighlight === field.key
+                                ? 'rounded ring-2 ring-primary ring-offset-1 ring-offset-background'
+                                : ''
+                        "
                     >
-                        {{ t(section.labelKey) }} ·
-                        {{ t("settings.configGroupCount", { count: section.fields.length }) }}
-                    </summary>
-                    <div class="space-y-2 border-t border-border/60 p-2.5">
-                        <div
-                            v-for="field in section.fields"
-                            :key="field.key"
-                            :ref="(el) => setRowRef(field.key, el)"
-                            :data-testid="`config-field-${domain}-${field.key}`"
-                            :tabindex="-1"
-                            class="flex min-w-0 items-center gap-2 outline-none"
-                            :class="
-                                anchorHighlight === field.key
-                                    ? 'rounded ring-2 ring-primary ring-offset-1 ring-offset-background'
-                                    : ''
-                            "
-                        >
-                            <div class="min-w-0 w-1/3 text-foreground">
-                                <FieldLabel
-                                    :for="hasControl(field) ? controlId(field) : undefined"
-                                    class="flex items-center gap-1 text-xs font-normal text-foreground"
+                        <div class="min-w-0 w-1/3 text-foreground">
+                            <FieldLabel
+                                :for="hasControl(field) ? controlId(field) : undefined"
+                                class="flex items-center gap-1 text-xs font-normal text-foreground"
+                            >
+                                <span class="block truncate" :title="ctxFieldHint(field)">{{
+                                    field.label
+                                }}</span>
+                                <span
+                                    v-if="isInstanceOnlyField(field)"
+                                    :data-testid="`config-key-layer-badge-${domain}-${field.key}`"
+                                    class="shrink-0 rounded border border-border px-1 py-0.5 text-xs tracking-wide text-muted-foreground"
+                                    :title="t('settings.configKeyInstanceOnlyHint')"
+                                    :aria-label="t('settings.configKeyInstanceOnlyHint')"
+                                    >{{ t("settings.configKeyInstanceOnlyBadge") }}</span
                                 >
-                                    <span class="block truncate" :title="ctxFieldHint(field)">{{
-                                        field.label
-                                    }}</span>
-                                    <span
-                                        v-if="isInstanceOnlyField(field)"
-                                        :data-testid="`config-key-layer-badge-${domain}-${field.key}`"
-                                        class="shrink-0 rounded border border-border px-1 py-0.5 text-xs tracking-wide text-muted-foreground"
-                                        :title="t('settings.configKeyInstanceOnlyHint')"
-                                        :aria-label="t('settings.configKeyInstanceOnlyHint')"
-                                        >{{ t("settings.configKeyInstanceOnlyBadge") }}</span
-                                    >
-                                </FieldLabel>
-                                <FieldDescription
-                                    v-if="sourceDisplay(field).showBadge"
-                                    :data-testid="`config-source-${domain}-${field.key}`"
-                                    class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
-                                >
-                                    <!-- T2.4：继承层可点（跳到目标层同一条目并聚焦）；生效层保持纯文本 -->
-                                    <!-- task-251 / D-1043 B（verify 实读 design.md:105 后裁定 ⓐ）：
+                            </FieldLabel>
+                            <FieldDescription
+                                v-if="sourceDisplay(field).showBadge"
+                                :data-testid="`config-source-${domain}-${field.key}`"
+                                class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+                            >
+                                <!-- T2.4：继承层可点（跳到目标层同一条目并聚焦）；生效层保持纯文本 -->
+                                <!-- task-251 / D-1043 B（verify 实读 design.md:105 后裁定 ⓐ）：
                              badge + 继承说明**必须并存**；缺陷对象只是「两半说同一个层名」。
                              ⇒ 继承行 badge = 来源类型短语（实例默认/工作区覆盖/代码默认），
                              hint = 「继承自上层」（不复述源名）。判定唯一出处 = sourceDisplay()（D-1046）。 -->
-                                    <template v-if="sourceDisplay(field).showBadge">
-                                        <button
-                                            v-if="jumpLayer(field)"
-                                            type="button"
-                                            :data-testid="`config-source-jump-${domain}-${field.key}`"
-                                            :aria-label="
-                                                sourceDisplay(field).hint ||
-                                                sourceDisplay(field).badge
-                                            "
-                                            class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
-                                            @click="jumpToSource(field)"
-                                        >
-                                            {{ sourceDisplay(field).badge }}
-                                        </button>
-                                        <span
-                                            v-else
-                                            class="shrink-0 rounded border border-border px-1 py-0.5"
-                                            :aria-label="sourceDisplay(field).badge"
-                                        >
-                                            {{ sourceDisplay(field).badge }}
-                                        </span>
-                                    </template>
-                                    <!-- task-31：实例层「被个人层覆盖」——点它跳到用户层同一条目（复用锚点 + 高亮）。
+                                <template v-if="sourceDisplay(field).showBadge">
+                                    <button
+                                        v-if="jumpLayer(field)"
+                                        type="button"
+                                        :data-testid="`config-source-jump-${domain}-${field.key}`"
+                                        :aria-label="
+                                            sourceDisplay(field).hint || sourceDisplay(field).badge
+                                        "
+                                        class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+                                        @click="jumpToSource(field)"
+                                    >
+                                        {{ sourceDisplay(field).badge }}
+                                    </button>
+                                    <span
+                                        v-else
+                                        class="shrink-0 rounded border border-border px-1 py-0.5"
+                                        :aria-label="sourceDisplay(field).badge"
+                                    >
+                                        {{ sourceDisplay(field).badge }}
+                                    </span>
+                                </template>
+                                <!-- task-31：实例层「被个人层覆盖」——点它跳到用户层同一条目（复用锚点 + 高亮）。
                              只在「本层 = instance 且 user 层对同键有显式行」时出现；user 层未加载时不画，
                              避免把"不知道"画成"没有覆盖"。文案用层名（个人覆盖），不写"被 N 个用户覆盖"。 -->
-                                    <button
-                                        v-if="userOverrideActive(field.key)"
-                                        type="button"
-                                        :data-testid="`config-user-override-${domain}-${field.key}`"
-                                        :aria-label="t('settings.configSourceUser')"
-                                        :title="t('settings.configSourceUser')"
-                                        class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
-                                        @click="jumpToUserOverride(field.key)"
-                                    >
-                                        {{ t("settings.configSourceUserOverride") }}
-                                    </button>
-                                    <span v-if="sourceDisplay(field).hint" class="min-w-0 truncate">
-                                        {{ sourceDisplay(field).hint }}
-                                    </span>
-                                </FieldDescription>
-                            </div>
-
-                            <template v-if="isLocked(field.key)">
-                                <span
-                                    :data-testid="`config-env-lock-${domain}-${field.key}`"
-                                    class="min-w-0 flex-1 truncate px-2 py-1 text-sm border rounded bg-muted text-foreground"
-                                    :title="t('settings.envLockedHint')"
-                                    :aria-label="t('settings.configSourceEnv')"
+                                <button
+                                    v-if="userOverrideActive(field.key)"
+                                    type="button"
+                                    :data-testid="`config-user-override-${domain}-${field.key}`"
+                                    :aria-label="t('settings.configSourceUser')"
+                                    :title="t('settings.configSourceUser')"
+                                    class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+                                    @click="jumpToUserOverride(field.key)"
                                 >
-                                    {{
-                                        lockedValue(field.key) ||
-                                        (isAdminLocked(field.key)
-                                            ? t("settings.adminLockValueAtInstance")
-                                            : t("settings.empty"))
-                                    }}
+                                    {{ t("settings.configSourceUserOverride") }}
+                                </button>
+                                <span v-if="sourceDisplay(field).hint" class="min-w-0 truncate">
+                                    {{ sourceDisplay(field).hint }}
                                 </span>
-                                <span
-                                    class="text-xs tracking-wide px-1.5 py-0.5 rounded border"
-                                    :class="
-                                        isAdminLocked(field.key)
-                                            ? 'border-rose-500/60 text-rose-600'
-                                            : 'border-amber-500/60 text-amber-600'
-                                    "
-                                    :title="
-                                        isAdminLocked(field.key)
-                                            ? t('settings.adminLockReason', {
-                                                  reason: meta?.[field.key]?.lockReason ?? '',
-                                              })
-                                            : t('settings.envLockedHint')
-                                    "
-                                    :data-testid="
-                                        isAdminLocked(field.key)
-                                            ? `config-admin-lock-${domain}-${field.key}`
-                                            : `config-env-lock-chip-${domain}-${field.key}`
-                                    "
-                                    >{{
-                                        isAdminLocked(field.key)
-                                            ? t("settings.adminLockedBadge")
-                                            : "env"
-                                    }}</span
-                                >
-                            </template>
+                            </FieldDescription>
+                        </div>
 
-                            <template v-else-if="!readonly && field.type === 'select'">
-                                <!-- task-310：形态回落 vendor `Input` 默认（h-8 / rounded-lg / px-2.5 py-1 / bg-transparent），
-                         只保留描边覆盖 —— `--input` 在 5 调色板里 9/10 格不达 WCAG 1.4.11 的 3:1，
-                         实测见 evidence/2026-11-13-config-domain-selects/README.md §3。 -->
-                                <Input
-                                    v-if="field.allowCustom && customMode[field.key]"
-                                    v-model="editing[field.key]"
-                                    :id="controlId(field)"
-                                    :data-testid="`config-custom-${domain}-${field.key}`"
-                                    :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                                    class="min-w-0 flex-1"
-                                    :placeholder="t('settings.customPlaceholder')"
-                                    :title="controlTitle(field)"
-                                />
-                                <Select
-                                    v-else
-                                    :model-value="editing[field.key] ?? ''"
-                                    :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                                    @update:model-value="
-                                        (value) =>
-                                            onSelectChange(
-                                                field,
-                                                value === '__unset__' ? '' : String(value ?? ''),
-                                            )
-                                    "
-                                >
-                                    <SelectTrigger
-                                        :id="controlId(field)"
-                                        :data-testid="`config-select-${domain}-${field.key}`"
-                                        class="min-w-0 flex-1"
-                                        :title="controlTitle(field)"
-                                    >
-                                        <SelectValue :placeholder="selectPlaceholder(field)" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem v-if="field.allowCustom" value="__unset__">{{
-                                            unsetOptionLabel(field)
-                                        }}</SelectItem>
-                                        <SelectItem
-                                            v-if="isDrifted(field) && editing[field.key] !== ''"
-                                            :value="editing[field.key]"
-                                        >
-                                            {{
-                                                t("settings.driftedOption", {
-                                                    value: editing[field.key],
-                                                })
-                                            }}
-                                        </SelectItem>
-                                        <SelectItem
-                                            v-for="opt in fieldCandidates(field).filter(
-                                                (candidate) => candidate.value !== '',
-                                            )"
-                                            :key="opt.value"
-                                            :value="opt.value"
-                                        >
-                                            {{ opt.label }}
-                                        </SelectItem>
-                                        <SelectItem v-if="field.allowCustom" :value="CUSTOM_OPTION">
-                                            {{ t("settings.customOption") }}
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </template>
-
-                            <JsonFieldEditor
-                                v-else-if="!readonly && field.type === 'json'"
-                                v-model="editing[field.key]"
-                                :control-id="controlId(field)"
-                                :test-id="`config-json-${domain}-${field.key}`"
-                                :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                            />
-
-                            <Textarea
-                                v-else-if="!readonly && field.type === 'textarea'"
-                                v-model="editing[field.key]"
-                                rows="3"
-                                :id="controlId(field)"
-                                :data-testid="`config-textarea-${domain}-${field.key}`"
-                                :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                                class="min-w-0 flex-1"
-                                :placeholder="defaultPlaceholder(field)"
-                                :title="controlTitle(field)"
-                            />
-
-                            <FieldRoot
-                                v-else-if="!readonly && field.type === 'number'"
-                                :name="`config-number-${domain}-${field.key}`"
-                                class="contents"
-                                :validate="numberRule(field)"
-                                :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                                validation-mode="onChange"
-                            >
-                                <!-- as-child + vendor `Input`：FieldControl 的校验监听经 mergeProps 落到 input 上，
-                         样式则整体回落 vendor 默认（不再逐个 pixel 手写）。 -->
-                                <FieldControl as-child>
-                                    <Input
-                                        :model-value="editing[field.key]"
-                                        :id="controlId(field)"
-                                        :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                                        class="min-w-0 flex-1"
-                                        type="number"
-                                        @update:model-value="(v) => onNumberDraft(field.key, v)"
-                                        :max="field.max"
-                                        :placeholder="defaultPlaceholder(field)"
-                                        :title="controlTitle(field)"
-                                        :data-testid="`config-number-${domain}-${field.key}`"
-                                    />
-                                </FieldControl>
-                                <FieldError
-                                    class="shrink-0 text-xs text-destructive"
-                                    :data-testid="`config-number-error-${domain}-${field.key}`"
-                                />
-                            </FieldRoot>
-                            <Input
-                                v-else-if="!readonly"
-                                v-model="editing[field.key]"
-                                :id="controlId(field)"
-                                :data-testid="`config-text-${domain}-${field.key}`"
-                                :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                                class="min-w-0 flex-1"
-                                :type="field.type === 'password' ? 'password' : 'text'"
-                                :placeholder="defaultPlaceholder(field)"
-                                :title="controlTitle(field)"
-                            />
-
-                            <!-- task-23 / P2-6：多行值（JSON/textarea）的只读取值不再单行截断；其余类型保持 truncate。 -->
+                        <template v-if="isLocked(field.key)">
                             <span
-                                v-else
-                                class="min-w-0 flex-1 text-sm"
-                                :class="
-                                    isMultilineValueField(field)
-                                        ? 'whitespace-pre-wrap break-all max-h-24 overflow-y-auto'
-                                        : 'truncate'
-                                "
+                                :data-testid="`config-env-lock-${domain}-${field.key}`"
+                                class="min-w-0 flex-1 truncate px-2 py-1 text-sm border rounded bg-muted text-foreground"
+                                :title="t('settings.envLockedHint')"
+                                :aria-label="t('settings.configSourceEnv')"
                             >
                                 {{
-                                    field.type === "password"
-                                        ? editing[field.key]
-                                            ? editing[field.key].substring(0, 3) +
-                                              "****" +
-                                              editing[field.key].slice(-4)
-                                            : t("settings.notSet")
-                                        : readonlyValueText(field) || t("settings.empty")
+                                    lockedValue(field.key) ||
+                                    (isAdminLocked(field.key)
+                                        ? t("settings.adminLockValueAtInstance")
+                                        : t("settings.empty"))
                                 }}
                             </span>
-
                             <span
-                                v-if="isDrifted(field)"
-                                :data-testid="`config-drift-${domain}-${field.key}`"
-                                class="shrink-0 text-xs tracking-wide px-1.5 py-0.5 rounded border border-amber-500/60 text-amber-600"
-                                :title="t('settings.driftedHint')"
-                                >{{ t("settings.driftedBadge") }}</span
+                                class="text-xs tracking-wide px-1.5 py-0.5 rounded border"
+                                :class="
+                                    isAdminLocked(field.key)
+                                        ? 'border-rose-500/60 text-rose-600'
+                                        : 'border-amber-500/60 text-amber-600'
+                                "
+                                :title="
+                                    isAdminLocked(field.key)
+                                        ? t('settings.adminLockReason', {
+                                              reason: meta?.[field.key]?.lockReason ?? '',
+                                          })
+                                        : t('settings.envLockedHint')
+                                "
+                                :data-testid="
+                                    isAdminLocked(field.key)
+                                        ? `config-admin-lock-${domain}-${field.key}`
+                                        : `config-env-lock-chip-${domain}-${field.key}`
+                                "
+                                >{{
+                                    isAdminLocked(field.key)
+                                        ? t("settings.adminLockedBadge")
+                                        : "env"
+                                }}</span
                             >
-                            <!-- 漂移清理与 ↺ 调的是同一个 handler（父层对非实例层发 PUT {key:""}），
+                        </template>
+
+                        <template v-else-if="!readonly && field.type === 'select'">
+                            <!-- task-310：形态回落 vendor `Input` 默认（h-8 / rounded-lg / px-2.5 py-1 / bg-transparent），
+                         只保留描边覆盖 —— `--input` 在 5 调色板里 9/10 格不达 WCAG 1.4.11 的 3:1，
+                         实测见 evidence/2026-11-13-config-domain-selects/README.md §3。 -->
+                            <Input
+                                v-if="field.allowCustom && customMode[field.key]"
+                                v-model="editing[field.key]"
+                                :id="controlId(field)"
+                                :data-testid="`config-custom-${domain}-${field.key}`"
+                                :disabled="!isWritable(field.key) || isLayerReadonly(field)"
+                                class="min-w-0 flex-1"
+                                :placeholder="t('settings.customPlaceholder')"
+                                :title="controlTitle(field)"
+                            />
+                            <Select
+                                v-else
+                                :model-value="editing[field.key] ?? ''"
+                                :disabled="!isWritable(field.key) || isLayerReadonly(field)"
+                                @update:model-value="
+                                    (value) =>
+                                        onSelectChange(
+                                            field,
+                                            value === '__unset__' ? '' : String(value ?? ''),
+                                        )
+                                "
+                            >
+                                <SelectTrigger
+                                    :id="controlId(field)"
+                                    :data-testid="`config-select-${domain}-${field.key}`"
+                                    class="min-w-0 flex-1"
+                                    :title="controlTitle(field)"
+                                >
+                                    <SelectValue :placeholder="selectPlaceholder(field)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem v-if="field.allowCustom" value="__unset__">{{
+                                        unsetOptionLabel(field)
+                                    }}</SelectItem>
+                                    <SelectItem
+                                        v-if="isDrifted(field) && editing[field.key] !== ''"
+                                        :value="editing[field.key]"
+                                    >
+                                        {{
+                                            t("settings.driftedOption", {
+                                                value: editing[field.key],
+                                            })
+                                        }}
+                                    </SelectItem>
+                                    <SelectItem
+                                        v-for="opt in fieldCandidates(field).filter(
+                                            (candidate) => candidate.value !== '',
+                                        )"
+                                        :key="opt.value"
+                                        :value="opt.value"
+                                    >
+                                        {{ opt.label }}
+                                    </SelectItem>
+                                    <SelectItem v-if="field.allowCustom" :value="CUSTOM_OPTION">
+                                        {{ t("settings.customOption") }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </template>
+
+                        <JsonFieldEditor
+                            v-else-if="!readonly && field.type === 'json'"
+                            v-model="editing[field.key]"
+                            :control-id="controlId(field)"
+                            :test-id="`config-json-${domain}-${field.key}`"
+                            :disabled="!isWritable(field.key) || isLayerReadonly(field)"
+                        />
+
+                        <Textarea
+                            v-else-if="!readonly && field.type === 'textarea'"
+                            v-model="editing[field.key]"
+                            rows="3"
+                            :id="controlId(field)"
+                            :data-testid="`config-textarea-${domain}-${field.key}`"
+                            :disabled="!isWritable(field.key) || isLayerReadonly(field)"
+                            class="min-w-0 flex-1"
+                            :placeholder="defaultPlaceholder(field)"
+                            :title="controlTitle(field)"
+                        />
+
+                        <FieldRoot
+                            v-else-if="!readonly && field.type === 'number'"
+                            :name="`config-number-${domain}-${field.key}`"
+                            class="contents"
+                            :validate="numberRule(field)"
+                            :disabled="!isWritable(field.key) || isLayerReadonly(field)"
+                            validation-mode="onChange"
+                        >
+                            <!-- as-child + vendor `Input`：FieldControl 的校验监听经 mergeProps 落到 input 上，
+                         样式则整体回落 vendor 默认（不再逐个 pixel 手写）。 -->
+                            <FieldControl as-child>
+                                <Input
+                                    :model-value="editing[field.key]"
+                                    :id="controlId(field)"
+                                    :disabled="!isWritable(field.key) || isLayerReadonly(field)"
+                                    class="min-w-0 flex-1"
+                                    type="number"
+                                    @update:model-value="(v) => onNumberDraft(field.key, v)"
+                                    :max="field.max"
+                                    :placeholder="defaultPlaceholder(field)"
+                                    :title="controlTitle(field)"
+                                    :data-testid="`config-number-${domain}-${field.key}`"
+                                />
+                            </FieldControl>
+                            <FieldError
+                                class="shrink-0 text-xs text-destructive"
+                                :data-testid="`config-number-error-${domain}-${field.key}`"
+                            />
+                        </FieldRoot>
+                        <Input
+                            v-else-if="!readonly"
+                            v-model="editing[field.key]"
+                            :id="controlId(field)"
+                            :data-testid="`config-text-${domain}-${field.key}`"
+                            :disabled="!isWritable(field.key) || isLayerReadonly(field)"
+                            class="min-w-0 flex-1"
+                            :type="field.type === 'password' ? 'password' : 'text'"
+                            :placeholder="defaultPlaceholder(field)"
+                            :title="controlTitle(field)"
+                        />
+
+                        <!-- task-23 / P2-6：多行值（JSON/textarea）的只读取值不再单行截断；其余类型保持 truncate。 -->
+                        <span
+                            v-else
+                            class="min-w-0 flex-1 text-sm"
+                            :class="
+                                isMultilineValueField(field)
+                                    ? 'whitespace-pre-wrap break-all max-h-24 overflow-y-auto'
+                                    : 'truncate'
+                            "
+                        >
+                            {{
+                                field.type === "password"
+                                    ? editing[field.key]
+                                        ? editing[field.key].substring(0, 3) +
+                                          "****" +
+                                          editing[field.key].slice(-4)
+                                        : t("settings.notSet")
+                                    : readonlyValueText(field) || t("settings.empty")
+                            }}
+                        </span>
+
+                        <span
+                            v-if="isDrifted(field)"
+                            :data-testid="`config-drift-${domain}-${field.key}`"
+                            class="shrink-0 text-xs tracking-wide px-1.5 py-0.5 rounded border border-amber-500/60 text-amber-600"
+                            :title="t('settings.driftedHint')"
+                            >{{ t("settings.driftedBadge") }}</span
+                        >
+                        <!-- 漂移清理与 ↺ 调的是同一个 handler（父层对非实例层发 PUT {key:""}），
                      所以同样只在能真正删覆盖的实例层出现；徽标保留，用户仍看得到「值不在候选集」，
                      逃生路径是直接选一个合法值再保存。 -->
-                            <Button
-                                v-if="
-                                    canDeleteOverride &&
-                                    isDrifted(field) &&
-                                    !fieldReadonly(field) &&
-                                    !isLocked(field.key)
-                                "
-                                variant="ghost"
-                                size="xs"
-                                class="h-auto shrink-0 border-0 px-1 text-xs font-normal text-muted-foreground hover:text-foreground"
-                                :data-testid="`config-drift-clear-${domain}-${field.key}`"
-                                :title="t('settings.driftedClear')"
-                                @click="handleReset(field.key)"
-                            >
-                                {{ t("settings.driftedClear") }}
-                            </Button>
-                            <Button
-                                v-if="
-                                    field.allowCustom &&
-                                    customMode[field.key] &&
-                                    !fieldReadonly(field)
-                                "
-                                variant="ghost"
-                                size="xs"
-                                class="h-auto shrink-0 border-0 px-1 text-xs font-normal text-muted-foreground hover:text-foreground"
-                                :data-testid="`config-custom-exit-${domain}-${field.key}`"
-                                @click="exitCustomMode(field)"
-                            >
-                                {{ t("settings.customBack") }}
-                            </Button>
+                        <Button
+                            v-if="
+                                canDeleteOverride &&
+                                isDrifted(field) &&
+                                !fieldReadonly(field) &&
+                                !isLocked(field.key)
+                            "
+                            variant="ghost"
+                            size="xs"
+                            class="h-auto shrink-0 border-0 px-1 text-xs font-normal text-muted-foreground hover:text-foreground"
+                            :data-testid="`config-drift-clear-${domain}-${field.key}`"
+                            :title="t('settings.driftedClear')"
+                            @click="handleReset(field.key)"
+                        >
+                            {{ t("settings.driftedClear") }}
+                        </Button>
+                        <Button
+                            v-if="
+                                field.allowCustom && customMode[field.key] && !fieldReadonly(field)
+                            "
+                            variant="ghost"
+                            size="xs"
+                            class="h-auto shrink-0 border-0 px-1 text-xs font-normal text-muted-foreground hover:text-foreground"
+                            :data-testid="`config-custom-exit-${domain}-${field.key}`"
+                            @click="exitCustomMode(field)"
+                        >
+                            {{ t("settings.customBack") }}
+                        </Button>
 
-                            <Button
-                                v-if="
-                                    canDeleteOverride &&
-                                    !fieldReadonly(field) &&
-                                    !isLocked(field.key) &&
-                                    isWritable(field.key)
-                                "
-                                variant="ghost"
-                                size="xs"
-                                class="h-auto border-0 px-1 text-xs font-normal text-muted-foreground hover:text-foreground"
-                                :data-testid="`config-reset-${domain}-${field.key}`"
-                                :title="t('settings.resetToDefault')"
-                                :aria-label="t('settings.resetToDefault')"
-                                @click="handleReset(field.key)"
-                            >
-                                ↺
-                            </Button>
-                        </div>
+                        <Button
+                            v-if="
+                                canDeleteOverride &&
+                                !fieldReadonly(field) &&
+                                !isLocked(field.key) &&
+                                isWritable(field.key)
+                            "
+                            variant="ghost"
+                            size="xs"
+                            class="h-auto border-0 px-1 text-xs font-normal text-muted-foreground hover:text-foreground"
+                            :data-testid="`config-reset-${domain}-${field.key}`"
+                            :title="t('settings.resetToDefault')"
+                            :aria-label="t('settings.resetToDefault')"
+                            @click="handleReset(field.key)"
+                        >
+                            ↺
+                        </Button>
                     </div>
-                </details>
-            </template>
-            <slot name="subsections" />
-            <div v-if="!readonly" class="flex justify-end pt-1">
-                <!-- H-05：手搓 primary 按钮换 vendor `Button`；`xs` 只贴住原形状，不改视觉重量。 -->
-                <!--
+                </div>
+            </details>
+        </template>
+        <slot name="subsections" />
+        <div v-if="!readonly" class="flex justify-end pt-1">
+            <!-- H-05：手搓 primary 按钮换 vendor `Button`；`xs` 只贴住原形状，不改视觉重量。 -->
+            <!--
                     task-10 / batch-3（触控）：`size="xs"` = h-6，3.5px 栅格时代是 **21px**
                     （`--spacing` 3.5px × 6 步），低于 WCAG 2.2 SC 2.5.8 的 24×24（ui-2 rect 表当时
                     实测 `config-save-model-config` = 47×21）。4px 栅格现值 h-6 = **24px**，
@@ -1162,18 +1129,15 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                     按钮的形状）；带余量的 24 档在 4px 步进下 = 7 步 ⇒ `min-h-7` = **28px**
                     （`min-h-6` 只有 24，不算富余档）。
                 -->
-                <Button
-                    size="xs"
-                    class="min-h-7 px-3"
-                    :data-testid="`config-save-${domain}`"
-                    :disabled="
-                        !schema.some((field) => isWritable(field.key) && !isLocked(field.key))
-                    "
-                    @click="handleSave"
-                >
-                    {{ t("common.save") }}
-                </Button>
-            </div>
+            <Button
+                size="xs"
+                class="min-h-7 px-3"
+                :data-testid="`config-save-${domain}`"
+                :disabled="!schema.some((field) => isWritable(field.key) && !isLocked(field.key))"
+                @click="handleSave"
+            >
+                {{ t("common.save") }}
+            </Button>
         </div>
-    </div>
+    </SettingsSectionCard>
 </template>

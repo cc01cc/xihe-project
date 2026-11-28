@@ -7,8 +7,8 @@
  * 不是数据流（ProviderHub 自己走既有 PUT 面，父组件只接 dirty）。</p>
  */
 import { useI18n } from "vue-i18n";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import ProviderHub from "./ProviderHub.vue";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 
 defineProps<{
     /** ProviderHub 只允许 instance / user 两层。 */
@@ -22,35 +22,28 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <Card class="mb-2 gap-0 py-0" data-testid="provider-partition">
-        <CardHeader class="gap-1 bg-muted/30 px-4 py-3">
-            <div class="text-xs font-medium tracking-wide text-muted-foreground">
-                {{ t("settings.providerPartitionKicker") }}
-            </div>
-            <CardTitle>
-                <h3 class="text-sm font-semibold" data-testid="provider-hub-section-title">
-                    {{ t("settings.ia.modelSectionConnections") }}
-                </h3>
-            </CardTitle>
-            <p class="text-xs text-muted-foreground">
-                {{ t("settings.ia.modelSectionConnectionsHint") }}
-            </p>
-        </CardHeader>
-        <CardContent class="space-y-3 px-4 py-3">
-            <ProviderHub
-                :layer="layer"
-                :scope="layer === 'instance' ? 'INSTANCE' : 'USER'"
-                :readonly="readonly"
-                @dirty="emit('dirty', $event)"
-            />
-            <!-- task-1453：域级远程汇总已删，只保留凭据归属这条行内提示。 -->
-            <p
-                v-if="layer !== 'instance' && ownCredentialNote"
-                :data-testid="`config-source-own-credential-model-config`"
-                class="text-xs text-muted-foreground"
-            >
-                {{ t("settings.configOwnCredentialNote") }}
-            </p>
-        </CardContent>
-    </Card>
+    <SettingsSectionCard
+        :title="t('settings.ia.modelSectionConnections')"
+        :description="t('settings.ia.modelSectionConnectionsHint')"
+        :kicker="t('settings.providerPartitionKicker')"
+        collapsible
+        title-test-id="provider-hub-section-title"
+        data-testid="provider-partition"
+        body-class="space-y-3"
+    >
+        <ProviderHub
+            :layer="layer"
+            :scope="layer === 'instance' ? 'INSTANCE' : 'USER'"
+            :readonly="readonly"
+            @dirty="emit('dirty', $event)"
+        />
+        <!-- task-1453：域级远程汇总已删，只保留凭据归属这条行内提示。 -->
+        <p
+            v-if="layer !== 'instance' && ownCredentialNote"
+            :data-testid="`config-source-own-credential-model-config`"
+            class="text-xs text-muted-foreground"
+        >
+            {{ t("settings.configOwnCredentialNote") }}
+        </p>
+    </SettingsSectionCard>
 </template>
