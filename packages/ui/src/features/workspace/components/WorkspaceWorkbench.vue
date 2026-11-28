@@ -61,7 +61,14 @@ import WorkspaceDockPanelContent from "./WorkspaceDockPanelContent.vue";
 import WorkspaceShellDockview from "./WorkspaceShellDockview.vue";
 import FileTreePanel from "./FileTreePanel.vue";
 import FileEditor from "./FileEditor.vue";
-import { dockTabLabel, shouldRedirectAgentDeepLink, type DockTab } from "./workspaceDockTabs";
+import {
+    dockPanelDefinition,
+    dockTabLabel,
+    dockTabLabelWithObject,
+    shouldRedirectAgentDeepLink,
+    type DockTab,
+    type DockMenuItem,
+} from "./workspaceDockTabs";
 
 /**
  * PLAN-0582 S2: the workspace workbench skeleton. It owns the workspace-scoped
@@ -388,7 +395,7 @@ function containerOfDockTab(id: DockTabId): ContainerId {
 const dockTabs = computed<DockTab[]>(() =>
     layout.value.dockTabs
         .filter((id) => containerOfDockTab(id) === "right")
-        .map((id) => ({ id, label: dockTabLabel(id, t) })),
+        .map((id) => ({ id, label: dockTabLabelWithObject(id, t, ws.activeFile?.name ?? null) })),
 );
 
 /** 右栏里的 pane 形态页签（今天只有 session-config）：面板体由 `WorkspaceDockPanelContent` 渲染。 */
@@ -752,22 +759,20 @@ function openDockTab(id: DockTabId): void {
  * `right.optionCount=8`，正是这条不一致。</p>
  *
  * <p>选中即 `openDockTab(id)`：布局写入（上限校验 / 激活 / 折叠态 / 揭示右栏）只有那一处 writer。
- * 已开项 `checked` 是 `dockTabs` 的只读投影（`aria-checked`），点击仍走同一个 open（聚焦语义，
- * 不开第二份 —— 「同类型多开」是 task-138 三元组的题）。</p>
+ * 单例项的 `checked` 是 `dockTabs` 的只读投影（`aria-checked`）；多例项不带勾选态，
+ * 它的对象页签由面板自身维护（task-1468）。</p>
  *
  * <p>新建会话不在这里丢：侧栏 `sidebar-new-chat`、设置页头部、`WorkspaceToolbar`（移动态）
  * 都走 `?newChat=1`，`WorkspaceView` 的 watcher 照旧消费。</p>
  */
-const mainAddEntries = computed<
-    { id: DockTabId; label: string; checked: boolean; testid: string }[]
->(() => {
-    const entries: { id: DockTabId; label: string; checked: boolean; testid: string }[] =
-        DOCK_TAB_IDS.map((id) => ({
-            id,
-            label: dockTabLabel(id, t),
-            checked: dockTabs.value.some((tab) => tab.id === id),
-            testid: `workspace-add-item-${id}`,
-        }));
+const mainAddEntries = computed<DockMenuItem[]>(() => {
+    const entries: DockMenuItem[] = DOCK_TAB_IDS.map((id) => ({
+        id,
+        label: dockTabLabel(id, t),
+        checked: dockTabs.value.some((tab) => tab.id === id),
+        multiInstance: dockPanelDefinition(id)?.multiInstance === true,
+        testid: `workspace-add-item-${id}`,
+    }));
     // task-129 / D-1907 rev10：会话配置是**容器组件**，与静态面板同列在一张选择器里（task-6 后 7 个）
     // （rev7「两容器 + 弹出同一组组件」）。id 走 138 的三元组（带容器 + 会话）⇒ 同一会话在
     // 两栏各开一份就是两个不同 id；无会话时不列（没有 sid 构造不出合法 id）。
@@ -777,6 +782,7 @@ const mainAddEntries = computed<
             id: configId,
             label: dockTabLabel(configId, t),
             checked: dockTabs.value.some((tab) => tab.id === configId),
+            multiInstance: dockPanelDefinition(configId)?.multiInstance === true,
             testid: "workspace-add-item-session-config",
         });
     }

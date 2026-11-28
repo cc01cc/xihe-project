@@ -3,10 +3,11 @@ import { useI18n } from "vue-i18n";
 import { Plus } from "@lucide/vue";
 import {
     DropdownMenu,
-    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu";
+import DockPanelMenuItem from "./DockPanelMenuItem.vue";
+import type { DockMenuItem } from "./workspaceDockTabs";
 
 /**
  * 容器页签行「+」的**唯一**实现（task-140 / D-1907 rev7「两容器 + 对等」）。
@@ -20,32 +21,21 @@ import {
  * 上下键 roving focus、点外部关闭都由栈内 vendor 的 `components/ui/dropdown-menu`
  * （shadcn-vue on reka-ui）提供，手搓版本正是本轮要替换掉的东西。</p>
  *
- * <p><b>已开项用 `aria-checked`</b>（Lead 2026-11-20 裁定，开关语义）⇒ 项类型必须是
- * `DropdownMenuCheckboxItem`（自动 `role=menuitemcheckbox` + `aria-checked`）；
- * 不能把 `aria-checked` 挂普通 `menuitem` 上，那是无效组合。
+ * <p><b>单例项用 `aria-checked`</b>（Lead 2026-11-20 裁定，task-1468 收窄到单例）⇒
+ * **单例**项类型是 `DropdownMenuCheckboxItem`（自动 `role=menuitemcheckbox` + `aria-checked`）；
+ * 多例项（文件 / 代码 / 变更）没有单一开关态，用普通 `menuitem`。
  * 状态真源在调用方（`entry.checked` 只读投影）：**不接 `update:model-value`**，
- * 否则菜单自己记第二份真源。</p>
+ * 否则菜单自己记第二份真源。菜单项不再显示「已打开」文案，勾选本身即状态。</p>
  *
  * <p><b>testid 契约</b>：触发按钮恒为 `workspace-container-plus-<containerId>`
  * （`task155-main-overflow` 与既有 66+ 消费点按它定位）；菜单与项由调用方给，
  * 右栏沿用 `dock-reopen-menu` / `dock-reopen-item-<id>` 不改名（无收益漂移）。
  * 菜单内容经 `DropdownMenuPortal` 落到 body ⇒ 单测要查 `document`，不能 `wrapper.get`。</p>
  */
-interface ContainerAddEntry {
-    /** 组件 id（dock 面板 id 或将来三元组里的视图 id），原样回传给调用方。 */
-    id: string;
-    /** 已翻译好的标签（调用方持有 i18n table，组件不猜 key）。 */
-    label: string;
-    /** 该组件当前是否已在这个容器里打开（只读投影，用于 `aria-checked`）。 */
-    checked: boolean;
-    /** 该项的 `data-testid`（各车道既有契约不同，由调用方给）。 */
-    testid: string;
-}
-
 const props = withDefaults(
     defineProps<{
         containerId: "main" | "right";
-        entries: ContainerAddEntry[];
+        entries: DockMenuItem[];
         disabled?: boolean;
     }>(),
     { disabled: false },
@@ -78,19 +68,12 @@ const { t } = useI18n();
             :data-testid="`workspace-container-add-menu-${props.containerId}`"
             class="w-44"
         >
-            <DropdownMenuCheckboxItem
+            <DockPanelMenuItem
                 v-for="entry in props.entries"
                 :key="entry.id"
-                :data-testid="entry.testid"
-                :model-value="entry.checked"
-                class="justify-start gap-2"
+                :entry="entry"
                 @select="emit('select', entry.id)"
-            >
-                <span class="min-w-0 flex-1 truncate">{{ entry.label }}</span>
-                <span v-if="entry.checked" class="shrink-0 text-xs text-muted-foreground">{{
-                    t("workspace.dockTabOpen")
-                }}</span>
-            </DropdownMenuCheckboxItem>
+            />
         </DropdownMenuContent>
     </DropdownMenu>
 </template>

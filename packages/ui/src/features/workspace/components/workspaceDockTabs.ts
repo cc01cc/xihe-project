@@ -1,11 +1,38 @@
-import type { DockTabId } from "../../../composables/useWorkspaceLayout";
+import type { DockTabId, StaticDockTabId } from "../../../composables/useWorkspaceLayout";
 import { SESSION_CONFIG_VIEW, paneTabSessionId, paneTabView } from "../lib/panelTabs";
+
+/** Static dock panels are registered here; `multiInstance` decides the "+" menu semantics. */
+export interface DockPanelDefinition {
+    /** i18n key for the panel type label. */
+    labelKey: string;
+    /**
+     * `true` = the panel hosts **object tabs** (files / code / changes); the dock keeps one
+     * container tab and the panel's own strip adds one tab per object.
+     * `false` = singleton panel: at most one tab, a repeated open only focuses it.
+     */
+    multiInstance: boolean;
+    /**
+     * Where the object name in the tab title comes from.
+     * `active-file` = the panel's current file (`FileEditor`); `null` = type label only.
+     */
+    objectName: "active-file" | null;
+}
 
 /** A dock tab as rendered by `WorkspaceDock` (label already localized). */
 export interface DockTab {
     /** Tab id; the dock stays string-generic so tests and future panels can inject. */
     id: string;
     label: string;
+}
+
+/** One row in a container "+" menu. */
+export interface DockMenuItem {
+    id: DockTabId;
+    label: string;
+    /** Singleton: whether the panel is already open (`menuitemcheckbox`). Multi: ignored. */
+    checked: boolean;
+    multiInstance: boolean;
+    testid: string;
 }
 
 /**
@@ -23,9 +50,15 @@ export function shouldRedirectAgentDeepLink(agentId: string | null): agentId is 
     return agentId !== null;
 }
 
-/** i18n key per dock panel; the workbench localizes them before passing down. */
-export const DOCK_TAB_LABEL_KEYS: Record<DockTabId, string> = {
-    code: "workspace.panelCode",
+/**
+ * task-1468：面板注册表（**唯一**的实例策略来源）。
+ *
+ * <p>单例 / 多例在**注册处**声明，菜单与打开逻辑只读这张表 —— 不在点击处理里按 id 字符串
+ * 分支。多例面板的对象身份（文件路径）由面板内部的页签条维护：`FileEditor` 的
+ * `EditorTabBar` 与 `openFile` 按路径去重，dock 只保证容器页签存在并聚焦。</p>
+ */
+export const DOCK_PANEL_DEFINITIONS: Record<StaticDockTabId, DockPanelDefinition> = {
+    code: { labelKey: "workspace.panelCode", multiInstance: true, objectName: "active-file" },
     /**
      * `D-1777`/`D-1778`（task-65 A 段）：`files` = **目录树的面板身份**。
      *
@@ -33,12 +66,17 @@ export const DOCK_TAB_LABEL_KEYS: Record<DockTabId, string> = {
      * 且「中栏有的组件右栏也都有」⇒ 可判形式是「任意面板都能投进任一容器」。树若不做面板，
      * 它就是唯一投不进去的东西，等价性只有它这一处破口（`D-1778`）。</p>
      */
-    files: "workspace.panelFiles",
-    changes: "workspace.panelChanges",
-    monitor: "workspace.panelMonitor",
-    members: "workspace.panelMembers",
-    delegation: "workspace.panelDelegation",
+    files: { labelKey: "workspace.panelFiles", multiInstance: true, objectName: null },
+    changes: { labelKey: "workspace.panelChanges", multiInstance: true, objectName: null },
+    monitor: { labelKey: "workspace.panelMonitor", multiInstance: false, objectName: null },
+    members: { labelKey: "workspace.panelMembers", multiInstance: false, objectName: null },
+    delegation: { labelKey: "workspace.panelDelegation", multiInstance: false, objectName: null },
 };
+
+/** i18n key per dock panel; the workbench localizes them before passing down. */
+export const DOCK_TAB_LABEL_KEYS: Record<DockTabId, string> = Object.fromEntries(
+    Object.entries(DOCK_PANEL_DEFINITIONS).map(([id, definition]) => [id, definition.labelKey]),
+) as Record<DockTabId, string>;
 
 /**
  * task-138：`session-config` 容器页签的 i18n key。
@@ -49,6 +87,38 @@ export const DOCK_TAB_LABEL_KEYS: Record<DockTabId, string> = {
  * 产品文案也一直分称「会话设置」（页签内标题）/「会话配置」（页签标签）。</p>
  */
 export const SESSION_CONFIG_LABEL_KEY = "workspace.panelSessionConfig";
+
+/** `session-config` 是单例（同一会话重复打开只聚焦；不同会话靠 sid 区分）。 */
+export const SESSION_CONFIG_DEFINITION: DockPanelDefinition = {
+    labelKey: SESSION_CONFIG_LABEL_KEY,
+    multiInstance: false,
+    objectName: null,
+};
+
+/**
+ * 页签 id → 面板注册项。裸 id 与 `pane:*` 都按 **view** 取同一份策略（容器不参与策略）。
+ * 未知 id 返回 `null`，调用方按单例处理（守住「不认识的页签不新开」）。
+ */
+export function dockPanelDefinition(id: string): DockPanelDefinition | null {
+    const view = paneTabView(id) ?? id;
+    if (view === SESSION_CONFIG_VIEW) return SESSION_CONFIG_DEFINITION;
+    return (
+        (DOCK_PANEL_DEFINITIONS as Record<string, DockPanelDefinition | undefined>)[view] ?? null
+    );
+}
+
+/** Dock tab label with the registry-declared object name (multi-instance panels only). */
+export function dockTabLabelWithObject(
+    id: string,
+    translate: (key: string) => string,
+    activeFileName: string | null,
+): string {
+    const label = dockTabLabel(id, translate);
+    const definition = dockPanelDefinition(id);
+    return definition?.objectName === "active-file" && activeFileName
+        ? `${label} · ${activeFileName}`
+        : label;
+}
 
 /**
  * 页签 id → 已本地化标签（task-138 第三形态 `pane:<container>:<view>[:<sid>]`）。
