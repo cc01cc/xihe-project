@@ -2,7 +2,13 @@
 import { computed } from "vue";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "@lucide/vue";
 import { cn } from "@/lib/utils";
-import type { TableColumn, TableSortDirection } from "../../../composables/useTableState";
+import {
+    nextTableSelectionKeys,
+    resolveTableSelectionState,
+    type TableColumn,
+    type TableSelectionState,
+    type TableSortDirection,
+} from "../../../composables/useTableState";
 
 interface DataTableProps<T> {
     rows: readonly T[];
@@ -60,26 +66,21 @@ function isSelectable(row: T): boolean {
 }
 
 function isRowSelected(row: T): boolean {
-    return selectedSet.value.has(props.rowKey(row));
+    return isSelectable(row) && selectedSet.value.has(props.rowKey(row));
 }
 
 const selectableRows = computed(() => props.rows.filter(isSelectable));
-const allSelected = computed(
-    () =>
-        selectableRows.value.length > 0 &&
-        selectableRows.value.every((row) => selectedSet.value.has(props.rowKey(row))),
+const selectionState = computed<TableSelectionState>(() =>
+    resolveTableSelectionState(selectableRows.value, selectedSet.value, props.rowKey),
 );
-const someSelected = computed(() => {
-    const selected = selectableRows.value.filter((row) =>
-        selectedSet.value.has(props.rowKey(row)),
-    ).length;
-    return selected > 0 && !allSelected.value;
-});
+const allSelected = computed(() => selectionState.value === "all");
+const someSelected = computed(() => selectionState.value === "some");
+const selectAllDisabled = computed(() => selectableRows.value.length === 0);
 
-function toggleAll(checked: boolean): void {
+function toggleAll(): void {
     emit(
         "update:selectedKeys",
-        checked ? new Set(selectableRows.value.map((row) => props.rowKey(row))) : new Set<string>(),
+        nextTableSelectionKeys(selectableRows.value, selectedSet.value, props.rowKey),
     );
 }
 
@@ -146,9 +147,17 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                             type="checkbox"
                             :checked="allSelected"
                             :indeterminate="someSelected"
+                            :aria-checked="
+                                selectionState === 'some'
+                                    ? 'mixed'
+                                    : selectionState === 'all'
+                                      ? 'true'
+                                      : 'false'
+                            "
                             :aria-label="selectAllLabel"
+                            :disabled="selectAllDisabled"
                             :data-testid="selectAllTestId"
-                            @change="toggleAll(($event.target as HTMLInputElement).checked)"
+                            @change="toggleAll()"
                         />
                     </th>
                     <th
@@ -195,7 +204,9 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                             <input
                                 type="checkbox"
                                 :checked="isRowSelected(row)"
-                                :disabled="rowSelectDisabled?.(row) ?? false"
+                                :disabled="
+                                    !isSelectable(row) || (rowSelectDisabled?.(row) ?? false)
+                                "
                                 :title="rowSelectDisabledTitle?.(row)"
                                 :aria-label="rowSelectLabel?.(row)"
                                 :data-testid="rowSelectTestId?.(row)"

@@ -7,6 +7,8 @@ export interface TableSortState {
     direction: TableSortDirection;
 }
 
+export type TableSelectionState = "none" | "some" | "all";
+
 export interface TableColumn<T> {
     key: string;
     label?: string;
@@ -39,6 +41,49 @@ function compareValues(
     if (right == null) return 1;
     if (typeof left === "number" && typeof right === "number") return left - right;
     return String(left).localeCompare(String(right));
+}
+
+/**
+ * 计算表头三态：调用方只传入可选行。
+ *
+ * <p>不可选行在进入本函数前已被剔除，因此既不计入分母，也不计入分子；
+ * 外部选择集里混入不可选行时，不会把「全选」判定拉高。</p>
+ */
+export function resolveTableSelectionState<T>(
+    rows: readonly T[],
+    selectedKeys: ReadonlySet<string>,
+    rowKey: (row: T) => string,
+): TableSelectionState {
+    let selectedCount = 0;
+    for (const row of rows) {
+        if (selectedKeys.has(rowKey(row))) selectedCount += 1;
+    }
+    if (selectedCount === 0) return "none";
+    return selectedCount === rows.length ? "all" : "some";
+}
+
+/** 当前行的完整键集合。 */
+export function selectAllTableKeys<T>(rows: readonly T[], rowKey: (row: T) => string): Set<string> {
+    const keys = new Set<string>();
+    for (const row of rows) {
+        keys.add(rowKey(row));
+    }
+    return keys;
+}
+
+/**
+ * 表头点击后的下一次选择集：全选态清空；未选或半选都补成全选。
+ *
+ * <p>这是本原语唯一的三态切换入口，页面组件与 `DataTable` 都只调用它，
+ * 不再各自读原生 checkbox 的 `checked`。</p>
+ */
+export function nextTableSelectionKeys<T>(
+    rows: readonly T[],
+    selectedKeys: ReadonlySet<string>,
+    rowKey: (row: T) => string,
+): Set<string> {
+    const state = resolveTableSelectionState(rows, selectedKeys, rowKey);
+    return state === "all" ? new Set<string>() : selectAllTableKeys(rows, rowKey);
 }
 
 /**
@@ -104,26 +149,25 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
         selectedKeys.value = next;
     }
 
-    function toggleAll(checked: boolean): void {
-        selectedKeys.value = checked
-            ? new Set(filteredRows.value.filter(isSelectable).map((row) => options.rowKey(row)))
-            : new Set();
+    const selectableRows = computed(() => filteredRows.value.filter(isSelectable));
+
+    function toggleAll(): void {
+        selectedKeys.value = nextTableSelectionKeys(
+            selectableRows.value,
+            selectedKeys.value,
+            options.rowKey,
+        );
     }
 
+    const selectionState = computed(() =>
+        resolveTableSelectionState(selectableRows.value, selectedKeys.value, options.rowKey),
+    );
     const selectedRows = computed(() =>
-        filteredRows.value.filter((row) => selectedKeys.value.has(options.rowKey(row))),
+        selectableRows.value.filter((row) => selectedKeys.value.has(options.rowKey(row))),
     );
     const selectedCount = computed(() => selectedRows.value.length);
-    const allSelected = computed(() => {
-        const selectableRows = filteredRows.value.filter(isSelectable);
-        return (
-            selectableRows.length > 0 &&
-            selectableRows.every((row) => selectedKeys.value.has(options.rowKey(row)))
-        );
-    });
-    const someSelected = computed(
-        () => selectedRows.value.filter(isSelectable).length > 0 && !allSelected.value,
-    );
+    const allSelected = computed(() => selectionState.value === "all");
+    const someSelected = computed(() => selectionState.value === "some");
 
     const sortKey = computed(() => sort.value?.key ?? null);
     const sortDirection = computed<TableSortDirection | null>(() => sort.value?.direction ?? null);
@@ -132,10 +176,7 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
         const column = toValue(options.columns).find((entry) => entry.key === key);
         if (!column?.sortable) return;
         if (sort.value?.key === key) {
-            sort.value = {
-                key,
-                direction: sort.value.direction === "asc" ? "desc" : "asc",
-            };
+            sort.value = sort.value.direction === "asc" ? { key, direction: "desc" } : null;
             return;
         }
         sort.value = { key, direction: "asc" };
@@ -168,6 +209,7 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
         clearSort,
         ariaSort,
         selectedKeys,
+        selectionState,
         selectedRows,
         selectedCount,
         allSelected,
