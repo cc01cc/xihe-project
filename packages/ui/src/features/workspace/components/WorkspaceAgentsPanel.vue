@@ -2,20 +2,19 @@
 import { computed, reactive } from "vue";
 import { useI18n } from "vue-i18n";
 import { withErrorCode } from "../../../lib/errorMessages";
-import AgentPrincipalDetailDrawer from "../../../components/settings/AgentPrincipalDetailDrawer.vue";
 import { useWorkspaceAgentsPanel } from "../composables/useWorkspaceAgentsPanel";
-import AgentCardHeader from "./agents/AgentCardHeader.vue";
-import AgentCapSnapshotSection from "./agents/AgentCapSnapshotSection.vue";
-import AgentCapEditorSection from "./agents/AgentCapEditorSection.vue";
-import AgentMemorySection from "./agents/AgentMemorySection.vue";
-import AgentRolesSection from "./agents/AgentRolesSection.vue";
-import AgentSkillsSection from "./agents/AgentSkillsSection.vue";
-import AgentDelegatedSection from "./agents/AgentDelegatedSection.vue";
 
 /**
- * PLAN-0626 M3 (D26-05): the workspace Agent management surface — the same body the old
- * dialog rendered, but without a modal of its own. 两个宿主互斥，testid 只存在一次。
- * task-1098 tranche2：逻辑拆到 `../composables/useWorkspaceAgentsPanel`，章节拆到 `./agents/*`。
+ * PLAN-0626 M3 (D26-05)：工作区 Agent 管理面的**状态与动作宿主**。
+ *
+ * <p>task-1561：本面板不再渲染每个智能体的卡片（`article` + 串级章节）。合并成员页把
+ * 人类行与智能体行放进**同一张 `DataTable`**，表格宿主是 `WorkspaceMembersView.vue`；
+ * 本组件保留的是「读面与写动作」本身（列表 / 候选 / 能力投影 / 默认 / 绑定解绑禁用 /
+ * 上限 / 记忆 / 委派），供页面按行渲染。挂载约定与 task-1098 一致：逻辑在
+ * `../composables/useWorkspaceAgentsPanel`，本文件只做接线。</p>
+ *
+ * <p>它的子树仍保留 `data-testid="workspace-agent-management-dialog"`（D26-09 稳定名）：
+ * 页面用该 testid 包住候选区 + 行内展开区，既有 e2e 与视觉基线不改名。</p>
  */
 const props = defineProps<{
     workspaceId: string;
@@ -44,7 +43,15 @@ const ctx = useWorkspaceAgentsPanel(props, {
         }),
     extraAtomLabels: INSTANCE_ATOM_LABEL_OVERRIDES,
 });
+
+/**
+ * 页面消费的形状：行数据、动作、候选区与「哪些行是实例主体」的探针。
+ * 不暴露整份 ctx 的内部 ref —— 只列页面真正要读/要调的字段，改动面可审计。
+ */
 const panel = reactive(ctx);
+
+defineExpose({ panel });
+
 const {
     agents,
     bindCandidate,
@@ -54,12 +61,8 @@ const {
     candidatesState,
     defaultAgentError,
     defaultAgentId,
-    editingPrincipalId,
     error,
     loading,
-    onPrincipalDetailChanged,
-    principalDetail,
-    principalDetailOpen,
     refreshAgentsAndCandidates,
     saving,
     status,
@@ -75,7 +78,7 @@ const {
     <section
         data-testid="workspace-agent-management-dialog"
         :aria-label="t('workspace.agentManagement')"
-        class="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-3"
+        class="min-h-0 flex-1 space-y-5 px-4 py-3"
     >
         <p class="text-sm text-muted-foreground">
             {{ t("workspace.agentManagementDescription") }}
@@ -86,7 +89,6 @@ task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体�
 （「设置 → 智能体主体」）。候选来自 task-930 的 `?includeBindable=true`；
 绑定 = 幂等 setWorkspaceCap 且省略 permissions（capSource=baseline）。
         -->
-
         <section class="space-y-3 rounded-lg border p-3" data-testid="agent-bindable-candidates">
             <div>
                 <h3 class="text-sm font-semibold">
@@ -183,74 +185,48 @@ task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体�
             </ul>
         </section>
 
-        <section class="space-y-3" aria-labelledby="workspace-agent-list-title">
-            <div class="flex items-center justify-between">
-                <h3 id="workspace-agent-list-title" class="text-sm font-semibold">
-                    {{ t("workspace.boundAgents") }}
-                </h3>
-                <button
-                    type="button"
-                    data-testid="workspace-agent-refresh"
-                    class="text-xs text-muted-foreground underline"
-                    :disabled="loading"
-                    @click="refreshAgentsAndCandidates"
-                >
-                    {{ t("workspace.refreshAgents") }}
-                </button>
-            </div>
-            <!-- task-417 P1-6：列表徽标是 CP 的**冻结上限快照**，不是当前生效权限；
-     详情/编辑区打开时另读 live（task-448 的 effective-cap），两者不互相覆盖。 -->
-            <p
-                class="text-xs text-muted-foreground"
-                data-testid="workspace-agent-cap-snapshot-hint"
+        <!--
+task-1561：智能体行由页面那张共用表格渲染，「已绑定智能体」区块标题已删除（它和表格列头重复，
+也是用户批注「工作区成员一屏出现多次」的一部分）。这里只留**工具栏级**状态：刷新、默认主体提示、
+错误与空态。task-417 P1-6 的「冻结上限快照」说明仍成立，随快照行内区一起呈现，不再占区块头。
+        -->
+        <section class="flex flex-wrap items-center justify-between gap-2">
+            <button
+                type="button"
+                data-testid="workspace-agent-refresh"
+                class="text-xs text-muted-foreground underline"
+                :disabled="loading"
+                @click="refreshAgentsAndCandidates"
             >
-                {{ t("workspace.agentCapSnapshotHint") }}
-            </p>
+                {{ t("workspace.refreshAgents") }}
+            </button>
             <!-- task-116：工作区还没有默认值时明说会发生什么（新建会话会先问），别让用户以为坏了。 -->
             <p
-                v-if="!loading && !defaultAgentId"
+                v-if="!loading && !defaultAgentId && agents.length > 0"
                 class="text-xs text-muted-foreground"
                 data-testid="workspace-agent-default-hint"
             >
                 {{ t("workspaceAgents.noDefaultHint") }}
             </p>
-            <p
-                v-if="defaultAgentError"
-                role="alert"
-                class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
-                data-testid="workspace-agent-default-error"
-            >
-                {{ defaultAgentError }}
-            </p>
-            <p v-if="loading" class="text-sm text-muted-foreground" role="status">
-                {{ t("workspace.loadingAgents") }}
-            </p>
-            <p
-                v-else-if="agents.length === 0"
-                class="rounded-md border border-dashed p-4 text-sm text-muted-foreground"
-            >
-                {{ t("workspace.noBoundAgent") }}
-            </p>
-            <article
-                v-for="agent in agents"
-                :key="agent.principalId"
-                class="space-y-3 rounded-lg border p-3"
-                :data-testid="`workspace-agent-${agent.principalId}`"
-            >
-                <AgentCardHeader :panel="panel" :agent="agent" :workspace-id="workspaceId" />
-                <AgentCapSnapshotSection
-                    v-if="editingPrincipalId !== agent.principalId"
-                    :panel="panel"
-                    :agent="agent"
-                    :workspace-id="workspaceId"
-                />
-                <AgentCapEditorSection v-else :panel="panel" :agent="agent" />
-                <AgentMemorySection :panel="panel" :agent="agent" />
-                <AgentRolesSection :panel="panel" :agent="agent" />
-                <AgentSkillsSection :panel="panel" :agent="agent" />
-                <AgentDelegatedSection :panel="panel" :agent="agent" />
-            </article>
         </section>
+        <p
+            v-if="defaultAgentError"
+            role="alert"
+            class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
+            data-testid="workspace-agent-default-error"
+        >
+            {{ defaultAgentError }}
+        </p>
+        <p v-if="loading" class="text-sm text-muted-foreground" role="status">
+            {{ t("workspace.loadingAgents") }}
+        </p>
+        <p
+            v-else-if="agents.length === 0"
+            class="rounded-md border border-dashed p-4 text-sm text-muted-foreground"
+            data-testid="workspace-agent-list-empty"
+        >
+            {{ t("workspace.noBoundAgent") }}
+        </p>
 
         <p
             v-if="error"
@@ -264,13 +240,4 @@ task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体�
             {{ status }}
         </p>
     </section>
-
-    <AgentPrincipalDetailDrawer
-        v-model:open="principalDetailOpen"
-        :principal="principalDetail"
-        :workspace-id="workspaceId"
-        :editable-sections="['hooks']"
-        :unknown-sections="['model', 'delegation']"
-        @changed="onPrincipalDetailChanged"
-    />
 </template>
