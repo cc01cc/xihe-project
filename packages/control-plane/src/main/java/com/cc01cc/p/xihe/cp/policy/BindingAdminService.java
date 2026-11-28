@@ -9,7 +9,6 @@ import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
 import com.cc01cc.p.xihe.cp.entity.InstanceOwner;
 import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
@@ -156,7 +155,7 @@ public class BindingAdminService {
             requester.requireWorkspaceBindingAuthority(scope.id());
         }
         return new GrantPresetAdminViews.BindingSetView(scope.type(), scope.id(),
-                viewOf(bindingsInScope(scope)));
+                viewOf(bindingsInScope(scope), scope));
     }
 
     /**
@@ -199,7 +198,7 @@ public class BindingAdminService {
             logger.info("[POLICY] event=grant_preset_bindings_unchanged scope={} scopeId={} count={}",
                     scope.type(), scope.id(), existing.size());
             return new GrantPresetAdminViews.BindingSetView(scope.type(), scope.id(),
-                    viewOf(bindingsInScope(scope)));
+                    viewOf(bindingsInScope(scope), scope));
         }
 
         // Escalation and scope compatibility apply to what the request actually <b>grants</b> —
@@ -244,7 +243,7 @@ public class BindingAdminService {
                         + " subjects={}", scope.type(), scope.id(), toInsert.size(), toDelete.size(),
                 orderedAffected.size());
         return new GrantPresetAdminViews.BindingSetView(scope.type(), scope.id(),
-                viewOf(bindingsInScope(scope)));
+                viewOf(bindingsInScope(scope), scope));
     }
 
     // ── validation ──────────────────────────────────────────────────────────
@@ -260,24 +259,16 @@ public class BindingAdminService {
      */
     private void requireScopeKeepsItsOwner(AccessScope scope) {
         if (scope.isInstance()) {
-            GrantPreset superAdmin = roles.findByName(SystemGrantPresetCatalog.SUPER_ADMIN)
-                    .orElseThrow(() -> new IllegalStateException(
-                            "System role SUPER_ADMIN is missing (V87 must have been applied)"));
-            long holders = bindings.countActiveUserBindingsForRole(superAdmin.getId(),
-                    UserStatus.ACTIVE);
-            if (holders < 1) {
+            ScopeOwnerGuard.Facts facts = ScopeOwnerGuard.requireInstanceFacts(roles, bindings);
+            if (!facts.holdsUsableOwner()) {
                 logger.warn("[POLICY] event=grant_preset_bindings_rejected reason=last_super_admin");
                 throw new CpApiException(HttpStatus.CONFLICT, "LAST_SUPER_ADMIN",
                         "The instance must keep at least one usable SUPER_ADMIN binding");
             }
             return;
         }
-        GrantPreset workspaceOwner = roles.findByName(SystemGrantPresetCatalog.WS_OWNER)
-                .orElseThrow(() -> new IllegalStateException(
-                        "System role WS_OWNER is missing (V87 must have been applied)"));
-        long owners = bindings.countActiveUserBindingsForRoleInWorkspace(workspaceOwner.getId(),
-                scope.id(), UserStatus.ACTIVE);
-        if (owners < 1) {
+        ScopeOwnerGuard.Facts facts = ScopeOwnerGuard.requireWorkspaceFacts(roles, bindings, scope.id());
+        if (!facts.holdsUsableOwner()) {
             logger.warn("[POLICY] event=grant_preset_bindings_rejected reason=last_owner workspaceId={}",
                     scope.id());
             throw new CpApiException(HttpStatus.CONFLICT, "LAST_OWNER",
@@ -414,10 +405,23 @@ public class BindingAdminService {
                 .toList();
     }
 
-    private List<GrantPresetAdminViews.BindingView> viewOf(List<GrantPresetBinding> rows) {
+    /**
+     * task-1557: the row view plus the guard's own answer per row.
+     *
+     * <p>{@code guard} is resolved <b>once per set</b>, not once per row — the count is a property of
+     * the scope, and re-reading it per row would let a long set disagree with itself mid-render. It is
+     * {@code null} when the scope's system preset is absent from the schema (the Flyway-disabled H2
+     * lane): the read side then carries no guard facts and every row stays removable, while the write
+     * side keeps failing closed on the same missing row. That asymmetry is deliberate and stated: a
+     * read view must not 500 because a seed row is missing, but a write must not silently skip a
+     * guard.</p>
+     */
+    private List<GrantPresetAdminViews.BindingView> viewOf(List<GrantPresetBinding> rows,
+                                                           AccessScope scope) {
         if (rows.isEmpty()) {
             return List.of();
         }
+        ScopeOwnerGuard.Facts guard = ScopeOwnerGuard.facts(roles, bindings, scope).orElse(null);
         Set<UUID> roleIds = new LinkedHashSet<>();
         rows.forEach(binding -> roleIds.add(binding.getRoleId()));
         Map<UUID, String> roleNames = new LinkedHashMap<>();
@@ -426,10 +430,12 @@ public class BindingAdminService {
         }
         List<GrantPresetAdminViews.BindingView> views = new ArrayList<>(rows.size());
         for (GrantPresetBinding binding : rows) {
+            boolean removable = guard == null || guard.keepsOwnerAfterRemoval(binding.getRoleId());
             views.add(new GrantPresetAdminViews.BindingView(binding.getId(), binding.getSubjectType(),
                     binding.getSubjectId(), binding.getRoleId(),
                     roleNames.get(binding.getRoleId()), binding.getGrantedBy(),
-                    binding.getGrantedAt()));
+                    binding.getGrantedAt(), removable,
+                    removable ? null : guard.reasonCode()));
         }
         return views;
     }

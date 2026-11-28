@@ -83,10 +83,25 @@ public final class GrantPresetAdminViews {
      * One binding row as the API shows it (preset name resolved, subject type pinned to user).
      * The wire name is {@code presetId}; the Java component keeps its historical name so the
      * binding service (outside this rename's write scope) still compiles.
+     *
+     * <p>task-1557 adds the guard's own answer to the row: {@code removable} is whether dropping
+     * <b>this row alone</b> would leave the scope without a usable owner, and
+     * {@code removableReasonCode} names the problem code the write side would answer with
+     * ({@link ScopeOwnerGuard#LAST_SUPER_ADMIN} at instance scope,
+     * {@link ScopeOwnerGuard#LAST_OWNER} at workspace scope) when it is not removable, else
+     * {@code null}. Both come from {@link ScopeOwnerGuard} — the same evaluation
+     * {@code BindingAdminService#requireScopeKeepsItsOwner} runs before it accepts a PUT — so the
+     * member detail can disable the checkbox instead of letting the user click and then fail. The
+     * client must read these two fields and never re-derive the rule from a role name. When the
+     * scope's system preset is absent from the schema (the Flyway-disabled H2 lane), the read side
+     * carries no guard facts and every row reports {@code removable = true} — stated rather than
+     * guessed, because the write side's refusal is still the thing that protects a real instance.</p>
      */
     public record BindingView(UUID id, String subjectType, UUID subjectId,
                               @JsonProperty("presetId") UUID roleId,
-                              String roleName, UUID grantedBy, Instant grantedAt) {
+                              String roleName, UUID grantedBy, Instant grantedAt,
+                              boolean removable,
+                              String removableReasonCode) {
     }
 
     /** {@code GET/PUT /api/v1/bindings}: the resolved scope and its complete binding set. */

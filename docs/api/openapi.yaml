@@ -8615,7 +8615,7 @@ components:
         source: { type: string, enum: [assigned], description: 'Provenance of every written row; a realign never rewrites it.' }
     BindingView:
       type: object
-      description: 'PLAN-0610 W3-2a: one preset binding row with the preset name resolved.'
+      description: 'PLAN-0610 W3-2a: one preset binding row with the preset name resolved. task-1557 adds the guard answer per row: `removable` is whether dropping THIS row alone would still leave the scope with a usable owner, and `removableReasonCode` names the problem code the write side would answer with (`LAST_SUPER_ADMIN` at instance scope, `LAST_OWNER` at workspace scope) when it is not removable, else null. Both come from the same evaluation `PUT /api/v1/bindings` runs before it accepts the set (`ScopeOwnerGuard`), so a client disables the control instead of letting the user click and then fail. Client rule: read these two fields — never re-derive the rule from a role or preset name. When the scope''s system preset is absent from the schema (the Flyway-disabled H2 test lane) the read side carries no guard facts and every row reports `removable: true`; the write side still fails closed on that missing row.'
       properties:
         id: { type: string, format: uuid }
         subjectType: { type: string, enum: [user] }
@@ -8624,6 +8624,8 @@ components:
         roleName: { type: string }
         grantedBy: { type: [string, 'null'], format: uuid }
         grantedAt: { type: string, format: date-time }
+        removable: { type: boolean, description: 'task-1557: false only for the row whose removal would leave the scope without a usable owner. Computed server-side from the binding table (instance scope: usable SUPER_ADMIN holders; workspace scope: usable WS_OWNER holders in that workspace); nothing is cached and no role-name test is pushed to the client.' }
+        removableReasonCode: { type: [string, 'null'], enum: [LAST_SUPER_ADMIN, LAST_OWNER, null], description: 'task-1557: the problem code the write side would answer with if this row were dropped, i.e. the 409 the client is preventing. Null when the row is removable. Same constant set as the PUT''s 409 description.' }
     BindingSetView:
       type: object
       required: [scopeType, bindings]

@@ -387,9 +387,12 @@ public class GrantDefaultService {
                             + " to=" + toUserId);
         }
 
+        // task-1557: the same threshold the binding PUT applies, read from the same query. The
+        // handover writes first and checks after, so this is the post-state question — exactly what
+        // ScopeOwnerGuard's count answers.
         long activeSuperAdmins = bindingRepository.countActiveUserBindingsForRole(
                 superAdmin.getId(), UserStatus.ACTIVE);
-        if (activeSuperAdmins < 1) {
+        if (!ScopeOwnerGuard.meetsMinimum(activeSuperAdmins)) {
             throw new CpApiException(HttpStatus.CONFLICT, "LAST_SUPER_ADMIN",
                     "The instance must keep at least one usable SUPER_ADMIN");
         }
