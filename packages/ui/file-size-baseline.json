@@ -1,6 +1,6 @@
 {
     "$comment": "文件长度 ratchet 基线（task-1030）：行数 + 字节双阈值，存量只许变小。只能由 node scripts/check-file-size.mjs --write-baseline 生成/收缩，勿手改；新增超标文件或基线内变大都会被限制。",
-    "total": 59,
+    "total": 58,
     "files": {
         "src/components/settings/AgentPrincipalDetailDrawer.vue": {
             "lines": 1641,
@@ -23,12 +23,8 @@
             "bytes": 50441
         },
         "src/components/settings/ContextTemplatesPanel.vue": {
-            "lines": 699,
-            "bytes": 31365
-        },
-        "src/components/settings/InstanceAgentsPanel.vue": {
-            "lines": 341,
-            "bytes": 16355
+            "lines": 698,
+            "bytes": 31303
         },
         "src/components/settings/InstanceCredentialsPanel.vue": {
             "lines": 694,
@@ -39,8 +35,8 @@
             "bytes": 22867
         },
         "src/components/settings/ProviderHub.vue": {
-            "lines": 2695,
-            "bytes": 136693
+            "lines": 2688,
+            "bytes": 136414
         },
         "src/components/settings/RoleBindingsPanel.vue": {
             "lines": 592,
@@ -52,7 +48,7 @@
         },
         "src/components/sidebar/Sidebar.vue": {
             "lines": 550,
-            "bytes": 26283
+            "bytes": 26259
         },
         "src/composables/messageScroller.ts": {
             "lines": 647,
@@ -67,8 +63,8 @@
             "bytes": 49645
         },
         "src/features/org-members/components/OrgMemberDetailSheet.vue": {
-            "lines": 194,
-            "bytes": 9415
+            "lines": 189,
+            "bytes": 9051
         },
         "src/features/org-members/components/OrgUnitWritePanel.vue": {
             "lines": 935,
@@ -95,16 +91,16 @@
             "bytes": 42022
         },
         "src/features/workspace/chat/components/SessionList.vue": {
-            "lines": 522,
-            "bytes": 22414
+            "lines": 521,
+            "bytes": 22331
         },
         "src/features/workspace/chat/components/ToolCallCard.vue": {
             "lines": 554,
             "bytes": 24664
         },
         "src/features/workspace/chat/components/WorkspaceSessionGroups.vue": {
-            "lines": 728,
-            "bytes": 36227
+            "lines": 727,
+            "bytes": 36168
         },
         "src/features/workspace/chat/composables/useSSE.ts": {
             "lines": 1014,
@@ -123,24 +119,24 @@
             "bytes": 28110
         },
         "src/features/workspace/components/WorkspaceAgentsPanel.vue": {
-            "lines": 276,
-            "bytes": 12260
+            "lines": 243,
+            "bytes": 10804
         },
         "src/features/workspace/components/WorkspaceChangesPanel.vue": {
             "lines": 568,
             "bytes": 27428
         },
         "src/features/workspace/components/WorkspaceCreateDialog.vue": {
-            "lines": 970,
-            "bytes": 42528
+            "lines": 964,
+            "bytes": 42496
         },
         "src/features/workspace/components/WorkspaceDock.vue": {
             "lines": 557,
             "bytes": 25900
         },
         "src/features/workspace/components/WorkspaceMembersPanel.vue": {
-            "lines": 520,
-            "bytes": 23114
+            "lines": 197,
+            "bytes": 8691
         },
         "src/features/workspace/components/WorkspaceShellDockview.vue": {
             "lines": 731,
@@ -180,7 +176,7 @@
         },
         "src/layouts/AppLayout.vue": {
             "lines": 587,
-            "bytes": 28823
+            "bytes": 28810
         },
         "src/lib/configSchemaCatalog.ts": {
             "lines": 710,
@@ -223,8 +219,8 @@
             "bytes": 33873
         },
         "src/views/settings/AuthorizationOverviewView.vue": {
-            "lines": 990,
-            "bytes": 45220
+            "lines": 987,
+            "bytes": 45153
         },
         "src/views/settings/RolesView.vue": {
             "lines": 561,
@@ -243,5 +239,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T21:20:14.248Z"
+    "generatedAt": "2026-11-28T22:46:03.239Z"
 }
