@@ -6,7 +6,11 @@ import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { useColorScheme } from "../../composables/useColorScheme";
 import { useTheme } from "../../composables/useTheme";
-import { useCodeTheme, type CodeThemePreference } from "../../composables/useCodeTheme";
+import {
+    useCodeTheme,
+    type CodeFontPreference,
+    type CodeThemePreference,
+} from "../../composables/useCodeTheme";
 import { NAMED_CODE_THEME_LIST, type CodeThemePreview } from "../../composables/codeThemes";
 import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib/colorScheme";
 
@@ -28,7 +32,7 @@ import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib
 const { t } = useI18n();
 const { colorScheme, setColorScheme } = useColorScheme();
 const { colorMode, setColorMode } = useTheme();
-const { codeTheme, setCodeTheme } = useCodeTheme();
+const { codeTheme, setCodeTheme, codeFont, setCodeFont } = useCodeTheme();
 
 const SCHEME_LABEL_KEYS: Record<ColorScheme, string> = {
     neutral: "settings.colorScheme.options.neutral",
@@ -78,6 +82,16 @@ const codeThemeOptions = computed<CodeThemeOption[]>(() => [
 const activeCodeThemePreview = computed<CodeThemePreview>(() => {
     return codeThemeOptions.value.find((option) => option.value === codeTheme.value)!.preview;
 });
+const codeSampleNumberColor = computed(
+    () =>
+        `color-mix(in srgb, ${activeCodeThemePreview.value.accent} 65%, ${activeCodeThemePreview.value.foreground})`,
+);
+const codeFontOptions = computed<Array<{ value: CodeFontPreference; label: string }>>(() => [
+    { value: "system", label: t("settings.codeFont.follow") },
+    { value: "cascadia", label: t("settings.codeFont.cascadia") },
+    { value: "jetbrains", label: t("settings.codeFont.jetbrains") },
+    { value: "consolas", label: t("settings.codeFont.consolas") },
+]);
 const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
 </script>
 
@@ -217,25 +231,48 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                     </SelectItem>
                 </SelectContent>
             </Select>
-            <div
-                class="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
-                data-testid="settings-code-theme-preview"
-            >
-                <span>{{ t("settings.colorScheme.previewLabel") }}</span>
-                <span class="flex overflow-hidden rounded-md border border-border">
-                    <span
-                        class="size-6"
-                        :style="{ backgroundColor: activeCodeThemePreview.background }"
-                    />
-                    <span
-                        class="size-6"
-                        :style="{ backgroundColor: activeCodeThemePreview.foreground }"
-                    />
-                    <span
-                        class="size-6"
-                        :style="{ backgroundColor: activeCodeThemePreview.accent }"
-                    />
-                </span>
+            <p class="mt-2 text-xs text-muted-foreground">
+                {{ t("settings.colorScheme.previewLabel") }}
+            </p>
+            <pre
+                data-testid="settings-code-theme-sample"
+                class="mt-2 overflow-x-auto rounded-md border border-border p-3 text-xs leading-relaxed"
+                :style="{
+                    backgroundColor: activeCodeThemePreview.background,
+                    color: activeCodeThemePreview.foreground,
+                    fontFamily: 'var(--xh-code-font, monospace)',
+                }"
+            ><code><span :style="{ color: activeCodeThemePreview.foreground, fontWeight: 600 }">"model"</span><span>: </span><span :style="{ color: activeCodeThemePreview.accent }">"gpt-4o"</span>,
+  <span :style="{ color: activeCodeThemePreview.foreground, fontWeight: 600 }">"temperature"</span><span>: </span><span :style="{ color: codeSampleNumberColor }">0.2</span>,
+  <span :style="{ color: activeCodeThemePreview.foreground, fontWeight: 600 }">"stream"</span><span>: </span><span :style="{ color: activeCodeThemePreview.foreground, fontStyle: 'italic' }">true</span></code></pre>
+            <div class="mt-3 border-t border-border pt-3">
+                <label for="settings-code-font" class="text-xs font-medium text-card-foreground">
+                    {{ t("settings.codeFont.label") }}
+                </label>
+                <Select
+                    :model-value="codeFont"
+                    @update:model-value="(value) => setCodeFont(value as CodeFontPreference)"
+                >
+                    <SelectTrigger
+                        id="settings-code-font"
+                        class="mt-2 w-56"
+                        data-testid="settings-code-font"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            v-for="option in codeFontOptions"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{ option.label }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    {{ t("settings.codeFont.hint") }}
+                </p>
             </div>
         </div>
     </section>

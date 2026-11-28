@@ -26,6 +26,7 @@ export const shardMessages = {
         jsonValid: "JSON 格式正确",
         jsonFieldInvalid: "JSON 格式错误，原文已保留、未作改写",
         jsonFieldInvalidDetail: "解析器原文",
+        jsonFieldDoubleQuotes: "JSON 只接受双引号字符串；单引号不会被解析。原文已保留、未作改写",
         customBack: "返回候选",
         fieldLogLevel: "日志级别",
         logLevelTrace: "跟踪",
@@ -176,6 +177,14 @@ export const shardMessages = {
         languageZh: "中文（zh-Hans）",
         languageEn: "English (en)",
         languageHint: "切换立即生效并记住到本机，刷新后保持。",
+        codeFont: {
+            label: "代码字体",
+            hint: "立即应用到所有代码编辑器，并记住到本机。",
+            follow: "跟随默认",
+            cascadia: "Cascadia Code",
+            jetbrains: "JetBrains Mono",
+            consolas: "Consolas",
+        },
     },
     "en-US": {
         light: "Light",
@@ -198,6 +207,8 @@ export const shardMessages = {
         jsonValid: "Valid JSON",
         jsonFieldInvalid: "Invalid JSON. The original text is preserved verbatim.",
         jsonFieldInvalidDetail: "Parser message",
+        jsonFieldDoubleQuotes:
+            "JSON only accepts double-quoted strings; single quotes are not parsed. The original text is preserved verbatim.",
         customBack: "Back to options",
         fieldLogLevel: "Log Level",
         logLevelTrace: "Trace",
@@ -358,5 +369,13 @@ export const shardMessages = {
         languageZh: "中文 (zh-Hans)",
         languageEn: "English (en)",
         languageHint: "Applies immediately, remembered on this device, persists across reloads.",
+        codeFont: {
+            label: "Code font",
+            hint: "Applies to every code editor immediately and is remembered on this device.",
+            follow: "Follow default",
+            cascadia: "Cascadia Code",
+            jetbrains: "JetBrains Mono",
+            consolas: "Consolas",
+        },
     },
 };

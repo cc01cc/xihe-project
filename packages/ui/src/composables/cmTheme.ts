@@ -16,8 +16,12 @@ import type { Extension } from "@codemirror/state";
 import { NAMED_CODE_THEMES } from "./codeThemes";
 import { readCodeThemePreference } from "./useCodeTheme";
 
-/** 统一 mono 字体栈：三个代码主题分支（跟随 / 中性浅 / 中性深）共用一份。 */
-export const CM_MONO_FONT_FAMILY = "ui-monospace, SFMono-Regular, Menlo, monospace";
+/**
+ * 统一 mono 字体栈：由「代码字体」偏好投影到根节点 CSS 变量。
+ * 兜底顺序与 `useCodeTheme.ts` 的 system 预设一致，变量缺失时仍不会落回 Courier New。
+ */
+export const CM_MONO_FONT_FAMILY =
+    'var(--xh-code-font, "Cascadia Code", "JetBrains Mono", Consolas, Menlo, ui-monospace, SFMono-Regular, monospace)';
 
 /** 编辑器容器/光标/行号栏/选区 —— 全部走 token。 */
 export const cmTheme = EditorView.theme({
@@ -29,8 +33,9 @@ export const cmTheme = EditorView.theme({
         color: "var(--muted-foreground)",
         borderRight: "1px solid var(--border)",
     },
-    ".cm-activeLine": { backgroundColor: "var(--accent)" },
-    ".cm-activeLineGutter": { backgroundColor: "var(--accent)" },
+    // 活动行不着底色：深色主题下 `--accent` 会在点击后显示成一条横贯编辑器的深色线。
+    ".cm-activeLine": { backgroundColor: "transparent" },
+    ".cm-activeLineGutter": { backgroundColor: "transparent" },
     ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
         backgroundColor: "var(--secondary)",
     },
@@ -43,7 +48,7 @@ export const cmTheme = EditorView.theme({
 
 /** 焦点环用 `--ring`（DEV-011 注意力预算：focus 必须环形轮廓且与 hover 可区分）。 */
 export const cmFocus = EditorView.theme({
-    "&.cm-focused": { outline: "2px solid var(--ring)", outlineOffset: "-1px" },
+    "&.cm-focused": { outline: "2px solid var(--ring)", outlineOffset: "-2px" },
     "&:not(.cm-focused)": { outline: "1px solid transparent" },
 });
 

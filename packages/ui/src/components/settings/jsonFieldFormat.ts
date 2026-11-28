@@ -29,6 +29,8 @@ export interface JsonFormatResult {
     formatted: boolean;
     /** 失败时的错误信息（供 UI 展示）；成功时为 `null`。 */
     error: string | null;
+    /** 失败分类：单引号是 JSON 最常见的格式误区，UI 要给专门文案。 */
+    errorKind: "syntax" | "single-quotes" | null;
 }
 
 /**
@@ -40,21 +42,53 @@ export interface JsonFormatResult {
  */
 export function formatJsonText(raw: string): JsonFormatResult {
     if (raw.trim() === "") {
-        return { text: raw, formatted: false, error: null };
+        return { text: raw, formatted: false, error: null, errorKind: null };
     }
     try {
         const parsed: unknown = JSON.parse(raw);
         const pretty = JSON.stringify(parsed, null, 2);
         // `JSON.stringify` 对顶层 `undefined` 返回 undefined（JSON.parse 造不出，但兜底）。
         if (pretty === undefined) {
-            return { text: raw, formatted: false, error: null };
+            return { text: raw, formatted: false, error: null, errorKind: null };
         }
-        return { text: pretty, formatted: pretty !== raw, error: null };
+        return { text: pretty, formatted: pretty !== raw, error: null, errorKind: null };
     } catch (cause) {
         // 判据 ②：失败时**原文原样**返回。这里刻意不 catch 成空串 / 不返回 pretty 的空白。
         const detail = cause instanceof Error && cause.message ? cause.message : String(cause);
-        return { text: raw, formatted: false, error: detail };
+        return {
+            text: raw,
+            formatted: false,
+            error: detail,
+            errorKind: hasSingleQuotedString(raw) ? "single-quotes" : "syntax",
+        };
     }
+}
+
+/**
+ * JSON 只接受双引号字符串。扫描时跳过合法的双引号字符串，避免把 `"it's"` 里的撇号
+ * 误判成单引号字符串。
+ */
+export function hasSingleQuotedString(raw: string): boolean {
+    let inDouble = false;
+    let escaped = false;
+    for (const char of raw) {
+        if (inDouble) {
+            if (escaped) {
+                escaped = false;
+            } else if (char === "\\") {
+                escaped = true;
+            } else if (char === '"') {
+                inDouble = false;
+            }
+            continue;
+        }
+        if (char === '"') {
+            inDouble = true;
+        } else if (char === "'") {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -104,7 +138,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
         if (aKeys.length !== bKeys.length) return false;
         return aKeys.every(
             (key) =>
-                Object.prototype.hasOwnProperty.call(b, key) &&
+                bKeys.includes(key) &&
                 deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
         );
     }

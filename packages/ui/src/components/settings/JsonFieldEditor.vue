@@ -21,11 +21,12 @@
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
 import { useCodeMirror } from "../../composables/useCodeMirror";
-import { formatJsonText } from "./jsonFieldFormat";
+import { formatJsonText, hasSingleQuotedString } from "./jsonFieldFormat";
 import { buildJsonHighlighting } from "./jsonFieldHighlight";
 
 const props = defineProps<{
@@ -60,12 +61,22 @@ const { t } = useI18n();
 const host = ref<HTMLElement | null>(null);
 /** 非法 JSON 的解析错误（判据 ②：提示，但**绝不改写原文**）。 */
 const error = ref<string | null>(null);
+const errorKind = ref<"syntax" | "single-quotes" | null>(null);
 /**
  * 最近一次**已知来源**的文本：编辑器自身 emit、seed 格式化、formatNow 都写它。
  * `watch(modelValue)` 只有遇到「不认识的」外部值时才是模板切换/重置，需要重新格式化；
  * 用户敲键产生的外部回灌与上次一致，不会反复重排。
  */
 let lastKnown = props.modelValue;
+/** 「重置」回到最近一次外部载入值（格式化后的形态），不是回到空串。 */
+let resetBaseline = props.modelValue;
+const VARIABLE_TOKEN = `\${xh.user_input}`;
+
+const errorMessage = computed(() =>
+    errorKind.value === "single-quotes"
+        ? t("settings.jsonFieldDoubleQuotes")
+        : t("settings.jsonFieldInvalid"),
+);
 
 /**
  * task-34：**产品级**插入入口 —— 模板面板的「可用变量」要往光标处插 `${xh.xxx}`。
@@ -98,12 +109,16 @@ function replaceDoc(text: string): void {
 function formatExternal(raw: string): void {
     if (raw === "") {
         error.value = null;
+        errorKind.value = null;
         lastKnown = raw;
+        resetBaseline = raw;
         return;
     }
     const result = formatJsonText(raw);
     error.value = result.error;
+    errorKind.value = result.errorKind;
     lastKnown = result.text;
+    resetBaseline = result.text;
     if (result.text !== raw) {
         replaceDoc(result.text);
         emit("update:modelValue", result.text);
@@ -116,7 +131,38 @@ const { view, mount } = useCodeMirror({
     extensions: [
         lineNumbers(),
         history(),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        keymap.of([
+            {
+                key: "Mod-Shift-f",
+                run: () => {
+                    formatNow();
+                    return true;
+                },
+            },
+            {
+                key: "Mod-Shift-c",
+                run: () => {
+                    void copyAll();
+                    return true;
+                },
+            },
+            {
+                key: "Mod-Shift-r",
+                run: () => {
+                    resetNow();
+                    return true;
+                },
+            },
+            {
+                key: "Mod-Shift-i",
+                run: () => {
+                    insertVariable();
+                    return true;
+                },
+            },
+            ...defaultKeymap,
+            ...historyKeymap,
+        ]),
         json(),
         // task-286：lang-json 只负责解析，上色要主题给（cmTheme 是 Markdown 调的，
         // 与 @lezer/json 的 tag 只交集一个 `string`）。此处补 JSON 专用两级样式。
@@ -125,6 +171,14 @@ const { view, mount } = useCodeMirror({
     ],
     onChange: (value: string) => {
         lastKnown = value;
+        // 不重排，只对最常见的 JSON 误区给即时提示；完整解析仍由载入/格式化触发。
+        if (hasSingleQuotedString(value)) {
+            error.value = "single-quoted string";
+            errorKind.value = "single-quotes";
+        } else if (errorKind.value === "single-quotes") {
+            error.value = null;
+            errorKind.value = null;
+        }
         emit("update:modelValue", value);
     },
 });
@@ -156,22 +210,88 @@ function formatNow(): void {
     const raw = v ? v.state.doc.toString() : props.modelValue;
     const result = formatJsonText(raw);
     error.value = result.error;
+    errorKind.value = result.errorKind;
     if (result.error === null && v && result.text !== raw) {
         replaceDoc(result.text);
         lastKnown = result.text;
         emit("update:modelValue", result.text);
     }
 }
+
+function resetNow(): void {
+    if (props.disabled) return;
+    replaceDoc(resetBaseline);
+    lastKnown = resetBaseline;
+    error.value = null;
+    errorKind.value = null;
+    emit("update:modelValue", resetBaseline);
+}
+
+function insertVariable(): void {
+    insertText(VARIABLE_TOKEN);
+}
+
+async function copyAll(): Promise<void> {
+    const v = view.value;
+    const text = v ? v.state.doc.toString() : props.modelValue;
+    try {
+        await navigator.clipboard.writeText(text);
+        toast.success(t("chat.copied"));
+    } catch {
+        toast.error(t("common.error"));
+    }
+}
 </script>
 
 <template>
     <div class="min-w-0 flex-1 flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <button
+                type="button"
+                :data-testid="`${testId}-format`"
+                class="rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                :disabled="disabled"
+                @click="formatNow"
+            >
+                {{ t("settings.jsonFormat") }}
+                <kbd class="ml-1 rounded border px-1 font-mono text-[10px]">Ctrl+Shift+F</kbd>
+            </button>
+            <button
+                type="button"
+                :data-testid="`${testId}-copy`"
+                class="rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                @click="copyAll"
+            >
+                {{ t("chat.copy") }}
+                <kbd class="ml-1 rounded border px-1 font-mono text-[10px]">Ctrl+Shift+C</kbd>
+            </button>
+            <button
+                type="button"
+                :data-testid="`${testId}-reset`"
+                class="rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                :disabled="disabled"
+                @click="resetNow"
+            >
+                {{ t("common.reset") }}
+                <kbd class="ml-1 rounded border px-1 font-mono text-[10px]">Ctrl+Shift+R</kbd>
+            </button>
+            <button
+                type="button"
+                :data-testid="`${testId}-insert-variable`"
+                class="rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                :disabled="disabled"
+                @click="insertVariable"
+            >
+                {{ t("settings.apiRequest.variables") }}
+                <kbd class="ml-1 rounded border px-1 font-mono text-[10px]">Ctrl+Shift+I</kbd>
+            </button>
+        </div>
         <div
             :id="controlId"
             ref="host"
             :data-testid="testId"
             :class="[
-                'min-w-0 rounded-lg border border-input bg-background overflow-auto font-mono text-sm',
+                'min-w-0 cursor-text overflow-x-hidden overflow-y-auto rounded-lg border border-input bg-background font-mono text-sm outline-none transition-colors hover:border-ring',
                 hostClass ?? 'max-h-80',
             ]"
             :aria-invalid="error ? 'true' : undefined"
@@ -183,20 +303,11 @@ function formatNow(): void {
                 class="min-w-0 flex-1 truncate text-xs text-destructive"
                 :title="`${t('settings.jsonFieldInvalidDetail')}: ${error}`"
             >
-                {{ t("settings.jsonFieldInvalid") }}
+                {{ errorMessage }}
             </p>
             <p v-else class="min-w-0 flex-1 text-xs text-muted-foreground">
                 {{ t("settings.jsonValid") }}
             </p>
-            <button
-                type="button"
-                :data-testid="`${testId}-format`"
-                class="shrink-0 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
-                :disabled="disabled"
-                @click="formatNow"
-            >
-                {{ t("settings.jsonFormat") }}
-            </button>
         </div>
     </div>
 </template>
