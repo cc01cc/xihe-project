@@ -191,8 +191,8 @@
             "bytes": 21285
         },
         "src/lib/settingsIa.ts": {
-            "lines": 623,
-            "bytes": 31903
+            "lines": 635,
+            "bytes": 32587
         },
         "src/router/index.ts": {
             "lines": 686,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T15:59:38.980Z"
+    "generatedAt": "2026-11-28T21:08:32.043Z"
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
-import { BookOpen, Bot, Circle, KeyRound, Plug, Sparkles } from "@lucide/vue";
+import { BookOpen, Bot, Circle, KeyRound, Plug, Sparkles, Wrench } from "@lucide/vue";
 import { Badge } from "../ui/badge";
 import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 import { RESOURCE_NAV_GROUPS, type ResourceNavItem } from "../../lib/settingsIa";
@@ -60,6 +60,8 @@ const RESOURCE_ICONS: Record<string, Component> = {
     credentials: KeyRound,
     skills: Sparkles,
     knowledge: BookOpen,
+    // task-1566：内置工具入口（资源页「工具」组）；与 ToolFacesView 页内用的是同一个图标。
+    "tool-faces": Wrench,
 };
 
 function iconFor(id: string): Component {

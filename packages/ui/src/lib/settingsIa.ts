@@ -513,7 +513,18 @@ export interface ResourceNavItem {
     gaps?: BackendGap[];
     /** 缺口说明 i18n key：一句话说清「缺什么 + 后端现状」。 */
     gapNoteKey?: string;
+    /** 进入门槛声明，口径同 `ResourceDef.layerRules`（只许 CP 守卫原文）；左栏不据此置灰。 */
+    layerRules?: readonly ResourceLayerRule[];
 }
+
+/** task-1566：非 `RESOURCE_DEFS` 条目（`ResourceId` 是穷举门）；落点复用 0752 #7 既有页，不新增路由。 */
+const BUILTIN_TOOLS_NAV_ITEM = {
+    id: "tool-faces",
+    labelKey: "settings.builtInTools",
+    navGroup: "tools",
+    path: "/settings/instance/approval-policy?tab=tool-faces",
+    layerRules: [{ layer: "INSTANCE", requires: { capability: "instance:admin" } }],
+} satisfies ResourceNavItem;
 
 /**
  * PLAN-0772 M2：资源模块的左栏条目（一资源一条目，层由页内 tab 表达）。
@@ -526,7 +537,7 @@ export interface ResourceNavItem {
  * （D7：留位不隐藏，由 SettingsResourceNav 负责形态）。</p>
  */
 export function resourceGroups(): ResourceNavItem[] {
-    return RESOURCE_DEFS.map((def) => ({
+    const resourceItems: ResourceNavItem[] = RESOURCE_DEFS.map((def) => ({
         id: def.id,
         labelKey: def.labelKey,
         navGroup: def.navGroup ?? "resources",
@@ -534,6 +545,7 @@ export function resourceGroups(): ResourceNavItem[] {
         gaps: def.gaps,
         gapNoteKey: def.gapNoteKey,
     }));
+    return [...resourceItems, BUILTIN_TOOLS_NAV_ITEM];
 }
 
 export interface SettingsNavGroup {
