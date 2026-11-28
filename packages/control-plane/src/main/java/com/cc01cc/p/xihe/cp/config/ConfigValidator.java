@@ -365,23 +365,36 @@ public class ConfigValidator {
     }
 
     /**
-     * D-1438 (task-48): {@code agent-config.defaultParticipants} — the roster a <b>new</b>
-     * workspace-less (independent) session starts with. The shape lives in
-     * {@code config-schemas/agent-config.json}; the two rules JSON Schema cannot express per entry
-     * kind are enforced here, on the same write path as {@link #validateBySchema}:
+     * D-1438 (task-48), task-1477: {@code agent-config.defaultParticipants} — the default-member
+     * template for a <b>new</b> session. Both creation paths consume it:
+     *
+     * <ul>
+     *   <li>a workspace-less session seeds it directly through {@code WorkspacelessDefaultRoster};</li>
+     *   <li>a workspace-bound session resolves it with that workspace through
+     *       {@code WorkspaceSessionDefaultRoster}, intersects it with the workspace admission set,
+     *       then snapshots the surviving rows.</li>
+     * </ul>
+     *
+     * <p>Workspace membership is the <b>admission set</b>, not the source of defaults: the source is
+     * this config key, while membership decides which configured HUMAN/AGENT principals may enter
+     * a workspace-bound snapshot. The two concepts are deliberately not interchangeable.</p>
+     *
+     * <p>The shape lives in {@code config-schemas/agent-config.json}; the two rules JSON Schema
+     * cannot express per entry kind are enforced here, on the same write path as
+     * {@link #validateBySchema}:</p>
      *
      * <ul>
      *   <li>an {@code AGENT} entry is accepted at <b>every layer that can carry the domain</b>
      *       (task-932, D-1438 superseded). What is written here is a <b>default template</b>, not a
      *       global assignment: a set is never read through at decision time, it is <b>materialized</b>
      *       into the object being created — {@code WorkspaceService} copies it into that workspace's
-     *       own {@code workspace_agents} rows, {@code WorkspacelessDefaultRoster} copies it into that
-     *       session's own participant rows. Both snapshots are the local source of truth afterwards
-     *       (each can be removed or extended on that one object), and a later edit to the upper layer
-     *       never rewrites an existing workspace or session. The old "one agent would be named for
-     *       every user" objection assumed a read-through default; under materialization it does not
-     *       hold. The principal still has to exist and be enabled when the copy is taken — that is
-     *       checked by the creation path (skipped with a WARN), not here;</li>
+     *       own {@code workspace_agents} rows; the workspace-less and workspace-bound session paths
+     *       copy it into the session's own participant rows. These snapshots are the local source of
+     *       truth afterwards (each can be removed or extended on that one object), and a later edit
+     *       to the upper layer never rewrites an existing workspace or session. The old "one agent
+     *       would be named for every user" objection assumed a read-through default; under
+     *       materialization it does not hold. The principal still has to exist and be enabled when
+     *       the copy is taken — that is checked by the creation path (skipped with a WARN), not here;</li>
      *   <li>a {@code HUMAN} entry may not default to {@code to}: TO accepts AGENT participants
      *       only (400 INVALID_REQUEST — PLAN-0665 Q3 / D-1438), so that default could never be
      *       honoured. {@code cc} / {@code mention_only} stay legal.</li>

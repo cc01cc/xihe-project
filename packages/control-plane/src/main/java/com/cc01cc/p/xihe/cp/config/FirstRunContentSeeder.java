@@ -186,10 +186,12 @@ public class FirstRunContentSeeder {
     static final String SKIPPED_NON_EMPTY = "seed-content skipped (non-empty instance)";
 
     /**
-     * task-932 (D-1922): the instance-layer key holding the <b>default agent set</b>. It is the same
-     * domain/key pair the workspace-less session roster reads ({@code WorkspacelessDefaultRoster}),
-     * deliberately not a third vocabulary — here the AGENT entries mean "the agents a NEW workspace is
-     * bound to", and the write is materialized per workspace, never read through at decision time.
+     * task-932 (D-1922), task-1477: the instance-layer key holding the <b>default agent set</b>. It
+     * is the same domain/key pair both new-session roster paths read: the workspace-less path seeds
+     * it directly, and the workspace-bound path intersects it with workspace admission before
+     * snapshotting. It is deliberately not a third vocabulary — here the AGENT entries mean "the
+     * agents a NEW workspace is bound to", and the write is materialized per workspace, never read
+     * through at decision time.
      */
     static final String DEFAULT_SET_DOMAIN = WorkspacelessDefaultRoster.DOMAIN;
     static final String DEFAULT_SET_KEY = WorkspacelessDefaultRoster.KEY;

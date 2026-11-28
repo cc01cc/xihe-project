@@ -22,7 +22,15 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * D-1438 (task-48): the roster a <b>new workspace-less (independent)</b> session starts with.
+ * D-1438 (task-48), task-1477: the <b>workspace-less</b> creation path for the default session
+ * roster.
+ *
+ * <p>The backing key, {@code agent-config.defaultParticipants}, is shared by both session creation
+ * paths. This class handles only the independent-session half: it seeds the config chain directly.
+ * A workspace-bound session is handled by {@code WorkspaceSessionDefaultRoster}, which resolves the
+ * same key with that workspace and intersects the configured principals with the workspace admission
+ * set before snapshotting. Workspace membership is therefore an <b>admission filter</b>, never the
+ * source of the default roster.</p>
  *
  * <p>The user's ruling (2026-11-15): an independent session is isomorphic to a normal one — several
  * members, humans included, targetable and cc-able — the only difference is that it cannot invoke
