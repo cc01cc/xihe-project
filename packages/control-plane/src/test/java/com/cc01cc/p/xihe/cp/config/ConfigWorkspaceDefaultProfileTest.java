@@ -115,7 +115,7 @@ class ConfigWorkspaceDefaultProfileTest {
     }
 
     @Test
-    void workspaceDefaultWritableSet_isTheFourBehaviorDomains_andWorkspaceLayerHoldsFive() {
+    void workspaceDefaultWritableSet_isTheFourBehaviorDomains_andWorkspaceLayerHoldsFour() {
         // T2.4 (D-1122 49A): the model 4 domains left BOTH workspace-scoped layers.
         // workspace-default = the four behavior domains (WORKSPACE_WRITABLE ∩ UI_DOMAINS).
         for (String domain : java.util.List.of("agent-config", "approval-policy", "job-policy")) {
@@ -131,7 +131,9 @@ class ConfigWorkspaceDefaultProfileTest {
         // The per-workspace layer holds the four behavior domains plus the service-only
         // context-templates; the model 4 domains are gone here too.
         assertTrue(ConfigService.isLayerWritable("workspace", "context-templates"));
-        assertTrue(ConfigService.isLayerWritable("workspace", "model-config"));
+        // task-1411 批 B：api-request-templates 并进 model-config 后，workspace 层不再整体可写
+        // model-config（T2.4 仍禁模型域）；只有模板三键按 key 例外（见 isTemplateOnlyWrite）。
+        assertFalse(ConfigService.isLayerWritable("workspace", "model-config"));
         for (String domain : java.util.List.of("agent-config", "approval-policy", "job-policy")) {
             assertTrue(ConfigService.isLayerWritable("workspace", domain), domain);
         }

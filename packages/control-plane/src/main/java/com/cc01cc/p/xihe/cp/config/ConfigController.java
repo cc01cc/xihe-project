@@ -201,16 +201,19 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");
         }
-        if ("agent-config".equals(domain) && layer == null) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Agent templates require an explicit config layer");
-        }
+        // task-1411 批 B：agent-templates 并进 agent-config 后，这个域不再是 explicit-only，
+        // layer-less 的合并读必须放行（agent-runtime 本来就是合并读域）。
         if ("context-templates".equals(domain) && layer == null) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Context templates require an explicit config layer");
         }
         if (!canReadInstanceContent()) {
-            if ("instance".equals(layer) && !ConfigService.isExplicitOnlyDomain(domain)) {
+            // task-1411 批 B：`model-config` 是普通域，但模板三键原本靠 explicit-only 允许
+            // 非管理员读实例层（发布模板要能被普通用户看到）。这里按 key 投影放行：
+            // 只回 TEMPLATE_KEYS，profile/modelParams 等实例层配置仍对非管理员不可读。
+            boolean instanceTemplateRead = "instance".equals(layer)
+                    && ConfigService.MODEL_CONFIG_DOMAIN.equals(domain);
+            if ("instance".equals(layer) && !ConfigService.isExplicitOnlyDomain(domain) && !instanceTemplateRead) {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance config is not readable by this user");
             }
@@ -259,6 +262,10 @@ public class ConfigController {
         }
         if (!canReadInstanceContent()) {
             raw = filterNonAdminEntries(domain, raw);
+            if (ConfigService.MODEL_CONFIG_DOMAIN.equals(domain)) {
+                raw = new LinkedHashMap<>(raw);
+                raw.keySet().retainAll(ConfigService.TEMPLATE_KEYS);
+            }
         }
 
         Map<String, Object> shaped = new LinkedHashMap<>();
@@ -547,19 +554,39 @@ public class ConfigController {
             // verdict — while DELETE (no template dispatch) already answers
             // DOMAIN_NOT_WORKSPACE_WRITABLE. One gate, one place: do not re-add this check inside
             // the template services (two copies would drift).
-            if (!ConfigService.isLayerWritable(layer, domain)) {
+            // task-1411 批 B：模板三键随 `model-config` 并域后仍允许在 workspace 层写
+            // （D-1140：workspace 自有连接的按模型绑定写在自己那一层）。判据是 **key** 级，
+            // 不是把整个 model-config 放回 workspace 可写集（那会让 profile 回退 D-1122 T2.4）。
+            boolean templateOnlyWrite = ConfigService.allowsTemplateOnlyWrite(layer, domain, body == null ? Map.of() : body);
+            if (!ConfigService.isLayerWritable(layer, domain) && !templateOnlyWrite) {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.BAD_REQUEST, "DOMAIN_NOT_WORKSPACE_WRITABLE",
                         "Domain is not writable at the " + layer + " layer: " + domain);
             }
             AgentTemplateService.WriteReport templateReport = null;
             if ("agent-config".equals(domain)) {
-                UUID actorId = currentUserId();
-                if (actorId == null) {
-                    return ProblemDetailsHandler.missingPrincipal("User context is required");
+                // task-1411 批 B：`agent-config` 并掉了 `agent-runtime`，但只有模板键（presets/templates）
+                // 归 AgentTemplateService；其余键（runMaxTurns/instructions/…）必须走通用配置面，
+                // 否则会被模板 schema 拒成 400。
+                Map<String, String> templatePart = new LinkedHashMap<>();
+                for (Map.Entry<String, String> entry : body.entrySet()) {
+                    if ("presets".equals(entry.getKey()) || "templates".equals(entry.getKey())) {
+                        templatePart.put(entry.getKey(), entry.getValue());
+                    }
                 }
-                templateReport = agentTemplateService.putConfigLayerReport(
-                        actorId.toString(), layer, userId, workspaceId, body);
+                if (!templatePart.isEmpty()) {
+                    UUID actorId = currentUserId();
+                    if (actorId == null) {
+                        return ProblemDetailsHandler.missingPrincipal("User context is required");
+                    }
+                    templateReport = agentTemplateService.putConfigLayerReport(
+                            actorId.toString(), layer, userId, workspaceId, templatePart);
+                }
+                Map<String, String> rest = new LinkedHashMap<>(body);
+                rest.keySet().removeAll(templatePart.keySet());
+                if (!rest.isEmpty()) {
+                    configService.putLayer(layer, domain, rest, changedBy, userId, workspaceId, atomSource);
+                }
             } else if ("context-templates".equals(domain)) {
                 UUID actorId = currentUserId();
                 if (actorId == null) {

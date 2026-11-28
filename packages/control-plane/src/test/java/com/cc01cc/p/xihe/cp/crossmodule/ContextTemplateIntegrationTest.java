@@ -166,17 +166,18 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         when(sseEmitterManager.hasEmitter(anyString())).thenReturn(true);
     }
 
-    // ---- T1.2 / V1: explicit-layer config contract (model-config) ----
+    // ---- T1.2 / V1 + task-1411: model-config is a normal merged domain now ----
 
     @Test
-    void contextTemplatesRejectReadWithoutExplicitLayer() {
+    void modelConfigAllowsTheMergedLayerLessReadAfterTheDomainMerge() {
         ResponseEntity<Map> response = restTemplate.exchange(
                 url("/api/v1/config/model-config"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
-        // The superseding domain must be read from one explicit layer; the
-        // projected (layer-less) read is rejected by the domain guard.
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-        assertEquals("FORBIDDEN", response.getBody().get("code"));
+        // task-1411：api-request-templates 不再是 explicit-only 域（用户裁定允许跨层继承），
+        // 所以 layer-less 的合并读从 403 变成 200；模板键随其他键一起按层回落。
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertTrue(String.valueOf(response.getBody().get("templates")).contains(CHAT_TYPE_ID),
+                String.valueOf(response.getBody().get("templates")));
     }
 
     @Test

@@ -203,6 +203,21 @@ public class ConfigService {
         return EXPLICIT_ONLY_KEYS.getOrDefault(domain, Set.of()).contains(key);
     }
 
+    /**
+     * task-1411 批 B：并域后 `model-config` 的**模板三键**仍允许写在 workspace/workspace-default 层
+     * （D-1140：workspace 自有连接的按模型绑定写在自己那一层）。判据是 key 级 ——
+     * 整个 `model-config` 仍是「模型域不进工作区层」（D-1122 T2.4）。
+     */
+    public static boolean isTemplateOnlyWrite(String domain, Map<String, String> entries) {
+        return MODEL_CONFIG_DOMAIN.equals(domain) && !entries.isEmpty()
+            && TEMPLATE_KEYS.containsAll(entries.keySet());
+    }
+
+    /** task-1411 批 B：只有 **per-workspace** 层接受模板键（D-1140）；workspace-default 仍整域拒绝。 */
+    public static boolean allowsTemplateOnlyWrite(String layer, String domain, Map<String, String> entries) {
+        return "workspace".equals(layer) && isTemplateOnlyWrite(domain, entries);
+    }
+
     /** PLAN-0554: layer writability used by both meta and non-admin read filtering. */
     public static boolean isLayerWritable(String layer, String domain) {
         return switch (layer) {
@@ -956,7 +971,8 @@ public class ConfigService {
         // D-928 / PLAN-0766: the domain guard runs before any layer-specific dispatch so a
         // non-writable domain can never reach the template services through this layer.
         if (ConfigLayerResolver.LAYER_WORKSPACE_DEFAULT.equals(layer)
-                && !WORKSPACE_DEFAULT_WRITABLE_DOMAINS.contains(domain)) {
+                && !WORKSPACE_DEFAULT_WRITABLE_DOMAINS.contains(domain)
+                && !allowsTemplateOnlyWrite(layer, domain, entries)) {
             throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
                     "DOMAIN_NOT_WORKSPACE_WRITABLE",
                     "Domain is not writable at the workspace-default layer: " + domain);
@@ -1202,7 +1218,7 @@ public class ConfigService {
                     if (workspaceId == null) {
                         throw new ConfigAccessException("Workspace scope requires a workspace_id");
                     }
-                    if (!WORKSPACE_WRITABLE_DOMAINS.contains(domain)) {
+                    if (!WORKSPACE_WRITABLE_DOMAINS.contains(domain) && !allowsTemplateOnlyWrite(layer, domain, entries)) {
                         throw new ConfigAccessException("Domain is not writable at the workspace layer: " + domain);
                     }
                 }
