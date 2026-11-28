@@ -34,6 +34,8 @@ const props = defineProps<{
     modelValue: string;
     /** 控件 id（与 `controlId(field)` 一致，保持 label 关联）。 */
     controlId: string;
+    /** 可选标签 id。 */
+    labelId?: string;
     /** 测试 id 前缀，形如 `config-json-<domain>-<key>`。 */
     testId: string;
     /** 禁用态（只读 / 无权限 / 层只读）。 */
@@ -163,6 +165,7 @@ const { view, mount } = useCodeMirror({
             ...defaultKeymap,
             ...historyKeymap,
         ]),
+        EditorView.contentAttributes.of(props.labelId ? { "aria-labelledby": props.labelId } : {}),
         json(),
         // task-286：lang-json 只负责解析，上色要主题给（cmTheme 是 Markdown 调的，
         // 与 @lezer/json 的 tag 只交集一个 `string`）。此处补 JSON 专用两级样式。

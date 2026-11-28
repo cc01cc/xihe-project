@@ -609,17 +609,16 @@ async function save(publish: boolean) {
                         {{ name }}
                     </button>
                 </div>
-                <label class="block text-sm"
-                    >{{ t("settings.apiRequest.source")
-                    }}<JsonFieldEditor
-                        ref="editorRef"
-                        v-model="selected.bodySource"
-                        control-id="api-request-body-source"
-                        test-id="api-request-body-source"
-                        host-class="min-h-[32rem] max-h-[60vh]"
-                        :disabled="readonly || selectedBuiltin"
-                    />
-                </label>
+                <p id="api-json-label" class="text-sm">{{ t("settings.apiRequest.source") }}</p>
+                <JsonFieldEditor
+                    ref="editorRef"
+                    v-model="selected.bodySource"
+                    control-id="api-request-body-source"
+                    test-id="api-request-body-source"
+                    host-class="min-h-[32rem] max-h-[60vh]"
+                    label-id="api-json-label"
+                    :disabled="readonly || selectedBuiltin"
+                />
                 <ul
                     v-if="diagnostics.length"
                     role="alert"
