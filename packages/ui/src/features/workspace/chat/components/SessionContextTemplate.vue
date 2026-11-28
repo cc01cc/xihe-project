@@ -13,6 +13,7 @@ import {
 import { useConfigStore } from "../../../../stores/config";
 import { useSessionStore } from "../../../../stores/session";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
+
 const props = defineProps<{
     sessionId: string;
     /**
@@ -48,6 +49,11 @@ const loading = ref(false);
  */
 const currentLabel = computed(() =>
     current.value ? templateLabel(current.value.name, current.value.version) : null,
+);
+const currentDisplay = computed(() =>
+    currentLabel.value
+        ? t("chat.contextTemplateLocked", { name: currentLabel.value })
+        : t("chat.contextTemplateFollowDefault"),
 );
 /** 层名沿用设置区既有词条（实例层 / 个人层 / 工作区层），不新增 i18n key。 */
 const LAYER_KEYS: Record<string, string> = {
@@ -187,12 +193,12 @@ async function handleChange(selectedKey: string) {
         // PLAN-0626 M2-3 made the summary row a *second* instance of this resolver
         // (`summary-only`), so the pin must land in the shared Session projection —
         // otherwise the summary keeps rendering the pre-pin value and its risk badge
-        // keeps claiming "模板未绑定" after a successful pin. The PATCH response *is* the
+        // keeps showing the stale pre-pin summary after a successful pin. The PATCH response *is* the
         // updated Session (OpenAPI: `updateSessionApiRequestTemplate` → `Session`), so
         // apply it instead of issuing another GET.
         sessionStore.applySessionRecord(updated);
         toast.success(
-            t("chat.contextTemplateLabel") + ": " + templateLabel(option.name, option.version),
+            t("chat.contextTemplateLocked", { name: templateLabel(option.name, option.version) }),
         );
     } catch (cause) {
         if (generation === currentGeneration && props.sessionId === sessionId)
@@ -217,7 +223,7 @@ async function handleChange(selectedKey: string) {
                 data-testid="session-context-template-select"
                 class="w-full min-w-0 truncate rounded-md border bg-background px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                 :aria-label="t('chat.contextTemplateLabel')"
-                :title="currentLabel ?? t('sessionSettings.templateUnbound')"
+                :title="currentDisplay"
             >
                 <!--
                     触发器自己渲染一行标签，而不是用 SelectValue 镜像选项内容：
@@ -225,7 +231,7 @@ async function handleChange(selectedKey: string) {
                     （真栈实测触发器高度仍是 h-8，文字被压成两行）。
                 -->
                 <span class="truncate" data-testid="session-context-template-current-label">{{
-                    currentLabel ?? t("sessionSettings.templateUnbound")
+                    currentDisplay
                 }}</span>
             </SelectTrigger>
             <SelectContent>

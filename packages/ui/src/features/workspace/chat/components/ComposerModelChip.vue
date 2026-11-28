@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { useConfigStore } from "../../../../stores/config";
 import { useAuthStore } from "../../../../stores/auth";
+import { settingsDomainPath } from "../../../../lib/settingsIa";
 import Dialog from "../../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../../components/ui/dialog/DialogContent.vue";
 import DialogDescription from "../../../../components/ui/dialog/DialogDescription.vue";
@@ -43,9 +45,73 @@ const props = defineProps<{
 const { t } = useI18n();
 const configStore = useConfigStore();
 const authStore = useAuthStore();
+const router = useRouter();
 
 const source = computed(() =>
     configStore.getChatModelSource(props.sessionId, authStore.currentWorkspaceId),
+);
+
+onMounted(() => {
+    void configStore.loadProviderConnections?.().catch(() => {
+        // The chip has a truthful "unknown" state; a failed read must not become
+        // "no connection configured".
+    });
+});
+
+type ModelIssue = "checking" | "unknown" | "no-connection" | "connection-unready" | "agent-unbound";
+
+const chatConnections = computed(() =>
+    (configStore.providerConnections ?? []).filter((connection) => connection.operation === "chat"),
+);
+
+const modelIssue = computed<ModelIssue>(() => {
+    if (configStore.providerConnectionsError) return "unknown";
+    if (!configStore.providerConnectionsLoaded) return "checking";
+    if (chatConnections.value.length === 0) return "no-connection";
+    if (
+        !chatConnections.value.some(
+            (connection) => connection.enabled && connection.status === "READY",
+        )
+    ) {
+        return "connection-unready";
+    }
+    return "agent-unbound";
+});
+
+const issueCopy = computed(() => {
+    switch (modelIssue.value) {
+        case "checking":
+            return {
+                label: t("chat.composerMeta.modelSourceResolving"),
+                hint: t("chat.composerMeta.modelSourceResolving"),
+            };
+        case "unknown":
+            return {
+                label: t("chat.composerMeta.modelConnectionUnknown"),
+                hint: t("chat.composerMeta.modelConnectionUnknownHint"),
+            };
+        case "no-connection":
+            return {
+                label: t("chat.composerMeta.modelNoConnection"),
+                hint: t("chat.composerMeta.modelNoConnectionHint"),
+            };
+        case "connection-unready":
+            return {
+                label: t("chat.composerMeta.modelConnectionUnready"),
+                hint: t("chat.composerMeta.modelConnectionUnreadyHint"),
+            };
+        case "agent-unbound":
+            return {
+                label: t("chat.composerMeta.modelAgentUnbound"),
+                hint: t("chat.composerMeta.modelAgentUnboundHint"),
+            };
+    }
+});
+
+const settingsTarget = computed(() =>
+    modelIssue.value === "agent-unbound"
+        ? { path: "/settings/instance/agent-principals" }
+        : { path: settingsDomainPath("instance", "model-config") },
 );
 
 const MODEL_SOURCE_LABEL_KEYS = {
@@ -127,15 +193,21 @@ const chip = computed(() => {
         };
     }
 
+    const copy = issueCopy.value;
+    const checking = modelIssue.value === "checking";
+    const unknown = modelIssue.value === "unknown";
     return {
-        label: t("chat.composerMeta.modelUnbound"),
-        bound: false,
-        source: "none",
+        label: copy.label,
+        bound: checking,
+        source: modelIssue.value,
         inCatalog: null as boolean | null,
-        title: `${t("chat.composerMeta.modelSourceHint", { source: sourceLabel, model: t("chat.composerMeta.modelUnbound") })} ${t("chat.composerMeta.modelUnboundHint")}`,
-        ariaLabel: `${t("chat.composerMeta.modelUnbound")}. ${t("chat.composerMeta.modelUnboundHint")}`,
-        className:
-            "hidden min-w-0 max-w-96 items-center truncate rounded-md border border-dashed border-amber-500/60 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 sm:inline-flex hover:bg-amber-500/20 dark:text-amber-300",
+        title: `${copy.label} ${copy.hint}`,
+        ariaLabel: `${copy.label}. ${copy.hint}`,
+        className: checking
+            ? "hidden min-w-0 max-w-96 items-center truncate rounded-md bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted"
+            : unknown
+              ? "hidden min-w-0 max-w-96 items-center truncate rounded-md border border-dashed border-muted-foreground/40 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted"
+              : "hidden min-w-0 max-w-96 items-center truncate rounded-md border border-dashed border-amber-500/60 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 sm:inline-flex hover:bg-amber-500/20 dark:text-amber-300",
     };
 });
 
@@ -146,7 +218,7 @@ const dialogModel = computed(() => {
     const resolved = source.value;
     if (resolved.status === "loading") return t("chat.composerMeta.modelSourceResolving");
     if (resolved.status === "unavailable") return t("chat.composerMeta.modelSourceUnknown");
-    if (resolved.source === "none") return t("chat.composerMeta.modelUnbound");
+    if (resolved.source === "none") return issueCopy.value.label;
     return [resolved.provider, resolved.model].filter(Boolean).join(" · ");
 });
 
@@ -161,7 +233,7 @@ const dialogHint = computed(() => {
     const resolved = source.value;
     if (resolved.status === "loading") return t("chat.composerMeta.modelSourceResolving");
     if (resolved.status === "unavailable") return t("chat.composerMeta.modelSourceUnknownHint");
-    if (resolved.source === "none") return t("chat.composerMeta.modelUnboundHint");
+    if (resolved.source === "none") return issueCopy.value.hint;
     if (resolved.inDiscoveredList === false) return t("chat.composerMeta.modelOutOfCatalogHint");
     return t("chat.composerMeta.modelPrimaryHint");
 });
@@ -172,7 +244,12 @@ function openDialog(): void {
 
 function openSettings(): void {
     open.value = false;
-    props.onOpenSettings?.();
+    const fallback = () => props.onOpenSettings?.();
+    if (router?.push) {
+        void router.push(settingsTarget.value).catch(fallback);
+    } else {
+        fallback();
+    }
 }
 </script>
 

@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 import { ChevronDown, CircleAlert, Settings2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { logger } from "../../../../lib/logger";
-import { settingsDomainPath } from "../../../../lib/settingsIa";
 import { usePolicyStore } from "../../../../stores/policy";
-import { useSessionStore } from "../../../../stores/session";
 import { useAuthStore } from "../../../../stores/auth";
 import type { SessionPolicyMode } from "../../../../types";
-import SessionContextTemplate from "./SessionContextTemplate.vue";
 import SessionTierBadge from "./SessionTierBadge.vue";
 import { useSessionTierStore } from "../../../../stores/sessionTier";
 import SessionContextPanel from "../../components/SessionContextPanel.vue";
@@ -18,12 +14,6 @@ import SessionContextPanel from "../../components/SessionContextPanel.vue";
 export interface SettingsBranchOption {
     branchId: string;
     label: string;
-}
-
-interface TemplateSummary {
-    label: string | null;
-    loading: boolean;
-    failed: boolean;
 }
 
 const props = defineProps<{
@@ -46,7 +36,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const policyStore = usePolicyStore();
-const sessionStore = useSessionStore();
 /**
  * BL-311：只读工作区（VIEWER）的「关闭自动放行」不能是可点按钮再吃 403 `WORKSPACE_READ_ONLY`。
  * 判定源沿用既有投影 `useAuthStore().canWriteWorkspace`（`stores/auth.ts:96-98`，与 composer
@@ -60,7 +49,6 @@ const canWriteWorkspace = computed(() => authStore.canWriteWorkspace);
 
 const open = ref(false),
     closingAuto = ref(false);
-const templateSummary = ref<TemplateSummary>({ label: null, loading: true, failed: false });
 
 const panelId = computed(() => `session-settings-panel-${props.sessionId}`);
 const policyState = computed(() => policyStore.getState(props.sessionId)),
@@ -73,55 +61,6 @@ const policyState = computed(() => policyStore.getState(props.sessionId)),
  */
 const autoApproval = computed(() => mode.value === "auto");
 
-const session = computed(
-    () => sessionStore.sessions.find((item) => item.id === props.sessionId) ?? null,
-);
-/**
- * task-1410 N3（用户 2026-11-28 更正）：该会话 `providerConnectionId` / `modelProvider` /
- * `modelName` 与模板三列全为 null —— 这是**真的没绑**，不是「走连接默认」的继承态。
- * 徽章必须说清缺的是「可用模型连接」，并可点开指路到 Provider 面（自动补绑端点
- * `POST /sessions/{id}/bind-defaults` 由 task-1412 单独修，本卡不改 CP）。
- */
-const providerUnbound = computed(
-    // 严格判 `null`：`undefined` 表示这一份投影没有携带该字段（读不到 ≠ 没绑）。
-    () => Boolean(session.value) && session.value?.providerConnectionId === null,
-);
-const router = useRouter();
-const providerSettingsPath = settingsDomainPath("user", "model-config");
-function openProviderSettings(): void {
-    void router?.push(providerSettingsPath);
-}
-const templateValue = computed(() => {
-    if (templateSummary.value.label) return templateSummary.value.label;
-    const bound = session.value;
-    if (bound?.contextTemplateId && bound.contextTemplateVersion != null) {
-        return `${bound.contextTemplateId} v${bound.contextTemplateVersion}`;
-    }
-    return null;
-});
-// A risk badge must never be derived from a still-loading projection (that would
-// flash "not bound" on every session switch) — but a *failed* projection is a risk
-// in itself, so it must NOT be suppressed (S4 audit P1-1: "failure looked safe").
-const templateRisk = computed(() => {
-    if (templateSummary.value.failed) return true;
-    if (templateSummary.value.loading) return false;
-    return templateValue.value === null;
-});
-const templateRiskText = computed(() =>
-    templateSummary.value.failed
-        ? t("sessionSettings.templateLoadFailed")
-        : t("sessionSettings.templateUnbound"),
-);
-/**
- * Collapsed-summary value. `loading` shows a placeholder instead of the raw id (it
- * would flash on every session switch and read like a real binding) and `failed`
- * shows a localized failure line — the raw template id is unreadable either way.
- */
-const templateDisplay = computed(() => {
-    if (templateSummary.value.failed) return templateRiskText.value;
-    if (templateSummary.value.loading) return "—";
-    return templateValue.value ?? "—";
-});
 const branchLabel = computed(
     () =>
         props.branchOptions.find((branch) => branch.branchId === props.selectedBranchId)?.label ??
@@ -150,29 +89,13 @@ onMounted(() => {
     teleportTargetFound.value = Boolean(document.getElementById("session-topbar-actions"));
 });
 const teleported = computed(() => !props.isMobile && teleportTargetFound.value);
-const hasDeviation = computed(
-    () =>
-        !tierInherited.value || templateRisk.value || providerUnbound.value || branchDetached.value,
-);
+const hasDeviation = computed(() => !tierInherited.value || branchDetached.value);
 
 /**
- * 折叠态（移动端 sheet）的 title 读数：与摘要行可见内容同口径（模板 + 分支）。
- * task-134（DSD-1507 ③）：审批模式已从摘要行移除，title 不再拼它 —— 否则「看不见的文案」
- * 与「悬停才看的文案」会各说一套。
+ * 折叠态（移动端 sheet）的 title 读数：只保留摘要行仍表达的偏离项。
+ * 请求模板的 pin 状态只在「会话配置」抽屉里显示，会话头不再常显。
  */
-const summaryText = computed(() =>
-    [
-        `${t("chat.contextTemplateLabel")} ${templateDisplay.value}`,
-        `${t("chat.branchSelectorLabel")} ${branchLabel.value}`,
-    ].join(" · "),
-);
-
-watch(
-    () => props.sessionId,
-    () => {
-        templateSummary.value = { label: null, loading: true, failed: false };
-    },
-);
+const summaryText = computed(() => `${t("chat.branchSelectorLabel")} ${branchLabel.value}`);
 
 /**
  * PLAN-0626 M2-3 moved the mode *control* into the dock, which also moved the only
@@ -189,10 +112,6 @@ watch(
     },
     { immediate: true },
 );
-
-function handleTemplateSummary(summary: TemplateSummary) {
-    templateSummary.value = summary;
-}
 
 /**
  * D-1907 rev10（task-129）：这 32px 摘要条是**快捷开关** —— 桌面点它开/聚焦「会话配置」
@@ -276,17 +195,6 @@ async function closeAutoApproval() {
                     <SessionTierBadge v-if="!tierInherited" :session-id="sessionId" />
                 </span>
                 <span
-                    v-if="templateRisk && !providerUnbound"
-                    data-testid="session-settings-risk-template"
-                    class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
-                    :title="templateRiskText"
-                >
-                    <CircleAlert class="size-3 shrink-0" aria-hidden="true" />
-                    <span class="truncate" data-testid="session-context-template-current">{{
-                        templateRiskText
-                    }}</span>
-                </span>
-                <span
                     v-if="branchDetached"
                     data-testid="session-settings-risk-branch"
                     class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
@@ -297,21 +205,6 @@ async function closeAutoApproval() {
                         t("sessionSettings.branchDetached")
                     }}</span>
                 </span>
-            </button>
-            <!--
-                task-1410 N3：缺的是「可用模型连接」，不是「模板未绑定」这种甩锅会话的说法。
-                徽章可点开，直接指路到 Provider 面；必修的动作（补绑）由用户自己在那里完成。
-            -->
-            <button
-                v-if="providerUnbound"
-                type="button"
-                data-testid="session-settings-risk-provider"
-                class="inline-flex max-w-44 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300"
-                :title="t('chat.composerMeta.modelUnboundHint')"
-                @click="openProviderSettings"
-            >
-                <CircleAlert class="size-3 shrink-0" aria-hidden="true" />
-                <span class="truncate">{{ t("chat.composerMeta.modelUnbound") }}</span>
             </button>
         </Teleport>
 
@@ -337,18 +230,6 @@ async function closeAutoApproval() {
                 {{ t("chat.approvalAutoClose") }}
             </button>
         </div>
-
-        <!--
-            The template projection must exist even when the controls live in the dock:
-            this invisible adapter keeps the summary row's "模板 + 版本 + 风险" honest
-            (M2 首版不做 composable 抽象 — Lead 纪律 1).
-        -->
-        <SessionContextTemplate
-            :session-id="sessionId"
-            summary-only
-            class="sr-only"
-            @update:summary="handleTemplateSummary"
-        />
 
         <!--
             Mobile only: there is no dock on a 390px sheet, so the same panel component is

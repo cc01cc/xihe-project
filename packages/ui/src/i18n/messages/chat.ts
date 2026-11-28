@@ -202,9 +202,6 @@ export const messages = {
                 model: "作答模型",
                 // task-941（R68）：TO/CC 与模型正交 —— 收件人决定谁读，不改变谁作答。
                 modelPrimaryHint: "本会话由该模型作答；TO/CC 决定谁来读，不改变模型。",
-                modelUnbound: "无可用模型连接",
-                // task-133（DSD-1507 ④）：未绑定 chip 是警示态且可点，这两句进 title / aria-label。
-                modelUnboundHint: "当前没有可用模型连接；点此打开模型设置补上连接",
                 modelChangeHint: "点此打开模型设置",
                 rounds: "轮 {value}",
                 steps: "步 {value}",
@@ -499,7 +496,7 @@ export const messages = {
             approvalAutoWarning:
                 "自动放行已开启：符合 ask 的后续调用会自动放行，但硬保护与拒绝规则仍然生效。",
             approvalAutoClose: "关闭自动放行",
-            contextTemplateLabel: "请求模板",
+            contextTemplateLabel: "模板",
             contextTemplateUnavailable: "请求模板不可用",
             approvalModeChanged: "已切换审批模式",
             contextSourcesTitle: "上下文源",
@@ -841,10 +838,6 @@ export const messages = {
                 // task-941 (R68): TO/CC are orthogonal — recipients decide who reads, not who answers.
                 modelPrimaryHint:
                     "This session is answered by this model; TO/CC decide who reads it, not which model answers.",
-                modelUnbound: "No usable model connection",
-                // task-133 (DSD-1507 ④): the unbound chip is a warning state and is clickable.
-                modelUnboundHint:
-                    "No usable model connection; click to open model settings and add one",
                 modelChangeHint: "Click to open model settings",
                 rounds: "rounds {value}",
                 steps: "steps {value}",
@@ -1148,7 +1141,7 @@ export const messages = {
             approvalAutoWarning:
                 "Auto allow is active: later ask decisions are allowed automatically, while hard protections and deny rules still apply.",
             approvalAutoClose: "Turn off auto allow",
-            contextTemplateLabel: "Request template",
+            contextTemplateLabel: "Template",
             contextTemplateUnavailable: "Request template unavailable",
             approvalModeChanged: "Approval mode changed",
             contextSourcesTitle: "Context sources",
