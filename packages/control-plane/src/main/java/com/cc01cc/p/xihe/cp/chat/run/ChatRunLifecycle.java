@@ -328,14 +328,15 @@ class ChatRunLifecycle {
                                         String requestId, String runId, String model,
                                         AtomicBoolean terminalSent) {
         try {
-            Long maxInputTokens = resolveMaxInputTokens(userId, workspaceId, model);
+            WindowConfig window = resolveMaxInputTokens(userId, workspaceId, model);
+            Long maxInputTokens = window.configured() ? window.tokens() : null;
             c.contextService.compactForOverflow(sessionId, workspaceId, userId, runId);
             // PLAN-0410 T2.3 (matrix §4): overflow_retry is run-scoped — the
             // durable correlation lets CP derive its branch on append.
             c.contextService.appendEvent(sessionId, workspaceId, userId, "context.overflow_retry", Map.of(
                     "runId", runId == null ? "" : runId,
                     "requestId", requestId == null ? "" : requestId,
-                    "maxInputTokens", maxInputTokens == null ? 0 : maxInputTokens), runId);
+                    "maxInputTokens", window.configured() ? window.tokens() : 0), runId);
             c.sseManager.send(sessionId, "context_overflow_retry", Map.of(
                     "type", "context_overflow_retry",
                     "requestId", requestId == null ? "" : requestId,
@@ -343,6 +344,10 @@ class ChatRunLifecycle {
                     "message", "上下文超限，已压缩并重试一次"));
             ChatController.logger.info("[LIFECYCLE] service=cp event=chat_overflow_recovery sessionId={} runId={} maxInputTokens={}",
                     sessionId, runId, maxInputTokens);
+            // ContextService.preflightRetryAfterOverflow documents null as "no operator-configured
+            // window": prefer the window the provider reported for this session, then its own
+            // conservative last resort. The configured flag makes that choice explicit instead of
+            // relying on a null that could equally have meant "lookup failed".
             return c.contextService.preflightRetryAfterOverflow(sessionId, maxInputTokens, runId);
         } catch (Exception e) {
             ChatController.logger.error("[LIFECYCLE] service=cp event=chat_overflow_recovery_failed sessionId={} runId={}",
@@ -351,35 +356,53 @@ class ChatRunLifecycle {
         }
     }
 
-    Long resolveMaxInputTokens(String userId, String workspaceId, String model) {
+    /** {@code configured=false} means the operator never set a window; see {@link #tryOverflowRecovery}. */
+    record WindowConfig(boolean configured, Long tokens) {
+        static WindowConfig unconfigured() {
+            return new WindowConfig(false, null);
+        }
+
+        static WindowConfig of(long tokens) {
+            return new WindowConfig(true, tokens);
+        }
+    }
+
+    /**
+     * task-1537 item 4: resolves the <b>operator-configured</b> model window only.
+     *
+     * <p>{@code resolveConfigured} deliberately excludes the declared {@code config_keys.default}
+     * (128000 for {@code model-config.defaults.maxInputTokens}). Falling back to that default here
+     * would always answer 128000 and shadow the window the provider actually reported for a
+     * 1M-token model — the very regression the deleted {@code READ_FACE_DEFAULTS} comment warned
+     * about. Absence is therefore returned as an explicit {@code configured=false}, never as an
+     * ambiguous null.</p>
+     */
+    WindowConfig resolveMaxInputTokens(String userId, String workspaceId, String model) {
         try {
-            Map<String, String> domain = c.configService.resolveDomain(
-                    "model-config", c.diagnostics.uuidOrNull(userId), c.diagnostics.uuidOrNull(workspaceId));
-            if (domain == null || domain.isEmpty()) {
-                return null;
-            }
+            UUID user = c.diagnostics.uuidOrNull(userId);
+            UUID workspace = c.diagnostics.uuidOrNull(workspaceId);
             if (model != null && !model.isBlank()) {
-                String modelsJson = domain.get("models");
+                String modelsJson = c.configService.resolveConfigured("model-config", "models", user, workspace);
                 if (modelsJson != null && !modelsJson.isBlank()) {
                     var models = c.objectMapper.readTree(modelsJson);
                     var modelNode = models.path(model);
                     if (modelNode.hasNonNull("maxInputTokens")) {
-                        return modelNode.get("maxInputTokens").asLong();
+                        return WindowConfig.of(modelNode.get("maxInputTokens").asLong());
                     }
                 }
             }
-            String defaultsJson = domain.get("defaults");
+            String defaultsJson = c.configService.resolveConfigured("model-config", "defaults", user, workspace);
             if (defaultsJson != null && !defaultsJson.isBlank()) {
                 var defaults = c.objectMapper.readTree(defaultsJson);
                 if (defaults.hasNonNull("maxInputTokens")) {
-                    return defaults.get("maxInputTokens").asLong();
+                    return WindowConfig.of(defaults.get("maxInputTokens").asLong());
                 }
             }
         } catch (Exception e) {
             ChatController.logger.warn("[LIFECYCLE] service=cp event=context_policy_max_input_tokens_unresolved model={} error={}",
                     model, e.getMessage());
         }
-        return null;
+        return WindowConfig.unconfigured();
     }
 
 
