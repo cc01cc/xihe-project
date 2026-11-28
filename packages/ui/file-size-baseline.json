@@ -163,8 +163,8 @@
             "bytes": 39841
         },
         "src/features/workspace/pages/WorkspaceView.vue": {
-            "lines": 835,
-            "bytes": 40701
+            "lines": 836,
+            "bytes": 40726
         },
         "src/features/workspace/stores/workspace.ts": {
             "lines": 1450,
@@ -191,8 +191,8 @@
             "bytes": 32587
         },
         "src/router/index.ts": {
-            "lines": 714,
-            "bytes": 41762
+            "lines": 721,
+            "bytes": 42096
         },
         "src/services/instanceResources.ts": {
             "lines": 594,
@@ -239,5 +239,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T22:46:03.239Z"
+    "generatedAt": "2026-11-28T23:24:01.332Z"
 }
