@@ -38,7 +38,6 @@ export const messages = {
             },
             emptyNoSession: {
                 title: "这个工作区暂无会话",
-                body: "新建一个会话就能开始对话；会话会归到它所在工作区的分组下。",
             },
             emptyNoMatch: "没有匹配的会话",
             groupsLoading: "正在加载工作区…",
@@ -140,7 +139,6 @@ export const messages = {
             },
             emptyNoSession: {
                 title: "No sessions in this workspace yet",
-                body: "Create a session to start chatting; it will be listed under its workspace group.",
             },
             emptyNoMatch: "No matching sessions",
             groupsLoading: "Loading workspaces…",

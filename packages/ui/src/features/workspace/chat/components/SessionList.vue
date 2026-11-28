@@ -74,9 +74,7 @@ const emit = defineEmits<{
     /** task-152：拖拽/键盘产生的新顺序（顶层 id）；由父层负责写盘。 */
     reorder: [next: string[]];
 }>();
-const listSessions = computed<Session[]>(() =>
-    props.sessions ? props.sessions : sessionStore.sessions,
-);
+const listSessions = computed<Session[]>(() => props.sessions || sessionStore.sessions);
 const isForeignGroup = computed(
     () => Boolean(props.workspaceId) && props.workspaceId !== auth.currentWorkspaceId,
 );
@@ -155,6 +153,7 @@ function rowProps(session: Session, child: boolean) {
         delegated: session.kind === "SPAWN",
         delegationUsage: delegationUsage(session.id),
         indent: child,
+        grouped: !props.standalone,
         canMutate: canMutate.value,
     };
 }
@@ -418,12 +417,12 @@ async function confirmDelete() {
 </script>
 
 <template>
-    <div data-testid="sidebar-session-list" class="flex-1 overflow-y-auto px-2 py-2 space-y-1">
-        <!--
-            task-152（`D-1221` ④）：只有 `sortable`（独立会话 L3）走拖拽分支；
-            其余路径（工作区组快照）走 `v-else`。
-            task-1432 B：时间桶已删除，整份列表就是一个拖拽单元序列。
-        -->
+    <div
+        data-testid="sidebar-session-list"
+        class="px-2 space-y-1"
+        :class="standalone && 'flex-1 overflow-y-auto'"
+    >
+        <!-- task-152 / D-1221：仅独立会话可排序；task-1432 B：列表作为单个拖拽单元序列。 -->
         <VueDraggable
             v-if="sortable"
             :model-value="topLevelIds(orderedSessions)"

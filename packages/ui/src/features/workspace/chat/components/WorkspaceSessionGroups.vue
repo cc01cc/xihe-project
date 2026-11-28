@@ -670,35 +670,31 @@ defineExpose({
                             {{ t("common.retry") }}
                         </button>
                     </div>
-                    <SessionList
-                        v-else-if="visibleSessions(workspace.id).length"
-                        :workspace-id="workspace.id"
-                        :sessions="limitedSessions(workspace.id)"
-                        @select-foreign-session="openForeignSession(workspace, $event)"
-                    />
-                    <!-- task-1432 B：每个工作区各自的 7 条上限；分页读数与计数同源。 -->
-                    <div
-                        v-if="
-                            visibleSessions(workspace.id).length && showsSessionPager(workspace.id)
-                        "
-                        class="px-2 pb-1"
-                    >
-                        <button
-                            v-if="hasMoreSessions(workspace.id)"
-                            type="button"
-                            :data-testid="`sidebar-workspace-group-more-${workspace.id}`"
-                            class="w-full rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            @click="showMoreSessions(workspace.id)"
-                        >
-                            {{ t("sidebar.showMoreSessions", { count: SESSION_PAGE_SIZE }) }}
-                        </button>
-                        <p
-                            v-else
-                            :data-testid="`sidebar-workspace-group-all-${workspace.id}`"
-                            class="px-2 py-1 text-xs text-muted-foreground/70"
-                        >
-                            {{ t("sidebar.allSessionsShown") }}
-                        </p>
+                    <div v-else-if="visibleSessions(workspace.id).length" class="min-w-0">
+                        <SessionList
+                            :workspace-id="workspace.id"
+                            :sessions="limitedSessions(workspace.id)"
+                            @select-foreign-session="openForeignSession(workspace, $event)"
+                        />
+                        <!-- task-1432 B：每个工作区各自的 7 条上限；分页读数与计数同源。 -->
+                        <div v-if="showsSessionPager(workspace.id)" class="px-2 pb-1">
+                            <button
+                                v-if="hasMoreSessions(workspace.id)"
+                                type="button"
+                                :data-testid="`sidebar-workspace-group-more-${workspace.id}`"
+                                class="w-full rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                @click="showMoreSessions(workspace.id)"
+                            >
+                                {{ t("sidebar.showMoreSessions", { count: SESSION_PAGE_SIZE }) }}
+                            </button>
+                            <p
+                                v-else
+                                :data-testid="`sidebar-workspace-group-all-${workspace.id}`"
+                                class="px-2 py-1 text-xs text-muted-foreground/70"
+                            >
+                                {{ t("sidebar.allSessionsShown") }}
+                            </p>
+                        </div>
                     </div>
                     <!-- 空态二：分组展开但该组无会话（与「一个分组都没有」不同块、不同出口）。 -->
                     <div
@@ -708,9 +704,6 @@ defineExpose({
                     >
                         <p class="text-sm text-sidebar-foreground">
                             {{ t("sidebar.emptyNoSession.title") }}
-                        </p>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            {{ t("sidebar.emptyNoSession.body") }}
                         </p>
                         <button
                             type="button"

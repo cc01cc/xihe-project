@@ -25,6 +25,8 @@ const props = withDefaults(
         delegationUsage?: DelegationUsageView | null;
         /** Rendered indented under its parent row. */
         indent?: boolean;
+        /** Top-level row in a workspace session group. */
+        grouped?: boolean;
         /**
          * task-352：其它工作区分组里的会话只能「点进去」，不能就地改名/分叉/删除 ——
          * 这些写入走的是 `X-Workspace-Id` 里的 tab 上下文，就地改会打到当前工作区。
@@ -37,6 +39,7 @@ const props = withDefaults(
         delegated: false,
         delegationUsage: null,
         indent: false,
+        grouped: false,
         canMutate: true,
     },
 );
@@ -139,13 +142,13 @@ function handleRenameKeydown(e: KeyboardEvent) {
 <template>
     <div
         data-testid="session-item"
-        class="group relative flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors"
+        class="group relative flex items-center gap-2 px-3 py-0.5 rounded-lg cursor-pointer transition-colors"
         :class="[
             isActive
                 ? 'bg-accent text-accent-foreground'
                 : 'hover:bg-accent/50 text-sidebar-foreground',
         ]"
-        :style="indent ? { paddingLeft: '2rem' } : undefined"
+        :style="indent ? { paddingLeft: '2rem' } : grouped ? { paddingLeft: '1rem' } : undefined"
         role="button"
         tabindex="0"
         :aria-current="isActive ? 'page' : undefined"
