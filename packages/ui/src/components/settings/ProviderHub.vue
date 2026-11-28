@@ -12,7 +12,7 @@ import DialogTitle from "../ui/dialog/DialogTitle.vue";
 // reka-based `Select` (see src/components/ui/VENDOR.md). Keep this pilot small:
 // the remaining native selects stay untouched until the L2 batch.
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { logger } from "../../lib/logger";
@@ -30,7 +30,7 @@ import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import type { CredentialOwnerType, CredentialSummary } from "../../types";
 import { Button } from "../ui/button";
 import { profileReadiness } from "./llmProfileNotices";
-import { Search } from "@lucide/vue";
+import { AlertTriangle, Search } from "@lucide/vue";
 import {
     chatModelNamesOf,
     createProviderConnection,
@@ -185,6 +185,7 @@ const formScope = ref<ProviderScope>(props.scope),
     verifyingId = ref<string | null>(null);
 const pickerSearch = ref("");
 const selectedConnectionId = ref<string | null>(null);
+const detailRef = ref<InstanceType<typeof ProviderConnectionDetail> | null>(null);
 const modelCatalogs = ref<Record<string, ProviderCatalog>>({});
 const modelsError = ref(false);
 const templateOptions = ref<TemplateOption[]>([]);
@@ -686,12 +687,14 @@ const connectedProviderIds = computed(
     () => new Set(connections.value.map((connection) => connection.providerId)),
 );
 
-const needsKeyConnections = computed(() =>
-    connections.value.filter((connection) => {
-        const provider = providers.value.find((item) => item.id === connection.providerId);
-        return !connection.hasKey && provider?.credential.required !== false;
-    }),
-);
+/** task-1464：横幅、列表徽标、详情空态共用这一个「缺凭据」判定。 */
+function connectionNeedsKey(connection: ProviderConnection): boolean {
+    const provider = providers.value.find((item) => item.id === connection.providerId);
+    const credential = provider?.credential;
+    const required = !!credential && credential.type !== "none" && credential.required !== false;
+    return required && !connection.hasKey && !connection.credentialId;
+}
+const needsKeyConnections = computed(() => connections.value.filter(connectionNeedsKey));
 
 /**
  * task-1402（Q2）：「模型发现」原先只有四档下拉 + 一句说明，**没有任何拉取动作** ——
@@ -928,13 +931,14 @@ function openConnect(provider: ProviderDefinition) {
     formOpen.value = true;
 }
 
-/** task-1401（P1）：横幅「去配置」出口 —— 直接打开第一条缺密钥连接的配置表单。 */
-function configureFirstMissingKey() {
+/** task-1401 / task-1464：横幅出口 —— 选中首条缺凭据连接并定位到详情凭据块。 */
+async function configureFirstMissingKey() {
     const first = needsKeyConnections.value[0];
-    if (first) {
-        search.value = "";
-        selectedConnectionId.value = first.id;
-    }
+    if (!first) return;
+    search.value = "";
+    selectedConnectionId.value = first.id;
+    await nextTick();
+    detailRef.value?.focusCredential();
 }
 
 function closeForm() {
@@ -1382,14 +1386,17 @@ onMounted(() => {
             <div
                 v-if="needsKeyConnections.length > 0"
                 data-testid="provider-needs-key-banner"
-                class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                role="status"
+                class="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
             >
-                <span>{{
+                <AlertTriangle class="size-4 shrink-0" aria-hidden="true" />
+                <span class="mr-auto">{{
                     t("settings.providerHub.needsKeyBanner", { count: needsKeyConnections.length })
                 }}</span>
                 <!-- task-1401（P1）：改前这块是**纯文本**（零交互控件）⇒ 用户被通知「有 N 条要配」
                      但既不知道是哪条、也不知道要点进右侧详情卡的凭据区才有按钮。
-                     现在直接给出口：点一下 ⇒ 选中第一条缺密钥的连接并打开它的配置表单。 -->
+                     task-1464：出口改为选中第一条缺凭据连接并滚动/聚焦详情凭据块，
+                     已选中该连接时也执行同样的定位与聚焦。 -->
                 <button
                     v-if="!props.readonly"
                     type="button"
@@ -1521,6 +1528,14 @@ onMounted(() => {
                                             statusLabel(defaultConnection.status)
                                         }}
                                     </span>
+                                    <span
+                                        v-if="connectionNeedsKey(defaultConnection)"
+                                        :data-testid="`provider-connection-needs-key-${defaultConnection.id}`"
+                                        class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-700"
+                                    >
+                                        <AlertTriangle class="size-3" aria-hidden="true" />
+                                        {{ t("settings.providerHub.needsKeyBadge") }}
+                                    </span>
                                 </div>
                                 <div
                                     class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
@@ -1568,6 +1583,14 @@ onMounted(() => {
                                                 statusLabel(connection.status)
                                             }}
                                         </span>
+                                        <span
+                                            v-if="connectionNeedsKey(connection)"
+                                            :data-testid="`provider-connection-needs-key-${connection.id}`"
+                                            class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-700"
+                                        >
+                                            <AlertTriangle class="size-3" aria-hidden="true" />
+                                            {{ t("settings.providerHub.needsKeyBadge") }}
+                                        </span>
                                     </div>
                                     <div
                                         class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
@@ -1591,8 +1614,10 @@ onMounted(() => {
                     class="min-w-0 space-y-5 rounded-lg border bg-background p-4"
                 >
                     <ProviderConnectionDetail
+                        ref="detailRef"
                         :connection="activeConnection"
                         :provider="activeProvider"
+                        :needs-key="connectionNeedsKey(activeConnection)"
                         :api-input-types="apiInputTypes"
                         :workspace-id="props.workspaceId"
                         :readonly="props.readonly"

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { MoreHorizontal } from "@lucide/vue";
+import { AlertTriangle, MoreHorizontal } from "@lucide/vue";
 import { api } from "../../composables/api";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { logger } from "../../lib/logger";
@@ -34,6 +34,8 @@ import { createProviderHubLabels } from "./providerHubUx";
 const props = defineProps<{
     connection: ProviderConnection;
     provider?: ProviderDefinition | null;
+    /** task-1464：由 ProviderHub 的同一「缺凭据」判定传入。 */
+    needsKey: boolean;
     apiInputTypes: ApiInputType[];
     workspaceId?: string;
     readonly: boolean;
@@ -78,6 +80,7 @@ const credentialsError = ref("");
 const resourceLimits = ref<ResourceLimits | null>(null);
 const limitsRef = ref<{ hasError: boolean } | null>(null);
 const apiTypeExpanded = ref(false);
+const credentialSectionRef = ref<HTMLElement | null>(null);
 
 const discoveryOptions = computed<
     Array<{ value: ProviderDefinition["modelDiscovery"]; label: string }>
@@ -111,6 +114,20 @@ const credentialLink = computed(() => {
               : "USER";
     return resourceDetailPath("credentials", layer, linkedId);
 });
+
+/** task-1464：横幅出口的落点 —— 滚到凭据块，把焦点交给「添加凭据」。 */
+async function focusCredential() {
+    await nextTick();
+    const section = credentialSectionRef.value;
+    if (!section) return;
+    section.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    const target = section.querySelector<HTMLElement>(
+        '[data-testid="provider-credential-empty-add"], [data-testid="provider-credential-api-key"]',
+    );
+    target?.focus({ preventScroll: true });
+}
+
+defineExpose({ focusCredential });
 
 function scopeLabel(scope: ProviderScope): string {
     if (scope === "INSTANCE") return t("settings.providerHub.scopeInstance");
@@ -375,7 +392,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
             </label>
         </div>
 
-        <section v-if="provider" class="space-y-2">
+        <section v-if="provider" ref="credentialSectionRef" class="space-y-2">
             <h5 class="text-sm font-semibold">{{ t("settings.providerHub.credential") }}</h5>
             <div
                 v-if="!credentialRequired"
@@ -384,23 +401,30 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 {{ t("settings.providerHub.credentialNotRequired") }}
             </div>
             <div
-                v-else-if="!hasCredential && !credentialEditorOpen"
-                class="rounded-lg border border-dashed bg-muted/20 p-4"
+                v-else-if="needsKey && !credentialEditorOpen"
+                class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900"
                 data-testid="provider-credential-empty-state"
             >
-                <p class="text-sm font-medium">{{ t("settings.providerHub.credential") }}</p>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    {{ t("settings.providerHub.credentialInlineHint") }}
-                </p>
-                <Button
-                    size="sm"
-                    class="mt-3"
-                    data-testid="provider-credential-empty-add"
-                    :disabled="readonly"
-                    @click="beginCredential"
-                >
-                    {{ t("settings.providerHub.addKey") }}
-                </Button>
+                <div class="flex items-start gap-2">
+                    <AlertTriangle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold">
+                            {{ t("settings.providerHub.credentialMissingTitle") }}
+                        </p>
+                        <p class="mt-1 text-xs text-amber-800">
+                            {{ t("settings.providerHub.credentialInlineHint") }}
+                        </p>
+                        <Button
+                            size="sm"
+                            class="mt-3 border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200"
+                            data-testid="provider-credential-empty-add"
+                            :disabled="readonly"
+                            @click="beginCredential"
+                        >
+                            {{ t("settings.providerHub.addKey") }}
+                        </Button>
+                    </div>
+                </div>
             </div>
             <template v-else>
                 <ProviderCredentialSource
