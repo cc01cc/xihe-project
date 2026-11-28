@@ -79,7 +79,7 @@ interface Fixture {
     connections: Array<Record<string, unknown>>;
     /** 用户层 meta：profile 行的 source（instance ⇒ 真的在消费实例模型）。 */
     userProfileSource?: string;
-    /** 合并读面（GET /config/llm-provider，无 layer）里的生效 profile。 */
+    /** 合并读面（GET /config/model-config，无 layer）里的生效 profile。 */
     mergedProfile?: string;
 }
 
@@ -186,7 +186,7 @@ test.describe("task-385 实例层 profile 未就绪警示（不阻断）", () =>
         const state = await mockApis(page, {
             connections: [connection({ status: "UNVERIFIED" })],
         });
-        await page.goto("/settings/instance/llm-provider");
+        await page.goto("/settings/instance/model-config");
         const hub = page.locator('[data-testid="provider-hub"]');
         await expect(hub).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator(WARNING)).toHaveCount(0);
@@ -213,7 +213,7 @@ test.describe("task-385 实例层 profile 未就绪警示（不阻断）", () =>
     test("READY 连接设为默认 ⇒ 保存成功且无警示", async ({ page }) => {
         await login(page, true);
         const state = await mockApis(page, { connections: [connection({ status: "READY" })] });
-        await page.goto("/settings/instance/llm-provider");
+        await page.goto("/settings/instance/model-config");
         await expect(page.locator('[data-testid="provider-hub"]')).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
@@ -235,7 +235,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             userProfileSource: "instance",
             mergedProfile: PROFILE,
         });
-        await page.goto("/settings/user/llm-provider");
+        await page.goto("/settings/user/model-config");
         await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         const note = page.locator(NOTE);
         await expect(note).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
@@ -249,7 +249,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             userProfileSource: "instance",
             mergedProfile: PROFILE,
         });
-        await page.goto("/settings/user/llm-provider");
+        await page.goto("/settings/user/model-config");
         await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator(NOTE)).toHaveCount(0);
     });
@@ -263,7 +263,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             userProfileSource: "instance",
             mergedProfile: PROFILE,
         });
-        await page.goto("/settings/user/llm-provider");
+        await page.goto("/settings/user/model-config");
         await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator(NOTE)).toHaveCount(0);
     });
@@ -275,7 +275,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             userProfileSource: "user",
             mergedProfile: PROFILE,
         });
-        await page.goto("/settings/user/llm-provider");
+        await page.goto("/settings/user/model-config");
         await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator(NOTE)).toHaveCount(0);
     });

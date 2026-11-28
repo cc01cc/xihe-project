@@ -4,7 +4,7 @@ import { resolveModelDisplay } from "../modelDisplay";
 /**
  * C1（2026-11-04 用户裁定）：`hasBinding` 只认会话行。
  *
- * 本地 binding 缓存与 llm-provider profile 是"发送时会用的兜底"，不是"已经绑上"——
+ * 本地 binding 缓存与 model-config profile 是"发送时会用的兜底"，不是"已经绑上"——
  * 把它们算进 `hasBinding` 会让裸会话显示成已绑模型（用户一发言就 409
  * `PROVIDER_REQUIRED`，BL-204 B）。回归断言：兜底链仍解析 model/provider（发送要用），
  * 但 `hasBinding` 必须是 false，触发器因此退回占位文案。

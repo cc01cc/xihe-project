@@ -308,7 +308,7 @@ async function resolveHeadedSessionBinding(
         templateLayer = "";
     for (const layer of ["user", "workspace", "instance"]) {
         const catalog = await request.get(
-            `${CP_URL}/api/v1/config/api-request-templates?layer=${encodeURIComponent(layer)}`,
+            `${CP_URL}/api/v1/config/model-config?layer=${encodeURIComponent(layer)}`,
             { headers },
         );
         if (catalog.status() !== 200) continue;

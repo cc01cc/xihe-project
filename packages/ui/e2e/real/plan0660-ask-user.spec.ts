@@ -387,7 +387,7 @@ async function ensureFakeProvider(
         { headers },
     );
     expect(verified.ok(), `provider connection verify: ${await verified.text()}`).toBe(true);
-    const profile = await request.put(`${CP_URL}/api/v1/config/user/llm-provider`, {
+    const profile = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
         headers,
         data: {
             profile: JSON.stringify({

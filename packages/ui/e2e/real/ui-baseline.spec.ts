@@ -2064,10 +2064,10 @@ test("设置页顶带（A4/F1）待 task-78 取证", async () => {
 // （`/settings/instance/agent-principals` → InstanceAgentsPanel →
 //  AgentPrincipalDetailDrawer，editable-sections 含 hooks）。
 const PRINCIPAL_DRAWER_PAGE_PATH = "/settings/instance/agent-principals";
-// task-37：落点必须是「有可编辑文本项」的实例域。/settings 会重定向到 /settings/instance/llm-provider
+// task-37：落点必须是「有可编辑文本项」的实例域。/settings 会重定向到 /settings/instance/model-config
 // （ProviderHub，config-text-* 计数 0），辅助函数会抛 NO_CONFIG_TEXT_MSG、用例根本没进入用例体。
 // context-policy 是实测有 1 个 config-text-* 的域（判据 ConfigDomainPanel.vue:973-981 的 !readonly 分支）。
-const SETTINGS_PAGE_PATH = "/settings/instance/context-policy";
+const SETTINGS_PAGE_PATH = "/settings/instance/model-config";
 // InstanceAgentsPanel 的行级「详情」按钮（AgentPrincipalsPanel 的
 // `agent-principals-configure-*` 已随 task-1010 失去宿主，不再作为入口）。
 const PRINCIPAL_CONFIGURE_SEL = '[data-testid^="instance-agent-details-"]';

@@ -107,11 +107,11 @@ describe("生成物与 CP 真源", () => {
         // 嵌套 object 展平成点号键，且父节点不残留成独立字段。
         expect(fieldOf("embedding", "profile.providerId")?.type).toBe("string");
         expect(fieldOf("embedding", "profile")).toBeUndefined();
-        // additionalProperties 为对象 ⇒ map（llm-provider modelParams / context-policy models）。
-        expect(fieldOf("llm-provider", "modelParams")?.type).toBe("map");
-        expect(fieldOf("context-policy", "models")?.type).toBe("map");
+        // additionalProperties 为对象 ⇒ map（model-config modelParams / model-config models）。
+        expect(fieldOf("model-config", "modelParams")?.type).toBe("map");
+        expect(fieldOf("model-config", "models")?.type).toBe("map");
         // type 数组取首个标量：["integer","string"] ⇒ integer。
-        expect(fieldOf("agent-runtime", "systemToolTimeoutS")?.type).toBe("integer");
+        expect(fieldOf("agent-config", "systemToolTimeoutS")?.type).toBe("integer");
         // type 数组首项是 object 且非 map ⇒ json（pricing models 的 ["object","string"]）。
         expect(fieldOf("pricing", "models")?.type).toBe("json");
         // enum ⇒ type enum + enumValues（大小写两套值都在）。
@@ -130,7 +130,7 @@ describe("生成物与 CP 真源", () => {
             "error",
         ]);
         // description 原样带出（中文 label 不在本模块）。
-        expect(fieldOf("llm-provider", "modelParams")?.description).toBeTruthy();
+        expect(fieldOf("model-config", "modelParams")?.description).toBeTruthy();
     });
 });
 

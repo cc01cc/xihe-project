@@ -188,7 +188,7 @@ async function ensureRealConnection(
         expect(body.connection.status).toBe("READY");
         connection.revision = body.connection.revision;
     }
-    const profile = await request.put(`${CP_URL}/api/v1/config/user/llm-provider`, {
+    const profile = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
         headers: auth.headers,
         data: {
             profile: JSON.stringify({

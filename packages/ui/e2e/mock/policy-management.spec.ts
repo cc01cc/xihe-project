@@ -404,7 +404,7 @@ test.describe("Policy management (desktop)", () => {
         });
         // 能力门仍然成立：侧栏只剩「用户配置」一段，实例层不出现，域面板一个都不渲染。
         await expect(page.getByTestId("settings-nav-group-primary")).toHaveCount(1);
-        await expect(page.getByTestId("config-domain-llm-provider")).toHaveCount(0);
+        await expect(page.getByTestId("config-domain-model-config")).toHaveCount(0);
         // 实例层的导出入口仍只给管理员：数据页对无能力者只给 403 卡片，不给「导出设置」。
         await page.goto("/settings/data", { waitUntil: "load" });
         await expect(page.getByTestId("settings-atom-denied")).toBeVisible({

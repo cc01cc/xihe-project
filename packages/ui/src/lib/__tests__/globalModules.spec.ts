@@ -168,11 +168,11 @@ describe("globalModules：模块路径判定", () => {
         expect(isModulePathMatch("/workbench", "/workbench")).toBe(true);
         expect(isModulePathMatch("/workbench", "/workbench/ws-1")).toBe(true);
         expect(isModulePathMatch("/workbench", "/workbenches")).toBe(false);
-        expect(isModulePathMatch("/settings", "/settings/user/llm-provider")).toBe(true);
+        expect(isModulePathMatch("/settings", "/settings/user/model-config")).toBe(true);
     });
 
     it("moduleForPath 按 basePath 归属模块（设置的用户层也归「设置」）", () => {
-        expect(moduleForPath("/settings/user/llm-provider")?.id).toBe("settings");
+        expect(moduleForPath("/settings/user/model-config")?.id).toBe("settings");
         // task-34：模块入口 /workbench 与容器页 /workspace/:id/** 都归「工作台」。
         expect(moduleForPath("/workbench")?.id).toBe("workbench");
         expect(moduleForPath("/workspace/ws-1")?.id).toBe("workbench");

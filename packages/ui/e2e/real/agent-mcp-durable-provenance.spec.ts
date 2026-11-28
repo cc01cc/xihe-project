@@ -74,7 +74,7 @@ test("@host PLAN-0387 T3.2 — CP checks durable Agent MCP tool-call provenance"
 
     const presetId = randomUUID(),
         templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
         headers,
         data: {
             presets: JSON.stringify([

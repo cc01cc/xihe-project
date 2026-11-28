@@ -9,16 +9,16 @@ import { MOCK_VALUES } from "../data/mockValues";
  */
 
 const UI_DOMAINS = [
-    "llm-provider",
-    "context-policy",
+    "model-config",
+    "model-config",
     "embedding",
     "rag",
-    "agent-runtime",
+    "agent-config",
     "agent-profile",
     "user-preference",
     "logging",
     "approval-policy",
-    "agent-templates",
+    "agent-config",
     "job-policy",
 ];
 

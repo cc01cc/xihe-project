@@ -16,11 +16,11 @@ import { useConfigStore } from "../../../stores/config";
  * 五个域的网络/状态一起拖进来，接线错了也未必报红。
  */
 const DIRTY_PANELS = [
-    { domain: "llm-provider", name: "ProviderHub" },
-    { domain: "agent-templates", name: "AgentTemplatesPanel" },
-    { domain: "api-request-templates", name: "ContextTemplatesPanel" },
+    { domain: "model-config", name: "ProviderHub" },
+    { domain: "agent-config", name: "AgentTemplatesPanel" },
+    { domain: "model-config", name: "ContextTemplatesPanel" },
     { domain: "embedding", name: "EmbeddingSettingsPanel" },
-    { domain: "context-policy", name: "ContextModelOverrides" },
+    { domain: "model-config", name: "ContextModelOverrides" },
 ] as const;
 
 function panelStub(name: string) {
@@ -126,7 +126,7 @@ describe("ConfigLayerPanels 专用面板 dirty 接线（task-26）", () => {
     }
 
     it("面板撤销改动（dirty=false）⇒ 聚合表回落，不会留一个幽灵域", async () => {
-        const wrapper = await mountPanel({ domain: "llm-provider" });
+        const wrapper = await mountPanel({ domain: "model-config" });
         wrapper.findComponent(stubs.ProviderHub).vm.$emit("dirty", true);
         await flushPromises();
         expect(lastDirtyChange(wrapper)?.count).toBe(1);
@@ -136,7 +136,7 @@ describe("ConfigLayerPanels 专用面板 dirty 接线（task-26）", () => {
     });
 
     it("只读层：面板即使报脏也不进聚合表（用户改不动就没人拦他离开）", async () => {
-        const wrapper = await mountPanel({ domain: "llm-provider", readonly: true });
+        const wrapper = await mountPanel({ domain: "model-config", readonly: true });
         wrapper.findComponent(stubs.ProviderHub).vm.$emit("dirty", true);
         await flushPromises();
         expect(lastDirtyChange(wrapper)).toEqual({ count: 0, labels: [] });

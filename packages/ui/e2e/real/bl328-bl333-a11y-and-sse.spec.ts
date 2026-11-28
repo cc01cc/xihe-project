@@ -46,7 +46,7 @@ async function createBoundAgent(
     seedUserGrant(userId, workspaceId, [{ actionClass: "delete", resource: "*" }]);
     const presetId = randomUUID(),
         templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
         headers,
         data: {
             presets: JSON.stringify([

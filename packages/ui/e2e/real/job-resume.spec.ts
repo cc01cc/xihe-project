@@ -94,7 +94,7 @@ test.describe("@host PLAN-0344 durable job resume", () => {
             { actionClass: "read", resource: "*" },
             { actionClass: "write", resource: "*" },
         ];
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
             headers: bootHeaders,
             data: {
                 presets: JSON.stringify([

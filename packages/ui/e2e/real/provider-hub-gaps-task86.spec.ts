@@ -21,7 +21,7 @@ import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 const PROVIDER_ID = "custom-openai-compatible";
-const PAGE = "/settings/user/llm-provider";
+const PAGE = "/settings/user/model-config";
 /** e2e-host 每跑随机会话注入（见 e2e-host.mjs 的 XIHE_E2E_ADMIN_PASSWORD）。 */
 const ADMIN_IDENTIFIER = process.env.XIHE_E2E_ADMIN_IDENTIFIER ?? "admin@xihe.local";
 const ADMIN_PASSWORD = (process.env.XIHE_E2E_ADMIN_PASSWORD ?? "").trim();
@@ -212,7 +212,7 @@ async function deleteInstanceConnection(
 
 /** `profile: ""` 是 llm-provider 域的整单元清除语义（ConfigService.putLayerInternal）。 */
 async function clearUserProfile(request: APIRequestContext, auth: Auth) {
-    const response = await request.put(`${CP_URL}/api/v1/config/user/llm-provider`, {
+    const response = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
         headers: { Authorization: `Bearer ${auth.accessToken}` },
         data: { profile: "" },
     });

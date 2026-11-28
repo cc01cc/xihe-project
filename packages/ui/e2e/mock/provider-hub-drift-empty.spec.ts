@@ -33,7 +33,7 @@ function copy(path: string): string {
 const EMPTY_COPY = copy("settings.providerHub.empty"),
     DRIFT_BADGE = copy("settings.providerHub.driftBadge"),
     NO_MATCH_COPY = copy("settings.providerHub.noMatch"),
-    HUB_URL = "/settings/user/llm-provider",
+    HUB_URL = "/settings/user/model-config",
     /** 漂移条目的 testid：profile 指向的连接已不可见时才有。 */
     DRIFT = "provider-default-drift",
     /** 只命中连接列表行（默认连接卡是 provider-default-connection，详情是 section）。 */

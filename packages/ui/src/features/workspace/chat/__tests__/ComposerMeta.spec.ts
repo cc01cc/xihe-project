@@ -22,7 +22,7 @@ import ComposerModelChip from "../components/ComposerModelChip.vue";
  *       <b>整行不渲染</b>，不许留一排 "—" 占位（旧 task-135 口径已被 task-133 取代）；轮 / 步 /
  *       tok·s / 缓存命中四条<b>代码路径与文案键仍在</b>，接上数据源即显示。</li>
  *   <li><b>模型 chip</b>：未绑定 = 警示态（虚线 + amber，aria 写明「发送前需绑定」）；已绑定 =
- *       中性态 provider · model；两态都可点，点开交给宿主页去 llm-provider 域。</li>
+ *       中性态 provider · model；两态都可点，点开交给宿主页去 model-config 域。</li>
  *   <li><b>权限档位 chip</b>：复用 SessionTierSelect 的行内紧凑形态挂进工具行，不新增行高
  *       （h-7 + 说明压成 sr-only），点开仍能选三档并走既有 store 写路径。</li>
  * </ol>

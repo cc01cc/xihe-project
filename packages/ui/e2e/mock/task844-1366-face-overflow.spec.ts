@@ -170,7 +170,7 @@ test("④ 成员面板：页面根 + 成员面板无横向溢出", async ({ page
 
 test("⑤ 设置（Provider/模型）：页面根 + ProviderHub 无横向溢出", async ({ page }) => {
     await bootWorkspaceShell(page);
-    await page.goto("/settings/user/llm-provider");
+    await page.goto("/settings/user/model-config");
     await expect(page.getByTestId("provider-hub")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expectFaceNoHorizontalOverflow(page, "⑤ 设置", '[data-testid="provider-hub"]');
 });

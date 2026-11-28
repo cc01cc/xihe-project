@@ -33,7 +33,7 @@ const allRoutes: Route[] = [
         chatWithoutSession: true,
     },
     {
-        path: "/settings/user/llm-provider",
+        path: "/settings/user/model-config",
         name: "real-settings-user-llm-provider",
         requiresAuth: true,
     },

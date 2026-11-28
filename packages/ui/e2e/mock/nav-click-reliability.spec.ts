@@ -86,7 +86,7 @@ test.describe("task-1021：全局导航点击可靠性（rail）", () => {
     });
 
     test("同一 tick 连点两个模块 → 最终 URL = 最后一次点击目标", async ({ page }) => {
-        await openRail(page, "/settings/instance/llm-provider", false);
+        await openRail(page, "/settings/instance/model-config", false);
 
         // 同一个事件循环里两次 click()：模拟"手快连点"，中间不给任何帧。
         await page.evaluate(() => {

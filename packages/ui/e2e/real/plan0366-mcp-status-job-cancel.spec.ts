@@ -75,7 +75,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
             { actionClass: "read", resource: "*" },
             { actionClass: "write", resource: "*" },
         ]);
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
             headers: bootHeaders,
             data: {
                 presets: JSON.stringify([

@@ -8,7 +8,7 @@ import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
  * BL-542 / task-145：非实例层的「↺ 重置为默认」被收起。
  *
  * <p>为什么必须是实例层：CP 只有 `DELETE /config/instance/{domain}/{key}`；user/workspace 层的
- * ↺ 走 `PUT {key: ""}`，通用写入路径把空串原样入库（只有 llm-provider/embedding 有空值=删行
+ * ↺ 走 `PUT {key: ""}`，通用写入路径把空串原样入库（只有 model-config/embedding 有空值=删行
  * 特例）⇒ 不回退继承，而是把键钉成空串，还弹「重置成功」。</p>
  *
  * <p>这三条同时是 A/B 判据：把 `canDeleteOverride` 的 `=== "instance"` 改回 `!== "user"`，

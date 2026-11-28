@@ -21,7 +21,7 @@ import { setupMockAuth } from "./helpers/auth";
 import type { Page } from "@playwright/test";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
-const TEMPLATES_PATH = "**/api/v1/config/api-request-templates*";
+const TEMPLATES_PATH = "**/api/v1/config/model-config*";
 
 /** 元素形状见 `services/apiRequestTemplates.ts:9-18`；`status` 必须是 published，否则被过滤。 */
 function templatesResponse(name: string): string {
@@ -62,9 +62,9 @@ test.describe("PLAN-0678 UI 配置面", () => {
     test("#1 模板名来自 API 响应：A ⇒ 显示 A；改响应 + reload ⇒ 显示 B", async ({ page }) => {
         await stubTemplates(page, "A 模板");
         // 旧：/settings/config 整页里直接挂模板面板；新：一页一域，模板面板在 api-request-templates 域页。
-        await page.goto("/settings/user/api-request-templates");
+        await page.goto("/settings/user/model-config");
 
-        const panel = page.locator('[data-testid="api-request-templates-panel"]');
+        const panel = page.locator('[data-testid="model-config-panel"]');
         await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(panel.locator('[data-testid="api-request-name"]')).toHaveValue("A 模板", {
             timeout: ACTION_TIMEOUT_MS,
@@ -74,7 +74,7 @@ test.describe("PLAN-0678 UI 配置面", () => {
         await page.unroute(TEMPLATES_PATH);
         await stubTemplates(page, "B 模板");
         await page.reload();
-        await expect(page.locator('[data-testid="api-request-templates-panel"]')).toBeVisible({
+        await expect(page.locator('[data-testid="model-config-panel"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
         await expect(
@@ -87,8 +87,8 @@ test.describe("PLAN-0678 UI 配置面", () => {
         page,
     }) => {
         await stubTemplates(page, "A 模板");
-        await page.goto("/settings/user/api-request-templates");
-        await expect(page.locator('[data-testid="api-request-templates-panel"]')).toBeVisible({
+        await page.goto("/settings/user/model-config");
+        await expect(page.locator('[data-testid="model-config-panel"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
 

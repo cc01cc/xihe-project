@@ -67,7 +67,7 @@ test.describe.serial("@host PLAN-0504 profile reaches the Agent process", () => 
             //    up provider/model from the parsed unit. The provider stays on
             //    the lane's env-keyed provider (openai via XIHE_API_BASE) so the
             //    model change is observable without touching provider lanes.
-            const written = await request.put(`${CP_URL}/api/v1/config/instance/llm-provider`, {
+            const written = await request.put(`${CP_URL}/api/v1/config/instance/model-config`, {
                 headers,
                 data: {
                     profile: JSON.stringify({
@@ -90,7 +90,7 @@ test.describe.serial("@host PLAN-0504 profile reaches the Agent process", () => 
 
             // 2. Clear the profile: the whole unit disappears and readiness fails
             //    closed (decision #10) instead of falling back to mock.
-            const cleared = await request.put(`${CP_URL}/api/v1/config/instance/llm-provider`, {
+            const cleared = await request.put(`${CP_URL}/api/v1/config/instance/model-config`, {
                 headers,
                 data: { profile: "" },
             });
@@ -106,7 +106,7 @@ test.describe.serial("@host PLAN-0504 profile reaches the Agent process", () => 
         } finally {
             // Restore the runner's lane profile so later specs in the batch keep
             // a ready Agent.
-            const restored = await request.put(`${CP_URL}/api/v1/config/instance/llm-provider`, {
+            const restored = await request.put(`${CP_URL}/api/v1/config/instance/model-config`, {
                 headers,
                 data: {
                     profile: JSON.stringify({

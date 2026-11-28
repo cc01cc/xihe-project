@@ -624,10 +624,7 @@ describe("mock api-type-change-impact 面 + API 请求模板夹具（task-459）
     });
 
     it("config 读面真的给 templates（根因②的直接判据）：entries.templates 是非空 JSON", async () => {
-        const answer = await call(
-            handler,
-            "/config/api-request-templates?layer=instance&includeMeta=true",
-        );
+        const answer = await call(handler, "/config/model-config?layer=instance&includeMeta=true");
         expect(answer.status).toBe(200);
         const entries = (answer.body as { entries: Record<string, string> }).entries;
         expect(typeof entries.templates).toBe("string");
@@ -638,10 +635,7 @@ describe("mock api-type-change-impact 面 + API 请求模板夹具（task-459）
         // UI 侧 `listVisibleTemplates()` 会再 filter published ⇒ 至少一条能进选项。
         expect(parsed.filter((item) => item.status === "published").length).toBeGreaterThan(0);
         // user 层仍是 {}（mock 的层语义没改，别为了「两层都有」去改 mergedEntries）。
-        const userLayer = await call(
-            handler,
-            "/config/api-request-templates?layer=user&includeMeta=true",
-        );
+        const userLayer = await call(handler, "/config/model-config?layer=user&includeMeta=true");
         expect((userLayer.body as { entries: Record<string, string> }).entries).toEqual({});
     });
 });

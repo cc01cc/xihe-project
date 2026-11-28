@@ -63,7 +63,7 @@ test("@host PLAN-0752 V10 settings pages render without the workspace sidebar", 
 }) => {
     const auth = await register(request);
     await installAuth(page, auth);
-    for (const url of ["/settings/user/rag", "/settings/user/llm-provider"]) {
+    for (const url of ["/settings/user/rag", "/settings/user/model-config"]) {
         await page.goto(url);
         await expect(page.getByTestId("settings-layer-header")).toBeVisible();
         await expect(page.getByTestId("settings-layer-title")).toBeVisible();

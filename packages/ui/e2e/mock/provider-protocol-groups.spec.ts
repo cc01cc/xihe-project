@@ -126,7 +126,7 @@ test.describe("Provider protocol groups (PLAN-0364 M4, discovery modes per PLAN-
     }) => {
         // ProviderHub 挂在 llm-provider 域页上，实例层与用户层**同一个组件**（task-284 / D-1140）；
         // 本用例只验用户层（scope=USER）。原宿主是已废弃的工作区「配置」标签（task-253 / 51c1d2a40）。
-        await page.goto("/settings/user/llm-provider", { waitUntil: "load" });
+        await page.goto("/settings/user/model-config", { waitUntil: "load" });
         await expect(page.getByTestId("provider-hub")).toBeVisible();
 
         await page.getByTestId("provider-hub-connect").click();

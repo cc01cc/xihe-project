@@ -24,8 +24,8 @@ import { i18n } from "../../src/i18n";
  * XIHE_E2E_EXPECT_CHAIN=preview pnpm exec playwright test --config e2e/playwright.config.ts
  * e2e/mock/task284-instance-provider.spec.ts --workers=1`</p>
  */
-const INSTANCE_URL = "/settings/instance/llm-provider",
-    USER_URL = "/settings/user/llm-provider",
+const INSTANCE_URL = "/settings/instance/model-config",
+    USER_URL = "/settings/user/model-config",
     zh = i18n.global.getLocaleMessage("zh-CN") as Record<string, unknown>;
 
 function copy(path: string): string {

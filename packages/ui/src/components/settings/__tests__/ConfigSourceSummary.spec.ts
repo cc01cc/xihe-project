@@ -68,13 +68,13 @@ describe("ConfigSourceSummary（F-07 审计明细默认收起）", () => {
 });
 
 describe("ConfigSourceSummary（task-386 / D-1232 实例模型凭据归属标注）", () => {
-    const NOTE = '[data-testid="config-source-own-credential-llm-provider"]';
-    const TOGGLE = '[data-testid="config-source-summary-toggle-llm-provider"]';
+    const NOTE = '[data-testid="config-source-own-credential-model-config"]';
+    const TOGGLE = '[data-testid="config-source-summary-toggle-model-config"]';
 
     function mountWithNote(ownCredentialNote?: boolean) {
         return mount(ConfigSourceSummary, {
             props: {
-                domain: "llm-provider",
+                domain: "model-config",
                 layer: "user" as const,
                 meta: meta([{ key: "profile", source: "instance" }]),
                 ...(ownCredentialNote === undefined ? {} : { ownCredentialNote }),

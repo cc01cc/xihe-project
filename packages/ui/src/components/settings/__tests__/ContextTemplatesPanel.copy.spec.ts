@@ -76,7 +76,7 @@ async function mountPanel() {
 describe("ContextTemplatesPanel · 模板区布局与字号（task-1405 C1/C8）", () => {
     it("左栏加宽、名称独占一行且截断、JSON 编辑区至少 32rem 高", async () => {
         const wrapper = await mountPanel();
-        const panel = wrapper.get('[data-testid="api-request-templates-panel"]');
+        const panel = wrapper.get('[data-testid="model-config-panel"]');
         expect(panel.element.querySelector('[class*="18rem"]')).not.toBeNull();
         const nameButton = panel.element.querySelector(
             'button[class*="truncate"][class*="text-sm"]',
@@ -88,7 +88,7 @@ describe("ContextTemplatesPanel · 模板区布局与字号（task-1405 C1/C8）
 
     it("模板区（页头 + 左列）不再出现 text-xs（trigger 与列表同号 14px）", async () => {
         const wrapper = await mountPanel();
-        const panel = wrapper.get('[data-testid="api-request-templates-panel"]');
+        const panel = wrapper.get('[data-testid="model-config-panel"]');
         const header = panel.element.querySelector("header");
         const nav = panel.element.querySelector("nav");
         expect(header).not.toBeNull();

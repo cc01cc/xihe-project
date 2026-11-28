@@ -251,7 +251,8 @@ describe("ConfigLocksView · task-152 域选择器迁移", () => {
         await openDomainPicker(wrapper);
         const input = searchBox(wrapper);
         expect(input.exists()).toBe(true);
-        expect(wrapper.findAll('[role="option"]')).toHaveLength(12);
+        // task-1411：域宇宙 12 → 9（并域后）。
+        expect(wrapper.findAll('[role="option"]')).toHaveLength(9);
 
         await input.setValue("job");
         await flushPromises();

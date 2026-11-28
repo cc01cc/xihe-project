@@ -44,7 +44,7 @@ function meta(key: string, over: Partial<ConfigKeyMeta> = {}): ConfigKeyMeta {
 
 function mountSummary(props: Record<string, unknown>) {
     return mount(ConfigDomainSummary, {
-        props: { domain: "agent-runtime", layer: "user", meta: {}, ...props },
+        props: { domain: "agent-config", layer: "user", meta: {}, ...props },
         global: { plugins: [i18n] },
     });
 }
@@ -59,12 +59,12 @@ describe("ConfigDomainSummary (PLAN-0752 T3.5)", () => {
                 d: meta("d", { source: "user", writable: true }),
             },
         });
-        expect(wrapper.find('[data-testid="config-domain-summary-agent-runtime"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="config-domain-summary-agent-config"]').exists()).toBe(
             true,
         );
-        expect(
-            wrapper.find('[data-testid="config-domain-summary-text-agent-runtime"]').text(),
-        ).toBe("3 项由实例层设定");
+        expect(wrapper.find('[data-testid="config-domain-summary-text-agent-config"]').text()).toBe(
+            "3 项由实例层设定",
+        );
     });
 
     it("lists exactly the counted keys after expanding", async () => {
@@ -76,16 +76,16 @@ describe("ConfigDomainSummary (PLAN-0752 T3.5)", () => {
             },
         });
         expect(
-            wrapper.findAll('[data-testid^="config-domain-summary-row-agent-runtime-"]'),
+            wrapper.findAll('[data-testid^="config-domain-summary-row-agent-config-"]'),
         ).toHaveLength(0);
         await wrapper
-            .find('[data-testid="config-domain-summary-toggle-agent-runtime"]')
+            .find('[data-testid="config-domain-summary-toggle-agent-config"]')
             .trigger("click");
-        const rows = wrapper.findAll('[data-testid^="config-domain-summary-row-agent-runtime-"]');
+        const rows = wrapper.findAll('[data-testid^="config-domain-summary-row-agent-config-"]');
         expect(rows).toHaveLength(2);
         expect(rows.map((row) => row.attributes("data-testid"))).toEqual([
-            "config-domain-summary-row-agent-runtime-a",
-            "config-domain-summary-row-agent-runtime-b",
+            "config-domain-summary-row-agent-config-a",
+            "config-domain-summary-row-agent-config-b",
         ]);
     });
 
@@ -98,9 +98,9 @@ describe("ConfigDomainSummary (PLAN-0752 T3.5)", () => {
             },
         });
         // env 在优先级链最上层 ⇒ 计 1；管理员锁在实例层是「本层」行为 ⇒ 不计
-        expect(
-            wrapper.find('[data-testid="config-domain-summary-text-agent-runtime"]').text(),
-        ).toBe("1 项由环境变量设定");
+        expect(wrapper.find('[data-testid="config-domain-summary-text-agent-config"]').text()).toBe(
+            "1 项由环境变量设定",
+        );
     });
 
     it("falls back to the generic wording when several layers feed the domain", () => {
@@ -111,16 +111,16 @@ describe("ConfigDomainSummary (PLAN-0752 T3.5)", () => {
                 b: meta("b", { source: "env", locked: true, writable: false }),
             },
         });
-        expect(
-            wrapper.find('[data-testid="config-domain-summary-text-agent-runtime"]').text(),
-        ).toBe("2 项由上层设定");
+        expect(wrapper.find('[data-testid="config-domain-summary-text-agent-config"]').text()).toBe(
+            "2 项由上层设定",
+        );
     });
 
     it("renders nothing when no key is decided above the current layer", () => {
         const wrapper = mountSummary({
             meta: { a: meta("a", { source: "user", writable: true }) },
         });
-        expect(wrapper.find('[data-testid="config-domain-summary-agent-runtime"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="config-domain-summary-agent-config"]').exists()).toBe(
             false,
         );
     });

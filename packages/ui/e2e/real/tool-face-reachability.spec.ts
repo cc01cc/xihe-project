@@ -130,7 +130,7 @@ async function runStatus(
 async function createWorkspacePrincipal(request: APIRequestContext, auth: Auth): Promise<string> {
     const presetId = randomUUID();
     const templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
         headers: auth.headers,
         data: {
             presets: JSON.stringify([

@@ -108,7 +108,7 @@ test.describe("@host Session branch path", () => {
 
         const presetId = randomUUID(),
             templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
             headers: workspaceHeaders,
             data: {
                 presets: JSON.stringify([

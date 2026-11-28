@@ -86,7 +86,7 @@ test.describe("@host PLAN-0372 real lane — OpenAI-compatible tool round-trip",
         const setupHeaders = { ...headers, "X-Workspace-Id": wsId },
             presetId = randomUUID(),
             templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
             headers: setupHeaders,
             data: {
                 presets: JSON.stringify([

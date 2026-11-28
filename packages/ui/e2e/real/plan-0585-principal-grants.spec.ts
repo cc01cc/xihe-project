@@ -246,7 +246,7 @@ test.describe("@host PLAN-0610 W5c principal-grant retirement", () => {
             }
         });
 
-        await page.goto("/settings/user/llm-provider", { waitUntil: "load" });
+        await page.goto("/settings/user/model-config", { waitUntil: "load" });
         // 运维/安全项有语义 testid（task-171）；下面「退役面不得被链」那条断言的语义就是 URL，
         // 继续按 href 断言退役面不在左栏。
         const rolesItem = page.getByTestId("settings-nav-ops-roles");

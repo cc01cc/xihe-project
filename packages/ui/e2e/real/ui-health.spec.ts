@@ -27,7 +27,7 @@ const pages: HealthPage[] = [
         benign: [] as string[],
     },
     {
-        path: "/settings/user/llm-provider",
+        path: "/settings/user/model-config",
         name: "settings-user-llm-provider",
         requiresAuth: true,
         keySelector: '[data-testid="settings-domain-title"]',

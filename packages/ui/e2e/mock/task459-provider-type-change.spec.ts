@@ -12,7 +12,7 @@ import { API_REQUEST_TEMPLATE_FIXTURE } from "../../src/preview/mock/data/apiReq
  *
  * <p>**为什么这条链要整条一卡**：`ProviderHub.previewTypeChange()` 要两样东西才算能用 ——
  * ① `GET /provider-connections/{id}/api-type-change-impact`（`ProviderHub.vue:742`，不实现就抛错并
- * 弹 error toast，且 try 中断 ⇒ ②`listVisibleTemplates()` 不执行）；② `GET /config/api-request-templates`
+ * 弹 error toast，且 try 中断 ⇒ ②`listVisibleTemplates()` 不执行）；② `GET /config/model-config`
  * 的 `entries.templates`（没有夹具 ⇒ `parseTemplates(undefined)` 回 [] ⇒ 模板选项恒空）。
  * 缺②时保存门（`:855-869` 的 `chat && !defaultTemplate`）仍然挡住 ⇒ **半修会把「弹错+选项空」
  * 换成「不弹错但仍保存不了」**，与 task-454 消灭假成功同主题，所以这里两条都断言。</p>
@@ -25,7 +25,7 @@ import { API_REQUEST_TEMPLATE_FIXTURE } from "../../src/preview/mock/data/apiReq
  * XIHE_E2E_EXPECT_CHAIN=preview pnpm exec playwright test --config e2e/playwright.config.ts
  * e2e/mock/task459-provider-type-change.spec.ts --workers=1`</p>
  */
-const INSTANCE_URL = "/settings/instance/llm-provider";
+const INSTANCE_URL = "/settings/instance/model-config";
 
 const zh = i18n.global.getLocaleMessage("zh-CN") as Record<string, unknown>;
 function copy(path: string): string {

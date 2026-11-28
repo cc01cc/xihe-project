@@ -117,7 +117,7 @@ function seedStore(options: { profile?: string; models?: unknown } = {}) {
     vi.spyOn(store, "fetchModels").mockResolvedValue(undefined);
     vi.spyOn(store, "loadLayerDomains").mockResolvedValue(undefined);
     store.layerConfig.instance = {
-        "llm-provider": options.profile ? { profile: options.profile } : {},
+        "model-config": options.profile ? { profile: options.profile } : {},
     };
     store.providerConnections = [connection({})];
     store.modelCache = {
@@ -162,7 +162,7 @@ describe("LlmDefaultProfilePanel（PLAN-0764 T1.6）", () => {
         await wrapper.find("[data-testid='llm-instance-save']").trigger("click");
         await flushPromises();
         expect(put).toHaveBeenCalledTimes(1);
-        expect(put).toHaveBeenCalledWith("instance", "llm-provider", {
+        expect(put).toHaveBeenCalledWith("instance", "model-config", {
             profile: JSON.stringify({
                 providerId: "anthropic",
                 connectionKey: "default",
@@ -197,7 +197,7 @@ describe("LlmDefaultProfilePanel（PLAN-0764 T1.6）", () => {
         );
         await wrapper.find("[data-testid='llm-instance-clear']").trigger("click");
         await flushPromises();
-        expect(put).toHaveBeenCalledWith("instance", "llm-provider", { profile: "" });
+        expect(put).toHaveBeenCalledWith("instance", "model-config", { profile: "" });
         expect(toast.success).toHaveBeenCalled();
         expect(wrapper.emitted("saved")).toBeTruthy();
     });

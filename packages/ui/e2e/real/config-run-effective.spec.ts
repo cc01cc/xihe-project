@@ -83,7 +83,7 @@ test.describe("@host PLAN-0504 — UI profile reaches the Agent run payload", ()
         // 契约换到 API 侧执行，旧保存面只保留退休判据（负向断言，门按判据不计 E），
         // 后续步骤（配置合并缓存 / 首条消息的实际 provider+model）因此仍可真跑（task-78 起不再 fixme）。
         await expect(page.getByTestId("llm-provider-profile")).toHaveCount(0);
-        const saveResponse = await request.put(`${CP_URL}/api/v1/config/user/llm-provider`, {
+        const saveResponse = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
             headers,
             data: {
                 profile: JSON.stringify({
@@ -108,7 +108,7 @@ test.describe("@host PLAN-0504 — UI profile reaches the Agent run payload", ()
                 const raw = localStorage.getItem("xihe-config-merged");
                 if (!raw) return false;
                 try {
-                    const profile = JSON.parse(raw)["llm-provider"]?.profile;
+                    const profile = JSON.parse(raw)["model-config"]?.profile;
                     return profile !== undefined && JSON.parse(profile).model === expected;
                 } catch {
                     return false;

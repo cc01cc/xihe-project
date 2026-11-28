@@ -160,7 +160,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
                 marker: page.locator("textarea"),
             },
             {
-                path: "/settings/instance/llm-provider",
+                path: "/settings/instance/model-config",
                 marker: page.getByTestId("settings-domain-view"),
             },
             {
@@ -405,7 +405,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
 
         // 旧：/settings/config 里的「模型提供方」分区；新：用户层 llm-provider 域页承载 ProviderHub
         // （实例层域页只给「去用户层/工作区层」引导，不渲染 ProviderHub 本体）。
-        await page.goto("/settings/user/llm-provider");
+        await page.goto("/settings/user/model-config");
         const hub = page.getByTestId("provider-hub");
         await expect(hub).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await page.getByTestId("provider-hub-connect").click();

@@ -34,12 +34,12 @@ test.describe("@host Settings — Tier Tabs & Interactions", () => {
         await registerAndLogin(page, request, "save-toast");
         // task-769：`/settings/user/agent-profile` 已 302 到 org-members（router/index.ts:347-349），
         // 不再是可编辑域页。改用仍在用户层矩阵内、带可写字段的 context-policy（settingsIa.ts:190）。
-        await page.goto("/settings/user/context-policy", { waitUntil: "load" });
+        await page.goto("/settings/user/model-config", { waitUntil: "load" });
         await expect(page.locator('[data-testid="settings-domain-title"]')).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
 
-        const profilePanel = page.getByTestId("config-domain-context-policy");
+        const profilePanel = page.getByTestId("config-domain-model-config");
         await expect(profilePanel).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         // task-225 / ConfigDomainPanel.vue:103：域卡默认展开，toggle 是「收起」而不是「展开」。
         // 先钉默认展开态，再直接操作字段；不得用强制点击把已展开的面板收起来。

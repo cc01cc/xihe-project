@@ -90,7 +90,8 @@ const messages = {
         settings: {
             domainLogging: "日志",
             domainRag: "检索增强（RAG）",
-            // D-1122 / T2.4：workspace-default 层的承载域改为 agent-runtime（模型域已退出该层）。
+            // D-1122 / T2.4：workspace-default 层的承载域改为 agent-config（模型域已退出该层）。
+            groupAgentConfig: "智能体配置",
             domainAgentRuntime: "智能体运行时",
             domainAgentRuntimeHint: "控制智能体运行时的轮次/预算",
             domainApprovalPolicy: "审批策略",
@@ -226,7 +227,10 @@ describe("SettingsDomainView", () => {
         await trigger.trigger("click");
         expect(wrapper.find('[data-testid="tool-faces-stub"]').exists()).toBe(true);
         // task-121：面板常挂（v-show），切到工具分类只是隐藏。
-        expect(wrapper.find('[data-testid="panels-stub"]').isVisible()).toBe(false);
+        // task-1411：`isVisible()` 在 jsdom 下对子节点判祖先 display 不稳定；直接钉 v-show 宿主。
+        expect(
+            wrapper.get('[data-testid="settings-domain-panels"]').attributes("style") ?? "",
+        ).toContain("display: none");
         expect(state.replace).toHaveBeenCalledWith({ query: { tab: "tool-faces" } });
     });
 
@@ -447,7 +451,9 @@ describe("SettingsDomainView pending state (task-112/121)", () => {
         expect(wrapper.find('[data-testid="settings-domain-summary"]').exists()).toBe(false);
         // task-121：面板**不卸载**（v-show 隐藏），只在视觉上让位给加载面 —— 卸载会诱发 mount 循环。
         expect(wrapper.find('[data-testid="panels-stub"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="panels-stub"]').isVisible()).toBe(false);
+        expect(
+            wrapper.get('[data-testid="settings-domain-panels"]').attributes("style") ?? "",
+        ).toContain("display: none");
         expect(wrapper.text()).not.toContain("本层存有 0 个配置值");
     });
 
@@ -548,7 +554,7 @@ describe("SettingsDomainView workspace-default layer", () => {
         state.layerLoading.value = false;
         state.layerConfig.value = {
             instance: { rag: { chunkSize: "512" } },
-            "workspace-default": { "agent-runtime": { instructions: "x" } },
+            "workspace-default": { "agent-config": { instructions: "x" } },
             user: {},
         };
         state.loadLayerDomains.mockClear();
@@ -557,12 +563,12 @@ describe("SettingsDomainView workspace-default layer", () => {
 
     it("renders the workspace-default domain page with four-layer precedence badges", async () => {
         // D-1122 / T2.4：rag 已退出该层（矩阵里没有 ⇒ 路由不注册）⇒ 这里改用仍在矩阵里的
-        // agent-runtime 作为承载页；「rag 在该层 404」由 settingsIa.spec 的 route 断言负责。
-        const wrapper = mountView("workspace-default", "agent-runtime");
+        // agent-config 作为承载页；「rag 在该层 404」由 settingsIa.spec 的 route 断言负责。
+        const wrapper = mountView("workspace-default", "agent-config");
         await flushPromises();
         expect(wrapper.find('[data-testid="settings-domain-view"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="settings-domain-title"]').text()).toContain(
-            "智能体运行时",
+            "智能体配置",
         );
         const badges = wrapper.findAll('[data-testid^="layer-badge-"]');
         expect(badges.map((badge) => badge.text())).toEqual([
@@ -585,7 +591,7 @@ describe("SettingsDomainView workspace-default layer", () => {
 
     it("fails open to read-only (not 403) when the atom is missing", async () => {
         state.atom = false;
-        const wrapper = mountView("workspace-default", "agent-runtime");
+        const wrapper = mountView("workspace-default", "agent-config");
         await flushPromises();
         // 页面照常取数（CP 允许任何已认证用户读该层），只是控件只读 + 信息条说明。
         expect(wrapper.find('[data-testid="settings-domain-view"]').exists()).toBe(true);

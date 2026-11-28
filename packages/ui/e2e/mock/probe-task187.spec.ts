@@ -202,13 +202,13 @@ test.describe("task-187 探针（只读分诊）", () => {
         });
 
         const dom = await page.evaluate(() => {
-            const node = document.querySelector('[data-testid="config-domain-llm-provider"]');
+            const node = document.querySelector('[data-testid="config-domain-model-config"]');
             return {
                 url: location.pathname,
                 forbiddenVisible: !!document.querySelector('[data-testid="settings-forbidden"]'),
                 domainViewPresent: !!document.querySelector('[data-testid="settings-domain-view"]'),
                 domainPanelCount: document.querySelectorAll(
-                    '[data-testid="config-domain-llm-provider"]',
+                    '[data-testid="config-domain-model-config"]',
                 ).length,
                 domainPanelHost:
                     node?.closest("[data-testid]")?.getAttribute("data-testid") ?? null,

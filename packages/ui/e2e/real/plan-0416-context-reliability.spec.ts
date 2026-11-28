@@ -137,8 +137,8 @@ async function publishAndOpen(
             JSON.stringify({ id: workspaceId, name: "ContextReliability" }),
         );
     }, fixture.auth);
-    await page.goto("/settings/user/api-request-templates");
-    const panel = page.getByTestId("api-request-templates-panel");
+    await page.goto("/settings/user/model-config");
+    const panel = page.getByTestId("model-config-panel");
     // BL-547（task-175）：api-request-type 是 reka Select（触发器为 button），选项文本 = typeKey。
     await chooseRekaOption(
         page,
@@ -160,12 +160,12 @@ async function publishAndOpen(
     await panel.getByTestId("api-request-body-source").fill(bodySource);
     const saved = page.waitForResponse(
         (response) =>
-            response.url().includes("/config/user/api-request-templates") &&
+            response.url().includes("/config/user/model-config") &&
             response.request().method() === "PUT",
     );
     await panel.getByTestId("api-request-publish").click();
     expect((await saved).status()).toBe(200);
-    const config = await request.get(`${CP_URL}/api/v1/config/api-request-templates?layer=user`, {
+    const config = await request.get(`${CP_URL}/api/v1/config/model-config?layer=user`, {
         headers: fixture.headers,
     });
     expect(config.status()).toBe(200);

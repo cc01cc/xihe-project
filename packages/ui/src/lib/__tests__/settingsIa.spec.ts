@@ -33,7 +33,7 @@ import { INSTANCE_DOMAINS } from "../../stores/config";
 
 /**
  * PLAN-0752 M1 / V3：层×域矩阵是路由注册、左栏与 404 判定的**同一份**来源。
- * 这些用例锁死 12 / 9 与「用户层没有 logging」两个事实，防止下次再靠推理改数
+ * 这些用例锁死并域后的 8 / 5 与「用户层没有 logging」两个事实，防止下次再靠推理改数
  * （task-63 的教训：能从 CP 源码读到的，不要从别处反推）。
  *
  * task-253（用户 2026-11-10 裁定）：UI 侧只保留实例/用户两层 —— 工作区层从矩阵、路由与
@@ -43,18 +43,18 @@ import { INSTANCE_DOMAINS } from "../../stores/config";
 // 所以旧的 `knowledgeRedirectTarget` 用例整段退场 —— 缺口落点改由 `/resources/knowledge` 承担。
 
 describe("settings IA matrix", () => {
-    it("keeps the layer counts 11 / 8 plus the 3-domain shared workspace-default layer", () => {
-        // task-485 / task-226（用户 2026-11-14）：`agent-profile`（智能体个人）迁出设置区
-        // ⇒ 实例层 12 → 11、用户层 9 → 8（**域宇宙仍是 12**，减的是矩阵格，不是域类）。
-        expect(domainsForLayer("instance")).toHaveLength(11);
-        expect(domainsForLayer("user")).toHaveLength(8);
+    it("keeps the layer counts 8 / 5 plus the 3-domain shared workspace-default layer", () => {
+        // task-1411（2026-11-28 用户裁定 C）：五域并入两域后实例层 11 → 8、用户层 8 → 5
+        // （**域宇宙 12 → 9**；不为凑数把 logging/approval-policy/job-policy 加进用户层）。
+        expect(domainsForLayer("instance")).toHaveLength(8);
+        expect(domainsForLayer("user")).toHaveLength(5);
         // D-1122 49A / PLAN-0766 T2.4（2026-11-13）：模型 4 域退出工作区层 ⇒ CP 的
         // WORKSPACE_WRITABLE_DOMAINS 变 5 域（4 个行为域 + service-only 的 context-templates），
         // 与 UI_DOMAINS（12）求交 = 4 域（ConfigService.java:115-118）。
-        // task-485（2026-11-14，用户②「工作区没有智能体模板与角色」）：`agent-templates` 也撤下
+        // task-485（2026-11-14，用户②「工作区没有智能体模板与角色」）：`agent-config` 也撤下
         // ⇒ **3 域**。逐域钉死（不是只钉个数）：谁把模型域或模板域加回来，下面的 toEqual 立刻红。
         expect(domainsForLayer("workspace-default")).toEqual([
-            "agent-runtime",
+            "agent-config",
             "approval-policy",
             "job-policy",
         ]);
@@ -88,20 +88,19 @@ describe("settings IA matrix", () => {
         // D-1122 / T2.4：模型 4 域退出工作区层 ⇒ 它们**不再**出现在 workspace-default。
         // 这四条是与 CP WORKSPACE_WRITABLE_DOMAINS 逐域对齐的机器判据（矩阵被改回即红）。
         expect(layersForDomain("rag")).toEqual(["instance", "user"]);
-        expect(layersForDomain("llm-provider")).toEqual(["instance", "user"]);
-        expect(layersForDomain("context-policy")).toEqual(["instance", "user"]);
+        expect(layersForDomain("model-config")).toEqual(["instance", "user"]);
         expect(layersForDomain("embedding")).toEqual(["instance", "user"]);
     });
 
     it("routes only the four writable domains on the workspace-default layer", () => {
         // PLAN-0766 T3.1/T3.3：路由注册与左栏共用同一矩阵 ⇒ 这里锁死「哪些域有页」。
-        expect(resolveLayerRoute("workspace-default", "agent-runtime")).toEqual({
+        expect(resolveLayerRoute("workspace-default", "agent-config")).toEqual({
             ok: true,
             layer: "workspace-default",
-            domain: "agent-runtime",
+            domain: "agent-config",
         });
         // D-1122 / T2.4：模型域退出该层 ⇒ 它们的路径**不再注册**（不是"注册了再 400"）。
-        expect(resolveLayerRoute("workspace-default", "llm-provider")).toEqual({
+        expect(resolveLayerRoute("workspace-default", "model-config")).toEqual({
             ok: false,
             reason: "domain-not-in-layer",
         });
@@ -127,10 +126,10 @@ describe("settings IA matrix", () => {
         expect(settingsDomainPath("workspace-default", "rag")).toBe(
             "/settings/workspace-default/rag",
         );
-        // 默认页 = 矩阵第一项。T2.4 后第一项是 agent-runtime（模型域已退出该层），
+        // 默认页 = 矩阵第一项。T2.4 后第一项是 agent-config（模型域已退出该层），
         // 所以这条断言同时钉住「默认页跟着矩阵走」与「模型域不再作首域」两件事。
         expect(defaultLayerPath("workspace-default")).toBe(
-            "/settings/workspace-default/agent-runtime",
+            "/settings/workspace-default/agent-config",
         );
     });
     it("marks exactly the three user-layer gaps as instance-only for the user layer", () => {
@@ -149,11 +148,11 @@ describe("resolveLayerRoute", () => {
             domain: "rag",
         });
         // task-485：`agent-profile` 在两层都不再解析成域路由（旧 URL 由 router 的 302 兜住，
-        // 不走矩阵）；改用仍在两层矩阵里的 `agent-templates` 作为"合法组合"的正例。
-        expect(resolveLayerRoute("user", "agent-templates")).toEqual({
+        // 不走矩阵）；改用仍在两层矩阵里的 `agent-config` 作为"合法组合"的正例。
+        expect(resolveLayerRoute("user", "agent-config")).toEqual({
             ok: true,
             layer: "user",
-            domain: "agent-templates",
+            domain: "agent-config",
         });
     });
 
@@ -191,8 +190,8 @@ describe("path helpers", () => {
     });
 
     it("defaults to the first domain of the layer", () => {
-        expect(defaultLayerPath("instance")).toBe("/settings/instance/llm-provider");
-        expect(defaultLayerPath("user")).toBe("/settings/user/llm-provider");
+        expect(defaultLayerPath("instance")).toBe("/settings/instance/model-config");
+        expect(defaultLayerPath("user")).toBe("/settings/user/model-config");
     });
 });
 

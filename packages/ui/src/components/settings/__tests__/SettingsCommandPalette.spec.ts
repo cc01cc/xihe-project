@@ -315,13 +315,13 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
         }
     });
 
-    it("实例层运维与安全页全部可搜到（域 11 + 运维安全 7 = 18 条，与左栏徽标同一条算术）", async () => {
+    it("实例层运维与安全页全部可搜到（域 8 + 运维安全 7 = 15 条，与左栏徽标同一条算术）", async () => {
         mountPalette("instance");
         await flushPromises();
 
         expect(visibleOps()).toHaveLength(instanceOpsGroups().flatMap((g) => g.items).length);
         expect(entriesOf("instance")).toHaveLength(domainsForLayer("instance").length + 7);
-        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(18);
+        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(15);
 
         // 七页逐条点名（含 task-8 新增的授权总览），且标记为 ops 而不是域
         for (const id of [
@@ -343,14 +343,14 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
         ).toBe("domain");
     });
 
-    it("无权限的页不出现：缺 MANAGE_ROLES 少 presets（17），再非实例管理员少 config-locks（16）", async () => {
+    it("无权限的页不出现：缺 MANAGE_ROLES 少 presets（14），再非实例管理员少 config-locks（13）", async () => {
         authState.canManageRoles = false;
         mountPalette("instance");
         await flushPromises();
 
         expect(q('[data-testid="commandk-item-instance:presets"]')).toBeNull();
         expect(q('[data-testid="commandk-item-instance:config-locks"]')).toBeTruthy();
-        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(17);
+        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(14);
 
         wrapper?.unmount();
         wrapper = undefined;
@@ -372,7 +372,7 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
         ]) {
             expect(q(`[data-testid="commandk-item-instance:${id}"]`), id).toBeTruthy();
         }
-        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(16);
+        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(13);
     });
 
     it("其他层条目单独成组并带目标层徽标（跨层显式，不静默换层）", async () => {

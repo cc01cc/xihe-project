@@ -405,7 +405,7 @@ test.describe("PLAN-0554 config provenance", () => {
     }) => {
         await mockConfig(page, "ADMIN");
         // 旧：切到用户层签再看 ProviderHub；新：用户层 llm-provider 域页就是 ProviderHub 的宿主。
-        await page.goto("/settings/user/llm-provider", { waitUntil: "load" });
+        await page.goto("/settings/user/model-config", { waitUntil: "load" });
 
         await expect(page.getByTestId("provider-hub")).toBeVisible();
         await expect(page.getByTestId("provider-hub-connect")).toBeVisible();

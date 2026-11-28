@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
         localStorage.setItem("xihe-user", JSON.stringify({ id: "vis", name: "Visual" }));
     }, authToken);
     // PLAN-0752：设置面按「层×域」拆页，选用户层 llm-provider 域页作为视觉基线入口。
-    await page.goto("/settings/user/llm-provider", { waitUntil: "load" });
+    await page.goto("/settings/user/model-config", { waitUntil: "load" });
 });
 
 test("@host settings domain page renders", async ({ page }) => {

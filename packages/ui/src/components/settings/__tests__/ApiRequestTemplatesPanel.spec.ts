@@ -1,6 +1,6 @@
 /**
  * 本文件测的组件是 **`../ContextTemplatesPanel.vue`**（不是同名的 ApiRequestTemplatesPanel.vue ——
- * 那个文件不存在）。命名漂移是历史遗留：域键叫 `api-request-templates`，组件后来改名为
+ * 那个文件不存在）。命名漂移是历史遗留：域键叫 `model-config`，组件后来改名为
  * ContextTemplatesPanel。**改该组件的人请 grep 组件名而不是文件名**，否则会误判「没有单测」。
  * （runtime-1 在 task-409 复核时照出；重命名文件会动 import 路径，另批再做。）
  */
@@ -103,7 +103,9 @@ describe("API request template lifecycle", () => {
         await flushPromises();
 
         const firstRow = wrapper.findAll("nav button")[0];
-        expect(firstRow.text()).toContain("v2");
+        // task-1411 复核：task-964 起列表按钮文本只放显示名，版本在同级 span ⇒ 断言改看整行容器，
+        // 判据仍是「初始详情与列表第一行同源」。
+        expect(firstRow.element.parentElement?.textContent ?? "").toContain("v2");
         const revisionTrigger = wrapper.get('[aria-label="settings.apiRequest.revisions"]');
         expect(revisionTrigger.text()).toContain("v2");
 

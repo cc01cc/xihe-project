@@ -219,16 +219,16 @@ describe("ConfigSettings job-policy (PLAN-0373)", () => {
 });
 
 describe("ConfigSettings Agent template and approval policy (PLAN-0374)", () => {
-    it("registers agent-templates on all writable layers", () => {
-        expect(INSTANCE_DOMAINS).toContain("agent-templates");
-        expect(LAYER_DOMAINS.instance).toContain("agent-templates");
-        expect(LAYER_DOMAINS.user).toContain("agent-templates");
+    it("registers agent-config on all writable layers", () => {
+        expect(INSTANCE_DOMAINS).toContain("agent-config");
+        expect(LAYER_DOMAINS.instance).toContain("agent-config");
+        expect(LAYER_DOMAINS.user).toContain("agent-config");
     });
 
     it("renders the structured template editor while keeping approval action classes in approval-policy", async () => {
         const wrapper = await mountView();
 
-        const templatesPanel = wrapper.find('[data-testid="agent-templates-panel"]');
+        const templatesPanel = wrapper.find('[data-testid="agent-config-panel"]');
         expect(templatesPanel.exists()).toBe(true);
         expect(wrapper.find('[data-testid="agent-template-prompt"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="agent-template-role"]').exists()).toBe(true);
@@ -249,12 +249,12 @@ describe("ConfigSettings Agent template and approval policy (PLAN-0374)", () => 
         ).toBe(true);
     });
 
-    it("keeps approval-policy workspace-only while showing agent-templates in user settings", async () => {
+    it("keeps approval-policy workspace-only while showing agent-config in user settings", async () => {
         const wrapper = await mountView();
 
         await wrapper.find('[data-testid="config-tab-user"]').trigger("click");
         await flushPromises();
-        expect(wrapper.find('[data-testid="agent-templates-panel"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-config-panel"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="config-domain-approval-policy"]').exists()).toBe(false);
     });
 
@@ -289,17 +289,17 @@ describe("ConfigSettings Agent template and approval policy (PLAN-0374)", () => 
 });
 
 describe("ConfigSettings API request templates (PLAN-0439 rename of PLAN-0414)", () => {
-    it("registers api-request-templates on all writable layers and never in merged config", () => {
-        expect(INSTANCE_DOMAINS).toContain("api-request-templates");
-        expect(LAYER_DOMAINS.instance).toContain("api-request-templates");
-        expect(LAYER_DOMAINS.user).toContain("api-request-templates");
-        expect(CONFIG_DOMAINS).not.toContain("api-request-templates");
+    it("registers model-config on all writable layers and in merged config (task-1411)", () => {
+        expect(INSTANCE_DOMAINS).toContain("model-config");
+        expect(LAYER_DOMAINS.instance).toContain("model-config");
+        expect(LAYER_DOMAINS.user).toContain("model-config");
+        expect(CONFIG_DOMAINS).toContain("model-config");
     });
 
     it("renders the api request editor panel with an empty layer", async () => {
         const wrapper = await mountView();
 
-        const panel = wrapper.find('[data-testid="api-request-templates-panel"]');
+        const panel = wrapper.find('[data-testid="model-config-panel"]');
         expect(panel.exists()).toBe(true);
         expect(wrapper.text()).toContain(i18n.global.t("settings.apiRequest.empty"));
         wrapper.unmount();
@@ -312,14 +312,14 @@ describe("ConfigSettings API request templates (PLAN-0439 rename of PLAN-0414)",
     it("flags metadata load failure through the panel error surface", async () => {
         vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
             const url = typeof input === "string" ? input : input.url;
-            if (url.includes("/api-input-types") || url.includes("api-request-templates")) {
+            if (url.includes("/api-input-types") || url.includes("model-config")) {
                 return Promise.resolve(new Response("{}", { status: 500 }));
             }
             return mockConfigFetchResponse(input);
         });
         const wrapper = await mountView();
 
-        expect(wrapper.find('[data-testid="api-request-templates-panel"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-config-panel"]').exists()).toBe(true);
         expect(wrapper.text()).toContain(i18n.global.t("settings.apiRequest.loadFailed"));
         wrapper.unmount();
     });
@@ -345,7 +345,7 @@ describe("ConfigSettings 模型提供方分区 (PLAN-0523 T3.1)", () => {
         wrapper.unmount();
     });
 
-    it("llm-provider 域渲染为单一「模型提供方」分区（kicker + 标题 + 说明）", async () => {
+    it("model-config 域渲染为单一「模型提供方」分区（kicker + 标题 + 说明）", async () => {
         const wrapper = await mountView();
         const partition = wrapper.find('[data-testid="provider-partition"]');
         expect(partition.exists()).toBe(true);
@@ -390,16 +390,16 @@ describe("ConfigSettings 模型提供方分区 (PLAN-0523 T3.1)", () => {
     });
 });
 
-describe("ConfigSettings agent-runtime run budget (PLAN-0492)", () => {
-    it("registers agent-runtime on the writable layers, ceilings stay instance-only", () => {
-        expect(LAYER_DOMAINS.instance).toContain("agent-runtime");
-        expect(LAYER_DOMAINS.user).toContain("agent-runtime");
+describe("ConfigSettings agent-config run budget (PLAN-0492)", () => {
+    it("registers agent-config on the writable layers, ceilings stay instance-only", () => {
+        expect(LAYER_DOMAINS.instance).toContain("agent-config");
+        expect(LAYER_DOMAINS.user).toContain("agent-config");
     });
 
     it("renders the six budget fields on the instance tab", async () => {
         const wrapper = await mountView();
 
-        const panel = wrapper.find('[data-testid="config-domain-agent-runtime"]');
+        const panel = wrapper.find('[data-testid="config-domain-agent-config"]');
         expect(panel.exists()).toBe(true);
         if (!wrapper.find('[data-testid^="config-field-"]').exists())
             await panel.find("button").trigger("click");
@@ -412,7 +412,7 @@ describe("ConfigSettings agent-runtime run budget (PLAN-0492)", () => {
             "runMaxElapsedSecondsCeiling",
             "runMaxTokensCeiling",
         ]) {
-            const field = wrapper.find(`[data-testid="config-field-agent-runtime-${key}"]`);
+            const field = wrapper.find(`[data-testid="config-field-agent-config-${key}"]`);
             expect(field.exists(), `${key} must render on the instance tab`).toBe(true);
             expect(field.find("input").exists(), `${key} must be editable`).toBe(true);
         }
@@ -421,7 +421,7 @@ describe("ConfigSettings agent-runtime run budget (PLAN-0492)", () => {
     it("renders the loop guard fields on the instance tab and keeps ceilings read-only elsewhere", async () => {
         const wrapper = await mountView();
 
-        const panel = wrapper.find('[data-testid="config-domain-agent-runtime"]');
+        const panel = wrapper.find('[data-testid="config-domain-agent-config"]');
         expect(panel.exists()).toBe(true);
         if (!wrapper.find('[data-testid^="config-field-"]').exists())
             await panel.find("button").trigger("click");
@@ -440,28 +440,28 @@ describe("ConfigSettings agent-runtime run budget (PLAN-0492)", () => {
             "loopStaleResultEscalateCeiling",
             "loopWindowSizeCeiling",
         ]) {
-            const field = wrapper.find(`[data-testid="config-field-agent-runtime-${key}"]`);
+            const field = wrapper.find(`[data-testid="config-field-agent-config-${key}"]`);
             expect(field.exists(), `${key} must render on the instance tab`).toBe(true);
             expect(field.find("input").exists(), `${key} must be editable`).toBe(true);
         }
 
         await wrapper.find('[data-testid="config-tab-user"]').trigger("click");
         await flushPromises();
-        await ensureDomainExpanded(wrapper, "agent-runtime");
+        await ensureDomainExpanded(wrapper, "agent-config");
         expect(
-            wrapper.find('[data-testid="config-field-agent-runtime-loopRepeatWarn"]').exists(),
+            wrapper.find('[data-testid="config-field-agent-config-loopRepeatWarn"]').exists(),
         ).toBe(true);
         // PLAN-0752 T3.2：实例专属键在用户层不再「静默消失」，而是只读行 + 「仅实例层」徽标
         // （design §5.1：隐藏会让用户以为没有这项）。
         const ceiling = wrapper.find(
-            '[data-testid="config-field-agent-runtime-loopRepeatEscalateCeiling"]',
+            '[data-testid="config-field-agent-config-loopRepeatEscalateCeiling"]',
         );
         expect(ceiling.exists()).toBe(true);
         expect(ceiling.find("input").attributes("disabled")).toBeDefined();
         expect(
             ceiling
                 .find(
-                    '[data-testid="config-key-layer-badge-agent-runtime-loopRepeatEscalateCeiling"]',
+                    '[data-testid="config-key-layer-badge-agent-config-loopRepeatEscalateCeiling"]',
                 )
                 .exists(),
         ).toBe(true);
@@ -472,18 +472,18 @@ describe("ConfigSettings agent-runtime run budget (PLAN-0492)", () => {
 
         await wrapper.find('[data-testid="config-tab-user"]').trigger("click");
         await flushPromises();
-        await ensureDomainExpanded(wrapper, "agent-runtime");
-        expect(
-            wrapper.find('[data-testid="config-field-agent-runtime-runMaxTurns"]').exists(),
-        ).toBe(true);
+        await ensureDomainExpanded(wrapper, "agent-config");
+        expect(wrapper.find('[data-testid="config-field-agent-config-runMaxTurns"]').exists()).toBe(
+            true,
+        );
         const ceiling = wrapper.find(
-            '[data-testid="config-field-agent-runtime-runMaxTurnsCeiling"]',
+            '[data-testid="config-field-agent-config-runMaxTurnsCeiling"]',
         );
         expect(ceiling.exists()).toBe(true);
         expect(ceiling.find("input").attributes("disabled")).toBeDefined();
         expect(
             ceiling
-                .find('[data-testid="config-key-layer-badge-agent-runtime-runMaxTurnsCeiling"]')
+                .find('[data-testid="config-key-layer-badge-agent-config-runMaxTurnsCeiling"]')
                 .text(),
         ).not.toBe("");
         // PLAN-0560：workspace 层上限的只读呈现由 WorkspaceSettingsView.spec.ts 覆盖。
@@ -491,11 +491,11 @@ describe("ConfigSettings agent-runtime run budget (PLAN-0492)", () => {
     });
 
     // PLAN-0679 M2a (B-1): the provider-request-fingerprint switch is a
-    // workspace-writable select in the existing agent-runtime panel.
+    // workspace-writable select in the existing agent-config panel.
     it("renders the provider-request-fingerprint switch on instance and user tabs", async () => {
         const wrapper = await mountView();
 
-        const panel = wrapper.find('[data-testid="config-domain-agent-runtime"]');
+        const panel = wrapper.find('[data-testid="config-domain-agent-config"]');
         expect(panel.exists()).toBe(true);
         if (!wrapper.find('[data-testid^="config-field-"]').exists())
             await panel.find("button").trigger("click");
@@ -503,10 +503,10 @@ describe("ConfigSettings agent-runtime run budget (PLAN-0492)", () => {
             if (tab !== "config-tab-instance") {
                 await wrapper.find(`[data-testid="${tab}"]`).trigger("click");
                 await flushPromises();
-                await ensureDomainExpanded(wrapper, "agent-runtime");
+                await ensureDomainExpanded(wrapper, "agent-config");
             }
             const field = wrapper.find(
-                '[data-testid="config-field-agent-runtime-providerRequestFingerprintEnabled"]',
+                '[data-testid="config-field-agent-config-providerRequestFingerprintEnabled"]',
             );
             expect(field.exists()).toBe(true);
             expect(field.find('[data-slot="select-trigger"]').exists()).toBe(true);

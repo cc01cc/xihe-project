@@ -125,7 +125,7 @@ test.describe("Context templates (PLAN-0414)", () => {
         // `listVisibleTemplates` reads instance + user + workspace layers; only
         // the user layer publishes a template here, so the selector offers
         // exactly one rebind target.
-        await page.route("**/api/v1/config/api-request-templates**", async (route) => {
+        await page.route("**/api/v1/config/model-config**", async (route) => {
             const layer = new URL(route.request().url()).searchParams.get("layer");
             const entries =
                 layer === "user"

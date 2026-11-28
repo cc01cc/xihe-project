@@ -34,33 +34,31 @@ describe("preview mock 设置导航 · 防漂移（硬编码期望）", () => {
     // task-485（2026-11-14）：`agent-profile` 迁出设置区 ⇒ 实例层 12 → **11 域**。
     // task-96（2026-11-15）：智能体撤出资源面（资源 5 → **4**），同时实例层安全组多一条
     // 「平台智能体」（3 → **4**）⇒ 实例层 16 → **17**（11 + 2 + 4）。
-    // task-8（2026-11-21）：安全组末尾加「授权总览」（4 → **5**）⇒ 实例层 17 → **18**（11 + 2 + 5）。
-    it("设置区两个层：实例层 18 = 11 域 + 2 运维 + 5 安全；用户层 8 = 8 域；资源 4", () => {
+    // task-8（2026-11-21）：安全组末尾加「授权总览」（4 → **5**）。
+    // task-1411（2026-11-28）：并域后实例 11 → 8 域、用户 8 → 5 域 ⇒ 实例层 15（8 + 2 + 5）。
+    it("设置区两个层：实例层 15 = 8 域 + 2 运维 + 5 安全；用户层 5 = 5 域；资源 4", () => {
         // 三个写死数字的组成（task-68；口径 = `data.ts:201-205` 的 `NAV_COUNTS` 现算：
         //   instance = domains.length + opsItems.length + securityItems.length
-        //            = 11 域（`LAYER_DOMAINS.instance`，task-485 撤 `agent-profile`）+ 2 运维 + 5 安全（task-8 加「授权总览」）
-        //   user     = `domainsForLayer("user").length` = 8 域（同上撤 `agent-profile`）
+        //            = 8 域（task-1411 并域后）+ 2 运维 + 5 安全（task-8 加「授权总览」）
+        //   user     = `domainsForLayer("user").length` = 5 域（task-1411 并域后）
         //   resources= `resourceGroups().length` = 4 个资源条目（**不是**工作区层域数，那是 3）
         // 这里刻意保留字面量而不写成「由生成函数自己算」：本文件的判据性质就是防漂移（见文件头）。
-        expect(NAV_COUNTS).toEqual({ instance: 18, user: 8, resources: 4 });
-        expect(domains).toHaveLength(11);
+        expect(NAV_COUNTS).toEqual({ instance: 15, user: 5, resources: 4 });
+        expect(domains).toHaveLength(8);
         expect(opsItems).toHaveLength(2);
         expect(securityItems).toHaveLength(5);
         // 硬编码 4：资源搬走后设置区一条都不该剩；资源模块恰好 4 条（智能体已撤）。
         expect(resourceItems).toHaveLength(4);
     });
 
-    it("用户层只剩 8 个配置域（资源 3 条已搬走；task-485 再撤 agent-profile）", () => {
-        expect(userItems).toHaveLength(8);
+    it("用户层只剩 5 个配置域（task-1411 并域后）", () => {
+        expect(userItems).toHaveLength(5);
         expect(userItems.map((item) => item.id)).toEqual([
-            "llm-provider",
-            "context-policy",
+            "model-config",
             "embedding",
             "rag",
-            "agent-runtime",
+            "agent-config",
             "user-preference",
-            "agent-templates",
-            "api-request-templates",
         ]);
     });
 
@@ -70,16 +68,16 @@ describe("preview mock 设置导航 · 防漂移（硬编码期望）", () => {
         expect(missingNavMeta).toEqual([]);
     });
 
-    it("对账表逐段可加：实例段之和 18 / 用户段之和 8 / 资源段 4", () => {
+    it("对账表逐段可加：实例段之和 15 / 用户段之和 5 / 资源段 4", () => {
         const sum = (needle: string) =>
             NAV_RECONCILIATION.filter((row) => row.segment.includes(needle)).reduce(
                 (total, row) => total + row.count,
                 0,
             );
-        // 17 → 18（task-8 加「授权总览」）：算式必须可复算 —— 11 域 + 2 运维 + 5 安全 = 18。
+        // 算式必须可复算 —— 8 域 + 2 运维 + 5 安全 = 15（task-1411 并域后）。
         // 只改数字不写算式就是在改断言凑绿：这条断言的值是**派生和**，算式才是判据。
-        expect(sum("实例层")).toBe(18);
-        expect(sum("用户层")).toBe(8);
+        expect(sum("实例层")).toBe(15);
+        expect(sum("用户层")).toBe(5);
         expect(sum("资源模块")).toBe(4);
     });
 });

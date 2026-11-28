@@ -115,7 +115,7 @@ describe("SettingsDomainView 层落定判据（task-122）", () => {
         expect(panels.attributes("aria-busy")).toBe("true");
         // 加载期间面板仍在 DOM（v-show）⇒ 必须 inert：读屏与 Tab 都不该进未落定的空表单。
         expect(panels.attributes("inert")).toBeDefined();
-        expect(wrapper.find('[data-testid="panels-stub"]').isVisible()).toBe(false);
+        expect(panels.attributes("style") ?? "").toContain("display: none");
     });
 
     it("落定后解除 inert / aria-busy，面板恢复可见", async () => {

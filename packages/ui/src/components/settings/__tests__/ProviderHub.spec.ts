@@ -189,7 +189,7 @@ describe("ProviderHub master-detail", () => {
         // 连接的 scope/workspaceId 是**连接归属**那根轴，不再决定配置层；配置层只剩实例/用户。
         expect(readTemplateConfig).toHaveBeenCalledWith("user");
         expect(request).toHaveBeenCalledWith(
-            "/config/user/api-request-templates",
+            "/config/user/model-config",
             expect.objectContaining({ method: "PUT" }),
         );
         wrapper.unmount();
@@ -261,7 +261,7 @@ describe("ProviderHub master-detail", () => {
                 } as never);
             }
             return Promise.resolve({
-                domain: "llm-provider",
+                domain: "model-config",
                 entries: {},
                 envOverridden: {},
             } as never);
@@ -621,7 +621,7 @@ describe("ProviderHub orphan template bindings (PLAN-0503)", () => {
         await flushPromises();
         const put = vi.mocked(request).mock.calls.find(([, init]) => init?.method === "PUT");
         expect(put).toBeTruthy();
-        expect(String(put![0])).toContain("/config/user/api-request-templates");
+        expect(String(put![0])).toContain("/config/user/model-config");
         const body = JSON.parse(String(put![1]!.body)) as Record<string, string>;
         expect(JSON.parse(body.providerModelBindings)).toEqual({});
         expect(wrapper.find('[data-testid="provider-orphan-bindings"]').exists()).toBe(false);
@@ -711,7 +711,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
                 if (options.profile !== undefined) entries.profile = options.profile;
                 if (options.modelParams) entries.modelParams = options.modelParams;
                 return Promise.resolve({
-                    domain: "llm-provider",
+                    domain: "model-config",
                     entries,
                     envOverridden: {},
                 } as never);
@@ -734,7 +734,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     }
 
     function llmPuts() {
-        return requestPuts().filter((call) => call.url.includes("/config/user/llm-provider"));
+        return requestPuts().filter((call) => call.url.includes("/config/user/model-config"));
     }
 
     it("pins the stored default connection on top with a badge, not repeated in groups", async () => {
@@ -790,7 +790,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
         await flushPromises();
 
         const instancePuts = requestPuts().filter((call) =>
-            call.url.includes("/config/instance/llm-provider"),
+            call.url.includes("/config/instance/model-config"),
         );
         expect(instancePuts).toHaveLength(1);
         expect(instancePuts[0]!.body.profile).toBe(
@@ -926,7 +926,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     /**
      * task-26：ProviderHub 必须把「每模型采样参数草稿 vs 已存值」接进离开守卫的同一套 dirty 信号。
      * 口径要点三条（对应 Lead 收紧 ⑤）：
-     * ① 基准层 = 当前层的 `llm-provider.modelParams`（`storedModelParams`，ProviderHub.vue:411-419），不是内存历史拷贝；
+     * ① 基准层 = 当前层的 `model-config.modelParams`（`storedModelParams`，ProviderHub.vue:411-419），不是内存历史拷贝；
      * ② 比较「解析后的数值」而不是输入框字符串（ProviderHub.vue:428-433 `parseParamValue` 与保存同一份解析）；
      * ③ 保存后必须自然回落 false —— 靠 `saveModelParams` :488 重取层配置驱动，不靠手动清标志。
      */
@@ -943,7 +943,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
             if (parsed.pathname.endsWith("/models")) return Promise.resolve(catalog as never);
             if (parsed.pathname.includes("/config/")) {
                 return Promise.resolve({
-                    domain: "llm-provider",
+                    domain: "model-config",
                     entries: { profile: PROFILE_PRIMARY, modelParams: storedParams },
                     envOverridden: {},
                 } as never);
@@ -1896,23 +1896,12 @@ describe("task-1401 walkthrough (banner / terms / sibling nav)", () => {
         }
     });
 
-    it("links the single-domain page back to the model-config group and sibling anchors (P3)", async () => {
+    it("task-1411：并域后不再渲染组页回跳/兄弟域锚点（组页机制已删）", async () => {
         const wrapper = mount(ProviderHub, { props: { scope: "INSTANCE", layer: "instance" } });
         await flushPromises();
-        const nav = wrapper.get('[data-testid="provider-sibling-nav"]');
-        expect(nav.get('[data-testid="provider-sibling-group"]').attributes("href")).toBe(
-            "/settings/instance/model-config",
-        );
-        expect(nav.get('[data-testid="provider-sibling-context-policy"]').attributes("href")).toBe(
-            "/settings/instance/model-config#settings-domain-context-policy",
-        );
-        expect(
-            nav.get('[data-testid="provider-sibling-api-request-templates"]').attributes("href"),
-        ).toBe("/settings/instance/model-config#settings-domain-api-request-templates");
-        // 原生 <a href>，不依赖 RouterLink。
-        expect(nav.findAll("a").every((a) => a.attributes("href")?.startsWith("/settings/"))).toBe(
-            true,
-        );
+        // 原 P3 的「回组页 + 兄弟域锚点」是并域前的临时补丁；task-1411 一域一页后
+        // model-config 自身就是那一页，兄弟域不再存在 ⇒ 组件退场（不是隐藏）。
+        expect(wrapper.find('[data-testid="provider-sibling-nav"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });

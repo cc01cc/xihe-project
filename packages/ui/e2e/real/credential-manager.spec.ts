@@ -287,8 +287,8 @@ test("@host credential manager — UI registration, role block, binding, lease u
     ]);
 
     // --- T4.1 ② 角色凭据区块（含 T4.2 天花板警告）---
-    await page.goto("/settings/user/agent-templates", { waitUntil: "load" });
-    const panel = page.getByTestId("agent-templates-panel");
+    await page.goto("/settings/user/agent-config", { waitUntil: "load" });
+    const panel = page.getByTestId("agent-config-panel");
     await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await panel.getByTestId("agent-role-name").fill("E2E Credential Role");
 
@@ -330,7 +330,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
 
     // 模板与 principal 走 API（引用 UI 保存出的 presetId），绑定在 UI 完成。
     const templatesResponse = await request.get(
-        `${CP_URL}/api/v1/config/agent-templates?layer=user&includeMeta=true`,
+        `${CP_URL}/api/v1/config/agent-config?layer=user&includeMeta=true`,
         {
             headers: authHeaders,
         },
@@ -347,7 +347,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
     expect(presetId, "UI 保存的 role 必须可读").toBeTruthy();
 
     const templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
         headers: authHeaders,
         data: {
             presets: templateEntries.entries?.presets ?? "[]",

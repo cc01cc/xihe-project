@@ -217,7 +217,7 @@ async function writeControls(page: Page): Promise<string[]> {
  * 那时下面的「可写动作 0」也是空转（没有控件可扫）。
  */
 const DOMAIN_MARKER: Record<string, string> = {
-    "agent-templates": "agent-templates-panel",
+    "agent-templates": "agent-config-panel",
 };
 
 async function expectDomainsRendered(page: Page): Promise<void> {

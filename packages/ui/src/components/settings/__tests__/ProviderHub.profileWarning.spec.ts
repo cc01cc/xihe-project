@@ -85,7 +85,7 @@ async function mountInstanceHub(conn: ProviderConnection, storedProfile?: string
     const store = useConfigStore();
     store.layerConfig.instance = {
         ...store.layerConfig.instance,
-        "llm-provider": storedProfile ? { profile: storedProfile } : {},
+        "model-config": storedProfile ? { profile: storedProfile } : {},
     };
     const put = vi.spyOn(store, "putLayerConfig").mockImplementation(async () => {});
     // 服务端回显：保存后重新取数会带回刚写的 profile（判据要读的是**保存后**的状态）。
@@ -93,7 +93,7 @@ async function mountInstanceHub(conn: ProviderConnection, storedProfile?: string
         const written = put.mock.calls.at(-1)?.[2];
         store.layerConfig[layer] = {
             ...store.layerConfig[layer],
-            "llm-provider": { ...(written ?? {}) },
+            "model-config": { ...(written ?? {}) },
         };
     });
     const wrapper = mount(ProviderHub, { props: { layer: "instance", scope: "INSTANCE" } });
@@ -127,7 +127,7 @@ describe("ProviderHub 实例层 profile 警示（task-385 / D-1233）", () => {
 
         expect(put).toHaveBeenCalledTimes(1);
         expect(put.mock.calls[0]?.[0]).toBe("instance");
-        expect(put.mock.calls[0]?.[1]).toBe("llm-provider");
+        expect(put.mock.calls[0]?.[1]).toBe("model-config");
         expect(JSON.parse(String(put.mock.calls[0]?.[2]?.profile))).toMatchObject({
             providerId: provider.id,
             connectionKey: "primary",

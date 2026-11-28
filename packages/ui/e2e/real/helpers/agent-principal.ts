@@ -286,7 +286,7 @@ export async function provisionWorkspaceAgentPrincipal(
     const roleIds = actions.includes("exec")
         ? await instanceRoleIdsForCreate(request, headers, auth.workspaceId)
         : [];
-    const template = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+    const template = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
         headers,
         data: {
             presets: JSON.stringify([

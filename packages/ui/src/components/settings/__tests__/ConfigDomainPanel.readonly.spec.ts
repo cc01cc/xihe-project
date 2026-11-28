@@ -42,7 +42,7 @@ async function mountReadonly(schema: DomainField[], entries: Record<string, stri
     });
     const wrapper = mount(ConfigDomainPanel, {
         props: {
-            domain: "context-policy",
+            domain: "model-config",
             title: "上下文策略",
             entries,
             schema,
@@ -130,11 +130,11 @@ async function mountPanel(overrides: MountOverrides = {}) {
         history: createMemoryHistory(),
         routes: [{ path: "/settings/:layer/:domain", component: { template: "<div />" } }],
     });
-    await router.push("/settings/workspace-default/context-policy");
+    await router.push("/settings/workspace-default/model-config");
     await router.isReady();
     const wrapper = mount(ConfigDomainPanel, {
         props: {
-            domain: "context-policy",
+            domain: "model-config",
             title: "上下文策略",
             entries: overrides.entries ?? { defaults: JSON_VALUE },
             schema,
@@ -150,8 +150,8 @@ async function mountPanel(overrides: MountOverrides = {}) {
     return wrapper;
 }
 
-const JSON_TESTID = "config-json-context-policy-defaults";
-const JSON_HOST = "[data-testid^=config-json-context-policy-defaults]";
+const JSON_TESTID = "config-json-model-config-defaults";
+const JSON_HOST = "[data-testid^=config-json-model-config-defaults]";
 const SAVE_LABEL = i18n.global.t("common.save");
 
 function findSaveButton(wrapper: ReturnType<typeof mount>) {

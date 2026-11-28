@@ -23,7 +23,12 @@ const MODEL_PROFILE_VALUES = {
     },
 };
 
-const MODEL_TEMPLATE_VALUES = apiRequestTemplateEntries();
+const MODEL_TEMPLATE_VALUES = {
+    ...apiRequestTemplateEntries(),
+    // task-1411：并入 model-config 的另外两个模板键（CP schema 要求存在且非空）。
+    connectionDefaultTemplates: JSON.stringify({}),
+    providerModelBindings: JSON.stringify({}),
+};
 
 const AGENT_TEMPLATE_VALUES = {
     // task-910：CP 配置键 `agent-config.roles` → `presets`（task-903 重生成 schema-catalog），

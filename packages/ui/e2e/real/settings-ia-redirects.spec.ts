@@ -52,7 +52,7 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const ADMIN_EMAIL = "admin@xihe.local";
 
 /** 实例层默认域页 = 矩阵第一个域（settingsIa.ts#defaultLayerPath ⇒ INSTANCE_DOMAINS[0]）。 */
-const DEFAULT_INSTANCE_DOMAIN_PATH = "/settings/instance/llm-provider";
+const DEFAULT_INSTANCE_DOMAIN_PATH = "/settings/instance/model-config";
 
 /**
  * 实例层用例**不需要工作区**（/settings/* 走 SettingsLayout，不经 AppLayout）：只要 token + CP

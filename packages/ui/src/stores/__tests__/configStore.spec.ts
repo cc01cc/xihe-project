@@ -96,13 +96,13 @@ describe("useConfigStore", () => {
             localStorage.setItem(
                 "xihe-config-merged",
                 JSON.stringify({
-                    "llm-provider": { temperature: "0.5" },
+                    "model-config": { temperature: "0.5" },
                     "user-preference": { theme: "dark" },
                 }),
             );
 
             const store = useConfigStore();
-            expect(store.mergedConfig["llm-provider"]?.temperature).toBe("0.5");
+            expect(store.mergedConfig["model-config"]?.temperature).toBe("0.5");
             expect(store.mergedConfig["user-preference"]?.theme).toBe("dark");
         });
 
@@ -112,10 +112,9 @@ describe("useConfigStore", () => {
                     domain = url.split("/").pop()?.split("?")[0] ?? "";
                 const payload: Record<string, Record<string, string>> = {
                     logging: { logLevel: "DEBUG" },
-                    "llm-provider": { temperature: "0.5" },
-                    "context-policy": {},
+                    "model-config": { temperature: "0.5" },
                     embedding: {},
-                    "agent-runtime": {},
+                    "agent-config": {},
                     "agent-profile": {},
                     "user-preference": {},
                     rag: {},
@@ -131,7 +130,7 @@ describe("useConfigStore", () => {
             const raw = localStorage.getItem("xihe-config-merged");
             expect(raw).not.toBeNull();
             const parsed = JSON.parse(raw!);
-            expect(parsed["llm-provider"].temperature).toBe("0.5");
+            expect(parsed["model-config"].temperature).toBe("0.5");
         });
 
         /**
@@ -147,10 +146,9 @@ describe("useConfigStore", () => {
                 requestedDomains.push(domain);
                 const payload: Record<string, Record<string, string>> = {
                     logging: { logLevel: "DEBUG" },
-                    "llm-provider": { temperature: "0.5" },
-                    "context-policy": {},
+                    "model-config": { temperature: "0.5" },
                     embedding: {},
-                    "agent-runtime": {},
+                    "agent-config": {},
                     "agent-profile": {},
                     "user-preference": {},
                     rag: {},
@@ -164,13 +162,13 @@ describe("useConfigStore", () => {
             await store.loadAllDomains({ canReadInstanceContent: true });
 
             expect(store.mergedConfig["logging"]?.logLevel).toBe("DEBUG");
-            expect(store.mergedConfig["llm-provider"]?.temperature).toBe("0.5");
+            expect(store.mergedConfig["model-config"]?.temperature).toBe("0.5");
             expect(store.loading).toBe(false);
             expect(store.error).toBeNull();
-            expect(CONFIG_DOMAINS).not.toContain("agent-templates");
-            expect(INSTANCE_DOMAINS).toContain("agent-templates");
-            expect(requestedDomains).not.toContain("agent-templates");
-            expect(store.mergedConfig["agent-templates"]).toBeUndefined();
+            expect(CONFIG_DOMAINS).toContain("agent-config");
+            expect(INSTANCE_DOMAINS).toContain("agent-config");
+            expect(requestedDomains).toContain("agent-config");
+            expect(store.mergedConfig["agent-config"]).toEqual({});
         });
 
         it("loadAllDomains without READ_INSTANCE_CONTENT never requests domains CP rejects with 403", async () => {
@@ -180,11 +178,10 @@ describe("useConfigStore", () => {
                     domain = url.split("/").pop()?.split("?")[0] ?? "";
                 requestedDomains.push(domain);
                 const payload: Record<string, Record<string, string>> = {
-                    "llm-provider": { temperature: "0.5" },
-                    "context-policy": {},
+                    "model-config": { temperature: "0.5" },
                     embedding: {},
                     rag: {},
-                    "agent-runtime": {},
+                    "agent-config": {},
                     "agent-profile": {},
                     "user-preference": {},
                     "approval-policy": {},
@@ -202,9 +199,9 @@ describe("useConfigStore", () => {
             // (ConfigService.isReadableByNonAdmin) — the UI must not issue the
             // doomed request at all (strict console gate sees every 403).
             expect(requestedDomains).not.toContain("logging");
-            expect(requestedDomains).toContain("llm-provider");
+            expect(requestedDomains).toContain("model-config");
             expect(store.mergedConfig["logging"]).toBeUndefined();
-            expect(store.mergedConfig["llm-provider"]?.temperature).toBe("0.5");
+            expect(store.mergedConfig["model-config"]?.temperature).toBe("0.5");
             expect(store.error).toBeNull();
         });
 
@@ -287,7 +284,7 @@ describe("useConfigStore", () => {
             expect(store.isChatModelAvailable("openai", "gpt-4.1", "connection-a")).toBe(false);
             expect(store.isChatModelAvailable("openai", "gpt-4.1", "connection-b")).toBe(true);
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -314,7 +311,7 @@ describe("useConfigStore", () => {
         it("resolves the merged profile unit (PLAN-0504)", () => {
             const store = useConfigStore();
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -335,7 +332,7 @@ describe("useConfigStore", () => {
 
             // Legacy keys have no compat reads.
             store.mergedConfig = {
-                "llm-provider": { defaultProvider: "deepseek", defaultModel: "deepseek-chat" },
+                "model-config": { defaultProvider: "deepseek", defaultModel: "deepseek-chat" },
             };
             expect(store.getEffectiveModel("s1")).toBeUndefined();
         });
@@ -344,7 +341,7 @@ describe("useConfigStore", () => {
             const store = useConfigStore();
             seedReadyModel(store, "anthropic", "claude-sonnet-4-20250514");
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "anthropic",
                         connectionKey: "default",
@@ -371,7 +368,7 @@ describe("useConfigStore", () => {
             seedReadyModel(store, "deepseek", "deepseek-reasoner");
             store.setSessionModel("s1", "deepseek", "deepseek-reasoner");
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -414,7 +411,7 @@ describe("useConfigStore", () => {
             const store = useConfigStore();
             seedReadyModel(store, "openai", "gpt-4o");
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -507,7 +504,7 @@ describe("useConfigStore", () => {
             seedRoster([primaryAgent("agent-1")]);
             await store.ensureWorkspaceAgentDefaults("ws-1");
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -573,7 +570,7 @@ describe("useConfigStore", () => {
             const store = useConfigStore();
             seedRoster(null);
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "anthropic",
                         connectionKey: "default",
@@ -598,7 +595,7 @@ describe("useConfigStore", () => {
             // 403/失败 ⇒ To 主体是谁都不知道；此时若回落到 profile 就是猜。
             seedRoster(null, { error: "boom" });
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -627,7 +624,7 @@ describe("useConfigStore", () => {
             vi.spyOn(api, "getWorkspaceAgents").mockRejectedValue(new Error("network down"));
             seedRoster([primaryAgent("agent-1")]);
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -657,7 +654,7 @@ describe("useConfigStore", () => {
             });
             seedRoster(null);
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -700,7 +697,7 @@ describe("useConfigStore", () => {
             seedSessionRow("s1", { modelProvider: "deepseek", modelName: "deepseek-chat" });
             seedRoster(null);
             store.mergedConfig = {
-                "llm-provider": {
+                "model-config": {
                     profile: JSON.stringify({
                         providerId: "openai",
                         connectionKey: "default",
@@ -819,7 +816,7 @@ describe("useConfigStore", () => {
     describe("user switch isolation", () => {
         it("clears config, model, session and favorite caches", () => {
             const store = useConfigStore();
-            store.mergedConfig = { "llm-provider": { temperature: "0.5" } };
+            store.mergedConfig = { "model-config": { temperature: "0.5" } };
             store.modelCache = {
                 models: { openai: ["gpt-4o"] },
                 providers: {
@@ -874,9 +871,9 @@ describe("useConfigStore", () => {
             // Each domain issues a config read plus a PLAN-0554 meta read.
             const domainCalls = calls.filter((call) => !call.url.includes("/meta"));
             const metaCalls = calls.filter((call) => call.url.includes("/meta"));
-            // task-485：`agent-profile` 迁出设置区 ⇒ 用户层 9 → **8** 域（每域一次读 + 一次 meta）。
-            expect(domainCalls).toHaveLength(8);
-            expect(metaCalls).toHaveLength(8);
+            // task-1411：并域后用户层 8 → **5** 域（每域一次读 + 一次 meta）。
+            expect(domainCalls).toHaveLength(5);
+            expect(metaCalls).toHaveLength(5);
             for (const call of domainCalls) {
                 expect(call.url).toContain("layer=user");
                 expect(call.url).toContain("includeMeta=true");
@@ -888,7 +885,7 @@ describe("useConfigStore", () => {
                 expect(call.url).not.toContain("includeMeta=true");
                 expect(call.url).not.toContain("workspaceId=");
             }
-            expect(Object.keys(store.layerConfig.user)).toHaveLength(8);
+            expect(Object.keys(store.layerConfig.user)).toHaveLength(5);
             // task-485：撤出设置区的域**不再发起读**（否则等于白打一次 CP，还带 403 风险）。
             expect(calls.some((call) => call.url.includes("/config/agent-profile"))).toBe(false);
             expect(store.layerConfig.user["embedding"]).toEqual({ "user-embedding-key": "value" });
@@ -907,7 +904,7 @@ describe("useConfigStore", () => {
             expect(calls.some((c) => c.url.includes("/config/job-policy?layer=instance"))).toBe(
                 true,
             );
-            // task-485：实例层矩阵 = 域宇宙 12 − `agent-profile` = 11 ⇒ 断言改成对 `LAYER_DOMAINS.instance`
+            // task-1411：实例层矩阵 = 域宇宙 9 − `agent-profile` = 8 ⇒ 断言改成对 `LAYER_DOMAINS.instance`
             // 取值（不再等于 `INSTANCE_DOMAINS.length`：那是**域宇宙**，域类不减、矩阵格减）。
             expect(Object.keys(store.layerConfig.instance)).toHaveLength(
                 LAYER_DOMAINS.instance.length,
@@ -919,7 +916,7 @@ describe("useConfigStore", () => {
             expect(store.layerConfig.user["job-policy"]).toBeUndefined();
         });
 
-        it("loadLayerDomains loads all eight user domains without workspace query", async () => {
+        it("loadLayerDomains loads all five user domains without workspace query", async () => {
             const calls = mockLayerFetch(),
                 store = useConfigStore();
 
@@ -927,16 +924,16 @@ describe("useConfigStore", () => {
 
             const domainCalls = calls.filter((call) => !call.url.includes("/meta"));
             const metaCalls = calls.filter((call) => call.url.includes("/meta"));
-            // task-485：8 域（原 9，`agent-profile` 已迁出设置区）。
-            expect(domainCalls).toHaveLength(8);
-            expect(metaCalls).toHaveLength(8);
+            // task-1411：并域后 5 域（模型/智能体各自从 3/2 个旧域收到 1 个）。
+            expect(domainCalls).toHaveLength(5);
+            expect(metaCalls).toHaveLength(5);
             for (const call of calls) {
                 expect(call.url).toContain("layer=user");
                 expect(call.url).not.toContain("workspaceId=");
             }
-            expect(
-                calls.some((call) => call.url.includes("/config/agent-templates?layer=user")),
-            ).toBe(true);
+            expect(calls.some((call) => call.url.includes("/config/agent-config?layer=user"))).toBe(
+                true,
+            );
             expect(store.layerConfig.user["logging"]).toBeUndefined();
         });
 
@@ -997,9 +994,9 @@ describe("useConfigStore", () => {
  * 为什么搬：死页生产 0 import、router 未路由（判定见
  * `internal/A03-xihe/evidence/2026-11-12-dead-page-config-settings/`），计划删除；但它的 spec 里有
  * **4 组**断言断的是 `stores/config.ts` 的域矩阵 —— 与渲染无关，删页就丢。搬前活覆盖：
- * `job-policy` 已有等价覆盖（见 `loadLayerDomains` 用例）；`agent-templates` **只有 2/3**
- * （本节补"个人层也可写"）；`api-request-templates` / `agent-runtime` **0 覆盖**（本节迁入）。
- * 另补 `llm-provider`（死页从未断言过它的**注册**，只有渲面用例）与 `approval-policy`
+ * `job-policy` 已有等价覆盖（见 `loadLayerDomains` 用例）；`agent-config` **只有 2/3**
+ * （本节补"个人层也可写"）；`model-config` / `agent-config` **0 覆盖**（本节迁入）。
+ * 另补 `model-config`（死页从未断言过它的**注册**，只有渲面用例）与 `approval-policy`
  * （死页只以"个人层不渲面板"隐含表达矩阵事实）。逐域对照见
  * `internal/A03-xihe/evidence/2026-11-12-configstore-domain-assertions/` §2。
  *
@@ -1008,38 +1005,30 @@ describe("useConfigStore", () => {
  * 与 CP `ConfigService` 的 `*_WRITABLE_DOMAINS` 对账由 PLAN-0752/0766 的文档矩阵承担。
  */
 describe("域注册矩阵（task-155：从死页 ConfigSettings.spec 迁移）", () => {
-    it("api-request-templates：实例/个人可写，但不在合并视图（PLAN-0414 explicit-only）", () => {
-        expect(INSTANCE_DOMAINS).toContain("api-request-templates");
-        expect(LAYER_DOMAINS.instance).toContain("api-request-templates");
-        expect(LAYER_DOMAINS.user).toContain("api-request-templates");
-        // CP 侧对 merged effective 直接拒（PLAN-0414）⇒ 合并视图域表里必须没有它。
-        expect(CONFIG_DOMAINS).not.toContain("api-request-templates");
-    });
-
-    it("agent-runtime：实例/个人可写，工作区默认层同样登记", () => {
-        expect(LAYER_DOMAINS.instance).toContain("agent-runtime");
-        expect(LAYER_DOMAINS.user).toContain("agent-runtime");
+    it("agent-config：实例/个人可写，工作区默认层同样登记", () => {
+        expect(LAYER_DOMAINS.instance).toContain("agent-config");
+        expect(LAYER_DOMAINS.user).toContain("agent-config");
         // D-1122 / T2.4：workspace-default 是 4 域（5 − 1，不含 service-only 的 context-templates）。
-        expect(LAYER_DOMAINS["workspace-default"]).toContain("agent-runtime");
+        expect(LAYER_DOMAINS["workspace-default"]).toContain("agent-config");
     });
 
-    it("llm-provider：实例/个人可写且保留在合并视图，工作区层已退出（D-1122 / T2.4）", () => {
-        expect(INSTANCE_DOMAINS).toContain("llm-provider");
-        expect(LAYER_DOMAINS.instance).toContain("llm-provider");
-        expect(LAYER_DOMAINS.user).toContain("llm-provider");
+    it("model-config：实例/个人可写且保留在合并视图，工作区层已退出（D-1122 / T2.4）", () => {
+        expect(INSTANCE_DOMAINS).toContain("model-config");
+        expect(LAYER_DOMAINS.instance).toContain("model-config");
+        expect(LAYER_DOMAINS.user).toContain("model-config");
         // 翻面不删（D-1122 49A / PLAN-0766 T2.4，2026-11-13）：模型 4 域退出工作区层，
         // CP WORKSPACE_WRITABLE_DOMAINS 已不含它 ⇒ 这一向从"含"变"不含"。
-        expect(LAYER_DOMAINS["workspace-default"]).not.toContain("llm-provider");
-        // 与 api-request-templates 相反：它是可在合并视图读的域（agent/context 模板才 explicit-only）。
-        expect(CONFIG_DOMAINS).toContain("llm-provider");
+        expect(LAYER_DOMAINS["workspace-default"]).not.toContain("model-config");
+        // 与 model-config 相反：它是可在合并视图读的域（agent/context 模板才 explicit-only）。
+        expect(CONFIG_DOMAINS).toContain("model-config");
     });
 
-    it("agent-templates：实例/个人可写，但不在合并视图（补齐死页第 3 条）", () => {
+    it("agent-config：实例/个人可写，并在合并视图（task-1411 并域后不再是 explicit-only）", () => {
         // 上文 `mergedConfig persistence` 只断了 INSTANCE_DOMAINS/CONFIG_DOMAINS 两向，
         // 「个人层也可写」这一向此前**全仓没有任何断言** ⇒ 删死页会静默丢掉它。
-        expect(LAYER_DOMAINS.instance).toContain("agent-templates");
-        expect(LAYER_DOMAINS.user).toContain("agent-templates");
-        expect(CONFIG_DOMAINS).not.toContain("agent-templates");
+        expect(LAYER_DOMAINS.instance).toContain("agent-config");
+        expect(LAYER_DOMAINS.user).toContain("agent-config");
+        expect(CONFIG_DOMAINS).toContain("agent-config");
     });
 
     it("approval-policy：实例/工作区默认可写，个人层不可写（死页第 5 条，全仓此前无矩阵断言）", () => {

@@ -3,7 +3,7 @@
  * 再生成（cwd=packages/ui）：node scripts/gen-config-schema.mjs
  * 漂移自查：node scripts/gen-config-schema.mjs --check（生成物与真源不一致 ⇒ exit 1）
  *
- * 真源：packages/control-plane/src/main/resources/config-schemas/*.json（13 域）
+ * 真源：packages/control-plane/src/main/resources/config-schemas/*.json（11 域）
  * 展平规则：嵌套 object → 点号键；additionalProperties 为对象 → type "map"；type 数组取首标量；
  * "map" 额外带 mapValueFields（值对象属性，供按行渲染）；
  * enum → type "enum" + enumValues（中文 label 见 fieldLabels.ts，不并入本模块）。
@@ -22,12 +22,6 @@ export interface SchemaField {
 
 /** 内嵌 JSON 原文：oxfmt 不改字符串内容 ⇒ 生成物字节级确定。 */
 const CATALOG_JSON = `{
-    "agent-profile": [
-        {
-            "key": "userName",
-            "type": "string"
-        }
-    ],
     "agent-config": [
         {
             "key": "useRegistry",
@@ -196,9 +190,7 @@ const CATALOG_JSON = `{
         {
             "key": "defaultParticipants",
             "type": "json"
-        }
-    ],
-    "agent-config": [
+        },
         {
             "key": "presets",
             "type": "json"
@@ -206,6 +198,12 @@ const CATALOG_JSON = `{
         {
             "key": "templates",
             "type": "json"
+        }
+    ],
+    "agent-profile": [
+        {
+            "key": "userName",
+            "type": "string"
         }
     ],
     "approval-policy": [
@@ -224,135 +222,6 @@ const CATALOG_JSON = `{
         {
             "key": "askActionClasses",
             "type": "json"
-        }
-    ],
-    "model-config": [
-        {
-            "key": "defaults.fingerprintEnabled",
-            "type": "boolean",
-            "description": "PLAN-0666: per-workspace context-fingerprint switch (default true). When false, dispatched runs store an explicit {enabled:false,status:disabled} document instead of hashing the context."
-        },
-        {
-            "key": "defaults.softThresholdPct",
-            "type": "number"
-        },
-        {
-            "key": "defaults.hardThresholdPct",
-            "type": "number"
-        },
-        {
-            "key": "defaults.keepRecentMessages",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.agentsMdMaxBytes",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.envMaxBytes",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.maxInputTokens",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.pruneWindowChars",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.recoveryBand",
-            "type": "number"
-        },
-        {
-            "key": "defaults.maxConsecutiveIneffective",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.summaryProvider",
-            "type": "enum",
-            "enumValues": [
-                {
-                    "value": "llm"
-                },
-                {
-                    "value": "rule"
-                }
-            ]
-        },
-        {
-            "key": "defaults.summaryModel",
-            "type": "string"
-        },
-        {
-            "key": "defaults.summaryTimeoutMs",
-            "type": "integer"
-        },
-        {
-            "key": "models",
-            "type": "map",
-            "mapValueFields": [
-                {
-                    "key": "maxInputTokens",
-                    "type": "integer"
-                },
-                {
-                    "key": "tokenizerRef",
-                    "type": "string"
-                },
-                {
-                    "key": "softThresholdPct",
-                    "type": "number"
-                },
-                {
-                    "key": "hardThresholdPct",
-                    "type": "number"
-                },
-                {
-                    "key": "keepRecentMessages",
-                    "type": "integer"
-                },
-                {
-                    "key": "agentsMdMaxBytes",
-                    "type": "integer"
-                },
-                {
-                    "key": "envMaxBytes",
-                    "type": "integer"
-                },
-                {
-                    "key": "pruneWindowChars",
-                    "type": "integer"
-                },
-                {
-                    "key": "recoveryBand",
-                    "type": "number"
-                },
-                {
-                    "key": "maxConsecutiveIneffective",
-                    "type": "integer"
-                },
-                {
-                    "key": "summaryProvider",
-                    "type": "enum",
-                    "enumValues": [
-                        {
-                            "value": "llm"
-                        },
-                        {
-                            "value": "rule"
-                        }
-                    ]
-                },
-                {
-                    "key": "summaryModel",
-                    "type": "string"
-                },
-                {
-                    "key": "summaryTimeoutMs",
-                    "type": "integer"
-                }
-            ]
         }
     ],
     "context-templates": [
@@ -395,55 +264,6 @@ const CATALOG_JSON = `{
         {
             "key": "maxTimeoutSecs",
             "type": "integer"
-        }
-    ],
-    "model-config": [
-        {
-            "key": "profile.providerId",
-            "type": "string"
-        },
-        {
-            "key": "profile.connectionKey",
-            "type": "string"
-        },
-        {
-            "key": "profile.model",
-            "type": "string"
-        },
-        {
-            "key": "imageProfile.providerId",
-            "type": "string"
-        },
-        {
-            "key": "imageProfile.connectionKey",
-            "type": "string"
-        },
-        {
-            "key": "imageProfile.model",
-            "type": "string"
-        },
-        {
-            "key": "imageProvider",
-            "type": "string"
-        },
-        {
-            "key": "modelParams",
-            "type": "map",
-            "mapValueFields": [
-                {
-                    "key": "maxTokens",
-                    "type": "integer"
-                },
-                {
-                    "key": "temperature",
-                    "type": "number"
-                },
-                {
-                    "key": "timeout",
-                    "type": "integer"
-                }
-            ],
-            "description": "Per-model sampling parameters (PLAN-0523 decision #9/#12): map of model name to optional {maxTokens, temperature, timeout}. PUT replaces the whole map; an empty object clears. Layer-scoped (whole-domain override)."
         }
     ],
     "logging": [
@@ -638,6 +458,197 @@ const CATALOG_JSON = `{
                     "value": "false"
                 }
             ]
+        }
+    ],
+    "model-config": [
+        {
+            "key": "profile.providerId",
+            "type": "string"
+        },
+        {
+            "key": "profile.connectionKey",
+            "type": "string"
+        },
+        {
+            "key": "profile.model",
+            "type": "string"
+        },
+        {
+            "key": "imageProfile.providerId",
+            "type": "string"
+        },
+        {
+            "key": "imageProfile.connectionKey",
+            "type": "string"
+        },
+        {
+            "key": "imageProfile.model",
+            "type": "string"
+        },
+        {
+            "key": "imageProvider",
+            "type": "string"
+        },
+        {
+            "key": "modelParams",
+            "type": "map",
+            "mapValueFields": [
+                {
+                    "key": "maxTokens",
+                    "type": "integer"
+                },
+                {
+                    "key": "temperature",
+                    "type": "number"
+                },
+                {
+                    "key": "timeout",
+                    "type": "integer"
+                }
+            ],
+            "description": "Per-model sampling parameters (PLAN-0523 decision #9/#12): map of model name to optional {maxTokens, temperature, timeout}. PUT replaces the whole map; an empty object clears. Layer-scoped (whole-domain override)."
+        },
+        {
+            "key": "defaults.fingerprintEnabled",
+            "type": "boolean",
+            "description": "PLAN-0666: per-workspace context-fingerprint switch (default true). When false, dispatched runs store an explicit {enabled:false,status:disabled} document instead of hashing the context."
+        },
+        {
+            "key": "defaults.softThresholdPct",
+            "type": "number"
+        },
+        {
+            "key": "defaults.hardThresholdPct",
+            "type": "number"
+        },
+        {
+            "key": "defaults.keepRecentMessages",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.agentsMdMaxBytes",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.envMaxBytes",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.maxInputTokens",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.pruneWindowChars",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.recoveryBand",
+            "type": "number"
+        },
+        {
+            "key": "defaults.maxConsecutiveIneffective",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.summaryProvider",
+            "type": "enum",
+            "enumValues": [
+                {
+                    "value": "llm"
+                },
+                {
+                    "value": "rule"
+                }
+            ]
+        },
+        {
+            "key": "defaults.summaryModel",
+            "type": "string"
+        },
+        {
+            "key": "defaults.summaryTimeoutMs",
+            "type": "integer"
+        },
+        {
+            "key": "models",
+            "type": "map",
+            "mapValueFields": [
+                {
+                    "key": "maxInputTokens",
+                    "type": "integer"
+                },
+                {
+                    "key": "tokenizerRef",
+                    "type": "string"
+                },
+                {
+                    "key": "softThresholdPct",
+                    "type": "number"
+                },
+                {
+                    "key": "hardThresholdPct",
+                    "type": "number"
+                },
+                {
+                    "key": "keepRecentMessages",
+                    "type": "integer"
+                },
+                {
+                    "key": "agentsMdMaxBytes",
+                    "type": "integer"
+                },
+                {
+                    "key": "envMaxBytes",
+                    "type": "integer"
+                },
+                {
+                    "key": "pruneWindowChars",
+                    "type": "integer"
+                },
+                {
+                    "key": "recoveryBand",
+                    "type": "number"
+                },
+                {
+                    "key": "maxConsecutiveIneffective",
+                    "type": "integer"
+                },
+                {
+                    "key": "summaryProvider",
+                    "type": "enum",
+                    "enumValues": [
+                        {
+                            "value": "llm"
+                        },
+                        {
+                            "value": "rule"
+                        }
+                    ]
+                },
+                {
+                    "key": "summaryModel",
+                    "type": "string"
+                },
+                {
+                    "key": "summaryTimeoutMs",
+                    "type": "integer"
+                }
+            ]
+        },
+        {
+            "key": "templates",
+            "type": "string",
+            "description": "API 请求模板清单（JSON 数组文本；task-1411 起随 model-config 跨层继承）"
+        },
+        {
+            "key": "connectionDefaultTemplates",
+            "type": "string",
+            "description": "按连接默认模板（JSON 对象文本）"
+        },
+        {
+            "key": "providerModelBindings",
+            "type": "string",
+            "description": "按模型绑定（JSON 对象文本）"
         }
     ],
     "pricing": [

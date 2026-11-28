@@ -7,7 +7,7 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-284（D-1140）：llm-provider 域的层分派 —— 实例层与个人层挂**同一个** `ProviderHub`，
+ * task-284（D-1140）：model-config 域的层分派 —— 实例层与个人层挂**同一个** `ProviderHub`，
  * 只由 `layer`（写哪层配置）与 `scope`（连接归属）两个 prop 区分。
  *
  * 历史：task-150 起实例层挂的是 `LlmDefaultProfilePanel`（3 字段：provider / 连接槽位 / 模型），
@@ -78,7 +78,7 @@ async function mountLlm(layer: "instance" | "user") {
     vi.spyOn(config, "fetchModels").mockResolvedValue(undefined);
     vi.spyOn(config, "loadLayerDomains").mockResolvedValue(undefined);
     const wrapper = mount(ConfigLayerPanels, {
-        props: { layer, domain: "llm-provider" },
+        props: { layer, domain: "model-config" },
         global: {
             plugins: [pinia, i18n],
             stubs: {
@@ -93,7 +93,7 @@ async function mountLlm(layer: "instance" | "user") {
     return wrapper;
 }
 
-describe("ConfigLayerPanels llm-provider 域分派（task-284 / D-1140）", () => {
+describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
     });
@@ -105,11 +105,13 @@ describe("ConfigLayerPanels llm-provider 域分派（task-284 / D-1140）", () =
         expect(wrapper.findComponent(ProviderHubStub).props("scope")).toBe("INSTANCE");
         // 旧 3 字段面板不再挂载（文件保留，删它另立步）。
         expect(wrapper.findComponent(LlmDefaultPanelStub).exists()).toBe(false);
-        expect(wrapper.findComponent(DomainPanelStub).exists()).toBe(false);
+        // task-1411：model-config 合并域同时承载 context-policy 的 typed 字段 ⇒ 通用面板也在。
+        expect(wrapper.findComponent(DomainPanelStub).exists()).toBe(true);
+        expect(wrapper.findComponent(DomainPanelStub).props("domain")).toBe("model-config");
         // 「前往个人层管理连接」入口随同构撤掉：实例层自己就有连接管理。
         expect(wrapper.find("[data-testid='provider-instance-go-user']").exists()).toBe(false);
-        // task-157：连接管理页没有行内字段 ⇒ 次量纲 M=0（两层同一口径）。
-        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([0]);
+        // task-1411：M = 模板 3 + context-policy 13 个 typed 叶子 = 16（连接管理本身仍 0）。
+        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([16]);
     });
 
     it("user 层渲染同一个 ProviderHub(layer=user, scope=USER)，行为不变", async () => {
@@ -118,8 +120,7 @@ describe("ConfigLayerPanels llm-provider 域分派（task-284 / D-1140）", () =
         expect(wrapper.findComponent(ProviderHubStub).props("layer")).toBe("user");
         expect(wrapper.findComponent(ProviderHubStub).props("scope")).toBe("USER");
         expect(wrapper.findComponent(LlmDefaultPanelStub).exists()).toBe(false);
-        // task-157：连接管理页没有行内字段 ⇒ 次量纲 M=0（不显示），不与「字段」口径混。
-        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([0]);
+        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([16]);
     });
 
     // task-227 ⑨ 类 H-04：分区卡不再是手搓 `border rounded-lg` + 灰头 div + 自造 h3，

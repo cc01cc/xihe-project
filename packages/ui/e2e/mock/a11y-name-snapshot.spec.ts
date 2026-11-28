@@ -220,7 +220,7 @@ const FACES: Face[] = [
     {
         id: "05-settings-provider",
         label: "⑤ 设置（Provider/模型）",
-        url: "/settings/user/llm-provider",
+        url: "/settings/user/model-config",
         prepare: bootWorkspaceShell,
         ready: async (page) => {
             await expect(page.getByTestId("provider-hub")).toBeVisible({

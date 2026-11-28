@@ -71,7 +71,7 @@ function schema(): DomainField[] {
     });
 }
 
-/** CP `READ_FACE_DEFAULTS`（ConfigService.java:211-229）里 context-policy 的六个叶子。 */
+/** CP `READ_FACE_DEFAULTS`（ConfigService.java:211-229）里 model-config 的六个叶子。 */
 const EFFECTIVE_WITH_DEFAULTS: Record<string, string> = {
     "defaults.fingerprintEnabled": "true",
     "defaults.maxInputTokens": "128000",
@@ -90,7 +90,7 @@ async function mountPanel() {
     await router.isReady();
     return mount(ConfigDomainPanel, {
         props: {
-            domain: "context-policy",
+            domain: "model-config",
             title: i18n.global.t("settings.domainContextPolicy"),
             entries: {},
             schema: schema(),
@@ -101,7 +101,7 @@ async function mountPanel() {
     });
 }
 
-describe("ConfigDomainPanel · context-policy（task-1405 C3/C4）", () => {
+describe("ConfigDomainPanel · model-config（task-1405 C3/C4）", () => {
     beforeEach(() => {
         i18n.global.locale.value = "zh-CN";
     });
@@ -109,11 +109,11 @@ describe("ConfigDomainPanel · context-policy（task-1405 C3/C4）", () => {
     it("渲染组说明，并把 13 项切成 阈值/读取上限/摘要 三组", async () => {
         const wrapper = await mountPanel();
         expect(
-            wrapper.find('[data-testid="config-domain-context-intro-context-policy"]').text(),
+            wrapper.find('[data-testid="config-domain-context-intro-model-config"]').text(),
         ).toBe(i18n.global.t("settings.ctxGroupIntro"));
         for (const id of ["threshold", "limits", "summary"]) {
             expect(
-                wrapper.find(`[data-testid="config-group-context-policy-${id}"]`).exists(),
+                wrapper.find(`[data-testid="config-group-model-config-${id}"]`).exists(),
                 `缺分组 ${id}`,
             ).toBe(true);
         }
@@ -122,17 +122,17 @@ describe("ConfigDomainPanel · context-policy（task-1405 C3/C4）", () => {
     it("有代码默认的键显示「默认：{value}」，无默认的键显式标「未设置（该键无默认）」", async () => {
         const wrapper = await mountPanel();
         const maxInput = wrapper.get(
-            '[data-testid="config-number-context-policy-defaults.maxInputTokens"]',
+            '[data-testid="config-number-model-config-defaults.maxInputTokens"]',
         );
         expect(maxInput.attributes("placeholder")).toBe(
             i18n.global.t("settings.ctxDefaultValue", { value: "128000" }),
         );
         const keepRecent = wrapper.get(
-            '[data-testid="config-number-context-policy-defaults.keepRecentMessages"]',
+            '[data-testid="config-number-model-config-defaults.keepRecentMessages"]',
         );
         expect(keepRecent.attributes("placeholder")).toBe(i18n.global.t("settings.ctxNoDefault"));
         const summaryModel = wrapper.get(
-            '[data-testid="config-text-context-policy-defaults.summaryModel"]',
+            '[data-testid="config-text-model-config-defaults.summaryModel"]',
         );
         expect(summaryModel.attributes("placeholder")).toBe(i18n.global.t("settings.ctxNoDefault"));
     });
@@ -140,13 +140,13 @@ describe("ConfigDomainPanel · context-policy（task-1405 C3/C4）", () => {
     it("每个键至少有一句 tooltip（读 title 属性）", async () => {
         const wrapper = await mountPanel();
         const maxInput = wrapper.get(
-            '[data-testid="config-number-context-policy-defaults.maxInputTokens"]',
+            '[data-testid="config-number-model-config-defaults.maxInputTokens"]',
         );
         expect(maxInput.attributes("title")).toContain(
             i18n.global.t("settings.ctxHint.maxInputTokens"),
         );
         const keepRecent = wrapper.get(
-            '[data-testid="config-number-context-policy-defaults.keepRecentMessages"]',
+            '[data-testid="config-number-model-config-defaults.keepRecentMessages"]',
         );
         expect(keepRecent.attributes("title")).toContain(
             i18n.global.t("settings.ctxHint.keepRecentMessages"),

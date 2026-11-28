@@ -177,7 +177,7 @@ export async function ensureUserDefaultConnection(
     // an instance-scope profile exists. Write the user-scope profile pointing at this connection so
     // the guide never opens (that is the root cause fix; a spec-side "close the dialog" fallback is
     // deliberately not used because it would mask a missing onboarding step).
-    const profileWrite = await request.put(`${CP_URL}/api/v1/config/user/llm-provider`, {
+    const profileWrite = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
         headers: ctx.headers,
         data: {
             profile: JSON.stringify({

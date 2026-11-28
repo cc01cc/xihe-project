@@ -63,13 +63,13 @@ async function mountContextPolicy() {
     vi.spyOn(config, "loadLayerDomains").mockResolvedValue(undefined);
     // 只塞值、不走网络：本用例要读的是「保存动作产生什么」，不是加载链路。
     config.layerConfig.instance = {
-        "context-policy": { defaults: DEFAULTS_RAW, models: MODELS_RAW },
+        "model-config": { defaults: DEFAULTS_RAW, models: MODELS_RAW },
     };
     const router = makeRouter();
-    await router.push("/settings/instance/context-policy");
+    await router.push("/settings/instance/model-config");
     await router.isReady();
     const wrapper = mount(ConfigLayerPanels, {
-        props: { layer: "instance", domain: "context-policy" },
+        props: { layer: "instance", domain: "model-config" },
         global: { plugins: [pinia, router, i18n] },
     });
     await flushPromises();
@@ -77,10 +77,11 @@ async function mountContextPolicy() {
 }
 
 async function clickSave(wrapper: Awaited<ReturnType<typeof mountContextPolicy>>["wrapper"]) {
-    const label = i18n.global.t("common.save");
-    const button = wrapper.findAll("button").find((item) => item.text() === label);
-    expect(button, "找不到保存按钮（用 common.save 文案匹配）").toBeTruthy();
-    await button!.trigger("click");
+    // task-1411：合并域页面同时挂模板/按模型覆盖面板，按文案找会命中别人的保存按钮；
+    // 直接点名 ConfigDomainPanel 的 testid（`config-save-<domain>`）。
+    const button = wrapper.find('[data-testid="config-save-model-config"]');
+    expect(button.exists(), "找不到 ConfigDomainPanel 的保存按钮").toBe(true);
+    await button.trigger("click");
     await flushPromises();
 }
 
@@ -91,12 +92,11 @@ function anyPut(calls: FetchCall[]): FetchCall[] {
 
 function contextPolicyPut(calls: FetchCall[]): FetchCall[] {
     return calls.filter(
-        (call) =>
-            call.url.includes("/config/instance/context-policy") && call.init?.method === "PUT",
+        (call) => call.url.includes("/config/instance/model-config") && call.init?.method === "PUT",
     );
 }
 
-describe("context-policy「不改就不写」的两个读数（task-285 判据 ②）", () => {
+describe("model-config「不改就不写」的两个读数（task-285 判据 ②）", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         vi.mocked(toast.success).mockClear();
@@ -106,7 +106,7 @@ describe("context-policy「不改就不写」的两个读数（task-285 判据 �
     it("① 没改就点保存 ⇒ 0 个 PUT；② 且 0 次成功提示（不发请求也不报已保存）", async () => {
         const { wrapper, calls } = await mountContextPolicy();
         // 前置：13 个默认值字段真的渲染出来了，否则下面两个 0 是「什么都没挂上」的 0。
-        expect(wrapper.findAll('[data-testid^="config-field-context-policy-"]').length).toBe(13);
+        expect(wrapper.findAll('[data-testid^="config-field-model-config-"]').length).toBe(13);
 
         await clickSave(wrapper);
 
@@ -119,7 +119,7 @@ describe("context-policy「不改就不写」的两个读数（task-285 判据 �
     it("正例（证明上面两个 0 不是空断言）：改一个字段 ⇒ 1 个 PUT + 1 次成功提示", async () => {
         const { wrapper, calls } = await mountContextPolicy();
         const input = wrapper.find(
-            '[data-testid="config-field-context-policy-defaults.keepRecentMessages"',
+            '[data-testid="config-field-model-config-defaults.keepRecentMessages"',
         );
         expect(input.exists()).toBe(true);
         await input.find("input").setValue("20");
@@ -133,7 +133,7 @@ describe("context-policy「不改就不写」的两个读数（task-285 判据 �
     it("保存形状：defaults 是 JSON 字符串，改的键变了、未登记键还在", async () => {
         const { wrapper, calls } = await mountContextPolicy();
         const input = wrapper.find(
-            '[data-testid="config-field-context-policy-defaults.keepRecentMessages"',
+            '[data-testid="config-field-model-config-defaults.keepRecentMessages"',
         );
         await input.find("input").setValue("20");
         await clickSave(wrapper);

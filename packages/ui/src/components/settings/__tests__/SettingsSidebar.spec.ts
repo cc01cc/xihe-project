@@ -130,17 +130,14 @@ function mountSidebar(
 }
 
 describe("SettingsSidebar", () => {
-    it("shows both layers for an instance admin with 11 + 8 domain entries", async () => {
+    it("shows both layers for an instance admin with 8 + 5 domain entries", async () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");
-        // task-227「合页不合域」+ task-485（两组）：矩阵事实 = 实例 11 域 / 用户 8 域
-        // （task-485 把 `agent-profile` 迁出设置区，故各减 1），左栏条目 = 两组各自折叠：
-        // 实例 11 − (模型组 3→1) − (智能体组 2→1) = 8 条；用户 8 − 3 = 5 条。
-        // 判据写成「矩阵数 + 派生数」两句：谁把域合并了，矩阵断言立刻红；
-        // 谁把组折叠去掉了，条目数断言立刻红。
-        expect(LAYER_DOMAINS.instance).toHaveLength(11);
-        expect(LAYER_DOMAINS.user).toHaveLength(8);
+        // task-1411：并域后矩阵 = 实例 8 域 / 用户 5 域；组页机制已删 ⇒ 左栏条目 = 域数。
+        // 判据写两句：谁把域加回来/合并掉，矩阵断言立刻红；谁恢复组折叠，条目数立刻红。
+        expect(LAYER_DOMAINS.instance).toHaveLength(8);
+        expect(LAYER_DOMAINS.user).toHaveLength(5);
         expect(navItemsForLayer("instance")).toHaveLength(8);
         expect(navItemsForLayer("user")).toHaveLength(5);
         // task-253：左栏改成两个可折叠层分组 —— 当前层默认展开、另一层默认收起。
@@ -149,12 +146,12 @@ describe("SettingsSidebar", () => {
         await flushPromises();
         const links = wrapper.findAll('[data-testid^="settings-nav-domain-"]');
         expect(links).toHaveLength(13);
+        // layer 组标题（不是设置组页）：两层都展开 ⇒ 2 个。
         expect(wrapper.findAll('[data-testid="settings-nav-group-primary"]')).toHaveLength(2);
         // 未挂 router 插件时 router-link 是未解析元素，to 以原生属性渲染（组件产出的值仍可断言）
-        // 首条是组条目（组占 llm-provider 原来的位置）——"反序"不是随意的：组把它所代表的
-        // 三个域收在自己名下，位置必须保持在三段原来所在处，否则用户会以为模型配置被挪走了。
+        // 首条是 model-config 域页（合并域）。
         expect(links[0]!.attributes("to")).toBe("/settings/instance/model-config");
-        // 实例层 8 条之后是用户层：**第一条是组条目**（组在左栏占 llm-provider 原来的位置）。
+        // 实例层 8 条之后是用户层第一条（同样是 model-config）。
         expect(links[8]!.attributes("to")).toBe("/settings/user/model-config");
         // task-50 A 案：选中底色走 `--sidebar-accent` 组，且不再有 2px 左竖条（「半截括号」）。
         expect(links[0]!.classes().join(" ")).toContain("bg-sidebar-accent");
@@ -166,13 +163,11 @@ describe("SettingsSidebar", () => {
         expect(links[0]!.classes().join(" ")).toContain("text-sm");
         expect(links[0]!.classes().join(" ")).not.toContain("text-[13px]");
 
-        // task-172：per-domain id 必须带层 —— 12 实例域与 9 用户域有 9 个同名（llm-provider /
+        // task-172：per-domain id 必须带层 —— 12 实例域与 9 用户域有 9 个同名（model-config /
         // embedding / rag …），不带层会撞 id（getByTestId 在 strict mode 直接抛）。
         expect(links[0]!.attributes("data-testid")).toBe(
             "settings-nav-domain-instance-model-config",
         );
-        // 组条目复用同一个 testid 前缀（"domain" 在此表示"配置区条目"）；组 id 不是域 id，
-        // 这也正是它能在 strict-mode 下与域条目共存、又不与任何 `/config/model-config` 请求混淆的原因。
         expect(links[8]!.attributes("data-testid")).toBe("settings-nav-domain-user-model-config");
         expect(new Set(links.map((link) => link.attributes("data-testid"))).size).toBe(13);
 
@@ -208,9 +203,8 @@ describe("SettingsSidebar", () => {
         state.canManageRoles = false;
         const wrapper = mountSidebar("user", "rag");
         expect(wrapper.findAll('[data-testid="settings-nav-group-primary"]')).toHaveLength(1);
-        // task-227 + task-485：用户层 8 域（`agent-profile` 已迁出）里有 3 个模型域折成 1 个组
-        // 条目、2 个智能体域折成 1 个 ⇒ 8 − 2 − 1 = 5。
-        expect(LAYER_DOMAINS.user).toHaveLength(8);
+        // task-1411：用户层并域后 5 域，一域一条。
+        expect(LAYER_DOMAINS.user).toHaveLength(5);
         expect(wrapper.findAll('[data-testid^="settings-nav-domain-"]')).toHaveLength(5);
         expect(wrapper.text()).not.toContain("配置锁定");
         // 域 + 实例资源整段不渲染 ⇒ ops/安全项也一个都不在（不是靠文案判断）。

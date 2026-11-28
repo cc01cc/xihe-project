@@ -241,28 +241,24 @@ The workspace file-management UI is built on reka-ui headless primitives plus lo
 Settings is no longer "one route per page": **layer × domain** is the only skeleton — **the layer comes from the route** (`/settings/instance/**` and `/settings/user/**` are separate pages,
     so the URL is shareable and browser back works), and the domain picks the tab.
 
-- **Single source of the matrix**: `packages/ui/src/lib/settingsIa.ts` (this module only **queries and groups**: `LAYER_DOMAINS` is **supplied by `stores/config`**),
+- **Single source of the matrix**: `packages/ui/src/lib/settingsIa.ts` (this module only **queries**: `LAYER_DOMAINS` is **supplied by `stores/config`**),
   `settingsLayerForPath()` (the catch-all page derives the layer from the path so a 404 never wears the wrong layer title) and `settingsDomainPath()` (domain → settings route). Current
-  matrix readout (re-checked 2026-11-14, matches `stores/config.ts:164-192`): **instance 11 / user 8 / workspace-default 3 / per-workspace 3** — this ruling 49A and PLAN-0766 T2.4 moved
-  four model domains out of the workspace layer, and this task then withdrew `agent-templates` and moved `agent-profile` **out of the settings area** (the old
-  `/settings/{instance,user}/agent-profile` now 302s to `/members`). **`INSTANCE_DOMAINS` is still the 12-domain universe** (domain classes do not shrink when matrix cells do), so never
-  write the two numbers as one. <!-- D-1122 task-485 -->
-- **Group pages (one page, several sections, domains not merged)**: the `lib/settingsIa.ts#SETTINGS_GROUPS` registry currently holds `model-config` (llm-provider / context-policy /
-  api-request-templates) and `agent-config` (agent-templates / agent-runtime, added by this task); a group id is **not** a domain id and never enters `INSTANCE_DOMAINS`/`LAYER_DOMAINS`. A
-  layer gets a group only when the intersection of `groupDomainsForLayer()` with that layer's matrix has **at least 2** members; the shared shell is `views/settings/SettingsGroupView.vue`,
-  and adding a group means one registry row plus one `SETTINGS_GROUP_VIEWS` row in `router/index.ts` plus three i18n keys. <!-- task-485 -->
+  matrix readout (after the task-1411 domain merge): **instance 8 / user 5 / workspace-default 3 / per-workspace 3**; `INSTANCE_DOMAINS` is a **9-domain universe**. The old 11 / 8 / 12
+  readings predate the merge — do not quote them. `agent-profile` is still outside the settings matrix (the old path 302s to `/members`). <!-- D-1122 task-485 task-1411 -->
+- **Group-page mechanism removed (task-1411)**: after `llm-provider + context-policy + api-request-templates → model-config` and `agent-templates + agent-runtime → agent-config` the rule is
+  **one domain, one page**; `SETTINGS_GROUPS` / `SETTINGS_GROUP_VIEWS` / `SettingsGroupView.vue` / `ModelConfigView.vue` / `AgentConfigView.vue` all retired, and neither the old group
+  routes nor the per-domain duplicates keep an alias (D-1953). <!-- task-1411 -->
 - **Routing** (`packages/ui/src/router/index.ts`): `/settings/:layer/:domain` serves instance/user, `/workspace/:workspaceId/settings` serves the workspace layer through `?tab=`, and
   `/settings/*` is the catch-all 404. The legacy `/settings/knowledge` route was **removed outright — there is no redirect** (decision 10). Knowledge is a **backend gap (G3: no library
   entity)**, so `/resources/knowledge` only explains the gap, and `KnowledgeBaseView` has no reachable mount point today; its behaviour is pinned by component-level tests.
 - **Sidebar**: `components/settings/SettingsSidebar.vue` (**entries grouped by layer in collapsible groups; there is no layer switcher** — the layer lives in the address, the current layer
   is expanded by default, expanding the other one is just a look, and clicking one of its entries navigates to that layer's route). **The resource group moved out of the settings area
   entirely** (PLAN-0772 M2 / this task): `SettingsResourceNav.vue` is now the row renderer of the **resources module** sidebar (`ResourcesLayout` passes `activeId`) and the settings area no
-  longer mounts it, so its entries are only "config domains + instance operations and security"; the entry count is domains − group folds + group entries (the instance layer additionally
-  drops permission-filtered rows; `SettingsSidebar.vue:190-203` is the only filter algorithm and `:209-214` the only counting one). **Recomputable readout**: user layer 8 − 3 (two groups
-  fold three domains each into one group entry) = **5**; instance layer 11 − 3 + 2 operations + 5 security = **15**, then minus permission-filtered rows — without the `MANAGE_ROLES` atom
-  `roles` drops out ⇒ **14**, and without instance-admin capability `config-locks` drops too ⇒ **13**. `e2e/mock/resources-ia.spec.ts` pins **14** for the instance-admin view. Global
-  settings has **instance / user** layers only; workspace settings live inside each workspace (see the "Workspace layer is tabs, not new pages" bullet below), so the rail never shows a
-  workspace layer. <!-- task-188 -->
+  longer mounts it, so its entries are only "config domains + instance operations and security"; the entry count is the domain count (the instance layer additionally drops
+  permission-filtered rows; `SettingsSidebar.vue:190-203` is the only filter algorithm and `:209-214` the only counting one). **Recomputable readout**: user layer **5**; instance layer
+  8 domains + 2 operations + 5 security = **15**, then minus permission-filtered rows — without the `MANAGE_ROLES` atom `roles` drops out ⇒ **14**, and without instance-admin capability
+  `config-locks` drops too ⇒ **13**. `e2e/mock/resources-ia.spec.ts` pins **14** for the instance-admin view. Global settings has **instance / user** layers only; workspace settings live
+  inside each workspace (see the "Workspace layer is tabs, not new pages" bullet below), so the rail never shows a workspace layer. <!-- task-188 task-1411 -->
 - **Two permission faces, never mixed**: `components/settings/SettingsPermissionGate.vue` — `variant="no-atom"` is an info bar (`data-testid="settings-no-atom-notice"`, the page still loads
   because CP has no such atom); `variant="atom-denied"` is a 403 card (`data-testid="settings-atom-denied"`, names the missing atom, states "not a backend gap", and the body is not mounted
   so no useless requests fire). The five-page decision table and request-count assertions live in `internal/A03-xihe/docs/settings-m2-migration-matrix.md` §8.2 (cross-repo, one private

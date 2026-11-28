@@ -11,7 +11,7 @@ import { SCHEMA_CATALOG, SCHEMA_DOMAINS } from "../data/schema-catalog";
  *
  * - 正例：对 CP config-schemas 重生成并与盘上生成物比对，必须「无漂移」；
  * - 负例：夹具 schema 加一个键后 --check 必须报漂移（证明这道门真的会红）；
- * - 结构：13 域齐全、字段键非空、enum 带 options（生成器展平规则的最小事实集）。
+ * - 结构：CP config-schemas 全集（task-1411 并域后 11 域）齐全、字段键非空、enum 带 options。
  */
 
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -59,8 +59,8 @@ describe("schema-catalog 生成物（task-127 漂移门）", () => {
         }
     });
 
-    it("结构：13 域齐全、每域字段键非空、enum 带 options", () => {
-        expect(SCHEMA_DOMAINS).toHaveLength(13);
+    it("结构：11 域齐全、每域字段键非空、enum 带 options", () => {
+        expect(SCHEMA_DOMAINS).toHaveLength(11);
         for (const [domain, fields] of Object.entries(SCHEMA_CATALOG)) {
             expect(fields.length, domain).toBeGreaterThan(0);
             for (const field of fields) {

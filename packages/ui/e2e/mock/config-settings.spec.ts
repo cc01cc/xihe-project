@@ -70,18 +70,19 @@ async function mockSelfPermissions(page: Page): Promise<void> {
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`net::ERR_CONNECTION_REFUSED`] });
 
 const CONFIG_DOMAINS: Record<string, Record<string, string>> = {
-    "llm-provider": {
+    "model-config": {
         profile: JSON.stringify({
             providerId: "deepseek",
             connectionKey: "default",
             model: "deepseek-chat",
         }),
         temperature: "0.7",
+        defaults: '{"softThresholdPct":0.8}',
+        templates: "[]",
     },
-    "context-policy": { defaults: '{"softThresholdPct":0.8}' },
     embedding: { model: "text-embedding-3-small", dimensions: "1536" },
     rag: { chunkSize: "1000", topK: "5" },
-    "agent-runtime": { useRegistry: "true" },
+    "agent-config": { useRegistry: "true", presets: "[]", templates: "[]" },
     "agent-profile": { userName: "zero" },
     "user-preference": { theme: "dark" },
     logging: { logLevel: "INFO", levelCp: "DEBUG" },
@@ -254,8 +255,8 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("config-domain-logging")).toBeVisible();
 
         // 同层另一个域：一页一域，所以换页验第二块面板仍在。
-        await page.goto("/settings/instance/agent-runtime", { waitUntil: "load" });
-        await expect(page.getByTestId("config-domain-agent-runtime")).toBeVisible();
+        await page.goto("/settings/instance/agent-config", { waitUntil: "load" });
+        await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
 
         // PLAN-0560：工作区层不在全局设置区（只在 /workspace/:id/settings）——层进 URL 里没有 workspace 段。
         // task-172：域链接 id 变成层限定 per-domain（`settings-nav-domain-<layer>-<domain>`），
@@ -273,11 +274,11 @@ test.describe("Config Settings (three layers)", () => {
     test("instance layer keeps the instance-only instructions field", async ({ page }) => {
         await mockConfigAPIs(page);
         // 旧：/settings/config 的 instance 层签里展开 agent-runtime；新：instance 层的 agent-runtime 域页（一页一域）。
-        await page.goto("/settings/instance/agent-runtime", { waitUntil: "load" });
-        await expect(page.getByTestId("config-domain-agent-runtime")).toBeVisible();
+        await page.goto("/settings/instance/agent-config", { waitUntil: "load" });
+        await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
 
         await ensureDomainExpanded(page, "agent-runtime");
-        await expect(page.getByTestId("config-field-agent-runtime-instructions")).toBeVisible();
+        await expect(page.getByTestId("config-field-agent-config-instructions")).toBeVisible();
     });
 
     // task-112 原用例是「工作区设置页的『配置』标签里按域铺面板」；task-253（用户 2026-11-10 裁定，
@@ -540,13 +541,13 @@ test.describe("Config Settings (three layers)", () => {
 
         // 实例专属字段：「用户层看不到」这条旧口径被 PLAN-0752 T3.2 / design §5.1 取代 ——
         // 不再静默隐藏（隐藏会让人以为没这项），而是渲染成只读行 + 「仅实例层」徽标。
-        await page.goto("/settings/user/agent-runtime", { waitUntil: "load" });
-        await expect(page.getByTestId("config-domain-agent-runtime")).toBeVisible();
+        await page.goto("/settings/user/agent-config", { waitUntil: "load" });
+        await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
         await ensureDomainExpanded(page, "agent-runtime");
-        const instructions = page.getByTestId("config-field-agent-runtime-instructions");
+        const instructions = page.getByTestId("config-field-agent-config-instructions");
         await expect(instructions).toBeVisible();
         await expect(
-            page.getByTestId("config-key-layer-badge-agent-runtime-instructions"),
+            page.getByTestId("config-key-layer-badge-agent-config-instructions"),
         ).toHaveText("仅实例层");
         await expect(instructions.locator("input, textarea").first()).toBeDisabled();
     });
@@ -720,7 +721,7 @@ test.describe("Config Settings (three layers)", () => {
                 body: JSON.stringify({ domain: "", entries: {}, envOverridden: {} }),
             });
         });
-        await page.goto("/settings/user/llm-provider", { waitUntil: "load" });
+        await page.goto("/settings/user/model-config", { waitUntil: "load" });
 
         await expect(page.getByTestId("settings-domain-loading")).toBeVisible();
         // 面板常挂但不可见；容器带 aria-busy/inert（本断言的机制前置）。

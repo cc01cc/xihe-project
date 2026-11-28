@@ -166,7 +166,7 @@ for (const size of VIEWPORTS) {
 
         test("⑤ 设置（Provider/模型）", async ({ page }) => {
             await bootWorkspaceShell(page);
-            await page.goto("/settings/user/llm-provider");
+            await page.goto("/settings/user/model-config");
             await expect(page.getByTestId("provider-hub")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });

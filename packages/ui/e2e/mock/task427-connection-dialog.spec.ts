@@ -15,7 +15,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
  *
  * <p>不调 setupMockAuth：它的 api/v1 通配兜底会盖掉 task-454 的真写面（同 task-284 的理由）。</p>
  */
-const INSTANCE_URL = "/settings/instance/llm-provider";
+const INSTANCE_URL = "/settings/instance/model-config";
 const ROWS = 'article[data-testid^="provider-connection-"]';
 
 async function openDialog(page: Page) {

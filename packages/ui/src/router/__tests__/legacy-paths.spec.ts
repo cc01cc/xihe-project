@@ -54,8 +54,8 @@ const GUARD: GuardFixture = {
         ["/resources/knowledge", "resources-knowledge"],
     ],
     surviving: {
-        path: "/settings/instance/llm-provider",
-        name: "settings-instance-domain-llm-provider",
+        path: "/settings/instance/model-config",
+        name: "settings-instance-domain-model-config",
     },
 };
 
@@ -108,12 +108,12 @@ describe("旧资源路径不在路由表（task-301 / PLAN-0772 T2.3）", () => 
     });
 
     /**
-     * 反向自检二：`/settings/instance/llm-provider` 仍存活。
+     * 反向自检二：`/settings/instance/model-config` 仍存活。
      *
      * <p>它堵住"`/settings` 整棵树都没了 ⇒ 旧路径当然不在表里"这种等价于恒真的解释；
      * 也顺手把"层进 URL 时代之后的配置域页没被误删"钉住。</p>
      */
-    it("反向自检：仍存活的 /settings/instance/llm-provider 解析到真实 name（不是整棵树消失）", () => {
+    it("反向自检：仍存活的 /settings/instance/model-config 解析到真实 name（不是整棵树消失）", () => {
         expect(router.resolve(GUARD.surviving.path).name).toBe(GUARD.surviving.name);
         expect(exactRoutePaths()).toContain(GUARD.surviving.path);
     });
@@ -157,8 +157,8 @@ describe("task-485：agent-profile 撤出设置区（302 → 成员管理）", (
     });
 
     it("反向自检：仍存活的设置页解析到真实 name（判据有分辨力）", () => {
-        const live = "/settings/user/agent-templates";
-        expect(router.resolve(live).name).toBe("settings-user-domain-agent-templates");
+        const live = "/settings/user/agent-config";
+        expect(router.resolve(live).name).toBe("settings-user-domain-agent-config");
         expect(exactRoutePaths()).toContain(live);
         // 且设置区没有留下 `agent-profile` 域名路由/组路由。
         const names = router.getRoutes().map((route) => String(route.name ?? ""));
@@ -167,72 +167,28 @@ describe("task-485：agent-profile 撤出设置区（302 → 成员管理）", (
 });
 
 /**
- * task-485 ①：`agent-templates` 撤出工作区层 ⇒ `/settings/workspace-default/agent-templates` 这条
- * 旧深层链接**302 到智能体配置组页（实例层）**，不是 404。
+ * task-1411：并域后 `agent-config` 是**真域**（不再是「组页 + 两个单域」双轨）。
  *
- * <p>为什么单独一段：它和「智能体个人」是**两条不同的撤出面**（一个是域退出某层、一个是域退出设置区），
- * 判据落点也不同（前者去组页、后者去成员管理）。混在一条里会让"改错落点"看起来像绿。</p>
+ * <p>判据三件：①三层都注册 `-domain-` 路由；②meta 只有 `settingsDomain`、没有 `settingsGroup`；
+ * ③旧组 name（`settings-instance-agent-config`）不再存在 —— 不留别名（D-1953）。</p>
  */
-describe("task-485：agent-templates 撤出工作区层（302 → 智能体配置组页）", () => {
-    const RETIRED = "/settings/workspace-default/agent-templates";
-
-    it("旧路径有 redirect 记录，且目标 = 实例层智能体配置组页", () => {
-        const record = router.resolve(RETIRED).matched.at(-1);
-        expect(record?.redirect).toEqual({ name: "settings-instance-agent-config" });
-        // 目标自身可解析（防「重定向到一个被改名/被删掉的 name」）。
-        expect(router.resolve({ name: "settings-instance-agent-config" }).path).toBe(
-            "/settings/instance/agent-config",
-        );
-    });
-
-    it("反向自检：工作区层的模板域页与组页都不在了（不是「还在但改了名」）", () => {
-        expect(router.resolve("/settings/workspace-default/agent-templates").name).not.toBe(
-            "settings-workspace-default-domain-agent-templates",
-        );
-        expect(router.resolve("/settings/workspace-default/agent-config").name).toBe(
-            "settings-not-found",
-        );
-        // 但工作区层其余 3 域仍在（否则上面的「不在了」可能只是整层消失）。
-        expect(router.resolve("/settings/workspace-default/agent-runtime").name).toBe(
-            "settings-workspace-default-domain-agent-runtime",
-        );
-    });
-});
-
-/**
- * task-485 ③：「智能体配置」组页 = 注册表里的第二组。
- *
- * <p>判据三件：①instance/user 两层**都注册**了组路由；②工作区层**不注册**（撤掉 `agent-templates`
- * 后只剩 1 段 ⇒ 不成组，且组政策本就只开两层）；③组 id 不冒充域路由（否则 CP 会收到
- * `/config/agent-config/meta` 必 400 —— 同 task-227 的模型组边界）。</p>
- */
-describe("task-485：智能体配置组页路由（两段一页，域不合并）", () => {
-    it("instance / user 两层注册组路由，且路径与 name 同构", () => {
-        for (const layer of ["instance", "user"] as const) {
+describe("task-1411：agent-config 是真域（组页机制已删）", () => {
+    it("三层都注册域路由，且 meta 只有 settingsDomain", () => {
+        for (const layer of ["instance", "user", "workspace-default"] as const) {
             const path = `/settings/${layer}/agent-config`;
             expect({ path, name: router.resolve(path).name }).toEqual({
                 path,
-                name: `settings-${layer}-agent-config`,
+                name: `settings-${layer}-domain-agent-config`,
             });
             expect(exactRoutePaths()).toContain(path);
+            expect(router.resolve(path).meta.settingsDomain).toBe("agent-config");
+            expect(router.resolve(path).meta.settingsGroup).toBeUndefined();
         }
     });
 
-    it("工作区层不注册该组路由（不成组 ⇒ 走 404 兜底，不是死链页面）", () => {
-        const path = "/settings/workspace-default/agent-config";
-        expect(router.resolve(path).name).toBe("settings-not-found");
-        expect(exactRoutePaths()).not.toContain(path);
-    });
-
-    it("组 id 不是域 id：解析不出域路由（防 /config/agent-config/meta 打到 CP）", () => {
-        expect(router.resolve("/settings/instance/agent-config").name).not.toBe(
-            "settings-instance-domain-agent-config",
-        );
-        expect(router.resolve("/settings/instance/agent-config").meta.settingsGroup).toBe(
-            "agent-config",
-        );
-        expect(
-            router.resolve("/settings/instance/agent-config").meta.settingsDomain,
-        ).toBeUndefined();
+    it("旧组 name 不再注册（不留兼容别名）", () => {
+        const names = router.getRoutes().map((route) => String(route.name ?? ""));
+        expect(names.filter((name) => name === "settings-instance-agent-config")).toEqual([]);
+        expect(names.filter((name) => name === "settings-user-agent-config")).toEqual([]);
     });
 });

@@ -15,12 +15,6 @@ export interface MockSchemaField {
 
 /** 内嵌 JSON 原文：oxfmt 不改字符串内容 ⇒ 生成物字节级确定。 */
 const CATALOG_JSON = `{
-    "agent-profile": [
-        {
-            "key": "userName",
-            "type": "string"
-        }
-    ],
     "agent-config": [
         {
             "key": "useRegistry",
@@ -173,9 +167,7 @@ const CATALOG_JSON = `{
         {
             "key": "defaultParticipants",
             "type": "json"
-        }
-    ],
-    "agent-config": [
+        },
         {
             "key": "presets",
             "type": "json"
@@ -183,6 +175,12 @@ const CATALOG_JSON = `{
         {
             "key": "templates",
             "type": "json"
+        }
+    ],
+    "agent-profile": [
+        {
+            "key": "userName",
+            "type": "string"
         }
     ],
     "approval-policy": [
@@ -197,69 +195,6 @@ const CATALOG_JSON = `{
         {
             "key": "askActionClasses",
             "type": "json"
-        }
-    ],
-    "model-config": [
-        {
-            "key": "defaults.fingerprintEnabled",
-            "type": "boolean",
-            "description": "PLAN-0666: per-workspace context-fingerprint switch (default true). When false, dispatched runs store an explicit {enabled:false,status:disabled} document instead of hashing the context."
-        },
-        {
-            "key": "defaults.softThresholdPct",
-            "type": "number"
-        },
-        {
-            "key": "defaults.hardThresholdPct",
-            "type": "number"
-        },
-        {
-            "key": "defaults.keepRecentMessages",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.agentsMdMaxBytes",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.envMaxBytes",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.maxInputTokens",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.pruneWindowChars",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.recoveryBand",
-            "type": "number"
-        },
-        {
-            "key": "defaults.maxConsecutiveIneffective",
-            "type": "integer"
-        },
-        {
-            "key": "defaults.summaryProvider",
-            "type": "enum",
-            "options": [
-                "llm",
-                "rule"
-            ]
-        },
-        {
-            "key": "defaults.summaryModel",
-            "type": "string"
-        },
-        {
-            "key": "defaults.summaryTimeoutMs",
-            "type": "integer"
-        },
-        {
-            "key": "models",
-            "type": "map"
         }
     ],
     "context-templates": [
@@ -302,41 +237,6 @@ const CATALOG_JSON = `{
         {
             "key": "maxTimeoutSecs",
             "type": "integer"
-        }
-    ],
-    "model-config": [
-        {
-            "key": "profile.providerId",
-            "type": "string"
-        },
-        {
-            "key": "profile.connectionKey",
-            "type": "string"
-        },
-        {
-            "key": "profile.model",
-            "type": "string"
-        },
-        {
-            "key": "imageProfile.providerId",
-            "type": "string"
-        },
-        {
-            "key": "imageProfile.connectionKey",
-            "type": "string"
-        },
-        {
-            "key": "imageProfile.model",
-            "type": "string"
-        },
-        {
-            "key": "imageProvider",
-            "type": "string"
-        },
-        {
-            "key": "modelParams",
-            "type": "map",
-            "description": "Per-model sampling parameters (PLAN-0523 decision #9/#12): map of model name to optional {maxTokens, temperature, timeout}. PUT replaces the whole map; an empty object clears. Layer-scoped (whole-domain override)."
         }
     ],
     "logging": [
@@ -427,6 +327,117 @@ const CATALOG_JSON = `{
                 "true",
                 "false"
             ]
+        }
+    ],
+    "model-config": [
+        {
+            "key": "profile.providerId",
+            "type": "string"
+        },
+        {
+            "key": "profile.connectionKey",
+            "type": "string"
+        },
+        {
+            "key": "profile.model",
+            "type": "string"
+        },
+        {
+            "key": "imageProfile.providerId",
+            "type": "string"
+        },
+        {
+            "key": "imageProfile.connectionKey",
+            "type": "string"
+        },
+        {
+            "key": "imageProfile.model",
+            "type": "string"
+        },
+        {
+            "key": "imageProvider",
+            "type": "string"
+        },
+        {
+            "key": "modelParams",
+            "type": "map",
+            "description": "Per-model sampling parameters (PLAN-0523 decision #9/#12): map of model name to optional {maxTokens, temperature, timeout}. PUT replaces the whole map; an empty object clears. Layer-scoped (whole-domain override)."
+        },
+        {
+            "key": "defaults.fingerprintEnabled",
+            "type": "boolean",
+            "description": "PLAN-0666: per-workspace context-fingerprint switch (default true). When false, dispatched runs store an explicit {enabled:false,status:disabled} document instead of hashing the context."
+        },
+        {
+            "key": "defaults.softThresholdPct",
+            "type": "number"
+        },
+        {
+            "key": "defaults.hardThresholdPct",
+            "type": "number"
+        },
+        {
+            "key": "defaults.keepRecentMessages",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.agentsMdMaxBytes",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.envMaxBytes",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.maxInputTokens",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.pruneWindowChars",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.recoveryBand",
+            "type": "number"
+        },
+        {
+            "key": "defaults.maxConsecutiveIneffective",
+            "type": "integer"
+        },
+        {
+            "key": "defaults.summaryProvider",
+            "type": "enum",
+            "options": [
+                "llm",
+                "rule"
+            ]
+        },
+        {
+            "key": "defaults.summaryModel",
+            "type": "string"
+        },
+        {
+            "key": "defaults.summaryTimeoutMs",
+            "type": "integer"
+        },
+        {
+            "key": "models",
+            "type": "map"
+        },
+        {
+            "key": "templates",
+            "type": "string",
+            "description": "API 请求模板清单（JSON 数组文本；task-1411 起随 model-config 跨层继承）"
+        },
+        {
+            "key": "connectionDefaultTemplates",
+            "type": "string",
+            "description": "按连接默认模板（JSON 对象文本）"
+        },
+        {
+            "key": "providerModelBindings",
+            "type": "string",
+            "description": "按模型绑定（JSON 对象文本）"
         }
     ],
     "pricing": [

@@ -228,10 +228,10 @@ test.describe("PLAN-0752 T5.2 V10 无工作区 Sidebar 泄漏（mock 自动化�
     // （`agent-profile` 迁出设置区，D4），在 /settings 下断言"层头可见"会变成断言一个不存在的页。
     // 换成仍在用户层矩阵里的 `agent-templates`；302 本身另立一条用例（下面那条 302 用例）。
     for (const url of [
-        "/settings/instance/llm-provider",
+        "/settings/instance/model-config",
         "/settings/instance/logging",
         "/settings/user/rag",
-        "/settings/user/agent-templates",
+        "/settings/user/agent-config",
     ]) {
         test("no workspace Sidebar on " + url, async ({ page }) => {
             await mockSettingsAPIs(page);
@@ -267,11 +267,11 @@ test.describe("task-485 智能体个人迁出设置区（302 不 404）", () => 
     // task-485 ①：`agent-templates` 撤出工作区层 ⇒ 该层旧深层链接 302 到智能体配置组页（实例层），
     // 不是 404。判据是**终态 URL**：既要离开旧路径，也要真落到组页（只断"不是 404"会让
     // 重定向到任意页也算通过）。
-    test("redirects /settings/workspace-default/agent-templates to the agent-config group", async ({
+    test("redirects /settings/workspace-default/agent-config to the agent-config group", async ({
         page,
     }) => {
         await mockSettingsAPIs(page);
-        await page.goto("/settings/workspace-default/agent-templates", { waitUntil: "load" });
+        await page.goto("/settings/workspace-default/agent-config", { waitUntil: "load" });
         await expect(page).toHaveURL(/\/settings\/instance\/agent-config$/);
         await expect(page.getByTestId("settings-not-found")).toHaveCount(0);
     });

@@ -86,7 +86,7 @@ async function readInstanceLlmProfile(request: APIRequestContext): Promise<strin
     const token = await adminAccessToken(request);
     if (!token) return null;
     const response = await request.get(
-        `${CP_URL}/api/v1/config/llm-provider?layer=instance&includeMeta=true`,
+        `${CP_URL}/api/v1/config/model-config?layer=instance&includeMeta=true`,
         { headers: { Authorization: `Bearer ${token}` } },
     );
     if (!response.ok()) return null;
@@ -107,10 +107,10 @@ async function restoreInstanceLlmProfile(
     const response =
         originalProfile === null
             ? // The key was absent before the seed: remove it again (404 = already gone).
-              await request.delete(`${CP_URL}/api/v1/config/instance/llm-provider/profile`, {
+              await request.delete(`${CP_URL}/api/v1/config/instance/model-config/profile`, {
                   headers,
               })
-            : await request.put(`${CP_URL}/api/v1/config/instance/llm-provider`, {
+            : await request.put(`${CP_URL}/api/v1/config/instance/model-config`, {
                   headers,
                   data: { profile: originalProfile },
               });
@@ -165,7 +165,7 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
 
             // Seed: user-layer model bindings (m1 + m2) against the instance builtin ref.
             const definitions = await request.get(
-                `${CP_URL}/api/v1/config/api-request-templates?layer=instance`,
+                `${CP_URL}/api/v1/config/model-config?layer=instance`,
                 { headers: authHeaders(auth) },
             );
             expect(definitions.ok(), await definitions.text()).toBe(true);
@@ -178,17 +178,14 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
             const openai = parsed.find((item) => item.apiTypeId === "openai-chat-completions");
             expect(openai, "instance openai-chat-completions builtin must exist").toBeTruthy();
             const ref = { layer: "instance", templateId: openai!.id, version: openai!.version };
-            const bindings = await request.put(
-                `${CP_URL}/api/v1/config/user/api-request-templates`,
-                {
-                    headers: { ...authHeaders(auth), "Content-Type": "application/json" },
-                    data: {
-                        providerModelBindings: JSON.stringify({
-                            [id]: { m1: ref, m2: ref },
-                        }),
-                    },
+            const bindings = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
+                headers: { ...authHeaders(auth), "Content-Type": "application/json" },
+                data: {
+                    providerModelBindings: JSON.stringify({
+                        [id]: { m1: ref, m2: ref },
+                    }),
                 },
-            );
+            });
             expect(bindings.status(), await bindings.text()).toBe(200);
 
             // Seed: owner-layer connectionDefaultTemplates entry.
@@ -221,7 +218,7 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
             });
             expect(adminLogin.ok(), await adminLogin.text()).toBe(true);
             const adminToken = ((await adminLogin.json()) as { accessToken: string }).accessToken;
-            const profile = await request.put(`${CP_URL}/api/v1/config/instance/llm-provider`, {
+            const profile = await request.put(`${CP_URL}/api/v1/config/instance/model-config`, {
                 headers: {
                     Authorization: `Bearer ${adminToken}`,
                     "Content-Type": "application/json",
@@ -237,7 +234,7 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
             expect(profile.status(), await profile.text()).toBe(200);
 
             // UI: open the settings hub and drive the delete confirm flow.
-            await page.goto("/settings/user/llm-provider");
+            await page.goto("/settings/user/model-config");
             const article = page.locator(
                 `[data-testid="provider-connection-${PROVIDER_ID}"][data-connection-key="${CONNECTION_KEY}"]`,
             );
@@ -276,7 +273,7 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
             ).toBe(true);
 
             const templatesAfterCancel = await request.get(
-                `${CP_URL}/api/v1/config/api-request-templates?layer=user`,
+                `${CP_URL}/api/v1/config/model-config?layer=user`,
                 { headers: authHeaders(auth) },
             );
             expect(templatesAfterCancel.ok()).toBe(true);
@@ -286,7 +283,7 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
             ).toContain(id);
 
             const profileAfterCancel = await request.get(
-                `${CP_URL}/api/v1/config/llm-provider?layer=instance`,
+                `${CP_URL}/api/v1/config/model-config?layer=instance`,
                 { headers: { Authorization: `Bearer ${adminToken}` } },
             );
             expect(profileAfterCancel.ok(), await profileAfterCancel.text()).toBe(true);
@@ -316,11 +313,11 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
             ).toBe(false);
 
             const templatesRead = await request.get(
-                    `${CP_URL}/api/v1/config/api-request-templates?layer=user`,
+                    `${CP_URL}/api/v1/config/model-config?layer=user`,
                     { headers: authHeaders(auth) },
                 ),
                 profileRead = await request.get(
-                    `${CP_URL}/api/v1/config/llm-provider?layer=instance`,
+                    `${CP_URL}/api/v1/config/model-config?layer=instance`,
                     {
                         headers: { Authorization: `Bearer ${adminToken}` },
                     },

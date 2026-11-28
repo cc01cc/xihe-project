@@ -71,22 +71,22 @@ test.describe("@host PLAN-0492 run-budget exhaustion", () => {
     }
 
     async function tightenTokenBudget(page: Page): Promise<void> {
-        await page.goto("/settings/user/agent-runtime", { waitUntil: "load" });
+        await page.goto("/settings/user/agent-config", { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        const panel = page.getByTestId("config-domain-agent-runtime");
+        const panel = page.getByTestId("config-domain-agent-config");
         await expect(panel).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await panel.locator(":scope > button").click();
         const tokenInput = panel
-            .getByTestId("config-field-agent-runtime-runMaxTokens")
+            .getByTestId("config-field-agent-config-runMaxTokens")
             .locator("input");
         await expect(tokenInput).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await tokenInput.fill("1");
         const [saveResponse] = await Promise.all([
             page.waitForResponse(
                 (response) =>
-                    response.url().includes("/api/v1/config/user/agent-runtime") &&
+                    response.url().includes("/api/v1/config/user/agent-config") &&
                     response.request().method() === "PUT",
             ),
             panel.getByRole("button", { name: "保存", exact: true }).click(),

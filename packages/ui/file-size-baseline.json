@@ -183,8 +183,8 @@
             "bytes": 27173
         },
         "src/lib/configSchemaCatalog.ts": {
-            "lines": 699,
-            "bytes": 18543
+            "lines": 710,
+            "bytes": 19021
         },
         "src/lib/logger.ts": {
             "lines": 589,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-27T22:58:07.942Z"
+    "generatedAt": "2026-11-28T02:09:40.148Z"
 }

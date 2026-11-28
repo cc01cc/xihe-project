@@ -107,16 +107,11 @@ export interface MockDomain {
     };
 }
 
-/** 域集合，逐字取自 `ConfigService.java:76-101`（[源码] 2026-11-11 核对）。 */
-const EXPLICIT_ONLY_DOMAINS = new Set(["agent-config", "context-templates", "model-config"]);
+/** 域集合，逐字取自 `ConfigService.java`（task-1411 并域后核对）。 */
+const EXPLICIT_ONLY_DOMAINS = new Set(["context-templates"]);
 const WORKSPACE_WRITABLE_DOMAINS = new Set([
-    "model-config",
-    "model-config",
-    "embedding",
-    "rag",
     "agent-config",
     "approval-policy",
-    "agent-config",
     "context-templates",
     "job-policy",
 ]);
@@ -127,7 +122,6 @@ const WORKSPACE_WRITABLE_DOMAINS = new Set([
  */
 const UI_DOMAINS = new Set([
     "model-config",
-    "model-config",
     "embedding",
     "rag",
     "agent-config",
@@ -135,8 +129,6 @@ const UI_DOMAINS = new Set([
     "user-preference",
     "logging",
     "approval-policy",
-    "agent-config",
-    "model-config",
     "job-policy",
 ]);
 const WORKSPACE_DEFAULT_WRITABLE_DOMAINS = new Set(
@@ -144,13 +136,11 @@ const WORKSPACE_DEFAULT_WRITABLE_DOMAINS = new Set(
 );
 const USER_WRITABLE_DOMAINS = new Set([
     "model-config",
-    "model-config",
     "embedding",
     "rag",
     "agent-config",
     "agent-profile",
     "user-preference",
-    "agent-config",
     "context-templates",
 ]);
 
@@ -173,11 +163,13 @@ export interface DomainResolveOverride {
  */
 export const RESOLVE_OVERRIDES: Record<string, DomainResolveOverride> = {
     embedding: {
-        chain: ["workspace", "workspace-default", "user"],
+        // D-1122 / T2.4：embedding 已退出工作区层（WORKSPACE_WRITABLE 不含它）⇒ 链只到 user。
+        chain: ["user"],
         source: "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/EmbeddingProfileService.java:97-104",
     },
     "model-config": {
-        chain: ["workspace", "workspace-default", "user", "instance"],
+        // task-1411：model-config 不是工作区可写域 ⇒ 解析链只到 user/instance。
+        chain: ["user", "instance"],
         source: "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/ConfigService.java:1152-1174",
     },
 };

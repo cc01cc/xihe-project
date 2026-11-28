@@ -29,7 +29,7 @@ export async function createApprovalAgent(
     seedApprovalGrant(userId, workspaceId);
     const presetId = randomUUID(),
         templateId = randomUUID(),
-        templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+        templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
             headers,
             data: {
                 presets: JSON.stringify([

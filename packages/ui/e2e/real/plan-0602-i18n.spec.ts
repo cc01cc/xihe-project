@@ -35,7 +35,7 @@ const CP_ORIGIN = resolveCpOrigin(),
     // locale 证明由 <html lang> + localStorage 两汇承担（本 spec 各用例已独立断言）。
     ZH_HEADING = "LLM Provider",
     EN_HEADING = "LLM Provider",
-    DOMAIN_PAGE = "/settings/user/llm-provider",
+    DOMAIN_PAGE = "/settings/user/model-config",
     LANGUAGE_KEY = "xihe-language",
     // task-125 / D-899：rail 语言控件已撤，唯一切换入口 = 设置页用户层 user-preference 域面板的
     // language 键（config-select-user-preference-language，方案 B 薄皮肤 → setLanguage）。

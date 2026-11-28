@@ -221,7 +221,7 @@ test.describe("@host PLAN-0438 Provider Connection keys", () => {
         const auth = await register(request, "provider-connection-keys");
         await installAuth(page, auth);
         try {
-            await page.goto("/settings/user/llm-provider");
+            await page.goto("/settings/user/model-config");
 
             await createConnection(page, { key: "primary", label: "Primary Custom" });
             await expect(connectionArticle(page, "primary")).toBeVisible();

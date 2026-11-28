@@ -125,8 +125,8 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         scale: "css",
         path: testInfo.outputPath("settings-policy-deep-link-redirect.png"),
     });
-    await page.goto("/settings/user/agent-templates", { waitUntil: "load" });
-    const templatePanel = page.getByTestId("agent-templates-panel");
+    await page.goto("/settings/user/agent-config", { waitUntil: "load" });
+    const templatePanel = page.getByTestId("agent-config-panel");
     await expect(templatePanel).toBeVisible();
 
     await page.getByTestId("agent-role-name").fill("Browser Reader");
@@ -139,7 +139,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     await page.getByTestId("agent-role-resource-1").fill("*");
     const roleWritePromise = page.waitForResponse(
         (response) =>
-            response.url().endsWith("/api/v1/config/user/agent-templates") &&
+            response.url().endsWith("/api/v1/config/user/agent-config") &&
             response.request().method() === "PUT",
     );
     await page.getByTestId("agent-role-form").getByTestId("agent-role-save").click();
@@ -161,7 +161,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     await page.getByTestId("agent-template-model").fill("e2e-model");
     const templateWritePromise = page.waitForResponse(
         (response) =>
-            response.url().endsWith("/api/v1/config/user/agent-templates") &&
+            response.url().endsWith("/api/v1/config/user/agent-config") &&
             response.request().method() === "PUT",
     );
     await page.getByTestId("agent-template-form").getByTestId("agent-template-save").click();
@@ -620,14 +620,14 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     // 的注释写明「relocation. It is now the panel body, not a modal」，所以旧 spec 那套
     // `modal-content` + `Close` 按钮 + 关闭后计数为 0 的路径已不存在。改按当前结构：离开该路由后
     // 面板随之消失，并仍**严格**断言它已不在（不是把断言删掉，只是换到正确的时机）。
-    await page.goto("/settings/user/agent-templates", { waitUntil: "load" });
+    await page.goto("/settings/user/agent-config", { waitUntil: "load" });
     await expect(page.getByTestId("workspace-agent-management-dialog")).toHaveCount(0);
     const deleteTemplateButton = page.getByTestId(`agent-template-delete-${templateId}`);
     await deleteTemplateButton.click();
     await expect(deleteTemplateButton).toContainText("再次点击确认删除");
     const deleteTemplateWritePromise = page.waitForResponse(
         (response) =>
-            response.url().endsWith("/api/v1/config/user/agent-templates") &&
+            response.url().endsWith("/api/v1/config/user/agent-config") &&
             response.request().method() === "PUT",
     );
     await deleteTemplateButton.click();

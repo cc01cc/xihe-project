@@ -4,7 +4,7 @@ import { i18n } from "../../../../i18n";
 /**
  * task-1420：运行追踪面（`monitor.*`）不得把 API 请求模板的 pin 说成「上下文模板」。
  *
- * <p>这三列存的是 `api-request-templates` 的 pin（CP `SessionService.bindApiTemplate()`）；
+ * <p>这三列存的是 `model-config` 的 pin（CP `SessionService.bindApiTemplate()`）；
  * `context_templates` 是 service-only 域，运行追踪页不展示它。键名 `contextTemplate*` 的
  * 代码侧改名归 task-1411 —— 本卡**只改值**，所以这里同时钉「值已改」与「键名未动」。</p>
  *

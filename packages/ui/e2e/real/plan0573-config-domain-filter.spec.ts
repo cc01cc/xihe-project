@@ -104,7 +104,7 @@ test.describe.serial("@host PLAN-0573 config domain filter", () => {
         });
 
         await injectSession(page, userAuth);
-        await page.goto(`${UI_URL}/settings/user/llm-provider`);
+        await page.goto(`${UI_URL}/settings/user/model-config`);
         await expect(page.getByTestId("settings-domain-title")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

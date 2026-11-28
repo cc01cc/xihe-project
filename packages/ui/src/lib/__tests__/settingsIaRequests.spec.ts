@@ -31,7 +31,7 @@ describe("isWorkspaceLayerConfigRequest —— 正例（必须识别为工作区
     it("meta 读路径：/config/<domain>/meta?layer=workspace", () => {
         expect(
             isWorkspaceLayerConfigRequest(
-                `${BASE}/api/v1/config/agent-runtime/meta?layer=workspace`,
+                `${BASE}/api/v1/config/agent-config/meta?layer=workspace`,
             ),
         ).toBe(true);
     });
@@ -40,7 +40,7 @@ describe("isWorkspaceLayerConfigRequest —— 正例（必须识别为工作区
         expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/config/workspace/rag`)).toBe(true);
         expect(
             isWorkspaceLayerConfigRequest(
-                `${BASE}/api/v1/config/workspace/agent-runtime/approval-policy.mode`,
+                `${BASE}/api/v1/config/workspace/agent-config/approval-policy.mode`,
             ),
         ).toBe(true);
     });
@@ -62,7 +62,7 @@ describe("isWorkspaceLayerConfigRequest —— 反例（不得识别为工作区
     });
 
     it("实例层写路径与非 config 请求", () => {
-        expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/config/instance/llm-provider`)).toBe(
+        expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/config/instance/model-config`)).toBe(
             false,
         );
         expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/workspaces/ws-1/settings`)).toBe(

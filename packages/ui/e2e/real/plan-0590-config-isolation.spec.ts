@@ -5,7 +5,7 @@
 // (workspace, user) identity, never from the workspace the Agent process was
 // booted with (`XIHE_WORKSPACE_ID`).
 //
-// task-775 / PLAN-0766 T2.4: the four model domains (llm-provider, context-policy,
+// task-775 / PLAN-0766 T2.4: the model domains (task-1411 并域后 = model-config,
 // embedding, rag) left the workspace layer. The spec no longer seeds a workspace
 // layer; it asserts the PUT is refused (400 DOMAIN_NOT_WORKSPACE_WRITABLE), that a
 // workspace-layer GET of those domains is refused (403 FORBIDDEN, task-812), and
@@ -49,12 +49,7 @@ const A_PRUNE_WINDOW_CHARS = 4321;
 const CODE_DEFAULT_PRUNE_WINDOW_CHARS = 80000;
 
 /** 已退出工作区层的 4 个模型域（task-775 / PLAN-0766 T2.4）。 */
-const WORKSPACE_LAYER_EXITED_MODEL_DOMAINS = [
-    "llm-provider",
-    "context-policy",
-    "embedding",
-    "rag",
-] as const;
+const WORKSPACE_LAYER_EXITED_MODEL_DOMAINS = ["model-config", "embedding", "rag"] as const;
 const EVIDENCE_DIR = evidenceDir("plan-0590-config-isolation");
 
 interface AgentAuth {
@@ -153,7 +148,7 @@ async function provisionPlainChatPrincipal(
 
     const presetId = randomUUID(),
         templateId = randomUUID();
-    const template = await request.put(`${CP_URL}/api/v1/config/user/agent-templates`, {
+    const template = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
         headers,
         data: {
             presets: JSON.stringify([{ id: presetId, name: `${name} Role`, permissions: [] }]),
@@ -245,7 +240,7 @@ async function expectWorkspaceLayerNotReadable(
 }
 
 /**
- * 仍留在工作区层的域（如 agent-runtime）按工作区层读必须 200；新工作区没有写层，
+ * 仍留在工作区层的域（如 agent-config）按工作区层读必须 200；新工作区没有写层，
  * 因此内容为空对象。task-812：与 403 分支按域区分，不得放宽成「非 200 都算过」。
  */
 async function expectEmptyWorkspaceLayer(
@@ -397,8 +392,8 @@ test.describe("@host PLAN-0590 Agent run-config isolation (two workspaces, one p
         for (const domain of WORKSPACE_LAYER_EXITED_MODEL_DOMAINS) {
             await expectWorkspaceModelDomainNotWritable(request, wsA, domain);
         }
-        await expectWorkspaceLayerNotReadable(request, wsB, "context-policy");
-        await expectEmptyWorkspaceLayer(request, wsB, "agent-runtime");
+        await expectWorkspaceLayerNotReadable(request, wsB, "model-config");
+        await expectEmptyWorkspaceLayer(request, wsB, "agent-config");
 
         principalA = await provisionPlainChatPrincipal(
             request,
@@ -475,7 +470,7 @@ test.describe("@host PLAN-0590 Agent run-config isolation (two workspaces, one p
             scoped.length,
             `A run must log its workspace identity; lines=${JSON.stringify(policies.map((p) => p.line))}`,
         ).toBeGreaterThan(0);
-        // task-775：context-policy 已退出工作区层，A 只能解析到代码默认值。
+        // task-775：model-config 已退出工作区层，A 只能解析到代码默认值。
         expect(scoped[scoped.length - 1].maxInputTokens).toBe("None");
         expect(scoped[scoped.length - 1].pruneWindowChars).toBe(CODE_DEFAULT_PRUNE_WINDOW_CHARS);
     });

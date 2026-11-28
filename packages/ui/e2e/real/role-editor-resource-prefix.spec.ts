@@ -31,7 +31,7 @@ const ADMIN_EMAIL = "admin@xihe.local";
 const ADMIN_PASSWORD = process.env.XIHE_E2E_ADMIN_PASSWORD ?? "";
 const ROLES_TAB = '[data-testid="settings-nav-ops-roles"]';
 const INSTANCE_GROUP = "#settings-nav-instance";
-const SETTINGS_PATH = "/settings/user/llm-provider";
+const SETTINGS_PATH = "/settings/user/model-config";
 const EDITOR = '[data-testid="role-editor-dialog"]';
 const SUBMIT = '[data-testid="role-editor-submit"]';
 const PAGE_ERROR = '[data-testid="roles-error"]';

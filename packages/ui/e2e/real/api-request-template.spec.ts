@@ -183,8 +183,8 @@ for (const wire of cases) {
                     },
                     { token: auth.accessToken, workspaceId: auth.workspaceId },
                 );
-                await page.goto("/settings/user/api-request-templates");
-                const panel = page.getByTestId("api-request-templates-panel");
+                await page.goto("/settings/user/model-config");
+                const panel = page.getByTestId("model-config-panel");
                 await expect(panel).toBeVisible();
                 // BL-547（task-175）：api-request-type 是 reka Select（触发器为 button）；
                 // task-769：选项文本 = formatApiType() 的本地化名 + `@version`。
@@ -208,7 +208,7 @@ for (const wire of cases) {
                 await panel.getByTestId("api-request-body-source").fill(bodySource);
                 const saved = page.waitForResponse(
                     (r) =>
-                        r.url().includes("/config/user/api-request-templates") &&
+                        r.url().includes("/config/user/model-config") &&
                         r.request().method() === "PUT",
                 );
                 await panel.getByTestId("api-request-publish").click();
@@ -221,7 +221,7 @@ for (const wire of cases) {
                     animations: "disabled",
                 });
                 const config = await request.get(
-                    `${CP_URL}/api/v1/config/api-request-templates?layer=user`,
+                    `${CP_URL}/api/v1/config/model-config?layer=user`,
                     { headers },
                 );
                 expect(config.ok()).toBe(true);
@@ -230,7 +230,7 @@ for (const wire of cases) {
                 );
                 expect(template.bodySource).toBe(bodySource);
                 // PLAN-0752：一个域一页，模板面板与 ProviderHub 不再同页 ⇒ 切到 llm-provider 域页。
-                await page.goto("/settings/user/llm-provider");
+                await page.goto("/settings/user/model-config");
                 const hub = page.getByTestId("provider-hub");
                 await hub.getByTestId(`provider-connection-${wire.providerId}`).click();
                 // BL-547：绑定下拉不再用 refKey 值选（reka 选项按可见文本点），refKey 只作
@@ -242,7 +242,7 @@ for (const wire of cases) {
                 await expect(defaultSelect).toBeEnabled();
                 const defaultSaved = page.waitForResponse(
                     (r) =>
-                        r.url().includes("/config/user/api-request-templates") &&
+                        r.url().includes("/config/user/model-config") &&
                         r.request().method() === "PUT",
                 );
                 // BL-547：模板绑定下拉同样是 reka Select —— 选项文本 = "名称 v版本"。
@@ -256,7 +256,7 @@ for (const wire of cases) {
                 await expect(modelSelect).toBeEnabled();
                 const overrideSaved = page.waitForResponse(
                     (r) =>
-                        r.url().includes("/config/user/api-request-templates") &&
+                        r.url().includes("/config/user/model-config") &&
                         r.request().method() === "PUT",
                 );
                 await chooseRekaOption(page, modelSelect, templateOption);
@@ -264,7 +264,7 @@ for (const wire of cases) {
                 await expect(modelSelect).toBeEnabled();
                 const inheritanceSaved = page.waitForResponse(
                     (r) =>
-                        r.url().includes("/config/user/api-request-templates") &&
+                        r.url().includes("/config/user/model-config") &&
                         r.request().method() === "PUT",
                 );
                 // 「清除以继承」= 选内置默认模板项（旧 `selectOption("")` 的等价物）。
@@ -378,8 +378,8 @@ test("@host PLAN-0642 saving a draft is confirmed only after the real write and 
         },
         { token: auth.accessToken, workspaceId: auth.workspaceId },
     );
-    await page.goto("/settings/user/api-request-templates");
-    const panel = page.getByTestId("api-request-templates-panel");
+    await page.goto("/settings/user/model-config");
+    const panel = page.getByTestId("model-config-panel");
     await expect(panel).toBeVisible();
     // BL-547（task-175）：api-request-type 是 reka Select（触发器为 button），同 :178 的迁移。
     await chooseRekaOption(
@@ -392,9 +392,7 @@ test("@host PLAN-0642 saving a draft is confirmed only after the real write and 
     await panel.getByTestId("api-request-name").fill(name);
 
     const saved = page.waitForResponse(
-        (r) =>
-            r.url().includes("/config/user/api-request-templates") &&
-            r.request().method() === "PUT",
+        (r) => r.url().includes("/config/user/model-config") && r.request().method() === "PUT",
     );
     const draftButton = panel.getByTestId("api-request-save-draft");
     await expect(draftButton).toBeEnabled();
@@ -402,7 +400,7 @@ test("@host PLAN-0642 saving a draft is confirmed only after the real write and 
     expect((await saved).status()).toBe(200);
 
     // 1) 服务端真的有这条草稿（写入不是假的）
-    const config = await request.get(`${CP_URL}/api/v1/config/api-request-templates?layer=user`, {
+    const config = await request.get(`${CP_URL}/api/v1/config/model-config?layer=user`, {
         headers,
     });
     expect(config.ok()).toBe(true);
@@ -414,5 +412,5 @@ test("@host PLAN-0642 saving a draft is confirmed only after the real write and 
 
     // 2) 刷新后列表里仍然可见（事故的直接症状：保存后模板不出现）
     await page.reload();
-    await expect(page.getByTestId("api-request-templates-panel")).toContainText(name);
+    await expect(page.getByTestId("model-config-panel")).toContainText(name);
 });

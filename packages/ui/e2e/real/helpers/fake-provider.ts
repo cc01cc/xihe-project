@@ -53,7 +53,7 @@ export async function ensureFakeUserProvider(
         verifiedBody.connection?.status,
         `provider connection verify body: ${JSON.stringify(verifiedBody)}`,
     ).toBe("READY");
-    const profile = await request.put(`${CP_URL}/api/v1/config/user/llm-provider`, {
+    const profile = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
         headers,
         data: {
             profile: JSON.stringify({
