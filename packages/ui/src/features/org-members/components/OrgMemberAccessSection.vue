@@ -3,6 +3,8 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
+import { Label } from "../../../components/ui/label";
 import {
     api,
     ApiError,
@@ -12,9 +14,10 @@ import {
 } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { useAuthStore } from "../../../stores/auth";
+import { presetErrorMessage } from "../../../components/settings/roleErrorMessages";
 
 /**
- * task-1517：账号的**实例级权限包**段（原「访问角色绑定」）。
+ * task-1517：账号的自身权限包段（原「访问角色绑定」）。
  *
  * <p>词表只出现「权限包」：`roleName` 仍随绑定的内部标识存在，但本组件不渲染它。
  * 每个包就地列出包含的能力原子，用户看到的是「这个包能做什么」而不是内部角色名。</p>
@@ -35,6 +38,15 @@ const selected = ref<string[]>([]);
 const problem = ref("");
 const busy = ref(false);
 
+function permissionPackErrorMessage(cause: unknown): string {
+    return presetErrorMessage(cause, (key) => {
+        if (cause instanceof ApiError && cause.problem?.code === "LAST_OWNER") {
+            return t("workspace.membersLastOwner");
+        }
+        return t(key);
+    });
+}
+
 const memberRows = computed(() =>
     allRows.value.filter((row) => row.subjectId === props.member?.memberId),
 );
@@ -46,7 +58,7 @@ async function load(): Promise<void> {
     selected.value = [];
     problem.value = "";
     if (!member || member.memberKind !== "human") {
-        // 智能体没有实例级权限包；本段只由抽屉的人类分支渲染。
+        // 智能体没有自身权限包；本段只由抽屉的人类分支渲染。
         state.value = "idle";
         return;
     }
@@ -78,8 +90,7 @@ async function load(): Promise<void> {
             "Failed to read instance bindings for the member detail sheet: " + String(cause),
         );
         state.value = "error";
-        problem.value =
-            cause instanceof ApiError ? (cause.problem.detail ?? cause.message) : String(cause);
+        problem.value = permissionPackErrorMessage(cause);
     }
 }
 
@@ -112,8 +123,7 @@ async function save(): Promise<void> {
         await api.replaceBindings("instance", null, [...kept, ...mine]);
         await load();
     } catch (cause) {
-        problem.value =
-            cause instanceof ApiError ? (cause.problem.detail ?? cause.message) : String(cause);
+        problem.value = permissionPackErrorMessage(cause);
     } finally {
         busy.value = false;
     }
@@ -176,20 +186,25 @@ watch(
                     class="rounded-md border p-2"
                     :data-testid="'org-member-detail-permission-pack-' + preset.id"
                 >
-                    <label class="flex items-center gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            :checked="selected.includes(preset.id)"
+                    <div class="flex items-center gap-2">
+                        <Checkbox
+                            :id="'org-member-detail-permission-pack-pick-' + preset.id"
+                            :model-value="selected.includes(preset.id)"
                             :data-testid="'org-member-detail-permission-pack-pick-' + preset.id"
-                            @change="toggle(preset.id, ($event.target as HTMLInputElement).checked)"
+                            @update:model-value="toggle(preset.id, $event === true)"
                         />
-                        <span class="min-w-0 truncate">{{ preset.label }}</span>
+                        <Label
+                            :for="'org-member-detail-permission-pack-pick-' + preset.id"
+                            class="min-w-0 flex-1 truncate text-sm font-normal"
+                        >
+                            {{ preset.label }}
+                        </Label>
                         <span class="ms-auto text-[10px] text-muted-foreground">
                             {{
                                 t("orgMembers.detailPackAtomCount", { count: preset.atoms.length })
                             }}
                         </span>
-                    </label>
+                    </div>
                     <details class="ms-6 mt-1">
                         <summary class="cursor-pointer text-xs text-muted-foreground">
                             {{ t("orgMembers.detailPackShowAtoms") }}
