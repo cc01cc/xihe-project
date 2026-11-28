@@ -392,7 +392,7 @@ function handleResizeKeydown(event: KeyboardEvent) {
             D-1777/D-1778 §8 第 1 步（task-65 A 段）：右栏容器的页签行 = WorkspaceContainerTabs
             container-id="right"。页签数据 = 本组件既有的 visibleTabs（dock tab 数据，不新造 IA）；
             页签/close 的 testid 沿用 dock-tab-* / dock-tab-close-* 既有契约（66+ 消费点不得改名），
-            close-active-only 保留「只有 active 页签有 close」的 dock 语义。
+            task-1491：close 位由 WorkspaceContainerTabs 的 reserveClose 常驻（宽度稳定）。
             overflow 触发器与 mode/focus/close 三个动作收进行的 #actions 槽（行尾）。
         -->
         <WorkspaceContainerTabs
@@ -403,7 +403,6 @@ function handleResizeKeydown(event: KeyboardEvent) {
             empty-row
             testid-prefix="dock-tab-"
             close-testid-prefix="dock-tab-close-"
-            close-active-only
             equal-width
             reserve-close
             @list-resize="tabListWidth = $event"

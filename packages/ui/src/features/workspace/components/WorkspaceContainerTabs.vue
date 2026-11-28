@@ -17,38 +17,44 @@ import type { ContainerRowKeyPayload, MoveDirection } from "../lib/containerTabN
  * 语义沿用 `WorkspaceTabBar`：reka `Tabs` 拥有 role/aria-selected/roving focus，
  * 有些不变量只在页签行内成立（判据②：**每个容器页签行内 aria-current ≤1**，不是全页 1）。
  */
-const props = defineProps<{
-    /** 本行属于哪个容器（同时作为 DOM 读数锚点 data-container）。 */
-    containerId: ContainerId;
-    tabs: readonly { id: string; label: string; closable: boolean }[];
-    activeId: string | null;
-    /**
-     * 无页签时是否仍渲染这一行（默认 `false`）。
-     *
-     * <p>task-1409：右栏在没有页签时仍需要行内的「+」把面板加回来，所以它显式打开；
-     * 中栏没有这种需求 —— 空就整行不渲染，不再出现「此容器暂无页签」这种占一整行的空壳。</p>
-     */
-    emptyRow?: boolean;
-    /**
-     * task-155：溢出策略上限（可见页签数），照右栏 WorkspaceDock 的既有形态（上限 + 下拉）。
-     * 不传 = 全部渲染（既有行为）：右栏行在 WorkspaceDock 内自切 rowTabs/overflowTabs 不传，
-     * 树行只有 1 页签不传 —— 今天只有 main 行调用方会传。
-     */
-    maxVisibleTabs?: number;
-    /**
-     * D-1777/D-1778 §8 第 1 步：右栏行页签 testid 沿用既有 dock-tab-* 契约（src+e2e 66+
-     * 消费点，不得改名），故可传前缀覆盖默认的 workspace-container-tab-<container>-<id>。
-     */
-    testidPrefix?: string;
-    /** close 按钮 testid 前缀，默认 workspace-container-tab-close-<container>-。 */
-    closeTestidPrefix?: string;
-    /** true = 只有 active 页签渲染 close 按钮（dock 行语义， today 只给 active 页签）。 */
-    closeActiveOnly?: boolean;
-    /** task-1484：页签等分容器宽度（右栏 dock 行使用）。 */
-    equalWidth?: boolean;
-    /** task-1484：非 active 页签也渲染 close 按钮并预留位置（透明，hover/focus 显示）。 */
-    reserveClose?: boolean;
-}>();
+const props = withDefaults(
+    defineProps<{
+        /** 本行属于哪个容器（同时作为 DOM 读数锚点 data-container）。 */
+        containerId: ContainerId;
+        tabs: readonly { id: string; label: string; closable: boolean }[];
+        activeId: string | null;
+        /**
+         * 无页签时是否仍渲染这一行（默认 `false`）。
+         *
+         * <p>task-1409：右栏在没有页签时仍需要行内的「+」把面板加回来，所以它显式打开；
+         * 中栏没有这种需求 —— 空就整行不渲染，不再出现「此容器暂无页签」这种占一整行的空壳。</p>
+         */
+        emptyRow?: boolean;
+        /**
+         * task-155：溢出策略上限（可见页签数），照右栏 WorkspaceDock 的既有形态（上限 + 下拉）。
+         * 不传 = 全部渲染（既有行为）：右栏行在 WorkspaceDock 内自切 rowTabs/overflowTabs 不传，
+         * 树行只有 1 页签不传 —— 今天只有 main 行调用方会传。
+         */
+        maxVisibleTabs?: number;
+        /**
+         * D-1777/D-1778 §8 第 1 步：右栏行页签 testid 沿用既有 dock-tab-* 契约（src+e2e 66+
+         * 消费点，不得改名），故可传前缀覆盖默认的 workspace-container-tab-<container>-<id>。
+         */
+        testidPrefix?: string;
+        /** close 按钮 testid 前缀，默认 workspace-container-tab-close-<container>-。 */
+        closeTestidPrefix?: string;
+        /** true = 只有 active 页签渲染 close 按钮（dock 行语义， today 只给 active 页签）。 */
+        closeActiveOnly?: boolean;
+        /** task-1484 / task-1491：页签等分容器宽度（所有容器行默认启用）。 */
+        equalWidth?: boolean;
+        /** task-1484 / task-1491：非 active 页签也渲染 close 按钮并预留位置。 */
+        reserveClose?: boolean;
+    }>(),
+    {
+        equalWidth: true,
+        reserveClose: true,
+    },
+);
 
 // 两个事件签名完全同形 ⇒ 用联合类型一次声明（unified-signatures）。
 const emit = defineEmits<{
@@ -220,7 +226,7 @@ const activeTab = computed<string>({
         >
             {{ containerLabel }}
         </span>
-        <Tabs :id="domId" :model-value="activeTab" class="min-w-0 flex-1">
+        <Tabs :id="domId" :model-value="activeTab" class="min-w-0 flex-1 items-stretch">
             <!--
                 task-26（可用性缺陷）：页签条必须是**真的可收缩区**，不得再让芯片画到行尾 actions（含「+」）上面。
                 改前 `TabsList` 是 `inline-flex w-fit`（components/ui/tabs/index.ts:12-24）且无裁剪：
@@ -230,11 +236,10 @@ const activeTab = computed<string>({
                 `min-w-0` + trigger `flex-1 min-w-0`）⇒ 正常态不再溢出；③ `overflow-x-clip` 作为兜底
                 （`clip` 不建滚动容器，且不裁纵轴 ⇒ active 下划线的 `after:bottom-[-5px]` 仍在）。
             -->
-            <div ref="listRef" class="min-w-0">
+            <div ref="listRef" class="w-full min-w-0">
                 <TabsList
                     variant="line"
-                    class="max-w-full min-w-0 justify-start overflow-x-clip p-0"
-                    :class="equalWidth ? 'w-full' : ''"
+                    class="w-full max-w-full min-w-0 justify-start overflow-x-clip p-0"
                 >
                     <div
                         v-for="tab in visibleTabs"
@@ -242,8 +247,8 @@ const activeTab = computed<string>({
                         class="group inline-flex min-w-0 items-center rounded-md"
                         :class="[
                             tab.id === activeId
-                                ? 'bg-primary/10 text-primary'
-                                : 'text-muted-foreground hover:bg-accent',
+                                ? 'bg-muted/60 text-foreground'
+                                : 'text-muted-foreground hover:bg-muted/40',
                             equalWidth ? 'min-w-[72px] max-w-52 flex-1 basis-0' : '',
                         ]"
                     >
