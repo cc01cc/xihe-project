@@ -136,6 +136,20 @@ public class SystemGrantPresetCatalog {
             AtomRef.wildcard(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE));
 
     /**
+     * task-1541 (V207) / task-108 (V178): the two <b>session-scoped write faces</b> one family.
+     * Both act on sessions inside the granted scope, and both keep the session's own creator as a
+     * separate condition (tier relaxation pins {@code sessions.user_id}; a configuration write
+     * accepts the owner without an atom at all, per task-1528 {@code role=OWNER}).
+     *
+     * <p>They are seeded as a list rather than per role because three roles carry exactly this pair
+     * (ADMIN / WS_OWNER / WS_EDITOR): three copies of the same pair is how a future atom lands in
+     * one role and not the others. WS_VIEWER stays out of the family by not listing it.</p>
+     */
+    private static final List<AtomRef> SESSION_WRITE_ATOMS = List.of(
+            AtomRef.wildcard(ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE),
+            AtomRef.wildcard(ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG));
+
+    /**
      * task-870 / D-1921: the action atoms whose calls can travel through the external MCP gateway.
      * The {@code mcp:*} ceiling is seeded on the same actions, so a gateway call is
      * {@code (action × objectResource) AND (action × mcp:<serverId>)}. Only the human
@@ -309,17 +323,15 @@ public class SystemGrantPresetCatalog {
                                                 ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT),
                                         AtomRef.wildcard(
                                                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MCP),
-                                        // task-108 / D-1908 rev3 (V178): an instance administrator may
-                                        // relax any session's tier, but the relaxation still requires the
-                                        // session's own creator (the endpoint checks sessions.user_id) —
-                                        // the atom alone never widens someone else's session.
-                                        AtomRef.wildcard(
-                                                ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE),
                                         // task-835 (approval contract §2.3): ADMIN may decide pending
                                         // approvals; the criterion is (action:approve, the request's
                                         // resource), never "is the run owner". The seed row carries the
                                         // request-scoped sentinel, not `*`.
                                         AtomRef.wildcard(ToolFaceRegistry.ACTION_APPROVE)),
+                                // task-108 (V178) + task-1541 (V207): the session write faces, seeded
+                                // as one family (see SESSION_WRITE_ATOMS); ADMIN keeps parity with the
+                                // fixed instance-administrator set.
+                                SESSION_WRITE_ATOMS,
                                 mcpCeilingAtoms())),
                 new PresetSeed(USER_ID, USER, "User",
                         "Instance scope: the registration minimal set "
@@ -375,22 +387,22 @@ public class SystemGrantPresetCatalog {
                                         // sits inside this workspace).
                                         AtomRef.wildcard(
                                                 ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
-                                        // task-108 / D-1908 rev3 (V178): the workspace owner administers
-                                        // sessions in this workspace; the relaxation face still pins the
-                                        // actor to the session's creator.
-                                        AtomRef.wildcard(
-                                                ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE),
                                         // task-835 (approval contract §2.3): a workspace owner decides
                                         // approvals for this workspace. Same request-scoped resource rule
                                         // as ADMIN; grant scope already limits the candidate set.
                                         AtomRef.wildcard(ToolFaceRegistry.ACTION_APPROVE)),
+                                // task-108 (V178) + task-1541 (V207): the owner administers the
+                                // sessions of this workspace; a tier relaxation still pins the actor to
+                                // the session's creator, and a config write accepts the creator without
+                                // an atom at all (task-1528 `role=OWNER`).
+                                SESSION_WRITE_ATOMS,
                                 WS_OWNER_MCP_CEILING)),
                 new PresetSeed(WS_EDITOR_ID, WS_EDITOR, "Workspace Editor",
                         // DSD-1500 (Q-93) R2: exec left the editor default as well — the intersection
                         // requires every level to hold an atom, so leaving exec here would keep the
                         // whole default stack executable (see AGENT_BASE_ATOMS).
                         "Workspace scope: read/write/delete.",
-                        List.of(
+                        concat(List.of(
                                 AtomRef.wildcard(ToolFaceRegistry.ACTION_READ),
                                 AtomRef.wildcard(ToolFaceRegistry.ACTION_WRITE),
                                 AtomRef.wildcard(ToolFaceRegistry.ACTION_DELETE),
@@ -417,12 +429,10 @@ public class SystemGrantPresetCatalog {
                                 // task-188 MVP⑤ S2 (V172): an editor may claim/drive board tasks in
                                 // this workspace, same workspace-domain reasoning as the owner.
                                 AtomRef.wildcard(
-                                        ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
-                                // task-108 / D-1908 rev3 (V178): seeded by the V157 "give first, ask
-                                // later" precedent; whether an editor should be able to relax other
-                                // people's sessions is flagged to the lead in the delivery report.
-                                AtomRef.wildcard(
-                                        ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE))),
+                                        ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE)),
+                        // task-108 (V178) + task-1541 (V207): the session write faces as one family
+                        // (see SESSION_WRITE_ATOMS); WS_VIEWER stays out of both.
+                        SESSION_WRITE_ATOMS)),
                 new PresetSeed(WS_VIEWER_ID, WS_VIEWER, "Workspace Viewer",
                         "Workspace scope: read only.",
                         List.of(AtomRef.wildcard(ToolFaceRegistry.ACTION_READ),
