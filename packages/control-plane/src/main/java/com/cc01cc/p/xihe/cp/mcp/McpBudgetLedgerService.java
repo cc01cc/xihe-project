@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,11 +35,13 @@ public class McpBudgetLedgerService {
     private final McpBudgetStore store;
     private final McpBudgetCapResolver resolver;
     private final TransactionTemplate newTransaction;
+    private final AuditLogger audit;
 
     public McpBudgetLedgerService(McpBudgetStore store, McpBudgetCapResolver resolver,
-                                  PlatformTransactionManager transactionManager) {
+                                  PlatformTransactionManager transactionManager, AuditLogger audit) {
         this.store = store;
         this.resolver = resolver;
+        this.audit = audit;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -91,6 +94,12 @@ public class McpBudgetLedgerService {
             }
             throw reject(operationItemId, workspaceId, caps.serverName(), principalId, runId,
                     path, estimate, caps, exceeded.layer());
+        } catch (CpApiException exception) {
+            if ("MCP_BUDGET_DEPTH_EXCEEDED".equals(exception.getCode())) {
+                recordRejected(operationItemId, workspaceId, serverName, principalId, runId,
+                        path.leaf(), path.text(), McpBudgetTypes.LEVEL_INSTANCE, exception.getCode());
+            }
+            throw exception;
         }
     }
 
@@ -192,10 +201,8 @@ public class McpBudgetLedgerService {
                                   UUID principalId, UUID runId, McpBudgetSessionPath path,
                                   McpBudgetTypes.Estimate estimate, McpBudgetTypes.Caps caps,
                                   McpBudgetTypes.Layer level) {
-        Instant now = Instant.now();
-        newTransaction.executeWithoutResult(status -> store.insertRejected(operationItemId,
-                workspaceId, serverName, principalId, runId, path.leaf(), path.text(),
-                level.kind(), now));
+        recordRejected(operationItemId, workspaceId, serverName, principalId, runId,
+                path.leaf(), path.text(), level.kind(), "MCP_BUDGET_CAP_EXCEEDED");
         McpBudgetTypes.Reading reading = store.readLayer(level, serverName, caps.windowStart());
         Map<String, Object> extra = capExceededExtra(caps, level, reading, estimate);
         String detail = "MCP budget is exhausted at the " + level.kind() + " level for server '"
@@ -204,6 +211,22 @@ public class McpBudgetLedgerService {
                 + "). Wait for the next budget window or ask an administrator to raise this cap.";
         return new CpApiException(HttpStatus.TOO_MANY_REQUESTS, "MCP_BUDGET_CAP_EXCEEDED", detail)
                 .withExtra(extra);
+    }
+
+    public void recordRejected(UUID operationItemId, UUID workspaceId, String serverName,
+                               UUID principalId, UUID runId, UUID sessionId, String sessionPath,
+                               String capLevel, String code) {
+        newTransaction.executeWithoutResult(status -> {
+            if (store.insertRejected(operationItemId, workspaceId, serverName, principalId, runId,
+                    sessionId, sessionPath, capLevel, Instant.now())) {
+                audit.recordDurableChange(store.existingAuditUser(principalId),
+                        store.existingAuditWorkspace(workspaceId), "mcp_budget_rejected",
+                        "mcp_budget", operationItemId.toString(),
+                        "code=" + AuditLogger.escapeField(code) + ";level="
+                                + AuditLogger.escapeField(capLevel) + ";serverName="
+                                + AuditLogger.escapeField(serverName));
+            }
+        });
     }
 
     private static Map<String, Object> capExceededExtra(McpBudgetTypes.Caps caps,

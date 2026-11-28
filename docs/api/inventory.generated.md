@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**399** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 293 · 服务间 106
+- 规模：**401** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 295 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（399 / 399 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（401 / 401 个操作带 tag）。
 
-## public（293 operations · 公开 · 17 tags）
+## public（295 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -288,12 +288,14 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（16）
+### mcp（18）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
 | `GET /api/v1/instance/mcp` | `listInstanceMcpServers` | `bearerAuth` | Read the instance MCP registry | 公开 |
 | `POST /api/v1/instance/mcp` | `createInstanceMcpServer` | `bearerAuth` | Register one instance MCP server (instance admin only) | 公开 |
+| `GET /api/v1/instance/mcp/budget-caps` | `listMcpBudgetCaps` | `bearerAuth` | List MCP budget caps for a scope | 公开 |
+| `PUT /api/v1/instance/mcp/budget-caps` | `putMcpBudgetCap` | `bearerAuth` | Set an MCP budget cap for a scope | 公开 |
 | `PATCH /api/v1/instance/mcp/{name}` | `updateInstanceMcpServer` | `bearerAuth` | Update one instance MCP server (instance admin only) | 公开 |
 | `DELETE /api/v1/instance/mcp/{name}` | `deleteInstanceMcpServer` | `bearerAuth` | Remove one instance MCP server from the registry (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/{name}/probe` | `probeInstanceMcpServer` | `bearerAuth` | Probe one instance MCP server's connectivity (instance admin only) | 公开 |

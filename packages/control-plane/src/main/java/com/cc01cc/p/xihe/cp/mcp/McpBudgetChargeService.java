@@ -103,12 +103,23 @@ public class McpBudgetChargeService {
      */
     public Charge begin(UUID operationItemId, String workspaceId, String serverId,
                         String leafSessionId, String runId, String principalId, String requestBody) {
-        UUID workspace = requireUuid(workspaceId, "workspace");
         if (operationItemId == null) {
             throw new IllegalStateException("budget charge requires an operation item id");
         }
         String server = serverId == null || serverId.isBlank() ? STDIO_SERVER_NAME : serverId;
-        McpBudgetSessionPath path = sessionPath(leafSessionId);
+        UUID workspace;
+        McpBudgetSessionPath path;
+        try {
+            workspace = requireUuid(workspaceId, "workspace");
+            path = sessionPath(leafSessionId);
+        } catch (CpApiException rejection) {
+            ledger.recordRejected(operationItemId, uuidOrNull(workspaceId), server,
+                    uuidOrNull(principalId), uuidOrNull(runId), uuidOrNull(leafSessionId), null,
+                    CODE_SESSION_PATH_REQUIRED.equals(rejection.getCode())
+                            ? McpBudgetTypes.LEVEL_SESSION : McpBudgetTypes.LEVEL_WORKSPACE,
+                    rejection.getCode());
+            throw rejection;
+        }
         McpBudgetTypes.Estimate estimate =
                 new McpBudgetTypes.Estimate(1L, 0L, byteSize(requestBody));
         ledger.reserve(operationItemId, workspace, server, uuidOrNull(principalId),

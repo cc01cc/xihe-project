@@ -221,13 +221,31 @@ public class McpBudgetStore {
                 reservation.sessionPath(), estimate, outcome, null, createdAt));
     }
 
-    public void insertRejected(UUID operationItemId, UUID workspaceId, String serverName,
+    public boolean insertRejected(UUID operationItemId, UUID workspaceId, String serverName,
                                UUID principalId, UUID runId, UUID sessionId, String sessionPath,
                                String capLevel, Instant createdAt) {
-        jdbc.update(INSERT_REJECTED, entryParams(UUID.randomUUID(), operationItemId,
+        return jdbc.update(INSERT_REJECTED, entryParams(UUID.randomUUID(), operationItemId,
                 McpBudgetTypes.PHASE_RELEASED, workspaceId, serverName, principalId, runId,
                 sessionId, sessionPath, new McpBudgetTypes.Estimate(0L, 0L, 0L), "rejected",
-                capLevel, createdAt));
+                capLevel, createdAt)) == 1;
+    }
+
+    public String existingAuditWorkspace(UUID workspaceId) {
+        if (workspaceId == null) {
+            return null;
+        }
+        Boolean exists = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM workspaces WHERE id = :id)",
+                new MapSqlParameterSource("id", workspaceId), Boolean.class);
+        return Boolean.TRUE.equals(exists) ? workspaceId.toString() : null;
+    }
+
+    public String existingAuditUser(UUID principalId) {
+        if (principalId == null) {
+            return null;
+        }
+        Boolean exists = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM users WHERE id = :id)",
+                new MapSqlParameterSource("id", principalId), Boolean.class);
+        return Boolean.TRUE.equals(exists) ? principalId.toString() : null;
     }
 
     public Optional<McpBudgetTypes.Reservation> findReservation(UUID operationItemId) {
@@ -288,7 +306,7 @@ public class McpBudgetStore {
                 .addValue("id", id.toString())
                 .addValue("item", operationItemId.toString())
                 .addValue("phase", phase)
-                .addValue("workspace", workspaceId.toString())
+                .addValue("workspace", workspaceId == null ? null : workspaceId.toString())
                 .addValue("server", serverName)
                 .addValue("principal", principalId == null ? null : principalId.toString())
                 .addValue("run", runId == null ? null : runId.toString())

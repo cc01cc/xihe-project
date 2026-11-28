@@ -6359,6 +6359,45 @@ paths:
         '200': { description: 'Instance identity view', content: { application/json: { schema: { $ref: '#/components/schemas/InstanceIdentityView' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/instance/mcp/budget-caps:
+    get:
+      tags: [mcp]
+      operationId: listMcpBudgetCaps
+      summary: List MCP budget caps for a scope
+      description: 'Instance admin only. matchedLiveServer means an enabled stdio name or remote UUID exists in the scope workspace; it does not guarantee reachability or tool authorization.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: scopeKind, required: true, schema: { type: string, enum: [workspace, session, run] } }
+        - { in: query, name: scopeId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Configured caps
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/McpBudgetCapView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [mcp]
+      operationId: putMcpBudgetCap
+      summary: Set an MCP budget cap for a scope
+      description: 'Instance admin only. serverName is the exact external stdio name or remote UUID used for dispatch. Unmatched names are accepted and reported by matchedLiveServer.'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/McpBudgetCapInput' }
+      responses:
+        '200': { description: 'Updated cap', content: { application/json: { schema: { $ref: '#/components/schemas/McpBudgetCapView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/instance/mcp:
     get:
       tags: [mcp]
@@ -7712,6 +7751,24 @@ components:
         that endpoint exists.
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   schemas:
+    McpBudgetCapInput:
+      type: object
+      required: [scopeKind, scopeId, serverName]
+      properties:
+        scopeKind: { type: string, enum: [workspace, session, run] }
+        scopeId: { type: string, format: uuid }
+        serverName: { type: string, minLength: 1, maxLength: 255 }
+        maxCalls: { type: integer, format: int64, minimum: 0, nullable: true }
+        maxTokens: { type: integer, format: int64, minimum: 0, nullable: true }
+        maxBytes: { type: integer, format: int64, minimum: 0, nullable: true }
+        softPct: { type: integer, minimum: 0, maximum: 100, default: 80 }
+    McpBudgetCapView:
+      allOf:
+        - { $ref: '#/components/schemas/McpBudgetCapInput' }
+        - type: object
+          required: [matchedLiveServer, softPct]
+          properties:
+            matchedLiveServer: { type: boolean }
     MxcInstallSnapshot:
       type: object
       additionalProperties: false
