@@ -10,7 +10,6 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,9 +32,6 @@ public class ConfigValidator {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Autowired
-    private ConfigDomainSchema schemaValidator;
 
     @Autowired
     private EmbeddingProfileService embeddingProfiles;
@@ -382,9 +378,10 @@ public class ConfigValidator {
      * this config key, while membership decides which configured HUMAN/AGENT principals may enter
      * a workspace-bound snapshot. The two concepts are deliberately not interchangeable.</p>
      *
-     * <p>The shape lives in {@code config-schemas/agent-config.json}; the two rules JSON Schema
-     * cannot express per entry kind are enforced here, on the same write path as
-     * {@link #validateBySchema}:</p>
+     * <p>Since task-1537 the declared {@code type}/{@code constraint} (and the shape recorded in
+     * {@code config-schemas/agent-config.json} as structure documentation) covers the per-entry
+     * fields; the rules that apply only to <em>some</em> entry kinds are enforced here, on the same
+     * write path as {@link #validateByDeclaration}:</p>
      *
      * <ul>
      *   <li>an {@code AGENT} entry is accepted at <b>every layer that can carry the domain</b>
@@ -434,6 +431,11 @@ public class ConfigValidator {
         }
     }
 
+    /** task-1537 item 3: see {@link ConfigThresholdOrder}. */
+    public void validateThresholdOrder(Map<String, String> entries) {
+        ConfigThresholdOrder.validate(objectMapper, entries);
+    }
+
     private static boolean defaultsToTo(JsonNode entry) {
         JsonNode delivery = entry.path("deliveryDefaults");
         if (!delivery.isArray()) {
@@ -447,32 +449,38 @@ public class ConfigValidator {
         return false;
     }
 
-    public List<String> validateBySchema(String domain, Map<String, String> entries) {
+    /**
+     * task-1537 item 3: {@code softThresholdPct} must stay below {@code hardThresholdPct}. Neither
+     * the seven-column declaration table nor a single-key constraint can express a cross-key
+     * relation, so this rule lives here and runs on the write path for {@code model-config}.
+     *
+     * <p>Checked both in the shared {@code defaults} block and in every per-model override
+     * ({@code models.<model>}), because that is where the pair is actually consumed. The pair is
+     * only compared when both members are present: {@code hardThresholdPct} has no declared
+     * default, and a write that sets only one side must not be rejected for the other's absence.
+    private static boolean defaultsToTo(JsonNode entry) {
+        JsonNode delivery = entry.path("deliveryDefaults");
+        if (!delivery.isArray()) {
+            return false;
+        }
+        for (JsonNode item : delivery) {
+            if ("to".equals(item.asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * task-1537 item 1: the write path validates {@code type} + {@code constraint} from the
+     * {@code config_keys} declaration table only. {@code config-schemas/*.json} is no longer read
+     * here — it remains the structure/example source for UI codegen, and having both validate
+     * would be two sources of truth (D-1953).
+     */
+    public List<String> validateByDeclaration(String domain, Map<String, String> entries) {
         if (!ConfigPolicy.DOMAINS.contains(domain)) {
             return List.of("Unsupported domain: " + domain);
         }
-        if (!schemaValidator.hasSchema(domain)) {
-            return List.of();
-        }
-        // PLAN-0307 T2.17: structured values are stored as JSON text (decision
-        // #24 storage contract). Container text must be parsed before schema
-        // validation so nested domains (model-config) validate as shapes
-        // rather than strings; scalar text stays a string.
-        Map<String, Object> raw = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : entries.entrySet()) {
-            String value = entry.getValue();
-            String trimmed = value == null ? "" : value.trim();
-            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-                try {
-                    raw.put(entry.getKey(), objectMapper.readTree(trimmed));
-                } catch (JsonProcessingException e) {
-                    return List.of(entry.getKey() + " is not valid JSON");
-                }
-            } else {
-                raw.put(entry.getKey(), value);
-            }
-        }
-        JsonNode body = objectMapper.convertValue(raw, JsonNode.class);
-        return schemaValidator.validate(domain, body);
+        return ConfigKeyRegistry.current().validateEntries(domain, entries);
     }
 }
