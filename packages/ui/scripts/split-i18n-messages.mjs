@@ -14,6 +14,9 @@
 //   node scripts/split-i18n-messages.mjs --shard settings --check
 //     → task-1062：把单根大域（settings / workspace）按 `messages/<域>.shards.json` 的语义族
 //       清单切成平铺兄弟分片；--check 校验分片与清单/源文件三向一致（不落盘）。
+//   node scripts/split-i18n-messages.mjs --selftest
+//     → task-1498：正反夹具，钉住生成器只写规范 locale 根键（`zh-Hans` / `en`），
+//       旧值 `zh-CN` / `en-US` 一律拒绝。1440 的根键规范化靠这里防复发。
 //
 // 可复跑：若 `index.ts` 已无域字面量（已是聚合入口），直接走「已拆分」校验，不重写文件。
 import fs from "node:fs";
@@ -25,6 +28,13 @@ const UI = fileURLToPath(new URL("..", import.meta.url));
 const I18N_DIR = path.join(UI, "src", "i18n");
 const INDEX_PATH = path.join(I18N_DIR, "index.ts");
 const MESSAGES_DIR = path.join(I18N_DIR, "messages");
+
+/**
+ * task-1498：locale 根键的单一来源。生成器与校验器都从这里取，不再各自硬写。
+ * 1440 起 UI locale 规范值是 `zh-Hans` / `en`；`zh-CN` / `en-US` 只作为**被拒绝**的旧值出现。
+ */
+export const LOCALES = Object.freeze(["zh-Hans", "en"]);
+const [ZH, EN] = LOCALES;
 
 /** task-1062：单个分片的行数上限（file-size 门 i18nMessages error 阈值 1200 以内留余量）。 */
 export const SHARD_MAX_LINES = 900;
@@ -104,7 +114,16 @@ function findMessagesLiteral(sourceFile, name = "messages") {
     return null;
 }
 
-/** 解析出 { domains: string[], locales: { "zh-CN": Map<domain, text>, "en-US": ... } }。 */
+function assertKnownLocale(locale) {
+    if (!LOCALES.includes(locale)) {
+        throw new Error(
+            `未知 locale：${locale}（生成器只认 ${LOCALES.join(" / ")}；` +
+                "旧值 zh-CN / en-US 必须先按 task-1440 规范化，不在本脚本留兼容分支）",
+        );
+    }
+}
+
+/** 解析出 { domains: string[], locales: { "zh-Hans": Map<domain, text>, "en": ... } }。 */
 function extractDomains(source) {
     const sourceFile = ts.createSourceFile(
         INDEX_PATH,
@@ -122,15 +141,13 @@ function extractDomains(source) {
             throw new Error(`messages 下的 locale 不是属性赋值：${localeProp.getText(sourceFile)}`);
         }
         const locale = propertyName(localeProp.name, sourceFile);
-        if (locale !== "zh-CN" && locale !== "en-US") {
-            throw new Error(`未知 locale：${locale}`);
-        }
+        assertKnownLocale(locale);
         if (!ts.isObjectLiteralExpression(localeProp.initializer)) {
-            // 聚合入口形态（`"zh-CN": localeMessages("zh-CN")`，task-1062 的 mergeMessages 版）
+            // 聚合入口形态（`"zh-Hans": localeMessages("zh-Hans")`，task-1062 的 mergeMessages 版）
             // ⇒ 已拆分，交给复跑分支；这里不是错误（旧实现只认 spread 形态，漏了这一种）。
             return null;
         }
-        // 聚合入口形态（`"zh-CN": { ...errorsMessages["zh-CN"], ... }`）⇒ 已拆分，交给复跑分支。
+        // 聚合入口形态（`"zh-Hans": { ...errorsMessages["zh-Hans"], ... }`）⇒ 已拆分，交给复跑分支。
         if (localeProp.initializer.properties.some((prop) => ts.isSpreadAssignment(prop))) {
             return null;
         }
@@ -149,8 +166,8 @@ function extractDomains(source) {
         locales[locale] = byDomain;
     }
 
-    const zh = [...locales["zh-CN"].keys()];
-    const en = [...locales["en-US"].keys()];
+    const zh = [...locales[ZH].keys()];
+    const en = [...locales[EN].keys()];
     if (zh.join("\u0000") !== en.join("\u0000")) {
         throw new Error("两个 locale 的顶层域顺序/集合不一致，拒绝拆分（需人工确认）");
     }
@@ -160,9 +177,9 @@ function extractDomains(source) {
 function renderDomainFile(zhText, enText) {
     return [
         "export const messages = {",
-        `    "zh-CN": {${zhText}`,
+        `    "${ZH}": {${zhText}`,
         "    },",
-        `    "en-US": {${enText}`,
+        `    "${EN}": {${enText}`,
         "    },",
         "};",
         "",
@@ -176,17 +193,17 @@ function renderIndex(source, domains) {
     const imports = domains
         .map((domain) => `import { messages as ${domain}Messages } from "./messages/${domain}";`)
         .join("\n");
-    const zh = domains.map((domain) => `        ...${domain}Messages["zh-CN"],`).join("\n");
-    const en = domains.map((domain) => `        ...${domain}Messages["en-US"],`).join("\n");
+    const zh = domains.map((domain) => `        ...${domain}Messages["${ZH}"],`).join("\n");
+    const en = domains.map((domain) => `        ...${domain}Messages["${EN}"],`).join("\n");
     return [
         'import { createI18n } from "vue-i18n";',
         imports,
         "",
         "export const messages = {",
-        '    "zh-CN": {',
+        `    "${ZH}": {`,
         zh,
         "    },",
-        '    "en-US": {',
+        `    "${EN}": {`,
         en,
         "    },",
         "};",
@@ -239,9 +256,7 @@ function extractShardSource(source, filePath) {
             throw new Error(`messages 下的 locale 不是属性赋值：${localeProp.getText(sourceFile)}`);
         }
         const locale = propertyName(localeProp.name, sourceFile);
-        if (locale !== "zh-CN" && locale !== "en-US") {
-            throw new Error(`未知 locale：${locale}`);
-        }
+        assertKnownLocale(locale);
         const init = localeProp.initializer;
         if (!ts.isObjectLiteralExpression(init)) {
             throw new Error(`locale ${locale} 不是对象字面量`);
@@ -272,8 +287,8 @@ function extractShardSource(source, filePath) {
         }
         locales[locale] = byKey;
     }
-    const zh = [...locales["zh-CN"].keys()];
-    const en = [...locales["en-US"].keys()];
+    const zh = [...locales[ZH].keys()];
+    const en = [...locales[EN].keys()];
     // 键**集合**必须一致；顺序不要求（workspace 域实测 zh/en 在同一语义块内顺序不同，
     // 逐字节比对会误拒，而顺序不影响取值）。
     const zhSorted = [...zh].sort();
@@ -297,9 +312,9 @@ function renderShardFile(manifest, group, locales) {
         `export const i18nRoot = ${JSON.stringify(manifest.root)};`,
         "",
         "export const shardMessages = {",
-        `    "zh-CN": {${block(locales["zh-CN"])},`,
+        `    "${ZH}": {${block(locales[ZH])},`,
         "    },",
-        `    "en-US": {${block(locales["en-US"])},`,
+        `    "${EN}": {${block(locales[EN])},`,
         "    },",
         "};",
         "",
@@ -392,7 +407,7 @@ function readShardFile(filePath) {
 
 function checkShardFiles(manifest, messagesDir = MESSAGES_DIR) {
     const findings = [];
-    const leaves = { "zh-CN": 0, "en-US": 0 };
+    const leaves = Object.fromEntries(LOCALES.map((locale) => [locale, 0]));
     for (const group of manifest.groups) {
         const filePath = path.join(messagesDir, `${group.file}.ts`);
         if (!fs.existsSync(filePath)) {
@@ -405,7 +420,7 @@ function checkShardFiles(manifest, messagesDir = MESSAGES_DIR) {
                 `E_SHARD_ROOT ${group.file}.ts i18nRoot=${String(actual.root)} != ${manifest.root}`,
             );
         }
-        for (const locale of ["zh-CN", "en-US"]) {
+        for (const locale of LOCALES) {
             const keys = actual.perLocale[locale]?.keys ?? [];
             if ([...keys].sort().join("\u0000") !== [...group.keys].sort().join("\u0000")) {
                 findings.push(
@@ -443,7 +458,7 @@ function runShardMode(options) {
         for (const item of findings) console.log(item);
         console.log(
             `[split-i18n] shard=${manifest.domain} groups=${manifest.groups.length} ` +
-                `leaves zh-CN=${leaves["zh-CN"]} en-US=${leaves["en-US"]} ` +
+                `leaves ${ZH}=${leaves[ZH]} ${EN}=${leaves[EN]} ` +
                 `expected=${manifest.expectedLeaves} findings=${blocking.length}`,
         );
         if (blocking.length > 0) process.exitCode = 1;
@@ -525,6 +540,55 @@ function countPerDomain(zhText, enText) {
     };
 }
 
+/**
+ * task-1498：生成器自检（正反两向，不落盘）。
+ *
+ * 正向：三个 renderer 都只写 `LOCALES` 里的根键；
+ * 反向：喂旧根键（`zh-CN` / `en-US`）的源 ⇒ 必须抛错，不许再生成旧值。
+ */
+export function selftest() {
+    const bad = [];
+    const expect = (name, ok, detail) => {
+        if (!ok) bad.push(name + (detail ? "：" + detail : ""));
+    };
+    const legacyKey = /"(?:zh-CN|en-US)"\s*:/;
+
+    const domainFile = renderDomainFile(' a: "x",', ' a: "x",');
+    expect("renderDomainFile 不写旧根键", !legacyKey.test(domainFile), domainFile);
+    expect("renderDomainFile 写 zh-Hans", domainFile.includes(`"${ZH}": {`), domainFile);
+    expect("renderDomainFile 写 en", domainFile.includes(`"${EN}": {`), domainFile);
+
+    const indexFile = renderIndex('export const i18n = createI18n({ locale: "zh-Hans" });\n', [
+        "errors",
+    ]);
+    expect("renderIndex 不写旧根键", !legacyKey.test(indexFile), indexFile);
+    expect(
+        "renderIndex 合并读新键",
+        indexFile.includes(`errorsMessages["${ZH}"]`) &&
+            indexFile.includes(`errorsMessages["${EN}"]`),
+        indexFile,
+    );
+
+    const shard = renderShardFile(
+        { domain: "settings", root: "settings" },
+        { file: "settings-overview", family: "overview", keys: ["a"] },
+        { [ZH]: new Map([["a", ' a: "x",']]), [EN]: new Map([["a", ' a: "x",']]) },
+    );
+    expect("renderShardFile 不写旧根键", !legacyKey.test(shard), shard);
+    expect("renderShardFile 写 zh-Hans", shard.includes(`"${ZH}": {`), shard);
+    expect("renderShardFile 写 en", shard.includes(`"${EN}": {`), shard);
+
+    let rejected = false;
+    try {
+        extractDomains('const messages = { "zh-CN": { a: "x" }, "en-US": { a: "x" } };');
+    } catch {
+        rejected = true;
+    }
+    expect("旧根键源必须被拒绝（不留双向兼容）", rejected);
+
+    return bad;
+}
+
 function parseArgs(argv) {
     const options = {
         write: false,
@@ -533,11 +597,13 @@ function parseArgs(argv) {
         shard: null,
         check: false,
         i18nDir: null,
+        selftest: false,
     };
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === "--write") options.write = true;
         else if (arg === "--check") options.check = true;
+        else if (arg === "--selftest") options.selftest = true;
         else if (arg === "--shard") options.shard = argv[++i];
         else if (arg === "--i18n-dir") options.i18nDir = path.resolve(argv[++i]);
         else if (arg === "--evidence") options.evidence = path.resolve(argv[++i]);
@@ -555,10 +621,22 @@ async function loadAfterKeys() {
 
 async function main() {
     const options = parseArgs(process.argv.slice(2));
+    if (options.selftest) {
+        const bad = selftest();
+        for (const item of bad) console.error("[split-i18n] 夹具不符：" + item);
+        console.log(
+            bad.length === 0
+                ? `[split-i18n] selftest OK（根键 ${LOCALES.join(" / ")}）`
+                : `[split-i18n] selftest FAIL ${bad.length}`,
+        );
+        if (bad.length > 0) process.exitCode = 1;
+        return;
+    }
     if (options.help) {
         console.log(
             "用法：node scripts/split-i18n-messages.mjs [--write] [--evidence <dir>]\n" +
-                "      node scripts/split-i18n-messages.mjs --shard <domain> [--write|--check]",
+                "      node scripts/split-i18n-messages.mjs --shard <domain> [--write|--check]\n" +
+                "      node scripts/split-i18n-messages.mjs --selftest",
         );
         return;
     }
@@ -582,7 +660,7 @@ async function main() {
     const { domains, locales } = extracted;
     const rows = domains.map((domain) => ({
         domain,
-        ...countPerDomain(locales["zh-CN"].get(domain), locales["en-US"].get(domain)),
+        ...countPerDomain(locales[ZH].get(domain), locales[EN].get(domain)),
     }));
     for (const row of rows) {
         if (row.zh !== row.en) {
@@ -605,10 +683,7 @@ async function main() {
 
     fs.mkdirSync(MESSAGES_DIR, { recursive: true });
     for (const domain of domains) {
-        const content = renderDomainFile(
-            locales["zh-CN"].get(domain),
-            locales["en-US"].get(domain),
-        );
+        const content = renderDomainFile(locales[ZH].get(domain), locales[EN].get(domain));
         fs.writeFileSync(path.join(MESSAGES_DIR, `${domain}.ts`), content, "utf8");
     }
     fs.writeFileSync(INDEX_PATH, renderIndex(source, domains), "utf8");

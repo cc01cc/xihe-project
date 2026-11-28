@@ -2,7 +2,7 @@
 // vendored — 禁止手改
 // upstream: internal/A03-xihe/scripts/check-locale-entry.mjs
 // sha256: 4a6f4760b28cff5e38ce74dcef8ce733027b3cb500e50225aa3fbe1524f45665  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// 改上游后重跑: node scripts/sync-vendored.mjs --repo A03-xihe --upstream-path internal/A03-xihe/scripts/check-locale-entry.mjs ｜ 正文与上游有差异：本副本保留无 devkit 依赖的手写参数解析（独立 clone 必须可跑）
 /**
  * check-locale-entry.mjs —— `packages/ui/AGENTS.md:123`「语言切换唯一入口」的**机器判据**（task-158）
  *
@@ -31,6 +31,10 @@
  *                （census 的缓解措施）。
  *   bootPreapply 入口 HTML 内联脚本里的 `<html lang>` 写（现 `index.html:54`、`preview-real.html:57`；行号会随改动漂移，判据只认文件与写点形态）
  *                —— **不白名单放行，改判「一致性」**，见下节。
+ *   parked       **预览稿**（仓根 `preview*.html`，dev-only、不随产品发布）的首屏前置写。
+ *                task-1498 裁定：本门默认只判**运行层**（index.html + src/**），预览稿的迁移
+ *                归 freeze ledger 另卡 ⇒ 默认不参与一致性判定，但**不静默丢弃**：计入
+ *                `buckets.parked` 并在报告里点名。`--include-preview` 可临时按同一判据评估。
  *   violation    其余任何写 ⇒ 红。
  *
  * ## 首屏前置（bootPreapply）的定性与判据（卡面要求 2）
@@ -113,6 +117,17 @@ export const FACE_EXTENSIONS = Object.freeze([
     ".mjs",
     ".cjs",
 ]);
+
+/**
+ * 预览稿判定（task-1498）：仓根 `preview*.html` 是设计走查用的静态稿，不进产品构建、
+ * 不随发布。它们的 locale 迁移按 freeze ledger 另卡处理；本门默认跳过但显式计数。
+ */
+export const PREVIEW_HTML_RE = /^preview[^/]*\.html?$/i;
+
+/** 该路径是不是「默认 park 的预览稿」。 */
+export function isParkedPreview(relPath) {
+    return PREVIEW_HTML_RE.test(toPosix(relPath));
+}
 const SKIP_DIRS = new Set([
     "node_modules",
     ".git",
@@ -585,12 +600,15 @@ const OUT_OF_DOMAIN_PROBES = [
 export async function run(options = {}) {
     const face = resolve(options.face ?? join(A03, "packages", "ui"));
     const faceSource = options.faceSource ?? "git";
+    /* task-1498：默认只判运行层；预览稿 park 但显式计数。 */
+    const includePreview = options.includePreview === true;
     const result = {
         face,
         faceSource: null,
         listed: 0,
         scanned: 0,
-        buckets: { entry: [], testFixture: [], bootPreapply: [], violation: [] },
+        includePreview,
+        buckets: { entry: [], testFixture: [], bootPreapply: [], parked: [], violation: [] },
         boot: [],
         warnings: [],
         violations: [],
@@ -618,7 +636,10 @@ export async function run(options = {}) {
             return { exit: EXIT.BAD_INPUT, result };
         }
         for (const hit of findWrites(text)) {
-            const record = { file: rel, ...hit, bucket: classifyHit(rel) };
+            const classified = classifyHit(rel);
+            const parked =
+                classified === "bootPreapply" && !includePreview && isParkedPreview(rel);
+            const record = { file: rel, ...hit, bucket: parked ? "parked" : classified };
             result.buckets[record.bucket].push(record);
             if (record.bucket === "bootPreapply") htmlHits.push(record);
             if (record.bucket === "violation") result.violations.push(record);
@@ -760,6 +781,9 @@ export function formatReport(ran) {
     out.push(
         "  bootPreapply " + b.bootPreapply.length + " 处（入口 HTML 首屏前置，走一致性）： " + linesOf(b.bootPreapply).join(", "),
     );
+    out.push(
+        "  parked       " + b.parked.length + " 处（预览稿 dev-only，默认不判；迁移归 freeze ledger 另卡，--include-preview 可评估）： " + linesOf(b.parked).join(", "),
+    );
     out.push("  violation    " + b.violation.length + " 处");
     for (const boot of result.boot) {
         out.push(
@@ -856,6 +880,13 @@ export function selftest() {
         classifyHit("index.html"),
         "bootPreapply",
     );
+    expect("parked 预览稿", isParkedPreview("preview-real.html"), true);
+    expect("parked 不误伤运行层", isParkedPreview("index.html"), false);
+    expect(
+        "parked 不误伤子目录同名",
+        isParkedPreview("src/features/preview-x.html"),
+        false,
+    );
     expect(
         "bucket vue 直写",
         classifyHit("src/features/x/y.vue"),
@@ -867,13 +898,20 @@ export function selftest() {
 /* ------------------------------------------------------------------ CLI */
 
 function parseArgs(argv) {
-    const opts = { face: null, faceSource: "git", json: false, selftest: false };
+    const opts = {
+        face: null,
+        faceSource: "git",
+        json: false,
+        selftest: false,
+        includePreview: false,
+    };
     for (let i = 0; i < argv.length; i += 1) {
         const a = argv[i];
         if (a === "--root" || a === "--face") opts.face = resolve(argv[++i]);
         else if (a === "--face-source") opts.faceSource = argv[++i];
         else if (a === "--json") opts.json = true;
         else if (a === "--selftest") opts.selftest = true;
+        else if (a === "--include-preview") opts.includePreview = true;
         else if (a === "--help" || a === "-h") opts.help = true;
         else throw new Error("未知参数：" + a);
     }
@@ -897,7 +935,8 @@ if (isMain) {
     }
     if (opts.help) {
         console.log(
-            "用法：node check-locale-entry.mjs [--root <dir>] [--face-source git|walk|auto] [--json] [--selftest]",
+            "用法：node check-locale-entry.mjs [--root <dir>] [--face-source git|walk|auto]" +
+                " [--json] [--selftest] [--include-preview]",
         );
         process.exit(EXIT.OK);
     }
@@ -908,7 +947,11 @@ if (isMain) {
         process.exit(bad.length === 0 ? EXIT.OK : EXIT.RED);
     }
     try {
-        const ran = await run(opts.face ? { face: opts.face, faceSource: opts.faceSource } : { faceSource: opts.faceSource });
+        const ran = await run(
+            opts.face
+                ? { face: opts.face, faceSource: opts.faceSource, includePreview: opts.includePreview }
+                : { faceSource: opts.faceSource, includePreview: opts.includePreview },
+        );
         if (opts.json) {
             console.log(
                 JSON.stringify(
