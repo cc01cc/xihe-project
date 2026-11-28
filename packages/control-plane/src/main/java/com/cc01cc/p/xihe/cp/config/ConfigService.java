@@ -122,7 +122,10 @@ public class ConfigService {
     /** PLAN-0554: per-key read-only provenance for the config UI. */
     public record ConfigKeyMeta(String key, String source, boolean locked, boolean writable,
                                 String reason, boolean instanceEligible, boolean defaultPresent,
-                                boolean overridable, boolean adminLocked, String lockReason) {}
+                                boolean overridable, boolean adminLocked, String lockReason,
+                                // task-1541: every declared bound beneath this storage row, per
+                                // declared key. Clients render these and never infer a limit.
+                                List<ConfigKeyBounds> bounds) {}
 
     /** PLAN-0556: whether a key may be locked, and why not when it may not. */
     public record Lockability(boolean lockable, String reason) {}
@@ -462,7 +465,8 @@ public class ConfigService {
                 && ConfigKeyRegistry.current().hasNonInstanceLayer(domain, key);
             result.add(new ConfigKeyMeta(key, source, locked, writable, reason, eligible,
                 defaults.containsKey(key), overridable, adminLockedKey,
-                adminLockedKey ? adminLocked.get(key) : null));
+                adminLockedKey ? adminLocked.get(key) : null,
+                ConfigKeyBounds.of(domain, key)));
         }
         return result;
     }
