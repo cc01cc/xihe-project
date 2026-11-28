@@ -6237,132 +6237,78 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
   /api/v1/instance/mcp:
-    description: |
-      **Status: contract-first, no controller (PLAN-0771 M3; RouteContractParityTest PLANNED_APIS).**
-      Every operation on this path item and on `/api/v1/instance/mcp/{name}` returns 404 on a live
-      stack today. The callers that exist are UI-side only - the instance-settings MCP panel
-      (`InstanceMcpPanel.vue`) and the INSTANCE layer of the resource detail / MCP pages - and they
-      surface that 404 as an error / empty panel. The marker in each summary is deliberate and is
-      carried into `docs/api/inventory.generated.md` by the generator, so a derived artifact can
-      never be read as "this face is running". When the controller lands, delete the PLANNED_APIS
-      entries and this marker in the same commit (D-932 "code lands, entry goes").
     get:
       tags: [mcp]
       operationId: listInstanceMcpServers
-      summary: '[PLANNED - not implemented] Read the instance MCP server registry'
-      description: 'D-932 contract-first (PLAN-0771 M3 / D-1008): the deployment-level MCP registry - the fallback layer every workspace inherits. The response is the SAME document shape as GET /api/v1/workspaces/{workspaceId}/mcp-config ({mcpServers: {<name>: entry}}, remote entries by value, stdio entries persisted verbatim), and it is keyed by server NAME because that name is the resource identity: PLAN-0771 2.5 makes the workspace layer an inheriting layer that OVERRIDES an instance entry of the same name, so both layers address the same key and no synthetic id exists at either layer. Returning the identical document shape is deliberate - a client can diff the instance registry against a workspace config without a second model. Carries no secret material: oauth credentials live in the credential vault and are referenced, never echoed (an instance entry may reference only an instance-owned credential, PLAN-0771 2.5). Read face is open to every authenticated caller (this registry shapes routing, not authority); the write face is instance-admin only.'
+      summary: Read the instance MCP registry
+      description: 'task-1493 (tool-and-mcp-design §7): the instance-level registry — the deployment-level catalog every workspace inherits. Response is a flat list `{servers, count}` because a registry row carries `transport`, `enabled`, `toolAllowlist`, `credentialId` and `credentialScope`, which the workspace `mcpServers` document cannot express; `url` is the database `endpoint` column and matches the workspace MCP wire name. No secret material is returned: a credential is referenced by id, never echoed. All five operations are gated by `cap:instance:admin` (CAP_INSTANCE_ADMIN) at the capability-atom layer — the registry carries outbound endpoints and credential references, so the read face is gated like the write face. A non-admin caller gets 403 FORBIDDEN before any row is read.'
       security: [{ bearerAuth: [] }]
       responses:
-        '200':
-          description: 'The instance registry: mcpServers keyed by server name'
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [mcpServers]
-                properties:
-                  mcpServers:
-                    type: object
-                    additionalProperties:
-                      oneOf:
-                        - $ref: '#/components/schemas/RemoteMcpServerEntry'
-                        - type: object
-                          description: Stdio entry (Claude Desktop compatible value; CP persists it verbatim)
+        '200': { description: 'The instance registry in name order', content: { application/json: { schema: { $ref: '#/components/schemas/InstanceMcpServerList' } } } }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
     post:
       tags: [mcp]
       operationId: createInstanceMcpServer
-      summary: '[PLANNED - not implemented] Register one instance MCP server (instance admin only)'
-      description: 'D-932 contract-first (PLAN-0771 M3 / D-1008): registers EXACTLY ONE entry in the instance registry. The request body is the same mcpServers document the config surface uses, constrained to exactly one key - 0 keys or 2+ keys answer 400 INVALID_REQUEST - so this card adds NO new document or entry model (a {name, entry} wrapper would have been a second model for the same thing). Gate: cap:instance:admin (CAP_INSTANCE_ADMIN) evaluated at the capability-atom layer; any other caller answers 403 FORBIDDEN before the body is read. An entry must be one shape, never both (a remote entry has url + optional oauth, a stdio entry has command/args; CP answers 400 INVALID_REQUEST on a mix, PLAN-0759). A name already present in the instance registry answers 409 MCP_SERVER_EXISTS - the registry is instance-admin-owned, so a silent overwrite would be an unattributable change; use PATCH to replace. An instance entry may reference only an instance-owned credential (PLAN-0771 2.5); a workspace credential reference is refused. The workspace layer is untouched: workspaces inherit this entry until they declare an own entry with the same name.'
+      summary: Register one instance MCP server (instance admin only)
+      description: 'task-1493: registers exactly one entry. `name` is required, unique and immutable thereafter; the `__` prefix is reserved for CP-owned tools. `transport` is `http`/`sse`/`stdio`; `url` is required for http/sse (validated against the outbound policy: https only, http only for loopback/host.docker.internal, no private address, no custom https port; when the Spring property `cp.mcp.allowed-hosts` — env `CP_MCP_ALLOWED_HOSTS` — or the fallback `cp.oauth.allowed-hosts` is configured, only exact hosts and `*.suffix` wildcards are accepted) and holds the command line for stdio. `credentialId` must reference an active INSTANCE-owned row of the existing credential vault; `credentialScope` accepts `instance` only in the MVP, but the column already admits workspace/user for the future layered resolution. A duplicate name answers 409 MCP_SERVER_EXISTS. The created row is audited as mcp_server_created with metadata only (name/transport/host/enabled), never the query string or credential material.'
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
-        description: 'The mcpServers document with exactly one key (the new server name).'
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [mcpServers]
-              properties:
-                mcpServers:
-                  type: object
-                  additionalProperties:
-                    oneOf:
-                      - $ref: '#/components/schemas/RemoteMcpServerEntry'
-                      - type: object
-                        description: Stdio entry (Claude Desktop compatible value; CP persists it verbatim)
+        content: { application/json: { schema: { $ref: '#/components/schemas/InstanceMcpServerUpsert' } } }
       responses:
-        '201':
-          description: 'The registry after the create (same document shape as GET)'
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [mcpServers]
-                properties:
-                  mcpServers:
-                    type: object
-                    additionalProperties:
-                      oneOf:
-                        - $ref: '#/components/schemas/RemoteMcpServerEntry'
-                        - type: object
-                          description: Stdio entry (Claude Desktop compatible value; CP persists it verbatim)
-        '400': { description: 'INVALID_REQUEST - the document carries 0 or 2+ names, or one entry mixes remote and stdio fields', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '201': { description: 'The created registry row', content: { application/json: { schema: { $ref: '#/components/schemas/InstanceMcpServer' } } } }
+        '400': { description: 'INVALID_REQUEST (missing/invalid name/transport/url/toolAllowlist), MCP_ENDPOINT_NOT_ALLOWED (outbound host policy), CREDENTIAL_SCOPE_UNSUPPORTED (scope is not instance in the MVP)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '409': { description: 'MCP_SERVER_EXISTS - a registry entry with this name already exists (use PATCH to replace it)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'CREDENTIAL_NOT_FOUND - no instance-owned (non-deleted) credential with this id', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'MCP_SERVER_EXISTS - a registry entry with this name already exists, or CREDENTIAL_DISABLED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/instance/mcp/{name}:
     patch:
       tags: [mcp]
       operationId: updateInstanceMcpServer
-      summary: '[PLANNED - not implemented] Replace one instance MCP server entry (instance admin only)'
-      description: 'D-932 contract-first (PLAN-0771 M3 / D-1008): replaces the VALUE of one existing registry entry, addressed by its name. The request body is one entry (the same oneOf the document uses: remote RemoteMcpServerEntry with url + optional oauth, or the stdio value), so the entry model stays single-sourced with the config surface; changing the name is not part of this operation (register under a new name, then delete the old one) and a body that carries a second name or a mixing of shapes answers 400 INVALID_REQUEST. Gate: cap:instance:admin; a name that is not in the instance registry answers 404 MCP_SERVER_NOT_FOUND - the same answer an unknown name gives on this prefix, so the read face learns nothing extra. The response echoes the registry document after the replace (same shape as GET), never the caller raw input. A preset/instance entry stays inheritable: a workspace that already overrides this name keeps its own entry (that is a workspace-layer row, not this one).'
+      summary: Update one instance MCP server (instance admin only)
+      description: 'task-1493: replaces the present keys of one entry addressed by name (a UUID row id is also accepted as the path key). The server name is immutable: a body `name` that differs from the path answers 400 INVALID_REQUEST. `url`, `transport`, `enabled`, `toolAllowlist` and `credentialId` are optional; an absent key keeps the stored value, a blank `credentialId` clears the binding, and an empty `toolAllowlist` clears the allowlist (= every tool). Changing transport revalidates `url` under the new transport. A disabled referenced credential answers 409 CREDENTIAL_DISABLED. Audited as mcp_server_updated with metadata only.'
       security: [{ bearerAuth: [] }]
       parameters:
-        - { in: path, name: name, required: true, schema: { type: string, minLength: 1 }, description: 'The server name (the mcpServers key), not a uuid: both layers address entries by name (PLAN-0771 2.5).' }
+        - { in: path, name: name, required: true, schema: { type: string, minLength: 1 }, description: 'The registry name (the primary key) or the row UUID.' }
       requestBody:
         required: true
-        description: 'One entry (remote or stdio, never both, never a second name).'
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - $ref: '#/components/schemas/RemoteMcpServerEntry'
-                - type: object
-                  description: Stdio entry (Claude Desktop compatible value; CP persists it verbatim)
+        content: { application/json: { schema: { $ref: '#/components/schemas/InstanceMcpServerUpsert' } } }
       responses:
-        '200':
-          description: 'The registry after the replace (same document shape as GET)'
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [mcpServers]
-                properties:
-                  mcpServers:
-                    type: object
-                    additionalProperties:
-                      oneOf:
-                        - $ref: '#/components/schemas/RemoteMcpServerEntry'
-                        - type: object
-                          description: Stdio entry (Claude Desktop compatible value; CP persists it verbatim)
-        '400': { description: 'INVALID_REQUEST - the body mixes remote and stdio fields or carries a name that is not the path parameter', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '200': { description: 'The updated registry row', content: { application/json: { schema: { $ref: '#/components/schemas/InstanceMcpServer' } } } }
+        '400': { description: 'INVALID_REQUEST / MCP_ENDPOINT_NOT_ALLOWED / CREDENTIAL_SCOPE_UNSUPPORTED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '404': { description: 'MCP_SERVER_NOT_FOUND - no instance registry entry with this name', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'MCP_SERVER_NOT_FOUND - no registry entry with this name/id', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'CREDENTIAL_DISABLED - the referenced credential is not active', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
     delete:
       tags: [mcp]
       operationId: deleteInstanceMcpServer
-      summary: '[PLANNED - not implemented] Remove one instance MCP server from the registry (instance admin only)'
-      description: 'D-932 contract-first (PLAN-0771 M3 / D-1008): 204 and the registry entry is gone. This is a registry-layer delete, not a session or routing operation: stdio/remote sessions are owned by the Runtime and are rebuilt lazily from the next resolved config, and a workspace that overrides this name keeps its own entry (the override is a workspace-layer row and is not touched here). Gate: cap:instance:admin; an unknown name answers 404 MCP_SERVER_NOT_FOUND (the identical answer a name that was never in this registry gives, so the write face enables no existence oracle for names the caller does not own). Not idempotent by design: a second DELETE answers 404, which is what "not in the registry" means.'
+      summary: Remove one instance MCP server from the registry (instance admin only)
+      description: 'task-1493: 204 and the row is gone; a second DELETE answers 404 (not idempotent by design — "not in the registry" is the honest answer). The path key is the name (a UUID row id is also accepted). Workspace-level rows are untouched. Audited as mcp_server_deleted with metadata only.'
       security: [{ bearerAuth: [] }]
       parameters:
-        - { in: path, name: name, required: true, schema: { type: string, minLength: 1 }, description: 'The server name (the mcpServers key), not a uuid.' }
+        - { in: path, name: name, required: true, schema: { type: string, minLength: 1 }, description: 'The registry name (the primary key) or the row UUID.' }
       responses:
         '204': { description: Removed from the instance registry }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '404': { description: 'MCP_SERVER_NOT_FOUND - no instance registry entry with this name', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'MCP_SERVER_NOT_FOUND - no registry entry with this name/id', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/{name}/probe:
+    post:
+      tags: [mcp]
+      operationId: probeInstanceMcpServer
+      summary: Probe one instance MCP server's connectivity (instance admin only)
+      description: 'task-1493: sends one MCP `initialize` request (never a tool call, so no side effect) to the entry endpoint with an 8s request / 5s connect timeout and no redirect following. If a credential is bound and is an active INSTANCE token credential, its plaintext is decrypted in-process and sent as `Authorization: Bearer`; the value never reaches the response, audit or log. Three outcomes only: `ready` = 2xx with a JSON-RPC message (a JSON-RPC `error` still proves the endpoint speaks MCP); `credential_required` = 401/403; `unreachable` = DNS/TLS/connect/timeout failure, any other non-2xx status, an empty body, or a body that is not JSON-RPC. `stdio` has no network endpoint to probe from CP, so it reports `unreachable` with a reason and must be verified in a workspace session. Response body is never echoed or logged; the audit row carries the derived result and HTTP status only.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: name, required: true, schema: { type: string, minLength: 1 }, description: 'The registry name (the primary key) or the row UUID.' }
+      responses:
+        '200': { description: 'Probe outcome', content: { application/json: { schema: { $ref: '#/components/schemas/InstanceMcpProbeResult' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'MCP_SERVER_NOT_FOUND - no registry entry with this name/id', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/instance/owner:
     get:
       tags: [auth]
@@ -10988,6 +10934,55 @@ components:
         oauth:
           allOf:
             - $ref: '#/components/schemas/RemoteOauth'
+    InstanceMcpServer:
+      type: object
+      description: |
+        task-1493: one row of the instance MCP registry (`mcp_instance_servers`). `url` is the
+        database `endpoint` column and intentionally matches the workspace MCP wire name. The row
+        references an existing credential (`credentialId`) instead of carrying secret material;
+        `toolAllowlist` null means every tool the server exposes is allowed.
+      required: [id, name, transport, enabled, credentialScope, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid, description: Immutable row id; the registry name stays the primary address. }
+        name: { type: string, maxLength: 255, description: Unique registry name; names starting with `__` are reserved for CP-owned tools. }
+        transport: { type: string, enum: [http, sse, stdio], description: '`sse` is the legacy HTTP+SSE MCP transport; `stdio` stores the command line in `url`.' }
+        url: { type: [string, 'null'], maxLength: 512, description: 'Remote endpoint (http/sse) or the stdio command line; null only for a stdio row that has none (which the probe reports as unreachable).' }
+        enabled: { type: boolean }
+        toolAllowlist: { type: [array, 'null'], items: { type: string }, description: 'null = every tool; an explicit list restricts the exposed tools.' }
+        credentialId: { type: [string, 'null'], format: uuid, description: 'Reference to an existing instance-owned credential; never the secret itself.' }
+        credentialScope: { type: string, enum: [instance, workspace, user], description: 'MVP writes `instance`; the column already admits workspace/user for the future layered resolution.' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    InstanceMcpServerList:
+      type: object
+      required: [servers, count]
+      properties:
+        servers: { type: array, items: { $ref: '#/components/schemas/InstanceMcpServer' } }
+        count: { type: integer }
+    InstanceMcpServerUpsert:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1493 create/update body. `name` is required on create and immutable on update; every
+        other key is optional and, on update, absent keeps the stored value. A blank `credentialId`
+        clears the binding; an empty `toolAllowlist` clears the allowlist.
+      properties:
+        name: { type: string, maxLength: 255 }
+        transport: { type: string, enum: [http, sse, stdio], default: http }
+        url: { type: string, maxLength: 512 }
+        enabled: { type: boolean, default: true }
+        toolAllowlist: { type: array, items: { type: string } }
+        credentialId: { type: string, format: uuid }
+        credentialScope: { type: string, enum: [instance], description: 'MVP accepts `instance` only.' }
+    InstanceMcpProbeResult:
+      type: object
+      required: [name, result, checkedAt]
+      properties:
+        name: { type: string }
+        result: { type: string, enum: [ready, credential_required, unreachable] }
+        status: { type: [integer, 'null'], description: 'Upstream HTTP status when a response was received.' }
+        detail: { type: [string, 'null'], description: 'Short reason for a non-ready result; never carries response content or secrets.' }
+        checkedAt: { type: string, format: date-time }
     McpServerStatusList:
       type: object
       description: PLAN-0366 stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime SessionSnapshot wire (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, `sinceMs` is Unix milliseconds.

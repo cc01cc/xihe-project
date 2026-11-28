@@ -207,21 +207,12 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         //      实测见 evidence/2026-11-12-instance-principals-contract/README.md 与
         //      evidence/2026-11-12-planned-apis-self-clean/README.md。
 
-        //      PLAN-0771 M3（D-1008，2026-11-12）：实例层 mcp 注册表。同样 **4 条操作 = 2 个 shape**（集合 GET+POST、
-        //      {name} PATCH+DELETE）；卡面的「3 个 shape」是同一个算术错（task-170 已用幻影条目证过一次，不重复做）。
-        //      注意 identity 不是 uuid：两层都按 **name** 寻址（PLAN-0771 2.5「继承 + 覆盖同名」），所以变量名是
-        //      {name}，shape 归一化后为 {}（与 PARAM_NAME_EXEMPT 无关：该 shape 在实现侧尚不存在，将来实现必须也叫 name）。
-        //        /api/v1/instance/mcp               ← GET(registry) + POST(register one)
-        //        /api/v1/instance/mcp/{}            ← PATCH(replace one) + DELETE(remove one)
-        PLANNED_APIS.put("/api/v1/instance/mcp", "PLAN-0771 M3");
-        PLANNED_APIS.put("/api/v1/instance/mcp/{}", "PLAN-0771 M3");
-        //      task-62(b) 读数规则（2026-11-19）：**本表不是「实现正在跑」的证据，恰恰是它缺失的证据**。
-        //      一条 planned 面必须同时满足三件事，否则「验收要读门」会被读成「契约写了就是做了」：
-        //      ① 本表登记（机制出处，缺了就红）；② openapi 的 summary 带 [PLANNED - not implemented] 前缀，
-        //         该前缀由生成器带进 docs/api/inventory.generated.md，派生件无法被读成实现；
-        //      ③ 文档侧写明调用方现状（调用方拿到的是什么错误）。实测调用方只有 UI 两处：
-        //         InstanceMcpPanel（实例设置 MCP 面板）与 ResourceDetailView 的 INSTANCE 层，二者在真栈都拿到 404。
-        //      实现落地的那次提交必须同时删本表条目与前缀（D-932「代码落地即删」）。
+        // ---- 实例层 mcp 注册表（PLAN-0771 M3 / D-1008）：task-1493 落地控制器后同批删除 ----
+        //      GET/POST /api/v1/instance/mcp、PATCH/DELETE /api/v1/instance/mcp/{name} 与
+        //      POST /api/v1/instance/mcp/{name}/probe 现在都由 InstanceMcpController 注册，
+        //      本条目的两条 planned 记录按 D-932「代码落地即删」清掉；openapi 的
+        //      [PLANNED - not implemented] 前缀与「no controller」状态说明同批删除。
+        //      实测见 evidence/2026-11-28-mcp-registry-cp/README.md。
         // PLAN-0773 M2-11: the org-unit contract is written first (batch A ships the two read
         // routes), so the write/member/role routes below are documented but served by no controller
         // yet. Each entry is deleted in the commit that implements its batch (batch B / batch C).

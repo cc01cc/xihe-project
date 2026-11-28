@@ -76,7 +76,7 @@ one turn span several runs.
 | `/workspaces/{id}/mcp-config` | `/api/v1/workspaces/{workspaceId}/mcp-config`, `/api/v1/workspaces/{workspaceId}/stdio-servers` | user Bearer | UI | — |
 | Runtime stdio session snapshots | `GET /api/v1/workspaces/{workspaceId}/mcp/servers` | user Bearer（成员可见） | UI 设置页 stdio 服务器状态徽章（PLAN-0366；CP 显… | — |
 | — | `POST /api/v1/workspaces/{workspaceId}/roots`, `PATCH/DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId}` | user Bearer + workspace owner… | UI 根列表编辑器、文件… | — |
-| — | `GET/POST /api/v1/instance/mcp`, `PATCH/DELETE /api/v1/instance/mcp/{name}` | user Bearer（写面 instance admin） | UI：`InstanceMcpPanel`（实例设置 MCP 面板… | 4 操作 = 2 shape… |
+| — | `GET/POST /api/v1/instance/mcp`、`PATCH/DELETE .../{name}`、`POST .../{name}/probe` | user Bearer + `cap:instance:admin` | UI MCP 面板、资源页 MCP 面 | 5 操作 = 3 shape；task-1493 |
 | — | `GET /api/v1/workspaces/{workspaceId}/nested-repos` | user Bearer + Workspace membership | UI「未声明嵌套仓」区（PLAN-0641 T2.5） | — |
 | `/workspaces/current`, `/workspaces`, `/workspaces/{workspaceId}` | `/api/v1/workspaces/...`, `GET /api/v1/workspaces`, `DELETE /api/v1/workspaces/{workspaceId}` | user… | UI… | — |
 | Workspace Agent bindings | `GET /api/v1/workspaces/{workspaceId}/agents`, `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}` | user Bearer… | UI Workspace… | — |
@@ -162,13 +162,22 @@ one turn span several runs.
   - 权限：user Bearer + workspace owner / `cap:workspace:admin`
   - 调用方：UI 根列表编辑器、文件树分组根
 
-- `GET/POST /api/v1/instance/mcp`, `PATCH/DELETE /api/v1/instance/mcp/{name}`
-  - 来源：instance MCP registry（**未实现：契约先行**）
-  - 调用方：UI：`InstanceMcpPanel`（实例设置 MCP 面板，GET/POST/DELETE）、`ResourceDetailView.vue:loadMcp()` 的 INSTANCE 层（404 进 catch ⇒ 错误态）
-- 备注：4 操作 = 2 shape，全部由 `RouteContractParityTest.PLANNED_APIS` 登记为 planned（PLAN-0771 M3 / 该裁定），**真栈 HTTP 404**。openapi 的 summary 带 `[PLANNED - not implemented]` 前缀，
-  并由生成 <!-- D-1008 -->
-器带进 `docs/api/inventory.generated.md` ⇒ **派生件与契约件都不得被读成「实现在跑」**（该任务(b) 同批口径）。实现落地那次提交须同批删 PLANNED_APIS 条目与该前缀（该裁定「代码落地即删」）。
-    <!-- task-62 D-932 -->
+- `GET/POST /api/v1/instance/mcp`, `PATCH/DELETE /api/v1/instance/mcp/{name}`,
+  `POST /api/v1/instance/mcp/{name}/probe`
+  - 来源：instance MCP registry（**已实现**，task-1493 / tool-and-mcp-design §7；表 `mcp_instance_servers`，V197）
+  - 说明：列表 `{servers, count}`（按 name 升序）；create 201、update 200、delete 204、probe 200。
+  - 行字段：`id/name/transport/url/enabled/toolAllowlist/credentialId/credentialScope/createdAt/updatedAt`。
+  - `url` 即表列 `endpoint`（与工作区 MCP wire 同名）；`transport` ∈ `http|sse|stdio`。
+  - 凭据：`credentialId` 只引用既有 `credentials` 的 INSTANCE 行。
+  - `credentialScope` MVP 只写 `instance`（列已允许 workspace/user）。
+  - 鉴权：五个操作同一门 `cap:instance:admin`（注册表带出口地址与凭据引用，读面不例外）。
+  - probe 三态：`ready`（2xx 且 JSON-RPC）/ `credential_required`（401/403）/
+    `unreachable`（DNS/TLS/连接/超时、其它非 2xx、空体或非 JSON-RPC；stdio 无网络端点同归此态）。
+  - 出口：仅 https（http 只限 loopback / `host.docker.internal`）、禁私网地址、https 限 443。
+  - 出口白名单：`cp.mcp.allowed-hosts`（env `CP_MCP_ALLOWED_HOSTS`，回退 `cp.oauth.allowed-hosts` /
+    `XIHE_CP_OAUTH_ALLOWED_HOSTS`）配置后只允许声明主机与 `*.suffix` 通配。
+  - 出口默认：未配置时沿用 OAuth 同语义（不限制主机，结构检查仍生效）。
+  - 调用方：UI：`InstanceMcpPanel`（实例设置 MCP 面板）、`ResourceDetailView.vue:loadMcp()` 的 INSTANCE 层
 
 - `GET /api/v1/workspaces/{workspaceId}/nested-repos`
   - 来源：Workspace nested-repos discovery（**new**, PLAN-0641 M1 T2.3 / contract F2）

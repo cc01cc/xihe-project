@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**393** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 287 · 服务间 106
+- 规模：**394** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 288 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（393 / 393 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（394 / 394 个操作带 tag）。
 
-## public（287 operations · 公开 · 17 tags）
+## public（288 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -229,7 +229,6 @@
 | `GET /api/v1/config-locks` | `listConfigLocks` | `bearerAuth` | Read the admin config-lock catalog (PLAN-0556) | 公开 |
 | `PUT /api/v1/config-locks/{domain}/{key}` | `lockConfigKey` | `bearerAuth` | Lock one config key and pin its instance value (PLAN-0556) | 公开 |
 | `DELETE /api/v1/config-locks/{domain}/{key}` | `unlockConfigKey` | `bearerAuth` | Unlock one config key (PLAN-0556) | 公开 |
-| `GET /api/v1/config/api-request-templates` | `listApiRequestTemplates` | `bearerAuth` | List API request templates of the caller's scope | 公开 |
 | `GET /api/v1/config/bundle/export` | `exportConfigBundle` | `bearerAuth` | Export the instance config as a zip bundle | 公开 |
 | `POST /api/v1/config/bundle/import` | `importConfigBundle` | `bearerAuth` | Import a zip bundle of the instance config | 公开 |
 | `GET /api/v1/config/embedding/effective` | `getEmbeddingEffectiveProfile` | `bearerAuth` | Read-only effective embedding profile for the settings surface | 公开 |
@@ -238,13 +237,14 @@
 | `POST /api/v1/config/import` | `importConfig` | `bearerAuth` | Import an instance config bundle | 公开 |
 | `PUT /api/v1/config/instance/{domain}` | `putInstanceConfig` | `bearerAuth` | Write instance-layer config of one domain | 公开 |
 | `DELETE /api/v1/config/instance/{domain}/{key}` | `deleteInstanceConfig` | `bearerAuth` | Clear one instance-layer default (PLAN-0554) | 公开 |
+| `GET /api/v1/config/model-config` | `listApiRequestTemplates` | `bearerAuth` | List API request templates of the caller's scope | 公开 |
 | `PUT /api/v1/config/user/{domain}` | `putUserConfig` | `bearerAuth` | Write user-layer config of one domain | 公开 |
 | `PUT /api/v1/config/workspace-default/{domain}` | `putWorkspaceDefaultConfig` | `bearerAuth` | Write the shared workspace-default layer of one domain | 公开 |
 | `DELETE /api/v1/config/workspace-default/{domain}/{key}` | `deleteWorkspaceDefaultConfig` | `bearerAuth` | Clear one workspace-default-layer row so the chain inherits again | 公开 |
 | `PUT /api/v1/config/workspace/{domain}` | `putWorkspaceConfig` | `bearerAuth` | (deprecated) Write one workspace-layer config domain | 公开 |
 | `GET /api/v1/config/{domain}` | `getConfig` | `bearerAuth` | Get config of one domain (merged effective, or one explicit layer) | 公开 |
 | `GET /api/v1/config/{domain}/meta` | `getConfigMeta` | `bearerAuth` | Read per-key config provenance for one layer (PLAN-0554) | 公开 |
-| `PUT /api/v1/config/{layer}/api-request-templates` | `saveApiRequestTemplates` | `bearerAuth` | Save API request templates for one layer | 公开 |
+| `PUT /api/v1/config/{layer}/model-config` | `saveApiRequestTemplates` | `bearerAuth` | Save API request templates for one layer | 公开 |
 | `GET /api/v1/context/{sessionId}/sources` | `getContextSources` | `bearerAuth` | Get context sources of one session | 公开 |
 | `GET /api/v1/models` | `listModels` | `bearerAuth` | List verified provider models for Chat | 公开 |
 | `GET /api/v1/policy/domains` | `listPolicyDomains` | `bearerAuth` | List action-class domains with their effective layer | 公开 |
@@ -286,14 +286,15 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（12）
+### mcp（13）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/instance/mcp` | `listInstanceMcpServers` | `bearerAuth` | [PLANNED - not implemented] Read the instance MCP server registry | 公开 |
-| `POST /api/v1/instance/mcp` | `createInstanceMcpServer` | `bearerAuth` | [PLANNED - not implemented] Register one instance MCP server (instance admin only) | 公开 |
-| `PATCH /api/v1/instance/mcp/{name}` | `updateInstanceMcpServer` | `bearerAuth` | [PLANNED - not implemented] Replace one instance MCP server entry (instance admin only) | 公开 |
-| `DELETE /api/v1/instance/mcp/{name}` | `deleteInstanceMcpServer` | `bearerAuth` | [PLANNED - not implemented] Remove one instance MCP server from the registry (instance admin only) | 公开 |
+| `GET /api/v1/instance/mcp` | `listInstanceMcpServers` | `bearerAuth` | Read the instance MCP registry | 公开 |
+| `POST /api/v1/instance/mcp` | `createInstanceMcpServer` | `bearerAuth` | Register one instance MCP server (instance admin only) | 公开 |
+| `PATCH /api/v1/instance/mcp/{name}` | `updateInstanceMcpServer` | `bearerAuth` | Update one instance MCP server (instance admin only) | 公开 |
+| `DELETE /api/v1/instance/mcp/{name}` | `deleteInstanceMcpServer` | `bearerAuth` | Remove one instance MCP server from the registry (instance admin only) | 公开 |
+| `POST /api/v1/instance/mcp/{name}/probe` | `probeInstanceMcpServer` | `bearerAuth` | Probe one instance MCP server's connectivity (instance admin only) | 公开 |
 | `GET /api/v1/mcp` | `mcpStream` | `bearerAuth` | Open the MCP event stream | 公开 |
 | `POST /api/v1/mcp` | `mcpPost` | `bearerAuth` | MCP JSON-RPC endpoint (tools/list, tools/call, discovery) | 公开 |
 | `DELETE /api/v1/mcp` | `mcpDisconnect` | `bearerAuth` | Disconnect the MCP stream | 公开 |
