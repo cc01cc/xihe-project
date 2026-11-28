@@ -34,9 +34,9 @@ const { items, active } = useWorkspaceNav();
     <nav
         data-testid="workspace-secondary-nav"
         :aria-label="t('workspaceNav.ariaLabel')"
-        class="flex h-8 shrink-0 items-center gap-1 overflow-x-auto bg-card px-4"
+        class="workspace-secondary-nav flex h-8 shrink-0 items-center overflow-x-auto border-b border-border/70 bg-muted/20 px-4"
     >
-        <ul class="flex items-center gap-1" role="tablist">
+        <ul class="flex min-w-max items-center gap-1" role="tablist">
             <li v-for="item in items" :key="item.id" role="none">
                 <RouterLink
                     :to="item.path"
@@ -44,16 +44,13 @@ const { items, active } = useWorkspaceNav();
                     :data-testid="`workspace-nav-${item.id}`"
                     :aria-selected="active?.name === item.name"
                     aria-current-value="false"
-                    class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors"
-                    :class="
-                        active?.name === item.name
-                            ? 'bg-primary/10 text-foreground'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                    "
+                    class="workspace-secondary-nav__link inline-flex min-h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :class="{ 'is-active': active?.name === item.name }"
                 >
                     <component
                         :is="item.icon ?? Circle"
-                        class="mr-1 inline-block h-3.5 w-3.5 align-middle"
+                        class="inline-block size-3.5 shrink-0 align-middle"
+                        aria-hidden="true"
                     />
                     {{ t(item.labelKey) }}
                 </RouterLink>
@@ -68,3 +65,43 @@ const { items, active } = useWorkspaceNav();
         -->
     </nav>
 </template>
+
+<style scoped>
+.workspace-secondary-nav {
+    --workspace-secondary-nav-active-background: color-mix(
+        in oklab,
+        var(--primary) 10%,
+        transparent
+    );
+    --workspace-secondary-nav-active-indicator: var(--primary);
+}
+
+.workspace-secondary-nav__link {
+    position: relative;
+    color: var(--muted-foreground);
+}
+
+.workspace-secondary-nav__link::before {
+    position: absolute;
+    inset-block: 4px;
+    left: 0;
+    width: 2px;
+    border-radius: 9999px;
+    background-color: transparent;
+    content: "";
+}
+
+.workspace-secondary-nav__link:hover {
+    background-color: color-mix(in oklab, var(--muted) 65%, transparent);
+    color: var(--foreground);
+}
+
+.workspace-secondary-nav__link.is-active {
+    background-color: var(--workspace-secondary-nav-active-background);
+    color: var(--foreground);
+}
+
+.workspace-secondary-nav__link.is-active::before {
+    background-color: var(--workspace-secondary-nav-active-indicator);
+}
+</style>
