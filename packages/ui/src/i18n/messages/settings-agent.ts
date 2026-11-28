@@ -37,6 +37,8 @@ export const shardMessages = {
             source: "API 请求 JSON 原文",
             rawHelp:
                 "保存草稿保留原文；发布时校验 API Type。编辑已发布版本会生成新版本。模板只能改请求体（bodySource 与变量绑定），响应与流式形状由 apiType 固定，不能通过模板修改。",
+            rawHelpShort: "保存草稿保留原文；发布前校验并生成新版本。",
+            aboutTemplates: "关于模板",
             probeTitle: "试发",
             probeHint:
                 "用所选连接的凭据真实发送一次当前请求体，回显原始状态、响应前 200 字节与耗时。同一条连接 10 秒内只能试发一次。",
@@ -170,6 +172,9 @@ export const shardMessages = {
             source: "API request JSON source",
             rawHelp:
                 "Drafts preserve the source. Publishing validates the API Type. Editing a published version creates a new version. Templates can only change the request body (bodySource and variable bindings); the response and streaming shapes are fixed by the apiType and cannot be changed by a template.",
+            rawHelpShort:
+                "Drafts preserve the source; publishing validates and creates a new version.",
+            aboutTemplates: "About templates",
             probeTitle: "Test send",
             probeHint:
                 "Sends the current request body once with the selected connection's credential, then shows the raw status, the first 200 response bytes and the elapsed time. One probe per connection every 10 seconds.",

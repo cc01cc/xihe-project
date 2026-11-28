@@ -414,43 +414,52 @@ async function save(publish: boolean) {
 
 <template>
     <section class="rounded-lg border bg-card" data-testid="model-config-panel">
-        <header class="flex flex-wrap items-center gap-2 border-b p-3">
-            <h3 class="mr-auto text-sm font-semibold">
-                {{ t("settings.ia.modelSectionTemplates") }}
-            </h3>
-            <Select v-model="selectedType">
-                <SelectTrigger
-                    data-testid="api-request-type"
-                    :aria-label="t('common.apiType')"
-                    class="rounded-md border bg-background px-2 py-1 text-sm"
-                >
-                    <SelectValue />
-                </SelectTrigger>
-                <!-- task-152: 选项名最长 191px（Anthropic Messages 协议@1），触发器 155px 装不下 4 个选项
-                     ⇒ 该处只有 4 项、不属 >8 项站点，保留 Select，仅给面板加下限 240px 让最长的那个完整显示
-                     （208px 实测文本区只有 162px，仍裁 2 项）。 -->
-                <SelectContent class="min-w-60">
-                    <SelectItem v-for="type in types" :key="typeKey(type)" :value="typeKey(type)">
-                        {{ formatApiType(type.apiTypeId, null, t) }}
-                    </SelectItem>
-                </SelectContent>
-            </Select>
-            <button
-                v-if="!readonly"
-                type="button"
-                data-testid="api-request-new"
-                class="rounded-md border px-3 py-1 text-sm"
-                :disabled="saving || types.length === 0"
-                @click="create"
-            >
-                {{ t("settings.apiRequest.new") }}
-            </button>
+        <header class="border-b p-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <h3 class="mr-auto text-sm font-semibold">
+                    {{ t("settings.ia.modelSectionTemplates") }}
+                </h3>
+                <Select v-model="selectedType">
+                    <SelectTrigger
+                        data-testid="api-request-type"
+                        :aria-label="t('common.apiType')"
+                        class="rounded-md border bg-background px-2 py-1 text-sm"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <!-- task-152: 选项名最长 191px（Anthropic Messages 协议@1），触发器 155px 装不下 4 个选项
+                         ⇒ 该处只有 4 项、不属 >8 项站点，保留 Select，仅给面板加下限 240px 让最长的那个完整显示
+                         （208px 实测文本区只有 162px，仍裁 2 项）。 -->
+                    <SelectContent class="min-w-60">
+                        <SelectItem
+                            v-for="type in types"
+                            :key="typeKey(type)"
+                            :value="typeKey(type)"
+                        >
+                            {{ formatApiType(type.apiTypeId, null, t) }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+            <p class="mt-1 text-xs text-muted-foreground">
+                {{ t("settings.ia.modelSectionTemplatesHint") }}
+            </p>
         </header>
         <div class="grid min-h-80 md:grid-cols-[18rem_1fr]">
             <nav
                 class="border-b p-2 md:border-b-0 md:border-r"
                 :aria-label="t('settings.apiRequest.templates')"
             >
+                <button
+                    v-if="!readonly"
+                    type="button"
+                    data-testid="api-request-new"
+                    class="mb-2 w-full rounded-md border px-3 py-2 text-left text-sm disabled:opacity-60"
+                    :disabled="saving || types.length === 0"
+                    @click="create"
+                >
+                    + {{ t("settings.apiRequest.new") }}
+                </button>
                 <!-- task-964：用户层也列出实例内置（只读），行级复制成自己的可编辑模板。 -->
                 <div v-if="builtinRows.length" class="mb-2 space-y-1">
                     <p class="px-3 text-sm font-semibold text-muted-foreground">
@@ -527,34 +536,13 @@ async function save(publish: boolean) {
                     </SettingsNavRow>
                 </div>
                 <!--
-                    task-409 P2-2（D-949 #21 A）：空态原来只有一句话，没有出口。
-                    内嵌 CTA 走**同一条 create()**，不另写创建逻辑；禁用判据与工具栏一致。
-                    testid 沿用既有 api-request-* 前缀：api-request-type 被 2 个 real e2e spec 引用，
-                    改名只会打断它们而没有收益。
+                    task-1461：空态只说明「还没有模板」；新建入口统一收到列表头部的
+                    `api-request-new`，不再在空态里重复一枚 CTA。
                 -->
-                <div
-                    v-if="latest.length === 0"
-                    class="space-y-2 p-3"
-                    data-testid="api-request-empty"
-                >
+                <div v-if="latest.length === 0" class="p-3" data-testid="api-request-empty">
                     <p class="text-sm text-muted-foreground">
                         {{ t("settings.apiRequest.empty") }}
                     </p>
-                    <button
-                        v-if="!readonly"
-                        type="button"
-                        data-testid="api-request-empty-create"
-                        class="rounded-md border px-3 py-1 text-sm"
-                        :disabled="saving || types.length === 0"
-                        :title="
-                            types.length === 0
-                                ? t('settings.apiRequest.defaultUnavailable')
-                                : undefined
-                        "
-                        @click="create"
-                    >
-                        {{ t("settings.apiRequest.new") }}
-                    </button>
                 </div>
             </nav>
             <div v-if="selected" class="min-w-0 space-y-3 p-4">
@@ -646,14 +634,25 @@ async function save(publish: boolean) {
                         {{ item.code }} · {{ item.path }} · {{ item.message }}
                     </li>
                 </ul>
-                <p class="text-sm text-muted-foreground">{{ t("settings.apiRequest.rawHelp") }}</p>
+                <p class="text-sm text-muted-foreground">
+                    {{ t("settings.apiRequest.rawHelpShort") }}
+                </p>
+                <details class="text-sm text-muted-foreground">
+                    <summary class="cursor-pointer select-none">
+                        {{ t("settings.apiRequest.aboutTemplates") }}
+                    </summary>
+                    <div class="mt-1 space-y-1 pl-1">
+                        <p>{{ t("settings.apiRequest.rawHelp") }}</p>
+                        <p>{{ t("settings.apiRequest.builtinReadonly") }}</p>
+                    </div>
+                </details>
                 <p
                     v-if="selectedBuiltin"
                     role="status"
                     data-testid="api-request-builtin-readonly"
                     class="text-sm text-muted-foreground"
                 >
-                    {{ t("settings.apiRequest.builtinReadonly") }}
+                    {{ t("settings.apiRequest.builtinSection") }}
                 </p>
                 <div v-if="!readonly && !selectedBuiltin" class="flex flex-wrap items-center gap-2">
                     <button
@@ -693,22 +692,11 @@ async function save(publish: boolean) {
                     :connections="connections"
                 />
             </div>
-            <!-- P2-2 ①②：空态不再只说「去选 API Type」（`selectedType` 早在 onMounted 就填了首个类型，
-                 叫用户去选等于让他找一个已经填好的控件），而是说清「没选中模板」并就地给新建入口。 -->
-            <div v-else class="space-y-2 p-4">
+            <!-- task-1461：右侧只说明「没选中模板」；新建入口在左列表头部，不在详情区重复。 -->
+            <div v-else class="p-4">
                 <p class="text-sm text-muted-foreground">
                     {{ t("settings.apiRequest.fallbackEmpty") }}
                 </p>
-                <button
-                    v-if="!readonly && types.length > 0"
-                    type="button"
-                    data-testid="api-request-new-empty"
-                    class="rounded-md border px-3 py-1 text-sm"
-                    :disabled="saving"
-                    @click="create"
-                >
-                    {{ t("settings.apiRequest.new") }}
-                </button>
             </div>
         </div>
         <p v-if="error" role="alert" class="p-3 text-sm text-destructive">{{ error }}</p>

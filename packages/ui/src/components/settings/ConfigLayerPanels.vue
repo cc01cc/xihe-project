@@ -999,9 +999,6 @@ async function handleReset(domain: string, key: string) {
                 @reset="handleReset(domain, $event)"
                 @dirty="onDomainDirty(domain, $event)"
             />
-            <p class="mb-2 mt-3 text-xs text-muted-foreground">
-                {{ t("settings.ia.modelSectionTemplatesHint") }}
-            </p>
             <ContextTemplatesPanel
                 :key="layer + '-templates'"
                 class="mb-2"
