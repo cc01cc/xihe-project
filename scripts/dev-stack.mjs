@@ -116,6 +116,10 @@ import {
 } from './lib/dev-admin-password.mjs';
 import { assertEnvValues, makeChildEnv } from './lib/env-values.mjs';
 import { parse } from '../packages/devkit-core/src/kernel/index.mts';
+// Windows + Node 24：`.mts`（类型剥离加载器）的异步句柄未收尾时 `process.exit()` 会撞
+// `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`（task-1348 实测，重定向输出必现）。
+// 先让一个 macrotask 收尾，后续同步早退（usage / 参数错误）就恢复正常退出码。
+await new Promise((resolve) => setTimeout(resolve, 0));
 import {
   findChecksumMismatches,
   redactDsn,
