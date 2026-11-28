@@ -1769,15 +1769,136 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    await page.route("**/api/v1/workspaces/*/agents", async (route) => {
-        if (route.request().method() !== "GET") {
-            await route.fallback();
-            return;
-        }
+    // task-1429：原来用 glob，`…/agents?includeBindable=true` 匹配不上（glob 要匹配整条 URL），
+    // 于是残差里这条被记 47 次未桩。改用带可选查询串的 regex。
+    // 形状：`WorkspaceAgentListResponse.agents`（openapi.yaml:8545 / controller listWorkspaceAgents）；
+    // 空数组是合法空集（mock 车道没有 agent 行），不是 `{}`。
+    await page.route(/\/api\/v1\/workspaces\/[^/]+\/agents(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
         await route.fulfill({
             status: 200,
             contentType: "application/json",
             body: JSON.stringify({ agents: [] }),
+        });
+    });
+
+    // task-1429：task-1426 残差聚类里的其余读面（壳一挂载就会打，缺桩即 404 NO_MOCK_FOR_ROUTE）。
+    // 语义：空集/中性值是**合法空数据**（mock 车道没有这些行），不是「不知道」；页面级桩后注册优先。
+    // 每条形状出处写在 evidence README（openapi + CP controller），这里只留关键契约字段。
+
+    // GET /api/v1/workspaces/{id}/mcp-config → `{ mcpServers }`（openapi.yaml:4615-4649；
+    // ConfigController#getMcpConfig）。`canonicalIds` 是可选只读映射，空对象即可。
+    await page.route(/\/api\/v1\/workspaces\/[^/]+\/mcp-config(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ mcpServers: {}, canonicalIds: {} }),
+        });
+    });
+
+    // GET /api/v1/org-units/{unitId}/members → `{ members }`（openapi.yaml:7366-7395
+    // OrgUnitMemberListResponse；OrgUnitMemberView 必填 memberKind/memberId/orgUnitId/displayName）。
+    await page.route(/\/api\/v1\/org-units\/[^/]+\/members(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ members: [] }),
+        });
+    });
+
+    // GET /api/v1/org-units/{unitId}/member-candidates → `{ candidates }`（openapi.yaml:7396-7426
+    // OrgUnitMemberCandidateListResponse；候选判定在服务端，夹具只回合法空集）。
+    await page.route(/\/api\/v1\/org-units\/[^/]+\/member-candidates(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ candidates: [] }),
+        });
+    });
+
+    // GET /api/v1/credentials → `{ credentials, count }`（openapi.yaml:1396-1409 CredentialList；
+    // CredentialController#list）。不该匹配 `/instance/credentials`（路径锚定在这里）。
+    await page.route(/\/api\/v1\/credentials(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ credentials: [], count: 0 }),
+        });
+    });
+
+    // GET /api/v1/config-locks?domain= → `{ domain, revision, keys[] }`（openapi.yaml:4361-4371
+    // listConfigLocks；ConfigLockController#catalog）。无锁时 keys 为空，domain 原样回显。
+    await page.route(/\/api\/v1\/config-locks(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const url = new URL(route.request().url());
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                domain: url.searchParams.get("domain"),
+                revision: 0,
+                keys: [],
+            }),
+        });
+    });
+
+    // GET /api/v1/presets → `RoleView[]`（openapi.yaml:6552-6573 listRoles；RoleController#list）。
+    // 空数组是合法空集（mock 车道没有自定义角色）；`/presets/catalog` 不受影响（路径锚定）。
+    await page.route(/\/api\/v1\/presets(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify([]),
+        });
+    });
+
+    // GET /api/v1/status → `{ status, timestamp, services[] }`（StatusController#getStatus，:32-82）。
+    // mock 车道没有真实 CP/PG，回「全 up」的中性快照；只用于状态指示，不承担后端探测语义。
+    await page.route(/\/api\/v1\/status$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                status: "healthy",
+                timestamp: 0,
+                services: [
+                    { name: "Control Plane", key: "cp", status: "up", responseMs: 0 },
+                    {
+                        name: "Agent",
+                        key: "agent",
+                        status: "up",
+                        liveness: "up",
+                        llmReady: true,
+                        configRevision: 0,
+                        verifiedAt: null,
+                        consecutiveFailures: 0,
+                        circuitBreaker: "CLOSED",
+                    },
+                    {
+                        name: "Runtime",
+                        key: "runtime",
+                        status: "up",
+                        consecutiveFailures: 0,
+                        circuitBreaker: "CLOSED",
+                    },
+                    {
+                        name: "PostgreSQL",
+                        key: "postgres",
+                        status: "up",
+                        responseMs: 0,
+                        version: "unknown",
+                        database: "xihe",
+                        size: "unknown",
+                        connections: 1,
+                    },
+                ],
+            }),
         });
     });
 

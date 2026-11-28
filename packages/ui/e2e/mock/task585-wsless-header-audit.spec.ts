@@ -14,6 +14,7 @@
  * 在 A→B 路径上**结构上不成立**（见文件尾部长注释）。
  */
 import fs from "node:fs";
+import path from "node:path";
 import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
@@ -26,7 +27,18 @@ const WS_SESSION = "11111111-1111-4111-8111-111111111111";
 const STANDALONE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 /** 覆盖 AppLayout 的 10s 轮询周期，留 2s 余量。 */
 const POLL_WINDOW_MS = 12_000;
-const OUT = process.env.XIHE_WSLESS_HEADER_OUT ?? "H:/zeotmp/ui1-pw/wsless-header-audit.json";
+// task-1429：默认落仓内 `packages/ui/test-results/`（gitignored），不再指向 `H:/zeotmp`
+// 临时目录 —— 那个目录不存在时 writeFileSync 直接 ENOENT，把取证写成一条假红。
+// 显式设 XIHE_WSLESS_HEADER_OUT / XIHE_AB_OUT 仍可覆盖（归档到外部路径）。
+const OUT =
+    process.env.XIHE_WSLESS_HEADER_OUT ??
+    path.join(process.cwd(), "test-results", "e2e-evidence", "wsless-header-audit.json");
+
+/** 写 JSON 前先建目录；默认路径是仓内 test-results，换机器/新克隆也不会 ENOENT。 */
+function writeJson(file: string, value: unknown) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(value, null, 2), "utf8");
+}
 
 type Row = {
     method: string;
@@ -121,7 +133,7 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
         ),
         sampledAt: new Date().toISOString(),
     };
-    fs.writeFileSync(OUT, JSON.stringify(out, null, 2), "utf8");
+    writeJson(OUT, out);
 
     // 底线判据：独立会话页上不得有「带非空工作区头的 session 详情读」（585 的 404 形态）。
     expect(out.workspaceScopedReadsOnStandalone, "独立会话页不得带工作区头读会话详情").toEqual([]);
@@ -270,7 +282,9 @@ const WS_B = "22222222-2222-4222-8222-222222222222";
 const P1_SESSION_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const P1_SESSION_B_TITLE = "B 组会话";
 const SESSION_B = "22222222-2222-4222-8222-222222222222";
-const AB_OUT = process.env.XIHE_AB_OUT ?? "H:/zeotmp/ui1-pw/workspace-a-to-b.json";
+const AB_OUT =
+    process.env.XIHE_AB_OUT ??
+    path.join(process.cwd(), "test-results", "e2e-evidence", "workspace-a-to-b.json");
 /** 卡面仪器：给 `/api/v1/mcp` 加 5 s 延迟，把窗口放大到能被 request 钩子稳定抓到。 */
 const AB_DELAY_MS = 5000;
 const AB_PROBE_PATH = "/api/v1/__ab_instrument_probe";
@@ -659,7 +673,7 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
             sample: annotateBoundary(product.slice(0, 20), boundaryAt),
             sampledAt: new Date().toISOString(),
         };
-        fs.writeFileSync(AB_OUT, JSON.stringify(out, null, 2), "utf8");
+        writeJson(AB_OUT, out);
 
         expect(withAHead, "边界后带 A 头的请求（源 B/源 C 泄漏）").toEqual([]);
         expect(paramBHeadA, "参数=B ∧ 头=A（头源与参数源错配）").toEqual([]);
@@ -761,11 +775,7 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
             sample: annotateBoundary(product.slice(0, 20), boundaryAt, ctxWrittenAtAbs),
             sampledAt: new Date().toISOString(),
         };
-        fs.writeFileSync(
-            AB_OUT.replace(/\.json$/, "-picker.json"),
-            JSON.stringify(out, null, 2),
-            "utf8",
-        );
+        writeJson(AB_OUT.replace(/\.json$/, "-picker.json"), out);
 
         expect(product.length, "边界后至少要有一条请求（否则「0 条」是假绿）").toBeGreaterThan(0);
         expect(withB.length, "边界后必须出现带 B 头的请求（正面控制）").toBeGreaterThan(0);
@@ -1098,12 +1108,11 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
             sample: annotateBoundary(product.slice(0, 20), boundaryAt, ctxWrittenAtAbs),
             sampledAt: new Date().toISOString(),
         };
-        fs.writeFileSync(
-            // task-209：`--repeat-each=N` 会重复跑本条用例，同名文件会互相覆盖（只剩最后一份，
-            // 看起来却像「N 轮读数一致」）⇒ 文件名带 repeatEachIndex。只改写文件路径，断言不变。
+        // task-209：`--repeat-each=N` 会重复跑本条用例，同名文件会互相覆盖（只剩最后一份，
+        // 看起来却像「N 轮读数一致」）⇒ 文件名带 repeatEachIndex。只改写文件路径，断言不变。
+        writeJson(
             AB_OUT.replace(/\.json$/, "-p1-click-r" + testInfo.repeatEachIndex + ".json"),
-            JSON.stringify(out, null, 2),
-            "utf8",
+            out,
         );
 
         // 对照组（边界前）：A 面必须真的在发请求，否则下面的「0 条」是空集绿。
