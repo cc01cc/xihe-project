@@ -25,7 +25,20 @@ public final class OrgUnitWireView {
     /** Create response: the id plus the materialized path (the contract's one place for `path`). */
     public record Created(UUID id, String path) {}
 
-    public record Member(String memberKind, UUID memberId, UUID orgUnitId, String displayName) {}
+    /**
+     * task-1577: {@code ownership} is the stored {@code agent_principals.ownership} fact
+     * ({@code USER} | {@code INSTANCE}) for an {@code agent_principal} row, and {@code null} for a
+     * {@code human} row.
+     *
+     * <p><b>Why humans carry no value</b>: V170 defines the domain on {@code agent_principals} only
+     * and explicitly refuses an "unknown" third state (D-1533). A membership row's {@code human}
+     * subject ({@code users}) has no {@code ownership} column at all, so any value written here
+     * would be an invention — and "the UI can guess USER for humans" is exactly the inference this
+     * projection removes. {@code null} means "this member kind has no ownership axis", which a
+     * client renders as "not applicable" rather than as a guessed side.</p>
+     */
+    public record Member(String memberKind, UUID memberId, UUID orgUnitId, String displayName,
+                         String ownership) {}
 
     public record MemberList(List<Member> members) {}
 
@@ -34,7 +47,13 @@ public final class OrgUnitWireView {
      * a candidate by definition belongs to no unit, and carrying a field the server never fills
      * would invite a client to read absence as "somewhere else".
      */
-    public record MemberCandidate(String memberKind, UUID memberId, String displayName) {}
+    /**
+     * task-1577: same {@code ownership} rule as {@link Member#ownership()} — the stored value for an
+     * {@code agent_principal} candidate, {@code null} for a {@code human} candidate. Both read faces
+     * carry the same column so the picker and the member list cannot disagree about a subject.
+     */
+    public record MemberCandidate(String memberKind, UUID memberId, String displayName,
+                                  String ownership) {}
 
     public record MemberCandidateList(List<MemberCandidate> candidates) {}
     /**

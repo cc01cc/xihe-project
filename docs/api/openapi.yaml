@@ -7822,6 +7822,7 @@ components:
         memberId: { type: string, format: uuid }
         orgUnitId: { type: string, format: uuid, description: 'The unit the member sits in; org_unit_members rows are unique per (memberKind, memberId), so one subject sits in at most one unit.' }
         displayName: { type: [string, 'null'], description: 'Human: users.username (email when the username is blank); agent principal: agent_principals.name. null when the referenced subject row is gone (the membership row is not cascaded away).' }
+        ownership: { type: [string, 'null'], enum: [USER, INSTANCE, null], description: 'task-1577: the stored agent_principals.ownership fact (V170) for an agent_principal row; null for a human row, which has no ownership axis (V170 defines the domain on agent_principals only and refuses an "unknown" value). Deliberately not required: a human row legitimately answers null, so requiring the key would force every producer to invent a value. Client rule: read this field, never re-derive ownership from memberKind.' }
     OrgUnitMemberListResponse:
       type: object
       additionalProperties: false
@@ -7836,6 +7837,7 @@ components:
         memberKind: { type: string, enum: [human, agent_principal], description: 'The subject table the row came from; echoed so a client can merge one picker without sniffing the id.' }
         memberId: { type: string, format: uuid }
         displayName: { type: string, description: 'Human: users.username (email when blank); agent principal: agent_principals.name. Never null here — a disabled subject is not a candidate.' }
+        ownership: { type: [string, 'null'], enum: [USER, INSTANCE, null], description: 'task-1577: same rule as OrgUnitMemberView.ownership — the stored agent_principals.ownership for an agent_principal candidate, null for a human candidate. Both read faces carry the same column so the picker and the member list cannot disagree about a subject.' }
     OrgUnitMemberCandidateListResponse:
       type: object
       additionalProperties: false

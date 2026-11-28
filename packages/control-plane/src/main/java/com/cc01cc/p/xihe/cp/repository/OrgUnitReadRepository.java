@@ -45,7 +45,13 @@ public class OrgUnitReadRepository {
      * come from several units, and reporting the listed unit for all of them would make the payload
      * say every member sits where the caller asked — a wrong answer that looks plausible.
      */
-    public record MemberRow(UUID orgUnitId, String memberKind, UUID memberId, String displayName) {}
+    /**
+     * task-1577: {@code ownership} comes straight from the joined {@code agent_principals.ownership}
+     * (V170's two-value domain). The LEFT JOIN yields {@code NULL} for a {@code human} row — that is
+     * the row's other-side absence, not a guess, and the wire view carries it through unchanged.
+     */
+    public record MemberRow(UUID orgUnitId, String memberKind, UUID memberId, String displayName,
+                            String ownership) {}
 
     private static final String UNIT_COLUMNS =
             "id, parent_id, name, name_key, path::text AS path, depth";
@@ -144,7 +150,7 @@ public class OrgUnitReadRepository {
                 : "m.org_unit_id = ?";
         Object argument = includeDescendants ? unitPath : unitId;
         return jdbc.query(
-                "SELECT m.org_unit_id, m.member_kind, m.member_id,"
+                "SELECT m.org_unit_id, m.member_kind, m.member_id, p.ownership AS ownership,"
                         + " CASE WHEN m.member_kind = 'human'"
                         + " THEN COALESCE(NULLIF(TRIM(u.username), ''), u.email, u.name)"
                         + " ELSE p.name END AS display_name"
@@ -158,6 +164,7 @@ public class OrgUnitReadRepository {
                         rs.getObject(1, UUID.class),
                         rs.getString(2),
                         rs.getObject(3, UUID.class),
+                        rs.getString(5),
                         rs.getString(4)),
                 argument);
     }

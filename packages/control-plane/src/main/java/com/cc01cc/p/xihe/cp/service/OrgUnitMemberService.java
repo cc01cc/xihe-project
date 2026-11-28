@@ -135,7 +135,7 @@ public class OrgUnitMemberService {
                 .findUnassignedCandidates(memberKind, query == null ? null : query.trim())
                 .stream()
                 .map(row -> new OrgUnitWireView.MemberCandidate(
-                        row.memberKind(), row.memberId(), row.displayName()))
+                        row.memberKind(), row.memberId(), row.displayName(), row.ownership()))
                 .toList();
         return new OrgUnitWireView.MemberCandidateList(rows);
     }
