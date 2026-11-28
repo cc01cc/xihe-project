@@ -38,6 +38,7 @@ import {
     useSplitterPanelBridge,
     type SplitterPanelExposed,
 } from "../composables/useSplitterPanelBridge";
+import { useNavSplitterPolicy } from "../components/sidebar/useNavSplitterPolicy";
 
 const mobileMediaQuery =
     typeof window === "undefined" || typeof window.matchMedia !== "function"
@@ -128,6 +129,7 @@ const sidebarRef = ref<{ bubbleRef: HTMLElement | null } | null>(null);
 /** Drag width bubble: filled imperatively by the bridge (no reactive width channel). */
 const navBubble = computed<HTMLElement | null>(() => sidebarRef.value?.bubbleRef ?? null);
 const navPanelEl = ref<SplitterPanelExposed | null>(null);
+const navSplitter = useNavSplitterPolicy({ navOpen, isMobile });
 
 /**
  * PLAN-0753 T3 —— 导航面板（splitter panel #1）的桥接层。
@@ -141,7 +143,7 @@ const navPanelEl = ref<SplitterPanelExposed | null>(null);
 const navBridge = useSplitterPanelBridge({
     clamp: clampNavWidth,
     currentWidth: () => navWidth.value,
-    commit: (width) => workspaceLayout.setNavWidth(width),
+    commit: (width) => navSplitter.commit(width, workspaceLayout.setNavWidth),
     defaultWidth: NAV_WIDTH_DEFAULT,
     onKeyResize: (key) => {
         if (key === "ArrowLeft") return navWidth.value - NAV_WIDTH_KEYBOARD_STEP;
@@ -167,6 +169,12 @@ function setNavPanel(el: unknown): void {
 watch(navPanelEl, (panel) => {
     navBridge.panelRef.value = panel;
 });
+
+/** rail 里的「展开」：半塌陷时 `open` 已是 true，watcher 不会动，需要显式回到 min。 */
+function onSidebarExpand(): void {
+    navOpen.value = true;
+    navBridge.resizeToWidth(NAV_WIDTH_MIN);
+}
 
 // navOpen/navYielded → collapse()/expand(): the rendered width is not a projection
 // of reactive state, so open/close has to go through reka's imperative API (reka
@@ -434,6 +442,7 @@ onUnmounted(() => {
                     :is-mobile="isMobile"
                     :force-collapsed="navYielded"
                     :resizing="navResizing"
+                    @expand="onSidebarExpand"
                 />
             </SplitterPanel>
             <!--

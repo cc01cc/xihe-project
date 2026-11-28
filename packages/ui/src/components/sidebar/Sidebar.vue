@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
@@ -9,7 +9,6 @@ import {
     MessageSquare,
     MoreHorizontal,
     PanelLeftClose,
-    PanelLeftOpen,
     Plus,
     Search,
     Settings,
@@ -21,7 +20,6 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -33,6 +31,7 @@ import {
     AlertDialogTitle,
 } from "../ui/alert-dialog";
 import StandaloneSessionDialog from "./StandaloneSessionDialog.vue";
+import SidebarRail from "./SidebarRail.vue";
 import { useAuthStore } from "../../stores/auth";
 import { toast } from "vue-sonner";
 import WorkspaceSessionGroups from "../../features/workspace/chat/components/WorkspaceSessionGroups.vue";
@@ -45,6 +44,7 @@ import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { standaloneChatPath, workspacePath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { defaultLayerPath } from "../../lib/settingsIa";
+import { NAV_WIDTH_MIN, RAIL_WIDTH } from "../../composables/useWorkspaceLayout";
 
 const props = defineProps<{
     /**
@@ -66,6 +66,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     "update:open": [value: boolean];
+    /** task-1469：rail 里的展开请求（半塌陷时 `open` 已是 true，需要壳层显式回到 min）。 */
+    expand: [];
 }>();
 
 const router = useRouter();
@@ -76,18 +78,47 @@ const sessionStore = useSessionStore();
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
 
 /**
+ * task-1469：只看 `open` 不够 —— reka 会把面板塌到 `collapsed-size` 而不改 `open`
+ * （拖到 rail / 视口把面板压到 min 以下）。实际宽度必须参与排版判定，否则 56px 面板
+ * 仍走展开态（每行一个字竖排）。观测的是 aside 自身宽度，与 reka 的 flex 几何同源。
+ */
+const asideRef = ref<HTMLElement | null>(null);
+const renderedWidth = ref(0);
+let widthObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+    if (typeof ResizeObserver === "undefined" || !asideRef.value) return;
+    widthObserver = new ResizeObserver((entries) => {
+        const width = entries[0]?.contentRect.width ?? 0;
+        if (width > 0) renderedWidth.value = width;
+    });
+    widthObserver.observe(asideRef.value);
+});
+
+onBeforeUnmount(() => widthObserver?.disconnect());
+
+const railByWidth = computed(
+    () =>
+        !props.isMobile &&
+        isOpen.value &&
+        renderedWidth.value > 0 &&
+        renderedWidth.value < RAIL_WIDTH + NAV_WIDTH_MIN,
+);
+
+/**
  * PLAN-0762 T2.1：全局条移到 App.vue 之后，桌面折叠态不再靠 rail 的展开按钮回归 ——
  * 折叠后本组件渲染一条 56px 的"折叠条"（只含展开控件），宽度由 AppLayout 的
  * SplitterPanel `collapsed-size=RAIL_WIDTH` 决定，语义与原 P-class 修复一致：
- * 面板关闭时仍然有可见、可点的重新打开入口；自动让位（forceCollapsed）不是用户选择，
- * 此时**不**渲染该条。
+ * 面板关闭时仍然有可见、可点的重新打开入口。task-1469：自动让位（forceCollapsed）
+ * 也走 rail 排版（只隐藏展开按钮），不再把展开正文塞进 56px。
  */
 const showCollapsedStrip = computed(
-    () => !props.isMobile && !isOpen.value && !props.forceCollapsed,
+    () => !props.isMobile && (props.forceCollapsed || !isOpen.value || railByWidth.value),
 );
 
 function expandSidebar() {
     emit("update:open", true);
+    emit("expand");
 }
 
 const panelStyle = computed(() => (props.isMobile ? { width: "100%" } : undefined));
@@ -196,37 +227,6 @@ function navigateSettings() {
     void router.push(defaultLayerPath("instance"));
 }
 
-/**
- * task-173 / `DSD-1464`：rail 态（56px 折叠条）此前**没有任何检索入口** —— 三条 UI 缺口里
- * 唯一「真丢功能」的那条。形态 **A**：折叠条内检索图标按钮 + 栈内 reka-ui Popover 弹出检索框；
- * 否决「点一下就把左栏展开再聚焦」—— 点击语义歧义（究竟是想检索还是想展开），且等于把
- * 「检索」偷偷换成「展开」。
- *
- * <p>数据面**复用** `sessionStore.searchQuery`（与展开态那一行 input 同一个 v-model）：
- * rail 里输入的过滤词展开后仍然生效，不需要第二套状态，也不会出现「两个搜索框各记一半」。
- * testid 也复用 `sidebar-session-search`（同一个「会话检索入口」，两态各渲染其一；折叠态下
- * #sidebar-panel 整套不挂载 ⇒ 任何一态都只有一处），Popover 里的输入框另给
- * `sidebar-session-search-input`。</p>
- */
-const railSearchOpen = ref(false);
-const railSearchTriggerRef = ref<HTMLButtonElement | null>(null);
-const railSearchInputRef = ref<HTMLInputElement | null>(null);
-
-/** 打开后把焦点送进输入框（PopoverContent 的默认自动聚焦停在容器上，用户还得再按一次 Tab）。 */
-async function onRailSearchOpenChange(open: boolean) {
-    railSearchOpen.value = open;
-    if (open) {
-        await nextTick();
-        railSearchInputRef.value?.focus();
-    }
-}
-
-/** Esc 关闭并把焦点还给触发器 —— 否则焦点掉进 body，键盘用户得重新 Tab 一整圈。 */
-function closeRailSearch() {
-    railSearchOpen.value = false;
-    railSearchTriggerRef.value?.focus();
-}
-
 /** task-1434：与 GlobalRail 同口径 —— 退出登录先确认，取消则原地不动、不产生登出请求。 */
 const logoutConfirmOpen = ref(false);
 
@@ -243,6 +243,7 @@ function handleLogout() {
 
 <template>
     <aside
+        ref="asideRef"
         data-testid="sidebar"
         :aria-label="t('sidebar.panelLabel')"
         :aria-hidden="isMobile && !open ? 'true' : undefined"
@@ -263,55 +264,11 @@ function handleLogout() {
             task-173 / `DSD-1464`：折叠后原先只剩展开按钮 ⇒ 检索功能**真丢**（其余两条缺口只是位置不对）。
             现在补检索图标按钮 + reka-ui Popover 检索框（形态 A）；展开按钮原样保留（e2e ⑥E2 断言它可见）。
         -->
-        <div
+        <SidebarRail
             v-if="showCollapsedStrip"
-            data-testid="sidebar-collapsed-strip"
-            class="flex h-full w-full flex-col items-center justify-start gap-2 py-3"
-        >
-            <button
-                type="button"
-                data-testid="sidebar-expand"
-                :aria-label="t('sidebar.expand')"
-                :title="t('sidebar.expand')"
-                class="rounded-md p-1.5 text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                @click="expandSidebar"
-            >
-                <PanelLeftOpen class="size-4" aria-hidden="true" />
-            </button>
-            <Popover :open="railSearchOpen" @update:open="onRailSearchOpenChange">
-                <PopoverTrigger as-child>
-                    <button
-                        ref="railSearchTriggerRef"
-                        type="button"
-                        data-testid="sidebar-session-search"
-                        :aria-label="t('sidebar.search')"
-                        :title="t('sidebar.search')"
-                        class="rounded-md p-1.5 text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        <Search class="size-4" aria-hidden="true" />
-                    </button>
-                </PopoverTrigger>
-                <PopoverContent side="right" align="start" :side-offset="8" class="w-64">
-                    <div class="relative min-w-0">
-                        <Search
-                            class="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <input
-                            ref="railSearchInputRef"
-                            v-model="sessionStore.searchQuery"
-                            data-testid="sidebar-session-search-input"
-                            type="text"
-                            autocomplete="off"
-                            class="w-full rounded-md border border-sidebar-border bg-background py-1.5 pl-7 pr-2 text-sm text-sidebar-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                            :placeholder="t('sidebar.search')"
-                            :aria-label="t('sidebar.search')"
-                            @keydown.esc.prevent.stop="closeRailSearch"
-                        />
-                    </div>
-                </PopoverContent>
-            </Popover>
-        </div>
+            :can-expand="!forceCollapsed"
+            @expand="expandSidebar"
+        />
         <!-- 桌面：panel #1 的剩余宽度全部归导航面板（全局条不在其中）。折叠态改渲染上面的折叠条。 -->
         <div
             v-else

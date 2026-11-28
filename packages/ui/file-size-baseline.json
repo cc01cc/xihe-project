@@ -51,8 +51,8 @@
             "bytes": 37168
         },
         "src/components/sidebar/Sidebar.vue": {
-            "lines": 626,
-            "bytes": 31413
+            "lines": 555,
+            "bytes": 26268
         },
         "src/composables/messageScroller.ts": {
             "lines": 647,
@@ -179,8 +179,8 @@
             "bytes": 83458
         },
         "src/layouts/AppLayout.vue": {
-            "lines": 556,
-            "bytes": 27173
+            "lines": 565,
+            "bytes": 27608
         },
         "src/lib/configSchemaCatalog.ts": {
             "lines": 710,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T08:27:21.677Z"
+    "generatedAt": "2026-11-28T10:16:25.269Z"
 }
