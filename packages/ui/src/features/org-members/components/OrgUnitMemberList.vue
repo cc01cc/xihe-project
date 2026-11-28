@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { MoreHorizontal } from "@lucide/vue";
+import { MoreHorizontal, Plus } from "@lucide/vue";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -21,6 +21,8 @@ import {
     type ApiPreset,
 } from "../../../composables/api";
 import { listInstanceAgents } from "../../../services/instanceResources";
+import { useInstanceWriteGate } from "../../../composables/useInstanceWriteGate";
+import InstanceAgentCreateDialog from "../../../components/settings/instance-agents/InstanceAgentCreateDialog.vue";
 import {
     classifyOrgTreeError,
     orgUnitNames,
@@ -175,6 +177,41 @@ function ownershipLabel(member: OrgMemberRow): string {
 const detailMember = ref<OrgMemberRow | null>(null);
 const detailUnitName = ref("");
 const detailOpen = ref(false);
+
+/**
+ * task-1508：实例层「新建」入口。1471 删掉设置页后，带模型意图的创建只剩这个挂载点。
+ *
+ * <p>权限与详情区同源（`MANAGE_AGENT_PRINCIPALS` 三态门）；创建后按 **id 差集**定位新主体
+ * —— 对话框只回 `created` 不带 id，差集是唯一不依赖名字的定位方式。</p>
+ */
+const INSTANCE_AGENT_ATOM = "MANAGE_AGENT_PRINCIPALS";
+const { canWrite: canManageInstanceAgent, state: instanceGateState } =
+    useInstanceWriteGate(INSTANCE_AGENT_ATOM);
+const instanceCreateOpen = ref(false);
+const instanceIdsBeforeCreate = ref<string[]>([]);
+
+const instanceCreateTitle = computed(() => {
+    if (instanceGateState.value === "allowed") return t("orgMembers.createInstanceAgentHint");
+    if (instanceGateState.value === "loading") return t("orgMembers.agentWriteGateLoading");
+    if (instanceGateState.value === "error") return t("orgMembers.agentWriteGateError");
+    return t("orgMembers.agentWriteAtomMissing");
+});
+
+function openInstanceCreate(): void {
+    instanceIdsBeforeCreate.value = members.value
+        .filter((row) => row.ownership === "INSTANCE")
+        .map((row) => row.memberId);
+    instanceCreateOpen.value = true;
+}
+
+async function onInstanceAgentCreated(): Promise<void> {
+    const before = new Set(instanceIdsBeforeCreate.value);
+    await load();
+    const created = members.value.find(
+        (row) => row.ownership === "INSTANCE" && !before.has(row.memberId),
+    );
+    if (created) openDetail(created);
+}
 
 const createOpen = ref(false);
 const attachOpen = ref(false);
@@ -777,6 +814,18 @@ const errorDesc = computed(() =>
                                     >
                                         {{ t("orgMembers.inlineAttach") }}
                                     </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        data-testid="org-member-add-instance-agent"
+                                        :disabled="!canManageInstanceAgent"
+                                        :title="instanceCreateTitle"
+                                        @click="openInstanceCreate"
+                                    >
+                                        <Plus class="size-4" aria-hidden="true" />
+                                        {{ t("orgMembers.createInstanceAgent") }}
+                                    </Button>
                                     <p class="text-xs text-muted-foreground">
                                         {{ t("orgMembers.addInlineHint") }}
                                     </p>
@@ -798,6 +847,10 @@ const errorDesc = computed(() =>
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
             @retired="onDetailRetired"
+        />
+        <InstanceAgentCreateDialog
+            v-model:open="instanceCreateOpen"
+            @created="onInstanceAgentCreated"
         />
         <OrgMemberMoveDialog
             :open="movingMember !== null"

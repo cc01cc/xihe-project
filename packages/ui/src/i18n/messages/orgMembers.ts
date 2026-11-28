@@ -168,6 +168,9 @@ export const messages = {
             agentWriteGateError: "实例权限读取失败，写操作暂不可用。",
             agentWriteGateRetry: "重试",
             agentWriteAtomMissing: "缺少智能体管理权限，不能修改。",
+            createInstanceAgent: "新建实例智能体",
+            createInstanceAgentHint:
+                "实例层主体，仅实例管理员可建；可同时设定默认模型与白名单，创建后打开详情继续绑定或退役。",
             detailTitle: "成员详情",
             detailDesc: "只读视图：工作区成员角色、访问角色绑定、权限可得性与所属单元。",
             detailKindLabel: "类型",
@@ -485,6 +488,9 @@ export const messages = {
             agentWriteGateError: "Could not read instance permissions; writes are unavailable.",
             agentWriteGateRetry: "Retry",
             agentWriteAtomMissing: "Missing agent-management permission; changes are disabled.",
+            createInstanceAgent: "New instance agent",
+            createInstanceAgentHint:
+                "Instance-tier agent, created by instance admins only; set an optional default model and allowlist, then continue with binding or retirement in the detail sheet.",
             detailTitle: "Member detail",
             detailDesc:
                 "Read-only: workspace member role, access-role bindings, permission visibility and org unit.",
