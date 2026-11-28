@@ -39,6 +39,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_STACK_ID } from '../lib/stack-ports.mjs';
 import { parsePortsJson, renderPortsJson } from './ports-json.mjs';
+import { parse } from '../../packages/devkit-core/src/kernel/index.mts';
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)));
 const REPO = resolve(PKG_DIR, '..', '..');
@@ -102,28 +103,24 @@ const args = parseArgs(process.argv.slice(2));
 
 function parseArgs(argv) {
   const parsed = { stageOnly: false, skipJre: false, allowStaleCpJar: false, empiricalPgvector: null };
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i];
-    const next = () => {
-      i += 1;
-      if (i >= argv.length) throw new Error(`${token} expects a value`);
-      return argv[i];
-    };
-    if (token === '--stage-only') parsed.stageOnly = true;
-    else if (token === '--skip-jre') parsed.skipJre = true;
-    else if (token === '--allow-stale-cp-jar') parsed.allowStaleCpJar = true;
-    else if (token === '--version') parsed.version = next();
-    else if (token === '--cp-jar') parsed.cpJar = next();
-    else if (token === '--agent-dir') parsed.agentDir = next();
-    else if (token === '--runtime-exe') parsed.runtimeExe = next();
-    else if (token === '--ui-dist') parsed.uiDist = next();
-    else if (token === '--pgvector') parsed.pgvector = next();
-    else if (token === '--empirical-pgvector') parsed.empiricalPgvector = next();
-    else if (token === '--makensis') parsed.makensis = next();
-    else if (token === '--jobs') parsed.jobs = Number(next());
-    else if (token === '--help' || token === '-h') parsed.help = true;
-    else throw new Error(`unknown argument ${JSON.stringify(token)}`);
+  let values;
+  try {
+    ({ values } = parse(argv, {
+      strings: ['version', 'cp-jar', 'agent-dir', 'runtime-exe', 'ui-dist', 'pgvector', 'empirical-pgvector', 'makensis', 'jobs'],
+      booleans: ['stage-only', 'skip-jre', 'allow-stale-cp-jar', 'help'],
+      aliases: { h: 'help' },
+    }));
+  } catch (error) {
+    throw new Error(`unknown argument ${JSON.stringify(error.flag ?? error.message)}`);
   }
+  if (values['stage-only'] === true) parsed.stageOnly = true;
+  if (values['skip-jre'] === true) parsed.skipJre = true;
+  if (values['allow-stale-cp-jar'] === true) parsed.allowStaleCpJar = true;
+  if (values.help === true) parsed.help = true;
+  for (const key of ['version', 'cp-jar', 'agent-dir', 'runtime-exe', 'ui-dist', 'pgvector', 'empirical-pgvector', 'makensis']) {
+    if (values[key] !== undefined) parsed[key.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(values[key]);
+  }
+  if (values.jobs !== undefined) parsed.jobs = Number(values.jobs);
   return parsed;
 }
 
