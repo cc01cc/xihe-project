@@ -27,8 +27,16 @@ import {
     resolveOrgUnitNames,
     type OrgTreeErrorKind,
 } from "../composables/useOrgUnitTree";
+import {
+    memberRowKey,
+    useOrgMemberTable,
+    type MemberOwnership,
+    type OrgMemberRow,
+} from "../composables/useOrgMemberTable";
 import { useAuthStore } from "../../../stores/auth";
+import OrgMemberBatchBar from "./OrgMemberBatchBar.vue";
 import OrgMemberDetailSheet from "./OrgMemberDetailSheet.vue";
+import OrgMemberFilterBar from "./OrgMemberFilterBar.vue";
 import OrgMemberRoleCell from "./OrgMemberRoleCell.vue";
 import OrgUnitMemberAttachRow from "./OrgUnitMemberAttachRow.vue";
 import OrgUnitMemberCreateRow from "./OrgUnitMemberCreateRow.vue";
@@ -40,13 +48,6 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const auth = useAuthStore();
-
-type MemberOwnership = "USER" | "INSTANCE" | null;
-
-/** task-1450：同一张表里既有单元成员，也有「有权限看到但不在当前单元」的智能体。 */
-interface OrgMemberRow extends ApiOrgUnitMember {
-    ownership: MemberOwnership;
-}
 
 function isSelfSuperAdmin(member: ApiOrgUnitMember): boolean {
     return auth.isInstanceSuper && !!auth.user && member.memberId === auth.user.id;
@@ -260,6 +261,49 @@ function rolesFor(member: ApiOrgUnitMember): Array<{ id: string; name: string }>
         }));
 }
 
+const {
+    search,
+    kindFilter,
+    unitFilter,
+    ownershipFilter,
+    roleFilter,
+    sortDir,
+    nameSort,
+    kindOptions,
+    ownershipOptions,
+    unitOptions,
+    roleOptions,
+    roleFilterDisabled,
+    roleFilterReason,
+    filteredMembers,
+    toggleNameSort,
+    selectedKeys,
+    selectedCount,
+    allSelected,
+    someSelected,
+    toggleRow,
+    toggleAll,
+    clearFilters,
+    batchBusy,
+    batchResults,
+    clearBatchResults,
+    moveSelected,
+    removeSelected,
+    changeRoleSelected,
+    unitChoices,
+    unitChoicesState,
+    loadUnitChoices,
+} = useOrgMemberTable({
+    members,
+    unit: computed(() => props.unit),
+    rolesFor,
+    rolePresets: rolePresetOptions,
+    rolesState,
+    instanceBindings,
+    onReload: load,
+    onRolesReload: loadRoles,
+});
+
 function onRoleOpenChange(member: ApiOrgUnitMember, value: boolean): void {
     if (value) roleEditMemberId.value = member.memberId;
     else if (roleEditMemberId.value === member.memberId) roleEditMemberId.value = null;
@@ -425,10 +469,66 @@ const errorDesc = computed(() =>
                 >
                     {{ t("orgMembers.directoryPartial", { detail: directoryError }) }}
                 </p>
+                <OrgMemberFilterBar
+                    :search="search"
+                    :kind="kindFilter"
+                    :unit="unitFilter"
+                    :ownership="ownershipFilter"
+                    :role="roleFilter"
+                    :kind-options="kindOptions"
+                    :unit-options="unitOptions"
+                    :ownership-options="ownershipOptions"
+                    :role-options="roleOptions"
+                    :role-disabled="roleFilterDisabled"
+                    :role-reason="roleFilterReason"
+                    @update:search="search = $event"
+                    @update:kind="kindFilter = $event"
+                    @update:unit="unitFilter = $event"
+                    @update:ownership="ownershipFilter = $event"
+                    @update:role="roleFilter = $event"
+                    @clear="clearFilters"
+                />
+                <OrgMemberBatchBar
+                    :selected-count="selectedCount"
+                    :busy="batchBusy"
+                    :results="batchResults"
+                    :unit-choices="unitChoices"
+                    :unit-choices-state="unitChoicesState"
+                    :role-options="rolePresetOptions"
+                    :roles-ready="rolesState === 'ready'"
+                    :roles-reason="roleFilterReason"
+                    @move="moveSelected"
+                    @remove="removeSelected"
+                    @change-role="changeRoleSelected"
+                    @load-units="loadUnitChoices(true)"
+                    @clear-results="clearBatchResults"
+                />
                 <table class="w-full text-sm" data-testid="org-member-table">
                     <thead>
                         <tr class="border-b text-left text-muted-foreground">
-                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colName") }}</th>
+                            <th class="w-10 px-4 py-2">
+                                <input
+                                    type="checkbox"
+                                    :checked="allSelected"
+                                    :indeterminate="someSelected"
+                                    :aria-label="t('orgMembers.batchSelectAll')"
+                                    data-testid="org-member-select-all"
+                                    @change="toggleAll(($event.target as HTMLInputElement).checked)"
+                                />
+                            </th>
+                            <th class="px-4 py-2 font-medium" :aria-sort="nameSort">
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                                    data-testid="org-member-sort-name"
+                                    @click="toggleNameSort"
+                                >
+                                    {{ t("orgMembers.colName") }}
+                                    <span aria-hidden="true">{{
+                                        sortDir === "asc" ? "↑" : sortDir === "desc" ? "↓" : "↕"
+                                    }}</span>
+                                </button>
+                            </th>
                             <th class="px-4 py-2 font-medium">{{ t("orgMembers.colKind") }}</th>
                             <th class="px-4 py-2 font-medium">{{ t("orgMembers.colUnit") }}</th>
                             <th class="px-4 py-2 font-medium">
@@ -442,11 +542,29 @@ const errorDesc = computed(() =>
                     </thead>
                     <tbody>
                         <tr
-                            v-for="member in members"
+                            v-for="member in filteredMembers"
                             :key="member.memberKind + ':' + member.memberId"
                             class="border-b last:border-0"
                             :data-testid="'org-member-row-' + member.memberId"
                         >
+                            <td class="px-4 py-2 align-top">
+                                <input
+                                    type="checkbox"
+                                    :checked="selectedKeys.has(memberRowKey(member))"
+                                    :aria-label="
+                                        t('orgMembers.batchSelectOne', {
+                                            name: member.displayName ?? member.memberId,
+                                        })
+                                    "
+                                    :data-testid="'org-member-select-' + member.memberId"
+                                    @change="
+                                        toggleRow(
+                                            member,
+                                            ($event.target as HTMLInputElement).checked,
+                                        )
+                                    "
+                                />
+                            </td>
                             <td class="px-4 py-2">
                                 <button
                                     type="button"
@@ -523,9 +641,13 @@ const errorDesc = computed(() =>
                                 </Button>
                             </td>
                         </tr>
-                        <tr v-if="!members.length" data-testid="org-member-empty">
-                            <td colspan="6" class="px-4 py-6 text-sm text-muted-foreground">
-                                {{ t("orgMembers.membersEmpty") }}
+                        <tr v-if="!filteredMembers.length" data-testid="org-member-empty">
+                            <td colspan="7" class="px-4 py-6 text-sm text-muted-foreground">
+                                {{
+                                    members.length
+                                        ? t("orgMembers.filterNoMatch")
+                                        : t("orgMembers.membersEmpty")
+                                }}
                             </td>
                         </tr>
                         <OrgUnitMemberCreateRow
@@ -545,7 +667,7 @@ const errorDesc = computed(() =>
                     </tbody>
                     <tfoot v-if="unit">
                         <tr class="border-t">
-                            <td colspan="6" class="px-4 py-2">
+                            <td colspan="7" class="px-4 py-2">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <Button
                                         v-if="!createOpen"
