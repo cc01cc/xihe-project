@@ -367,7 +367,8 @@ export const messages = {
             toolDiagnosticsMore: "另有 {count} 条",
             toolRawOutput: "原文",
             runRecoveryDismiss: "知道了",
-            emptyGreeting: "你好，我是 xihe Agent。有什么我可以帮你的？",
+            brandName: "羲和",
+            emptyGreeting: "你好，我是 {brand} Agent。有什么我可以帮你的？",
             /* PLAN-0688：专属工具卡（command / patch / read）的可见文案。 */
             toolCard: {
                 exitCode: "退出码",
@@ -529,7 +530,8 @@ export const messages = {
             noRecipient: "这条消息没有发送：本会话还没有智能体收件人。",
             noRecipientHint: "请先在参与者面板添加智能体后再发送。",
             noRecipientToast: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
-            noAgentGreeting: "这个会话还没有智能体",
+            noAgentGreeting: "会话需要至少一个智能体才能收发消息。",
+            noAgentHint: "一个会话可接入多个智能体，各自带权限档位与上下文源。",
             addAgentAction: "添加智能体",
             rebindRequired: "这条消息没有发送成功：会话的模型连接或请求模板还不完整。",
             rebindRequiredHint: "请打开会话设置重新选择连接，保存后再发送。",
@@ -1029,7 +1031,8 @@ export const messages = {
             toolDiagnosticsMore: "{count} more",
             toolRawOutput: "Raw output",
             runRecoveryDismiss: "Got it",
-            emptyGreeting: "Hi, I'm xihe Agent. What can I help you with?",
+            brandName: "XIHE",
+            emptyGreeting: "Hi, I'm {brand} Agent. What can I help you with?",
             /* PLAN-0688: visible copy for the dedicated command/patch/read cards. */
             toolCard: {
                 exitCode: "Exit code",
@@ -1202,7 +1205,9 @@ export const messages = {
             noRecipientHint: "Add an agent in the participants panel, then send again.",
             noRecipientToast:
                 "This session has no agent: add one in the participants panel before sending",
-            noAgentGreeting: "This session has no agent yet",
+            noAgentGreeting: "A session needs at least one agent to send and receive messages.",
+            noAgentHint:
+                "A session can hold multiple agents, each with its own permission tier and context sources.",
             addAgentAction: "Add agent",
             rebindRequired:
                 "This message was not sent: the session's model connection or request template is incomplete.",
