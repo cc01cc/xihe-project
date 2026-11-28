@@ -74,7 +74,11 @@ export const messages = {
             guardManageRoles: "缺少 MANAGE_ROLES 权限，不能修改角色。",
             guardSelf: "当前账号不能修改自己；请由另一名有权限的管理员操作。",
             guardSuperUnknown: "无法确认该成员是否超级管理员，已禁止移出。",
-            guardSuperAdmin: "超级管理员不可移出。",
+            guardSuperAdmin:
+                "超级管理员是实例的最后管理面，不可移出；需先由另一名超级管理员移交该身份。",
+            guardSelfSuperAdmin:
+                "你是当前账号，也是实例超级管理员：超管身份不可移出，也不能自改。需由另一名超级管理员移交该身份。",
+            reasonHintAria: "操作受限说明",
             rowMoveAction: "移动到单元",
             rowMoveTitle: "移动成员",
             rowMoveDesc: "把 {name} 移动到目标单元。",
@@ -371,7 +375,11 @@ export const messages = {
                 "You cannot modify your own account here; ask another administrator with permission to do it.",
             guardSuperUnknown:
                 "Cannot confirm whether this member is a super administrator, so removal is blocked.",
-            guardSuperAdmin: "A super administrator cannot be removed.",
+            guardSuperAdmin:
+                "A super administrator is the instance's last administrative surface and cannot be removed; transfer the role first, through another super administrator.",
+            guardSelfSuperAdmin:
+                "This is your own account and you are the instance super administrator: the super administrator cannot be removed or self-edited. Transfer the role first, through another super administrator.",
+            reasonHintAria: "Restricted action details",
             rowMoveAction: "Move to unit",
             rowMoveTitle: "Move member",
             rowMoveDesc: "Move {name} to the target unit.",

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { CircleAlert, Info, LockKeyhole, LoaderCircle } from "@lucide/vue";
 import {
     Tooltip,
@@ -9,6 +10,8 @@ import {
 } from "../../../components/ui/tooltip";
 
 type ReasonIcon = "lock" | "info" | "alert" | "loading";
+
+const { t } = useI18n();
 
 const props = withDefaults(
     defineProps<{
@@ -37,8 +40,7 @@ const colorClass = computed(() =>
                 <span
                     role="img"
                     tabindex="0"
-                    :aria-label="reason"
-                    :title="reason"
+                    :aria-label="t('orgMembers.reasonHintAria')"
                     :data-testid="testid"
                     class="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     :class="colorClass"

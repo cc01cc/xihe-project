@@ -94,6 +94,9 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         const permission = permissionGuardReason();
         if (permission) return permission;
         if (!canManageMembers.value) return t("orgMembers.guardManageMembers");
+        // task-1558：更具体的原因优先。超管自锁是比「不能改自己」更强的约束，
+        // 必须排在 isSelf 之前，否则超管账号永远只看到 self 文案。
+        if (isSelfSuperAdmin(member)) return t("orgMembers.guardSelfSuperAdmin");
         if (isSelf(member)) return t("orgMembers.guardSelf");
         return "";
     }
