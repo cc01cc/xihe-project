@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.chat.SessionAgentDefaults;
 import com.cc01cc.p.xihe.cp.chat.SessionProviderDefaults;
+import com.cc01cc.p.xihe.cp.chat.WorkspaceSessionDefaultRoster;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
@@ -83,6 +84,8 @@ public class SessionService {
     private final GrantDefaultService grantDefaultService;
     /** D-1438 (task-48): seeds the configured default roster into a workspace-less session. */
     private final WorkspacelessDefaultRoster workspacelessDefaultRoster;
+    /** task-1477: snapshots the workspace default roster into a new workspace-bound session. */
+    private final WorkspaceSessionDefaultRoster workspaceSessionDefaultRoster;
 
     public SessionService(SessionRepository sessionRepository,
                           SessionForkRequestRepository forkRequestRepository,
@@ -101,7 +104,8 @@ public class SessionService {
                           WorkspaceBackendPolicy backendPolicy,
             SessionParticipantService sessionParticipantService,
             SessionReadAccess sessionReadAccess,
-            WorkspacelessDefaultRoster workspacelessDefaultRoster) {
+            WorkspacelessDefaultRoster workspacelessDefaultRoster,
+            WorkspaceSessionDefaultRoster workspaceSessionDefaultRoster) {
         this.sessionRepository = sessionRepository;
         this.forkRequestRepository = forkRequestRepository;
         this.sessionBranchRepository = sessionBranchRepository;
@@ -120,6 +124,7 @@ public class SessionService {
         this.sessionParticipantService = sessionParticipantService;
         this.sessionReadAccess = sessionReadAccess;
         this.workspacelessDefaultRoster = workspacelessDefaultRoster;
+        this.workspaceSessionDefaultRoster = workspaceSessionDefaultRoster;
     }
 
     @Transactional(readOnly = true)
@@ -292,6 +297,11 @@ public class SessionService {
         // stale principal is skipped with a WARN and never blocks the create.
         if (workspaceId == null) {
             workspacelessDefaultRoster.seed(saved, userId);
+        } else {
+            // task-1477: a workspace-bound session snapshots the same default roster, resolved with
+            // this workspace and intersected with its current member/admission set. Rows are
+            // independent after creation; workspace membership changes never rewrite this session.
+            workspaceSessionDefaultRoster.seed(saved, userId);
         }
         return saved;
     }
