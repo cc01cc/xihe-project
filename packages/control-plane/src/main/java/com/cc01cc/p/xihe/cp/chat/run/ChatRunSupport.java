@@ -37,6 +37,24 @@ class ChatRunSupport {
     }
 
     /**
+     * task-1512: does this Session have any participant at all? The submission gate uses this to
+     * answer 400 {@code NO_RECIPIENT} before {@code admissionSnapshot} / model resolution, so an
+     * empty roster is never reported as a binding failure. A roster read failure is fail-open: a DB
+     * fault must not be re-labelled as "no recipients".
+     */
+    boolean hasParticipants(String userId, String workspaceId, String sessionId) {
+        try {
+            return !c.sessionParticipantService.list(userId, workspaceId, sessionId)
+                    .participants().isEmpty();
+        } catch (RuntimeException unreadable) {
+            ChatController.logger.warn("[LIFECYCLE] service=cp event=participant_roster_unavailable "
+                            + "sessionId={} requestId={} reason={}", sessionId, requestIdOrNull(),
+                    unreadable.getClass().getSimpleName());
+            return true;
+        }
+    }
+
+    /**
      * task-1365：默认 TO 可以多选。显式 {@code as} 仍然只解析那一个（旧客户端/点选「对谁说」的
      * 语义不变）；没有 {@code as} 时按每个成员自己的 {@code respond_policy} 求值：
      * ALWAYS 全响应，WHEN_MENTIONED/JUDGE 仅在本消息 @ 到时响应，MUTED 永不响应。

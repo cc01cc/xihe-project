@@ -122,6 +122,8 @@ export const messages = {
                 // 说「为什么现在不能抄送」与「怎么才能抄送」，不解释「抄送」这个词。
                 ccEmptyHint: "暂无可抄送成员：在右侧成员面板加入成员即可抄送",
                 noParticipants: "本会话暂无参与者",
+                noParticipantsSendHint:
+                    "本会话暂无参与者：请先在参与者面板添加成员，或选择一个发送对象后再发送",
                 // task-17（源 = task-6 候选 C-1）：**显式空 TO 的语义可见性**。清空定向栏后发送，
                 // wire 上是显式 []（CP 抑制通知）⇒ 消息照常记录、但谁都不通知；界面必须说出来一次。
                 // 两条文案刻意分开：提示语义（本条不通知）≠ 失败语义（发送失败），不得共用错误通道。
@@ -525,6 +527,13 @@ export const messages = {
             budgetExhaustedHint: "可在下方输入框继续发送，接续本次会话",
             noProgressReason: "检测到重复或无进展动作，运行已停止",
             streamErrorGeneric: "本次运行未能完成，请重试；若持续失败请查看监控日志",
+            noRecipient: "这条消息没有发送：本会话暂无参与者，没有任何人接收。",
+            noRecipientHint: "请先在参与者面板添加成员，或选择一个发送对象后再发送。",
+            noRecipientToast: "本会话暂无参与者：请先在参与者面板添加成员后再发送",
+            rebindRequired: "这条消息没有发送成功：会话的模型连接或请求模板还不完整。",
+            rebindRequiredHint: "请打开会话设置重新选择连接，保存后再发送。",
+            rebindRequiredToast:
+                "会话的模型连接或请求模板不完整：请在会话设置里重新选择连接后再发送",
             principalMissing: "此会话尚未绑定可用的智能体（Agent principal）",
             principalMissingHint:
                 "请在工作区设置 → 智能体管理绑定一个智能体，或联系工作区管理员开通绑定权限后重试",
@@ -766,6 +775,8 @@ export const messages = {
                 ccEmptyHint:
                     "No one to cc yet: add a member in the right-hand members panel to enable CC",
                 noParticipants: "No participants in this session",
+                noParticipantsSendHint:
+                    "No participants in this session: add one in the participants panel or choose a recipient before sending",
                 // task-17 (source: task-6 candidate C-1): make an explicit empty TO visible.
                 toEmptyHint:
                     "This message notifies no participant (it is still recorded in this session)",
@@ -1186,6 +1197,18 @@ export const messages = {
             noProgressReason: "Repeated or no-progress actions detected; the run was stopped",
             streamErrorGeneric:
                 "This run did not finish. Retry; if it keeps failing, check the monitor logs.",
+            noRecipient:
+                "This message was not sent: the session has no participants to receive it.",
+            noRecipientHint:
+                "Add a member in the participants panel, or choose a recipient, then send again.",
+            noRecipientToast:
+                "This session has no participants: add one in the participants panel before sending",
+            rebindRequired:
+                "This message was not sent: the session's model connection or request template is incomplete.",
+            rebindRequiredHint:
+                "Open the session settings, choose the connection again, save, then send.",
+            rebindRequiredToast:
+                "The session's model connection or request template is incomplete: choose the connection again in session settings, then send",
             principalMissing: "This session has no active Agent principal bound",
             principalMissingHint:
                 "Bind an Agent in Workspace settings → Agent management, or ask a workspace admin to grant binding permission, then retry",

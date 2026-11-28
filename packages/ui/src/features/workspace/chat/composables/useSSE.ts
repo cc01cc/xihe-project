@@ -300,25 +300,25 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         isStreaming.value = runScopes.size > 0;
     }
 
-    function asErrorPayload(error: unknown, fallbackCode = "AGENT_STREAM_FAILED"): SSEErrorPayload {
-        if (error instanceof ApiError) {
+    function asErrorPayload(cause: unknown, fallbackCode = "AGENT_STREAM_FAILED"): SSEErrorPayload {
+        if (cause instanceof ApiError) {
             return {
-                code: error.problem.code,
-                detail: error.problem.detail ?? error.message,
-                requestId: error.problem.requestId,
-                runId: error.problem.runId,
-                provider: error.problem.provider,
-                model: error.problem.model,
-                retryable: error.problem.retryable,
-                outcome: error.problem.outcome,
+                code: cause.problem.code,
+                detail: cause.problem.detail ?? cause.message,
+                requestId: cause.problem.requestId,
+                runId: cause.problem.runId,
+                provider: cause.problem.provider,
+                model: cause.problem.model,
+                retryable: cause.problem.retryable,
+                outcome: cause.problem.outcome,
                 retryAfterSeconds:
-                    error.problem.retryAfterSeconds ?? error.retryAfterSeconds ?? undefined,
-                resourceKind: error.problem.resourceKind,
+                    cause.problem.retryAfterSeconds ?? cause.retryAfterSeconds ?? undefined,
+                resourceKind: cause.problem.resourceKind,
             };
         }
         return {
             code: fallbackCode,
-            detail: error instanceof Error ? error.message : String(error),
+            detail: cause instanceof Error ? cause.message : String(cause),
             retryable: true,
             outcome: "error",
         };
@@ -335,6 +335,14 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         if (payload.code === "PARTICIPANT_DISABLED") {
             return i18n.global.t("workspace.speakAsDisabled");
         }
+        // task-1512: no-recipient and binding refusals are actionable business states; the
+        // composer must not show the CP code (the failed run bar uses the same pair).
+        if (payload.code === "NO_RECIPIENT") {
+            return i18n.global.t("chat.noRecipient");
+        }
+        if (payload.code === "API_TYPE_REBIND_REQUIRED") {
+            return i18n.global.t("chat.rebindRequired");
+        }
         return errorText(payload);
     }
 
@@ -342,8 +350,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
      * task-45：SSE 错误帧走**统一入口** —— 主文案只给可读句子（聊天气泡里不塞折叠控件），
      * `code` 与 CP 原始 detail 由调用点的 `logger` 留痕（改前直接渲染 `CODE: english detail`）。
      */
-    function errorText(error: SSEErrorPayload): string {
-        return presentError(i18n.global.t, { code: error.code, detail: error.detail }).copy;
+    function errorText(failure: SSEErrorPayload): string {
+        return presentError(i18n.global.t, { code: failure.code, detail: failure.detail }).copy;
     }
 
     function resetStreamTimeout() {

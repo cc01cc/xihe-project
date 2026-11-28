@@ -8,7 +8,8 @@ import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 import { settingsDomainPath } from "../../../../lib/settingsIa";
 import type { AttachmentFile } from "../../../../types";
-import { chatErrorToastText, errorCopyKey } from "../../../../lib/errorMessages";
+import { chatErrorToastText } from "../../../../lib/errorMessages";
+import { chatErrorCopyKey } from "../chatErrorCopy";
 import { ensureProviderBinding, type ProviderBindingGuideReason } from "./ensureProviderBinding";
 
 /**
@@ -17,17 +18,21 @@ import { ensureProviderBinding, type ProviderBindingGuideReason } from "./ensure
  * <p>「拦下 → 自动绑定 → 原样重发 / 关窗还草稿」三段共用同一份 pending 槽，
  * 所以状态与处理必须留在同一个 composable 内（拆两处会让重发读不到槽）。</p>
  */
-export function useChatProviderBinding(opts: {
-    sessionId: () => string;
-    inputComponent: Ref<unknown>;
-    send: (
+type ChatSend = (
+    ...args: [
         content: string,
         attachments?: AttachmentFile[],
         branchIdOverride?: string,
         speakAsParticipantId?: string,
         cc?: string[],
         toParticipantIds?: string[],
-    ) => Promise<void>;
+    ]
+) => Promise<void>;
+
+export function useChatProviderBinding(opts: {
+    sessionId: () => string;
+    inputComponent: Ref<unknown>;
+    send: ChatSend;
 }) {
     const { t } = useI18n();
     const router = useRouter();
@@ -84,7 +89,7 @@ export function useChatProviderBinding(opts: {
                 // PLAN-0750 V10 (A1-lite): the principal codes carry an i18n key so this toast follows
                 // the active locale (mappedErrorCopy is deliberately hardcoded Chinese — BL-563).
                 // Every other code keeps the byte-identical legacy path.
-                const key = errorCopyKey(code);
+                const key = chatErrorCopyKey(code);
                 toast.error(key ? t(key) : chatErrorToastText(code, detail));
             },
         });

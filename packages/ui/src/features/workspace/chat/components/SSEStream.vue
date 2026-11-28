@@ -10,7 +10,8 @@ import { useAuthStore } from "../../../../stores/auth";
 import { useWorkspaceAgentSync } from "../../composables/useWorkspaceAgentSync";
 import { toast } from "vue-sonner";
 import { logger } from "../../../../lib/logger";
-import { chatErrorToastText, errorCopyKey } from "../../../../lib/errorMessages";
+import { chatErrorToastText } from "../../../../lib/errorMessages";
+import { chatErrorCopyKey } from "../chatErrorCopy";
 import { api } from "../../../../composables/api";
 import type { ChatRunResponse, ChatRunUsage } from "../../../../types";
 
@@ -235,7 +236,7 @@ function connectSession(id: string) {
             // AGENT_PRINCIPAL_MISSING) arrives here through useSSE.sendMessage's catch — it never
             // becomes a persisted message, so this toast IS the user-visible refusal. Resolve the
             // principal codes through i18n so an English locale does not get Chinese copy.
-            const copyKey = errorCopyKey(payload.code);
+            const copyKey = chatErrorCopyKey(payload.code);
             toast.error(copyKey ? t(copyKey) : chatErrorToastText(payload.code, payload.detail));
         },
         onApprovalRequest: (data) => {

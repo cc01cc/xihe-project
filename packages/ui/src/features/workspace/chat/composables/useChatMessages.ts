@@ -69,11 +69,18 @@ export function useChatMessages(opts: {
     const failedSendPresentation = computed<ErrorPresentation | null>(() => {
         const notice = failedSendNotice.value;
         if (!notice) return null;
-        return presentCauseError(
+        const presentation = presentCauseError(
             t,
             { problem: { code: notice.errorCode, detail: notice.error ?? undefined } },
             t("errors.requestFailed"),
         );
+        if (notice.errorCode === "NO_RECIPIENT") {
+            return { ...presentation, copy: t("chat.noRecipient") };
+        }
+        if (notice.errorCode === "API_TYPE_REBIND_REQUIRED") {
+            return { ...presentation, copy: t("chat.rebindRequired") };
+        }
+        return presentation;
     });
 
     /** task-1025：失败 Run 的连接/模型标识。消息侧字段优先（未来投影），缺失时回落到会话行。 */

@@ -794,6 +794,10 @@ const activeItems = computed<TriggerItem[]>(() => {
 });
 
 /** What the template renders: headings + options with their flat index for `aria`/keyboard. */
+function withFlatIndex(item: TriggerItem, flatIndex: number): TriggerItem & { flatIndex: number } {
+    return { ...item, flatIndex };
+}
+
 const menuGroups = computed<MenuGroup[]>(() => {
     if (triggerKind.value === "slash") {
         return slashItems.value.length
@@ -801,7 +805,7 @@ const menuGroups = computed<MenuGroup[]>(() => {
                   {
                       id: "command",
                       titleKey: "chat.input.commandsTitle",
-                      items: slashItems.value.map((item, flatIndex) => ({ ...item, flatIndex })),
+                      items: slashItems.value.map(withFlatIndex),
                   },
               ]
             : [];
@@ -820,6 +824,9 @@ const menuOpen = computed(() => triggerKind.value !== null && activeItems.value.
 const activeItemId = computed(() => activeItems.value[triggerIndex.value]?.id ?? "");
 
 const sendDisabled = computed(() => {
+    // task-1512：没有参与者 = 没有收件人。发送键保持禁用，草稿留在输入框；不向 CP 发请求。
+    // `participants === null` 仍是「名册未加载」，不当成空，避免打开会话瞬间误禁用。
+    if (participantsEmpty.value) return true;
     if (props.queueMode) {
         return (
             !input.value.trim() ||
@@ -1056,6 +1063,11 @@ const toolbarActions = computed<ToolbarAction[]>(() => [
             disabled: props.isStreaming ? false : sendDisabled.value,
             "data-testid": props.isStreaming ? "chat-stop-button" : "chat-send-button",
             "aria-label": props.isStreaming ? t("chat.stop") : t("chat.send"),
+            "aria-describedby": participantsEmpty.value ? "composer-no-participants" : undefined,
+            title:
+                !props.isStreaming && participantsEmpty.value
+                    ? t("chat.input.noParticipantsSendHint")
+                    : undefined,
             onClick: props.isStreaming ? stopInput : handleSend,
         },
         icon: markRaw(props.isStreaming ? Square : Send),
@@ -1522,12 +1534,13 @@ function warnRosterNotReady(field: "to" | "cc", wanted: string[]): void {
  * @returns `applied` 已写入（含「上一次已经写过同样的内容」的重试幂等）；`blocked` 名册未到；
  *          `blocked_unsat` 有 id 不在册（不可满足）；`empty` 载荷里没有可写的 id。
  */
-function prefillRecipientField(
-    field: "to" | "cc",
-    wanted: string[],
-    candidates: SessionParticipantView[],
-    current: string[],
-): { state: "applied" | "blocked" | "blocked_unsat" | "empty"; ids: string[]; unsat: string[] } {
+function prefillRecipientField(prefill: {
+    field: "to" | "cc";
+    wanted: string[];
+    candidates: SessionParticipantView[];
+    current: string[];
+}): { state: "applied" | "blocked" | "blocked_unsat" | "empty"; ids: string[]; unsat: string[] } {
+    const { field, wanted, candidates, current } = prefill;
     const allowed = new Set(candidates.map((item) => item.participantId));
     const ids = wanted.filter((id) => allowed.has(id));
     const dropped = wanted.filter((id) => !allowed.has(id));
@@ -1578,12 +1591,12 @@ function prefillDraft(next: {
         }
     }
     if (next.to?.length) {
-        const outcome = prefillRecipientField(
-            "to",
-            next.to,
-            toTargetCandidates.value,
-            toTargetIds.value,
-        );
+        const outcome = prefillRecipientField({
+            field: "to",
+            wanted: next.to,
+            candidates: toTargetCandidates.value,
+            current: toTargetIds.value,
+        });
         unsat.push(...outcome.unsat);
         if (outcome.state === "applied") {
             toTargetIds.value = outcome.ids;
@@ -1593,7 +1606,12 @@ function prefillDraft(next: {
         }
     }
     if (next.cc?.length) {
-        const outcome = prefillRecipientField("cc", next.cc, ccCandidates.value, ccIds.value);
+        const outcome = prefillRecipientField({
+            field: "cc",
+            wanted: next.cc,
+            candidates: ccCandidates.value,
+            current: ccIds.value,
+        });
         unsat.push(...outcome.unsat);
         if (outcome.state === "applied") {
             ccIds.value = outcome.ids;
@@ -1688,6 +1706,7 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
             <!-- task-1476：参与者为空时收起发送/抄送空态，只留一行「本会话暂无参与者」。 -->
             <p
                 v-if="participantsEmpty"
+                id="composer-no-participants"
                 data-testid="composer-no-participants"
                 class="px-2 text-xs text-muted-foreground"
             >
@@ -2101,6 +2120,12 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                         type="button"
                         data-testid="chat-queue-button"
                         :aria-label="t('chat.followUpEnqueue')"
+                        :aria-describedby="
+                            participantsEmpty ? 'composer-no-participants' : undefined
+                        "
+                        :title="
+                            participantsEmpty ? t('chat.input.noParticipantsSendHint') : undefined
+                        "
                         :disabled="
                             sendDisabled || isUploading || queueSubmitting || queueActionBusy
                         "

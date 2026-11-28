@@ -355,6 +355,13 @@ const principalMissingRefusal = computed(
     () => props.message.errorCode?.trim() === "AGENT_PRINCIPAL_MISSING",
 );
 
+// task-1512: these two business refusals get their own actionable branch — the generic branch
+// prefixes the CP code, which the user explicitly asked us to stop doing.
+const noRecipientRefusal = computed(() => props.message.errorCode?.trim() === "NO_RECIPIENT");
+const rebindRequiredRefusal = computed(
+    () => props.message.errorCode?.trim() === "API_TYPE_REBIND_REQUIRED",
+);
+
 /**
  * PLAN-0622 Resource Governor：`429 RESOURCE_EXHAUSTED` 不显示 CP 英文 detail，
  * 而是按 `resourceKind` + `retryAfterSeconds` 给本地化、可操作的说明。
@@ -608,6 +615,20 @@ onUnmounted(() => {
                         class="text-muted-foreground"
                     >
                         {{ t("chat.principalMissingHint") }}
+                    </span>
+                </template>
+                <template v-else-if="noRecipientRefusal">
+                    <span data-testid="message-no-recipient">{{ t("chat.noRecipient") }}</span>
+                    <span data-testid="message-no-recipient-hint" class="text-muted-foreground">
+                        {{ t("chat.noRecipientHint") }}
+                    </span>
+                </template>
+                <template v-else-if="rebindRequiredRefusal">
+                    <span data-testid="message-rebind-required">{{
+                        t("chat.rebindRequired")
+                    }}</span>
+                    <span data-testid="message-rebind-required-hint" class="text-muted-foreground">
+                        {{ t("chat.rebindRequiredHint") }}
                     </span>
                 </template>
                 <template v-else>
