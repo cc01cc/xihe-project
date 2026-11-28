@@ -1,0 +1,130 @@
+package com.cc01cc.p.xihe.cp.service;
+
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
+import com.cc01cc.p.xihe.cp.config.TenantContext;
+import com.cc01cc.p.xihe.cp.policy.SessionConfigWriteGuard;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * task-1541 (DEV-017 第五步): the session configuration snapshot's read/write face.
+ *
+ * <p>{@code GET} returns the frozen document exactly as {@code sessions.config_snapshot} holds it
+ * ({@code values{key:{v,src,clamped,clampedFrom?}}} + {@code digest} + {@code capturedAt}). {@code
+ * PATCH} applies the same declaration constraint path as creation and answers a readable 400
+ * (key / source layer / allowed range / mode) when a value is out of range.</p>
+ *
+ * <p>The snapshot is <b>not</b> projected into {@code SessionViews}: the session list view keeps
+ * its display-only whitelist, and the snapshot is read only through this endpoint. That is
+ * deliberate (card requirement 5) — one write and one read face, no second shape.</p>
+ *
+ * <p>Authorization is one component ({@link SessionConfigWriteGuard}): read uses the session read
+ * guard (owner or invited human), write accepts the owner or a member holding
+ * {@code MANAGE_SESSION_CONFIG} in the addressed workspace. No service branches on a role name
+ * here.</p>
+ */
+@RestController
+@RequestMapping("/api/v1/sessions/{sessionId}/config")
+public class SessionConfigController {
+
+    private final SessionService sessionService;
+    private final SessionConfigWriteService writeService;
+    private final SessionConfigWriteGuard writeGuard;
+    private final ObjectMapper objectMapper;
+
+    public SessionConfigController(SessionService sessionService,
+                                   SessionConfigWriteService writeService,
+                                   SessionConfigWriteGuard writeGuard,
+                                   ObjectMapper objectMapper) {
+        this.sessionService = sessionService;
+        this.writeService = writeService;
+        this.writeGuard = writeGuard;
+        this.objectMapper = objectMapper;
+    }
+
+    /** The frozen snapshot, never a fresh resolve (DEV-017 §3). */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping
+    public ResponseEntity<?> getConfig(@PathVariable String sessionId) {
+        String userId = TenantContext.getUserId();
+        String workspaceId = TenantContext.getWorkspaceId();
+        if (userId == null || userId.isBlank()) {
+            return ProblemDetailsHandler.workspaceContextRequired();
+        }
+        try {
+            JsonNode snapshot = sessionService.readConfigSnapshot(sessionId, userId, workspaceId);
+            return ResponseEntity.ok(snapshot);
+        } catch (CpApiException e) {
+            return problem(e);
+        }
+    }
+
+    /**
+     * Applies a subset of keys. The body is {@code {"values": {"<domain>.<key>": <value>}}} — the
+     * same shape {@code GET} returns, so a client can round-trip a single entry. Container values
+     * may be sent as JSON objects/arrays; the service stores them as text (decision #24).
+     */
+    @PreAuthorize("isAuthenticated()")
+    @PatchMapping
+    public ResponseEntity<?> patchConfig(@PathVariable String sessionId,
+                                         @RequestBody(required = false) Map<String, Object> body) {
+        String userId = TenantContext.getUserId();
+        String workspaceId = TenantContext.getWorkspaceId();
+        if (userId == null || userId.isBlank()) {
+            return ProblemDetailsHandler.workspaceContextRequired();
+        }
+        Object rawValues = body == null ? null : body.get("values");
+        if (!(rawValues instanceof Map<?, ?> values) || values.isEmpty()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "values is required and must be a non-empty object");
+        }
+        Map<String, String> changes = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : values.entrySet()) {
+            if (!(entry.getKey() instanceof String key) || key.isBlank()) {
+                return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
+                        "INVALID_REQUEST", "values keys must be non-blank config keys");
+            }
+            changes.put(key, textOf(entry.getValue()));
+        }
+        try {
+            writeGuard.require(userId, workspaceId, sessionId);
+        } catch (CpApiException e) {
+            return problem(e);
+        }
+        try {
+            JsonNode updated = writeService.apply(sessionId, changes, userId);
+            return ResponseEntity.ok(updated);
+        } catch (CpApiException e) {
+            return problem(e);
+        }
+    }
+
+    /** Scalars go through as text; containers are serialized so the declaration parser sees JSON. */
+    private String textOf(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof Map<?, ?> || value instanceof Iterable<?>) {
+            return objectMapper.valueToTree(value).toString();
+        }
+        return String.valueOf(value);
+    }
+
+    private static ResponseEntity<Map<String, Object>> problem(CpApiException e) {
+        return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+    }
+}
