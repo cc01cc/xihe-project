@@ -58,10 +58,6 @@ public class McpBudgetLedgerService {
         if (workspaceId == null) {
             throw invalid("workspaceId is required");
         }
-        if (!store.operationItemExists(operationItemId)) {
-            throw new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY, "MCP_BUDGET_ITEM_NOT_FOUND",
-                    "operationItemId must reference an existing operation item");
-        }
         Instant now = Instant.now();
         UUID entryId = UUID.randomUUID();
         AtomicReference<McpBudgetTypes.Caps> capsRef = new AtomicReference<>();

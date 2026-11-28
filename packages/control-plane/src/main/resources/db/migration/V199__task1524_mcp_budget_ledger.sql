@@ -71,7 +71,9 @@ CREATE TABLE mcp_budget_counters (
 
 CREATE TABLE mcp_budget_entries (
     id                UUID PRIMARY KEY,
-    operation_item_id UUID NOT NULL REFERENCES operation_items (id) ON DELETE CASCADE,
+    -- Association key only: the legacy operation ledger (operation_items) was retired in V56,
+    -- so this column stays a plain correlation id with no foreign key (task-1532).
+    operation_item_id UUID NOT NULL,
     phase             VARCHAR(16) NOT NULL,
     workspace_id      UUID NOT NULL,
     server_name       VARCHAR(255) NOT NULL,

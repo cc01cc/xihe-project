@@ -143,13 +143,6 @@ public class McpBudgetStore {
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
 
-    public boolean operationItemExists(UUID operationItemId) {
-        Long count = jdbc.queryForObject(
-                "SELECT count(*) FROM operation_items WHERE id = CAST(:id AS UUID)",
-                new MapSqlParameterSource("id", operationItemId.toString()), Long.class);
-        return count != null && count > 0;
-    }
-
     public void ensureCounter(McpBudgetTypes.Layer layer, String serverName, Instant windowStart) {
         jdbc.update(ENSURE_COUNTER, counterParams(layer, serverName, windowStart));
     }
