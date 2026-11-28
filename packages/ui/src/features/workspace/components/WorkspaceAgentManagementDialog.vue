@@ -31,7 +31,12 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <BaseModal :show="open" :title="t('workspace.agentManagement')" @close="emit('close')">
+    <BaseModal
+        width="config"
+        :show="open"
+        :title="t('workspace.agentManagement')"
+        @close="emit('close')"
+    >
         <!-- The bounded height belongs to the host: the panel body scrolls itself. -->
         <div class="flex max-h-[72vh] flex-col">
             <WorkspaceAgentsPanel :workspace-id="workspaceId" />

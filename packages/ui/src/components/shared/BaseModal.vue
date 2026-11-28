@@ -22,6 +22,7 @@ import { X } from "@lucide/vue";
 import { FocusScope } from "reka-ui";
 import { useI18n } from "vue-i18n";
 import { useScrollLock } from "@/composables/useScrollLock";
+import { dialogWidthClass, type DialogWidthTier } from "@/components/ui/dialog/dialogWidths";
 
 const { t } = useI18n();
 
@@ -29,6 +30,15 @@ const props = withDefaults(
     defineProps<{
         title?: string;
         show: boolean;
+        /**
+         * 宽度档位（task-1576）：**必填，无默认值**，值只能来自 `dialogWidths.ts` 的
+         * `DIALOG_WIDTH_TIERS`（confirm / form / config / workbench）。
+         *
+         * <p>为什么不给默认档：`BaseModal` 过去自带 448px 裸宽，落在两档之间，等于绕开这张 SSOT；
+         * 而给它一个隐式默认档，会让「调用点没写宽度」重新变成合法存量，并把非确认框的调用方静默压到
+         * 384px。必填让 `vue-tsc` 直接报出每一个漏选档的调用点。</p>
+         */
+        width: DialogWidthTier;
         /**
          * Accessible name for dialogs that pass no `title`: with no visible heading there
          * is nothing to point `aria-labelledby` at, and a labelled dialog beats an
@@ -160,7 +170,8 @@ function preventMountAutoFocus(event: Event) {
                         aria-modal="true"
                         :aria-labelledby="labelledBy"
                         :aria-label="labelFallback"
-                        class="relative z-10 max-h-[85vh] w-full max-w-md overflow-y-auto rounded-xl border bg-card p-6 shadow-lg"
+                        class="relative z-10 max-h-[85vh] w-full overflow-y-auto rounded-xl border bg-card p-6 shadow-lg"
+                        :class="dialogWidthClass(width)"
                     >
                         <div v-if="title" class="flex items-center justify-between mb-4">
                             <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>

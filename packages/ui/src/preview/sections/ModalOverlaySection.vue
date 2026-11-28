@@ -27,7 +27,13 @@ function choose(): void {
             </p>
         </div>
 
-        <BaseModal :show="open" title="Modal + Popover" trap-focus @close="open = false">
+        <BaseModal
+            width="form"
+            :show="open"
+            title="Modal + Popover"
+            trap-focus
+            @close="open = false"
+        >
             <Popover>
                 <PopoverTrigger as-child>
                     <Button data-testid="preview-popover-trigger">打开 Popover</Button>

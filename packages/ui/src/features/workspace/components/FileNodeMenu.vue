@@ -230,7 +230,12 @@ function copyPath() {
         </ContextMenuContent>
     </ContextMenu>
 
-    <BaseModal :title="t('files.rename')" :show="showRenameModal" @close="showRenameModal = false">
+    <BaseModal
+        width="form"
+        :title="t('files.rename')"
+        :show="showRenameModal"
+        @close="showRenameModal = false"
+    >
         <label class="text-sm text-muted-foreground">New name:</label>
         <input
             v-model="nameInput"
@@ -256,7 +261,12 @@ function copyPath() {
         </div>
     </BaseModal>
 
-    <BaseModal :title="t('files.move')" :show="showMoveModal" @close="showMoveModal = false">
+    <BaseModal
+        width="form"
+        :title="t('files.move')"
+        :show="showMoveModal"
+        @close="showMoveModal = false"
+    >
         <label class="text-sm text-muted-foreground">{{ t("files.moveTargetLabel") }}</label>
         <input
             v-model="moveTarget"
@@ -284,6 +294,7 @@ function copyPath() {
     </BaseModal>
 
     <BaseModal
+        width="form"
         :title="t('files.newFile')"
         :show="showNewFileModal"
         @close="showNewFileModal = false"
@@ -315,6 +326,7 @@ function copyPath() {
     </BaseModal>
 
     <BaseModal
+        width="form"
         :title="t('files.newDirectory')"
         :show="showNewDirModal"
         @close="showNewDirModal = false"
@@ -346,6 +358,7 @@ function copyPath() {
     </BaseModal>
 
     <BaseModal
+        width="confirm"
         :title="t('common.confirmDelete')"
         :show="showDeleteModal"
         @close="showDeleteModal = false"

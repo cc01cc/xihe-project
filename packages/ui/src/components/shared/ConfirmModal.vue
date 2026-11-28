@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import { AlertCircle, CheckCircle, LoaderCircle } from "@lucide/vue";
 import BaseModal from "./BaseModal.vue";
+import type { DialogWidthTier } from "@/components/ui/dialog/dialogWidths";
 
 /**
  * task-150（D-1782 同族：UI 报告了它并不知道的结果）——为什么不能在点击时立刻置 succeeded：
@@ -20,25 +21,35 @@ import BaseModal from "./BaseModal.vue";
  *   拿到那个 Promise；模板 `@confirm="fn"` 的编译产物就是 `onConfirm` prop，两个现有
  *   调用方（KnowledgeBaseView / FileContextMenu）的绑定方式不变。
  */
-const props = defineProps<{
-    title: string;
-    description?: string;
-    show: boolean;
-    loading?: boolean;
-    confirmLabel?: string;
-    cancelLabel?: string;
-    destructive?: boolean;
-    /**
-     * 失败原因（留在窗内、关闭前可见）。confirm 的 Promise reject 时优先展示它 ——
-     * 调用方在 catch 里把错误写到这个 prop，组件就不必从 reject 值猜文案。
-     */
-    error?: string | null;
-    /**
-     * confirm 处理函数。声明成 prop 才能拿到 `@confirm="fn"` 返回的 Promise：
-     * resolve ⇒ 成功；reject ⇒ 失败留窗。可选项 —— 不传则维持旧的点击即成功行为。
-     */
-    onConfirm?: () => Promise<void> | void;
-}>();
+const props = withDefaults(
+    defineProps<{
+        title: string;
+        description?: string;
+        show: boolean;
+        loading?: boolean;
+        confirmLabel?: string;
+        cancelLabel?: string;
+        destructive?: boolean;
+        /**
+         * 宽度档位透传（task-1576）。默认 `confirm` 与 `DialogContent` 的默认档同形 ——
+         * 本件的内容形态就是档位表里 confirm 的定义（单句 + 两按钮），但它是**可覆写的 prop**，
+         * 不是硬编码：复用方（`FileContextMenu` / `KnowledgeBaseView`）能显式选别的档。
+         * 值只能来自 `dialogWidths.ts` 的 `DIALOG_WIDTH_TIERS`。
+         */
+        width?: DialogWidthTier;
+        /**
+         * 失败原因（留在窗内、关闭前可见）。confirm 的 Promise reject 时优先展示它 ——
+         * 调用方在 catch 里把错误写到这个 prop，组件就不必从 reject 值猜文案。
+         */
+        error?: string | null;
+        /**
+         * confirm 处理函数。声明成 prop 才能拿到 `@confirm="fn"` 返回的 Promise：
+         * resolve ⇒ 成功；reject ⇒ 失败留窗。可选项 —— 不传则维持旧的点击即成功行为。
+         */
+        onConfirm?: () => Promise<void> | void;
+    }>(),
+    { width: "confirm" },
+);
 
 const emit = defineEmits<{
     confirm: [];
@@ -139,7 +150,7 @@ watch(
 </script>
 
 <template>
-    <BaseModal :show="show || holdOpen" @close="onClose">
+    <BaseModal :width="width" :show="show || holdOpen" @close="onClose">
         <h3 class="text-base font-semibold mb-2">{{ title }}</h3>
         <p v-if="description" class="text-sm text-muted-foreground mb-4">{{ description }}</p>
 

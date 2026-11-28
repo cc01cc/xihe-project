@@ -137,6 +137,7 @@ async function confirmNewFile() {
     />
 
     <BaseModal
+        width="form"
         :title="t('files.newFile')"
         :show="showNewFileModal"
         @close="

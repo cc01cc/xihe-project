@@ -478,7 +478,7 @@ async function confirmDelete() {
         </p>
     </div>
 
-    <BaseModal :show="pendingDeleteSession !== null" @close="closeDeleteWarning">
+    <BaseModal width="confirm" :show="pendingDeleteSession !== null" @close="closeDeleteWarning">
         <div
             v-if="pendingDeleteSession"
             role="alertdialog"

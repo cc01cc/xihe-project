@@ -746,6 +746,7 @@ watch(isMobileViewport, (mobile) => {
         <MobileChatSheet v-if="sessionId" :session-id="sessionId" :is-mobile="isMobileViewport" />
 
         <BaseModal
+            width="form"
             :show="showAgentSelection"
             :title="t('workspace.chooseAgentTitle')"
             @close="showAgentSelection = false"

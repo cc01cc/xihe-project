@@ -98,7 +98,13 @@ watch(
 </script>
 
 <template>
-    <BaseModal :show="show" :title="t('standaloneDialog.title')" trap-focus @close="emit('close')">
+    <BaseModal
+        width="form"
+        :show="show"
+        :title="t('standaloneDialog.title')"
+        trap-focus
+        @close="emit('close')"
+    >
         <div class="space-y-3" data-testid="standalone-dialog">
             <p class="text-sm text-muted-foreground">{{ t("standaloneDialog.body") }}</p>
             <!--

@@ -41,7 +41,12 @@ const body = computed(() =>
 </script>
 
 <template>
-    <BaseModal :show="show" :title="t('chat.providerBindingGuideTitle')" @close="emit('close')">
+    <BaseModal
+        width="form"
+        :show="show"
+        :title="t('chat.providerBindingGuideTitle')"
+        @close="emit('close')"
+    >
         <p
             data-testid="provider-binding-guide-body"
             class="text-sm leading-relaxed text-muted-foreground"

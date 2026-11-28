@@ -76,7 +76,12 @@ function handleCancel() {
         </template>
         <p v-else-if="previewError" class="text-xs text-destructive">{{ previewError }}</p>
 
-        <BaseModal :show="showModal" :title="t('settings.importPreview')" @close="handleCancel">
+        <BaseModal
+            width="confirm"
+            :show="showModal"
+            :title="t('settings.importPreview')"
+            @close="handleCancel"
+        >
             <div v-if="importData" class="space-y-2 text-sm">
                 <div class="flex justify-between">
                     <span class="text-muted-foreground">{{ t("settings.importFile") }}</span>

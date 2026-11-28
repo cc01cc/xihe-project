@@ -489,7 +489,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <BaseModal :show="show" :title="t('chat.approvalRequired')" trap-focus @close="handleClose">
+    <BaseModal
+        width="config"
+        :show="show"
+        :title="t('chat.approvalRequired')"
+        trap-focus
+        @close="handleClose"
+    >
         <div
             ref="approvalContent"
             class="approval-content"
