@@ -1972,6 +1972,70 @@ paths:
         '403': { description: 'NOT_SESSION_OWNER | NO_CAPABILITY | TIER_UNREADABLE (the guard code itself) plus denyReason for the UI', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+  /api/v1/sessions/{sessionId}/config:
+    get:
+      tags: [session]
+      operationId: getSessionConfig
+      summary: Read a session's frozen configuration snapshot (task-1541 / DEV-017 §3)
+      description: |
+        Returns the `sessions.config_snapshot` column verbatim: values keyed by the fully qualified
+        config key, each entry carrying v (the value as stored text), src (the layer the value came
+        from: instance / user / workspace-default / workspace / default / env / inherited / session),
+        clamped (true when a declared constraint narrowed it) and clampedFrom (the pre-clamp value,
+        present only when clamped), plus the document-level digest, capturedAt and, for a derived
+        session, inheritedFrom. The snapshot is NEVER re-resolved on read: an upper-layer default
+        change after this session was created does not rewrite it, which is the whole point of
+        DEV-017 §3.
+        The snapshot is not projected into the Session view or the session list on purpose (card
+        requirement 5): this route is its only read face.
+        Read authorization is the session read guard — owner or enabled invited HUMAN participant;
+        anyone else is 404 SESSION_NOT_FOUND (one code, no existence oracle). A manager who is
+        neither is not readable (PLAN-0668 D1b) and therefore gets 404 here too.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: The frozen snapshot document, content: { application/json: { schema: { $ref: '#/components/schemas/SessionConfigSnapshot' } } } }
+        '400': { description: 'INVALID_REQUEST — sessionId is not a UUID (checked before visibility)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+    patch:
+      tags: [session]
+      operationId: patchSessionConfig
+      summary: Change a session's frozen configuration (task-1541 / DEV-017 §3)
+      description: |
+        Body {values: {"<domain>.<key>": value}} — the same key spelling GET returns, so a client
+        round-trips one entry. Scalars may be sent as strings; objects/arrays are serialized by CP
+        before the declaration parser sees them (decision #24). A nested leaf (`model-config.
+        defaults.softThresholdPct`) updates its parent object in place and re-stamps both the leaf
+        and the whole-unit entry. The response is the new snapshot document, so a caller learns the
+        resulting digest, src and clamped flags without a second read.
+        Values are validated against the same `config_keys` declaration the creation path uses.
+        Out of range answers 400 SESSION_CONFIG_OUT_OF_RANGE whose detail names the key, the source
+        layer, the allowed range and the constraint mode — the UI shows that text verbatim rather
+        than composing its own. An undeclared key answers 400 SESSION_CONFIG_UNKNOWN_KEY and an
+        instance-only key answers 400 SESSION_CONFIG_INSTANCE_ONLY (it is nobody's to change inside
+        a session). A mode=clamp declaration narrows instead of refusing and reports clamped=true.
+        Write authorization is one component (SessionConfigWriteGuard): the session's creator needs
+        no atom — `role=OWNER` on the participant row is that predicate (task-1528) — and any other
+        caller needs the MANAGE_SESSION_CONFIG action atom in the addressed workspace (default
+        seeds: ADMIN / WS_OWNER / WS_EDITOR, never WS_VIEWER; V207). A readable session the caller
+        may not write answers 403, and both outcomes carry a durable audit row naming the atom and
+        the grant sources that produced the decision.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionConfigUpdateRequest' }
+      responses:
+        '200': { description: The snapshot document after the write, content: { application/json: { schema: { $ref: '#/components/schemas/SessionConfigSnapshot' } } } }
+        '400': { description: 'SESSION_CONFIG_UNKNOWN_KEY | SESSION_CONFIG_INSTANCE_ONLY | SESSION_CONFIG_OUT_OF_RANGE | INVALID_REQUEST', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
   /api/v1/sessions/{sessionId}/temporary-grants:
     get:
       tags: [session]
@@ -4169,9 +4233,15 @@ paths:
         (CP filters instance-only keys before assembling the per-layer list). Therefore
         overridable=false on the instance layer is the contracted signal for "instance-only ceiling:
         cannot be inherited by the user layer"; a client must use that flag instead of maintaining
-        its own ceiling key list. Per-key bounds and units (min/max/unit) are NOT machine-readable in
-        this contract: CP's meta view does not return them today (CP 待实现) - clients must not infer
-        bounds from this document.
+        its own ceiling key list. Per-key bounds and units ARE machine-readable: task-1541 (DEV-017 §2)
+        projects the `config_keys` declaration table onto every meta row as a `bounds` array, so a
+        client renders the range CP enforces and never infers or hard-codes one. Each entry names the
+        declaration it came from by its storage-relative `leaf`, which is the spelling the meta row
+        keys and the settings field keys use; a whole-unit row such as `model-config.defaults`
+        therefore carries one entry per nested declaration rather than a single parent range. Null on
+        `min` or `max` means the declaration does not bound that side; null `unit` means the
+        declaration carries no unit label and the UI must render no unit. On an array-typed key
+        `max` is the ITEM COUNT limit (maxItems), not a value range.
 
         layer=instance is ADMIN only; user/workspace/workspace-default are layer-filtered and
         exclude instance-only keys. workspace-default (PLAN-0766 / task-183; narrowed by D-1122
@@ -8133,7 +8203,7 @@ components:
         keys: { type: array, items: { $ref: '#/components/schemas/ConfigKeyMeta' } }
     ConfigKeyMeta:
       type: object
-      required: [key, source, locked, writable, reason, instanceEligible, defaultPresent, overridable, adminLocked]
+      required: [key, source, locked, writable, reason, instanceEligible, defaultPresent, overridable, adminLocked, bounds]
       properties:
         key: { type: string }
         source: { type: string, description: 'Resolved provenance of the value (instance|user|workspace-default|workspace|env|default).' }
@@ -8145,6 +8215,30 @@ components:
         overridable: { type: boolean, description: 'Instance layer only: false => the key is INSTANCE_ONLY (ceiling) or the domain is instance-only, so the user/workspace layer cannot override it.' }
         adminLocked: { type: boolean, description: 'PLAN-0556 administrator lock.' }
         lockReason: { type: [string, 'null'] }
+        bounds:
+          type: array
+          items: { $ref: '#/components/schemas/ConfigKeyBounds' }
+          description: >-
+            task-1541: the declared bounds carried by this storage row. A whole-unit row
+            (model-config.defaults) carries one entry per nested declaration, which is how a leaf
+            field such as `defaults.softThresholdPct` gets the range CP enforces; a scalar row
+            carries exactly one entry whose `leaf` equals the row key. An empty array means the row
+            declares no constraint, not that bounds are unavailable.
+    ConfigKeyBounds:
+      type: object
+      description: |
+        task-1541 (DEV-017 §2): one declared bound set, read straight from `config_keys.constraint`.
+        A client renders these values and never infers a range or a unit: the write path validates
+        the same declared constraint, so a value inside a displayed range cannot be refused for
+        bounds. `leaf` is the declaration key without its domain prefix — the spelling the meta row
+        keys and the settings field keys use — so a field is matched to its bounds by name alone.
+      required: [key, leaf]
+      properties:
+        key: { type: string, description: 'Fully qualified declaration key (model-config.defaults.softThresholdPct) — the same spelling a session config snapshot entry uses.' }
+        leaf: { type: string, description: 'The same key without its domain prefix (defaults.softThresholdPct).' }
+        min: { type: [number, 'null'], description: 'Declared lower bound; null when the declaration does not bound this side.' }
+        max: { type: [number, 'null'], description: 'Declared upper bound; null when unbounded on this side. On an array-typed key this is the item-count limit (maxItems), not a value range.' }
+        unit: { type: [string, 'null'], description: 'Declared unit label (config_keys.constraint.unit). Null means the declaration carries no unit and the UI renders none; a client must not derive one from the key name.' }
     UserPreferenceGlobalLayout:
       type: object
       additionalProperties: false
@@ -9772,6 +9866,54 @@ components:
       required: [tier]
       properties:
         tier: { $ref: '#/components/schemas/PermissionTier' }
+    SessionConfigSnapshot:
+      type: object
+      description: |
+        The frozen `sessions.config_snapshot` document (task-1541 / DEV-017 §3). Its shape is the
+        snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
+        on a child session, updatedBy after a write) are optional rather than always present.
+        CP does not re-resolve the upper layers to produce it: values are what this session holds.
+      required: [digest, capturedAt, values]
+      properties:
+        digest: { type: string, description: 'sha256 over the canonical (key, value) pairs, so a client can tell two snapshots apart without diffing every key.' }
+        capturedAt: { type: string, description: 'ISO-8601 instant of the merge or of the last write, whichever produced this document.' }
+        inheritedFrom: { type: [string, 'null'], description: 'Parent session id when this snapshot was derived from another session rather than merged from the layers; absent for a directly merged session.' }
+        updatedBy: { type: [string, 'null'], description: 'Actor of the last snapshot write; absent until something is written.' }
+        values:
+          type: object
+          description: 'Per-key entries, keyed by the fully qualified config key (domain.leaf).'
+          additionalProperties: { $ref: '#/components/schemas/SessionConfigValue' }
+    SessionConfigValue:
+      type: object
+      description: |
+        One snapshot entry. `v` is the stored text of the value (containers arrive as JSON text,
+        decision #24); `src` says which layer supplied it, which is what the UI renders as a
+        provenance badge; `clamped` says a declared constraint narrowed it, and `clampedFrom` then
+        carries the pre-clamp value so the user can see what was asked for.
+      required: [v, src, clamped]
+      additionalProperties: false
+      properties:
+        v: { type: string }
+        src: { type: string, description: 'Provenance layer of the value: instance | user | workspace-default | workspace | default | env | inherited | session.' }
+        clamped: { type: boolean }
+        clampedFrom: { type: [string, 'null'], description: 'The value before the constraint narrowed it; present only when clamped is true.' }
+    SessionConfigUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [values]
+      description: |
+        The write face of task-1541: a subset of fully qualified keys and their new values. Keys not
+        listed are left untouched, so a whole-document PUT is never implied. A value is a string, a
+        number, a boolean or a JSON container; CP serializes containers before the declaration
+        validator parses them.
+      properties:
+        values:
+          type: object
+          minProperties: 1
+          description: 'Config key → new value. An empty object is refused with 400 INVALID_REQUEST rather than silently clearing nothing.'
+          additionalProperties:
+            type: [string, number, boolean, 'null']
+            description: 'null clears the key back to its declared default within the snapshot.'
     SessionTemporaryGrantRequest:
       type: object
       additionalProperties: false
