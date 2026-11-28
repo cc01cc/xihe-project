@@ -65,7 +65,7 @@ const source = computed(() =>
  *
  * <p>作答者集合 = 显式 TO 里的 AGENT（`responderIds`，父层已按候选过滤）或默认的 PRIMARY
  * AGENT（与 CP `admissionPrincipalId` 同口径，见 `primaryAgentPrincipalId`）。会话没有参与者、
- * 或没有任何作答智能体时，整枚 chip 不渲染（空态由输入区那行「本会话暂无参与者」承载）。</p>
+ * 或没有任何作答智能体时，整枚 chip 不渲染（空态由输入区那行「本会话还没有智能体」承载）。</p>
  */
 const participantsStore = useSessionParticipantsStore();
 

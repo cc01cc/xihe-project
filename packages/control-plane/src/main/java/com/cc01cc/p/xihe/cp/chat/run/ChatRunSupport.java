@@ -37,15 +37,19 @@ class ChatRunSupport {
     }
 
     /**
-     * task-1512: does this Session have any participant at all? The submission gate uses this to
-     * answer 400 {@code NO_RECIPIENT} before {@code admissionSnapshot} / model resolution, so an
-     * empty roster is never reported as a binding failure. A roster read failure is fail-open: a DB
-     * fault must not be re-labelled as "no recipients".
+     * task-1512/task-1528: does this Session have an eligible <b>agent</b> recipient? The roster
+     * always holds the human owner since task-1528, so "any participant" is no longer the right
+     * question — answer 400 {@code NO_RECIPIENT} only when no enabled AGENT participant can answer,
+     * before {@code admissionSnapshot} / model resolution, so an agent-less session is never
+     * reported as a binding failure. A roster read failure is fail-open: a DB fault must not be
+     * re-labelled as "no recipient".
      */
-    boolean hasParticipants(String userId, String workspaceId, String sessionId) {
+    boolean hasAgentRecipient(String userId, String workspaceId, String sessionId) {
         try {
-            return !c.sessionParticipantService.list(userId, workspaceId, sessionId)
-                    .participants().isEmpty();
+            return c.sessionParticipantService.list(userId, workspaceId, sessionId)
+                    .participants().stream()
+                    .anyMatch(view -> SessionParticipant.KIND_AGENT.equals(view.principalKind())
+                            && view.disabledAt() == null);
         } catch (RuntimeException unreadable) {
             ChatController.logger.warn("[LIFECYCLE] service=cp event=participant_roster_unavailable "
                             + "sessionId={} requestId={} reason={}", sessionId, requestIdOrNull(),

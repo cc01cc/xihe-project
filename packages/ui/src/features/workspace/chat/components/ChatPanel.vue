@@ -4,6 +4,7 @@ import { routeLocationKey } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAgentStore } from "../../../../stores/agent";
 import { useAuthStore } from "../../../../stores/auth";
+import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useChatStore } from "../stores/chat.ts";
 import MessageList from "./MessageList.vue";
 import InputArea from "./InputArea.vue";
@@ -53,6 +54,8 @@ const props = withDefaults(
 const emit = defineEmits<{
     /** D-1907 rev10（task-129）：the chat summary row opens the session-config container tab. */
     "open-context-panel": [];
+    /** task-1528：no-agent empty state opens the members panel so an agent can be added. */
+    "open-members-panel": [];
 }>();
 
 const { t } = useI18n();
@@ -60,6 +63,17 @@ const route = inject(routeLocationKey, null);
 const chatStore = useChatStore();
 const agentStore = useAgentStore();
 const authStore = useAuthStore();
+const participantsStore = useSessionParticipantsStore();
+
+/**
+ * task-1528：欢迎语只在存在默认 TO（未停用的 PRIMARY AGENT）时渲染；否则渲染「还没有智能体」空态。
+ * 名册尚未加载（或属于上一个会话）时保留既有欢迎语，避免正常会话首帧闪出「还没有智能体」。
+ */
+const hasDefaultToAgent = computed(() =>
+    participantsStore.sessionId === props.sessionId && participantsStore.participants !== null
+        ? participantsStore.hasDefaultToAgent
+        : true,
+);
 
 const suggestions = computed(() =>
     props.toolMode === "workspace"
@@ -371,7 +385,13 @@ watch(isStreaming, (streaming, previous) => {
             @revert="openRevertPreview"
             @open-session="onFollowUpNavigate"
         />
-        <ChatEmptyState v-else :suggestions="suggestions" @send="handleSend" />
+        <ChatEmptyState
+            v-else
+            :suggestions="suggestions"
+            :has-default-to-agent="hasDefaultToAgent"
+            @send="handleSend"
+            @add-agent="emit('open-members-panel')"
+        />
 
         <GuidancePanel
             v-if="lastRunId"

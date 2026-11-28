@@ -312,6 +312,34 @@ public class SessionParticipantService {
     /** D23-13: the PRIMARY row's fixed position — the V92 backfill and every creation path agree. */
     private static final int PRIMARY_ORDER_INDEX = 10;
 
+    /** task-1528: the OWNER row sits above every other member (order_index ascending). */
+    private static final int OWNER_ORDER_INDEX = 1;
+
+    /**
+     * task-1528: the Session creator is the conversation's owner and a member of its roster.
+     *
+     * <p>Runs inside the session-creation transaction, before the default-roster seed, so the
+     * duplicate check in those seeders already sees the owner row. Idempotent: an existing OWNER
+     * (or a Human row for the same principal) is left untouched.</p>
+     */
+    @Transactional
+    public void ensureOwnerParticipant(UUID sessionId, String ownerUserId) {
+        if (sessionId == null || ownerUserId == null || ownerUserId.isBlank()) {
+            return;
+        }
+        UUID owner = parseUuid(ownerUserId, "INVALID_SESSION_OWNER");
+        if (participantRepository.existsBySessionIdAndRole(sessionId, SessionParticipant.ROLE_OWNER)
+                || participantRepository.existsBySessionIdAndPrincipalKindAndPrincipalId(
+                        sessionId, SessionParticipant.KIND_HUMAN, owner)) {
+            return;
+        }
+        SessionParticipant saved = participantRepository.save(new SessionParticipant(
+                sessionId, SessionParticipant.KIND_HUMAN, owner,
+                SessionParticipant.ROLE_OWNER, OWNER_ORDER_INDEX,
+                SessionParticipant.WAKE_MENTION, SessionParticipant.RESPOND_WHEN_MENTIONED));
+        cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
+    }
+
     /**
      * D23-13: keeps "a Session that has an Agent principal has exactly one PRIMARY participant" true
      * on every path that establishes the principal — Session creation and the later bind of a
@@ -351,6 +379,11 @@ public class SessionParticipantService {
 
         if (request.role() != null && !request.role().isBlank()) {
             String role = requireRole(request.role());
+            if (row.isOwner()) {
+                // task-1528: the conversation owner is never downgraded or transferred.
+                throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_OWNER_IMMUTABLE",
+                        "The session owner cannot be changed or transferred");
+            }
             if (row.isPrimary()) {
                 // D23-13: PRIMARY is not transferable — a new conversation is the way to hand over.
                 throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_PRIMARY_IMMUTABLE",
@@ -383,6 +416,11 @@ public class SessionParticipantService {
             row.setWakeConfig(requireValidWakeConfig(row.getWakePolicy(), request.wakeConfig()));
         }
         if (request.disabled() != null) {
+            if (row.isOwner() && Boolean.TRUE.equals(request.disabled())) {
+                // task-1528: the owner can never be disabled (removal is disable under D23-26).
+                throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_OWNER_IMMUTABLE",
+                        "The session owner cannot be disabled");
+            }
             if (row.isPrimary() && Boolean.TRUE.equals(request.disabled())) {
                 throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_PRIMARY_IMMUTABLE",
                         "The PRIMARY participant cannot be disabled");
@@ -408,6 +446,11 @@ public class SessionParticipantService {
         SessionParticipant row = participantRepository
                 .findByIdAndSessionId(parseUuid(participantId, "PARTICIPANT_NOT_FOUND"), session.getId())
                 .orElseThrow(SessionParticipantService::participantNotFound);
+        if (row.isOwner()) {
+            // task-1528: the owner is irreducible; a conversation always keeps its creator.
+            throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_OWNER_IMMUTABLE",
+                    "The session owner cannot be removed");
+        }
         if (row.isPrimary()) {
             // D23-13: PRIMARY is unique and irreducible; removal needs a new session.
             throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_PRIMARY_IMMUTABLE",

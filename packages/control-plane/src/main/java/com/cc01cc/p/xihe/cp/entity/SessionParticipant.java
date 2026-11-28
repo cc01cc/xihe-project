@@ -34,6 +34,12 @@ public class SessionParticipant {
     public static final String ROLE_PRIMARY = "PRIMARY";
     public static final String ROLE_MEMBER = "MEMBER";
     public static final String ROLE_GUARD = "GUARD";
+    /**
+     * task-1528: the Session creator is a member and the conversation's owner. OWNER is a
+     * session-scoped role (distinct from the workspace OWNER), always HUMAN and never removed
+     * or downgraded.
+     */
+    public static final String ROLE_OWNER = "OWNER";
 
     public static final String WAKE_ALL_MESSAGES = "ALL_MESSAGES";
     public static final String WAKE_MENTION = "MENTION";
@@ -114,6 +120,10 @@ public class SessionParticipant {
 
     public boolean isPrimary() {
         return ROLE_PRIMARY.equals(role);
+    }
+
+    public boolean isOwner() {
+        return ROLE_OWNER.equals(role);
     }
 
     public UUID getId() { return id; }

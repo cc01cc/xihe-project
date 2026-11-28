@@ -145,10 +145,16 @@ const kindLabel = computed(() =>
 );
 
 const ROLE_KEYS: Record<SessionParticipantRole, string> = {
+    OWNER: "workspace.participantRoleOwner",
     PRIMARY: "workspace.participantRolePrimary",
     MEMBER: "workspace.participantRoleMember",
     GUARD: "workspace.participantRoleGuardBuiltin",
 };
+
+/** task-1528：OWNER 与 PRIMARY 一样不可改策略/移除（角色不可降级）。 */
+const roleImmutable = computed(
+    () => props.participant.role === "PRIMARY" || props.participant.role === "OWNER",
+);
 
 const WAKE_KEYS: Record<ParticipantWakePolicy, string> = {
     ALL_MESSAGES: "workspace.participantWakeAllMessages",
@@ -260,7 +266,7 @@ function requestAdvance(): void {
                         {{ t("workspace.participantWakeLabel") }}:
                     </span>
                     <Select
-                        v-if="canManage && participant.role !== 'PRIMARY'"
+                        v-if="canManage && !roleImmutable"
                         :model-value="participant.wakePolicy"
                         :disabled="saving"
                         @update:model-value="
@@ -289,7 +295,7 @@ function requestAdvance(): void {
                         {{ t("workspace.participantRespondLabel") }}:
                     </span>
                     <Select
-                        v-if="canManage && participant.role !== 'PRIMARY'"
+                        v-if="canManage && !roleImmutable"
                         :model-value="participant.respondPolicy"
                         :disabled="saving"
                         @update:model-value="
@@ -390,9 +396,7 @@ function requestAdvance(): void {
                         : 'text-muted-foreground hover:text-foreground'
                 "
                 :data-testid="`participant-remove-${participant.participantId}`"
-                :disabled="
-                    !canManage || disabled || removing === true || participant.role === 'PRIMARY'
-                "
+                :disabled="!canManage || disabled || removing === true || roleImmutable"
                 :title="
                     canManage
                         ? t('workspace.participantRemoveAction')

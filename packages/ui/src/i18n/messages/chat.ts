@@ -121,9 +121,8 @@ export const messages = {
                 // task-38 C3（DEV-011 §13.4）：候选为空时入口**不许静默消失** —— 禁用态入口 + 这一句说明。
                 // 说「为什么现在不能抄送」与「怎么才能抄送」，不解释「抄送」这个词。
                 ccEmptyHint: "暂无可抄送成员：在右侧成员面板加入成员即可抄送",
-                noParticipants: "本会话暂无参与者",
-                noParticipantsSendHint:
-                    "本会话暂无参与者：请先在参与者面板添加成员，或选择一个发送对象后再发送",
+                noAgentRecipient: "本会话还没有智能体，无法发送",
+                noAgentSendHint: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
                 // task-17（源 = task-6 候选 C-1）：**显式空 TO 的语义可见性**。清空定向栏后发送，
                 // wire 上是显式 []（CP 抑制通知）⇒ 消息照常记录、但谁都不通知；界面必须说出来一次。
                 // 两条文案刻意分开：提示语义（本条不通知）≠ 失败语义（发送失败），不得共用错误通道。
@@ -527,9 +526,11 @@ export const messages = {
             budgetExhaustedHint: "可在下方输入框继续发送，接续本次会话",
             noProgressReason: "检测到重复或无进展动作，运行已停止",
             streamErrorGeneric: "本次运行未能完成，请重试；若持续失败请查看监控日志",
-            noRecipient: "这条消息没有发送：本会话暂无参与者，没有任何人接收。",
-            noRecipientHint: "请先在参与者面板添加成员，或选择一个发送对象后再发送。",
-            noRecipientToast: "本会话暂无参与者：请先在参与者面板添加成员后再发送",
+            noRecipient: "这条消息没有发送：本会话还没有智能体收件人。",
+            noRecipientHint: "请先在参与者面板添加智能体后再发送。",
+            noRecipientToast: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
+            noAgentGreeting: "这个会话还没有智能体",
+            addAgentAction: "添加智能体",
             rebindRequired: "这条消息没有发送成功：会话的模型连接或请求模板还不完整。",
             rebindRequiredHint: "请打开会话设置重新选择连接，保存后再发送。",
             rebindRequiredToast:
@@ -774,9 +775,9 @@ export const messages = {
                 // task-38 C3: when there is nobody to cc the entry must NOT vanish silently.
                 ccEmptyHint:
                     "No one to cc yet: add a member in the right-hand members panel to enable CC",
-                noParticipants: "No participants in this session",
-                noParticipantsSendHint:
-                    "No participants in this session: add one in the participants panel or choose a recipient before sending",
+                noAgentRecipient: "This session has no agent yet; sending is disabled",
+                noAgentSendHint:
+                    "This session has no agent yet: add an agent in the participants panel before sending",
                 // task-17 (source: task-6 candidate C-1): make an explicit empty TO visible.
                 toEmptyHint:
                     "This message notifies no participant (it is still recorded in this session)",
@@ -1197,12 +1198,12 @@ export const messages = {
             noProgressReason: "Repeated or no-progress actions detected; the run was stopped",
             streamErrorGeneric:
                 "This run did not finish. Retry; if it keeps failing, check the monitor logs.",
-            noRecipient:
-                "This message was not sent: the session has no participants to receive it.",
-            noRecipientHint:
-                "Add a member in the participants panel, or choose a recipient, then send again.",
+            noRecipient: "This message was not sent: the session has no agent recipient.",
+            noRecipientHint: "Add an agent in the participants panel, then send again.",
             noRecipientToast:
-                "This session has no participants: add one in the participants panel before sending",
+                "This session has no agent: add one in the participants panel before sending",
+            noAgentGreeting: "This session has no agent yet",
+            addAgentAction: "Add agent",
             rebindRequired:
                 "This message was not sent: the session's model connection or request template is incomplete.",
             rebindRequiredHint:

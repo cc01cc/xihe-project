@@ -8,8 +8,11 @@
 
 export type ParticipantPrincipalKind = "HUMAN" | "AGENT";
 
-/** CP 特意把 workspace 的 OWNER 排除在外（串域），这里只到 GUARD。 */
-export type SessionParticipantRole = "PRIMARY" | "MEMBER" | "GUARD";
+/**
+ * 会话内角色。`OWNER` = 会话创建者（task-1528），与工作区 OWNER 是两个域；
+ * 其余 PRIMARY/MEMBER/GUARD 是会话内职责。
+ */
+export type SessionParticipantRole = "OWNER" | "PRIMARY" | "MEMBER" | "GUARD";
 
 export type ParticipantWakePolicy = "ALL_MESSAGES" | "MENTION";
 

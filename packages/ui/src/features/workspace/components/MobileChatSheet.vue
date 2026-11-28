@@ -282,6 +282,7 @@ defineExpose({ toggle });
                         :session-id="sessionId"
                         tool-mode="workspace"
                         :is-mobile="true"
+                        @open-members-panel="membersOpen = true"
                     />
                 </div>
             </SheetContent>

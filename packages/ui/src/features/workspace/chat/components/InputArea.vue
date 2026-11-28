@@ -315,8 +315,14 @@ const toTargetCandidates = computed(() =>
 
 const showToTargets = computed(() => toTargetCandidates.value.length > 0);
 
-// task-1476：参与者为空时输入区只留一行空态；`null` 尚未加载 ⇒ `?.length` 为 undefined，不当成空。
-const participantsEmpty = computed(() => participantsStore.participants?.length === 0);
+// task-1528：名册恒含人类 owner，「有没有参与者」不再等价于「能不能发送」。
+// 没有未停用的 AGENT 行 = 没有能作答的收件人；`participants === null` 是未加载，不当成空。
+const noAgentRecipient = computed(
+    () =>
+        participantsStore.sessionId === props.sessionId &&
+        participantsStore.participants !== null &&
+        !participantsStore.hasAgentRecipient,
+);
 
 const activeToTargetIds = computed(() =>
     toTargetIds.value.filter((id) =>
@@ -826,7 +832,7 @@ const activeItemId = computed(() => activeItems.value[triggerIndex.value]?.id ??
 const sendDisabled = computed(() => {
     // task-1512：没有参与者 = 没有收件人。发送键保持禁用，草稿留在输入框；不向 CP 发请求。
     // `participants === null` 仍是「名册未加载」，不当成空，避免打开会话瞬间误禁用。
-    if (participantsEmpty.value) return true;
+    if (noAgentRecipient.value) return true;
     if (props.queueMode) {
         return (
             !input.value.trim() ||
@@ -1063,10 +1069,10 @@ const toolbarActions = computed<ToolbarAction[]>(() => [
             disabled: props.isStreaming ? false : sendDisabled.value,
             "data-testid": props.isStreaming ? "chat-stop-button" : "chat-send-button",
             "aria-label": props.isStreaming ? t("chat.stop") : t("chat.send"),
-            "aria-describedby": participantsEmpty.value ? "composer-no-participants" : undefined,
+            "aria-describedby": noAgentRecipient.value ? "composer-no-agent" : undefined,
             title:
-                !props.isStreaming && participantsEmpty.value
-                    ? t("chat.input.noParticipantsSendHint")
+                !props.isStreaming && noAgentRecipient.value
+                    ? t("chat.input.noAgentSendHint")
                     : undefined,
             onClick: props.isStreaming ? stopInput : handleSend,
         },
@@ -1703,14 +1709,14 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                 投递对象」，同一语义族、同一视线高度；分两行的唯一后果是 composer 多啃一截消息视口，
                 而 DSD-1465 的门量的就是这个（composer 块高 ≤15% 视口高）。
             -->
-            <!-- task-1476：参与者为空时收起发送/抄送空态，只留一行「本会话暂无参与者」。 -->
+            <!-- task-1528：没有可作答的智能体时收起发送/抄送栏，只留一行说明。 -->
             <p
-                v-if="participantsEmpty"
-                id="composer-no-participants"
-                data-testid="composer-no-participants"
+                v-if="noAgentRecipient"
+                id="composer-no-agent"
+                data-testid="composer-no-agent"
                 class="px-2 text-xs text-muted-foreground"
             >
-                {{ t("chat.input.noParticipants") }}
+                {{ t("chat.input.noAgentRecipient") }}
             </p>
             <div
                 v-else
@@ -2120,12 +2126,8 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                         type="button"
                         data-testid="chat-queue-button"
                         :aria-label="t('chat.followUpEnqueue')"
-                        :aria-describedby="
-                            participantsEmpty ? 'composer-no-participants' : undefined
-                        "
-                        :title="
-                            participantsEmpty ? t('chat.input.noParticipantsSendHint') : undefined
-                        "
+                        :aria-describedby="noAgentRecipient ? 'composer-no-agent' : undefined"
+                        :title="noAgentRecipient ? t('chat.input.noAgentSendHint') : undefined"
                         :disabled="
                             sendDisabled || isUploading || queueSubmitting || queueActionBusy
                         "

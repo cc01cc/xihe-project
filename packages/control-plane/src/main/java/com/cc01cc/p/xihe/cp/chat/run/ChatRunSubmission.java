@@ -297,13 +297,13 @@ final class ChatRunSubmission {
     }
 
     ResponseEntity<Map<String, Object>> prepare() {
-        // task-1512: a session with no participants has no recipient at all. Refuse it before
-        // admissionSnapshot/ChatModelResolutionService so a bare session is never reported as a
-        // binding failure (API_TYPE_REBIND_REQUIRED); that code stays reserved for real binding
-        // drift. Participants without an eligible responder keep the task-1365 message-only path.
-        if (!c.support.hasParticipants(userId, workspaceId, sessionId)) {
+        // task-1512/task-1528: a session with no agent recipient cannot be answered. Refuse it
+        // before admissionSnapshot/ChatModelResolutionService so an agent-less session is never
+        // reported as a binding failure (API_TYPE_REBIND_REQUIRED); that code stays reserved for
+        // real binding drift. Agents without an eligible responder keep the task-1365 message-only path.
+        if (!c.support.hasAgentRecipient(userId, workspaceId, sessionId)) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "NO_RECIPIENT",
-                    "This session has no participants; add a participant before sending");
+                    "This session has no agent recipient; add an agent before sending");
         }
         // task-1365: 默认 TO 可多选。显式 as 仍只解析那一个；没有 as 时按 respond_policy 求值。
         responders = c.support.respondersFor(userId, workspaceId, sessionId, content, asParticipantId);

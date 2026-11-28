@@ -77,6 +77,18 @@ const canWriteWorkspace = computed(() => authStore.canWriteWorkspace);
 const participants = computed(() => store.participants);
 
 /**
+ * task-1528：owner 置顶（其余按 orderIndex）。CP 已用 order_index=1 保证顺序，这里再排一次
+ * 是防御旧数据/投影漂移，保证「成员列表至少包含 owner」在视觉上恒定成立。
+ */
+const orderedParticipants = computed(() => {
+    const rows = [...(participants.value ?? [])];
+    return rows.sort((left, right) => {
+        const ownerDelta = Number(right.role === "OWNER") - Number(left.role === "OWNER");
+        return ownerDelta !== 0 ? ownerDelta : left.orderIndex - right.orderIndex;
+    });
+});
+
+/**
  * PLAN-0660 T5.21（审计 P1-2 / 用户 2026-11-07 裁定 ③）：「N 条待答」**面板级汇总**徽标。
  *
  * 为什么不是行内徽标：`ParticipantRow` 的 `@N` 是**该参与者**的 CP 派生未读游标
@@ -156,9 +168,9 @@ async function loadWorkspaceAgents(): Promise<void> {
     }
     try {
         workspaceAgents.value = (await api.getWorkspaceAgents(workspaceId)) ?? [];
-    } catch (error) {
+    } catch (cause) {
         // 候选拉取失败不摧毁名册：入口降级为空候选 + 行内提示，已有行照常可操作。
-        logger.warn("session participants: load workspace agents failed", error);
+        logger.warn("session participants: load workspace agents failed", cause);
         workspaceAgents.value = [];
     }
 }
@@ -177,9 +189,9 @@ async function addAgentParticipant(): Promise<void> {
         addSelection.value = "";
         await store.load(props.sessionId);
         await loadWorkspaceAgents();
-    } catch (error) {
+    } catch (cause) {
         addError.value =
-            error instanceof ApiError && error.problem?.code === "PARTICIPANT_ALREADY_EXISTS"
+            cause instanceof ApiError && cause.problem?.code === "PARTICIPANT_ALREADY_EXISTS"
                 ? t("workspace.participantAddExists")
                 : t("workspace.participantAddFailed");
     } finally {
@@ -403,7 +415,7 @@ async function removeParticipant(participant: SessionParticipantView): Promise<v
             </p>
             <ul class="space-y-1.5" data-testid="participants-list">
                 <ParticipantRow
-                    v-for="participant in participants ?? []"
+                    v-for="participant in orderedParticipants"
                     :key="participant.participantId"
                     :participant="participant"
                     :can-manage="capabilities.manage"

@@ -53,6 +53,23 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
         () => capabilities.value.speakAs && speakAsCandidates.value.length > 0,
     );
 
+    /**
+     * task-1528：名册现在恒含人类 owner，所以「有没有参与者」不再能判断能否发送。
+     * 能作答的只有未停用的 AGENT 行；`participants === null` 仍是「未加载」，不当成空。
+     */
+    const hasAgentRecipient = computed(() =>
+        (participants.value ?? []).some(
+            (item) => item.principalKind === "AGENT" && !item.disabledAt,
+        ),
+    );
+
+    /** task-1528：「默认 TO 智能体」= 未停用的 PRIMARY AGENT 行（欢迎语只在它存在时渲染）。 */
+    const hasDefaultToAgent = computed(() =>
+        (participants.value ?? []).some(
+            (item) => item.principalKind === "AGENT" && item.role === "PRIMARY" && !item.disabledAt,
+        ),
+    );
+
     async function load(id: string | null): Promise<void> {
         sessionId.value = id;
         if (!id) {
@@ -143,6 +160,8 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
         forbidden,
         speakAsCandidates,
         canSpeakAs,
+        hasAgentRecipient,
+        hasDefaultToAgent,
         load,
         ensureLoaded,
         reload,

@@ -172,6 +172,7 @@ const responderInitials = computed(() =>
 );
 
 const ROLE_KEYS: Record<SessionParticipantRole, string> = {
+    OWNER: "workspace.participantRoleOwner",
     PRIMARY: "workspace.participantRolePrimary",
     MEMBER: "workspace.participantRoleMember",
     GUARD: "workspace.participantRoleGuardBuiltin",

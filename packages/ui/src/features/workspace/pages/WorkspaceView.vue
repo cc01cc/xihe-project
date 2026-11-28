@@ -198,6 +198,14 @@ function handleOpenContextPanel(): void {
 }
 
 /**
+ * task-1528：空会话没有默认智能体时，主按钮「添加智能体」落到右栏成员面板
+ * （名册与添加入口都在那里）。`openDockTab` 已含「已开则聚焦 + 展开右栏」。
+ */
+function handleOpenMembersPanel(): void {
+    workbenchRef.value?.openDockTab("members");
+}
+
+/**
  * task-1409（用户 2026-11-28 裁 (a)）：工作区 Agent 管理的唯一宿主是
  * `/workspace/{id}/members` 的合并成员列表（`WorkspaceAgentsPanel`），dock 的 `agents`
  * 页签已退役。桌面入口一律落到成员页；手机本来就由成员页承载，不再走对话框。
@@ -686,6 +694,7 @@ watch(isMobileViewport, (mobile) => {
                             :session-id="sessionId"
                             tool-mode="workspace"
                             @open-context-panel="handleOpenContextPanel"
+                            @open-members-panel="handleOpenMembersPanel"
                         />
                         <div v-else class="flex flex-1 flex-col items-center justify-center gap-2">
                             <p class="text-sm text-muted-foreground">

@@ -289,6 +289,8 @@ public class SessionService {
         bindProviderConnection(session, userId, workspaceId, providerConnectionId, modelProvider);
         bindApiTemplate(session, templateSelection);
         Session saved = sessionRepository.save(session);
+        // task-1528: the creator is the conversation owner and a member of its roster.
+        sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
         // D23-13: the PRIMARY is part of creating a Session, not of the first message — same transaction.
         sessionParticipantService.ensurePrimaryParticipant(saved.getId(), agentPrincipalId);
         // D-1438 (task-48): an independent session has no workspace membership to derive people
@@ -382,6 +384,8 @@ public class SessionService {
         bindProviderConnection(child, userId, workspaceId,
                 source.getProviderConnectionId(), source.getModelProvider());
         Session savedChild = sessionRepository.saveAndFlush(child);
+        // task-1528: a fork is a new conversation too — its creator owns it.
+        sessionParticipantService.ensureOwnerParticipant(savedChild.getId(), userId);
         // D23-13: a fork is a new conversation too — it gets its own PRIMARY.
         sessionParticipantService.ensurePrimaryParticipant(savedChild.getId(), agentPrincipalId);
         return savedChild;
@@ -410,7 +414,10 @@ public class SessionService {
         session.setModelName(modelName);
         bindProviderConnection(session, userId, workspaceId, providerConnectionId, modelProvider);
         bindApiTemplate(session, null);
-        return sessionRepository.save(session);
+        Session saved = sessionRepository.save(session);
+        // task-1528: every creation path writes the owner membership.
+        sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
+        return saved;
     }
 
     @Transactional(readOnly = true)

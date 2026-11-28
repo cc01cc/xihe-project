@@ -79,8 +79,8 @@
             "bytes": 53980
         },
         "src/features/workspace/chat/components/ChatPanel.vue": {
-            "lines": 500,
-            "bytes": 17864
+            "lines": 513,
+            "bytes": 18735
         },
         "src/features/workspace/chat/components/InputArea.vue": {
             "lines": 2154,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T13:41:31.295Z"
+    "generatedAt": "2026-11-28T14:34:47.402Z"
 }
