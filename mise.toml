@@ -1458,10 +1458,11 @@ alias = "check:md-tables"
 
 # ── task-1146：把 task-1208 交付的「按显示列判行宽」门从孤儿接成有执行者 ──
 # 门本体 = A03-xihe/scripts/check-md-width.mjs（CJK/全角记 2 列，只守它登记的文件）；
-# 与 one 侧 check:md-width（按 UTF-16 字符数、扫全量 docs+spec）刻意并存，不合并。
+# task-1313 合并后：算法唯一上游 = `.agents/skills/doc/scripts/check-md-width.mjs`，
+# 本仓 `scripts/vendored/check-md-width.mjs` 是 sync-vendored 生成的副本（禁止手改）。
 [tasks."check:md-width"]
 run = "node scripts/check-md-width.mjs --enforce"
-description = "A03 display-column markdown width gate (task-1208 delivered, task-1146 wired): counts CJK/fullwidth as 2 columns, 200-column limit, baseline may only shrink. Same gate id as the one-side task but resolves to A03's own script and files."
+description = "A03 display-column markdown width gate (task-1208 delivered, task-1146 wired, task-1313 merged): counts CJK/fullwidth as 2 columns, 200-column limit, baseline may only shrink. Entry delegates to the vendored copy of `.agents/skills/doc/scripts/check-md-width.mjs`, so both repos run one algorithm."
 alias = "check:md-width"
 
 # ── task-1190：md-emphasis / terms 两个内容门的 A03 归属 ──
