@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.entity;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -8,6 +9,8 @@ import jakarta.persistence.PostPersist;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -105,6 +108,14 @@ public class Session {
     @Column(name = "delete_requested_at")
     private Instant deleteRequestedAt;
 
+    /**
+     * DEV-017 §3: the frozen session configuration document written at creation. Session reads
+     * return this column; they never re-resolve the upper layers.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "config_snapshot", columnDefinition = "jsonb")
+    private JsonNode configSnapshot;
+
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -197,6 +208,9 @@ public class Session {
 
     public boolean isArchived() { return archived; }
     public void setArchived(boolean archived) { this.archived = archived; }
+
+    public JsonNode getConfigSnapshot() { return configSnapshot; }
+    public void setConfigSnapshot(JsonNode configSnapshot) { this.configSnapshot = configSnapshot; }
 
     public Instant getDeleteRequestedAt() { return deleteRequestedAt; }
     public void setDeleteRequestedAt(Instant deleteRequestedAt) { this.deleteRequestedAt = deleteRequestedAt; }

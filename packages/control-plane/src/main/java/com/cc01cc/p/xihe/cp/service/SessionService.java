@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.service;
 import jakarta.persistence.EntityManager;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
+import com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
@@ -26,9 +27,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 @Service
 public class SessionService {
@@ -86,6 +90,10 @@ public class SessionService {
     private final WorkspacelessDefaultRoster workspacelessDefaultRoster;
     /** task-1477: snapshots the workspace default roster into a new workspace-bound session. */
     private final WorkspaceSessionDefaultRoster workspaceSessionDefaultRoster;
+
+    /** DEV-017 §3 / task-1520: computes and freezes the session configuration document. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private SessionConfigSnapshotService sessionConfigSnapshotService;
 
     public SessionService(SessionRepository sessionRepository,
                           SessionForkRequestRepository forkRequestRepository,
@@ -288,6 +296,8 @@ public class SessionService {
         session.setModelName(modelName);
         bindProviderConnection(session, userId, workspaceId, providerConnectionId, modelProvider);
         bindApiTemplate(session, templateSelection);
+        // DEV-017 §3: freeze the merged configuration before the row is written.
+        session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         Session saved = sessionRepository.save(session);
         // task-1528: the creator is the conversation owner and a member of its roster.
         sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
@@ -383,6 +393,11 @@ public class SessionService {
         child.setSpawnedAt(Instant.now());
         bindProviderConnection(child, userId, workspaceId,
                 source.getProviderConnectionId(), source.getModelProvider());
+        // DEV-017 §3: a fork keeps its own copy of the source's frozen configuration.
+        JsonNode sourceSnapshot = source.getConfigSnapshot();
+        child.setConfigSnapshot(sourceSnapshot == null
+                ? sessionConfigSnapshotService.compute(userId, workspaceId)
+                : sourceSnapshot.deepCopy());
         Session savedChild = sessionRepository.saveAndFlush(child);
         // task-1528: a fork is a new conversation too — its creator owns it.
         sessionParticipantService.ensureOwnerParticipant(savedChild.getId(), userId);
@@ -414,10 +429,36 @@ public class SessionService {
         session.setModelName(modelName);
         bindProviderConnection(session, userId, workspaceId, providerConnectionId, modelProvider);
         bindApiTemplate(session, null);
+        session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         Session saved = sessionRepository.save(session);
         // task-1528: every creation path writes the owner membership.
         sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
         return saved;
+    }
+
+    /**
+     * DEV-017 §3 / task-1520: the session read path returns the frozen column only. It never
+     * re-resolves the config layers, so a later upper-layer change cannot rewrite this session.
+     */
+    @Transactional(readOnly = true)
+    public JsonNode readConfigSnapshot(String sessionId, String userId, String workspaceId) {
+        Session session = sessionReadAccess.requireReadable(userId, workspaceId, sessionId);
+        return sessionConfigSnapshotService.read(session.getConfigSnapshot());
+    }
+
+    /**
+     * DEV-017 §3: a session-scoped edit goes through the same declaration constraint path as
+     * creation. Out-of-range values answer a readable 400 naming the key, source layer and range.
+     */
+    @Transactional
+    public JsonNode updateConfigSnapshot(String sessionId, String userId, String workspaceId,
+                                         Map<String, String> changes, String actorId) {
+        Session session = sessionReadAccess.requireOwned(userId, workspaceId, sessionId);
+        JsonNode updated = sessionConfigSnapshotService.update(
+                session.getConfigSnapshot(), changes, actorId);
+        session.setConfigSnapshot(updated);
+        sessionRepository.save(session);
+        return updated;
     }
 
     @Transactional(readOnly = true)
