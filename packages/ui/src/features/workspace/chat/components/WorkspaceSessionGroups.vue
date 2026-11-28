@@ -24,7 +24,6 @@ import { useRouter } from "vue-router";
 import {
     ChevronRight,
     FolderOpen,
-    FolderTree,
     Loader2,
     MessageSquare,
     MoreHorizontal,
@@ -131,6 +130,41 @@ function visibleSessions(workspaceId: string): Session[] {
 }
 
 /**
+ * task-1432 B（用户 2026-11-28 裁定）：每个工作区默认 **7 条**会话，底部「展开更多」一次 **+50**；
+ * 展开态存在组件生命周期内（切换工作区、切换 tab 再回来仍保持）。搜索态不受 7 条限制 ——
+ * 过滤后的命中全部显示，否则「搜到了但看不见」。
+ */
+const DEFAULT_VISIBLE_SESSIONS = 7;
+const SESSION_PAGE_SIZE = 50;
+const sessionLimits = ref<Record<string, number>>({});
+
+function sessionLimit(workspaceId: string): number {
+    return sessionLimits.value[workspaceId] ?? DEFAULT_VISIBLE_SESSIONS;
+}
+
+function limitedSessions(workspaceId: string): Session[] {
+    const all = visibleSessions(workspaceId);
+    if (isSearching.value) return all;
+    return all.slice(0, sessionLimit(workspaceId));
+}
+
+function hasMoreSessions(workspaceId: string): boolean {
+    return !isSearching.value && visibleSessions(workspaceId).length > sessionLimit(workspaceId);
+}
+
+function showMoreSessions(workspaceId: string): void {
+    sessionLimits.value = {
+        ...sessionLimits.value,
+        [workspaceId]: sessionLimit(workspaceId) + SESSION_PAGE_SIZE,
+    };
+}
+
+/** 超过默认条数才出现「展开更多 / 已全部展开」一行；7 条以内不出现（卡面边界）。 */
+function showsSessionPager(workspaceId: string): boolean {
+    return !isSearching.value && visibleSessions(workspaceId).length > DEFAULT_VISIBLE_SESSIONS;
+}
+
+/**
  * task-373 / `D-1228` + `D-1236`：独立会话分组（无工作区）。
  *
  * <p>三条裁定：命名「独立会话」；**为 0 隐藏分组**；**位置在最上**（`D-1754` ③，用户 2026-11-17
@@ -211,7 +245,8 @@ const renderedSessionCount = computed(() => {
     for (const workspace of orderedWorkspaces.value) {
         if (!isExpanded(workspace.id)) continue;
         if (loadingGroups.value[workspace.id] || failedGroups.value[workspace.id]) continue;
-        total += visibleSessions(workspace.id).length;
+        // task-1432：列表已按 7 条默认值截断 ⇒ 计数同源，否则「数字 > 看得见的行」。
+        total += limitedSessions(workspace.id).length;
     }
     return total;
 });
@@ -524,7 +559,13 @@ defineExpose({
                 :data-snapshot="isCurrentGroup(workspace.id) ? 'live' : 'lazy'"
                 class="mb-1"
             >
-                <div class="flex items-center gap-1">
+                <!--
+                    task-1432 B：工作区行只留折叠箭头 —— 箭头已经表达「可折叠」，再加文件夹图标
+                    是同一层级的第二个视觉信号（用户：「前面有箭头了，再加个 icon 这 UI 视觉重复了」）。
+                    「新建会话」只在 hover / 焦点内出现，文案与 aria-label 都带对象名，
+                    与搜索行「新建会话」菜单的两个入口区分开。
+                -->
+                <div class="group/wsrow flex items-center gap-1">
                     <button
                         type="button"
                         :data-testid="`sidebar-workspace-group-toggle-${workspace.id}`"
@@ -543,15 +584,18 @@ defineExpose({
                             :class="{ 'rotate-90': isExpanded(workspace.id) }"
                             aria-hidden="true"
                         />
-                        <FolderTree class="size-4 shrink-0 opacity-70" aria-hidden="true" />
                         <span class="truncate">{{ workspaceLabel(workspace) }}</span>
                     </button>
                     <button
                         type="button"
                         :data-testid="`sidebar-workspace-group-new-${workspace.id}`"
-                        :aria-label="t('sidebar.groupNewSession')"
-                        :title="t('sidebar.groupNewSession')"
-                        class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :aria-label="
+                            t('sidebar.groupNewSessionNamed', { name: workspaceLabel(workspace) })
+                        "
+                        :title="
+                            t('sidebar.groupNewSessionNamed', { name: workspaceLabel(workspace) })
+                        "
+                        class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground opacity-0 transition-[color,background-color,opacity] hover:bg-sidebar-accent focus:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/wsrow:opacity-100"
                         @click="emit('new-session', workspace.id)"
                     >
                         <Plus class="size-3.5" aria-hidden="true" />
@@ -631,11 +675,33 @@ defineExpose({
                     <SessionList
                         v-else-if="visibleSessions(workspace.id).length"
                         :workspace-id="workspace.id"
-                        :sessions="
-                            isCurrentGroup(workspace.id) ? null : visibleSessions(workspace.id)
-                        "
+                        :sessions="limitedSessions(workspace.id)"
                         @select-foreign-session="openForeignSession(workspace, $event)"
                     />
+                    <!-- task-1432 B：每个工作区各自的 7 条上限；分页读数与计数同源。 -->
+                    <div
+                        v-if="
+                            visibleSessions(workspace.id).length && showsSessionPager(workspace.id)
+                        "
+                        class="px-2 pb-1"
+                    >
+                        <button
+                            v-if="hasMoreSessions(workspace.id)"
+                            type="button"
+                            :data-testid="`sidebar-workspace-group-more-${workspace.id}`"
+                            class="w-full rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            @click="showMoreSessions(workspace.id)"
+                        >
+                            {{ t("sidebar.showMoreSessions", { count: SESSION_PAGE_SIZE }) }}
+                        </button>
+                        <p
+                            v-else
+                            :data-testid="`sidebar-workspace-group-all-${workspace.id}`"
+                            class="px-2 py-1 text-xs text-muted-foreground/70"
+                        >
+                            {{ t("sidebar.allSessionsShown") }}
+                        </p>
+                    </div>
                     <!-- 空态二：分组展开但该组无会话（与「一个分组都没有」不同块、不同出口）。 -->
                     <div
                         v-else-if="!isSearching"

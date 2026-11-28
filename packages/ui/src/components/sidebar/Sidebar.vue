@@ -9,7 +9,6 @@ import {
     FolderTree,
     LogOut,
     MessageSquare,
-    MessagesSquare,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
@@ -81,19 +80,6 @@ const showCollapsedStrip = computed(
 function expandSidebar() {
     emit("update:open", true);
 }
-
-/**
- * task-172 / `DSD-1464`：会话区头的计数 = 左栏列表**当前渲染**的会话总数。
- *
- * <p>数据源只有**一处**：`WorkspaceSessionGroups.vue` 的 `renderedSessionCount` —— 它镜像
- * 自己的模板分支（独立会话区 + 各**已展开且已加载**的工作区分组之和；折叠组、loading、error、
- * 两种空态一律 0）。这里**不**自算第二份：两处各算一份必然漂移（典型分歧是「折叠但仍缓存」的
- * 分组：store 里有行、列表里没有行），而区头数字存在的意义就是可核。</p>
- *
- * <p>模板 ref 在首次渲染前是 `null` ⇒ 回落 0，不让区头出现 `undefined`。</p>
- */
-const sessionGroupsRef = ref<{ renderedSessionCount: number } | null>(null);
-const sessionCount = computed(() => sessionGroupsRef.value?.renderedSessionCount ?? 0);
 
 const panelStyle = computed(() => (props.isMobile ? { width: "100%" } : undefined));
 
@@ -361,12 +347,13 @@ function handleLogout() {
                 <button
                     type="button"
                     data-testid="sidebar-new-workspace"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    :aria-label="t('workspace.addWorkspace')"
-                    :title="t('workspace.addWorkspace')"
+                    class="flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :aria-label="t('sidebar.newWorkspace')"
+                    :title="t('sidebar.newWorkspace')"
                     @click="openAddWorkspace"
                 >
-                    <Plus class="size-4" aria-hidden="true" />
+                    <Plus class="size-3.5 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{ t("sidebar.newWorkspace") }}</span>
                 </button>
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
@@ -481,35 +468,11 @@ function handleLogout() {
             </div>
 
             <!--
-                task-172 / `DSD-1464`：会话区头（含计数）。task-1399 收敛：该区头所辖列表的第一层是
-                **工作区**（`WorkspaceSessionGroups` 先渲染独立会话区、再逐个工作区分组），原标签写作
-                「会话」与所辖层级不一致。现在标签同时点名「工作区 · 会话」两级，计数仍只数**当前渲染的
-                会话行**（`renderedSessionCount`，与 e2e 的 `sessions-count == 实际会话行` 判据同源）。
-                排版复用工作区区头的语言（text-xs font-medium tracking-wider + muted-foreground +
-                size-4 图标），高度取 h-9 < 工作区区头的 h-14：它管的是区头**之下**那层列表，不与之同高。
-                计数是**独立节点**、不拼进 t() —— 译文不持有数字（数字随数据变，占位会漂移，DEV-011）。
+                task-1432（B 方案）：合成区头「工作区 · 会话 N」已删除 —— 三层由结构表达
+                （区头 = 面板标题，工作区组 = 一级分组，会话行 = 二级项），不再用一行拼接标题
+                兼做计数。工作区组自身的「展开更多（+50）」承载列表长度控制。
             -->
-            <div data-testid="sidebar-sessions-header" class="flex h-9 shrink-0 items-center px-2">
-                <span
-                    class="flex min-w-0 flex-1 items-center gap-2 px-2 text-xs font-medium tracking-wider text-muted-foreground"
-                >
-                    <MessagesSquare class="size-4 shrink-0" aria-hidden="true" />
-                    <span class="truncate">
-                        {{ t("sidebar.workspacesSection") }}
-                        <span class="px-1 opacity-60" aria-hidden="true">·</span>
-                        {{ t("sidebar.sessionsSection") }}
-                    </span>
-                </span>
-                <span
-                    data-testid="sidebar-sessions-count"
-                    class="shrink-0 px-2 text-xs tabular-nums text-muted-foreground"
-                >
-                    {{ sessionCount }}
-                </span>
-            </div>
-
             <WorkspaceSessionGroups
-                ref="sessionGroupsRef"
                 @new-session="startNewChatInWorkspace"
                 @new-standalone-session="openStandaloneDialog"
             />

@@ -12,9 +12,6 @@ export const messages = {
             moreActions: "更多操作",
             // task-152（`D-1221` ④）：拖拽/键盘移动后的 a11y 播报（`aria-live`）。
             orderMoved: "已移到第 {position} 位",
-            today: "今天",
-            yesterday: "昨天",
-            earlier: "更早",
             rename: "重命名",
             delete: "删除",
             fork: "分叉为新会话",
@@ -49,6 +46,12 @@ export const messages = {
             groupSessionsLoading: "正在加载会话…",
             groupSessionsFailed: "这个分组的会话加载失败",
             groupNewSession: "在此工作区新建会话",
+            // task-1432 B：工作区行 hover / 焦点内出现的「新建会话」入口必须带对象名 ——
+            // 与搜索行「新建会话」菜单里的同名项区分开（用户：「两个加号看不出来区别」）。
+            groupNewSessionNamed: "在工作区「{name}」新建会话",
+            // task-1432 B：每个工作区默认 7 条，一次展开 +50；到底后按钮换成禁用态「已全部展开」。
+            showMoreSessions: "展开更多（+{count}）",
+            allSessionsShown: "已全部展开",
             // task-373 / `D-1236`：命名取「独立」而不是「仅对话」（说的是能力上限，来了工具就过期）
             // 或「未分组」（说的是缺失，暗示待归类）—— 它是与工作区平级的正面属性。en = Standalone。
             standaloneGroup: "独立会话",
@@ -61,8 +64,10 @@ export const messages = {
             // D-1220 ②（task-365 B）：左栏「工作区」区头 —— 一级列表自己的动作（新建工作区 /
             // 导入源）放在区头，不放在页内右上角、也不混进工作区行上的 `+`（那是新建会话）。
             workspacesSection: "工作区",
-            // task-172 / `DSD-1464`：会话区头的区名。计数**不**进这个 key —— 数字单独渲染
-            //（随数据变，写进译文会漂移；两侧同批加，无占位）。
+            // task-1432 B：顶部「新建工作区」改为带文字按钮（图标 `+` 与工作区行的 `+` 同形，
+            // 靠文字区分「一级列表动作」与「该组新建会话」）。
+            newWorkspace: "新建工作区",
+            // task-172 / `DSD-1464` 的合成区头已删除（task-1432 B）；键暂留到 spec 冻结解除后同批清理。
             sessionsSection: "会话",
             settings: "设置",
             // PLAN-0762 T2.3 / D-924：模块名只能是「工作台」；「工作区」只是工作台模块内的对象。
@@ -104,9 +109,6 @@ export const messages = {
             moreActions: "More actions",
             // task-152 (`D-1221` ④): screen-reader announcement after a drag/keyboard move.
             orderMoved: "Moved to position {position}",
-            today: "Today",
-            yesterday: "Yesterday",
-            earlier: "Earlier",
             rename: "Rename",
             delete: "Delete",
             fork: "Fork to new session",
@@ -143,6 +145,9 @@ export const messages = {
             groupSessionsLoading: "Loading sessions…",
             groupSessionsFailed: "Failed to load this group’s sessions",
             groupNewSession: "New session in this workspace",
+            groupNewSessionNamed: "New session in workspace “{name}”",
+            showMoreSessions: "Show more (+{count})",
+            allSessionsShown: "All sessions shown",
             standaloneGroup: "Standalone",
             newChatStandalone: "New standalone session",
             standaloneLoading: "Loading standalone sessions…",
@@ -150,7 +155,9 @@ export const messages = {
             groupSnapshotHint:
                 "Loaded on expand; if this workspace changes elsewhere, reload the page to see the latest list",
             workspacesSection: "Workspaces",
-            // task-172 / `DSD-1464`: session-list section header; the count is rendered separately.
+            newWorkspace: "New workspace",
+            // task-172 / `DSD-1464` composite header removed (task-1432 B); key kept until the
+            // spec freeze lifts and the assertion is updated in the same batch.
             sessionsSection: "Sessions",
             settings: "Settings",
             workbench: "Workbench",

@@ -28,10 +28,9 @@ const auth = useAuthStore();
  * task-352 / `D-1206`：本组件从「左栏唯一的列表」降级为**一个工作区分组**的会话行渲染器。
  *
  * <p>两种数据来源，判据不同：
- * ① **省略 `sessions`** ⇒ 仍是当前工作区的 live 投影（`sessionStore.sessions`），
- *    时间分组头（今天/昨天/更早）与「点会话即打开」的行为逐字不变；
- * ② **传入 `sessions`** ⇒ 这是别的工作区分组的**懒加载快照**。它只渲染行，不再自己分组
- *    （日期分组属于 live 投影的口径），且**只读**：改名/分叉/删除的写入走的是
+ * ① **省略 `sessions`** ⇒ 仍是当前工作区的 live 投影（`sessionStore.sessions`）；
+ * ② **传入 `sessions`** ⇒ 这是工作区分组交给本组件的**渲染快照**（含当前工作区按 7/50
+ *    截断后的行，task-1432）。别组的行**只读**：改名/分叉/删除的写入走的是
  *    `X-Workspace-Id` 里的 tab 上下文，就地改会打到当前工作区 —— 选中则交给上层先切上下文。</p>
  *
  * <p>③ **`standalone`**（task-373 / `D-1228`）⇒ 独立会话分组的快照：没有工作区可切，
@@ -83,13 +82,14 @@ const isForeignGroup = computed(
 );
 /** 别组快照与独立会话都不可就地写：写入走的是 tab 工作区上下文，会打到别处。 */
 const canMutate = computed(() => !isForeignGroup.value && !props.standalone);
-/** 快照模式没有日期分组的权威口径（那是 store 的 `getTimeGroup`），故只按时序遍历。 */
-const timeGroups = computed<Record<string, Session[]>>(() => {
-    if (!props.sessions) return sessionStore.groupedSessions;
-    const sorted = [...props.sessions].sort((a, b) =>
-        (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
-    );
-    return { foreign: sorted };
+/**
+ * task-1432 B：时间桶（今天/昨天/更早）已取消 —— 会话在工作区分组内按最近更新排序，
+ * 长度控制由父层的「默认 7 条 + 展开更多」承担。
+ */
+const orderedSessions = computed<Session[]>(() => {
+    const list = listSessions.value;
+    if (!props.sessions) return list;
+    return [...list].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 });
 
 /* ------------------------------------------------------------------------- *
@@ -214,12 +214,6 @@ const pendingForkKeys = new Map<string, string>();
 const pendingDeleteSession = computed(
     () => listSessions.value.find((session) => session.id === pendingDeleteSessionId.value) ?? null,
 );
-
-const timeGroupLabels: Record<string, string> = {
-    today: "sidebar.today",
-    yesterday: "sidebar.yesterday",
-    earlier: "sidebar.earlier",
-};
 
 function handleSelect(id: string) {
     // 独立会话：没有工作区可切，直接进独立会话页（task-373 / `D-1228`）。
@@ -425,62 +419,54 @@ async function confirmDelete() {
 
 <template>
     <div data-testid="sidebar-session-list" class="flex-1 overflow-y-auto px-2 py-2 space-y-1">
-        <div v-for="(sessions, group) in timeGroups" :key="group">
-            <div v-if="sessions.length && timeGroupLabels[group]" class="px-1 py-2">
-                <span class="text-xs font-medium text-muted-foreground tracking-wider">
-                    {{ t(timeGroupLabels[group]) }}
-                </span>
-            </div>
-            <!--
-                task-152（`D-1221` ④）：只有 `sortable`（独立会话 L3）走拖拽分支。
-                其余两条路径（当前工作区 live / 别组快照）走 `v-else`，DOM 与改动前
-                逐字节一致 —— 判据 1 是用 DOM 比较钉的，不靠自觉。
-                一个时间桶一个实例、不跨组共享 ⇒ 跨桶位置在拖拽时**根本不可达**。
-            -->
-            <VueDraggable
-                v-if="sortable"
-                :model-value="topLevelIds(sessions)"
-                :animation="150"
-                tag="div"
-                class="contents"
-                @update:model-value="onReorder"
-                @keydown="onUnitKeydown($event, sessions)"
+        <!--
+            task-152（`D-1221` ④）：只有 `sortable`（独立会话 L3）走拖拽分支；
+            其余路径（工作区组快照）走 `v-else`。
+            task-1432 B：时间桶已删除，整份列表就是一个拖拽单元序列。
+        -->
+        <VueDraggable
+            v-if="sortable"
+            :model-value="topLevelIds(orderedSessions)"
+            :animation="150"
+            tag="div"
+            class="contents"
+            @update:model-value="onReorder"
+            @keydown="onUnitKeydown($event, orderedSessions)"
+        >
+            <div
+                v-for="unit in unitsFor(orderedSessions)"
+                :key="unit.session.id"
+                :data-session-id="unit.session.id"
             >
-                <div
-                    v-for="unit in unitsFor(sessions)"
-                    :key="unit.session.id"
-                    :data-session-id="unit.session.id"
-                >
-                    <SessionItem
-                        v-bind="rowProps(unit.session, false)"
-                        @select="handleSelect"
-                        @rename="handleRename"
-                        @delete="handleDelete"
-                        @fork="handleFork"
-                    />
-                    <SessionItem
-                        v-for="child in unit.children"
-                        :key="child.id"
-                        v-bind="rowProps(child, true)"
-                        @select="handleSelect"
-                        @rename="handleRename"
-                        @delete="handleDelete"
-                        @fork="handleFork"
-                    />
-                </div>
-            </VueDraggable>
-            <template v-else>
                 <SessionItem
-                    v-for="row in rowsFor(sessions)"
-                    :key="row.session.id"
-                    v-bind="rowProps(row.session, row.child)"
+                    v-bind="rowProps(unit.session, false)"
                     @select="handleSelect"
                     @rename="handleRename"
                     @delete="handleDelete"
                     @fork="handleFork"
                 />
-            </template>
-        </div>
+                <SessionItem
+                    v-for="child in unit.children"
+                    :key="child.id"
+                    v-bind="rowProps(child, true)"
+                    @select="handleSelect"
+                    @rename="handleRename"
+                    @delete="handleDelete"
+                    @fork="handleFork"
+                />
+            </div>
+        </VueDraggable>
+        <template v-else>
+            <SessionItem
+                v-for="row in rowsFor(orderedSessions)"
+                :key="row.session.id"
+                v-bind="rowProps(row.session, row.child)"
+                @select="handleSelect"
+                @rename="handleRename"
+                @delete="handleDelete"
+                @fork="handleFork"
+            />
+        </template>
         <!-- 键盘移动的播报位（读屏不抢焦点）；先清空再写 ⇒ 重复按同一个键也会重播。 -->
         <p
             v-if="sortable"
