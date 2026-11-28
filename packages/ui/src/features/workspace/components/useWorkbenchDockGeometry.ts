@@ -6,7 +6,6 @@ import type {
 import {
     clampDockWidth,
     computeWorkbenchSqueeze,
-    DOCK_WIDTH_MAX,
     dockWidthLimit,
     type WorkbenchSqueezeResult,
 } from "../../../lib/workbenchGeometry";
@@ -19,15 +18,17 @@ interface WorkbenchDockGeometryOptions {
     storedDockFocus: () => boolean;
     dockOpen: Ref<boolean>;
     chromeOverheadMeasured: Ref<number>;
+    /** task-1513：工作台行宽实测值（0 = 尚未量到，回落到几何 owner 的派生值）。 */
+    workbenchWidthMeasured: Ref<number>;
     viewportWidth: Ref<number>;
     layoutOwner: LayoutOwner;
 }
 
 /**
- * task-1478：右栏宽度上限按容器可用宽度求值，不再固定 `DOCK_WIDTH_MAX(480)`。
+ * task-1513：右栏宽度上限按容器可用宽度求值，不再固定 480。
  *
  * - `rowWidth` 由几何 owner 给（**导航保持当前宽度**后的工作台行宽）；隔离挂载退回 viewport。
- * - 右栏扩张只吃中栏：`dockWidthMax = rowWidth − MAIN_MIN_WIDTH(640)`，到线即停；
+ * - 右栏扩张只吃中栏：`dockWidthMax = rowWidth − MAIN_USABLE_MIN_WIDTH(320)`，到线即停；
  *   导航列不参与这个预算，拖拽/放大过程中宽度不变（2026-11-28 用户硬约束）。
  * - `effectiveDockWidth` 只做**渲染 clamp**，不写回 `dockWidth`：窗口临时变窄不会把
  *   用户的大宽度记忆永久改小。
@@ -45,12 +46,13 @@ interface WorkbenchDockGeometryOptions {
  */
 export function useWorkbenchDockGeometry(options: WorkbenchDockGeometryOptions) {
     const dockFocus = computed(() => options.dockOpen.value && options.storedDockFocus());
-    const rowWidth = computed(
-        () => options.layoutOwner?.workbenchWidth.value ?? (options.viewportWidth.value || 0),
-    );
-    const dockWidthMax = computed(() =>
-        options.layoutOwner ? dockWidthLimit({ rowWidth: rowWidth.value }) : DOCK_WIDTH_MAX,
-    );
+    const rowWidth = computed(() => {
+        if (options.workbenchWidthMeasured.value > 0) {
+            return options.workbenchWidthMeasured.value;
+        }
+        return options.layoutOwner?.workbenchWidth.value ?? (options.viewportWidth.value || 0);
+    });
+    const dockWidthMax = computed(() => dockWidthLimit({ rowWidth: rowWidth.value }));
     const effectiveDockWidth = computed(() =>
         clampDockWidth(options.storedDockWidth(), dockWidthMax.value),
     );

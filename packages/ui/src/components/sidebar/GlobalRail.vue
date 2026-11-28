@@ -2,14 +2,15 @@
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { useStorage } from "@vueuse/core";
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
 import { useAuthStore } from "../../stores/auth";
 import {
+    GLOBAL_RAIL_STORAGE_KEY,
     GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
     GLOBAL_RAIL_OPEN_WIDTH_MAX,
     GLOBAL_RAIL_OPEN_WIDTH_MIN,
-} from "../../composables/useWorkspaceLayout";
+    useGlobalRailState,
+} from "./globalRailState";
 import { GLOBAL_MODULES, moduleForPath, type GlobalModuleId } from "../../lib/globalModules";
 import {
     Sidebar,
@@ -65,20 +66,15 @@ const router = useRouter();
 const route = useRoute();
 const auth = useAuthStore();
 
-interface GlobalRailState {
-    open: boolean;
-    /** 展开态宽度（px）。折叠态宽度恒为 vendor 的 `--sidebar-width-icon`（3.5rem = 56px）。 */
-    width: number;
-}
-
-const RAIL_STORAGE_KEY = "xihe-global-rail";
 /** 旧键（布尔形态，task-64 起使用）：一次性迁移后清除，避免同一语义两个键并存。 */
 const LEGACY_RAIL_OPEN_KEY = "xihe-global-rail-open";
 
-const railState = useStorage<GlobalRailState>(RAIL_STORAGE_KEY, {
-    open: false,
-    width: GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
-});
+/**
+ * task-1513：状态引用由 `globalRailState` 的模块级单例提供 —— 全局条折叠后，
+ * 工作台左面板要从**同一份** `open` 派生收起，不能两边各读一份 localStorage。
+ * 折叠态宽度仍由 vendor 的 `--sidebar-width-icon`（3.5rem = 56px）决定。
+ */
+const railState = useGlobalRailState();
 
 /**
  * 旧布尔键迁移（task-189）：只在「没有新键且旧键为 true」时生效一次，随后清掉旧键。
@@ -88,7 +84,7 @@ function migrateLegacyRailKey() {
     try {
         const storage = globalThis.localStorage;
         if (!storage) return;
-        if (storage.getItem(RAIL_STORAGE_KEY)) {
+        if (storage.getItem(GLOBAL_RAIL_STORAGE_KEY)) {
             storage.removeItem(LEGACY_RAIL_OPEN_KEY);
             return;
         }

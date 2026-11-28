@@ -40,6 +40,7 @@ import UserQuestionsEntry from "../../features/workspace/components/UserQuestion
 import WorkspaceCreateDialog from "../../features/workspace/components/WorkspaceCreateDialog.vue";
 import WorkspaceSourceImportDialog from "../../features/workspace/components/WorkspaceSourceImportDialog.vue";
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
+import { useGlobalRailState } from "./globalRailState";
 // PLAN-0762 T2.1：NavRail 已提升为全局层（components/sidebar/GlobalRail.vue，App.vue 常驻），
 // 本组件不再自带 rail —— 它只负责工作区模块的导航面板。
 import { standaloneChatPath, workspacePath } from "../../lib/routes";
@@ -74,6 +75,7 @@ const router = useRouter();
 const { t } = useI18n();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
+const globalRail = useGlobalRailState();
 
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
 
@@ -104,6 +106,11 @@ const showCollapsedStrip = computed(
 );
 
 function expandSidebar() {
+    // task-1513：全局条折叠时工作台左面板是 render-only 收起；这里点「展开」应先把
+    // 外层全局条打开，否则 `navOpen` 会被 railCollapsed 继续压住，按钮看起来没反应。
+    if (!globalRail.value.open) {
+        globalRail.value = { ...globalRail.value, open: true };
+    }
     beginExpand();
     emit("update:open", true);
     emit("expand");

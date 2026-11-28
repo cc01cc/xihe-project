@@ -449,6 +449,8 @@ const workbenchRootRef = ref<HTMLElement | null>(null);
  * 工作台宽依赖导航宽、导航宽又是模型输出 ⇒ 直接喂会振荡（实测等稳定 20s 超时）；开销与导航宽无关。
  */
 const chromeOverheadMeasured = ref(0);
+/** task-1513：工作台行宽实测值 —— 右栏上限用它减去中栏 320，避免派生值把边框算漏。 */
+const workbenchWidthMeasured = ref(0);
 let workbenchResizeObserver: ResizeObserver | null = null;
 
 function observeWorkbenchWidth(): void {
@@ -460,9 +462,12 @@ function observeWorkbenchWidth(): void {
         const bodyWidth = document.body.clientWidth;
         const sidebarWidth = sidebar ? sidebar.getBoundingClientRect().width : 0;
         const workbenchWidth = el.getBoundingClientRect().width;
+        workbenchWidthMeasured.value = workbenchWidth;
         const overhead = bodyWidth - sidebarWidth - workbenchWidth;
-        // 合理性夹取：滚动条 + 外壳 gutter 量级（0–200）。越界说明还没量全，宁可退回旧口径。
-        chromeOverheadMeasured.value = overhead > 0 && overhead < 200 ? Math.round(overhead) : 0;
+        // 合理性夹取：这里是「全局 rail + 滚动条 + 外壳 gutter」——`sidebar` 只量工作台自己的
+        // 导航面板，全局条在它外侧。task-1513 起 rail 可到 280px，因此上限放到 400；
+        // 越界说明还没量全，宁可退回旧口径。
+        chromeOverheadMeasured.value = overhead > 0 && overhead < 400 ? Math.round(overhead) : 0;
     };
     sync();
     workbenchResizeObserver = new ResizeObserver(sync);
@@ -536,6 +541,7 @@ const { dockFocus, dockWidthMax, effectiveDockWidth, fallbackSqueeze } = useWork
     storedDockFocus: () => layout.value.dockFocus,
     dockOpen,
     chromeOverheadMeasured,
+    workbenchWidthMeasured,
     viewportWidth,
     layoutOwner,
 });

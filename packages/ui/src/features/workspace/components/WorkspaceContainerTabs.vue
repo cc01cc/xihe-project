@@ -258,7 +258,7 @@ const activeTab = computed<string>({
                             @auxclick="emit('tab-auxclick', tab.id, $event)"
                             :data-tab-id="tab.id"
                             :title="tab.label"
-                            class="h-auto max-w-52 min-w-0 flex-1 rounded-md px-2 py-1 text-xs after:hidden data-active:bg-transparent data-active:text-inherit dark:data-active:border-transparent dark:data-active:bg-transparent"
+                            class="h-auto max-w-52 min-w-0 flex-1 justify-start rounded-md px-2 py-1 text-left text-xs after:hidden data-active:bg-transparent data-active:text-inherit dark:data-active:border-transparent dark:data-active:bg-transparent"
                             :class="[
                                 tab.id === activeId ? 'font-medium' : '',
                                 equalWidth ? 'w-full max-w-none' : '',

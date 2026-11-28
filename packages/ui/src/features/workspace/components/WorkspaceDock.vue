@@ -5,9 +5,9 @@ import { ChevronDown, Maximize2, Minimize2, Plus, X } from "@lucide/vue";
 import {
     DOCK_MAX_TABS,
     DOCK_TAB_IDS,
+    DOCK_WIDTH_ABSOLUTE_MAX,
     DOCK_WIDTH_DEFAULT,
     DOCK_WIDTH_KEYBOARD_STEP,
-    DOCK_WIDTH_MAX,
     DOCK_WIDTH_MIN,
     clampDockWidth,
     isDockTabId,
@@ -83,7 +83,7 @@ const props = withDefaults(
         defaultWidth?: number;
         /** Tabs rendered in the strip before they move into the overflow menu. */
         maxVisibleTabs?: number;
-        /** task-1478：容器上限；缺省 480 仅服务无 provider 的隔离挂载。 */
+        /** task-1513：容器上限；缺省只用绝对兜底，产品路径由 Workbench 传 `dockWidthMax`。 */
         maxWidth?: number;
         /**
          * PLAN-0626 D26-04: focus mode renders the dock as the whole workbench row
@@ -106,7 +106,7 @@ const props = withDefaults(
     }>(),
     {
         maxVisibleTabs: DOCK_MAX_TABS,
-        maxWidth: DOCK_WIDTH_MAX,
+        maxWidth: DOCK_WIDTH_ABSOLUTE_MAX,
         defaultWidth: DOCK_WIDTH_DEFAULT,
         focus: false,
         fill: false,

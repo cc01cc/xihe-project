@@ -8,19 +8,23 @@
 /**
  * Right dock (ruling #3: default closed, 320 min, 360 default).
  *
- * task-1478：`DOCK_WIDTH_MAX` 不再是产品上限，而是**没有容器测量时的兜底上限**。
- * 实际上限由 `dockWidthLimit()` 按工作台行宽求值。
+ * task-1513（用户 2026-11-28 裁定）：删除写死的 480 产品上限。实际上限由
+ * `dockWidthLimit()` 按工作台行宽求值（行宽 = 容器宽 − 左导航宽）。
  * `DOCK_WIDTH_ABSOLUTE_MAX` 只用于读写持久键：容器变窄时渲染层 clamp，不能把用户的宽值写丢。
+ * `DOCK_WIDTH_MAX` 保留为「没有容器测量时的兜底上限」符号（等于绝对上限），产品路径不再读它。
  */
 export const DOCK_WIDTH_DEFAULT = 360;
 export const DOCK_WIDTH_MIN = 320;
-export const DOCK_WIDTH_MAX = 480;
 export const DOCK_WIDTH_ABSOLUTE_MAX = 4096;
+export const DOCK_WIDTH_MAX = DOCK_WIDTH_ABSOLUTE_MAX;
 export const DOCK_WIDTH_KEYBOARD_STEP = 16;
 
-export function clampDockWidth(width: number, max: number = DOCK_WIDTH_MAX): number {
+export function clampDockWidth(width: number, max: number = DOCK_WIDTH_ABSOLUTE_MAX): number {
     if (!Number.isFinite(width)) return DOCK_WIDTH_DEFAULT;
-    const upper = Math.max(DOCK_WIDTH_MIN, Number.isFinite(max) ? Math.round(max) : DOCK_WIDTH_MAX);
+    const upper = Math.max(
+        DOCK_WIDTH_MIN,
+        Number.isFinite(max) ? Math.round(max) : DOCK_WIDTH_ABSOLUTE_MAX,
+    );
     return Math.min(upper, Math.max(DOCK_WIDTH_MIN, Math.round(width)));
 }
 
@@ -44,12 +48,18 @@ export function clampDockWidth(width: number, max: number = DOCK_WIDTH_MAX): num
  */
 export const MAIN_MIN_WIDTH = 640;
 export const MAIN_COMFORT_MIN_WIDTH = 720;
+/**
+ * task-1513：右栏扩张时中栏保有的**最小可用宽**。用户裁定「中栏最小可用宽 ≥320」，
+ * 因此右栏上限 = 工作台行宽 − 320；640/720 仍然是 squeeze 的提示线，不再是右栏上限的预算。
+ */
+export const MAIN_USABLE_MIN_WIDTH = 320;
 
 /**
- * task-1478：右栏上限按容器可用宽度求值，不再固定 480。
+ * task-1513：右栏上限按容器可用宽度求值，不再固定 480。
  *
- * - 上限 = `行宽 − MAIN_MIN_WIDTH(640)`，保证拖到上限时中栏仍可用；
- * - `rowWidth` 是**导航保持当前宽度**后的工作台行宽（含导航让位前的占位）；
+ * - 上限 = `行宽 − MAIN_USABLE_MIN_WIDTH(320)`，保证拖到上限时中栏仍有最小可用宽；
+ * - `rowWidth` 是**左导航已扣除**的工作台行宽；等价于
+ *   `容器宽 − 左导航宽 − 中栏最小可用宽`；
  * - 右栏扩张只吃中栏，**不再把导航列算进容量**（用户 2026-11-28 硬约束：
  *   中栏/右栏只在自己的页面区域内调宽，不能挤压外层导航）；
  * - 下限恒 `DOCK_WIDTH_MIN`：容器再窄也先保右栏可用性，中栏是否破线由 squeeze 提示。
@@ -59,7 +69,8 @@ export const MAIN_COMFORT_MIN_WIDTH = 720;
  */
 export function dockWidthLimit(input: { rowWidth: number }): number {
     const row = Number.isFinite(input.rowWidth) ? Math.max(0, input.rowWidth) : 0;
-    return Math.max(DOCK_WIDTH_MIN, Math.round(row - MAIN_MIN_WIDTH));
+    // 向下取整：右栏是整数 px，向上取整会把中栏压到 320 以下（实测 1280 档 319.5）。
+    return Math.max(DOCK_WIDTH_MIN, Math.floor(row - MAIN_USABLE_MIN_WIDTH));
 }
 
 /**

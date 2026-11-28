@@ -9,6 +9,7 @@ import {
 } from "vue";
 import { useWindowSize } from "@vueuse/core";
 import { logger } from "../lib/logger";
+import { useRailAwareNavOpen } from "../components/sidebar/globalRailState";
 import { isPaneTabId, paneTabContainer } from "../features/workspace/lib/panelTabs";
 import { capFor } from "../features/workspace/lib/workTabs";
 import {
@@ -52,17 +53,10 @@ export const WORKSPACE_LAYOUT_STORAGE_PREFIX = "xihe-layout-ws:";
 export const RAIL_WIDTH = 56;
 
 /**
- * GlobalRail 的展开态宽度（`task-189` / `BL-584`；D-896 要求双态 + 可见切换控件）。
- *
- * **本组件的状态与 `GlobalLayoutState`（navOpen / navWidth）不是同一条**：后者是工作区内部
- * NavPanel 的几何（见本文件顶部 S2 注记）；全局条是跨模块导航，联动会让「收起全局条」
- * 顺带收起工作区导航面板 —— 两个不同的 UI 对象共用一颗开关，是回归不是复用。
- * 因此这里只补**宽度常量**，状态键仍是 GlobalRail 自己的 `xihe-global-rail`（`{ open, width }`
- * 一个对象，折叠态与展开态宽度分开存）。
+ * task-1513（用户裁定，supersede 旧「两者不联动」注记）：全局条折叠时工作台左面板一并
+ * 收起；折叠只影响渲染，`storedNavOpen` 不改，展开回原宽。状态与宽度常量在
+ * `components/sidebar/globalRailState.ts`。
  */
-export const GLOBAL_RAIL_OPEN_WIDTH_DEFAULT = 192;
-export const GLOBAL_RAIL_OPEN_WIDTH_MIN = 160;
-export const GLOBAL_RAIL_OPEN_WIDTH_MAX = 280;
 /** Navigation panel (default 280, range 220-360). */
 export const NAV_WIDTH_DEFAULT = 280;
 export const NAV_WIDTH_MIN = 220;
@@ -939,7 +933,8 @@ export interface WorkspaceLayoutOptions {
 export function useWorkspaceLayout(options: WorkspaceLayoutOptions) {
     const stored = readGlobalLayout(),
         navWidth = ref(stored.navWidth),
-        navOpen = ref(options.isMobile.value ? false : stored.navOpen);
+        storedNavOpen = ref(options.isMobile.value ? false : stored.navOpen);
+    const navOpen = useRailAwareNavOpen(storedNavOpen);
 
     // S3a audit P1-3: the rendered panel is clamped per breakpoint (Sidebar renders
     // `clampNavWidthForViewport`), so the main-column offset must use the *same*
@@ -1002,10 +997,10 @@ export function useWorkspaceLayout(options: WorkspaceLayoutOptions) {
 
     function persist(): void {
         if (options.isMobile.value) return;
-        writeGlobalLayout({ navOpen: navOpen.value, navWidth: navWidth.value });
+        writeGlobalLayout({ navOpen: storedNavOpen.value, navWidth: navWidth.value });
     }
 
-    watch([navOpen, navWidth], () => persist());
+    watch([storedNavOpen, navWidth], () => persist());
 
     function toggleNav(): void {
         navOpen.value = !navOpen.value;

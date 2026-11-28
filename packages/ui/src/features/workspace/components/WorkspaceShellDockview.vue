@@ -14,8 +14,8 @@ import { FILES_PANEL_ID } from "../lib/containers";
 import { SESSION_CONFIG_VIEW, paneTabView } from "../lib/panelTabs";
 import {
     DOCK_TAB_IDS,
+    DOCK_WIDTH_ABSOLUTE_MAX,
     DOCK_WIDTH_DEFAULT,
-    DOCK_WIDTH_MAX,
     DOCK_WIDTH_MIN,
     TREE_COLLAPSED_WIDTH,
     TREE_WIDTH_DEFAULT,
@@ -211,9 +211,9 @@ const treeWidth = computed(() =>
 );
 const dockWidth = computed(() => props.dockWidth ?? DOCK_WIDTH_DEFAULT);
 
-/** 产品夹取（PLAN-0582 §1.5-A）：dock 320–480。 */
+/** task-1513：dock 下限 320；上限只受持久化绝对上限约束（产品路径由 Workbench 夹取）。 */
 function clampDockWidth(width: number): number {
-    return Math.min(DOCK_WIDTH_MAX, Math.max(DOCK_WIDTH_MIN, Math.round(width)));
+    return Math.min(DOCK_WIDTH_ABSOLUTE_MAX, Math.max(DOCK_WIDTH_MIN, Math.round(width)));
 }
 
 function ensureMain(api: NonNullable<typeof dockApi.value>): void {
@@ -242,9 +242,8 @@ function syncDock(api: NonNullable<typeof dockApi.value>): void {
             title: props.labels[id] ?? id,
             initialWidth: !toCenter && id === anchor ? clampDockWidth(dockWidth.value) : undefined,
             // task-497：dock 组此前**没有任何约束**，库会把剩下的空间全给它（实测 818px / 宿主 1158，
-            // 主列只剩 100）。下限取产品夹取下界 320，上限取「持久值且不超 480」：
-            // 实测只给 320–480 全区间时库会取上限 480（主列 438），把上限收到目标值后
-            // 库把余量还给主列（360 ⇒ 主列 558）。640 底线与让位顺序属 task-504，不在这里做。
+            // 主列只剩 100）。下限取产品夹取下界 320，上限取持久绝对上限；产品路径的
+            // 容器派生上限由手写 dock 的 Workbench 负责（dockview 当前停用）。
             minimumWidth: toCenter ? undefined : DOCK_WIDTH_MIN,
             maximumWidth: toCenter ? undefined : clampDockWidth(dockWidth.value),
             position: toCenter
@@ -537,17 +536,17 @@ function onReady(event: DockviewReadyEvent): void {
     }
     event.api.onDidLayoutChange(onLayoutChange);
     // 拖拽判据：pointerdown 在宿主内、pointerup 可能在窗口任意处（拖出边界）⇒ 后者挂 window。
-    const onPointerDown = (event: PointerEvent): void => {
+    const onPointerDown = (pointerEvent: PointerEvent): void => {
         // 用户开始拖 ⇒ 立刻放弃「把宽度自愈到目标值」的重试。
         cancelProductWidths();
         pointerActive = true;
         pointerMoved = false;
-        pointerOrigin = { x: event.clientX, y: event.clientY };
+        pointerOrigin = { x: pointerEvent.clientX, y: pointerEvent.clientY };
     };
-    const onPointerMove = (event: PointerEvent): void => {
+    const onPointerMove = (pointerEvent: PointerEvent): void => {
         if (!pointerActive || pointerMoved) return;
-        const dx = event.clientX - pointerOrigin.x;
-        const dy = event.clientY - pointerOrigin.y;
+        const dx = pointerEvent.clientX - pointerOrigin.x;
+        const dy = pointerEvent.clientY - pointerOrigin.y;
         if (Math.hypot(dx, dy) > DRAG_MIN_MOVE_PX) pointerMoved = true;
     };
     const onPointerUp = (): void => {
@@ -576,8 +575,8 @@ function onReady(event: DockviewReadyEvent): void {
         if (panel.id === TREE_PANEL_ID) emit("close-tree");
         else if (panel.id !== MAIN_PANEL_ID) emit("close-tab", panel.id);
     });
-    event.api.onDidActivePanelChange((event) => {
-        const panel = event.panel;
+    event.api.onDidActivePanelChange((change) => {
+        const panel = change.panel;
         if (syncing || !panel) return;
         if (props.dockTabs.includes(panel.id)) emit("update:activeDockTab", panel.id);
     });
