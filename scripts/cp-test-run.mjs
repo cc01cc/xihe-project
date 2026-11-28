@@ -56,6 +56,7 @@ import {
 } from './lib/file-lock.mjs';
 import { processTable } from './lib/stack-identity.mjs';
 import { pidIsAlive } from './xihe-cli/token-store.mts';
+import { parse } from '../packages/devkit-core/src/kernel/index.mts';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const PACKAGE_DIR = path.join(ROOT, 'packages', 'control-plane');
@@ -444,13 +445,21 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
     root = ROOT,
   } = deps;
 
-  if (argv.includes(SELFTEST)) return runSelftest({ deps: { ...deps, log } });
+  /* 本脚本的 CLI = runner 自有 flag（devkit 解析）+ 透传给 maven 的原始参数。
+   * 先把自有 flag 挑出来交给 kernel/argv.mts，其余**一个字节不改**地透传。 */
+  const runnerFlags = argv.filter((arg) =>
+    arg === ENFORCE_RESIDUE || arg === NO_LOCK || arg === DRY_RUN || arg === SELFTEST);
+  const runner = parse(runnerFlags, {
+    // `--no-lock` 由 devkit 的 `no-` 前缀归一到同名 Boolean（false），故声明正名 `lock`。
+    booleans: ['enforce-residue', 'lock', 'dry-run', 'selftest'],
+  }).values;
+  if (runner.selftest === true) return runSelftest({ deps: { ...deps, log } });
 
   const startedAt = now();
-  const enforceResidue = argv.includes(ENFORCE_RESIDUE);
-  const noLock = argv.includes(NO_LOCK);
-  const dryRun = argv.includes(DRY_RUN);
-  const args = argv.filter((arg) => arg !== ENFORCE_RESIDUE && arg !== NO_LOCK && arg !== DRY_RUN);
+  const enforceResidue = runner['enforce-residue'] === true;
+  const noLock = runner.lock === false;
+  const dryRun = runner['dry-run'] === true;
+  const args = argv.filter((arg) => !runnerFlags.includes(arg));
   const mvn = platform === 'win32' ? 'mvn.cmd' : 'mvn';
 
   const runId =

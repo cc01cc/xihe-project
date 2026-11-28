@@ -50,6 +50,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parse } from '../packages/devkit-core/src/kernel/index.mts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = resolve(HERE, '..')
@@ -553,25 +554,25 @@ export function parseArgs(argv) {
     baseline: null,
     updateBaseline: false,
   }
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i]
-    if (a === '--fix') opts.fix = true
-    else if (a === '--yes') opts.yes = true
-    else if (a === '--json') opts.json = true
-    else if (a === '--selftest') opts.selftest = true
-    else if (a === '--help' || a === '-h') opts.help = true
-    else if (a === '--no-default') opts.noDefault = true
-    else if (a === '--update-baseline') opts.updateBaseline = true
-    else if (a === '--path') {
-      if (argv[i + 1] === undefined) throw new Error('--path 缺少取值')
-      opts.paths.push(argv[i + 1])
-      i += 1
-    } else if (a === '--baseline') {
-      if (argv[i + 1] === undefined) throw new Error('--baseline 缺少取值')
-      opts.baseline = argv[i + 1]
-      i += 1
-    } else throw new Error(`未知参数: ${a}`)
+  let values
+  try {
+    ({ values } = parse(argv, {
+      strings: ['baseline', 'path'],
+      booleans: ['fix', 'yes', 'json', 'selftest', 'help', 'update-baseline', 'no-default'],
+      repeat: ['path'],
+    }))
+  } catch (error) {
+    throw new Error(`未知参数: ${error.flag ?? error.message}`)
   }
+  if (values.fix === true) opts.fix = true
+  if (values.yes === true) opts.yes = true
+  if (values.json === true) opts.json = true
+  if (values.selftest === true) opts.selftest = true
+  if (values.help === true) opts.help = true
+  if (values['no-default'] === true) opts.noDefault = true
+  if (values['update-baseline'] === true) opts.updateBaseline = true
+  if (values.path !== undefined) opts.paths = (Array.isArray(values.path) ? values.path : [values.path]).map(String)
+  if (values.baseline !== undefined) opts.baseline = String(values.baseline)
   return opts
 }
 
