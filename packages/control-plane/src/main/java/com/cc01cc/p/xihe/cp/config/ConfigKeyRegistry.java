@@ -31,9 +31,16 @@ import java.util.TreeSet;
  * delegate their old static tables here, so defaults, layer sets, lockability, explicit-only and
  * whole-row-clear rules have one source.</p>
  *
- * <p>The static accessor exists because the read/write gates are static today; a Spring
- * {@link PostConstruct} installs the instance after Flyway has created and seeded the table.
- * Calling a static policy method before startup is a wiring bug, not a supported mode.</p>
+ * <p>Since task-1537 the declaration is also the only <em>validator</em> for {@code type} and
+ * {@code constraint}: {@link ConfigValidator} no longer reads {@code config-schemas/*.json} on the
+ * write path. Those JSON files stay in the tree as the UI codegen + structure/example source (the
+ * settings UI reads them through {@code gen-config-schema.mjs}); they are not a second validator.</p>
+ *
+ * <p>The static accessor exists because the read/write gates are static today. The instance is
+ * installed in the constructor, so {@link #current()} works for any bean that is constructed after
+ * this one; the row load is lazy (first data access) and is also forced eagerly by
+ * {@link #run(ApplicationArguments)} so a malformed table still aborts startup. Ordered so the eager
+ * load happens before other runners.</p>
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -44,8 +51,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             "string", "int", "number", "bool", "enum", "json", "array", "secret-ref");
     private static final Set<String> LAYERS = Set.of(
             "instance", "user", "workspace", "workspace-default");
-    private static final Set<String> CONSTRAINT_FIELDS = Set.of(
-            "min", "max", "enum", "pattern", "allowlist", "locked", "mode");
     private static final Map<String, String> DECLARED_ONLY_KEYS = Map.of(
             "mcp.toolAllowlist", "MCP tool allowlist is declared before the MCP config domain exists");
 
@@ -53,16 +58,20 @@ public class ConfigKeyRegistry implements ApplicationRunner {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
-    private final ConfigDomainSchema schemas;
+    private final ConfigKeyValueValidator valueValidator;
 
     private Map<String, KeyDecl> byKey = Map.of();
     private Map<String, List<KeyDecl>> byDomain = Map.of();
     private Map<String, Map<String, String>> defaultsByDomain = Map.of();
+    private volatile boolean loaded;
 
-    public ConfigKeyRegistry(JdbcTemplate jdbc, ObjectMapper objectMapper, ConfigDomainSchema schemas) {
+    public ConfigKeyRegistry(JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
-        this.schemas = schemas;
+        this.valueValidator = new ConfigKeyValueValidator(this, objectMapper);
+        // task-1537 item 5: usable right after construction; the previous ApplicationRunner-only
+        // install made every bean-init call a landmine.
+        current = this;
     }
 
     /** One constraint value. Absent members stay null; they are omitted from the wire shape. */
@@ -87,7 +96,12 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         load();
     }
 
-    public void load() {
+    /** Idempotent: the runner forces it eagerly, data access falls back to it lazily. */
+    public synchronized void load() {
+        if (loaded) {
+            return;
+        }
+        List<String> constraintProblems = new ArrayList<>();
         List<KeyDecl> rows = jdbc.query(
                 "SELECT \"key\", \"type\", \"default\"::text, \"constraint\"::text, layers, lockable, explicit_only "
                         + "FROM config_keys ORDER BY \"key\"",
@@ -99,15 +113,20 @@ public class ConfigKeyRegistry implements ApplicationRunner {
                     String[] layers = (String[]) rs.getArray(5).getArray();
                     String domain = key.substring(0, key.indexOf('.'));
                     String leaf = key.substring(domain.length() + 1);
-                    String topLevel = schemas.propertyNames(domain).contains(leaf)
-                            ? leaf : leaf.indexOf('.') < 0 ? leaf : leaf.substring(0, leaf.indexOf('.'));
+                    // Resolved after the full row set is known (see installTopLevelKeys): the
+                    // longest declared prefix is the top-level key, which keeps dotted real keys
+                    // such as user-preference.layout.global distinct from nested model-config.defaults.*.
+                    String topLevel = leaf;
                     return new KeyDecl(key, topLevel, type,
                             defaultText == null ? null : readJson(defaultText, key + ".default"),
-                            parseConstraint(constraintText, key),
+                            parseConstraint(constraintText, key, constraintProblems),
                             Set.copyOf(List.of(layers)),
                             rs.getBoolean(6), rs.getBoolean(7));
                 });
-        validate(rows);
+        for (int index = 0; index < rows.size(); index++) {
+            rows.set(index, withResolvedTopLevel(rows, rows.get(index)));
+        }
+        validate(rows, constraintProblems);
 
         Map<String, KeyDecl> keyed = new LinkedHashMap<>();
         Map<String, List<KeyDecl>> grouped = new LinkedHashMap<>();
@@ -123,7 +142,7 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         grouped.forEach((domain, declarations) -> immutable.put(domain, List.copyOf(declarations)));
         this.byDomain = Map.copyOf(immutable);
         this.defaultsByDomain = Map.copyOf(defaults);
-        current = this;
+        this.loaded = true;
         log.info("Loaded {} config key declarations across {} domains", rows.size(), grouped.size());
     }
 
@@ -131,20 +150,57 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         ConfigKeyRegistry registry = current;
         if (registry == null) {
             throw new IllegalStateException(
-                    "ConfigKeyRegistry is not initialized; config_keys must be loaded before policy evaluation");
+                    "ConfigKeyRegistry bean has not been constructed; config policy cannot be evaluated");
         }
         return registry;
     }
 
+    /** Reads the declaration table on first use, so callers never observe an unloaded registry. */
+    private ConfigKeyRegistry loaded() {
+        if (!loaded) {
+            load();
+        }
+        return this;
+    }
+
+    /**
+     * task-1537 item 1: the top-level storage key is derived from the declaration table itself, so
+     * {@code config-schemas/*.json} is not consulted. The shortest declared strict prefix wins
+     * ({@code model-config.defaults.softThresholdPct} → {@code defaults}); a dotted key with no
+     * declared ancestor is stored under its full dotted name
+     * ({@code user-preference.layout.global}).
+     */
+    private KeyDecl withResolvedTopLevel(List<KeyDecl> rows, KeyDecl row) {
+        Set<String> declared = new LinkedHashSet<>();
+        rows.forEach(candidate -> declared.add(candidate.key()));
+        String domain = row.domain();
+        String leaf = row.key().substring(domain.length() + 1);
+        String topLevel = leaf;
+        int dot = leaf.indexOf('.');
+        while (dot >= 0) {
+            String prefix = leaf.substring(0, dot);
+            if (declared.contains(domain + "." + prefix)) {
+                topLevel = prefix;
+                break;
+            }
+            dot = leaf.indexOf('.', dot + 1);
+        }
+        return new KeyDecl(row.key(), topLevel, row.type(), row.defaultValue(), row.constraint(),
+                row.layers(), row.lockable(), row.explicitOnly());
+    }
+
     public KeyDecl declaration(String domain, String topLevelKey) {
+        loaded();
         return byKey.get(domain + "." + topLevelKey);
     }
 
     public List<KeyDecl> rows(String domain) {
+        loaded();
         return byDomain.getOrDefault(domain, List.of());
     }
 
     public List<KeyDecl> all() {
+        loaded();
         return List.copyOf(byKey.values());
     }
 
@@ -161,6 +217,7 @@ public class ConfigKeyRegistry implements ApplicationRunner {
 
     /** Defaults for one domain, rendered as the string values the config table stores. */
     public Map<String, String> defaults(String domain) {
+        loaded();
         return defaultsByDomain.getOrDefault(domain, Map.of());
     }
 
@@ -307,13 +364,17 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         return null;
     }
 
-    private void validate(List<KeyDecl> rows) {
+    /** task-1537 item 1: single-source value validation; see {@link ConfigKeyValueValidator}. */
+    public List<String> validateEntries(String domain, Map<String, String> entries) {
+        return valueValidator.validateEntries(domain, entries);
+    }
+
+    private void validate(List<KeyDecl> rows, List<String> constraintProblems) {
         if (rows.isEmpty()) {
             throw new IllegalStateException("config_keys is empty; DEV-017 §2 declaration table is required");
         }
-        List<String> problems = new ArrayList<>();
+        List<String> problems = new ArrayList<>(constraintProblems);
         Set<String> seen = new LinkedHashSet<>();
-        Set<String> declaredKeys = new LinkedHashSet<>();
         for (KeyDecl row : rows) {
             if (!seen.add(row.key())) {
                 problems.add(row.key() + ": duplicate declaration");
@@ -330,20 +391,8 @@ public class ConfigKeyRegistry implements ApplicationRunner {
                 validateConstraint(row, problems);
             }
             String domain = row.domain();
-            String leaf = row.key().substring(domain.length() + 1);
             if (!ConfigPolicy.DOMAINS.contains(domain) && !DECLARED_ONLY_KEYS.containsKey(row.key())) {
                 problems.add(row.key() + ": unknown config domain " + domain);
-            } else if (!DECLARED_ONLY_KEYS.containsKey(row.key())
-                    && !schemas.hasPropertyPath(domain, leaf)) {
-                problems.add(row.key() + ": unknown key path in config-schemas/" + domain + ".json");
-            }
-            declaredKeys.add(row.key());
-        }
-        for (String domain : ConfigPolicy.DOMAINS) {
-            for (String property : schemas.propertyNames(domain)) {
-                if (!declaredKeys.contains(domain + "." + property)) {
-                    problems.add(domain + "." + property + ": schema property has no config_keys declaration");
-                }
             }
         }
         for (String required : List.of(
@@ -365,9 +414,8 @@ public class ConfigKeyRegistry implements ApplicationRunner {
 
     private void validateConstraint(KeyDecl row, List<String> problems) {
         Constraint constraint = row.constraint();
-        if (constraint.mode() == null || !Set.of("reject", "clamp").contains(constraint.mode())) {
-            problems.add(row.key() + ": constraint.mode must be reject or clamp");
-        }
+        // task-1537 item 2: mode membership was already rejected in parseConstraint; here we only
+        // need cross-field sanity. Every member-type violation is reported there with key + field.
         if (constraint.min() != null && constraint.max() != null
                 && constraint.min().compareTo(constraint.max()) > 0) {
             problems.add(row.key() + ": constraint.min is greater than constraint.max");
@@ -381,45 +429,9 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
     }
 
-    private Constraint parseConstraint(String text, String key) {
-        if (text == null || text.isBlank()) {
-            return new Constraint(null, null, null, null, null, null, "reject");
-        }
-        JsonNode node = readJson(text, key + ".constraint");
-        if (!node.isObject()) {
-            throw new IllegalStateException(key + ": constraint must be a JSON object");
-        }
-        Set<String> unknown = new LinkedHashSet<>();
-        node.fieldNames().forEachRemaining(field -> {
-            if (!CONSTRAINT_FIELDS.contains(field)) {
-                unknown.add(field);
-            }
-        });
-        if (!unknown.isEmpty()) {
-            throw new IllegalStateException(key + ": unknown constraint fields " + unknown);
-        }
-        List<String> enumValues = null;
-        if (node.has("enum")) {
-            enumValues = new ArrayList<>();
-            for (JsonNode item : node.path("enum")) {
-                enumValues.add(item.asText());
-            }
-        }
-        List<String> allowlist = null;
-        if (node.has("allowlist")) {
-            allowlist = new ArrayList<>();
-            for (JsonNode item : node.path("allowlist")) {
-                allowlist.add(item.asText());
-            }
-        }
-        return new Constraint(
-                node.has("min") ? node.path("min").decimalValue() : null,
-                node.has("max") ? node.path("max").decimalValue() : null,
-                enumValues,
-                node.has("pattern") ? node.path("pattern").asText() : null,
-                allowlist,
-                node.has("locked") ? node.path("locked").asText() : null,
-                node.has("mode") ? node.path("mode").asText() : "reject");
+    /** task-1537 item 2: member-type validation lives in {@link ConfigKeyValueValidator#parse}. */
+    private Constraint parseConstraint(String text, String key, List<String> problems) {
+        return valueValidator.parse(text, key, problems);
     }
 
     private Map<String, String> assembleDefaults(String domain, List<KeyDecl> declarations) {
