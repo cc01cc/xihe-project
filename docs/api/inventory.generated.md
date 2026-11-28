@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**394** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 288 · 服务间 106
+- 规模：**397** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 291 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（394 / 394 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（397 / 397 个操作带 tag）。
 
-## public（288 operations · 公开 · 17 tags）
+## public（291 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -286,7 +286,7 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（13）
+### mcp（16）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -300,6 +300,9 @@
 | `DELETE /api/v1/mcp` | `mcpDisconnect` | `bearerAuth` | Disconnect the MCP stream | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/mcp-config` | `getMcpConfig` | `bearerAuth` | Get the MCP config of one workspace | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/mcp-config` | `putMcpConfig` | `bearerAuth` | Replace the MCP config of one workspace | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/mcp-effective` | `getWorkspaceMcpEffective` | `bearerAuth` | Read the effective MCP servers of one workspace (any member) | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/mcp-settings` | `getWorkspaceMcpSettings` | `bearerAuth` | Read one workspace's MCP close-list (workspace owner/admin only) | 公开 |
+| `PUT /api/v1/workspaces/{workspaceId}/mcp-settings` | `putWorkspaceMcpSettings` | `bearerAuth` | Replace one workspace's MCP close-list (workspace owner/admin only) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/mcp/servers` | `getWorkspaceMcpServers` | `bearerAuth` | List resolved MCP servers of one workspace | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/stdio-servers` | `getWorkspaceStdioServers` | `bearerAuth` | Get stdio server definitions of one workspace | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/stdio-servers` | `putWorkspaceStdioServers` | `bearerAuth` | Replace stdio server definitions of one workspace | 公开 |

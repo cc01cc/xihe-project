@@ -4678,6 +4678,50 @@ paths:
   # PLAN-0366 T1.1: stdio MCP session status (0347 Runtime SessionSnapshot proxied with an explicit camelCase key mapping; state keeps Runtime lowercase literals).
   /api/v1/workspaces/{workspaceId}/mcp/servers:
      get: { tags: [mcp], operationId: getWorkspaceMcpServers, summary: List resolved MCP servers of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: 'Stdio MCP session snapshots: servers[{serverId,state,attempt,lastError,sinceMs,epoch}] + count; state literals are starting/ready/restarting/failed/stopped', content: { application/json: { schema: { $ref: '#/components/schemas/McpServerStatusList' } } } }, '404': { description: 'WORKSPACE_NOT_FOUND (CP inaccessible or Runtime passthrough)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }, '409': { description: 'WORKSPACE_DESTROYING or WORKSPACE_BUSY passed through from Runtime', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }, '502': { description: 'RUNTIME_UNAVAILABLE (Runtime unreachable, timeout, unparseable, or unknown error code)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }, '503': { description: 'WORKSPACE_MATERIALIZATION_FAILED passed through from Runtime (first query may trigger materialization; retry)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } } } }
+  # task-1504 (tool-and-mcp-design §7): the instance catalog is default-on; a workspace stores
+  # only the names it turns off. `mcp-settings` is the owner/admin close-list, `mcp-effective`
+  # is the member-visible "instance enabled AND not closed" projection.
+  /api/v1/workspaces/{workspaceId}/mcp-settings:
+    get:
+      tags: [mcp]
+      operationId: getWorkspaceMcpSettings
+      summary: Read one workspace's MCP close-list (workspace owner/admin only)
+      description: 'task-1504: the workspace only stores "turned off" registry names; every instance server is on by default. Gated by the `workspace:admin` capability atom, which the `WS_OWNER` atom set contains (an instance administrator gets it only through its default `workspace:admin` grant, never through `instance:admin` alone). A non-holder gets 403 WORKSPACE_FORBIDDEN. The list is name-ordered.'
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 'The workspace close-list', content: { application/json: { schema: { $ref: '#/components/schemas/WorkspaceMcpSettings' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'WORKSPACE_FORBIDDEN - the caller does not hold workspace:admin for this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'WORKSPACE_NOT_FOUND - no active workspace with this id', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    put:
+      tags: [mcp]
+      operationId: putWorkspaceMcpSettings
+      summary: Replace one workspace's MCP close-list (workspace owner/admin only)
+      description: 'task-1504: full replacement of the close-list. `disabled` is required; an empty array re-enables everything. Names are trimmed, de-duplicated preserving order, and must exist in the instance registry (an unknown name answers 400 INVALID_REQUEST because deleting an instance server already cascades its close-list rows away). Same `workspace:admin` gate as GET. Audited as `workspace_mcp_settings_updated` with the count only — never server endpoints or credential references.'
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WorkspaceMcpSettingsUpdate' } } }
+      responses:
+        '200': { description: 'The stored close-list after replacement', content: { application/json: { schema: { $ref: '#/components/schemas/WorkspaceMcpSettings' } } } }
+        '400': { description: 'INVALID_REQUEST - missing `disabled`, a blank/over-long name, or a name not present in the instance registry', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'WORKSPACE_FORBIDDEN - the caller does not hold workspace:admin for this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'WORKSPACE_NOT_FOUND - no active workspace with this id', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/workspaces/{workspaceId}/mcp-effective:
+    get:
+      tags: [mcp]
+      operationId: getWorkspaceMcpEffective
+      summary: Read the effective MCP servers of one workspace (any member)
+      description: 'task-1504: member-visible projection of "instance enabled AND not closed by this workspace". Any workspace member may read; a non-member gets the same 404 WORKSPACE_NOT_FOUND as other member reads. The response deliberately carries only name, transport, label and enabled: no credentialId, credentialScope, raw endpoint/url or toolAllowlist. `label` falls back to the registry name because the MVP registry has no provider column. The list converges automatically when an instance server is deleted (close-list row cascades away, catalog row disappears) or disabled (filtered out).'
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 'Effective MCP servers in registry name order', content: { application/json: { schema: { $ref: '#/components/schemas/WorkspaceMcpEffectiveList' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'WORKSPACE_NOT_FOUND - no active workspace with this id, or the caller is not a member', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/workspaces/{workspaceId}/environment:
      get: { tags: [workspace], operationId: getWorkspaceEnvironment, summary: Get environment variables of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: Workspace environment status, content: { application/json: { schema: { $ref: '#/components/schemas/WorkspaceEnvironment' } } } }, '401': { $ref: '#/components/responses/Problem' }, '403': { $ref: '#/components/responses/Problem' }, '404': { $ref: '#/components/responses/Problem' } } }
   # PLAN-0384 T1.3/V2: public capability preflight so the create/import UI can
@@ -10983,6 +11027,47 @@ components:
         status: { type: [integer, 'null'], description: 'Upstream HTTP status when a response was received.' }
         detail: { type: [string, 'null'], description: 'Short reason for a non-ready result; never carries response content or secrets.' }
         checkedAt: { type: string, format: date-time }
+    WorkspaceMcpSettings:
+      type: object
+      description: |
+        task-1504: one workspace's close-list over the default-on instance MCP registry.
+        Only "turned off" names are stored, so an empty list means every instance server is
+        effective for this workspace.
+      required: [disabled, count]
+      properties:
+        disabled:
+          type: array
+          items: { type: string }
+          description: Registry names currently turned off for this workspace, in name order.
+        count: { type: integer }
+    WorkspaceMcpSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [disabled]
+      properties:
+        disabled:
+          type: array
+          items: { type: string, maxLength: 255 }
+          description: Full replacement list; an empty array re-enables every instance server.
+    WorkspaceMcpEffectiveServer:
+      type: object
+      description: |
+        task-1504: member-visible MCP projection. Intentionally no credentialId,
+        credentialScope, raw endpoint/url or toolAllowlist. `enabled` is always true here
+        because the list is exactly "instance enabled AND not closed by the workspace".
+        `label` falls back to the registry name (the MVP registry has no provider column).
+      required: [name, transport, label, enabled]
+      properties:
+        name: { type: string, maxLength: 255 }
+        transport: { type: string, enum: [http, sse, stdio] }
+        label: { type: string, description: Display label; registry name fallback in the MVP. }
+        enabled: { type: boolean, description: Always true in the effective projection. }
+    WorkspaceMcpEffectiveList:
+      type: object
+      required: [servers, count]
+      properties:
+        servers: { type: array, items: { $ref: '#/components/schemas/WorkspaceMcpEffectiveServer' } }
+        count: { type: integer }
     McpServerStatusList:
       type: object
       description: PLAN-0366 stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime SessionSnapshot wire (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, `sinceMs` is Unix milliseconds.

@@ -77,6 +77,7 @@ one turn span several runs.
 | Runtime stdio session snapshots | `GET /api/v1/workspaces/{workspaceId}/mcp/servers` | user Bearer（成员可见） | UI 设置页 stdio 服务器状态徽章（PLAN-0366；CP 显… | — |
 | — | `POST /api/v1/workspaces/{workspaceId}/roots`, `PATCH/DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId}` | user Bearer + workspace owner… | UI 根列表编辑器、文件… | — |
 | — | `GET/POST /api/v1/instance/mcp`、`PATCH/DELETE .../{name}`、`POST .../{name}/probe` | user Bearer + `cap:instance:admin` | UI MCP 面板、资源页 MCP 面 | 5 操作 = 3 shape；task-1493 |
+| — | `GET/PUT /api/v1/workspaces/{workspaceId}/mcp-settings`、`GET /api/v1/workspaces/{workspaceId}/mcp-effective` | user Bearer + `cap:workspace:admin`（写/读关闭清单）；成员可读有效清单 | UI 工作区 MCP 开关（task-1505） | 实例默认全开、工作区只存关闭清单；task-1504 |
 | — | `GET /api/v1/workspaces/{workspaceId}/nested-repos` | user Bearer + Workspace membership | UI「未声明嵌套仓」区（PLAN-0641 T2.5） | — |
 | `/workspaces/current`, `/workspaces`, `/workspaces/{workspaceId}` | `/api/v1/workspaces/...`, `GET /api/v1/workspaces`, `DELETE /api/v1/workspaces/{workspaceId}` | user… | UI… | — |
 | Workspace Agent bindings | `GET /api/v1/workspaces/{workspaceId}/agents`, `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}` | user Bearer… | UI Workspace… | — |
@@ -174,6 +175,21 @@ one turn span several runs.
   - probe 三态：`ready`（2xx 且 JSON-RPC）/ `credential_required`（401/403）/
     `unreachable`（DNS/TLS/连接/超时、其它非 2xx、空体或非 JSON-RPC；stdio 无网络端点同归此态）。
   - 出口：仅 https（http 只限 loopback / `host.docker.internal`）、禁私网地址、https 限 443。
+
+- `GET/PUT /api/v1/workspaces/{workspaceId}/mcp-settings`,
+  `GET /api/v1/workspaces/{workspaceId}/mcp-effective`
+  - 来源：工作区 MCP 关闭清单（**已实现**，task-1504 / tool-and-mcp-design §7；表
+    `workspace_mcp_disabled`，V198）
+  - 语义：实例注册表默认全开；工作区只存「关」的 name，新建实例服务器无需回填。
+    `mcp-settings` 的 GET/PUT 都是全量关闭清单（`{disabled, count}`），PUT 空数组 = 全开；
+    `mcp-effective` 返回「实例 enabled ∩ 未被工作区关闭」，只含
+    `name/transport/label/enabled`。
+  - 鉴权：`mcp-settings` 走 `cap:workspace:admin`（WS_OWNER 原子集含它）；
+    `mcp-effective` 成员可读，非成员按成员读语义 404 `WORKSPACE_NOT_FOUND`。
+  - 不外泄：有效清单不含 `credentialId`/`credentialScope`/`url`(endpoint)/`toolAllowlist`；
+    `label` 暂回落为注册表 name（MVP 注册表无 provider 列）。
+  - 收敛：实例服务器删除时 `workspace_mcp_disabled.server_name` 级联删除；停用时
+    被 `enabled` 过滤，不留悬空条目。
   - 出口白名单：`cp.mcp.allowed-hosts`（env `CP_MCP_ALLOWED_HOSTS`，回退 `cp.oauth.allowed-hosts` /
     `XIHE_CP_OAUTH_ALLOWED_HOSTS`）配置后只允许声明主机与 `*.suffix` 通配。
   - 出口默认：未配置时沿用 OAuth 同语义（不限制主机，结构检查仍生效）。
