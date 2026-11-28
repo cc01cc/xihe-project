@@ -447,6 +447,7 @@ function userOverrideActive(key: string): boolean {
     if (props.layer !== "instance" || !props.userEntries) return false;
     // 用户层没有这个域的路由（logging / approval-policy / job-policy 等实例专属域）⇒ 谈不上覆盖。
     if (isInstanceOnlyForUser(props.domain as ConfigDomain)) return false;
+    // oxlint-disable-next-line eslint/prefer-object-has-own -- 本包 lib=ES2020，无 Object.hasOwn（同 runStateView.ts）
     return Object.prototype.hasOwnProperty.call(props.userEntries, key);
 }
 
@@ -717,7 +718,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
     <div
         :data-testid="`config-domain-${domain}`"
         :data-draft-dirty="draftDirty ? 'true' : 'false'"
-        class="border rounded-lg mb-2 overflow-hidden"
+        class="border rounded-lg mb-2 overflow-hidden bg-muted"
     >
         <!--
             task-169 / F-10（用户审阅：「折叠卡只有一个远距箭头，页面像没加载」）：
@@ -725,28 +726,18 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             并在标题下补一行**摘要**（有级联摘要显示摘要，没有就显示「展开查看全部设置」），
             让默认态先给内容线索再谈展开。计数徽标数的是**本卡字段数**（H4 行徽标口径）。
         -->
-        <!-- H-05：折叠卡的整行标题是原生 <button>（语义本来就对，手搓的是外观与焦点反馈）。
-             换 vendor `Button` 后有三处必要覆盖，改之前先读：
-             ① `h-auto` —— 基类是 fixed height，这里要让两行内容决定高度；
-             ② `whitespace-normal` —— 基类 `whitespace-nowrap` 会把摘要行压成一行，折叠态就看不到截断；
-             ③ `items-start` —— 箭头要贴首行，基类 `items-center` 会把它垂直居中到两行中间。 -->
+        <!-- task-1447：整卡统一 `bg-muted` —— vendor ghost Button 展开态自带 `aria-expanded:bg-muted`，
+             卡片同底后表头与表体不再是「上灰下白」。hover 用 `foreground/5`：`muted/50` 叠在 muted 上
+             与静止态同色，看不出反馈。标题仍用 vendor `Button`，三处覆盖：`h-auto`（两行内容定高）、
+             `whitespace-normal`（摘要行可截断）、`items-start`（箭头贴首行）。 -->
         <Button
             variant="ghost"
             :data-testid="`config-domain-toggle-${domain}`"
             :aria-expanded="expanded"
-            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-medium hover:bg-muted/50"
+            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-medium hover:bg-foreground/5"
             @click="toggle"
         >
-            <!--
-                task-138：展开箭头原为 `text-muted-foreground`。**同一个 class 在两种状态下读数不同**，
-                因为 vendor ghost Button 的 `aria-expanded:bg-muted` 把展开态的表头条染成 --muted：
-                展开态（实测底 = --muted 232）浅 **4.286 < 4.5**；折叠态（实测底 243）浅 4.732 合格。
-                即「名义 token 值 ≠ 实际合成值」—— 不能拿 muted-foreground 的字面值（或假定的 255 底）判。
-                修法用 task-86 已立的用法侧先例（`ScheduledTasksView` 的 bg-muted 徽标）：换
-                `text-foreground/60` ⇒ 展开态实测浅 **4.903** / 深 6.144（达标）；折叠态 4.732 → 5.098
-                （本来就达标，改后仍达标，浅侧字色 108 → 103，肉眼几乎无差）。
-                可点态/禁用态：箭头在 `config-domain-toggle-*` 原生 button 内、disabled=false ⇒ 可点态 ⇒ 4.5 族。
-            -->
+            <!-- task-138：箭头色取 `text-foreground/60`，对 --muted 底实测浅 4.903 / 深 6.144（达标）。 -->
             <span class="mt-0.5 shrink-0 text-foreground/60" aria-hidden="true">{{
                 expanded ? "▾" : "▸"
             }}</span>
@@ -811,7 +802,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                     :data-testid="`config-group-${domain}-${section.id}`"
                 >
                     <summary
-                        class="cursor-pointer select-none px-2.5 py-2 text-xs font-medium text-foreground/70 hover:bg-muted/40"
+                        class="cursor-pointer select-none px-2.5 py-2 text-xs font-medium text-foreground/70 hover:bg-foreground/5"
                     >
                         {{ t(section.labelKey) }} ·
                         {{ t("settings.configGroupCount", { count: section.fields.length }) }}
@@ -866,7 +857,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                                 sourceDisplay(field.key).hint ||
                                                 sourceDisplay(field.key).badge
                                             "
-                                            class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+                                            class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-primary"
                                             @click="jumpToSource(field.key)"
                                         >
                                             {{ sourceDisplay(field.key).badge }}
@@ -888,7 +879,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                         :data-testid="`config-user-override-${domain}-${field.key}`"
                                         :aria-label="t('settings.configSourceUser')"
                                         :title="t('settings.configSourceUser')"
-                                        class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+                                        class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-primary"
                                         @click="jumpToUserOverride(field.key)"
                                     >
                                         {{ t("settings.configSourceUserOverride") }}
@@ -905,7 +896,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                             <template v-if="isLocked(field.key)">
                                 <span
                                     :data-testid="`config-env-lock-${domain}-${field.key}`"
-                                    class="min-w-0 flex-1 truncate px-2 py-1 text-sm border rounded bg-muted text-foreground"
+                                    class="min-w-0 flex-1 truncate px-2 py-1 text-sm border rounded bg-background text-foreground"
                                     :title="t('settings.envLockedHint')"
                                     :aria-label="t('settings.configSourceEnv')"
                                 >

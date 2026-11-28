@@ -15,6 +15,9 @@ import { tags as t } from "@lezer/highlight";
 import { createTheme } from "@uiw/codemirror-themes";
 import { readCodeThemePreference } from "./useCodeTheme";
 
+/** 统一 mono 字体栈：三个代码主题分支（跟随 / 中性浅 / 中性深）共用一份。 */
+export const CM_MONO_FONT_FAMILY = "ui-monospace, SFMono-Regular, Menlo, monospace";
+
 /** 编辑器容器/光标/行号栏/选区 —— 全部走 token。 */
 export const cmTheme = EditorView.theme({
     "&": { color: "var(--foreground)", backgroundColor: "var(--background)" },
@@ -31,7 +34,7 @@ export const cmTheme = EditorView.theme({
         backgroundColor: "var(--secondary)",
     },
     ".cm-scroller": {
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontFamily: CM_MONO_FONT_FAMILY,
         lineHeight: "1.55",
     },
     ".cm-lineNumbers .cm-gutterElement": { minWidth: "3.2em" },
@@ -69,6 +72,7 @@ export const cmHighlight = HighlightStyle.define([
 export const neutralLight = createTheme({
     theme: "light",
     settings: {
+        fontFamily: CM_MONO_FONT_FAMILY,
         background: "#ffffff",
         foreground: "#24292f",
         caret: "#0969da",
@@ -92,6 +96,7 @@ export const neutralLight = createTheme({
 export const neutralDark = createTheme({
     theme: "dark",
     settings: {
+        fontFamily: CM_MONO_FONT_FAMILY,
         background: "#0d1117",
         foreground: "#c9d1d9",
         caret: "#58a6ff",

@@ -171,7 +171,7 @@ function formatNow(): void {
             ref="host"
             :data-testid="testId"
             :class="[
-                'min-w-0 rounded-lg border border-input bg-background overflow-auto text-xs',
+                'min-w-0 rounded-lg border border-input bg-background overflow-auto font-mono text-sm',
                 hostClass ?? 'max-h-80',
             ]"
             :aria-invalid="error ? 'true' : undefined"
