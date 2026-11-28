@@ -258,7 +258,8 @@ public class ConfigService {
      *
      * <p>Every value below is the fallback the execution code itself applies when the key is
      * absent (per-key evidence lives in
-     * {@code internal/A03-xihe/evidence/2026-11-21-config-code-defaults-readface}). Keys without
+     * {@code internal/A03-xihe/evidence/2026-11-21-config-effective-defaults} and
+     * {@code internal/A03-xihe/evidence/2026-11-28-context-policy-defaults}). Keys without
      * such a fallback stay absent on purpose: the read face must keep answering "no effective
      * value" rather than invent one.</p>
      */
@@ -271,12 +272,17 @@ public class ConfigService {
         // owns this fallback, CP keeps its per-run override empty — the read face reports the value
         // a run actually uses); pruneWindowChars: context_policy.py:18 / LlmSummaryProvider.java:46;
         // recoveryBand: context_policy.py:19; summaryProvider: LlmSummaryProvider.java:287;
-        // summaryTimeoutMs: LlmSummaryProvider.java:41. The remaining defaults.* leaves have no
-        // runtime consumer at all, so they are deliberately not listed.
+        // summaryTimeoutMs: LlmSummaryProvider.java:41; softThresholdPct / keepRecentMessages:
+        // ContextService.java:738/265; agentsMdMaxBytes: ContextSourceRefreshService.java:70/163;
+        // envMaxBytes: packages/agent/src/xihe_agent/agent_runner/langgraph_support.py:207.
+        // hardThresholdPct / maxConsecutiveIneffective have no runtime consumer and summaryModel is
+        // deployment-specific, so none of them is listed.
         "model-config", Map.of(
             "defaults", "{\"fingerprintEnabled\":true,\"maxInputTokens\":128000,"
                 + "\"pruneWindowChars\":80000,\"recoveryBand\":0.8,"
-                + "\"summaryProvider\":\"rule\",\"summaryTimeoutMs\":15000}"),
+                + "\"summaryProvider\":\"rule\",\"summaryTimeoutMs\":15000,"
+                + "\"softThresholdPct\":0.70,\"keepRecentMessages\":10,"
+                + "\"agentsMdMaxBytes\":32768,\"envMaxBytes\":4096}"),
         // UI facts: stores/settings.ts:91 (theme default "system"), i18n/locale.ts:11 (DEFAULT_LOCALE).
         "user-preference", Map.of(
             "theme", "system",
