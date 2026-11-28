@@ -693,7 +693,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void concurrentPostChatUnderCapOneAdmitsExactlyOneRun() throws Exception {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("maxConcurrentRunsPerSession", "1"), "test", null, null);
         String sessionId = UUID.randomUUID().toString();
         try {
@@ -732,7 +732,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
                 cancelSignal.countDown();
             }
         } finally {
-            configService.deleteKey("instance", "agent-runtime",
+            configService.deleteKey("instance", "agent-config",
                     "maxConcurrentRunsPerSession", "test", null, null);
         }
     }

@@ -8,7 +8,7 @@ import java.util.function.Function;
  *
  * <p>Order (highest precedence first): workspace > workspace-default > user > instance.
  * Every consumer that resolves a value across config layers — {@link ConfigService} domain
- * resolution and the effective view, the llm-provider whole-unit profile, the embedding
+ * resolution and the effective view, the model-config whole-unit profile, the embedding
  * profile, and context-template defaults — must iterate {@link #DB_LAYERS_HIGH_TO_LOW} via
  * this helper instead of keeping a hand-written copy of the list. BL-581 was exactly two
  * services maintaining "the same" order independently; the rule here is one list, many

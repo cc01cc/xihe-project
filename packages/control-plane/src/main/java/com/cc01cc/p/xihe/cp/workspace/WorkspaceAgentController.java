@@ -111,7 +111,7 @@ public class WorkspaceAgentController {
 
     // task-1373: PUT/DELETE /{principalId}/default are removed with the binding default flag (V193).
     // "Which agent answers by default" is a roster question (session_participants) plus the
-    // agent-runtime.defaultAgentPrincipalId config chain — never a per-binding flag on the wire.
+    // agent-config.defaultAgentPrincipalId config chain — never a per-binding flag on the wire.
 
     /**
      * task-448 (D-1286 / ui-2 417 P1-6): the live-cap public read face. Returns the LIVE

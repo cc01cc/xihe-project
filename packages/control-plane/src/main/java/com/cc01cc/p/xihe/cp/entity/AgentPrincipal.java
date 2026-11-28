@@ -69,13 +69,13 @@ public class AgentPrincipal {
      */
     public static final String OWNERSHIP_USER = "USER";
     public static final String OWNERSHIP_INSTANCE = "INSTANCE";
-    /** PLAN-0625 task-92: the guard template seeded in the instance agent-templates config (V95/V98). */
+    /** PLAN-0625 task-92: the guard template seeded in the instance agent-config config (V95/V98). */
     public static final String BUILTIN_GUARD_PRESET_TEMPLATE_ID = "00000000-0000-4000-8000-0000000000a2";
 
     @jakarta.persistence.Column(name = "origin", nullable = false, length = 16)
     private String origin = ORIGIN_USER;
 
-    /** PLAN-0625 (V95): the agent-templates preset id; null for user principals. */
+    /** PLAN-0625 (V95): the agent-config preset id; null for user principals. */
     @jakarta.persistence.Column(name = "preset_id")
     private String presetId;
 
@@ -88,7 +88,7 @@ public class AgentPrincipal {
      * PLAN-0629 M1 (D29-21 / D23-20): the subject's memory policy document
      * {@code {"memory":{"enabled":false,"writeMode":"off","types":["profile","fact"]}}}.
      *
-     * <p>D23-20 keeps this on the subject instead of the {@code context-policy} config domain, and V92
+     * <p>D23-20 keeps this on the subject instead of the {@code model-config} config domain, and V92
      * created the nullable {@code jsonb} column — this field is its first writer and first reader.
      * {@code null} = no policy (memory off). Shape validation has a single write-side gate:
      * {@code policy.ContextPolicyValidator}.</p>

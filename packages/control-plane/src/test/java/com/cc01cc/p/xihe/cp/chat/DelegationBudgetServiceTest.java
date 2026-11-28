@@ -76,7 +76,7 @@ class DelegationBudgetServiceTest {
         when(runs.existsBySessionIdAndStatusIn(anyString(), any()))
                 .thenAnswer(invocation -> inFlight.getOrDefault(
                         UUID.fromString(invocation.getArgument(0)), false));
-        when(config.resolve(eq("agent-runtime"), anyString(), any(), any())).thenReturn(null);
+        when(config.resolve(eq("agent-config"), anyString(), any(), any())).thenReturn(null);
         when(principals.readDelegationPolicy(anyString())).thenAnswer(invocation -> policy);
         when(participants.primaryPrincipalId(any()))
                 .thenAnswer(invocation -> Optional.ofNullable(principalOf.get(invocation.getArgument(0))));
@@ -265,8 +265,8 @@ class DelegationBudgetServiceTest {
     @Test
     void instanceCeilingClampsTheEffectiveLimits() throws Exception {
         policy("{\"maxCount\":8,\"maxDepth\":5}");
-        when(config.resolve(eq("agent-runtime"), eq("delegationMaxCountCeiling"), any(), any())).thenReturn("2");
-        when(config.resolve(eq("agent-runtime"), eq("delegationMaxDepthCeiling"), any(), any())).thenReturn("1");
+        when(config.resolve(eq("agent-config"), eq("delegationMaxCountCeiling"), any(), any())).thenReturn("2");
+        when(config.resolve(eq("agent-config"), eq("delegationMaxDepthCeiling"), any(), any())).thenReturn("1");
         Session root = session(UUID.randomUUID(), null, null, ROOT_PRINCIPAL);
 
         assertEquals(new DelegationLimits(2, 1), budget.requireWithinBudget(root, run(), "tc"),
@@ -276,8 +276,8 @@ class DelegationBudgetServiceTest {
     @Test
     void zeroCeilingMeansNoClamp() throws Exception {
         policy("{\"maxCount\":8,\"maxDepth\":5}");
-        when(config.resolve(eq("agent-runtime"), eq("delegationMaxCountCeiling"), any(), any())).thenReturn("0");
-        when(config.resolve(eq("agent-runtime"), eq("delegationMaxDepthCeiling"), any(), any())).thenReturn("0");
+        when(config.resolve(eq("agent-config"), eq("delegationMaxCountCeiling"), any(), any())).thenReturn("0");
+        when(config.resolve(eq("agent-config"), eq("delegationMaxDepthCeiling"), any(), any())).thenReturn("0");
         Session root = session(UUID.randomUUID(), null, null, ROOT_PRINCIPAL);
 
         assertEquals(new DelegationLimits(8, 5), budget.requireWithinBudget(root, run(), "tc"));

@@ -1,6 +1,6 @@
-"""PLAN-0341 T1.6: resolve context-policy effective values for the Agent.
+"""PLAN-0341 T1.6: resolve model-config effective values for the Agent.
 
-Entries in the `context-policy` domain are nested JSON text under
+Entries in the `model-config` domain are nested JSON text under
 `defaults` / `models` (ConfigService storage contract). Resolution priority:
 models.<model>.<key> → defaults.<key> → code fallback. Failures log a warn
 and fall back — never block the run.
@@ -40,7 +40,7 @@ def _parse_json_object(raw: str | None) -> dict[str, Any]:
         parsed = json.loads(raw)
         return parsed if isinstance(parsed, dict) else {}
     except Exception as e:
-        logger.warning("context-policy entry is not valid JSON: {}", e)
+        logger.warning("model-config entry is not valid JSON: {}", e)
         return {}
 
 
@@ -48,7 +48,7 @@ def resolve_context_policy(
     model: str | None,
     domain_entries: dict[str, str],
 ) -> ResolvedContextPolicy:
-    """Resolve prune/window values from effective context-policy entries."""
+    """Resolve prune/window values from effective model-config entries."""
     defaults = _parse_json_object(domain_entries.get("defaults"))
     models = _parse_json_object(domain_entries.get("models"))
     model_cfg: dict[str, Any] = {}
@@ -92,7 +92,7 @@ def resolve_context_policy(
             source = "config"
         else:
             logger.warning(
-                "context-policy contextCompaction invalid ({}) falling back to {}",
+                "model-config contextCompaction invalid ({}) falling back to {}",
                 compaction_mode,
                 DEFAULT_COMPACTION_MODE,
             )

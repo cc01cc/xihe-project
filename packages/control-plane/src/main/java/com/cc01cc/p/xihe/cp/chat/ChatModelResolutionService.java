@@ -24,7 +24,7 @@ import java.util.UUID;
  * <ol>
  *   <li>Session explicit binding (four columns complete; admission already validated the revision);</li>
  *   <li>PRIMARY Agent principal {@code default_model_*};</li>
- *   <li>effective {@code llm-provider.profile} (workspace → user → instance via ConfigService);</li>
+ *   <li>effective {@code model-config.profile} (workspace → user → instance via ConfigService);</li>
  *   <li>nothing resolved ⇒ 409 {@code LLM_NOT_CONFIGURED} (code reused per B-2 — no new code).</li>
  * </ol>
  *
@@ -88,7 +88,7 @@ public class ChatModelResolutionService {
             }
         }
 
-        // Step 4/5: effective llm-provider profile (workspace → user → instance).
+        // Step 4/5: effective model-config profile (workspace → user → instance).
         ConfigService.ResolvedLlmProfile profile =
                 configService.resolveLlmProfile(UUID.fromString(session.getUserId()),
                         UUID.fromString(session.getWorkspaceId()));
@@ -99,7 +99,7 @@ public class ChatModelResolutionService {
 
         // Step 6: nothing resolvable — the reused code (B-2), no new error code.
         throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
-                "No model resolved: set a PRIMARY agent default model or an effective llm-provider profile");
+                "No model resolved: set a PRIMARY agent default model or an effective model-config profile");
     }
 
     /**

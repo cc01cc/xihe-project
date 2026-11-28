@@ -65,7 +65,7 @@ import java.util.UUID;
 class AgentChatIntegrationTest extends AbstractWireMockPgTest {
 
     /**
-     * PLAN-0439: the published api-request-templates revision must pass the chat
+     * PLAN-0439: the published model-config revision must pass the chat
      * Type validator; this is the built-in openai-chat-completions body shape.
      */
     private static final String CHAT_BODY_SOURCE = "{\"model\":\"${xh.model}\","
@@ -258,7 +258,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         String templateId = UUID.randomUUID().toString();
         String componentId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
-        // PLAN-0439/0485: pinned templates live in api-request-templates; the
+        // PLAN-0439/0485: pinned templates live in model-config; the
         // published record must pass the chat Type validator, and the tree
         // `components` array travels inside the pinned template (the admission
         // snapshot copies it into contextTemplateSnapshot.template.components).
@@ -272,7 +272,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         component.putObject("config").put("root", "session_workspace").put("maxDepth", 2)
                 .put("includeFiles", true).put("maxEntries", 20);
         ResponseEntity<Map> written = restTemplate.exchange(
-                url("/api/v1/config/user/api-request-templates"), HttpMethod.PUT,
+                url("/api/v1/config/user/model-config"), HttpMethod.PUT,
                 entityWithAuth(Map.of("templates", "[" + template + "]"), token), Map.class);
         assertEquals(HttpStatus.OK, written.getStatusCode(), String.valueOf(written.getBody()));
         createAgentSession(sessionId, "Tree component");
@@ -350,7 +350,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         createAgentSession(sessionId, "Agent override test");
         UUID uid = UUID.fromString(userId);
         UUID wid = UUID.fromString(workspaceId);
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
                 Map.of("modelParams", "{\"m-1\":{\"temperature\":0.5}}"), "test", uid, null);
         configService.putLayer("user", "agent-profile",
                 Map.of("userName", "Alice"), "test", uid, null);
@@ -358,15 +358,15 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 Map.of("chunkSize", "512"), "test", uid, null);
         // PLAN-0485: the embedding domain is a whole-unit profile and no longer
         // participates in Chat userOverrides/workspaceOverrides.
-        // D-1122 / PLAN-0766 T2.4 (cp-2): the four model domains (llm-provider among them)
-        // LEFT the workspace layer by design, so the old workspace-layer llm-provider premise
+        // D-1122 / PLAN-0766 T2.4 (cp-2): the four model domains (model-config among them)
+        // LEFT the workspace layer by design, so the old workspace-layer model-config premise
         // of this test now refuses -- pinned here. The only workspace-writable domain the chat
-        // run-override resolution still forwards to the Agent is agent-runtime.
+        // run-override resolution still forwards to the Agent is agent-config.
         ConfigService.ConfigAccessException refused = assertThrows(ConfigService.ConfigAccessException.class,
-                () -> configService.putLayer("workspace", "llm-provider",
+                () -> configService.putLayer("workspace", "model-config",
                         Map.of("modelParams", "{\"m-1\":{\"temperature\":0.2}}"), "test", uid, wid));
         assertTrue(refused.getMessage().contains("workspace layer"), refused.getMessage());
-        configService.putLayer("workspace", "agent-runtime",
+        configService.putLayer("workspace", "agent-config",
                 Map.of("useRegistry", "true"), "test", uid, wid);
 
         wireMock.stubFor(post(urlEqualTo("/internal/v1/agent/chat"))
@@ -398,21 +398,21 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
 
         wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/agent/chat"))
                 .withRequestBody(matchingJsonPath(
-                        "$.userOverrides['llm-provider'].modelParams",
+                        "$.userOverrides['model-config'].modelParams",
                         equalTo("{\"m-1\":{\"temperature\":0.5}}")))
                 .withRequestBody(matchingJsonPath(
                         "$.userOverrides['agent-profile'].userName", equalTo("Alice")))
                 .withRequestBody(matchingJsonPath(
                         "$.userOverrides['rag'].chunkSize", equalTo("512")))
-                // T2.4: no workspace-layer llm-provider override exists or travels anymore;
-                // agent-runtime is the surviving workspace-layer override domain.
+                // T2.4: no workspace-layer model-config override exists or travels anymore;
+                // agent-config is the surviving workspace-layer override domain.
                 .withRequestBody(matchingJsonPath(
-                        "$.workspaceOverrides['agent-runtime'].useRegistry", equalTo("true"))));
+                        "$.workspaceOverrides['agent-config'].useRegistry", equalTo("true"))));
 
-        configService.deleteKey("user", "llm-provider", "modelParams", "test", uid, null);
+        configService.deleteKey("user", "model-config", "modelParams", "test", uid, null);
         configService.deleteKey("user", "agent-profile", "userName", "test", uid, null);
         configService.deleteKey("user", "rag", "chunkSize", "test", uid, null);
-        configService.deleteKey("workspace", "agent-runtime", "useRegistry", "test", uid, wid);
+        configService.deleteKey("workspace", "agent-config", "useRegistry", "test", uid, wid);
     }
 
     @Test

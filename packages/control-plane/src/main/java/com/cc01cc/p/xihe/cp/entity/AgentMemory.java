@@ -37,7 +37,7 @@ public class AgentMemory {
      *
      * <p>PLAN-0629 M1-5 (user ruling 2026-11-03): the {@code profile}/{@code fact} classification is
      * gone — V106 drops the column, so a memory row is just an assertion. The type vocabulary below is
-     * kept <b>only</b> for the frozen context-policy document ({@code memory.types}), which the
+     * kept <b>only</b> for the frozen model-config document ({@code memory.types}), which the
      * passive writer still consults; storage no longer has a type.</p>
      */
     public static final String ORIGIN_TOOL = "tool";

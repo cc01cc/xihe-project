@@ -143,7 +143,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanFixtures() {
-        configService.deleteKey("instance", "agent-runtime", "wakeChainMaxDepth", "test", null, null);
+        configService.deleteKey("instance", "agent-config", "wakeChainMaxDepth", "test", null, null);
         if (workspaceId != null) {
             SpawnTestSupport.clearForWorkspace(mcpInvocationRepository, jdbcTemplate, workspaceId, fixtureRunIds);
             fixtureRunIds.clear();
@@ -352,7 +352,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
                 "the depth-1 link commits durably before the 'restart' (" + describe(first) + ")");
 
         // Tighten the wake ceiling to 1 AFTER the depth-1 link exists: the next hop would be depth 2.
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("wakeChainMaxDepth", "1"), "test", null, null);
         try {
             WakeChainService restarted = new WakeChainService(sessionRepository, participantService,
@@ -376,7 +376,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
             assertTrue(payload.contains("\"rootRunId\": \"" + rootRunId + "\""),
                     "the walked root survives the restart: " + payload);
         } finally {
-            configService.deleteKey("instance", "agent-runtime", "wakeChainMaxDepth", "test", null, null);
+            configService.deleteKey("instance", "agent-config", "wakeChainMaxDepth", "test", null, null);
         }
     }
 
@@ -386,7 +386,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
      * <p>task-86: a derived run's tool surface is resolved from the WOKEN principal's own
      * {@code context_policy->>'derivedRunToolMode'}. The absence of the key is a refusal
      * ({@code derived_tool_surface_no_key}), never a default, so a fixture that expects a dispatch
-     * must carry the grant — the same grant a real principal receives through the context-policy
+     * must carry the grant — the same grant a real principal receives through the model-config
      * write face (task-16). Keeping it in the fixture leaves the product rule untouched (task-203 J1).
      */
     private AgentPrincipal withDerivedRunSurface(AgentPrincipal principal) {

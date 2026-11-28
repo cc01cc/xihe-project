@@ -126,7 +126,7 @@ async def reload_runtime_config(reason: str) -> SyncReport:
         report = await _sync_config(reason)
         if report.get("refreshed"):
             staged_llm_config = LLMConfig.from_config_client(config_client)
-            staged_image_manager = ProviderManager.from_env(config_client.get("llm-provider", "imageProvider"))
+            staged_image_manager = ProviderManager.from_env(config_client.get("model-config", "imageProvider"))
             staged_catalog = await fetch_model_catalog(config_client)
             # PLAN-0307 T2.15 (decision #23): `logging.levelAgent` is hot-applied
             # on every refreshed snapshot; env stays the startup bootstrap only.
@@ -168,7 +168,7 @@ async def reload_runtime_config(reason: str) -> SyncReport:
                     default_model,
                 )
         except Exception as e:
-            logger.warning("Failed to apply tokenizerRef from context-policy: {}", e)
+            logger.warning("Failed to apply tokenizerRef from model-config: {}", e)
 
         logger.info(
             "[LIFECYCLE] service=agent event=runtime_config_swapped reason={} revision={} llmReady={} provider={} model={} verifiedAt={}",

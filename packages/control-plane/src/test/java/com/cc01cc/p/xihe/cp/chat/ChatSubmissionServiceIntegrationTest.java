@@ -351,7 +351,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void secondCreateIsRejectedWhenTheSessionRunCapIsOne() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("maxConcurrentRunsPerSession", "1"), "test", null, null);
         try {
             User user = userRepository.save(new User("chat-inflight-" + UUID.randomUUID() + "@test.com", "hash", "In-flight test"));
@@ -384,7 +384,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
             assertEquals("first message", messages.get(0).getContent());
             assertTrue(chatRunRepository.findById(UUID.fromString(rejectedRunId)).isEmpty());
         } finally {
-            configService.deleteKey("instance", "agent-runtime",
+            configService.deleteKey("instance", "agent-config",
                     "maxConcurrentRunsPerSession", "test", null, null);
         }
     }
@@ -401,7 +401,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void tryCreateScheduled_returnsEmptyWhenTheCapIsFull_andTheCallerTransactionStillCommits() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("maxConcurrentRunsPerSession", "1"), "test", null, null);
         try {
             User user = userRepository.save(new User("bl283-deferred-" + UUID.randomUUID() + "@test.com", "hash", "BL-283 deferred test"));
@@ -446,7 +446,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                     Integer.class, sessionId), "the deferred attempt must not create a run row");
             assertTrue(chatRunRepository.findById(UUID.fromString(deferredRunId)).isEmpty());
         } finally {
-            configService.deleteKey("instance", "agent-runtime",
+            configService.deleteKey("instance", "agent-config",
                     "maxConcurrentRunsPerSession", "test", null, null);
         }
     }

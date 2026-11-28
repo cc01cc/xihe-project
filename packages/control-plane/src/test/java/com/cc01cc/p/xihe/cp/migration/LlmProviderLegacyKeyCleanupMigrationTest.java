@@ -15,7 +15,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * PLAN-0504 T5.1: V67 cleans the 13 retired llm-provider legacy keys on a real
+ * PLAN-0504 T5.1: V67 cleans the 13 retired model-config legacy keys on a real
  * PostgreSQL upgrade path.
  *
  * <p>Migrates to V66 (pre-cleanup chain), seeds legacy rows on all three layers
@@ -58,25 +58,25 @@ class LlmProviderLegacyKeyCleanupMigrationTest {
                     + "'::uuid, 'llm-cleanup-ws', '" + userId + "'::uuid)");
 
             for (String key : LEGACY_KEYS) {
-                execute(connection, configInsert("llm-provider", "instance", key,
+                execute(connection, configInsert("model-config", "instance", key,
                         "legacy-" + key, "NULL", "NULL"));
             }
-            execute(connection, configInsert("llm-provider", "user", "defaultModel",
+            execute(connection, configInsert("model-config", "user", "defaultModel",
                     "legacy-user-model", "'" + userId + "'::uuid", "NULL"));
-            execute(connection, configInsert("llm-provider", "workspace", "defaultProvider",
+            execute(connection, configInsert("model-config", "workspace", "defaultProvider",
                     "legacy-ws-provider", "NULL", "'" + workspaceId + "'::uuid"));
 
-            execute(connection, configInsert("llm-provider", "instance", "profile",
+            execute(connection, configInsert("model-config", "instance", "profile",
                     profileValue, "NULL", "NULL"));
-            execute(connection, configInsert("llm-provider", "instance", "imageProvider",
+            execute(connection, configInsert("model-config", "instance", "imageProvider",
                     "xiaomi", "NULL", "NULL"));
-            execute(connection, configInsert("llm-provider", "instance", "maxTokens",
+            execute(connection, configInsert("model-config", "instance", "maxTokens",
                     "4096", "NULL", "NULL"));
-            execute(connection, configInsert("llm-provider", "instance", "temperature",
+            execute(connection, configInsert("model-config", "instance", "temperature",
                     "0.7", "NULL", "NULL"));
-            execute(connection, configInsert("llm-provider", "instance", "timeout",
+            execute(connection, configInsert("model-config", "instance", "timeout",
                     "60", "NULL", "NULL"));
-            execute(connection, configInsert("context-policy", "instance", "defaults",
+            execute(connection, configInsert("model-config", "instance", "defaults",
                     "{\"summaryProvider\":\"llm\"}", "NULL", "NULL"));
         }
 
@@ -87,11 +87,11 @@ class LlmProviderLegacyKeyCleanupMigrationTest {
             assertEquals(1, scalarInt(connection, "SELECT count(*) FROM flyway_schema_history "
                     + "WHERE version = '67' AND success"), "V67 must be recorded as applied");
             assertEquals(0, scalarInt(connection, "SELECT count(*) FROM config WHERE domain = "
-                    + "'llm-provider' AND config_key IN ('defaultProvider', 'defaultModel', 'baseUrl', "
+                    + "'model-config' AND config_key IN ('defaultProvider', 'defaultModel', 'baseUrl', "
                     + "'openaiModel', 'openaiApiBase', 'deepseekModel', 'deepseekApiBase', "
                     + "'xiaomiModel', 'xiaomiApiBase', 'anthropicModel', 'anthropicApiBase', "
                     + "'dashscopeModel', 'dashscopeApiBase')"),
-                    "all 13 legacy llm-provider keys must be removed on every layer");
+                    "all 13 legacy model-config keys must be removed on every layer");
             assertEquals(0, scalarInt(connection, "SELECT count(*) FROM config WHERE config_key IN "
                     + "('defaultProvider', 'defaultModel', 'baseUrl', 'openaiModel', 'openaiApiBase', "
                     + "'deepseekModel', 'deepseekApiBase', 'xiaomiModel', 'xiaomiApiBase', "
@@ -99,21 +99,21 @@ class LlmProviderLegacyKeyCleanupMigrationTest {
                     "no legacy key may survive under any domain");
 
             assertEquals(profileValue, scalarString(connection, "SELECT config_value FROM config "
-                    + "WHERE layer = 'instance' AND domain = 'llm-provider' AND config_key = 'profile'"),
+                    + "WHERE layer = 'instance' AND domain = 'model-config' AND config_key = 'profile'"),
                     "the profile unit must survive the cleanup untouched");
             // PLAN-0523 T3.6: the sampling keys survive V67 but are retired by V69
             // (per-model modelParams replaces them); only imageProvider remains.
             assertEquals(1, scalarInt(connection, "SELECT count(*) FROM config WHERE layer = "
-                    + "'instance' AND domain = 'llm-provider' AND config_key = 'imageProvider'"),
+                    + "'instance' AND domain = 'model-config' AND config_key = 'imageProvider'"),
                     "imageProvider must survive the full chain (sampling keys are V69's job)");
             assertEquals(1, scalarInt(connection, "SELECT count(*) FROM config WHERE domain = "
-                    + "'context-policy' AND config_key = 'defaults'"),
+                    + "'model-config' AND config_key = 'defaults'"),
                     "other domains must not be touched");
 
             // idempotency: re-applying the same cleanup statement affects 0 rows.
             try (Statement statement = connection.createStatement()) {
                 assertEquals(0, statement.executeUpdate("DELETE FROM config WHERE domain = "
-                        + "'llm-provider' AND config_key IN ('defaultProvider', 'defaultModel', "
+                        + "'model-config' AND config_key IN ('defaultProvider', 'defaultModel', "
                         + "'baseUrl', 'openaiModel', 'openaiApiBase', 'deepseekModel', "
                         + "'deepseekApiBase', 'xiaomiModel', 'xiaomiApiBase', 'anthropicModel', "
                         + "'anthropicApiBase', 'dashscopeModel', 'dashscopeApiBase')"),

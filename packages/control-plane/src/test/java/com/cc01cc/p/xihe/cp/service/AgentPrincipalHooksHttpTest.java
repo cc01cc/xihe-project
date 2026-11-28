@@ -468,7 +468,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         ConfigEntity entity = new ConfigEntity();
         entity.setLayer("user");
         entity.setUserId(adminUserId);
-        entity.setDomain("agent-templates");
+        entity.setDomain("agent-config");
         entity.setConfigKey(configKey);
         entity.setConfigValue(value.toString());
         entity.setUpdatedBy("test-fixture");

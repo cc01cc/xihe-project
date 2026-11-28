@@ -55,7 +55,7 @@ class WakeFanOutServiceTargetedTest {
     void setUp() {
         dispatch = mock(WakeDispatchService.class);
         ConfigService config = mock(ConfigService.class);
-        when(config.resolve(eq("agent-runtime"), eq("wakeDispatchWaitSeconds"), any(), any()))
+        when(config.resolve(eq("agent-config"), eq("wakeDispatchWaitSeconds"), any(), any()))
                 .thenReturn("1");
         fanOut = new WakeFanOutService(dispatch, config);
     }

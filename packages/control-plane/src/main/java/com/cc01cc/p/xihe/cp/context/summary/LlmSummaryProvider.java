@@ -263,7 +263,7 @@ public class LlmSummaryProvider implements SummaryProvider {
 
     private SummarySettings resolveSettings(SummaryRequest request, SessionReadService.SummaryRoutingView routing) {
         Map<String, String> domain = resolveDomainSafely(
-                "context-policy", uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
+                "model-config", uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
         ConfigService.EffectiveLlmProfile llmProfile = resolveLlmProfileSafely(
                 uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
         JsonNode defaults = parseObject(domain.get("defaults"));
@@ -325,7 +325,7 @@ public class LlmSummaryProvider implements SummaryProvider {
         try {
             return configService.effectiveLlmProfile(userId, workspaceId);
         } catch (Exception e) {
-            logger.warn("[LIFECYCLE] service=cp event=compaction_summary_config_unavailable domain=llm-provider error={}",
+            logger.warn("[LIFECYCLE] service=cp event=compaction_summary_config_unavailable domain=model-config error={}",
                     e.getMessage());
             return new ConfigService.EffectiveLlmProfile(null, null);
         }

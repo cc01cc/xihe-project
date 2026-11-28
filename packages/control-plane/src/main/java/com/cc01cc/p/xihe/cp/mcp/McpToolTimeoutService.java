@@ -99,7 +99,7 @@ public class McpToolTimeoutService {
 
     /**
      * 配置侧预算输入（spec S1）：remote 行 → {@code tool_timeout_s}；
-     * 系统工具 → {@code agent-runtime.systemToolTimeoutS}（决策 #22a/#24）。
+     * 系统工具 → {@code agent-config.systemToolTimeoutS}（决策 #22a/#24）。
      */
     public Integer resolveConfigTimeoutSeconds(String wsId, String serverId, String userId) {
         if (serverId != null && !"__system__".equals(serverId)) {

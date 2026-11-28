@@ -24,7 +24,7 @@ import java.util.UUID;
 public class ChatRunReadService {
 
     /** task-105: the config domain that owns runMaxTokens / runMaxTokensCeiling / budgetAccounting. */
-    static final String AGENT_RUNTIME_DOMAIN = "agent-runtime";
+    static final String AGENT_RUNTIME_DOMAIN = "agent-config";
 
     private final ChatRunRepository chatRunRepository;
     private final ChatRunTransportAttemptRepository transportAttempts;
@@ -133,7 +133,7 @@ public class ChatRunReadService {
      *       recorded", so a historical Run leaves the field null; it is never coerced to 0.</li>
      *   <li>{@code runMaxTokens} / {@code runMaxTokensCeiling} / {@code budgetAccounting} — the
      *       limits "adjustable" needs to be visible, resolved from the same
-     *       {@code agent-runtime} scope dispatch used for this Run. {@code chat_runs} keeps no
+     *       {@code agent-config} scope dispatch used for this Run. {@code chat_runs} keeps no
      *       per-run config snapshot (PLAN-0590's snapshot lives in the dispatch payload only), so
      *       these are read-time effective values and the contract says so.</li>
      * </ul>

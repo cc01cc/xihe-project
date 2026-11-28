@@ -103,7 +103,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     @Test
     void putUserConfig_llmProvider_succeeds() {
         ResponseEntity<Map> resp = restTemplate.exchange(
-            url("/api/v1/config/user/llm-provider"), HttpMethod.PUT,
+            url("/api/v1/config/user/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("imageProvider", "deepseek"), authHeaders(userToken())), Map.class);
 
         assertEquals(HttpStatus.OK, resp.getStatusCode());
@@ -112,7 +112,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     @Test
     void putUserConfig_providerSecret_rejected() {
         ResponseEntity<Map> resp = restTemplate.exchange(
-            url("/api/v1/config/user/llm-provider"), HttpMethod.PUT,
+            url("/api/v1/config/user/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("openaiApiKey", "sk-user-secret"), authHeaders(userToken())), Map.class);
 
         assertEquals(HttpStatus.FORBIDDEN, resp.getStatusCode());
@@ -139,19 +139,19 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     void agentRuntime_isMaskedForNonAdmin() {
         HttpHeaders adminHeaders = authHeaders(adminToken());
         ResponseEntity<Map> put = restTemplate.exchange(
-            url("/api/v1/config/instance/agent-runtime"), HttpMethod.PUT,
+            url("/api/v1/config/instance/agent-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("runMaxTurns", "25", "instructions", "baseline prompt"), adminHeaders), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
 
         ResponseEntity<Map> userRead = restTemplate.exchange(
-            url("/api/v1/config/agent-runtime"), HttpMethod.GET,
+            url("/api/v1/config/agent-config"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals(HttpStatus.OK, userRead.getStatusCode());
         assertEquals("****", userRead.getBody().get("runMaxTurns"));
         assertFalse(userRead.getBody().containsKey("instructions"));
 
         ResponseEntity<Map> adminRead = restTemplate.exchange(
-            url("/api/v1/config/agent-runtime"), HttpMethod.GET,
+            url("/api/v1/config/agent-config"), HttpMethod.GET,
             new HttpEntity<>(adminHeaders), Map.class);
         assertEquals(HttpStatus.OK, adminRead.getStatusCode());
         assertEquals("baseline prompt", adminRead.getBody().get("instructions"));
@@ -159,7 +159,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void workspaceLayer_resolvesOverUserAndInstance() {
-        // T2.4: llm-provider left the workspace layer with the model 4 domains; the
+        // T2.4: model-config left the workspace layer with the model 4 domains; the
         // resolution chain now runs on a behavior domain (job-policy).
         String token = userToken();
         String workspaceId = workspaceIdFor(token);
@@ -211,7 +211,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         String workspaceId = workspaceIdFor(token);
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId);
-        for (String domain : java.util.List.of("llm-provider", "context-policy", "embedding", "rag")) {
+        for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
             ResponseEntity<Map> resp = restTemplate.exchange(
                 url("/api/v1/config/workspace/" + domain + "?workspaceId=" + workspaceId),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("anything", "x"), headers), Map.class);
@@ -319,11 +319,11 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         // PLAN-0307 T2.14: the UI lock contract rides on the resolved endpoint;
         // no env overlay is active in tests, so the map is present but empty.
         ResponseEntity<Map> resp = restTemplate.exchange(
-            url("/api/v1/config/llm-provider?includeMeta=true"), HttpMethod.GET,
+            url("/api/v1/config/model-config?includeMeta=true"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
 
         assertEquals(HttpStatus.OK, resp.getStatusCode());
-        assertEquals("llm-provider", resp.getBody().get("domain"));
+        assertEquals("model-config", resp.getBody().get("domain"));
         assertNotNull(resp.getBody().get("entries"));
         assertTrue(((Map<?, ?>) resp.getBody().get("envOverridden")).isEmpty());
     }
@@ -333,11 +333,11 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         // PLAN-0307 T2.17: the env layer is global, so layer tabs get the same
         // lock metadata surface as the resolved view.
         ResponseEntity<Map> resp = restTemplate.exchange(
-            url("/api/v1/config/llm-provider?layer=instance&includeMeta=true"), HttpMethod.GET,
+            url("/api/v1/config/model-config?layer=instance&includeMeta=true"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
 
         assertEquals(HttpStatus.OK, resp.getStatusCode());
-        assertEquals("llm-provider", resp.getBody().get("domain"));
+        assertEquals("model-config", resp.getBody().get("domain"));
         assertNotNull(resp.getBody().get("entries"));
         assertTrue(((Map<?, ?>) resp.getBody().get("envOverridden")).isEmpty());
     }
@@ -557,14 +557,14 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     @Test
     void getConfig_nonAdminHidesInstanceOnlyAgentRuntimeKeys() {
         restTemplate.exchange(
-            url("/api/v1/config/instance/agent-runtime"), HttpMethod.PUT,
+            url("/api/v1/config/instance/agent-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of(
                 "runMaxTurns", "25",
                 "runMaxTurnsCeiling", "100",
                 "instructions", "instance-only instructions"), authHeaders(adminToken())), Map.class);
 
         ResponseEntity<Map> resp = restTemplate.exchange(
-            url("/api/v1/config/agent-runtime"), HttpMethod.GET,
+            url("/api/v1/config/agent-config"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
 
         assertEquals(HttpStatus.OK, resp.getStatusCode());
@@ -608,14 +608,14 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     @Test
     void getConfigMeta_userFiltersInstanceOnlyKeys() {
         restTemplate.exchange(
-            url("/api/v1/config/instance/agent-runtime"), HttpMethod.PUT,
+            url("/api/v1/config/instance/agent-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of(
                 "runMaxTurns", "25",
                 "runMaxTurnsCeiling", "100",
                 "instructions", "instance-only instructions"), authHeaders(adminToken())), Map.class);
 
         ResponseEntity<Map> resp = restTemplate.exchange(
-            url("/api/v1/config/agent-runtime/meta?layer=user"), HttpMethod.GET,
+            url("/api/v1/config/agent-config/meta?layer=user"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
 
         assertEquals(HttpStatus.OK, resp.getStatusCode());
@@ -786,7 +786,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         evidence("editor/mcp-config", mcp);
         assertEquals(HttpStatus.OK, mcp.getStatusCode(), String.valueOf(mcp.getBody()));
 
-        // T2.4: llm-provider left the workspace layer; the editor write runs on job-policy.
+        // T2.4: model-config left the workspace layer; the editor write runs on job-policy.
         ResponseEntity<Map> config = restTemplate.exchange(
                 url("/api/v1/config/workspace/job-policy?workspaceId=" + targetWorkspaceId),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("defaultTimeoutSecs", "60"), headers),
@@ -815,7 +815,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         headers.set("X-Workspace-Id", targetWorkspaceId);
 
         // T2.4: job-policy keeps this test measuring the coarse guard, not the domain gate
-        // (llm-provider would be refused by the domain gate too, muddying the measured layer).
+        // (model-config would be refused by the domain gate too, muddying the measured layer).
         ResponseEntity<Map> put = restTemplate.exchange(
                 url("/api/v1/config/workspace/job-policy"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("defaultTimeoutSecs", "10"), headers), Map.class);

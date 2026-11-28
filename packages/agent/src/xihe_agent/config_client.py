@@ -22,18 +22,18 @@ from xihe_agent.config_transport import (  # noqa: F401 - re-exported for existi
 
 # PLAN-0307 s13/s37: eight-domain set; layer-less effective fetch (decision #19).
 CONFIG_DOMAINS = (
-    "llm-provider",
-    "context-policy",
+    "model-config",
+    "model-config",
     "embedding",
     "logging",
-    "agent-runtime",
+    "agent-config",
     "agent-profile",
     "user-preference",
     "rag",
 )
 
 # Domains required for the Agent to become llm-ready (fail-closed otherwise).
-REQUIRED_DOMAINS = ("llm-provider",)
+REQUIRED_DOMAINS = ("model-config",)
 
 # PLAN-0632 D32-27 Step 1: the STARTUP-ONLY config-sync budget.
 #
@@ -71,7 +71,7 @@ class ConfigClient:
     uses the process binding as a run base (spec/run-config-snapshot.md).
 
     Credentials are deliberately absent from this client (decision #21): config
-    `llm-provider` carries only non-secret parameters. Provider keys come from
+    `model-config` carries only non-secret parameters. Provider keys come from
     the per-run lease (`redeem_provider_lease`) with an env offline fallback
     (`xihe_agent.llm.base.fallback_provider_configs`).
     """
@@ -105,7 +105,7 @@ class ConfigClient:
         # CFG-2: seed the staged snapshot from the current cache so that a
         # transient failure of a non-required domain keeps its last known-good
         # values. The old code replaced the cache wholesale, silently dropping
-        # (e.g.) rag/embedding/agent-runtime settings on a single blip.
+        # (e.g.) rag/embedding/agent-config settings on a single blip.
         self._last_transport_error_kinds.clear()
         staged: dict[str, dict[str, str]] = {domain: dict(entries) for domain, entries in self._effective_cache.items()}
         domain_results: dict[str, DomainSyncResult] = {}
@@ -122,7 +122,7 @@ class ConfigClient:
             # the 2.03 s Windows connect-refusal latency is paid once per round, in parallel.
             #
             # Why nothing here needs a serial slot: no domain's *fetch* consumes another domain's
-            # result. `llm-provider` matters only for the fail-closed decision, which is evaluated
+            # result. `model-config` matters only for the fail-closed decision, which is evaluated
             # after the batch from `domain_results` (see REQUIRED_DOMAINS below), and the revision
             # is computed from everything at the end. If a future domain needs another's value to
             # build its request, keep it out of this gather and document why at that call site.
@@ -401,7 +401,7 @@ class ConfigClient:
             )
             if attempt < max_retries - 1:
                 await asyncio.sleep(2**attempt)
-        last_llm_domain = last_report["domains"].get("llm-provider")
+        last_llm_domain = last_report["domains"].get("model-config")
         logger.error(
             "ConfigClient: failed to sync after {} attempts in {:.2f}s domainBudget={} status={}",
             max_retries,

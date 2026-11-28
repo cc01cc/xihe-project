@@ -250,7 +250,7 @@ public class SessionService {
             requireWorkspace(userId, workspaceId);
         }
         // task-106 (user ruling 2026-11-20 00:28, option A): a missing agent no longer fails outright.
-        // Resolution order = the workspace default binding, then agent-runtime.defaultAgentPrincipalId
+        // Resolution order = the workspace default binding, then agent-config.defaultAgentPrincipalId
         // (workspace > workspace-default > user > instance). Every candidate is re-validated, so a stale
         // default is skipped; when nothing usable is left the 400 keeps its INVALID_REQUEST code and only
         // the text became actionable (no new error code, no CLI mock churn).
@@ -267,7 +267,7 @@ public class SessionService {
         Session session = new Session(workspaceId, userId, normalizeTitle(title));
         session.setId(UUID.randomUUID());
         // 2026-11-04 P0（task-24）：显式传值优先；只有三件套全空时才按权威顺序补默认
-        // （agent 主体默认 → 生效 llm-provider profile）。补不到 ⇒ 400 PROVIDER_REQUIRED，
+        // （agent 主体默认 → 生效 model-config profile）。补不到 ⇒ 400 PROVIDER_REQUIRED，
         // 裸会话从此是不允许落地的状态。
         if (agentPrincipalId != null && !agentPrincipalId.isBlank() && isBlank(providerConnectionId) && isBlank(modelProvider) && isBlank(modelName)) {
             SessionProviderDefaults.Defaults defaults =
@@ -323,7 +323,7 @@ public class SessionService {
         // PLAN-0689 A6 (R4 / design §3-B): the provider default is keyed by the conversation's default
         // responder, which is the PRIMARY participant — the Session column is a copy that A7 drops.
         // No PRIMARY (legacy/placeholder) keeps the previous NULL input: null means "no agent default",
-        // so the chain falls through to the effective llm-provider profile and then fails closed with
+        // so the chain falls through to the effective model-config profile and then fails closed with
         // PROVIDER_REQUIRED. It is not a fallback to another principal.
         UUID primaryPrincipalId = sessionParticipantService.responderPrincipalIdFor(session.getId(), null);
         SessionProviderDefaults.Defaults defaults = sessionProviderDefaults.resolve(userId, workspaceId,

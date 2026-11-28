@@ -275,7 +275,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                                 + " AND cap_source = 'baseline' ORDER BY 1", String.class,
                         workspace.getId().toString()),
                 "every binding is baseline and every seeded subject is present");
-        String seededDefaultSet = configService.layerEntries("instance", "agent-runtime", null, null)
+        String seededDefaultSet = configService.layerEntries("instance", "agent-config", null, null)
                 .get("defaultParticipants");
         assertNotNull(seededDefaultSet, "the instance default agent set must be seeded");
         assertTrue(seededDefaultSet.contains(byName.get("Lead").getId().toString())
@@ -328,7 +328,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
 
         // task-932 reverse proof on the seed path: changing the instance default AFTER the seeded
         // workspace exists must leave its local rows untouched (materialization is forward-only).
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("defaultParticipants", "[{\"principalKind\":\"AGENT\",\"principalId\":\""
                         + byName.get("WorkerA").getId() + "\"}]"), "admin", null, null);
         seeder(FirstRunContentSeeder.MODE_TRUE).seed(admin);

@@ -106,8 +106,8 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
 
     @AfterEach
     void cleanFixtures() {
-        configService.deleteKey("instance", "agent-runtime", "wakeChainMaxDepth", "test", null, null);
-        configService.deleteKey("instance", "agent-runtime", "delegationMaxDepthCeiling", "test", null, null);
+        configService.deleteKey("instance", "agent-config", "wakeChainMaxDepth", "test", null, null);
+        configService.deleteKey("instance", "agent-config", "delegationMaxDepthCeiling", "test", null, null);
         if (workspaceId != null) {
             // context_events carries a plain FK to sessions (no cascade): clear it first.
             jdbcTemplate.update("DELETE FROM context_events WHERE session_id IN "
@@ -245,7 +245,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         assertTrue(first.dispatched(),
                 "the depth-1 hop is admitted before the ceiling tightens (" + describe(first) + ")");
 
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("wakeChainMaxDepth", "1"), "test", null, null);
         int runsBefore = runCount();
         int eventsBefore = chainRefusedEventCount(session.getId().toString());
@@ -282,7 +282,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         linkSpawnRun(r3, r2);
         agentParticipant(s3, extraPrincipal("Wkbee"), 20);
 
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("delegationMaxDepthCeiling", "1"), "test", null, null);
         int runsBefore = runCount();
 
@@ -312,7 +312,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         linkSpawnRun(r3, r2);
         agentParticipant(s3, extraPrincipal("Wkbee"), 20);
 
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("wakeChainMaxDepth", "2", "delegationMaxDepthCeiling", "1"), "test", null, null);
         int runsBefore = runCount();
 

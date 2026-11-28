@@ -77,8 +77,8 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------------------
-    // D-1438 (task-48): agent-runtime.defaultParticipants — the default roster a NEW
-    // workspace-less (independent) session starts with. Shape = config-schemas/agent-runtime.json;
+    // D-1438 (task-48): agent-config.defaultParticipants — the default roster a NEW
+    // workspace-less (independent) session starts with. Shape = config-schemas/agent-config.json;
     // the two per-entry rules are enforced on the same write path (ConfigService).
     // ------------------------------------------------------------------------------
 
@@ -91,25 +91,25 @@ class ConfigServiceTest {
     @Test
     void defaultParticipants_humanEntryIsAcceptedOnEveryLayerThatCanCarryIt() {
         String value = String.format(HUMAN_ENTRY, userA);
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("defaultParticipants", value), "admin", null, null);
-        configService.putLayer("workspace-default", "agent-runtime",
+        configService.putLayer("workspace-default", "agent-config",
                 Map.of("defaultParticipants", value), "admin", null, null);
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants", value), "user", userA, null);
 
-        assertEquals(value, configService.layerEntries("instance", "agent-runtime", null, null)
+        assertEquals(value, configService.layerEntries("instance", "agent-config", null, null)
                 .get("defaultParticipants"));
     }
 
     @Test
     void defaultParticipants_agentEntryIsAcceptedAtTheUserLayer() {
         String value = String.format(AGENT_ENTRY, userA);
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants", value), "user", userA, null);
 
         assertEquals(value,
-                configService.layerEntries("user", "agent-runtime", userA, null)
+                configService.layerEntries("user", "agent-config", userA, null)
                         .get("defaultParticipants"));
     }
 
@@ -120,14 +120,14 @@ class ConfigServiceTest {
         // The write path must accept it at every layer that can carry the domain, and keep the
         // value verbatim so the creation path can copy it.
         String value = String.format(AGENT_ENTRY, userA);
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
                 Map.of("defaultParticipants", value), "admin", null, null);
-        configService.putLayer("workspace-default", "agent-runtime",
+        configService.putLayer("workspace-default", "agent-config",
                 Map.of("defaultParticipants", value), "admin", null, null);
 
-        assertEquals(value, configService.layerEntries("instance", "agent-runtime", null, null)
+        assertEquals(value, configService.layerEntries("instance", "agent-config", null, null)
                 .get("defaultParticipants"), "instance layer keeps the AGENT entry verbatim");
-        assertEquals(value, configService.layerEntries("workspace-default", "agent-runtime", null, null)
+        assertEquals(value, configService.layerEntries("workspace-default", "agent-config", null, null)
                 .get("defaultParticipants"), "workspace-default layer keeps the AGENT entry verbatim");
     }
 
@@ -136,7 +136,7 @@ class ConfigServiceTest {
         String value = "[{\"principalKind\":\"HUMAN\",\"principalId\":\"" + userA
                 + "\",\"deliveryDefaults\":[\"to\"]}]";
         IllegalArgumentException rejected = assertThrows(IllegalArgumentException.class,
-                () -> configService.putLayer("user", "agent-runtime",
+                () -> configService.putLayer("user", "agent-config",
                         Map.of("defaultParticipants", value), "user", userA, null));
         assertTrue(rejected.getMessage().contains("cannot default to 'to'"), rejected.getMessage());
     }
@@ -148,56 +148,56 @@ class ConfigServiceTest {
         String value = "[{\"principalKind\":\"HUMAN\",\"principalId\":\"" + userA
                 + "\",\"role\":\"PRIMARY\"}]";
         IllegalArgumentException rejected = assertThrows(IllegalArgumentException.class,
-                () -> configService.putLayer("user", "agent-runtime",
+                () -> configService.putLayer("user", "agent-config",
                         Map.of("defaultParticipants", value), "user", userA, null));
         assertTrue(rejected.getMessage().contains("Schema validation failed"), rejected.getMessage());
     }
 
     @Test
     void resolve_workspaceLayerRefusesModelDomains_andUserStillBeatsInstance() {
-        // T2.4 / D-1122 49A: llm-provider left the workspace layer. The chain now tops out
+        // T2.4 / D-1122 49A: model-config left the workspace layer. The chain now tops out
         // at user over instance, and the workspace-layer write answers the layer verdict.
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("imageProvider", "inst"), "admin", null, null);
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("imageProvider", "usr"), "user", userA, null);
 
         ConfigService.ConfigAccessException refused =
                 assertThrows(ConfigService.ConfigAccessException.class, () ->
-            configService.putLayer("workspace", "llm-provider",
+            configService.putLayer("workspace", "model-config",
                 Map.of("imageProvider", "wrk"), "user", null, wsA));
         assertTrue(refused.getMessage().contains("not writable at the workspace layer"));
 
         assertEquals("usr",
-            configService.resolveDomain("llm-provider", userA, wsA).get("imageProvider"));
+            configService.resolveDomain("model-config", userA, wsA).get("imageProvider"));
         assertEquals("usr",
-            configService.resolveDomain("llm-provider", userA, null).get("imageProvider"));
+            configService.resolveDomain("model-config", userA, null).get("imageProvider"));
         assertEquals("inst",
-            configService.resolveDomain("llm-provider", null, null).get("imageProvider"));
+            configService.resolveDomain("model-config", null, null).get("imageProvider"));
     }
 
     @Test
     void resolve_userLayerIsIsolatedByUserId() {
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("imageProvider", "u-a"), "user", userA, null);
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("imageProvider", "u-b"), "user", userB, null);
 
-        assertEquals("u-a", configService.resolveDomain("llm-provider", userA, null).get("imageProvider"));
-        assertEquals("u-b", configService.resolveDomain("llm-provider", userB, null).get("imageProvider"));
+        assertEquals("u-a", configService.resolveDomain("model-config", userA, null).get("imageProvider"));
+        assertEquals("u-b", configService.resolveDomain("model-config", userB, null).get("imageProvider"));
     }
 
     @Test
     void resolve_workspaceLayerIsIsolatedByWorkspaceId() {
         // T2.4: rag left the workspace layer; the isolation mechanic is pinned on
-        // agent-runtime, which is writable at both user and workspace layers.
-        configService.putLayer("workspace", "agent-runtime",
+        // agent-config, which is writable at both user and workspace layers.
+        configService.putLayer("workspace", "agent-config",
             Map.of("runMaxTurns", "256"), "user", null, wsA);
-        configService.putLayer("workspace", "agent-runtime",
+        configService.putLayer("workspace", "agent-config",
             Map.of("runMaxTurns", "2048"), "user", null, wsB);
 
-        assertEquals("256", configService.resolveDomain("agent-runtime", null, wsA).get("runMaxTurns"));
-        assertEquals("2048", configService.resolveDomain("agent-runtime", null, wsB).get("runMaxTurns"));
+        assertEquals("256", configService.resolveDomain("agent-config", null, wsA).get("runMaxTurns"));
+        assertEquals("2048", configService.resolveDomain("agent-config", null, wsB).get("runMaxTurns"));
     }
 
     @Test
@@ -265,22 +265,22 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_instructionsAtUserLayer_isRejected() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("instructions", "baseline prompt"), "admin", null, null);
         assertThrows(ConfigService.ConfigAccessException.class, () ->
-            configService.putLayer("user", "agent-runtime",
+            configService.putLayer("user", "agent-config",
                 Map.of("instructions", "override"), "user", userA, null));
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
             Map.of("useRegistry", "true"), "user", userA, null);
     }
 
     @Test
     void putLayer_providerSecrets_areRejectedAtEveryLayer() {
         assertThrows(ConfigService.ConfigOwnershipException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("openaiApiKey", "sk-test"), "admin", null, null));
         assertThrows(ConfigService.ConfigOwnershipException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("deepseekApiKey", "sk-test"), "user", userA, null));
     }
 
@@ -331,7 +331,7 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_createsAuditEntryWithNewLayerValue() {
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("imageProvider", "deepseek"), "tester", null, null);
 
         List<ConfigAuditEntity> audits = auditRepo.findAll();
@@ -352,7 +352,7 @@ class ConfigServiceTest {
 
     @Test
     void importJsonc_acceptsNumericValues() {
-        // PLAN-0523 T3.6: llm-provider no longer carries scalar numeric keys;
+        // PLAN-0523 T3.6: model-config no longer carries scalar numeric keys;
         // job-policy defaultTimeoutSecs keeps exercising the numeric coercion.
         String jsonc = "{\"job-policy\":{\"defaultTimeoutSecs\":30}}";
         configService.importJsonc(jsonc, "instance", null, null);
@@ -372,12 +372,12 @@ class ConfigServiceTest {
         // PLAN-0307 T2.12 (decision #20): import semantics = per-domain merge;
         // a second import updates only the keys it carries.
         configService.importJsonc(
-            "{\"llm-provider\":{\"imageProvider\":\"deepseek\",\"modelParams\":\"{\\\"m\\\":{}}\"}}",
+            "{\"model-config\":{\"imageProvider\":\"deepseek\",\"modelParams\":\"{\\\"m\\\":{}}\"}}",
             "instance", null, null);
         configService.importJsonc(
-            "{\"llm-provider\":{\"imageProvider\":\"xiaomi\"}}", "instance", null, null);
+            "{\"model-config\":{\"imageProvider\":\"xiaomi\"}}", "instance", null, null);
 
-        Map<String, String> entries = configService.layerEntries("instance", "llm-provider", null, null);
+        Map<String, String> entries = configService.layerEntries("instance", "model-config", null, null);
         assertEquals("xiaomi", entries.get("imageProvider"));
         assertEquals("{\"m\":{}}", entries.get("modelParams"));
     }
@@ -387,20 +387,20 @@ class ConfigServiceTest {
         // PLAN-0307 T2.17: nested domains travel as JSON text (decision #24);
         // the CP parses container text for schema validation before storing.
         String defaults = "{\"softThresholdPct\":0.8,\"hardThresholdPct\":0.95,\"keepRecentMessages\":30}";
-        configService.putLayer("instance", "context-policy",
+        configService.putLayer("instance", "model-config",
             Map.of("defaults", defaults), "admin", null, null);
 
         assertEquals(defaults,
-            configService.layerEntries("instance", "context-policy", null, null).get("defaults"));
+            configService.layerEntries("instance", "model-config", null, null).get("defaults"));
     }
 
     @Test
     void putLayer_contextPolicyRejectsMalformedOrWrongShapeJsonText() {
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "context-policy",
+            configService.putLayer("instance", "model-config",
                 Map.of("defaults", "{not json"), "admin", null, null));
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "context-policy",
+            configService.putLayer("instance", "model-config",
                 Map.of("defaults", "{\"softThresholdPct\":\"high\"}"), "admin", null, null));
     }
 
@@ -409,9 +409,9 @@ class ConfigServiceTest {
         // PLAN-0307 T2.17: nested import values must not flatten to empty
         // strings; they round-trip to config_value JSON text.
         configService.importJsonc(
-            "{\"context-policy\":{\"defaults\":{\"softThresholdPct\":0.8}}}", "instance", null, null);
+            "{\"model-config\":{\"defaults\":{\"softThresholdPct\":0.8}}}", "instance", null, null);
 
-        String stored = configService.layerEntries("instance", "context-policy", null, null).get("defaults");
+        String stored = configService.layerEntries("instance", "model-config", null, null).get("defaults");
         assertNotNull(stored);
         assertTrue(stored.contains("softThresholdPct"),
             "nested value should round-trip as JSON text: " + stored);
@@ -432,60 +432,60 @@ class ConfigServiceTest {
 
     @Test
     void overrides_returnsExplicitLayerRowsPerDomain() {
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("imageProvider", "inst"), "admin", null, null);
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("imageProvider", "usr"), "user", userA, null);
         configService.putLayer("user", "agent-profile",
             Map.of("userName", "Alice"), "user", userA, null);
-        // T2.4: llm-provider left the workspace layer; the workspace hop runs on job-policy.
+        // T2.4: model-config left the workspace layer; the workspace hop runs on job-policy.
         configService.putLayer("workspace", "job-policy",
             Map.of("defaultTimeoutSecs", "120"), "user", userA, wsA);
 
         Map<String, Map<String, String>> userOverrides = configService.overrides(
-            "user", List.of("llm-provider", "agent-profile"), userA, wsA);
-        assertEquals(Map.of("imageProvider", "usr"), userOverrides.get("llm-provider"));
+            "user", List.of("model-config", "agent-profile"), userA, wsA);
+        assertEquals(Map.of("imageProvider", "usr"), userOverrides.get("model-config"));
         assertEquals(Map.of("userName", "Alice"), userOverrides.get("agent-profile"));
 
         Map<String, Map<String, String>> workspaceOverrides = configService.overrides(
-            "workspace", List.of("llm-provider", "agent-profile", "job-policy"), userA, wsA);
-        assertFalse(workspaceOverrides.containsKey("llm-provider"),
-                "no llm-provider row can exist at the workspace layer after T2.4");
+            "workspace", List.of("model-config", "agent-profile", "job-policy"), userA, wsA);
+        assertFalse(workspaceOverrides.containsKey("model-config"),
+                "no model-config row can exist at the workspace layer after T2.4");
         assertFalse(workspaceOverrides.containsKey("agent-profile"));
         assertEquals(Map.of("defaultTimeoutSecs", "120"), workspaceOverrides.get("job-policy"));
     }
 
     @Test
     void overrides_areScopedByUserAndWorkspace() {
-        // T2.4: llm-provider left the workspace layer; the scoping mechanic runs on
-        // agent-runtime, the one behavior domain writable at BOTH user and workspace.
-        configService.putLayer("user", "agent-runtime",
+        // T2.4: model-config left the workspace layer; the scoping mechanic runs on
+        // agent-config, the one behavior domain writable at BOTH user and workspace.
+        configService.putLayer("user", "agent-config",
             Map.of("runMaxTurns", "60"), "user", userA, null);
-        configService.putLayer("workspace", "agent-runtime",
+        configService.putLayer("workspace", "agent-config",
             Map.of("runMaxTurns", "120"), "user", userA, wsA);
 
         assertTrue(configService.overrides(
-            "user", List.of("agent-runtime"), userB, wsA).isEmpty());
+            "user", List.of("agent-config"), userB, wsA).isEmpty());
         assertTrue(configService.overrides(
-            "workspace", List.of("agent-runtime"), userA, wsB).isEmpty());
+            "workspace", List.of("agent-config"), userA, wsB).isEmpty());
     }
 
     @Test
     void overrides_omitDomainsWithoutRows() {
         assertTrue(configService.overrides(
-            "user", List.of("llm-provider", "agent-profile"), userA, wsA).isEmpty());
+            "user", List.of("model-config", "agent-profile"), userA, wsA).isEmpty());
     }
 
     @Test
     void envOverriddenKeys_hasNoOverlayForRunOverrideDomains() {
         // ENV_OVERLAY currently covers only embedding.model; run override domains
         // must stay overlay-free or the filter would have to strip them.
-        assertTrue(configService.envOverriddenKeys("llm-provider").isEmpty());
+        assertTrue(configService.envOverriddenKeys("model-config").isEmpty());
         assertTrue(configService.envOverriddenKeys("agent-profile").isEmpty());
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0504: llm-provider profile — shape / visibility / READY / clear /
+    // PLAN-0504: model-config profile — shape / visibility / READY / clear /
     // legacy-key rejection / effective resolution / conflict
     // ------------------------------------------------------------------
 
@@ -522,7 +522,7 @@ class ConfigServiceTest {
         entity.setLayer(layer);
         entity.setUserId(userId);
         entity.setWorkspaceId(workspaceId);
-        entity.setDomain("llm-provider");
+        entity.setDomain("model-config");
         entity.setConfigKey("profile");
         entity.setConfigValue(value);
         entity.setUpdatedBy("test");
@@ -539,13 +539,13 @@ class ConfigServiceTest {
     void putLayer_llmProfileRejectsPartialProfile() {
         // A missing field fails schema validation first (400 INVALID_REQUEST).
         IllegalArgumentException schemaError = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("profile", "{\"providerId\":\"deepseek\"}"), "admin", null, null));
         assertTrue(schemaError.getMessage().contains("Schema validation failed"));
 
         // A blank field passes the schema but is rejected by the profile parser.
         CpApiException parseError = assertThrows(CpApiException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("profile",
                     "{\"providerId\":\"\",\"connectionKey\":\"default\",\"model\":\"m\"}"),
                 "admin", null, null));
@@ -557,7 +557,7 @@ class ConfigServiceTest {
     @Test
     void putLayer_llmProfileRejectsExtraFields() {
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("profile",
                     "{\"providerId\":\"deepseek\",\"connectionKey\":\"default\",\"model\":\"m\",\"extra\":\"x\"}"),
                 "admin", null, null));
@@ -566,7 +566,7 @@ class ConfigServiceTest {
     @Test
     void putLayer_llmProfileUserLayerRejectedWithoutReadyConnection() {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
                 "user", userA, null));
 
@@ -580,11 +580,11 @@ class ConfigServiceTest {
         saveConnection("USER", userA.toString(), "openai", false, "READY");
 
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
                 "user", userA, null));
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("profile", profile("openai", "default", "gpt-4o")),
                 "user", userA, null));
     }
@@ -596,7 +596,7 @@ class ConfigServiceTest {
         saveConnection("USER", userA.toString(), "openai", "default", true, "READY");
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
                 "user", userA, null));
 
@@ -608,12 +608,12 @@ class ConfigServiceTest {
     void putLayer_llmProfileUserLayerAcceptedWithReadyUserConnection() {
         saveConnection("USER", userA.toString(), "deepseek", true, "READY");
 
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "user", userA, null);
 
         assertEquals(profile("deepseek", "default", "deepseek-chat"),
-            configService.layerEntries("user", "llm-provider", userA, null).get("profile"));
+            configService.layerEntries("user", "model-config", userA, null).get("profile"));
     }
 
     @Test
@@ -624,7 +624,7 @@ class ConfigServiceTest {
 
         ConfigService.ConfigAccessException refused =
                 assertThrows(ConfigService.ConfigAccessException.class, () ->
-            configService.putLayer("workspace", "llm-provider",
+            configService.putLayer("workspace", "model-config",
                 Map.of("profile", profile("xiaomi", "default", "mimo-v2.5")),
                 "user", userA, wsA));
         assertTrue(refused.getMessage().contains("not writable at the workspace layer"));
@@ -634,27 +634,27 @@ class ConfigServiceTest {
     void putLayer_llmProfileInstanceStaysContextFree() {
         // Decision #11: the instance layer allows a profile without a
         // connection check; the consumer scope resolves the connection.
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "admin", null, null);
 
         assertEquals(profile("deepseek", "default", "deepseek-chat"),
-            configService.layerEntries("instance", "llm-provider", null, null).get("profile"));
+            configService.layerEntries("instance", "model-config", null, null).get("profile"));
     }
 
     @Test
     void putLayer_llmProfileEmptyValueClearsLayerToInherit() {
         saveConnection("USER", userA.toString(), "openai", true, "READY");
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "admin", null, null);
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("profile", profile("openai", "default", "gpt-4o")),
             "user", userA, null);
 
-        configService.putLayer("user", "llm-provider", Map.of("profile", ""), "user", userA, null);
+        configService.putLayer("user", "model-config", Map.of("profile", ""), "user", userA, null);
 
-        assertTrue(configService.layerEntries("user", "llm-provider", userA, null).isEmpty(),
+        assertTrue(configService.layerEntries("user", "model-config", userA, null).isEmpty(),
             "an empty profile PUT must remove the layer row so the layer inherits again");
         ConfigService.EffectiveLlmProfile effective =
             configService.effectiveLlmProfile(userA, null);
@@ -667,7 +667,7 @@ class ConfigServiceTest {
         for (String legacy : List.of("defaultProvider", "defaultModel", "openaiModel",
                 "openaiApiBase", "baseUrl", "xiaomiModel", "xiaomiApiBase")) {
             IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-                configService.putLayer("instance", "llm-provider",
+                configService.putLayer("instance", "model-config",
                     Map.of(legacy, "value"), "admin", null, null),
                 "legacy key must be rejected: " + legacy);
             assertTrue(error.getMessage().contains("Schema validation failed"),
@@ -677,13 +677,13 @@ class ConfigServiceTest {
 
     @Test
     void effectiveLlmProfile_userWinsThenInstance_workspaceLayerGone() {
-        // T2.4 / D-1122 49A: the workspace layer no longer holds llm-provider, so the chain
+        // T2.4 / D-1122 49A: the workspace layer no longer holds model-config, so the chain
         // tops out at user over instance even when a workspace is addressed.
         saveConnection("USER", userA.toString(), "openai", true, "READY");
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("profile", profile("deepseek", "default", "instance-model")),
             "admin", null, null);
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("profile", profile("openai", "default", "user-model")),
             "user", userA, null);
 
@@ -717,7 +717,7 @@ class ConfigServiceTest {
     void resolveLlmProfile_userProfileUsesOnlyUserConnection() {
         saveConnection("USER", userA.toString(), "deepseek", "default", true, "READY");
         saveConnection("WORKSPACE", wsA.toString(), "deepseek", "default", true, "READY");
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "user", userA, null);
 
@@ -759,7 +759,7 @@ class ConfigServiceTest {
     void resolveLlmProfile_instanceProfileUsesConsumingUserConnection() {
         saveConnection("USER", userA.toString(), "deepseek", "default", true, "READY");
         saveConnection("WORKSPACE", wsA.toString(), "deepseek", "default", true, "READY");
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "admin", null, null);
 
@@ -779,7 +779,7 @@ class ConfigServiceTest {
     void resolveLlmProfile_userProfileFallsBackToInstanceConnection() {
         saveConnection("INSTANCE", instanceIdentity.ownerId(), "deepseek",
             "default", true, "READY");
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "user", userA, null);
 
@@ -807,7 +807,7 @@ class ConfigServiceTest {
     void resolveLlmProfile_instanceProfileFallsBackToInstanceConnection() {
         saveConnection("INSTANCE", instanceIdentity.ownerId(), "deepseek",
             "default", true, "READY");
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "admin", null, null);
 
@@ -836,7 +836,7 @@ class ConfigServiceTest {
         saveConnection("WORKSPACE", wsA.toString(), "deepseek", "default", true, "READY");
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
                 "user", userA, null));
 
@@ -852,7 +852,7 @@ class ConfigServiceTest {
 
         ConfigService.ConfigAccessException refused =
                 assertThrows(ConfigService.ConfigAccessException.class, () ->
-            configService.putLayer("workspace", "llm-provider",
+            configService.putLayer("workspace", "model-config",
                 Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
                 "user", null, wsA));
         assertTrue(refused.getMessage().contains("not writable at the workspace layer"));
@@ -861,13 +861,13 @@ class ConfigServiceTest {
     @Test
     void putLayer_llmProfileLegacyFallbackDoesNotBypassTheLayerVerdict() {
         // T2.4: the legacy-fallback switch governs connection validation, not layer
-        // writability — the workspace layer refuses llm-provider either way.
+        // writability — the workspace layer refuses model-config either way.
         saveConnection("USER", userA.toString(), "deepseek", "default", true, "READY");
         setLegacyFallback(true);
         try {
             ConfigService.ConfigAccessException refused =
                 assertThrows(ConfigService.ConfigAccessException.class, () ->
-                configService.putLayer("workspace", "llm-provider",
+                configService.putLayer("workspace", "model-config",
                     Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
                     "user", userA, wsA));
             assertTrue(refused.getMessage().contains("not writable at the workspace layer"));
@@ -878,7 +878,7 @@ class ConfigServiceTest {
 
     @Test
     void resolveLlmProfile_conflictWhenConnectionMissing() {
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
             "admin", null, null);
 
@@ -896,12 +896,12 @@ class ConfigServiceTest {
     void putLayer_instanceAcceptsNonBuiltinCatalogProvider() {
         // The accept set is the CP provider catalog, so a non-builtin catalog
         // provider (openrouter) passes instance-layer validation.
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("profile", profile("openrouter", "default", "some-model")),
             "admin", null, null);
 
         assertEquals(profile("openrouter", "default", "some-model"),
-            configService.layerEntries("instance", "llm-provider", null, null).get("profile"));
+            configService.layerEntries("instance", "model-config", null, null).get("profile"));
     }
 
     @Test
@@ -909,7 +909,7 @@ class ConfigServiceTest {
         // Legacy inline "dashscope" is not a catalog id (the catalog id is
         // dashscope-qwen) and must be rejected after the single-source switch.
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("profile", profile("dashscope", "default", "some-model")),
                 "admin", null, null));
 
@@ -920,19 +920,19 @@ class ConfigServiceTest {
     void putLayer_userCatalogProviderStillRequiresReadyConnection() {
         // Catalog membership does not bypass the user-layer readiness gate.
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("profile", profile("openrouter", "default", "some-model")),
                 "user", userA, null));
         assertTrue(error.getMessage().contains(
             "No ready provider connection for profile: openrouter/default"));
 
         saveConnection("USER", userA.toString(), "openrouter", true, "READY");
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
             Map.of("profile", profile("openrouter", "default", "some-model")),
             "user", userA, null);
 
         assertEquals(profile("openrouter", "default", "some-model"),
-            configService.layerEntries("user", "llm-provider", userA, null).get("profile"));
+            configService.layerEntries("user", "model-config", userA, null).get("profile"));
     }
 
     // ------------------------------------------------------------------
@@ -1115,46 +1115,46 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0492: agent-runtime run budget — 值键写层 / ceiling 键级 instance 锁 /
+    // PLAN-0492: agent-config run budget — 值键写层 / ceiling 键级 instance 锁 /
     // schema / 代码默认 / token 键不被凭据拦截
     // ------------------------------------------------------------------
 
     @Test
     void putLayer_runBudgetValuesAreUserAndWorkspaceWritable() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("runMaxTurns", "25", "runMaxElapsedSeconds", "600", "runMaxTokens", "0"),
             "admin", null, null);
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
             Map.of("runMaxTurns", "10"), "user", userA, null);
-        configService.putLayer("workspace", "agent-runtime",
+        configService.putLayer("workspace", "agent-config",
             Map.of("runMaxTurns", "5"), "user", null, wsA);
 
-        assertEquals("25", configService.resolve("agent-runtime", "runMaxTurns", null, null));
-        assertEquals("10", configService.resolve("agent-runtime", "runMaxTurns", userA, null));
-        assertEquals("5", configService.resolve("agent-runtime", "runMaxTurns", userA, wsA));
+        assertEquals("25", configService.resolve("agent-config", "runMaxTurns", null, null));
+        assertEquals("10", configService.resolve("agent-config", "runMaxTurns", userA, null));
+        assertEquals("5", configService.resolve("agent-config", "runMaxTurns", userA, wsA));
         assertEquals("workspace",
-            configService.effective("agent-runtime", userA, wsA).source());
+            configService.effective("agent-config", userA, wsA).source());
     }
 
     @Test
     void putLayer_runBudgetCeilingsAreInstanceOnly() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("runMaxTurnsCeiling", "100",
                 "runMaxElapsedSecondsCeiling", "3600",
                 "runMaxTokensCeiling", "0"),
             "admin", null, null);
         assertEquals("100",
-            configService.layerEntries("instance", "agent-runtime", null, null)
+            configService.layerEntries("instance", "agent-config", null, null)
                 .get("runMaxTurnsCeiling"));
 
         for (String key : List.of("runMaxTurnsCeiling", "runMaxElapsedSecondsCeiling",
                 "runMaxTokensCeiling")) {
             assertThrows(ConfigService.ConfigAccessException.class, () ->
-                configService.putLayer("user", "agent-runtime",
+                configService.putLayer("user", "agent-config",
                     Map.of(key, "50"), "user", userA, null),
                 "user layer must not write " + key);
             assertThrows(ConfigService.ConfigAccessException.class, () ->
-                configService.putLayer("workspace", "agent-runtime",
+                configService.putLayer("workspace", "agent-config",
                     Map.of(key, "50"), "user", null, wsA),
                 "workspace layer must not write " + key);
         }
@@ -1162,7 +1162,7 @@ class ConfigServiceTest {
 
     @Test
     void effective_runBudget_includesCodeDefaultsWhenUnset() {
-        ConfigService.EffectiveConfig effective = configService.effective("agent-runtime", null, null);
+        ConfigService.EffectiveConfig effective = configService.effective("agent-config", null, null);
 
         assertEquals("default", effective.source());
         assertEquals("25", effective.entries().get("runMaxTurns"));
@@ -1175,42 +1175,42 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0493: agent-runtime loop guard — 值键写层 / ceiling 键级 instance 锁 /
+    // PLAN-0493: agent-config loop guard — 值键写层 / ceiling 键级 instance 锁 /
     // schema（值键 0 拒绝 + 通配符拒绝）/ 代码默认
     // ------------------------------------------------------------------
 
     @Test
     void putLayer_loopGuardValuesAreUserAndWorkspaceWritable() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("loopRepeatWarn", "2", "loopWindowSize", "20"),
             "admin", null, null);
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
             Map.of("loopRepeatWarn", "3"), "user", userA, null);
-        configService.putLayer("workspace", "agent-runtime",
+        configService.putLayer("workspace", "agent-config",
             Map.of("loopRepeatWarn", "4"), "user", null, wsA);
 
-        assertEquals("2", configService.resolve("agent-runtime", "loopRepeatWarn", null, null));
-        assertEquals("3", configService.resolve("agent-runtime", "loopRepeatWarn", userA, null));
-        assertEquals("4", configService.resolve("agent-runtime", "loopRepeatWarn", userA, wsA));
+        assertEquals("2", configService.resolve("agent-config", "loopRepeatWarn", null, null));
+        assertEquals("3", configService.resolve("agent-config", "loopRepeatWarn", userA, null));
+        assertEquals("4", configService.resolve("agent-config", "loopRepeatWarn", userA, wsA));
     }
 
     @Test
     void putLayer_loopGuardCeilingsAreInstanceOnly() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("loopRepeatEscalateCeiling", "10", "loopWindowSizeCeiling", "50"),
             "admin", null, null);
         assertEquals("10",
-            configService.layerEntries("instance", "agent-runtime", null, null)
+            configService.layerEntries("instance", "agent-config", null, null)
                 .get("loopRepeatEscalateCeiling"));
 
         for (String key : List.of("loopRepeatEscalateCeiling", "loopErrorRunEscalateCeiling",
                 "loopStaleResultEscalateCeiling", "loopWindowSizeCeiling")) {
             assertThrows(ConfigService.ConfigAccessException.class, () ->
-                configService.putLayer("user", "agent-runtime",
+                configService.putLayer("user", "agent-config",
                     Map.of(key, "5"), "user", userA, null),
                 "user layer must not write " + key);
             assertThrows(ConfigService.ConfigAccessException.class, () ->
-                configService.putLayer("workspace", "agent-runtime",
+                configService.putLayer("workspace", "agent-config",
                     Map.of(key, "5"), "user", null, wsA),
                 "workspace layer must not write " + key);
         }
@@ -1219,7 +1219,7 @@ class ConfigServiceTest {
     @Test
     void effective_loopGuard_includesCodeDefaultsWhenUnset() {
         ConfigService.EffectiveConfig effective =
-            configService.effective("agent-runtime", null, null);
+            configService.effective("agent-config", null, null);
 
         assertEquals("default", effective.source());
         assertEquals("2", effective.entries().get("loopRepeatWarn"));
@@ -1240,20 +1240,20 @@ class ConfigServiceTest {
     void putLayer_loopGuardSchemaRejectsZeroAndWildcardEntries() {
         // 值键 0 无定义语义 → schema 拒绝（ceiling 键仍允许 0 = 不钳制）。
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "agent-runtime",
+            configService.putLayer("instance", "agent-config",
                 Map.of("loopRepeatWarn", "0"), "admin", null, null));
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "agent-runtime",
+            configService.putLayer("instance", "agent-config",
                 Map.of("loopWindowSize", "-3"), "admin", null, null));
         // 通配符条目被 pattern 拒绝。
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "agent-runtime",
+            configService.putLayer("instance", "agent-config",
                 Map.of("loopExemptTools", "[\"*\"]"), "admin", null, null));
         // 合法追加项通过并原样往返。
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("loopExemptTools", "[\"my_poll_tool\"]"), "admin", null, null);
         assertEquals("[\"my_poll_tool\"]",
-            configService.layerEntries("instance", "agent-runtime", null, null)
+            configService.layerEntries("instance", "agent-config", null, null)
                 .get("loopExemptTools"));
     }
 
@@ -1261,25 +1261,25 @@ class ConfigServiceTest {
     void putLayer_runBudgetSchemaRejectsInvalidValues() {
         // 六键均 >=0（0 = 该维度不启用 / ceiling 不钳制）；负数与未知键被拒。
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "agent-runtime",
+            configService.putLayer("instance", "agent-config",
                 Map.of("runMaxTurns", "-1"), "admin", null, null));
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "agent-runtime",
+            configService.putLayer("instance", "agent-config",
                 Map.of("runMaxElapsedSecondsCeiling", "-5"), "admin", null, null));
         Map<String, String> extra = new java.util.LinkedHashMap<>();
         extra.put("runMaxTurns", "25");
         extra.put("unknownBudgetKey", "1");
         assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "agent-runtime", extra, "admin", null, null));
+            configService.putLayer("instance", "agent-config", extra, "admin", null, null));
     }
 
     @Test
     void putLayer_runMaxTokensIsNotTreatedAsProviderSecret() {
         // 凭据拦截规则只对含 token 的键生效；runMaxTokens 与 maxTokens 一样是生成参数。
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("runMaxTokens", "65536"), "admin", null, null);
 
-        assertEquals("65536", configService.layerEntries("instance", "agent-runtime", null, null)
+        assertEquals("65536", configService.layerEntries("instance", "agent-config", null, null)
             .get("runMaxTokens"));
     }
 
@@ -1291,19 +1291,19 @@ class ConfigServiceTest {
     void putLayer_instanceAcceptsImageProfile() {
         // Instance-layer global image default: no ready-connection gate
         // (decision #11 run-time scope resolution, same as instance profile).
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("imageProfile", profile("deepseek", "default", "deepseek-image")),
             "admin", null, null);
 
         assertEquals(profile("deepseek", "default", "deepseek-image"),
-            configService.layerEntries("instance", "llm-provider", null, null).get("imageProfile"));
+            configService.layerEntries("instance", "model-config", null, null).get("imageProfile"));
     }
 
     @Test
     void putLayer_userLayerRejectsImageProfile() {
         saveConnection("USER", userA.toString(), "deepseek", "default", true, "READY");
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("user", "llm-provider",
+            configService.putLayer("user", "model-config",
                 Map.of("imageProfile", profile("deepseek", "default", "deepseek-image")),
                 "user", userA, null));
 
@@ -1313,7 +1313,7 @@ class ConfigServiceTest {
     @Test
     void putLayer_rejectsImageProfileOutsideCatalog() {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("imageProfile", profile("dashscope", "default", "some-image")),
                 "admin", null, null));
 
@@ -1322,13 +1322,13 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_imageProfileBlankClears() {
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("imageProfile", profile("deepseek", "default", "deepseek-image")),
             "admin", null, null);
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("imageProfile", ""), "admin", null, null);
 
-        assertNull(configService.layerEntries("instance", "llm-provider", null, null)
+        assertNull(configService.layerEntries("instance", "model-config", null, null)
             .get("imageProfile"));
     }
 
@@ -1336,7 +1336,7 @@ class ConfigServiceTest {
     void putLayer_imageProfileRejectsPartialUnit() {
         // Schema required-keys fire before provider validation (400 INVALID_REQUEST).
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("imageProfile", "{\"providerId\":\"deepseek\"}"), "admin", null, null));
 
         assertTrue(error.getMessage().contains("Schema validation failed"));
@@ -1345,24 +1345,24 @@ class ConfigServiceTest {
     @Test
     void putLayer_modelParamsRoundTripAndClear() {
         String params = "{\"deepseek-chat\":{\"maxTokens\":8192,\"temperature\":\"0.6\",\"timeout\":60}}";
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("modelParams", params), "admin", null, null);
 
         assertEquals(params,
-            configService.layerEntries("instance", "llm-provider", null, null).get("modelParams"));
+            configService.layerEntries("instance", "model-config", null, null).get("modelParams"));
 
         // Empty object clears the whole map (decision #14 whole-domain override).
-        configService.putLayer("instance", "llm-provider",
+        configService.putLayer("instance", "model-config",
             Map.of("modelParams", "{}"), "admin", null, null);
 
-        assertNull(configService.layerEntries("instance", "llm-provider", null, null)
+        assertNull(configService.layerEntries("instance", "model-config", null, null)
             .get("modelParams"));
     }
 
     @Test
     void putLayer_rejectsOutOfRangeModelParams() {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("modelParams", "{\"deepseek-chat\":{\"temperature\":5}}"), "admin", null, null));
 
         assertTrue(error.getMessage().contains("Schema validation failed"));
@@ -1371,7 +1371,7 @@ class ConfigServiceTest {
     @Test
     void putLayer_rejectsUnknownModelParamsField() {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "llm-provider",
+            configService.putLayer("instance", "model-config",
                 Map.of("modelParams", "{\"deepseek-chat\":{\"topP\":0.9}}"), "admin", null, null));
 
         assertTrue(error.getMessage().contains("Schema validation failed"));
@@ -1379,12 +1379,12 @@ class ConfigServiceTest {
 
     @Test
     void meta_userExcludesInstanceOnlyKeysAndLoggingIsNotOverridable() {
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("runMaxTurns", "25", "runMaxTurnsCeiling", "100", "instructions", "x"),
             "admin", null, null);
         configService.putLayer("instance", "logging", Map.of("logLevel", "INFO"), "admin", null, null);
 
-        List<ConfigService.ConfigKeyMeta> runtime = configService.meta("user", "agent-runtime", userA, null);
+        List<ConfigService.ConfigKeyMeta> runtime = configService.meta("user", "agent-config", userA, null);
         assertTrue(runtime.stream().noneMatch(item -> "instructions".equals(item.key())));
         assertTrue(runtime.stream().noneMatch(item -> "runMaxTurnsCeiling".equals(item.key())));
         ConfigService.ConfigKeyMeta turns = runtime.stream()
@@ -1404,80 +1404,88 @@ class ConfigServiceTest {
         ConfigEntity row = new ConfigEntity();
         row.setLayer("user");
         row.setUserId(userA);
-        row.setDomain("agent-templates");
+        row.setDomain("agent-config");
         row.setConfigKey("templates");
         row.setConfigValue("[]");
         row.setUpdatedBy("tester");
         repo.save(row);
 
-        ConfigService.ConfigKeyMeta templates = configService.meta("user", "agent-templates", userA, null).stream()
+        ConfigService.ConfigKeyMeta templates = configService.meta("user", "agent-config", userA, null).stream()
             .filter(item -> "templates".equals(item.key())).findFirst().orElseThrow();
         assertEquals("user", templates.source());
         assertFalse(templates.defaultPresent());
         assertFalse(templates.instanceEligible());
         assertTrue(templates.writable());
 
-        ConfigService.ConfigKeyMeta missing = configService.meta("workspace", "agent-templates", null, wsA).stream()
+        ConfigService.ConfigKeyMeta missing = configService.meta("workspace", "agent-config", null, wsA).stream()
             .filter(item -> "templates".equals(item.key())).findFirst().orElse(null);
         assertNull(missing);
     }
 
     /**
-     * task-1411 批 A 反证：来源算法是**键级**的，不是域级的。
+     * task-1411 反证 1（Lead 2026-11-28 改写版）：来源算法是**键级**的，且模板键随
+     * {@code model-config} **逐层回落**（用户裁定：模板不该 fail-closed）。
      *
-     * <p>同一个 {@code api-request-templates} 域：实例层有 {@code templates} 与
-     * {@code connectionDefaultTemplates} 两行，用户层只写了 {@code templates}。
-     * 于是 user 视图里两个键的来源必须不同 ——
-     * {@code templates} = {@code user}（显式键：只认本层，不回落到 instance），
-     * {@code connectionDefaultTemplates} = {@code instance}（普通键：逐级回落）。
-     * 旧实现按域判定，两个键只能同为 {@code user}；这条用例是并域前的必要前提。</p>
+     * <p>同一个 {@code model-config} 域：实例层写了 {@code profile} 与 {@code templates}，
+     * 用户层只写了 {@code templates}。于是同一份 user 视图里 ——
+     * {@code templates} = {@code user}（本层有行），{@code profile} = {@code instance}（回落）。
+     * 旧的全域算法只能给出同一种来源，两个键不可能不同 ⇒ 这条用例证明按键判定生效。</p>
+     *
+     * <p>第二段证明裁定里的「必须回落」：workspace 层两行都没写，{@code templates} 必须回落到
+     * {@code instance}，不能是 {@code none}（旧 explicit-only 语义会答 none，等于「未绑定」）。</p>
      */
     @Test
     void meta_sourceIsKeyLevelNotDomainLevel() {
-        ConfigEntity templates = new ConfigEntity();
-        templates.setLayer("instance");
-        templates.setDomain("api-request-templates");
-        templates.setConfigKey("templates");
-        templates.setConfigValue("[]");
-        templates.setUpdatedBy("tester");
-        ConfigEntity connectionDefaults = new ConfigEntity();
-        connectionDefaults.setLayer("instance");
-        connectionDefaults.setDomain("api-request-templates");
-        connectionDefaults.setConfigKey("connectionDefaultTemplates");
-        connectionDefaults.setConfigValue("{}");
-        connectionDefaults.setUpdatedBy("tester");
+        ConfigEntity instanceTemplates = new ConfigEntity();
+        instanceTemplates.setLayer("instance");
+        instanceTemplates.setDomain("model-config");
+        instanceTemplates.setConfigKey("templates");
+        instanceTemplates.setConfigValue("[]");
+        instanceTemplates.setUpdatedBy("tester");
+        ConfigEntity instanceProfile = new ConfigEntity();
+        instanceProfile.setLayer("instance");
+        instanceProfile.setDomain("model-config");
+        instanceProfile.setConfigKey("profile");
+        instanceProfile.setConfigValue("{\"providerId\":\"p\",\"connectionKey\":\"c\",\"model\":\"m\"}");
+        instanceProfile.setUpdatedBy("tester");
         ConfigEntity userTemplates = new ConfigEntity();
         userTemplates.setLayer("user");
         userTemplates.setUserId(userA);
-        userTemplates.setDomain("api-request-templates");
+        userTemplates.setDomain("model-config");
         userTemplates.setConfigKey("templates");
-        userTemplates.setConfigValue("[]");
+        userTemplates.setConfigValue("[{\"id\":\"user-only\"}]");
         userTemplates.setUpdatedBy("tester");
-        repo.saveAll(List.of(templates, connectionDefaults, userTemplates));
+        repo.saveAll(List.of(instanceTemplates, instanceProfile, userTemplates));
 
         List<ConfigService.ConfigKeyMeta> meta =
-            configService.meta("user", "api-request-templates", userA, null);
+            configService.meta("user", "model-config", userA, null);
 
-        ConfigService.ConfigKeyMeta explicit = meta.stream()
+        ConfigService.ConfigKeyMeta templates = meta.stream()
             .filter(item -> "templates".equals(item.key())).findFirst().orElseThrow();
-        assertEquals("user", explicit.source(), "templates 是显式键：只认本层");
+        assertEquals("user", templates.source(), "templates 本层有行 ⇒ user");
 
-        ConfigService.ConfigKeyMeta inherited = meta.stream()
-            .filter(item -> "connectionDefaultTemplates".equals(item.key())).findFirst().orElseThrow();
-        assertEquals("instance", inherited.source(), "同域普通键必须回落到 instance");
+        ConfigService.ConfigKeyMeta profile = meta.stream()
+            .filter(item -> "profile".equals(item.key())).findFirst().orElseThrow();
+        assertEquals("instance", profile.source(), "同域另一个键必须回落到 instance");
+
+        ConfigService.ConfigKeyMeta workspaceTemplates =
+            configService.meta("workspace", "model-config", null, wsA).stream()
+                .filter(item -> "templates".equals(item.key())).findFirst().orElseThrow();
+        assertEquals("instance", workspaceTemplates.source(),
+                "某层没设 templates 时必须回落到下一层，不得是 none");
     }
 
     @Test
     void meta_instanceDedicatedDomainIsNotEligible() {
         ConfigEntity row = new ConfigEntity();
         row.setLayer("instance");
-        row.setDomain("llm-provider");
+        row.setDomain("model-config");
         row.setConfigKey("profile");
         row.setConfigValue("{\"providerId\":\"openai\"}");
         row.setUpdatedBy("tester");
         repo.save(row);
 
-        ConfigService.ConfigKeyMeta profile = configService.meta("instance", "llm-provider", null, null).stream()
+        ConfigService.ConfigKeyMeta profile = configService.meta("instance", "model-config", null, null).stream()
             .filter(item -> "profile".equals(item.key())).findFirst().orElseThrow();
         assertFalse(profile.instanceEligible());
         assertTrue(profile.overridable());
@@ -1512,13 +1520,13 @@ class ConfigServiceTest {
         // task-167: resolveDomain (execution) must keep answering "no effective value" for the
         // three domains that only gained read-face defaults.
         assertTrue(configService.resolveDomain("approval-policy", userA, wsA).isEmpty());
-        assertTrue(configService.resolveDomain("context-policy", userA, wsA).isEmpty());
+        assertTrue(configService.resolveDomain("model-config", userA, wsA).isEmpty());
         assertTrue(configService.resolveDomain("user-preference", userA, wsA).isEmpty());
 
         assertEquals("manual",
             configService.resolveDomainWithReadFaceDefaults("approval-policy", userA, wsA).get("mode"));
         assertEquals(CONTEXT_POLICY_DEFAULTS,
-            configService.resolveDomainWithReadFaceDefaults("context-policy", userA, wsA).get("defaults"));
+            configService.resolveDomainWithReadFaceDefaults("model-config", userA, wsA).get("defaults"));
         assertEquals("system",
             configService.resolveDomainWithReadFaceDefaults("user-preference", userA, wsA).get("theme"));
     }

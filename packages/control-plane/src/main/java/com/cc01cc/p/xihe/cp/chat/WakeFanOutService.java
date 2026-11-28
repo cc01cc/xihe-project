@@ -761,7 +761,7 @@ public class WakeFanOutService {
     private long waitSeconds() {
         try {
             String configured = configService == null ? null
-                    : configService.resolve("agent-runtime", "wakeDispatchWaitSeconds", null, null);
+                    : configService.resolve("agent-config", "wakeDispatchWaitSeconds", null, null);
             return configured == null ? DEFAULT_WAIT_SECONDS
                     : Math.max(1, Long.parseLong(configured.trim()));
         } catch (RuntimeException unreadable) {

@@ -26,7 +26,7 @@ import java.util.UUID;
  *   <li><b>administrator lock</b> — a pinned instance value ends the chain exactly as it does in
  *       {@code ConfigService.resolve};</li>
  *   <li><b>workspace</b> / <b>workspace-default</b> / <b>user</b> / <b>instance</b> layers of
- *       {@code agent-runtime.defaultAgentPrincipalId};</li>
+ *       {@code agent-config.defaultAgentPrincipalId};</li>
  * </ol>
  *
  * <p>Two boundaries that are deliberate:</p>
@@ -44,7 +44,7 @@ import java.util.UUID;
 public class SessionAgentDefaults {
 
     /** D-928 config domain that owns the key (same domain as {@code defaultParticipants}). */
-    public static final String DOMAIN = "agent-runtime";
+    public static final String DOMAIN = "agent-config";
 
     /** task-106: the config key the chain reads when the caller names no agent. */
     public static final String KEY = "defaultAgentPrincipalId";

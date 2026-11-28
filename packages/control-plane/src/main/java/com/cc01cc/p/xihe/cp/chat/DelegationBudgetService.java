@@ -65,7 +65,7 @@ public class DelegationBudgetService {
     static final int DEFAULT_MAX_COUNT = 8;
     static final int DEFAULT_MAX_DEPTH = 3;
 
-    private static final String CONFIG_DOMAIN = "agent-runtime";
+    private static final String CONFIG_DOMAIN = "agent-config";
     private static final String CEILING_MAX_COUNT = "delegationMaxCountCeiling";
     private static final String CEILING_MAX_DEPTH = "delegationMaxDepthCeiling";
 

@@ -264,7 +264,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
 
         int principalsBefore = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM agent_principals", Integer.class);
         int templateConfigsBefore = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM config WHERE domain = 'agent-templates'", Integer.class);
+                "SELECT COUNT(*) FROM config WHERE domain = 'agent-config'", Integer.class);
         int creationAuditsBefore = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_logs WHERE action IN ('agent_principal_created', 'agent_template_created')",
                 Integer.class);
@@ -281,7 +281,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         assertEquals(principalsBefore, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM agent_principals", Integer.class));
         assertEquals(templateConfigsBefore, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM config WHERE domain = 'agent-templates'", Integer.class));
+                "SELECT COUNT(*) FROM config WHERE domain = 'agent-config'", Integer.class));
         assertEquals(creationAuditsBefore, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_logs WHERE action IN ('agent_principal_created', 'agent_template_created')",
                 Integer.class));

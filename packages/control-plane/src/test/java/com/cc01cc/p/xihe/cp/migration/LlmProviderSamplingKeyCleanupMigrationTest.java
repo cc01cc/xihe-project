@@ -52,23 +52,23 @@ class LlmProviderSamplingKeyCleanupMigrationTest {
                     + "'::uuid, 'llm-sampling-ws', '" + userId + "'::uuid)");
 
             for (String key : SAMPLING_KEYS) {
-                execute(connection, configInsert("llm-provider", "instance", key,
+                execute(connection, configInsert("model-config", "instance", key,
                         "legacy-" + key, "NULL", "NULL"));
             }
-            execute(connection, configInsert("llm-provider", "user", "maxTokens",
+            execute(connection, configInsert("model-config", "user", "maxTokens",
                     "8192", "'" + userId + "'::uuid", "NULL"));
-            execute(connection, configInsert("llm-provider", "workspace", "temperature",
+            execute(connection, configInsert("model-config", "workspace", "temperature",
                     "0.2", "NULL", "'" + workspaceId + "'::uuid"));
 
-            execute(connection, configInsert("llm-provider", "instance", "profile",
+            execute(connection, configInsert("model-config", "instance", "profile",
                     profileValue, "NULL", "NULL"));
-            execute(connection, configInsert("llm-provider", "instance", "imageProfile",
+            execute(connection, configInsert("model-config", "instance", "imageProfile",
                     profileValue, "NULL", "NULL"));
-            execute(connection, configInsert("llm-provider", "instance", "imageProvider",
+            execute(connection, configInsert("model-config", "instance", "imageProvider",
                     "xiaomi", "NULL", "NULL"));
-            execute(connection, configInsert("llm-provider", "user", "modelParams",
+            execute(connection, configInsert("model-config", "user", "modelParams",
                     "{\"m-1\":{\"maxTokens\":2048}}", "'" + userId + "'::uuid", "NULL"));
-            execute(connection, configInsert("context-policy", "instance", "defaults",
+            execute(connection, configInsert("model-config", "instance", "defaults",
                     "{\"summaryProvider\":\"llm\"}", "NULL", "NULL"));
         }
 
@@ -79,27 +79,27 @@ class LlmProviderSamplingKeyCleanupMigrationTest {
             assertEquals(1, scalarInt(connection, "SELECT count(*) FROM flyway_schema_history "
                     + "WHERE version = '69' AND success"), "V69 must be recorded as applied");
             assertEquals(0, scalarInt(connection, "SELECT count(*) FROM config WHERE domain = "
-                    + "'llm-provider' AND config_key IN ('maxTokens', 'temperature', 'timeout')"),
+                    + "'model-config' AND config_key IN ('maxTokens', 'temperature', 'timeout')"),
                     "all sampling keys must be removed on every layer");
             assertEquals(0, scalarInt(connection, "SELECT count(*) FROM config WHERE config_key IN "
                     + "('maxTokens', 'temperature', 'timeout')"),
                     "no sampling key may survive under any domain");
 
             assertEquals(profileValue, scalarString(connection, "SELECT config_value FROM config "
-                    + "WHERE layer = 'instance' AND domain = 'llm-provider' AND config_key = 'profile'"),
+                    + "WHERE layer = 'instance' AND domain = 'model-config' AND config_key = 'profile'"),
                     "the profile unit must survive the cleanup untouched");
             assertEquals(3, scalarInt(connection, "SELECT count(*) FROM config WHERE domain = "
-                    + "'llm-provider' AND config_key IN "
+                    + "'model-config' AND config_key IN "
                     + "('imageProfile', 'imageProvider', 'modelParams')"),
-                    "kept llm-provider keys must survive the cleanup");
+                    "kept model-config keys must survive the cleanup");
             assertEquals(1, scalarInt(connection, "SELECT count(*) FROM config WHERE domain = "
-                    + "'context-policy' AND config_key = 'defaults'"),
+                    + "'model-config' AND config_key = 'defaults'"),
                     "other domains must not be touched");
 
             // idempotency: re-applying the same cleanup statement affects 0 rows.
             try (Statement statement = connection.createStatement()) {
                 assertEquals(0, statement.executeUpdate("DELETE FROM config WHERE domain = "
-                        + "'llm-provider' AND config_key IN ('maxTokens', 'temperature', 'timeout')"),
+                        + "'model-config' AND config_key IN ('maxTokens', 'temperature', 'timeout')"),
                         "a repeated cleanup must be a no-op");
             }
         }

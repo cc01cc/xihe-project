@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xihe.dev/config-schemas/model-config.json",
+  "description": "task-1411: llm-provider + context-policy + api-request-templates 合并域。templates / connectionDefaultTemplates / providerModelBindings 仍由 ApiRequestTemplateService 按 key 承接（值是 JSON 文本），其余键走通用读写。",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "type": "object",
+      "description": "Complete llm-provider default profile unit (PLAN-0504); an empty value clears the layer to inherit.",
+      "properties": {
+        "providerId": {
+          "type": "string"
+        },
+        "connectionKey": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "providerId",
+        "connectionKey",
+        "model"
+      ],
+      "additionalProperties": false
+    },
+    "imageProfile": {
+      "type": "object",
+      "description": "Global default image generation model (PLAN-0523 decision #5/#7): connection-scoped identity, instance-layer only; an empty value clears.",
+      "properties": {
+        "providerId": {
+          "type": "string"
+        },
+        "connectionKey": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "providerId",
+        "connectionKey",
+        "model"
+      ],
+      "additionalProperties": false
+    },
+    "imageProvider": {
+      "type": "string"
+    },
+    "modelParams": {
+      "type": "object",
+      "description": "Per-model sampling parameters (PLAN-0523 decision #9/#12): map of model name to optional {maxTokens, temperature, timeout}. PUT replaces the whole map; an empty object clears. Layer-scoped (whole-domain override).",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "maxTokens": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "minimum": 1,
+            "maximum": 128000
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "minimum": 0,
+            "maximum": 2
+          },
+          "timeout": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fingerprintEnabled": {
+          "type": "boolean",
+          "description": "PLAN-0666: per-workspace context-fingerprint switch (default true). When false, dispatched runs store an explicit {enabled:false,status:disabled} document instead of hashing the context."
+        },
+        "softThresholdPct": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "hardThresholdPct": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "keepRecentMessages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "agentsMdMaxBytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 262144
+        },
+        "envMaxBytes": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 65536
+        },
+        "maxInputTokens": {
+          "type": "integer",
+          "minimum": 8192,
+          "maximum": 10000000
+        },
+        "pruneWindowChars": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2000000
+        },
+        "recoveryBand": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 0.95
+        },
+        "maxConsecutiveIneffective": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "summaryProvider": {
+          "type": "string",
+          "enum": [
+            "llm",
+            "rule"
+          ]
+        },
+        "summaryModel": {
+          "type": "string"
+        },
+        "summaryTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        }
+      }
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "maxInputTokens": {
+            "type": "integer",
+            "minimum": 8192,
+            "maximum": 10000000
+          },
+          "tokenizerRef": {
+            "type": "string"
+          },
+          "softThresholdPct": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1
+          },
+          "hardThresholdPct": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1
+          },
+          "keepRecentMessages": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "agentsMdMaxBytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 262144
+          },
+          "envMaxBytes": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 65536
+          },
+          "pruneWindowChars": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2000000
+          },
+          "recoveryBand": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 0.95
+          },
+          "maxConsecutiveIneffective": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "summaryProvider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "rule"
+            ]
+          },
+          "summaryModel": {
+            "type": "string"
+          },
+          "summaryTimeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 60000
+          }
+        }
+      }
+    },
+    "templates": {
+      "type": "string",
+      "description": "API 请求模板清单（JSON 数组文本；task-1411 起随 model-config 跨层继承）"
+    },
+    "connectionDefaultTemplates": {
+      "type": "string",
+      "description": "按连接默认模板（JSON 对象文本）"
+    },
+    "providerModelBindings": {
+      "type": "string",
+      "description": "按模型绑定（JSON 对象文本）"
+    }
+  },
+  "additionalProperties": false
+}

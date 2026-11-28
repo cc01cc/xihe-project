@@ -42,7 +42,7 @@ import java.util.UUID;
 /** API body revisions and binding maps using the existing scope config store. */
 @Service
 public class ApiRequestTemplateService {
-    public static final String DOMAIN = "api-request-templates";
+    public static final String DOMAIN = "model-config";
     private static final Set<String> KEYS = Set.of("templates", "connectionDefaultTemplates", "providerModelBindings");
     private final ConfigJpaRepository configs;
     private final ConfigAuditRepository audits;

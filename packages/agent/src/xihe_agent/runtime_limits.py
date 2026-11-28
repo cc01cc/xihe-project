@@ -41,7 +41,7 @@ class _TokenCounterProxy:
 
 _token_counter = _TokenCounterProxy()
 
-# PLAN-0492 T2.1: run-budget keys and code defaults for the `agent-runtime`
+# PLAN-0492 T2.1: run-budget keys and code defaults for the `agent-config`
 # domain (mirrors CP CODE_DEFAULTS; the two must move together). The token pair
 # was re-based by task-99 on the user's 2026-11-19 ruling: current models
 # (DeepSeek/Qwen) expose a 1M context, so the 2026-10-13 calibration
@@ -99,7 +99,7 @@ def _resolve_provider_fingerprint_enabled(
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ) -> bool:
     """Effective B-1 switch for this run: missing/blank/unrecognized -> enabled."""
-    entries = snapshot.merge("agent-runtime", user_overrides, workspace_overrides)
+    entries = snapshot.merge("agent-config", user_overrides, workspace_overrides)
     raw = entries.get(_PROVIDER_FINGERPRINT_KEY)
     if raw is None or not raw.strip():
         return True
@@ -128,7 +128,7 @@ def _resolve_provider_audit_tier(
     """Effective task-103 audit tier for this run (missing/unrecognized -> full)."""
     from xihe_agent.llm.provider_audit import DEFAULT_AUDIT_TIER, normalize_tier
 
-    entries = snapshot.merge("agent-runtime", user_overrides, workspace_overrides)
+    entries = snapshot.merge("agent-config", user_overrides, workspace_overrides)
     raw = entries.get(_PROVIDER_AUDIT_KEY)
     if raw is None or not raw.strip():
         return DEFAULT_AUDIT_TIER
@@ -160,7 +160,7 @@ def _resolve_run_budget(
     """
     from xihe_agent.interfaces.agent_runner import RunBudget
 
-    entries = snapshot.merge("agent-runtime", user_overrides, workspace_overrides)
+    entries = snapshot.merge("agent-config", user_overrides, workspace_overrides)
     resolved = {
         key: _parse_budget_int(entries.get(key), default)
         for key, default in _RUN_BUDGET_CODE_DEFAULTS.items()
@@ -209,7 +209,7 @@ def _resolve_run_budget(
 
 
 # PLAN-0493 T2.2: loop/no-progress keys and code defaults for the
-# `agent-runtime` domain (mirrors CP CODE_DEFAULTS; M0 calibrated 2026-10-13 —
+# `agent-config` domain (mirrors CP CODE_DEFAULTS; M0 calibrated 2026-10-13 —
 # all defaults kept, see PLAN-0493 evidence/m0-observed-repeats.md §2).
 _LOOP_VALUE_KEYS = {
     "loopRepeatWarn": "repeat_warn",
@@ -276,7 +276,7 @@ def _resolve_loop_guard(
     """
     from xihe_agent.context.loop_detection import BUILTIN_EXEMPT_TOOLS, LoopThresholds
 
-    entries = snapshot.merge("agent-runtime", user_overrides, workspace_overrides)
+    entries = snapshot.merge("agent-config", user_overrides, workspace_overrides)
     resolved = {
         key: (_parse_budget_int if key in _LOOP_CEILING_KEYS else _parse_loop_int)(
             entries.get(key), default
@@ -341,7 +341,7 @@ def _model_window_tokens(
     """PLAN-0341 T1.6 / PLAN-0590: the CP-issued context policy owns the window.
 
     task-1203: the former second source was a bundled SDK cost table. It is gone;
-    the configured value (CP ships ``maxInputTokens`` in the ``context-policy``
+    the configured value (CP ships ``maxInputTokens`` in the ``model-config``
     domain, defaulting to 128000) is the single source. Unknown stays 0 so the
     caller's conservative default applies — never a guessed window.
     """

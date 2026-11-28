@@ -71,7 +71,7 @@ public class AgentMemoryPassiveWriter {
 
     /** The one type a compaction summary may become: it is knowledge about the work, not "who you are". */
     /**
-     * The context-policy document still classifies writes by type ({@code memory.types}); storage lost
+     * The model-config document still classifies writes by type ({@code memory.types}); storage lost
      * the column in V106, so this value is consulted <b>only</b> as the legacy policy gate. Keeping the
      * gate unchanged means the passive channel behaves exactly as it did in M1-6; reconciling the
      * policy document with the column removal is a separate ruling, not something to guess here.

@@ -80,8 +80,8 @@ public class ConfigController {
         this.configBundleService = configBundleService;
     }
 
-    /** Decision #33: agent-runtime (instructions / workersDir) is not readable by non-admins. */
-    private static final Set<String> ADMIN_ONLY_READ_DOMAINS = Set.of("agent-runtime");
+    /** Decision #33: agent-config (instructions / workersDir) is not readable by non-admins. */
+    private static final Set<String> ADMIN_ONLY_READ_DOMAINS = Set.of("agent-config");
 
     /** One detail string for both MCP write faces: they share an atom, so they must read alike. */
     private static final String MCP_WRITE_FORBIDDEN_DETAIL =
@@ -201,7 +201,7 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");
         }
-        if ("agent-templates".equals(domain) && layer == null) {
+        if ("agent-config".equals(domain) && layer == null) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Agent templates require an explicit config layer");
         }
@@ -224,7 +224,7 @@ public class ConfigController {
             }
         }
         UUID userId = currentUserId();
-        if ("agent-templates".equals(domain) && "instance".equals(layer) && !canReadInstanceContent()) {
+        if ("agent-config".equals(domain) && "instance".equals(layer) && !canReadInstanceContent()) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance Agent templates are not readable by this user");
         }
@@ -357,7 +357,7 @@ public class ConfigController {
     }
 
     private Map<String, String> readLayer(String domain, String layer, UUID userId, UUID workspaceId) {
-        if ("api-request-templates".equals(domain)) {
+        if ("model-config".equals(domain)) {
             return apiRequestTemplates.readLayer(layer, userId, workspaceId);
         }
         if ("context-templates".equals(domain)) {
@@ -521,7 +521,7 @@ public class ConfigController {
 
     /**
      * task-207 / D-1587: the 200 body of a layer write. {@code status} and {@code keys} are unchanged;
-     * for the {@code agent-templates} domain it also carries the whole-list removal receipt
+     * for the {@code agent-config} domain it also carries the whole-list removal receipt
      * ({@code removedCount} + {@code removedIds}: ids only, never prompt text) that
      * {@code AgentTemplateService#putConfigLayerReport} computed from the pre-write layer. Nothing
      * here is a gate — the same write that answered 200 before still answers 200.
@@ -553,7 +553,7 @@ public class ConfigController {
                         "Domain is not writable at the " + layer + " layer: " + domain);
             }
             AgentTemplateService.WriteReport templateReport = null;
-            if ("agent-templates".equals(domain)) {
+            if ("agent-config".equals(domain)) {
                 UUID actorId = currentUserId();
                 if (actorId == null) {
                     return ProblemDetailsHandler.missingPrincipal("User context is required");
@@ -729,7 +729,7 @@ public class ConfigController {
             @PathVariable String domain,
             @RequestParam(value = "userId", required = false) String queryUserId,
             @RequestParam(value = "workspaceId", required = false) String queryWorkspaceId) {
-        if ("agent-templates".equals(domain)) {
+        if ("agent-config".equals(domain)) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Agent templates have no merged effective view");
         }

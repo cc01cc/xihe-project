@@ -26,7 +26,7 @@ class ConfigReadFaceDefaultsTest {
         assertEquals(Map.of("mode", "manual"),
             ConfigService.mergeReadFaceDefaults("approval-policy", Map.of()));
         assertEquals(Map.of("defaults", CONTEXT_POLICY_DEFAULTS),
-            ConfigService.mergeReadFaceDefaults("context-policy", Map.of()));
+            ConfigService.mergeReadFaceDefaults("model-config", Map.of()));
         assertEquals(Map.of("theme", "system", "language", "zh-CN"),
             ConfigService.mergeReadFaceDefaults("user-preference", Map.of()));
     }

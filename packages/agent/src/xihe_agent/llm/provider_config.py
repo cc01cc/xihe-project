@@ -33,7 +33,7 @@ def env_api_key(provider: str) -> str:
 
 
 def parse_llm_profile(raw: str | None) -> dict[str, str] | None:
-    """Parse the whole `llm-provider` profile unit (PLAN-0504).
+    """Parse the whole `model-config` profile unit (PLAN-0504).
 
     Returns the validated ``{providerId, connectionKey, model}`` unit, or
     ``None`` when absent/blank/malformed. A malformed stored value degrades to
@@ -45,10 +45,10 @@ def parse_llm_profile(raw: str | None) -> dict[str, str] | None:
     try:
         parsed = json.loads(raw)
     except (TypeError, ValueError):
-        logger.warning("llm-provider profile is not valid JSON; treating as absent")
+        logger.warning("model-config profile is not valid JSON; treating as absent")
         return None
     if not isinstance(parsed, dict):
-        logger.warning("llm-provider profile is not an object; treating as absent")
+        logger.warning("model-config profile is not an object; treating as absent")
         return None
     provider_id = parsed.get("providerId")
     connection_key = parsed.get("connectionKey")
@@ -61,7 +61,7 @@ def parse_llm_profile(raw: str | None) -> dict[str, str] | None:
         and isinstance(model, str)
         and model.strip()
     ):
-        logger.warning("llm-provider profile is incomplete; treating as absent")
+        logger.warning("model-config profile is incomplete; treating as absent")
         return None
     return {"providerId": provider_id, "connectionKey": connection_key, "model": model}
 
@@ -83,10 +83,10 @@ def parse_model_params(entries: Mapping[str, str], model: str) -> dict[str, floa
     try:
         parsed = json.loads(raw)
     except (TypeError, ValueError):
-        logger.warning("llm-provider modelParams is not valid JSON; ignoring")
+        logger.warning("model-config modelParams is not valid JSON; ignoring")
         return None
     if not isinstance(parsed, dict):
-        logger.warning("llm-provider modelParams is not an object; ignoring")
+        logger.warning("model-config modelParams is not an object; ignoring")
         return None
     candidates = (model, model.split("/", 1)[1] if "/" in model else None)
     entry: Any = None
@@ -112,7 +112,7 @@ def parse_model_params(entries: Mapping[str, str], model: str) -> dict[str, floa
 def resolve_provider_base_url(provider: str, fallback: str | None = "") -> str | None:
     """PLAN-0504 decision #9: env-only endpoint precedence.
 
-    The `llm-provider` config domain no longer carries base URLs, so the
+    The `model-config` config domain no longer carries base URLs, so the
     precedence collapses to ``XIHE_API_BASE`` > caller fallback. Runtime chat
     requests take their endpoint from the connection grant; this helper only
     serves the offline/fallback registry (model-directory probing).
@@ -148,7 +148,7 @@ def fallback_provider_configs() -> dict[str, dict[str, Any]]:
 #   - ``model`` is a product default and is consumed **exclusively** by
 #     :meth:`LLMConfig.from_env` (offline / dev path). :meth:`from_entries`
 #     must never read it — the runtime identity comes from the
-#     ``llm-provider.profile`` unit (PLAN-0504, decision #10).
+#     ``model-config.profile`` unit (PLAN-0504, decision #10).
 #   - ``api_base`` is an env-only fallback consumed by both paths.
 # Adding/renaming a provider default must not require editing any other file.
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {

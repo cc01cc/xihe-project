@@ -82,7 +82,7 @@ class WakeChainServiceTest {
         config = mock(ConfigService.class);
         chatRuns = mock(ChatRunRepository.class);
         budget = mock(DelegationBudgetService.class);
-        when(config.resolve(eq("agent-runtime"), eq("wakeChainMaxDepth"), any(), any()))
+        when(config.resolve(eq("agent-config"), eq("wakeChainMaxDepth"), any(), any()))
                 .thenAnswer(invocation -> maxDepth);
         when(budget.maxSpawnDepth(any(), any(), any())).thenReturn(3);
         chain = new WakeChainService(sessions, participantService, dispatch, eventStore,

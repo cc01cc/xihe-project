@@ -196,12 +196,12 @@ class LLMConfig(BaseModel):
 
     @classmethod
     def from_config_client(cls, cc: "ConfigClient") -> "LLMConfig":
-        """Build from the process-level pulled `llm-provider` effective entries."""
-        return cls.from_entries(cc.get_domain("llm-provider"))
+        """Build from the process-level pulled `model-config` effective entries."""
+        return cls.from_entries(cc.get_domain("model-config"))
 
     @classmethod
     def from_entries(cls, entries: Mapping[str, str]) -> "LLMConfig":
-        """Build from the `llm-provider` effective entries (PLAN-0504).
+        """Build from the `model-config` effective entries (PLAN-0504).
 
         PLAN-0307 T2.7: per-run overrides are merged into a run-local entry map
         by the caller; this method stays pure and never writes back.

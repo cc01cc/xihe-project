@@ -206,7 +206,7 @@ run_config_resolver = RunConfigResolver(config_client)
 _models_router.bind(config_client)
 
 llm_config = LLMConfig.from_config_client(config_client)
-image_provider_manager = ProviderManager.from_env(config_client.get("llm-provider", "imageProvider"))
+image_provider_manager = ProviderManager.from_env(config_client.get("model-config", "imageProvider"))
 generate_image_tool = GenerateImageAgentTool(provider_manager=image_provider_manager)
 legacy_generate_image_tool = GenerateImageTool(provider_manager=image_provider_manager)
 
@@ -285,7 +285,7 @@ def _derive_llm_ready(
     catalog: dict[str, Any],
     config: LLMConfig,
 ) -> tuple[str, str | None]:
-    llm_domain = report["domains"].get("llm-provider")
+    llm_domain = report["domains"].get("model-config")
     required_status: str = llm_domain["status"] if llm_domain else "unknown"
     if required_status in {"unreachable", "unauthorized", "invalid_response"}:
         return "unknown", None
@@ -463,10 +463,10 @@ def _resolve_policy_for_model(
     user_overrides: dict[str, dict[str, str]] | None = None,
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ):
-    """PLAN-0341 T1.6 / PLAN-0590: effective context-policy for this run."""
+    """PLAN-0341 T1.6 / PLAN-0590: effective model-config for this run."""
     from xihe_agent.context_policy import resolve_context_policy
 
-    entries = snapshot.merge("context-policy", user_overrides, workspace_overrides)
+    entries = snapshot.merge("model-config", user_overrides, workspace_overrides)
     policy = resolve_context_policy(model, entries)
     logger.info(
         "[LIFECYCLE] service=agent event=context_policy_resolved workspaceId={} userId={} model={} source={} maxInputTokens={} pruneWindowChars={} recoveryBand={}",

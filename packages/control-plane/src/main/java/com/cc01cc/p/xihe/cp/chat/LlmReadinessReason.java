@@ -15,7 +15,7 @@ package com.cc01cc.p.xihe.cp.chat;
  */
 final class LlmReadinessReason {
 
-    /** No llm-provider profile anywhere for this caller: the instance layer is unconfigured. */
+    /** No model-config profile anywhere for this caller: the instance layer is unconfigured. */
     static final String INSTANCE_PROFILE_MISSING = "instance_profile_missing";
     /** The caller's user layer has a profile but the instance layer does not — the lab's case. */
     static final String USER_PROFILE_ONLY = "user_profile_only";
@@ -29,20 +29,20 @@ final class LlmReadinessReason {
     }
 
     /**
-     * @param instanceProfiled the instance-layer effective llm-provider carries a provider
-     * @param userProfiled     the caller's effective llm-provider (user layer merged) carries a provider
+     * @param instanceProfiled the instance-layer effective model-config carries a provider
+     * @param userProfiled     the caller's effective model-config (user layer merged) carries a provider
      */
     static Diagnosis diagnose(boolean instanceProfiled, boolean userProfiled) {
         if (!instanceProfiled && userProfiled) {
             return new Diagnosis(USER_PROFILE_ONLY,
-                    "instance 层未配置 llm-provider（当前仅检测到用户层配置）；"
-                            + "请由实例管理员在 instance 层配置 llm-provider");
+                    "instance 层未配置 model-config（当前仅检测到用户层配置）；"
+                            + "请由实例管理员在 instance 层配置 model-config");
         }
         if (!instanceProfiled) {
             return new Diagnosis(INSTANCE_PROFILE_MISSING,
-                    "instance 层未配置 llm-provider；请由实例管理员在 instance 层配置 llm-provider");
+                    "instance 层未配置 model-config；请由实例管理员在 instance 层配置 model-config");
         }
         return new Diagnosis(CREDENTIAL_MISSING,
-                "instance 层已配置 llm-provider，但凭据不可用；请检查凭据/连接状态");
+                "instance 层已配置 model-config，但凭据不可用；请检查凭据/连接状态");
     }
 }

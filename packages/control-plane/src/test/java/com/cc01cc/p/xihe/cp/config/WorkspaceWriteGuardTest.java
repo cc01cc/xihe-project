@@ -53,7 +53,7 @@ class WorkspaceWriteGuardTest {
     @Test
     void userScopedWritesAreNotWorkspaceGuarded() {
         assertEquals(WorkspaceWriteGuard.Requirement.READ,
-                WorkspaceWriteGuard.requirement("POST", "/api/v1/config/user/llm-provider"));
+                WorkspaceWriteGuard.requirement("POST", "/api/v1/config/user/model-config"));
         assertEquals(WorkspaceWriteGuard.Requirement.READ,
                 WorkspaceWriteGuard.requirement("POST", "/api/v1/credentials"));
         assertEquals(WorkspaceWriteGuard.Requirement.READ,

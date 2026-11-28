@@ -435,7 +435,7 @@ async def chat(request: Request):
         )
         return problem_details(request_id, 503, "PROVIDER_CONNECTION_UNAVAILABLE", "Provider connection unavailable")
 
-    run_llm_entries = _merge_run_domain(config_snapshot, "llm-provider", user_overrides, workspace_overrides)
+    run_llm_entries = _merge_run_domain(config_snapshot, "model-config", user_overrides, workspace_overrides)
     # PLAN-0523 decisions #9/#12: per-model sampling overrides from the layer
     # modelParams map. T3.6 (决策 #13): the legacy layer-global `timeout` key
     # is retired with the CP schema/migration — the default stays 60s.
@@ -497,7 +497,7 @@ async def chat(request: Request):
             mcp_tools = await _get_tools_for_mode(tool_mode, workspace_id)
             # PLAN-0590 (decision #4): supervisor support is a run-scoped decision,
             # read from the frozen snapshot instead of an import-time global.
-            if config_snapshot.get_bool("agent-runtime", "useSupervisor") and tool_mode == "workspace":
+            if config_snapshot.get_bool("agent-config", "useSupervisor") and tool_mode == "workspace":
                 raise ApprovalExecutorUnsupportedError("Approval is not supported by the buffered supervisor executor")
             else:
                 # PLAN-0410 T2.3: the snapshot is scoped to this Run's branch;

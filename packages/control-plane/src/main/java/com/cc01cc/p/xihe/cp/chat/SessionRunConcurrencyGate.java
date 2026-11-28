@@ -40,7 +40,7 @@ import java.util.Collection;
  * parked entries double as virtual slots, so "no jumping the queue" falls out of
  * the count instead of needing a separate rule (D-1801 ruling ②③).</p>
  *
- * <p>The cap is {@code agent-runtime.maxConcurrentRunsPerSession} (instance-only,
+ * <p>The cap is {@code agent-config.maxConcurrentRunsPerSession} (instance-only,
  * default 2, range 1–4). {@code cap=1} reproduces the frozen single-flight
  * behaviour exactly, which is why the rollback is one config write and not a code
  * switch. Unreadable/invalid values fall back to the default with a warning: this
@@ -64,7 +64,7 @@ public class SessionRunConcurrencyGate {
 
     static final int DEFAULT_MAX_CONCURRENT_RUNS = 2;
     static final int MAX_CONCURRENT_RUNS_CEILING = 4;
-    static final String CONFIG_DOMAIN = "agent-runtime";
+    static final String CONFIG_DOMAIN = "agent-config";
     static final String CONFIG_KEY = "maxConcurrentRunsPerSession";
 
     /**

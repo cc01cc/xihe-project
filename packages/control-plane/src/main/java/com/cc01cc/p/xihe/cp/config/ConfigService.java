@@ -63,10 +63,18 @@ public class ConfigService {
      * the job runtime-limit domain — instance default + hard cap, workspace can lower within the
      * cap, user layer never writable.
      */
+    /** task-1411 批 B：并域后的两个合并域（`model-config`+`model-config`+`model-config`，`agent-config`+`agent-config`）。 */
+    public static final String MODEL_CONFIG_DOMAIN = "model-config";
+    public static final String AGENT_CONFIG_DOMAIN = "agent-config";
+
+    /** `model-config` 里仍由 {@code ApiRequestTemplateService} 承接的三个键（task-1411：按 **key** 转发，不再按域）。 */
+    public static final Set<String> TEMPLATE_KEYS =
+        Set.of("templates", "connectionDefaultTemplates", "providerModelBindings");
+
     public static final Set<String> DOMAINS = Set.of(
-        "llm-provider", "context-policy", "embedding", "rag",
-        "agent-runtime", "agent-profile", "user-preference", "logging",
-          "approval-policy", "agent-templates", "context-templates", "api-request-templates", "pricing", "job-policy");
+        "model-config", "embedding", "rag",
+        "agent-config", "agent-profile", "user-preference", "logging",
+          "approval-policy", "context-templates", "pricing", "job-policy");
 
     /**
      * PLAN-0554: the 12 domains exposed by the settings UI. The legacy
@@ -75,9 +83,8 @@ public class ConfigService {
      * metadata contract.
      */
     public static final Set<String> UI_DOMAINS = Set.of(
-        "llm-provider", "context-policy", "embedding", "rag", "agent-runtime",
-        "agent-profile", "user-preference", "logging", "approval-policy",
-        "agent-templates", "api-request-templates", "job-policy");
+        "model-config", "embedding", "rag", "agent-config",
+        "agent-profile", "user-preference", "logging", "approval-policy", "job-policy");
 
     /**
      * 整块读写语义的显式层域：这些域按「一层一份整块文档」写入，走专属面板而不是通用行。
@@ -88,7 +95,7 @@ public class ConfigService {
      * 与专属实例面板（{@link #INSTANCE_DEDICATED_DOMAINS}）。</p>
      */
     private static final Set<String> EXPLICIT_ONLY_DOMAINS = Set.of(
-        "agent-templates", "context-templates", "api-request-templates");
+        "context-templates");
 
     /**
      * task-1411 批 A：**键级**显式集 —— 列在这里的键不跨层回落，其余键走
@@ -100,33 +107,30 @@ public class ConfigService {
      * 「模板整块显式」，又要「profile/模型参数逐级继承」，域粒度只能二选一。</p>
      *
      * <p>批 A 的读数（`ConfigServiceTest#meta_sourceIsKeyLevel`）：
-     * 同一个 {@code api-request-templates} 域里，{@code templates} 在 user 层没有行时来源是
+     * 同一个 {@code model-config} 域里，{@code templates} 在 user 层没有行时来源是
      * {@code none}（显式，不回落），而 {@code connectionDefaultTemplates} 同一个域里来源是
      * {@code instance}（回落）。两个键、两种语义、一个域。</p>
      */
     private static final Map<String, Set<String>> EXPLICIT_ONLY_KEYS = Map.of(
-        "agent-templates", Set.of("templates"),
-        "context-templates", Set.of("templates"),
-        "api-request-templates", Set.of("templates"));
+        "context-templates", Set.of("templates", "defaultTemplate", "userDefault", "providerModelDefaults"));
 
     /** Whole-unit domains edited by dedicated panels, not the generic Instance rows. */
     private static final Set<String> INSTANCE_DEDICATED_DOMAINS = Set.of(
-        "llm-provider", "embedding", "agent-templates", "context-templates",
-        "api-request-templates", "pricing");
+        "model-config", "embedding", "context-templates", "pricing");
 
     private static final Set<String> USER_WRITABLE_DOMAINS = Set.of(
-        "llm-provider", "context-policy", "embedding", "rag",
-          "agent-runtime", "agent-profile", "user-preference", "agent-templates", "context-templates");
+        "model-config", "embedding", "rag",
+          "agent-config", "agent-profile", "user-preference", "context-templates");
 
     /**
      * The workspace layer's writable set (5 domains after D-1122 49A / PLAN-0766 T2.4):
      * the four behavior domains plus {@code context-templates}, which predates the generic
      * config API and keeps its own dedicated template surface. The four model domains
-     * (llm-provider, context-policy, embedding, rag) left the workspace layer with T2.4 —
+     * (model-config, model-config, embedding, rag) left the workspace layer with T2.4 —
      * they stay writable at the instance and user layers, and readable merged-effective.
      */
     private static final Set<String> WORKSPACE_WRITABLE_DOMAINS = Set.of(
-        "agent-runtime", "approval-policy", "agent-templates", "context-templates", "job-policy");
+        "agent-config", "approval-policy", "context-templates", "job-policy");
 
     /**
      * D-928 / PLAN-0766 task-183: the workspace-default layer is the generic config API's
@@ -135,7 +139,7 @@ public class ConfigService {
      * 4 domains left the workspace layer, so the intersection is 4, not 8). {@code context-templates}
      * is service-only (it has no meta view in the generic API) — accepting a write here
      * would persist a layer that no generic read surface can serve, the same hole
-     * {@code api-request-templates} already has (it stays instance-only). Those two
+     * {@code model-config} already has (it stays instance-only). Those two
      * domains therefore answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE on this layer.
      */
     private static final Set<String> WORKSPACE_DEFAULT_WRITABLE_DOMAINS =
@@ -144,7 +148,7 @@ public class ConfigService {
             .collect(Collectors.toUnmodifiableSet());
 
     /**
-     * task-344 / D-1213: {@code api-request-templates} keys whose WHOLE-ROW clear stays forbidden, and
+     * task-344 / D-1213: {@code model-config} keys whose WHOLE-ROW clear stays forbidden, and
      * the one reason each one carries. Before task-344 the guard was keyed on the DOMAIN, so every key of
      * the domain answered 409 even though only published revisions are actually immutable — the same
      * "guard wider than the rule it protects" shape task-343 fixed on the write side. Every key NOT
@@ -159,7 +163,7 @@ public class ConfigService {
 
     /** Decision #17: instructions is instance-level behaviour, never user/workspace writable. */
     private static final Map<String, Set<String>> INSTANCE_ONLY_KEYS = Map.of(
-        "agent-runtime", Set.of("instructions",
+        "agent-config", Set.of("instructions",
             // PLAN-0492 决策 #19/#20: run budget hard ceilings are instance-level
             // only (0 = no ceiling); non-instance writes throw ConfigAccessException.
             "runMaxTurnsCeiling", "runMaxElapsedSecondsCeiling", "runMaxTokensCeiling",
@@ -206,7 +210,7 @@ public class ConfigService {
             case "user" -> USER_WRITABLE_DOMAINS.contains(domain) || isExplicitOnlyDomain(domain);
             case "workspace" -> WORKSPACE_WRITABLE_DOMAINS.contains(domain) || isExplicitOnlyDomain(domain);
             // D-928 / PLAN-0766 (task-183) + T2.4: exactly the four WORKSPACE_WRITABLE ∩
-            // UI_DOMAINS behavior domains — no explicit-only extension (api-request-templates
+            // UI_DOMAINS behavior domains — no explicit-only extension (model-config
             // stays instance-only) and no service-only domain (context-templates has no
             // generic read face).
             case "workspace-default" -> WORKSPACE_DEFAULT_WRITABLE_DOMAINS.contains(domain);
@@ -254,7 +258,7 @@ public class ConfigService {
         // recoveryBand: context_policy.py:19; summaryProvider: LlmSummaryProvider.java:287;
         // summaryTimeoutMs: LlmSummaryProvider.java:41. The remaining defaults.* leaves have no
         // runtime consumer at all, so they are deliberately not listed.
-        "context-policy", Map.of(
+        "model-config", Map.of(
             "defaults", "{\"fingerprintEnabled\":true,\"maxInputTokens\":128000,"
                 + "\"pruneWindowChars\":80000,\"recoveryBand\":0.8,"
                 + "\"summaryProvider\":\"rule\",\"summaryTimeoutMs\":15000}"),
@@ -298,7 +302,7 @@ public class ConfigService {
             // change a no-op), so it moves 51070 -> 1000000 in the same batch. turns and
             // elapsed keep their PLAN-0492 values on purpose: only the token threshold
             // changed, not the counting rule (tool-schema trimming is a separate card).
-        "agent-runtime", Map.ofEntries(
+        "agent-config", Map.ofEntries(
             Map.entry("runMaxTurns", "25"),
             Map.entry("runMaxElapsedSeconds", "600"),
             Map.entry("runMaxTokens", "500000"),
@@ -531,7 +535,6 @@ public class ConfigService {
                                                        UUID userId, UUID workspaceId) {
         Map<String, Map<String, String>> result = new LinkedHashMap<>();
         for (String domain : domains) {
-            rejectEffectiveAgentTemplates(domain);
             rejectEffectiveContextTemplates(domain);
             Map<String, String> entries = layerEntries(layer, domain, userId, workspaceId);
             if (entries.isEmpty()) {
@@ -588,9 +591,9 @@ public class ConfigService {
         if (envOverlay.mappedKeys(domain).contains(key)) {
             return new Lockability(false, "ENV_LOCKED");
         }
-        if (INSTANCE_DEDICATED_DOMAINS.contains(domain)) {
-            return new Lockability(false, "WHOLE_UNIT");
-        }
+        // task-1411：`model-config` 是「整块专属面板」域，但它的 `templates` 是 **string** 键 ——
+        // 锁定粒度按 (domain, key) 本来就该按键判，所以这里不再对 dedicated 域一刀切；
+        // 真正的「整块不可锁」由下面的 isScalarProperty 判定（object 键自然出局）。
         if (!schemaValidator.isScalarProperty(domain, key)) {
             return new Lockability(false, "WHOLE_UNIT");
         }
@@ -619,8 +622,8 @@ public class ConfigService {
      * off the lock table entirely.
      */
     private Map<String, String> adminLockReasons(String domain) {
+        // task-1411：同理，dedicated 不再作为「无锁」的理由；`model-config.templates` 必须可锁。
         boolean applicable = schemaValidator.hasSchema(domain)
-                && !INSTANCE_DEDICATED_DOMAINS.contains(domain)
                 && (USER_WRITABLE_DOMAINS.contains(domain) || WORKSPACE_WRITABLE_DOMAINS.contains(domain));
         return applicable ? configLocks.lockReasons(domain) : Map.of();
     }
@@ -640,7 +643,6 @@ public class ConfigService {
     }
 
     public EffectiveConfig effective(String domain, UUID userId, UUID workspaceId) {
-        rejectEffectiveAgentTemplates(domain);
         rejectEffectiveContextTemplates(domain);
         Map<String, String> merged = new LinkedHashMap<>();
         List<ConfigEntity> rows = new ArrayList<>();
@@ -827,16 +829,43 @@ public class ConfigService {
         };
     }
 
-    private static void rejectEffectiveAgentTemplates(String domain) {
-        if ("agent-templates".equals(domain)) {
-            throw new ConfigAccessException("Agent templates must be read from one explicit config layer");
+    private static void rejectEffectiveContextTemplates(String domain) {
+        if ("context-templates".equals(domain)) {
+            throw new ConfigAccessException("Context templates must be read from one explicit config layer");
         }
     }
 
-    private static void rejectEffectiveContextTemplates(String domain) {
-        if ("context-templates".equals(domain) || "api-request-templates".equals(domain)) {
-            throw new ConfigAccessException("Context templates must be read from one explicit config layer");
+    /**
+     * task-1411 批 B：`model-config` 并掉了 `model-config`，但模板三个键仍由
+     * {@code ApiRequestTemplateService} 承接（内置投影 / 发布校验 / 引用计数）。
+     *
+     * <p>转发从「按域」改成「按 key」：含模板键时先把这部分交给模板服务，剩下的键继续走通用路径
+     * —— 否则 `model-config` 的 `profile` 会被送进模板校验，而模板服务的 KEYS 白名单只认三个键。</p>
+     *
+     * @return 仍需通用路径处理的键（可能为空）
+     */
+    private Map<String, String> forwardTemplateKeys(String layer, String domain, Map<String, String> entries,
+                                                    String changedBy, UUID userId, UUID workspaceId,
+                                                    String atomSource) {
+        if (!MODEL_CONFIG_DOMAIN.equals(domain)) {
+            return entries;
         }
+        Map<String, String> templateEntries = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : entries.entrySet()) {
+            if (TEMPLATE_KEYS.contains(entry.getKey())) {
+                templateEntries.put(entry.getKey(), entry.getValue());
+            }
+        }
+        if (templateEntries.isEmpty()) {
+            return entries;
+        }
+        apiRequestTemplates.getObject().putLayer(layer, templateEntries, changedBy, userId, workspaceId, atomSource);
+        if (templateEntries.size() == entries.size()) {
+            return null;
+        }
+        Map<String, String> rest = new LinkedHashMap<>(entries);
+        rest.keySet().removeAll(TEMPLATE_KEYS);
+        return rest;
     }
 
     private boolean applyEnvOverlay(String domain, Map<String, String> merged) {
@@ -932,8 +961,8 @@ public class ConfigService {
                     "DOMAIN_NOT_WORKSPACE_WRITABLE",
                     "Domain is not writable at the workspace-default layer: " + domain);
         }
-        if ("api-request-templates".equals(domain)) {
-            apiRequestTemplates.getObject().putLayer(layer, entries, changedBy, userId, workspaceId, atomSource);
+        entries = forwardTemplateKeys(layer, domain, entries, changedBy, userId, workspaceId, atomSource);
+        if (entries == null) {
             return;
         }
         validateLayerScope(layer, domain, entries, userId, workspaceId);
@@ -941,7 +970,7 @@ public class ConfigService {
         validateInstructionsScope(layer, domain, entries);
         Map<String, String> effectiveEntries = entries;
         Set<String> clearLlmKeys = new java.util.LinkedHashSet<>();
-        if ("llm-provider".equals(domain)) {
+        if ("model-config".equals(domain)) {
             effectiveEntries = new LinkedHashMap<>(entries);
             // PLAN-0504: an empty profile value clears the layer row so the
             // layer inherits again (embedding round-4 item 1 semantics).
@@ -969,13 +998,13 @@ public class ConfigService {
             throw new IllegalArgumentException(
                 "Schema validation failed: " + String.join("; ", errors));
         }
-        if ("agent-runtime".equals(domain)) {
+        if ("agent-config".equals(domain)) {
             validateDefaultParticipants(layer, effectiveEntries);
         }
         if ("context-templates".equals(domain)) {
             validateContextTemplateUpdate(layer, effectiveEntries, userId, workspaceId);
         }
-        if ("llm-provider".equals(domain)) {
+        if ("model-config".equals(domain)) {
             List<String> providerErrors = validateProviderProfile(
                 layer, effectiveEntries, userId, workspaceId);
             if (!providerErrors.isEmpty()) {
@@ -994,7 +1023,7 @@ public class ConfigService {
         }
         putLayerInternal(layer, domain, effectiveEntries, changedBy, userId, workspaceId, atomSource);
         for (String key : clearLlmKeys) {
-            deleteKey(layer, "llm-provider", key, changedBy, userId, workspaceId);
+            deleteKey(layer, "model-config", key, changedBy, userId, workspaceId);
         }
         publishLoggingChanged(domain, layer);
     }
@@ -1230,7 +1259,7 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0504: the llm-provider default identity is one whole profile unit
+     * PLAN-0504: the model-config default identity is one whole profile unit
      * (decision #2/#4 — legacy provider/base-URL keys are retired, no compat
      * reads). A present profile must parse completely; its providerId must be
      * in the CP provider catalog (PLAN-0503 single-source accept set) and
@@ -1325,10 +1354,10 @@ public class ConfigService {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0504: llm-provider default profile (connection-level identity)
+    // PLAN-0504: model-config default profile (connection-level identity)
     // ------------------------------------------------------------------
 
-    /** One complete llm-provider default profile unit. */
+    /** One complete model-config default profile unit. */
     public record LlmProfile(String providerId, String connectionKey, String model) {}
 
     /** Effective profile with the config layer it resolved from. */
@@ -1402,7 +1431,7 @@ public class ConfigService {
             if (ConfigLayerResolver.LAYER_USER.equals(layer) && userId == null) {
                 return null;
             }
-            Optional<ConfigEntity> row = findExisting(layer, "llm-provider", "profile", userId, workspaceId);
+            Optional<ConfigEntity> row = findExisting(layer, "model-config", "profile", userId, workspaceId);
             if (row.isEmpty()) {
                 return null;
             }
@@ -1476,7 +1505,7 @@ public class ConfigService {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0505: llm-provider.profile cleanup on connection delete
+    // PLAN-0505: model-config.profile cleanup on connection delete
     // ------------------------------------------------------------------
 
     /** A profile row that points at the deleted connection, with its scope. */
@@ -1527,13 +1556,13 @@ public class ConfigService {
     public List<ProfileHit> profileImpact(String providerId, String connectionKey,
             String ownerType, UUID ownerId) {
         List<ProfileHit> hits = new ArrayList<>();
-        for (ConfigEntity row : repo.findByLayerAndDomain("instance", "llm-provider")) {
+        for (ConfigEntity row : repo.findByLayerAndDomain("instance", "model-config")) {
             if ("profile".equals(row.getConfigKey())
                     && profileTargetsConnection(row.getConfigValue(), providerId, connectionKey)) {
                 hits.add(new ProfileHit("instance", null, null));
             }
         }
-        for (ConfigEntity row : repo.findByLayerAndDomain("user", "llm-provider")) {
+        for (ConfigEntity row : repo.findByLayerAndDomain("user", "model-config")) {
             if ("profile".equals(row.getConfigKey())
                     && profileTargetsConnection(row.getConfigValue(), providerId, connectionKey)) {
                 var hit = new ProfileHit("user", row.getUserId(), null);
@@ -1542,7 +1571,7 @@ public class ConfigService {
                 }
             }
         }
-        for (ConfigEntity row : repo.findByLayerAndDomain("workspace", "llm-provider")) {
+        for (ConfigEntity row : repo.findByLayerAndDomain("workspace", "model-config")) {
             if ("profile".equals(row.getConfigKey())
                     && profileTargetsConnection(row.getConfigValue(), providerId, connectionKey)) {
                 var hit = new ProfileHit("workspace", null, row.getWorkspaceId());
@@ -1552,7 +1581,7 @@ public class ConfigService {
             }
         }
         // PLAN-0766: the shared default layer is global (same shape as the instance layer).
-        for (ConfigEntity row : repo.findByLayerAndDomain("workspace-default", "llm-provider")) {
+        for (ConfigEntity row : repo.findByLayerAndDomain("workspace-default", "model-config")) {
             if ("profile".equals(row.getConfigKey())
                     && profileTargetsConnection(row.getConfigValue(), providerId, connectionKey)) {
                 hits.add(new ProfileHit("workspace-default", null, null));
@@ -1574,15 +1603,15 @@ public class ConfigService {
     public int cleanupProfiles(String providerId, String connectionKey,
             String ownerType, UUID ownerId, String changedBy) {
         for (ProfileHit candidate : profileImpact(providerId, connectionKey, ownerType, ownerId)) {
-            lockDomainScope(candidate.layer(), "llm-provider", candidate.userId(), candidate.workspaceId());
+            lockDomainScope(candidate.layer(), "model-config", candidate.userId(), candidate.workspaceId());
         }
         int removed = 0;
         for (ProfileHit hit : profileImpact(providerId, connectionKey, ownerType, ownerId)) {
-            Optional<ConfigEntity> existing = findExisting(hit.layer(), "llm-provider", "profile",
+            Optional<ConfigEntity> existing = findExisting(hit.layer(), "model-config", "profile",
                     hit.userId(), hit.workspaceId());
             if (existing.isPresent()
                     && profileTargetsConnection(existing.get().getConfigValue(), providerId, connectionKey)) {
-                deleteKey(hit.layer(), "llm-provider", "profile", changedBy, hit.userId(), hit.workspaceId());
+                deleteKey(hit.layer(), "model-config", "profile", changedBy, hit.userId(), hit.workspaceId());
                 removed++;
             }
         }
@@ -1621,8 +1650,8 @@ public class ConfigService {
 
     private void putLayerInternal(String layer, String domain, Map<String, String> entries,
                                   String changedBy, UUID userId, UUID workspaceId, String atomSource) {
-        if ("api-request-templates".equals(domain)) {
-            apiRequestTemplates.getObject().putLayer(layer, entries, changedBy, userId, workspaceId, atomSource);
+        entries = forwardTemplateKeys(layer, domain, entries, changedBy, userId, workspaceId, atomSource);
+        if (entries == null) {
             return;
         }
         lockDomainScope(layer, domain, userId, workspaceId);
@@ -1697,14 +1726,16 @@ public class ConfigService {
         }
         // task-183: DELETE is a write too — the workspace-default layer must refuse domains
         // outside its four writable domains *before* the template-specific checks below, so
-        // context-templates/api-request-templates answer the same 400 as a PUT would.
+        // context-templates/model-config answer the same 400 as a PUT would.
         if (ConfigLayerResolver.LAYER_WORKSPACE_DEFAULT.equals(layer)
                 && !WORKSPACE_DEFAULT_WRITABLE_DOMAINS.contains(domain)) {
             throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
                     "DOMAIN_NOT_WORKSPACE_WRITABLE",
                     "Domain is not writable at the workspace-default layer: " + domain);
         }
-        String blockedReason = "api-request-templates".equals(domain) ? BLOCKED_CLEAR_KEYS.get(configKey) : null;
+        String blockedReason = MODEL_CONFIG_DOMAIN.equals(domain) && TEMPLATE_KEYS.contains(configKey)
+            ? BLOCKED_CLEAR_KEYS.get(configKey)
+            : null;
         if (blockedReason != null) {
             throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
                     "API_REQUEST_TEMPLATE_REVISION_IMMUTABLE",
@@ -1999,14 +2030,15 @@ public class ConfigService {
     }
 
     private String auditValue(ConfigEntity entity, String value) {
-        if ("agent-templates".equals(entity.getDomain()) || "context-templates".equals(entity.getDomain())
-                || "api-request-templates".equals(entity.getDomain())) {
+        if ("context-templates".equals(entity.getDomain())
+                || (MODEL_CONFIG_DOMAIN.equals(entity.getDomain())
+                    && TEMPLATE_KEYS.contains(entity.getConfigKey()))) {
             if (value == null || value.isBlank()) {
                 return "missing";
             }
             return "present:" + sha256(value);
         }
-        if (!"llm-provider".equals(entity.getDomain())
+        if (!"model-config".equals(entity.getDomain())
                 || !isProviderSecretKey(entity.getConfigKey())) {
             return value;
         }
@@ -2027,9 +2059,9 @@ public class ConfigService {
     }
 
     /**
-     * D-1438 (task-48): {@code agent-runtime.defaultParticipants} — the roster a <b>new</b>
+     * D-1438 (task-48): {@code agent-config.defaultParticipants} — the roster a <b>new</b>
      * workspace-less (independent) session starts with. The shape lives in
-     * {@code config-schemas/agent-runtime.json}; the two rules JSON Schema cannot express per entry
+     * {@code config-schemas/agent-config.json}; the two rules JSON Schema cannot express per entry
      * kind are enforced here, on the same write path as {@link #validateBySchema}:
      *
      * <ul>
@@ -2102,7 +2134,7 @@ public class ConfigService {
         }
         // PLAN-0307 T2.17: structured values are stored as JSON text (decision
         // #24 storage contract). Container text must be parsed before schema
-        // validation so nested domains (context-policy) validate as shapes
+        // validation so nested domains (model-config) validate as shapes
         // rather than strings; scalar text stays a string.
         Map<String, Object> raw = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : entries.entrySet()) {

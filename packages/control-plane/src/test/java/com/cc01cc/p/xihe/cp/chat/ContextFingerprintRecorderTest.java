@@ -80,7 +80,7 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void recordsAllLayersAndKeepsToolsUnavailable() {
-        when(configService.resolveDomain(eq("context-policy"), org.mockito.ArgumentMatchers.any(),
+        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());
@@ -102,7 +102,7 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void volatileDispatchFieldsNeverEnterTheOutboundHash() {
-        when(configService.resolveDomain(eq("context-policy"), org.mockito.ArgumentMatchers.any(),
+        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());
@@ -139,7 +139,7 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void workspaceSwitchStoresAnExplicitDisabledDocument() {
-        when(configService.resolveDomain(eq("context-policy"), org.mockito.ArgumentMatchers.any(),
+        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Map.of("defaults", "{\"fingerprintEnabled\":false}"));
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -158,7 +158,7 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void unreadableHistoryDegradesOnlyThatLayer() {
-        when(configService.resolveDomain(eq("context-policy"), org.mockito.ArgumentMatchers.any(),
+        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenThrow(new IllegalStateException("projection unreadable"));
@@ -179,7 +179,7 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void calculatorFailureIsWrittenAsErrorAndNeverThrows() {
-        when(configService.resolveDomain(eq("context-policy"), org.mockito.ArgumentMatchers.any(),
+        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());
@@ -206,7 +206,7 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void writeFailureIsSwallowed() {
-        when(configService.resolveDomain(eq("context-policy"), org.mockito.ArgumentMatchers.any(),
+        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());

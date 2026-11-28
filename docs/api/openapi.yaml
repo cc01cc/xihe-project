@@ -439,7 +439,7 @@ paths:
         AGENT_PRINCIPAL_NOT_BOUND for a principal with no binding). Idempotent: a binding that is not
         the default answers 204 as well, so a UI retry does not become a spurious error. After the
         clear, a Session created without agentPrincipalId falls back to the
-        agent-runtime.defaultAgentPrincipalId chain (workspace > workspace-default > user > instance).
+        agent-config.defaultAgentPrincipalId chain (workspace > workspace-default > user > instance).
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
@@ -1778,7 +1778,7 @@ paths:
       summary: Rebind a legacy bare Session to the default provider binding (2026-11-04 P0)
       description: >-
         Remediation path for Sessions created before provider defaults existed. Resolves the default
-        binding (AgentPrincipal default model first, else the effective llm-provider profile) and persists
+        binding (AgentPrincipal default model first, else the effective model-config profile) and persists
         providerConnectionId + connectionRevision + model + context template snapshot. Idempotent: an
         already bound Session is returned unchanged. This deliberately does NOT relax the Chat admission
         gate and does not change ChatSubmissionService's rule that a Run takes provider/model from the
@@ -1787,10 +1787,10 @@ paths:
       parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: 'Session (unchanged when already fully bound)', content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
-        '400': { description: 'PROVIDER_REQUIRED — no agent default model and no effective llm-provider profile, or PROVIDER_CONNECTION_AMBIGUOUS', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '400': { description: 'PROVIDER_REQUIRED — no agent default model and no effective model-config profile, or PROVIDER_CONNECTION_AMBIGUOUS', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-        '409': { description: 'LLM_PROFILE_CONFLICT - the effective llm-provider profile (providerId, connectionKey) found no enabled + READY connection in the profile layer chain workspace -> workspace-default -> user -> instance, where the connection belongs to the layer that supplied the profile (workspace and workspace-default profiles use the WORKSPACE connection) and only falls back to the INSTANCE connection; CP never searches another layer connection and never silently falls back to another owner (the legacy fallback is a disabled transition switch).', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'LLM_PROFILE_CONFLICT - the effective model-config profile (providerId, connectionKey) found no enabled + READY connection in the profile layer chain workspace -> workspace-default -> user -> instance, where the connection belongs to the layer that supplied the profile (workspace and workspace-default profiles use the WORKSPACE connection) and only falls back to the INSTANCE connection; CP never searches another layer connection and never silently falls back to another owner (the legacy fallback is a disabled transition switch).', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/sessions/{sessionId}/api-request-template:
     patch: { tags: [session], operationId: updateSessionApiRequestTemplate, summary: Set the API request template override of one session, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: sessionId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateBindingRequest' } } } }, responses: { '200': { description: Session with the updated pinned API request template binding, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }, '400': { $ref: '#/components/responses/Problem' }, '409': { description: 'API_TYPE_TEMPLATE_MISMATCH / API_TYPE_REBIND_REQUIRED / CONNECTION_REVISION_CHANGED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }, '404': { description: API_REQUEST_TEMPLATE_NOT_FOUND for an unknown layer/revision, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } } } }
   /api/v1/sessions/{sessionId}/commands:
@@ -2451,7 +2451,7 @@ paths:
         Each request must identify its selected branch with `branchId`; the branch is validated before durable Run/Message creation and remains bound through Run ID recovery. Session creation does not return a branch id (the `Session` view carries none), so a client that just created a Session reads the root branch from `GET /api/v1/sessions/{sessionId}/branches` — the row with `parentBranchId = null` (the UI does this lazily on first send and refuses to submit when it cannot resolve a branch; real-stack reading 2026-11-19: one branches call, every `POST /api/v1/chat` carried branchId).
         A session admits up to `maxConcurrentRunsPerSession` (default 2) concurrent runs (PLAN-0645 M0/M1); only when that cap is already full is the next submission rejected with `409 CHAT_IN_PROGRESS`.
         PLAN-0665 M1: an explicit `toParticipantIds` selection (1..N session participants) makes every selected AGENT target answer with its own run, while a selected HUMAN target is notified instead (notifiedTargets[], no run — task-65). The FIRST AGENT target owns this submission's `user_submission` run (`runId` = `runIds[0]`; a leading HUMAN target does not take it — task-87); the remaining targets are created as derived runs whose wake audit carries `triggerSource="to"`. Their `origin` is whatever the wake carrier classifies the run as (real stack 2026-11-05: `scheduled`) and `parent_run_id` stays NULL on purpose, so **read sides must not infer "same message" from `origin`** — group by runId / the durable `SessionMessage.delivery` / `trigger_source`. Explicit TO outranks `@`-mention suppression: the run answers instead of being terminalized as `suppressed_no_responder`. Targets beyond the concurrency cap are dispatched as starts become available; a target that cannot start is audited rather than silently dropped. task-65 closed the other half (D-1438 兑现②): a HUMAN TO target is ACCEPTED and delivered as a notification (`notifyHuman`, zero runs, reported in `notifiedTargets[]`), so the TO gate now judges DELIVERABILITY — it must belong to this Session and be enabled — instead of speak-as; task-53 had already added the wire bucket, and PLAN-0660 M4 had closed BL-238. The sorted TO set and `asParticipantId` are part of the Idempotency-Key hash.
-        Rollback: set `agent-runtime.maxConcurrentRunsPerSession` back to `1` to restore the frozen single-flight behaviour (PLAN-0645 V3 equivalence) — no code change is needed.
+        Rollback: set `agent-config.maxConcurrentRunsPerSession` back to `1` to restore the frozen single-flight behaviour (PLAN-0645 V3 equivalence) — no code change is needed.
         The accepted run streams `token` events followed by a terminal `done` over the persistent session SSE —
         `done` ends the run, not the SSE connection. The SSE remains reusable for the next chat.
         A new run is rejected with `403 AGENT_PRINCIPAL_MISSING` unless the persisted Session resolves to an active Agent principal
@@ -3494,23 +3494,23 @@ paths:
       responses:
         '200': { description: Non-persistent validation; invalid source returns valid=false, content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateValidation' } } } }
         '400': { $ref: '#/components/responses/Problem' }
-  /api/v1/config/api-request-templates:
+  /api/v1/config/model-config:
     get:
       tags: [config]
       operationId: listApiRequestTemplates
       summary: List API request templates of the caller's scope
-      description: 'BL-320 批 3（**有意保留 / kept-by-design**）：这不是单独注册的路由，而是 `GET /api/v1/config/{domain}` 在 `domain=api-request-templates` 时的**具体示例写法**（带本域专属的 query 与响应说明）。控制器只注册 `/api/v1/config/{domain}`；保留本条目是为了让调用方不必去翻通用路由的 domain 表，**不属于实现缺口**。'
+      description: 'BL-320 批 3（**有意保留 / kept-by-design**）：这不是单独注册的路由，而是 `GET /api/v1/config/{domain}` 在 `domain=model-config` 时的**具体示例写法**（带本域专属的 query 与响应说明）。控制器只注册 `/api/v1/config/{domain}`；保留本条目是为了让调用方不必去翻通用路由的 domain 表，**不属于实现缺口**。'
       security: [{ bearerAuth: [] }]
       parameters: [{ in: query, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace, workspace-default] }, description: 'DEPRECATED value: workspace is retired from the target contract (2026-11-10 user ruling, PLAN-0763 task-250 / D-800); CP still accepts it until the UI stops calling it (task-253).' }, { in: query, name: workspaceId, schema: { type: string, format: uuid } }, { in: query, name: includeMeta, schema: { type: boolean, default: false } }]
       responses:
         '200': { description: 'Authorized config string map by default; includeMeta=true returns domain, entries and envOverridden. templates/defaults/model bindings are JSON strings.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '403': { $ref: '#/components/responses/Problem' }
-  /api/v1/config/{layer}/api-request-templates:
+  /api/v1/config/{layer}/model-config:
     put:
       tags: [config]
       operationId: saveApiRequestTemplates
       summary: Save API request templates for one layer
-      description: 'BL-320 批 3（**有意保留 / kept-by-design**）：同上，`{layer}` ∈ `instance|user|workspace` 分别对应已注册的 `PUT /api/v1/config/{layer}/{domain}` 且 `domain=api-request-templates` 的具体示例，不是独立路径。**providerModelBindings 的存储层 = 绑定的「到」层**：消费方自己的 user 行，或 Connection owner 所在层（D-1140：实例层与用户层同构，实例 Connection 的按模型绑定写在实例层；workspace Connection 的写在 workspace 层）。写别的 owner 的连接 ⇒ 404 PROVIDER_CONNECTION_NOT_FOUND（该连接在本层作用域外，不是「模型绑定只能写在 user 层」）。解析顺序不变：显式选择 > user 行 > Connection owner 层 > connection-default > built-in-default。'
+      description: 'BL-320 批 3（**有意保留 / kept-by-design**）：同上，`{layer}` ∈ `instance|user|workspace` 分别对应已注册的 `PUT /api/v1/config/{layer}/{domain}` 且 `domain=model-config` 的具体示例，不是独立路径。**providerModelBindings 的存储层 = 绑定的「到」层**：消费方自己的 user 行，或 Connection owner 所在层（D-1140：实例层与用户层同构，实例 Connection 的按模型绑定写在实例层；workspace Connection 的写在 workspace 层）。写别的 owner 的连接 ⇒ 404 PROVIDER_CONNECTION_NOT_FOUND（该连接在本层作用域外，不是「模型绑定只能写在 user 层」）。解析顺序不变：显式选择 > user 行 > Connection owner 层 > connection-default > built-in-default。'
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace, workspace-default] }, description: 'DEPRECATED value: workspace is retired from the target contract (2026-11-10 user ruling, PLAN-0763 task-250 / D-800); CP still accepts it until the UI stops calling it (task-253).' }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: { type: string }, description: 'templates, connectionDefaultTemplates and providerModelBindings are JSON strings. Published versions are immutable; drafts preserve invalid raw source. providerModelBindings keys are Connection ids of the layer owner; unknown ids and ids owned by another layer fail with 404 PROVIDER_CONNECTION_NOT_FOUND.' } } } }
@@ -3654,7 +3654,7 @@ paths:
       description: >-
         PLAN-0505: single-transaction cascade - clears providerModelBindings[connectionId]
         (cross-user user-layer rows), connectionDefaultTemplates[connectionId] and
-        llm-provider.profile rows pointing at the connection; template bodies are untouched; counts
+        model-config.profile rows pointing at the connection; template bodies are untouched; counts
         go to the audit log. Rejected while sessions reference the connection. Deleting an INSTANCE
         row removes the whole-deployment shared default for every consumer and requires
         cap:instance:admin (CAP_INSTANCE_ADMIN); non-admin callers answer 403.
@@ -4108,7 +4108,7 @@ paths:
       summary: Get config of one domain (merged effective, or one explicit layer)
       description: >-
         Domains that declare code defaults answer them on the merged read (no `layer`):
-        `approval-policy.mode=manual`, `context-policy.defaults` (fingerprintEnabled,
+        `approval-policy.mode=manual`, `model-config.defaults` (fingerprintEnabled,
         maxInputTokens, pruneWindowChars, recoveryBand, summaryProvider, summaryTimeoutMs) and
         `user-preference` (theme=system, language=zh-CN). A blank row counts as absent, so
         clearing an override falls back to the code default; `{}` still means the domain has no
@@ -4141,7 +4141,7 @@ paths:
                   - { type: object, additionalProperties: { type: string } }
                   - { $ref: '#/components/schemas/GetConfigWithMeta' }
         '400':
-          description: 'INVALID_DOMAIN when {domain} is not in the schema-backed domain set (json carries field structure, enum carries the domain list); INVALID_REQUEST when agent-templates / context-templates / api-request-templates are read without an explicit layer.'
+          description: 'INVALID_DOMAIN when {domain} is not in the schema-backed domain set (json carries field structure, enum carries the domain list); INVALID_REQUEST when agent-config / context-templates / model-config are read without an explicit layer.'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '403': { $ref: '#/components/responses/Problem' }
   /api/v1/config/{domain}/meta:
@@ -4155,7 +4155,7 @@ paths:
         locked means an env overlay wins; adminLocked means an administrator pinned the instance
         value (env still outranks it) and reason becomes ADMIN_LOCKED.
 
-        Ceiling keys: the 12 instance-only agent-runtime keys (PLAN-0764 M0 guardrail gloss) are
+        Ceiling keys: the 12 instance-only agent-config keys (PLAN-0764 M0 guardrail gloss) are
         instructions, runMaxTurnsCeiling, runMaxElapsedSecondsCeiling, runMaxTokensCeiling,
         loopRepeatEscalateCeiling, loopErrorRunEscalateCeiling, loopStaleResultEscalateCeiling,
         loopWindowSizeCeiling, wakeChainMaxDepth, maxConcurrentRunsPerSession,
@@ -4171,10 +4171,10 @@ paths:
         layer=instance is ADMIN only; user/workspace/workspace-default are layer-filtered and
         exclude instance-only keys. workspace-default (PLAN-0766 / task-183; narrowed by D-1122
         49A) is writable on exactly its four WORKSPACE_WRITABLE ∩ UI_DOMAINS behavior domains —
-        job-policy, approval-policy, agent-runtime, agent-templates — via the
+        job-policy, approval-policy, agent-config — via the
         MANAGE_WORKSPACE_DEFAULT_CONFIG action atom; context-templates is a service-only domain
         with no generic config API face and is excluded (400 DOMAIN_NOT_WORKSPACE_WRITABLE).
-        The four model domains (llm-provider, context-policy, embedding, rag) are not writable
+        The merged model domain (model-config) plus embedding and rag are not writable
         at any workspace-scoped layer: writes answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE and
         raw-layer reads (layer=workspace / layer=workspace-default) answer 403 FORBIDDEN under
         the same layer×domain gate.
@@ -4196,13 +4196,13 @@ paths:
       summary: Write instance-layer config of one domain
       description: >-
         Body replaces the listed keys of the instance layer for this domain; values are strings. A
-        unit domain serializes its whole unit as one JSON string: llm-provider profile / imageProfile /
-        imageProvider / modelParams, embedding profile, agent-templates templates and
-        api-request-templates templates / connectionDefaultTemplates / providerModelBindings.
+        unit domain serializes its whole unit as one JSON string: model-config profile / imageProfile /
+        imageProvider / modelParams, embedding profile, agent-config templates and
+        model-config templates / connectionDefaultTemplates / providerModelBindings.
         imageProfile is instance-layer only - a write outside the instance layer answers 400
         INVALID_REQUEST. embedding accepts exactly the whole profile unit on each layer (other key
         sets answer 400 INVALID_REQUEST) and an empty body clears the layer profile so the layer
-        inherits again; blank llm-provider unit values clear that layer row (whole-unit clear
+        inherits again; blank model-config unit values clear that layer row (whole-unit clear
         semantics). Omitted keys are untouched.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -4250,17 +4250,17 @@ paths:
         applies to every workspace without an explicit value; database precedence is workspace >
         workspace-default > user > instance, with env overlays and administrator lock pins still
         above every database layer and code defaults last. Writable on exactly the four
-        behavior domains job-policy, approval-policy, agent-runtime and agent-templates (D-1122
-        49A narrowed the former eight: the model domains llm-provider, context-policy, embedding
+        behavior domains job-policy, approval-policy, agent-config and agent-config (D-1122
+        49A narrowed the former eight: the merged model-config domain, embedding
         and rag answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE here; contract-first — CP enforces the
         narrowed set in the removal batch) through the
         MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability evaluation, no role-name check;
         default grant set is the instance admin role and can be extended by explicit grants);
         context-templates is a service-only domain with no generic config API face (its own
         dedicated template API owns it) and is therefore NOT writable here, exactly like
-        api-request-templates; other domains answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE. Same body,
+        model-config; other domains answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE. Same body,
         unit-value and whole-unit clear rules as putInstanceConfig (empty body clears an
-        EXPLICIT_ONLY whole unit; blank llm-provider unit values clear that layer row). Omitted
+        EXPLICIT_ONLY whole unit; blank model-config unit values clear that layer row). Omitted
         keys are untouched.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -4275,7 +4275,7 @@ paths:
           description: Written
           content: { application/json: { schema: { $ref: '#/components/schemas/ConfigWriteResult' } } }
         '400':
-          description: 'DOMAIN_NOT_WORKSPACE_WRITABLE (domain outside the four writable behavior domains — job-policy, approval-policy, agent-runtime, agent-templates; the model domains llm-provider/context-policy/embedding/rag, context-templates and api-request-templates are all excluded), INVALID_REQUEST (unknown domain, malformed unit JSON, schema validation failure, or an imageProfile write outside the instance layer), or CONFIG_OWNERSHIP_VIOLATION (provider credentials belong to provider_connections).'
+          description: 'DOMAIN_NOT_WORKSPACE_WRITABLE (domain outside the four writable behavior domains — job-policy, approval-policy, agent-config; model-config, embedding, rag, context-templates and the model-config template keys are all excluded), INVALID_REQUEST (unknown domain, malformed unit JSON, schema validation failure, or an imageProfile write outside the instance layer), or CONFIG_OWNERSHIP_VIOLATION (provider credentials belong to provider_connections).'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '403':
           description: 'FORBIDDEN - the caller does not hold the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom.'
@@ -4288,7 +4288,7 @@ paths:
       tags: [config]
       operationId: deleteWorkspaceDefaultConfig
       summary: Clear one workspace-default-layer row so the chain inherits again
-      description: 'Deletes the workspace-default row of one key and falls back to the next layer (user, then instance, then code default). Idempotent when the row does not exist. Holds the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom. A domain outside the four writable behavior domains (job-policy, approval-policy, agent-runtime, agent-templates) answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE — the model domains llm-provider/context-policy/embedding/rag included since D-1122 49A, plus context-templates and api-request-templates (task-183). Env-locked keys return 409 CONFIG_ENV_LOCKED; administrator-locked keys return 409 CONFIG_KEY_LOCKED (unlock with clearValue instead, PLAN-0556).'
+      description: 'Deletes the workspace-default row of one key and falls back to the next layer (user, then instance, then code default). Idempotent when the row does not exist. Holds the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom. A domain outside the four writable behavior domains (job-policy, approval-policy, agent-config, agent-config) answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE — the model domains model-config/model-config/embedding/rag included since D-1122 49A, plus context-templates and model-config (task-183). Env-locked keys return 409 CONFIG_ENV_LOCKED; administrator-locked keys return 409 CONFIG_KEY_LOCKED (unlock with clearValue instead, PLAN-0556).'
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: domain, required: true, schema: { type: string } }
@@ -4304,7 +4304,7 @@ paths:
       operationId: putWorkspaceConfig
       deprecated: true
       summary: (deprecated) Write one workspace-layer config domain
-      description: 'DEPRECATED (2026-11-10 user ruling — PLAN-0763 task-250 / D-800): the workspace config layer is no longer part of the global configuration API; workspace-scoped settings move inside each workspace once that design lands (task-247 / task-253). CP still registers this route, so it stays in the contract marked deprecated instead of being deleted — a delete here would claim behaviour CP does not have. Removal prerequisites: (1) no UI consumer calls the workspace layer (task-253), (2) the workspace settings redesign is live. Distinct from this retired per-workspace layer, PLAN-0766 (D-928 / D-931) adds the shared workspace-default layer (wire value workspace-default): one deployment-wide row set per key that applies to every workspace without an explicit value; database precedence is workspace > workspace-default > user > instance, with env overlays and administrator lock pins still above every database layer and code defaults last. It is writable on exactly the four behavior domains job-policy, approval-policy, agent-runtime and agent-templates (D-1122 49A narrowed the former eight — the model domains llm-provider, context-policy, embedding and rag answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE at both workspace-scoped layers, this deprecated workspace layer included; context-templates is service-only with no generic config API face and is excluded, task-183) through the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability evaluation, no role-name check; default grant set is the instance admin role and can be extended by explicit grants); writes on other domains answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE, a caller without the atom answers 403 FORBIDDEN, and env-locked / administrator-locked keys answer 409 CONFIG_ENV_LOCKED / CONFIG_KEY_LOCKED like every other layer. Whole-unit (EXPLICIT_ONLY) domains keep whole-layer write semantics. The write routes are PUT /api/v1/config/workspace-default/{domain} and DELETE /api/v1/config/workspace-default/{domain}/{key} below, registered in the same batch as this contract (PLAN-0766 M2 / task-159). The layer is also readable through GET /api/v1/config/{domain}?layer=workspace-default and surfaces in effective per-key provenance (source=workspace-default).'
+      description: 'DEPRECATED (2026-11-10 user ruling — PLAN-0763 task-250 / D-800): the workspace config layer is no longer part of the global configuration API; workspace-scoped settings move inside each workspace once that design lands (task-247 / task-253). CP still registers this route, so it stays in the contract marked deprecated instead of being deleted — a delete here would claim behaviour CP does not have. Removal prerequisites: (1) no UI consumer calls the workspace layer (task-253), (2) the workspace settings redesign is live. Distinct from this retired per-workspace layer, PLAN-0766 (D-928 / D-931) adds the shared workspace-default layer (wire value workspace-default): one deployment-wide row set per key that applies to every workspace without an explicit value; database precedence is workspace > workspace-default > user > instance, with env overlays and administrator lock pins still above every database layer and code defaults last. It is writable on exactly the four behavior domains job-policy, approval-policy, agent-config and agent-config (D-1122 49A narrowed the former eight — the merged model-config domain, embedding and rag answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE at both workspace-scoped layers, this deprecated workspace layer included; context-templates is service-only with no generic config API face and is excluded, task-183) through the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability evaluation, no role-name check; default grant set is the instance admin role and can be extended by explicit grants); writes on other domains answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE, a caller without the atom answers 403 FORBIDDEN, and env-locked / administrator-locked keys answer 409 CONFIG_ENV_LOCKED / CONFIG_KEY_LOCKED like every other layer. Whole-unit (EXPLICIT_ONLY) domains keep whole-layer write semantics. The write routes are PUT /api/v1/config/workspace-default/{domain} and DELETE /api/v1/config/workspace-default/{domain}/{key} below, registered in the same batch as this contract (PLAN-0766 M2 / task-159). The layer is also readable through GET /api/v1/config/{domain}?layer=workspace-default and surfaces in effective per-key provenance (source=workspace-default).'
       x-removal-plan: 'Delete this path together with ConfigController.java:394 in one batch once (1) task-253 has removed every UI workspace-layer call and (2) the workspace settings redesign is live; until then the config read/write routes keep accepting layer=workspace and say so in their own descriptions.'
       security: [{ bearerAuth: [] }]
       parameters:
@@ -8123,7 +8123,7 @@ components:
       required: [domain, entries, envOverridden]
       properties:
         domain: { type: string }
-        entries: { type: object, additionalProperties: { type: string }, description: 'Key -> string value of the selected/merged view; unit-domain values (llm-provider / embedding / agent-templates / api-request-templates) are JSON strings.' }
+        entries: { type: object, additionalProperties: { type: string }, description: 'Key -> string value of the selected/merged view; unit-domain values (model-config / embedding / agent-config / model-config) are JSON strings.' }
         envOverridden: { type: object, additionalProperties: { type: string }, description: 'Key -> env-effective value for keys an env overlay wins.' }
     ConfigMetaView:
       type: object
@@ -8221,11 +8221,11 @@ components:
         removedCount:
           type: integer
           minimum: 0
-          description: 'agent-templates only (task-207 / D-1587): how many whole-list items (`presets`/`templates` ids) this write erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for other domains.'
+          description: 'agent-config only (task-207 / D-1587): how many whole-list items (`presets`/`templates` ids) this write erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for other domains.'
         removedIds:
           type: array
           items: { type: string }
-          description: 'agent-templates only: the ids counted by removedCount, in previous-list order. Ids only - template prompt text is never returned. Absent for other domains.'
+          description: 'agent-config only: the ids counted by removedCount, in previous-list order. Ids only - template prompt text is never returned. Absent for other domains.'
     ConfigImportReport:
       type: object
       required: [status, imported, skipped, warnings]
@@ -8571,7 +8571,7 @@ components:
     ResourceExhaustedProblem: { type: object, allOf: [{ $ref: '#/components/schemas/ProblemDetails' }, { type: object, required: [code, retryAfterSeconds], properties: { code: { type: string, enum: [RESOURCE_EXHAUSTED] }, retryAfterSeconds: { type: integer, minimum: 1, description: 'Mirrors the Retry-After header.' }, resourceKind: { type: string, enum: [CONNECTION, MODEL, FILE_WRITE, PROCESS, JOB, MCP], description: 'PLAN-0622: which resource class refused admission.' }, scope: { type: string, description: 'Resource key scope (for example connection:<uuid> or workspace:<uuid>/server:<id>).' } } }] }
     WorkspaceAgentCapView: { type: object, required: [principalId, workspaceId, permissions, capSource], properties: { principalId: { type: string, format: uuid }, workspaceId: { type: string, format: uuid }, permissions: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' } }, capSource: { type: string, enum: [baseline, explicit], description: 'D-1109 guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal''s role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".' } } }
     WorkspaceAgentDefaultView: { type: object, required: [workspaceId, principalId, isDefault], properties: { workspaceId: { type: string, format: uuid }, principalId: { type: string, format: uuid, description: 'task-106: the Agent that is the Workspace default after this call.' }, isDefault: { type: boolean, enum: [true], description: 'Always true on success — the endpoint exists to set the flag; clearing it is the DELETE method on the same path.' }, previousPrincipalId: { type: [string, 'null'], format: uuid, description: 'task-106: the Agent that was the default before this call; null when the Workspace had no default.' } } }
-    AgentTemplateListView: { type: object, required: [layer, workspaceId, templates], properties: { layer: { type: string, enum: [instance, user, workspace, workspace-default] }, workspaceId: { type: [string, 'null'], format: uuid, description: Present only for the workspace layer; null for instance/user/workspace-default layers. }, templates: { type: array, description: 'Raw agent-templates.templates[] entries of exactly one layer, returned as stored. Presets and secret-like fields are never part of this response.', items: { type: object, additionalProperties: false, required: [id, name, description, systemPrompt, toolMode, presetId], properties: { id: { type: string, format: uuid }, name: { type: string }, description: { type: string }, systemPrompt: { type: string }, toolMode: { type: string, enum: [none, workspace] }, provider: { type: string }, model: { type: string }, presetId: { type: string, format: uuid } } } } } }
+    AgentTemplateListView: { type: object, required: [layer, workspaceId, templates], properties: { layer: { type: string, enum: [instance, user, workspace, workspace-default] }, workspaceId: { type: [string, 'null'], format: uuid, description: Present only for the workspace layer; null for instance/user/workspace-default layers. }, templates: { type: array, description: 'Raw agent-config.templates[] entries of exactly one layer, returned as stored. Presets and secret-like fields are never part of this response.', items: { type: object, additionalProperties: false, required: [id, name, description, systemPrompt, toolMode, presetId], properties: { id: { type: string, format: uuid }, name: { type: string }, description: { type: string }, systemPrompt: { type: string }, toolMode: { type: string, enum: [none, workspace] }, provider: { type: string }, model: { type: string }, presetId: { type: string, format: uuid } } } } } }
     CheckpointChangedFile:
        type: object
        additionalProperties: false
@@ -8748,7 +8748,7 @@ components:
             spawnedFromSessionId: { type: string, format: uuid, description: Lineage only; not an authorization root. }
             spawnedFromRunId: { type: string, format: uuid, description: Lineage only; not an authorization root. }
             spawnedAt: { type: string, format: date-time }
-    SessionCreateRequest: { type: object, required: [agentPrincipalId], properties: { workspaceId: { type: [string, 'null'], format: uuid, description: 'PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat) session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form). The interceptor first-active-workspace fallback is never used for this decision.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'], description: 'Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP resolves the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective llm-provider profile) and persists it; a Session can no longer be created without a binding (400 PROVIDER_REQUIRED). An explicit value always wins over the default resolution.' }, modelName: { type: [string, 'null'], description: 'Optional; resolved together with modelProvider. Explicit values are never overwritten by the default resolution.' }, providerConnectionId: { type: [string, 'null'], description: 'Optional. When omitted but provider/model are given, CP resolves the single usable chat connection; multiple matches fail with 400 PROVIDER_CONNECTION_AMBIGUOUS.' }, agentPrincipalId: { type: string, format: uuid, description: Required at creation; CP writes this principal as the Session PRIMARY participant. }, contextTemplateLayer: { type: string, enum: [instance, user, workspace], description: 'Optional explicit Context Template selection; all three fields must be supplied together, otherwise the server applies its default resolution.' }, contextTemplateId: { type: string, format: uuid }, contextTemplateVersion: { type: integer, minimum: 1 } } }
+    SessionCreateRequest: { type: object, required: [agentPrincipalId], properties: { workspaceId: { type: [string, 'null'], format: uuid, description: 'PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat) session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form). The interceptor first-active-workspace fallback is never used for this decision.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'], description: 'Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP resolves the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile) and persists it; a Session can no longer be created without a binding (400 PROVIDER_REQUIRED). An explicit value always wins over the default resolution.' }, modelName: { type: [string, 'null'], description: 'Optional; resolved together with modelProvider. Explicit values are never overwritten by the default resolution.' }, providerConnectionId: { type: [string, 'null'], description: 'Optional. When omitted but provider/model are given, CP resolves the single usable chat connection; multiple matches fail with 400 PROVIDER_CONNECTION_AMBIGUOUS.' }, agentPrincipalId: { type: string, format: uuid, description: Required at creation; CP writes this principal as the Session PRIMARY participant. }, contextTemplateLayer: { type: string, enum: [instance, user, workspace], description: 'Optional explicit Context Template selection; all three fields must be supplied together, otherwise the server applies its default resolution.' }, contextTemplateId: { type: string, format: uuid }, contextTemplateVersion: { type: integer, minimum: 1 } } }
     SessionForkRequest: { type: object, additionalProperties: false, required: [sourceBranchId, anchorMessageId], properties: { sourceBranchId: { type: string, format: uuid }, anchorMessageId: { type: string, format: uuid } } }
     SessionBranchCreateRequest: { type: object, additionalProperties: false, required: [sourceBranchId, anchorMessageId], properties: { sourceBranchId: { type: string, format: uuid, description: Selected branch path used to validate anchor visibility. }, anchorMessageId: { type: string, format: uuid } } }
     SessionBranchListResponse: { type: object, additionalProperties: false, required: [sessionId, items], properties: { sessionId: { type: string, format: uuid }, items: { type: array, items: { $ref: '#/components/schemas/SessionBranch' } } } }
@@ -9446,7 +9446,7 @@ components:
           type: [integer, 'null']
           description: |
             task-105: the token cap in force for this Run's `(workspace, user)` scope, resolved
-            from `agent-runtime.runMaxTokens` (code default 500000) at read time; `0` = the
+            from `agent-config.runMaxTokens` (code default 500000) at read time; `0` = the
             dimension is disabled. The cap actually applied is
             `runMaxTokensCeiling > 0 ? min(runMaxTokens, runMaxTokensCeiling) : runMaxTokens`, and
             both numbers are returned so a reader can see which one binds — that is the whole point
@@ -9459,7 +9459,7 @@ components:
         runMaxTokensCeiling:
           type: [integer, 'null']
           description: |
-            task-105: `agent-runtime.runMaxTokensCeiling` for the same scope, read the same way
+            task-105: `agent-config.runMaxTokensCeiling` for the same scope, read the same way
             (instance-only key, code default 1000000); `0` = no ceiling. Returned next to
             `runMaxTokens` so the pair states both the configured value and the bound it cannot
             exceed.
@@ -9468,7 +9468,7 @@ components:
           enum: [growth, cumulative]
           description: |
             task-105: which accounting basis this Run's charges follow —
-            `agent-runtime.budgetAccounting` (code default `growth`), read together with the two
+            `agent-config.budgetAccounting` (code default `growth`), read together with the two
             limits above so "visible and adjustable" is one view. `growth` = run-progress charge
             `(input - cacheRead) + output`; `cumulative` = `input + output` (the rollback switch
             for multi-turn Runs whose input re-counts history). An absent or unrecognised configured
@@ -10010,7 +10010,7 @@ components:
           (CAP_INSTANCE_ADMIN: create/update/verify/delete) and are listed only to instance admins;
           ordinary users never see them but runtime resolution still consumes them. Secrets never
           appear in this view: apiKey is write-only, credentialId is a vault reference and maskedKey
-          is always null. An llm-provider profile (providerId, connectionKey) is resolved as one
+          is always null. An model-config profile (providerId, connectionKey) is resolved as one
           whole unit through the layer chain workspace profile -> workspace-default profile -> user
           profile -> instance profile (the first configured layer wins, no key-level merge). The
           connection belongs to the layer that supplied the profile (workspace and workspace-default
@@ -10070,7 +10070,7 @@ components:
     ApiRequestTemplate: { type: object, required: [id, version, name, apiTypeId, apiTypeVersion, bodySource, status], properties: { id: { type: string, format: uuid }, version: { type: integer, minimum: 1 }, name: { type: string }, description: { type: string }, apiTypeId: { type: string }, apiTypeVersion: { type: integer, minimum: 1 }, bodySource: { type: string, description: 'Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. PLAN-0632 Gate G-0 slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.' }, status: { type: string, enum: [draft, published] } } }
     ApiRequestTemplateValidation: { type: object, required: [valid, diagnostics], properties: { valid: { type: boolean }, diagnostics: { type: array, items: { type: object, required: [code, path, message], properties: { code: { type: string }, path: { type: string }, message: { type: string } } } } } }
     ApiTypeChangeImpact: { type: object, required: [connectionRevision, currentType, targetType, compatibleTemplates, incompatibleOverrides, sessionRebindCount], properties: { connectionRevision: { type: integer }, currentType: { $ref: '#/components/schemas/ApiTypePair' }, targetType: { $ref: '#/components/schemas/ApiTypePair' }, compatibleTemplates: { type: array, items: { $ref: '#/components/schemas/ApiRequestTemplateRef' } }, incompatibleOverrides: { type: array, items: { type: object, required: [scope, count], properties: { scope: { type: string }, count: { type: integer } } } }, sessionRebindCount: { type: integer } } }
-    DeleteImpactView: { type: object, required: [connectionId, providerId, connectionKey, bindingCount, bindingUserScopes, defaultTemplateRef, profileCount, profileScopes, sessionCount, blocked], properties: { connectionId: { type: string, format: uuid }, providerId: { type: string }, connectionKey: { type: string }, bindingCount: { type: integer, description: 'Total model entries under providerModelBindings[connectionId] across all user-layer rows' }, bindingUserScopes: { type: integer, description: Distinct user-layer rows holding bindings for this connection }, defaultTemplateRef: { type: boolean, description: Whether the owner-layer connectionDefaultTemplates entry exists }, profileCount: { type: integer, description: 'llm-provider.profile rows resolving to this connection (providerId+connectionKey); malformed rows are skipped' }, profileScopes: { type: array, items: { type: string, enum: [instance, user, workspace] } }, sessionCount: { type: integer, description: 'Session rows referencing the connection (all rows, including delete-requested)' }, blocked: { type: boolean } } }
+    DeleteImpactView: { type: object, required: [connectionId, providerId, connectionKey, bindingCount, bindingUserScopes, defaultTemplateRef, profileCount, profileScopes, sessionCount, blocked], properties: { connectionId: { type: string, format: uuid }, providerId: { type: string }, connectionKey: { type: string }, bindingCount: { type: integer, description: 'Total model entries under providerModelBindings[connectionId] across all user-layer rows' }, bindingUserScopes: { type: integer, description: Distinct user-layer rows holding bindings for this connection }, defaultTemplateRef: { type: boolean, description: Whether the owner-layer connectionDefaultTemplates entry exists }, profileCount: { type: integer, description: 'model-config.profile rows resolving to this connection (providerId+connectionKey); malformed rows are skipped' }, profileScopes: { type: array, items: { type: string, enum: [instance, user, workspace] } }, sessionCount: { type: integer, description: 'Session rows referencing the connection (all rows, including delete-requested)' }, blocked: { type: boolean } } }
     ConnectionInUseProblem: { type: object, allOf: [{ $ref: '#/components/schemas/ProblemDetails' }, { type: object, required: [code, sessionCount, connectionId], properties: { code: { type: string, enum: [CONNECTION_IN_USE] }, sessionCount: { type: integer }, connectionId: { type: string, format: uuid } } }] }
     ProviderConnectionUpdateRequest:
        type: object
@@ -10445,7 +10445,7 @@ components:
         userOverrides:
           type: object
           additionalProperties: { type: object, additionalProperties: { type: string } }
-          description: "PLAN-0307 T2.7: run-scoped user-layer entries resolved by CP for Agent-consumed domains (llm-provider, agent-profile). Env-locked keys are omitted; Agent merges pulled effective -> user -> workspace without side effects. Layer concepts never cross this boundary."
+          description: "PLAN-0307 T2.7: run-scoped user-layer entries resolved by CP for Agent-consumed domains (model-config, agent-profile). Env-locked keys are omitted; Agent merges pulled effective -> user -> workspace without side effects. Layer concepts never cross this boundary."
         workspaceOverrides:
           type: object
           additionalProperties: { type: object, additionalProperties: { type: string } }
@@ -10460,7 +10460,7 @@ components:
           description: "PLAN-0308 M1: value nature per tool. `per-call` makes the Agent use the delivered wait even when its own XIHE_MCP_TOOL_TIMEOUT_S env is set (decision #27)."
         systemToolWait:
           type: number
-          description: "PLAN-0308 M1: the single Agent wait covering all system tools (from the agent-runtime.systemToolTimeoutS config key); delivered without the per-tool map so cold caches still get a value."
+          description: "PLAN-0308 M1: the single Agent wait covering all system tools (from the agent-config.systemToolTimeoutS config key); delivered without the per-tool map so cold caches still get a value."
         toolTimeouts:
           type: object
           additionalProperties: { type: integer, minimum: 1, maximum: 30 }

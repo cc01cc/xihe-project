@@ -47,7 +47,7 @@ class LlmSummaryProviderTest {
 
     @BeforeEach
     void setUp() {
-        when(configService.resolveDomain("context-policy", UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
+        when(configService.resolveDomain("model-config", UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
                 .thenReturn(Map.of(
                 "defaults", "{\"summaryProvider\":\"llm\",\"summaryTimeoutMs\":15000,\"pruneWindowChars\":80000}"));
         // PLAN-0504: the default identity comes from the resolved profile unit
@@ -172,7 +172,7 @@ class LlmSummaryProviderTest {
 
     @Test
     void configuredRuleModeIsDirectRuleWithoutFallbackReason() {
-        when(configService.resolveDomain("context-policy", UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
+        when(configService.resolveDomain("model-config", UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
                 .thenReturn(Map.of(
                 "defaults", "{\"summaryProvider\":\"rule\"}"));
         givenSession(boundSession());

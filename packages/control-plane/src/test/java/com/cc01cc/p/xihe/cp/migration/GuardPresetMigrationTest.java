@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * <ol>
  *   <li>{@code agent_principals} gains {@code origin} (every pre-V95 principal is a
  *       user-created principal — the NOT NULL DEFAULT backfills) + {@code preset_id};</li>
- *   <li>the builtin guard template + role land in the {@code agent-templates} config domain
+ *   <li>the builtin guard template + role land in the {@code agent-config} config domain
  *       at the instance layer (D25-01: config-domain home, not a code constant).</li>
  * </ol>
  */
@@ -82,17 +82,17 @@ class GuardPresetMigrationTest {
         // Gap E/task-91: domain docs assemble from INNER keys — the V95 seed keyed the row with
         // the domain name and every read died on the schema. V97 reseeds roles/templates rows.
         assertEquals(0, query("SELECT id FROM config WHERE layer = 'instance'"
-                + " AND domain = 'agent-templates' AND config_key = 'agent-templates'").size(),
+                + " AND domain = 'agent-config' AND config_key = 'agent-config'").size(),
                 "the mis-keyed V95 row must be gone");
         List<String[]> templateRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
-                + " AND domain = 'agent-templates' AND config_key = 'templates'");
+                + " AND domain = 'agent-config' AND config_key = 'templates'");
         assertEquals(1, templateRows.size(), "exactly one builtin templates row at the instance layer");
         com.fasterxml.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
         assertEquals("00000000-0000-4000-8000-0000000000a2", template.path("id").asText());
         assertEquals("none", template.path("toolMode").asText(),
                 "the guard holds no workspace tools of its own — verdicts reach approvals via the policy summary");
         List<String[]> roleRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
-                + " AND domain = 'agent-templates' AND config_key = 'roles'");
+                + " AND domain = 'agent-config' AND config_key = 'roles'");
         assertEquals(1, roleRows.size());
         com.fasterxml.jackson.databind.JsonNode role = parseJson(roleRows.getFirst()[0]).get(0);
         assertEquals(template.path("roleId").asText(), role.path("id").asText());
@@ -121,7 +121,7 @@ class GuardPresetMigrationTest {
         // task-92 (D25-09): the template is the declaration source — without the hooks document the
         // preset guard subscribes to nothing and its advice chain is a dead end.
         List<String[]> templateRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
-                + " AND domain = 'agent-templates' AND config_key = 'templates'");
+                + " AND domain = 'agent-config' AND config_key = 'templates'");
         assertEquals(1, templateRows.size());
         com.fasterxml.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
         com.fasterxml.jackson.databind.JsonNode hooks = template.path("hooks");

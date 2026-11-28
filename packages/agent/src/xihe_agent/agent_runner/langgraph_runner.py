@@ -81,7 +81,7 @@ ASSEMBLY_FUSE_LIMIT = 20
 #     fixed cumulative prune window (pruneWindowChars);
 #   - tool call/result pairing is never broken (adjacency pairs).
 # Fixed (non-sliding) cumulative chars of tool-result content to keep.
-# Configurable via context-policy.pruneWindowChars (T1.6); this is the code default.
+# Configurable via model-config.pruneWindowChars (T1.6); this is the code default.
 # Back-compat alias used by existing unit tests (PLAN-294 surface).
 class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
     """AgentRunner backed by LangGraph `create_react_agent`."""

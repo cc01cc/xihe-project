@@ -56,7 +56,7 @@ class AgentTemplateHooksSchemaTest {
                 }
                 """.formatted(GUARD_ROLE_ID, GUARD_TEMPLATE_ID, GUARD_ROLE_ID);
 
-        assertEquals(List.of(), schema.validate("agent-templates", MAPPER.readTree(document)),
+        assertEquals(List.of(), schema.validate("agent-config", MAPPER.readTree(document)),
                 "Gap G regression guard: a template with hooks must be readable at the instance layer");
     }
 
@@ -73,7 +73,7 @@ class AgentTemplateHooksSchemaTest {
                 }
                 """.formatted(GUARD_ROLE_ID, GUARD_TEMPLATE_ID, GUARD_ROLE_ID));
 
-        assertEquals(List.of(), schema.validate("agent-templates", document));
+        assertEquals(List.of(), schema.validate("agent-config", document));
     }
 
     /**
@@ -97,17 +97,17 @@ class AgentTemplateHooksSchemaTest {
      */
     @Test
     void nullableHooksProbeKeepsNullAcceptedWithoutLooseningTheTypeUnion() throws Exception {
-        assertEquals(List.of(), schema.validate("agent-templates", guardDocument("null")),
+        assertEquals(List.of(), schema.validate("agent-config", guardDocument("null")),
                 "hooks:null is the V98 rollback shape — [object,null] must still accept it");
-        assertEquals(List.of(), schema.validate("agent-templates", guardDocument(null)),
+        assertEquals(List.of(), schema.validate("agent-config", guardDocument(null)),
                 "an absent hooks document stays valid (no declaration)");
-        assertEquals(List.of(), schema.validate("agent-templates",
+        assertEquals(List.of(), schema.validate("agent-config",
                         guardDocument("{ \"advisors\": [ { \"kind\": \"guard\", \"on\": [\"approval.ask\"] } ] }")),
                 "the declared object form stays valid");
 
-        assertFalse(schema.validate("agent-templates", guardDocument("\"guard\"")).isEmpty(),
+        assertFalse(schema.validate("agent-config", guardDocument("\"guard\"")).isEmpty(),
                 "[object,null] must not degrade into 'any type accepted' after the validator upgrade");
-        assertFalse(schema.validate("agent-templates", guardDocument("42")).isEmpty(),
+        assertFalse(schema.validate("agent-config", guardDocument("42")).isEmpty(),
                 "a number is not in the [object,null] union either");
     }
 
@@ -118,7 +118,7 @@ class AgentTemplateHooksSchemaTest {
                 { "advisors": [ { "kind": "future-plugin", "on": ["approval.ask"], "threshold": 3 } ] }
                 """);
 
-        assertEquals(List.of(), schema.validate("agent-templates", document),
+        assertEquals(List.of(), schema.validate("agent-config", document),
                 "an added per-advisor key must never 409 the read path again");
     }
 
@@ -129,23 +129,23 @@ class AgentTemplateHooksSchemaTest {
         ((com.fasterxml.jackson.databind.node.ObjectNode) document.get("templates").get(0))
                 .put("hookz", "typo");
 
-        assertFalse(schema.validate("agent-templates", document).isEmpty(),
+        assertFalse(schema.validate("agent-config", document).isEmpty(),
                 "loosening hooks must not loosen the template def");
     }
 
     @Test
     void malformedHooksAreRejected() throws Exception {
-        assertFalse(schema.validate("agent-templates",
+        assertFalse(schema.validate("agent-config",
                 guardDocument("{ \"advisors\": [] }")).isEmpty(), "empty advisors array");
-        assertFalse(schema.validate("agent-templates",
+        assertFalse(schema.validate("agent-config",
                 guardDocument("{ \"advisors\": [ { \"kind\": \"guard\" } ] }")).isEmpty(), "missing on[]");
-        assertFalse(schema.validate("agent-templates",
+        assertFalse(schema.validate("agent-config",
                 guardDocument("{ \"advisors\": [ { \"kind\": \"\", \"on\": [\"approval.ask\"] } ] }")).isEmpty(),
                 "blank kind");
-        assertFalse(schema.validate("agent-templates",
+        assertFalse(schema.validate("agent-config",
                 guardDocument("{ \"advisors\": [ { \"kind\": \"guard\", \"on\": [] } ] }")).isEmpty(),
                 "empty on[]");
-        assertFalse(schema.validate("agent-templates", guardDocument("\"guard\"")).isEmpty(),
+        assertFalse(schema.validate("agent-config", guardDocument("\"guard\"")).isEmpty(),
                 "hooks must be an object");
     }
 

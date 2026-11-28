@@ -28,11 +28,11 @@ from xihe_agent.config_client import ConfigClient
 #: Domains with per-run Agent consumers (Lead decision #1: `embedding` removed —
 #: the chat run path does not read it; RAG is request-scoped since PLAN-0485).
 RUN_CONFIG_DOMAINS: tuple[str, ...] = (
-    "llm-provider",
+    "model-config",
     "agent-profile",
     "rag",
-    "agent-runtime",
-    "context-policy",
+    "agent-config",
+    "model-config",
 )
 
 SNAPSHOT_UNAVAILABLE_CODE = "AGENT_CONFIG_SNAPSHOT_UNAVAILABLE"
@@ -279,7 +279,7 @@ class RunConfigResolver:
                 entries[domain] = {}
                 revisions[domain] = ""
             else:
-                if domain == "llm-provider":
+                if domain == "model-config":
                     # The run has no usable model config: fail closed (I5).
                     raise ConfigSnapshotUnavailableError(
                         workspace_id,

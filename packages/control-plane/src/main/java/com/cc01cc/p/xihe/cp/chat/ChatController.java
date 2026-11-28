@@ -94,7 +94,7 @@ public class ChatController {
     static final String INSTANCE_ID = UUID.randomUUID().toString();
     static final String FOLLOW_UP_QUEUE_RESERVATION_PREFIX = "follow-up-queue:";
     static final List<String> AGENT_RUN_OVERRIDE_DOMAINS =
-            List.of("llm-provider", "agent-profile", "embedding", "rag", "agent-runtime", "context-policy");
+            List.of("model-config", "agent-profile", "embedding", "rag", "agent-config");
 
     @Value("${cp.agent-url:http://localhost:12632/chat}")
     String agentUrl;

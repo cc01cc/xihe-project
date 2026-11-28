@@ -146,7 +146,7 @@ class SessionAgentDefaultsTest {
                 () -> "文案要点明没有可用的默认智能体：" + failure.getMessage());
         // task-1373: the PUT .../default product face is gone with the binding flag, so the actionable
         // exit the text must name is the config key, not the removed endpoint.
-        assertTrue(failure.getMessage().contains("agent-runtime.defaultAgentPrincipalId"),
+        assertTrue(failure.getMessage().contains("agent-config.defaultAgentPrincipalId"),
                 () -> "文案要给出可操作出口：" + failure.getMessage());
     }
 

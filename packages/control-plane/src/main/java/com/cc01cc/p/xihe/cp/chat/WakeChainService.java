@@ -37,7 +37,7 @@ import java.util.UUID;
  *       fail-closed. The would-be child sits at {@code wakeDepth = hops} (user message = 0, the
  *       first woken agent = 1 — a root run is its own single-node path) and inherits
  *       {@code spawnDepth = spawnHops} (a wake hop never adds a spawn edge). The wake hop refuses
- *       with {@code depth_exceeded} when {@code wakeDepth > agent-runtime.wakeChainMaxDepth},
+ *       with {@code depth_exceeded} when {@code wakeDepth > agent-config.wakeChainMaxDepth},
  *       and with {@code delegation_limit_exceeded} when
  *       {@code spawnDepth >} the root principal's delegation maxDepth — the SAME effective limit
  *       {@link DelegationBudgetService#maxSpawnDepth} computes for the spawn gate, so 委托深度 has
@@ -332,7 +332,7 @@ public class WakeChainService {
     }
 
     /**
-     * PLAN-0630 M1: the depth is instance-level config ({@code agent-runtime.wakeChainMaxDepth},
+     * PLAN-0630 M1: the depth is instance-level config ({@code agent-config.wakeChainMaxDepth},
      * instance only) resolved without user/workspace context — the same layer the config schema and
      * {@code ConfigService.INSTANCE_ONLY_KEYS} declare. Invalid or unreadable values fall back to the
      * strictest default (3) and are logged: a silent fallback hides a misconfiguration, and a silent
@@ -341,7 +341,7 @@ public class WakeChainService {
     private int maxDepth() {
         try {
             String configured = configService == null ? null
-                    : configService.resolve("agent-runtime", "wakeChainMaxDepth", null, null);
+                    : configService.resolve("agent-config", "wakeChainMaxDepth", null, null);
             if (configured == null) {
                 return DEFAULT_MAX_DEPTH;
             }

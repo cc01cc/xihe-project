@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * PLAN-0629 M1 (D29-21): shape validation for the agent subject's memory policy document stored in
  * {@code agent_principals.context_policy} (V92 created the nullable {@code jsonb} column; D23-20 keeps
- * it on the subject instead of the {@code context-policy} config domain).
+ * it on the subject instead of the {@code model-config} config domain).
  *
  * <p>Frozen shape (user ruling 2026-11-02, D29-25; extended by M1-6 / D29-26):</p>
  * <pre>{@code

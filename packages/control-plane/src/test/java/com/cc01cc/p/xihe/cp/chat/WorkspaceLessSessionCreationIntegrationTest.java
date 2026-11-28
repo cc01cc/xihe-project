@@ -256,7 +256,7 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     }
 
     /**
-     * D-1438 ruling 2: the default roster is seeded from {@code agent-runtime.defaultParticipants}
+     * D-1438 ruling 2: the default roster is seeded from {@code agent-config.defaultParticipants}
      * and a stale principal is <b>skipped with a WARN</b> — never a failed session create.
      */
     @Test
@@ -267,7 +267,7 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                   "wakePolicy":"MENTION","respondPolicy":"WHEN_MENTIONED","deliveryDefaults":["cc"]},
                  {"principalKind":"HUMAN","principalId":"%s"}]"""
                 .formatted(userId, stalePrincipal);
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants", configured), "test", UUID.fromString(userId), null);
 
         String sessionId = createWorkspaceless();

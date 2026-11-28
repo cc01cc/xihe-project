@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li><b>R7</b> {@code session_participant_cursors}: read-only in 0623, backfilled to
  *       {@code MAX(context_events.sequence)} (history counts as read);</li>
  *   <li><b>D23-20</b> {@code agent_principals.context_policy}: assembly policy on the agent
- *       subject, <b>not</b> a {@code context-policy} config domain.</li>
+ *       subject, <b>not</b> a {@code model-config} config domain.</li>
  * </ol>
  *
  * <p>The backfill is proved the same way {@code AgentPrincipalScopeMigrationTest} proves V90: seed

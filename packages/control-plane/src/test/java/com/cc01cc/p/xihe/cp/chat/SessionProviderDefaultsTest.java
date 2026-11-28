@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 /**
  * 2026-11-04 P0（task-24）：会话默认 provider 绑定的解析顺序。
  *
- * <p>契约：agent 主体默认模型优先；缺失时用生效 llm-provider profile（并带上它解析出的
+ * <p>契约：agent 主体默认模型优先；缺失时用生效 model-config profile（并带上它解析出的
  * connectionId）；两者都没有 ⇒ 400 {@code PROVIDER_REQUIRED}；profile 存在但解析不到连接 ⇒
  * 保留 {@code LLM_PROFILE_CONFLICT}（配置错 ≠ 没配置）。</p>
  */

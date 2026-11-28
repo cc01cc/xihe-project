@@ -19,7 +19,7 @@ class EnvOverlayRegistryTest {
             registryWith(Map.of("XIHE_EMBEDDING_MODEL", "text-embedding-v3"));
 
         assertEquals(Map.of("model", "text-embedding-v3"), registry.activeOverrides("embedding"));
-        assertTrue(registry.activeOverrides("llm-provider").isEmpty());
+        assertTrue(registry.activeOverrides("model-config").isEmpty());
     }
 
     @Test

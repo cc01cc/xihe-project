@@ -42,7 +42,7 @@ import java.util.UUID;
 public class AgentTemplateService {
 
     private static final Logger logger = LoggerFactory.getLogger(AgentTemplateService.class);
-    private static final String DOMAIN = "agent-templates";
+    private static final String DOMAIN = "agent-config";
     /**
      * task-873: the pre-MVP config vocabulary. Every one of these names is retired; a submission
      * that still carries one is refused with 400 instead of being silently accepted or rejected by
@@ -198,7 +198,7 @@ public class AgentTemplateService {
     }
 
     /**
-     * task-207 / D-1587: what one {@code agent-templates} write did. {@code changedKeys} is the
+     * task-207 / D-1587: what one {@code agent-config} write did. {@code changedKeys} is the
      * pre-existing return value; {@code removedCount}/{@code removedIds} name the list items the
      * caller omitted and therefore erased. <b>Ids only — prompts never leave the service.</b>
      */
@@ -347,7 +347,7 @@ public class AgentTemplateService {
         try {
             Set<GrantIntersectionEvaluator.PermissionAtom> permissions = evaluator.union(
                     grantRepository.findBySubjectTypeAndSubjectId(GrantPrincipalPathResolver.USER, actorId));
-            PolicyRequest request = new PolicyRequest("config.agent-templates.write", List.of(actionClass),
+            PolicyRequest request = new PolicyRequest("config.agent-config.write", List.of(actionClass),
                     List.of(resource), ToolShape.STRUCTURED, actorId.toString(),
                     workspaceId == null ? null : workspaceId.toString(), null);
             if (!evaluator.allows(request, List.of(permissions))) {
@@ -429,7 +429,7 @@ public class AgentTemplateService {
                     }
                     continue;
                 }
-                PolicyRequest request = new PolicyRequest("config.agent-templates.preset", List.of(permission.actionClass()),
+                PolicyRequest request = new PolicyRequest("config.agent-config.preset", List.of(permission.actionClass()),
                         List.of(permission.resource()), ToolShape.STRUCTURED, actorId.toString(),
                         workspaceId == null ? null : workspaceId.toString(), null);
                 if (!evaluator.allows(request, List.of(actorPermissions))) {

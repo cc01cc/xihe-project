@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PLAN-0679 M2a: the B-1 provider-request-fingerprint switch lands in the existing
- * {@code agent-runtime} domain as {@code providerRequestFingerprintEnabled}. This test
+ * {@code agent-config} domain as {@code providerRequestFingerprintEnabled}. This test
  * pins the four contract surfaces: code default true, schema acceptance, schema
  * rejection of non-boolean values, and the user-layer writable / workspace-writable path.
  */
@@ -47,31 +47,31 @@ class ProviderRequestFingerprintConfigTest {
 
     @Test
     void codeDefault_isTrueAndListedInEffectiveView() {
-        assertEquals("true", configService.resolve("agent-runtime",
+        assertEquals("true", configService.resolve("agent-config",
             "providerRequestFingerprintEnabled", null, null));
-        Map<String, String> effective = configService.resolveDomain("agent-runtime", null, null);
+        Map<String, String> effective = configService.resolveDomain("agent-config", null, null);
         assertEquals("true", effective.get("providerRequestFingerprintEnabled"));
     }
 
     @Test
     void schema_acceptsBooleanStrings() {
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
             Map.of("providerRequestFingerprintEnabled", "false"), "user", userA, null);
-        assertEquals("false", configService.resolve("agent-runtime",
+        assertEquals("false", configService.resolve("agent-config",
             "providerRequestFingerprintEnabled", userA, null));
     }
 
     @Test
     void schema_rejectsNonBooleanValues() {
         IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
-            () -> configService.putLayer("user", "agent-runtime",
+            () -> configService.putLayer("user", "agent-config",
                 Map.of("providerRequestFingerprintEnabled", "yes"), "user", userA, null));
         assertTrue(thrown.getMessage().contains("Schema validation failed"));
     }
 
     @Test
     void meta_userLayerListsKeyWithCodeSource() {
-        var meta = configService.meta("user", "agent-runtime", userA, null);
+        var meta = configService.meta("user", "agent-config", userA, null);
         var key = meta.stream()
             .filter(item -> "providerRequestFingerprintEnabled".equals(item.key()))
             .findFirst().orElseThrow();
@@ -82,9 +82,9 @@ class ProviderRequestFingerprintConfigTest {
 
     @Test
     void workspaceLayerIsWritable() {
-        configService.putLayer("workspace", "agent-runtime",
+        configService.putLayer("workspace", "agent-config",
             Map.of("providerRequestFingerprintEnabled", "false"), "user", null, wsA);
-        assertEquals("false", configService.resolve("agent-runtime",
+        assertEquals("false", configService.resolve("agent-config",
             "providerRequestFingerprintEnabled", userA, wsA));
     }
 }

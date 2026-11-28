@@ -162,7 +162,7 @@ public class ProviderConnectionService {
 
     /**
      * PLAN-0504: ready connection lookup by logical key, consumed by the
-     * llm-provider profile write validation and profile resolution (the
+     * model-config profile write validation and profile resolution (the
      * connection is identified by owner scope + provider + connectionKey; V57
      * unique constraint). Returns empty unless the connection is enabled and
      * READY.

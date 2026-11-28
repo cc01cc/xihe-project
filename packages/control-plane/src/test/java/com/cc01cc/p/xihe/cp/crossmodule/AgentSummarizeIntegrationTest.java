@@ -63,7 +63,7 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
         configService.putLayer("instance", "pricing", Map.of(
                 "models", "{\"deepseek/m1\":{\"inputPerMTok\":1.0,\"outputPerMTok\":2.0,\"currency\":\"USD\"}}"),
                 "test", null, null);
-        configService.putLayer("instance", "context-policy", Map.of(
+        configService.putLayer("instance", "model-config", Map.of(
                 "defaults", "{\"summaryProvider\":\"llm\",\"summaryTimeoutMs\":15000,\"pruneWindowChars\":80000}"),
                 "test", null, null);
     }
@@ -117,7 +117,7 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
     void summarizeTimeoutFallsBackToRule() {
         String sessionId = createBoundSession("cccccccc-0000-0000-0000-000000000003");
         appendConversation(sessionId);
-        configService.putLayer("instance", "context-policy", Map.of(
+        configService.putLayer("instance", "model-config", Map.of(
                 "defaults", "{\"summaryProvider\":\"llm\",\"summaryTimeoutMs\":1000,\"pruneWindowChars\":80000}"),
                 "test", null, null);
         wireMock.stubFor(post(urlEqualTo("/internal/v1/agent/summarize")).willReturn(

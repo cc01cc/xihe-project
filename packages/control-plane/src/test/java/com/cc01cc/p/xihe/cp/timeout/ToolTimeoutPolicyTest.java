@@ -74,8 +74,8 @@ class ToolTimeoutPolicyTest {
     void schemaCeilingMatchesPolicyConstant() throws Exception {
         // T3.1 评审修复：三方同步的 schema `maximum`/`pattern` 必须与 CP 常量一致，
         // 改常量漏改 schema（或反之）会让 CI 直接失败，而不是线上静默漂移。
-        try (java.io.InputStream in = getClass().getResourceAsStream("/config-schemas/agent-runtime.json")) {
-            assertThat(in).as("agent-runtime schema on classpath").isNotNull();
+        try (java.io.InputStream in = getClass().getResourceAsStream("/config-schemas/agent-config.json")) {
+            assertThat(in).as("agent-config schema on classpath").isNotNull();
             com.fasterxml.jackson.databind.JsonNode field =
                     new com.fasterxml.jackson.databind.ObjectMapper().readTree(in)
                             .path("properties").path("systemToolTimeoutS");

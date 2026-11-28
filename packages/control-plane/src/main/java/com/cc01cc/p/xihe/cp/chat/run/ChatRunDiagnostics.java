@@ -103,14 +103,14 @@ class ChatRunDiagnostics {
         boolean userProfiled = false;
         try {
             Map<String, String> instanceEntries = c.configService
-                    .effective("llm-provider", null, null).entries();
+                    .effective("model-config", null, null).entries();
             instanceProfiled = instanceEntries != null
                     && !instanceEntries.getOrDefault("provider", "").isBlank();
             UUID actor = parseUuidOrNull(userId);
             UUID workspace = parseUuidOrNull(workspaceId);
             if (actor != null) {
                 Map<String, String> userEntries = c.configService
-                        .effective("llm-provider", actor, workspace).entries();
+                        .effective("model-config", actor, workspace).entries();
                 userProfiled = userEntries != null
                         && !userEntries.getOrDefault("provider", "").isBlank();
             }

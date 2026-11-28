@@ -18,7 +18,7 @@ class LlmReadinessReasonTest {
     void noProfileAnywhereIsInstanceProfileMissing() {
         LlmReadinessReason.Diagnosis diagnosis = LlmReadinessReason.diagnose(false, false);
         assertEquals(LlmReadinessReason.INSTANCE_PROFILE_MISSING, diagnosis.reason());
-        assertTrue(diagnosis.detail().contains("instance 层未配置 llm-provider"),
+        assertTrue(diagnosis.detail().contains("instance 层未配置 model-config"),
                 diagnosis.detail());
     }
 

@@ -62,7 +62,7 @@ class AgentTemplateCredentialValidationTest extends AbstractReusableIntegrationT
     void cleanFixtures() {
         credentialIds.forEach(credentialRepository::deleteById);
         if (writerId != null) {
-            List<ConfigEntity> rows = configJpaRepository.findByUserIdAndDomain(writerId, "agent-templates");
+            List<ConfigEntity> rows = configJpaRepository.findByUserIdAndDomain(writerId, "agent-config");
             rows.forEach(row -> configAuditRepository.deleteAll(
                     configAuditRepository.findByConfigIdOrderByChangedAtDesc(row.getId().toString())));
             configJpaRepository.deleteAll(rows);

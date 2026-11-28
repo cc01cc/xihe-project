@@ -31,8 +31,8 @@ import java.util.UUID;
  * {@code workspace-default > user > instance} (the workspace layer is skipped for a session that has
  * no workspace, which degrades the chain to exactly those three layers).</p>
  *
- * <p>The key is {@code agent-runtime.defaultParticipants} (shape in
- * {@code config-schemas/agent-runtime.json}, write-side rules in {@link ConfigService}). <b>Rows are
+ * <p>The key is {@code agent-config.defaultParticipants} (shape in
+ * {@code config-schemas/agent-config.json}, write-side rules in {@link ConfigService}). <b>Rows are
  * snapshotted at creation</b> and are the single source of truth afterwards: sending a message never
  * re-reads the chain, so editing the config cannot retroactively rewrite an existing roster
  * ({@code V92:13-16} removed {@code cap_snapshot} for exactly that reason — no second source of
@@ -48,7 +48,7 @@ import java.util.UUID;
 public class WorkspacelessDefaultRoster {
 
     /** The config domain/key pair that owns the default roster (D-1438). */
-    public static final String DOMAIN = "agent-runtime";
+    public static final String DOMAIN = "agent-config";
     public static final String KEY = "defaultParticipants";
 
     /** Same spacing the roster uses everywhere ({@code PRIMARY_ORDER_INDEX} = 10, step 10). */

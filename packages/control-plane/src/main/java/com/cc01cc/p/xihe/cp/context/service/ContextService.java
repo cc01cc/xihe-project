@@ -562,7 +562,7 @@ public class ContextService {
      * (plus safety margin) still exceeds the soft threshold — the retry would
      * almost certainly overflow again, so fail fast instead of burning a call.
      *
-     * @param configuredMaxInputTokens optional model window from context-policy
+     * @param configuredMaxInputTokens optional model window from model-config
      *                                 (T1.6); when null, falls back to the last
      *                                 usage-reported window, then a conservative default
      */

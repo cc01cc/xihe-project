@@ -42,7 +42,7 @@ def _now_iso() -> str:
 
 
 def _context_policy_max_input(entries: dict[str, Any], model_id: str) -> int | None:
-    """``maxInputTokens`` for ``model_id`` from the CP ``context-policy`` domain.
+    """``maxInputTokens`` for ``model_id`` from the CP ``model-config`` domain.
 
     Resolution matches ``ContextService.resolveWindowTokens`` and
     ``RunConfigSnapshot``/``context_policy.resolve_context_policy``:
@@ -76,15 +76,15 @@ def _context_policy_max_input(entries: dict[str, Any], model_id: str) -> int | N
 def model_info(model_id: str) -> dict[str, Any]:
     """Model metadata for ``model_id`` from the one source CP owns (task-1290).
 
-    Source: CP's ``context-policy`` domain — the same key ``ContextService`` uses
+    Source: CP's ``model-config`` domain — the same key ``ContextService`` uses
     for the run window, so the catalog and the run cannot disagree. An unknown
     model yields ``{}``: callers keep their conservative default instead of a
     guessed window or price.
 
     What is deliberately NOT here (and must not come back): the retired bundled
-    SDK cost table, and the ``llm-provider.models`` map this used to read.
+    SDK cost table, and the ``model-config.models`` map this used to read.
     ``V13__config_legacy_key_cleanup.sql`` deleted that key and
-    ``config-schemas/llm-provider.json`` rejects it (``additionalProperties:
+    ``config-schemas/model-config.json`` rejects it (``additionalProperties:
     false``), so the read could never return data — a second, empty source. Prices
     live in CP's ``pricing`` domain, consumed by ``UsageCostMapper``; the Agent
     only forwards the usage key and never computes a cost.
@@ -94,7 +94,7 @@ def model_info(model_id: str) -> dict[str, Any]:
     entries: dict[str, Any] = {}
     if callable(catalog):
         try:
-            domain = catalog().get("context-policy", {}) or {}
+            domain = catalog().get("model-config", {}) or {}
         except Exception:
             domain = {}
         if isinstance(domain, dict):
@@ -131,9 +131,9 @@ def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
     """Build one catalog model record (PLAN-0523 T1.1, additive).
 
     Only two metadata facts have a source we own (task-1290): the configured
-    context window (CP ``context-policy``) and the image capability (the name
+    context window (CP ``model-config``) and the image capability (the name
     fallback below, PLAN-0523 decision). Modalities, max-output and pricing were
-    derived from the retired SDK cost table via a ``llm-provider.models`` key CP
+    derived from the retired SDK cost table via a ``model-config.models`` key CP
     rejects, i.e. from nothing; they are gone on purpose (D-1953) rather than
     kept as a dead second source. Unknown models carry no metadata and the UI
     renders 未知.
@@ -400,7 +400,7 @@ async def list_embedding_models(_token: None = Depends(verify_service_token)):
     The former source was a bundled SDK cost map's ``mode == embedding`` rows. That
     table is gone and there is no CP-side replacement yet (the model-metadata card
     covers it), so the list is now driven by what the operator configured —
-    ``embeddingModels`` on an ``llm-provider`` entry. Empty config means empty list:
+    ``embeddingModels`` on an ``model-config`` entry. Empty config means empty list:
     we never invent provider/model rows, and callers treat empty as "not available".
     """
     cc = _models_router.config_client

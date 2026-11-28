@@ -170,7 +170,7 @@ async def summarize(request: Request):
             "The selected provider connection is unavailable", retryable=True)
 
     summarize_snapshot = await _summarize_config_snapshot(workspace_id, user_id)
-    run_llm_entries = summarize_snapshot.domain_entries("llm-provider") if summarize_snapshot else {}
+    run_llm_entries = summarize_snapshot.domain_entries("model-config") if summarize_snapshot else {}
     run_llm_config = LLMConfig.from_entries(run_llm_entries)
     # PLAN-0590 spec §7: sampling values come from the run snapshot's per-model
     # `modelParams` (the only live sampling source since PLAN-0523 T3.6), with

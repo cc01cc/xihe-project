@@ -22,7 +22,7 @@ import java.util.UUID;
  *   <li><b>agent 主体默认</b>：{@code AgentPrincipal.defaultModelProvider/defaultModelName}
  *       —— 落实 2026-11-04 裁定「模型由 agent 主体 / 连接配置决定」；连接留空，交由
  *       {@code SessionService.bindProviderConnection} 按"唯一可用 chat 连接"解析；</li>
- *   <li><b>生效 llm-provider profile</b>：{@code ConfigService.resolveLlmProfile}
+ *   <li><b>生效 model-config profile</b>：{@code ConfigService.resolveLlmProfile}
  *       （workspace → user → instance 整层解析，并解析到具体 ready 连接 + revision）；</li>
  *   <li>两者都没有 ⇒ 400 {@code PROVIDER_REQUIRED}（提示先配 agent 默认模型或生效 profile）。</li>
  * </ol>
@@ -51,7 +51,7 @@ public class SessionProviderDefaults {
         // D-687 (workspaceless sessions): the agent-default source is a WORKSPACE-layer default
         // (AgentPrincipalService.defaultModel requires an active workspace binding, D-49). With no
         // workspace it is explicitly not applicable — skip it instead of relaxing that binding gate;
-        // the user -> instance llm-provider profile below remains the only default source.
+        // the user -> instance model-config profile below remains the only default source.
         //
         // task-1412: the SAME "not applicable" verdict holds for a MISSING agent principal. The old
         // ternary only asked the workspace half, so a workspace-bound Session without a PRIMARY
@@ -59,7 +59,7 @@ public class SessionProviderDefaults {
         // findById(null). Spring Data rejects that with an IllegalArgumentException that the controller
         // does not catch (it only catches CpApiException), so the endpoint answered 500 — the exact
         // opposite of the documented "null means no agent default, so the chain falls through to the
-        // effective llm-provider profile and then fails closed with PROVIDER_REQUIRED". A blank id is a
+        // effective model-config profile and then fails closed with PROVIDER_REQUIRED". A blank id is a
         // property of the caller, never a value to pass on: both ids are checked here, and the strict
         // parser below makes it impossible for a null to reach a JPA lookup even if a future caller
         // forgets the guard.
@@ -79,7 +79,7 @@ public class SessionProviderDefaults {
                     "llm-profile");
         }
         throw new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_REQUIRED",
-                "No provider binding: set an agent default model or an effective llm-provider profile"
+                "No provider binding: set an agent default model or an effective model-config profile"
                         + " before creating a session");
     }
 

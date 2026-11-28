@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * task-207 / D-1587: a whole-list write of {@code presets}/{@code templates} replaces that key's list,
  * so ids the caller omitted disappear — silently, because the pre-change response was only
  * {@code {status, keys}}. This pins the additive report: {@code removedCount} + {@code removedIds}
- * for the {@code agent-templates} domain, ids only (never prompt text), and nothing else changed.
+ * for the {@code agent-config} domain, ids only (never prompt text), and nothing else changed.
  *
  * <p>Red first ({@code D-1490}): on the pre-change code the second PUT answers 200 with no
  * {@code removedCount} at all, so {@link #wholeListWriteReportsExactlyTheIdsItDropped()} fails.
@@ -138,7 +138,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         headers.setBearerAuth(token);
 
         ResponseEntity<Map> rolesKey = restTemplate.exchange(
-                url("/api/v1/config/user/agent-templates"), HttpMethod.PUT,
+                url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("roles", "[]", "templates", "[]"), headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, rolesKey.getStatusCode(),
                 "the retired `roles` config key must fail explicitly instead of being stored");
@@ -151,7 +151,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
                 + "\",\"name\":\"legacy\",\"description\":\"\",\"systemPrompt\":\"legacy\","
                 + "\"toolMode\":\"none\",\"roleId\":\"" + presetId + "\"}]";
         ResponseEntity<Map> roleIdKey = restTemplate.exchange(
-                url("/api/v1/config/user/agent-templates"), HttpMethod.PUT,
+                url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("presets", "[]", "templates", retiredTemplate), headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, roleIdKey.getStatusCode(),
                 "the retired `roleId` template field must fail explicitly instead of reaching the schema");
@@ -192,7 +192,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         ResponseEntity<Map> response = restTemplate.exchange(
-                url("/api/v1/config/user/agent-templates"), HttpMethod.PUT,
+                url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(body, headers), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(),
                 "template write must succeed: " + response.getBody());

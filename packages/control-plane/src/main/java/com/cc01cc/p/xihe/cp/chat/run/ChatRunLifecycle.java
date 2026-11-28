@@ -354,7 +354,7 @@ class ChatRunLifecycle {
     Long resolveMaxInputTokens(String userId, String workspaceId, String model) {
         try {
             Map<String, String> domain = c.configService.resolveDomain(
-                    "context-policy", c.diagnostics.uuidOrNull(userId), c.diagnostics.uuidOrNull(workspaceId));
+                    "model-config", c.diagnostics.uuidOrNull(userId), c.diagnostics.uuidOrNull(workspaceId));
             if (domain == null || domain.isEmpty()) {
                 return null;
             }

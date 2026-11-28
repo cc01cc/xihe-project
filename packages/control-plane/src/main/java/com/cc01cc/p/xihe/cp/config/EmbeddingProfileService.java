@@ -99,7 +99,7 @@ public class EmbeddingProfileService {
     /**
      * Effective whole-layer profile, no merge. D-928 / PLAN-0766: the hop order
      * (workspace > workspace-default > user > instance) comes from
-     * {@link ConfigLayerResolver} — the same list the llm-provider chain walks.
+     * {@link ConfigLayerResolver} — the same list the model-config chain walks.
      */
     public EffectiveProfile effectiveProfile(UUID userId, UUID workspaceId) {
         ConfigLayerResolver.LayerHit<LayerProfile> hit = ConfigLayerResolver.firstConfigured(layer -> {

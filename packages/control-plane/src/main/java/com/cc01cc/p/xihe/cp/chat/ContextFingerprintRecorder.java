@@ -32,7 +32,7 @@ public class ContextFingerprintRecorder {
 
     private static final Logger log = LoggerFactory.getLogger(ContextFingerprintRecorder.class);
 
-    private static final String CONTEXT_POLICY_DOMAIN = "context-policy";
+    private static final String CONTEXT_POLICY_DOMAIN = "model-config";
     private static final String FINGERPRINT_FLAG = "fingerprintEnabled";
 
     private final ChatRunRepository chatRunRepository;
@@ -168,7 +168,7 @@ public class ContextFingerprintRecorder {
     }
 
     /**
-     * D5 workspace switch: {@code context-policy.defaults.fingerprintEnabled}, default true.
+     * D5 workspace switch: {@code model-config.defaults.fingerprintEnabled}, default true.
      * A broken config read must not disable observability silently, so it defaults to enabled.
      */
     private boolean workspaceEnabled(String userId, String workspaceId) {

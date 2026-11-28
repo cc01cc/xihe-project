@@ -99,7 +99,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void builtinsAreUserVisibleAndDraftSourceRoundTripsBeforeImmutablePublish() throws Exception {
-        var builtin = send("GET", "/api/v1/config/api-request-templates?layer=instance", null);
+        var builtin = send("GET", "/api/v1/config/model-config?layer=instance", null);
         assertEquals(200, builtin.statusCode());
         JsonNode definitions = json.readTree(json.readTree(builtin.body()).path("templates").asText());
         // No hard-coded total: ApiRequestTemplateService.builtins() emits TWO immutable revisions per
@@ -157,13 +157,13 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, putTemplate(draft).statusCode());
         draft.put("bodySource", source);
         assertEquals(200, putTemplate(draft).statusCode());
-        var read = send("GET", "/api/v1/config/api-request-templates?layer=user", null);
+        var read = send("GET", "/api/v1/config/model-config?layer=user", null);
         assertEquals(source, json.readTree(json.readTree(read.body()).path("templates").asText()).get(0).path("bodySource").asText());
         draft.put("status", "published");
         assertEquals(200, putTemplate(draft).statusCode());
         draft.put("name", "Changed published name");
         assertProblem(putTemplate(draft), 409, "API_REQUEST_TEMPLATE_REVISION_IMMUTABLE");
-        assertProblem(send("PUT", "/api/v1/config/user/api-request-templates", json.writeValueAsString(Map.of("templates", "[]"))),
+        assertProblem(send("PUT", "/api/v1/config/user/model-config", json.writeValueAsString(Map.of("templates", "[]"))),
                 409, "API_REQUEST_TEMPLATE_REVISION_IMMUTABLE");
     }
 
@@ -177,7 +177,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
                 .put("status", "draft");
         assertEquals(200, putTemplate(embedding).statusCode(), "the template domain is no longer chat-only");
         var read = json.readTree(json.readTree(send("GET",
-                "/api/v1/config/api-request-templates?layer=user", null).body()).path("templates").asText());
+                "/api/v1/config/model-config?layer=user", null).body()).path("templates").asText());
         assertEquals("dashscope-multimodal-embedding", read.get(0).path("apiTypeId").asText());
         assertEquals("draft", read.get(0).path("status").asText());
     }
@@ -208,7 +208,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         var invalid = json.createObjectNode().put("id", "invalid-uuid").put("version", 1).put("name", "Invalid")
                 .put("apiTypeId", "openai-chat-completions").put("apiTypeVersion", 1).put("bodySource", "{}").put("status", "draft");
         assertProblem(putTemplate(invalid), 400, "INVALID_REQUEST");
-        assertProblem(send("PUT", "/api/v1/config/user/api-request-templates",
+        assertProblem(send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("providerModelBindings", "{\"invalid-id\":{}}"))), 400, "INVALID_REQUEST");
         CpApiException failure = assertThrows(CpApiException.class, () -> config.deleteKey("user", ApiRequestTemplateService.DOMAIN,
                 "templates", "test", UUID.fromString(userId), null));
@@ -225,7 +225,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
                 java.util.List.of("m1", "m2"), null, null, "https://provider.invalid/v1", "isolated-test-only");
         String id = connection.path("id").asText();
         JsonNode definitions = json.readTree(json.readTree(send("GET",
-                "/api/v1/config/api-request-templates?layer=instance", null).body()).path("templates").asText());
+                "/api/v1/config/model-config?layer=instance", null).body()).path("templates").asText());
         JsonNode openai = null;
         for (JsonNode definition : definitions) {
             if (definition.path("apiTypeId").asText().equals("openai-chat-completions")) {
@@ -241,7 +241,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         inner.set("m2", openai);
         var models = json.createObjectNode();
         models.set(id, inner);
-        assertEquals(200, send("PUT", "/api/v1/config/user/api-request-templates",
+        assertEquals(200, send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("providerModelBindings", models.toString()))).statusCode());
         var second = restTemplate.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("plan0505-b-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Plan 0505 B"),
@@ -253,7 +253,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         var modelsB = json.createObjectNode();
         modelsB.set(id, innerB);
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'api-request-templates', 'providerModelBindings', ?, ?, now(), now())",
+                        + "VALUES (?, 'user', 'model-config', 'providerModelBindings', ?, ?, now(), now())",
                 UUID.randomUUID(), modelsB.toString(), UUID.fromString(userB));
 
         // Owner-layer connectionDefaultTemplates entry via the dedicated writer
@@ -266,11 +266,11 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         var profile = json.createObjectNode().put("providerId", "custom-openai-compatible")
                 .put("connectionKey", "cascade").put("model", "m1");
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'llm-provider', 'profile', ?, ?, now(), now())",
+                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
                 UUID.randomUUID(), profile.toString(), UUID.fromString(userId));
         // A malformed profile row must be skipped, not counted nor blocking.
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'llm-provider', 'profile', ?, ?, now(), now())",
+                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
                 UUID.randomUUID(), "not-json", UUID.fromString(userB));
 
         var preview = send("GET", "/api/v1/provider-connections/" + id + "/delete-impact", null);
@@ -290,7 +290,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
                 .put("name", "V2 Byte Identity").put("description", "isolated")
                 .put("apiTypeId", "openai-chat-completions")
                 .put("apiTypeVersion", 1).put("bodySource", "{\"model\":\"${xh.model}\"}").put("status", "draft");
-        assertEquals(200, send("PUT", "/api/v1/config/user/api-request-templates",
+        assertEquals(200, send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("templates", json.writeValueAsString(json.createArrayNode().add(draft)))))
                 .statusCode());
         var templatesBefore = jdbc.queryForList(
@@ -302,7 +302,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
 
         // V1: all references are gone after the delete, including the second
         // user's row; the malformed profile row survives (skipped, not owned).
-        assertEquals(1, countConfigRows("llm-provider", "not-json"),
+        assertEquals(1, countConfigRows("model-config", "not-json"),
                 "malformed profile rows are left for their owner to fix");
         assertTrue(connections.findById(UUID.fromString(id)).isEmpty());
         // V2: templates are byte-identical after the delete (I1).
@@ -344,14 +344,14 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         var profileB = json.createObjectNode().put("providerId", "custom-openai-compatible")
                 .put("connectionKey", "shared-key").put("model", "m1");
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'llm-provider', 'profile', ?, ?, now(), now())",
+                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
                 UUID.randomUUID(), profileB.toString(), UUID.fromString(userB));
 
         // The deleting user's own profile row (must be cascaded away).
         var profileA = json.createObjectNode().put("providerId", "custom-openai-compatible")
                 .put("connectionKey", "shared-key").put("model", "m1");
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'llm-provider', 'profile', ?, ?, now(), now())",
+                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
                 UUID.randomUUID(), profileA.toString(), UUID.fromString(userId));
 
         // Preview must count only the owner's own profile row.
@@ -370,7 +370,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
 
     private int countUserProfiles(String ownerUserId) {
         return jdbc.queryForObject(
-                "SELECT count(*) FROM config WHERE layer = 'user' AND domain = 'llm-provider' "
+                "SELECT count(*) FROM config WHERE layer = 'user' AND domain = 'model-config' "
                         + "AND config_key = 'profile' AND user_id = ?::uuid",
                 Integer.class, ownerUserId);
     }
@@ -452,7 +452,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         JsonNode connection = json.readTree(created.body());
         String id = connection.path("id").asText();
         JsonNode definitions = json.readTree(json.readTree(send("GET",
-                "/api/v1/config/api-request-templates?layer=instance", null).body()).path("templates").asText());
+                "/api/v1/config/model-config?layer=instance", null).body()).path("templates").asText());
         JsonNode openai = null;
         JsonNode anthropic = null;
         for (JsonNode definition : definitions) {
@@ -466,7 +466,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(openai);
         assertNotNull(anthropic);
         var models = json.createObjectNode().set(id, json.createObjectNode().set("manual-model", openai));
-        assertEquals(200, send("PUT", "/api/v1/config/user/api-request-templates",
+        assertEquals(200, send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("providerModelBindings", models.toString()))).statusCode());
         var patch = json.createObjectNode().put("apiTypeId", "anthropic-messages").put("apiTypeVersion", 1)
                 .put("expectedRevision", connection.path("revision").asLong()).put("confirmedTypeChange", true);
@@ -482,7 +482,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
             assertProblem(results.stream().filter(r -> r.statusCode() == 409).findFirst().orElseThrow(),
                     409, "CONNECTION_REVISION_CHANGED");
         }
-        JsonNode layer = json.readTree(send("GET", "/api/v1/config/api-request-templates?layer=user", null).body());
+        JsonNode layer = json.readTree(send("GET", "/api/v1/config/model-config?layer=user", null).body());
         JsonNode storedModels = json.readTree(layer.path("providerModelBindings").asText());
         assertTrue(!storedModels.has(id) || storedModels.path(id).isEmpty());
         assertEquals(anthropic, json.readTree(layer.path("connectionDefaultTemplates").asText()).path(id));
@@ -575,7 +575,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
                 java.util.List.of("m1", "m2"), null, null, "https://provider.invalid/v1", material);
         String id = connection.path("id").asText();
         JsonNode definitions = json.readTree(json.readTree(send("GET",
-                "/api/v1/config/api-request-templates?layer=instance", null).body()).path("templates").asText());
+                "/api/v1/config/model-config?layer=instance", null).body()).path("templates").asText());
         JsonNode openai = null;
         JsonNode anthropic = null;
         for (JsonNode definition : definitions) {
@@ -594,7 +594,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         innerA.set("m2", openai);
         var modelsA = json.createObjectNode();
         modelsA.set(id, innerA);
-        assertEquals(200, send("PUT", "/api/v1/config/user/api-request-templates",
+        assertEquals(200, send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("providerModelBindings", modelsA.toString()))).statusCode());
 
         var second = restTemplate.postForEntity(url("/api/v1/auth/register"),
@@ -611,7 +611,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         var modelsB = json.createObjectNode();
         modelsB.set(id, innerB);
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'api-request-templates', 'providerModelBindings', ?, ?, now(), now())",
+                        + "VALUES (?, 'user', 'model-config', 'providerModelBindings', ?, ?, now(), now())",
                 UUID.randomUUID(), modelsB.toString(), UUID.fromString(userB));
 
         Session pinned = new Session(workspaceId, userId, "Rebind count");
@@ -632,13 +632,13 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, send("PATCH", "/api/v1/provider-connections/" + id, patch.toString()).statusCode());
         assertEquals(0, bindingCount(token, id));
         Integer remainingB = jdbc.queryForObject(
-                "SELECT count(*) FROM config WHERE layer='user' AND domain='api-request-templates' "
+                "SELECT count(*) FROM config WHERE layer='user' AND domain='model-config' "
                         + "AND user_id = ? AND config_value LIKE ?",
                 Integer.class, UUID.fromString(userB), "%" + id + "%");
         assertEquals(0, remainingB, "the second user scope must lose its overrides too");
 
         Integer leaked = jdbc.queryForObject(
-                "SELECT count(*) FROM config WHERE domain='api-request-templates' AND config_value LIKE ?",
+                "SELECT count(*) FROM config WHERE domain='model-config' AND config_value LIKE ?",
                 Integer.class, "%" + material + "%");
         assertEquals(0, leaked, "credential material must never reach the template config domain");
     }
@@ -702,7 +702,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
 
     private int bindingCount(String bearer, String connectionId) throws Exception {
         var layer = json.readTree(sendAs(bearer, workspaceId, "GET",
-                "/api/v1/config/api-request-templates?layer=user", null).body());
+                "/api/v1/config/model-config?layer=user", null).body());
         JsonNode node = json.readTree(layer.path("providerModelBindings").asText()).path(connectionId);
         return node.isObject() ? node.size() : 0;
     }
@@ -713,7 +713,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
     }
 
     private HttpResponse<String> putTemplate(JsonNode template) throws Exception {
-        return send("PUT", "/api/v1/config/user/api-request-templates",
+        return send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("templates", json.createArrayNode().add(template).toString())));
     }
 

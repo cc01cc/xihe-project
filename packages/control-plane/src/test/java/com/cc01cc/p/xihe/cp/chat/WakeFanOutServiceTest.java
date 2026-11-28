@@ -111,7 +111,7 @@ class WakeFanOutServiceTest {
 
     @Test
     void aSlowRunDoesNotDelayTheRoundOrTheNextOne() {
-        when(config.resolve(eq("agent-runtime"), eq("wakeDispatchWaitSeconds"), any(), any()))
+        when(config.resolve(eq("agent-config"), eq("wakeDispatchWaitSeconds"), any(), any()))
                 .thenReturn("30");
         UUID hangingRun = UUID.randomUUID();
         when(dispatch.fire(eq(ANN), eq("mention"), anyString(), eq(SESSION_ID), isNull(), anyString()))
@@ -156,7 +156,7 @@ class WakeFanOutServiceTest {
         // Round 1 keeps its awaiter busy for the whole wait window; round 2 must not queue behind it.
         UUID hangingRun = UUID.randomUUID();
         UUID secondRoundRun = UUID.randomUUID();
-        when(config.resolve(eq("agent-runtime"), eq("wakeDispatchWaitSeconds"), any(), any()))
+        when(config.resolve(eq("agent-config"), eq("wakeDispatchWaitSeconds"), any(), any()))
                 .thenReturn("20");
         when(dispatch.fire(eq(ANN), eq("mention"), anyString(), eq(SESSION_ID), isNull(), anyString()))
                 .thenReturn(new WakeDispatchService.WakeFireResult(true, hangingRun, "submitted"));
@@ -185,7 +185,7 @@ class WakeFanOutServiceTest {
     @Test
     void aRunThatIsAlreadyTerminalDoesNotBurnTheWaitWindow() {
         UUID quickRun = UUID.randomUUID();
-        when(config.resolve(eq("agent-runtime"), eq("wakeDispatchWaitSeconds"), any(), any()))
+        when(config.resolve(eq("agent-config"), eq("wakeDispatchWaitSeconds"), any(), any()))
                 .thenReturn("30");
         when(dispatch.fire(eq(ANN), eq("mention"), anyString(), eq(SESSION_ID), isNull(), anyString()))
                 .thenReturn(new WakeDispatchService.WakeFireResult(true, quickRun, "submitted"));

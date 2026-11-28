@@ -733,7 +733,7 @@ class OpenApiYamlContractTest {
             assertTrue(disableResponses.containsKey("204"), "disable answers 204");
 
             // 1b (PLAN-0625 M2 / Gap K + PLAN-0629 M1 / D29-21): the subject-document update surface
-            // is contracted — no /hooks or /context-policy sub-resource, the principal's own PATCH
+            // is contracted — no /hooks or /model-config sub-resource, the principal's own PATCH
             // carries both documents.
             Map<?, ?> principalUpdate = (Map<?, ?>) paths.get("/api/v1/agent-principals/{principalId}");
             assertInstanceOf(Map.class, principalUpdate, "the principal update surface is contracted");

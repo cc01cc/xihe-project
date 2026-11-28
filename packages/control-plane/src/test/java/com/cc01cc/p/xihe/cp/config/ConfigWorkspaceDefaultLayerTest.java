@@ -104,7 +104,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
         // must answer the layer verdict — 400 + DOMAIN_NOT_WORKSPACE_WRITABLE — on this
         // layer, before any body validation could answer a different 400.
         String admin = adminToken();
-        for (String domain : java.util.List.of("llm-provider", "context-policy", "embedding", "rag")) {
+        for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
             ResponseEntity<Map> resp = restTemplate.exchange(
                 url("/api/v1/config/workspace-default/" + domain), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("anything", "x"), authHeaders(admin)), Map.class);
@@ -125,11 +125,11 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void put_apiRequestTemplatesDomain_isRejectedEvenThoughExplicitOnly() {
-        // api-request-templates is EXPLICIT_ONLY but NOT one of the four WORKSPACE_WRITABLE ∩
+        // model-config is EXPLICIT_ONLY but NOT one of the four WORKSPACE_WRITABLE ∩
         // UI_DOMAINS behavior domains, so the workspace-default layer must refuse it
         // (instance-only stays instance-only).
         ResponseEntity<Map> resp = restTemplate.exchange(
-            url("/api/v1/config/workspace-default/api-request-templates"), HttpMethod.PUT,
+            url("/api/v1/config/workspace-default/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("connectionDefaultTemplates", "{}"), authHeaders(adminToken())),
             Map.class);
 
@@ -141,7 +141,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     void put_contextTemplatesDomain_answers400BecauseItHasNoGenericConfigReadFace() {
         // task-183: context-templates owns a dedicated template API but has NO generic config
         // read face (no meta view), so accepting a workspace-default write here would persist a
-        // layer no generic read surface could serve. Same 400 shape as api-request-templates.
+        // layer no generic read surface could serve. Same 400 shape as model-config.
         ResponseEntity<Map> resp = restTemplate.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("templates", "[]"), authHeaders(adminToken())), Map.class);

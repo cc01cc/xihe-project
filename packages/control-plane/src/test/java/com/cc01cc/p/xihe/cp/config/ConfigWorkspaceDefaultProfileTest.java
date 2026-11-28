@@ -64,36 +64,36 @@ class ConfigWorkspaceDefaultProfileTest {
     @Test
     void fiveHopPriority_defaultBeatsUserAndInstanceLosesToWorkspace() {
         // T2.4: the model 4 domains left both workspace-scoped layers, so the five-hop
-        // chain is pinned on agent-runtime (writable at instance / user /
+        // chain is pinned on agent-config (writable at instance / user /
         // workspace-default / workspace alike).
-        configService.putLayer("instance", "agent-runtime",
+        configService.putLayer("instance", "agent-config",
             Map.of("runMaxTurns", "10"), "admin", null, null);
-        configService.putLayer("user", "agent-runtime",
+        configService.putLayer("user", "agent-config",
             Map.of("runMaxTurns", "20"), "user", userA, null);
-        configService.putLayer("workspace-default", "agent-runtime",
+        configService.putLayer("workspace-default", "agent-config",
             Map.of("runMaxTurns", "30"), "admin", null, null);
 
         // default beats the user row ...
-        assertEquals("30", configService.resolve("agent-runtime", "runMaxTurns", userA, null));
+        assertEquals("30", configService.resolve("agent-config", "runMaxTurns", userA, null));
         // ... and the instance row.
-        assertEquals("30", configService.resolve("agent-runtime", "runMaxTurns", null, null));
+        assertEquals("30", configService.resolve("agent-config", "runMaxTurns", null, null));
 
         // ... and loses whole to an explicit workspace row.
-        configService.putLayer("workspace", "agent-runtime",
+        configService.putLayer("workspace", "agent-config",
             Map.of("runMaxTurns", "40"), "user", null, wsA);
-        assertEquals("40", configService.resolve("agent-runtime", "runMaxTurns", userA, wsA));
+        assertEquals("40", configService.resolve("agent-config", "runMaxTurns", userA, wsA));
 
         // effective source follows the same hop.
         assertEquals("workspace",
-            configService.effective("agent-runtime", userA, wsA).source());
+            configService.effective("agent-config", userA, wsA).source());
         assertEquals("workspace-default",
-            configService.effective("agent-runtime", userA, null).source());
+            configService.effective("agent-config", userA, null).source());
 
         // clearing the default falls back to user, then instance.
-        configService.deleteKey("workspace-default", "agent-runtime", "runMaxTurns",
+        configService.deleteKey("workspace-default", "agent-config", "runMaxTurns",
             "admin", null, null);
-        assertEquals("20", configService.resolve("agent-runtime", "runMaxTurns", userA, null));
-        assertEquals("10", configService.resolve("agent-runtime", "runMaxTurns", null, null));
+        assertEquals("20", configService.resolve("agent-config", "runMaxTurns", userA, null));
+        assertEquals("10", configService.resolve("agent-config", "runMaxTurns", null, null));
     }
 
     @Test
@@ -104,7 +104,7 @@ class ConfigWorkspaceDefaultProfileTest {
         assertEquals("DOMAIN_NOT_WORKSPACE_WRITABLE", logging.getCode());
 
         CpApiException templates = assertThrows(CpApiException.class, () ->
-            configService.putLayer("workspace-default", "api-request-templates",
+            configService.putLayer("workspace-default", "model-config",
                 Map.of("connectionDefaultTemplates", "{}"), "admin", null, null));
         assertEquals("DOMAIN_NOT_WORKSPACE_WRITABLE", templates.getCode());
 
@@ -118,24 +118,24 @@ class ConfigWorkspaceDefaultProfileTest {
     void workspaceDefaultWritableSet_isTheFourBehaviorDomains_andWorkspaceLayerHoldsFive() {
         // T2.4 (D-1122 49A): the model 4 domains left BOTH workspace-scoped layers.
         // workspace-default = the four behavior domains (WORKSPACE_WRITABLE ∩ UI_DOMAINS).
-        for (String domain : java.util.List.of("agent-runtime", "approval-policy", "agent-templates", "job-policy")) {
+        for (String domain : java.util.List.of("agent-config", "approval-policy", "job-policy")) {
             assertTrue(ConfigService.isLayerWritable("workspace-default", domain), domain);
         }
-        for (String domain : java.util.List.of("llm-provider", "context-policy", "embedding", "rag")) {
+        for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
             assertFalse(ConfigService.isLayerWritable("workspace-default", domain), domain);
         }
         assertFalse(ConfigService.isLayerWritable("workspace-default", "context-templates"));
-        assertFalse(ConfigService.isLayerWritable("workspace-default", "api-request-templates"));
+        assertFalse(ConfigService.isLayerWritable("workspace-default", "model-config"));
         assertFalse(ConfigService.isLayerWritable("workspace-default", "pricing"));
 
         // The per-workspace layer holds the four behavior domains plus the service-only
         // context-templates; the model 4 domains are gone here too.
         assertTrue(ConfigService.isLayerWritable("workspace", "context-templates"));
-        assertTrue(ConfigService.isLayerWritable("workspace", "api-request-templates"));
-        for (String domain : java.util.List.of("agent-runtime", "approval-policy", "agent-templates", "job-policy")) {
+        assertTrue(ConfigService.isLayerWritable("workspace", "model-config"));
+        for (String domain : java.util.List.of("agent-config", "approval-policy", "job-policy")) {
             assertTrue(ConfigService.isLayerWritable("workspace", domain), domain);
         }
-        for (String domain : java.util.List.of("llm-provider", "context-policy", "embedding", "rag")) {
+        for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
             assertFalse(ConfigService.isLayerWritable("workspace", domain), domain);
         }
     }
@@ -170,7 +170,7 @@ class ConfigWorkspaceDefaultProfileTest {
         String embeddingProfile = "{\"providerId\":\"p\",\"connectionKey\":\"k\","
             + "\"model\":\"" + EmbeddingProfileService.FIXED_MODEL + "\"}";
         // Same fixture: only a workspace-default profile in each chain.
-        repo.save(row("workspace-default", "llm-provider", "profile",
+        repo.save(row("workspace-default", "model-config", "profile",
             "{\"providerId\":\"p\",\"connectionKey\":\"k\",\"model\":\"m\"}", null));
         repo.save(row("workspace-default", "embedding", "profile", embeddingProfile, null));
 
@@ -180,14 +180,14 @@ class ConfigWorkspaceDefaultProfileTest {
         assertEquals(llmScope, embeddingScope);
 
         // D-931: the shared default outranks the user layer in both chains.
-        repo.save(row("user", "llm-provider", "profile",
+        repo.save(row("user", "model-config", "profile",
             "{\"providerId\":\"p\",\"connectionKey\":\"k\",\"model\":\"m\"}", userA));
         repo.save(row("user", "embedding", "profile", embeddingProfile, userA));
         assertEquals("workspace-default", configService.effectiveLlmProfile(userA, wsA).profileScope());
         assertEquals("workspace-default", embeddingProfiles.effectiveProfile(userA, wsA).profileScope());
 
         // Clearing the shared default lets the user layer supply both chains.
-        repo.findByLayerAndDomainAndConfigKey("workspace-default", "llm-provider", "profile")
+        repo.findByLayerAndDomainAndConfigKey("workspace-default", "model-config", "profile")
             .ifPresent(repo::delete);
         repo.findByLayerAndDomainAndConfigKey("workspace-default", "embedding", "profile")
             .ifPresent(repo::delete);

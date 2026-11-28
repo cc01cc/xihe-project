@@ -38,7 +38,7 @@ class AgentEvent:
 class RunBudget:
     """PLAN-0492: effective cumulative budget for one ChatRun.
 
-    Resolved from the CP ``agent-runtime`` config (merged effective + run
+    Resolved from the CP ``agent-config`` config (merged effective + run
     overrides) and clamped by the instance-only ceilings at consumption time
     (``ceiling > 0 ? min(value, ceiling) : value``); the runner only enforces.
     A zero value disables that dimension (observation-only): the runner still
@@ -81,7 +81,7 @@ class RunnerConfig:
     cancel_event: asyncio.Event | None = None
     # PLAN-0341 T1.6: fixed cumulative chars of tool results to keep before prune.
     prune_window_chars: int = 80_000
-    # task-110: hybrid compaction switch (context-policy.contextCompaction).
+    # task-110: hybrid compaction switch (model-config.contextCompaction).
     # 'off' also disables this runner's assembly-fuse prune; 'budget' and
     # 'overflow' both prune here — the fuse already bounds this list, so the token
     # trigger belongs to api/chat.py (the production truncation point).

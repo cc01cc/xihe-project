@@ -88,7 +88,7 @@ class Probe1079BuiltinRoundTripTest extends AbstractWireMockPgTest {
     }
 
     private String instanceTemplates() {
-        ResponseEntity<Map> read = get("/api/v1/config/api-request-templates?layer=instance");
+        ResponseEntity<Map> read = get("/api/v1/config/model-config?layer=instance");
         assertEquals(HttpStatus.OK, read.getStatusCode(), String.valueOf(read.getBody()));
         return String.valueOf(read.getBody().get("templates"));
     }
@@ -116,7 +116,7 @@ class Probe1079BuiltinRoundTripTest extends AbstractWireMockPgTest {
         }
         assertTrue(builtinRows >= 2, "the instance read face must expose built-in rows");
 
-        ResponseEntity<Map> echoedPut = put("/api/v1/config/instance/api-request-templates",
+        ResponseEntity<Map> echoedPut = put("/api/v1/config/instance/model-config",
                 Map.of("templates", echoed));
         assertEquals(HttpStatus.OK, echoedPut.getStatusCode(),
                 "read → untouched whole-table PUT must be accepted: " + echoedPut.getBody());
@@ -129,16 +129,16 @@ class Probe1079BuiltinRoundTripTest extends AbstractWireMockPgTest {
         var withUserRow = objectMapper.createArrayNode();
         rows.forEach(withUserRow::add);
         withUserRow.add(node);
-        assertEquals(HttpStatus.OK, put("/api/v1/config/instance/api-request-templates",
+        assertEquals(HttpStatus.OK, put("/api/v1/config/instance/model-config",
                 Map.of("templates", objectMapper.writeValueAsString(withUserRow))).getStatusCode());
         String stored = instanceTemplates();
         assertTrue(stored.contains(node.path("id").asText()), "a user-authored row must persist");
 
         Number rowsCount = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM config WHERE layer='instance' AND domain='api-request-templates' "
+                "SELECT COUNT(*) FROM config WHERE layer='instance' AND domain='model-config' "
                         + "AND config_key='templates'", Number.class);
         String storedTemplates = jdbc.queryForObject(
-                "SELECT config_value FROM config WHERE layer='instance' AND domain='api-request-templates' "
+                "SELECT config_value FROM config WHERE layer='instance' AND domain='model-config' "
                         + "AND config_key='templates'", String.class);
         assertEquals(1, rowsCount.intValue(), "one templates row: " + storedTemplates);
         for (JsonNode builtin : templates.builtins()) {
@@ -160,7 +160,7 @@ class Probe1079BuiltinRoundTripTest extends AbstractWireMockPgTest {
             ObjectNode copy = ((ObjectNode) row).deepCopy();
             copy.put("bodySource", "{\"model\":\"forged\"}");
             tampered.add(copy);
-            ResponseEntity<Map> refused = put("/api/v1/config/instance/api-request-templates",
+            ResponseEntity<Map> refused = put("/api/v1/config/instance/model-config",
                     Map.of("templates", objectMapper.writeValueAsString(tampered)));
             assertEquals(HttpStatus.CONFLICT, refused.getStatusCode(), String.valueOf(refused.getBody()));
             assertEquals("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE", refused.getBody().get("code"));

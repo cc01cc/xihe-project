@@ -124,7 +124,7 @@ class ProviderManager:
             mgr.register("qwen-image", QwenImageProvider(api_key=dashscope_key))
 
         # PLAN-0307 decision #21: keys are env-only; the non-secret selection
-        # may come from `llm-provider.imageProvider` (instance config) with the
+        # may come from `model-config.imageProvider` (instance config) with the
         # env variable as the offline fallback.
         preferred = default_provider or os.getenv("XIHE_IMAGE_PROVIDER")
         if preferred and preferred in mgr.providers:

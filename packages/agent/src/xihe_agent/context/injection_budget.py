@@ -11,7 +11,7 @@ D27-22 freezes **one** module for all three: every source asks the ledger
 allocation and eviction rule. Consumers must not keep a second private budget.
 
 Allocation (denominator = context window, D27-21; window = ``usage.windowTokens``
-which resolves ``context-policy.maxInputTokens`` before any model metadata table)::
+which resolves ``model-config.maxInputTokens`` before any model metadata table)::
 
     headroom = max(0, 0.70 * window - baseline)   # baseline = assembled payload
     total    = min(0.15 * headroom, 0.08 * window)

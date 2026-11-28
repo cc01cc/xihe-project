@@ -108,7 +108,7 @@ class WorkspaceLessForbiddenNegativeTest extends AbstractIntegrationTest {
 
     @Test
     void workspaceConfigOverrideIsRefusedWithoutWorkspace() throws Exception {
-        assertRefused("PUT", "/api/v1/config/workspace/llm-provider", Map.of("entries", "{}"));
+        assertRefused("PUT", "/api/v1/config/workspace/model-config", Map.of("entries", "{}"));
     }
 
     @Test

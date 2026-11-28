@@ -66,7 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and the M1-6 passive path can only produce {@code candidate} rows, whose assertions belong to the
  * memory-write tests rather than to the policy wire test.
  * The hooks document has its own class ({@link AgentPrincipalHooksHttpTest}); this one owns the
- * context-policy document and the interplay of the two on the shared PATCH.</p>
+ * model-config document and the interplay of the two on the shared PATCH.</p>
  */
 class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTest {
 
@@ -343,7 +343,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "the echo reports the persisted policy, not a stale null for an untouched field");
         assertEquals(policyAuditsAfterFirstPatch,
                 auditCount(principalId, "agent_principal_context_policy_updated"),
-                "a hooks-only PATCH must not add a context-policy audit entry");
+                "a hooks-only PATCH must not add a model-config audit entry");
     }
 
     @Test

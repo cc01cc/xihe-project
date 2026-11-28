@@ -62,7 +62,7 @@ public class WorkspaceService {
     final jakarta.persistence.EntityManager entityManager;
     /**
      * task-932 (D-1922 / 根源1): the default <b>set</b> a new workspace is born with lives in
-     * {@code agent-runtime.defaultParticipants}, read through the same chain the session roster uses
+     * {@code agent-config.defaultParticipants}, read through the same chain the session roster uses
      * ({@code workspace-default > user > instance}; the workspace layer cannot exist yet during its own
      * create). A set is <b>materialized</b>, never read through at decision time.
      */

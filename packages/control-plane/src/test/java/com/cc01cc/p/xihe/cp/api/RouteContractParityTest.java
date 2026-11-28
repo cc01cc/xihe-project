@@ -182,10 +182,10 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
 
         // ---- 有意保留（kept-by-design，BL-320 批 3 / 2026-11-05 Lead 裁定）：契约里这两条不是
         //      独立注册的路由，而是 GET /api/v1/config/{domain} 与 PUT /api/v1/config/{layer}/{domain}
-        //      在 domain=api-request-templates 时的具体示例写法。它们的价值是把该 domain 的专属 query /
+        //      在 domain=model-config 时的具体示例写法。它们的价值是把该 domain 的专属 query /
         //      响应/不可变修订语义写清楚 —— 删掉反而是把"契约更详细"当缺陷。契约里已各自标注 ----
-        EXEMPT_DOCUMENTED.put("/api/v1/config/api-request-templates", KEPT_BY_DESIGN);
-        EXEMPT_DOCUMENTED.put("/api/v1/config/{}/api-request-templates", KEPT_BY_DESIGN);
+        EXEMPT_DOCUMENTED.put("/api/v1/config/model-config", KEPT_BY_DESIGN);
+        EXEMPT_DOCUMENTED.put("/api/v1/config/{}/model-config", KEPT_BY_DESIGN);
 
         // ---- BL-320 冻结清单当前**为空**：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
         //      principal-grants 退役面记为 deprecated 契约；批 5（PLAN-0763 M5）由 METHOD+path

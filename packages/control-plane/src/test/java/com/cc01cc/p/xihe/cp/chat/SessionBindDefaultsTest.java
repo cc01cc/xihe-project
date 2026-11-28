@@ -165,7 +165,7 @@ class SessionBindDefaultsTest extends AbstractIntegrationTest {
         String sessionId = bareSession(fixture, "bare session, dangling profile");
         ProviderConnection connection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", fixture.ownerId(), "bind-1412-unverified-" + UUID.randomUUID());
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
                 Map.of("profile", "{\"providerId\":\"" + connection.getProviderId()
                         + "\",\"connectionKey\":\"" + connection.getConnectionKey()
                         + "\",\"model\":\"wire-model\"}"),
@@ -189,7 +189,7 @@ class SessionBindDefaultsTest extends AbstractIntegrationTest {
         String sessionId = bareSession(fixture, "bare session, good profile");
         ProviderConnection connection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", fixture.ownerId(), "bind-1412-" + UUID.randomUUID());
-        configService.putLayer("user", "llm-provider",
+        configService.putLayer("user", "model-config",
                 Map.of("profile", "{\"providerId\":\"" + connection.getProviderId()
                         + "\",\"connectionKey\":\"" + connection.getConnectionKey()
                         + "\",\"model\":\"wire-model\"}"),

@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * PLAN-0308 M1（spec S1/S2）：工具超时的**唯一计算点**。
  *
  * <p>输入优先级：per-call &gt; 数据库（remote 的 {@code tool_timeout_s} / 系统工具的
- * {@code agent-runtime.systemToolTimeoutS}）&gt; 代码默认；输出三跳最终等待值
+ * {@code agent-config.systemToolTimeoutS}）&gt; 代码默认；输出三跳最终等待值
  * （Runtime = B、CP = B+2、Agent = B+4），并标注性质（per-call | config）。
  * 执行模块只消费，不做任何计算。
  */
@@ -23,7 +23,7 @@ public class ToolTimeoutPolicy {
     private static final Logger logger = LoggerFactory.getLogger(ToolTimeoutPolicy.class);
 
     /** 系统工具预算的 config 域/键（决策 #22a/#24；配合三方同步）。 */
-    public static final String SYSTEM_TOOL_DOMAIN = "agent-runtime";
+    public static final String SYSTEM_TOOL_DOMAIN = "agent-config";
     public static final String SYSTEM_TOOL_KEY = "systemToolTimeoutS";
     /** 单次工具返回的字节上限授权（决策 #31②；调用方只可收窄）。 */
     public static final String OUTPUT_LIMIT_KEY = "toolOutputLimitBytes";

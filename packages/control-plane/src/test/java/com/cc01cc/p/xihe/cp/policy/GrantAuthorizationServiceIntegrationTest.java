@@ -128,7 +128,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
 
     @AfterEach
     void cleanFixtures() {
-        // PLAN-0625: the instance agent-templates rows are product seeds (V97/V98). The fixture appends
+        // PLAN-0625: the instance agent-config rows are product seeds (V97/V98). The fixture appends
         // to them, so the shared rows are restored byte-identical before the fixture's own rows go.
         mergedConfigOriginals.forEach((id, originalValue) -> configJpaRepository.findById(id).ifPresent(row -> {
             row.setConfigValue(originalValue);
@@ -664,12 +664,12 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         configJpaRepository.saveAndFlush(updatedUserRoles);
 
         ArrayNode shadowingTemplates = (ArrayNode) objectMapper.readTree(
-                configJpaRepository.findByWorkspaceIdAndDomainAndConfigKey(workspaceId, "agent-templates", "templates")
+                configJpaRepository.findByWorkspaceIdAndDomainAndConfigKey(workspaceId, "agent-config", "templates")
                         .orElseThrow().getConfigValue());
         shadowingTemplates.add(templateConfig(
                 userTemplateId, "Shadow template", workspaceRoleId, "shadow prompt").get(0));
         ConfigEntity workspaceTemplates = configJpaRepository.findByWorkspaceIdAndDomainAndConfigKey(
-                workspaceId, "agent-templates", "templates").orElseThrow();
+                workspaceId, "agent-config", "templates").orElseThrow();
         workspaceTemplates.setConfigValue(shadowingTemplates.toString());
         configJpaRepository.saveAndFlush(workspaceTemplates);
         assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
@@ -844,7 +844,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
             // uq_config_instance_scope allows exactly one (domain, config_key) row per layer — a blind
             // insert therefore dies on the product seed. Merge the fixture's entries into the existing
             // document instead of assuming an empty layer (0566 precedent), and restore it afterwards.
-            var seeded = configJpaRepository.findByLayerAndDomainAndConfigKey(layer, "agent-templates", key);
+            var seeded = configJpaRepository.findByLayerAndDomainAndConfigKey(layer, "agent-config", key);
             if (seeded.isPresent()) {
                 return mergeIntoSeededConfig(seeded.get(), value);
             }
@@ -853,7 +853,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         entity.setLayer(layer);
         entity.setUserId(ownerUserId);
         entity.setWorkspaceId(ownerWorkspaceId);
-        entity.setDomain("agent-templates");
+        entity.setDomain("agent-config");
         entity.setConfigKey(key);
         entity.setConfigValue(value);
         entity.setUpdatedBy("test-fixture");
@@ -887,7 +887,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
             return configJpaRepository.saveAndFlush(seeded);
         } catch (com.fasterxml.jackson.core.JsonProcessingException | ClassCastException cause) {
             throw new IllegalStateException(
-                    "Seeded agent-templates document is not a JSON array: id=" + seeded.getId(), cause);
+                    "Seeded agent-config document is not a JSON array: id=" + seeded.getId(), cause);
         }
     }
 

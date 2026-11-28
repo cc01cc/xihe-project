@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * task-384 (B+): the authority for the legal {@code {domain}} set is {@link ConfigService#DOMAINS},
  * not the {@code config-schemas/*.json} file set. Thirteen domains carry a schema; the fourteenth
- * ({@code api-request-templates}) is carried whole by {@code ApiRequestTemplateService}, which
+ * ({@code model-config}) is carried whole by {@code ApiRequestTemplateService}, which
  * {@link ConfigService#putLayerInternal} forwards to before any schema validation could run.
  *
  * <p>This gate pins both halves of that statement so the exception stays explicit:
@@ -42,38 +42,42 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ConfigDomainSchemaCoverageTest {
 
-    /** The single domain carried by a dedicated service instead of a schema file. */
-    private static final String SERVICE_CARRIED_DOMAIN = "api-request-templates";
-
     @Autowired
     private ConfigService configService;
 
     @Test
-    void theDomainSetIsExactlyTheSchemaFilesPlusTheSingleServiceCarriedException() throws IOException {
+    void everyDomainHasExactlyOneSchemaFile() throws IOException {
         Set<String> schemaDomains = schemaFileDomains();
         assertTrue(ConfigService.DOMAINS.containsAll(schemaDomains),
                 "every schema file must belong to a registered domain; orphans: " + difference(schemaDomains,
                         ConfigService.DOMAINS));
 
         Set<String> withoutSchema = difference(ConfigService.DOMAINS, schemaDomains);
-        assertEquals(Set.of(SERVICE_CARRIED_DOMAIN), withoutSchema,
-                "the schema-less exception list must stay exactly {api-request-templates}; "
-                        + "a new schema-less domain needs a dedicated-service forward and an update here");
+        // task-1411 批 B：model-config 并进 model-config 后带上 schema，
+        // 「唯一无 schema 的域」这个例外消失 —— 断言从「恰好一个例外」改成「一个都不许有」。
+        assertEquals(Set.of(), withoutSchema,
+                "every domain must carry a schema after the task-1411 merge; a schema-less domain "
+                        + "would let the generic path accept arbitrary keys");
     }
 
     @Test
-    void theServiceCarriedDomainRejectsArbitraryKeysThroughTheGenericPath() {
+    void theTemplateKeysStillRouteThroughTheDedicatedService() {
         UUID user = UUID.randomUUID();
         TenantContext.setUserId(user.toString());
         try {
+            // task-1411 批 B：转发从「按域」改成「按 key」—— 模板三键仍归 ApiRequestTemplateService，
+            // 所以整行清 templates 必须拿模板服务自己的 409（published 修订不可抹）。
             CpApiException rejected = assertThrows(CpApiException.class,
-                    () -> configService.putLayer("user", SERVICE_CARRIED_DOMAIN,
-                            Map.of("not-a-template-key", "x"), "probe", user, null));
-            assertEquals("INVALID_REQUEST", rejected.getCode(),
-                    "the dedicated service's KEYS whitelist must answer, not the generic path");
-            assertTrue(rejected.getMessage().contains("Unknown API Request Template config key"),
-                    "the rejection must come from ApiRequestTemplateService.putLayer, got: "
-                            + rejected.getMessage());
+                    () -> configService.deleteKey("instance", "model-config", "templates",
+                            "probe", null, null));
+            assertEquals("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE", rejected.getCode(),
+                    "model-config.templates must still be guarded by the template service");
+            assertTrue(rejected.getMessage().contains("published template revisions are immutable"),
+                    "the rejection must come from the template-key guard, got: " + rejected.getMessage());
+
+            // 同域的非模板键不受这条守卫影响（证明判据是 key 级，不是域级）。
+            assertNotNull(configService.deleteKey("instance", "model-config", "profile",
+                    "probe", null, null));
         } finally {
             TenantContext.clear();
         }

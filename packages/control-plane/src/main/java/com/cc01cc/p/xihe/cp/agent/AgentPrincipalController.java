@@ -115,7 +115,7 @@ public class AgentPrincipalController {
 
     /**
      * PLAN-0625 M2 (D25-14, Gap K): the subscription update surface. Ruling: no separate
-     * {@code /hooks} or {@code /context-policy} sub-resource — the principal's own update face accepts
+     * {@code /hooks} or {@code /model-config} sub-resource — the principal's own update face accepts
      * the documents, so the existing tier authority (and the {@code GUARD_HOOKS_IMMUTABLE} refusal) is
      * reused verbatim.
      *
