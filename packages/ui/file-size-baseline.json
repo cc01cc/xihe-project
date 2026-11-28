@@ -8,23 +8,23 @@
         },
         "src/components/settings/AgentTemplatesPanel.vue": {
             "lines": 788,
-            "bytes": 32921
+            "bytes": 32886
         },
         "src/components/settings/AgentWorkspaceBindingsPanel.vue": {
             "lines": 509,
             "bytes": 22763
         },
         "src/components/settings/ConfigDomainPanel.vue": {
-            "lines": 1179,
-            "bytes": 62420
+            "lines": 1146,
+            "bytes": 58593
         },
         "src/components/settings/ConfigLayerPanels.vue": {
-            "lines": 1096,
-            "bytes": 51489
+            "lines": 1088,
+            "bytes": 50441
         },
         "src/components/settings/ContextTemplatesPanel.vue": {
-            "lines": 716,
-            "bytes": 32242
+            "lines": 699,
+            "bytes": 31365
         },
         "src/components/settings/InstanceAgentsPanel.vue": {
             "lines": 341,
@@ -35,12 +35,12 @@
             "bytes": 33286
         },
         "src/components/settings/InstanceMcpPanel.vue": {
-            "lines": 504,
-            "bytes": 23396
+            "lines": 498,
+            "bytes": 22867
         },
         "src/components/settings/ProviderHub.vue": {
-            "lines": 2832,
-            "bytes": 146240
+            "lines": 2695,
+            "bytes": 136693
         },
         "src/components/settings/RoleBindingsPanel.vue": {
             "lines": 592,
@@ -63,12 +63,12 @@
             "bytes": 19610
         },
         "src/composables/useWorkspaceLayout.ts": {
-            "lines": 1079,
-            "bytes": 50007
+            "lines": 1074,
+            "bytes": 49645
         },
         "src/features/org-members/components/OrgMemberDetailSheet.vue": {
-            "lines": 603,
-            "bytes": 28105
+            "lines": 194,
+            "bytes": 9415
         },
         "src/features/org-members/components/OrgUnitWritePanel.vue": {
             "lines": 935,
@@ -87,23 +87,23 @@
             "bytes": 106974
         },
         "src/features/workspace/chat/components/MessageItem.vue": {
-            "lines": 749,
-            "bytes": 33987
+            "lines": 772,
+            "bytes": 35239
         },
         "src/features/workspace/chat/components/MessageList.vue": {
             "lines": 867,
             "bytes": 42022
         },
         "src/features/workspace/chat/components/SessionList.vue": {
-            "lines": 536,
-            "bytes": 23312
+            "lines": 522,
+            "bytes": 22414
         },
         "src/features/workspace/chat/components/ToolCallCard.vue": {
-            "lines": 557,
-            "bytes": 24693
+            "lines": 554,
+            "bytes": 24664
         },
         "src/features/workspace/chat/components/WorkspaceSessionGroups.vue": {
-            "lines": 734,
+            "lines": 728,
             "bytes": 36227
         },
         "src/features/workspace/chat/composables/useSSE.ts": {
@@ -123,52 +123,52 @@
             "bytes": 28110
         },
         "src/features/workspace/components/WorkspaceAgentsPanel.vue": {
-            "lines": 281,
-            "bytes": 12851
+            "lines": 276,
+            "bytes": 12260
         },
         "src/features/workspace/components/WorkspaceChangesPanel.vue": {
             "lines": 568,
             "bytes": 27428
         },
         "src/features/workspace/components/WorkspaceCreateDialog.vue": {
-            "lines": 1184,
-            "bytes": 52316
+            "lines": 970,
+            "bytes": 42528
         },
         "src/features/workspace/components/WorkspaceDock.vue": {
-            "lines": 578,
-            "bytes": 28974
+            "lines": 557,
+            "bytes": 25900
         },
         "src/features/workspace/components/WorkspaceMembersPanel.vue": {
             "lines": 520,
             "bytes": 23114
         },
         "src/features/workspace/components/WorkspaceShellDockview.vue": {
-            "lines": 732,
-            "bytes": 37095
+            "lines": 731,
+            "bytes": 37075
         },
         "src/features/workspace/components/WorkspaceWorkbench.vue": {
             "lines": 1414,
             "bytes": 70837
         },
         "src/features/workspace/monitor/SessionMonitorPanel.vue": {
-            "lines": 1031,
-            "bytes": 44967
+            "lines": 1028,
+            "bytes": 44960
         },
         "src/features/workspace/pages/ScheduledTasksView.vue": {
-            "lines": 874,
-            "bytes": 44133
+            "lines": 860,
+            "bytes": 43363
         },
         "src/features/workspace/pages/WorkspaceEnvironmentView.vue": {
             "lines": 385,
             "bytes": 16476
         },
         "src/features/workspace/pages/WorkspaceSettingsView.vue": {
-            "lines": 701,
-            "bytes": 39220
+            "lines": 711,
+            "bytes": 39841
         },
         "src/features/workspace/pages/WorkspaceView.vue": {
-            "lines": 862,
-            "bytes": 42214
+            "lines": 835,
+            "bytes": 40701
         },
         "src/features/workspace/stores/workspace.ts": {
             "lines": 1450,
@@ -179,8 +179,8 @@
             "bytes": 83458
         },
         "src/layouts/AppLayout.vue": {
-            "lines": 565,
-            "bytes": 27608
+            "lines": 587,
+            "bytes": 28823
         },
         "src/lib/configSchemaCatalog.ts": {
             "lines": 710,
@@ -188,15 +188,15 @@
         },
         "src/lib/logger.ts": {
             "lines": 589,
-            "bytes": 21291
+            "bytes": 21285
         },
         "src/lib/settingsIa.ts": {
-            "lines": 777,
-            "bytes": 40111
+            "lines": 623,
+            "bytes": 31903
         },
         "src/router/index.ts": {
-            "lines": 784,
-            "bytes": 46732
+            "lines": 686,
+            "bytes": 40325
         },
         "src/services/instanceResources.ts": {
             "lines": 594,
@@ -207,16 +207,16 @@
             "bytes": 38641
         },
         "src/stores/config.ts": {
-            "lines": 867,
-            "bytes": 41542
+            "lines": 854,
+            "bytes": 41200
         },
         "src/types/index.ts": {
             "lines": 1643,
-            "bytes": 52500
+            "bytes": 52499
         },
         "src/views/resources/ResourceDetailView.vue": {
             "lines": 694,
-            "bytes": 28858
+            "bytes": 28819
         },
         "src/views/settings/AuditView.vue": {
             "lines": 727,
@@ -232,7 +232,7 @@
         },
         "src/views/settings/SettingsDomainView.vue": {
             "lines": 586,
-            "bytes": 29772
+            "bytes": 29768
         },
         "src/views/settings/ToolFacesView.vue": {
             "lines": 523,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T14:34:47.402Z"
+    "generatedAt": "2026-11-28T15:59:38.980Z"
 }
