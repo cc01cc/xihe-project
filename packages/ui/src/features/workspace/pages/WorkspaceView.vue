@@ -27,7 +27,6 @@ import MobileChangesSheet from "../components/MobileChangesSheet.vue";
 import FileImportDialog from "../components/FileImportDialog.vue";
 import WorkspaceSourceImportDialog from "../components/WorkspaceSourceImportDialog.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
-import SseSubscriberLimitNotice from "../components/SseSubscriberLimitNotice.vue";
 import { workspaceSessionPath } from "../../../lib/routes";
 import BaseModal from "../../../components/shared/BaseModal.vue";
 import {
@@ -246,15 +245,6 @@ const workspaceId = computed(() => routeWorkspaceId.value || auth.currentWorkspa
 
 const workspaceEvents = useWorkspaceSSE(workspaceId, {
     onEvent: (event) => ws.applyWorkspaceEvent(event),
-});
-
-/**
- * PLAN-0676 T2：`limit` 态由壳级横幅（`AppLayout` 里的 `<SseSubscriberLimitNotice />`，读模块级
- * 状态）负责，页面只补 `disconnected` / `reconnecting`——否则同一条链路会上下叠两个横幅。
- */
-const pageNoticeState = computed(() => {
-    const state = workspaceEvents.noticeState.value;
-    return state && state !== "limit" ? state : undefined;
 });
 
 let workspaceLoadSequence = 0;
@@ -619,21 +609,6 @@ watch(isMobileViewport, (mobile) => {
                         class="flex min-h-0 min-w-0 flex-1 flex-col"
                         data-testid="workspace-conversation"
                     >
-                        <!-- PLAN-0676 T2：SSE 链路三态横幅（limit / disconnected / reconnecting）。
-                       这是「事件流出问题但页面看起来正常」的唯一可见出口——t56 的 BL-335 只覆盖
-                       了 limit 态，disconnected/reconnecting 之前完全不可见。 -->
-                        <!-- PLAN-0712 / BL-335 dedupe: pageNoticeState is undefined for `limit`
-                        (the shell AppLayout banner owns it); rendering the component with an
-                        undefined state would fall back to the module-level limit flag and
-                        duplicate the shell banner. Render page-level only for the other two
-                        states. -->
-                        <SseSubscriberLimitNotice
-                            v-if="pageNoticeState"
-                            :state="pageNoticeState"
-                            :code="workspaceEvents.connectionErrorCode.value ?? undefined"
-                            :workspace-name="auth.workspace?.name"
-                            :on-retry="workspaceEvents.retry"
-                        />
                         <!--
                         task-1372：会话身份行与右栏开合开关都已上移到页级 topbar
                         （`WorkspaceWorkbench` 的 `session-topbar`），本列不再渲染任何身份行。

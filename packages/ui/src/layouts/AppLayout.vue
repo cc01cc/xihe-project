@@ -13,6 +13,7 @@ import { createUserChannelSse } from "../features/workspace/chat/useUserChannelS
 import {
     clearSseSubscriberLimit,
     reportSseSubscriberLimit,
+    useSseSubscriberLimit,
 } from "../features/workspace/composables/sseSubscriberLimit";
 import { useSessionParticipantsStore } from "../features/workspace/stores/sessionParticipants";
 import { useUserQuestionsStore } from "../features/workspace/stores/userQuestions";
@@ -20,6 +21,7 @@ import { useAgentStore } from "../stores/agent";
 import { useAuthStore } from "../stores/auth";
 import { useSessionStore } from "../stores/session";
 import { useWorkspaceStore } from "../features/workspace/stores/workspace";
+import { useWorkspaceConnectionStore } from "../stores/workspaceConnection";
 import { workspaceSessionPath } from "../lib/routes";
 import {
     NAV_WIDTH_DEFAULT,
@@ -56,6 +58,22 @@ const agentStore = useAgentStore();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const workspaceStore = useWorkspaceStore();
+const workspaceConnection = useWorkspaceConnectionStore();
+const { isActive: sseLimitActive } = useSseSubscriberLimit();
+/**
+ * task-1516：SSE 横幅**全页只渲染这一处**（页面内的同名横幅已删除）。
+ * 三态都由 `workspaceConnection` 的发布读数 + 模块级 limit 标记派生：
+ * - limit：订阅上限（429）优先，文案说清恢复方式；
+ * - reconnecting / disconnected：有订阅方但没连上（含 follower 空窗）；
+ * - 无订阅方（环境/设置等页）不显示，避免把「本页没订阅」读成故障。
+ */
+const sseNoticeState = computed<"limit" | "reconnecting" | "disconnected" | undefined>(() => {
+    if (sseLimitActive.value) return "limit";
+    if (!workspaceConnection.subscribed) return undefined;
+    if (workspaceConnection.connecting) return "reconnecting";
+    if (!workspaceConnection.connected) return "disconnected";
+    return undefined;
+});
 const participantsStore = useSessionParticipantsStore();
 const userQuestionsStore = useUserQuestionsStore();
 const pendingPollIntervalMs = 10_000;
@@ -481,8 +499,12 @@ onUnmounted(() => {
                             : 'overflow-x-hidden overflow-y-auto'
                     "
                 >
-                    <!-- BL-335：SSE 订阅上限（429）是持续态，用壳级横幅常驻；重新连上后自动消失。 -->
-                    <SseSubscriberLimitNotice />
+                    <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
+                    <SseSubscriberLimitNotice
+                        :state="sseNoticeState"
+                        :workspace-name="auth.workspace?.name"
+                        :on-retry="workspaceConnection.requestRetry"
+                    />
 
                     <div
                         v-if="firstPendingOtherSession"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, onMounted } from "vue";
+import { computed, provide, onMounted, onUnmounted } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useTheme } from "./composables/useTheme";
 import { useMobileSafeArea } from "./composables/useMobileSafeArea";
@@ -7,6 +7,7 @@ import { ThemeInjectionKey } from "./types";
 import { useConfigStore } from "./stores/config";
 import { useAuthStore } from "./stores/auth";
 import { useSessionStore } from "./stores/session";
+import { useCpConnectionStore } from "./stores/cpConnection";
 import { Toaster } from "./components/ui/sonner";
 import GlobalRail from "./components/sidebar/GlobalRail.vue";
 import ModuleStage from "./layouts/ModuleStage.vue";
@@ -19,7 +20,8 @@ useMobileSafeArea();
 
 const authStore = useAuthStore(),
     configStore = useConfigStore(),
-    sessionStore = useSessionStore();
+    sessionStore = useSessionStore(),
+    cpConnection = useCpConnectionStore();
 
 /**
  * PLAN-0762 T2.1/T2.2 —— 全局层（GlobalRail + ModuleStage）在根组件常驻一次：
@@ -44,6 +46,8 @@ const railVisible = computed(
 );
 
 onMounted(async () => {
+    // task-1516：CP 可达性是全局只读探针，不依赖登录态也不阻断任何导航。
+    cpConnection.start();
     // PLAN-0611: the initial navigation may still be resolving here. Reading `isAuthenticated`
     // before it settles sees the store's pre-navigation state and skips every post-login load
     // (config domains, sessions).
@@ -68,6 +72,10 @@ onMounted(async () => {
             // 拉取失败不阻塞启动；错误已在 SessionStore 中记录
         }
     }
+});
+
+onUnmounted(() => {
+    cpConnection.stop();
 });
 </script>
 

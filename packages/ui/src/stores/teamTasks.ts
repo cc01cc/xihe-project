@@ -40,6 +40,13 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
     const loading = ref(false);
     /** 已解析的用户文案（configure 注入 presentError）；null = 无错误。 */
     const error = ref<string | null>(null);
+    /**
+     * task-1516：同一错误码重复出现时**只留一行**，后续只递增计数（`error` 末尾追加 `(×N)`）。
+     * `errorBase` 保存不带计数的原文，避免每次刷新把 `(×2)(×3)` 叠上去。
+     */
+    const errorCode = ref<string | null>(null);
+    const errorCount = ref(0);
+    let errorBase: string | null = null;
 
     const counts = computed(() => countBoardTasks(rows.value));
     /** ChatPanel 挂载判据：有任务或出过错才渲染板（空队不抢注意力预算）。 */
@@ -53,6 +60,20 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
     let initialized = false;
     let presentError: (cause: unknown) => string = (cause) =>
         cause instanceof Error ? cause.message : String(cause);
+
+    function codeOf(cause: unknown): string {
+        if (cause instanceof ApiError) {
+            return cause.problem.code ?? `HTTP_${cause.problem.status ?? 0}`;
+        }
+        return cause instanceof Error ? cause.message : "UNKNOWN";
+    }
+
+    function clearError(): void {
+        error.value = null;
+        errorCode.value = null;
+        errorCount.value = 0;
+        errorBase = null;
+    }
 
     /** 错误文案解析器注入（组件侧用 presentCauseError + i18n 装配）。 */
     function configure(options: { presentError?: (cause: unknown) => string } = {}): void {
@@ -85,7 +106,7 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
                 // 挡了要说（WorkspaceSkillsPanel 纪律）：debug 级，上用户面的是计数三态本身。
                 logger.debug("team_tasks_projection_filtered", dropped.value);
             }
-            error.value = null;
+            clearError();
             initialized = true;
         } catch (cause) {
             if (sessionId !== attachedSessionId) return;
@@ -94,11 +115,19 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
             // 每会话都出假错误。其余失败（5xx/403/形状破坏）照旧显式。
             if (cause instanceof ApiError && cause.problem.status === 404) {
                 logger.warn("team_tasks_endpoint_missing", { sessionId });
-                error.value = null;
+                clearError();
                 initialized = true;
                 return;
             }
-            error.value = presentError(cause);
+            const code = codeOf(cause);
+            if (errorBase !== null && errorCode.value === code) {
+                errorCount.value += 1;
+            } else {
+                errorCode.value = code;
+                errorCount.value = 1;
+                errorBase = presentError(cause);
+            }
+            error.value = errorCount.value > 1 ? `${errorBase} (×${errorCount.value})` : errorBase;
         } finally {
             inFlight = false;
             loading.value = false;
@@ -137,7 +166,7 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
         rows.value = [];
         taskNoById.value = {};
         dropped.value = { malformed: 0, foreign: 0, deleted: 0 };
-        error.value = null;
+        clearError();
         detachSignals = onSessionSignals(sessionId, { onData: () => void refresh() });
         startPolling();
         void refresh();
@@ -157,6 +186,8 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
         dropped,
         loading,
         error,
+        errorCode,
+        errorCount,
         counts,
         hasContent,
         configure,

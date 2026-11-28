@@ -74,6 +74,11 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
     const connecting = ref(false);
     /** 最近一次连接错误文本；`null` = 无错误。 */
     const error = ref<string | null>(null);
+    /**
+     * task-1516：页面把「重连」动作登记到 store，壳层横幅只调 `requestRetry()`。
+     * 连接生命周期仍在 page/composable 里；这里只存一个**当前页**的回调。
+     */
+    const retryHandler = ref<(() => void) | null>(null);
     /** 本次 run 的输入 tokens（无 run 时 `null`）。 */
     const usageInput = ref<number | null>(null);
     /** 本次 run 的输出 tokens（无 run 时 `null`）。 */
@@ -138,6 +143,15 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
         usageOutput.value = output;
     }
 
+    /** 由 `useWorkspaceSSE` 在挂载时登记、卸载时清空；壳层不自己重造连接。 */
+    function registerRetry(handler: (() => void) | null): void {
+        retryHandler.value = handler;
+    }
+
+    function requestRetry(): void {
+        retryHandler.value?.();
+    }
+
     /**
      * 页面卸载时清空：切到「环境 / 设置」这类不订阅 SSE 的页时，不能留着上一页的旧读数
      * （旧值会让人以为当前页也在收事件）。**这个意图不变。**
@@ -151,6 +165,7 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
         connected.value = false;
         connecting.value = false;
         error.value = null;
+        retryHandler.value = null;
         usageInput.value = null;
         usageOutput.value = null;
     }
@@ -160,6 +175,8 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
         connected,
         connecting,
         error,
+        registerRetry,
+        requestRetry,
         usageInput,
         usageOutput,
         usageSource,

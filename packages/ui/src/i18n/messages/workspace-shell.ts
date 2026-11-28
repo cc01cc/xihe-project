@@ -44,6 +44,18 @@ export const shardMessages = {
         approvalResolvedElsewhere: "这条审批已在其他窗口处理。",
         approvalResolvedElsewhereDraftKept: "你已经写的内容已保留，可以复制留用；提交已禁用。",
         sseNoticeHelp: "查看帮助",
+        // task-1516：底部状态条的 CP 可达性（与「文件事件 SSE」分开，不混成一条）。
+        cpStatusUnknown: "CP 连接状态未知",
+        cpStatusConnecting: "CP 重连中",
+        cpStatusConnected: "CP 已连接",
+        cpStatusDisconnected: "CP 已断开",
+        cpStatusRetry: "重试 CP 连接",
+        cpStatusLastSuccess: "最近成功 {time}",
+        cpStatusNever: "尚未成功连接",
+        cpAgoJustNow: "刚刚",
+        cpAgoSeconds: "{count} 秒前",
+        cpAgoMinutes: "{count} 分钟前",
+        cpAgoHours: "{count} 小时前",
         // BL-317b：移动端成员主入口（标题区）与独立成员 sheet。
         membersEntryLabel: "会话成员，{count} 人",
         membersEntryLabelWithMentions: "会话成员，{count} 人，{mentions} 个未读提及",
@@ -181,6 +193,18 @@ export const shardMessages = {
         approvalResolvedElsewhereDraftKept:
             "Your draft is kept so you can copy it, but submitting is disabled.",
         sseNoticeHelp: "Learn more",
+        // task-1516: CP reachability in the bottom status bar (separate from the file-event SSE).
+        cpStatusUnknown: "CP connection unknown",
+        cpStatusConnecting: "CP reconnecting",
+        cpStatusConnected: "CP connected",
+        cpStatusDisconnected: "CP disconnected",
+        cpStatusRetry: "Retry CP connection",
+        cpStatusLastSuccess: "Last success {time}",
+        cpStatusNever: "No successful connection yet",
+        cpAgoJustNow: "just now",
+        cpAgoSeconds: "{count}s ago",
+        cpAgoMinutes: "{count}m ago",
+        cpAgoHours: "{count}h ago",
         // BL-317b: mobile members entry (title area) + standalone members sheet.
         membersEntryLabel: "Session members, {count} total",
         membersEntryLabelWithMentions: "Session members, {count} total, {mentions} unread mentions",

@@ -292,6 +292,20 @@ export function useWorkspaceSSE(
         });
     }
 
+    /**
+     * task-1516：壳层横幅的「重试」通过 store 回调进来 —— 连接的 owner 仍是本 composable，
+     * AppLayout 不直接碰 leader。卸载时清掉，避免调到一个已销毁页面的闭包。
+     */
+    if (connectionStore) {
+        connectionStore.registerRetry(() => {
+            leader.stop();
+            leader.start();
+        });
+        if (getCurrentInstance()) {
+            onBeforeUnmount(() => connectionStore.registerRetry(null));
+        }
+    }
+
     return {
         /** leader 家族自身已连上；follower 由"近期收到 peer 心跳"派生（空窗必降级）。 */
         isConnected: leader.isConnected,

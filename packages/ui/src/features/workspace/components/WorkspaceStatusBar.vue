@@ -46,6 +46,7 @@ import {
 import { useAgentStore } from "../../../stores/agent";
 import { useAuthStore } from "../../../stores/auth";
 import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection";
+import { useCpConnectionStore } from "../../../stores/cpConnection";
 import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 
@@ -53,6 +54,7 @@ const { t } = useI18n();
 const agentStore = useAgentStore();
 const auth = useAuthStore();
 const connection = useWorkspaceConnectionStore();
+const cpConnection = useCpConnectionStore();
 
 /**
  * 沙箱执行面读数（task-134 / DSD-1507 ②）—— 从会话头搬下来的**唯一**一项状态。
@@ -91,6 +93,49 @@ const pendingApprovalTotal = computed(() => agentStore.pendingApprovalTotal);
  * 见该 composable；本组件只负责视觉（文字 + 状态点颜色）。
  */
 const { state: connectionState, label: connectionLabel } = useWorkspaceEventStatus();
+
+/**
+ * task-1516：CP 可达性与「文件事件 SSE」是两条独立读数 —— 重启前旧标签页的 SSE 已死、
+ * CP 却仍 200，用户需要在同一行里同时看到这两件事。点击整个读数即手动重试。
+ */
+const cpStatusLabel = computed(() => {
+    switch (cpConnection.state) {
+        case "connected":
+            return t("workspace.cpStatusConnected");
+        case "connecting":
+            return t("workspace.cpStatusConnecting");
+        case "disconnected":
+            return t("workspace.cpStatusDisconnected");
+        default:
+            return t("workspace.cpStatusUnknown");
+    }
+});
+const cpDotClass = computed(() => {
+    switch (cpConnection.state) {
+        case "connected":
+            return "bg-emerald-600";
+        case "connecting":
+            return "bg-amber-500";
+        case "disconnected":
+            return "bg-destructive";
+        default:
+            return "bg-muted-foreground";
+    }
+});
+function formatAgo(ms: number): string {
+    const seconds = Math.floor(ms / 1000);
+    if (seconds < 10) return t("workspace.cpAgoJustNow");
+    if (seconds < 60) return t("workspace.cpAgoSeconds", { count: seconds });
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return t("workspace.cpAgoMinutes", { count: minutes });
+    return t("workspace.cpAgoHours", { count: Math.floor(minutes / 60) });
+}
+const cpLastSuccessText = computed(() => {
+    if (cpConnection.sinceLastSuccessMs === null) return t("workspace.cpStatusNever");
+    return t("workspace.cpStatusLastSuccess", {
+        time: formatAgo(cpConnection.sinceLastSuccessMs),
+    });
+});
 
 /**
  * 状态点颜色。**不用品牌色**（注意力预算：状态点不是 CTA）：
@@ -225,6 +270,28 @@ const usageCostTitle = computed(() =>
             />
             <span>{{ connectionLabel }}</span>
         </span>
+
+        <!--
+            task-1516：CP 连接态（已连接 / 重连中 / 已断开 + 最近成功时间）。
+            整块是按钮：点击即 `retry()`；`aria-label` 把「点击重试」说全，不靠 title。
+        -->
+        <button
+            type="button"
+            data-testid="workspace-status-cp"
+            :data-cp-state="cpConnection.state"
+            :aria-label="`${cpStatusLabel} · ${cpLastSuccessText} · ${t('workspace.cpStatusRetry')}`"
+            :title="t('workspace.cpStatusRetry')"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded px-1 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            @click="cpConnection.retry()"
+        >
+            <span
+                class="inline-block size-1.5 shrink-0 rounded-full"
+                :class="cpDotClass"
+                aria-hidden="true"
+            />
+            <span>{{ cpStatusLabel }}</span>
+            <span class="text-muted-foreground/80">· {{ cpLastSuccessText }}</span>
+        </button>
 
         <!--
             ①b 沙箱执行面（task-134：从会话头搬来）：只有 windows-host 无 FS 限制时占位，
