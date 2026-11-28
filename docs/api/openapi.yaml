@@ -9950,7 +9950,7 @@ components:
          adapter: { type: string, enum: [native-litellm, openai-compatible, manual-model] }
          litellmProvider: { type: [string, 'null'] }
          defaultBaseUrl: { type: [string, 'null'], format: uri }
-         modelDiscovery: { type: string, enum: [remote-models, litellm-catalog, curated, manual] }
+         modelDiscovery: { type: string, enum: [remote-models, curated, manual] }
          credential: { $ref: '#/components/schemas/ProviderCredentialDefinition' }
          supports: { $ref: '#/components/schemas/ProviderSupports' }
          supportedApiTypes: { type: array, minItems: 1, items: { $ref: '#/components/schemas/SupportedApiTypeEntry' } }
@@ -9962,7 +9962,7 @@ components:
           apiTypeId: { type: string }
           version: { type: integer, minimum: 1 }
           defaultBaseUrl: { type: [string, 'null'], format: uri, description: 'Supported pair override; omitted uses provider default.' }
-          modelDiscovery: { type: string, enum: [remote-models, litellm-catalog, curated, manual], description: 'Supported pair override; omitted uses provider default.' }
+          modelDiscovery: { type: string, enum: [remote-models, curated, manual], description: 'Supported pair override; omitted uses provider default.' }
     SupportedApiTypeEntry:
        type: object
        required: [apiTypeId, version]
@@ -9970,7 +9970,7 @@ components:
           apiTypeId: { type: string }
           version: { type: integer, minimum: 1 }
           defaultBaseUrl: { type: [string, 'null'], format: uri, description: 'Supported pair override; omitted uses provider default.' }
-          modelDiscovery: { type: string, enum: [remote-models, litellm-catalog, curated, manual], description: 'Supported pair override; omitted uses provider default.' }
+          modelDiscovery: { type: string, enum: [remote-models, curated, manual], description: 'Supported pair override; omitted uses provider default.' }
           capability: { $ref: '#/components/schemas/ProviderApiTypeCapability' }
     ProviderApiTypeCapability:
        type: object
@@ -10034,7 +10034,7 @@ components:
           hasKey: { type: boolean, readOnly: true }
           credentialId: { type: [string, 'null'], format: uuid, readOnly: true, description: 'PLAN-0553: owner-neutral reference into the credential vault; null means no key. A USER/WORKSPACE connection links the credential of its owner; an INSTANCE connection links a USER lease-tier credential of the admin who created it, and every consumer resolves that secret server-side through short-lived leases (it is never returned). Credentials themselves stay USER/WORKSPACE-owned: there is no INSTANCE credential ownership.' }
           maskedKey: { type: [string, 'null'], readOnly: true, description: 'Always null; ordinary reads never derive a credential suffix.' }
-          modelDiscovery: { type: string, enum: [remote-models, litellm-catalog, curated, manual] }
+          modelDiscovery: { type: string, enum: [remote-models, curated, manual] }
           modelDiscoveryUrl: { type: [string, 'null'], format: uri, maxLength: 2048, description: 'R17: optional absolute http(s) model-list URL. Only consulted when modelDiscovery is remote-models; null/absent falls back to {baseUrl}/models. Non-http(s) values are rejected with 400 and field=modelDiscoveryUrl.' }
           modelDiscoveryUrlCrossOrigin: { type: boolean, readOnly: true, description: 'R17: true when the stored modelDiscoveryUrl has a different origin than baseUrl (warning only, never a rejection). false when modelDiscoveryUrl is null or modelDiscovery is not remote-models.' }
           modelDiscoveryUrlIgnoredReason: { type: [string, 'null'], readOnly: true, description: 'R17: set on a write where modelDiscoveryUrl cannot take effect because modelDiscovery is not remote-models; null otherwise.' }
@@ -10062,7 +10062,7 @@ components:
          apiKey: { type: [string, 'null'], minLength: 1, writeOnly: true, description: 'Quick-creates a USER lease-tier token credential and links it; mutually exclusive with credentialId. Even for scope=INSTANCE the credential is USER-owned by the admin caller; the secret is never echoed.' }
          credentialId: { type: [string, 'null'], format: uuid, description: 'Links an existing credential the caller may use; mutually exclusive with apiKey. For scope=INSTANCE it must be a credential the admin caller may use (their own USER lease-tier credential); the shared connection leases it server-side for every consumer and the credential row stays visible only to its owner.' }
          baseUrl: { type: [string, 'null'], format: uri }
-         modelDiscovery: { type: [string, 'null'], enum: [remote-models, litellm-catalog, curated, manual] }
+         modelDiscovery: { type: [string, 'null'], enum: [remote-models, curated, manual] }
          modelDiscoveryUrl: { type: [string, 'null'], format: uri, maxLength: 2048, description: 'R17: optional absolute http(s) model-list URL; ignored (with modelDiscoveryUrlIgnoredReason echoed) unless modelDiscovery is remote-models. Invalid scheme/host/length is 400 with field=modelDiscoveryUrl.' }
          modelDiscoveryUrlCrossOrigin: { type: boolean, readOnly: true, description: 'Response-only echo of the cross-origin warning; requests cannot set it.' }
          manualModels: { type: array, items: { type: string }, maxItems: 256 }
@@ -10088,7 +10088,7 @@ components:
          credentialId: { type: [string, 'null'], format: uuid, description: 'Rebinds the connection to an existing credential the caller may use; mutually exclusive with apiKey. For an INSTANCE connection this must be a credential the admin caller may use; the shared connection then leases it server-side for every consumer.' }
          baseUrl: { type: [string, 'null'], format: uri }
          enabled: { type: boolean }
-         modelDiscovery: { type: [string, 'null'], enum: [remote-models, litellm-catalog, curated, manual] }
+         modelDiscovery: { type: [string, 'null'], enum: [remote-models, curated, manual] }
          modelDiscoveryUrl: { type: [string, 'null'], format: uri, maxLength: 2048, description: 'R17: optional absolute http(s) model-list URL. Omitted preserves the stored value; empty string clears it in remote-models mode; ignored (with modelDiscoveryUrlIgnoredReason echoed) when modelDiscovery is not remote-models. Invalid scheme/host/length is 400 with field=modelDiscoveryUrl.' }
          modelDiscoveryUrlCrossOrigin: { type: boolean, readOnly: true, description: 'Response-only echo of the cross-origin warning; requests cannot set it.' }
          manualModels: { type: array, items: { type: string }, maxItems: 256 }
@@ -10200,7 +10200,7 @@ components:
          baseUrl: { type: [string, 'null'], format: uri }
          apiKey: { type: [string, 'null'], writeOnly: true, description: 'Internal service response only; never log or forward to a browser.' }
          connectionRevision: { type: integer, minimum: 1 }
-         modelDiscovery: { type: string, enum: [remote-models, litellm-catalog, curated, manual] }
+         modelDiscovery: { type: string, enum: [remote-models, curated, manual] }
          manualModels: { type: array, items: { type: string } }
          connectionKey: { type: string }
          apiTypeId: { type: string }
