@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.policy.SessionConfigWriteGuard;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -67,7 +68,7 @@ public class SessionConfigController {
         }
         try {
             JsonNode snapshot = sessionService.readConfigSnapshot(sessionId, userId, workspaceId);
-            return ResponseEntity.ok(snapshot);
+            return ResponseEntity.ok(asPlainMap(snapshot));
         } catch (CpApiException e) {
             return problem(e);
         }
@@ -107,10 +108,28 @@ public class SessionConfigController {
         }
         try {
             JsonNode updated = writeService.apply(sessionId, changes, userId);
-            return ResponseEntity.ok(updated);
+            return ResponseEntity.ok(asPlainMap(updated));
         } catch (CpApiException e) {
             return problem(e);
         }
+    }
+
+    /**
+     * The snapshot is built and stored with Jackson 2 ({@code SessionConfigSnapshotService}), but the
+     * Boot 4 MVC converter is Jackson 3, which serializes an unknown Jackson 2 {@code JsonNode} as a
+     * POJO — the wire body then carries {@code nodeType}/{@code object}/{@code textual} and none of
+     * {@code values}/{@code digest}/{@code capturedAt} (measured on a real stack, task-1541). The
+     * snapshot therefore leaves this class as a plain map, the same boundary conversion
+     * {@code WorkspaceProbeSupport#probeDirectAttachSnapshot} uses. A non-object document is data
+     * damage, not an empty configuration: it is named rather than answered as {@code {}}.
+     */
+    private Map<String, Object> asPlainMap(JsonNode node) {
+        if (node == null || !node.isObject()) {
+            throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "SESSION_CONFIG_SNAPSHOT_UNREADABLE",
+                    "This session's configuration snapshot is not a JSON object document");
+        }
+        return objectMapper.convertValue(node, new TypeReference<Map<String, Object>>() { });
     }
 
     /** Scalars go through as text; containers are serialized so the declaration parser sees JSON. */
