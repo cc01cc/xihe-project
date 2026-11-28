@@ -16,6 +16,7 @@ import {
 import { shouldUseBrowserBack } from "../../lib/resourceDetail";
 import { readTabWorkspaceId } from "../../lib/workspaceContext";
 import { useCredentialsStore } from "../../stores/credentials";
+import { useAuthStore } from "../../stores/auth";
 import { logger } from "../../lib/logger";
 import { listInstanceCredentials, listInstanceMcpServers } from "../../services/instanceResources";
 import { collectFields, type BooleanLabels, type DetailFields } from "./detailFields";
@@ -57,6 +58,7 @@ import { Button } from "../../components/ui/button";
 const route = useRoute();
 const router = useRouter();
 const { t, te } = useI18n();
+const auth = useAuthStore();
 
 const resourceId = computed<ResourceId | null>(() => {
     const meta = route.meta.resourceId;
@@ -352,6 +354,14 @@ async function loadSkills(): Promise<void> {
 
 async function loadMcp(): Promise<void> {
     if (layer.value === "INSTANCE") {
+        // task-1494 / task-1493 真栈口径：GET /instance/mcp 也要求实例管理员能力
+        // （注册表含出口地址与凭据引用）。非管理员在此直接给「这一层没有详情面」，
+        // 不去打一个注定 403 的请求，也不把 403 原文渲染成加载失败。
+        if (!auth.hasInstanceAdminCapability) {
+            unwiredReasonKey.value = "resources.detail.unwired.reasons.instanceMcpAdminOnly";
+            phase.value = "unwired";
+            return;
+        }
         const { servers } = await listInstanceMcpServers();
         const row =
             findOrNull(servers, (entry) => entry.id === pk.value) ??

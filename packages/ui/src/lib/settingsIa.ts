@@ -223,6 +223,19 @@ export const RESOURCE_LAYERS: readonly ResourceLayer[] = ["USER", "WORKSPACE", "
 export type ResourceId = "credentials" | "mcp" | "skills" | "knowledge";
 
 /**
+ * 资源左栏的分组（task-1494 / tool-and-mcp-design §1）。
+ *
+ * <p>用户裁定：**MCP 不是一级资源，它属于「工具」**。第一阶段「工具」组里只有 MCP
+ * （设计 §6：内置 / 浏览器两个工具面还没有对应的资源实体与页面，不预埋空壳）。
+ * 分组顺序 = 显示顺序；未声明 `navGroup` 的资源留在「资源」组。</p>
+ */
+export const RESOURCE_NAV_GROUPS = [
+    { id: "tools", labelKey: "resources.navGroupTools" },
+    { id: "resources", labelKey: "resources.navGroup" },
+] as const;
+export type ResourceNavGroupId = (typeof RESOURCE_NAV_GROUPS)[number]["id"];
+
+/**
  * 某一层的进入门槛。**只允许两种来源**，都必须是 CP 自己守卫的原文，不许写角色名特判
  * （工作区硬规则 + design.md 决策 2 的风险判据）：
  * - `capability: "instance:admin"`：CP 控制器上就是
@@ -244,6 +257,8 @@ export interface ResourceLayerRule {
 export interface ResourceDef {
     id: ResourceId;
     labelKey: string;
+    /** 左栏分组；缺省 = `resources`（资源本体）。task-1494：mcp → `tools`。 */
+    navGroup?: ResourceNavGroupId;
     /** 该资源**真实存在**的层（= `spec/resource-layer-matrix.md` 的结论；顺序随 `RESOURCE_LAYERS`）。 */
     layerRules: readonly ResourceLayerRule[];
     /** 打开 `/resources/<id>` 时落在哪一层（该资源最具体、且后端已实现的那层）。 */
@@ -273,19 +288,19 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
     {
         id: "mcp",
         labelKey: "settings.ia.resourceMcp",
+        // task-1494：MCP 归到「工具」组，不再是资源一级项。
+        navGroup: "tools",
         // 没有个人层：`mcp_remote_servers.workspace_id NOT NULL`（audit §F G1）。
         /**
-         * task-447（D-1286）：**实例层读面不挂门槛**。契约原文（`openapi.yaml:5079`）：
-         * 「Read face is open to every authenticated caller (this registry shapes routing,
-         * not authority); the write face is instance-admin only.」⇒ 写面才是能力位
-         * `instance:admin`（`:5102`），由 `InstanceMcpPanel` 自己守；tab 置灰会让非管理员
-         * **连读都读不到**，与 skills 实例层同一裁定（见下）。
-         *
-         * <p>另注：该端点 CP 侧**尚未实现**（`RouteContractParityTest:216-217` 收在 PLANNED_APIS
-         * 「PLAN-0771 M3」）⇒ 这是**后端缺口**，不是授权问题：缺口由面板的 `SettingsErrorSurface`
-         * 照实显示，**不得**用 403 卡片打扮成「缺权限」（那会同时谎报「不是后端缺口」）。</p>
+         * task-1493 真栈口径：五个实例 MCP 端点（含 GET）统一要求
+         * `@requesterAuthority.holdsCapabilityAtom('instance:admin')` —— 注册表携带出口地址
+         * 与凭据引用，读面不放开。因此 INSTANCE 层的门槛就是能力位本身；
+         * `InstanceMcpPanel` 在非管理员时不取数、只给一条非阻断说明（不渲染 403 原文）。
          */
-        layerRules: [{ layer: "WORKSPACE", needsWorkspace: true }, { layer: "INSTANCE" }],
+        layerRules: [
+            { layer: "WORKSPACE", needsWorkspace: true },
+            { layer: "INSTANCE", requires: { capability: "instance:admin" } },
+        ],
         defaultLayer: "WORKSPACE",
     },
     {
@@ -490,6 +505,8 @@ export type BackendGap = "G1" | "G2" | "G3" | "G4a" | "G4b";
 export interface ResourceNavItem {
     id: string;
     labelKey: string;
+    /** 左栏分组 id；`resourceGroups()` 从 `ResourceDef.navGroup` 透传。 */
+    navGroup: ResourceNavGroupId;
     /** 该层有后端承载时给真实入口路径。 */
     path?: string;
     /** 缺口代码（空数组 = 通用缺口，audit §F 未单列，说明文字里写清缺什么）。 */
@@ -512,6 +529,7 @@ export function resourceGroups(): ResourceNavItem[] {
     return RESOURCE_DEFS.map((def) => ({
         id: def.id,
         labelKey: def.labelKey,
+        navGroup: def.navGroup ?? "resources",
         path: def.gaps?.length ? undefined : resourcePath(def.id),
         gaps: def.gaps,
         gapNoteKey: def.gapNoteKey,
@@ -565,7 +583,7 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                     path: "/settings/presets",
                 },
                 /**
-                 * task-91（用户裁定「智能体是组织成员，不是资源」）：平台智能体的落点。
+                 * task-91 / task-1450（用户裁定「智能体是组织成员，不是资源」）：实例层智能体的管理入口。
                  *
                  * <p>为什么在「安全与权限」而不是资源区：平台智能体是**治理物**（仅实例管理员可建、
                  * 全平台引用），与 `agent-config` 同类 —— 后者撤出资源面时也落在实例层

@@ -5,6 +5,8 @@ export const messages = {
         // 里唯一被改的一条（Q4 技能也要分层），其余四屏沿用同一套措辞。
         resources: {
             navGroup: "资源",
+            // task-1494：MCP 归到「工具」组（设计 §1）。阶段一只有 MCP 一个工具面。
+            navGroupTools: "工具",
             // task-89：资源区两个无名地标（左侧栏 complementary、页头 banner）补可访问名。
             navScopeLabel: "资源导航面板",
             headerLabel: "资源区页头",
@@ -177,6 +179,9 @@ export const messages = {
                             "知识库没有实体：目前只有按工作区分区的接口，因此没有可单独打开的详情页。",
                         layerMissing:
                             "该资源没有这一层（层解析应已回落到默认层）—— 出现这句说明状态自相矛盾，请报告。",
+                        // task-1494：实例 MCP 的读面也要求实例管理员能力。
+                        instanceMcpAdminOnly:
+                            "实例 MCP 注册表含出口地址与凭据引用，只有实例管理员能查看。",
                     },
                 },
                 error: {
@@ -267,6 +272,7 @@ export const messages = {
         // PLAN-0772 M2: the resources module (a new top-level entry after leaving /settings).
         resources: {
             navGroup: "Resources",
+            navGroupTools: "Tools",
             // task-89: name the two unnamed landmarks in the resources area (sidebar complementary, header banner).
             navScopeLabel: "Resources navigation panel",
             headerLabel: "Resources header",
@@ -438,6 +444,8 @@ export const messages = {
                             "Knowledge bases have no entity yet - only workspace-scoped endpoints exist today, so there is no detail page to open.",
                         layerMissing:
                             "This resource does not have this layer (layer resolution should have fallen back to the default); seeing this line means the state contradicts itself - please report it.",
+                        instanceMcpAdminOnly:
+                            "The instance MCP registry carries outbound endpoints and credential references, so only an instance admin can view it.",
                     },
                 },
                 error: {

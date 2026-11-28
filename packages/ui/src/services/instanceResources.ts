@@ -37,12 +37,9 @@ export const BASE = {
     // （openapi.yaml:4876、InstanceAgentPrincipalController.java:52）。原先写 `/instance/agents`
     // ⇒ 真栈 404；mock 夹具当时也有同名路径 ⇒ mock 绿、真栈红。改这里必须同批改夹具。
     agents: "/instance/agent-principals",
-    // task-62(b)（2026-11-19 真栈读数）：这三条 mcp 面是**契约先行、CP 无控制器**（PLAN-0771 M3，
-    // RouteContractParityTest 的 PLANNED_APIS 登记；openapi summary 带 [PLANNED - not implemented]）。
-    // 真栈实测 GET 返 404 ⇒ 调用方拿到的是错误态，不是空列表：
-    //   · components/settings/InstanceMcpPanel.vue（实例设置 MCP 面板，GET/POST/DELETE 都走这里）
-    //   · views/resources/ResourceDetailView.vue:loadMcp()（INSTANCE 层，404 进 catch ⇒ phase=error）
-    // 别按「契约里有」去修页面：先等实现落地（D-932：代码落地时同批删 PLANNED_APIS 与前缀）。
+    // task-1493 起 CP 已实现（InstanceMcpController）：GET/POST 集合 + PATCH/DELETE `{name}`
+    // + POST `{name}/probe`，五个操作统一 `cap:instance:admin`。GET 也要管理员能力
+    // （注册表带出口地址与凭据引用）⇒ 非管理员必须由调用方先判能力位，不能靠 403 兜底。
     mcp: "/instance/mcp",
 } as const;
 
@@ -457,16 +454,18 @@ export function deleteInstanceAgent(id: string): Promise<void> {
 /* ------------------------------------------------------------------ */
 
 /**
- * 实例级 MCP（D-1006 B5）：实例注册表 + 与工作区级「继承 + 工作区可覆盖同名」；
+ * 实例级 MCP（task-1493；D-1006 B5）：实例注册表 + 与工作区级「继承 + 工作区可覆盖同名」；
  * 唯一标识用 **`name`**（D-1007 第 2 条：同 url 可换协议/auth，换掉不该算同一 server）；
- * 只可引用**实例凭据**。子动作（oauth/session/bindings）按 D-1008 不铺开。
+ * 只可引用**实例凭据**。五个操作都要求 `cap:instance:admin`。
  */
 export type InstanceMcpField =
     | "name"
     | "transport"
     | "url"
     | "enabled"
+    | "toolAllowlist"
     | "credentialId"
+    | "credentialScope"
     | "createdAt";
 
 export interface InstanceMcpServer {
@@ -475,8 +474,12 @@ export interface InstanceMcpServer {
     transport: string;
     url: string | null;
     enabled: boolean;
+    /** `null` = 不限制工具；有值 = 只暴露名单内的工具。 */
+    toolAllowlist: string[] | null;
     credentialId: string | null;
+    credentialScope: string;
     createdAt: string | null;
+    updatedAt: string | null;
     /** 每个展示字段在载荷里到底属于三态中的哪一种（见 `wireStateOf`）。 */
     states: FieldStates<InstanceMcpField>;
 }
@@ -490,7 +493,22 @@ export interface InstanceMcpCreateRequest {
     name: string;
     transport: string;
     url?: string;
+    enabled?: boolean;
+    toolAllowlist?: string[];
     credentialId?: string;
+}
+
+/** PATCH 语义：出现的键才替换；`credentialId: ""` 解绑，`toolAllowlist: []` 清白名单。 */
+export type InstanceMcpUpdateRequest = Omit<Partial<InstanceMcpCreateRequest>, "name">;
+
+export type InstanceMcpProbeState = "ready" | "credential_required" | "unreachable";
+
+export interface InstanceMcpProbeResult {
+    name: string;
+    result: InstanceMcpProbeState;
+    status: number | null;
+    detail: string | null;
+    checkedAt: string | null;
 }
 
 function normalizeMcpServer(value: unknown): InstanceMcpServer {
@@ -501,14 +519,21 @@ function normalizeMcpServer(value: unknown): InstanceMcpServer {
         transport: str(raw.transport) || str(raw.type) || "http",
         url: nullableStr(raw.url),
         enabled: raw.enabled !== false,
+        toolAllowlist: Array.isArray(raw.toolAllowlist)
+            ? raw.toolAllowlist.filter((tool): tool is string => typeof tool === "string")
+            : null,
         credentialId: nullableStr(raw.credentialId),
+        credentialScope: str(raw.credentialScope, "instance"),
         createdAt: nullableStr(raw.createdAt),
+        updatedAt: nullableStr(raw.updatedAt),
         states: {
             name: wireStateOf(raw, ["name"]),
             transport: wireStateOf(raw, ["transport", "type"]),
             url: wireStateOf(raw, ["url"]),
             enabled: wireStateOf(raw, ["enabled"]),
+            toolAllowlist: wireStateOf(raw, ["toolAllowlist"]),
             credentialId: wireStateOf(raw, ["credentialId"]),
+            credentialScope: wireStateOf(raw, ["credentialScope"]),
             createdAt: wireStateOf(raw, ["createdAt"]),
         },
     };
@@ -538,15 +563,32 @@ export function createInstanceMcpServer(
 }
 
 export function updateInstanceMcpServer(
-    id: string,
-    input: Partial<InstanceMcpCreateRequest> & { enabled?: boolean },
+    nameOrId: string,
+    input: InstanceMcpUpdateRequest,
 ): Promise<InstanceMcpServer> {
-    return request<unknown>(withId(BASE.mcp, id), {
+    return request<unknown>(withId(BASE.mcp, nameOrId), {
         method: "PATCH",
         body: JSON.stringify(input),
     }).then(normalizeMcpServer);
 }
 
-export function deleteInstanceMcpServer(id: string): Promise<void> {
-    return request<void>(withId(BASE.mcp, id), { method: "DELETE" });
+export function deleteInstanceMcpServer(nameOrId: string): Promise<void> {
+    return request<void>(withId(BASE.mcp, nameOrId), { method: "DELETE" });
+}
+
+export function probeInstanceMcpServer(nameOrId: string): Promise<InstanceMcpProbeResult> {
+    // 路径是 `/{name}/probe`：只编码 name 段；把 `/probe` 一起 encode 会变成 %2F 并 404。
+    return request<unknown>(`${BASE.mcp}/${encodeURIComponent(nameOrId)}/probe`, {
+        method: "POST",
+    }).then((payload) => {
+        const raw = asRecord(payload);
+        const result = raw.result;
+        return {
+            name: str(raw.name) || nameOrId,
+            result: result === "ready" || result === "credential_required" ? result : "unreachable",
+            status: typeof raw.status === "number" ? raw.status : null,
+            detail: nullableStr(raw.detail),
+            checkedAt: nullableStr(raw.checkedAt),
+        };
+    });
 }

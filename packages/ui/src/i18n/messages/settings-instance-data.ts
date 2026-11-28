@@ -326,38 +326,62 @@ export const shardMessages = {
                     "删除「{name}」后，绑定了它的工作区都会失去这个智能体。此操作不可撤销。",
             },
             mcp: {
-                title: "实例 MCP 注册表",
-                subtitle:
-                    "实例级 MCP 服务：所有工作区默认继承；工作区可用同名覆盖。只可引用实例凭据。",
-                // task-447（D-1286）：非管理员是**只读**视图（读面契约对已认证调用者开放），
-                // 写面门槛在此非阻断点名**能力位**（本面 CP 没有动作原子门，不编造原子名）。
-                // task-18（C-4 同族）：点名能力位用**用户语言**（「实例管理员」），不写 wire 标识
-                // `instance:admin` —— 后者是把内部命名空间印给用户，与 403 正文同一条判据。
-                writeRequiresCapability: "只读视图：注册或删除实例 MCP 服务需要实例管理员能力。",
+                // task-1494：术语按设计 §1 —— MCP 属于「工具」，不再是资源一级项。
+                // 可见说明 ≤ 30 字；长解释放 subtitleHint / *Hint（tooltip）。
+                title: "MCP",
+                subtitle: "实例注册，工作区默认继承。",
+                subtitleHint:
+                    "实例注册表是 MCP 的唯一注册点：所有工作区默认继承；后续工作区只维护关闭清单。条目可引用一条实例凭据。",
+                // task-1493 真栈口径：GET 也要求实例管理员能力（注册表含出口地址与凭据引用）。
+                // 非管理员不取数、不渲染管理面；这里只解释原因，不显示 403 原文。
+                adminOnlyTitle: "仅实例管理员可见。",
+                adminOnlyBody: "含出口地址与凭据引用，读面与管理面同一道门。",
                 count: "{count} 个服务",
                 emptyTitle: "还没有实例级 MCP 服务",
-                emptyBody: "注册后所有工作区默认继承；需要专属配置时在工作区侧用同名覆盖。",
                 emptyCta: "注册第一个 MCP 服务",
                 fieldName: "名称",
                 fieldNamePlaceholder: "例如：internal-docs",
+                nameImmutableHint: "名称是资源身份，注册后不可修改；要换名请新建后删除旧条目。",
                 fieldTransport: "传输方式",
                 fieldUrl: "地址",
                 fieldUrlPlaceholder: "例如：https://example.com/mcp",
+                fieldUrlStdio: "命令",
+                fieldUrlStdioPlaceholder: "例如：npx @scope/mcp-server",
+                fieldTools: "工具白名单",
+                fieldToolsPlaceholder: "例如：search, fetch（留空 = 全部工具）",
+                fieldToolsHint: "逗号或空格分隔；留空表示该服务暴露的全部工具都可用。",
                 fieldCredential: "引用凭据",
                 credentialNone: "不引用凭据",
                 credentialHint: "只列出实例凭据：个人凭据不能挂到实例级服务上。",
+                credentialBound: "已绑定",
+                credentialUnbound: "未绑定",
+                fieldEnabled: "启用",
                 createCta: "注册 MCP 服务",
                 createTitle: "注册实例级 MCP 服务",
-                createBody: "名称是唯一标识；同名条目由工作区覆盖，不是新增一条。",
+                createBody: "名称是唯一标识；注册后所有工作区默认继承。",
                 createSubmit: "注册",
+                editTitle: "编辑 MCP 服务",
+                editBody: "名称不可改；地址、凭据、工具白名单与启停都在这里更新。",
+                editSubmit: "保存",
                 created: "实例级 MCP 服务已注册",
+                updated: "实例级 MCP 服务已更新",
                 deleted: "实例级 MCP 服务已删除",
                 columnTransport: "传输方式",
                 columnUrl: "地址",
+                columnTools: "工具",
+                columnCredential: "凭据",
+                toolsAll: "全部",
+                toolsCount: "{count} 个",
                 transportHttp: "HTTP",
                 transportSse: "SSE",
                 transportStdio: "stdio",
                 disabled: "已停用",
+                probe: "探测",
+                probeHint: "发一次 MCP initialize，不调用任何工具。",
+                probeReady: "可用",
+                probeCredentialRequired: "需要凭据",
+                probeUnreachable: "连不通",
+                edit: "编辑",
                 deleteTitle: "删除实例级 MCP 服务",
                 deleteBody: "删除「{name}」后，继承它的工作区会失去该服务。此操作不可撤销。",
             },
@@ -721,41 +745,68 @@ export const shardMessages = {
                     'Deleting "{name}" removes it from every workspace that bound it. This cannot be undone.',
             },
             mcp: {
-                title: "Instance MCP registry",
-                subtitle:
-                    "Instance-scope MCP servers: inherited by every workspace by default, and a workspace can override one by the same name. Only instance credentials may be referenced.",
-                // task-447 (D-1286): non-admins get a read-only view; the write gate names the
-                // capability (this face has no action-atom gate in CP, so no atom name is invented).
-                // task-18 (C-4 same family): name the capability in user language, never the wire token.
-                writeRequiresCapability:
-                    "Read-only view: registering or removing instance MCP servers requires the instance-admin capability.",
+                // task-1494: per design §1, MCP is a tool, not a top-level resource.
+                // Visible copy ≤ 30 chars; long explanations live in subtitleHint / *Hint (tooltip).
+                title: "MCP",
+                subtitle: "Registered per instance; inherited by workspaces.",
+                subtitleHint:
+                    "The instance registry is the only place MCP servers are registered: every workspace inherits them by default, and workspaces later keep only a close-list. An entry may reference one instance credential.",
+                // task-1493 live contract: GET also requires the instance-admin capability (the
+                // registry carries outbound endpoints and credential references). Non-admins do not
+                // fetch and do not see the management surface; this only explains why.
+                adminOnlyTitle: "Instance admins only.",
+                adminOnlyBody: "Outbound endpoints and credential references share one gate.",
                 count: "{count} servers",
                 emptyTitle: "No instance-scope MCP servers yet",
-                emptyBody:
-                    "Once registered, every workspace inherits it; override with the same name on the workspace side when needed.",
                 emptyCta: "Register the first MCP server",
                 fieldName: "Name",
                 fieldNamePlaceholder: "e.g. internal-docs",
+                nameImmutableHint:
+                    "The name is the resource identity and cannot change after registration; register a new one and delete the old entry to rename.",
                 fieldTransport: "Transport",
                 fieldUrl: "URL",
                 fieldUrlPlaceholder: "e.g. https://example.com/mcp",
+                fieldUrlStdio: "Command",
+                fieldUrlStdioPlaceholder: "e.g. npx @scope/mcp-server",
+                fieldTools: "Tool allowlist",
+                fieldToolsPlaceholder: "e.g. search, fetch (empty = all tools)",
+                fieldToolsHint:
+                    "Separate with commas or spaces; empty means every tool the server exposes is allowed.",
                 fieldCredential: "Credential",
                 credentialNone: "No credential",
                 credentialHint:
                     "Only instance credentials are listed: personal credentials cannot be attached to an instance-scope server.",
+                credentialBound: "Bound",
+                credentialUnbound: "Not bound",
+                fieldEnabled: "Enabled",
                 createCta: "Register MCP server",
                 createTitle: "Register instance-scope MCP server",
                 createBody:
-                    "The name is the unique key; a same-named entry is an override, not an additional server.",
+                    "The name is the unique key; every workspace inherits it by default once registered.",
                 createSubmit: "Register",
+                editTitle: "Edit MCP server",
+                editBody:
+                    "The name is fixed; update the URL, credential, tool allowlist and enabled state here.",
+                editSubmit: "Save",
                 created: "Instance-scope MCP server registered",
+                updated: "Instance-scope MCP server updated",
                 deleted: "Instance-scope MCP server deleted",
                 columnTransport: "Transport",
                 columnUrl: "URL",
+                columnTools: "Tools",
+                columnCredential: "Credential",
+                toolsAll: "All",
+                toolsCount: "{count}",
                 transportHttp: "HTTP",
                 transportSse: "SSE",
                 transportStdio: "stdio",
                 disabled: "Disabled",
+                probe: "Probe",
+                probeHint: "Sends one MCP initialize request; never calls a tool.",
+                probeReady: "Ready",
+                probeCredentialRequired: "Credential required",
+                probeUnreachable: "Unreachable",
+                edit: "Edit",
                 deleteTitle: "Delete instance-scope MCP server",
                 deleteBody:
                     'Deleting "{name}" makes inheriting workspaces lose the server. This cannot be undone.',

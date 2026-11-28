@@ -65,6 +65,12 @@ const active = computed<ResourceLayer>(() =>
     resourceId.value ? resolveResourceLayer(resourceId.value, route.query.layer) : "USER",
 );
 const title = computed(() => (def.value ? t(def.value.labelKey) : ""));
+/** task-1494：工具组（MCP）的面包屑根是「工具」，其余仍是「资源」。 */
+const rootLabelKey = computed(() =>
+    resourceId.value && resourceDef(resourceId.value).navGroup === "tools"
+        ? "resources.navGroupTools"
+        : "resources.breadcrumbRoot",
+);
 
 const WORKSPACE_ID = computed(() => readTabWorkspaceId());
 
@@ -263,7 +269,7 @@ watch(
                                             )
                                         "
                                     >
-                                        {{ t("resources.breadcrumbRoot") }}
+                                        {{ t(rootLabelKey) }}
                                     </router-link>
                                 </BreadcrumbLink>
                             </BreadcrumbItem>

@@ -194,7 +194,8 @@ export const shardMessages = {
             // task-1450（用户 2026-11-28 裁定）：不再按「个人/平台」框定智能体；
             // 这里是智能体管理入口之一，范围由归属与权限决定。key/id 不动，避免 testid 与路由漂移。
             resourceAgents: "智能体管理",
-            resourceMcp: "MCP 服务器",
+            // task-1494：MCP 是「工具」组下的条目，不再是资源一级项（设计 §1）。
+            resourceMcp: "MCP",
             resourceCredentials: "凭据",
             resourceSkills: "技能",
             resourceKnowledge: "知识库",
@@ -219,8 +220,10 @@ export const shardMessages = {
             // 文案亦已为假：实例归属智能体的管理入口是 task-91 的 /settings/instance/agent-principals。
             // D-1043「层名只能是个人层」仍由 settings.contextTemplate.layerUser 作证（terminology.spec.ts）。
             // task-26（批 1）：层名只能是「个人层」（D-1043）。
+            // task-1494：MCP 已由实例管理员在资源区「工具 → MCP」统一注册；本条当前不可达
+            // （mcp 无 gaps），保留键只为不制造 i18n 键位漂移。
             gapNoteMcp:
-                "MCP 服务器目前只能在工作区范围内使用：实例层与个人层都不提供，接口也只有工作区范围，请到工作区设置里管理。",
+                "MCP 服务器由实例管理员在资源区的「工具 → MCP」统一注册；没有个人层注册入口。",
             gapNoteKnowledge:
                 "知识库目前只能按工作区访问：控制面没有可管理的知识库实体，只有 4 个按工作区分区的接口，所以这里没有可管理的「库」。",
             navMonitoring: "监控",
@@ -486,7 +489,7 @@ export const shardMessages = {
             groupInstanceResources: "Instance resources",
             groupMyResources: "My resources",
             resourceAgents: "Agent management",
-            resourceMcp: "MCP servers",
+            resourceMcp: "MCP",
             resourceCredentials: "Credentials",
             resourceSkills: "Skills",
             resourceKnowledge: "Knowledge bases",
@@ -508,8 +511,10 @@ export const shardMessages = {
             // dynamic channel `t(item.gapNoteKey)` is fed by gapNoteKnowledge alone). The copy had also become
             // false: the real instance-level entry is task-91 /settings/instance/agent-principals. D-1043 ("personal
             // layer" is the only layer name) is still witnessed by settings.contextTemplate.layerUser.
+            // task-1494: MCP servers are registered by an instance admin under Tools → MCP.
+            // Unreachable today (mcp has no gaps); the key stays to avoid key churn.
             gapNoteMcp:
-                "MCP servers can only be used within a workspace today: neither the instance layer nor the personal layer hosts them, and the API is workspace-scoped too. Manage them in workspace settings.",
+                "MCP servers are registered by an instance admin under Tools → MCP; there is no personal-layer registration entry.",
             gapNoteKnowledge:
                 "Knowledge bases are workspace-scoped today: the control plane has no manageable knowledge-base entity, only four workspace-partitioned endpoints, so there is no “library” to manage here.",
             navMonitoring: "Monitoring",
