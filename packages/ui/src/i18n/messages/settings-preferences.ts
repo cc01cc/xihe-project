@@ -173,6 +173,7 @@ export const shardMessages = {
         configSummaryHide: "收起",
 
         configKeyInstanceOnlyHint: "该键只在实例层生效：个人层与工作区层不继承，也不能在此层修改",
+        configLockedByLayer: "由 {layer} 锁定",
         languageLabel: "界面语言",
         languageZh: "中文（zh-Hans）",
         languageEn: "English (en)",
@@ -365,6 +366,7 @@ export const shardMessages = {
         configSummaryHide: "Hide",
         configKeyInstanceOnlyHint:
             "This key only takes effect at the instance layer: personal and workspace layers neither inherit nor can modify it",
+        configLockedByLayer: "Locked by {layer}",
         languageLabel: "Interface language",
         languageZh: "中文 (zh-Hans)",
         languageEn: "English (en)",
