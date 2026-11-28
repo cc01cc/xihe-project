@@ -372,14 +372,20 @@ function retryChildren(item: OrgTreeItem) {
             >
                 {{ t("orgMembers.treeLoading") }}
             </p>
-            <div v-else-if="tree.error.value" data-testid="org-tree-error" class="p-3">
-                <p class="text-sm font-medium">{{ errorTitle }}</p>
-                <p class="mt-1 text-sm text-muted-foreground">{{ errorDesc }}</p>
+            <div
+                v-else-if="tree.error.value"
+                data-testid="org-tree-error"
+                class="flex min-w-0 items-center gap-2 px-3 py-2 text-sm"
+            >
+                <span class="shrink-0 font-medium">{{ errorTitle }}</span>
+                <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                    {{ errorDesc }}
+                </span>
                 <button
                     v-if="tree.error.value === 'other'"
                     type="button"
                     data-testid="org-tree-retry"
-                    class="mt-2 rounded-md border px-2 py-1 text-sm hover:bg-accent"
+                    class="shrink-0 rounded-md border px-2 py-1 text-sm hover:bg-accent"
                     @click="void tree.loadRoots()"
                 >
                     {{ t("orgMembers.retry") }}

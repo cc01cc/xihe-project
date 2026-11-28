@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
-import { Button } from "../../../components/ui/button";
 import OrgUnitTreePanel from "../components/OrgUnitTreePanel.vue";
 import OrgUnitMemberList from "../components/OrgUnitMemberList.vue";
 import type { ApiOrgUnitNode } from "../../../composables/api";
@@ -18,9 +16,7 @@ const { t } = useI18n();
  * task-236）是两个面，入口也不共享（全局 rail 第 4 项 vs 工作区二级导航）。
  */
 const selectedUnit = ref<ApiOrgUnitNode | null>(null);
-const treeCollapsed = ref(false);
 const stacked = useMediaQuery("(max-width: 1023px)");
-const treePanelCollapsed = computed(() => !stacked.value && treeCollapsed.value);
 
 /** task-1511：左树可拖拽，宽度 [240, 520] 且 ≤ 容器 40%，双击复位，localStorage 记忆。 */
 const workspaceRef = ref<HTMLElement | null>(null);
@@ -39,10 +35,6 @@ onMounted(() => attachTreeWidth());
 
 function onSelect(unit: ApiOrgUnitNode) {
     selectedUnit.value = unit;
-}
-
-function toggleTreePanel(): void {
-    treeCollapsed.value = !treeCollapsed.value;
 }
 
 /**
@@ -93,7 +85,7 @@ function onTreeWritten(): void {
         <!--
             task-1488：结构借鉴 AppLayout「左 panel + 主列」。
             task-1511：左树宽度可拖拽（240–520px 且 ≤ 容器 40%，双击复位，本地记忆）；
-            左树可折到 56px；<1024 退化为上下堆叠且不渲染分隔条。
+            组织树不折叠，宽度只由分隔条决定；<1024 退化为上下堆叠且不渲染分隔条。
         -->
         <div
             ref="workspaceRef"
@@ -102,51 +94,17 @@ function onTreeWritten(): void {
         >
             <aside
                 class="flex min-h-0 shrink-0 flex-col overflow-hidden bg-background max-lg:w-full max-lg:flex-1 max-lg:border-b"
-                :class="treePanelCollapsed ? 'w-14' : ''"
-                :style="!stacked && !treePanelCollapsed ? { width: `${treeWidthPx}px` } : undefined"
+                :style="!stacked ? { width: `${treeWidthPx}px` } : undefined"
                 data-testid="org-tree-scope"
             >
-                <div
-                    v-show="treePanelCollapsed"
-                    class="flex h-full w-full flex-col items-center py-2"
-                >
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        :aria-label="t('sidebar.expand')"
-                        :title="t('sidebar.expand')"
-                        :aria-expanded="false"
-                        data-testid="org-tree-expand"
-                        @click="toggleTreePanel"
-                    >
-                        <PanelLeftOpen class="size-4" aria-hidden="true" />
-                    </Button>
-                </div>
-                <div v-show="!treePanelCollapsed" class="flex min-h-0 flex-1 flex-col">
-                    <div class="flex h-10 shrink-0 items-center justify-end border-b px-2">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            :aria-label="t('sidebar.collapse')"
-                            :title="t('sidebar.collapse')"
-                            :aria-expanded="true"
-                            data-testid="org-tree-collapse"
-                            @click="toggleTreePanel"
-                        >
-                            <PanelLeftClose class="size-4" aria-hidden="true" />
-                        </Button>
-                    </div>
-                    <OrgUnitTreePanel
-                        class="min-h-0 flex-1"
-                        @select="onSelect"
-                        @written="onTreeWritten"
-                    />
-                </div>
+                <OrgUnitTreePanel
+                    class="min-h-0 flex-1"
+                    @select="onSelect"
+                    @written="onTreeWritten"
+                />
             </aside>
             <div
-                v-if="!stacked && !treePanelCollapsed"
+                v-if="!stacked"
                 role="separator"
                 aria-orientation="vertical"
                 :aria-label="t('orgMembers.resizeTree')"
