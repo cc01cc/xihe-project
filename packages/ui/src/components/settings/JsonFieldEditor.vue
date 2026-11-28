@@ -16,8 +16,8 @@
  * `ConfigDomainPanel` 的草稿 `editing` 由 `watch(expanded, {immediate:true})` 初始化，
  * 而层数据是异步到达的 —— 挂载瞬间 `modelValue` 往往是 `""`（BL-625 已登记：
  * `ConfigDomainPanel` 无 `watch(props.entries)`，且父级用 `v-show` 保持挂载）。
- * 所以在 `onMounted` 格式化只会格式化一个空串。正确判据是**第一次拿到非空值的那一刻**
- * 格式化一次，之后不再自动重排（否则用户每敲一个字符都被重排 + 报错刷屏）。
+ * 所以在 `onMounted` 格式化只会格式化一个空串。正确判据是**拿到外部新值的那一刻**
+ * 格式化（含只读/内置模板），用户自己敲键的回灌不重排（否则每敲一个字符都被重排 + 报错刷屏）。
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -26,7 +26,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
 import { useCodeMirror } from "../../composables/useCodeMirror";
 import { formatJsonText } from "./jsonFieldFormat";
-import { jsonHighlighting } from "./jsonFieldHighlight";
+import { buildJsonHighlighting } from "./jsonFieldHighlight";
 
 const props = defineProps<{
     /** 字段当前草稿值（由父组件 `editing[key]` 提供）。 */
@@ -56,8 +56,12 @@ const { t } = useI18n();
 const host = ref<HTMLElement | null>(null);
 /** 非法 JSON 的解析错误（判据 ②：提示，但**绝不改写原文**）。 */
 const error = ref<string | null>(null);
-/** 已经做过「加载即格式化」的那一次（只做一次，见文件头）。 */
-let seeded = false;
+/**
+ * 最近一次**已知来源**的文本：编辑器自身 emit、seed 格式化、formatNow 都写它。
+ * `watch(modelValue)` 只有遇到「不认识的」外部值时才是模板切换/重置，需要重新格式化；
+ * 用户敲键产生的外部回灌与上次一致，不会反复重排。
+ */
+let lastKnown = props.modelValue;
 
 /**
  * task-34：**产品级**插入入口 —— 模板面板的「可用变量」要往光标处插 `${xh.xxx}`。
@@ -69,7 +73,8 @@ function insertText(text: string): void {
     const { from, to } = v.state.selection.main;
     v.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
     v.focus();
-    emit("update:modelValue", v.state.doc.toString());
+    lastKnown = v.state.doc.toString();
+    emit("update:modelValue", lastKnown);
 }
 defineExpose({ insertText });
 
@@ -86,12 +91,15 @@ function replaceDoc(text: string): void {
  * 判据 ②：解析失败 ⇒ `formatJsonText` 返回原文，这里把原文写进编辑器 + 显示错误，
  *          **一个字都不改**。
  */
-function seedOnce(raw: string): void {
-    if (seeded) return;
-    if (raw === "") return; // 数据还没到（BL-625），等下一次
-    seeded = true;
+function formatExternal(raw: string): void {
+    if (raw === "") {
+        error.value = null;
+        lastKnown = raw;
+        return;
+    }
     const result = formatJsonText(raw);
     error.value = result.error;
+    lastKnown = result.text;
     if (result.text !== raw) {
         replaceDoc(result.text);
         emit("update:modelValue", result.text);
@@ -108,27 +116,33 @@ const { view, mount } = useCodeMirror({
         json(),
         // task-286：lang-json 只负责解析，上色要主题给（cmTheme 是 Markdown 调的，
         // 与 @lezer/json 的 tag 只交集一个 `string`）。此处补 JSON 专用两级样式。
-        jsonHighlighting,
+        ...buildJsonHighlighting(),
         EditorView.lineWrapping,
     ],
-    onChange: (value: string) => emit("update:modelValue", value),
+    onChange: (value: string) => {
+        lastKnown = value;
+        emit("update:modelValue", value);
+    },
 });
 
 onMounted(() => {
     mount(host.value);
-    seedOnce(props.modelValue);
+    formatExternal(props.modelValue);
 });
 
-/** 外部值变化：首次非空即格式化；之后只同步错误态，不重排用户正在编辑的内容。 */
+/**
+ * 外部值变化：模板切换 / 层数据到达 / 重置时才格式化。
+ *
+ * <p>判据不是「只做一次」——同一个组件实例会在模板列表里换 `bodySource`，
+ * 只做一次会让第二次选中的内置模板保留压缩态。区分办法是 `lastKnown`：
+ * 编辑器自己发出并回灌的值与它相同，外部替换（不同值）才重新格式化。</p>
+ */
 watch(
     () => props.modelValue,
     (next) => {
-        if (!seeded) {
-            seedOnce(next);
-            return;
-        }
+        if (next === lastKnown) return;
         // 已被清空（handleReset）⇒ 错误一并清掉。
-        if (next.trim() === "") error.value = null;
+        formatExternal(next);
     },
 );
 
@@ -140,6 +154,7 @@ function formatNow(): void {
     error.value = result.error;
     if (result.error === null && v && result.text !== raw) {
         replaceDoc(result.text);
+        lastKnown = result.text;
         emit("update:modelValue", result.text);
     }
 }
@@ -152,7 +167,7 @@ function formatNow(): void {
             ref="host"
             :data-testid="testId"
             :class="[
-                'min-w-0 rounded-lg border border-input bg-background overflow-auto max-h-64 text-sm',
+                'min-w-0 rounded-lg border border-input bg-background overflow-auto max-h-64 text-xs',
                 hostClass ?? '',
             ]"
             :aria-invalid="error ? 'true' : undefined"

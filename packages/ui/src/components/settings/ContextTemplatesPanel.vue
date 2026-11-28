@@ -16,6 +16,7 @@ import {
 } from "../../services/apiRequestTemplates";
 import JsonFieldEditor from "./JsonFieldEditor.vue";
 import ContextTemplatesPanelProbeBar from "./ContextTemplatesPanelProbeBar.vue";
+import SettingsNavRow from "./SettingsNavRow.vue";
 import type { ApiInputType, ProviderConnection } from "../../types/providerConnection";
 import { logger } from "../../lib/logger";
 import { formatApiType } from "../../lib/apiTypeLabels";
@@ -415,7 +416,7 @@ async function save(publish: boolean) {
     <section class="mb-2 overflow-hidden rounded-lg border" data-testid="model-config-panel">
         <header class="flex flex-wrap items-center gap-2 border-b p-3">
             <h3 class="mr-auto text-sm font-semibold">
-                {{ t("settings.domainContextTemplates") }}
+                {{ t("settings.ia.modelSectionTemplates") }}
             </h3>
             <Select v-model="selectedType">
                 <SelectTrigger
@@ -455,10 +456,12 @@ async function save(publish: boolean) {
                     <p class="px-3 text-sm font-semibold text-muted-foreground">
                         {{ t("settings.apiRequest.builtinSection") }}
                     </p>
-                    <div
+                    <SettingsNavRow
                         v-for="item in builtinRows"
                         :key="`builtin-${item.id}`"
-                        class="rounded-md hover:bg-muted"
+                        plain
+                        :active="selected?.id === item.id"
+                        class="hover:bg-muted"
                         :class="{ 'bg-muted': selected?.id === item.id }"
                         :data-testid="`api-request-builtin-row-${item.id}`"
                     >
@@ -485,39 +488,43 @@ async function save(publish: boolean) {
                                 {{ t("settings.apiRequest.copyToMine") }}
                             </button>
                         </div>
-                    </div>
+                    </SettingsNavRow>
                 </div>
-                <div
-                    v-for="item in latest"
-                    :key="item.id"
-                    class="rounded-md hover:bg-muted"
-                    :class="{ 'bg-muted': selected?.id === item.id }"
-                    :data-testid="`api-request-row-${item.id}`"
-                >
-                    <button
-                        type="button"
-                        class="block w-full min-w-0 truncate rounded-md px-3 pb-0 pt-2 text-left text-sm"
-                        :title="templateDisplayName(item)"
-                        @click="select(item)"
+                <div class="space-y-1">
+                    <SettingsNavRow
+                        v-for="item in latest"
+                        :key="item.id"
+                        plain
+                        :active="selected?.id === item.id"
+                        class="hover:bg-muted"
+                        :class="{ 'bg-muted': selected?.id === item.id }"
+                        :data-testid="`api-request-row-${item.id}`"
                     >
-                        {{ templateDisplayName(item) }}
-                    </button>
-                    <div class="flex items-center gap-1 px-3 pb-2">
-                        <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground"
-                            >v{{ item.version }} · {{ statusLabel(item.status) }}</span
-                        >
-                        <!-- task-964 B2：内置行保留只读，复制出新 id 的草稿；用户改副本而不是改内置。 -->
                         <button
-                            v-if="isBuiltinRow(item) && !readonly"
                             type="button"
-                            :data-testid="`api-request-copy-${item.id}`"
-                            :title="t('settings.apiRequest.copyToMine')"
-                            class="shrink-0 rounded border px-2 py-1 text-sm"
-                            @click="copyBuiltin(item)"
+                            class="block w-full min-w-0 truncate rounded-md px-3 pb-0 pt-2 text-left text-sm"
+                            :title="templateDisplayName(item)"
+                            @click="select(item)"
                         >
-                            {{ t("settings.apiRequest.copyToMine") }}
+                            {{ templateDisplayName(item) }}
                         </button>
-                    </div>
+                        <div class="flex items-center gap-1 px-3 pb-2">
+                            <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground"
+                                >v{{ item.version }} · {{ statusLabel(item.status) }}</span
+                            >
+                            <!-- task-964 B2：内置行保留只读，复制出新 id 的草稿；用户改副本而不是改内置。 -->
+                            <button
+                                v-if="isBuiltinRow(item) && !readonly"
+                                type="button"
+                                :data-testid="`api-request-copy-${item.id}`"
+                                :title="t('settings.apiRequest.copyToMine')"
+                                class="shrink-0 rounded border px-2 py-1 text-sm"
+                                @click="copyBuiltin(item)"
+                            >
+                                {{ t("settings.apiRequest.copyToMine") }}
+                            </button>
+                        </div>
+                    </SettingsNavRow>
                 </div>
                 <!--
                     task-409 P2-2（D-949 #21 A）：空态原来只有一句话，没有出口。

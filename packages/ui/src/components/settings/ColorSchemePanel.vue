@@ -3,8 +3,10 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { Label } from "../ui/label";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { useColorScheme } from "../../composables/useColorScheme";
 import { useTheme } from "../../composables/useTheme";
+import { useCodeTheme, type CodeThemePreference } from "../../composables/useCodeTheme";
 import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib/colorScheme";
 
 /**
@@ -25,6 +27,7 @@ import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib
 const { t } = useI18n();
 const { colorScheme, setColorScheme } = useColorScheme();
 const { colorMode, setColorMode } = useTheme();
+const { codeTheme, setCodeTheme } = useCodeTheme();
 
 const SCHEME_LABEL_KEYS: Record<ColorScheme, string> = {
     neutral: "settings.colorScheme.options.neutral",
@@ -48,6 +51,11 @@ const options = computed(() =>
 const modeOptions = computed(() =>
     MODES.map((value) => ({ value, label: t(MODE_LABEL_KEYS[value]) })),
 );
+const codeThemeOptions = computed<{ value: CodeThemePreference; label: string }[]>(() => [
+    { value: "follow", label: t("settings.colorScheme.codeThemeFollow") },
+    { value: "light", label: t("settings.colorScheme.codeThemeLight") },
+    { value: "dark", label: t("settings.colorScheme.codeThemeDark") },
+]);
 const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
 </script>
 
@@ -141,6 +149,34 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                     </Label>
                 </div>
             </RadioGroup>
+        </div>
+
+        <!-- task-1433：代码配色与「明暗」正交：中性浅/深不跟系统，避免暗色页面里出现亮底白字。 -->
+        <div class="mt-4 border-t border-border pt-3">
+            <label for="settings-code-theme" class="text-xs font-medium text-card-foreground">
+                {{ t("settings.colorScheme.codeThemeLabel") }}
+            </label>
+            <Select
+                :model-value="codeTheme"
+                @update:model-value="(value) => setCodeTheme(value as CodeThemePreference)"
+            >
+                <SelectTrigger
+                    id="settings-code-theme"
+                    class="mt-2 w-56"
+                    data-testid="settings-code-theme"
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem
+                        v-for="option in codeThemeOptions"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
         </div>
     </section>
 </template>

@@ -22,7 +22,7 @@
  *
  * | tag | cmTheme 覆盖 | 结果 |
  * | --- | --- | --- |
- * | `string` | 是（task-1405 起 `--chart-1`） | cmTheme 赢 ⇒ 本文件**不声明** |
+ * | `string` | 是（cmTheme 用 `--primary`） | cmTheme 赢 ⇒ 本文件**不声明** |
  * | `null` | 是（`null` 的父 tag 是 **`keyword`**，`t.null.set = [null, keyword]`） | cmTheme 赢 ⇒ 本文件**不声明** |
  * | `number` / `bool` / `propertyName` / `separator` / `brace` / `squareBracket` | 否 | 本文件负责 |
  *
@@ -32,23 +32,23 @@
  * 与其写一条**永远不生效的声明**（读代码的人会以为它在起作用），不如显式不声明并把这件事写清楚。
  * 少一个「看着有、其实没有」的定义，比多一个更值。
  *
- * ## 视觉语法：三层，全部由既有 token 表达
+ * ## 视觉语法：只做语义分层，颜色交给主题
+ *
+ * task-1433：撤销 task-1405 的 `--chart-*` 图表色阶。图表色是为数据可视化挑的高饱和色，
+ * 放进编辑器会让键名/数字/布尔呈现红橙，与产品其余灰阶界面割裂。这里只保留
+ * lezer tag → 设计 token 的薄绑定；中性浅/深两档由 `@uiw/codemirror-themes` 的
+ * `createTheme` 提供（见 `cmTheme.ts` 的 `neutralLight` / `neutralDark`）。
  *
  * | 层 | 元素 | 取值 |
  * | --- | --- | --- |
- * | 骨架 | 键名 `propertyName` | `--chart-2` + **600** |
- * | 值 | number / bool；string、null 由 cmTheme 给 | `--chart-3` / `--chart-4` |
+ * | 骨架 | 键名 `propertyName` | `--foreground` + **600** |
+ * | 值 | number / bool；string、null 由 cmTheme 给 | `--primary` |
  * | 结构 | 标点 / 括号 / 分隔符 | `--muted-foreground` |
- * | 变量 | `${…}`（由 MatchDecorator 标出） | `--chart-5` + **600** |
+ * | 变量 | `${…}`（由 MatchDecorator 标出） | `--primary` + **600** |
  *
- * task-1405 C7：此前所有 token 都落在 `--foreground` / `--primary` / `--muted-foreground`
- * （chroma 恒为 0）⇒ 肉眼看只是深浅、没有颜色。现在键/字符串/数字/布尔/变量各用一支
- * `--chart-*`（五套配色与明暗都有彩度），既区分语义又不写死十六进制。
- *
- * 约束（沿用仓内既有先例，不发明第二套色阶）：**只用 `var(--token)`，零十六进制**
- * （与 `cmTheme.ts` / `diffTheme.css` 同一契约 ⇒ 自动跟随 `data-xh-color` 换主题、
- * 不需要任何 JS 监听）。键名加 `fontWeight: 600` 是在不新增颜色的前提下做「骨架 vs 值」
- * 的区分 —— DEV-011 §10 的注意力判据是「按用途分配权重」。
+ * 约束：**只用 `var(--token)`，零十六进制**（与 `cmTheme.ts` 同一契约 ⇒ 自动跟随
+ * `data-xh-color` 换主题、不需要任何 JS 监听）。键名加 `fontWeight: 600` 是在不新增
+ * 颜色的前提下做「骨架 vs 值」的区分 —— DEV-011 §10 的注意力判据是「按用途分配权重」。
  */
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
@@ -60,6 +60,7 @@ import {
     type DecorationSet,
     type ViewUpdate,
 } from "@codemirror/view";
+import { readCodeThemePreference } from "../../composables/useCodeTheme";
 
 /**
  * JSON 专用高亮（只声明 `cmHighlight` 未覆盖的 tag）。
@@ -68,11 +69,10 @@ import {
  * 抢先命中，且先注册者生效。见文件头两张表。
  */
 export const jsonHighlight = HighlightStyle.define([
-    // task-1405 C7：键 / 数字 / 布尔各走一支 chart token（五套配色与明暗都带彩度），
-    // 不再落灰阶。字符串由 cmTheme 的 `string` 走 --chart-1（本文件不声明，见上方表格）。
-    { tag: t.propertyName, color: "var(--chart-2)", fontWeight: "600" },
-    { tag: t.number, color: "var(--chart-3)" },
-    { tag: t.bool, color: "var(--chart-4)" },
+    // 颜色只用语义 token：键名靠字重做骨架，值走主色，字符串由 cmTheme 的 `string` 命中。
+    { tag: t.propertyName, color: "var(--foreground)", fontWeight: "600" },
+    { tag: t.number, color: "var(--primary)" },
+    { tag: t.bool, color: "var(--primary)" },
     // 结构：标点与括号不承载语义，压低一档，避免和值抢注意力。
     { tag: t.separator, color: "var(--muted-foreground)" },
     { tag: [t.squareBracket, t.brace, t.bracket], color: "var(--muted-foreground)" },
@@ -83,7 +83,7 @@ export const jsonHighlight = HighlightStyle.define([
  *
  * <p>JSON 语言把整个字符串当作一个 token，语法高亮无法在字符串内部再分层，所以变量不能靠
  * `HighlightStyle` 解决。这里用 CM6 官方的 `MatchDecorator` 在可见范围内标出 `${…}` 区间，
- * 再给这个 class 上色（`--chart-5` + 加粗）—— 变量是模板里最需要被看见的东西。</p>
+ * 再给这个 class 上色（`--primary` + 加粗）—— 变量是模板里最需要被看见的东西。</p>
  */
 const variableMatcher = new MatchDecorator({
     regexp: /\$\{[^}\n]*\}/g,
@@ -104,7 +104,7 @@ const jsonVariablePlugin = ViewPlugin.fromClass(
 );
 
 const jsonVariableTheme = EditorView.theme({
-    ".cm-xh-json-var": { color: "var(--chart-5)", fontWeight: "600" },
+    ".cm-xh-json-var": { color: "var(--primary)", fontWeight: "600" },
 });
 
 /** 组合成可直接塞进 `extensions` 的扩展。 */
@@ -115,20 +115,23 @@ export const jsonHighlighting = [
 ];
 
 /**
+ * task-1433：中性浅/深主题自带完整的 JSON 高亮；此时必须让出 token 版高亮，
+ * 否则 `var(--foreground)` / `var(--primary)` 会在固定浅底/深底上变成反色文字。
+ */
+export function buildJsonHighlighting() {
+    return readCodeThemePreference() === "follow" ? jsonHighlighting : [];
+}
+
+/**
  * 供单测断言：本文件必须只写 token、不得出现十六进制色值；
  * 且必须**不得**声明 `string` / `null`（会被 cmTheme 抢先 ⇒ 死代码）。
  * 与 `cmTheme.ts` 的 `CM_THEME_CONTRACT` 同款口径。
  */
 export const JSON_HIGHLIGHT_CONTRACT = {
     /** 本文件必须出现的 token。 */
-    requiredTokens: [
-        "var(--chart-2)",
-        "var(--chart-3)",
-        "var(--chart-4)",
-        "var(--muted-foreground)",
-    ],
+    requiredTokens: ["var(--foreground)", "var(--primary)", "var(--muted-foreground)"],
     /** 变量装饰单独一层（不在 jsonHighlight 的 rules 里）。 */
-    variableToken: "var(--chart-5)",
+    variableToken: "var(--primary)",
     /** 不得声明的 tag（被 cmTheme 抢先）。 */
     forbiddenTags: ["string", "null"],
 } as const;

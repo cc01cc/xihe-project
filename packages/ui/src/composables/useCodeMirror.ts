@@ -14,7 +14,7 @@ import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from "vue";
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { EditorView as EditorViewType } from "@codemirror/view";
-import { cmExtensions } from "./cmTheme";
+import { buildCodeThemeExtensions } from "./cmTheme";
 
 export interface UseCodeMirrorOptions {
     /** 初始文档（SSOT 读出 = state.doc.toString()）。 */
@@ -65,7 +65,7 @@ export function useCodeMirror(options: UseCodeMirrorOptions): UseCodeMirrorRetur
         const parent = host ?? container.value;
         if (!parent) return;
         const extensions: Extension[] = [
-            ...cmExtensions,
+            ...buildCodeThemeExtensions(),
             ...(options.extensions ?? []),
             EditorView.updateListener.of((update) => {
                 if (!update.docChanged) return;

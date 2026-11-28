@@ -12,6 +12,8 @@
 import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
+import { createTheme } from "@uiw/codemirror-themes";
+import { readCodeThemePreference } from "./useCodeTheme";
 
 /** 编辑器容器/光标/行号栏/选区 —— 全部走 token。 */
 export const cmTheme = EditorView.theme({
@@ -57,12 +59,65 @@ export const cmHighlight = HighlightStyle.define([
     { tag: t.processingInstruction, color: "var(--muted-foreground)" },
     { tag: t.comment, color: "var(--muted-foreground)", fontStyle: "italic" },
     { tag: t.keyword, color: "var(--primary)" },
-    // task-1405 C7：JSON 编辑器此前 token 全落在灰阶（--primary/--foreground 的 chroma 恒为 0），
-    // 肉眼看不出「有高亮」。字符串改走 `--chart-1`（五套配色/明暗都有彩度），与 jsonFieldHighlight
-    // 的键/数字/布尔各自分色；Markdown 极少出现 `string` tag，观感影响可忽略。
-    { tag: t.string, color: "var(--chart-1)" },
+    // task-1433：撤销 `--chart-*` 图表色阶 —— 图表色是给数据可视化用的高饱和色，
+    // 放进代码编辑器会与产品灰阶界面割裂。代码高亮只保留语义 token（见 jsonFieldHighlight）。
+    { tag: t.string, color: "var(--primary)" },
     { tag: t.quote, color: "var(--muted-foreground)" },
 ]);
+
+/** 中性浅色代码主题（代码配色偏好 = 中性浅色）。 */
+export const neutralLight = createTheme({
+    theme: "light",
+    settings: {
+        background: "#ffffff",
+        foreground: "#24292f",
+        caret: "#0969da",
+        selection: "#b6d7ff",
+        selectionMatch: "#ddf4ff",
+        lineHighlight: "#f6f8fa",
+        gutterBackground: "#f6f8fa",
+        gutterForeground: "#57606a",
+        gutterBorder: "#d0d7de",
+    },
+    styles: [
+        { tag: t.propertyName, color: "#0550ae", fontWeight: "600" },
+        { tag: t.string, color: "#0a3069" },
+        { tag: t.number, color: "#116329" },
+        { tag: [t.bool, t.null], color: "#8250df" },
+        { tag: [t.separator, t.brace, t.squareBracket, t.bracket], color: "#57606a" },
+    ],
+});
+
+/** 中性深色代码主题（代码配色偏好 = 中性深色）。 */
+export const neutralDark = createTheme({
+    theme: "dark",
+    settings: {
+        background: "#0d1117",
+        foreground: "#c9d1d9",
+        caret: "#58a6ff",
+        selection: "#264f78",
+        selectionMatch: "#1f3b5c",
+        lineHighlight: "#161b22",
+        gutterBackground: "#0d1117",
+        gutterForeground: "#8b949e",
+        gutterBorder: "#30363d",
+    },
+    styles: [
+        { tag: t.propertyName, color: "#79c0ff", fontWeight: "600" },
+        { tag: t.string, color: "#a5d6ff" },
+        { tag: t.number, color: "#7ee787" },
+        { tag: [t.bool, t.null], color: "#d2a8ff" },
+        { tag: [t.separator, t.brace, t.squareBracket, t.bracket], color: "#8b949e" },
+    ],
+});
+
+const neutralLightFocus = EditorView.theme({
+    "&.cm-focused": { outline: "2px solid #0969da", outlineOffset: "-1px" },
+});
+
+const neutralDarkFocus = EditorView.theme({
+    "&.cm-focused": { outline: "2px solid #58a6ff", outlineOffset: "-1px" },
+});
 
 /** 供 jsdom 断言：这些选择器/属性必须出现在注入的 CSS 里（POC theme.dom.test 同款口径）。 */
 export const CM_THEME_CONTRACT: Array<[string, string]> = [
@@ -74,3 +129,17 @@ export const CM_THEME_CONTRACT: Array<[string, string]> = [
 
 /** 组合扩展：主题 + 焦点环 + 语法高亮（不含 keymap/行号，由宿主按需叠加）。 */
 export const cmExtensions = [cmTheme, cmFocus, syntaxHighlighting(cmHighlight)];
+
+/**
+ * task-1433：按用户偏好返回编辑器主题扩展。
+ *
+ * <p>`follow` 沿用 A03 的 `--token` 主题；`light` / `dark` 走 `@uiw/codemirror-themes`
+ * 的 `createTheme` 生成的中性灰阶主题（不依赖明暗自动推断，避免「暗色主题下亮底白字」）。
+ * 单测与既有契约仍消费静态的 `cmExtensions`；编辑器宿主走本函数。</p>
+ */
+export function buildCodeThemeExtensions() {
+    const preference = readCodeThemePreference();
+    if (preference === "light") return [neutralLight, neutralLightFocus];
+    if (preference === "dark") return [neutralDark, neutralDarkFocus];
+    return cmExtensions;
+}

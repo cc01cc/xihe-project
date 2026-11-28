@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, markRaw, onMounted, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink, useRoute } from "vue-router";
+import { useRoute } from "vue-router";
 import {
     Activity,
     Bot,
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/sidebar";
 import { provideSidebarContext } from "@/components/ui/sidebar/utils";
 import { useMediaQuery } from "@vueuse/core";
+import SettingsNavRow from "./SettingsNavRow.vue";
 import { useAuthStore } from "../../stores/auth";
 import { readGlobalLayout, writeGlobalLayout } from "../../composables/useWorkspaceLayout";
 import {
@@ -80,7 +81,7 @@ import {
  *
  * - **task-1023（首击被吞）**：条目**不再**用 `SidebarMenuButton as-child` + 内联 `<router-link>`。
  *   `as-child` 走 reka `Primitive` 的 Slot `cloneVNode` 路径：点击处理器与 `to` 挂在**克隆出来的
- *   vnode** 上，冻结构建上首击出现「只获焦、不导航」（第二次才进）。改为 `:as="RouterLinkComponent"`：
+ *   vnode** 上，冻结构建上首击出现「只获焦、不导航」（第二次才进）。改为 `:as="SettingsNavRow"`：
  *   `Primitive` 直接把 `RouterLink` 当根组件渲染，事件与 `to` 落在同一个组件实例上，没有克隆层。
  *   视觉/`data-slot`/键盘行为不变（仍然是一个 `<a href>`）。
  *
@@ -96,11 +97,11 @@ const route = useRoute();
 const auth = useAuthStore();
 
 /**
- * task-1023：`:as="RouterLinkComponent"` 会进 `SidebarMenuButton` 的 `reactiveOmit(props, …)`（对象变
+ * task-1023：`:as="SettingsNavRowComponent"` 会进 `SidebarMenuButton` 的 `reactiveOmit(props, …)`（对象变
  * reactive），Vue 会对组件对象报 `Component that was made a reactive object`。组件引用不需要
  * 响应式，`markRaw` 是官方建议的写法（只标记一次，不改渲染结果）。
  */
-const RouterLinkComponent = markRaw(RouterLink);
+const SettingsNavRowComponent = markRaw(SettingsNavRow);
 
 /**
  * (A) 方案的手工侧栏 context（见文件头注释的三条副作用依据）。
@@ -397,11 +398,11 @@ const layerHeaderClass =
                                 <SidebarMenu
                                     data-testid="settings-nav-group-items"
                                     :aria-labelledby="menuLabelledBy('instance', 'domains')"
-                                    class="gap-0.5"
+                                    class="gap-1"
                                 >
                                     <SidebarMenuItem v-for="item in instanceDomains" :key="item.id">
                                         <SidebarMenuButton
-                                            :as="RouterLinkComponent"
+                                            :as="SettingsNavRowComponent"
                                             :to="item.path"
                                             :data-testid="'settings-nav-domain-instance-' + item.id"
                                             :is-active="isDomainActive('instance', item.id)"
@@ -442,11 +443,11 @@ const layerHeaderClass =
                                         :aria-labelledby="
                                             menuLabelledBy('instance', 'ops-' + group.id)
                                         "
-                                        class="gap-0.5"
+                                        class="gap-1"
                                     >
                                         <SidebarMenuItem v-for="item in group.items" :key="item.id">
                                             <SidebarMenuButton
-                                                :as="RouterLinkComponent"
+                                                :as="SettingsNavRowComponent"
                                                 :to="item.path"
                                                 :data-testid="'settings-nav-ops-' + item.id"
                                                 :is-active="isOpsActive(item.path)"
@@ -517,11 +518,11 @@ const layerHeaderClass =
                             <SidebarMenu
                                 data-testid="settings-nav-group-items"
                                 :aria-labelledby="menuLabelledBy('user', 'domains')"
-                                class="gap-0.5"
+                                class="gap-1"
                             >
                                 <SidebarMenuItem v-for="item in userDomains" :key="item.id">
                                     <SidebarMenuButton
-                                        :as="RouterLinkComponent"
+                                        :as="SettingsNavRowComponent"
                                         :to="item.path"
                                         :data-testid="'settings-nav-domain-user-' + item.id"
                                         :is-active="isDomainActive('user', item.id)"
@@ -593,14 +594,14 @@ const layerHeaderClass =
                             <SidebarMenu
                                 data-testid="settings-nav-group-items"
                                 :aria-labelledby="menuLabelledBy('workspace-default', 'domains')"
-                                class="gap-0.5"
+                                class="gap-1"
                             >
                                 <SidebarMenuItem
                                     v-for="item in workspaceDefaultDomains"
                                     :key="item.id"
                                 >
                                     <SidebarMenuButton
-                                        :as="RouterLinkComponent"
+                                        :as="SettingsNavRowComponent"
                                         :to="item.path"
                                         :data-testid="
                                             'settings-nav-domain-workspace-default-' + item.id

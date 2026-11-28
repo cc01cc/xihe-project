@@ -15,6 +15,10 @@ export const shardMessages = {
             modeLight: "浅色",
             modeDark: "深色",
             modeSystem: "跟随系统",
+            codeThemeLabel: "代码配色",
+            codeThemeFollow: "跟随主题",
+            codeThemeLight: "中性浅色",
+            codeThemeDark: "中性深色",
             options: {
                 neutral: "中性 Neutral",
                 gray: "灰 Gray",
@@ -173,8 +177,14 @@ export const shardMessages = {
             fourLayerUser: "个人",
             fourLayerInstance: "实例",
             fourLayerDetail:
-                "同域同键按「工作区 → 工作区默认 → 个人 → 实例」取值；修改工作区默认值对没有显式覆盖的工作区立即生效。",
-            fourLayerDetailToggle: "查看详情",
+                "同键高优先：工作区 › 工作区默认 › 个人 › 实例；环境变量与管理员锁定最优先",
+            fourLayerHelp: "生效顺序说明",
+            modelSectionConnections: "连接",
+            modelSectionConnectionsHint: "决定本层使用哪些模型连接与默认模型。",
+            modelSectionContext: "上下文策略",
+            modelSectionContextHint: "决定上下文何时压缩、保留多少，以及按模型如何覆盖。",
+            modelSectionTemplates: "API 请求模板",
+            modelSectionTemplatesHint: "决定发给模型的请求体如何拼装。",
             // H4：组徽标数**入口数**、行徽标才数**字段数**。
             entryCount: "{count} 个入口",
             groupOps: "实例运维",
@@ -294,6 +304,10 @@ export const shardMessages = {
             modeLight: "Light",
             modeDark: "Dark",
             modeSystem: "System",
+            codeThemeLabel: "Code colors",
+            codeThemeFollow: "Follow theme",
+            codeThemeLight: "Neutral light",
+            codeThemeDark: "Neutral dark",
             options: {
                 neutral: "Neutral",
                 gray: "Gray",
@@ -458,8 +472,16 @@ export const shardMessages = {
             fourLayerUser: "Personal",
             fourLayerInstance: "Instance",
             fourLayerDetail:
-                "For the same domain and key the order is workspace → workspace default → personal → instance; changing a workspace default takes effect immediately for workspaces without an explicit override.",
-            fourLayerDetailToggle: "Details",
+                "Higher wins: workspace › workspace default › personal › instance; environment and admin locks override all",
+            fourLayerHelp: "Precedence details",
+            modelSectionConnections: "Connections",
+            modelSectionConnectionsHint:
+                "Which model connections and default model this layer uses.",
+            modelSectionContext: "Context policy",
+            modelSectionContextHint:
+                "When context is compacted, how much is kept, and per-model overrides.",
+            modelSectionTemplates: "API request templates",
+            modelSectionTemplatesHint: "How the request body sent to the model is assembled.",
             entryCount: "{count} entries",
             groupOps: "Instance operations",
             groupSecurity: "Security & permissions",
