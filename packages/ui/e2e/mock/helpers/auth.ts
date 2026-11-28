@@ -30,6 +30,7 @@ import {
     mockWorkspaceEnvironment,
     mockWorkspaceJobs,
 } from "../../../src/preview/mock/data/workspaceEnvironment";
+import { MOCK_VALUES } from "../../../src/preview/mock/data/mockValues";
 import {
     CHAT_RUN_NOT_FOUND,
     chatRunCancelProjection,
@@ -314,35 +315,22 @@ export const MOCK_WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
  * JSON 字符串）；值取自 `src/preview/mock/data/mockValues.ts` 的同名域（该表对过真实 CP）。
  * 这里只搬**面板首屏会读**的键，未搬的键语义等价于「该键未配置」。</p>
  *
- * <p>`api-request-templates` 特别说明：真实响应里 `templates` 是 **JSON 字符串**
- * （`src/preview/mock/data/apiRequestTemplates.ts` 的 `apiRequestTemplateEntries()`）；
+ * <p>task-1411 C 并域后域集固定为 9 个（`stores/config.ts` 的 `INSTANCE_DOMAINS`）：旧的
+ * `llm-provider` / `context-policy` / `api-request-templates` / `agent-runtime` / `agent-templates`
+ * 不再是独立域，已并入 `model-config` / `agent-config`。`model-config.templates` 仍是 **JSON 字符串**，
  * 这里给 `"[]"` = 未发布任何模板（合法空集），**不虚构模板对象**。</p>
  */
 export const INSTANCE_CONFIG_FIXTURES: Record<string, Record<string, unknown>> = {
+    // task-1411 C 并域：model-config = 旧 llm-provider + context-policy + api-request-templates；
+    // agent-config = 旧 agent-runtime + agent-templates。内容直接取预览 mock 的并域真值表
+    // （`src/preview/mock/data/mockValues.ts`，1411 已按并域 schema 更新），不在 e2e 侧再写一份字面量，
+    // 避免同一份域数据两处漂移。`templates` 仍给空串 "[]"，与合并前 e2e 夹具的模板空态预期一致。
+    "model-config": { ...MOCK_VALUES["model-config"], templates: "[]" },
+    "agent-config": MOCK_VALUES["agent-config"],
     "agent-profile": { userName: "xihe-operator" },
-    "agent-runtime": {
-        useRegistry: "true",
-        useSupervisor: "true",
-        workersDir: ".xihe/workers",
-        runMaxTurns: 40,
-        runMaxElapsedSeconds: 900,
-        runMaxTokens: 200000,
-        maxConcurrentRunsPerSession: 2,
-    },
     "approval-policy": {
         mode: "manual",
         askActionClasses: ["file.write", "shell.exec", "network.egress"],
-    },
-    "context-policy": {
-        defaults: {
-            fingerprintEnabled: true,
-            softThresholdPct: 0.72,
-            hardThresholdPct: 0.9,
-            keepRecentMessages: 6,
-            maxInputTokens: 128000,
-            summaryProvider: "llm",
-            summaryModel: "gpt-4o-mini",
-        },
     },
     embedding: {
         model: "text-embedding-3-small",
@@ -352,35 +340,14 @@ export const INSTANCE_CONFIG_FIXTURES: Record<string, Record<string, unknown>> =
         "profile.model": "text-embedding-3-small",
     },
     "job-policy": { defaultTimeoutSecs: 3600, maxTimeoutSecs: 86400 },
-    "llm-provider": {
-        "profile.providerId": "anthropic",
-        "profile.connectionKey": "conn-claude-primary",
-        "profile.model": "claude-sonnet-4-5",
-        imageProvider: "openai",
-    },
     rag: { chunkSize: 512, chunkOverlap: 64, topK: 6, minScore: 0.35 },
     "user-preference": { theme: "dark", language: "zh-CN" },
-    "api-request-templates": { templates: "[]" },
-    // task-149 A：INSTANCE_DOMAINS 的 12 域里原本缺这两个 ⇒ `/config/{domain}` 与 `/config/{domain}/meta`
-    // 两条路都在它们身上 404。值取自 `src/preview/mock/data/mockValues.ts:61-70`（agent-templates 的
-    // roles/templates）与 `data/domains-b.ts` 的 logging 键清单；logging 值用 CP `logging.json` 的默认
-    // 等级 INFO（`data/domains-b.ts:29-33` 列出每个键的源码出处）。
     logging: {
         logLevel: "INFO",
         levelCp: "INFO",
         levelAgent: "INFO",
         levelRuntime: "INFO",
         levelUi: "INFO",
-    },
-    "agent-templates": {
-        roles: [
-            { id: "coder", name: "编码助手", instructions: "先读后写，改动最小化。" },
-            { id: "reviewer", name: "评审员", instructions: "只指出问题，不改代码。" },
-        ],
-        templates: [
-            { id: "tpl-default", roleId: "coder", content: "默认任务模板（PLAN-0414）。" },
-            { id: "tpl-review", roleId: "reviewer", content: "变更评审模板。" },
-        ],
     },
 };
 
