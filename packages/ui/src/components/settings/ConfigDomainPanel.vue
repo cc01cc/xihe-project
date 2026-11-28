@@ -2,9 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { ChevronRight } from "@lucide/vue";
 import type { ConfigDomain, ConfigKeyMeta, ConfigLayer } from "../../stores/config";
 import { isInstanceOnlyForUser, settingsDomainPath } from "../../lib/settingsIa";
-import ConfigDomainSummary from "./ConfigDomainSummary.vue";
 import JsonFieldEditor from "./JsonFieldEditor.vue";
 import { formatJsonText } from "./jsonFieldFormat";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -15,7 +15,8 @@ import { Button } from "../ui/button";
 import { FieldControl, FieldError, FieldRoot } from "reka-ui";
 import { FieldDescription, FieldLabel } from "../ui/field";
 import { contextPolicySections } from "./contextPolicySections";
-import { sourceDisplayFor, sourceTextForKey } from "./configSourceDisplay";
+import { decomposeDefaults } from "./contextPolicyForm";
+import { sourceDisplayForField, sourceMetaKey, sourceTextForKey } from "./configSourceDisplay";
 
 const { t, te } = useI18n();
 
@@ -380,8 +381,14 @@ function readonlyValueText(field: DomainField): string {
 function sourceText(key: string, face: "layer" | "badge" = "layer"): string {
     return sourceTextForKey(props.meta, key, t, face);
 }
-function sourceDisplay(key: string): { badge: string; hint: string; showBadge: boolean } {
-    return sourceDisplayFor(props.meta, key, props.layer, t);
+function sourceDisplay(field: DomainField): { badge: string; hint: string; showBadge: boolean } {
+    return sourceDisplayForField(
+        props.meta,
+        field.key,
+        props.layer,
+        t,
+        effectiveValue(field) !== "",
+    );
 }
 
 function lockedValue(key: string): string {
@@ -415,19 +422,21 @@ function lockedValue(key: string): string {
  * 而那里 workspace 是**生效层**、不该可点 ⇒ 真实世界不存在「继承自 workspace」的徽标。
  * 不要给它补跳转分支：一个永不执行的分支会让后来人以为「用户层能看到工作区覆盖」。</p>
  */
-function jumpLayer(key: string): "instance" | "user" | null {
+function jumpLayer(field: DomainField): "instance" | "user" | null {
+    const key = sourceMetaKey(props.meta, field.key);
+    if (!key) return null;
     const item = props.meta?.[key];
     if (!item || !props.layer) return null;
     if (item.source !== "instance" && item.source !== "user") return null;
     return item.source === props.layer ? null : item.source;
 }
 
-function jumpToSource(key: string): void {
-    const targetLayer = jumpLayer(key);
+function jumpToSource(field: DomainField): void {
+    const targetLayer = jumpLayer(field);
     if (!targetLayer) return;
     void router.push({
         path: settingsDomainPath(targetLayer, props.domain as ConfigDomain),
-        hash: `#${key}`,
+        hash: `#${field.key}`,
     });
 }
 
@@ -447,6 +456,14 @@ function userOverrideActive(key: string): boolean {
     if (props.layer !== "instance" || !props.userEntries) return false;
     // 用户层没有这个域的路由（logging / approval-policy / job-policy 等实例专属域）⇒ 谈不上覆盖。
     if (isInstanceOnlyForUser(props.domain as ConfigDomain)) return false;
+    if (key.startsWith("defaults.")) {
+        const raw = props.userEntries.defaults;
+        const leaf = key.slice("defaults.".length);
+        return (
+            // oxlint-disable-next-line eslint/prefer-object-has-own -- 叶子在 defaults JSON；lib=ES2020
+            raw !== undefined && Object.prototype.hasOwnProperty.call(decomposeDefaults(raw), leaf)
+        );
+    }
     // oxlint-disable-next-line eslint/prefer-object-has-own -- 本包 lib=ES2020，无 Object.hasOwn（同 runStateView.ts）
     return Object.prototype.hasOwnProperty.call(props.userEntries, key);
 }
@@ -640,7 +657,7 @@ function selectPlaceholder(field: DomainField): string {
     const label = effectiveLabel(field, effective);
     // 来源短语取「来源类型短语」面（实例默认 / 工作区覆盖 / 代码默认），与继承行 badge 同一词表；
     // meta 缺失或来源是 none（本键没有值）时不硬贴来源，只显示值本身。
-    const source = sourceText(field.key, "badge");
+    const source = sourceText(sourceMetaKey(props.meta, field.key) ?? field.key, "badge");
     if (!source || source === t("settings.configSourceNone")) return label;
     return t("settings.configSelectInherited", { value: label, source });
 }
@@ -718,7 +735,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
     <div
         :data-testid="`config-domain-${domain}`"
         :data-draft-dirty="draftDirty ? 'true' : 'false'"
-        class="border rounded-lg mb-2 overflow-hidden bg-muted"
+        class="border rounded-lg mb-2 overflow-hidden bg-card"
     >
         <!--
             task-169 / F-10（用户审阅：「折叠卡只有一个远距箭头，页面像没加载」）：
@@ -734,13 +751,15 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             variant="ghost"
             :data-testid="`config-domain-toggle-${domain}`"
             :aria-expanded="expanded"
-            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-medium hover:bg-foreground/5"
+            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-medium hover:bg-muted/60 aria-expanded:bg-muted/40"
             @click="toggle"
         >
             <!-- task-138：箭头色取 `text-foreground/60`，对 --muted 底实测浅 4.903 / 深 6.144（达标）。 -->
-            <span class="mt-0.5 shrink-0 text-foreground/60" aria-hidden="true">{{
-                expanded ? "▾" : "▸"
-            }}</span>
+            <ChevronRight
+                class="mt-0.5 size-4 shrink-0 text-foreground/60 transition-transform"
+                :class="expanded ? 'rotate-90' : ''"
+                aria-hidden="true"
+            />
             <span class="min-w-0 flex-1">
                 <span class="flex items-center gap-2">
                     <span class="truncate">{{ title }}</span>
@@ -761,13 +780,6 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                 </span>
             </span>
         </Button>
-        <!-- PLAN-0752 T3.5：域级摘要行（数字来自 CP meta，UI 不自己算） -->
-        <ConfigDomainSummary
-            v-if="layer && meta && Object.keys(meta).length > 0"
-            :domain="domain"
-            :layer="layer"
-            :meta="meta"
-        />
         <div v-if="expanded" class="px-4 pb-3 space-y-2">
             <p
                 v-if="note"
@@ -802,7 +814,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                     :data-testid="`config-group-${domain}-${section.id}`"
                 >
                     <summary
-                        class="cursor-pointer select-none px-2.5 py-2 text-xs font-medium text-foreground/70 hover:bg-foreground/5"
+                        class="cursor-pointer select-none bg-muted/40 px-2.5 py-2 text-xs font-medium text-foreground/70 hover:bg-muted/60"
                     >
                         {{ t(section.labelKey) }} ·
                         {{ t("settings.configGroupCount", { count: section.fields.length }) }}
@@ -839,7 +851,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                     >
                                 </FieldLabel>
                                 <FieldDescription
-                                    v-if="meta?.[field.key]"
+                                    v-if="sourceDisplay(field).showBadge"
                                     :data-testid="`config-source-${domain}-${field.key}`"
                                     class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
                                 >
@@ -848,26 +860,26 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                              badge + 继承说明**必须并存**；缺陷对象只是「两半说同一个层名」。
                              ⇒ 继承行 badge = 来源类型短语（实例默认/工作区覆盖/代码默认），
                              hint = 「继承自上层」（不复述源名）。判定唯一出处 = sourceDisplay()（D-1046）。 -->
-                                    <template v-if="sourceDisplay(field.key).showBadge">
+                                    <template v-if="sourceDisplay(field).showBadge">
                                         <button
-                                            v-if="jumpLayer(field.key)"
+                                            v-if="jumpLayer(field)"
                                             type="button"
                                             :data-testid="`config-source-jump-${domain}-${field.key}`"
                                             :aria-label="
-                                                sourceDisplay(field.key).hint ||
-                                                sourceDisplay(field.key).badge
+                                                sourceDisplay(field).hint ||
+                                                sourceDisplay(field).badge
                                             "
-                                            class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-primary"
-                                            @click="jumpToSource(field.key)"
+                                            class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+                                            @click="jumpToSource(field)"
                                         >
-                                            {{ sourceDisplay(field.key).badge }}
+                                            {{ sourceDisplay(field).badge }}
                                         </button>
                                         <span
                                             v-else
                                             class="shrink-0 rounded border border-border px-1 py-0.5"
-                                            :aria-label="sourceDisplay(field.key).badge"
+                                            :aria-label="sourceDisplay(field).badge"
                                         >
-                                            {{ sourceDisplay(field.key).badge }}
+                                            {{ sourceDisplay(field).badge }}
                                         </span>
                                     </template>
                                     <!-- task-31：实例层「被个人层覆盖」——点它跳到用户层同一条目（复用锚点 + 高亮）。
@@ -879,16 +891,13 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                         :data-testid="`config-user-override-${domain}-${field.key}`"
                                         :aria-label="t('settings.configSourceUser')"
                                         :title="t('settings.configSourceUser')"
-                                        class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-primary"
+                                        class="shrink-0 rounded border border-border px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
                                         @click="jumpToUserOverride(field.key)"
                                     >
                                         {{ t("settings.configSourceUserOverride") }}
                                     </button>
-                                    <span
-                                        v-if="sourceDisplay(field.key).hint"
-                                        class="min-w-0 truncate"
-                                    >
-                                        {{ sourceDisplay(field.key).hint }}
+                                    <span v-if="sourceDisplay(field).hint" class="min-w-0 truncate">
+                                        {{ sourceDisplay(field).hint }}
                                     </span>
                                 </FieldDescription>
                             </div>
@@ -896,7 +905,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                             <template v-if="isLocked(field.key)">
                                 <span
                                     :data-testid="`config-env-lock-${domain}-${field.key}`"
-                                    class="min-w-0 flex-1 truncate px-2 py-1 text-sm border rounded bg-background text-foreground"
+                                    class="min-w-0 flex-1 truncate px-2 py-1 text-sm border rounded bg-muted text-foreground"
                                     :title="t('settings.envLockedHint')"
                                     :aria-label="t('settings.configSourceEnv')"
                                 >

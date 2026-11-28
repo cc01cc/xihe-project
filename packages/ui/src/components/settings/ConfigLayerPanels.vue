@@ -12,7 +12,6 @@ import ConfigDomainPanel, { type DomainField } from "./ConfigDomainPanel.vue";
 import { useSettingsStore } from "../../stores/settings";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locale";
 import type { Language } from "../../types";
-import ConfigSourceSummary from "./ConfigSourceSummary.vue";
 import AgentTemplatesPanel from "./AgentTemplatesPanel.vue";
 import ContextTemplatesPanel from "./ContextTemplatesPanel.vue";
 import EmbeddingSettingsPanel from "./EmbeddingSettingsPanel.vue";
@@ -970,7 +969,6 @@ async function handleReset(domain: string, key: string) {
             <ModelProviderPartition
                 :layer="llmProviderLayer"
                 :readonly="readonly"
-                :meta="configStore.layerMeta[layer]['model-config'] || {}"
                 :own-credential-note="llmOwnCredentialNote"
                 @dirty="onPanelDirty(domain, $event)"
             />
@@ -983,11 +981,6 @@ async function handleReset(domain: string, key: string) {
                 :saving="savingDomains[domain] || false"
                 @save="handleSave(domain, $event)"
                 @dirty="onPanelDirty(domain, $event)"
-            />
-            <ConfigSourceSummary
-                domain="model-config"
-                :layer="layer"
-                :meta="configStore.layerMeta[layer]['model-config'] || {}"
             />
             <ConfigDomainPanel
                 :domain="domain"
@@ -1028,11 +1021,6 @@ async function handleReset(domain: string, key: string) {
                 @save="handleSave(domain, $event, true)"
                 @dirty="onPanelDirty(domain, $event)"
             />
-            <ConfigSourceSummary
-                domain="agent-config"
-                :layer="layer"
-                :meta="configStore.layerMeta[layer]['agent-config'] || {}"
-            />
             <ConfigDomainPanel
                 :domain="domain"
                 :title="domainLabel(domain)"
@@ -1061,11 +1049,6 @@ async function handleReset(domain: string, key: string) {
                 :saving="savingDomains[domain] || false"
                 :readonly="readonly"
                 @dirty="onPanelDirty(domain, $event)"
-            />
-            <ConfigSourceSummary
-                domain="embedding"
-                :layer="layer"
-                :meta="configStore.layerMeta[layer]['embedding'] || {}"
             />
         </template>
         <!-- D-1122 / T2.4 第二道保险：embedding 落到**非写层**（workspace / workspace-default）时

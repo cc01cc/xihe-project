@@ -9,14 +9,11 @@
 import { useI18n } from "vue-i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import ProviderHub from "./ProviderHub.vue";
-import ConfigSourceSummary from "./ConfigSourceSummary.vue";
-import type { ConfigKeyMeta } from "../../stores/config";
 
 defineProps<{
     /** ProviderHub 只允许 instance / user 两层。 */
     layer: "instance" | "user";
     readonly: boolean;
-    meta: Record<string, ConfigKeyMeta>;
     ownCredentialNote: boolean;
 }>();
 
@@ -46,13 +43,14 @@ const { t } = useI18n();
                 :readonly="readonly"
                 @dirty="emit('dirty', $event)"
             />
-            <ConfigSourceSummary
-                v-if="layer !== 'instance'"
-                domain="model-config"
-                :layer="layer"
-                :meta="meta"
-                :own-credential-note="ownCredentialNote"
-            />
+            <!-- task-1453：域级远程汇总已删，只保留凭据归属这条行内提示。 -->
+            <p
+                v-if="layer !== 'instance' && ownCredentialNote"
+                :data-testid="`config-source-own-credential-model-config`"
+                class="text-xs text-muted-foreground"
+            >
+                {{ t("settings.configOwnCredentialNote") }}
+            </p>
         </CardContent>
     </Card>
 </template>

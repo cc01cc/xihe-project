@@ -30,6 +30,7 @@ export const SOURCE_LABELS: Record<string, { layer: string; badge: string }> = {
 };
 
 /** 来源文案；`face` 选「层名」还是「来源类型短语」—— 同一张词表，没有第二份 switch。 */
+// oxlint-disable-next-line eslint/max-params -- 既有四参签名，三个调用点不值得为计数拆对象
 export function sourceTextForKey(
     meta: Record<string, ConfigKeyMeta> | undefined,
     key: string,
@@ -49,6 +50,7 @@ export function sourceTextForKey(
  *   hint  = 「继承自 <具体层名>」（task-1444：用户裁定不再泛称「上层」）。
  * 自有层 / 锁定 / env / 只读行的文案一字不动。
  */
+// oxlint-disable-next-line eslint/max-params -- 与 sourceTextForKey 同源的四参签名
 export function sourceDisplayFor(
     meta: Record<string, ConfigKeyMeta> | undefined,
     key: string,
@@ -58,6 +60,7 @@ export function sourceDisplayFor(
     const item = meta?.[key];
     if (!item) return { badge: "", hint: "", showBadge: false };
     const badge = sourceTextForKey(meta, key, t);
+    const layerName = (): string => sourceTextForKey(meta, key, t);
     if (item.locked) return { badge, hint: t("settings.configSourceEnv"), showBadge: true };
     if (item.adminLocked) {
         return {
@@ -66,27 +69,70 @@ export function sourceDisplayFor(
             showBadge: true,
         };
     }
-    if (layer === "instance") {
+    if (item.source === "none") {
+        return { badge: t("settings.configSourceNone"), hint: "", showBadge: true };
+    }
+    /*
+     * task-1453：行内三态必须自解释 —— `本层` / `继承自 <具体层>` / `默认值`。
+     * 旧实现把「继承自 <层>」只放进 hint，badge 仍是来源类型短语（实例默认/代码默认），
+     * 实例层更整段短路成「可被覆盖」，读者要跨两处拼句子才知道值从哪来。
+     */
+    if (item.source === "code") {
         return {
-            badge,
-            hint: item.overridable
-                ? t("settings.configSourceOverridable")
-                : t("settings.configSourceInstanceOnly"),
+            badge: t("settings.configSourceCode"),
+            hint: item.overridable ? t("settings.configSourceOverridable") : "",
             showBadge: true,
         };
     }
-    if (item.source === "none") {
-        return { badge, hint: t("settings.configSourceNone"), showBadge: true };
-    }
-    if (layer && item.source !== layer) {
+    if (layer && item.source === layer) {
         return {
-            badge: sourceTextForKey(meta, key, t, "badge"),
-            hint: t("settings.configSourceInherited", {
-                source: sourceTextForKey(meta, key, t),
-            }),
+            badge: t("settings.configSourceThisLayer"),
+            hint: item.overridable
+                ? t("settings.configSourceOverridable")
+                : layer === "instance"
+                  ? t("settings.configSourceInstanceOnly")
+                  : "",
+            showBadge: true,
+        };
+    }
+    if (layer && item.source) {
+        return {
+            badge: t("settings.configSourceInherited", { source: layerName() }),
+            hint: item.overridable ? t("settings.configSourceOverridable") : "",
             showBadge: true,
         };
     }
     if (!item.writable) return { badge, hint: t("settings.configSourceReadonly"), showBadge: true };
     return { badge, hint: "", showBadge: true };
+}
+
+/**
+ * task-1453：字段键与 CP meta 键不同构 —— `model-config` 的 13 个上下文叶子是
+ * `defaults.<leaf>`，而 meta 只给整键 `defaults`。找不到精确键时回落父键，
+ * 否则行内来源永远不渲染（「徽标已有、行内读不出来」的根因）。
+ */
+export function sourceMetaKey(
+    meta: Record<string, ConfigKeyMeta> | undefined,
+    fieldKey: string,
+): string | undefined {
+    if (meta?.[fieldKey]) return fieldKey;
+    if (fieldKey.startsWith("defaults.") && meta?.defaults) return "defaults";
+    return undefined;
+}
+
+/** 行内三态入口：父键下无生效值的叶子单独标「未设置」，其余交给 `sourceDisplayFor`。 */
+// oxlint-disable-next-line eslint/max-params -- 调用点只有一个，拆对象只增加噪音
+export function sourceDisplayForField(
+    meta: Record<string, ConfigKeyMeta> | undefined,
+    fieldKey: string,
+    layer: ConfigLayer | undefined,
+    t: Translate,
+    hasEffectiveValue: boolean,
+): { badge: string; hint: string; showBadge: boolean } {
+    const key = sourceMetaKey(meta, fieldKey);
+    if (!key) return { badge: "", hint: "", showBadge: false };
+    if (key !== fieldKey && !hasEffectiveValue) {
+        return { badge: t("settings.configSourceNone"), hint: "", showBadge: true };
+    }
+    return sourceDisplayFor(meta, key, layer, t);
 }

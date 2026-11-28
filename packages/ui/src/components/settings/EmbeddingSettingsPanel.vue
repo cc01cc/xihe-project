@@ -203,7 +203,7 @@ onMounted(load);
 </script>
 
 <template>
-    <div class="border rounded-lg mb-2 overflow-hidden bg-muted" data-testid="embedding-settings">
+    <div class="border rounded-lg mb-2 overflow-hidden bg-card" data-testid="embedding-settings">
         <div class="px-4 py-3 text-sm font-medium bg-muted/30">
             {{ t("settings.domainEmbedding") }}
         </div>

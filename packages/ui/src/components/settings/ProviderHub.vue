@@ -31,7 +31,7 @@ import type { ResourceLayer } from "../../lib/settingsIa";
 import type { CredentialOwnerType, CredentialSummary } from "../../types";
 import { Button } from "../ui/button";
 import { profileReadiness } from "./llmProfileNotices";
-import { Search } from "@lucide/vue";
+import { ChevronRight, Search } from "@lucide/vue";
 import {
     chatModelNamesOf,
     createProviderConnection,
@@ -250,12 +250,13 @@ function refOnly(item: TemplateRef): TemplateRef {
 }
 function currentDefaultKey() {
     const connection = activeConnection.value;
-    const ref = connection && connectionDefaults.value[connection.id];
-    return ref ? templateKey(ref) : "";
+    const binding = connection && connectionDefaults.value[connection.id];
+    return binding ? templateKey(binding) : "";
 }
 function currentModelKey(model: string) {
-    const ref = activeConnection.value && modelBindings.value[activeConnection.value.id]?.[model];
-    return ref ? templateKey(ref) : "";
+    const binding =
+        activeConnection.value && modelBindings.value[activeConnection.value.id]?.[model];
+    return binding ? templateKey(binding) : "";
 }
 /**
  * task-170（R7）：请求模板标签的唯一拼接点。
@@ -1853,9 +1854,11 @@ onMounted(() => {
                                         :aria-expanded="expandedModel === model"
                                         @click="toggleModel(model)"
                                     >
-                                        <span aria-hidden="true" class="text-muted-foreground">{{
-                                            expandedModel === model ? "▾" : "▸"
-                                        }}</span>
+                                        <ChevronRight
+                                            class="size-3.5 shrink-0 text-muted-foreground transition-transform"
+                                            :class="expandedModel === model ? 'rotate-90' : ''"
+                                            aria-hidden="true"
+                                        />
                                         <span class="break-all font-medium">{{ model }}</span>
                                         <span
                                             v-if="isDefaultModel(model)"
