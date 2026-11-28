@@ -394,39 +394,6 @@ function handleResizeKeydown(event: KeyboardEvent) {
             @tab-auxclick="(id, event) => handleTabAuxClick(event, id)"
         >
             <template #actions>
-                <!--
-                    task-97（D-1754 ②）：右栏「+」= 重开已关闭面板，**簇内首项**（紧贴页签右侧、
-                    窗口控件之前；浏览器 tab strip 的 + 语义）。点击走 `reopen-tab` emit，
-                    由 workbench 的 `openDockTab` 统一写布局（上限/激活/单栏揭示不在这里重复）。
-                -->
-                <DropdownMenu>
-                    <DropdownMenuTrigger as-child>
-                        <button
-                            type="button"
-                            data-testid="workspace-container-plus-right"
-                            class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            :aria-label="t('workspace.containerPlusNew')"
-                            :title="t('workspace.containerPlusNew')"
-                        >
-                            <Plus class="size-3.5" aria-hidden="true" />
-                        </button>
-                    </DropdownMenuTrigger>
-                    <!--
-                        `data-testid` 一律留在原处（`dock-reopen-menu` / `dock-reopen-item-<id>`）：
-                        66+ 既有消费点与 e2e（`task97-container-plus`、`d1907-redlines` 探针）按
-                        testid 定位，改名只是无收益漂移。菜单内容经 `DropdownMenuPortal` 落到 body
-                        （原语行为）⇒ 单测要查 `document`，不能再 `wrapper.get`。
-                    -->
-                    <DropdownMenuContent align="end" data-testid="dock-reopen-menu" class="w-44">
-                        <DockPanelMenuItem
-                            v-for="entry in dockMenuTabs"
-                            :key="entry.id"
-                            :entry="entry"
-                            @select="reopenTab(entry.id)"
-                        />
-                    </DropdownMenuContent>
-                </DropdownMenu>
-
                 <div v-if="hasOverflow" class="relative shrink-0">
                     <button
                         type="button"
@@ -438,7 +405,6 @@ function handleResizeKeydown(event: KeyboardEvent) {
                         @click="overflowOpen = !overflowOpen"
                     >
                         <ChevronDown class="size-3.5" aria-hidden="true" />
-                        <span class="tabular-nums">{{ overflowTabs.length }}</span>
                     </button>
                     <div
                         v-if="overflowOpen"
@@ -471,6 +437,40 @@ function handleResizeKeydown(event: KeyboardEvent) {
                         </div>
                     </div>
                 </div>
+
+                <!--
+                    task-97（D-1754 ②）：右栏「+」= 重开已关闭面板（浏览器 tab strip 的 + 语义）。
+                    点击走 `reopen-tab` emit，
+                    由 workbench 的 `openDockTab` 统一写布局（上限/激活/单栏揭示不在这里重复）。
+                    task-1480：溢出「更多面板」按钮移到「+」左侧，`+` 保持最右。
+                -->
+                <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                        <button
+                            type="button"
+                            data-testid="workspace-container-plus-right"
+                            class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            :aria-label="t('workspace.containerPlusNew')"
+                            :title="t('workspace.containerPlusNew')"
+                        >
+                            <Plus class="size-3.5" aria-hidden="true" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <!--
+                        `data-testid` 一律留在原处（`dock-reopen-menu` / `dock-reopen-item-<id>`）：
+                        66+ 既有消费点与 e2e（`task97-container-plus`、`d1907-redlines` 探针）按
+                        testid 定位，改名只是无收益漂移。菜单内容经 `DropdownMenuPortal` 落到 body
+                        （原语行为）⇒ 单测要查 `document`，不能再 `wrapper.get`。
+                    -->
+                    <DropdownMenuContent align="end" data-testid="dock-reopen-menu" class="w-44">
+                        <DockPanelMenuItem
+                            v-for="entry in dockMenuTabs"
+                            :key="entry.id"
+                            :entry="entry"
+                            @select="reopenTab(entry.id)"
+                        />
+                    </DropdownMenuContent>
+                </DropdownMenu>
 
                 <!-- task-94 S1：pin/浮窗切换按钮随浮窗退场（判据 3）——右栏没有第二种形态可切。 -->
                 <!--
