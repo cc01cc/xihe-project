@@ -82,6 +82,8 @@ const props = withDefaults(
         defaultWidth?: number;
         /** Tabs rendered in the strip before they move into the overflow menu. */
         maxVisibleTabs?: number;
+        /** task-1478：容器上限；缺省 480 仅服务无 provider 的隔离挂载。 */
+        maxWidth?: number;
         /**
          * PLAN-0626 D26-04: focus mode renders the dock as the whole workbench row
          * (the main column is hidden by the workbench). It is a rendering projection
@@ -103,6 +105,7 @@ const props = withDefaults(
     }>(),
     {
         maxVisibleTabs: 3,
+        maxWidth: DOCK_WIDTH_MAX,
         defaultWidth: DOCK_WIDTH_DEFAULT,
         focus: false,
         fill: false,
@@ -179,14 +182,15 @@ function reopenTab(id: DockTabId): void {
 }
 const panelRef = ref<HTMLElement | null>(null);
 const bubbleRef = ref<HTMLElement | null>(null);
+const effectiveWidth = computed(() => clampDockWidth(props.width, props.maxWidth));
 /**
  * Drag the width without touching Vue: the element width and the bubble text are
  * written imperatively, and `update:width` is emitted once on release (PLAN-0626 P2-9
  * coalescing still owns persistence; it no longer owns the visual update).
  */
 const { resizingWidth, start: handleResizeStart } = useLiveResize({
-    clamp: clampDockWidth,
-    currentWidth: () => props.width,
+    clamp: (width) => clampDockWidth(width, props.maxWidth),
+    currentWidth: () => effectiveWidth.value,
     grow: "left",
     commit: (width) => emit("update:width", width),
     panel: panelRef,
@@ -237,7 +241,7 @@ const panelClass = computed(() => {
  */
 const panelStyle = computed(() => {
     if (props.focus || props.fill) return undefined;
-    return { width: `${props.width}px` } as Record<string, string>;
+    return { width: `${effectiveWidth.value}px` } as Record<string, string>;
 });
 
 const visibleTabs = computed(() => props.tabs.slice(0, props.maxVisibleTabs));
@@ -310,18 +314,18 @@ function handleTabAuxClick(event: MouseEvent, id: string) {
 
 /** P2-1: double-clicking the handle restores the default width. */
 function resetWidth() {
-    emit("update:width", clampDockWidth(props.defaultWidth));
+    emit("update:width", clampDockWidth(props.defaultWidth, props.maxWidth));
 }
 
 function handleResizeKeydown(event: KeyboardEvent) {
     let next: number | null = null;
-    if (event.key === "ArrowLeft") next = props.width + DOCK_WIDTH_KEYBOARD_STEP;
-    else if (event.key === "ArrowRight") next = props.width - DOCK_WIDTH_KEYBOARD_STEP;
+    if (event.key === "ArrowLeft") next = effectiveWidth.value + DOCK_WIDTH_KEYBOARD_STEP;
+    else if (event.key === "ArrowRight") next = effectiveWidth.value - DOCK_WIDTH_KEYBOARD_STEP;
     else if (event.key === "Home") next = DOCK_WIDTH_MIN;
-    else if (event.key === "End") next = DOCK_WIDTH_MAX;
+    else if (event.key === "End") next = props.maxWidth;
     if (next === null) return;
     event.preventDefault();
-    emit("update:width", clampDockWidth(next));
+    emit("update:width", clampDockWidth(next, props.maxWidth));
 }
 </script>
 
@@ -347,9 +351,9 @@ function handleResizeKeydown(event: KeyboardEvent) {
             role="separator"
             aria-orientation="vertical"
             :aria-label="t('workspace.dockResize')"
-            :aria-valuenow="width"
+            :aria-valuenow="effectiveWidth"
             :aria-valuemin="DOCK_WIDTH_MIN"
-            :aria-valuemax="DOCK_WIDTH_MAX"
+            :aria-valuemax="maxWidth"
             tabindex="0"
             data-testid="dock-resizer"
             :data-state="resizingWidth !== null ? 'drag' : 'inactive'"

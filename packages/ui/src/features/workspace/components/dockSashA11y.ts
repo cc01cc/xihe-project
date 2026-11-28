@@ -12,8 +12,8 @@
  * （\u0060role="separator"\u0060 + 方向键 ±step + Home/End 到边界 + 双击复位），
  * 只把量纲从「dock 整体像素宽」换成「相邻两组之间的占比」。
  *
- * 为什么量纲必须是占比而不是像素：\u0060dock-resizer\u0060 调的是 \u0060dockWidth\u0060（320–480，
- * 有 \u0060xihe-layout-ws:<id>\u0060 持久键）；sash 调的是 dockview 内部两组的分割比例，
+ * 为什么量纲必须是占比而不是像素：\u0060dock-resizer\u0060 调的是 \u0060dockWidth\u0060（下限 320、
+ * 上限按容器可用宽度求值，有 \u0060xihe-layout-ws:<id>\u0060 持久键）；sash 调的是 dockview 内部两组的分割比例，
  * XH 侧没有对应持久键。两个量纲塞进同一个手柄，\u0060aria-valuenow\u0060 播哪个都会在另一种
  * 操作下变成错值 —— 那是用可访问性缺陷换语义缺陷（裁 b 否决 c 的理由）。
  *

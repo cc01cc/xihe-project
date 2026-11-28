@@ -16,7 +16,6 @@ import {
     markMainFloorHintShown,
     wasMainFloorHintShown,
     WORKSPACE_LAYOUT_KEY,
-    computeWorkbenchSqueeze,
     createWorkspaceLayoutWriter,
     defaultWorkspaceLayout,
     defaultWorkspaceLayoutForViewport,
@@ -26,8 +25,6 @@ import {
     writeWorkspaceActiveDockTabs,
     type ActiveDockTabs,
     type DockTabId,
-    type WorkbenchSqueezeDemand,
-    type WorkbenchSqueezeResult,
     type WorkspaceLayoutState,
 } from "../../../composables/useWorkspaceLayout";
 import WorkspaceContainerAddButton from "./WorkspaceContainerAddButton.vue";
@@ -59,6 +56,7 @@ import {
 } from "../lib/containerTabNav";
 import WorkspaceDockPanelContent from "./WorkspaceDockPanelContent.vue";
 import WorkspaceShellDockview from "./WorkspaceShellDockview.vue";
+import { useWorkbenchDockGeometry } from "./useWorkbenchDockGeometry";
 import FileTreePanel from "./FileTreePanel.vue";
 import FileEditor from "./FileEditor.vue";
 import {
@@ -530,48 +528,17 @@ onBeforeUnmount(() => {
 });
 
 /**
- * task-158：**焦点态也必须发布 demand** —— 焦点只改「谁占满这一行」，不改「这一行有多宽」。
- *
- * <p>旧行为是 focus 时 `return null`，理由是 D26-04 时代「主列不参与布局 ⇒ 没有东西要保护」。
- * 但模型除「保护主列」之外还输出**导航面板是否让位**，那是行宽的分配决定、与主列可见性无关；
- * 整段释放会连让位一起撤销。1440 档实测（2026-11-17，ui-41）：进 focus 前导航已让位
- * （渲染 57.03、模型 `navYielded=true`），释放后回涨 **280.36px**（57.03 → 337.39）⇒
- * 被「放大」的右栏反而少了同样多的宽度（1316.97 → 1036.61）。按钮叫「放大面板」，
- * 却把面板压窄 —— 这是方向反了。</p>
- *
- * <p>⇒ 焦点与常态发布**同一个** demand：模型输入不变 ⇒ `navYielded` / `navPanelWidth` /
- * 主列宽（含是否破 640）都不变 ⇒ 行宽与形态在焦点前后逐项相等。1920 档本来零变化（导航从未
- * 让位），修后仍零变化，它就是「这条规则没有额外副作用」的对照组。</p>
+ * task-158 的 demand 发布 + task-1478 的容器上限求值都在
+ * `useWorkbenchDockGeometry` 内（聚焦态与常态同一份 demand）。
  */
-
-/** What the workbench needs from the geometry owner — **focus-independent** (task-158). */
-const demand = computed<WorkbenchSqueezeDemand>(() => ({
-    chromeOverheadMeasured: chromeOverheadMeasured.value,
-    dockWidth: layout.value.dockWidth,
-    dockOpen: dockOpen.value,
-}));
-
-watch(demand, (value) => layoutOwner?.setWorkbenchDemand(value), { immediate: true });
-onBeforeUnmount(() => layoutOwner?.setWorkbenchDemand(null));
-
-/**
- * 无 provider 的兜底（隔离单测）：同一个纯函数，但没有导航面板可让（`navPanelWidth: 0`）。
- * task-158 起这里不再有「焦点态免挤压」的分支 —— demand 已与焦点无关，兜底自然同口径。
- */
-const squeeze = computed<WorkbenchSqueezeResult>(() =>
-    computeWorkbenchSqueeze({
-        workbenchWidth: viewportWidth.value || 0,
-        ...demand.value,
-        navPanelWidth: 0,
-    }),
-);
-
-/**
- * D26-04: the render projection of the focus flag. It only holds while the dock is
- * actually rendered — a stored `dockFocus` without an open dock cannot hide the main
- * column (that would be an empty workbench).
- */
-const dockFocus = computed(() => dockOpen.value && layout.value.dockFocus);
+const { dockFocus, dockWidthMax, effectiveDockWidth, fallbackSqueeze } = useWorkbenchDockGeometry({
+    storedDockWidth: () => layout.value.dockWidth,
+    storedDockFocus: () => layout.value.dockFocus,
+    dockOpen,
+    chromeOverheadMeasured,
+    viewportWidth,
+    layoutOwner,
+});
 
 /**
  * D-1829（条目 58B）：**破 640 底线判定**。桌面形态 + 右栏开着 + 会话列让尽之后主列仍 <640
@@ -580,7 +547,7 @@ const dockFocus = computed(() => dockOpen.value && layout.value.dockFocus);
  * 标记落 `xihe-main-floor-hint-shown`，登出清除）。提示用 `toast.info`，不给警告色：这不是错误，
  * 是用户裁定的可接受形态。</p>
  */
-const squeezeResult = computed(() => layoutOwner?.squeeze.value ?? squeeze.value);
+const squeezeResult = computed(() => layoutOwner?.squeeze.value ?? fallbackSqueeze.value);
 const mainBelowFloor = computed(
     () => !props.isMobile && dockOpen.value && squeezeResult.value.mainWidth < MAIN_MIN_WIDTH,
 );
@@ -936,7 +903,7 @@ function exitDockFocus(): void {
 }
 
 function setDockWidth(width: number): void {
-    layout.value.dockWidth = clampDockWidth(width);
+    layout.value.dockWidth = clampDockWidth(width, dockWidthMax.value);
 }
 
 function handleToggleCode(): void {
@@ -1089,7 +1056,7 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                     :tree-open="treeOpen"
                     :tree-collapsed="effectiveTreeCollapsed"
                     :tree-width="treeWidth"
-                    :dock-width="layout.dockWidth"
+                    :dock-width="effectiveDockWidth"
                     :labels="dockPanelLabels"
                     :tree-label="t('workspace.expandFiles')"
                     :sash-label="t('workspace.treeResize')"
@@ -1308,7 +1275,8 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                 :tabs="dockTabs"
                 :active-tab="activeDockTab ?? ''"
                 :session-id="sessionId"
-                :width="layout.dockWidth"
+                :width="effectiveDockWidth"
+                :max-width="dockWidthMax"
                 :fill="containerMode === 'single'"
                 :default-width="DOCK_WIDTH_DEFAULT"
                 :focus="dockFocus"

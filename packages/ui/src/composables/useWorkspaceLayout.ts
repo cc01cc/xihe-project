@@ -11,6 +11,20 @@ import { useWindowSize } from "@vueuse/core";
 import { logger } from "../lib/logger";
 import { isPaneTabId, paneTabContainer } from "../features/workspace/lib/panelTabs";
 import { capFor } from "../features/workspace/lib/workTabs";
+import {
+    DOCK_WIDTH_ABSOLUTE_MAX,
+    DOCK_WIDTH_DEFAULT,
+    clampDockWidth,
+    computeWorkbenchRowWidth,
+    computeWorkbenchSqueeze,
+    type WorkbenchSqueezeInput,
+} from "../lib/workbenchGeometry";
+
+/**
+ * task-1478：几何常量与纯函数已抽到 `lib/workbenchGeometry.ts`（文件长度 ratchet）。
+ * 这里保持原有导出面，既有调用方与冻结测试的 import 路径不变。
+ */
+export * from "../lib/workbenchGeometry";
 
 /**
  * PLAN-0582 layout owner: the single writer for the application-level geometry
@@ -24,11 +38,12 @@ import { capFor } from "../features/workspace/lib/workTabs";
  *   Sidebar collapsible="icon" + ⌘/Ctrl+B + SidebarRail hover），那是跨模块的导航条，
  *   与这里拥有的 navOpen / navWidth 不是同一条状态。工作区 NavPanel 的折叠语义不变。**
  * - the workspace entry lives only in the navigation panel head, not in the rail;
- * - the right dock defaults to collapsed and is 320-480 wide (360 default);
+ * - the right dock defaults to collapsed and is at least 320 wide (360 default);
+ *   its upper bound is container-derived (task-1478), not a 480 constant;
  * - ~~below 1800px the dock is an absolutely positioned overlay~~ —— overlay/浮窗已随
  *   `D-1754 ④` 判据 3 退场（task-94/162），右栏恒为 flex 行内列；`DOCK_INLINE_MIN_VIEWPORT`
  *   现在只管「≥1800 首启右栏展开」这一个默认值，不再切换形态；主列 <640 时按 `D-1829`
- *   允许破线（两栏同行 + 首次破线一次性提示），见文件尾 `computeWorkbenchSqueeze`。
+ *   允许破线（两栏同行 + 首次破线一次性提示），见 `lib/workbenchGeometry.ts`。
  */
 export const GLOBAL_LAYOUT_STORAGE_KEY = "xihe-layout-global";
 export const WORKSPACE_LAYOUT_STORAGE_PREFIX = "xihe-layout-ws:";
@@ -69,11 +84,6 @@ export const TREE_COLLAPSED_WIDTH = 40;
  */
 export const SPLITTER_REFERENCE_WIDTH = TREE_WIDTH_DEFAULT + 960;
 
-/** Right dock (ruling #3: default closed, 320-480, 360 default). */
-export const DOCK_WIDTH_DEFAULT = 360;
-export const DOCK_WIDTH_MIN = 320;
-export const DOCK_WIDTH_MAX = 480;
-export const DOCK_WIDTH_KEYBOARD_STEP = 16;
 export const DOCK_MAX_TABS = 6;
 /** The dock only joins the flex layout from this width up; below it, it overlays. */
 export const DOCK_INLINE_MIN_VIEWPORT = 1800;
@@ -239,11 +249,6 @@ function storage(): Storage | null {
 export function clampNavWidth(width: number): number {
     if (!Number.isFinite(width)) return NAV_WIDTH_DEFAULT;
     return Math.min(NAV_WIDTH_MAX, Math.max(NAV_WIDTH_MIN, Math.round(width)));
-}
-
-export function clampDockWidth(width: number): number {
-    if (!Number.isFinite(width)) return DOCK_WIDTH_DEFAULT;
-    return Math.min(DOCK_WIDTH_MAX, Math.max(DOCK_WIDTH_MIN, Math.round(width)));
 }
 
 export function clampTreeWidth(width: number): number {
@@ -755,7 +760,7 @@ export function readWorkspaceLayout(workspaceId: string): WorkspaceLayoutState {
             dockCollapsed,
             dockWidth:
                 typeof parsed.dockWidth === "number"
-                    ? clampDockWidth(parsed.dockWidth)
+                    ? clampDockWidth(parsed.dockWidth, DOCK_WIDTH_ABSOLUTE_MAX)
                     : defaults.dockWidth,
             dockTabs: tabs,
             activeDockTab: tabs.length === 0 ? null : active,
@@ -826,7 +831,7 @@ export function writeWorkspaceLayout(workspaceId: string, state: WorkspaceLayout
                 treeCollapsed: state.treeCollapsed,
                 treeWidth: clampTreeWidth(state.treeWidth),
                 dockCollapsed: state.dockCollapsed,
-                dockWidth: clampDockWidth(state.dockWidth),
+                dockWidth: clampDockWidth(state.dockWidth, DOCK_WIDTH_ABSOLUTE_MAX),
                 dockTabs: tabs,
                 activeDockTab: active,
                 activeDockTabs: persistedActiveDockTabs,
@@ -959,14 +964,24 @@ export function useWorkspaceLayout(options: WorkspaceLayoutOptions) {
     /** Panel width the user asked for, before any yield. */
     const requestedNavPanelWidth = computed(() => (navOpen.value ? effectiveNavWidth.value : 0));
 
-    const squeeze = computed<WorkbenchSqueezeResult>(() => {
+    /**
+     * Workbench row width before the dock's own width is subtracted. Exposed so the
+     * dock can derive its container-based max (task-1478) without re-implementing the
+     * rail/nav/overhead arithmetic.
+     */
+    // task-504 A：用**实测外壳开销**校正派生行宽（实测优先；没有 DOM 证据时开销记 0 ⇒ 退回旧口径）。
+    const workbenchRowWidth = computed(() =>
+        computeWorkbenchRowWidth({
+            viewportWidth: viewportWidth.value || 0,
+            bodyWidth: typeof document !== "undefined" ? document.body?.clientWidth : 0,
+            offset: options.isMobile.value ? 0 : RAIL_WIDTH + requestedNavPanelWidth.value,
+            overhead: workbenchDemand.value?.chromeOverheadMeasured,
+        }),
+    );
+
+    const squeeze = computed(() => {
+        const workbenchWidth = workbenchRowWidth.value;
         const demand = workbenchDemand.value;
-        const offset = options.isMobile.value ? 0 : RAIL_WIDTH + requestedNavPanelWidth.value;
-        // task-504 A：用**实测外壳开销**校正派生行宽（实测优先；没有 DOM 证据时开销记 0 ⇒ 退回旧口径）。
-        const overhead = demand?.chromeOverheadMeasured;
-        const overheadPx =
-            Number.isFinite(overhead) && (overhead ?? 0) > 0 ? Math.round(overhead as number) : 0;
-        const workbenchWidth = Math.max(0, (viewportWidth.value || 0) - offset - overheadPx);
         if (!demand) {
             return { mainWidth: workbenchWidth, navYielded: false };
         }
@@ -1016,6 +1031,8 @@ export function useWorkspaceLayout(options: WorkspaceLayoutOptions) {
         navOpen,
         navWidth,
         effectiveNavWidth,
+        workbenchWidth: workbenchRowWidth,
+        requestedNavPanelWidth,
         navYielded,
         squeeze,
         setWorkbenchDemand,
@@ -1029,27 +1046,6 @@ export function useWorkspaceLayout(options: WorkspaceLayoutOptions) {
         resetNavWidth,
     };
 }
-
-/**
- * PLAN-0582 S3b §4 anti-squeeze (spec §1.5-C) —— **D-1829（条目 58B，2026-11-18 用户裁定）后的形态**。
- *
- * <p>有序规则：① `MAIN_MIN_WIDTH`(640) 只是**度量与提示线**，不再是硬底线 —— 会话列让尽之后
- * 主列可以**破 640**（返回真实的 <640 的 `mainWidth`）；② pinned 右栏让**会话列**先让位
- * （舒适级 720 / 底线 640 两级）；③ 右栏永不被关。首次破线由工作台层给**一次性提示**
- * （`wasMainFloorHintShown`/`markMainFloorHintShown`，不是每次）。</p>
- *
- * <p>退场的三条旧规则，写在此处防复活：**「右栏先让文件树让位」不成立了** —— 树已是右栏的一个
- * 面板（`D-1777`/`D-1778`），它不再占行宽，把 `treeWidth` 再扣一次就是把右栏宽里已经含着的
- * 那份树宽扣第二遍（实测 1600 档：DOM 主列 1157 / 旧模型算 597）。**「让尽就转 floating」不成立了**
- * —— `D-1754 ④` 判据 3 禁浮窗。**「让尽就走单栏」（`forceSingleColumn`，task-94 S2 的出口）也不成立了**
- * —— `D-1829` 用户裁「主列允许破 640 + 一次提示」优先：禁浮窗是用户明确的话（「我们现在没有设计
- * 浮窗的」），640 是 Lead 自定的布局底线，两者冲突时用户的话优先；单栏出口随之退场（桌面形态恒两栏），
- * 移动壳的单栏（`isMobile` ⇒ `containerMode="single"`）是 `D-1545` 的既有机制，不受影响。</p>
- *
- * <p>纯函数，断点表可无 DOM 单测。</p>
- */
-export const MAIN_MIN_WIDTH = 640;
-export const MAIN_COMFORT_MIN_WIDTH = 720;
 
 /**
  * D-1829（条目 58B）：主列首次破 640 底线的**一次性提示**标记。
@@ -1080,87 +1076,4 @@ export function markMainFloorHintShown(): void {
     } catch (cause) {
         logger.warn("Failed to persist the main-floor hint flag", cause);
     }
-}
-
-export interface WorkbenchSqueezeInput {
-    /** Measured width of the workbench row (rail+panel already excluded). */
-    workbenchWidth: number;
-    dockWidth: number;
-    dockOpen: boolean;
-    /** Rendered width of the navigation panel that could yield (0 when closed). */
-    navPanelWidth?: number;
-    /**
-     * task-504（A 步，D-1413 同族）：**实测**工作台行宽。
-     *
-     * 省掉它就是本卡修的那个缺陷：`squeeze` 原来用 `viewportWidth − (rail + navPanel)` 当行宽，
-     * 而真实行宽还要再减 body 而非 viewport 的差值、以及工作台外壳的 gutter（1024 档实测差 ~67px）
-     * ⇒ 模型认为 main 688（≥640，不让位），DOM 里只有 621（<640，本该让位）。
-     * 提供时一律以实测为准；未提供（无 DOM 的测试环境）才回落派生值。
-     */
-    workbenchWidthMeasured?: number;
-    /**
-     * task-504 A 步（**防反馈环**）：实测「外壳开销」= body 内容宽 − 导航渲染宽 − 工作台渲染宽。
-     *
-     * 为什么不直接喂工作台宽：工作台宽 **依赖导航宽**，而导航宽又是本模型的输出 ⇒ 直接喂会振荡
-     * （实测：`waitForFunction` 等稳定 20s 超时）。开销只含滚动条 + 外壳 gutter，与导航宽无关。
-     */
-    chromeOverheadMeasured?: number;
-    /**
-     * S3b-style runtime override: `false` when the user just re-opened the nav by
-     * hand. Suppresses the *comfort* yield only — the 640 hard floor still wins.
-     */
-    allowNavYield?: boolean;
-}
-
-export interface WorkbenchSqueezeResult {
-    /**
-     * 主列宽（会话列让尽之后）。**可以低于 `MAIN_MIN_WIDTH`** —— `D-1829` 裁定主列允许破
-     * 640 底线（禁浮窗优先于 Lead 自定的 640 底线），调用方据此给首次破线的一次性提示。
-     */
-    mainWidth: number;
-    /** The navigation panel has to collapse to its rail so the floor is reachable. */
-    navYielded: boolean;
-}
-
-/**
- * Pure anti-squeeze evaluation. Inputs are the **rendered** state (that is the S3b
- * P1-2 fix: feeding the persisted state made the toast lie whenever the user had
- * expanded the tree manually) and the output is the row allocation only — the 640
- * floor is reported, never enforced (D-1829).
- */
-export function computeWorkbenchSqueeze(input: WorkbenchSqueezeInput): WorkbenchSqueezeResult {
-    const workbenchWidth = Number.isFinite(input.workbenchWidth) ? input.workbenchWidth : 0;
-    const allowNavYield = input.allowNavYield !== false;
-    const navPanelWidth = Number.isFinite(input.navPanelWidth)
-        ? Math.max(0, input.navPanelWidth ?? 0)
-        : 0;
-    // task-94 S2：右栏恒为行内列（floating 退场）⇒ 开着就占行宽；**树不再是行内列**
-    // （它已是右栏的一个页签，树宽含在 dockWidth 里）⇒ 行宽里不再有树项。
-    const dockTakesSpace = input.dockOpen;
-    let mainWidth = workbenchWidth - (dockTakesSpace ? input.dockWidth : 0);
-    let navYielded = false;
-
-    // ── comfort floor (720), spec §1.5-C rule 2：树让位退场后只剩会话列这一个舒适级杠杆 ──
-    if (
-        dockTakesSpace &&
-        mainWidth < MAIN_COMFORT_MIN_WIDTH &&
-        navPanelWidth > 0 &&
-        allowNavYield
-    ) {
-        mainWidth += navPanelWidth;
-        navYielded = true;
-    }
-
-    // ── hard floor (640)：会话列是最后一个杠杆（连手动重开也要让 —— 底线优先于偏好）──
-    if (mainWidth < MAIN_MIN_WIDTH && navPanelWidth > 0 && !navYielded) {
-        mainWidth += navPanelWidth;
-        navYielded = true;
-    }
-
-    /**
-     * D-1829：**没有「让尽之后的第二出口」**。会话列让尽之后主列 <640 ⇒ 原样返回这个 <640 的
-     * 宽度（主列允许破底线，两栏仍同行），首次破线的一次性提示是 UI 层的职责
-     * （`wasMainFloorHintShown`/`markMainFloorHintShown`），不进纯函数。
-     */
-    return { mainWidth, navYielded };
 }
