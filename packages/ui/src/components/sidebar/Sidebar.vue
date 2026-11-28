@@ -23,6 +23,16 @@ import {
     DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "../ui/alert-dialog";
 import StandaloneSessionDialog from "./StandaloneSessionDialog.vue";
 import { useAuthStore } from "../../stores/auth";
 import { toast } from "vue-sonner";
@@ -230,7 +240,15 @@ function closeRailSearch() {
     railSearchTriggerRef.value?.focus();
 }
 
+/** task-1434：与 GlobalRail 同口径 —— 退出登录先确认，取消则原地不动、不产生登出请求。 */
+const logoutConfirmOpen = ref(false);
+
+function requestLogout() {
+    logoutConfirmOpen.value = true;
+}
+
 function handleLogout() {
+    logoutConfirmOpen.value = false;
     auth.logout();
     void router.push("/login");
 }
@@ -522,12 +540,39 @@ function handleLogout() {
                 <button
                     data-testid="sidebar-logout"
                     class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-                    @click="handleLogout"
+                    @click="requestLogout"
                 >
                     <LogOut class="size-4" aria-hidden="true" />
                     {{ t("sidebar.logout") }}
                 </button>
             </div>
+
+            <!-- task-1434：移动端底部的退出登录与全局条同走二次确认。 -->
+            <AlertDialog
+                :open="logoutConfirmOpen"
+                @update:open="(value: boolean) => (logoutConfirmOpen = value)"
+            >
+                <AlertDialogContent data-testid="sidebar-logout-confirm">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{{ t("sidebar.logoutConfirmTitle") }}</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {{ t("sidebar.logoutConfirmBody") }}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel data-testid="sidebar-logout-cancel">
+                            {{ t("common.cancel") }}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            data-testid="sidebar-logout-confirm-action"
+                            @click="handleLogout"
+                        >
+                            {{ t("sidebar.logout") }}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <!--
                 PLAN-0753 T3: 宽度气泡的显隐由壳层桥接的 `resizing` 驱动，文本由桥接在

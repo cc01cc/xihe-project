@@ -79,6 +79,9 @@ export const messages = {
             resources: "资源",
             workspace: "工作区",
             logout: "退出登录",
+            // task-1434：退出登录二次确认（GlobalRail 与侧栏移动端底部共用）。
+            logoutConfirmTitle: "退出登录？",
+            logoutConfirmBody: "未保存的草稿会丢失。",
             collapse: "收起导航面板",
             expand: "展开导航面板",
             // task-189 / D-896：全局条的二级菜单触发器（折叠态用 sr-only，靠 aria-label 命名）。
@@ -166,6 +169,8 @@ export const messages = {
             resources: "Resources",
             workspace: "Workspace",
             logout: "Logout",
+            logoutConfirmTitle: "Log out?",
+            logoutConfirmBody: "Unsaved drafts will be lost.",
             collapse: "Collapse navigation panel",
             expand: "Expand navigation panel",
             moduleMenu: "Open module pages menu",

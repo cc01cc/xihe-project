@@ -25,6 +25,16 @@ import {
     SidebarSeparator,
 } from "../ui/sidebar";
 import GlobalRailModule from "./GlobalRailModule.vue";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "../ui/alert-dialog";
 
 /**
  * PLAN-0762 T2.1/T2.3 —— 全局导航条（GlobalRail，DEV-010 §10.1 的唯一正名）。
@@ -138,7 +148,19 @@ function onMenuOpenChange(moduleId: GlobalModuleId, open: boolean) {
     else if (openMenuId.value === moduleId) openMenuId.value = null;
 }
 
+/**
+ * task-1434：退出登录是**不可撤销**动作（未发送草稿、页面内状态随登出丢失），
+ * 所以两处入口（本组件与 Sidebar 的移动端底部）都先走确认弹窗，确认后才真正登出。
+ * 卡片判据：取消 ⇒ 原地不动、不产生登出请求；退出 ⇒ 清 token 并跳 `/login`。
+ */
+const logoutConfirmOpen = ref(false);
+
+function requestLogout() {
+    logoutConfirmOpen.value = true;
+}
+
 function handleLogout() {
+    logoutConfirmOpen.value = false;
     auth.logout();
     void router.push("/login");
 }
@@ -301,7 +323,7 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
                             data-testid="global-rail-logout"
                             :aria-label="t('sidebar.logout')"
                             :tooltip="t('sidebar.logout')"
-                            @click="handleLogout"
+                            @click="requestLogout"
                         >
                             <LogOut class="size-4 shrink-0" aria-hidden="true" />
                             <span class="truncate group-data-[collapsible=icon]:hidden">{{
@@ -342,5 +364,30 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
             </SidebarFooter>
             <SidebarRail />
         </Sidebar>
+        <AlertDialog
+            :open="logoutConfirmOpen"
+            @update:open="(value: boolean) => (logoutConfirmOpen = value)"
+        >
+            <AlertDialogContent data-testid="global-rail-logout-confirm">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{{ t("sidebar.logoutConfirmTitle") }}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {{ t("sidebar.logoutConfirmBody") }}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel data-testid="global-rail-logout-cancel">
+                        {{ t("common.cancel") }}
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        variant="destructive"
+                        data-testid="global-rail-logout-confirm-action"
+                        @click="handleLogout"
+                    >
+                        {{ t("sidebar.logout") }}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </SidebarProvider>
 </template>
