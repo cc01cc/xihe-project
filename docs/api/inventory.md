@@ -77,7 +77,8 @@ one turn span several runs.
 | Runtime stdio session snapshots | `GET /api/v1/workspaces/{workspaceId}/mcp/servers` | user Bearer（成员可见） | UI 设置页 stdio 服务器状态徽章（PLAN-0366；CP 显… | — |
 | — | `POST /api/v1/workspaces/{workspaceId}/roots`, `PATCH/DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId}` | user Bearer + workspace owner… | UI 根列表编辑器、文件… | — |
 | — | `GET/POST /api/v1/instance/mcp`、`PATCH/DELETE .../{name}`、`POST .../{name}/probe` | user Bearer + `cap:instance:admin` | UI MCP 面板、资源页 MCP 面 | 5 操作 = 3 shape；task-1493 |
-| — | `GET/PUT /api/v1/workspaces/{workspaceId}/mcp-settings`、`GET /api/v1/workspaces/{workspaceId}/mcp-effective` | user Bearer + `cap:workspace:admin`（写/读关闭清单）；成员可读有效清单 | UI 工作区 MCP 开关（task-1505） | 实例默认全开、工作区只存关闭清单；task-1504 |
+| — | `GET/PUT /api/v1/workspaces/{workspaceId}/mcp-settings` | user Bearer + `cap:workspace:admin`（写/读关闭清单） | UI 工作区 MCP 开关（task-1505） | 实例默认全开、工作区只存关闭清单（1504） |
+| — | `GET /api/v1/workspaces/{workspaceId}/mcp-effective` | user Bearer（成员可读） | UI 工作区 MCP 开关（task-1505） | 有效清单由关闭清单求值；task-1504 |
 | — | `GET /api/v1/workspaces/{workspaceId}/nested-repos` | user Bearer + Workspace membership | UI「未声明嵌套仓」区（PLAN-0641 T2.5） | — |
 | `/workspaces/current`, `/workspaces`, `/workspaces/{workspaceId}` | `/api/v1/workspaces/...`, `GET /api/v1/workspaces`, `DELETE /api/v1/workspaces/{workspaceId}` | user… | UI… | — |
 | Workspace Agent bindings | `GET /api/v1/workspaces/{workspaceId}/agents`, `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}` | user Bearer… | UI Workspace… | — |
