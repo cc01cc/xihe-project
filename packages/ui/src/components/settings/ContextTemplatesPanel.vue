@@ -413,7 +413,7 @@ async function save(publish: boolean) {
 </script>
 
 <template>
-    <section class="mb-2 overflow-hidden rounded-lg border" data-testid="model-config-panel">
+    <section class="rounded-lg border bg-card" data-testid="model-config-panel">
         <header class="flex flex-wrap items-center gap-2 border-b p-3">
             <h3 class="mr-auto text-sm font-semibold">
                 {{ t("settings.ia.modelSectionTemplates") }}

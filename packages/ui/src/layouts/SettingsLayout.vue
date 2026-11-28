@@ -228,13 +228,9 @@ watch(
             </SettingsLayerHeader>
 
             <!-- task-1451：滚动所有权回到文档 —— 内容列不再自己滚动，页头随整页滚出视口。 -->
-            <!-- task-34：内容列自己带白底（bg-card）。此前无背景类 ⇒ 透出 body 的
-                 --background oklch(0.97 0 0) 浅灰，这就是用户报的「都是灰色的背景」。 -->
-            <main
-                id="main-content"
-                tabindex="-1"
-                class="mx-auto w-full max-w-6xl bg-card px-6 py-6"
-            >
+            <!-- task-1456：内容列回页面底色，层次由卡片（bg-card + border/shadow）承担；
+                 task-34 的 bg-card 是卡片层次回归前的补丁，现在会让白纸盖灰页。 -->
+            <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-6xl px-6 py-6">
                 <router-view />
             </main>
         </div>

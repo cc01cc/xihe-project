@@ -1004,6 +1004,7 @@ async function handleReset(domain: string, key: string) {
             </p>
             <ContextTemplatesPanel
                 :key="layer + '-templates'"
+                class="mb-2"
                 :entries="templatesEntriesFor(domain)"
                 :saving="savingDomains[domain] || false"
                 :layer="layer"
@@ -1015,6 +1016,7 @@ async function handleReset(domain: string, key: string) {
         </template>
         <template v-else-if="domain === 'agent-config'">
             <AgentTemplatesPanel
+                class="p-4"
                 :entries="configStore.layerConfig[layer][domain] || {}"
                 :saving="savingDomains[domain] || false"
                 :readonly="readonly"

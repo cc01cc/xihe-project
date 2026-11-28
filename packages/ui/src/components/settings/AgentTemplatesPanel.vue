@@ -392,7 +392,7 @@ function cancelPresetEdit() {
 </script>
 
 <template>
-    <section class="space-y-4 rounded-lg border p-4" data-testid="agent-config-panel">
+    <section class="space-y-4 rounded-lg border bg-card" data-testid="agent-config-panel">
         <div>
             <h3 class="text-sm font-semibold">{{ t("settings.agentTemplatesHeading") }}</h3>
             <p class="mt-1 text-xs text-muted-foreground">
