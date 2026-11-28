@@ -25,12 +25,7 @@ import { Input } from "../../../components/ui/input";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { FolderOpen, LoaderCircle, ShieldAlert, X } from "@lucide/vue";
 
-/**
- * task-957：单份配置同页，字段联动代替四步分页；`WorkspaceDialogs.spec.ts` 以
- * `workspace-step-` 页面数 == 1 为结构判据。
- *
- * R48：打开即从系统根列目录，手输路径保留；目录始终由 Runtime 解析，前端不伪造宿主机路径。
- */
+/** task-957：单页配置；R48 打开即列目录，目录由 Runtime 解析。 */
 interface RootDraft {
     id: string;
     path: string;
@@ -53,12 +48,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const auth = useAuthStore();
 
-/**
- * PLAN-0612 M4.3 / PLAN-0618：托管副本的 Docker 后端冻结，产品面不再提供该选项。
- * 于是「存储方式」只有一个合法取值 —— 按 R42 第 5 条不单独占一页，直接预置为
- * `direct_attach` 并用一行页脚说明（`workspace.directAttachDesc` 已含「当前唯一可用方式」）。
- */
-const managedImportAvailable = false;
+// PLAN-0612 M4.3 / task-1572：托管副本冻结，删说明块（D-1953）。
 const storageMode = ref<WorkspaceStorageMode>("direct_attach");
 const executionMode = ref<WorkspaceDirectAttachExecutionMode>("windows-mxc"),
     name = ref(""),
@@ -67,14 +57,13 @@ const saving = ref(false),
     submitError = ref(""),
     idempotencyKey = ref<string | null>(null);
 
-// R45/R49: CP already stores WorkspaceRoot rows by position; the dialog can declare many roots.
-// task-1442：目录只从独立 picker 进入，主弹窗不再持有空行或内联浏览器。
+// R45/R49：多根按位置存；task-1442 目录只从独立 picker 进入。
 const roots = ref<RootDraft[]>([]);
 const pickerOpen = ref(false);
 
-// Runtime capability preflight (direct-attach only, aggregated across roots).
-const preflightLoading = ref(false),
-    preflightError = ref("");
+// task-1572：preflight 失败按根目录分开存，归属到具体那一行。
+const preflightLoading = ref(false);
+const preflightByPath = ref<Record<string, string>>({});
 const mxcPreflight = ref<WorkspaceCapabilityPreflight | null>(null);
 const hostPreflight = ref<WorkspaceCapabilityPreflight | null>(null);
 
@@ -85,11 +74,24 @@ const mxcInstalling = ref(false);
 const mxcInstallError = ref("");
 
 const hostRiskAck = ref(false);
+const hostRiskAckTouched = ref(false);
 const nameTouched = ref(false),
     descriptionTouched = ref(false),
     rootsTouched = ref(false);
 
+/** task-1572 批注 5：用户未做任何输入时页脚不出现汇总；任一处交互即解锁。 */
+const formInteracted = computed(
+    () =>
+        nameTouched.value ||
+        descriptionTouched.value ||
+        rootsTouched.value ||
+        hostRiskAckTouched.value,
+);
+
 const isDirectAttach = computed(() => storageMode.value === "direct_attach");
+
+/** task-1572 批注 4：目录从属所选后端（现有两后端均需目录，恒 true；非 Docker 双活预埋）。 */
+const selectedBackendNeedsDirectory = computed(() => isDirectAttach.value);
 const mxcAvailable = computed(() => mxcPreflight.value?.available === true);
 const hostAvailable = computed(() => hostPreflight.value?.available === true);
 const validRootPaths = computed(() => roots.value.map((root) => root.path.trim()).filter(Boolean));
@@ -112,28 +114,29 @@ const rootValidations = computed(() =>
     ),
 );
 const rootIssue = computed(
-    () => rootValidations.value.find((validation) => validation.showError)?.primaryIssue ?? null,
+    () => rootValidations.value.find((v) => v.showError)?.primaryIssue ?? null,
 );
 
-/**
- * task-1019：提交按钮被禁用时必须说清原因。
- *
- * 改动前只有字段级红字，而「多加了一个空目录行」这种状态是**静默**的：该行没被触碰
- * （`rootsTouched=false` 且路径为空）⇒ 字段红字不显示，但 `submitDisabled` 已经为 true
- * ⇒ 按钮变灰且页面上找不到任何解释（冻结构建实测：目录/名称/后端全部就绪仍不能创建）。
- * 这里把 canSubmit 的各分支按同一顺序复述一遍，只输出**第一条**阻塞原因。
- */
+/** task-1572：某根目录探测失败原因。 */
+const rootPreflightError = (hostPath: string): string =>
+    preflightByPath.value[hostPath.trim()] ?? "";
+
+const anyRootPreflightError = computed(
+    () => roots.value.map((root) => rootPreflightError(root.path)).find(Boolean) ?? "",
+);
+
+/** task-1019：按钮禁用时必须说清第一条阻塞原因（字段错误本身走行内 error）。 */
 const submitBlockReason = computed(() => {
     if (saving.value) return t("workspace.submitBlockedSaving");
-    if (nameValidation.value.submitDisabled) {
-        const issue = nameValidation.value.primaryIssue;
-        return issue ? t(issue.messageKey) : t("workspace.submitBlockedName");
-    }
-    if (descriptionValidation.value.submitDisabled) {
-        const issue = descriptionValidation.value.primaryIssue;
-        return issue ? t(issue.messageKey) : t("workspace.submitBlockedDescription");
-    }
+    // task-1572 批注 5：名称/描述的错误只走输入框旁的行内 error，页脚不再复述。
     if (isDirectAttach.value) {
+        if (anyRootPreflightError.value) {
+            const index = roots.value.findIndex((root) => rootPreflightError(root.path)) + 1;
+            return t("workspace.submitBlockedInvalidRoot", {
+                index,
+                reason: anyRootPreflightError.value,
+            });
+        }
         const emptyIndex = roots.value.findIndex((root) => !root.path.trim());
         if (emptyIndex >= 0) {
             return t("workspace.submitBlockedEmptyRoot", { index: emptyIndex + 1 });
@@ -149,13 +152,11 @@ const submitBlockReason = computed(() => {
             });
         }
         if (!hasRootPath.value) return t("workspace.submitBlockedNoRoot");
-        if (!executionSelectionValid.value) {
+        if (!executionSelectionValid.value)
             return t("workspace.submitBlockedBackend", { mode: executionModeLabel.value });
-        }
     }
-    if (executionMode.value === "windows-host" && !hostRiskAck.value) {
+    if (executionMode.value === "windows-host" && !hostRiskAck.value)
         return t("workspace.hostRiskAckRequired");
-    }
     return "";
 });
 
@@ -229,10 +230,7 @@ const executionAvailability = computed(() => {
     return `${t("workspace.capabilityUnavailable")} · ${preflight.reason ?? t("workspace.capabilityUnknownReason")}`;
 });
 
-/**
- * task-1442：只有「目录已选且 preflight 有结果」才算检测完成。
- * 未检测时摘要不渲染成熟度/可用状态，避免把 pending 显示成故障态的「能力未知」。
- */
+/** task-1442：目录已选且 preflight 有结果才算检测完成，pending 不渲染成故障态。 */
 const capabilityDetected = computed(
     () => !isDirectAttach.value || (hasRootPath.value && activePreflight.value !== null),
 );
@@ -240,7 +238,7 @@ const capabilityDetected = computed(
 const capabilitySummaryHint = computed(() => {
     if (!hasRootPath.value) return t("workspace.capabilityPendingHint");
     if (preflightLoading.value) return t("workspace.preflightChecking");
-    if (preflightError.value) return preflightError.value;
+    if (anyRootPreflightError.value) return anyRootPreflightError.value;
     return t("workspace.capabilityPendingHint");
 });
 
@@ -268,7 +266,7 @@ function maturityLabel(maturity: WorkspaceBackendMaturity | undefined | null): s
 }
 
 function reset() {
-    storageMode.value = managedImportAvailable ? "managed_import" : "direct_attach";
+    storageMode.value = "direct_attach";
     executionMode.value = "windows-mxc";
     name.value = "";
     description.value = "";
@@ -278,10 +276,11 @@ function reset() {
     roots.value = [];
     pickerOpen.value = false;
     preflightLoading.value = false;
-    preflightError.value = "";
+    preflightByPath.value = {};
     mxcPreflight.value = null;
     hostPreflight.value = null;
     hostRiskAck.value = false;
+    hostRiskAckTouched.value = false;
     nameTouched.value = false;
     descriptionTouched.value = false;
     rootsTouched.value = false;
@@ -393,36 +392,54 @@ async function runPreflight() {
     if (!isDirectAttach.value || paths.length === 0) {
         mxcPreflight.value = null;
         hostPreflight.value = null;
-        preflightError.value = "";
+        preflightByPath.value = {};
         return;
     }
     preflightLoading.value = true;
-    preflightError.value = "";
+    preflightByPath.value = {};
     mxcPreflight.value = null;
     hostPreflight.value = null;
     try {
-        const pairs = await Promise.all(
-            paths.map((hostPath) =>
-                Promise.all([
-                    api.preflightDirectAttach({
-                        hostPath,
-                        executionMode: "windows-mxc",
-                    }),
-                    api.preflightDirectAttach({
-                        hostPath,
-                        executionMode: "windows-host",
-                    }),
-                ]),
-            ),
+        // task-1572：逐根落结果，失败 cause 留在自己那一行；聚合只用于后端卡/摘要。
+        const settled = await Promise.allSettled(
+            paths.map(async (hostPath) => {
+                const modes = ["windows-mxc", "windows-host"] as const;
+                const [mxc, host] = await Promise.allSettled(
+                    modes.map((mode) =>
+                        api.preflightDirectAttach({ hostPath, executionMode: mode }),
+                    ),
+                );
+                return { hostPath, mxc, host };
+            }),
         );
-        mxcPreflight.value = aggregatePreflights(pairs.map((pair) => pair[0]));
-        hostPreflight.value = aggregatePreflights(pairs.map((pair) => pair[1]));
+        const mxcList: WorkspaceCapabilityPreflight[] = [],
+            hostList: WorkspaceCapabilityPreflight[] = [];
+        const byPath: Record<string, string> = {};
+        for (const result of settled) {
+            if (result.status === "rejected") {
+                logger.error("Workspace capability preflight failed", result.reason);
+                continue;
+            }
+            const { hostPath, mxc, host } = result.value;
+            if (mxc.status === "fulfilled") mxcList.push(mxc.value);
+            if (host.status === "fulfilled") hostList.push(host.value);
+            const cause =
+                mxc.status === "rejected"
+                    ? mxc.reason
+                    : host.status === "rejected"
+                      ? host.reason
+                      : null;
+            if (cause) logger.error("Workspace capability preflight failed", cause);
+            byPath[hostPath] = cause ? preflightReason(cause) : "";
+        }
+        preflightByPath.value = byPath;
+        // task-1572：任一目录失败则后端汇总保持未知态，避免摘要与行内错误自相矛盾。
+        const hasFailedRoot = Object.values(byPath).some(Boolean);
+        mxcPreflight.value = hasFailedRoot ? null : aggregatePreflights(mxcList);
+        hostPreflight.value = hasFailedRoot ? null : aggregatePreflights(hostList);
         // task-1019：不再在每次 preflight 后强制切回 MXC。默认值在 reset() 里给，
         // 用户显式选过的后端必须保留；「不自动回退到宿主」的约束只针对**自动**切换，
         // 这里唯一允许的调整是：当前选中的后端不可用而另一个可用（见 picker 选择后的 preflight）。
-    } catch (cause) {
-        preflightError.value = preflightReason(cause);
-        logger.error("Workspace capability preflight failed", cause);
     } finally {
         preflightLoading.value = false;
     }
@@ -443,22 +460,11 @@ function switchToHostExecution() {
     executionMode.value = "windows-host";
 }
 
-function mxcCardStatus(): string {
+/** task-1572：两卡状态文案同形，合并一份；差异只在传入的 preflight。 */
+function cardStatus(preflight: WorkspaceCapabilityPreflight | null): string {
     if (!isDirectAttach.value) return t("workspace.managedExecutionUnknown");
     if (preflightLoading.value) return t("workspace.preflightChecking");
     if (!hasRootPath.value) return t("workspace.capabilityPendingHint");
-    const preflight = mxcPreflight.value;
-    if (!preflight) return t("workspace.capabilityUnknown");
-    return preflight.available
-        ? t("workspace.capabilityAvailable")
-        : `${t("workspace.capabilityUnavailable")} · ${preflight.reason ?? t("workspace.capabilityUnknownReason")}`;
-}
-
-function hostCardStatus(): string {
-    if (!isDirectAttach.value) return t("workspace.managedExecutionUnknown");
-    if (preflightLoading.value) return t("workspace.preflightChecking");
-    if (!hasRootPath.value) return t("workspace.capabilityPendingHint");
-    const preflight = hostPreflight.value;
     if (!preflight) return t("workspace.capabilityUnknown");
     return preflight.available
         ? t("workspace.capabilityAvailable")
@@ -536,110 +542,61 @@ watch(
                  element whose testid starts with `workspace-step-`; the structural test
                  counts them, so a step-by-step rewrite fails mechanically. -->
             <div data-testid="workspace-step-config" class="grid gap-5">
-                <section class="grid gap-2" data-testid="workspace-config-storage">
-                    <!-- PLAN-0612 M4.3 / 2026-10-31 裁定: the workspace Docker execution backend
-                         counts as frozen, so the product surface must not offer it at all. The
-                         entry is hidden (not merely disabled): an unavailable option with a live
-                         click handler invites the user to reach the container-creation error. -->
-                    <!-- task-1019：冻结的托管副本不再占首屏，折叠为一段「高级说明」；
-                         首屏只剩真正可用的那一种方式。 -->
-                    <details
-                        v-if="!managedImportAvailable"
-                        data-testid="workspace-storage-managed-frozen"
-                        class="rounded-md border border-dashed p-3"
-                    >
-                        <summary
-                            class="cursor-pointer text-sm font-medium text-muted-foreground select-none"
+                <!-- task-1572 ②：名称/描述是第一屏必须先给的身份，排在选择动作之前。 -->
+                <section class="grid gap-4" data-testid="workspace-config-identity">
+                    <div class="grid gap-2">
+                        <label class="text-sm font-medium" for="ws-create-name">{{
+                            t("workspace.nameLabel")
+                        }}</label>
+                        <Input
+                            id="ws-create-name"
+                            v-model="name"
+                            data-testid="workspace-create-name"
+                            data-form-field="workspaceForm.name"
+                            :placeholder="t('workspace.namePlaceholder')"
+                            :aria-invalid="nameValidation.showError ? true : undefined"
+                            :aria-describedby="
+                                nameValidation.showError ? 'workspace-name-error' : undefined
+                            "
+                            maxlength="120"
+                            @update:model-value="nameTouched = true"
+                        />
+                        <p
+                            v-if="nameValidation.showError"
+                            id="workspace-name-error"
+                            class="text-xs text-destructive"
+                            data-testid="workspace-name-error"
                         >
-                            {{ t("workspace.storageAdvanced") }} ·
-                            {{ t("workspace.managedImport") }}
-                            <span class="font-normal"
-                                >（{{ t("workspace.managedImportFrozen") }}）</span
-                            >
-                        </summary>
-                        <p class="mt-2 text-xs text-muted-foreground">
-                            {{ t("workspace.managedImportFrozenHint") }}
+                            {{ t(nameValidation.primaryIssue!.messageKey) }}
                         </p>
-                    </details>
-                    <button
-                        v-else
-                        type="button"
-                        data-testid="workspace-storage-managed"
-                        class="rounded-md border p-3 text-left transition-colors hover:bg-accent"
-                    >
-                        <span class="block text-sm font-semibold">{{
-                            t("workspace.managedImport")
-                        }}</span>
-                        <span class="mt-1 block text-xs text-muted-foreground">{{
-                            t("workspace.managedImportDesc")
-                        }}</span>
-                    </button>
-                    <!-- R42 #5: the only legal storage mode is preset; one footer line explains it
-                         instead of giving it a page of its own. -->
-                    <p
-                        data-testid="workspace-storage-single-option"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{ t("workspace.directAttachDesc") }}
-                    </p>
-                </section>
-
-                <section v-if="isDirectAttach" class="grid gap-2" data-testid="workspace-roots">
-                    <div class="flex items-center justify-between gap-2">
-                        <p class="text-sm font-medium">{{ t("workspace.rootsTitle") }}</p>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            data-testid="workspace-root-add"
-                            @click="openPicker"
-                        >
-                            <FolderOpen class="size-3.5" aria-hidden="true" />
-                            {{ t("workspace.addRoot") }}
-                        </Button>
                     </div>
-                    <p
-                        v-if="roots.length === 0"
-                        class="text-xs text-muted-foreground"
-                        data-testid="workspace-roots-empty"
-                    >
-                        {{ t("workspace.rootsEmptyHint") }}
-                    </p>
-                    <div v-else data-testid="workspace-root-list" class="grid gap-2">
-                        <div
-                            v-for="(root, index) in roots"
-                            :key="root.id"
-                            data-testid="workspace-root-row"
-                            class="flex items-center gap-2 rounded-md border p-1.5"
+                    <div class="grid gap-2">
+                        <label class="text-sm font-medium" for="ws-create-description">{{
+                            t("workspace.descriptionLabel")
+                        }}</label>
+                        <Input
+                            id="ws-create-description"
+                            v-model="description"
+                            data-form-field="workspaceForm.description"
+                            :placeholder="t('workspace.descriptionPlaceholder')"
+                            :aria-invalid="descriptionValidation.showError ? true : undefined"
+                            :aria-describedby="
+                                descriptionValidation.showError
+                                    ? 'workspace-description-error'
+                                    : undefined
+                            "
+                            maxlength="500"
+                            @update:model-value="descriptionTouched = true"
+                        />
+                        <p
+                            v-if="descriptionValidation.showError"
+                            id="workspace-description-error"
+                            class="text-xs text-destructive"
+                            data-testid="workspace-description-error"
                         >
-                            <span class="w-5 shrink-0 text-center text-xs text-muted-foreground">
-                                {{ index + 1 }}
-                            </span>
-                            <span
-                                data-testid="workspace-root-path"
-                                class="min-w-0 flex-1 truncate font-mono text-xs"
-                                :title="root.path"
-                            >
-                                {{ root.path }}
-                            </span>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                class="shrink-0"
-                                data-testid="workspace-root-remove"
-                                :aria-label="t('workspace.removeDirectory')"
-                                @click="removeRoot(root)"
-                            >
-                                <X class="size-3.5" aria-hidden="true" />
-                            </Button>
-                        </div>
+                            {{ t(descriptionValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </div>
-                    <p
-                        v-if="rootIssue"
-                        class="text-xs text-destructive"
-                        data-testid="workspace-root-error"
-                    >
-                        {{ t(rootIssue.messageKey) }}
-                    </p>
                 </section>
 
                 <section
@@ -650,13 +607,6 @@ watch(
                     <p class="text-sm font-medium">{{ t("workspace.executionBackend") }}</p>
                     <p v-if="preflightLoading" class="text-xs text-muted-foreground">
                         {{ t("workspace.preflightChecking") }}
-                    </p>
-                    <p
-                        v-if="preflightError"
-                        class="text-sm text-destructive"
-                        data-testid="workspace-preflight-error"
-                    >
-                        {{ preflightError }}
                     </p>
 
                     <button
@@ -680,7 +630,7 @@ watch(
                         <span
                             class="mt-1 block text-xs text-muted-foreground"
                             data-testid="workspace-execution-mxc-status"
-                            >{{ mxcCardStatus() }}</span
+                            >{{ cardStatus(mxcPreflight) }}</span
                         >
                         <span
                             v-if="mxcInstall?.state === 'managed' && mxcInstall.managedVersion"
@@ -775,9 +725,37 @@ watch(
                         <span
                             class="mt-1 block text-xs text-muted-foreground"
                             data-testid="workspace-execution-host-status"
-                            >{{ hostCardStatus() }}</span
+                            >{{ cardStatus(hostPreflight) }}</span
                         >
                     </button>
+
+                    <!-- task-1572 ②：无隔离确认语义上属于「宿主执行」这个后端，紧跟其后。 -->
+                    <div
+                        v-if="executionMode === 'windows-host'"
+                        class="rounded-md border border-amber-500/40 bg-amber-50/60 p-3 dark:bg-amber-950/30"
+                    >
+                        <p class="text-xs font-medium">{{ t("workspace.hostRiskTitle") }}</p>
+                        <p class="mt-1 text-xs text-muted-foreground">
+                            {{ t("workspace.hostRiskDescription") }}
+                        </p>
+                        <label class="mt-2 flex items-start gap-2 text-xs">
+                            <Checkbox
+                                data-testid="workspace-host-risk-ack"
+                                :model-value="hostRiskAck"
+                                @update:model-value="
+                                    hostRiskAckTouched = true;
+                                    hostRiskAck = $event === true;
+                                "
+                            />
+                            <span>{{ t("workspace.hostRiskAckLabel") }}</span>
+                        </label>
+                        <p
+                            v-if="hostRiskAckTouched && !hostRiskAck"
+                            class="mt-1 text-xs text-destructive"
+                        >
+                            {{ t("workspace.hostRiskAckRequired") }}
+                        </p>
+                    </div>
 
                     <button
                         type="button"
@@ -794,48 +772,84 @@ watch(
                     </button>
                 </section>
 
-                <section class="grid gap-4" data-testid="workspace-config-identity">
-                    <div class="grid gap-2">
-                        <label class="text-sm font-medium" for="ws-create-name">{{
-                            t("workspace.nameLabel")
-                        }}</label>
-                        <Input
-                            id="ws-create-name"
-                            v-model="name"
-                            data-testid="workspace-create-name"
-                            data-form-field="workspaceForm.name"
-                            :placeholder="t('workspace.namePlaceholder')"
-                            maxlength="120"
-                            @update:model-value="nameTouched = true"
-                        />
-                        <p
-                            v-if="nameValidation.showError"
-                            class="text-xs text-destructive"
-                            data-testid="workspace-name-error"
+                <!-- task-1572 批注 4：目录是所选执行后端的存储参数，从属并后置于执行后端。 -->
+                <section
+                    v-if="selectedBackendNeedsDirectory"
+                    class="grid gap-2"
+                    data-testid="workspace-roots"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-sm font-medium">{{ t("workspace.rootsTitle") }}</p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            data-testid="workspace-root-add"
+                            @click="openPicker"
                         >
-                            {{ t(nameValidation.primaryIssue!.messageKey) }}
-                        </p>
+                            <FolderOpen class="size-3.5" aria-hidden="true" />
+                            {{ t("workspace.addRoot") }}
+                        </Button>
                     </div>
-                    <div class="grid gap-2">
-                        <label class="text-sm font-medium" for="ws-create-description">{{
-                            t("workspace.descriptionLabel")
-                        }}</label>
-                        <Input
-                            id="ws-create-description"
-                            v-model="description"
-                            data-form-field="workspaceForm.description"
-                            :placeholder="t('workspace.descriptionPlaceholder')"
-                            maxlength="500"
-                            @update:model-value="descriptionTouched = true"
-                        />
-                        <p
-                            v-if="descriptionValidation.showError"
-                            class="text-xs text-destructive"
-                            data-testid="workspace-description-error"
+                    <p
+                        data-testid="workspace-storage-single-option"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ t("workspace.directAttachDesc") }}
+                    </p>
+                    <p
+                        v-if="roots.length === 0"
+                        class="text-xs text-muted-foreground"
+                        data-testid="workspace-roots-empty"
+                    >
+                        {{ t("workspace.rootsEmptyHint") }}
+                    </p>
+                    <div v-else data-testid="workspace-root-list" class="grid gap-2">
+                        <div
+                            v-for="(root, index) in roots"
+                            :key="root.id"
+                            data-testid="workspace-root-row"
+                            class="grid gap-1 rounded-md border p-1.5"
                         >
-                            {{ t(descriptionValidation.primaryIssue!.messageKey) }}
-                        </p>
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="w-5 shrink-0 text-center text-xs text-muted-foreground"
+                                    >{{ index + 1 }}</span
+                                >
+                                <span
+                                    data-testid="workspace-root-path"
+                                    class="min-w-0 flex-1 truncate font-mono text-xs"
+                                    :title="root.path"
+                                >
+                                    {{ root.path }}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    class="shrink-0"
+                                    data-testid="workspace-root-remove"
+                                    :aria-label="t('workspace.removeDirectory')"
+                                    @click="removeRoot(root)"
+                                >
+                                    <X class="size-3.5" aria-hidden="true" />
+                                </Button>
+                            </div>
+                            <p
+                                v-if="rootPreflightError(root.path)"
+                                :id="`workspace-root-error-${root.id}`"
+                                class="pl-7 text-xs text-destructive"
+                                data-testid="workspace-root-preflight-error"
+                            >
+                                {{ rootPreflightError(root.path) }}
+                            </p>
+                        </div>
                     </div>
+                    <p
+                        v-if="rootIssue"
+                        class="text-xs text-destructive"
+                        data-testid="workspace-root-error"
+                    >
+                        {{ t(rootIssue.messageKey) }}
+                    </p>
                 </section>
 
                 <dl
@@ -901,27 +915,6 @@ watch(
                     </p>
                 </dl>
 
-                <div
-                    v-if="executionMode === 'windows-host'"
-                    class="rounded-md border border-amber-500/40 bg-amber-50/60 p-3 dark:bg-amber-950/30"
-                >
-                    <p class="text-xs font-medium">{{ t("workspace.hostRiskTitle") }}</p>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        {{ t("workspace.hostRiskDescription") }}
-                    </p>
-                    <label class="mt-2 flex items-start gap-2 text-xs">
-                        <Checkbox
-                            data-testid="workspace-host-risk-ack"
-                            :model-value="hostRiskAck"
-                            @update:model-value="hostRiskAck = $event === true"
-                        />
-                        <span>{{ t("workspace.hostRiskAckLabel") }}</span>
-                    </label>
-                    <p v-if="!hostRiskAck" class="mt-1 text-xs text-destructive">
-                        {{ t("workspace.hostRiskAckRequired") }}
-                    </p>
-                </div>
-
                 <p
                     v-if="submitError"
                     class="text-sm text-destructive"
@@ -932,9 +925,10 @@ watch(
             </div>
 
             <DialogFooter class="flex-wrap sm:items-center">
-                <!-- task-1019 / task-1126：禁用原因必须与按钮同处 footer，且在 1366×768 首屏可见。 -->
+                <!-- task-1019 / task-1126：禁用原因必须与按钮同处 footer，且在 1366×768 首屏可见。
+                     task-1572 批注 5：用户尚未交互时页脚不出现任何汇总；字段错误只走行内 error。 -->
                 <p
-                    v-if="!canSubmit && submitBlockReason"
+                    v-if="formInteracted && !canSubmit && submitBlockReason"
                     id="workspace-create-submit-blocked"
                     class="text-xs text-muted-foreground sm:mr-auto"
                     data-testid="workspace-submit-blocked"
@@ -948,7 +942,7 @@ watch(
                     data-testid="workspace-create-submit"
                     :disabled="!canSubmit"
                     :aria-describedby="
-                        !canSubmit && submitBlockReason
+                        formInteracted && !canSubmit && submitBlockReason
                             ? 'workspace-create-submit-blocked'
                             : undefined
                     "
