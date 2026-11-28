@@ -157,6 +157,10 @@ class ChatRunContinuationService {
                         source.getPluginSnapshot()));
         child.setProviderConnectionId(source.getProviderConnectionId());
         child.setConnectionRevision(source.getConnectionRevision());
+        // DEV-017 §4 (task-1521): the child continues the Run it continues, so all four frozen
+        // facts are inherited verbatim — a configuration or binding change that landed while the
+        // parent ran must not appear mid-chain.
+        RunConfigFreeze.inherit(child, source);
         child.setContinuationSourceRunId(source.getId().toString());
         child.setContinuationLineageId(checkpoint.lineageId());
         child.setContinuationThreadId(checkpoint.threadId());

@@ -1,0 +1,197 @@
+package com.cc01cc.p.xihe.cp.chat;
+
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.UUID;
+
+/**
+ * DEV-017 §4 (task-1521): freezes the four facts a Run is admitted with.
+ *
+ * <p>Today's admission snapshot covers the template and the connection only. The Session's
+ * configuration was not carried at all, so a configuration edit that landed while a Run was in
+ * flight could silently change what that Run did. This component fills the remaining three
+ * columns and the fingerprint, so the binding gate can compare against what was frozen instead of
+ * re-reading the live Session (requirement 4).</p>
+ *
+ * <p>Everything here is a <b>copy of data that already exists</b>: the Session document produced by
+ * {@code SessionConfigSnapshotService}, the per-hop binding atoms that the policy layer already
+ * evaluates, and the four model columns that admission validated. No second resolution engine is
+ * introduced — a Run snapshot and its Session snapshot stay comparable key by key.</p>
+ */
+@Component
+public class RunConfigFreeze {
+
+    private static final Logger logger = LoggerFactory.getLogger(RunConfigFreeze.class);
+    private static final String FINGERPRINT_PREFIX = "sha256:";
+
+    private final WorkspaceAgentRepository workspaceAgents;
+    private final GrantPrincipalPathResolver principalPaths;
+    private final ObjectMapper objectMapper;
+
+    public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
+                           GrantPrincipalPathResolver principalPaths,
+                           ObjectMapper objectMapper) {
+        this.workspaceAgents = workspaceAgents;
+        this.principalPaths = principalPaths;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * Writes all four frozen facts onto the Run row. Called inside the admission
+     * transaction, before
+     * the insert, exactly like the existing template/skills/plugin captures.
+     */
+    public void freeze(ChatRun run, Session session, String provider, String model,
+                       String providerConnectionId, Long connectionRevision, boolean bound) {
+        run.setConfigSnapshot(session.getConfigSnapshot());
+        run.setTemplateVersion(session.getContextTemplateVersion());
+        run.setModelBindingFingerprint(
+                fingerprint(provider, model, providerConnectionId, connectionRevision));
+        run.setPermissionSnapshot(permissionPath(session, !bound));
+        assertFrozenAgrees(run, providerConnectionId, connectionRevision);
+    }
+
+    /**
+     * Requirement 4: the two frozen documents and the fingerprint must describe the same binding.
+     *
+     * <p>{@code contextTemplateSnapshot} is the document admission produced; the fingerprint is
+     * derived from the four columns admission settled. If they disagree, admission and persistence
+     * resolved different bindings — a drift that would make "API_TYPE_REBIND_REQUIRED reads the
+     * snapshot" untrustworthy. A mismatch is recorded on the run's own log line and left visible in
+     * the fingerprint column rather than silently overwritten; the Run is already admitted and a
+     * freeze failure must not become a "cannot start a run" outage.</p>
+     */
+    private void assertFrozenAgrees(ChatRun run, String providerConnectionId,
+                                    Long connectionRevision) {
+        JsonNode template = run.getContextTemplateSnapshot();
+        if (template == null || template.isMissingNode() || template.isEmpty()) {
+            return;
+        }
+        String templateConnection = template.path("providerConnectionId").asText("");
+        JsonNode templateRevision = template.get("connectionRevision");
+        boolean connectionAgrees = providerConnectionId == null
+                ? templateConnection.isBlank()
+                : providerConnectionId.equals(templateConnection);
+        boolean revisionAgrees = connectionRevision == null
+                ? templateRevision == null || templateRevision.isNull()
+                : templateRevision != null && connectionRevision == templateRevision.asLong();
+        if (!connectionAgrees || !revisionAgrees) {
+            logger.warn("[LIFECYCLE] service=cp event=run_binding_freeze_drift runId={}"
+                            + " templateConnection={} frozenConnection={}"
+                            + " templateRevision={} frozenRevision={}",
+                    run.getId(), templateConnection, providerConnectionId,
+                    templateRevision == null ? "null" : templateRevision.asText(),
+                    connectionRevision);
+        }
+    }
+
+    /**
+     * A continuation child continues the Run it continues: all four facts are
+     * inherited verbatim, so
+     * a binding or configuration change that landed while the parent ran cannot appear mid-chain.
+     * Same rule the existing {@code contextTemplateSnapshot}/{@code skillsSnapshot}
+     * inheritance states.
+     */
+    public static void inherit(ChatRun child, ChatRun source) {
+        child.setConfigSnapshot(source.getConfigSnapshot());
+        child.setPermissionSnapshot(source.getPermissionSnapshot());
+        child.setTemplateVersion(source.getTemplateVersion());
+        child.setModelBindingFingerprint(source.getModelBindingFingerprint());
+    }
+
+    /**
+     * The binding fingerprint: the four columns admission already validated, hashed in a
+     * fixed order.
+     *
+     * <p>{@code API_TYPE_REBIND_REQUIRED} compares a live binding against this value instead of
+     * re-deriving the decision from (mutated) Session columns. The connection id and revision
+     * are in
+     * the hash because a revision bump is exactly the drift that code exists to catch; provider and
+     * model are in it because they can be re-pointed on the same connection.</p>
+     */
+    public static String fingerprint(String provider, String model, String providerConnectionId,
+                                     Long connectionRevision) {
+        String canonical = String.join("\u0000",
+                nullToEmpty(providerConnectionId),
+                connectionRevision == null ? "" : connectionRevision.toString(),
+                nullToEmpty(provider), nullToEmpty(model));
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            return FINGERPRINT_PREFIX
+                    + HexFormat.of()
+                            .formatHex(sha.digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception unavailable) {
+            throw new IllegalStateException("SHA-256 is unavailable", unavailable);
+        }
+    }
+
+    /**
+     * The permission path at admission: the leaf's own grants are deliberately NOT copied (they are
+     * the decision side's job and would double the document), only the binding atoms each hop
+     * holds,
+     * which are the ceilings a later revoke must not lift for an in-flight Run.
+     *
+     * <p>An unresolvable path is recorded as
+     * {@code {"status":"unavailable","reason":...}} rather than
+     * thrown: the Run itself has already passed admission, and a freeze failure must not become a
+     * "cannot start a run" outage. The marker keeps the failure visible instead of silently storing
+     * an empty document that reads like "no permissions".</p>
+     */
+    private JsonNode permissionPath(Session session, boolean unbound) {
+        ObjectNode root = objectMapper.createObjectNode();
+        root.put("capturedAt", java.time.Instant.now().toString());
+        root.put("sessionId", session.getId() == null ? "" : session.getId().toString());
+        root.put("modelBinding", unbound ? "unbound" : "bound");
+        try {
+            GrantPrincipalPathResolver.AgentPath path = principalPaths.resolveAgent(
+                    session.getUserId(), session.getWorkspaceId(), session.getId().toString());
+            root.put("leafPrincipalId", path.principalId().toString());
+            var hops = objectMapper.createArrayNode();
+            for (SessionReadService.SessionPathView hop : path.sessionPath()) {
+                ObjectNode hopNode = objectMapper.createObjectNode();
+                hopNode.put("sessionId", hop.id().toString());
+                hopNode.put("kind", hop.kind() == null ? "" : hop.kind());
+                String principalId = hop.agentPrincipalId();
+                hopNode.put("agentPrincipalId", principalId == null ? "" : principalId);
+                WorkspaceAgent binding = principalId == null || principalId.isBlank() ? null
+                        : workspaceAgents.findById(
+                                new WorkspaceAgentId(UUID.fromString(principalId),
+                                UUID.fromString(session.getWorkspaceId()))).orElse(null);
+                if (binding == null) {
+                    hopNode.put("binding", "missing");
+                } else {
+                    hopNode.set("atoms", binding.getPermissionsSnapshot());
+                }
+                hops.add(hopNode);
+            }
+            root.set("hops", hops);
+            root.put("status", "frozen");
+        } catch (RuntimeException unavailable) {
+            logger.warn("[LIFECYCLE] service=cp event=run_permission_freeze_unavailable"
+                    + " sessionId={} reason={}",
+                    session.getId(), unavailable.getMessage());
+            root.put("status", "unavailable");
+            root.put("reason", unavailable.getClass().getSimpleName());
+        }
+        return root;
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+}

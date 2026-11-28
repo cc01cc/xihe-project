@@ -63,6 +63,8 @@ public class SubmissionPersistence {
     private final SessionTitleDeriver sessionTitleDeriver;
     private final ApiRequestTemplateService apiRequestTemplates;
     private final SubmissionAdmission admission;
+    /** DEV-017 §4 / task-1521: freezes the Session configuration, permission path and binding. */
+    private final com.cc01cc.p.xihe.cp.chat.RunConfigFreeze runConfigFreeze;
 
     public SubmissionPersistence(ChatRunRepository chatRunRepository,
                                  InboxRepository inboxRepository,
@@ -76,7 +78,8 @@ public class SubmissionPersistence {
                                  ChatAttachmentService chatAttachmentService,
                                  SessionTitleDeriver sessionTitleDeriver,
                                  ApiRequestTemplateService apiRequestTemplates,
-                                 SubmissionAdmission admission) {
+                                 SubmissionAdmission admission,
+                                 com.cc01cc.p.xihe.cp.chat.RunConfigFreeze runConfigFreeze) {
         this.chatRunRepository = chatRunRepository;
         this.inboxRepository = inboxRepository;
         this.messageRepository = messageRepository;
@@ -90,6 +93,7 @@ public class SubmissionPersistence {
         this.sessionTitleDeriver = sessionTitleDeriver;
         this.apiRequestTemplates = apiRequestTemplates;
         this.admission = admission;
+        this.runConfigFreeze = runConfigFreeze;
     }
 
     /** The durable facts a successful admission produced. */
@@ -177,6 +181,13 @@ public class SubmissionPersistence {
         chatRun.setLeaseExpiresAt(Instant.now().plus(LEASE_TTL));
         chatRun.setProviderConnectionId(providerConnectionId);
         chatRun.setConnectionRevision(connectionRevision);
+        // DEV-017 §4 (task-1521): freeze the Session configuration, the permission path and the
+        // binding fingerprint in the SAME admission transaction that writes the template/skills/
+        // plugin captures. `provider`/`model`/`providerConnectionId`/`connectionRevision` above are
+        // already the values this Run will actually use (either the validated Session bundle or the
+        // runtime resolution), so the fingerprint describes the run, not the Session's current state.
+        runConfigFreeze.freeze(chatRun, session, provider, model, providerConnectionId,
+                connectionRevision, ApiRequestTemplateService.isModelBindingComplete(session));
         // BL-280: every persisted Run gets its responder stamp here. Before this, only the main
         // submission tried to stamp it (and lost the write to a detached entity); derived paths
         // (follow-up / scheduled / spawn) never did, so chat_runs.agent_principal_id was NULL for

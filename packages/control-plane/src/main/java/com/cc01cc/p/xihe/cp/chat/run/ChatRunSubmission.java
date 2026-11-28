@@ -65,6 +65,12 @@ final class ChatRunSubmission {
     boolean handedOff;
     ChatRun chatRun;
     Message userMessage;
+    /** DEV-017 §4: the binding captured when the Session row was read for this submission. */
+    boolean boundAtSubmissionAdmission;
+    String frozenProvider;
+    String frozenModel;
+    String frozenConnectionId;
+    Long frozenConnectionRevision;
 
     ChatRunSubmission(ChatController c, String idempotencyHeader, String workspaceHeader,
                       Map<String, Object> request) {
@@ -371,11 +377,21 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.CONFLICT, "SESSION_DELETING", "Session deletion is in progress");
         }
-        if (session.getProviderConnectionId() != null) {
-            // A bound Session is authoritative. Do not allow the browser's display
-            // hints to switch the credential or model used by this run.
-            provider = session.getModelProvider();
-            model = session.getModelName();
+        // DEV-017 §4 (task-1521 requirement 4): the freeze is the authority, not the live Session.
+        // A Session that was bound when this submission started keeps that binding for this Run even
+        // if the Session row is re-pointed a moment later; the browser's display hints never win.
+        // Admission (ChatModelResolutionService / admissionSnapshot) already validated the explicit
+        // binding and answers API_TYPE_REBIND_REQUIRED from the frozen fingerprint, so reading the
+        // live columns here would be a second, weaker decision path.
+        boundAtSubmissionAdmission =
+                com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.isModelBindingComplete(session);
+        if (boundAtSubmissionAdmission) {
+            frozenProvider = session.getModelProvider();
+            frozenModel = session.getModelName();
+            frozenConnectionId = session.getProviderConnectionId();
+            frozenConnectionRevision = session.getConnectionRevision();
+            provider = frozenProvider;
+            model = frozenModel;
         }
 
         attachmentIds = c.support.extractAttachmentIds(request);

@@ -115,6 +115,46 @@ public class ChatRun {
     private JsonNode pluginSnapshot = JsonNodeFactory.instance.objectNode();
 
     /**
+     * DEV-017 §4 (V204): the Session configuration document frozen when this run was admitted —
+     * the same shape {@code sessions.config_snapshot} holds, copied verbatim.
+     *
+     * <p>Same "empty object means not captured" discipline as {@link #skillsSnapshot}: a run that
+     * predates V204 keeps {@code {}}. A Session edit that lands while this run is in flight never
+     * reaches it (task-1521 requirement 3); to change the configuration, cancel and resubmit.</p>
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "config_snapshot", nullable = false, columnDefinition = "jsonb")
+    private JsonNode configSnapshot = JsonNodeFactory.instance.objectNode();
+
+    /**
+     * DEV-017 §4 (V204): the permission path frozen at admission (grants + the binding's own atoms
+     * + each hop's ceiling). A later grant revoke must not change what this run was admitted with.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "permission_snapshot", nullable = false, columnDefinition = "jsonb")
+    private JsonNode permissionSnapshot = JsonNodeFactory.instance.objectNode();
+
+    /**
+     * DEV-017 §4 (V204): the Context Template revision pinned for this run, lifted out of
+     * {@code contextTemplateSnapshot} so the binding gate can compare one integer instead of
+     * re-reading the live Session.
+     *
+     * <p>Nullable on purpose: rows written before V204 have no frozen value, and NULL is the honest
+     * answer for them (the same convention as {@code contextFingerprint}).</p>
+     */
+    @Column(name = "template_version")
+    private Integer templateVersion;
+
+    /**
+     * DEV-017 §4 (V204): {@code sha256:} over (providerConnectionId, connectionRevision, provider,
+     * model) — the fingerprint {@code API_TYPE_REBIND_REQUIRED} compares against.
+     *
+     * <p>Nullable for the same reason as {@link #templateVersion}.</p>
+     */
+    @Column(name = "model_binding_fingerprint", length = 72)
+    private String modelBindingFingerprint;
+
+    /**
      * PLAN-0666 M1b (BL-269): layered context fingerprint of the FIRST dispatch.
      *
      * <p>Nullable on purpose: rows written before the plan and runs that never dispatched have no
@@ -272,6 +312,7 @@ public class ChatRun {
         ensureContextTemplateSnapshot();
         ensureSkillsSnapshot();
         ensurePluginSnapshot();
+        ensureRunFreezeSnapshots();
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
@@ -287,7 +328,18 @@ public class ChatRun {
         ensureContextTemplateSnapshot();
         ensureSkillsSnapshot();
         ensurePluginSnapshot();
+        ensureRunFreezeSnapshots();
         updatedAt = Instant.now();
+    }
+
+    /** DEV-017 §4: the two V204 jsonb columns are NOT NULL, so neither may be merged as null. */
+    private void ensureRunFreezeSnapshots() {
+        if (configSnapshot == null) {
+            configSnapshot = JsonNodeFactory.instance.objectNode();
+        }
+        if (permissionSnapshot == null) {
+            permissionSnapshot = JsonNodeFactory.instance.objectNode();
+        }
     }
 
     private void ensureContextTemplateSnapshot() {
@@ -349,6 +401,26 @@ public class ChatRun {
     public void setPluginSnapshot(JsonNode pluginSnapshot) {
         this.pluginSnapshot = pluginSnapshot == null
                 ? JsonNodeFactory.instance.objectNode() : pluginSnapshot.deepCopy();
+    }
+
+    public JsonNode getConfigSnapshot() { return configSnapshot; }
+    public void setConfigSnapshot(JsonNode configSnapshot) {
+        this.configSnapshot = configSnapshot == null
+                ? JsonNodeFactory.instance.objectNode() : configSnapshot.deepCopy();
+    }
+
+    public JsonNode getPermissionSnapshot() { return permissionSnapshot; }
+    public void setPermissionSnapshot(JsonNode permissionSnapshot) {
+        this.permissionSnapshot = permissionSnapshot == null
+                ? JsonNodeFactory.instance.objectNode() : permissionSnapshot.deepCopy();
+    }
+
+    public Integer getTemplateVersion() { return templateVersion; }
+    public void setTemplateVersion(Integer templateVersion) { this.templateVersion = templateVersion; }
+
+    public String getModelBindingFingerprint() { return modelBindingFingerprint; }
+    public void setModelBindingFingerprint(String modelBindingFingerprint) {
+        this.modelBindingFingerprint = modelBindingFingerprint;
     }
     public JsonNode getContextFingerprint() { return contextFingerprint; }
     public void setContextFingerprint(JsonNode contextFingerprint) {

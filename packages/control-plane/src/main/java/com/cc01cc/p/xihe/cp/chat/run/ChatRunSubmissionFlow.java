@@ -184,7 +184,11 @@ final class ChatRunSubmissionFlow {
                     // 0689 B3/A4b: no caller can name a run PRINCIPAL — that parameter (agentPrincipalId)
                     // is gone. asParticipantId is still passed and still resolves attribution.
                     q.runId, q.sessionId, q.userId, q.workspaceId, q.branchId, q.idempotencyKey, q.requestHash,
-                    q.provider, q.model, q.toolMode, q.session.getProviderConnectionId(), q.session.getConnectionRevision(),
+                    // DEV-017 §4: the binding recorded for this submission, never a re-read of the
+                    // Session row — a re-bind that lands mid-submission must not retarget this Run.
+                    q.provider, q.model, q.toolMode,
+                    q.boundAtSubmissionAdmission ? q.frozenConnectionId : q.session.getProviderConnectionId(),
+                    q.boundAtSubmissionAdmission ? q.frozenConnectionRevision : q.session.getConnectionRevision(),
                     c.lifecycle.instanceId(), q.requestId, q.content, q.attachmentsJson, q.attachmentIds, q.asParticipantId,
                     ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.asParticipantId, q.ccParticipantIds));
             q.chatRun = submission.run();
