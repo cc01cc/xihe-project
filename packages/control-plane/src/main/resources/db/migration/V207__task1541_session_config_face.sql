@@ -14,19 +14,29 @@
 --
 -- Default grant set (the ruling this migration implements): WS_OWNER + WS_EDITOR yes, WS_VIEWER no
 -- ("a read-only member cannot change the configuration"). ADMIN is included to preserve the fixed
--- instance-administrator set, not as extra privilege; a custom role that carries the capability
--- without this atom stays refused, which is why ADMIN gets its own row. SUPER_ADMIN holds every action atom by
--- definition (superAdminAtoms() derives from PermissionAtomCatalog.actionAtoms()), so its rows are
--- the mirror mandate of DefaultSetMigrationParityTest.
+-- instance-administrator set, not as extra privilege; a custom role that carries the atom and not a
+-- role binding stays refused, which is why ADMIN gets its own seed row. SUPER_ADMIN holds every
+-- action atom by definition (superAdminAtoms() derives from PermissionAtomCatalog.actionAtoms()), so
+-- its rows are the mirror mandate of DefaultSetMigrationParityTest.
 --
 -- Atom catalog side (same batch, or DefaultSetMigrationParityTest goes red): ToolFaceRegistry's
 -- constant, PermissionAtomCatalog ACTION_ATOM_NAMES, PermissionAtomLabels, SystemGrantPresetCatalog
 -- ADMIN / WS_OWNER / WS_EDITOR seeds.
+--
+-- Shape note (measured, 2026-11-28): this file first copied V178/V157 verbatim and failed on a
+-- fresh database with `relation "role_permissions" does not exist`. V182__task832_grant_preset_rename
+-- renamed roles → grant_presets, role_permissions → grant_preset_atoms, role_bindings →
+-- grant_preset_bindings, and V186 narrowed ck_grants_source to a closed set that no longer contains
+-- 'role'. V157/V178 predate both, so their shape is unusable here; V187 is the post-rename template.
+-- The file was edited **in place** rather than patched by a new V2xx: no database ever applied V207
+-- (Flyway aborts before recording a failed version), so a follow-up migration would only add a step
+-- that every fresh database has to walk through and leave V207 broken forever. Same ruling task-1532
+-- recorded for V199 (evidence/2026-11-28-mcp-budget-fk: 「不新增 V2xx 补丁」).
 
 -- ---------------------------------------------------------------------------------------------
--- 1) Role seeds (4 rows). Form copied from V178:35-40 (the newest minimal seed pattern).
+-- 1) Preset-atom seeds (4 rows). Form follows V187 (post-rename table names).
 -- ---------------------------------------------------------------------------------------------
-INSERT INTO role_permissions (role_id, action_class, resource_pattern) VALUES
+INSERT INTO grant_preset_atoms (role_id, action_class, resource_pattern) VALUES
     ('00000000-0000-4000-8000-000000000001', 'action:MANAGE_SESSION_CONFIG', '*'),  -- SUPER_ADMIN
     ('00000000-0000-4000-8000-000000000002', 'action:MANAGE_SESSION_CONFIG', '*'),  -- ADMIN
     ('00000000-0000-4000-8000-000000000004', 'action:MANAGE_SESSION_CONFIG', '*'),  -- WS_OWNER
@@ -34,22 +44,28 @@ INSERT INTO role_permissions (role_id, action_class, resource_pattern) VALUES
 ON CONFLICT (role_id, action_class, resource_pattern) DO NOTHING;
 
 -- ---------------------------------------------------------------------------------------------
--- 2) Grantees that already exist (same shape as V178:46-88): a role seed alone does not
---    materialize grants for members bound before this migration. Scope comes from the binding
---    (ck_role_bindings_scope guarantees instance => NULL, workspace => id); DISTINCT ON collapses a
---    subject holding two of the four roles in the same scope.
+-- 2) Grantees that already exist: a seed row alone does not materialize grants for members bound
+--    before this migration, so existing holders would be refused until something re-materialized
+--    them. Shape follows V187:16-46 (source 'assigned', the atom's resource carried in the
+--    permission object, scope taken from the binding). DISTINCT ON collapses a subject holding two
+--    of the four presets in the same scope; the source='role' filter V157/V178 used is gone because
+--    V186 removed that value from ck_grants_source.
+--    origin_preset_id stays NULL exactly as V187 leaves it: an unattributed import group is the
+--    established backfill shape, and PresetGrantMaterializer realigns the row on any later binding
+--    change (it reconciles per import group, and the NULL arm degenerates to the (scope, atom) key).
 -- ---------------------------------------------------------------------------------------------
 INSERT INTO grants (id, granter_type, granter_id, subject_type, subject_id, permissions, source,
                     scope_type, scope_id, read_state)
-SELECT DISTINCT ON (b.subject_type, b.subject_id, b.scope_type, b.scope_id, rp.action_class)
+SELECT DISTINCT ON (b.subject_type, b.subject_id, b.scope_type, b.scope_id)
        gen_random_uuid(),
        CASE WHEN b.granted_by IS NULL THEN NULL ELSE 'user' END,
        b.granted_by,
        b.subject_type, b.subject_id,
-       jsonb_build_array(jsonb_build_object('actionClass', rp.action_class)),
-       'role', b.scope_type, b.scope_id, 'read'
-FROM role_bindings b
-JOIN role_permissions rp ON rp.role_id = b.role_id
+       jsonb_build_array(jsonb_build_object('actionClass', 'action:MANAGE_SESSION_CONFIG',
+                                            'resource', '*')),
+       'assigned', b.scope_type, b.scope_id, 'read'
+FROM grant_preset_bindings b
+JOIN grant_preset_atoms rp ON rp.role_id = b.role_id
 WHERE rp.action_class = 'action:MANAGE_SESSION_CONFIG'
   AND b.role_id IN ('00000000-0000-4000-8000-000000000001',  -- SUPER_ADMIN
                     '00000000-0000-4000-8000-000000000002',  -- ADMIN
@@ -59,7 +75,6 @@ WHERE rp.action_class = 'action:MANAGE_SESSION_CONFIG'
       SELECT 1 FROM grants g
       WHERE g.subject_type = b.subject_type
         AND g.subject_id = b.subject_id
-        AND g.source = 'role'
         AND g.scope_type = b.scope_type
         AND g.scope_id IS NOT DISTINCT FROM b.scope_id
         AND g.permissions->0->>'actionClass' = rp.action_class);
