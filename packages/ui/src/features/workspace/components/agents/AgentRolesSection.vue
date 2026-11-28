@@ -3,6 +3,7 @@ import { toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
+import { DisclosureChevron } from "../../../../components/ui/disclosure";
 import {
     Select,
     SelectContent,
@@ -42,9 +43,7 @@ const unbindRole = props.panel.unbindRole;
                 :aria-controls="`agent-roles-panel-${agent.principalId}`"
                 @click="toggleRbac(agent)"
             >
-                <span aria-hidden="true">{{
-                    rbacPrincipalId === agent.principalId ? "▾" : "▸"
-                }}</span>
+                <DisclosureChevron :expanded="rbacPrincipalId === agent.principalId" />
                 <span>{{ t("workspace.agentRolesTitle") }}</span>
             </button>
             <span

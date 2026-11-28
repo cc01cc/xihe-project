@@ -2,7 +2,6 @@
 import { ref, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import {
-    ChevronRight,
     Database,
     File,
     FileCode2,
@@ -19,6 +18,7 @@ import {
 import { isEmptyDirectoryNode, isDotfileName, useWorkspaceStore } from "../stores/workspace";
 import type { FileNode } from "../../../types";
 import type { ApiNestedRepoItem } from "../../../composables/api";
+import { DisclosureChevron } from "../../../components/ui/disclosure";
 import TreeItem from "../../../components/ui/tree/TreeItem.vue";
 import FileNodeMenu from "./FileNodeMenu.vue";
 
@@ -258,11 +258,9 @@ function highlightName(name: string, query?: string): string {
                                 button, which is what the a11y tree is supposed to carry.
                             -->
                             <span class="flex w-4 shrink-0 items-center justify-center">
-                                <ChevronRight
+                                <DisclosureChevron
                                     v-if="node.type === 'directory'"
-                                    class="size-3.5 shrink-0 text-muted-foreground transition-transform"
-                                    :class="isExpanded ? 'rotate-90' : ''"
-                                    aria-hidden="true"
+                                    :expanded="isExpanded"
                                 />
                             </span>
                             <component

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { Play } from "@lucide/vue";
 import { usePdfDocument } from "../../../../composables/usePdfDocument";
 import { api } from "../../../../composables/api";
 import { formatFileSize } from "../../../../lib/fileSize";
@@ -181,9 +182,10 @@ function nextChunk() {
                 :disabled="
                     chunks === null || chunkIndex === undefined || chunkIndex >= chunks.length - 1
                 "
+                :aria-label="t('files.pdfNextChunk')"
                 @click="nextChunk"
             >
-                ▶
+                <Play class="size-3.5" aria-hidden="true" />
             </button>
         </div>
 
@@ -205,6 +207,7 @@ function nextChunk() {
                 :page-num="pageNum"
                 :total-pages="totalPages"
                 :scale="scale"
+                :next-label="t('files.pdfNextPage')"
                 @prev="pageNum--"
                 @next="pageNum++"
                 @update:scale="scale = $event"

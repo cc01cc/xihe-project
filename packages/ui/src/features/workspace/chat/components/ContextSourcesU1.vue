@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { DisclosureChevron } from "../../../../components/ui/disclosure";
 import { api } from "../../../../composables/api";
 
 const props = defineProps<{ sessionId: string }>();
@@ -46,7 +47,7 @@ watch(
     <div class="min-w-0" data-testid="u1-context-sources">
         <button
             type="button"
-            class="text-xs text-muted-foreground hover:text-foreground"
+            class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             data-testid="u1-toggle"
             :aria-expanded="open"
             :aria-label="t('chat.contextSourcesToggle')"
@@ -55,7 +56,8 @@ watch(
                 if (open) void load();
             "
         >
-            {{ open ? "▾" : "▸" }} {{ t("chat.contextSourcesTitle") }}
+            <DisclosureChevron :expanded="open" />
+            <span>{{ t("chat.contextSourcesTitle") }}</span>
         </button>
         <div
             v-if="open"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Play } from "@lucide/vue";
 import {
     Select,
     SelectContent,
@@ -6,10 +7,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+
 defineProps<{
     pageNum: number;
     totalPages: number;
     scale: number;
+    nextLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -32,9 +35,10 @@ const emit = defineEmits<{
         <button
             class="px-2 py-1 rounded hover:bg-muted disabled:opacity-30"
             :disabled="pageNum >= totalPages"
+            :aria-label="nextLabel"
             @click="emit('next')"
         >
-            ▶
+            <Play class="size-3.5" aria-hidden="true" />
         </button>
         <Select
             :model-value="String(scale)"
