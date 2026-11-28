@@ -55,11 +55,28 @@ public class ConfigService {
     }
 
     public static boolean allowsTemplateOnlyWrite(String layer, String domain, Map<String, String> entries) {
+        // task-1408: workspace-default carries deployment-level custom request templates only.
+        // The bindings keys stay out: they are scoped to a Connection owner (user/workspace),
+        // and workspace-default has no Connection owner to attach them to.
+        if ("workspace-default".equals(layer) && MODEL_CONFIG_DOMAIN.equals(domain)
+                && entries != null && entries.keySet().equals(Set.of("templates"))) {
+            return true;
+        }
         return ConfigPolicy.allowsTemplateOnlyWrite(layer, domain, entries);
     }
 
     public static boolean isLayerWritable(String layer, String domain) {
         return ConfigPolicy.isLayerWritable(layer, domain);
+    }
+
+    /**
+     * task-1408: the generic read/meta gate is domain-level, but workspace-default/model-config
+     * is readable even though only its template key is writable. Writes still go through
+     * {@link #allowsTemplateOnlyWrite}; this helper only keeps the read face honest.
+     */
+    public static boolean isLayerReadable(String layer, String domain) {
+        return isLayerWritable(layer, domain)
+                || ("workspace-default".equals(layer) && MODEL_CONFIG_DOMAIN.equals(domain));
     }
 
     public static boolean isInstanceOnlyKey(String domain, String key) {
@@ -419,7 +436,9 @@ public class ConfigService {
             String source = locked ? "env"
                 : isExplicitOnlyKey(domain, key) ? explicitSource(layer, key, instance, user, workspaceDefault, workspace)
                 : sourceFor(layer, key, instance, user, workspaceDefault, workspace, defaults);
-            boolean domainWritable = isLayerWritable(layer, domain);
+            // task-1408: key-level allowance inside an otherwise non-writable domain.
+            boolean domainWritable = isLayerWritable(layer, domain)
+                    || allowsTemplateOnlyWrite(layer, domain, Map.of(key, ""));
             boolean instanceOnly = !instanceLayer && isInstanceOnlyKey(domain, key);
             boolean writable = domainWritable && !locked && !instanceOnly && !adminLockedKey;
             String reason = locked ? "ENV_LOCKED"

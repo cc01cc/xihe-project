@@ -217,7 +217,7 @@ public class ConfigController {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance config is not readable by this user");
             }
-            if (layer != null && !ConfigService.isLayerWritable(layer, domain)) {
+            if (layer != null && !ConfigService.isLayerReadable(layer, domain)) {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
             }
@@ -332,7 +332,7 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance config metadata is not readable by this user");
         }
-        if (!"instance".equals(layer) && !ConfigService.isLayerWritable(layer, domain)) {
+        if (!"instance".equals(layer) && !ConfigService.isLayerReadable(layer, domain)) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
         }

@@ -158,6 +158,16 @@ public class ApiRequestTemplateService {
                     }
                 }
             }
+            // task-1408: workspace-default is the deployment-level custom-template layer. Reads
+            // are available to any authenticated caller; writes reuse the existing
+            // MANAGE_WORKSPACE_DEFAULT_CONFIG atom (the controller route also carries it).
+            case "workspace-default" -> {
+                if (write && !holdsInstanceAtom(
+                        ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_DEFAULT_CONFIG)) {
+                    throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                            "Workspace default writes require MANAGE_WORKSPACE_DEFAULT_CONFIG");
+                }
+            }
             default -> throw invalid("Unknown config layer");
         }
     }
@@ -166,6 +176,9 @@ public class ApiRequestTemplateService {
         access(layer, user, workspace, false);
         Map<String, String> result = raw(layer, user, workspace);
         ArrayNode templates = array(result.getOrDefault("templates", "[]"));
+        // task-1408 ruling: built-ins are code-owned projections and stay instance-only.
+        // workspace-default returns only its own stored custom templates (never a second copy
+        // of the same built-in set).
         if (layer.equals("instance")) {
             if (!canReadInstanceContent()) {
                 result.clear();
@@ -209,6 +222,7 @@ public class ApiRequestTemplateService {
     private List<ConfigEntity> rows(String layer, UUID user, UUID workspace) {
         return switch (layer) {
             case "instance" -> configs.findByLayerAndDomain(layer, DOMAIN);
+            case "workspace-default" -> configs.findByLayerAndDomain(layer, DOMAIN);
             case "user" -> configs.findByUserIdAndDomain(user, DOMAIN);
             case "workspace" -> configs.findByWorkspaceIdAndDomain(workspace, DOMAIN);
             default -> throw invalid("Unknown config layer");
@@ -522,7 +536,7 @@ public class ApiRequestTemplateService {
             throw invalid("A complete template ref is required");
         }
         String layer = ref.path("layer").asText();
-        if (!Set.of("instance", "user", "workspace").contains(layer)
+        if (!Set.of("instance", "user", "workspace", "workspace-default").contains(layer)
                 || layer.equals("user") && user == null || layer.equals("workspace") && workspace == null) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Template scope is not visible");
         }
