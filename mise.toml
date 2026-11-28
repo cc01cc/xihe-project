@@ -38,8 +38,8 @@ NODE_OPTIONS = "--max-old-space-size=2048"
 #   `mise.local.toml`，不动仓库；本机示例见 DEV-002 §6。变量指向不存在的目录或
 #   相对路径时脚本 fail-fast，绝不静默回落到旧盘。
 #   覆盖范围：经 `scripts/cargo-run.mjs` 的 mise cargo 任务（build / test / lint / sweep）
-#   落 `<root>`；**未经 wrapper 的裸 `cargo` 与 IDE/rust-analyzer 仍按 `.cargo/config.toml`
-#   落 `<one>/.tmp/cargo-target/main`**（刻意保留的残余，见 DEV-002 §6）。
+#   落 `<root>`；裸 `cargo` 与 IDE/rust-analyzer 读**生成物** `.cargo/config.toml`（task-1427
+#   起不入库，由 `setup:cargo` 调 `scripts/worktree-env.ps1` 写入 `<root>/main`，见 DEV-002 §6）。
 
 [tools]
 node = "24"
@@ -51,7 +51,7 @@ maven = "3.9"
 rust = "1.97.1"
 
 [tasks.setup]
-depends = ["setup:ui", "setup:agent", "setup:cp", "setup:runtime"]
+depends = ["setup:cargo", "setup:ui", "setup:agent", "setup:cp", "setup:runtime"]
 description = "Install dependencies for all active modules"
 alias = "setup"
 
@@ -78,6 +78,12 @@ run = "cargo fetch"
 description = "Fetch Rust dependencies for the runtime"
 dir = "packages/runtime"
 alias = "setup:runtime"
+
+[tasks."setup:cargo"]
+run = "pwsh -NoProfile -File scripts/worktree-env.ps1"
+description = "Generate .cargo/config.toml so the cargo target stays outside the repo (idempotent, fails fast)"
+dir = ".."
+alias = "setup:cargo"
 
 [tasks.dev]
 depends = ["dev:ui"]
