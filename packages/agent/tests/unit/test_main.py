@@ -28,7 +28,7 @@ def _report(status: str, source: str = "instance") -> dict:
     ok = status == "ok"
     return {
         "ok": ok,
-        "domains": {"llm-provider": {"status": status, "revision": "", "source": source}},
+        "domains": {"model-config": {"status": status, "revision": "", "source": source}},
         "revision": "",
         "refreshed": ok,
     }

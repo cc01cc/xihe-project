@@ -36,17 +36,17 @@ from xihe_agent.main import app
 
 OK_REPORT: dict[str, Any] = {
     "ok": True,
-    "domains": {"llm-provider": {"status": "ok", "revision": "r-llm", "source": "cp"}},
+    "domains": {"model-config": {"status": "ok", "revision": "r-llm", "source": "cp"}},
     "revision": "rev-123",
     "refreshed": True,
     "degraded": [],
 }
 BAD_REPORT: dict[str, Any] = {
     "ok": False,
-    "domains": {"llm-provider": {"status": "unreachable", "revision": "", "source": ""}},
+    "domains": {"model-config": {"status": "unreachable", "revision": "", "source": ""}},
     "revision": "",
     "refreshed": False,
-    "degraded": ["llm-provider"],
+    "degraded": ["model-config"],
 }
 # task-925: a reachable CP that has nothing configured answers `ok` with every
 # domain still `source=default`. This is the fake-green shape the guard targets.
@@ -55,11 +55,11 @@ DEFAULT_ONLY_REPORT: dict[str, Any] = {
     "domains": {
         domain: {"status": "ok", "revision": "0:0", "source": "default"}
         for domain in (
-            "llm-provider",
-            "context-policy",
+            "model-config",
+            "model-config",
             "embedding",
             "logging",
-            "agent-runtime",
+            "agent-config",
             "agent-profile",
             "user-preference",
             "rag",

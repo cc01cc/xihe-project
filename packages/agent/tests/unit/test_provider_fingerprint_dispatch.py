@@ -342,29 +342,29 @@ def test_switch_defaults_to_enabled_when_the_key_is_absent() -> None:
 
 
 def test_switch_reads_workspace_level_value() -> None:
-    enabled = _snapshot({"agent-runtime": {"providerRequestFingerprintEnabled": "true"}})
-    disabled = _snapshot({"agent-runtime": {"providerRequestFingerprintEnabled": "false"}})
+    enabled = _snapshot({"agent-config": {"providerRequestFingerprintEnabled": "true"}})
+    disabled = _snapshot({"agent-config": {"providerRequestFingerprintEnabled": "false"}})
     assert _resolve_provider_fingerprint_enabled(enabled) is True
     assert _resolve_provider_fingerprint_enabled(disabled) is False
 
 
 def test_switch_is_independent_from_the_0666_fingerprint_key() -> None:
-    entries = {"context-policy": {"fingerprintEnabled": "false"}}
+    entries = {"model-config": {"fingerprintEnabled": "false"}}
     assert _resolve_provider_fingerprint_enabled(_snapshot(entries)) is True
 
 
 def test_switch_accepts_run_workspace_overrides() -> None:
-    snapshot = _snapshot({"agent-runtime": {"providerRequestFingerprintEnabled": "true"}})
+    snapshot = _snapshot({"agent-config": {"providerRequestFingerprintEnabled": "true"}})
     assert (
         _resolve_provider_fingerprint_enabled(
-            snapshot, None, {"agent-runtime": {"providerRequestFingerprintEnabled": "false"}}
+            snapshot, None, {"agent-config": {"providerRequestFingerprintEnabled": "false"}}
         )
         is False
     )
 
 
 def test_switch_ignores_unrecognized_values_and_defaults_enabled() -> None:
-    snapshot = _snapshot({"agent-runtime": {"providerRequestFingerprintEnabled": "maybe"}})
+    snapshot = _snapshot({"agent-config": {"providerRequestFingerprintEnabled": "maybe"}})
     assert _resolve_provider_fingerprint_enabled(snapshot) is True
 
 
@@ -374,20 +374,20 @@ def test_audit_tier_defaults_to_full_when_the_key_is_absent() -> None:
 
 def test_audit_tier_reads_the_three_known_values() -> None:
     for value in ("full", "metadata", "off"):
-        snapshot = _snapshot({"agent-runtime": {"providerAudit": value}})
+        snapshot = _snapshot({"agent-config": {"providerAudit": value}})
         assert _resolve_provider_audit_tier(snapshot) == value
 
 
 def test_audit_tier_accepts_run_workspace_overrides() -> None:
-    snapshot = _snapshot({"agent-runtime": {"providerAudit": "full"}})
+    snapshot = _snapshot({"agent-config": {"providerAudit": "full"}})
     assert (
         _resolve_provider_audit_tier(
-            snapshot, None, {"agent-runtime": {"providerAudit": "off"}}
+            snapshot, None, {"agent-config": {"providerAudit": "off"}}
         )
         == "off"
     )
 
 
 def test_audit_tier_ignores_unrecognized_values_and_keeps_full() -> None:
-    snapshot = _snapshot({"agent-runtime": {"providerAudit": "verbose"}})
+    snapshot = _snapshot({"agent-config": {"providerAudit": "verbose"}})
     assert _resolve_provider_audit_tier(snapshot) == "full"

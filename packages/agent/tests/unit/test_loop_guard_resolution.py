@@ -45,7 +45,7 @@ def test_loop_guard_positive_ceiling_clamps_escalate_and_window(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "loopRepeatEscalate": "50",
                 "loopWindowSize": "200",
                 "loopRepeatEscalateCeiling": "10",
@@ -68,7 +68,7 @@ def test_loop_guard_zero_ceiling_means_no_clamp(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "loopRepeatEscalate": "50",
                 "loopWindowSize": "200",
                 "loopRepeatEscalateCeiling": "0",
@@ -88,7 +88,7 @@ def test_loop_guard_overrides_merge_and_still_clamp(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "loopRepeatEscalate": "4",
                 "loopRepeatEscalateCeiling": "10",
             }
@@ -97,8 +97,8 @@ def test_loop_guard_overrides_merge_and_still_clamp(monkeypatch):
 
     thresholds, _ = _resolve_loop_guard(
         _snapshot(),
-        {"agent-runtime": {"loopRepeatEscalate": "8", "loopRepeatWarn": "1"}},
-        {"agent-runtime": {"loopRepeatEscalate": "99", "loopWindowSize": "30"}},
+        {"agent-config": {"loopRepeatEscalate": "8", "loopRepeatWarn": "1"}},
+        {"agent-config": {"loopRepeatEscalate": "99", "loopWindowSize": "30"}},
     )
 
     # workspace override wins, then the hard ceiling clamps it
@@ -112,7 +112,7 @@ def test_loop_guard_invalid_values_fall_back_to_defaults(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "loopRepeatWarn": "abc",
                 "loopRepeatRefuse": "0",
                 "loopWindowSize": "-3",
@@ -132,7 +132,7 @@ def test_loop_exempt_tools_append_to_builtin_list(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "loopExemptTools": '["my_poll_tool", "Custom.Probe"]',
             }
         },
@@ -150,7 +150,7 @@ def test_loop_exempt_tools_invalid_falls_back_to_builtin(monkeypatch):
         monkeypatch.setattr(
             app_state.config_client,
             "_effective_cache",
-            {"agent-runtime": {"loopExemptTools": raw}},
+            {"agent-config": {"loopExemptTools": raw}},
         )
         _, exempt = _resolve_loop_guard(_snapshot(), {}, {})
         assert exempt == frozenset(BUILTIN_EXEMPT_TOOLS), raw

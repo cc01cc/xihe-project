@@ -17,7 +17,7 @@ from xihe_agent.config_client import (
 
 def _effective(entries: dict, revision: str = "r1", source: str = "instance") -> dict:
     return {
-        "domain": "llm-provider",
+        "domain": "model-config",
         "revision": revision,
         "source": source,
         "entries": entries,
@@ -32,7 +32,7 @@ def client():
 class TestConfigClientInit:
     def test_initial_state_empty(self, client):
         assert client._effective_cache == {}
-        assert client.get_domain("llm-provider") == {}
+        assert client.get_domain("model-config") == {}
         assert client._last_fetch == 0.0
         assert client.config_revision == ""
         assert client.last_sync_report["ok"] is False
@@ -48,13 +48,12 @@ class TestConfigClientInit:
         assert c.api_token == "test-token"
         assert c.workspace_id == "ws-1"
 
-    def test_domains_are_eight_layer_less(self):
+    def test_domains_are_six_layer_less_after_the_domain_merge(self):
         assert CONFIG_DOMAINS == (
-            "llm-provider",
-            "context-policy",
+            "model-config",
             "embedding",
             "logging",
-            "agent-runtime",
+            "agent-config",
             "agent-profile",
             "user-preference",
             "rag",
@@ -74,19 +73,19 @@ class TestConfigClientGet:
         assert client.get("logging", "missingKey") is None
 
     def test_get_empty_string_is_kept(self, client):
-        client._effective_cache["llm-provider"] = {"temperature": ""}
-        assert client.get("llm-provider", "temperature") == ""
+        client._effective_cache["model-config"] = {"temperature": ""}
+        assert client.get("model-config", "temperature") == ""
 
 
 class TestConfigClientGetDomain:
     """PLAN-0307 T2.13: credentials left ConfigClient; domains are exposed raw."""
 
     def test_get_domain_returns_entries(self, client):
-        client._effective_cache["llm-provider"] = {
+        client._effective_cache["model-config"] = {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
             "temperature": "0.5",
         }
-        assert client.get_domain("llm-provider") == {
+        assert client.get_domain("model-config") == {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
             "temperature": "0.5",
         }
@@ -103,19 +102,19 @@ class TestConfigClientGetDomain:
 
 class TestConfigClientGetBool:
     def test_get_bool_true_values(self, client):
-        client._effective_cache["agent-runtime"] = {"useRegistry": "true"}
-        assert client.get_bool("agent-runtime", "useRegistry") is True
+        client._effective_cache["agent-config"] = {"useRegistry": "true"}
+        assert client.get_bool("agent-config", "useRegistry") is True
 
     def test_get_bool_false_values(self, client):
-        client._effective_cache["agent-runtime"] = {"useRegistry": "false"}
-        assert client.get_bool("agent-runtime", "useRegistry") is False
+        client._effective_cache["agent-config"] = {"useRegistry": "false"}
+        assert client.get_bool("agent-config", "useRegistry") is False
 
     def test_get_bool_numeric_true(self, client):
-        client._effective_cache["agent-runtime"] = {"flag": "1"}
-        assert client.get_bool("agent-runtime", "flag") is True
+        client._effective_cache["agent-config"] = {"flag": "1"}
+        assert client.get_bool("agent-config", "flag") is True
 
     def test_get_bool_missing_returns_false(self, client):
-        assert client.get_bool("agent-runtime", "nonexistent") is False
+        assert client.get_bool("agent-config", "nonexistent") is False
 
 
 class TestConfigClientProvidersRemoved:
@@ -149,7 +148,7 @@ class TestConfigClientSync:
         async def mock_get(url, **kwargs):
             if url.endswith("/effective/logging"):
                 return _mock_response(200, _effective({"logLevel": "debug"}))
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"openaiApiKey": "sk-test"}))
             return _mock_response(404)
 
@@ -159,10 +158,10 @@ class TestConfigClientSync:
         report = await c.sync()
 
         assert c._effective_cache.get("logging") == {"logLevel": "debug"}
-        assert c._effective_cache.get("llm-provider") == {"openaiApiKey": "sk-test"}
+        assert c._effective_cache.get("model-config") == {"openaiApiKey": "sk-test"}
         assert c._last_fetch > 0
         assert report["ok"] is True
-        assert report["domains"]["llm-provider"]["status"] == "ok"
+        assert report["domains"]["model-config"]["status"] == "ok"
         # CP-supplied revision is used when present.
         assert report["revision"] == c.config_revision
         assert c.config_revision != ""
@@ -175,7 +174,7 @@ class TestConfigClientSync:
 
         async def mock_get(url, **kwargs):
             seen_params.append(kwargs.get("params") or {})
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"openaiApiKey": "sk-test"}))
             return _mock_response(404)
 
@@ -192,7 +191,7 @@ class TestConfigClientSync:
         mock_httpx.return_value.__aenter__.return_value = mock_client
 
         async def mock_get(url, **kwargs):
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"openaiApiKey": "sk-test"}, source="workspace"))
             return _mock_response(404)
 
@@ -201,7 +200,7 @@ class TestConfigClientSync:
         c = ConfigClient("http://cp:8080", "token")
         report = await c.sync()
 
-        assert report["domains"]["llm-provider"]["source"] == "workspace"
+        assert report["domains"]["model-config"]["source"] == "workspace"
 
     @patch("httpx.AsyncClient")
     async def test_sync_handles_non_200_gracefully(self, mock_httpx):
@@ -218,7 +217,7 @@ class TestConfigClientSync:
 
         assert c._effective_cache == {}
         assert report["ok"] is False
-        assert report["domains"]["llm-provider"]["status"] == "unreachable"
+        assert report["domains"]["model-config"]["status"] == "unreachable"
 
     @patch("httpx.AsyncClient")
     async def test_sync_handles_connection_error(self, mock_httpx):
@@ -235,7 +234,7 @@ class TestConfigClientSync:
 
         assert c._effective_cache == {}
         assert report["ok"] is False
-        assert report["domains"]["llm-provider"]["status"] == "unreachable"
+        assert report["domains"]["model-config"]["status"] == "unreachable"
 
     @patch("httpx.AsyncClient")
     async def test_sync_rejects_non_object_entries(self, mock_httpx):
@@ -243,7 +242,7 @@ class TestConfigClientSync:
         mock_httpx.return_value.__aenter__.return_value = mock_client
 
         async def mock_get(url, **kwargs):
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(200, {"entries": ["not", "a", "map"]})
             return _mock_response(404)
 
@@ -253,7 +252,7 @@ class TestConfigClientSync:
         report = await c.sync()
 
         assert report["ok"] is False
-        assert report["domains"]["llm-provider"]["status"] == "invalid_response"
+        assert report["domains"]["model-config"]["status"] == "invalid_response"
 
     @patch("httpx.AsyncClient")
     async def test_sync_failure_keeps_previous_snapshot(self, mock_httpx):
@@ -261,7 +260,7 @@ class TestConfigClientSync:
         mock_httpx.return_value.__aenter__.return_value = mock_client
 
         async def successful_get(url, **kwargs):
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"temperature": "0.5"}))
             return _mock_response(404)
 
@@ -271,7 +270,7 @@ class TestConfigClientSync:
         previous_revision = c.config_revision
 
         async def failed_get(url, **kwargs):
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(500)
             return _mock_response(404)
 
@@ -279,7 +278,7 @@ class TestConfigClientSync:
         report = await c.sync()
 
         assert report["ok"] is False
-        assert c.get("llm-provider", "temperature") == "0.5"
+        assert c.get("model-config", "temperature") == "0.5"
         assert c.config_revision == previous_revision
 
     @patch("httpx.AsyncClient")
@@ -289,7 +288,7 @@ class TestConfigClientSync:
         mock_httpx.return_value.__aenter__.return_value = mock_client
 
         async def first_get(url, **kwargs):
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"temperature": "0.5"}))
             if url.endswith("/effective/rag"):
                 return _mock_response(200, _effective({"chunkSize": "512"}, revision="rag-r1"))
@@ -301,7 +300,7 @@ class TestConfigClientSync:
         assert c.get("rag", "chunkSize") == "512"
 
         async def transient_rag_failure(url, **kwargs):
-            if url.endswith("/effective/llm-provider"):
+            if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"temperature": "0.5"}))
             if url.endswith("/effective/rag"):
                 return _mock_response(500)

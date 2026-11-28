@@ -319,10 +319,10 @@ def test_chat_capability_matches_asr_tts_segment_variants(model_id, expected_cha
 
 
 def test_model_record_reads_context_window_from_context_policy(monkeypatch):
-    """task-1290: the window is CP `context-policy`, the same key the run uses.
+    """task-1290: the window is CP `model-config`, the same key the run uses.
 
-    The former source was a `llm-provider.models` map, a key V13 deleted and the
-    llm-provider schema rejects — a second *empty* source. Only the window survives
+    The former source was a `model-config.models` map, a key V13 deleted and the
+    model-config schema rejects — a second *empty* source. Only the window survives
     as metadata; modality/pricing had no real source and are not emitted.
     """
     _patch_catalog_models(monkeypatch, {"gpt-4o": {"maxInputTokens": 128000}})
@@ -336,13 +336,13 @@ def test_model_record_reads_context_window_from_context_policy(monkeypatch):
 
 
 def _patch_catalog_models(monkeypatch: pytest.MonkeyPatch, models: dict) -> None:
-    """Point `model_info`'s only data source at a fixed CP `context-policy.models` map."""
+    """Point `model_info`'s only data source at a fixed CP `model-config.models` map."""
     import json
     from unittest.mock import MagicMock, patch
 
     config_client = MagicMock()
     config_client.effective_entries.return_value = {
-        "context-policy": {"models": json.dumps(models)},
+        "model-config": {"models": json.dumps(models)},
     }
     monkeypatch.setattr("xihe_agent.llm.models._models_router.config_client", config_client)
     _ = patch  # keep import parity with the module under test

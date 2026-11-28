@@ -9,7 +9,7 @@ from xihe_agent.main import app
 
 _CONFIG_READY_REPORT = {
     "ok": True,
-    "domains": {"llm-provider": {"status": "ok", "revision": "test", "source": "test"}},
+    "domains": {"model-config": {"status": "ok", "revision": "test", "source": "test"}},
     "revision": "test",
     "refreshed": True,
     "degraded": [],

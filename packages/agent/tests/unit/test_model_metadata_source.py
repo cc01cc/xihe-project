@@ -3,7 +3,7 @@
 After task-1203 retired the bundled SDK cost table, the only window/price truth
 is CP's, split across two domains:
 
-* window → ``context-policy`` (``ContextService.resolveWindowTokens``, same key
+* window → ``model-config`` (``ContextService.resolveWindowTokens``, same key
   the Agent reads through ``RunConfigSnapshot``);
 * price  → ``pricing`` (``UsageCostMapper``, instance-only, per MTok).
 
@@ -11,8 +11,8 @@ This gate is source-level on purpose: the unit tests around ``_model_record``
 can monkeypatch any mapping they like, so a helper reading a key CP never
 accepts still passes them. Two blind spots that a plain ``rg`` also misses:
 
-1. ``llm-provider.models`` — deleted by ``V13__config_legacy_key_cleanup.sql``
-   and rejected by ``config-schemas/llm-provider.json`` (``additionalProperties:
+1. ``model-config.models`` — deleted by ``V13__config_legacy_key_cleanup.sql``
+   and rejected by ``config-schemas/model-config.json`` (``additionalProperties:
    false``). Reading it returns ``{}`` forever; it is a second *empty* source,
    not a real one. The old ``model_info`` did exactly this, so its
    ``contextWindowTokens``/``pricing`` branches were unreachable code that a
@@ -50,7 +50,7 @@ BANNED_SOURCE_PATTERNS = (
     r"\binput_cost_per_token\b",
     r"\boutput_cost_per_token\b",
     # Second empty window source: CP rejects this key (V13 + schema additionalProperties:false).
-    r"""\bmodels_raw\b|\bllm-provider\b.*["']models["']|["']models["']\b.*\bllm-provider\b""",
+    r"""\bmodels_raw\b|\bmodel-config\b.*["']models["']|["']models["']\b.*\bmodel-config\b""",
     # Hardcoded per-MTok rates (either as a dict literal or an ×1_000_000 conversion).
     r"PRICE[A-Z_]*\s*=\s*\{",
     r"(?:in|out)_cost\s*=\s*(?:dict|\{)",
@@ -71,7 +71,7 @@ def test_agent_source_has_no_second_window_or_price_source() -> None:
                 offenders.append(f"{path.relative_to(SRC)}:{line}: {match.group(0)!r}")
     assert not offenders, (
         "Agent source must not carry a second model window/price source "
-        "(window = CP context-policy, price = CP pricing). Offenders:\n"
+        "(window = CP model-config, price = CP pricing). Offenders:\n"
         + "\n".join(offenders)
     )
 
@@ -125,19 +125,19 @@ def test_no_extra_window_constant() -> None:
 
 
 def test_context_window_comes_from_context_policy(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The window must come from CP ``context-policy``, both layers, and not be dropped."""
+    """The window must come from CP ``model-config``, both layers, and not be dropped."""
     import json
     from unittest.mock import MagicMock
 
     config_client = MagicMock()
     config_client.effective_entries.return_value = {
-        "context-policy": {
+        "model-config": {
             "defaults": json.dumps({"maxInputTokens": 128000}),
             "models": json.dumps({"gpt-4o": {"maxInputTokens": 64000}}),
         },
         # A decoy: the retired key. If a reader ever consults it again, the
         # per-model assertion below goes green for the wrong reason.
-        "llm-provider": {"models": json.dumps({"gpt-4o": {"maxInputTokens": 999999}})},
+        "retired-context-policy": {"models": json.dumps({"gpt-4o": {"maxInputTokens": 999999}})},
     }
     monkeypatch.setattr("xihe_agent.llm.models._models_router.config_client", config_client)
     from xihe_agent.llm.models import _model_record
@@ -146,7 +146,7 @@ def test_context_window_comes_from_context_policy(monkeypatch: pytest.MonkeyPatc
     assert per_model["contextWindowTokens"] == 64000, "models.<model>.maxInputTokens must win"
     assert per_model["capabilities"] == {"chat": True, "image": False}
 
-    # Unknown model → fall back to context-policy.defaults, never to the decoy.
+    # Unknown model → fall back to model-config.defaults, never to the decoy.
     known_window_only = _model_record("openai", "some-other-model")
     assert known_window_only["contextWindowTokens"] == 128000
     assert "maxOutputTokens" not in known_window_only
@@ -157,7 +157,7 @@ def test_unknown_model_stays_metadata_free(monkeypatch: pytest.MonkeyPatch) -> N
     from unittest.mock import MagicMock
 
     config_client = MagicMock()
-    config_client.effective_entries.return_value = {"context-policy": {}}
+    config_client.effective_entries.return_value = {"model-config": {}}
     monkeypatch.setattr("xihe_agent.llm.models._models_router.config_client", config_client)
     from xihe_agent.llm.models import _model_record
 

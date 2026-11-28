@@ -50,7 +50,7 @@ class TestProviderManager:
             assert "qwen-image" in mgr.providers
 
     def test_from_env_config_selection_beats_env_default(self):
-        """PLAN-0307 T2.13: `llm-provider.imageProvider` stays authoritative."""
+        """PLAN-0307 T2.13: `model-config.imageProvider` stays authoritative."""
         env = {
             "XIHE_OPENAI_API_KEY": "sk-openai",
             "XIHE_DASHSCOPE_API_KEY": "sk-dashscope",

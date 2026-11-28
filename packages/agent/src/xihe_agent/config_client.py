@@ -20,9 +20,9 @@ from xihe_agent.config_transport import (  # noqa: F401 - re-exported for existi
     resolve_provider_transport,
 )
 
-# PLAN-0307 s13/s37: eight-domain set; layer-less effective fetch (decision #19).
+# PLAN-0307 s13/s37 + task-1411: layer-less effective fetch (decision #19);
+# 五个旧域并成 model-config / agent-config 之后是 **六个**域（无重复）。
 CONFIG_DOMAINS = (
-    "model-config",
     "model-config",
     "embedding",
     "logging",

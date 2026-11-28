@@ -32,7 +32,7 @@ def test_run_budget_positive_ceiling_clamps_value(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "runMaxTurns": "80",
                 "runMaxElapsedSeconds": "7200",
                 "runMaxTokens": "0",
@@ -53,7 +53,7 @@ def test_run_budget_positive_ceiling_clamps_value(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "runMaxTurns": "500",
                 "runMaxTurnsCeiling": "100",
             }
@@ -68,7 +68,7 @@ def test_run_budget_zero_ceiling_means_no_clamp(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "runMaxTurns": "500",
                 "runMaxElapsedSeconds": "99999",
                 "runMaxTurnsCeiling": "0",
@@ -88,21 +88,21 @@ def test_run_budget_overrides_merge_and_still_clamp(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "runMaxTurns": "25",
                 "runMaxTurnsCeiling": "100",
             }
         },
     )
 
-    budget = _resolve_run_budget(_snapshot(), {"agent-runtime": {"runMaxTurns": "60"}}, {})
+    budget = _resolve_run_budget(_snapshot(), {"agent-config": {"runMaxTurns": "60"}}, {})
 
     assert budget.max_turns == 60
 
     over_limit = _resolve_run_budget(
         _snapshot(),
-        {"agent-runtime": {"runMaxTurns": "250"}},
-        {"agent-runtime": {"runMaxTurns": "300"}},
+        {"agent-config": {"runMaxTurns": "250"}},
+        {"agent-config": {"runMaxTurns": "300"}},
     )
     assert over_limit.max_turns == 100
 
@@ -112,7 +112,7 @@ def test_run_budget_invalid_values_fall_back_to_defaults(monkeypatch):
         app_state.config_client,
         "_effective_cache",
         {
-            "agent-runtime": {
+            "agent-config": {
                 "runMaxTurns": "not-a-number",
                 "runMaxElapsedSeconds": "-30",
             }

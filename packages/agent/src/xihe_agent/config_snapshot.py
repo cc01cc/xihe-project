@@ -32,7 +32,6 @@ RUN_CONFIG_DOMAINS: tuple[str, ...] = (
     "agent-profile",
     "rag",
     "agent-config",
-    "model-config",
 )
 
 SNAPSHOT_UNAVAILABLE_CODE = "AGENT_CONFIG_SNAPSHOT_UNAVAILABLE"

@@ -34,11 +34,11 @@ class _RecordingResolver:
 
 def _snapshot(**entries: dict[str, str]) -> RunConfigSnapshot:
     domains = {
-        "llm-provider": {},
+        "model-config": {},
         "agent-profile": {},
         "rag": {},
-        "agent-runtime": {},
-        "context-policy": {},
+        "agent-config": {},
+        "model-config": {},
     }
     domains.update(entries)
     return RunConfigSnapshot(
@@ -75,7 +75,7 @@ def test_chat_fails_closed_when_snapshot_unavailable(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(
         app_state.config_client,
         "_effective_cache",
-        {"context-policy": {"defaults": '{"maxInputTokens": 98765}'}},
+        {"model-config": {"defaults": '{"maxInputTokens": 98765}'}},
     )
     resolver = _RecordingResolver(ConfigSnapshotUnavailableError("ws-a", "u-1", "effective pull failed"))
     monkeypatch.setattr(chat_api, "run_config_resolver", resolver)
@@ -124,7 +124,7 @@ def test_payload_workspace_wins_over_process_env(monkeypatch: pytest.MonkeyPatch
 
 
 def test_supervisor_gate_uses_run_snapshot_not_process_global(monkeypatch: pytest.MonkeyPatch) -> None:
-    resolver = _RecordingResolver(_snapshot(**{"agent-runtime": {"useSupervisor": "true"}}))
+    resolver = _RecordingResolver(_snapshot(**{"agent-config": {"useSupervisor": "true"}}))
     monkeypatch.setattr(chat_api, "run_config_resolver", resolver)
 
     async def _tools(tool_mode: str, workspace_id: str | None) -> list[Any]:
@@ -166,7 +166,7 @@ def _raise(message: str):
 @pytest.mark.asyncio
 async def test_summarize_uses_request_snapshot_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     model_params = json.dumps({"mock": {"timeout": 12, "maxTokens": 1024}})
-    resolver = _RecordingResolver(_snapshot(**{"llm-provider": {"modelParams": model_params}}))
+    resolver = _RecordingResolver(_snapshot(**{"model-config": {"modelParams": model_params}}))
     monkeypatch.setattr(misc_api, "run_config_resolver", resolver)
     captured: dict[str, Any] = {}
 
@@ -219,7 +219,7 @@ async def test_summarize_uses_request_snapshot_identity(monkeypatch: pytest.Monk
 
 @pytest.mark.asyncio
 async def test_summarize_without_identity_uses_code_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
-    resolver = _RecordingResolver(_snapshot(**{"llm-provider": {"timeout": "12"}}))
+    resolver = _RecordingResolver(_snapshot(**{"model-config": {"timeout": "12"}}))
     monkeypatch.setattr(misc_api, "run_config_resolver", resolver)
     captured: dict[str, Any] = {}
 

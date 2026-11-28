@@ -143,7 +143,7 @@ async def test_startup_sync_degrades_in_under_15s_against_a_hung_cp(black_hole_s
     # Failure semantics unchanged: fail closed -> the caller degrades, never "up with empty config".
     assert report["ok"] is False
     assert report["refreshed"] is False
-    assert report["domains"]["llm-provider"]["status"] == "unreachable"
+    assert report["domains"]["model-config"]["status"] == "unreachable"
 
 
 async def test_startup_sync_is_capped_even_when_the_cp_is_not_started(closed_port_url, capsys):
@@ -168,7 +168,7 @@ async def test_startup_sync_is_capped_even_when_the_cp_is_not_started(closed_por
             f"(budget-capped and parallel; Windows refusal alone takes ~2.03s per connect)"
         )
     assert report["ok"] is False
-    assert report["domains"]["llm-provider"]["status"] == "unreachable"
+    assert report["domains"]["model-config"]["status"] == "unreachable"
     assert elapsed < 15.5, f"a not-started CP must not exceed the 15 s startup envelope (took {elapsed:.2f}s)"
 
 
@@ -198,7 +198,7 @@ def test_verdict_distinguishes_cp_not_listening_from_cp_hung():
     assert _sync_failure_verdict(unreachable, {"budget-exhausted"}) == "cp-no-accept-within-budget"
     # Concurrent fetches can report several kinds in one attempt: the most specific wins.
     assert _sync_failure_verdict(unreachable, {"budget-exhausted", "refused"}) == "cp-not-listening"
-    unauthorized = {**unreachable, "domains": {"llm-provider": {"status": "unauthorized", "revision": "", "source": ""}}}
+    unauthorized = {**unreachable, "domains": {"model-config": {"status": "unauthorized", "revision": "", "source": ""}}}
     assert _sync_failure_verdict(unauthorized, {"refused"}) == "cp-rejected-service-token"
 
 
@@ -232,11 +232,11 @@ async def test_concurrent_report_is_identical_to_the_serial_semantics(monkeypatc
     """Per-domain statuses, order, degraded list and ok/revision must match the serial result."""
     client = ConfigClient("http://127.0.0.1:1", "test-service-token")
     outcomes = {
-        "llm-provider": ("ok", {"provider": "openai", "model": "gpt-x"}, "r-llm", "cp"),
-        "context-policy": ("ok", {"maxTokens": "100"}, "r-policy", "cp"),
+        "model-config": ("ok", {"provider": "openai", "model": "gpt-x"}, "r-llm", "cp"),
+        "model-config": ("ok", {"maxTokens": "100"}, "r-policy", "cp"),
         "embedding": ("missing", None, "", ""),
         "logging": ("unreachable", None, "", ""),
-        "agent-runtime": ("ok", {"useRegistry": "false"}, "r-runtime", "cp"),
+        "agent-config": ("ok", {"useRegistry": "false"}, "r-runtime", "cp"),
         "agent-profile": ("ok", {"userName": "u"}, "r-profile", "cp"),
         "user-preference": ("ok", {}, "r-pref", "cp"),
         "rag": ("ok", {"topK": "5"}, "r-rag", "cp"),
@@ -255,7 +255,7 @@ async def test_concurrent_report_is_identical_to_the_serial_semantics(monkeypatc
     # "missing" clears, "unreachable" degrades: the two must stay distinguishable.
     assert report["degraded"] == ["logging"]
     assert "embedding" not in client.effective_entries()
-    # llm-provider is fine here, so the fail-closed decision is unchanged: ok, refreshed.
+    # model-config is fine here, so the fail-closed decision is unchanged: ok, refreshed.
     assert report["ok"] is True
     assert report["refreshed"] is True
 
@@ -279,7 +279,7 @@ async def test_one_domain_raising_does_not_take_down_the_batch(monkeypatch):
 
 
 async def test_required_domain_failure_still_fails_closed_under_concurrency(monkeypatch):
-    """Parallel must not weaken fail-closed: llm-provider unreachable => ok False."""
+    """Parallel must not weaken fail-closed: model-config unreachable => ok False."""
     client = ConfigClient("http://127.0.0.1:1", "test-service-token")
 
     async def fake_fetch_domain(_self, _client, domain, _headers, _timeout_s):
@@ -291,5 +291,5 @@ async def test_required_domain_failure_still_fails_closed_under_concurrency(monk
 
     assert report["ok"] is False, "a required domain failure must still fail closed"
     assert report["refreshed"] is False
-    assert report["domains"]["llm-provider"]["status"] == "unreachable"
+    assert report["domains"]["model-config"]["status"] == "unreachable"
     assert _sync_failure_verdict(report, set(client._last_transport_error_kinds)) == "cp-not-listening"

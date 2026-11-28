@@ -49,7 +49,7 @@ async def test_stale_total_increments_via_health() -> None:
     fresh = await resolver.resolve("ws-health-stale", "u")
 
     object.__setattr__(fresh, "fetched_at", fresh.fetched_at - 15)
-    client._failures = {"llm-provider": "unreachable"}
+    client._failures = {"model-config": "unreachable"}
     stale = await resolver.resolve("ws-health-stale", "u")
 
     assert stale.stale is True
@@ -64,7 +64,7 @@ async def test_unavailable_total_increments_via_health() -> None:
     fresh = await resolver.resolve("ws-health-unavailable", "u")
 
     object.__setattr__(fresh, "fetched_at", fresh.fetched_at - 25)
-    client._failures = {"llm-provider": "unreachable"}
+    client._failures = {"model-config": "unreachable"}
     with pytest.raises(ConfigSnapshotUnavailableError):
         await resolver.resolve("ws-health-unavailable", "u")
 

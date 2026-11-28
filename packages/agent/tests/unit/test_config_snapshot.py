@@ -61,7 +61,9 @@ async def test_resolve_fetches_identity_scoped_domains_and_caches():
     assert len(client.calls) == 1
     assert client.calls[0]["workspace_id"] == "ws-a"
     assert client.calls[0]["user_id"] == "user-1"
-    assert len(client.calls[0]["domains"]) == 5
+    # task-1411：llm-provider+context-policy 并成 model-config、agent-runtime+agent-templates 并成
+    # agent-config ⇒ 每个 run 的快照域从 5 个降到 4 个。
+    assert len(client.calls[0]["domains"]) == 4
 
 
 @pytest.mark.asyncio
@@ -138,7 +140,7 @@ async def test_failed_refresh_within_stale_window_serves_stale(monkeypatch):
     fresh = await resolver.resolve("ws-a", "u")
 
     object.__setattr__(fresh, "fetched_at", fresh.fetched_at - 15)
-    client._failures = {"llm-provider": "unreachable"}
+    client._failures = {"model-config": "unreachable"}
     stale = await resolver.resolve("ws-a", "u")
 
     assert stale.stale is True
@@ -153,7 +155,7 @@ async def test_failed_refresh_beyond_stale_window_fails_closed():
     fresh = await resolver.resolve("ws-a", "u")
 
     object.__setattr__(fresh, "fetched_at", fresh.fetched_at - 25)
-    client._failures = {"llm-provider": "unreachable"}
+    client._failures = {"model-config": "unreachable"}
     with pytest.raises(ConfigSnapshotUnavailableError):
         await resolver.resolve("ws-a", "u")
     assert snapshot_metrics()["unavailable_total"] >= 1
@@ -161,7 +163,7 @@ async def test_failed_refresh_beyond_stale_window_fails_closed():
 
 @pytest.mark.asyncio
 async def test_first_pull_failure_without_cache_fails_closed():
-    client = FakeClient(failures={"llm-provider": "unauthorized"})
+    client = FakeClient(failures={"model-config": "unauthorized"})
     resolver = _resolver(client, ttl_seconds=10, max_entries=4)
 
     with pytest.raises(ConfigSnapshotUnavailableError) as excinfo:
@@ -172,25 +174,25 @@ async def test_first_pull_failure_without_cache_fails_closed():
 
 @pytest.mark.asyncio
 async def test_non_required_domain_failure_degrades_only_that_domain():
-    client = FakeClient(results={"rag": {"topK": "7"}}, failures={"agent-runtime": "unreachable"})
+    client = FakeClient(results={"rag": {"topK": "7"}}, failures={"agent-config": "unreachable"})
     resolver = _resolver(client, ttl_seconds=10, max_entries=4)
 
     snapshot = await resolver.resolve("ws-a", "u")
 
-    assert snapshot.degraded == ("agent-runtime",)
-    assert snapshot.entries["agent-runtime"] == {}
+    assert snapshot.degraded == ("agent-config",)
+    assert snapshot.entries["agent-config"] == {}
     assert snapshot.entries["rag"] == {"topK": "7"}
 
 
 @pytest.mark.asyncio
 async def test_missing_domain_is_empty_not_degraded():
-    client = FakeClient(failures={"context-policy": "missing"})
+    client = FakeClient(failures={"model-config": "missing"})
     resolver = _resolver(client, ttl_seconds=10, max_entries=4)
 
     snapshot = await resolver.resolve("ws-a", "u")
 
     assert snapshot.degraded == ()
-    assert snapshot.entries["context-policy"] == {}
+    assert snapshot.entries["model-config"] == {}
 
 
 def test_merge_order_snapshot_then_user_then_workspace():
@@ -198,19 +200,19 @@ def test_merge_order_snapshot_then_user_then_workspace():
         workspace_id="ws",
         user_id="u",
         fetched_at=0.0,
-        entries={"llm-provider": {"timeout": "30", "temperature": "0.9"}},
+        entries={"model-config": {"timeout": "30", "temperature": "0.9"}},
         revisions={},
     )
 
     merged = snapshot.merge(
-        "llm-provider",
-        {"llm-provider": {"temperature": "0.5", "maxTokens": "2048"}},
-        {"llm-provider": {"temperature": "0.1"}},
+        "model-config",
+        {"model-config": {"temperature": "0.5", "maxTokens": "2048"}},
+        {"model-config": {"temperature": "0.1"}},
     )
 
     assert merged == {"timeout": "30", "temperature": "0.1", "maxTokens": "2048"}
     # Merging must not mutate the frozen snapshot.
-    assert snapshot.entries["llm-provider"]["temperature"] == "0.9"
+    assert snapshot.entries["model-config"]["temperature"] == "0.9"
 
 
 def test_get_bool_treats_absent_as_false():
@@ -218,13 +220,13 @@ def test_get_bool_treats_absent_as_false():
         workspace_id=None,
         user_id=None,
         fetched_at=0.0,
-        entries={"agent-runtime": {"useSupervisor": "true", "useRegistry": "false"}},
+        entries={"agent-config": {"useSupervisor": "true", "useRegistry": "false"}},
         revisions={},
     )
 
-    assert snapshot.get_bool("agent-runtime", "useSupervisor") is True
-    assert snapshot.get_bool("agent-runtime", "useRegistry") is False
-    assert snapshot.get_bool("agent-runtime", "unknown") is False
+    assert snapshot.get_bool("agent-config", "useSupervisor") is True
+    assert snapshot.get_bool("agent-config", "useRegistry") is False
+    assert snapshot.get_bool("agent-config", "unknown") is False
 
 
 def test_process_config_snapshot_reads_process_cache():

@@ -115,7 +115,7 @@ class TestLLMConfig:
         monkeypatch.setenv("XIHE_XIAOMI_API_KEY", "sk-mimo-env")
         monkeypatch.delenv("XIHE_API_BASE", raising=False)
         client = ConfigClient("http://test-cp", "test-token")
-        client._effective_cache["llm-provider"] = {
+        client._effective_cache["model-config"] = {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
         }
         cfg = LLMConfig.from_config_client(client)
@@ -129,7 +129,7 @@ class TestLLMConfig:
         """PLAN-0307 T2.13: config `*ApiKey` entries are never consumed."""
         monkeypatch.setenv("XIHE_XIAOMI_API_KEY", "sk-mimo-env")
         client = ConfigClient("http://test-cp", "test-token")
-        client._effective_cache["llm-provider"] = {
+        client._effective_cache["model-config"] = {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
             "xiaomiApiKey": "sk-from-config-must-be-ignored",
         }
@@ -142,7 +142,7 @@ class TestLLMConfig:
         for env_name in ENV_PROVIDER_KEY_MAP.values():
             monkeypatch.delenv(env_name, raising=False)
         client = ConfigClient("http://test-cp", "test-token")
-        client._effective_cache["llm-provider"] = {
+        client._effective_cache["model-config"] = {
             "defaultProvider": "xiaomi",
             "defaultModel": "mimo-v2.5",
             "xiaomiModel": "mimo-v2.5",

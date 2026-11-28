@@ -46,7 +46,7 @@ def test_cp_port_must_be_an_integer():
 def _report(source: str) -> dict:
     return {
         "ok": True,
-        "domains": {"llm-provider": {"status": "ok", "revision": "0:0", "source": source}},
+        "domains": {"model-config": {"status": "ok", "revision": "0:0", "source": source}},
         "revision": "rev",
         "refreshed": True,
         "degraded": [],

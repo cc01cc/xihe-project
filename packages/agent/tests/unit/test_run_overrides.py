@@ -20,29 +20,29 @@ class TestRunOverrideValidation:
 
     def test_non_object_domain_is_rejected(self):
         assert (
-            main._validate_run_overrides({"llm-provider": ["x"]}, "userOverrides")
-            == "userOverrides.llm-provider must be an object"
+            main._validate_run_overrides({"model-config": ["x"]}, "userOverrides")
+            == "userOverrides.model-config must be an object"
         )
 
     def test_non_string_value_is_rejected(self):
         assert (
-            main._validate_run_overrides({"llm-provider": {"timeout": 60}}, "userOverrides")
-            == "userOverrides.llm-provider.timeout must be a string"
+            main._validate_run_overrides({"model-config": {"timeout": 60}}, "userOverrides")
+            == "userOverrides.model-config.timeout must be a string"
         )
 
     def test_valid_shape_passes(self):
-        assert main._validate_run_overrides({"llm-provider": {"timeout": "60"}}, "userOverrides") is None
+        assert main._validate_run_overrides({"model-config": {"timeout": "60"}}, "userOverrides") is None
 
 
 class TestRunOverrideNormalize:
     def test_invalid_shapes_become_empty(self):
         assert main._normalize_run_overrides(None) == {}
         assert main._normalize_run_overrides("nope") == {}
-        assert main._normalize_run_overrides({"llm-provider": "nope"}) == {}
+        assert main._normalize_run_overrides({"model-config": "nope"}) == {}
 
     def test_valid_shape_passes_through(self):
-        assert main._normalize_run_overrides({"llm-provider": {"timeout": "60"}}) == {
-            "llm-provider": {"timeout": "60"}
+        assert main._normalize_run_overrides({"model-config": {"timeout": "60"}}) == {
+            "model-config": {"timeout": "60"}
         }
 
 
@@ -51,14 +51,14 @@ class TestMergeRunDomain:
         monkeypatch.setattr(
             main.config_client,
             "_effective_cache",
-            {"llm-provider": {"temperature": "0.9", "timeout": "30"}},
+            {"model-config": {"temperature": "0.9", "timeout": "30"}},
         )
 
         merged = main._merge_run_domain(
             _snapshot(),
-            "llm-provider",
-            {"llm-provider": {"temperature": "0.2", "maxTokens": "2048"}},
-            {"llm-provider": {"temperature": "0.1"}},
+            "model-config",
+            {"model-config": {"temperature": "0.2", "maxTokens": "2048"}},
+            {"model-config": {"temperature": "0.1"}},
         )
 
         assert merged["temperature"] == "0.1"
@@ -67,11 +67,11 @@ class TestMergeRunDomain:
 
     def test_has_no_side_effects_on_process_snapshot(self, monkeypatch: pytest.MonkeyPatch):
         snapshot = {"temperature": "0.9"}
-        monkeypatch.setattr(main.config_client, "_effective_cache", {"llm-provider": snapshot})
+        monkeypatch.setattr(main.config_client, "_effective_cache", {"model-config": snapshot})
         before = main.llm_config
 
         merged = main._merge_run_domain(
-            _snapshot(), "llm-provider", {"llm-provider": {"temperature": "0.2"}}, {}
+            _snapshot(), "model-config", {"model-config": {"temperature": "0.2"}}, {}
         )
         merged["temperature"] = "mutated"
 
@@ -79,8 +79,8 @@ class TestMergeRunDomain:
         assert main.llm_config is before
 
     def test_unknown_domain_returns_pulled_entries(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setattr(main.config_client, "_effective_cache", {"context-policy": {"a": "b"}})
-        assert main._merge_run_domain(_snapshot(), "context-policy", {}, {}) == {"a": "b"}
+        monkeypatch.setattr(main.config_client, "_effective_cache", {"model-config": {"a": "b"}})
+        assert main._merge_run_domain(_snapshot(), "model-config", {}, {}) == {"a": "b"}
         assert main._merge_run_domain(_snapshot(), "unknown", {}, {}) == {}
 
 

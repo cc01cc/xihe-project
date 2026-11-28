@@ -28,7 +28,7 @@ class TestConfigClientStubIntegration:
 
     async def test_sync_populates_effective_domain(self, httpx_mock):
         async def handler(request: httpx.Request) -> httpx.Response:
-            if re.search(r"/effective/llm-provider", str(request.url)):
+            if re.search(r"/effective/model-config", str(request.url)):
                 return httpx.Response(
                     200,
                     json=_effective(
@@ -45,14 +45,14 @@ class TestConfigClientStubIntegration:
         client = ConfigClient(cp_url="http://cp:12631", api_token="test-token")
         await client.sync()
 
-        assert client.get("llm-provider", "profile") == (
+        assert client.get("model-config", "profile") == (
             '{"providerId":"openai","connectionKey":"default","model":"gpt-4o"}'
         )
-        assert client.get("llm-provider", "temperature") == "0.5"
+        assert client.get("model-config", "temperature") == "0.5"
 
     async def test_sync_uses_effective_entries_without_layers(self, httpx_mock):
         async def handler(request: httpx.Request) -> httpx.Response:
-            if re.search(r"/effective/llm-provider", str(request.url)):
+            if re.search(r"/effective/model-config", str(request.url)):
                 return httpx.Response(
                     200,
                     json=_effective(
@@ -67,13 +67,13 @@ class TestConfigClientStubIntegration:
         client = ConfigClient(cp_url="http://cp:12631", api_token="test-token")
         report = await client.sync()
 
-        assert client.get("llm-provider", "profile") == ""
-        assert report["domains"]["llm-provider"]["source"] == "workspace"
-        assert report["domains"]["llm-provider"]["revision"] == "rev-1"
+        assert client.get("model-config", "profile") == ""
+        assert report["domains"]["model-config"]["source"] == "workspace"
+        assert report["domains"]["model-config"]["revision"] == "rev-1"
 
     async def test_workspace_id_param_forwarded(self, httpx_mock):
         async def handler(request: httpx.Request) -> httpx.Response:
-            if re.search(r"/effective/llm-provider", str(request.url)):
+            if re.search(r"/effective/model-config", str(request.url)):
                 return httpx.Response(200, json=_effective({"temperature": "0.5"}))
             return httpx.Response(404)
 
@@ -86,7 +86,7 @@ class TestConfigClientStubIntegration:
         )
         await client.sync()
 
-        reqs = [r for r in httpx_mock.get_requests() if re.search(r"/effective/llm-provider", str(r.url))]
+        reqs = [r for r in httpx_mock.get_requests() if re.search(r"/effective/model-config", str(r.url))]
         assert reqs and reqs[0].url.params.get("workspaceId") == "ws-77"
 
     async def test_sync_handles_500_gracefully(self, httpx_mock):
@@ -99,7 +99,7 @@ class TestConfigClientStubIntegration:
         await client.sync()
 
         assert client._effective_cache == {}
-        assert client.get_domain("llm-provider") == {}
+        assert client.get_domain("model-config") == {}
 
     async def test_sync_handles_connection_error(self, httpx_mock):
         async def handler(request: httpx.Request) -> httpx.Response:
@@ -114,7 +114,7 @@ class TestConfigClientStubIntegration:
 
     async def test_auth_header_forwarded(self, httpx_mock):
         async def handler(request: httpx.Request) -> httpx.Response:
-            if re.search(r"/effective/llm-provider", str(request.url)):
+            if re.search(r"/effective/model-config", str(request.url)):
                 return httpx.Response(200, json=_effective({"temperature": "0.5"}))
             return httpx.Response(404)
 
@@ -124,7 +124,7 @@ class TestConfigClientStubIntegration:
         await client.sync()
 
         requests = httpx_mock.get_requests()
-        llm_reqs = [r for r in requests if re.search(r"/effective/llm-provider", str(r.url))]
+        llm_reqs = [r for r in requests if re.search(r"/effective/model-config", str(r.url))]
         assert len(llm_reqs) >= 1
         assert llm_reqs[0].headers.get("Authorization") == "Bearer my-secret-token"
 
@@ -132,7 +132,7 @@ class TestConfigClientStubIntegration:
         async def handler(request: httpx.Request) -> httpx.Response:
             if re.search(r"/effective/logging", str(request.url)):
                 return httpx.Response(200, json=_effective({"logLevel": "debug"}))
-            if re.search(r"/effective/llm-provider", str(request.url)):
+            if re.search(r"/effective/model-config", str(request.url)):
                 return httpx.Response(200, json=_effective({"temperature": "0.5"}))
             return httpx.Response(404)
 
@@ -142,5 +142,5 @@ class TestConfigClientStubIntegration:
         await client.sync()
 
         assert client._effective_cache.get("logging") == {"logLevel": "debug"}
-        assert client._effective_cache.get("llm-provider") == {"temperature": "0.5"}
+        assert client._effective_cache.get("model-config") == {"temperature": "0.5"}
         assert client._last_fetch > 0
