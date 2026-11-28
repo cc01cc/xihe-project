@@ -108,6 +108,8 @@ const railOpen = computed({
         railState.value = { ...railState.value, open: value };
     },
 });
+/** task-1451：设置模块整页滚动时，rail 固定视口高度并 sticky，不随文档滚走。 */
+const isSettingsModule = computed(() => moduleForPath(route.path ?? "")?.id === "settings");
 
 const railWidthCss = computed(() => {
     const raw = Number.isFinite(railState.value.width)
@@ -161,7 +163,10 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
 <template>
     <SidebarProvider
         v-model:open="railOpen"
-        class="h-full w-auto min-h-0 shrink-0"
+        :class="[
+            'w-auto shrink-0',
+            isSettingsModule ? 'sticky top-0 h-svh self-start' : 'h-full min-h-0',
+        ]"
         :style="{ '--sidebar-width': railWidthCss, '--sidebar-width-icon': '3.5rem' }"
     >
         <Sidebar

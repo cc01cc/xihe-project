@@ -47,8 +47,8 @@
             "bytes": 24266
         },
         "src/components/settings/SettingsSidebar.vue": {
-            "lines": 639,
-            "bytes": 35675
+            "lines": 666,
+            "bytes": 37168
         },
         "src/components/sidebar/Sidebar.vue": {
             "lines": 626,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T07:48:47.229Z"
+    "generatedAt": "2026-11-28T08:27:21.677Z"
 }

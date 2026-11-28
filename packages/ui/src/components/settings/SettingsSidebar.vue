@@ -25,6 +25,7 @@ import {
 } from "@lucide/vue";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
 import {
     Sidebar,
     SidebarGroup,
@@ -95,6 +96,16 @@ import {
 const { t } = useI18n();
 const route = useRoute();
 const auth = useAuthStore();
+
+/**
+ * task-1451：搜索设置项入口从页头移到左栏顶部（桌面与移动抽屉共用）。
+ * `triggerTestId` 让两处实例各带唯一 testid（抽屉实例传 `-mobile` 后缀），
+ * 避免同一 `data-testid` 在 DOM 里出现两次。
+ */
+withDefaults(defineProps<{ triggerTestId?: string }>(), {
+    triggerTestId: "settings-commandk-trigger",
+});
+const emit = defineEmits<{ "open-command-palette": [] }>();
 
 /**
  * task-1023：`:as="SettingsNavRowComponent"` 会进 `SidebarMenuButton` 的 `reactiveOmit(props, …)`（对象变
@@ -206,6 +217,7 @@ const userDomains = computed<SettingsNavItem[]>(() => navItemsForLayer("user"));
 
 const opsGroups = computed(() =>
     instanceOpsGroups()
+        // oxlint-disable-next-line oxc/no-map-spread -- 只读清单不可变，展开成新对象是刻意的
         .map((group) => ({
             ...group,
             items: group.items.filter((item) => {
@@ -352,6 +364,26 @@ const layerHeaderClass =
                 :aria-label="t('settings.ia.navLabel')"
                 class="flex min-h-full flex-col gap-2 px-3 py-4"
             >
+                <!-- task-1451：⌘K 的可见入口。按钮与快捷键都只发同一个事件，开合状态仍归
+                     `SettingsLayout` 的唯一 `paletteOpen`。 -->
+                <Button
+                    variant="outline"
+                    size="sm"
+                    :data-testid="triggerTestId"
+                    class="h-7 w-full justify-start gap-1.5 text-xs font-normal"
+                    :aria-label="t('settings.commandk.trigger')"
+                    @click="emit('open-command-palette')"
+                >
+                    <Search class="size-3.5" aria-hidden="true" />
+                    <span class="min-w-0 flex-1 truncate text-left">{{
+                        t("settings.commandk.trigger")
+                    }}</span>
+                    <kbd
+                        class="shrink-0 rounded border px-1 font-mono text-xs text-foreground/60"
+                        aria-hidden="true"
+                        >⌘K</kbd
+                    >
+                </Button>
                 <!-- 实例层：当前层默认展开 -->
                 <Collapsible
                     v-if="canSeeInstanceLayer || canSeeInstanceOps"

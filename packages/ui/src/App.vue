@@ -11,6 +11,7 @@ import { Toaster } from "./components/ui/sonner";
 import GlobalRail from "./components/sidebar/GlobalRail.vue";
 import ModuleStage from "./layouts/ModuleStage.vue";
 import router from "./router";
+import { moduleForPath } from "./lib/globalModules";
 
 const theme = useTheme();
 provide(ThemeInjectionKey, theme);
@@ -28,6 +29,13 @@ const authStore = useAuthStore(),
  */
 const isMobile = useMediaQuery("(max-width: 1023px)");
 const currentRoute = computed(() => router.currentRoute.value);
+/**
+ * task-1451：设置模块的滚动归文档，其余模块仍锁在 100vh 应用壳内。
+ * 判据与 GlobalRail 的激活态同源（`moduleForPath`），不另比路径前缀。
+ */
+const isSettingsModule = computed(
+    () => moduleForPath(currentRoute.value.path ?? "")?.id === "settings",
+);
 const railVisible = computed(
     () =>
         authStore.isAuthenticated &&
@@ -64,7 +72,12 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="flex h-screen overflow-hidden bg-background text-foreground">
+    <div
+        :class="[
+            'flex bg-background text-foreground',
+            isSettingsModule ? 'min-h-screen' : 'h-screen overflow-hidden',
+        ]"
+    >
         <!-- 唯一 router-view：全局层不得为鉴权页另开第二个 outlet（BL-344 的实例重挂教训）。 -->
         <GlobalRail v-if="railVisible" />
         <ModuleStage>
