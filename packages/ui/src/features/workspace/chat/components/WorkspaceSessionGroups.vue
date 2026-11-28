@@ -562,10 +562,10 @@ defineExpose({
                 <!--
                     task-1432 B：工作区行只留折叠箭头 —— 箭头已经表达「可折叠」，再加文件夹图标
                     是同一层级的第二个视觉信号（用户：「前面有箭头了，再加个 icon 这 UI 视觉重复了」）。
-                    「新建会话」只在 hover / 焦点内出现，文案与 aria-label 都带对象名，
-                    与搜索行「新建会话」菜单的两个入口区分开。
+                    task-1441：工作区行「＋新建会话」改为常显但低调（opacity-70，与 ⋯ 同档）——
+                    新建是最高频动作，hover-only 伤发现性与触摸；aria-label 仍带对象名。
                 -->
-                <div class="group/wsrow flex items-center gap-1">
+                <div class="flex items-center gap-1">
                     <button
                         type="button"
                         :data-testid="`sidebar-workspace-group-toggle-${workspace.id}`"
@@ -595,7 +595,7 @@ defineExpose({
                         :title="
                             t('sidebar.groupNewSessionNamed', { name: workspaceLabel(workspace) })
                         "
-                        class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground opacity-0 transition-[color,background-color,opacity] hover:bg-sidebar-accent focus:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/wsrow:opacity-100"
+                        class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground opacity-70 transition-colors hover:bg-sidebar-accent hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         @click="emit('new-session', workspace.id)"
                     >
                         <Plus class="size-3.5" aria-hidden="true" />

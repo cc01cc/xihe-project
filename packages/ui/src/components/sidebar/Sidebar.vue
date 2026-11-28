@@ -3,12 +3,11 @@ import { computed, nextTick, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
-    ChevronDown,
     CircleUser,
     FolderOpen,
-    FolderTree,
     LogOut,
     MessageSquare,
+    MoreHorizontal,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
@@ -101,21 +100,9 @@ function startNewChatInWorkspace(workspaceId: string) {
     void router.push({ path: workspacePath(workspaceId), query: { newChat: "1" } });
 }
 
-async function startNewChat() {
-    if (!auth.currentWorkspaceId) {
-        await auth.hydrateWorkspace();
-    }
-    if (!auth.currentWorkspaceId) {
-        toast.error(t("sidebar.noWorkspace"));
-        return;
-    }
-    const workspaceId = auth.currentWorkspaceId;
-    await router.push({ path: workspacePath(workspaceId), query: { newChat: "1" } });
-}
-
 /**
- * task-373 / `D-1236`：新建入口 = 搜索行 icon 的**两项菜单**（区头 ⊕ 仍是「新建工作区」，
- * 两者不混用，D-1206）。独立会话不进任何工作区，所以它不能复用 `startNewChat`。
+ * task-1441：独立会话入口迁入区头「⋯」菜单（原搜索行「＋」两项菜单已删除）。
+ * 独立会话不进任何工作区，所以它不复用工作区行「＋」。
  */
 const standaloneDialogOpen = ref(false);
 
@@ -340,7 +327,7 @@ function handleLogout() {
                 D-1229（并入 task-365 B）：这一行是**左栏区头**，不再显示当前工作区名。
                 此前工作区名在左栏出现两次（本行 + 分组头）再加行2 面包屑 = 三重冗余；
                 现在名字只由分组头（列表内高亮）与面包屑表达，本行只回答「这一栏是什么」，
-                并承载**对一级列表做的事**（导入源 / 新建工作区）+ 折叠。
+                并承载**对一级列表做的事**（导入源 / 新建工作区 / 新建独立会话）。
                 位置与高度不变（h-14 = 14 × 4 = 56px，4px 栅格；D-1842 前曾是 14 × 3.5 = 49px）：
                 换内容不换组件（D-1229）。
             -->
@@ -349,9 +336,8 @@ function handleLogout() {
                 class="flex h-14 shrink-0 items-center gap-1.5 px-2"
             >
                 <span
-                    class="flex min-w-0 flex-1 items-center gap-2 px-2 text-xs font-medium tracking-wider text-muted-foreground"
+                    class="flex min-w-0 flex-1 items-center px-2 text-sm font-medium tracking-wider text-muted-foreground"
                 >
-                    <FolderTree class="size-4 shrink-0" aria-hidden="true" />
                     <span class="truncate">{{ t("sidebar.workspacesSection") }}</span>
                 </span>
                 <!--
@@ -382,7 +368,7 @@ function handleLogout() {
                             :aria-label="t('sidebar.moreActions')"
                             :title="t('sidebar.moreActions')"
                         >
-                            <ChevronDown class="size-3.5" aria-hidden="true" />
+                            <MoreHorizontal class="size-4" aria-hidden="true" />
                         </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" class="w-56">
@@ -393,19 +379,16 @@ function handleLogout() {
                             <FolderOpen class="size-4" aria-hidden="true" />
                             {{ t("workspace.importSource") }}
                         </DropdownMenuItem>
+                        <!-- task-1441：独立会话入口从搜索行「＋」菜单迁入区头「⋯」，作为带名项保留可发现性。 -->
+                        <DropdownMenuItem
+                            data-testid="sidebar-new-chat-standalone"
+                            @select="openStandaloneDialog"
+                        >
+                            <MessageSquare class="size-4" aria-hidden="true" />
+                            {{ t("sidebar.newChatStandalone") }}
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <button
-                    type="button"
-                    :data-testid="isMobile ? 'sidebar-close' : 'sidebar-collapse'"
-                    :aria-label="t('sidebar.collapse')"
-                    :title="t('sidebar.collapse')"
-                    :aria-expanded="open"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    @click="toggleSidebar"
-                >
-                    <PanelLeftClose class="size-4" aria-hidden="true" />
-                </button>
             </div>
 
             <!-- PLAN-0660 T5.21（B-7 全局导航入口）：有欠答时才占位，零态不渲染（见组件头注释）。 -->
@@ -414,16 +397,9 @@ function handleLogout() {
             </div>
 
             <!--
-                D-1220 ①（task-365 A）：新建会话**不再是全宽实心主按钮**。
-                判据「主按钮 = 高频 ∧ 无就近替代」它两条都不满足 —— 每个工作区行右侧的 `+`
-                （带上文：新建的会话落在该工作区）与工作区空态里的「新建会话」已经在做这件事，
-                而顶部这个按钮**不携带对象**（不知道在哪个工作区）。
-                降级为与搜索同行的 icon 按钮：size-7（7 × 4px = 28px；3.5px 栅格时代是 24.5px）
-                + 透明底 + size-4 图标（今天 16px），
-                填充色 `--primary` → 透明 ⇒ 左栏 L3 强调占用 1 → 0（注意力预算：每屏 ≤2）。
-                `data-testid="sidebar-new-chat"` 保持不变（e2e 引用它，改 testid 等于改别人的断言）。
-                task-373 / `D-1236`：它现在是**两项菜单的触发器**（在此工作区新建 / 新建独立会话），
-                不再是直接新建 —— 所以点它的 e2e 要再点一次菜单项（同批已改）。
+                task-1441：搜索行不再承载「新建」入口 —— 原先一个「＋」下拉同时代表
+                「在此工作区新建 / 新建独立会话」两义，已删除。工作区内新建交给工作区行常显「＋」，
+                独立会话入口迁入区头「⋯」菜单（`sidebar-new-chat-standalone`）。
             -->
             <div class="px-3 pb-2">
                 <div class="sidebar-search-row flex items-center gap-1 overflow-hidden">
@@ -453,35 +429,6 @@ function handleLogout() {
                             <X class="size-3.5" aria-hidden="true" />
                         </button>
                     </div>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
-                            <button
-                                type="button"
-                                data-testid="sidebar-new-chat"
-                                class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                :aria-label="t('sidebar.newChat')"
-                                :title="t('sidebar.newChat')"
-                            >
-                                <Plus class="size-4" aria-hidden="true" />
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" class="w-60">
-                            <DropdownMenuItem
-                                data-testid="sidebar-new-chat-workspace"
-                                @select="startNewChat"
-                            >
-                                <FolderTree class="size-4" aria-hidden="true" />
-                                {{ t("sidebar.groupNewSession") }}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                data-testid="sidebar-new-chat-standalone"
-                                @select="openStandaloneDialog"
-                            >
-                                <MessageSquare class="size-4" aria-hidden="true" />
-                                {{ t("sidebar.newChatStandalone") }}
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
                 </div>
             </div>
 
@@ -494,6 +441,25 @@ function handleLogout() {
                 @new-session="startNewChatInWorkspace"
                 @new-standalone-session="openStandaloneDialog"
             />
+
+            <!--
+                task-1441：收起导航面板固定在左栏底部（区头不再承载），
+                与移动端设置/退出同一底栏语义。
+            -->
+            <div v-if="!isMobile" class="shrink-0 border-t border-sidebar-border px-3 py-2">
+                <button
+                    type="button"
+                    data-testid="sidebar-collapse"
+                    :aria-label="t('sidebar.collapse')"
+                    :title="t('sidebar.collapse')"
+                    :aria-expanded="open"
+                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    @click="toggleSidebar"
+                >
+                    <PanelLeftClose class="size-4" aria-hidden="true" />
+                    <span class="truncate">{{ t("sidebar.collapse") }}</span>
+                </button>
+            </div>
 
             <StandaloneSessionDialog
                 :show="standaloneDialogOpen"
@@ -522,6 +488,16 @@ function handleLogout() {
                 v-if="isMobile"
                 class="shrink-0 space-y-1 border-t border-sidebar-border px-3 py-3"
             >
+                <!-- task-1441：收起/关闭面板从区头移到底栏（桌面版见上方 sidebar-collapse）。 -->
+                <button
+                    data-testid="sidebar-close"
+                    :aria-expanded="open"
+                    class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+                    @click="toggleSidebar"
+                >
+                    <PanelLeftClose class="size-4" aria-hidden="true" />
+                    {{ t("sidebar.collapse") }}
+                </button>
                 <!-- task-36 ③ 的移动端紧凑语言开关：**已移除**（D-899，用户「语言切换放到设置里吧」；
                      Lead 裁定不分 rail/抽屉：移动端保留 = 两个入口）。移动端同走
                      设置页 · 用户层 · user-preference（/settings/user/user-preference）。 -->

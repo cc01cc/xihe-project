@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { CircleAlert, MessageSquareText, MoreHorizontal } from "@lucide/vue";
+import { CircleAlert, MoreHorizontal } from "@lucide/vue";
 import { useRouter } from "vue-router";
 import {
     DropdownMenu,
@@ -128,7 +128,6 @@ function handleRenameKeydown(e: KeyboardEvent) {
         @keydown="handleKeydown"
         @contextmenu="canMutate && handleContextMenu($event)"
     >
-        <MessageSquareText class="size-4 shrink-0 opacity-70" />
         <div v-if="isRenaming" class="flex-1 min-w-0">
             <input
                 v-model="renameValue"
