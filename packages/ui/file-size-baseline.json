@@ -51,8 +51,8 @@
             "bytes": 37168
         },
         "src/components/sidebar/Sidebar.vue": {
-            "lines": 555,
-            "bytes": 26268
+            "lines": 543,
+            "bytes": 25859
         },
         "src/composables/messageScroller.ts": {
             "lines": 647,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T11:07:54.874Z"
+    "generatedAt": "2026-11-28T11:34:14.687Z"
 }

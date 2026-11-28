@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
@@ -32,6 +32,7 @@ import {
 } from "../ui/alert-dialog";
 import StandaloneSessionDialog from "./StandaloneSessionDialog.vue";
 import SidebarRail from "./SidebarRail.vue";
+import { useSidebarRail } from "./useSidebarRail";
 import { useAuthStore } from "../../stores/auth";
 import { toast } from "vue-sonner";
 import WorkspaceSessionGroups from "../../features/workspace/chat/components/WorkspaceSessionGroups.vue";
@@ -44,7 +45,6 @@ import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { standaloneChatPath, workspacePath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { defaultLayerPath } from "../../lib/settingsIa";
-import { NAV_WIDTH_MIN, RAIL_WIDTH } from "../../composables/useWorkspaceLayout";
 
 const props = defineProps<{
     /**
@@ -83,27 +83,14 @@ const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
  * 仍走展开态（每行一个字竖排）。观测的是 aside 自身宽度，与 reka 的 flex 几何同源。
  */
 const asideRef = ref<HTMLElement | null>(null);
-const renderedWidth = ref(0);
-let widthObserver: ResizeObserver | null = null;
-
-onMounted(() => {
-    if (typeof ResizeObserver === "undefined" || !asideRef.value) return;
-    widthObserver = new ResizeObserver((entries) => {
-        const width = entries[0]?.contentRect.width ?? 0;
-        if (width > 0) renderedWidth.value = width;
-    });
-    widthObserver.observe(asideRef.value);
+const { railByWidth, beginExpand } = useSidebarRail({
+    asideRef,
+    isMobile: () => props.isMobile,
+    open: () => isOpen.value,
+    width: () => props.width,
+    resizing: () => Boolean(props.resizing),
+    onCollapse: () => emit("update:open", false),
 });
-
-onBeforeUnmount(() => widthObserver?.disconnect());
-
-const railByWidth = computed(
-    () =>
-        !props.isMobile &&
-        isOpen.value &&
-        renderedWidth.value > 0 &&
-        renderedWidth.value < RAIL_WIDTH + NAV_WIDTH_MIN,
-);
 
 /**
  * PLAN-0762 T2.1：全局条移到 App.vue 之后，桌面折叠态不再靠 rail 的展开按钮回归 ——
@@ -117,6 +104,7 @@ const showCollapsedStrip = computed(
 );
 
 function expandSidebar() {
+    beginExpand();
     emit("update:open", true);
     emit("expand");
 }
