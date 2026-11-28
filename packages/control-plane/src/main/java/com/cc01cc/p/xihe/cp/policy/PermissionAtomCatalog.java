@@ -15,7 +15,7 @@ import java.util.Set;
  * <p>Two kinds of atom exist and they are <b>not</b> interchangeable:</p>
  *
  * <ul>
- *   <li><b>Action atoms (44)</b> — the {@link ToolFaceRegistry#builtinActionClasses() built-in
+ *   <li><b>Action atoms (45)</b> — the {@link ToolFaceRegistry#builtinActionClasses() built-in
  *       action classes}. They are the only atoms that may be materialized into
  *       {@code grants.permissions}; {@code GrantIntersectionEvaluator.PermissionAtom} throws for
  *       anything else, so a non-action atom inside a grant would fail every evaluation closed.</li>
@@ -243,7 +243,12 @@ public final class PermissionAtomCatalog {
             ToolFaceRegistry.ACTION_APPROVE,
             // task-935 / D-1935: may this principal derive a second instance of itself (spawn).
             // 43 + 1 = 44 action atoms. Agent presets carry it by default; human presets do not.
-            ToolFaceRegistry.ACTION_CLONE);
+            ToolFaceRegistry.ACTION_CLONE,
+            // task-1541 (V207): who may change a session's frozen configuration. 44 + 1 = 45 action
+            // atoms. Scope class stays `both` (absent from INSTANCE_ONLY_ATOMS): the grant names the
+            // workspace whose sessions it covers. Not agent-forbidden — a workspace editor principal
+            // may configure sessions in that workspace (the WRITE_WORKSPACE_CONTENT precedent).
+            ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG);
 
     private static final List<String> CAPABILITY_ATOM_NAMES = List.of(
             CAP_INSTANCE_SUPER, CAP_INSTANCE_ADMIN, CAP_WORKSPACE_ADMIN);
