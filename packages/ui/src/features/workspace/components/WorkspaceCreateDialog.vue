@@ -19,10 +19,11 @@ import DialogHeader from "../../../components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "../../../components/ui/dialog/DialogTitle.vue";
 import DialogDescription from "../../../components/ui/dialog/DialogDescription.vue";
 import DialogFooter from "../../../components/ui/dialog/DialogFooter.vue";
+import DirectoryPickerDialog from "./DirectoryPickerDialog.vue";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Checkbox } from "../../../components/ui/checkbox";
-import { FileText, FolderOpen, LoaderCircle, Plus, ShieldAlert, X } from "@lucide/vue";
+import { FolderOpen, LoaderCircle, ShieldAlert, X } from "@lucide/vue";
 
 /**
  * task-957：单份配置同页，字段联动代替四步分页；`WorkspaceDialogs.spec.ts` 以
@@ -30,26 +31,9 @@ import { FileText, FolderOpen, LoaderCircle, Plus, ShieldAlert, X } from "@lucid
  *
  * R48：打开即从系统根列目录，手输路径保留；目录始终由 Runtime 解析，前端不伪造宿主机路径。
  */
-interface SourceEntry {
-    name: string;
-    kind: string;
-    readable: boolean;
-    size: number;
-    /**
-     * R44/task-981：Runtime `SourceDirectoryEntry` 已提供 `gitRepo` / `gitKind`；
-     * 徽标只读 `gitRepo`，不读 `.git`（那条路在浏览器里本来也走不通）。
-     */
-    gitRepo?: boolean;
-}
-
 interface RootDraft {
     id: string;
     path: string;
-}
-
-interface SystemRoot {
-    path: string;
-    label: string;
 }
 
 const props = withDefaults(
@@ -84,17 +68,9 @@ const saving = ref(false),
     idempotencyKey = ref<string | null>(null);
 
 // R45/R49: CP already stores WorkspaceRoot rows by position; the dialog can declare many roots.
-const roots = ref<RootDraft[]>([createRoot()]);
-const activeRootId = ref<string>(roots.value[0]!.id);
-
-// Source browser (Runtime-visible directory tree).
-const sourcePath = ref(""),
-    sourceEntries = ref<SourceEntry[]>([]),
-    sourceLoading = ref(false),
-    sourceError = ref("");
-const systemRoots = ref<SystemRoot[]>([]),
-    systemRootsLoading = ref(false),
-    systemRootsError = ref("");
+// task-1442：目录只从独立 picker 进入，主弹窗不再持有空行或内联浏览器。
+const roots = ref<RootDraft[]>([]);
+const pickerOpen = ref(false);
 
 // Runtime capability preflight (direct-attach only, aggregated across roots).
 const preflightLoading = ref(false),
@@ -253,6 +229,21 @@ const executionAvailability = computed(() => {
     return `${t("workspace.capabilityUnavailable")} · ${preflight.reason ?? t("workspace.capabilityUnknownReason")}`;
 });
 
+/**
+ * task-1442：只有「目录已选且 preflight 有结果」才算检测完成。
+ * 未检测时摘要不渲染成熟度/可用状态，避免把 pending 显示成故障态的「能力未知」。
+ */
+const capabilityDetected = computed(
+    () => !isDirectAttach.value || (hasRootPath.value && activePreflight.value !== null),
+);
+
+const capabilitySummaryHint = computed(() => {
+    if (!hasRootPath.value) return t("workspace.capabilityPendingHint");
+    if (preflightLoading.value) return t("workspace.preflightChecking");
+    if (preflightError.value) return preflightError.value;
+    return t("workspace.capabilityPendingHint");
+});
+
 const canSubmit = computed(() => {
     if (saving.value) return false;
     if (nameValidation.value.submitDisabled) return false;
@@ -264,10 +255,6 @@ const canSubmit = computed(() => {
     if (executionMode.value === "windows-host" && !hostRiskAck.value) return false;
     return true;
 });
-
-/** `..` appears only when the current path is not a system root. */
-const canGoUp = computed(() => parentPath(sourcePath.value) !== "");
-const currentParent = computed(() => parentPath(sourcePath.value));
 
 function createRoot(path = ""): RootDraft {
     return { id: globalThis.crypto.randomUUID(), path };
@@ -288,15 +275,8 @@ function reset() {
     saving.value = false;
     submitError.value = "";
     idempotencyKey.value = null;
-    roots.value = [createRoot()];
-    activeRootId.value = roots.value[0]!.id;
-    sourcePath.value = "";
-    sourceEntries.value = [];
-    sourceLoading.value = false;
-    sourceError.value = "";
-    systemRoots.value = [];
-    systemRootsLoading.value = false;
-    systemRootsError.value = "";
+    roots.value = [];
+    pickerOpen.value = false;
     preflightLoading.value = false;
     preflightError.value = "";
     mxcPreflight.value = null;
@@ -305,14 +285,6 @@ function reset() {
     nameTouched.value = false;
     descriptionTouched.value = false;
     rootsTouched.value = false;
-}
-
-function sourceReadReason(cause: unknown): string {
-    if (cause instanceof ApiError) {
-        if (cause.problem.code === "RUNTIME_UNAVAILABLE") return t("workspace.runtimeUnavailable");
-        return cause.problem.detail || cause.message;
-    }
-    return cause instanceof Error ? cause.message : t("workspace.sourceReadFailed");
 }
 
 function preflightReason(cause: unknown): string {
@@ -339,120 +311,29 @@ function createReason(cause: unknown): string {
     return cause instanceof Error ? cause.message : t("workspace.createFailed");
 }
 
-function joinPath(base: string, entryName: string): string {
-    return `${base.replace(/[\\/]+$/, "")}/${entryName}`;
-}
-
-/** Returns "" at a system root (drive root or `/`), so the UI can hide `..`. */
-function parentPath(path: string): string {
-    const trimmed = path.replace(/[\\/]+$/, "");
-    if (!trimmed || trimmed === "/") return "";
-    if (/^[A-Za-z]:$/.test(trimmed)) return "";
-    const separator = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
-    if (separator < 0) return "";
-    const parent = trimmed.slice(0, separator);
-    if (!parent) return trimmed.startsWith("/") ? "/" : "";
-    if (/^[A-Za-z]:$/.test(parent)) return `${parent}\\`;
-    return parent;
-}
-
-async function browse(nextPath = sourcePath.value) {
-    const target = nextPath.trim();
-    if (!target || sourceLoading.value) return;
-    sourceLoading.value = true;
-    sourceError.value = "";
-    try {
-        const result = await api.listImportSources(target);
-        sourcePath.value = result.path;
-        // Extra runtime fields (e.g. a future `gitRepo`) survive the typed API shape.
-        sourceEntries.value = result.entries as SourceEntry[];
-    } catch (cause) {
-        sourceError.value = sourceReadReason(cause);
-        logger.error("Workspace source browse failed", cause);
-    } finally {
-        sourceLoading.value = false;
-    }
+function openPicker() {
+    pickerOpen.value = true;
 }
 
 /**
- * R48/task-980：打开向导即展示系统根。根列表由 CP 的
- * `GET /workspaces/import-source-roots` 枚举（服务端过滤不可读/不存在的盘符）；
- * 前端不再并行探测 26 个盘符。端点失败时隐藏根快捷入口，保留手输路径并给出可读提示。
+ * task-1442：picker 返回路径后只登记为只读条目；重复选择同一目录时不再新增。
+ * 目录变更后重跑 preflight；不改写执行后端（不自动回退到宿主）。
  */
-async function discoverSystemRoots() {
-    if (systemRootsLoading.value || systemRoots.value.length > 0) return;
-    systemRootsLoading.value = true;
-    systemRootsError.value = "";
-    try {
-        const discovered = await api.listImportSourceRoots();
-        systemRoots.value = discovered.map((root) => ({
-            path: root.path,
-            label: root.label,
-        }));
-    } catch (cause) {
-        systemRoots.value = [];
-        systemRootsError.value = t("workspace.sourceReadFailed");
-        logger.error("Workspace system root discovery failed", cause);
-    } finally {
-        systemRootsLoading.value = false;
-    }
-    const firstRoot = systemRoots.value[0];
-    if (firstRoot) await browse(firstRoot.path);
-}
-
-function browseSystemRoot(root: SystemRoot) {
-    void browse(root.path);
-}
-
-function browseRoot(root: RootDraft) {
-    activeRootId.value = root.id;
-    const target = root.path.trim() || systemRoots.value[0]?.path || sourcePath.value;
-    if (target) void browse(target);
-}
-
-function commitRootPath(root: RootDraft) {
-    root.path = root.path.trim();
-    activeRootId.value = root.id;
-    if (!root.path) {
-        mxcPreflight.value = null;
-        hostPreflight.value = null;
-        preflightError.value = "";
+function onDirectorySelected(path: string) {
+    const normalized = path.trim();
+    if (!normalized) return;
+    rootsTouched.value = true;
+    if (roots.value.some((root) => root.path === normalized)) {
+        pickerOpen.value = false;
         return;
     }
-    void browse(root.path);
+    roots.value.push(createRoot(normalized));
+    pickerOpen.value = false;
     void runPreflight();
-}
-
-function openEntry(entry: SourceEntry) {
-    if (entry.kind !== "directory") return;
-    void browse(joinPath(sourcePath.value, entry.name));
-}
-
-function useThisDirectory() {
-    const path = sourcePath.value.trim();
-    const activeRoot = roots.value.find((root) => root.id === activeRootId.value) ?? roots.value[0];
-    if (!path || !activeRoot) return;
-    activeRoot.path = path;
-    // task-1019：选目录不再改写执行后端，也不再清掉宿主风险勾选。
-    // 旧行为把 mode 强制设回 MXC 并重置 ack：当 MXC 不可用时，这一步会把提交静默锁死，
-    // 用户看起来就是「目录和名称都填了却不能创建」。后端切换只由用户显式点击发生
-    // （不自动回退到宿主执行，那是安全约束）。
-    void runPreflight();
-}
-
-function addRoot() {
-    roots.value.push(createRoot());
-    activeRootId.value = roots.value[roots.value.length - 1]!.id;
-    // task-1019：新增的空行必须立刻进入校验态，否则它会静默把提交按钮锁死却没有红字。
-    rootsTouched.value = true;
 }
 
 function removeRoot(root: RootDraft) {
-    if (roots.value.length <= 1) return;
     roots.value = roots.value.filter((item) => item.id !== root.id);
-    if (!roots.value.some((item) => item.id === activeRootId.value)) {
-        activeRootId.value = roots.value[0]!.id;
-    }
     void runPreflight();
 }
 
@@ -538,7 +419,7 @@ async function runPreflight() {
         hostPreflight.value = aggregatePreflights(pairs.map((pair) => pair[1]));
         // task-1019：不再在每次 preflight 后强制切回 MXC。默认值在 reset() 里给，
         // 用户显式选过的后端必须保留；「不自动回退到宿主」的约束只针对**自动**切换，
-        // 这里唯一允许的调整是：当前选中的后端不可用而另一个可用（见 useThisDirectory）。
+        // 这里唯一允许的调整是：当前选中的后端不可用而另一个可用（见 picker 选择后的 preflight）。
     } catch (cause) {
         preflightError.value = preflightReason(cause);
         logger.error("Workspace capability preflight failed", cause);
@@ -565,7 +446,7 @@ function switchToHostExecution() {
 function mxcCardStatus(): string {
     if (!isDirectAttach.value) return t("workspace.managedExecutionUnknown");
     if (preflightLoading.value) return t("workspace.preflightChecking");
-    if (!hasRootPath.value) return t("workspace.capabilityUnknown");
+    if (!hasRootPath.value) return t("workspace.capabilityPendingHint");
     const preflight = mxcPreflight.value;
     if (!preflight) return t("workspace.capabilityUnknown");
     return preflight.available
@@ -576,7 +457,7 @@ function mxcCardStatus(): string {
 function hostCardStatus(): string {
     if (!isDirectAttach.value) return t("workspace.managedExecutionUnknown");
     if (preflightLoading.value) return t("workspace.preflightChecking");
-    if (!hasRootPath.value) return t("workspace.capabilityUnknown");
+    if (!hasRootPath.value) return t("workspace.capabilityPendingHint");
     const preflight = hostPreflight.value;
     if (!preflight) return t("workspace.capabilityUnknown");
     return preflight.available
@@ -627,9 +508,11 @@ function handleOpenChange(value: boolean) {
 watch(
     () => props.open,
     (open) => {
-        if (!open) return;
+        if (!open) {
+            pickerOpen.value = false;
+            return;
+        }
         reset();
-        void discoverSystemRoots();
         void refreshMxcInstall();
     },
     { immediate: true },
@@ -639,7 +522,7 @@ watch(
 <template>
     <Dialog :open="open" @update:open="handleOpenChange">
         <DialogContent
-            width="form"
+            width="config"
             aria-modal="true"
             data-testid="workspace-create-dialog"
             class="max-h-[85vh] overflow-y-auto"
@@ -708,45 +591,37 @@ watch(
                             type="button"
                             variant="outline"
                             data-testid="workspace-root-add"
-                            @click="addRoot"
+                            @click="openPicker"
                         >
-                            <Plus class="size-3.5" aria-hidden="true" />
+                            <FolderOpen class="size-3.5" aria-hidden="true" />
                             {{ t("workspace.addRoot") }}
                         </Button>
                     </div>
-                    <div data-testid="workspace-root-list" class="grid gap-2">
+                    <p
+                        v-if="roots.length === 0"
+                        class="text-xs text-muted-foreground"
+                        data-testid="workspace-roots-empty"
+                    >
+                        {{ t("workspace.rootsEmptyHint") }}
+                    </p>
+                    <div v-else data-testid="workspace-root-list" class="grid gap-2">
                         <div
                             v-for="(root, index) in roots"
                             :key="root.id"
                             data-testid="workspace-root-row"
                             class="flex items-center gap-2 rounded-md border p-1.5"
-                            :class="root.id === activeRootId ? 'border-primary' : ''"
                         >
                             <span class="w-5 shrink-0 text-center text-xs text-muted-foreground">
                                 {{ index + 1 }}
                             </span>
-                            <Input
-                                v-model="root.path"
+                            <span
                                 data-testid="workspace-root-path"
-                                data-form-field="workspaceForm.rootPath"
-                                class="font-mono text-xs"
-                                :placeholder="t('workspace.sourcePathPlaceholder')"
-                                @update:model-value="rootsTouched = true"
-                                @keyup.enter="commitRootPath(root)"
-                                @change="commitRootPath(root)"
-                            />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="shrink-0"
-                                data-testid="workspace-root-browse"
-                                :aria-label="t('workspace.browseDirectory')"
-                                @click="browseRoot(root)"
+                                class="min-w-0 flex-1 truncate font-mono text-xs"
+                                :title="root.path"
                             >
-                                <FolderOpen class="size-3.5" aria-hidden="true" />
-                            </Button>
+                                {{ root.path }}
+                            </span>
                             <Button
-                                v-if="roots.length > 1"
                                 type="button"
                                 variant="ghost"
                                 class="shrink-0"
@@ -765,114 +640,6 @@ watch(
                     >
                         {{ t(rootIssue.messageKey) }}
                     </p>
-                </section>
-
-                <section v-if="isDirectAttach" class="grid gap-2" data-testid="workspace-browser">
-                    <div class="flex items-center justify-between gap-2">
-                        <p class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-                            {{ sourcePath || t("workspace.sourceEmpty") }}
-                        </p>
-                        <LoaderCircle
-                            v-if="sourceLoading || systemRootsLoading"
-                            class="size-3.5 animate-spin"
-                            aria-hidden="true"
-                        />
-                    </div>
-                    <div
-                        v-if="systemRoots.length > 0"
-                        data-testid="workspace-system-roots"
-                        class="flex flex-wrap gap-2"
-                    >
-                        <button
-                            v-for="root in systemRoots"
-                            :key="root.path"
-                            type="button"
-                            data-testid="workspace-system-root"
-                            class="rounded border px-2 py-1 font-mono text-xs hover:bg-muted/50"
-                            @click="browseSystemRoot(root)"
-                        >
-                            {{ root.label }}
-                        </button>
-                    </div>
-                    <p
-                        v-if="systemRootsError"
-                        class="text-xs text-muted-foreground"
-                        data-testid="workspace-system-roots-error"
-                    >
-                        {{ systemRootsError }}
-                    </p>
-                    <p
-                        v-if="sourceError"
-                        class="text-sm text-destructive"
-                        data-testid="workspace-source-error"
-                    >
-                        {{ sourceError }}
-                    </p>
-                    <div
-                        data-testid="workspace-source-browser"
-                        class="max-h-52 overflow-auto rounded-md border text-sm"
-                    >
-                        <button
-                            v-if="canGoUp"
-                            type="button"
-                            data-testid="workspace-source-up"
-                            class="flex w-full items-center gap-2 border-b px-3 py-2 text-left hover:bg-muted/50"
-                            @click="browse(currentParent)"
-                        >
-                            <span class="truncate">..</span>
-                        </button>
-                        <p
-                            v-if="sourceLoading"
-                            class="p-3 text-muted-foreground"
-                            data-testid="workspace-source-loading"
-                        >
-                            {{ t("workspace.preflightChecking") }}
-                        </p>
-                        <p v-else-if="sourceEntries.length === 0" class="p-3 text-muted-foreground">
-                            {{ t("workspace.sourceEmpty") }}
-                        </p>
-                        <button
-                            v-for="entry in sourceEntries"
-                            :key="entry.name"
-                            type="button"
-                            class="flex w-full items-center gap-2 border-b px-3 py-2 text-left last:border-0 hover:bg-muted/50 disabled:opacity-60"
-                            :disabled="entry.kind !== 'directory'"
-                            :data-entry-kind="entry.kind"
-                            :data-entry-name="entry.name"
-                            :data-git="entry.gitRepo === true ? 'true' : 'false'"
-                            @click="openEntry(entry)"
-                        >
-                            <FolderOpen
-                                v-if="entry.kind === 'directory'"
-                                class="size-3.5 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <FileText v-else class="size-3.5 shrink-0" aria-hidden="true" />
-                            <span class="truncate">{{ entry.name }}</span>
-                            <!-- R44: Runtime-driven git badge. No runtime flag ⇒ no badge; the
-                                 client never infers `.git` from the directory name. -->
-                            <span
-                                v-if="entry.gitRepo === true"
-                                data-testid="workspace-entry-git"
-                                class="ml-auto shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium"
-                            >
-                                Git
-                            </span>
-                        </button>
-                    </div>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t("workspace.sourceBrowserHint") }}
-                    </p>
-                    <div class="flex justify-end">
-                        <Button
-                            type="button"
-                            data-testid="workspace-source-use"
-                            :disabled="sourceLoading || !sourcePath.trim()"
-                            @click="useThisDirectory"
-                        >
-                            {{ t("workspace.useThisDirectory") }}
-                        </Button>
-                    </div>
                 </section>
 
                 <section
@@ -1100,25 +867,38 @@ watch(
                             {{ executionModeLabel }}
                         </dd>
                     </div>
-                    <div class="flex justify-between gap-3">
-                        <dt class="text-muted-foreground">{{ t("workspace.summaryMaturity") }}</dt>
-                        <dd data-testid="workspace-summary-maturity">{{ executionMaturity }}</dd>
-                    </div>
-                    <div class="flex items-start justify-between gap-3">
-                        <dt class="shrink-0 text-muted-foreground">
-                            {{ t("workspace.summaryAvailability") }}
-                        </dt>
-                        <dd
-                            data-testid="workspace-summary-availability"
-                            :class="
-                                isDirectAttach && !activePreflight?.available
-                                    ? 'text-destructive'
-                                    : ''
-                            "
-                        >
-                            {{ executionAvailability }}
-                        </dd>
-                    </div>
+                    <template v-if="capabilityDetected">
+                        <div class="flex justify-between gap-3">
+                            <dt class="text-muted-foreground">
+                                {{ t("workspace.summaryMaturity") }}
+                            </dt>
+                            <dd data-testid="workspace-summary-maturity">
+                                {{ executionMaturity }}
+                            </dd>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <dt class="shrink-0 text-muted-foreground">
+                                {{ t("workspace.summaryAvailability") }}
+                            </dt>
+                            <dd
+                                data-testid="workspace-summary-availability"
+                                :class="
+                                    isDirectAttach && !activePreflight?.available
+                                        ? 'text-destructive'
+                                        : ''
+                                "
+                            >
+                                {{ executionAvailability }}
+                            </dd>
+                        </div>
+                    </template>
+                    <p
+                        v-else
+                        class="text-muted-foreground"
+                        data-testid="workspace-summary-capability-pending"
+                    >
+                        {{ capabilitySummaryHint }}
+                    </p>
                 </dl>
 
                 <div
@@ -1180,4 +960,11 @@ watch(
             </DialogFooter>
         </DialogContent>
     </Dialog>
+
+    <DirectoryPickerDialog
+        :open="pickerOpen"
+        :initial-path="roots[roots.length - 1]?.path ?? ''"
+        @close="pickerOpen = false"
+        @select="onDirectorySelected"
+    />
 </template>

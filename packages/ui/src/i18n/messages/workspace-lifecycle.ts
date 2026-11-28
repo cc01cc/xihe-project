@@ -62,6 +62,7 @@ export const shardMessages = {
         // 用户点错还把空行加进了必填列表。三个动作各用一个名字。
         rootsTitle: "工作区目录",
         addRoot: "添加目录",
+        rootsEmptyHint: "还没有目录，点「添加目录」从目录树中选择宿主机目录。",
         browseDirectory: "浏览目录",
         removeDirectory: "移除目录",
         storageAdvanced: "目录处理方式说明",
@@ -72,6 +73,7 @@ export const shardMessages = {
         capabilityUnavailable: "不可用",
         capabilityUnknownReason: "未知原因",
         capabilityUnknown: "能力未知",
+        capabilityPendingHint: "选择目录后自动检测",
         addWorkspace: "添加 Workspace",
         addWorkspaceTitle: "添加 Workspace",
         addWorkspaceDesc: "选择目录处理方式，确认执行后端后创建一个新的工作区。",
@@ -87,7 +89,7 @@ export const shardMessages = {
         // 没有「读取」按钮；空目录时这句话与眼前的交互完全相反。
         sourceEmpty: "这个目录是空的；也可以直接在上方输入完整路径后按回车。",
         sourceBrowserHint:
-            "逐级点入子目录，或直接输入路径；确认后点「使用此目录」把当前目录填进对应的目录行。",
+            "逐级点入子目录，或直接输入完整路径后回车；确认后点「使用此目录」加入已选目录。",
         useThisDirectory: "使用此目录",
         submitBlockedSaving: "正在创建，请稍候。",
         submitBlockedName: "请填写工作区名称。",
@@ -369,6 +371,8 @@ export const shardMessages = {
         hostDirectory: "Host directory",
         rootsTitle: "Workspace directories",
         addRoot: "Add directory",
+        rootsEmptyHint:
+            "No directories yet. Click “Add directory” to pick a host directory from the tree.",
         browseDirectory: "Browse for a directory",
         removeDirectory: "Remove directory",
         storageAdvanced: "Directory handling details",
@@ -379,6 +383,7 @@ export const shardMessages = {
         capabilityUnavailable: "unavailable",
         capabilityUnknownReason: "unknown reason",
         capabilityUnknown: "Capability unknown",
+        capabilityPendingHint: "Detected automatically after you choose a directory",
         addWorkspace: "Add workspace",
         addWorkspaceTitle: "Add workspace",
         addWorkspaceDesc:
@@ -394,7 +399,7 @@ export const shardMessages = {
         sourceEmpty:
             "This directory is empty. You can also type a full path above and press Enter.",
         sourceBrowserHint:
-            "Click into sub-directories, or type a path directly; then click “Use this directory” to put it into the matching directory row.",
+            "Click into sub-directories, or type a full path and press Enter; then click “Use this directory” to add it to the chosen directories.",
         useThisDirectory: "Use this directory",
         submitBlockedSaving: "Creating, please wait.",
         submitBlockedName: "Enter a workspace name.",
