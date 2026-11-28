@@ -29,6 +29,9 @@ public class ConfigDomainSchema {
 
     private final Map<String, Schema> schemas = new HashMap<>();
 
+    /** Original schema nodes, used by the DEV-017 declaration-table startup check. */
+    private final Map<String, JsonNode> schemaNodes = new HashMap<>();
+
     /** PLAN-0556: top-level property names per domain (lockable-key derivation). */
     private final Map<String, Set<String>> properties = new HashMap<>();
 
@@ -57,6 +60,7 @@ public class ConfigDomainSchema {
                 JsonNode schemaNode = objectMapper.readTree(is);
                 Schema schema = registry.getSchema(schemaNode.toString(), InputFormat.JSON);
                 schemas.put(domain, schema);
+                schemaNodes.put(domain, schemaNode);
                 Set<String> names = new java.util.LinkedHashSet<>();
                 Set<String> nonScalar = new java.util.LinkedHashSet<>();
                 JsonNode props = schemaNode.path("properties");
@@ -106,5 +110,34 @@ public class ConfigDomainSchema {
     public boolean isScalarProperty(String domain, String key) {
         return properties.getOrDefault(domain, Set.of()).contains(key)
                 && !nonScalarProperties.getOrDefault(domain, Set.of()).contains(key);
+    }
+
+    /**
+     * DEV-017 §2: a declared key path may point at a nested object leaf (for example
+     * {@code model-config.defaults.softThresholdPct}). Walk the schema's {@code properties}
+     * chain so startup can reject declarations that name a key no schema owns.
+     */
+    public boolean hasPropertyPath(String domain, String path) {
+        JsonNode schema = schemaNodes.get(domain);
+        if (schema == null) {
+            return false;
+        }
+        JsonNode properties = schema.path("properties");
+        String remaining = path;
+        while (true) {
+            if (properties.has(remaining)) {
+                return true;
+            }
+            int dot = remaining.indexOf('.');
+            if (dot < 0) {
+                return false;
+            }
+            JsonNode property = properties.path(remaining.substring(0, dot));
+            if (property.isMissingNode()) {
+                return false;
+            }
+            properties = property.path("properties");
+            remaining = remaining.substring(dot + 1);
+        }
     }
 }

@@ -1,0 +1,479 @@
+package com.cc01cc.p.xihe.cp.config;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * DEV-017 §2: the single declaration table for every config key.
+ *
+ * <p>Rows are read from the {@code config_keys} table at startup. The seven columns are exactly
+ * {@code key / type / default / constraint / layers / lockable / explicit_only}; no alias column
+ * and no compatibility column exists (D-1953). {@link ConfigPolicy} and {@link ConfigService}
+ * delegate their old static tables here, so defaults, layer sets, lockability, explicit-only and
+ * whole-row-clear rules have one source.</p>
+ *
+ * <p>The static accessor exists because the read/write gates are static today; a Spring
+ * {@link PostConstruct} installs the instance after Flyway has created and seeded the table.
+ * Calling a static policy method before startup is a wiring bug, not a supported mode.</p>
+ */
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class ConfigKeyRegistry implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(ConfigKeyRegistry.class);
+    private static final Set<String> TYPES = Set.of(
+            "string", "int", "number", "bool", "enum", "json", "array", "secret-ref");
+    private static final Set<String> LAYERS = Set.of(
+            "instance", "user", "workspace", "workspace-default");
+    private static final Set<String> CONSTRAINT_FIELDS = Set.of(
+            "min", "max", "enum", "pattern", "allowlist", "locked", "mode");
+    private static final Map<String, String> DECLARED_ONLY_KEYS = Map.of(
+            "mcp.toolAllowlist", "MCP tool allowlist is declared before the MCP config domain exists");
+
+    private static volatile ConfigKeyRegistry current;
+
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
+    private final ConfigDomainSchema schemas;
+
+    private Map<String, KeyDecl> byKey = Map.of();
+    private Map<String, List<KeyDecl>> byDomain = Map.of();
+    private Map<String, Map<String, String>> defaultsByDomain = Map.of();
+
+    public ConfigKeyRegistry(JdbcTemplate jdbc, ObjectMapper objectMapper, ConfigDomainSchema schemas) {
+        this.jdbc = jdbc;
+        this.objectMapper = objectMapper;
+        this.schemas = schemas;
+    }
+
+    /** One constraint value. Absent members stay null; they are omitted from the wire shape. */
+    public record Constraint(BigDecimal min, BigDecimal max, List<String> enumValues, String pattern,
+                             List<String> allowlist, String locked, String mode) {}
+
+    /** One {@code config_keys} row. */
+    public record KeyDecl(String key, String topLevelKey, String type, JsonNode defaultValue, Constraint constraint,
+                          Set<String> layers, boolean lockable, boolean explicitOnly) {
+        public String domain() {
+            int dot = key.indexOf('.');
+            return dot < 0 ? key : key.substring(0, dot);
+        }
+    }
+
+    /**
+     * Runs after Flyway has migrated the datasource, before the application reports ready. A
+     * validation failure aborts startup and prints every offending key.
+     */
+    @Override
+    public void run(ApplicationArguments args) {
+        load();
+    }
+
+    public void load() {
+        List<KeyDecl> rows = jdbc.query(
+                "SELECT \"key\", \"type\", \"default\"::text, \"constraint\"::text, layers, lockable, explicit_only "
+                        + "FROM config_keys ORDER BY \"key\"",
+                (rs, index) -> {
+                    String key = rs.getString(1);
+                    String type = rs.getString(2);
+                    String defaultText = rs.getString(3);
+                    String constraintText = rs.getString(4);
+                    String[] layers = (String[]) rs.getArray(5).getArray();
+                    String domain = key.substring(0, key.indexOf('.'));
+                    String leaf = key.substring(domain.length() + 1);
+                    String topLevel = schemas.propertyNames(domain).contains(leaf)
+                            ? leaf : leaf.indexOf('.') < 0 ? leaf : leaf.substring(0, leaf.indexOf('.'));
+                    return new KeyDecl(key, topLevel, type,
+                            defaultText == null ? null : readJson(defaultText, key + ".default"),
+                            parseConstraint(constraintText, key),
+                            Set.copyOf(List.of(layers)),
+                            rs.getBoolean(6), rs.getBoolean(7));
+                });
+        validate(rows);
+
+        Map<String, KeyDecl> keyed = new LinkedHashMap<>();
+        Map<String, List<KeyDecl>> grouped = new LinkedHashMap<>();
+        for (KeyDecl row : rows) {
+            keyed.put(row.key(), row);
+            grouped.computeIfAbsent(row.domain(), ignored -> new ArrayList<>()).add(row);
+        }
+        Map<String, Map<String, String>> defaults = new LinkedHashMap<>();
+        grouped.forEach((domain, declarations) -> defaults.put(domain, assembleDefaults(domain, declarations)));
+
+        this.byKey = Map.copyOf(keyed);
+        Map<String, List<KeyDecl>> immutable = new LinkedHashMap<>();
+        grouped.forEach((domain, declarations) -> immutable.put(domain, List.copyOf(declarations)));
+        this.byDomain = Map.copyOf(immutable);
+        this.defaultsByDomain = Map.copyOf(defaults);
+        current = this;
+        log.info("Loaded {} config key declarations across {} domains", rows.size(), grouped.size());
+    }
+
+    public static ConfigKeyRegistry current() {
+        ConfigKeyRegistry registry = current;
+        if (registry == null) {
+            throw new IllegalStateException(
+                    "ConfigKeyRegistry is not initialized; config_keys must be loaded before policy evaluation");
+        }
+        return registry;
+    }
+
+    public KeyDecl declaration(String domain, String topLevelKey) {
+        return byKey.get(domain + "." + topLevelKey);
+    }
+
+    public List<KeyDecl> rows(String domain) {
+        return byDomain.getOrDefault(domain, List.of());
+    }
+
+    public List<KeyDecl> all() {
+        return List.copyOf(byKey.values());
+    }
+
+    public boolean isDeclared(String domain, String topLevelKey) {
+        return declaration(domain, topLevelKey) != null;
+    }
+
+    /** Top-level keys of one domain (the lock-page candidate set). */
+    public Set<String> topLevelKeys(String domain) {
+        Set<String> keys = new TreeSet<>();
+        rows(domain).forEach(row -> keys.add(row.topLevelKey()));
+        return keys;
+    }
+
+    /** Defaults for one domain, rendered as the string values the config table stores. */
+    public Map<String, String> defaults(String domain) {
+        return defaultsByDomain.getOrDefault(domain, Map.of());
+    }
+
+    public String defaultFor(String domain, String topLevelKey) {
+        return defaults(domain).get(topLevelKey);
+    }
+
+    public Map<String, String> mergeDefaults(String domain, Map<String, String> resolved) {
+        if (resolved == null) {
+            return null;
+        }
+        Map<String, String> merged = new LinkedHashMap<>(resolved);
+        applyDefaults(domain, merged);
+        return merged;
+    }
+
+    /** Blank rows mean "cleared", so they do not pin a key away from its declared default. */
+    public void applyDefaults(String domain, Map<String, String> merged) {
+        defaults(domain).forEach((key, value) -> {
+            String current = merged.get(key);
+            if (current == null || current.isBlank()) {
+                merged.put(key, value);
+            }
+        });
+    }
+
+    /** Layer union for one top-level key (nested declarations contribute to their parent). */
+    public Set<String> layers(String domain, String topLevelKey) {
+        Set<String> layers = new LinkedHashSet<>();
+        for (KeyDecl row : rows(domain)) {
+            if (row.topLevelKey().equals(topLevelKey)) {
+                layers.addAll(row.layers());
+            }
+        }
+        return layers;
+    }
+
+    public boolean keyWritable(String layer, String domain, String topLevelKey) {
+        return layers(domain, topLevelKey).contains(layer);
+    }
+
+    /**
+     * Domain-level layer gate. Model-config template keys are a key-level exception (D-1140 /
+     * task-1408), so they are excluded here: the domain only counts as writable when a
+     * non-template key allows the layer.
+     */
+    public boolean domainWritable(String layer, String domain) {
+        for (KeyDecl row : rows(domain)) {
+            if (ConfigPolicy.MODEL_CONFIG_DOMAIN.equals(domain)
+                    && ConfigPolicy.TEMPLATE_KEYS.contains(row.topLevelKey())) {
+                continue;
+            }
+            if (row.layers().contains(layer)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Read gate: unlike the write gate, a template-only layer is readable. */
+    public boolean domainReadable(String layer, String domain) {
+        return rows(domain).stream().anyMatch(row -> row.layers().contains(layer));
+    }
+
+    public boolean canWrite(String layer, String domain, Map<String, String> entries) {
+        if (!LAYERS.contains(layer)) {
+            return false;
+        }
+        // An empty body is a whole-unit clear, so it must satisfy the domain-level gate;
+        // treating "no keys" as "every key is writable" would open whole-unit clears on layers
+        // that only hold a key-level exception (workspace-default / model-config / templates).
+        if (entries == null || entries.isEmpty()) {
+            return domainWritable(layer, domain);
+        }
+        for (String key : entries.keySet()) {
+            if (!keyWritable(layer, domain, key)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean isInstanceOnlyKey(String domain, String topLevelKey) {
+        Set<String> layers = layers(domain, topLevelKey);
+        return !layers.isEmpty() && layers.equals(Set.of("instance"));
+    }
+
+    public Set<String> instanceOnlyKeys(String domain) {
+        Set<String> keys = new TreeSet<>();
+        topLevelKeys(domain).forEach(key -> {
+            if (isInstanceOnlyKey(domain, key)) {
+                keys.add(key);
+            }
+        });
+        return keys;
+    }
+
+    public boolean isInstanceOnlyDomain(String domain) {
+        Set<String> keys = topLevelKeys(domain);
+        return !keys.isEmpty() && keys.stream().allMatch(key -> isInstanceOnlyKey(domain, key));
+    }
+
+    public boolean isExplicitOnlyKey(String domain, String topLevelKey) {
+        KeyDecl row = declaration(domain, topLevelKey);
+        return row != null && row.explicitOnly();
+    }
+
+    public boolean isExplicitOnlyDomain(String domain) {
+        Set<String> keys = topLevelKeys(domain);
+        return !keys.isEmpty() && keys.stream().allMatch(key -> isExplicitOnlyKey(domain, key));
+    }
+
+    public boolean isReadableByNonAdmin(String domain) {
+        return rows(domain).stream().anyMatch(row -> row.layers().contains("user")
+                || row.layers().contains("workspace")
+                || row.layers().contains("workspace-default"));
+    }
+
+    public boolean isAdminLockApplicable(String domain) {
+        return rows(domain).stream().anyMatch(KeyDecl::lockable);
+    }
+
+    public boolean hasNonInstanceLayer(String domain, String topLevelKey) {
+        return layers(domain, topLevelKey).stream().anyMatch(layer -> !"instance".equals(layer));
+    }
+
+    public boolean isScalar(String domain, String topLevelKey) {
+        KeyDecl row = declaration(domain, topLevelKey);
+        return row != null && !"json".equals(row.type()) && !"array".equals(row.type());
+    }
+
+    public boolean lockable(String domain, String topLevelKey) {
+        KeyDecl row = declaration(domain, topLevelKey);
+        return row != null && row.lockable();
+    }
+
+    /** {@code constraint.locked=clear} means a whole-row clear is forbidden. */
+    public String blockedClearReason(String domain, String topLevelKey) {
+        for (KeyDecl row : rows(domain)) {
+            if (row.topLevelKey().equals(topLevelKey) && row.constraint().locked() != null) {
+                return row.constraint().locked();
+            }
+        }
+        return null;
+    }
+
+    private void validate(List<KeyDecl> rows) {
+        if (rows.isEmpty()) {
+            throw new IllegalStateException("config_keys is empty; DEV-017 §2 declaration table is required");
+        }
+        List<String> problems = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        Set<String> declaredKeys = new LinkedHashSet<>();
+        for (KeyDecl row : rows) {
+            if (!seen.add(row.key())) {
+                problems.add(row.key() + ": duplicate declaration");
+            }
+            if (!TYPES.contains(row.type())) {
+                problems.add(row.key() + ": unknown type " + row.type());
+            }
+            if (row.layers().isEmpty() || !LAYERS.containsAll(row.layers())) {
+                problems.add(row.key() + ": layers must be a non-empty subset of " + LAYERS);
+            }
+            if (row.constraint() == null) {
+                problems.add(row.key() + ": constraint is required (may be empty)");
+            } else {
+                validateConstraint(row, problems);
+            }
+            String domain = row.domain();
+            String leaf = row.key().substring(domain.length() + 1);
+            if (!ConfigPolicy.DOMAINS.contains(domain) && !DECLARED_ONLY_KEYS.containsKey(row.key())) {
+                problems.add(row.key() + ": unknown config domain " + domain);
+            } else if (!DECLARED_ONLY_KEYS.containsKey(row.key())
+                    && !schemas.hasPropertyPath(domain, leaf)) {
+                problems.add(row.key() + ": unknown key path in config-schemas/" + domain + ".json");
+            }
+            declaredKeys.add(row.key());
+        }
+        for (String domain : ConfigPolicy.DOMAINS) {
+            for (String property : schemas.propertyNames(domain)) {
+                if (!declaredKeys.contains(domain + "." + property)) {
+                    problems.add(domain + "." + property + ": schema property has no config_keys declaration");
+                }
+            }
+        }
+        for (String required : List.of(
+                "model-config.defaults.softThresholdPct",
+                "agent-config.defaultParticipants",
+                "mcp.toolAllowlist")) {
+            KeyDecl row = rows.stream().filter(candidate -> candidate.key().equals(required))
+                    .findFirst().orElse(null);
+            if (row == null) {
+                problems.add(required + ": required declaration is missing");
+            } else if (row.defaultValue() == null) {
+                problems.add(required + ": required declaration has no default");
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new IllegalStateException("config_keys validation failed:\n- " + String.join("\n- ", problems));
+        }
+    }
+
+    private void validateConstraint(KeyDecl row, List<String> problems) {
+        Constraint constraint = row.constraint();
+        if (constraint.mode() == null || !Set.of("reject", "clamp").contains(constraint.mode())) {
+            problems.add(row.key() + ": constraint.mode must be reject or clamp");
+        }
+        if (constraint.min() != null && constraint.max() != null
+                && constraint.min().compareTo(constraint.max()) > 0) {
+            problems.add(row.key() + ": constraint.min is greater than constraint.max");
+        }
+        if (row.type().equals("enum") && (constraint.enumValues() == null || constraint.enumValues().isEmpty())) {
+            problems.add(row.key() + ": enum type requires constraint.enum");
+        }
+        if (row.type().equals("array") && row.topLevelKey().equals("defaultParticipants")
+                && (constraint.max() == null || constraint.max().intValue() != 20)) {
+            problems.add(row.key() + ": defaultParticipants constraint.max must be 20");
+        }
+    }
+
+    private Constraint parseConstraint(String text, String key) {
+        if (text == null || text.isBlank()) {
+            return new Constraint(null, null, null, null, null, null, "reject");
+        }
+        JsonNode node = readJson(text, key + ".constraint");
+        if (!node.isObject()) {
+            throw new IllegalStateException(key + ": constraint must be a JSON object");
+        }
+        Set<String> unknown = new LinkedHashSet<>();
+        node.fieldNames().forEachRemaining(field -> {
+            if (!CONSTRAINT_FIELDS.contains(field)) {
+                unknown.add(field);
+            }
+        });
+        if (!unknown.isEmpty()) {
+            throw new IllegalStateException(key + ": unknown constraint fields " + unknown);
+        }
+        List<String> enumValues = null;
+        if (node.has("enum")) {
+            enumValues = new ArrayList<>();
+            for (JsonNode item : node.path("enum")) {
+                enumValues.add(item.asText());
+            }
+        }
+        List<String> allowlist = null;
+        if (node.has("allowlist")) {
+            allowlist = new ArrayList<>();
+            for (JsonNode item : node.path("allowlist")) {
+                allowlist.add(item.asText());
+            }
+        }
+        return new Constraint(
+                node.has("min") ? node.path("min").decimalValue() : null,
+                node.has("max") ? node.path("max").decimalValue() : null,
+                enumValues,
+                node.has("pattern") ? node.path("pattern").asText() : null,
+                allowlist,
+                node.has("locked") ? node.path("locked").asText() : null,
+                node.has("mode") ? node.path("mode").asText() : "reject");
+    }
+
+    private Map<String, String> assembleDefaults(String domain, List<KeyDecl> declarations) {
+        Map<String, String> flat = new LinkedHashMap<>();
+        Map<String, ObjectNode> nested = new LinkedHashMap<>();
+        declarations.stream()
+                .sorted(Comparator.comparing(KeyDecl::key))
+                .forEach(row -> {
+                    if (row.defaultValue() == null || row.defaultValue().isNull()) {
+                        return;
+                    }
+                    String leaf = row.key().substring(domain.length() + 1);
+                    int dot = leaf.indexOf('.');
+                    if (dot < 0) {
+                        flat.put(leaf, render(row.defaultValue(), row.type()));
+                    } else {
+                        String parent = leaf.substring(0, dot);
+                        String child = leaf.substring(dot + 1);
+                        setPath(nested.computeIfAbsent(parent, ignored -> objectMapper.createObjectNode()),
+                                child, row.defaultValue());
+                    }
+                });
+        nested.forEach((key, value) -> flat.put(key, value.toString()));
+        return Map.copyOf(flat);
+    }
+
+    private void setPath(ObjectNode root, String path, JsonNode value) {
+        int dot = path.indexOf('.');
+        if (dot < 0) {
+            root.set(path, value);
+            return;
+        }
+        String head = path.substring(0, dot);
+        JsonNode existing = root.get(head);
+        ObjectNode child = existing instanceof ObjectNode object ? object : objectMapper.createObjectNode();
+        root.set(head, child);
+        setPath(child, path.substring(dot + 1), value);
+    }
+
+    private String render(JsonNode value, String type) {
+        return switch (type) {
+            case "json", "array" -> value.toString();
+            case "int" -> value.asLong() + "";
+            case "number" -> value.decimalValue().stripTrailingZeros().toPlainString();
+            case "bool" -> value.asBoolean() + "";
+            default -> value.asText();
+        };
+    }
+
+    private JsonNode readJson(String text, String key) {
+        try {
+            return objectMapper.readTree(text);
+        } catch (Exception malformed) {
+            throw new IllegalStateException(key + ": invalid JSON in config_keys", malformed);
+        }
+    }
+}

@@ -55,13 +55,6 @@ public class ConfigService {
     }
 
     public static boolean allowsTemplateOnlyWrite(String layer, String domain, Map<String, String> entries) {
-        // task-1408: workspace-default carries deployment-level custom request templates only.
-        // The bindings keys stay out: they are scoped to a Connection owner (user/workspace),
-        // and workspace-default has no Connection owner to attach them to.
-        if ("workspace-default".equals(layer) && MODEL_CONFIG_DOMAIN.equals(domain)
-                && entries != null && entries.keySet().equals(Set.of("templates"))) {
-            return true;
-        }
         return ConfigPolicy.allowsTemplateOnlyWrite(layer, domain, entries);
     }
 
@@ -75,8 +68,7 @@ public class ConfigService {
      * {@link #allowsTemplateOnlyWrite}; this helper only keeps the read face honest.
      */
     public static boolean isLayerReadable(String layer, String domain) {
-        return isLayerWritable(layer, domain)
-                || ("workspace-default".equals(layer) && MODEL_CONFIG_DOMAIN.equals(domain));
+        return ConfigKeyRegistry.current().domainReadable(layer, domain);
     }
 
     public static boolean isInstanceOnlyKey(String domain, String key) {
@@ -98,9 +90,6 @@ public class ConfigService {
 
     @Autowired
     private org.springframework.context.ApplicationEventPublisher events;
-
-    @Autowired
-    private ConfigDomainSchema schemaValidator;
 
     @Autowired
     private ConfigValidator configValidator;
@@ -149,11 +138,12 @@ public class ConfigService {
     }
 
     /**
-     * task-167 (DSD-1519 R1): the merged read face of {@code GET /api/v1/config/{domain}}
-     * (no {@code layer}), with the documented code defaults on top.
+     * task-167 (DSD-1519 R1) / DEV-017 §2: the merged read face of
+     * {@code GET /api/v1/config/{domain}} (no {@code layer}).
      *
-     * <p>Execution keeps calling {@link #resolveDomain}: this method is the only place that
-     * adds {@link ConfigPolicy#READ_FACE_DEFAULTS}, and it never writes anything.</p>
+     * <p>Defaults come from the single {@code config_keys.default} column. There is no separate
+     * read-face default table any more: {@link #resolveDomain} and this method therefore agree on
+     * the fallback value a run would consume.</p>
      *
      * <p>A blank row counts as absent. Only the instance layer can delete a row; the user and
      * workspace layers clear by writing {@code ""} (they have no DELETE endpoint), so treating
@@ -261,7 +251,7 @@ public class ConfigService {
 
     /** Keys the lock page may offer: the domain's schema properties. */
     public java.util.SortedSet<String> candidateKeys(String domain) {
-        return new java.util.TreeSet<>(schemaValidator.propertyNames(domain));
+        return new java.util.TreeSet<>(ConfigKeyRegistry.current().topLevelKeys(domain));
     }
 
     /**
@@ -270,7 +260,8 @@ public class ConfigService {
      * and not part of a whole-unit (profile/template) domain.
      */
     public Lockability lockability(String domain, String key) {
-        if (!schemaValidator.propertyNames(domain).contains(key)) {
+        ConfigKeyRegistry registry = ConfigKeyRegistry.current();
+        if (!registry.isDeclared(domain, key)) {
             return new Lockability(false, "NO_SCHEMA");
         }
         if (ConfigPolicy.isProviderSecretKey(key)) {
@@ -279,16 +270,15 @@ public class ConfigService {
         if (envOverlay.mappedKeys(domain).contains(key)) {
             return new Lockability(false, "ENV_LOCKED");
         }
-        // task-1411：`model-config` 是「整块专属面板」域，但它的 `templates` 是 **string** 键 ——
-        // 锁定粒度按 (domain, key) 本来就该按键判，所以这里不再对 dedicated 域一刀切；
-        // 真正的「整块不可锁」由下面的 isScalarProperty 判定（object 键自然出局）。
-        if (!schemaValidator.isScalarProperty(domain, key)) {
+        if (!registry.isScalar(domain, key)) {
             return new Lockability(false, "WHOLE_UNIT");
         }
         if (isInstanceOnlyKey(domain, key) || ConfigPolicy.isInstanceOnlyDomain(domain)) {
             return new Lockability(false, "INSTANCE_ONLY");
         }
-        if (!ConfigPolicy.isUserWritableDomain(domain) && !ConfigPolicy.isWorkspaceWritableDomain(domain)) {
+        // The declared lockable column is the SSOT; isReadableByNonAdmin keeps the historical
+        // reason split (a key outside the overridable domain set answers NOT_OVERRIDABLE).
+        if (!registry.lockable(domain, key) || !registry.isReadableByNonAdmin(domain)) {
             return new Lockability(false, "NOT_OVERRIDABLE");
         }
         return new Lockability(true, null);
@@ -311,8 +301,7 @@ public class ConfigService {
      */
     private Map<String, String> adminLockReasons(String domain) {
         // task-1411：同理，dedicated 不再作为「无锁」的理由；`model-config.templates` 必须可锁。
-        boolean applicable = schemaValidator.hasSchema(domain)
-                && ConfigPolicy.isAdminLockApplicable(domain);
+        boolean applicable = ConfigPolicy.isAdminLockApplicable(domain);
         return applicable ? configLocks.lockReasons(domain) : Map.of();
     }
 
@@ -366,7 +355,7 @@ public class ConfigService {
             source = "env";
         }
 
-        ConfigPolicy.codeDefaults(domain).forEach(merged::putIfAbsent);
+        ConfigPolicy.applyDefaults(domain, merged);
         return new EffectiveConfig(domain, revisionOf(rows), source, merged);
     }
 
@@ -436,9 +425,7 @@ public class ConfigService {
             String source = locked ? "env"
                 : isExplicitOnlyKey(domain, key) ? explicitSource(layer, key, instance, user, workspaceDefault, workspace)
                 : sourceFor(layer, key, instance, user, workspaceDefault, workspace, defaults);
-            // task-1408: key-level allowance inside an otherwise non-writable domain.
-            boolean domainWritable = isLayerWritable(layer, domain)
-                    || allowsTemplateOnlyWrite(layer, domain, Map.of(key, ""));
+            boolean domainWritable = ConfigKeyRegistry.current().keyWritable(layer, domain, key);
             boolean instanceOnly = !instanceLayer && isInstanceOnlyKey(domain, key);
             boolean writable = domainWritable && !locked && !instanceOnly && !adminLockedKey;
             String reason = locked ? "ENV_LOCKED"
@@ -449,8 +436,7 @@ public class ConfigService {
             boolean overridable = instanceLayer
                 && !isInstanceOnlyKey(domain, key)
                 && !ConfigPolicy.isInstanceOnlyDomain(domain)
-                && (ConfigPolicy.isUserWritableDomain(domain)
-                    || ConfigPolicy.isWorkspaceWritableDomain(domain));
+                && ConfigKeyRegistry.current().hasNonInstanceLayer(domain, key);
             result.add(new ConfigKeyMeta(key, source, locked, writable, reason, eligible,
                 defaults.containsKey(key), overridable, adminLockedKey,
                 adminLockedKey ? adminLocked.get(key) : null));
@@ -943,7 +929,7 @@ public class ConfigService {
                     "Domain is not writable at the workspace-default layer: " + domain);
         }
         String blockedReason = MODEL_CONFIG_DOMAIN.equals(domain) && TEMPLATE_KEYS.contains(configKey)
-            ? ConfigPolicy.blockedClearReason(configKey)
+            ? ConfigPolicy.blockedClearReason(domain, configKey)
             : null;
         if (blockedReason != null) {
             throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,

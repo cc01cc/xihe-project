@@ -207,8 +207,10 @@ public class ConfigValidator {
                 return null;
             }
             case "user", "workspace" -> {
-                // PLAN-0343 decision #11: pricing is instance-only (bill rates
-                // are an operations concern; user/workspace layers never carry them).
+                // PLAN-0343 decision #11 / DEV-017 §2: the layer×domain gate reads the declaration
+                // table (ConfigPolicy delegates to ConfigKeyRegistry). Key-level violations keep
+                // their dedicated 400 validators (imageProfile, provider profile, template schema)
+                // so the contracted status codes do not drift into a generic 403.
                 if (ConfigPolicy.isInstanceOnlyDomain(domain)) {
                     return "Domain is instance-only and cannot be written at layer " + layer + ": " + domain;
                 }
@@ -235,7 +237,8 @@ public class ConfigValidator {
                 // UI_DOMAINS behavior domains, with its own 400 code (task-158 contract)
                 // instead of the generic 403 mapping; context-templates is excluded
                 // (service-only, no generic read face).
-                if (!ConfigPolicy.isWorkspaceDefaultWritableDomain(domain)) {
+                if (!ConfigPolicy.isWorkspaceDefaultWritableDomain(domain)
+                        && !ConfigPolicy.allowsTemplateOnlyWrite(layer, domain, entries)) {
                     throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
                             "DOMAIN_NOT_WORKSPACE_WRITABLE",
                             "Domain is not writable at the workspace-default layer: " + domain);
@@ -247,7 +250,7 @@ public class ConfigValidator {
     }
 
     public String validateInstructionsScope(String layer, String domain, Map<String, String> entries) {
-        Set<String> instanceOnly = ConfigPolicy.instanceOnlyKeys(domain);
+        Set<String> instanceOnly = ConfigKeyRegistry.current().instanceOnlyKeys(domain);
         if (instanceOnly.isEmpty() || "instance".equals(layer)) {
             return null;
         }
