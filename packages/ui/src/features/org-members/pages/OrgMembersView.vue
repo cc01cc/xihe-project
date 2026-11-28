@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
+import { useMediaQuery } from "@vueuse/core";
+import { Button } from "../../../components/ui/button";
 import OrgUnitTreePanel from "../components/OrgUnitTreePanel.vue";
 import OrgUnitMemberList from "../components/OrgUnitMemberList.vue";
 import type { ApiOrgUnitNode } from "../../../composables/api";
@@ -14,9 +17,16 @@ const { t } = useI18n();
  * task-236）是两个面，入口也不共享（全局 rail 第 4 项 vs 工作区二级导航）。
  */
 const selectedUnit = ref<ApiOrgUnitNode | null>(null);
+const treeCollapsed = ref(false);
+const stacked = useMediaQuery("(max-width: 1023px)");
+const treePanelCollapsed = computed(() => !stacked.value && treeCollapsed.value);
 
 function onSelect(unit: ApiOrgUnitNode) {
     selectedUnit.value = unit;
+}
+
+function toggleTreePanel(): void {
+    treeCollapsed.value = !treeCollapsed.value;
 }
 
 /**
@@ -44,18 +54,15 @@ function onTreeWritten(): void {
          overflowY=visible，滚的是外层 module-stage）。故本 main 自己当滚动容器：
          flex-1 拿满舞台高度、min-h-0 允许收缩、overflow-y-auto 承担滚动。
          结构门 internal/A03-xihe/scripts/check-ui-route-scroll.mjs 钉的就是这条判据。 -->
-    <!--
-        task-1481：桌面内容高度由固定表格卡承担，页面根不再叠第二条滚动条；
-        树与成员表各自在卡片内滚动。移动端仍由页面根滚动。
-    -->
+    <!-- task-1488：工作台式双列，页头固定，树与主表各自吃满剩余高度并内部滚动。 -->
     <main
         id="main-content"
         tabindex="-1"
-        class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background lg:overflow-hidden"
+        class="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background"
         data-testid="org-members-page"
     >
-        <header class="border-b">
-            <div class="mx-auto w-full max-w-6xl px-6 pt-4 pb-3">
+        <header class="shrink-0 border-b">
+            <div class="w-full px-6 pt-4 pb-3" data-testid="org-members-header">
                 <h1
                     data-testid="org-members-title"
                     class="text-2xl leading-tight font-semibold tracking-tight"
@@ -68,36 +75,64 @@ function onTreeWritten(): void {
             </div>
         </header>
         <!--
-            task-135 J4：lg 下两栏同高、各自内部滚动。
-            面板根是 flex h-full（OrgUnitTreePanel.vue:143 / OrgUnitMemberList.vue:99），
-            但 h-full 只有在**行高确定**时才生效；此前 grid 行高是 auto ⇒ 树随内容塌、
-            右栏比树高，两栏高度对不上（用户截图的那三个问题之一）。
-            修法：lg 下给容器一个**确定行高** 420px（卡面允许的下限值），两格各自
-            h-full + 内部 overflow-y-auto ⇒ 同高、各自滚；矮屏也不会把两栏挤成一条缝。
-            `shrink-0` 是必须的：页面根是 flex 列容器（为了自持滚动），grid 作为 flex item
-            默认 flex-shrink:1；task-135 首次实测时下方智能体主体段有几十行（3726px），
-            把它压到 min-height 上（写出 calc(100dvh-19rem)=776px，量到 420px）。
-            task-1010 已移除该段，但 `lg:shrink-0` 保留：页面根仍是 flex 列容器，将来任何
-            追加的页脚/提示都会重现同一压缩；这条是结构契约，不是给旧段留下的补丁。
-            lg 断点以下不设高 ⇒ 单列仍按内容高度，页面滚动即可。
+            task-1488：结构借鉴 AppLayout「左 panel + 主列」，但宽度固定为 300px，
+            不复用工作台 splitter 状态。左树可折到 56px；<1024 退化为上下堆叠。
         -->
         <div
-            class="mx-auto grid w-full max-w-6xl grid-cols-1 gap-0 px-6 py-6 lg:h-[420px] lg:shrink-0 lg:grid-cols-[320px_1fr]"
+            class="flex min-h-0 w-full flex-1 gap-4 px-6 py-6 max-lg:flex-col"
+            data-testid="org-members-workspace"
         >
-            <div class="min-h-0 rounded-md border bg-card lg:me-4" data-testid="org-tree-scope">
-                <OrgUnitTreePanel @select="onSelect" @written="onTreeWritten" />
-            </div>
-            <!--
-                task-1449：顶部动作栏整体退役；右栏只剩成员表。
-                新建/添加成员、改角色、移出都在表内完成，成员表自己吃满 420px 行高。
-            -->
-            <div class="flex min-h-0 flex-col rounded-md border bg-card max-lg:mt-4">
+            <aside
+                class="flex min-h-0 shrink-0 flex-col overflow-hidden border-r bg-background max-lg:w-full max-lg:flex-1 max-lg:border-r-0 max-lg:border-b"
+                :class="treePanelCollapsed ? 'w-14' : 'w-[300px]'"
+                data-testid="org-tree-scope"
+            >
+                <div
+                    v-show="treePanelCollapsed"
+                    class="flex h-full w-full flex-col items-center py-2"
+                >
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        :aria-label="t('sidebar.expand')"
+                        :title="t('sidebar.expand')"
+                        :aria-expanded="false"
+                        data-testid="org-tree-expand"
+                        @click="toggleTreePanel"
+                    >
+                        <PanelLeftOpen class="size-4" aria-hidden="true" />
+                    </Button>
+                </div>
+                <div v-show="!treePanelCollapsed" class="flex min-h-0 flex-1 flex-col">
+                    <div class="flex h-10 shrink-0 items-center justify-end border-b px-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            :aria-label="t('sidebar.collapse')"
+                            :title="t('sidebar.collapse')"
+                            :aria-expanded="true"
+                            data-testid="org-tree-collapse"
+                            @click="toggleTreePanel"
+                        >
+                            <PanelLeftClose class="size-4" aria-hidden="true" />
+                        </Button>
+                    </div>
+                    <OrgUnitTreePanel
+                        class="min-h-0 flex-1"
+                        @select="onSelect"
+                        @written="onTreeWritten"
+                    />
+                </div>
+            </aside>
+            <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <OrgUnitMemberList
-                    class="min-h-0"
+                    class="min-h-0 flex-1"
                     :unit="selectedUnit"
                     :refresh-token="memberRefresh"
                 />
-            </div>
+            </section>
         </div>
     </main>
 </template>
