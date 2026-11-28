@@ -34,6 +34,15 @@ export const messages = {
             // task-1414：账号可以没有 name/username/email（1413 把契约 email 改成可空）。
             // 显示名三级取值全空时用这句明确文案，不用 ''／'—'／硬编码英文冒充身份。
             unnamedUser: "未命名用户",
+            // task-1533：短标识展示与复制。`shortIdFullBadge` 是「复制完整 UUID」次级动作的
+            // 可见标记（放在按钮上而不是隐藏图标），让用户知道这里还有一个能拿到长值的入口。
+            shortIdCopyAria: "复制短标识",
+            shortIdCopyFullAria: "复制完整 UUID",
+            shortIdCopied: "短标识已复制",
+            shortIdCopiedFull: "完整 UUID 已复制",
+            shortIdCopiedShort: "已复制",
+            shortIdFullBadge: "UUID",
+            shortIdCopyFailed: "复制失败，请手动选取文本",
         },
     },
     en: {
@@ -67,6 +76,13 @@ export const messages = {
             skipToMain: "Skip to main content",
             delete: "Delete",
             unnamedUser: "Unnamed user",
+            shortIdCopyAria: "Copy short ID",
+            shortIdCopyFullAria: "Copy full UUID",
+            shortIdCopied: "Short ID copied",
+            shortIdCopiedFull: "Full UUID copied",
+            shortIdCopiedShort: "Copied",
+            shortIdFullBadge: "UUID",
+            shortIdCopyFailed: "Copy failed, please select the text manually",
         },
     },
 };

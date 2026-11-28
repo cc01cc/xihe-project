@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { AlertCircle, LoaderCircle } from "@lucide/vue";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import ShortIdText from "../ShortIdText.vue";
 import { api, type AgentSkillSummary } from "../../composables/api";
 import ResourceDetailLink from "./ResourceDetailLink.vue";
 import { logger } from "../../lib/logger";
@@ -193,8 +194,9 @@ watch(
                         :name="skill.name"
                     />
                 </div>
-                <p class="mt-1 font-mono text-xs break-all text-muted-foreground">
-                    {{ skill.skillId }}
+                <!-- task-1533：列表行原先直接印 36 字符 UUID，改为短标识 + 一键复制。 -->
+                <p class="mt-1 text-xs text-muted-foreground">
+                    <ShortIdText :uuid="skill.skillId" />
                 </p>
             </li>
         </ul>

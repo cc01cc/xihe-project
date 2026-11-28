@@ -25,6 +25,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { api, ApiError, type ApiWorkspace, type SessionResponse } from "../composables/api";
 import { standaloneChatPath } from "../lib/routes";
+import { shortId } from "../lib/shortId";
 import { clearTabWorkspace, readTabWorkspaceId, writeTabWorkspace } from "../lib/workspaceContext";
 import { logger } from "../lib/logger";
 import { Boxes, FolderPlus, MessageSquarePlus, Settings, Users } from "@lucide/vue";
@@ -170,9 +171,10 @@ function openStandalone(sessionId: string): void {
     void router.push(standaloneChatPath(sessionId));
 }
 
-/** task-1132 / A-02：卡面用名称 + 8 位短码区分同名工作区；UUID 只在「详情」展开后出现。 */
+/** task-1132 / A-02：卡面用名称 + 短标识区分同名工作区；完整 UUID 只在「详情」展开后出现。
+ *  task-1533：原先 `id.slice(0, 8)` 是独立一套口径，现统一走 `shortId()`。 */
 function workspaceCode(id: string): string {
-    return id.slice(0, 8);
+    return shortId(id);
 }
 
 function workspaceRoleLabel(role: string | undefined): string {

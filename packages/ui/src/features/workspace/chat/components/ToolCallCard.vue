@@ -13,6 +13,7 @@ import ProcessRow from "./ProcessRow.vue";
 import type { ProcessRowActor } from "./ProcessRow.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
 import { formatToolDuration, toolStatusIcon, toolStatusTone } from "./toolCallStatus";
+import ShortIdText from "../../../../components/ShortIdText.vue";
 
 const props = defineProps<{
     toolCall: ToolCall;
@@ -385,12 +386,8 @@ async function loadJobOutput(reset: boolean) {
                         {{ jobLoaded ? t("chat.jobOutputReload") : t("chat.jobOutputLoad") }}
                     </button>
                 </div>
-                <p
-                    v-if="jobSummary?.jobId"
-                    class="truncate font-mono text-muted-foreground"
-                    :title="jobSummary.jobId"
-                >
-                    {{ jobSummary.jobId }}
+                <p v-if="jobSummary?.jobId" class="truncate text-muted-foreground">
+                    <ShortIdText :uuid="jobSummary.jobId" />
                 </p>
                 <pre
                     v-if="jobLoaded"

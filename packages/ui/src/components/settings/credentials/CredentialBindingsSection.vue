@@ -5,6 +5,7 @@ import { toast } from "vue-sonner";
 import { LoaderCircle } from "@lucide/vue";
 import { Button } from "../../ui/button";
 import { Badge } from "../../ui/badge";
+import ShortIdText from "../../ShortIdText.vue";
 import {
     api,
     ApiError,
@@ -195,7 +196,10 @@ void loadWorkspaces();
                         @change="toggle(agent.principalId)"
                     />
                     <span class="font-medium">{{ agent.name }}</span>
-                    <span class="font-mono text-muted-foreground">{{ agent.principalId }}</span>
+                    <!-- task-1533：勾选列表里的主键改短标识，完整 UUID 留给 title 与次级复制。 -->
+                    <span class="min-w-0">
+                        <ShortIdText :uuid="agent.principalId" :copyable="false" />
+                    </span>
                     <Badge
                         v-if="isBound(agent)"
                         variant="secondary"

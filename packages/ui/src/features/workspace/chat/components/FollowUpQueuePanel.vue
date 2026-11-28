@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ApiFollowUpItem, ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type { Message } from "../../../../types";
+import { shortId } from "../../../../lib/shortId";
 // task-188 S3（MVP⑤）：steer 复用 V49 队列，来源标注渲染在既有队列项上（只读徽标）。
 import SteerSourceBadge from "./SteerSourceBadge.vue";
 
@@ -56,7 +57,7 @@ function itemText(item: ApiFollowUpItem): string {
 function itemBranch(item: ApiFollowUpItem): string {
     return (
         props.branchLabels[item.branchId] ??
-        `${t("chat.branchPathOption")} ${item.branchId.slice(0, 8)}`
+        `${t("chat.branchPathOption")} ${shortId(item.branchId)}`
     );
 }
 

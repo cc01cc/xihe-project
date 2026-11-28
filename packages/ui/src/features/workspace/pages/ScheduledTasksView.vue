@@ -6,6 +6,7 @@ import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../stores/auth";
 import { formatDateTime } from "../../../lib/dateFormat";
 import { logger } from "../../../lib/logger";
+import { shortId } from "../../../lib/shortId";
 import {
     canManageScheduledTask,
     scheduledTaskErrorText,
@@ -172,7 +173,7 @@ function targetText(task: ScheduledTask): string {
         task.targetKind === "session_wakeup"
             ? t("workspace.scheduledTasks.targetSession")
             : t("workspace.scheduledTasks.targetJob");
-    return task.targetSessionId ? `${kind} · ${task.targetSessionId.slice(0, 8)}` : kind;
+    return task.targetSessionId ? `${kind} · ${shortId(task.targetSessionId)}` : kind;
 }
 
 function creatorLabel(task: ScheduledTask): string {
@@ -503,10 +504,10 @@ function openCreate() {
                             >
                                 <td class="max-w-56 px-4 py-3">
                                     <p class="truncate font-medium" :title="task.prompt ?? ''">
-                                        {{ task.prompt || task.cronExpr || task.id.slice(0, 8) }}
+                                        {{ task.prompt || task.cronExpr || shortId(task.id) }}
                                     </p>
                                     <p class="truncate font-mono text-xs text-muted-foreground">
-                                        {{ task.cronExpr ? task.cronExpr : task.id.slice(0, 8) }}
+                                        {{ task.cronExpr ? task.cronExpr : shortId(task.id) }}
                                     </p>
                                 </td>
                                 <td class="px-4 py-3 text-muted-foreground">
@@ -645,7 +646,7 @@ function openCreate() {
                     >
                         <div class="flex items-start justify-between gap-2">
                             <p class="min-w-0 break-all font-medium">
-                                {{ task.prompt || task.cronExpr || task.id.slice(0, 8) }}
+                                {{ task.prompt || task.cronExpr || shortId(task.id) }}
                             </p>
                             <span
                                 class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"

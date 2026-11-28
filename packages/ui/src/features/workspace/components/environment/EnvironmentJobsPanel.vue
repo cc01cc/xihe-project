@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import { useEnvironmentLabels } from "../../composables/useEnvironmentLabels";
+import ShortIdText from "../../../../components/ShortIdText.vue";
 import type { WorkspaceJob } from "../../../../types";
 
 /**
@@ -59,9 +60,9 @@ const {
                 :key="job.jobId"
                 class="flex flex-wrap items-center justify-between gap-3 py-3"
             >
-                <div class="min-w-0">
-                    <p class="truncate font-mono text-xs">
-                        {{ job.jobId }}
+                <div class="min-w-0 font-mono text-xs">
+                    <p class="truncate">
+                        <ShortIdText :uuid="job.jobId" :copyable="false" />
                     </p>
                     <p
                         class="mt-1 text-xs text-muted-foreground"

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { formatDateTime, isValidDate } from "../../../../lib/dateFormat";
+import { shortId } from "../../../../lib/shortId";
 import type { ChatRunGuidanceItem } from "../../../../composables/api";
 import { useGuidance } from "../composables/useGuidance.ts";
 
@@ -129,7 +130,7 @@ defineExpose({ refetch: handleRefetch });
                 <p class="mt-1 text-sm whitespace-pre-wrap break-words">{{ item.content }}</p>
                 <div class="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                     <span>{{
-                        t("chat.guidanceAuthorSuffix", { id: item.authorPrincipalId.slice(0, 8) })
+                        t("chat.guidanceAuthorSuffix", { id: shortId(item.authorPrincipalId) })
                     }}</span>
                     <span v-if="item.consumedAt">
                         {{ t("chat.guidanceConsumedAt", { time: formatTime(item.consumedAt) }) }}

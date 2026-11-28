@@ -8,6 +8,7 @@ import {
     CollapsibleTrigger,
 } from "../../../../components/ui/collapsible";
 import { formatDate } from "../../../../lib/dateFormat";
+import { shortId } from "../../../../lib/shortId";
 import type { TeamBoardDisplayStatus, TeamBoardTaskView } from "../teamTasks";
 
 /**
@@ -66,7 +67,7 @@ const statusLabel = computed(() => t(STATUS_LABEL_KEY[props.task.displayStatus])
 /** blockedBy 的展示 label：已知 → task-<n>；指向已被挡/异常的任务 → 短 id 兜底（不静默丢）。 */
 function blockedByLabel(taskId: string): string {
     const taskNo = props.taskNoById[taskId];
-    return taskNo === undefined ? taskId.slice(0, 8) : "task-" + taskNo;
+    return taskNo === undefined ? shortId(taskId) : "task-" + taskNo;
 }
 
 function isKnownTask(taskId: string): boolean {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import FollowUpQueuePanel from "../components/FollowUpQueuePanel.vue";
 import { i18n } from "../../../../i18n";
+import { shortId } from "../../../../lib/shortId";
 import type { ApiFollowUpItem, ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type { Message } from "../../../../types";
 
@@ -264,6 +265,8 @@ describe("FollowUpQueuePanel", () => {
         });
 
         expect(wrapper.text()).toContain("main");
-        expect(wrapper.text()).toContain(`${t("chat.branchPathOption")} bbbbbbbb`);
+        expect(wrapper.text()).toContain(
+            `${t("chat.branchPathOption")} ${shortId("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")}`,
+        );
     });
 });

@@ -5,6 +5,7 @@ import { createI18n } from "vue-i18n";
 import { defineComponent, h } from "vue";
 import SessionContextPanel from "../SessionContextPanel.vue";
 import { setOnlySelectValue } from "../../../../test-utils/select";
+import { shortId } from "../../../../lib/shortId";
 import type * as apiModule from "../../../../composables/api";
 import type * as chatModule from "../../chat/stores/chat";
 import type { SessionTierState } from "../../../../types";
@@ -251,8 +252,9 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             expect(await labelOf(ROOT_BRANCH_ID)).toBe("Main path");
         });
 
+        // task-1533：短标识口径收进 `shortId()`，断言引用口径本身而非写死前 8 位。
         it("labels a normal child branch with a single depth prefix", async () => {
-            expect(await labelOf(CHILD_BRANCH_ID)).toBe(`- Branch ${CHILD_BRANCH_ID.slice(0, 8)}`);
+            expect(await labelOf(CHILD_BRANCH_ID)).toBe(`- Branch ${shortId(CHILD_BRANCH_ID)}`);
         });
 
         it("labels an orphan branch (parent not in the list) without an indentation prefix", async () => {
@@ -265,7 +267,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
                     createdAt: "2026-11-22T00:00:02Z",
                 },
             ];
-            expect(await labelOf(ORPHAN_BRANCH_ID)).toBe(`Branch ${ORPHAN_BRANCH_ID.slice(0, 8)}`);
+            expect(await labelOf(ORPHAN_BRANCH_ID)).toBe(`Branch ${shortId(ORPHAN_BRANCH_ID)}`);
         });
     });
 });

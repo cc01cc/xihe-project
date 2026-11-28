@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 import { DisclosureChevron } from "../../../../components/ui/disclosure";
+import { shortId } from "../../../../lib/shortId";
 import {
     Select,
     SelectContent,
@@ -151,7 +152,7 @@ const unbindRole = props.panel.unbindRole;
                         >
                             {{
                                 t("workspace.agentRoleGrantedBy", {
-                                    id: binding.grantedBy.slice(0, 8),
+                                    id: shortId(binding.grantedBy),
                                 })
                             }}
                         </p>

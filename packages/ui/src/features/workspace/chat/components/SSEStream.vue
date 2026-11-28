@@ -11,6 +11,7 @@ import { useWorkspaceAgentSync } from "../../composables/useWorkspaceAgentSync";
 import { toast } from "vue-sonner";
 import { logger } from "../../../../lib/logger";
 import { chatErrorToastText } from "../../../../lib/errorMessages";
+import { shortId } from "../../../../lib/shortId";
 import { chatErrorCopyKey } from "../chatErrorCopy";
 import { api } from "../../../../composables/api";
 import type { ChatRunResponse, ChatRunUsage } from "../../../../types";
@@ -266,7 +267,7 @@ function connectSession(id: string) {
             chatStore.interruptForOverflowRetry(id, data.runId);
             forgetRun(data.runId);
             toast.info(t("chat.contextOverflowRetry"), {
-                description: data.runId ? `run ${data.runId.slice(0, 8)}` : undefined,
+                description: data.runId ? `run ${shortId(data.runId)}` : undefined,
             });
         },
         onContextCompactionCircuit: (data) => {

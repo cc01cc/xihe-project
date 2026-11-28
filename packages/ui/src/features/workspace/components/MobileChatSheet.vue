@@ -14,6 +14,7 @@ import { useAgentStore } from "../../../stores/agent";
 import { useSessionStore } from "../../../stores/session";
 import { useSessionParticipantsStore } from "../stores/sessionParticipants";
 import { participantInitials } from "./participantInitials";
+import { shortId } from "../../../lib/shortId";
 
 /**
  * 注意 `withDefaults(..., { isMobile: undefined })` **不是摆设**：Vue 对运行时类型为 `Boolean` 的
@@ -261,7 +262,7 @@ defineExpose({ toggle });
                         >
                             {{
                                 agentPrincipalId
-                                    ? `${t("workspace.activeAgent")} · ${agentPrincipalId.slice(0, 8)}`
+                                    ? `${t("workspace.activeAgent")} · ${shortId(agentPrincipalId)}`
                                     : t("workspace.agentUnbound")
                             }}
                         </span>

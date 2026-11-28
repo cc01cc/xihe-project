@@ -2,6 +2,7 @@
 import { useI18n } from "vue-i18n";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { ErrorPresentation } from "../../../../lib/errorMessages";
+import { shortId } from "../../../../lib/shortId";
 
 /**
  * task-188 S3：steer 插话横幅 + 入口（task-1098 从 `ChatPanel.vue` 逐字外移）。
@@ -46,7 +47,7 @@ const { t } = useI18n();
                     :key="target.childSessionId"
                     :value="target.childSessionId"
                 >
-                    {{ target.name ?? target.childSessionId.slice(0, 8) }}
+                    {{ target.name ?? shortId(target.childSessionId) }}
                 </option>
             </select>
         </label>

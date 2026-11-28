@@ -3,6 +3,7 @@ import { toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
+import { shortId } from "../../../../lib/shortId";
 import {
     Select,
     SelectContent,
@@ -145,8 +146,9 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
                         v-for="chip in effectiveCapProvenanceChips"
                         :key="chip.grantId"
                         class="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground"
+                        :title="chip.grantId"
                     >
-                        {{ chip.grantId }}
+                        {{ shortId(chip.grantId) }}
                         <span
                             class="ml-1 opacity-80"
                             data-testid="workspace-agent-effective-cap-provenance-source"

@@ -16,6 +16,7 @@ import {
 import OrgMemberAccessSection from "./OrgMemberAccessSection.vue";
 import OrgMemberInstanceAgentSection from "./OrgMemberInstanceAgentSection.vue";
 import OrgMemberWorkspaceSection from "./OrgMemberWorkspaceSection.vue";
+import ShortIdText from "../../../components/ShortIdText.vue";
 
 /**
  * task-1517：组织成员详情抽屉，按成员类型分支。
@@ -90,9 +91,10 @@ const kindLabel = computed(() =>
                     </p>
                     <p class="mt-1 text-xs text-muted-foreground">
                         {{ t("orgMembers.detailIdLabel") }}:
-                        <span class="font-mono" data-testid="org-member-detail-id">{{
-                            member.memberId
-                        }}</span>
+                        <!-- task-1533：原先直接印 36 字符全量 UUID，是本卡点名的两套截断口径之一。 -->
+                        <span data-testid="org-member-detail-id">
+                            <ShortIdText :uuid="member.memberId" />
+                        </span>
                     </p>
                     <div class="mt-3 border-t pt-3" data-testid="org-member-detail-unit">
                         <h3 class="text-sm font-semibold">{{ t("orgMembers.detailUnitLabel") }}</h3>

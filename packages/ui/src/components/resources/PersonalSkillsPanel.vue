@@ -13,6 +13,7 @@ import { useAuthStore } from "../../stores/auth";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import ResourceDetailLink from "./ResourceDetailLink.vue";
+import ShortIdText from "../ShortIdText.vue";
 import PersonalSkillCreateDialog from "../settings/PersonalSkillCreateDialog.vue";
 import SkillsImportDialog from "../settings/SkillsImportDialog.vue";
 import { SKILL_REJECTION_I18N_KEYS } from "../settings/skillImport";
@@ -273,8 +274,9 @@ onMounted(() => {
                         :name="skill.name"
                     />
                 </div>
-                <p class="mt-1 font-mono text-xs break-all text-muted-foreground">
-                    {{ skill.skillId }}
+                <!-- task-1533：与协作层面板同口径 —— 列表行只露短标识。 -->
+                <p class="mt-1 text-xs text-muted-foreground">
+                    <ShortIdText :uuid="skill.skillId" />
                 </p>
                 <p class="mt-1 text-xs text-muted-foreground">
                     v{{ skill.version }} · {{ skill.bodyTokensEst }} tok ·

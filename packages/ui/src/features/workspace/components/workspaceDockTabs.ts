@@ -1,4 +1,5 @@
 import type { DockTabId, StaticDockTabId } from "../../../composables/useWorkspaceLayout";
+import { shortId } from "../../../lib/shortId";
 import { SESSION_CONFIG_VIEW, paneTabSessionId, paneTabView } from "../lib/panelTabs";
 
 /** Static dock panels are registered here; `multiInstance` decides the "+" menu semantics. */
@@ -132,7 +133,8 @@ export function dockTabLabelWithObject(
  * 带容器与会话后缀 ⇒ 直接查是 `undefined`，`t(undefined)` 会把页签渲染成空标签。</p>
  *
  * <p><b>口径</b>：静态 view 按 view 取标签（**容器不参与**，同一组件在两栏同名）；`session-config`
- * 额外拼上会话 id 前 8 位，否则同一容器里两份会话配置页签完全同名、用户无法分辨。非法/未知 id
+ * 额外拼上会话短标识（task-1533 收敛：原先这里自己截了十六进制前 8 位，与成员详情、复制行为
+ * 三处口径不一致），否则同一容器里两份会话配置页签完全同名、用户无法分辨。非法/未知 id
  * 原样回显 —— 宁可露出 id，也不要渲染空标签。</p>
  */
 export function dockTabLabel(id: string, translate: (key: string) => string): string {
@@ -144,7 +146,7 @@ export function dockTabLabel(id: string, translate: (key: string) => string): st
     if (view === SESSION_CONFIG_VIEW) {
         const base = translate(SESSION_CONFIG_LABEL_KEY);
         const sessionId = paneTabSessionId(id);
-        return sessionId === null ? base : `${base} · ${sessionId.slice(0, 8)}`;
+        return sessionId === null ? base : `${base} · ${shortId(sessionId)}`;
     }
     const key = (DOCK_TAB_LABEL_KEYS as Record<string, string | undefined>)[view];
     return key === undefined ? view : translate(key);

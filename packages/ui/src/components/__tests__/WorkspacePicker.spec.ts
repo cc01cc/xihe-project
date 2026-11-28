@@ -19,6 +19,7 @@ import type * as apiModule from "../../composables/api";
 import type * as workspaceContextModule from "../../lib/workspaceContext";
 import type * as vueI18nModule from "vue-i18n";
 import { standaloneChatPath } from "../../lib/routes";
+import { shortId } from "../../lib/shortId";
 
 const mocks = vi.hoisted(() => ({
     replace: vi.fn<(to: unknown) => Promise<void>>(),
@@ -380,8 +381,9 @@ describe("WorkspacePicker", () => {
         expect(card.text()).not.toContain(NEW_ID);
         expect(card.text()).toContain("workspacePicker.roleOwner");
         expect(card.text()).not.toMatch(/\bOWNER\b/);
+        // task-1533：短码口径统一后，断言引用 `shortId()` 本身，不再写死十六进制前 8 位。
         // 短码走 i18n 插值（本 spec 的 t 会把参数序列化出来）。
-        expect(card.text()).toContain(NEW_ID.slice(0, 8));
+        expect(card.text()).toContain(shortId(NEW_ID));
 
         const detail = wrapper.get(`[data-testid="workspace-picker-id-${NEW_ID}"]`);
         expect(detail.text()).toContain(NEW_ID);

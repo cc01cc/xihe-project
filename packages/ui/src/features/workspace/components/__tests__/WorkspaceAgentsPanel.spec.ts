@@ -6,6 +6,7 @@ import { createPinia } from "pinia";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { i18n } from "../../../../i18n";
+import { shortId } from "../../../../lib/shortId";
 import { openSelect, selectItemValuesFor, setSelectValue } from "../../../../test-utils/select";
 import { ApiError } from "../../../../composables/api";
 import WorkspaceAgentsPanel from "../WorkspaceAgentsPanel.vue";
@@ -1614,7 +1615,10 @@ describe("WorkspaceAgentsPanel PLAN-0667 roles & skills", () => {
         const system = wrapper.get('[data-testid="agent-role-item-binding-system"]');
         expect(system.text()).toContain("AGENT_SPAWNER");
         expect(system.text()).toContain(
-            i18n.global.t("workspace.agentRoleGrantedBy", { id: "99999999" }),
+            i18n.global.t("workspace.agentRoleGrantedBy", {
+                // task-1533：grantedBy 的展示口径改走 `shortId()`，断言跟着口径走。
+                id: shortId("99999999-9999-4999-8999-999999999999"),
+            }),
         );
         expect(system.text()).toContain("instance");
         expect(system.text()).toContain(i18n.global.t("workspace.agentRoleSystemBadge"));

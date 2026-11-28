@@ -40,6 +40,7 @@ import {
     writeStandaloneSessionOrder,
 } from "../../../../composables/useWorkspaceLayout";
 import { writeTabWorkspace } from "../../../../lib/workspaceContext";
+import { shortId } from "../../../../lib/shortId";
 import { workspaceSessionPath, workspacePath, workspaceSettingsPath } from "../../../../lib/routes";
 import { logger } from "../../../../lib/logger";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
@@ -108,13 +109,9 @@ const orderedWorkspaces = computed<ApiWorkspace[]>(() => {
     return [current, ...workspaces.value.filter((item) => item.id !== current.id)];
 });
 
-function isCurrentGroup(workspaceId: string): boolean {
-    return workspaceId === currentWorkspaceId.value;
-}
+const isCurrentGroup = (workspaceId: string): boolean => workspaceId === currentWorkspaceId.value;
 
-function isExpanded(workspaceId: string): boolean {
-    return expanded.value.includes(workspaceId);
-}
+const isExpanded = (workspaceId: string): boolean => expanded.value.includes(workspaceId);
 
 /** 当前分组用 live 投影（新建/删除立刻可见）；别组用按 workspace 的懒加载缓存。 */
 function groupSessions(workspaceId: string): Session[] {
@@ -148,9 +145,8 @@ function limitedSessions(workspaceId: string): Session[] {
     return all.slice(0, sessionLimit(workspaceId));
 }
 
-function hasMoreSessions(workspaceId: string): boolean {
-    return !isSearching.value && visibleSessions(workspaceId).length > sessionLimit(workspaceId);
-}
+const hasMoreSessions = (workspaceId: string): boolean =>
+    !isSearching.value && visibleSessions(workspaceId).length > sessionLimit(workspaceId);
 
 function showMoreSessions(workspaceId: string): void {
     sessionLimits.value = {
@@ -160,9 +156,8 @@ function showMoreSessions(workspaceId: string): void {
 }
 
 /** 超过默认条数才出现「展开更多 / 已全部展开」一行；7 条以内不出现（卡面边界）。 */
-function showsSessionPager(workspaceId: string): boolean {
-    return !isSearching.value && visibleSessions(workspaceId).length > DEFAULT_VISIBLE_SESSIONS;
-}
+const showsSessionPager = (workspaceId: string): boolean =>
+    !isSearching.value && visibleSessions(workspaceId).length > DEFAULT_VISIBLE_SESSIONS;
 
 /**
  * task-373 / `D-1228` + `D-1236`：独立会话分组（无工作区）。
@@ -348,9 +343,8 @@ function openWorkspaceImport(workspace: ApiWorkspace): void {
     void router.push({ path: workspacePath(workspace.id), query: { importSource: "1" } });
 }
 
-function workspaceLabel(workspace: ApiWorkspace): string {
-    return workspace.name || `Workspace ${workspace.id.slice(0, 6)}`;
-}
+const workspaceLabel = (workspace: ApiWorkspace): string =>
+    workspace.name || `Workspace ${shortId(workspace.id)}`;
 
 /** 判据⑤：选中的会话所在分组必须展开。切工作区（或从别处跳进来）时补一次展开。 */
 watch(

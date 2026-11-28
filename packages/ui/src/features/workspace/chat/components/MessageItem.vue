@@ -13,6 +13,7 @@ import ReasoningPart from "./parts/ReasoningPart.vue";
 import ArtifactPart from "./parts/ArtifactPart.vue";
 import CitationPart from "./parts/CitationPart.vue";
 import ToolCallHost from "./ToolCallHost.vue";
+import ShortIdText from "../../../../components/ShortIdText.vue";
 import RunCheckpointMarker from "./RunCheckpointMarker.vue";
 import VoiceOutput from "../../../../components/multimodal/VoiceOutput.vue";
 import {
@@ -692,7 +693,7 @@ onUnmounted(() => {
                     <p>{{ t("chat.toolCallsTruncationDetail") }}</p>
                     <p v-if="message.runId" class="mt-1">
                         {{ t("chat.toolCallsTruncationTraceHint") }}
-                        <span class="font-mono text-foreground">{{ message.runId }}</span>
+                        <ShortIdText :uuid="message.runId" />
                     </p>
                 </div>
             </div>

@@ -6,6 +6,7 @@ import { RefreshCw } from "@lucide/vue";
 import { api } from "../../../composables/api";
 import { formatTime } from "../../../lib/dateFormat";
 import { logger } from "../../../lib/logger";
+import { shortId } from "../../../lib/shortId";
 import {
     Select,
     SelectContent,
@@ -517,20 +518,16 @@ const runIdentity = computed<string | null>(() => {
         .filter((part): part is string => Boolean(part))
         .join(" · ");
     const connectionPart = first.connectionId
-        ? `${first.connectionId.slice(0, 8)}@${first.connectionRevision ?? "?"}`
+        ? `${shortId(first.connectionId)}@${first.connectionRevision ?? "?"}`
         : "";
     return [modelPart, connectionPart].filter(Boolean).join(" · ") || null;
 });
 
 const counts = computed(() => Object.entries(data.value?.history.counts ?? {}));
 
-function runIdShort(runId: string): string {
-    return runId.length > 8 ? runId.slice(0, 8) : runId;
-}
+const runIdShort = (runId: string): string => shortId(runId);
 
-function formatMs(value: number | null): string {
-    return value === null ? "—" : `${value} ms`;
-}
+const formatMs = (value: number | null): string => (value === null ? "—" : `${value} ms`);
 
 function bytesLabel(value: number | null): string {
     // v1 wire bytes are fixed null/unknown; never fabricate a size.

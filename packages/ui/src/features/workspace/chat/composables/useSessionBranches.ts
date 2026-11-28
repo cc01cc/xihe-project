@@ -1,5 +1,6 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { shortId } from "../../../../lib/shortId";
 import { useChatStore } from "../stores/chat";
 
 export interface SessionBranchOption {
@@ -37,7 +38,7 @@ export function useSessionBranches(sessionId: () => string) {
             label: `${"- ".repeat(depthOf(branch.branchId))}${
                 branch.parentBranchId === null
                     ? t("chat.branchMainPath")
-                    : `${t("chat.branchPathOption")} ${branch.branchId.slice(0, 8)}`
+                    : `${t("chat.branchPathOption")} ${shortId(branch.branchId)}`
             }`,
         }));
     });
