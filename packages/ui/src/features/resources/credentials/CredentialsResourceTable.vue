@@ -21,13 +21,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from "../../../components/ui/select";
+import { DataTable } from "../../../components/ui/table";
 import ResourceDetailLink from "../../../components/resources/ResourceDetailLink.vue";
 import CredentialCreateDialog from "../../../components/settings/credentials/CredentialCreateDialog.vue";
 import CredentialLinkDialog from "../../../components/settings/credentials/CredentialLinkDialog.vue";
 import SettingsErrorSurface from "../../../components/settings/SettingsErrorSurface.vue";
 import SettingsPermissionGate from "../../../components/settings/SettingsPermissionGate.vue";
+import { useTableState, type TableColumn } from "../../../composables/useTableState";
 import {
-    filterCredentialRows,
     fromInstanceCredential,
     fromUserCredential,
     latestCredentialUse,
@@ -35,6 +36,12 @@ import {
     type CredentialOwnership,
     type UnifiedCredentialRow,
 } from "./credentialRows";
+
+interface CredentialTableFilters extends Record<string, unknown> {
+    ownership: CredentialOwnerType | "ALL";
+    status: CredentialStatus | "ALL";
+    search: string;
+}
 
 const props = defineProps<{ workspaceId?: string }>();
 
@@ -57,13 +64,49 @@ const linkTarget = ref<UnifiedCredentialRow | null>(null);
 
 const ownerOrder: readonly CredentialOwnership[] = ["USER", "WORKSPACE", "INSTANCE"];
 
-const filteredRows = computed(() =>
-    filterCredentialRows(rows.value, {
-        ownership: ownerFilter.value,
-        status: statusFilter.value,
-        search: search.value,
-    }),
-);
+const tableFilters = computed<CredentialTableFilters>(() => ({
+    ownership: ownerFilter.value,
+    status: statusFilter.value,
+    search: search.value,
+}));
+
+const orderedRows = computed(() => sortRows(rows.value));
+
+const credentialColumns = computed<TableColumn<UnifiedCredentialRow>[]>(() => [
+    { key: "label", label: t("credentials.label"), cellClass: "min-w-48" },
+    { key: "owner", label: t("credentials.owner") },
+    { key: "purpose", label: t("credentials.purpose"), cellClass: "text-muted-foreground" },
+    { key: "status", label: t("credentials.status") },
+    {
+        key: "lastUsed",
+        label: t("credentials.lastUsed"),
+        cellClass: "text-xs text-muted-foreground",
+    },
+    { key: "actions", label: t("credentials.actions"), align: "end" },
+]);
+
+const table = useTableState({
+    rows: orderedRows,
+    columns: credentialColumns,
+    rowKey: (row) => row.id,
+    filters: tableFilters,
+    filter: (row, filters) => {
+        if (filters.ownership !== "ALL" && row.ownership !== filters.ownership) return false;
+        if (filters.status !== "ALL" && row.status !== filters.status) return false;
+        const needle = filters.search.trim().toLocaleLowerCase();
+        if (!needle) return true;
+        return (
+            row.label.toLocaleLowerCase().includes(needle) ||
+            row.fingerprint.toLocaleLowerCase().includes(needle)
+        );
+    },
+});
+
+const filteredRows = table.rows;
+
+function credentialRowAttrs(row: UnifiedCredentialRow): Record<string, string> {
+    return { "data-testid": `credentials-row-${row.id}` };
+}
 
 const visibleOwnerships = computed(() =>
     ownerOrder.filter((ownership) => rows.value.some((row) => row.ownership === ownership)),
@@ -312,95 +355,71 @@ onMounted(async () => {
                 </span>
             </div>
 
-            <div class="overflow-x-auto rounded-lg border border-border bg-card">
-                <div v-if="loading" class="p-4 text-sm text-muted-foreground">
-                    {{ t("common.loading") }}
-                </div>
-                <div
-                    v-else-if="filteredRows.length === 0"
-                    data-testid="credentials-empty"
-                    class="p-8 text-center text-sm text-muted-foreground"
-                >
-                    {{ t("credentials.empty") }}
-                </div>
-                <table v-else data-testid="credentials-table" class="w-full text-left text-sm">
-                    <thead class="border-b border-border text-xs text-muted-foreground">
-                        <tr>
-                            <th class="px-4 py-3 font-medium">{{ t("credentials.label") }}</th>
-                            <th class="px-4 py-3 font-medium">{{ t("credentials.owner") }}</th>
-                            <th class="px-4 py-3 font-medium">{{ t("credentials.purpose") }}</th>
-                            <th class="px-4 py-3 font-medium">{{ t("credentials.status") }}</th>
-                            <th class="px-4 py-3 font-medium">{{ t("credentials.lastUsed") }}</th>
-                            <th class="px-4 py-3 text-right font-medium">
-                                {{ t("credentials.actions") }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in filteredRows"
-                            :key="row.id"
-                            :data-testid="`credentials-row-${row.id}`"
-                            class="border-b border-border last:border-0 hover:bg-muted/50"
+            <DataTable
+                :rows="filteredRows"
+                :columns="credentialColumns"
+                :row-key="(row) => row.id"
+                :row-attrs="credentialRowAttrs"
+                :loading="loading"
+                :loading-text="t('common.loading')"
+                :empty-text="t('credentials.empty')"
+                empty-test-id="credentials-empty"
+                table-test-id="credentials-table"
+                wrapper-class="overflow-x-auto rounded-lg border border-border bg-card"
+                table-class="w-full text-left text-sm"
+                head-class="border-b border-border text-xs text-muted-foreground"
+                header-cell-class="px-4 py-3"
+                body-cell-class="px-4 py-3"
+                row-class="border-b border-border last:border-0 hover:bg-muted/50"
+            >
+                <template #cell-label="{ row }">
+                    <span class="font-medium">{{ row.label }}</span>
+                    <span
+                        class="mt-0.5 block truncate font-mono text-xs text-muted-foreground"
+                        :title="row.fingerprint"
+                    >
+                        {{ row.fingerprint }}
+                    </span>
+                </template>
+                <template #cell-owner="{ row }">
+                    <Badge variant="outline">{{ ownerLabel(row.ownership) }}</Badge>
+                </template>
+                <template #cell-purpose="{ row }">
+                    {{ purposeLabel(row) }}
+                </template>
+                <template #cell-status="{ row }">
+                    <Badge :variant="row.status === 'active' ? 'secondary' : 'outline'">
+                        {{ statusLabel(row.status) }}
+                    </Badge>
+                </template>
+                <template #cell-lastUsed="{ row }">
+                    <span
+                        :title="row.lastUsedAt ? undefined : t('credentials.lastUsedUnavailable')"
+                    >
+                        {{ formatDateTime(row.lastUsedAt, t("credentials.notAvailable")) }}
+                    </span>
+                </template>
+                <template #cell-actions="{ row }">
+                    <div class="flex items-center justify-end gap-2">
+                        <Button
+                            v-if="canManage && row.ownership !== 'INSTANCE'"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :data-testid="`credentials-link-action-${row.id}`"
+                            @click="linkTarget = row"
                         >
-                            <td class="min-w-48 px-4 py-3">
-                                <span class="font-medium">{{ row.label }}</span>
-                                <span
-                                    class="mt-0.5 block truncate font-mono text-xs text-muted-foreground"
-                                    :title="row.fingerprint"
-                                >
-                                    {{ row.fingerprint }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3">
-                                <Badge variant="outline">{{ ownerLabel(row.ownership) }}</Badge>
-                            </td>
-                            <td class="px-4 py-3 text-muted-foreground">{{ purposeLabel(row) }}</td>
-                            <td class="px-4 py-3">
-                                <Badge :variant="row.status === 'active' ? 'secondary' : 'outline'">
-                                    {{ statusLabel(row.status) }}
-                                </Badge>
-                            </td>
-                            <td class="px-4 py-3 text-xs text-muted-foreground">
-                                <span
-                                    :title="
-                                        row.lastUsedAt
-                                            ? undefined
-                                            : t('credentials.lastUsedUnavailable')
-                                    "
-                                >
-                                    {{
-                                        formatDateTime(
-                                            row.lastUsedAt,
-                                            t("credentials.notAvailable"),
-                                        )
-                                    }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3">
-                                <div class="flex items-center justify-end gap-2">
-                                    <Button
-                                        v-if="canManage && row.ownership !== 'INSTANCE'"
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        :data-testid="`credentials-link-action-${row.id}`"
-                                        @click="linkTarget = row"
-                                    >
-                                        {{ t("credentials.linkAction") }}
-                                    </Button>
-                                    <ResourceDetailLink
-                                        resource-id="credentials"
-                                        :layer="row.ownership"
-                                        :pk="row.id"
-                                        :name="row.label"
-                                    />
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                            {{ t("credentials.linkAction") }}
+                        </Button>
+                        <ResourceDetailLink
+                            resource-id="credentials"
+                            :layer="row.ownership"
+                            :pk="row.id"
+                            :name="row.label"
+                        />
+                    </div>
+                </template>
+            </DataTable>
         </template>
 
         <CredentialCreateDialog
