@@ -1422,6 +1422,51 @@ class ConfigServiceTest {
         assertNull(missing);
     }
 
+    /**
+     * task-1411 批 A 反证：来源算法是**键级**的，不是域级的。
+     *
+     * <p>同一个 {@code api-request-templates} 域：实例层有 {@code templates} 与
+     * {@code connectionDefaultTemplates} 两行，用户层只写了 {@code templates}。
+     * 于是 user 视图里两个键的来源必须不同 ——
+     * {@code templates} = {@code user}（显式键：只认本层，不回落到 instance），
+     * {@code connectionDefaultTemplates} = {@code instance}（普通键：逐级回落）。
+     * 旧实现按域判定，两个键只能同为 {@code user}；这条用例是并域前的必要前提。</p>
+     */
+    @Test
+    void meta_sourceIsKeyLevelNotDomainLevel() {
+        ConfigEntity templates = new ConfigEntity();
+        templates.setLayer("instance");
+        templates.setDomain("api-request-templates");
+        templates.setConfigKey("templates");
+        templates.setConfigValue("[]");
+        templates.setUpdatedBy("tester");
+        ConfigEntity connectionDefaults = new ConfigEntity();
+        connectionDefaults.setLayer("instance");
+        connectionDefaults.setDomain("api-request-templates");
+        connectionDefaults.setConfigKey("connectionDefaultTemplates");
+        connectionDefaults.setConfigValue("{}");
+        connectionDefaults.setUpdatedBy("tester");
+        ConfigEntity userTemplates = new ConfigEntity();
+        userTemplates.setLayer("user");
+        userTemplates.setUserId(userA);
+        userTemplates.setDomain("api-request-templates");
+        userTemplates.setConfigKey("templates");
+        userTemplates.setConfigValue("[]");
+        userTemplates.setUpdatedBy("tester");
+        repo.saveAll(List.of(templates, connectionDefaults, userTemplates));
+
+        List<ConfigService.ConfigKeyMeta> meta =
+            configService.meta("user", "api-request-templates", userA, null);
+
+        ConfigService.ConfigKeyMeta explicit = meta.stream()
+            .filter(item -> "templates".equals(item.key())).findFirst().orElseThrow();
+        assertEquals("user", explicit.source(), "templates 是显式键：只认本层");
+
+        ConfigService.ConfigKeyMeta inherited = meta.stream()
+            .filter(item -> "connectionDefaultTemplates".equals(item.key())).findFirst().orElseThrow();
+        assertEquals("instance", inherited.source(), "同域普通键必须回落到 instance");
+    }
+
     @Test
     void meta_instanceDedicatedDomainIsNotEligible() {
         ConfigEntity row = new ConfigEntity();

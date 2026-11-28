@@ -79,9 +79,35 @@ public class ConfigService {
         "agent-profile", "user-preference", "logging", "approval-policy",
         "agent-templates", "api-request-templates", "job-policy");
 
-    /** Explicit-layer domains: no effective merge and no cross-layer fallback. */
+    /**
+     * 整块读写语义的显式层域：这些域按「一层一份整块文档」写入，走专属面板而不是通用行。
+     *
+     * <p><b>task-1411 批 A：来源算法已从「域」降到「键」（见 {@link #EXPLICIT_ONLY_KEYS}），
+     * 这个集合不再决定来源。</b>它仍决定三件域级事实：整块写入的白名单扩展
+     * （{@link #isLayerWritable}）、非管理员的实例层可读性（{@link #isReadableByNonAdmin}）
+     * 与专属实例面板（{@link #INSTANCE_DEDICATED_DOMAINS}）。</p>
+     */
     private static final Set<String> EXPLICIT_ONLY_DOMAINS = Set.of(
         "agent-templates", "context-templates", "api-request-templates");
+
+    /**
+     * task-1411 批 A：**键级**显式集 —— 列在这里的键不跨层回落，其余键走
+     * {@code 本层 → 上层 → code default} 的常规回落。
+     *
+     * <p>为什么必须降到键：锁定与环境覆盖本来就是 {@code (domain, key)} 粒度
+     * （{@code ConfigLockService.find(domain,key)}、{@code candidateKeys(domain)}），
+     * 只有来源算法是域粒度 —— 这才是「并域」的真阻塞：并域后同一个域里既要
+     * 「模板整块显式」，又要「profile/模型参数逐级继承」，域粒度只能二选一。</p>
+     *
+     * <p>批 A 的读数（`ConfigServiceTest#meta_sourceIsKeyLevel`）：
+     * 同一个 {@code api-request-templates} 域里，{@code templates} 在 user 层没有行时来源是
+     * {@code none}（显式，不回落），而 {@code connectionDefaultTemplates} 同一个域里来源是
+     * {@code instance}（回落）。两个键、两种语义、一个域。</p>
+     */
+    private static final Map<String, Set<String>> EXPLICIT_ONLY_KEYS = Map.of(
+        "agent-templates", Set.of("templates"),
+        "context-templates", Set.of("templates"),
+        "api-request-templates", Set.of("templates"));
 
     /** Whole-unit domains edited by dedicated panels, not the generic Instance rows. */
     private static final Set<String> INSTANCE_DEDICATED_DOMAINS = Set.of(
@@ -162,6 +188,15 @@ public class ConfigService {
     /** PLAN-0554: explicit-layer template domains keep their read-only builtin access. */
     public static boolean isExplicitOnlyDomain(String domain) {
         return EXPLICIT_ONLY_DOMAINS.contains(domain);
+    }
+
+    /**
+     * task-1411 批 A：来源算法是**键级**的，不是域级的。
+     *
+     * <p>同一域里可以并存两种来源语义；{@link #meta} 的可见键集合与 provenance 都按这个判定。</p>
+     */
+    public static boolean isExplicitOnlyKey(String domain, String key) {
+        return EXPLICIT_ONLY_KEYS.getOrDefault(domain, Set.of()).contains(key);
     }
 
     /** PLAN-0554: layer writability used by both meta and non-admin read filtering. */
@@ -655,7 +690,6 @@ public class ConfigService {
         boolean userLayer = "user".equals(layer);
         boolean workspaceDefaultLayer = "workspace-default".equals(layer);
         boolean workspaceLayer = "workspace".equals(layer);
-        boolean explicitOnly = EXPLICIT_ONLY_DOMAINS.contains(domain);
 
         Map<String, String> instance = rowsToMap(rowsForLayer("instance", domain, null, null));
         Map<String, String> user = userLayer || workspaceDefaultLayer || workspaceLayer
@@ -671,36 +705,35 @@ public class ConfigService {
         Map<String, String> defaults = withReadFaceDefaults(domain, CODE_DEFAULTS.getOrDefault(domain, Map.of()));
         Map<String, String> adminLocked = adminLockReasons(domain);
 
-        java.util.Set<String> keys = new java.util.TreeSet<>();
-        if (explicitOnly) {
-            if (instanceLayer) {
-                keys.addAll(instance.keySet());
-            } else if (userLayer) {
-                keys.addAll(user.keySet());
-            } else if (workspaceDefaultLayer) {
-                keys.addAll(workspaceDefault.keySet());
-            } else if (workspaceLayer) {
-                keys.addAll(workspace.keySet());
+        /**
+         * task-1411 批 A：可见键集合也按**键**判定 ——
+         * 本层落库的键永远可见（含 explicit-only 键）；
+         * 上层与 code default 只把「非 explicit-only」的键带进来。
+         * 旧实现的 {@code if (explicitOnly)} 分支把整个域一刀切，并域后必然二选一。
+         */
+        java.util.Set<String> keys = new java.util.TreeSet<>(ownLayerKeys(layer, instance, user, workspaceDefault, workspace));
+        java.util.Set<String> inherited = new java.util.TreeSet<>();
+        switch (layer) {
+            case "instance" -> inherited.addAll(defaults.keySet());
+            case "user" -> {
+                inherited.addAll(instance.keySet());
+                inherited.addAll(defaults.keySet());
             }
-        } else if (instanceLayer) {
-            keys.addAll(instance.keySet());
-            keys.addAll(defaults.keySet());
-        } else if (userLayer) {
-            keys.addAll(user.keySet());
-            keys.addAll(instance.keySet());
-            keys.addAll(defaults.keySet());
-        } else if (workspaceDefaultLayer) {
-            keys.addAll(workspaceDefault.keySet());
-            keys.addAll(user.keySet());
-            keys.addAll(instance.keySet());
-            keys.addAll(defaults.keySet());
-        } else if (workspaceLayer) {
-            keys.addAll(workspace.keySet());
-            keys.addAll(workspaceDefault.keySet());
-            keys.addAll(user.keySet());
-            keys.addAll(instance.keySet());
-            keys.addAll(defaults.keySet());
+            case "workspace-default" -> {
+                inherited.addAll(user.keySet());
+                inherited.addAll(instance.keySet());
+                inherited.addAll(defaults.keySet());
+            }
+            case "workspace" -> {
+                inherited.addAll(workspaceDefault.keySet());
+                inherited.addAll(user.keySet());
+                inherited.addAll(instance.keySet());
+                inherited.addAll(defaults.keySet());
+            }
+            default -> { }
         }
+        inherited.removeIf(key -> isExplicitOnlyKey(domain, key));
+        keys.addAll(inherited);
         keys.addAll(env.keySet());
 
         List<ConfigKeyMeta> result = new ArrayList<>(keys.size());
@@ -711,7 +744,7 @@ public class ConfigService {
             boolean locked = env.containsKey(key);
             boolean adminLockedKey = adminLocked.containsKey(key);
             String source = locked ? "env"
-                : explicitOnly ? explicitSource(layer, key, instance, user, workspaceDefault, workspace)
+                : isExplicitOnlyKey(domain, key) ? explicitSource(layer, key, instance, user, workspaceDefault, workspace)
                 : sourceFor(layer, key, instance, user, workspaceDefault, workspace, defaults);
             boolean domainWritable = isLayerWritable(layer, domain);
             boolean instanceOnly = !instanceLayer && isInstanceOnlyKey(domain, key);
@@ -738,6 +771,21 @@ public class ConfigService {
             result.put(row.getConfigKey(), row.getConfigValue());
         }
         return result;
+    }
+
+    /** task-1411 批 A：某一层自己落库的键（不做任何回落）。 */
+    private static Set<String> ownLayerKeys(String layer,
+                                            Map<String, String> instance,
+                                            Map<String, String> user,
+                                            Map<String, String> workspaceDefault,
+                                            Map<String, String> workspace) {
+        return switch (layer) {
+            case "instance" -> instance.keySet();
+            case "user" -> user.keySet();
+            case "workspace-default" -> workspaceDefault.keySet();
+            case "workspace" -> workspace.keySet();
+            default -> Set.of();
+        };
     }
 
     private static String explicitSource(String layer, String key,
