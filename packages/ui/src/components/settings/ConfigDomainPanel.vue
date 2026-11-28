@@ -56,6 +56,11 @@ const props = defineProps<{
     note?: string;
     /** PLAN-0554: per-key provenance for this layer/domain. */
     meta?: Record<string, ConfigKeyMeta>;
+    /**
+     * task-1523a：服务端拒绝消息，按字段键原样摆放（不解析边界、不推算范围）。
+     * 只在保存失败后由调用方回填；成功/再次保存时清空。
+     */
+    serverErrors?: Record<string, string>;
     /** PLAN-0554: current layer, used for inheritance wording. task-253：只剩实例/用户两层。 */
     layer?: ConfigLayer;
     /**
@@ -627,13 +632,16 @@ function defaultPlaceholder(field: DomainField): string | undefined {
     return t("settings.ctxDefaultValue", { value: effectiveLabel(field, effective) });
 }
 
-/** 控件 tooltip：逐键说明在前，数值上界在后（两者都不是第二份 schema）。 */
+/**
+ * 控件 tooltip。task-1523a：被上层固定时只说明「由 {层} 锁定」，不解释机制；
+ * 数值上界不再由前端从 schema 推算（服务端拒绝消息负责给出真实边界）。
+ */
 function controlTitle(field: DomainField): string | undefined {
-    const parts: string[] = [];
+    if (isLayerReadonly(field) || isAdminLocked(field.key)) {
+        return t("settings.configLockedByLayer", { layer: t("settings.configSourceInstance") });
+    }
     const hint = ctxFieldHint(field);
-    if (hint) parts.push(hint);
-    if (field.type === "number" && field.max !== undefined) parts.push(`≤ ${field.max}`);
-    return parts.length ? parts.join(" · ") : undefined;
+    return hint || undefined;
 }
 
 /**
@@ -682,21 +690,12 @@ function exitCustomMode(field: DomainField) {
 }
 
 /**
- * PLAN-0753 M2: per-number-field rule fed to reka FieldRoot. `max` comes from the field
- * schema, so the rule is generated per field and only mounted when the row is editable
- * (locked / read-only / inherited rows skip the rule).
+ * task-1523a：删除 `PLAN-0753 M2` 的 `numberRule`。它把 `field.max` 直接写成
+ * `${label} ≤ ${limit}`，等于前端自行推算并声明边界，与 DEV-017「边界只由服务端裁决、
+ * 前端不推算」冲突。数值合法性现在只由服务端拒绝消息给出（见 serverErrors）。
  */
-function numberRule(field: DomainField): ((value: unknown) => string | null) | undefined {
-    if (field.type !== "number" || field.max === undefined) return undefined;
-    const limit = field.max;
-    return (value: unknown) => {
-        const raw = typeof value === "string" ? value : "";
-        if (raw === "") return null;
-        const num = Number(raw);
-        return Number.isInteger(num) && num >= 1 && num <= limit
-            ? null
-            : `${field.label} ≤ ${limit}`;
-    };
+function serverErrorFor(key: string): string | undefined {
+    return props.serverErrors?.[key];
 }
 
 function handleSave() {
@@ -1000,9 +999,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                             v-else-if="!readonly && field.type === 'number'"
                             :name="`config-number-${domain}-${field.key}`"
                             class="contents"
-                            :validate="numberRule(field)"
                             :disabled="!isWritable(field.key) || isLayerReadonly(field)"
-                            validation-mode="onChange"
                         >
                             <!-- as-child + vendor `Input`：FieldControl 的校验监听经 mergeProps 落到 input 上，
                          样式则整体回落 vendor 默认（不再逐个 pixel 手写）。 -->
@@ -1014,7 +1011,6 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                     class="min-w-0 flex-1"
                                     type="number"
                                     @update:model-value="(v) => onNumberDraft(field.key, v)"
-                                    :max="field.max"
                                     :placeholder="defaultPlaceholder(field)"
                                     :title="controlTitle(field)"
                                     :data-testid="`config-number-${domain}-${field.key}`"
@@ -1024,6 +1020,13 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                 class="shrink-0 text-xs text-destructive"
                                 :data-testid="`config-number-error-${domain}-${field.key}`"
                             />
+                            <!-- task-1523a：服务端拒绝原文（含真实边界），前端不改写、不推算。 -->
+                            <span
+                                v-if="serverErrorFor(field.key)"
+                                :data-testid="`config-server-error-${domain}-${field.key}`"
+                                class="shrink-0 text-xs text-destructive"
+                                >{{ serverErrorFor(field.key) }}</span
+                            >
                         </FieldRoot>
                         <Input
                             v-else-if="!readonly"
