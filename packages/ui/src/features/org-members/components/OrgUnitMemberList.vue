@@ -3,14 +3,6 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "../../../components/ui/dialog";
 import { Switch } from "../../../components/ui/switch";
 import {
     api,
@@ -33,10 +25,13 @@ import {
     type MemberOwnership,
     type OrgMemberRow,
 } from "../composables/useOrgMemberTable";
+import { useOrgMemberGuards } from "../composables/useOrgMemberGuards";
 import { useAuthStore } from "../../../stores/auth";
 import OrgMemberBatchBar from "./OrgMemberBatchBar.vue";
 import OrgMemberDetailSheet from "./OrgMemberDetailSheet.vue";
 import OrgMemberFilterBar from "./OrgMemberFilterBar.vue";
+import OrgMemberMoveDialog from "./OrgMemberMoveDialog.vue";
+import OrgMemberRemoveDialog from "./OrgMemberRemoveDialog.vue";
 import OrgMemberRoleCell from "./OrgMemberRoleCell.vue";
 import OrgUnitMemberAttachRow from "./OrgUnitMemberAttachRow.vue";
 import OrgUnitMemberCreateRow from "./OrgUnitMemberCreateRow.vue";
@@ -48,10 +43,6 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const auth = useAuthStore();
-
-function isSelfSuperAdmin(member: ApiOrgUnitMember): boolean {
-    return auth.isInstanceSuper && !!auth.user && member.memberId === auth.user.id;
-}
 
 const members = ref<OrgMemberRow[]>([]),
     loading = ref(false),
@@ -180,6 +171,9 @@ const attachOpen = ref(false);
 const removingMember = ref<ApiOrgUnitMember | null>(null);
 const removeBusy = ref(false);
 const removeProblem = ref("");
+const movingMember = ref<ApiOrgUnitMember | null>(null);
+const movingBusy = ref(false);
+const movingProblem = ref("");
 
 const instanceBindings = ref<ApiBindingRow[]>([]);
 const presets = ref<ApiPreset[]>([]);
@@ -262,6 +256,17 @@ function rolesFor(member: ApiOrgUnitMember): Array<{ id: string; name: string }>
 }
 
 const {
+    isSelf,
+    isSuperAdmin,
+    moveReason,
+    removeReason,
+    roleReason,
+    detailBlockedReason,
+    batchMoveBlockedReason,
+    batchRoleBlockedReason,
+} = useOrgMemberGuards({ auth, rolesState, instanceBindings });
+
+const {
     search,
     kindFilter,
     unitFilter,
@@ -302,7 +307,39 @@ const {
     instanceBindings,
     onReload: load,
     onRolesReload: loadRoles,
+    guard: (member) => ({
+        move: moveReason(member),
+        remove: removeReason(member),
+        role: roleReason(member),
+    }),
+    selectable: (member) => !isSelf(member),
 });
+
+function beginMoveMember(member: ApiOrgUnitMember): void {
+    if (moveReason(member)) return;
+    movingProblem.value = "";
+    movingMember.value = member;
+}
+
+async function confirmMoveMember(unitId: string): Promise<void> {
+    const member = movingMember.value;
+    if (!member || movingBusy.value) return;
+    movingBusy.value = true;
+    movingProblem.value = "";
+    try {
+        await api.placeOrgUnitMember(unitId, member.memberId, {
+            memberKind: member.memberKind,
+            confirmAffected: true,
+        });
+        movingMember.value = null;
+        await load();
+        await loadRoles();
+    } catch (cause) {
+        movingProblem.value = problemText(cause);
+    } finally {
+        movingBusy.value = false;
+    }
+}
 
 function onRoleOpenChange(member: ApiOrgUnitMember, value: boolean): void {
     if (value) roleEditMemberId.value = member.memberId;
@@ -362,12 +399,11 @@ function beginRemove(member: ApiOrgUnitMember): void {
 
 async function confirmRemove(): Promise<void> {
     const member = removingMember.value;
-    const unit = props.unit;
-    if (!member || !unit) return;
+    if (!member || !member.orgUnitId) return;
     removeBusy.value = true;
     removeProblem.value = "";
     try {
-        await api.removeOrgUnitMember(unit.id, member.memberId, member.memberKind);
+        await api.removeOrgUnitMember(member.orgUnitId, member.memberId, member.memberKind);
         removingMember.value = null;
         await load();
         await loadRoles();
@@ -495,8 +531,9 @@ const errorDesc = computed(() =>
                     :unit-choices="unitChoices"
                     :unit-choices-state="unitChoicesState"
                     :role-options="rolePresetOptions"
-                    :roles-ready="rolesState === 'ready'"
-                    :roles-reason="roleFilterReason"
+                    :move-blocked-reason="batchMoveBlockedReason"
+                    :remove-blocked-reason="batchMoveBlockedReason"
+                    :role-blocked-reason="batchRoleBlockedReason"
                     @move="moveSelected"
                     @remove="removeSelected"
                     @change-role="changeRoleSelected"
@@ -551,6 +588,8 @@ const errorDesc = computed(() =>
                                 <input
                                     type="checkbox"
                                     :checked="selectedKeys.has(memberRowKey(member))"
+                                    :disabled="isSelf(member)"
+                                    :title="isSelf(member) ? t('orgMembers.guardSelf') : undefined"
                                     :aria-label="
                                         t('orgMembers.batchSelectOne', {
                                             name: member.displayName ?? member.memberId,
@@ -576,7 +615,7 @@ const errorDesc = computed(() =>
                                     {{ member.displayName ?? "—" }}
                                 </button>
                                 <Badge
-                                    v-if="isSelfSuperAdmin(member)"
+                                    v-if="isSuperAdmin(member)"
                                     variant="outline"
                                     class="ms-2"
                                     :data-testid="'org-member-super-' + member.memberId"
@@ -614,31 +653,52 @@ const errorDesc = computed(() =>
                                     :busy="roleBusyId === member.memberId"
                                     :problem="roleProblemByMember[member.memberId]"
                                     :open="roleEditMemberId === member.memberId"
+                                    :blocked-reason="roleReason(member) || undefined"
                                     @save="onRoleSave(member, $event)"
                                     @update:open="onRoleOpenChange(member, $event)"
                                 />
                             </td>
                             <td class="px-4 py-2 text-right whitespace-nowrap">
-                                <Button
-                                    v-if="member.orgUnitId"
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    :data-testid="'org-member-detail-' + member.memberId"
-                                    @click="openDetail(member)"
+                                <div class="flex flex-wrap items-center justify-end gap-1">
+                                    <Button
+                                        v-if="member.orgUnitId"
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        :data-testid="'org-member-detail-' + member.memberId"
+                                        @click="openDetail(member)"
+                                    >
+                                        {{ t("orgMembers.actionsDetail") }}
+                                    </Button>
+                                    <Button
+                                        v-if="!moveReason(member)"
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        :data-testid="'org-member-move-' + member.memberId"
+                                        @click="beginMoveMember(member)"
+                                    >
+                                        {{ t("orgMembers.rowMoveAction") }}
+                                    </Button>
+                                    <Button
+                                        v-if="!removeReason(member)"
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="text-destructive"
+                                        :data-testid="'org-member-remove-' + member.memberId"
+                                        @click="beginRemove(member)"
+                                    >
+                                        {{ t("orgMembers.actionsRemove") }}
+                                    </Button>
+                                </div>
+                                <p
+                                    v-if="moveReason(member) || removeReason(member)"
+                                    class="mt-1 max-w-48 text-[11px] whitespace-normal text-muted-foreground"
+                                    :data-testid="'org-member-guard-' + member.memberId"
                                 >
-                                    {{ t("orgMembers.actionsDetail") }}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="text-destructive"
-                                    :data-testid="'org-member-remove-' + member.memberId"
-                                    @click="beginRemove(member)"
-                                >
-                                    {{ t("orgMembers.actionsRemove") }}
-                                </Button>
+                                    {{ removeReason(member) || moveReason(member) }}
+                                </p>
                             </td>
                         </tr>
                         <tr v-if="!filteredMembers.length" data-testid="org-member-empty">
@@ -709,65 +769,40 @@ const errorDesc = computed(() =>
             :member="detailMember"
             :open="detailOpen"
             :unit-name="detailUnitName"
+            :can-change-role="detailMember ? !roleReason(detailMember) : true"
+            :can-remove="detailMember ? !removeReason(detailMember) : true"
+            :blocked-reason="detailMember ? detailBlockedReason(detailMember) : ''"
             @update:open="detailOpen = $event"
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
         />
-        <Dialog
+        <OrgMemberMoveDialog
+            :open="movingMember !== null"
+            :member-name="movingMember?.displayName ?? movingMember?.memberId ?? ''"
+            :unit-choices="unitChoices"
+            :unit-choices-state="unitChoicesState"
+            :busy="movingBusy"
+            :problem="movingProblem"
+            @update:open="
+                (value) => {
+                    if (!value) movingMember = null;
+                }
+            "
+            @confirm="confirmMoveMember"
+            @load-units="loadUnitChoices(true)"
+        />
+        <OrgMemberRemoveDialog
             :open="removingMember !== null"
+            :member-name="removingMember?.displayName ?? t('orgMembers.actionsRemove')"
+            :self-warning="!!removingMember && auth.user?.id === removingMember.memberId"
+            :busy="removeBusy"
+            :problem="removeProblem"
             @update:open="
                 (value) => {
                     if (!value) removingMember = null;
                 }
             "
-        >
-            <DialogContent width="form" data-testid="org-member-remove-dialog">
-                <DialogHeader>
-                    <DialogTitle>{{ t("orgMembers.writeConfirmRemoveTitle") }}</DialogTitle>
-                    <DialogDescription>
-                        {{ removingMember?.displayName ?? t("orgMembers.actionsRemove") }}
-                    </DialogDescription>
-                </DialogHeader>
-                <p class="text-sm text-muted-foreground">
-                    {{ t("orgMembers.writeConfirmRemoveOther") }}
-                </p>
-                <p
-                    v-if="removingMember && auth.user?.id === removingMember.memberId"
-                    class="text-xs text-destructive"
-                >
-                    {{ t("orgMembers.writeConfirmRemoveSelf") }}
-                </p>
-                <p
-                    v-if="removeProblem"
-                    class="font-mono text-xs break-words text-destructive"
-                    data-testid="org-member-remove-problem"
-                >
-                    {{ removeProblem }}
-                </p>
-                <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        :disabled="removeBusy"
-                        @click="removingMember = null"
-                    >
-                        {{ t("orgMembers.writeCancel") }}
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        data-testid="org-member-remove-confirm"
-                        :disabled="removeBusy"
-                        @click="void confirmRemove()"
-                    >
-                        {{
-                            removeBusy
-                                ? t("orgMembers.writeBusy")
-                                : t("orgMembers.writeConfirmRemove")
-                        }}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            @confirm="void confirmRemove()"
+        />
     </div>
 </template>

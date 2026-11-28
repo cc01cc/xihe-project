@@ -7,7 +7,7 @@ export const messages = {
             // task-509 补提交：403 卡**仍点名缺失原子**（`OrgMembersView.spec.ts` 与
             // `packages/ui/AGENTS.md` 的 atom-denied 口径都要求点名），只把内部术语换成用户话。
             title: "组织成员",
-            desc: "按组织架构查看人类成员与你有权看到的智能体。智能体不再按个人/平台分类，范围由归属与权限决定。左树节点可用 + 新建子单元、就地改名或搬移；成员表内可新建或添加成员、编辑角色、移出成员。",
+            desc: "按组织架构查看人类成员与你有权看到的智能体。智能体不再按个人/平台分类，范围由归属与权限决定。左树节点可新建子单元或就地改名；成员表内可新建或添加成员、移动或移出成员、编辑角色。",
             // task-1450：智能体就是组织成员，不按「个人/平台」框定；设置里的智能体页
             // 退化为管理入口之一（模板、停用、删除），不再是智能体的独占创建地。
             platformAgentsHint:
@@ -69,6 +69,16 @@ export const messages = {
             batchResultSuccess: "成功",
             batchResultFailure: "失败：{detail}",
             batchResultClear: "清除结果",
+            guardPermissionsLoading: "正在读取权限…",
+            guardPermissionsUnread: "权限读取失败，写操作暂时关闭；稍后重试。",
+            guardManageMembers: "缺少 MANAGE_ORG_UNIT_MEMBERS 权限，不能移动或移出成员。",
+            guardManageRoles: "缺少 MANAGE_ROLES 权限，不能修改角色。",
+            guardSelf: "当前账号不能修改自己；请由另一名有权限的管理员操作。",
+            guardSuperUnknown: "无法确认该成员是否超级管理员，已禁止移出。",
+            guardSuperAdmin: "超级管理员不可移出。",
+            rowMoveAction: "移动到单元",
+            rowMoveTitle: "移动成员",
+            rowMoveDesc: "把 {name} 移动到目标单元。",
             currentUnit: "当前单元：{name}",
             ownershipUser: "用户账号",
             ownershipUserAgent: "用户归属",
@@ -184,10 +194,10 @@ export const messages = {
             // task-136（J1/J2/J3）：写面接真实契约后的文案。服务端原文刻意不改写 ——
             // code/detail/requestId 由组件原样渲染，这里只提供标签。键名不出现在模板注释里（test-utils 裸键护栏）。
             writeHint:
-                "在这里新建、改名、搬移单元，或添加、移出成员、修改角色。每次保存成功后，页面都会自动刷新为最新结果。",
+                "在这里新建或改名单元，或添加、移动、移出成员、修改角色。每次保存成功后，页面都会自动刷新为最新结果。",
             writeNeedsSelection: "先在左栏选择一个组织单元。",
             writeNeedsSelectionHint:
-                "先选择一个单元，才能新建子单元 / 改名 / 搬移 / 加成员 / 移成员 / 改角色。",
+                "先选择一个单元，才能新建子单元 / 改名 / 加成员 / 移成员 / 改角色。",
             writeCancel: "取消",
             writeSubmit: "提交",
             writeBusy: "提交中…",
@@ -284,7 +294,7 @@ export const messages = {
     "en-US": {
         orgMembers: {
             title: "Org members",
-            desc: "Browse humans and the agents you are allowed to see by org structure. Agents are no longer split into personal/platform types; scope follows ownership and permissions. Use + on a tree node to create a sub-unit, rename or move in place; create or attach members, edit roles and remove them inside the member table.",
+            desc: "Browse humans and the agents you are allowed to see by org structure. Agents are no longer split into personal/platform types; scope follows ownership and permissions. Tree nodes can create sub-units or be renamed in place; the member table can create or add members, move or remove them, and edit roles.",
             // task-1010: this page no longer embeds the agent-principals list; it only links to settings.
             // task-1450: agents are org members; settings is one management entry, not the only home.
             platformAgentsHint:
@@ -349,6 +359,20 @@ export const messages = {
             batchResultSuccess: "Succeeded",
             batchResultFailure: "Failed: {detail}",
             batchResultClear: "Clear results",
+            guardPermissionsLoading: "Loading permissions…",
+            guardPermissionsUnread:
+                "Could not read permissions; write actions are temporarily unavailable. Try again later.",
+            guardManageMembers:
+                "Missing MANAGE_ORG_UNIT_MEMBERS permission; members cannot be moved or removed.",
+            guardManageRoles: "Missing MANAGE_ROLES permission; roles cannot be changed.",
+            guardSelf:
+                "You cannot modify your own account here; ask another administrator with permission to do it.",
+            guardSuperUnknown:
+                "Cannot confirm whether this member is a super administrator, so removal is blocked.",
+            guardSuperAdmin: "A super administrator cannot be removed.",
+            rowMoveAction: "Move to unit",
+            rowMoveTitle: "Move member",
+            rowMoveDesc: "Move {name} to the target unit.",
             currentUnit: "Current unit: {name}",
             ownershipUser: "User account",
             ownershipUserAgent: "User-owned",
@@ -480,10 +504,10 @@ export const messages = {
             // task-136 (J1/J2/J3): copy for the write surface. The server raw text is never rewritten —
             // code/detail/requestId are rendered verbatim by the component; these are labels only.
             writeHint:
-                "Create, rename or move units, add or remove members, change roles. After every successful save the page refreshes to the latest result.",
+                "Create or rename units, add, move or remove members, change roles. After every successful save the page refreshes to the latest result.",
             writeNeedsSelection: "Select an org unit in the left column first.",
             writeNeedsSelectionHint:
-                "Select a unit first to create sub-units, rename, move, add or remove members, or change roles.",
+                "Select a unit first to create sub-units, rename, add or remove members, or change roles.",
             writeCancel: "Cancel",
             writeSubmit: "Submit",
             writeBusy: "Submitting…",

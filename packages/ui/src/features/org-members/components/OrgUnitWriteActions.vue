@@ -23,7 +23,6 @@ const { t } = useI18n();
 const WRITE_ACTIONS: ReadonlyArray<{ testid: string; labelKey: string; mode: OrgWriteMode }> = [
     { testid: "org-write-new-unit", labelKey: "orgMembers.writeNewUnit", mode: "create" },
     { testid: "org-write-rename", labelKey: "orgMembers.writeRename", mode: "rename" },
-    { testid: "org-write-move", labelKey: "orgMembers.writeMove", mode: "move" },
     { testid: "org-write-add-member", labelKey: "orgMembers.writeAddMember", mode: "add-member" },
     {
         testid: "org-write-remove-member",

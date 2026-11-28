@@ -1,15 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-    ChevronDown,
-    ChevronRight,
-    FolderInput,
-    LoaderCircle,
-    Pencil,
-    Plus,
-    Search,
-} from "@lucide/vue";
+import { ChevronDown, ChevronRight, LoaderCircle, Pencil, Plus, Search } from "@lucide/vue";
 import { Tree, TreeItem } from "../../../components/ui/tree";
 import { useOrgUnitTree, type OrgTreeItem } from "../composables/useOrgUnitTree";
 import { api, type ApiOrgUnitNode } from "../../../composables/api";
@@ -32,12 +24,11 @@ const query = ref("");
  */
 const selectedItem = ref<OrgTreeItem | null>(null);
 
-type NodeMode = "create" | "rename" | "move";
+type NodeMode = "create" | "rename";
 
 const nodeMode = ref<NodeMode | null>(null);
 const nodeTarget = ref<OrgTreeItem | null>(null);
 const nodeName = ref("");
-const nodeParent = ref("__top__");
 const nodeBusy = ref(false);
 const nodeProblem = ref<OrgWriteProblemView | null>(null);
 const nodeNotice = ref("");
@@ -46,7 +37,6 @@ function resetNodeAction(): void {
     nodeMode.value = null;
     nodeTarget.value = null;
     nodeName.value = "";
-    nodeParent.value = "__top__";
     nodeProblem.value = null;
 }
 
@@ -72,33 +62,9 @@ function beginRename(item: OrgTreeItem): void {
     focusNodeInput();
 }
 
-function beginMove(item: OrgTreeItem): void {
-    nodeNotice.value = "";
-    nodeProblem.value = null;
-    nodeMode.value = "move";
-    nodeTarget.value = item;
-    nodeParent.value = item.unit.parentId ?? "__top__";
-}
-
 function cancelNodeAction(): void {
     resetNodeAction();
 }
-
-function collectUnits(
-    items: readonly OrgTreeItem[],
-    out: Array<{ id: string; label: string }> = [],
-): Array<{ id: string; label: string }> {
-    for (const item of items) {
-        out.push({ id: item.key, label: item.label });
-        collectUnits(item.children, out);
-    }
-    return out;
-}
-
-const moveChoices = computed(() => {
-    const target = nodeTarget.value?.key;
-    return collectUnits(tree.roots.value).filter((row) => row.id !== target);
-});
 
 async function submitNodeAction(): Promise<void> {
     const target = nodeTarget.value;
@@ -126,19 +92,6 @@ async function submitNodeAction(): Promise<void> {
             }
         } else if (mode === "rename") {
             const updated = await api.renameOrgUnit(target.key, name);
-            if (selectedItem.value?.key === target.key) {
-                selectedItem.value.unit = updated;
-                selectedItem.value.label = updated.name;
-                emit("select", updated);
-            }
-            if (query.value) {
-                query.value = "";
-                await tree.search("");
-            }
-            await refreshTree();
-        } else {
-            const parentId = nodeParent.value === "__top__" ? null : nodeParent.value;
-            const updated = await api.moveOrgUnit(target.key, parentId);
             if (selectedItem.value?.key === target.key) {
                 selectedItem.value.unit = updated;
                 selectedItem.value.label = updated.name;
@@ -583,16 +536,6 @@ function retryChildren(item: OrgTreeItem) {
                                 >
                                     <Pencil class="size-3.5" />
                                 </button>
-                                <button
-                                    type="button"
-                                    class="inline-flex min-h-7 min-w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-                                    :aria-label="t('orgMembers.writeMove')"
-                                    :title="t('orgMembers.writeMove')"
-                                    :data-testid="'org-tree-move-' + fi.value.key"
-                                    @click.stop="beginMove(fi.value)"
-                                >
-                                    <FolderInput class="size-3.5" />
-                                </button>
                             </span>
                             <div
                                 v-if="nodeMode && nodeTarget?.key === fi.value.key"
@@ -603,12 +546,10 @@ function retryChildren(item: OrgTreeItem) {
                                     {{
                                         nodeMode === "create"
                                             ? t("orgMembers.writeNewUnit")
-                                            : nodeMode === "rename"
-                                              ? t("orgMembers.writeRename")
-                                              : t("orgMembers.writeMove")
+                                            : t("orgMembers.writeRename")
                                     }}
                                 </p>
-                                <div v-if="nodeMode !== 'move'" class="mt-1 flex gap-1">
+                                <div class="mt-1 flex gap-1">
                                     <input
                                         id="org-tree-node-name-input"
                                         v-model="nodeName"
@@ -642,59 +583,11 @@ function retryChildren(item: OrgTreeItem) {
                                         {{ t("orgMembers.writeCancel") }}
                                     </button>
                                 </div>
-                                <div v-else class="mt-1 space-y-1">
-                                    <select
-                                        v-model="nodeParent"
-                                        class="w-full rounded-md border bg-background px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                                        :aria-label="t('orgMembers.writeParentLabel')"
-                                        :data-testid="'org-tree-node-parent-' + fi.value.key"
-                                    >
-                                        <option value="__top__">
-                                            {{ t("orgMembers.writeParentTop") }}
-                                        </option>
-                                        <option
-                                            v-for="row in moveChoices"
-                                            :key="row.id"
-                                            :value="row.id"
-                                        >
-                                            {{ row.label }}
-                                        </option>
-                                    </select>
-                                    <div class="flex justify-end gap-1">
-                                        <button
-                                            type="button"
-                                            class="inline-flex min-h-7 items-center rounded-md border px-2 text-xs hover:bg-accent disabled:opacity-50"
-                                            :disabled="nodeBusy"
-                                            :data-testid="'org-tree-node-submit-' + fi.value.key"
-                                            @click="void submitNodeAction()"
-                                        >
-                                            {{
-                                                nodeBusy
-                                                    ? t("orgMembers.writeBusy")
-                                                    : t("orgMembers.writeSubmit")
-                                            }}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="inline-flex min-h-7 items-center rounded-md px-2 text-xs hover:bg-accent"
-                                            :disabled="nodeBusy"
-                                            @click="cancelNodeAction"
-                                        >
-                                            {{ t("orgMembers.writeCancel") }}
-                                        </button>
-                                    </div>
-                                </div>
                                 <p
                                     v-if="nodeMode === 'create'"
                                     class="mt-1 text-[11px] text-muted-foreground"
                                 >
                                     {{ t("orgMembers.writeNewUnitDesc") }}
-                                </p>
-                                <p
-                                    v-else-if="nodeMode === 'move'"
-                                    class="mt-1 text-[11px] text-muted-foreground"
-                                >
-                                    {{ t("orgMembers.writeParentScan") }}
                                 </p>
                                 <p
                                     v-if="nodeProblem"

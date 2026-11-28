@@ -21,6 +21,8 @@ const props = defineProps<{
     busy?: boolean;
     problem?: string;
     open?: boolean;
+    /** task-1474：自己/权限不足时只展示角色与原因，不打开编辑层。 */
+    blockedReason?: string;
 }>();
 const emit = defineEmits<{
     save: [roleIds: string[]];
@@ -60,7 +62,9 @@ function toggle(roleId: string, checked: boolean): void {
 }
 
 const roleNames = computed(() => props.roles.map((role) => role.name).join(" / "));
-const editable = computed(() => props.member.memberKind === "human" && props.state === "ready");
+const editable = computed(
+    () => props.member.memberKind === "human" && props.state === "ready" && !props.blockedReason,
+);
 </script>
 
 <template>
@@ -78,6 +82,10 @@ const editable = computed(() => props.member.memberKind === "human" && props.sta
             {{ t("orgMembers.roleUnread") }}
         </span>
         <span v-else-if="state === 'idle'" class="text-xs text-muted-foreground">—</span>
+        <div v-else-if="blockedReason" class="min-w-0">
+            <span class="text-xs">{{ roleNames || t("orgMembers.roleNone") }}</span>
+            <p class="mt-1 text-[11px] text-muted-foreground">{{ blockedReason }}</p>
+        </div>
         <Popover v-else :open="innerOpen" @update:open="onOpenChange">
             <PopoverTrigger as-child>
                 <button

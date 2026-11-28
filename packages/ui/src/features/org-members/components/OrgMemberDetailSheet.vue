@@ -55,6 +55,10 @@ const props = defineProps<{
     open: boolean;
     /** 成员直接挂载单元的名字：调用方从树节点注册表解析；解析不到由调用方回退传 id。 */
     unitName: string;
+    /** task-1474：写操作护栏；false 隐藏对应按钮，原因由 blockedReason 常驻显示。 */
+    canChangeRole?: boolean;
+    canRemove?: boolean;
+    blockedReason?: string;
 }>();
 const emit = defineEmits<{
     "update:open": [boolean];
@@ -529,7 +533,11 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                     <h3 class="text-sm font-semibold">{{ t("orgMembers.detailActionsTitle") }}</h3>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         <Button
-                            v-if="member?.memberKind === 'human' && member.orgUnitId"
+                            v-if="
+                                member?.memberKind === 'human' &&
+                                member.orgUnitId &&
+                                canChangeRole !== false
+                            "
                             type="button"
                             variant="outline"
                             size="sm"
@@ -540,7 +548,7 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                             {{ t("orgMembers.detailActionChangeRole") }}
                         </Button>
                         <Button
-                            v-if="member?.orgUnitId"
+                            v-if="member?.orgUnitId && canRemove !== false"
                             type="button"
                             variant="destructive"
                             size="sm"
@@ -552,6 +560,13 @@ const wsCapParams = computed(() => ({ checked: wsChecked.value, cap: WORKSPACE_P
                             {{ t("orgMembers.detailActionRemove") }}
                         </Button>
                     </div>
+                    <p
+                        v-if="blockedReason"
+                        class="mt-2 text-xs text-muted-foreground"
+                        data-testid="org-member-detail-blocked-reason"
+                    >
+                        {{ blockedReason }}
+                    </p>
                     <p
                         class="mt-2 text-xs text-muted-foreground"
                         data-testid="org-member-detail-action-reason-batch"

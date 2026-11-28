@@ -26,8 +26,9 @@ const props = defineProps<{
     unitChoices: ReadonlyArray<{ id: string; name: string; depth: number }>;
     unitChoicesState: "idle" | "loading" | "ready" | "error";
     roleOptions: ReadonlyArray<{ id: string; name: string }>;
-    rolesReady: boolean;
-    rolesReason: string;
+    moveBlockedReason: string;
+    removeBlockedReason: string;
+    roleBlockedReason: string;
 }>();
 
 const emit = defineEmits<{
@@ -51,6 +52,13 @@ const roleChoices = computed(() => [
 ]);
 const succeed = computed(() => props.results.filter((row) => row.ok).length);
 const failed = computed(() => props.results.filter((row) => !row.ok).length);
+const blockedReasons = computed(() => [
+    ...new Set(
+        [props.moveBlockedReason, props.removeBlockedReason, props.roleBlockedReason].filter(
+            Boolean,
+        ),
+    ),
+]);
 
 function openMove(): void {
     targetUnit.value = "";
@@ -93,7 +101,8 @@ function confirmRole(): void {
             type="button"
             variant="outline"
             size="sm"
-            :disabled="busy || selectedCount === 0"
+            :disabled="busy || selectedCount === 0 || !!moveBlockedReason"
+            :title="moveBlockedReason || undefined"
             data-testid="org-member-batch-move"
             @click="openMove"
         >
@@ -104,7 +113,8 @@ function confirmRole(): void {
             variant="outline"
             size="sm"
             class="text-destructive"
-            :disabled="busy || selectedCount === 0"
+            :disabled="busy || selectedCount === 0 || !!removeBlockedReason"
+            :title="removeBlockedReason || undefined"
             data-testid="org-member-batch-remove"
             @click="removeOpen = true"
         >
@@ -114,15 +124,19 @@ function confirmRole(): void {
             type="button"
             variant="outline"
             size="sm"
-            :disabled="busy || selectedCount === 0 || !rolesReady"
-            :title="rolesReady ? undefined : rolesReason"
+            :disabled="busy || selectedCount === 0 || !!roleBlockedReason"
+            :title="roleBlockedReason || undefined"
             data-testid="org-member-batch-role"
             @click="openRole"
         >
             {{ t("orgMembers.batchRole") }}
         </Button>
-        <p v-if="!rolesReady && rolesReason" class="text-xs text-muted-foreground">
-            {{ rolesReason }}
+        <p
+            v-for="reason in blockedReasons"
+            :key="reason"
+            class="w-full text-xs text-muted-foreground"
+        >
+            {{ reason }}
         </p>
         <div
             v-if="results.length"

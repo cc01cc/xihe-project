@@ -36,6 +36,10 @@ export interface UseOrgMemberTableOptions {
     instanceBindings: Ref<ApiBindingRow[]>;
     onReload: () => Promise<void> | void;
     onRolesReload: () => Promise<void> | void;
+    /** task-1474：身份 + 权限护栏；返回空串表示可执行，否则为可读原因。 */
+    guard?: (member: OrgMemberRow) => { move: string; remove: string; role: string };
+    /** task-1474：自己那行不允许进入批量写集合。 */
+    selectable?: (member: OrgMemberRow) => boolean;
 }
 
 export function memberRowKey(member: Pick<ApiOrgUnitMember, "memberKind" | "memberId">): string {
@@ -158,6 +162,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
     }
 
     function toggleRow(member: OrgMemberRow, checked: boolean): void {
+        if (options.selectable && !options.selectable(member)) return;
         const next = new Set(selectedKeys.value);
         const key = memberRowKey(member);
         if (checked) next.add(key);
@@ -167,7 +172,11 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
 
     function toggleAll(checked: boolean): void {
         selectedKeys.value = checked
-            ? new Set(filteredMembers.value.map((member) => memberRowKey(member)))
+            ? new Set(
+                  filteredMembers.value
+                      .filter((member) => !options.selectable || options.selectable(member))
+                      .map((member) => memberRowKey(member)),
+              )
             : new Set();
     }
 
@@ -245,6 +254,16 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         batchResults.value = [];
         for (const member of selectedRows.value) {
             const key = memberRowKey(member);
+            const blocked = options.guard?.(member).move ?? "";
+            if (blocked) {
+                batchResults.value.push({
+                    key,
+                    name: displayName(member),
+                    ok: false,
+                    detail: blocked,
+                });
+                continue;
+            }
             if (member.orgUnitId === targetUnitId) {
                 batchResults.value.push({
                     key,
@@ -283,6 +302,16 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         batchResults.value = [];
         for (const member of selectedRows.value) {
             const key = memberRowKey(member);
+            const blocked = options.guard?.(member).remove ?? "";
+            if (blocked) {
+                batchResults.value.push({
+                    key,
+                    name: displayName(member),
+                    ok: false,
+                    detail: blocked,
+                });
+                continue;
+            }
             if (!member.orgUnitId) {
                 batchResults.value.push({
                     key,
@@ -319,6 +348,16 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         let working = options.instanceBindings.value.map((row) => ({ ...row }));
         for (const member of selectedRows.value) {
             const key = memberRowKey(member);
+            const blocked = options.guard?.(member).role ?? "";
+            if (blocked) {
+                batchResults.value.push({
+                    key,
+                    name: displayName(member),
+                    ok: false,
+                    detail: blocked,
+                });
+                continue;
+            }
             if (member.memberKind !== "human") {
                 batchResults.value.push({
                     key,
