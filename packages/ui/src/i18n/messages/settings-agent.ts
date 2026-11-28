@@ -7,10 +7,6 @@ export const i18nRoot = "settings";
 
 export const shardMessages = {
     "zh-Hans": {
-        platformAgentScope: {
-            count: "{count} 个智能体",
-            note: "智能体按归属与权限可见。本页是实例层的管理入口，列出当前可管理的智能体；组织成员页与工作区「成员 → 智能体」按各自的归属和权限展示同一批主体。",
-        },
         domainLogging: "日志设置",
         domainApprovalPolicy: "审批策略",
         fieldApprovalMode: "审批模式",
@@ -142,10 +138,6 @@ export const shardMessages = {
         fieldMaxTimeoutSecs: "上限（秒，0 = 未设上限）",
     },
     en: {
-        platformAgentScope: {
-            count: "{count} agent(s)",
-            note: "Agents are visible by ownership and permission. This page is the instance-tier management entry and lists the agents you can manage here; Org members and the workspace Members → Agents tab show the same subjects under their own ownership and permission scopes.",
-        },
         domainLogging: "Logging",
         domainApprovalPolicy: "Approval Policy",
         fieldApprovalMode: "Approval mode",

@@ -31,7 +31,7 @@ export const SETTINGS_TRAIL_KEY: InjectionKey<SettingsTrailSetter> = Symbol("xih
  *
  * <pre>
  * useSettingsTrail(() => [
- *     { label: t("agentBindings.crumbSubjects"), to: "/settings/instance/agent-principals" },
+ *     { label: t("agentBindings.crumbSubjects"), to: "/members" },
  *     { label: displayName.value },
  *     { label: t("agentBindings.crumbBindings") },
  * ]);

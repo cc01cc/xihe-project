@@ -63,7 +63,6 @@
             "file": "settings-agent",
             "family": "智能体模板/角色/审批模式/分组配置/超时字段",
             "keys": [
-                "platformAgentScope",
                 "domainLogging",
                 "domainApprovalPolicy",
                 "fieldApprovalMode",

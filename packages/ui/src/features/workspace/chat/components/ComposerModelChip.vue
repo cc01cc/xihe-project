@@ -96,7 +96,7 @@ const unboundResponders = computed(() =>
 );
 
 /** 连接未就绪时的设置落点：给没有绑定模型的智能体补绑定。 */
-const settingsTarget = computed(() => ({ path: "/settings/instance/agent-principals" }));
+const settingsTarget = computed(() => ({ path: "/members" }));
 
 const MODEL_SOURCE_LABEL_KEYS = {
     session: "chat.composerMeta.modelSourceSession",

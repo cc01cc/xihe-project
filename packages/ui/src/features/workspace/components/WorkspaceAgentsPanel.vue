@@ -96,7 +96,7 @@ task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体�
                     {{ t("workspace.agentCandidatesHint") }}
                 </p>
                 <router-link
-                    to="/settings/instance/agent-principals"
+                    to="/members"
                     data-testid="agent-principals-page-link"
                     class="mt-1 inline-block text-xs text-primary underline"
                 >

@@ -45,7 +45,7 @@ import { Button } from "../../components/ui/button";
  * | skills | WORKSPACE | `api.getWorkspaceSkills`（`:3678`）；该层**没有**单条正文读面 ⇒ 明写原因 |
  * | skills | INSTANCE | `api.getSkillDefinition`（`:3698`，`includeBody=true`）—— 单条定义读面自带正文，**不再**多打一次列表请求 |
  * | skills | USER | `api.getSkillDefinition`（`:3698`，`includeBody=true`）—— CP 只返回**调用者自己的**个人定义（`openapi:5465`「takes no id (the caller is the owner)」），所以他人个人技能不可见是同一条契约；`T2b.3` 起不再是「未接线」态 |
- * | 智能体 | （已撤出资源区，task-96） | 资源区不再有该资源 ⇒ 详情页不再是它的入口；个人→`/members`、平台→`/settings/instance/agent-principals`（307 行注释见 `router/index.ts` 的 302） |
+ * | 智能体 | （已撤出资源区，task-96） | 资源区不再有该资源 ⇒ 详情页不再是它的入口；个人与平台均→`/members`（task-1471 起实例层并入成员详情） |
  * | knowledge | （0 层，G3） | 无实体 ⇒ 未接线诚实态 |
  * | 全部 | — | 诊断读面 `api.getHealth`（`:4268`，**只在错误态**用它区分"后端不健康"与"这一条读不到"） |
  *

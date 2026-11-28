@@ -27,7 +27,7 @@ export const shardMessages = {
             "从组织内已创建的智能体主体中绑定到本工作区。主体创建与组织归属在「设置 → 智能体主体」管理，此处不创建主体。",
         agentCandidatesTitle: "可绑定的智能体主体",
         agentCandidatesHint: "只列出你可见、且尚未绑定到本工作区的主体。",
-        agentCandidatesCreateLink: "到「智能体主体」创建",
+        agentCandidatesCreateLink: "到「组织成员」创建",
         agentCandidatesLoading: "正在读取可绑定候选…",
         agentCandidatesForbidden: "缺少管理本工作区智能体的权限，无法读取可绑定候选。",
         agentCandidatesFailed: "可绑定候选加载失败",
@@ -317,7 +317,7 @@ export const shardMessages = {
         agentCandidatesTitle: "Bindable Agent principals",
         agentCandidatesHint:
             "Lists only principals you can see that are not bound to this Workspace yet.",
-        agentCandidatesCreateLink: "Create on Agent Principals",
+        agentCandidatesCreateLink: "Create from Org members",
         agentCandidatesLoading: "Loading bindable candidates…",
         agentCandidatesForbidden:
             "You do not have permission to manage this Workspace's Agents, so bindable candidates cannot be read.",

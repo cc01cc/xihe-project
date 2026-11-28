@@ -217,7 +217,7 @@ export const shardMessages = {
             // task-108（2026-11-15）：`gapNoteAgent` 键已删 —— 3072eee0a（2026-11-10）引入时是
             // 「实例级资源行占位」的缺口说明，消费者在 task-165（b1e5d5eec）按「转真就摘缺口」摘除，
             // 此后 0 引用（唯一动态通道 `t(item.gapNoteKey)` 只被 gapNoteKnowledge 命中）。
-            // 文案亦已为假：实例归属智能体的管理入口是 task-91 的 /settings/instance/agent-principals。
+            // 该键连同其文案一起删除；实例层智能体管理自 task-1471 起并入组织成员页 /members。
             // D-1043「层名只能是个人层」仍由 settings.contextTemplate.layerUser 作证（terminology.spec.ts）。
             // task-26（批 1）：层名只能是「个人层」（D-1043）。
             // task-1494：MCP 已由实例管理员在资源区「工具 → MCP」统一注册；本条当前不可达
@@ -509,7 +509,7 @@ export const shardMessages = {
             // as the gap note for the instance-layer resource placeholder; its consumer was removed by
             // task-165 (b1e5d5eec) under "the real thing replaces the gap note", leaving 0 references (the only
             // dynamic channel `t(item.gapNoteKey)` is fed by gapNoteKnowledge alone). The copy had also become
-            // false: the real instance-level entry is task-91 /settings/instance/agent-principals. D-1043 ("personal
+            // false: instance-tier agent management moved to Org members /members in task-1471. D-1043 ("personal
             // layer" is the only layer name) is still witnessed by settings.contextTemplate.layerUser.
             // task-1494: MCP servers are registered by an instance admin under Tools → MCP.
             // Unreachable today (mcp has no gaps); the key stays to avoid key churn.

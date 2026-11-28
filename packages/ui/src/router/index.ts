@@ -42,7 +42,7 @@ import { RESOURCE_VIEWS } from "../lib/resourceViews";
  *
  * <p><b>分流口径</b>（三条落点由 `task-91` 建成）：</p>
  * <ul>
- *   <li>`?layer=INSTANCE` ⇒ 实例层「平台智能体」页（`settings-instance-agent-principals`）；</li>
+ *   <li>`?layer=INSTANCE` ⇒ 组织成员页（task-1471：实例层智能体管理已并入成员详情）；</li>
  *   <li>`?layer=WORKSPACE` ⇒ 该工作区的成员页（智能体在工作区侧一直是**成员/绑定**面）。
  *       workspaceId 先取 `?workspaceId=`（历史深链可能带），再回退页签上下文
  *       （`readTabWorkspaceId()` = sessionStorage `xihe-workspace`，`lib/workspaceContext.ts:33`）；
@@ -61,7 +61,7 @@ function agentResourceLocation(to: { query: Record<string, unknown> }): RouteLoc
     // （`node_modules/vue-router/dist/vue-router.js`，`[源码]`）⇒ 返回值**不带 query 键时旧 query 会被继承**。
     // 不带的结果是 `/members?layer=USER`、`/workspace/<id>/members?workspaceId=<id>` 这类过期参数：
     // 既误导读者，落地页也可能自行解读 `?layer`（那就是另一条路径了）。所以三条出口都带 `query: {}`。
-    if (raw === "INSTANCE") return { name: "settings-instance-agent-principals", query: {} };
+    if (raw === "INSTANCE") return { name: "org-members", query: {} };
     if (raw === "WORKSPACE") {
         const fromQuery = typeof to.query.workspaceId === "string" ? to.query.workspaceId : null;
         const workspaceId = fromQuery ?? readTabWorkspaceId();
@@ -321,20 +321,6 @@ const router = createRouter({
                         query: { tab: "tool-faces" },
                     },
                 },
-                /**
-                 * task-91（用户裁定「智能体是组织成员，不是资源」）：平台智能体的新家。
-                 *
-                 * <p>与 `monitoring` / `data` 同形：不是配置域，路径不进 `LAYER_DOMAINS`。
-                 * 资源区的 `/resources/agents?layer=INSTANCE` 在下一卡摘除时，按既有先例
-                 * （`user/agent-profile` 等三条）**在这里的父级写 302**，而不是把重定向塞进
-                 * `lib/legacyRoutes.ts` —— 那个文件的自述语义是「一次性删除、不留 redirect」。</p>
-                 */
-                {
-                    path: "instance/agent-principals",
-                    name: "settings-instance-agent-principals",
-                    component: () => import("../views/settings/InstanceAgentsView.vue"),
-                    meta: { settingsLayer: "instance" },
-                },
                 // 实例运维 / 安全与权限（不是配置域，路径不在层段下）
                 {
                     path: "monitoring",
@@ -383,31 +369,6 @@ const router = createRouter({
                     // PLAN-0610 W5c：principal-grants 已退役，旧书签落到替代页
                     path: "principal-grants",
                     redirect: { name: "settings-presets" },
-                },
-                /**
-                 * task-153（Lead C1=B）：主体绑定**整页**——绑定面 = 工作区多选 × 每项 cap
-                 * + 委派会话表两处数据密集面，塞进详情抽屉会踩 check-form-contract 的 F4
-                 * （DEV-011 §17.8：抽屉顶级 section ≤6，当前正好 6 组）。
-                 *
-                 * <p>`meta.settingsLayer` **必须显式写**：`lib/settingsIa.ts:142
-                 * settingsLayerForPath` 对未知路径一律回 "instance"，靠兜底写层就是 task-160
-                 * 那次「/settings/workspace-default/rag 顶着『用户配置』」的同款错。由
-                 * `src/router/__tests__/agentBindingsRoutes.spec.ts` 钉住。</p>
-                 *
-                 * <p>`props: true`：页面同时读 props.id 与 route.params.id（防将来换壳漏接）。</p>
-                 *
-                 * <p>路径带 `instance/` 层前缀（Lead 2026-11-21 10:52 裁定）：本文件所有 settings
-                 * 路由都按 `<layer>/<domain>` 排，只有这条 detail 丢过 layer 前缀是全表唯一例外。
-                 * 带上之后**路径推导与 meta 两路都得 instance**，meta 从「唯一判据」降为冗余护栏 ——
-                 * 与 `settingsLayerForPath` 对无前缀路径只能兜底、兜底值恰好等于 instance 的
-                 * 「看起来对」区分开。路由未发布 ⇒ 按 DSD-1472 直接改净，不加 redirect。</p>
-                 */
-                {
-                    path: "instance/agent-principals/:id/bindings",
-                    name: "settings-agent-principal-bindings",
-                    component: () => import("../views/settings/AgentPrincipalBindingsView.vue"),
-                    props: true,
-                    meta: { settingsLayer: "instance" },
                 },
                 {
                     // V3/V25：层×域矩阵里没有的组合（含手输 URL 与外部书签）⇒ 404 视图。

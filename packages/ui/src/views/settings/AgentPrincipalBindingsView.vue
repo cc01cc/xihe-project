@@ -115,13 +115,13 @@ const displayName = computed(() => resolvedName.value ?? principalId.value);
 const instanceOwned = ref(false);
 
 /**
- * 面包屑四段（卡面 H7 ③）：设置 / 智能体主体（→ 实例级列表页） / {主体名} / 绑定。
+ * 面包屑四段（卡面 H7 ③）：设置 / 智能体主体（→ 组织成员页） / {主体名} / 绑定。
  *
- * <p>第二段的链接是**同层向上**的 `/settings/instance/agent-principals`，不跨到
- * `/members`（那是工作区成员面，不是设置层页面）。</p>
+ * <p>第二段的链接指向 `/members`：task-1471 起实例层智能体管理并入组织成员页，设置区
+ * 不再有独立列表页。</p>
  */
 useSettingsTrail(() => [
-    { label: t("agentBindings.crumbSubjects"), to: "/settings/instance/agent-principals" },
+    { label: t("agentBindings.crumbSubjects"), to: "/members" },
     { label: displayName.value },
     { label: t("agentBindings.crumbBindings") },
 ]);
@@ -182,7 +182,7 @@ onMounted(async () => {
                 <p class="mt-1 text-xs leading-5 text-muted-foreground">
                     {{ t("agentBindings.instanceReadonlyBody", { name: displayName }) }}
                 </p>
-                <!-- 返回路径由设置区面包屑给出（第二段就是 /settings/instance/agent-principals），
+                <!-- 返回路径由设置区面包屑给出（第二段指向 /members），
                      本块不再造第二个同动作入口。 -->
             </div>
         </div>

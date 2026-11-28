@@ -215,10 +215,10 @@ export const RESOURCE_LAYERS: readonly ResourceLayer[] = ["USER", "WORKSPACE", "
  * 资源面的四个资源（一资源一页 + 层 tab，不是每层一页：design.md 决策 2）。
  *
  * <p><b>`agents` 曾在这里是第五个（task-96 摘除）</b>：用户裁定「**智能体是组织成员，不是资源**」
- * ⇒ 资源区不再有智能体页。三个层的落点各自独立（个人 → 组织成员页 `/members`、平台 →
- * 实例层 `/settings/instance/agent-principals`、工作区不变），旧 URL 在 `router/index.ts` 里
- * 302 到这些落点（**不在** `lib/legacyRoutes.ts` —— 那个文件是「一次性删除、不留 redirect」语义）。
- * 能力面**一个都没删**：三个面板本体原样保留。</p>
+ * ⇒ 资源区不再有智能体页。三个层的落点各自独立（个人与实例层 → 组织成员页 `/members`、
+ * 工作区不变），旧 URL 在 `router/index.ts` 里 302 到这些落点（**不在** `lib/legacyRoutes.ts`
+ * —— 那个文件是「一次性删除、不留 redirect」语义）。
+ * task-1471 起实例层管理也并入成员详情，设置区不再有独立页。</p>
  */
 export type ResourceId = "credentials" | "mcp" | "skills" | "knowledge";
 
@@ -581,21 +581,6 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                     labelKey: "settings.ia.navPresets",
                     pageTitleKey: "settings.presetsTitle",
                     path: "/settings/presets",
-                },
-                /**
-                 * task-91 / task-1450（用户裁定「智能体是组织成员，不是资源」）：实例层智能体的管理入口。
-                 *
-                 * <p>为什么在「安全与权限」而不是资源区：平台智能体是**治理物**（仅实例管理员可建、
-                 * 全平台引用），与 `agent-config` 同类 —— 后者撤出资源面时也落在实例层
-                 * （`router/index.ts` 的 `workspace-default/agent-config` 302）。标签复用
-                 * `settings.ia.resourceAgents`（「平台智能体」）而不是新造键：这是**迁移**，
-                 * 不是新概念，旧键随资源区摘除后再决定去留。</p>
-                 */
-                {
-                    id: "agent-principals",
-                    labelKey: "settings.ia.resourceAgents",
-                    pageTitleKey: "settings.ia.resourceAgents",
-                    path: "/settings/instance/agent-principals",
                 },
                 {
                     id: "audit",
