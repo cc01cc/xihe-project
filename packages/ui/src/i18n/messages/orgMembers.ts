@@ -1,3 +1,8 @@
+/**
+ * task-1481 i18n 约定：设置 / 资源 / 成员页的描述性文案（如页头 `desc`）≤ 30 字。
+ * 超限说明它把多件事塞进了一句：操作解释降到 tooltip，纯重复内容删除。
+ * 本卡先以注释约束，后续可接门脚本。
+ */
 export const messages = {
     "zh-CN": {
         orgMembers: {
@@ -7,11 +12,8 @@ export const messages = {
             // task-509 补提交：403 卡**仍点名缺失原子**（`OrgMembersView.spec.ts` 与
             // `packages/ui/AGENTS.md` 的 atom-denied 口径都要求点名），只把内部术语换成用户话。
             title: "组织成员",
-            desc: "按组织架构查看人类成员与你有权看到的智能体。智能体不再按个人/平台分类，范围由归属与权限决定。左树节点可新建子单元或就地改名；成员表内可新建或添加成员、移动或移出成员、编辑角色。",
-            // task-1450：智能体就是组织成员，不按「个人/平台」框定；设置里的智能体页
-            // 退化为管理入口之一（模板、停用、删除），不再是智能体的独占创建地。
-            platformAgentsHint:
-                "本页同时列出人类成员与你有权看到的智能体；不在当前单元的智能体会标成「不在当前单元」。模板、停用、删除等管理入口在设置有：",
+            // task-1481：只回答「这是什么」；操作说明留在控件附近，不再塞进副标题。
+            desc: "按单元查看成员与可见智能体。",
             searchPlaceholder: "在可见组织树内搜索名称…",
             searchEmpty: "没有命中的组织单元。",
             treeEmpty: "当前账号不在任何组织单元中，或组织树为空。",
@@ -25,8 +27,11 @@ export const messages = {
                 "当前身份缺少 READ_ORG_UNIT_MEMBERS 权限原子；这是授权问题，不是功能没提供。",
             membersTitle: "单元成员",
             includeDescendants: "含子单元成员",
-            /** 标签的 `title`：把「含子单元成员」扩到人话（嵌套任意层级都会算进来，不只是直接子级）。 */
-            includeDescendantsTitle: "包含该单元下所有层级单元的成员",
+            /**
+             * task-1481：开关 tooltip 同时说明「层级范围」与「可见智能体」两件事。
+             * 保持一句话，不把成员目录的实现细节搬到页面上。
+             */
+            includeDescendantsTitle: "含所有下级单元；成员表也列出可见智能体。",
             colName: "名称",
             colKind: "类型",
             colUnit: "所在单元",
@@ -84,8 +89,6 @@ export const messages = {
             ownershipUserAgent: "用户归属",
             ownershipInstance: "实例归属",
             unitOutsideView: "不在当前单元",
-            directoryHint:
-                "表内同时列出你有权看到的智能体；单元列写明它挂在哪，读不到单元的显示为「不在当前单元」。可见范围由单元成员读面与智能体读面共同决定。",
             directoryPartial: "部分智能体目录未读取成功：{detail}",
             roleLoading: "正在读取角色…",
             roleGated: "需实例管理员",
@@ -99,6 +102,8 @@ export const messages = {
             roleSave: "保存角色",
             actionsDetail: "详情",
             actionsRemove: "移出",
+            // task-1481：操作列只留详情与 ⋯；⋯ 的无障碍名必须点名成员。
+            actionsMoreFor: "{name}的更多操作",
             inlineCreate: "＋ 新建成员",
             inlineAttach: "＋ 添加已有成员",
             addInlineHint: "新建会创建账号或智能体；添加已有成员只把未归属主体放进当前单元。",
@@ -294,11 +299,8 @@ export const messages = {
     "en-US": {
         orgMembers: {
             title: "Org members",
-            desc: "Browse humans and the agents you are allowed to see by org structure. Agents are no longer split into personal/platform types; scope follows ownership and permissions. Tree nodes can create sub-units or be renamed in place; the member table can create or add members, move or remove them, and edit roles.",
-            // task-1010: this page no longer embeds the agent-principals list; it only links to settings.
-            // task-1450: agents are org members; settings is one management entry, not the only home.
-            platformAgentsHint:
-                "This page lists humans and the agents you are allowed to see; agents outside the current unit are marked “outside current unit”. Template, disable and delete management live in settings:",
+            // task-1481: name the page only; operational details belong next to the controls.
+            desc: "Members and agents by unit.",
             searchPlaceholder: "Search names in the visible tree…",
             searchEmpty: "No org unit matched.",
             treeEmpty: "This account belongs to no org unit, or the tree is empty.",
@@ -312,7 +314,8 @@ export const messages = {
                 "This identity lacks the READ_ORG_UNIT_MEMBERS permission atom — a permission issue, not a missing feature.",
             membersTitle: "Unit members",
             includeDescendants: "Include sub-unit members",
-            includeDescendantsTitle: "Includes members of every unit nested under this one",
+            includeDescendantsTitle:
+                "Include all nested units; the table also lists visible agents.",
             colName: "Name",
             colKind: "Type",
             colUnit: "Unit",
@@ -378,8 +381,6 @@ export const messages = {
             ownershipUserAgent: "User-owned",
             ownershipInstance: "Instance-owned",
             unitOutsideView: "Outside current unit",
-            directoryHint:
-                "Agents you are allowed to see are listed here too; the Unit column says where each is attached, and “Outside current unit” means the member read face did not expose a unit. Visibility comes from the unit-member and agent read faces together.",
             directoryPartial: "Part of the agent directory could not be read: {detail}",
             roleLoading: "Reading roles…",
             roleGated: "Instance administrator required",
@@ -394,6 +395,7 @@ export const messages = {
             roleSave: "Save roles",
             actionsDetail: "Details",
             actionsRemove: "Remove",
+            actionsMoreFor: "More actions for {name}",
             inlineCreate: "+ New member",
             inlineAttach: "+ Attach existing",
             addInlineHint:

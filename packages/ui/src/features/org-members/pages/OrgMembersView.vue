@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink } from "vue-router";
 import OrgUnitTreePanel from "../components/OrgUnitTreePanel.vue";
 import OrgUnitMemberList from "../components/OrgUnitMemberList.vue";
 import type { ApiOrgUnitNode } from "../../../composables/api";
@@ -33,7 +32,7 @@ function onTreeWritten(): void {
 </script>
 
 <template>
-    <!-- task-22（task-34 改白残项）：白底挂页面根（bg-card），与 SettingsLayout/ResourcesLayout 同形态。
+    <!-- task-22（task-34 改白残项）：页面底与设置区同形态；task-1481 起卡片单独承担白底。
          task-81：本页直挂 ModuleStage（上方没有 layout 给 main），故页面根由 section 改为 **main**，
          给出顶层 landmark（W3C ARIA APG · Main Landmark：每页一个、应为顶层地标、用 main 元素定义）。
          class 与 data-testid 一字未动 ⇒ 盒子与既有选择器不变；旧注释那句「本页没有 <main>」已随本次改动过期，
@@ -45,10 +44,14 @@ function onTreeWritten(): void {
          overflowY=visible，滚的是外层 module-stage）。故本 main 自己当滚动容器：
          flex-1 拿满舞台高度、min-h-0 允许收缩、overflow-y-auto 承担滚动。
          结构门 internal/A03-xihe/scripts/check-ui-route-scroll.mjs 钉的就是这条判据。 -->
+    <!--
+        task-1481：桌面内容高度由固定表格卡承担，页面根不再叠第二条滚动条；
+        树与成员表各自在卡片内滚动。移动端仍由页面根滚动。
+    -->
     <main
         id="main-content"
         tabindex="-1"
-        class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-card"
+        class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background lg:overflow-hidden"
         data-testid="org-members-page"
     >
         <header class="border-b">
@@ -79,41 +82,22 @@ function onTreeWritten(): void {
             lg 断点以下不设高 ⇒ 单列仍按内容高度，页面滚动即可。
         -->
         <div
-            class="mx-auto grid w-full max-w-6xl grid-cols-1 gap-0 px-6 pb-6 lg:h-[420px] lg:shrink-0 lg:grid-cols-[320px_1fr]"
+            class="mx-auto grid w-full max-w-6xl grid-cols-1 gap-0 px-6 py-6 lg:h-[420px] lg:shrink-0 lg:grid-cols-[320px_1fr]"
         >
-            <div class="min-h-0 rounded-md border lg:me-4" data-testid="org-tree-scope">
+            <div class="min-h-0 rounded-md border bg-card lg:me-4" data-testid="org-tree-scope">
                 <OrgUnitTreePanel @select="onSelect" @written="onTreeWritten" />
             </div>
             <!--
                 task-1449：顶部动作栏整体退役；右栏只剩成员表。
                 新建/添加成员、改角色、移出都在表内完成，成员表自己吃满 420px 行高。
             -->
-            <div class="flex min-h-0 flex-col rounded-md border max-lg:mt-4">
+            <div class="flex min-h-0 flex-col rounded-md border bg-card max-lg:mt-4">
                 <OrgUnitMemberList
                     class="min-h-0"
                     :unit="selectedUnit"
                     :refresh-token="memberRefresh"
                 />
             </div>
-        </div>
-        <!--
-            task-1010（用户 2026-11-24 裁定 A）：组织树 + 成员表 + 详情是成员与智能体的
-            唯一读面，独立「智能体主体」列表与「创建智能体」按钮从本页移除。
-
-            task-1450：智能体就是组织成员，不按「个人/平台」框定；本页统一列出人类与
-            可见智能体。设置里的智能体页退化为管理入口之一（模板、停用、删除），
-            不再宣称自己是平台智能体的唯一创建/维护地。
-        -->
-        <div class="mx-auto w-full max-w-6xl px-6 pb-8" data-testid="org-members-agents-link">
-            <p class="text-sm text-muted-foreground">
-                {{ t("orgMembers.platformAgentsHint") }}
-                <RouterLink
-                    :to="{ name: 'settings-instance-agent-principals' }"
-                    class="font-medium text-foreground underline underline-offset-2 hover:text-primary"
-                >
-                    {{ t("settings.ia.resourceAgents") }}
-                </RouterLink>
-            </p>
         </div>
     </main>
 </template>

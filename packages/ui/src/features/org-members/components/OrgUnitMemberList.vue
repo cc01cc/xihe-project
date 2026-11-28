@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Switch } from "../../../components/ui/switch";
+import { DataTable } from "../../../components/ui/table";
 import {
     api,
     ApiError,
@@ -273,7 +274,7 @@ const {
     ownershipFilter,
     roleFilter,
     sortDir,
-    nameSort,
+    columns,
     kindOptions,
     ownershipOptions,
     unitOptions,
@@ -284,10 +285,7 @@ const {
     toggleNameSort,
     selectedKeys,
     selectedCount,
-    allSelected,
-    someSelected,
-    toggleRow,
-    toggleAll,
+    setSelectedKeys,
     clearFilters,
     batchBusy,
     batchResults,
@@ -314,6 +312,28 @@ const {
     }),
     selectable: (member) => !isSelf(member),
 });
+
+function memberSelectable(member: OrgMemberRow): boolean {
+    return !isSelf(member);
+}
+
+function memberRowAttrs(member: OrgMemberRow): Record<string, string> {
+    return { "data-testid": `org-member-row-${member.memberId}` };
+}
+
+function memberSelectLabel(member: OrgMemberRow): string {
+    return t("orgMembers.batchSelectOne", {
+        name: member.displayName ?? member.memberId,
+    });
+}
+
+function memberSelectTestId(member: OrgMemberRow): string {
+    return `org-member-select-${member.memberId}`;
+}
+
+function memberSelectDisabledTitle(member: OrgMemberRow): string | undefined {
+    return isSelf(member) ? t("orgMembers.guardSelf") : undefined;
+}
 
 function beginMoveMember(member: ApiOrgUnitMember): void {
     if (moveReason(member)) return;
@@ -471,7 +491,6 @@ const errorDesc = computed(() =>
                     @update:model-value="includeDescendants = $event"
                 />
             </label>
-            <p class="w-full text-xs text-muted-foreground">{{ t("orgMembers.directoryHint") }}</p>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
             <p v-if="!unit" data-testid="org-member-hint" class="p-4 text-sm text-muted-foreground">
@@ -540,176 +559,161 @@ const errorDesc = computed(() =>
                     @load-units="loadUnitChoices(true)"
                     @clear-results="clearBatchResults"
                 />
-                <table class="w-full text-sm" data-testid="org-member-table">
-                    <thead>
-                        <tr class="border-b text-left text-muted-foreground">
-                            <th class="w-10 px-4 py-2">
-                                <input
-                                    type="checkbox"
-                                    :checked="allSelected"
-                                    :indeterminate="someSelected"
-                                    :aria-label="t('orgMembers.batchSelectAll')"
-                                    data-testid="org-member-select-all"
-                                    @change="toggleAll(($event.target as HTMLInputElement).checked)"
-                                />
-                            </th>
-                            <th class="px-4 py-2 font-medium" :aria-sort="nameSort">
-                                <button
-                                    type="button"
-                                    class="inline-flex items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                                    data-testid="org-member-sort-name"
-                                    @click="toggleNameSort"
-                                >
-                                    {{ t("orgMembers.colName") }}
-                                    <span aria-hidden="true">{{
-                                        sortDir === "asc" ? "↑" : sortDir === "desc" ? "↓" : "↕"
-                                    }}</span>
-                                </button>
-                            </th>
-                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colKind") }}</th>
-                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colUnit") }}</th>
-                            <th class="px-4 py-2 font-medium">
-                                {{ t("orgMembers.colOwnership") }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colRole") }}</th>
-                            <th class="px-4 py-2 text-right font-medium">
-                                {{ t("orgMembers.colActions") }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="member in filteredMembers"
-                            :key="member.memberKind + ':' + member.memberId"
-                            class="border-b last:border-0"
-                            :data-testid="'org-member-row-' + member.memberId"
-                        >
-                            <td class="px-4 py-2 align-top">
-                                <input
-                                    type="checkbox"
-                                    :checked="selectedKeys.has(memberRowKey(member))"
-                                    :disabled="isSelf(member)"
-                                    :title="isSelf(member) ? t('orgMembers.guardSelf') : undefined"
-                                    :aria-label="
-                                        t('orgMembers.batchSelectOne', {
-                                            name: member.displayName ?? member.memberId,
-                                        })
-                                    "
-                                    :data-testid="'org-member-select-' + member.memberId"
-                                    @change="
-                                        toggleRow(
-                                            member,
-                                            ($event.target as HTMLInputElement).checked,
-                                        )
-                                    "
-                                />
-                            </td>
-                            <td class="px-4 py-2">
-                                <button
-                                    type="button"
-                                    class="rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                                    :title="member.memberId"
-                                    :data-testid="'org-member-open-' + member.memberId"
-                                    @click="openDetail(member)"
-                                >
-                                    {{ member.displayName ?? "—" }}
-                                </button>
-                                <Badge
-                                    v-if="isSuperAdmin(member)"
-                                    variant="outline"
-                                    class="ms-2"
-                                    :data-testid="'org-member-super-' + member.memberId"
-                                >
-                                    {{ t("orgMembers.superAdminBadge") }}
-                                </Badge>
-                            </td>
-                            <td class="px-4 py-2">
-                                <Badge
-                                    variant="secondary"
-                                    :data-testid="'org-member-kind-' + member.memberId"
-                                >
-                                    {{
-                                        member.memberKind === "human"
-                                            ? t("orgMembers.kindHuman")
-                                            : t("orgMembers.kindAgent")
-                                    }}
-                                </Badge>
-                            </td>
-                            <td
-                                class="px-4 py-2"
-                                :data-testid="'org-member-unit-' + member.memberId"
+                <DataTable
+                    :rows="filteredMembers"
+                    :columns="columns"
+                    :row-key="memberRowKey"
+                    :row-attrs="memberRowAttrs"
+                    :selectable="memberSelectable"
+                    :selected-keys="selectedKeys"
+                    :select-all-label="t('orgMembers.batchSelectAll')"
+                    select-all-test-id="org-member-select-all"
+                    :row-select-label="memberSelectLabel"
+                    :row-select-test-id="memberSelectTestId"
+                    :row-select-disabled="isSelf"
+                    :row-select-disabled-title="memberSelectDisabledTitle"
+                    sort-key="name"
+                    :sort-direction="sortDir"
+                    wrapper-class="min-h-0"
+                    head-class="border-b bg-card text-left text-muted-foreground"
+                    header-cell-class="px-3 py-2"
+                    body-cell-class="px-3 py-2 align-middle"
+                    table-class="w-full table-fixed text-sm"
+                    table-test-id="org-member-table"
+                    empty-mode="row"
+                    empty-test-id="org-member-empty"
+                    @sort="toggleNameSort"
+                    @update:selected-keys="setSelectedKeys"
+                >
+                    <template #cell-name="{ row }">
+                        <div class="flex min-w-0 items-center gap-2">
+                            <button
+                                type="button"
+                                class="min-w-0 truncate rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                                :title="row.memberId"
+                                :data-testid="'org-member-open-' + row.memberId"
+                                @click="openDetail(row)"
                             >
-                                {{ memberUnitLabel(member) }}
-                            </td>
-                            <td class="px-4 py-2">
-                                <Badge variant="outline">{{ ownershipLabel(member) }}</Badge>
-                            </td>
-                            <td class="px-4 py-2">
-                                <OrgMemberRoleCell
-                                    :member="member"
-                                    :roles="rolesFor(member)"
-                                    :presets="rolePresetOptions"
-                                    :state="rolesState"
-                                    :busy="roleBusyId === member.memberId"
-                                    :problem="roleProblemByMember[member.memberId]"
-                                    :open="roleEditMemberId === member.memberId"
-                                    :blocked-reason="roleReason(member) || undefined"
-                                    @save="onRoleSave(member, $event)"
-                                    @update:open="onRoleOpenChange(member, $event)"
-                                />
-                            </td>
-                            <td class="px-4 py-2 text-right whitespace-nowrap">
-                                <div class="flex flex-wrap items-center justify-end gap-1">
+                                {{ row.displayName ?? "—" }}
+                            </button>
+                            <Badge
+                                v-if="isSuperAdmin(row)"
+                                variant="outline"
+                                class="shrink-0"
+                                :data-testid="'org-member-super-' + row.memberId"
+                            >
+                                {{ t("orgMembers.superAdminBadge") }}
+                            </Badge>
+                        </div>
+                    </template>
+                    <template #cell-kind="{ row }">
+                        <Badge variant="secondary" :data-testid="'org-member-kind-' + row.memberId">
+                            {{
+                                row.memberKind === "human"
+                                    ? t("orgMembers.kindHuman")
+                                    : t("orgMembers.kindAgent")
+                            }}
+                        </Badge>
+                    </template>
+                    <template #cell-unit="{ row }">
+                        <span
+                            class="block truncate"
+                            :title="memberUnitLabel(row)"
+                            :data-testid="'org-member-unit-' + row.memberId"
+                        >
+                            {{ memberUnitLabel(row) }}
+                        </span>
+                    </template>
+                    <template #cell-ownership="{ row }">
+                        <Badge variant="outline">{{ ownershipLabel(row) }}</Badge>
+                    </template>
+                    <template #cell-role="{ row }">
+                        <OrgMemberRoleCell
+                            :member="row"
+                            :roles="rolesFor(row)"
+                            :presets="rolePresetOptions"
+                            :state="rolesState"
+                            :busy="roleBusyId === row.memberId"
+                            :problem="roleProblemByMember[row.memberId]"
+                            :open="roleEditMemberId === row.memberId"
+                            :blocked-reason="roleReason(row) || undefined"
+                            @save="onRoleSave(row, $event)"
+                            @update:open="onRoleOpenChange(row, $event)"
+                        />
+                    </template>
+                    <template #cell-actions="{ row }">
+                        <div class="flex items-center justify-end gap-1 whitespace-nowrap">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                :data-testid="'org-member-detail-' + row.memberId"
+                                @click="openDetail(row)"
+                            >
+                                {{ t("orgMembers.actionsDetail") }}
+                            </Button>
+                            <DropdownMenu v-if="row.orgUnitId">
+                                <DropdownMenuTrigger as-child>
                                     <Button
-                                        v-if="member.orgUnitId"
                                         type="button"
                                         variant="ghost"
-                                        size="sm"
-                                        :data-testid="'org-member-detail-' + member.memberId"
-                                        @click="openDetail(member)"
+                                        size="icon-sm"
+                                        :aria-label="
+                                            t('orgMembers.actionsMoreFor', {
+                                                name: row.displayName ?? row.memberId,
+                                            })
+                                        "
+                                        :data-testid="'org-member-actions-' + row.memberId"
                                     >
-                                        {{ t("orgMembers.actionsDetail") }}
+                                        <MoreHorizontal class="size-4" aria-hidden="true" />
                                     </Button>
-                                    <Button
-                                        v-if="!moveReason(member)"
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        :data-testid="'org-member-move-' + member.memberId"
-                                        @click="beginMoveMember(member)"
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent class="w-56 p-1.5">
+                                    <DropdownMenuItem
+                                        :disabled="!!moveReason(row)"
+                                        :title="moveReason(row) || undefined"
+                                        :data-testid="'org-member-move-' + row.memberId"
+                                        @select="beginMoveMember(row)"
                                     >
-                                        {{ t("orgMembers.rowMoveAction") }}
-                                    </Button>
-                                    <Button
-                                        v-if="!removeReason(member)"
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        class="text-destructive"
-                                        :data-testid="'org-member-remove-' + member.memberId"
-                                        @click="beginRemove(member)"
+                                        <div class="min-w-0">
+                                            <span>{{ t("orgMembers.rowMoveAction") }}</span>
+                                            <span
+                                                v-if="moveReason(row)"
+                                                class="mt-0.5 block text-xs whitespace-normal text-muted-foreground"
+                                            >
+                                                {{ moveReason(row) }}
+                                            </span>
+                                        </div>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        :disabled="!!removeReason(row)"
+                                        :title="removeReason(row) || undefined"
+                                        :data-testid="'org-member-remove-' + row.memberId"
+                                        @select="beginRemove(row)"
                                     >
-                                        {{ t("orgMembers.actionsRemove") }}
-                                    </Button>
-                                </div>
-                                <p
-                                    v-if="moveReason(member) || removeReason(member)"
-                                    class="mt-1 max-w-48 text-[11px] whitespace-normal text-muted-foreground"
-                                    :data-testid="'org-member-guard-' + member.memberId"
-                                >
-                                    {{ removeReason(member) || moveReason(member) }}
-                                </p>
-                            </td>
-                        </tr>
-                        <tr v-if="!filteredMembers.length" data-testid="org-member-empty">
-                            <td colspan="7" class="px-4 py-6 text-sm text-muted-foreground">
-                                {{
-                                    members.length
-                                        ? t("orgMembers.filterNoMatch")
-                                        : t("orgMembers.membersEmpty")
-                                }}
-                            </td>
-                        </tr>
+                                        <div class="min-w-0">
+                                            <span>{{ t("orgMembers.actionsRemove") }}</span>
+                                            <span
+                                                v-if="removeReason(row)"
+                                                class="mt-0.5 block text-xs whitespace-normal text-muted-foreground"
+                                            >
+                                                {{ removeReason(row) }}
+                                            </span>
+                                        </div>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </template>
+                    <template #empty>
+                        {{
+                            members.length
+                                ? t("orgMembers.filterNoMatch")
+                                : t("orgMembers.membersEmpty")
+                        }}
+                    </template>
+                    <template #body-extra>
                         <OrgUnitMemberCreateRow
                             v-if="unit && createOpen"
                             :unit="unit"
@@ -724,8 +728,8 @@ const errorDesc = computed(() =>
                             @close="attachOpen = false"
                             @cancel="attachOpen = false"
                         />
-                    </tbody>
-                    <tfoot v-if="unit">
+                    </template>
+                    <template v-if="unit" #footer>
                         <tr class="border-t">
                             <td colspan="7" class="px-4 py-2">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -761,8 +765,8 @@ const errorDesc = computed(() =>
                                 </div>
                             </td>
                         </tr>
-                    </tfoot>
-                </table>
+                    </template>
+                </DataTable>
             </template>
         </div>
         <OrgMemberDetailSheet

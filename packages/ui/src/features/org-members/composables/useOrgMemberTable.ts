@@ -7,6 +7,11 @@ import {
     type ApiOrgUnitMember,
     type ApiOrgUnitNode,
 } from "../../../composables/api";
+import {
+    useTableState,
+    type TableColumn,
+    type TableSortDirection,
+} from "../../../composables/useTableState";
 import { orgUnitNames } from "./useOrgUnitTree";
 
 export type MemberOwnership = "USER" | "INSTANCE" | null;
@@ -18,7 +23,15 @@ export interface OrgMemberRow extends ApiOrgUnitMember {
 
 export type MemberKindFilter = "all" | ApiOrgUnitMember["memberKind"];
 export type MemberOwnershipFilter = "all" | "USER" | "INSTANCE" | "NONE";
-export type MemberSortDir = "asc" | "desc" | null;
+export type MemberSortDir = TableSortDirection | null;
+
+interface OrgMemberTableFilters extends Record<string, unknown> {
+    search: string;
+    kind: MemberKindFilter;
+    unit: string;
+    ownership: MemberOwnershipFilter;
+    role: string;
+}
 
 export interface OrgMemberBatchOutcome {
     key: string;
@@ -54,8 +67,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
     const unitFilter = ref("all");
     const ownershipFilter = ref<MemberOwnershipFilter>("all");
     const roleFilter = ref("all");
-    const sortDir = ref<MemberSortDir>(null);
-
     const kindOptions = computed(() => [
         { value: "all", label: t("orgMembers.filterAll") },
         { value: "human", label: t("orgMembers.kindHuman") },
@@ -99,85 +110,111 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
               : "",
     );
 
-    function matchesUnit(member: OrgMemberRow): boolean {
-        if (unitFilter.value === "all") return true;
-        if (unitFilter.value === "__outside__") return !member.orgUnitId;
-        return member.orgUnitId === unitFilter.value;
+    const tableFilters = computed<OrgMemberTableFilters>(() => ({
+        search: search.value,
+        kind: kindFilter.value,
+        unit: unitFilter.value,
+        ownership: ownershipFilter.value,
+        role: roleFilter.value,
+    }));
+
+    function matchesUnit(member: OrgMemberRow, filter: string): boolean {
+        if (filter === "all") return true;
+        if (filter === "__outside__") return !member.orgUnitId;
+        return member.orgUnitId === filter;
     }
 
-    function matchesOwnership(member: OrgMemberRow): boolean {
-        if (ownershipFilter.value === "all") return true;
+    function matchesOwnership(member: OrgMemberRow, filter: MemberOwnershipFilter): boolean {
+        if (filter === "all") return true;
         const value = member.ownership ?? "NONE";
-        return value === ownershipFilter.value;
+        return value === filter;
     }
 
-    function matchesRole(member: OrgMemberRow): boolean {
-        if (roleFilter.value === "all") return true;
+    function matchesRole(member: OrgMemberRow, filter: string): boolean {
+        if (filter === "all") return true;
         const roleIds = options.rolesFor(member).map((role) => role.id);
-        if (roleFilter.value === "__none__") return roleIds.length === 0;
-        return roleIds.includes(roleFilter.value);
+        if (filter === "__none__") return roleIds.length === 0;
+        return roleIds.includes(filter);
     }
 
-    const filteredMembers = computed(() => {
-        const term = search.value.trim().toLowerCase();
-        const rows = options.members.value.filter((member) => {
-            if (kindFilter.value !== "all" && member.memberKind !== kindFilter.value) return false;
-            if (!matchesUnit(member) || !matchesOwnership(member) || !matchesRole(member)) {
+    const tableColumns = computed<TableColumn<OrgMemberRow>[]>(() => [
+        {
+            key: "name",
+            label: t("orgMembers.colName"),
+            sortable: true,
+            sortValue: (member) => (member.displayName ?? member.memberId).toLocaleLowerCase(),
+            sortTestId: "org-member-sort-name",
+            width: "26%",
+            cellClass: "min-w-0 overflow-hidden",
+        },
+        {
+            key: "kind",
+            label: t("orgMembers.colKind"),
+            width: "10%",
+            headerClass: "whitespace-nowrap",
+        },
+        {
+            key: "unit",
+            label: t("orgMembers.colUnit"),
+            width: "19%",
+            cellClass: "overflow-hidden",
+        },
+        {
+            key: "ownership",
+            label: t("orgMembers.colOwnership"),
+            width: "12%",
+            headerClass: "whitespace-nowrap",
+        },
+        {
+            key: "role",
+            label: t("orgMembers.colRole"),
+            width: "18%",
+            cellClass: "overflow-hidden",
+        },
+        {
+            key: "actions",
+            label: t("orgMembers.colActions"),
+            align: "end",
+            width: "136px",
+            cellClass: "whitespace-nowrap",
+        },
+    ]);
+
+    const table = useTableState({
+        rows: options.members,
+        columns: tableColumns,
+        rowKey: memberRowKey,
+        filters: tableFilters,
+        filter: (member, filters) => {
+            if (filters.kind !== "all" && member.memberKind !== filters.kind) return false;
+            if (
+                !matchesUnit(member, filters.unit) ||
+                !matchesOwnership(member, filters.ownership) ||
+                !matchesRole(member, filters.role)
+            ) {
                 return false;
             }
+            const term = filters.search.trim().toLowerCase();
             if (!term) return true;
             return `${member.displayName ?? ""} ${member.memberId}`.toLowerCase().includes(term);
-        });
-        if (!sortDir.value) return rows;
-        const direction = sortDir.value === "asc" ? 1 : -1;
-        return [...rows].sort((a, b) => {
-            const left = a.displayName ?? a.memberId;
-            const right = b.displayName ?? b.memberId;
-            return left.localeCompare(right) * direction;
-        });
+        },
+        selectable: options.selectable,
     });
 
+    const filteredMembers = table.rows;
+    const sortDir = table.sortDirection;
+    const nameSort = computed(() => table.ariaSort("name"));
+    const selectedKeys = table.selectedKeys;
+    const selectedRows = table.selectedRows;
+    const selectedCount = table.selectedCount;
+    const allSelected = table.allSelected;
+    const someSelected = table.someSelected;
+    const clearSelection = table.clearSelection;
+    const toggleRow = table.toggleRow;
+    const toggleAll = table.toggleAll;
+
     function toggleNameSort(): void {
-        sortDir.value = sortDir.value === "asc" ? "desc" : "asc";
-    }
-
-    const nameSort = computed<"ascending" | "descending" | "none">(() =>
-        sortDir.value === "asc" ? "ascending" : sortDir.value === "desc" ? "descending" : "none",
-    );
-
-    const selectedKeys = ref<Set<string>>(new Set());
-    const selectedRows = computed(() =>
-        filteredMembers.value.filter((member) => selectedKeys.value.has(memberRowKey(member))),
-    );
-    const selectedCount = computed(() => selectedRows.value.length);
-    const allSelected = computed(
-        () =>
-            filteredMembers.value.length > 0 &&
-            filteredMembers.value.every((member) => selectedKeys.value.has(memberRowKey(member))),
-    );
-    const someSelected = computed(() => selectedCount.value > 0 && !allSelected.value);
-
-    function clearSelection(): void {
-        selectedKeys.value = new Set();
-    }
-
-    function toggleRow(member: OrgMemberRow, checked: boolean): void {
-        if (options.selectable && !options.selectable(member)) return;
-        const next = new Set(selectedKeys.value);
-        const key = memberRowKey(member);
-        if (checked) next.add(key);
-        else next.delete(key);
-        selectedKeys.value = next;
-    }
-
-    function toggleAll(checked: boolean): void {
-        selectedKeys.value = checked
-            ? new Set(
-                  filteredMembers.value
-                      .filter((member) => !options.selectable || options.selectable(member))
-                      .map((member) => memberRowKey(member)),
-              )
-            : new Set();
+        table.toggleSort("name");
     }
 
     function clearFilters(): void {
@@ -198,11 +235,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
             clearSelection();
         },
     );
-    watch(options.members, (members) => {
-        const live = new Set(members.map((member) => memberRowKey(member)));
-        const next = new Set([...selectedKeys.value].filter((key) => live.has(key)));
-        if (next.size !== selectedKeys.value.size) selectedKeys.value = next;
-    });
 
     function problemText(cause: unknown): string {
         if (cause instanceof ApiError) {
@@ -456,6 +488,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         roleOptions,
         roleFilterDisabled,
         roleFilterReason,
+        columns: tableColumns,
         filteredMembers,
         toggleNameSort,
         selectedKeys,
@@ -466,6 +499,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         clearSelection,
         toggleRow,
         toggleAll,
+        setSelectedKeys: table.setSelectedKeys,
         clearFilters,
         batchBusy,
         batchResults,
