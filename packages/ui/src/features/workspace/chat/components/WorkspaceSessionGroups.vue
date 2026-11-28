@@ -617,9 +617,11 @@ defineExpose({
                                 <MoreHorizontal class="size-4" aria-hidden="true" />
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" class="w-56">
+                        <!-- task-1446：对齐左栏面板 —— p-1.5、32px 行、rounded-lg、gap-2、图标 muted。 -->
+                        <DropdownMenuContent align="end" class="w-56 p-1.5">
                             <DropdownMenuItem
                                 :data-testid="`sidebar-workspace-more-settings-${workspace.id}`"
+                                class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
                                 @select="openWorkspaceSettings(workspace)"
                             >
                                 <Settings2 class="size-4" aria-hidden="true" />
@@ -627,6 +629,7 @@ defineExpose({
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 :data-testid="`sidebar-workspace-more-members-${workspace.id}`"
+                                class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
                                 @select="openWorkspaceMembers(workspace)"
                             >
                                 <Users class="size-4" aria-hidden="true" />
@@ -634,6 +637,7 @@ defineExpose({
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 :data-testid="`sidebar-workspace-more-import-${workspace.id}`"
+                                class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
                                 @select="openWorkspaceImport(workspace)"
                             >
                                 <FolderOpen class="size-4" aria-hidden="true" />

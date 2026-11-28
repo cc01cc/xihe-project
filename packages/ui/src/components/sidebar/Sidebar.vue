@@ -371,9 +371,11 @@ function handleLogout() {
                             <MoreHorizontal class="size-4" aria-hidden="true" />
                         </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="w-56">
+                    <!-- task-1446：与工作区行 ⋯ 菜单同口径（p-1.5 / 32px 行 / rounded-lg / gap-2）。 -->
+                    <DropdownMenuContent align="end" class="w-56 p-1.5">
                         <DropdownMenuItem
                             data-testid="sidebar-import-source"
+                            class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
                             @select="openImportSource"
                         >
                             <FolderOpen class="size-4" aria-hidden="true" />
@@ -382,6 +384,7 @@ function handleLogout() {
                         <!-- task-1441：独立会话入口从搜索行「＋」菜单迁入区头「⋯」，作为带名项保留可发现性。 -->
                         <DropdownMenuItem
                             data-testid="sidebar-new-chat-standalone"
+                            class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
                             @select="openStandaloneDialog"
                         >
                             <MessageSquare class="size-4" aria-hidden="true" />

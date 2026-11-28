@@ -103,8 +103,8 @@
             "bytes": 24693
         },
         "src/features/workspace/chat/components/WorkspaceSessionGroups.vue": {
-            "lines": 730,
-            "bytes": 35821
+            "lines": 734,
+            "bytes": 36227
         },
         "src/features/workspace/chat/composables/useSSE.ts": {
             "lines": 1014,
@@ -243,5 +243,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-28T06:27:09.722Z"
+    "generatedAt": "2026-11-28T07:48:47.229Z"
 }
