@@ -153,6 +153,7 @@ async function closeAutoApproval() {
 
 <template>
     <section
+        v-show="!teleported || autoApproval"
         data-testid="session-settings"
         class="shrink-0 border-b bg-background/80"
         :aria-label="t('sessionSettings.title')"

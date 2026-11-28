@@ -22,6 +22,7 @@ import RecipientField from "./RecipientField.vue";
 import SessionTierSelect from "./SessionTierSelect.vue";
 import ComposerModelChip from "./ComposerModelChip.vue";
 import ComposerRecipientEmpty from "./ComposerRecipientEmpty.vue";
+import ComposerRecipientEmptyHelp from "./ComposerRecipientEmptyHelp.vue";
 import InputToolbar, { type ToolbarAction } from "./InputToolbar.vue";
 import { uploadAttachments, validateAttachment } from "../../../../services/attachmentService";
 import DelegationDialog, {
@@ -1770,6 +1771,15 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                     </template>
                 </div>
             </div>
+            <ComposerRecipientEmptyHelp
+                v-if="!workspaceLess && (!showToTargets || !showCcSection)"
+                :session-id="sessionId"
+                :reasons="[
+                    ...(!showToTargets ? [t('chat.input.toHint')] : []),
+                    ...(!showCcSection ? [t('chat.input.ccEmptyHint')] : []),
+                ]"
+                :action-label="t('chat.input.addMembers')"
+            />
             <!--
                 task-50（用户裁定 P-6）：「发送」= @ 重要通知，「抄送」= 普通通知。
                 说明文案必须**贴着各自的栏**，不然用户只看到两个词、不知道差别在哪。

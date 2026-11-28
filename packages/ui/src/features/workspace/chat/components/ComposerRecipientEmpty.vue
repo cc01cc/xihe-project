@@ -30,6 +30,7 @@ defineProps<{
                     <button
                         type="button"
                         :data-testid="testid"
+                        :title="hint"
                         aria-disabled="true"
                         class="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-full bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground opacity-100 shadow-xs"
                     >
