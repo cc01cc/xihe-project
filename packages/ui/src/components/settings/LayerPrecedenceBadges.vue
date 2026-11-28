@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { Info } from "@lucide/vue";
 import type { ConfigLayer } from "../../stores/config";
 import { SETTINGS_LAYERS } from "../../lib/settingsIa";
 
@@ -18,6 +19,7 @@ import { SETTINGS_LAYERS } from "../../lib/settingsIa";
  */
 const props = defineProps<{ layer: ConfigLayer }>();
 const { t } = useI18n();
+const helpOpen = ref(false);
 
 const LAYER_LABEL_KEY: Record<"workspace-default" | "user" | "instance", string> = {
     "workspace-default": "settings.ia.fourLayerWorkspaceDefault",
@@ -36,8 +38,8 @@ const badges = computed(() =>
 </script>
 
 <template>
-    <div data-testid="layer-precedence" class="rounded-md border bg-muted/20 px-3 py-2">
-        <div class="flex flex-wrap items-center gap-1.5">
+    <div data-testid="layer-precedence" class="rounded-md border bg-muted/20 px-3 py-1.5">
+        <div class="flex items-center gap-1.5">
             <span class="mr-1 text-xs text-muted-foreground">
                 {{ t("settings.ia.fourLayerOrderLabel") }}
             </span>
@@ -67,22 +69,29 @@ const badges = computed(() =>
                     {{ badge.label }}
                 </span>
             </template>
-            <span class="ml-1 text-xs text-muted-foreground">{{
-                t("settings.ia.fourLayerLowToHigh")
-            }}</span>
+            <!--
+                task-1436：「查看详情」是假展开（说明本来就常显）。改成 ⓘ：
+                默认态只占一行徽标，悬停看 aria/title，点击才展开长说明（绝对定位，不撑高）。
+            -->
+            <span class="relative ml-auto inline-flex">
+                <button
+                    type="button"
+                    :aria-label="t('settings.ia.fourLayerHelp')"
+                    :aria-expanded="helpOpen"
+                    :title="t('settings.ia.fourLayerHelp')"
+                    class="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    @click="helpOpen = !helpOpen"
+                >
+                    <Info class="size-3.5" aria-hidden="true" />
+                </button>
+                <p
+                    v-if="helpOpen"
+                    role="tooltip"
+                    class="absolute right-0 top-full z-20 mt-1 w-64 rounded-md border bg-popover p-2 text-xs leading-relaxed text-popover-foreground shadow-md"
+                >
+                    {{ t("settings.ia.fourLayerDetail") }}
+                </p>
+            </span>
         </div>
-        <!--
-            task-1022：作用域说明默认收成一行 + 「查看详情」。
-            层序徽标行保持常显（它是判据的一部分）；长解释进折叠，避免每页首屏都被同一段
-            说明占满。`<details>` 不用 v-if ⇒ 文案仍在 DOM 里（既有文案断言不变）。
-        -->
-        <details class="mt-1">
-            <summary class="cursor-pointer text-xs text-muted-foreground">
-                {{ t("settings.ia.fourLayerDetailToggle") }}
-            </summary>
-            <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {{ t("settings.ia.fourLayerDetail") }}
-            </p>
-        </details>
     </div>
 </template>
