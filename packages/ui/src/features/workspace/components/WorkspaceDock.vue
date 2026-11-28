@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, Maximize2, Minimize2, Plus, X } from "@lucide/vue";
+import { ChevronDown, Maximize2, Minimize2, X } from "@lucide/vue";
 import {
     DOCK_MAX_TABS,
-    DOCK_TAB_IDS,
     DOCK_WIDTH_ABSOLUTE_MAX,
     DOCK_WIDTH_DEFAULT,
     DOCK_WIDTH_KEYBOARD_STEP,
     DOCK_WIDTH_MIN,
     clampDockWidth,
-    isDockTabId,
 } from "../../../composables/useWorkspaceLayout";
-import { SESSION_CONFIG_VIEW, paneTabId } from "../lib/panelTabs";
 import { useLiveResize } from "../../../composables/useLiveResize";
 import SashGrip from "../../../components/shared/SashGrip.vue";
 // ─────────────────────────────────────────────────────────────────────────────
@@ -37,21 +34,10 @@ import SashGrip from "../../../components/shared/SashGrip.vue";
 // dockview-capability-demo.md。
 // ─────────────────────────────────────────────────────────────────────────────
 // import WorkspaceDockviewDock from "./WorkspaceDockviewDock.vue";
-import {
-    dockPanelDefinition,
-    dockTabLabel,
-    type DockMenuItem,
-    type DockTab,
-} from "./workspaceDockTabs";
-import DockPanelMenuItem from "./DockPanelMenuItem.vue";
+import { type DockTab } from "./workspaceDockTabs";
 import WorkspaceContainerTabs from "./WorkspaceContainerTabs.vue";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from "../../../components/ui/dropdown-menu";
+import WorkspaceContainerAddButton from "./WorkspaceContainerAddButton.vue";
 import type { ContainerRowKeyPayload } from "../lib/containerTabNav";
-import type { DockTabId } from "../../../composables/useWorkspaceLayout";
 
 /**
  * PLAN-0582 S2: the right dock. Presentation only — the open tab set, the active
@@ -97,12 +83,6 @@ const props = withDefaults(
          * real layout engine); e2e turns it on via `globalThis.__xhUseDockview`.
          */
         useDockview?: boolean;
-        /**
-         * task-129（D-1907 rev10）：当前会话 id —— 「+」菜单要列**会话配置**（容器组件，
-         * id 带会话：`pane:right:session-config:<sid>`）。没有会话时该项不列：缺 sid 构造不出
-         * 合法 pane id，列一个点开就死的项比不列更差。
-         */
-        sessionId?: string | null;
     }>(),
     {
         maxVisibleTabs: DOCK_MAX_TABS,
@@ -110,7 +90,6 @@ const props = withDefaults(
         defaultWidth: DOCK_WIDTH_DEFAULT,
         focus: false,
         fill: false,
-        sessionId: null,
     },
 );
 
@@ -121,66 +100,12 @@ const emit = defineEmits<{
     "update:width": [width: number];
     "toggle-focus": [];
     "row-key": [payload: ContainerRowKeyPayload];
-    /** task-97（D-1754 ②）：「+」重开已关闭面板 —— 布局写入在 workbench 的 `openDockTab`。 */
-    "reopen-tab": [id: DockTabId];
+    /** 「+」新建空白页签；面板选择在页签体内完成。 */
+    "create-blank-tab": [];
 }>();
 
 const { t } = useI18n();
 const overflowOpen = ref(false);
-/**
- * task-88 ②（用户 2026-11-20 23:29 裁定）：右栏「+」从「重开已关闭面板」升级为
- * **新建页签 → 选类型**的唯一入口 —— 面板类型不再占顶部导航（那六个图标归 task-137 下线）。
- *
- * <p>候选恒为全部 `DOCK_TAB_IDS`（标签走 `dockTabLabel`（task-138 起 pane id 也认））。
- * 实例策略由**面板注册表**（`DOCK_PANEL_DEFINITIONS` 的 `multiInstance`）声明：
- * 单例项用 `menuitemcheckbox` 的勾选表达「已打开」；多例项只是打开该面板容器，
- * 对象级页签（文件 / 代码 / 变更）由面板自身维护，不把类型标成「已打开」。</p>
- * <p>点击只 emit `reopen-tab`，布局写入仍归调用方的 `openDockTab`（上限/激活/单栏揭示一处）。</p>
- *
- * <p><b>task-140（D-1907 rev7「两容器 + 行为对等」的前置）：它必须是一个真菜单</b> ——
- * 裸 `div` + 一串 `<button>` 既没有 `role=menu/menuitem`、也没有 Esc 关闭与上下键移动，
- * 与主栏将来那个组件选择器不可能对等，138 的动态值域也没有可挂的语义框架。
- * 因此改用栈内既有件 `components/ui/dropdown-menu`（shadcn-vue / reka-ui 原语）——
- * 角色、roving focus、Esc、方向键、按下即打开、点击外部关闭全部由原语提供，
- * 不手搓 keydown（手搓版正是本轮要替换掉的东西）。</p>
- *
- * <p><b>单例项用 `aria-checked`（Lead 2026-11-20 裁定，task-1468 收窄到单例）</b>：
- * 「已打开」是开关式状态，因此**单例**项类型必须是 `menuitemcheckbox`
- * （`DropdownMenuCheckboxItem`，reka 自动给 `role=menuitemcheckbox` + `aria-checked`）；
- * 多例项没有单一开关态，用普通 `menuitem`，不带 `aria-checked`。
- * **状态真源仍是 `props.tabs`**：`:model-value` 只读投影，点击只 emit `reopen-tab`，
- * 不接 `update:model-value`（否则菜单会自己记一份和第二份真源打架）。</p>
- *
- * <p>task-1468（用户 2026-11-28 裁定）：菜单项不再常驻「已打开」文案 —— 单例的勾选
- * 已经是状态，多例没有该状态。</p>
- */
-const dockMenuTabs = computed<DockMenuItem[]>(() => {
-    const entries: DockMenuItem[] = DOCK_TAB_IDS.map((id) => ({
-        id,
-        label: dockTabLabel(id, t),
-        checked: props.tabs.some((tab) => tab.id === id),
-        multiInstance: dockPanelDefinition(id)?.multiInstance === true,
-        testid: `dock-reopen-item-${id}`,
-    }));
-    // task-129 / D-1907 rev10：会话配置是容器组件，与静态面板**同列在一张选择器里**
-    // （rev7「两容器 + 弹出同一组组件」）。id 走 138 的三元组，落本容器（right）。
-    const configId = paneTabId("right", SESSION_CONFIG_VIEW, props.sessionId ?? null);
-    if (isDockTabId(configId)) {
-        entries.push({
-            id: configId,
-            label: dockTabLabel(configId, t),
-            checked: props.tabs.some((tab) => tab.id === configId),
-            multiInstance: dockPanelDefinition(configId)?.multiInstance === true,
-            testid: "dock-reopen-item-session-config",
-        });
-    }
-    return entries;
-});
-function reopenTab(id: DockTabId): void {
-    // 菜单关闭由原语（`DropdownMenuCheckboxItem` 的 select 后 dismiss）负责，
-    // 这里只 emit：布局写入归调用方 `openDockTab`（单一 writer 不变）。
-    emit("reopen-tab", id);
-}
 const panelRef = ref<HTMLElement | null>(null);
 const bubbleRef = ref<HTMLElement | null>(null);
 const effectiveWidth = computed(() => clampDockWidth(props.width, props.maxWidth));
@@ -457,38 +382,14 @@ function handleResizeKeydown(event: KeyboardEvent) {
                 </div>
 
                 <!--
-                    task-97（D-1754 ②）：右栏「+」= 重开已关闭面板（浏览器 tab strip 的 + 语义）。
-                    点击走 `reopen-tab` emit，
-                    由 workbench 的 `openDockTab` 统一写布局（上限/激活/单栏揭示不在这里重复）。
-                    task-1480：溢出「更多面板」按钮移到「+」左侧，`+` 保持最右。
+                    task-1526：右栏「+」只新建空白页签；面板选择在页签体内完成，
+                    布局写入仍归 workbench（单一 writer）。task-1480：溢出「更多面板」
+                    按钮留在「+」左侧，`+` 保持最右。
                 -->
-                <DropdownMenu>
-                    <DropdownMenuTrigger as-child>
-                        <button
-                            type="button"
-                            data-testid="workspace-container-plus-right"
-                            class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            :aria-label="t('workspace.containerPlusNew')"
-                            :title="t('workspace.containerPlusNew')"
-                        >
-                            <Plus class="size-3.5" aria-hidden="true" />
-                        </button>
-                    </DropdownMenuTrigger>
-                    <!--
-                        `data-testid` 一律留在原处（`dock-reopen-menu` / `dock-reopen-item-<id>`）：
-                        66+ 既有消费点与 e2e（`task97-container-plus`、`d1907-redlines` 探针）按
-                        testid 定位，改名只是无收益漂移。菜单内容经 `DropdownMenuPortal` 落到 body
-                        （原语行为）⇒ 单测要查 `document`，不能再 `wrapper.get`。
-                    -->
-                    <DropdownMenuContent align="end" data-testid="dock-reopen-menu" class="w-44">
-                        <DockPanelMenuItem
-                            v-for="entry in dockMenuTabs"
-                            :key="entry.id"
-                            :entry="entry"
-                            @select="reopenTab(entry.id)"
-                        />
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <WorkspaceContainerAddButton
+                    container-id="right"
+                    @create="emit('create-blank-tab')"
+                />
 
                 <!-- task-94 S1：pin/浮窗切换按钮随浮窗退场（判据 3）——右栏没有第二种形态可切。 -->
                 <!--

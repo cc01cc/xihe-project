@@ -28,6 +28,7 @@ import {
     type WorkspaceLayoutState,
 } from "../../../composables/useWorkspaceLayout";
 import WorkspaceContainerAddButton from "./WorkspaceContainerAddButton.vue";
+import DockPanelPicker from "./DockPanelPicker.vue";
 import { useWorkspaceStore } from "../stores/workspace";
 import { useSessionParticipantsStore } from "../stores/sessionParticipants";
 import WorkspaceToolbar from "./WorkspaceToolbar.vue";
@@ -46,7 +47,13 @@ import {
     type ContainerId,
     type ContainerMode,
 } from "../lib/containers";
-import { SESSION_CONFIG_VIEW, paneTabContainer, paneTabId, paneTabView } from "../lib/panelTabs";
+import {
+    SESSION_CONFIG_VIEW,
+    isPaneView,
+    paneTabContainer,
+    paneTabId,
+    paneTabView,
+} from "../lib/panelTabs";
 import {
     resolveMoveKey,
     resolveNavKey,
@@ -65,7 +72,6 @@ import {
     dockTabLabelWithObject,
     shouldRedirectAgentDeepLink,
     type DockTab,
-    type DockMenuItem,
 } from "./workspaceDockTabs";
 
 /**
@@ -162,6 +168,18 @@ function initialLayout(workspaceId: string): WorkspaceLayoutState {
 const layout = ref<WorkspaceLayoutState>(initialLayout(props.workspaceId));
 let layoutWriter = createWorkspaceLayoutWriter(props.workspaceId || "");
 
+interface BlankDockTab {
+    id: string;
+    container: ContainerId;
+}
+
+const blankTabs = ref<Record<ContainerId, BlankDockTab | null>>({
+        main: null,
+        right: null,
+    }),
+    activeBlankId = ref<string | null>(null);
+let blankSeq = 0;
+
 // Switching workspace swaps the whole per-workspace set (V11: "切 workspace 换一套").
 watch(
     () => props.workspaceId,
@@ -170,6 +188,8 @@ watch(
         layoutWriter.flush();
         layoutWriter = createWorkspaceLayoutWriter(workspaceId || "");
         layout.value = initialLayout(workspaceId);
+        blankTabs.value = { main: null, right: null };
+        activeBlankId.value = null;
         // P0-1/P1-2 (S2 audit): never carry open file buffers or a stale tree
         // across workspaces. S3a audit P0: this reset must run on mobile too — the
         // mobile sheet renders the tree and the editor, so skipping it would save
@@ -242,7 +262,32 @@ if (typeof window !== "undefined") {
  * 行尾「+」（选类型新建，见 WorkspaceDock）。折叠/展开仍由 dockCollapsed 单一 writer 决定。</p>
  */
 const dockOpen = computed(() => !layout.value.dockCollapsed);
-const activeDockTab = computed(() => layout.value.activeDockTab);
+const activeDockTab = computed(() =>
+    blankTabs.value.right?.id === activeBlankId.value
+        ? activeBlankId.value
+        : layout.value.activeDockTab,
+);
+
+function createBlankTab(container: ContainerId): void {
+    let blank = blankTabs.value[container];
+    if (!blank) {
+        blank = { id: `blank:${container}:${++blankSeq}`, container };
+        blankTabs.value = { ...blankTabs.value, [container]: blank };
+    }
+    activeBlankId.value = blank.id;
+    if (container === "right") {
+        layout.value.dockCollapsed = false;
+        revealRightColumn();
+    }
+}
+
+function clearBlankTab(container: ContainerId): boolean {
+    const blank = blankTabs.value[container];
+    if (!blank) return false;
+    blankTabs.value = { ...blankTabs.value, [container]: null };
+    if (activeBlankId.value === blank.id) activeBlankId.value = null;
+    return true;
+}
 const codeOpen = computed(() => dockOpen.value && activeDockTab.value === "code");
 const changesOpen = computed(() => dockOpen.value && activeDockTab.value === "changes");
 const monitorOpen = computed(() => dockOpen.value && activeDockTab.value === "monitor");
@@ -276,7 +321,36 @@ const mainContainerTabs = computed(() =>
         .filter((tab) => containerOf(tab.id) === "main")
         .map((tab) => ({ id: tab.id, label: tab.label, closable: tab.closable })),
 );
-const mainContainerActiveId = computed(() => tabBarContext.activeId.value);
+const mainDockTabs = computed<DockTab[]>(() =>
+    layout.value.dockTabs
+        .filter((id) => containerOfDockTab(id) === "main")
+        .map((id) => ({ id, label: dockTabLabelWithObject(id, t, ws.activeFile?.name ?? null) })),
+);
+const mainBlankTab = computed(() => blankTabs.value.main);
+const mainRowTabs = computed(() => [
+    ...mainContainerTabs.value,
+    ...mainDockTabs.value.map((tab) => ({ ...tab, closable: true })),
+    ...(mainBlankTab.value
+        ? [
+              {
+                  id: mainBlankTab.value.id,
+                  label: t("workspace.blankTab"),
+                  closable: true,
+              },
+          ]
+        : []),
+]);
+const activeMainDockTab = computed(() => {
+    const id = layout.value.activeDockTabs?.main;
+    return id && mainDockTabs.value.some((tab) => tab.id === id) ? id : null;
+});
+const activeMainBlank = computed(() =>
+    mainBlankTab.value?.id === activeBlankId.value ? mainBlankTab.value : null,
+);
+const mainContainerActiveId = computed(() => {
+    if (activeMainBlank.value) return activeMainBlank.value.id;
+    return activeMainDockTab.value ?? tabBarContext.activeId.value;
+});
 
 /**
  * task-184（`D-1600` ①②）：**渲染出来的**容器行，顺序 = 渲染顺序。
@@ -482,8 +556,14 @@ watch(workbenchRootRef, (el) => {
  * D-1777/D-1778（task-65 A 段）：右栏容器行页签 = dock 页签（含 files 树面板）。
  * 与 WorkspaceDock 的 chips 同一份数据（Q2：复用既有 dock tab 数据，不新造 IA）。
  */
+const rightTabsForDock = computed<DockTab[]>(() => {
+    const blank = blankTabs.value.right;
+    return blank
+        ? [...dockTabs.value, { id: blank.id, label: t("workspace.blankTab") }]
+        : dockTabs.value;
+});
 const rightContainerTabs = computed(() =>
-    dockTabs.value.map((tab) => ({ id: tab.id, label: tab.label, closable: true })),
+    rightTabsForDock.value.map((tab) => ({ id: tab.id, label: tab.label, closable: true })),
 );
 
 /** files（目录树）面板开没开：树是右栏的一个 dock 页签（D-1777/D-1778 第 10 行 (a)）。 */
@@ -515,7 +595,7 @@ const rightRowRendered = computed(() => dockOpen.value && rightVisible.value);
  */
 const containerRows = computed<ContainerRow[]>(() => {
     const rows: ContainerRow[] = [
-        { container: "main", tabs: mainContainerTabs.value, activeId: mainContainerActiveId.value },
+        { container: "main", tabs: mainRowTabs.value, activeId: mainContainerActiveId.value },
     ];
     if (rightRowRendered.value) {
         rows.push({
@@ -688,6 +768,7 @@ function revealRightColumn(): void {
  * `activeDockTab` 只跟随右栏（兼容期 ADR：它恒等于 right 的值）。</p>
  */
 function activateDockTab(id: DockTabId, container: ContainerId): void {
+    activeBlankId.value = null;
     const current: ActiveDockTabs = layout.value.activeDockTabs ?? { main: null, right: null };
     const next: ActiveDockTabs =
         container === "main" ? { ...current, main: id } : { ...current, right: id };
@@ -723,49 +804,74 @@ function openDockTab(id: DockTabId): void {
     activateDockTab(id, container);
 }
 
-/**
- * task-140 / D-1907 rev7「两容器 + 对等」：main 行「+」不再是「新建会话」，而是**组件选择器**，
- * 与右栏「+」接**同一个组件**（`WorkspaceContainerAddButton`）、列**同一组组件**（全部 `DOCK_TAB_IDS`）。
- *
- * <p>改判依据：rev7 判据是「两个容器的 + 弹出同一组件集合」，旧的「主栏 + 直接 `?newChat=1`」
- * 与右栏的重开菜单天然不可能相等；task-125 的 d1907 探针在改判前实测 `main.pickerFound=false`、
- * `right.optionCount=8`，正是这条不一致。</p>
- *
- * <p>选中即 `openDockTab(id)`：布局写入（上限校验 / 激活 / 折叠态 / 揭示右栏）只有那一处 writer。
- * 单例项的 `checked` 是 `dockTabs` 的只读投影（`aria-checked`）；多例项不带勾选态，
- * 它的对象页签由面板自身维护（task-1468）。</p>
- *
- * <p>新建会话不在这里丢：侧栏 `sidebar-new-chat`、设置页头部、`WorkspaceToolbar`（移动态）
- * 都走 `?newChat=1`，`WorkspaceView` 的 watcher 照旧消费。</p>
- */
-const mainAddEntries = computed<DockMenuItem[]>(() => {
-    const entries: DockMenuItem[] = DOCK_TAB_IDS.map((id) => ({
-        id,
-        label: dockTabLabel(id, t),
-        checked: dockTabs.value.some((tab) => tab.id === id),
-        multiInstance: dockPanelDefinition(id)?.multiInstance === true,
-        testid: `workspace-add-item-${id}`,
-    }));
-    // task-129 / D-1907 rev10：会话配置是**容器组件**，与静态面板同列在一张选择器里（task-6 后 7 个）
-    // （rev7「两容器 + 弹出同一组组件」）。id 走 138 的三元组（带容器 + 会话）⇒ 同一会话在
-    // 两栏各开一份就是两个不同 id；无会话时不列（没有 sid 构造不出合法 id）。
-    const configId = sessionConfigTabId.value;
-    if (configId !== null) {
+/** 空白页签内的面板选择：目录复用注册表，不维护第二份清单。 */
+const panelChoices = computed(() => {
+    const entries: Array<{ id: string; label: string; multiInstance: boolean }> = DOCK_TAB_IDS.map(
+        (id) => ({
+            id,
+            label: dockTabLabel(id, t),
+            multiInstance: dockPanelDefinition(id)?.multiInstance === true,
+        }),
+    );
+    if (sessionConfigTabId.value !== null) {
         entries.push({
-            id: configId,
-            label: dockTabLabel(configId, t),
-            checked: dockTabs.value.some((tab) => tab.id === configId),
-            multiInstance: dockPanelDefinition(configId)?.multiInstance === true,
-            testid: "workspace-add-item-session-config",
+            id: SESSION_CONFIG_VIEW,
+            label: t("workspace.panelSessionConfig"),
+            multiInstance: false,
         });
     }
     return entries;
 });
 
-/** 主栏「+」选中某个组件：只转发给 `openDockTab`（单一 writer），不在这里写布局。 */
-function onMainContainerAdd(id: string): void {
-    if (!isDockTabId(id)) return;
+function panelTabIdFor(container: ContainerId, view: string): DockTabId | null {
+    if (!isPaneView(view)) return null;
+    if (view === SESSION_CONFIG_VIEW) {
+        if (!props.sessionId) return null;
+        const configId = paneTabId(container, SESSION_CONFIG_VIEW, props.sessionId);
+        return isDockTabId(configId) ? configId : null;
+    }
+    const id = container === "main" ? paneTabId("main", view) : view;
+    return isDockTabId(id) ? id : null;
+}
+
+function choosePanel(container: ContainerId, view: string): void {
+    const id = panelTabIdFor(container, view);
+    if (id === null) return;
+    clearBlankTab(container);
     openDockTab(id);
+}
+
+function clearMainDockActive(): void {
+    const current = layout.value.activeDockTabs ?? { main: null, right: null };
+    if (current.main === null) return;
+    const next: ActiveDockTabs = { ...current, main: null };
+    layout.value.activeDockTabs = next;
+    if (props.workspaceId && !props.isMobile) {
+        writeWorkspaceActiveDockTabs(props.workspaceId, next);
+    }
+}
+
+function selectMainTab(id: string): void {
+    if (mainBlankTab.value?.id === id) {
+        activeBlankId.value = id;
+        return;
+    }
+    if (mainDockTabs.value.some((tab) => tab.id === id)) {
+        activeBlankId.value = null;
+        activateDockTab(id as DockTabId, "main");
+        return;
+    }
+    activeBlankId.value = null;
+    clearMainDockActive();
+    selectWorkspaceTab(id);
+}
+
+function closeMainTab(id: string): void {
+    if (blankTabs.value.main?.id === id) {
+        clearBlankTab("main");
+        return;
+    }
+    closeWorkspaceTab(id);
 }
 
 /**
@@ -797,7 +903,12 @@ function toggleDock(): void {
 }
 
 function setActiveDockTab(id: string): void {
+    if (blankTabs.value.right?.id === id) {
+        activeBlankId.value = id;
+        return;
+    }
     if (!isDockTabId(id) || !layout.value.dockTabs.includes(id)) return;
+    activeBlankId.value = null;
     // task-129：与 open 走同一条激活路径 —— 激活态的容器槽位与分片落盘只有那一处实现。
     activateDockTab(id, containerOfDockTab(id));
 }
@@ -874,6 +985,18 @@ watch(requestedSessionConfigId, (value, previous) => {
  * "close the 5th of 6" snap the dock back to the far left of the strip.
  */
 function closeDockTab(id: string): void {
+    if (blankTabs.value.right?.id === id) {
+        clearBlankTab("right");
+        if (layout.value.dockTabs.length === 0) {
+            layout.value.dockCollapsed = true;
+            layout.value.dockFocus = false;
+        }
+        return;
+    }
+    if (blankTabs.value.main?.id === id) {
+        clearBlankTab("main");
+        return;
+    }
     const tabs = layout.value.dockTabs,
         // An unknown id stays a no-op (the dock renders string-generic ids).
         closingIndex = isDockTabId(id) ? tabs.indexOf(id) : -1,
@@ -901,7 +1024,7 @@ function closeDockTab(id: string): void {
     if (nextActive && props.workspaceId && !props.isMobile) {
         writeWorkspaceActiveDockTabs(props.workspaceId, nextActive);
     }
-    if (remaining.length === 0) {
+    if (remaining.length === 0 && blankTabs.value.right === null) {
         layout.value.dockCollapsed = true;
         layout.value.dockFocus = false;
     }
@@ -1212,12 +1335,12 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                         -->
                         <WorkspaceContainerTabs
                             container-id="main"
-                            :tabs="mainContainerTabs"
+                            :tabs="mainRowTabs"
                             :active-id="mainContainerActiveId"
                             empty-row
                             :max-visible-tabs="8"
-                            @select="selectWorkspaceTab($event)"
-                            @close="closeWorkspaceTab($event)"
+                            @select="selectMainTab"
+                            @close="closeMainTab"
                             @row-key="onContainerRowKey"
                         >
                             <!--
@@ -1230,8 +1353,7 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                             <template #actions>
                                 <WorkspaceContainerAddButton
                                     container-id="main"
-                                    :entries="mainAddEntries"
-                                    @select="onMainContainerAdd"
+                                    @create="createBlankTab('main')"
                                 />
                                 <!--
                                     task-118（D-1907 rev7）：**面板开关簇的宿主挂载点**。
@@ -1284,7 +1406,21 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                                 </button>
                             </template>
                         </WorkspaceContainerTabs>
-                        <slot name="center" />
+                        <DockPanelPicker
+                            v-if="activeMainBlank"
+                            :choices="panelChoices"
+                            @select="choosePanel('main', $event)"
+                        />
+                        <WorkspaceDockPanelContent
+                            v-else-if="activeMainDockTab"
+                            :id="paneTabView(activeMainDockTab) ?? activeMainDockTab"
+                            :session-id="sessionId"
+                            :workspace-id="workspaceId"
+                            @collapse-tree="toggleTree"
+                            @close="collapseDock"
+                            @mention="emit('mention', $event)"
+                        />
+                        <slot v-else name="center" />
                     </div>
                 </div>
             </div>
@@ -1306,9 +1442,8 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
             -->
             <WorkspaceDock
                 v-if="!dockviewEnabled && dockOpen && rightVisible"
-                :tabs="dockTabs"
+                :tabs="rightTabsForDock"
                 :active-tab="activeDockTab ?? ''"
-                :session-id="sessionId"
                 :width="effectiveDockWidth"
                 :max-width="dockWidthMax"
                 :fill="containerMode === 'single'"
@@ -1320,7 +1455,7 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                 @update:width="setDockWidth"
                 @toggle-focus="toggleDockFocus"
                 @row-key="onContainerRowKey"
-                @reopen-tab="openDockTab"
+                @create-blank-tab="createBlankTab('right')"
             >
                 <!--
                     D-1777/D-1778：files = 目录树的面板身份（右栏容器）。树宽 = 右栏 dock 宽；
@@ -1426,6 +1561,12 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                         :workspace-id="workspaceId"
                         @close="collapseDock"
                         @mention="emit('mention', $event)"
+                    />
+                </template>
+                <template v-if="blankTabs.right" #[blankTabs.right.id]>
+                    <DockPanelPicker
+                        :choices="panelChoices"
+                        @select="choosePanel('right', $event)"
                     />
                 </template>
             </WorkspaceDock>

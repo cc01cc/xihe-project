@@ -1,8 +1,8 @@
 {
-    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填。禁止手改键清单。",
+    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填。禁止手改键清单。",
     "domain": "workspace",
     "root": "workspace",
-    "expectedLeaves": 950,
+    "expectedLeaves": 957,
     "source": "workspace.ts",
     "groups": [
         {
@@ -230,7 +230,14 @@
                 "participantCursorAdvance",
                 "participantCursorAdvanceHint",
                 "participantCursorSelfOnly",
-                "participantCursorAdvanceFailed"
+                "participantCursorAdvanceFailed",
+                "blankTab",
+                "panelPickerTitle",
+                "panelPickerHint",
+                "panelPickerSearch",
+                "panelPickerEmpty",
+                "panelPickerMulti",
+                "panelPickerSingleton"
             ]
         },
         {
