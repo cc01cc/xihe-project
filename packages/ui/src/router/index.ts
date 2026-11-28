@@ -1,5 +1,13 @@
 import { createRouter, createWebHistory, type RouteLocationRaw } from "vue-router";
-import { Boxes, CalendarClock, LayoutGrid, Server, Settings, Users } from "@lucide/vue";
+import {
+    Boxes,
+    CalendarClock,
+    LayoutDashboard,
+    LayoutGrid,
+    Server,
+    Settings,
+    Users,
+} from "@lucide/vue";
 import { api } from "../composables/api";
 import {
     clearTabWorkspace,
@@ -119,17 +127,33 @@ const router = createRouter({
                     component: () => import("../features/workspace/pages/WorkspaceShell.vue"),
                     children: [
                         {
+                            // task-1564 / D-1963：根页 = 只读「概览」。name 仍叫 `workspace`：
+                            // 10+ 处 `{ name: "workspace" }` 依赖它，保留即让它们自动落概览，不造兼容层。
                             path: "",
                             name: "workspace",
+                            component: () =>
+                                import("../features/workspace/pages/WorkspaceOverviewView.vue"),
+                            meta: {
+                                workspacePage: {
+                                    id: "overview",
+                                    labelKey: "workspaceNav.overview",
+                                    order: 10,
+                                    icon: LayoutDashboard,
+                                },
+                            },
+                        },
+                        {
+                            // task-1564 / D-1963 ②：工作台移到 `/sessions`（「会话」留给 session/:sessionId）。
+                            // id 仍 `sessions`：上一跳与 workspacePagePath 的稳定键。
+                            path: "sessions",
+                            name: "workspace-sessions",
                             component: () =>
                                 import("../features/workspace/pages/WorkspaceView.vue"),
                             meta: {
                                 workspacePage: {
-                                    // task-217：页 id 与页名都是「会话」——「工作台」是**模块层**名字（`sidebar.workbench`，D-924），
-                                    // 不再当工作区内部的页名；id 是导航锚点与 testid 来源，必须和页名同心。
                                     id: "sessions",
-                                    labelKey: "workspaceNav.sessions",
-                                    order: 10,
+                                    labelKey: "workspaceNav.workbench",
+                                    order: 20,
                                     icon: LayoutGrid,
                                 },
                             },
@@ -157,7 +181,8 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "environment",
                                     labelKey: "workspaceNav.environment",
-                                    order: 20,
+                                    // task-1564 要求 6（自 task-1559 移交）：环境是低频排障面，排到设置之前。
+                                    order: 60,
                                     icon: Server,
                                 },
                             },
@@ -171,7 +196,8 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "scheduled-tasks",
                                     labelKey: "workspaceNav.scheduledTasks",
-                                    order: 30,
+                                    // task-1564 要求 6：自动化任务排在资源之后。
+                                    order: 50,
                                     icon: CalendarClock,
                                 },
                             },
@@ -193,9 +219,11 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "resources",
                                     labelKey: "workspaceNav.resources",
-                                    // 动作面（设置）/边界位（资源）之间保持 order 空档：M4-3 的
-                                    // 「成员」页预定 45，不重排既有 10/20/30/40。
-                                    order: 35,
+                                    // task-1564 要求 6（自 task-1559 移交）：目标序
+                                    // 概览 10 → 工作台 20 → 成员 30 → 资源 40 → 自动化任务 50 → 环境 60 → 设置 70。
+                                    // 成员/资源是日常协作面，环境是低频排障面，设置最低频且含危险动作 ——
+                                    // 旧序把低频项排在前面（用户批注「这几个标签感觉顺序需要调整」）。
+                                    order: 40,
                                     icon: Boxes,
                                 },
                             },
@@ -211,14 +239,14 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "settings",
                                     labelKey: "workspaceNav.settings",
-                                    order: 40,
+                                    order: 70,
                                     icon: Settings,
                                 },
                             },
                         },
                         {
                             // PLAN-0773 M4-3（task-236）：成员从设置页 tab 提升为一级页。
-                            // order 45 是 task-210 预留值：不重排既有 10/20/30/35/40。
+                            // task-1564 要求 6：成员升到 30（日常协作面，紧跟工作台）。
                             path: "members",
                             name: "workspace-members",
                             component: () =>
@@ -227,7 +255,7 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "members",
                                     labelKey: "workspaceNav.members",
-                                    order: 45,
+                                    order: 30,
                                     icon: Users,
                                 },
                             },

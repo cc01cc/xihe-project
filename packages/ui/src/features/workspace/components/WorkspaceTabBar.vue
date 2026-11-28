@@ -24,7 +24,7 @@ import {
     type WorkTabId,
 } from "../../../composables/useWorkspaceLayout";
 import { useSessionStore } from "../../../stores/session";
-import { workspaceSessionPath, workspacePath } from "../../../lib/routes";
+import { workspaceSessionPath, workspaceSessionsPath } from "../../../lib/routes";
 import { isWorkbenchRoute } from "../../../router/workbenchRoute";
 
 /**
@@ -58,7 +58,8 @@ interface RouteTab {
 const chatPath = computed(() =>
     props.sessionId
         ? workspaceSessionPath(props.workspaceId, props.sessionId)
-        : workspacePath(props.workspaceId),
+        : // task-1564 / D-1963：关掉末页签的回落是**工作台**（`/sessions`），不是概览根地址。
+          workspaceSessionsPath(props.workspaceId),
 );
 
 function sessionTabLabel(tab: WorkTabId): string {

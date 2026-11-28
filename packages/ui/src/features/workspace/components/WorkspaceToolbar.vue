@@ -6,8 +6,8 @@ import { useAuthStore } from "../../../stores/auth";
 import { MoreHorizontal, PanelLeft, Plus } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import {
-    workspacePath,
     workspaceScheduledTasksPath,
+    workspaceSessionsPath,
     workspaceSettingsPath,
 } from "../../../lib/routes";
 
@@ -83,7 +83,8 @@ const overflowOpen = ref(false);
 function newChat() {
     const id = props.workspaceId || auth.currentWorkspaceId;
     overflowOpen.value = false;
-    if (id) router.push({ path: workspacePath(id), query: { newChat: "1" } });
+    // task-1564 / D-1963：「新建会话」落工作台（`/sessions`），不落概览根地址。
+    if (id) router.push({ path: workspaceSessionsPath(id), query: { newChat: "1" } });
 }
 
 function overflowNav(navigate: () => void) {

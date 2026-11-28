@@ -230,8 +230,10 @@ export function lastLocationForRoute(
         case "workspace-session":
             return { kind: "workspace", workspaceId, sessionId, page: null };
         case "workspace":
-            // 裸工作区 = 「会话」页（`meta.workspacePage.id === "sessions"`，无独立路径段）。
-            return { kind: "workspace", workspaceId, sessionId: null, page: "sessions" };
+            // task-1564（D-1963）：裸工作区现在 =「概览」页（`meta.workspacePage.id === "overview"`）。
+            // 旧记录里的 `sessions` 仍被 `isWorkspacePageId` 接受（id 保留），恢复成 `/sessions`
+            // —— fail-closed 的方向正确（不回退成不存在的地址），不是迁移。
+            return { kind: "workspace", workspaceId, sessionId: null, page: "overview" };
         case "standalone-chat":
             return { kind: "standalone", workspaceId: null, sessionId, page: null };
         default: {
@@ -260,9 +262,9 @@ export function resolveLastLocationTarget(last: LastLocation | null): string | n
             ? workspaceSessionPath(last.workspaceId, last.sessionId)
             : workspacePagePath(last.workspaceId, "sessions");
     }
-    // 裸工作区：页 id 必填（`normalizeEntry` 已保证）；手搓的坏对象退一格回会话列表页，
-    // 不抛也不编造新页（与 sessionId 非 UUID 退一格同一条「不进行死路」原则）。
-    return workspacePagePath(last.workspaceId, last.page ?? "sessions");
+    // 裸工作区：页 id 必填（`normalizeEntry` 已保证）。手搓的坏对象退一格回**概览**
+    // （task-1564：根地址是概览；退一格回它不编造新页，也不把用户直接送去工作台）。
+    return workspacePagePath(last.workspaceId, last.page ?? "overview");
 }
 
 /**

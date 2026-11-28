@@ -6,9 +6,11 @@ export const messages = {
             ariaLabel: "工作区导航",
             breadcrumbLabel: "工作区导航位置",
             workspaceContainer: "工作区",
-            // task-217（用户 10:5x）：工作区**内部这一页**是会话列表 ⇒ 页名「会话」。
-            // 「工作台」只允许出现在**模块层**（全局 rail + 落地页，`sidebar.workbench` 仍是「工作台」，D-924 不变）。
-            sessions: "会话",
+            // task-1564 / D-1963：工作区**根页**是只读「概览」（`/workspace/:id`）。
+            overview: "概览",
+            // 工作台页的标签挂在路由 meta（`workspaceNav.workbench`，见下方 workbench 键）；
+            // 旧 `sessions` 键随 task-1564 删除（导航项从路由表派生，页面清单不在本文件）。
+            workbench: "工作台",
             environment: "环境",
             scheduledTasks: "自动化任务",
             // PLAN-0773 M4-2（task-210）：本工作区资源页（`/workspace/:id/resources`）。
@@ -23,7 +25,8 @@ export const messages = {
             ariaLabel: "Workspace navigation",
             breadcrumbLabel: "Workspace location",
             workspaceContainer: "Workspace",
-            sessions: "Sessions",
+            overview: "Overview",
+            workbench: "Workbench",
             environment: "Environment",
             scheduledTasks: "Automations",
             resources: "Resources",

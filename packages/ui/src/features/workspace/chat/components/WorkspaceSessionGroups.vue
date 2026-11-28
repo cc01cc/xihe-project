@@ -41,7 +41,12 @@ import {
 } from "../../../../composables/useWorkspaceLayout";
 import { writeTabWorkspace } from "../../../../lib/workspaceContext";
 import { shortId } from "../../../../lib/shortId";
-import { workspaceSessionPath, workspacePath, workspaceSettingsPath } from "../../../../lib/routes";
+import {
+    workspaceSessionPath,
+    workspacePath,
+    workspaceSessionsPath,
+    workspaceSettingsPath,
+} from "../../../../lib/routes";
 import { logger } from "../../../../lib/logger";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
 import {
@@ -340,7 +345,8 @@ function openWorkspaceMembers(workspace: ApiWorkspace): void {
 
 function openWorkspaceImport(workspace: ApiWorkspace): void {
     switchTabContext(workspace);
-    void router.push({ path: workspacePath(workspace.id), query: { importSource: "1" } });
+    // task-1564：导入源对话框只由工作台消费 ⇒ 落 `/sessions`。
+    void router.push({ path: workspaceSessionsPath(workspace.id), query: { importSource: "1" } });
 }
 
 const workspaceLabel = (workspace: ApiWorkspace): string =>
