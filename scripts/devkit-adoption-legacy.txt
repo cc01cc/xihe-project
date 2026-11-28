@@ -88,7 +88,6 @@ f67e34330a6dc681eab9cb4b5ac84389a0154f81c38669c44bbd96bc97b3bf6c  A03-xihe/scrip
 44f8147795d3cf131bacd919215566d2806a2da72ddb4558604d486a7db01b92  A03-xihe/scripts/perf/gate.mjs
 7906ca07fd6042e7e42064e1043f135cdac031f25820bfa5c2b3dce1e59ba9b3  A03-xihe/scripts/perf/run-baseline.mjs
 b87d6db80659e5089c6d1187344aabdd8ad8ccafee4c09d82d5bdf7c04f4d8be  A03-xihe/scripts/pkg/build-agent-payload.mjs
-752e4d08891466272f62d55d18150ee5526f11410582db2a35fdf1d179e93d31  A03-xihe/scripts/pkg/build-installer.mjs
 14eda2bf608966efdb0d2f6e3a73c3111e4efc4d80e06b9f6f72ed9684bfd911  A03-xihe/scripts/pkg/launcher.mjs
 ac12ebeb8506112158fd7ad6a9e7e36401cb356de70ac2963731b286a3513839  A03-xihe/scripts/pkg/smoke-chat.mjs
 82c719e8bf7596143f91ac950e2d83d9afad345678a533e42e5747b88066257e  A03-xihe/scripts/pngdiff.mjs
@@ -116,12 +115,10 @@ a7c57c316d088b340d980df244fa6bc929dfe0084c506dc2bff85cac5a93775d  internal/A03-x
 582e1f83d1c2ac161f9217781e729e750d14dbd66afac826f7ce14e1f55c86a3  internal/A03-xihe/scripts/check-branch-scope.mjs
 579d43a121fa910b9647445aa8cc7b8d8d64db874c0df60ba2be5dbfa191e693  internal/A03-xihe/scripts/check-decision-hygiene.mjs
 f4a0f199bd607a662a6a718e3cd8c9b3139f3e9687b486c739028a691189615d  internal/A03-xihe/scripts/check-delivery-receipt.mjs
-881d534960e9af5eaf826e4b2496dcf912405e699f6265aa6da48d41c2e7e6d9  internal/A03-xihe/scripts/check-e2e-agent-names.mjs
 7137dea5613680fded54f6b29bf5ae359cdbbd20f48d3ead9bb7ee84d3a42d05  internal/A03-xihe/scripts/check-env-file-hygiene.mjs
 22d59d99765428854c0565c1a0541fdf59a947a0938da15458e0df70bdd9b3d8  internal/A03-xihe/scripts/check-fact-single-source.mjs
 fb93234be154154a3681e49d01612f6872172e26802f44cdd3736a0dcbc1e07e  internal/A03-xihe/scripts/check-hardcoded-aria.mjs
 663438f6bc322a5653f7d76d7bed8bd079631fe4577f12204bf7b3b834861e7d  internal/A03-xihe/scripts/check-i18n-consumers.mjs
-4a6f4760b28cff5e38ce74dcef8ce733027b3cb500e50225aa3fbe1524f45665  internal/A03-xihe/scripts/check-locale-entry.mjs
 593110375e8bf5d9e74c9af8ed1163f6d52c48f52bbd915f0988f58bafa84b2f  internal/A03-xihe/scripts/check-motion-arbitrary-values.mjs
 1aa2ecf2c6f50454f2576f9c2a165d67f92c4e16a6d3e2de6068484a07aac63f  internal/A03-xihe/scripts/check-naming-terms.mjs
 793f4cb6d3bcc7c5e861e3b182012b697a71fc7617c1354bb965bed889a16913  internal/A03-xihe/scripts/check-port-defaults.mjs
@@ -129,7 +126,6 @@ ca6f2f2a3dfc1c481232fe1c0f4023cecb34bc8d1eb05661764cf711da447384  internal/A03-x
 fba0efc75b9eedbbb5ef488697642ce9f1fd3e769a794123fc2414731356cafd  internal/A03-xihe/scripts/check-retired-surfaces.mjs
 a041360e1f1150ddc95b4756ce0f63be16958dbe0b4cd308a5d90706153aeb58  internal/A03-xihe/scripts/check-script-tests.mjs
 cb023e073882352af506ba0d4f3da903ddc1af4dd9aab8d57bf17b07063765a2  internal/A03-xihe/scripts/check-select-contract.mjs
-5e69105e4d7fcb74d03920ce6898b60877f0246c49a474e486e276a256f2adb0  internal/A03-xihe/scripts/check-testid-contract.mjs
 d999688aaf11b9459a51f736da237449e41e3bb5fb399feb0260a93627ce3f40  internal/A03-xihe/scripts/check-ui-overflow.mjs
 bd0f02146529cdf2500cfec0e9508bbe5bd3b9e3997b0d471d84b1ed3a5b1a8e  internal/A03-xihe/scripts/check-ui-route-scroll.mjs
 2261456d3a7ed83bc172ae4a2f60af6879abd2ac304fd9ac00bc4d71c96bc8f4  internal/A03-xihe/scripts/check-vite-warmup.mjs
