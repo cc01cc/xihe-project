@@ -102,12 +102,22 @@ describe("API request template lifecycle", () => {
         });
         await flushPromises();
 
-        const firstRow = wrapper.findAll("nav button")[0];
-        // task-1411 复核：task-964 起列表按钮文本只放显示名，版本在同级 span ⇒ 断言改看整行容器，
-        // 判据仍是「初始详情与列表第一行同源」。
-        expect(firstRow.element.parentElement?.textContent ?? "").toContain("v2");
+        // 按 data-testid 定位真正的列表行，而不是拿 nav button[0] 当「列表第一行」
+        // （内置行按钮只放显示名、版本在同级 span，取 nav button[0] 会随 builtins 是否填充而绿/红漂移）。
+        const rows = wrapper.findAll('[data-testid^="api-request-row-"]');
+        expect(rows).toHaveLength(1); // 同一 id 的两个版本收敛成一行（max version）
+        const firstRow = rows[0]!;
+        expect(firstRow.attributes("data-testid")).toBe(`api-request-row-${builtin.id}`);
+        // 首行 = max version（v2），不是数组第一个（v1）。
+        expect(firstRow.text()).toContain("v2");
+        expect(firstRow.text()).not.toContain("v1");
+
+        // task-426 契约：初始详情与列表首行同源（同一版本），不是「数组里第一个」。
         const revisionTrigger = wrapper.get('[aria-label="settings.apiRequest.revisions"]');
         expect(revisionTrigger.text()).toContain("v2");
+        const firstRowVersion = firstRow.text().match(/v(\d+)/)?.[1];
+        expect(firstRowVersion).toBe("2");
+        expect(revisionTrigger.text()).toContain(`v${firstRowVersion}`);
 
         wrapper.unmount();
     });

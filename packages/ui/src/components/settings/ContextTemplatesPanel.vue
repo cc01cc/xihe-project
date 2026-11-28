@@ -110,10 +110,7 @@ const latest = computed(() => {
             result.set(item.id, item);
     return [...result.values()];
 });
-/**
- * task-964：用户层也要能看到实例内置（只读），并按行复制成**自己的**可编辑模板。
- * 实例层的内置已经由 CP 合并进 `entries`，所以只在非实例层补这一段，避免重复两行。
- */
+/** task-964：非实例层补「实例内置（只读）+ 复制成自己的模板」；实例层 CP 已合并进 entries，避免重复两行。 */
 const builtinRows = computed(() => {
     if (props.layer === "instance") return [];
     const byId = new Map<string, ApiRequestTemplate>();
@@ -495,6 +492,7 @@ async function save(publish: boolean) {
                     :key="item.id"
                     class="rounded-md hover:bg-muted"
                     :class="{ 'bg-muted': selected?.id === item.id }"
+                    :data-testid="`api-request-row-${item.id}`"
                 >
                     <button
                         type="button"
