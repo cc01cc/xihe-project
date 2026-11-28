@@ -76,7 +76,7 @@ public class ConfigKeyRegistry implements ApplicationRunner {
 
     /** One constraint value. Absent members stay null; they are omitted from the wire shape. */
     public record Constraint(BigDecimal min, BigDecimal max, List<String> enumValues, String pattern,
-                             List<String> allowlist, String locked, String mode) {}
+                             List<String> allowlist, String locked, String mode, String unit) {}
 
     /** One {@code config_keys} row. */
     public record KeyDecl(String key, String topLevelKey, String type, JsonNode defaultValue, Constraint constraint,
