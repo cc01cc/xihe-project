@@ -240,34 +240,37 @@ function onApiKeyInput(event: Event) {
                 </p>
             </div>
             <div v-else class="mt-2">
-                <input
-                    :value="apiKey"
-                    data-testid="provider-credential-api-key"
-                    class="w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-                    type="password"
-                    :readonly="readonly"
-                    :placeholder="
-                        provider.credential.placeholder || t('settings.providerHub.optional')
-                    "
-                    @input="onApiKeyInput"
-                />
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                        :value="apiKey"
+                        data-testid="provider-credential-api-key"
+                        class="min-w-0 flex-1 rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+                        type="password"
+                        :readonly="readonly"
+                        :placeholder="
+                            provider.credential.placeholder || t('settings.providerHub.optional')
+                        "
+                        @input="onApiKeyInput"
+                    />
+                    <div class="flex flex-col gap-1 sm:shrink-0 sm:flex-row sm:items-center">
+                        <Button
+                            type="button"
+                            size="sm"
+                            class="w-full sm:w-auto"
+                            data-testid="provider-credential-save-key"
+                            :disabled="readonly || saving || !apiKey.trim()"
+                            @click="emit('save-key')"
+                        >
+                            {{ t("settings.providerHub.saveKey") }}
+                        </Button>
+                        <span v-if="saving" class="text-xs text-muted-foreground">
+                            {{ t("common.saving") }}
+                        </span>
+                    </div>
+                </div>
                 <span class="mt-1.5 block text-xs text-muted-foreground">{{
                     t("settings.providerHub.credentialInlineHint")
                 }}</span>
-                <div class="mt-2 flex flex-wrap items-center gap-2">
-                    <Button
-                        type="button"
-                        size="sm"
-                        data-testid="provider-credential-save-key"
-                        :disabled="readonly || saving || !apiKey.trim()"
-                        @click="emit('save-key')"
-                    >
-                        {{ t("settings.providerHub.saveKey") }}
-                    </Button>
-                    <span v-if="saving" class="text-xs text-muted-foreground">
-                        {{ t("common.saving") }}
-                    </span>
-                </div>
             </div>
         </template>
     </div>

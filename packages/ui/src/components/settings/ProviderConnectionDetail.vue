@@ -470,28 +470,52 @@ watch(() => props.connection, resetDraft, { immediate: true });
         </section>
 
         <div class="grid gap-3 sm:grid-cols-2">
-            <label class="block">
+            <div class="block">
                 <span class="mb-1.5 block text-xs font-semibold">{{
                     t("settings.providerHub.fieldDiscovery")
                 }}</span>
-                <Select v-model="draft.modelDiscovery" :disabled="readonly">
-                    <SelectTrigger
-                        class="w-full"
-                        :aria-label="t('settings.providerHub.fieldDiscovery')"
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div class="min-w-0 flex-1">
+                        <Select v-model="draft.modelDiscovery" :disabled="readonly">
+                            <SelectTrigger
+                                class="w-full"
+                                :aria-label="t('settings.providerHub.fieldDiscovery')"
+                            >
+                                <SelectValue>{{ discoveryLabel }}</SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="option in discoveryOptions"
+                                    :key="option.value"
+                                    :value="option.value"
+                                >
+                                    {{ option.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        class="w-full sm:w-auto sm:shrink-0"
+                        data-testid="provider-connection-detail-pull-models"
+                        :disabled="readonly || modelsLoading"
+                        @click="emit('pull-models')"
                     >
-                        <SelectValue>{{ discoveryLabel }}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="option in discoveryOptions"
-                            :key="option.value"
-                            :value="option.value"
-                        >
-                            {{ option.label }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-            </label>
+                        <Loader2
+                            v-if="modelsLoading"
+                            class="size-3.5 animate-spin"
+                            aria-hidden="true"
+                        />
+                        {{
+                            modelsLoading
+                                ? t("settings.providerHub.modelsFetching")
+                                : t("settings.providerHub.fetchModels")
+                        }}
+                    </Button>
+                </div>
+            </div>
             <label v-if="draft.modelDiscovery === 'manual'" class="block">
                 <span class="mb-1.5 block text-xs font-semibold">{{
                     t("settings.providerHub.fieldManualModels")
@@ -505,22 +529,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 />
             </label>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                data-testid="provider-connection-detail-pull-models"
-                :disabled="readonly || modelsLoading"
-                @click="emit('pull-models')"
-            >
-                <Loader2 v-if="modelsLoading" class="size-3.5 animate-spin" aria-hidden="true" />
-                {{
-                    modelsLoading
-                        ? t("settings.providerHub.modelsFetching")
-                        : t("settings.providerHub.fetchModels")
-                }}
-            </Button>
+        <div v-if="modelsError || modelsFetched" class="flex flex-wrap items-center gap-2">
             <span
                 v-if="modelsError"
                 data-testid="provider-connection-detail-models-error"
