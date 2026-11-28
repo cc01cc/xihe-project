@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
 import ProviderConnectionDiscriminator from "./ProviderConnectionDiscriminator.vue";
-import ApiTypeDetail from "./ApiTypeDetail.vue";
 import ProviderCredentialSource from "./ProviderCredentialSource.vue";
+import ProviderConnectionDetail from "./ProviderConnectionDetail.vue";
+import { DisclosureChevron } from "../ui/disclosure";
 import Dialog from "../ui/dialog/Dialog.vue";
 import DialogContent from "../ui/dialog/DialogContent.vue";
 import DialogDescription from "../ui/dialog/DialogDescription.vue";
@@ -26,12 +27,10 @@ import { ApiError, api, request } from "../../composables/api";
 import type { ProviderCatalog, CatalogModel, ModelPricing } from "../../types/provider";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
-import { resourceDetailPath } from "../../lib/resourceDetail";
-import type { ResourceLayer } from "../../lib/settingsIa";
 import type { CredentialOwnerType, CredentialSummary } from "../../types";
 import { Button } from "../ui/button";
 import { profileReadiness } from "./llmProfileNotices";
-import { ChevronRight, Search } from "@lucide/vue";
+import { Search } from "@lucide/vue";
 import {
     chatModelNamesOf,
     createProviderConnection,
@@ -94,8 +93,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const { statusLabel, statusClass, formatVerifiedAt, credentialOptionLabel } =
-    createProviderHubLabels(t);
+const { statusLabel, statusClass } = createProviderHubLabels(t);
 
 /**
  * BL-476 L1 pilot: options for the `Select` that replaced the native select
@@ -115,13 +113,6 @@ const discoveryOptions = computed<
 /** F-07：`modelDiscovery` 是 CP 机器值（curated/...），展示必须走同一份选项标签。 */
 function discoveryLabelOf(mode: ProviderDefinition["modelDiscovery"]): string {
     return discoveryOptions.value.find((option) => option.value === mode)?.label ?? mode;
-}
-
-/** F-07：`operation` 同上（chat/embedding）。 */
-function operationLabel(operation: string): string {
-    if (operation === "chat") return t("settings.providerHub.operationChat");
-    if (operation === "embedding") return t("settings.providerHub.operationEmbedding");
-    return operation;
 }
 
 const discoveryLabel = computed(() => discoveryLabelOf(form.modelDiscovery));
@@ -190,6 +181,7 @@ const resourceLimits = ref<{
 const limitsRef = ref<{ hasError: boolean } | null>(null);
 const formScope = ref<ProviderScope>(props.scope),
     saving = ref(false),
+    savingConnection = ref(false),
     verifyingId = ref<string | null>(null);
 const pickerSearch = ref("");
 const selectedConnectionId = ref<string | null>(null);
@@ -560,6 +552,14 @@ const activeConnection = computed(() => {
         pool = pinned ? [pinned, ...visible] : visible;
     return pool.find((connection) => connection.id === selectedConnectionId.value) ?? pool[0];
 });
+const activeProvider = computed(
+    () =>
+        providers.value.find((provider) => provider.id === activeConnection.value?.providerId) ??
+        null,
+);
+const activeHasChatModels = computed(
+    () => !!activeConnection.value && chatModelsOf(activeConnection.value).length > 0,
+);
 const isDefaultConnectionActive = computed(
     () => !!defaultConnection.value && activeConnection.value?.id === defaultConnection.value.id,
 );
@@ -812,25 +812,6 @@ const credentialOwnerType = computed<CredentialOwnerType>(() => {
 const credentialOwnerId = computed(() =>
     credentialOwnerType.value === "WORKSPACE" ? (props.workspaceId ?? "") : "",
 );
-/** 详情卡：把连接上的 credentialId 解析成可读 label / 指纹 / revision；解析不到就如实说不出来。 */
-const detailCredential = computed<CredentialSummary | null>(() => {
-    const linkedId = activeConnection.value?.credentialId ?? "";
-    if (!linkedId) return null;
-    return credentialOptions.value.find((item) => item.id === linkedId) ?? null;
-});
-const credentialLink = computed(() => {
-    const connection = activeConnection.value;
-    const linkedId = connection?.credentialId ?? "";
-    if (!connection || !linkedId) return "";
-    const layer: ResourceLayer =
-        connection.scope === "INSTANCE"
-            ? "INSTANCE"
-            : connection.scope === "WORKSPACE"
-              ? "WORKSPACE"
-              : "USER";
-    return resourceDetailPath("credentials", layer, linkedId);
-});
-
 const modelDiscoveryUrlState = computed(() =>
     inspectModelDiscoveryUrl(form.baseUrl, form.modelDiscoveryUrl),
 );
@@ -947,19 +928,13 @@ function openConnect(provider: ProviderDefinition) {
     formOpen.value = true;
 }
 
-function openManage(connection: ProviderConnection) {
-    if (props.readonly) return;
-    const provider = providers.value.find((item) => item.id === connection.providerId);
-    if (provider) {
-        resetForm(provider, connection);
-        formOpen.value = true;
-    }
-}
-
 /** task-1401（P1）：横幅「去配置」出口 —— 直接打开第一条缺密钥连接的配置表单。 */
 function configureFirstMissingKey() {
     const first = needsKeyConnections.value[0];
-    if (first) openManage(first);
+    if (first) {
+        search.value = "";
+        selectedConnectionId.value = first.id;
+    }
 }
 
 function closeForm() {
@@ -1181,6 +1156,45 @@ async function save() {
         saving.value = false;
     }
     closeForm();
+}
+
+async function saveConnectionInput(input: ProviderConnectionInput) {
+    const connection = activeConnection.value;
+    if (!connection || props.readonly || savingConnection.value) return;
+    const label = input.label.trim();
+    const duplicate = connections.value.some(
+        (item) =>
+            item.id !== connection.id &&
+            item.providerId === input.providerId &&
+            item.scope === input.scope &&
+            item.label.trim().toLowerCase() === label.toLowerCase(),
+    );
+    if (duplicate) {
+        toast.warning(t("settings.providerHub.toastLabelDuplicate"));
+        return;
+    }
+    savingConnection.value = true;
+    try {
+        const updated = await updateProviderConnection(connection.id, input);
+        selectedConnectionId.value = updated.id;
+        configStore.invalidateProviderConnections();
+        await load();
+        toast.success(t("settings.providerHub.toastSaved"));
+    } catch (cause: unknown) {
+        logger.warn("Provider Hub inline save failed", cause);
+        const problem = cause instanceof ApiError ? cause.problem : undefined;
+        if (problem?.code === "PROVIDER_CONNECTION_LABEL_CONFLICT") {
+            toast.error(t("settings.providerHub.toastLabelConflict"));
+        } else if (problem?.code === "PROVIDER_CONNECTION_INVALID" && problem.field === "label") {
+            toast.error(t("settings.providerHub.toastLabelInvalid"));
+        } else {
+            toast.error(
+                cause instanceof Error ? cause.message : t("settings.providerHub.toastSaveFailed"),
+            );
+        }
+    } finally {
+        savingConnection.value = false;
+    }
 }
 
 /** task-1404：三态守卫 —— 未填密钥 / 填了未保存 / 已保存（直接验）。 */
@@ -1514,48 +1528,6 @@ onMounted(() => {
                                     <span class="break-all">{{ defaultConnection.label }}</span>
                                 </div>
                             </button>
-                            <div class="mt-3 flex flex-wrap gap-1.5">
-                                <!--
-                                    task-139【授权扩展】（Lead 19:5x 授权）：同族第三处 —— 本文件、同一串 class、
-                                    同一个 :disabled 源、同一个 FAIL 读数（readonly 1.967 浅 / 2.697 深）⇒ 一并 opt4。
-                                    不是原卡范围，属授权收口；单独 hunk，不与「管理/删除」混。
-                                -->
-                                <button
-                                    class="rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground/85 disabled:hover:border-border disabled:hover:text-muted-foreground/85"
-                                    :disabled="
-                                        verifyingId === defaultConnection.id || props.readonly
-                                    "
-                                    @click="verify(defaultConnection)"
-                                >
-                                    {{
-                                        verifyingId === defaultConnection.id
-                                            ? t("settings.providerHub.verifying")
-                                            : t("settings.providerHub.verify")
-                                    }}
-                                </button>
-                                <!-- task-139：与「设为默认」同族 FAIL 收口（opt4，理由见其它行那条注释） -->
-                                <button
-                                    class="rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground/85 disabled:hover:border-border disabled:hover:text-muted-foreground/85"
-                                    :disabled="props.readonly"
-                                    @click="openManage(defaultConnection)"
-                                >
-                                    {{ t("settings.providerHub.manage") }}
-                                </button>
-                                <!--
-                                    task-148：删除的**入口**中性，危险红只留给确认面（下方删除预览弹窗的
-                                    `provider-delete-confirm`，那条仍是 bg-destructive）。
-                                    DEV-011 §10:155「这个元素如果消失，用户会误操作吗？」——入口消失不会
-                                    （不可恢复发生在确认键上）⇒ L2、不许上色；:153「红只在【确认时】出现」。
-                                -->
-                                <button
-                                    class="rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground/85 disabled:hover:border-border disabled:hover:text-muted-foreground/85"
-                                    :disabled="props.readonly"
-                                    :data-testid="`provider-connection-delete-${defaultConnection.id}`"
-                                    @click="remove(defaultConnection)"
-                                >
-                                    {{ t("settings.providerHub.delete") }}
-                                </button>
-                            </div>
                         </article>
                         <section
                             v-for="group in connectionGroups"
@@ -1607,54 +1579,6 @@ onMounted(() => {
                                         />
                                     </div>
                                 </button>
-                                <div class="mt-3 flex flex-wrap gap-1.5">
-                                    <button
-                                        class="rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground/85 disabled:hover:border-border disabled:hover:text-muted-foreground/85"
-                                        :disabled="verifyingId === connection.id || props.readonly"
-                                        @click="verify(connection)"
-                                    >
-                                        {{
-                                            verifyingId === connection.id
-                                                ? t("settings.providerHub.verifying")
-                                                : t("settings.providerHub.verify")
-                                        }}
-                                    </button>
-                                    <button
-                                        class="rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground/85 disabled:hover:border-border disabled:hover:text-muted-foreground/85"
-                                        :disabled="props.readonly"
-                                        @click="openManage(connection)"
-                                    >
-                                        {{ t("settings.providerHub.manage") }}
-                                    </button>
-                                    <!-- PLAN-0523 T3.2 就地设定默认连接 -->
-                                    <!--
-                                        task-125：禁用观感走 opt4——顶掉整行 disabled:opacity-50，改由
-                                        文字自身 alpha /85 表达（单层 light ≈3.6 / dark ≈5.9 ≥3:1）。
-                                        必须同时 neutralize hover：本按钮无 pointer-events-none，disabled
-                                        时 :hover 仍命中，不顶回则 hover:border-primary/hover:text-foreground
-                                        全强度暴露、禁用键看起来比可点键还亮（task-106 同族坑）。
-                                    -->
-                                    <button
-                                        class="rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground/85 disabled:hover:border-border disabled:hover:text-muted-foreground/85"
-                                        :disabled="
-                                            props.readonly ||
-                                            savingDefault ||
-                                            chatModelsOf(connection).length === 0
-                                        "
-                                        :data-testid="`provider-connection-default-${connection.id}`"
-                                        @click="setAsDefault(connection)"
-                                    >
-                                        {{ t("settings.providerHub.setAsDefault") }}
-                                    </button>
-                                    <button
-                                        class="rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground/85 disabled:hover:border-border disabled:hover:text-muted-foreground/85"
-                                        :disabled="props.readonly"
-                                        :data-testid="`provider-connection-delete-${connection.id}`"
-                                        @click="remove(connection)"
-                                    >
-                                        {{ t("settings.providerHub.delete") }}
-                                    </button>
-                                </div>
                             </article>
                         </section>
                     </div>
@@ -1666,120 +1590,21 @@ onMounted(() => {
                     :data-connection-id="activeConnection.id"
                     class="min-w-0 space-y-5 rounded-lg border bg-background p-4"
                 >
-                    <header>
-                        <!-- task-29（L-3）：连接详情标题 15px 孤档同批落 sm(14)（before 探针钉出的第 4 处）。 -->
-                        <h4 class="break-all text-sm font-semibold">
-                            {{ providerName(activeConnection.providerId) }} ·
-                            {{ activeConnection.connectionKey }}
-                        </h4>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            {{ scopeLabel(activeConnection.scope) }}
-                            ·
-                            {{ activeConnection.label }}
-                        </p>
-                    </header>
-                    <dl class="space-y-3 text-sm">
-                        <div>
-                            <dt class="text-xs text-muted-foreground">
-                                {{ t("settings.providerHub.apiTypeReadonly") }}
-                            </dt>
-                            <ApiTypeDetail
-                                :connection="activeConnection"
-                                :input-types="apiInputTypes"
-                                :operation-label="operationLabel(activeConnection.operation)"
-                            />
-                        </div>
-                        <div>
-                            <dt class="text-xs text-muted-foreground">
-                                {{ t("settings.providerHub.endpoint") }}
-                            </dt>
-                            <dd class="break-all">
-                                {{
-                                    activeConnection.baseUrl ||
-                                    t("settings.providerHub.defaultEndpoint")
-                                }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs text-muted-foreground">
-                                {{ t("settings.providerHub.credential") }}
-                            </dt>
-                            <dd>
-                                {{
-                                    providers.find(
-                                        (provider) => provider.id === activeConnection?.providerId,
-                                    )?.credential.required === false
-                                        ? t("settings.providerHub.credentialNotRequired")
-                                        : activeConnection.hasKey
-                                          ? t("settings.providerHub.credentialConfigured")
-                                          : t("settings.providerHub.credentialMissing")
-                                }}
-                            </dd>
-                            <!-- task-146（DSD-1512）：连接存的是凭据引用，这里显示 label / 指纹前段 / revision，
-                                 并给一条到「资源 › 凭据」引用面的深链。 -->
-                            <dd
-                                v-if="activeConnection.credentialId && detailCredential"
-                                class="mt-1 break-all text-xs text-muted-foreground"
-                                data-testid="provider-credential-detail"
-                            >
-                                {{ credentialOptionLabel(detailCredential) }}
-                            </dd>
-                            <dd
-                                v-else-if="activeConnection.credentialId"
-                                class="mt-1 break-all text-xs text-muted-foreground"
-                                data-testid="provider-credential-detail-unresolved"
-                            >
-                                {{ t("settings.providerHub.credentialUnresolved") }}
-                            </dd>
-                            <dd
-                                v-if="activeConnection.credentialId && credentialLink"
-                                class="mt-1 text-xs"
-                            >
-                                <a
-                                    data-testid="provider-credential-link"
-                                    class="text-primary underline-offset-2 hover:underline"
-                                    :href="credentialLink"
-                                    >{{ t("settings.providerHub.credentialReferences") }}</a
-                                >
-                            </dd>
-                            <button
-                                v-if="
-                                    !props.readonly &&
-                                    providers.find(
-                                        (provider) => provider.id === activeConnection?.providerId,
-                                    )?.credential.type !== 'none'
-                                "
-                                type="button"
-                                class="mt-1 rounded-md border px-2.5 py-1.5 text-xs hover:border-primary"
-                                @click="openManage(activeConnection)"
-                            >
-                                {{
-                                    activeConnection.hasKey
-                                        ? t("settings.providerHub.replaceKey")
-                                        : t("settings.providerHub.addKey")
-                                }}
-                            </button>
-                        </div>
-                        <div>
-                            <dt class="text-xs text-muted-foreground">
-                                {{ t("settings.providerHub.statusLabel") }}
-                            </dt>
-                            <dd :class="statusClass(activeConnection.status)">
-                                {{ statusLabel(activeConnection.status) }} ·
-                                {{ formatVerifiedAt(activeConnection.lastVerifiedAt) }}
-                            </dd>
-                            <dd
-                                v-if="activeConnection.lastErrorCode"
-                                class="mt-1 break-all text-xs text-destructive"
-                            >
-                                {{
-                                    t("settings.providerHub.verifyError", {
-                                        code: activeConnection.lastErrorCode,
-                                    })
-                                }}
-                            </dd>
-                        </div>
-                    </dl>
+                    <ProviderConnectionDetail
+                        :connection="activeConnection"
+                        :provider="activeProvider"
+                        :api-input-types="apiInputTypes"
+                        :workspace-id="props.workspaceId"
+                        :readonly="props.readonly"
+                        :saving="savingConnection"
+                        :verifying="verifyingId === activeConnection.id"
+                        :saving-default="savingDefault"
+                        :can-set-default="activeHasChatModels"
+                        @save="saveConnectionInput"
+                        @verify="verify(activeConnection)"
+                        @set-default="setAsDefault(activeConnection)"
+                        @delete="remove(activeConnection)"
+                    />
                     <section v-if="activeConnection.operation === 'chat'" class="border-t pt-4">
                         <label class="block text-xs"
                             >{{ t("settings.providerHub.connDefaultTemplate") }}
@@ -1844,11 +1669,7 @@ onMounted(() => {
                                         :aria-expanded="expandedModel === model"
                                         @click="toggleModel(model)"
                                     >
-                                        <ChevronRight
-                                            class="size-3.5 shrink-0 text-muted-foreground transition-transform"
-                                            :class="expandedModel === model ? 'rotate-90' : ''"
-                                            aria-hidden="true"
-                                        />
+                                        <DisclosureChevron :expanded="expandedModel === model" />
                                         <span class="break-all font-medium">{{ model }}</span>
                                         <span
                                             v-if="isDefaultModel(model)"
@@ -2582,8 +2403,8 @@ onMounted(() => {
                                 t("settings.providerHub.keyHint")
                             }}</span>
                         </label>
-                        <!-- task-146（DSD-1512）+ task-953（R10）+ task-1402（Q1）：密钥来源块搬出行到
-                         `ProviderCredentialSource`（ProviderHub 行数正好等于 file-size 基线，只能减不能增）。
+                        <!-- task-146（DSD-1512）+ task-953（R10）+ task-1402（Q1）+ task-1458：密钥来源块搬出行到
+                         `ProviderCredentialSource`（ProviderHub 已从 file-size 基线收缩，后续仍只能减不能增）。
                          Q1 修的是**状态分支**：改前按钮无 `v-if`，无密钥也写「替换凭据」⇒ 现按 hasKey 分支。 -->
                         <ProviderCredentialSource
                             v-if="selectedProvider.credential.type !== 'none'"

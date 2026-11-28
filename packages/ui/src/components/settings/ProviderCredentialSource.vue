@@ -42,6 +42,7 @@ const props = defineProps<{
     optionsLoading: boolean;
     /** 候选凭据加载失败原文；空串 = 无错误。 */
     optionsError: string;
+    readonly?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -70,16 +71,19 @@ const actionLabel = computed(() =>
 );
 
 function beginReplacement() {
+    if (props.readonly) return;
     emit("update:choice", "inline");
     emit("update:apiKey", "");
 }
 
 function chooseInlineMode() {
+    if (props.readonly) return;
     emit("update:choice", "inline");
     emit("update:credentialId", "");
 }
 
 function chooseBindMode() {
+    if (props.readonly) return;
     emit("update:choice", "bind");
     emit("update:apiKey", "");
 }
@@ -143,6 +147,7 @@ function onApiKeyInput(event: Event) {
                 size="sm"
                 class="mt-2"
                 data-testid="provider-credential-replace"
+                :disabled="readonly"
                 @click="beginReplacement"
             >
                 {{ actionLabel }}
@@ -154,6 +159,7 @@ function onApiKeyInput(event: Event) {
                     type="button"
                     size="sm"
                     :variant="choice === 'inline' ? 'default' : 'outline'"
+                    :disabled="readonly"
                     data-testid="provider-credential-mode-inline"
                     @click="chooseInlineMode"
                 >
@@ -163,6 +169,7 @@ function onApiKeyInput(event: Event) {
                     type="button"
                     size="sm"
                     :variant="choice === 'bind' ? 'default' : 'outline'"
+                    :disabled="readonly"
                     data-testid="provider-credential-mode-bind"
                     @click="chooseBindMode"
                 >
@@ -170,7 +177,11 @@ function onApiKeyInput(event: Event) {
                 </Button>
             </div>
             <div v-if="choice === 'bind'" class="mt-2 space-y-2">
-                <Select :model-value="credentialId" @update:model-value="pickCredential">
+                <Select
+                    :model-value="credentialId"
+                    :disabled="readonly"
+                    @update:model-value="pickCredential"
+                >
                     <SelectTrigger
                         data-testid="provider-credential-select"
                         class="w-full"
@@ -226,6 +237,7 @@ function onApiKeyInput(event: Event) {
                     data-testid="provider-credential-api-key"
                     class="w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
                     type="password"
+                    :readonly="readonly"
                     :placeholder="
                         provider.credential.placeholder || t('settings.providerHub.optional')
                     "

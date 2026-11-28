@@ -11,11 +11,16 @@ import { useI18n } from "vue-i18n";
 import { formatApiTypeTechnical } from "../../lib/apiTypeLabels";
 import type { ApiInputType, ProviderConnection } from "../../types/providerConnection";
 
-const props = defineProps<{
-    connection: ProviderConnection;
-    inputTypes: ApiInputType[];
-    operationLabel: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        connection: ProviderConnection;
+        inputTypes: ApiInputType[];
+        operationLabel: string;
+        /** 外层已展示类型摘要时只渲染展开说明。 */
+        showType?: boolean;
+    }>(),
+    { showType: true },
+);
 
 const { t } = useI18n();
 const inputType = computed(() =>
@@ -28,7 +33,7 @@ const inputType = computed(() =>
 </script>
 
 <template>
-    <dd data-testid="provider-connection-readonly-type" class="break-all">
+    <dd v-if="props.showType" data-testid="provider-connection-readonly-type" class="break-all">
         {{ formatApiTypeTechnical(connection.apiTypeId, connection.apiTypeVersion) }}
         · {{ operationLabel }}
     </dd>
