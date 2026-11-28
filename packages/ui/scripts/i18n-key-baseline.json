@@ -1,8 +1,8 @@
 {
     "$comment": "i18n 扁平键不变量基线（task-1059）：由 flatten-keys.ts 的同一求值路径产出，逐键比对。只能由 node scripts/check-i18n-key-invariant.mjs --write-baseline 生成；丢键默认拒绝覆盖，确需删除必须再加 --allow-key-loss 并在提交说明里写明原因。勿手改。",
     "locales": ["en-US", "zh-CN"],
-    "total": 7756,
-    "unique": 3878,
+    "total": 7754,
+    "unique": 3877,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -2484,7 +2484,6 @@
         "settings.providerHub.detailPricing",
         "settings.providerHub.discoveryCurated",
         "settings.providerHub.discoveryHint",
-        "settings.providerHub.discoveryLitellm",
         "settings.providerHub.discoveryManual",
         "settings.providerHub.discoveryRemote",
         "settings.providerHub.driftBadge",
