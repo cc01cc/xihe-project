@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { CircleAlert, MoreHorizontal } from "@lucide/vue";
 import { useRouter } from "vue-router";
@@ -9,20 +9,9 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu";
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from "../../../../components/ui/sheet";
 import { standaloneChatPath, workspaceSessionPath } from "../../../../lib/routes";
 import type { Session } from "../../../../types";
 import type { DelegationUsageView } from "../../../../composables/api";
-
-const SessionContextPanel = defineAsyncComponent(
-    () => import("../../components/SessionContextPanel.vue"),
-);
 
 const props = withDefaults(
     defineProps<{
@@ -63,21 +52,36 @@ const { t } = useI18n();
 const router = useRouter();
 
 /**
- * task-1467：会话行 ⋯ 的「会话设置」—— 打开**这条会话**的 `SessionContextPanel`。
- * 先把路由落到会话自身（工作区会话 / 独立会话各走既有地址），再在右侧 Sheet 承载面板；
- * 已选中该会话时同样有效（Sheet 仍会打开）。
+ * task-1467 / task-1492：会话行 ⋯ 的「会话设置」= 打开**这条会话**的会话配置页签。
+ *
+ * <p>落点只有一处：工作区会话先路由到自身，并在 query 上带 `sessionConfig=<sid>`；
+ * `WorkspaceWorkbench` 消费该 query 后调用 `openSessionConfigTab`（`openDockTab` 的
+ * `tabs.includes` 就是「已有则聚焦、没有才新开」的唯一判定），随后抹掉 query。
+ * 侧栏不自己开页签，也不另造 Sheet/面板组件。</p>
+ *
+ * <p>独立会话没有 dock，`ChatPanel` 里的 `SessionSettingsPanel` 摘要行就是它的就地配置入口
+ * ⇒ 只路由到会话自身，不带 query（StandaloneChatView 没有 query 消费者）。</p>
  */
-const settingsOpen = ref(false);
 const isStandalone = computed(() => !props.session.workspaceId);
 const canOpenActions = computed(() => props.canMutate || isStandalone.value);
 
 async function openSessionSettings() {
     showContextMenu.value = false;
-    const target = props.session.workspaceId
-        ? workspaceSessionPath(props.session.workspaceId, props.session.id)
-        : standaloneChatPath(props.session.id);
-    if (router.currentRoute.value.path !== target) await router.push(target);
-    settingsOpen.value = true;
+    const workspaceId = props.session.workspaceId;
+    if (!workspaceId) {
+        const target = standaloneChatPath(props.session.id);
+        if (router.currentRoute.value.path !== target) await router.push(target);
+        return;
+    }
+    const target = workspaceSessionPath(workspaceId, props.session.id);
+    const sameSession = router.currentRoute.value.path === target;
+    await router.push({
+        path: target,
+        query: {
+            ...(sameSession ? router.currentRoute.value.query : {}),
+            sessionConfig: props.session.id,
+        },
+    });
 }
 
 const isRenaming = ref(false);
@@ -293,21 +297,4 @@ function handleRenameKeydown(e: KeyboardEvent) {
             </div>
         </div>
     </Teleport>
-    <Sheet v-model:open="settingsOpen">
-        <SheetContent side="right" width="config" class="w-full">
-            <SheetHeader>
-                <SheetTitle data-testid="session-item-settings-title">
-                    {{ t("sessionSettings.title") }}
-                </SheetTitle>
-                <SheetDescription class="sr-only">
-                    {{ t("sessionSettings.openInPanel") }}
-                </SheetDescription>
-            </SheetHeader>
-            <SessionContextPanel
-                v-if="settingsOpen"
-                :session-id="session.id"
-                data-testid="session-item-settings-panel"
-            />
-        </SheetContent>
-    </Sheet>
 </template>

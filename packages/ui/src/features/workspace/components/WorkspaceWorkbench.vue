@@ -833,6 +833,34 @@ watch(
 );
 
 /**
+ * task-1492：会话行 ⋯「会话设置」的跨组件入口。
+ *
+ * <p>侧栏不持有 dock 的写入权，只把一个事实带到 query：`sessionConfig=<sid>`。
+ * 本组件消费后调用 `openSessionConfigTab(sid)` —— 与聊天列摘要行、右键「+」同一条路
+ * （`openDockTab` 的 `tabs.includes` 即「已有则聚焦」的唯一判定），消费后抹掉 query。</p>
+ *
+ * <p>为什么用会话 id 而不是布尔标志：路由切换与本组件 props 的更新顺序不由我们控制，
+ * 直接拿 query 里的 sid 才能保证聚焦的是用户点的那条会话。</p>
+ */
+const requestedSessionConfigId = computed<string | null>(() => {
+    const value = route.query.sessionConfig;
+    return typeof value === "string" && value.length > 0 ? value : null;
+});
+
+function consumeSessionConfigQuery(): void {
+    const sessionId = requestedSessionConfigId.value;
+    if (sessionId === null) return;
+    openSessionConfigTab(sessionId);
+    void router.replace({ query: { ...route.query, sessionConfig: undefined } });
+}
+
+onMounted(consumeSessionConfigQuery);
+watch(requestedSessionConfigId, (value, previous) => {
+    if (value === null || value === previous) return;
+    consumeSessionConfigQuery();
+});
+
+/**
  * Closing the last tab collapses the dock (ruling: closing the last one rolls it up).
  *
  * PLAN-0626 D26-13: closing the *active* tab activates its **nearest neighbour** (right
