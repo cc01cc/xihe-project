@@ -421,30 +421,30 @@ async function save(publish: boolean) {
         :heading-level="3"
         :padded="false"
     >
-        <template #actions>
-            <Select v-model="selectedType">
-                <SelectTrigger
-                    data-testid="api-request-type"
-                    :aria-label="t('common.apiType')"
-                    class="rounded-md border bg-background px-2 py-1 text-sm"
-                >
-                    <SelectValue />
-                </SelectTrigger>
-                <!-- task-152: 选项名最长 191px（Anthropic Messages 协议@1），触发器 155px 装不下 4 个选项
-                     ⇒ 该处只有 4 项、不属 >8 项站点，保留 Select，仅给面板加下限 240px 让最长的那个完整显示
-                     （208px 实测文本区只有 162px，仍裁 2 项）。 -->
-                <SelectContent class="min-w-60">
-                    <SelectItem v-for="type in types" :key="typeKey(type)" :value="typeKey(type)">
-                        {{ formatApiType(type.apiTypeId, null, t) }}
-                    </SelectItem>
-                </SelectContent>
-            </Select>
-        </template>
         <div class="grid min-h-80 md:grid-cols-[18rem_1fr]">
             <nav
                 class="border-b p-2 md:border-b-0 md:border-r"
                 :aria-label="t('settings.apiRequest.templates')"
             >
+                <Select v-if="!readonly" v-model="selectedType">
+                    <SelectTrigger
+                        data-testid="api-request-type"
+                        :aria-label="t('settings.apiRequest.newTemplateType')"
+                        class="mb-2 w-full rounded-md border bg-background px-2 py-1 text-sm"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <!-- task-152 裁定保留 Select（4 项，不属 >8 项站点）；下限 min-w-60 让最长选项完整显示。 -->
+                    <SelectContent class="min-w-60">
+                        <SelectItem
+                            v-for="type in types"
+                            :key="typeKey(type)"
+                            :value="typeKey(type)"
+                        >
+                            {{ formatApiType(type.apiTypeId, null, t) }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
                 <button
                     v-if="!readonly"
                     type="button"
