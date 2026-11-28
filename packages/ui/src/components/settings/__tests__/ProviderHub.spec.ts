@@ -1446,13 +1446,44 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("saves without auto-verifying the connection (task-953 R19)", async () => {
+    it("saves then auto-verifies the connection once (task-1404)", async () => {
         const wrapper = await mountHub();
         const modal = await openManage(wrapper);
         await modal.get("form").trigger("submit");
         await flushPromises();
         expect(updateProviderConnection).toHaveBeenCalledWith(user.id, expect.anything());
+        expect(verifyProviderConnection).toHaveBeenCalledTimes(1);
+        expect(verifyProviderConnection).toHaveBeenCalledWith(user.id);
+        wrapper.unmount();
+    });
+
+    it("blocks verify with a save-first prompt when an inline key is not saved (task-1404)", async () => {
+        const wrapper = await mountHub();
+        const modal = await openManage(wrapper);
+        await modal.get('[data-testid="provider-credential-replace"]').trigger("click");
+        await modal.get('[data-testid="provider-credential-api-key"]').setValue("sk-draft-unsaved");
+        await modal.get('[data-testid="provider-connection-verify-only"]').trigger("click");
+        await flushPromises();
+        // 草稿密钥尚未保存 ⇒ 不发 verify，提示先保存（不把「没保存」当成「验不过」）。
         expect(verifyProviderConnection).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+            i18n.global.t("settings.providerHub.verifyNeedsSave"),
+        );
+        wrapper.unmount();
+    });
+
+    it("asks for a key before verifying a connection with no saved credential (task-1404)", async () => {
+        vi.mocked(listProviderConnections).mockResolvedValue({
+            connections: [{ ...user, hasKey: false, credentialId: undefined }],
+        });
+        const wrapper = await mountHub();
+        const modal = await openManage(wrapper);
+        await modal.get('[data-testid="provider-connection-verify-only"]').trigger("click");
+        await flushPromises();
+        expect(verifyProviderConnection).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+            i18n.global.t("settings.providerHub.toastApiKeyRequired"),
+        );
         wrapper.unmount();
     });
 

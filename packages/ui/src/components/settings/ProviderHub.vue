@@ -1099,7 +1099,7 @@ function validateForm(): boolean {
     return true;
 }
 
-/** task-953（R19）：保存只走 POST/PATCH，不再自动验证；成功后关闭表单。 */
+/** task-1404：保存后按需自动验证一次。 */
 async function save() {
     if (!validateForm()) return;
     const provider = selectedProvider.value!;
@@ -1157,6 +1157,14 @@ async function save() {
         configStore.invalidateProviderConnections();
         await load();
         toast.success(t("settings.providerHub.toastSaved"));
+        // task-1404：有凭据则自动验证一次（复用只读 verify）。
+        if (connection.hasKey || connection.credentialId) {
+            editingConnection.value = connection;
+            credentialChoice.value = "keep";
+            form.apiKey = "";
+            form.credentialId = "";
+            await verifyOnly();
+        }
     } catch (cause: unknown) {
         logger.warn("Provider Hub save failed", cause);
         const problem = cause instanceof ApiError ? cause.problem : undefined;
@@ -1176,15 +1184,25 @@ async function save() {
     closeForm();
 }
 
-/**
- * task-953（R19）：只验证不保存。验证端点只接受已落库的连接 ⇒ 新建表单先保存才可验证，
- * 此处明确提示而不是偷偷写入；编辑态直接验证已保存的连接，不触发 POST/PATCH。
- */
+/** task-1404：三态守卫 —— 未填密钥 / 填了未保存 / 已保存（直接验）。 */
 async function verifyOnly() {
     if (!validateForm()) return;
     const connection = editingConnection.value;
     if (!connection) {
         toast.error(t("settings.providerHub.verifyNeedsSave"));
+        return;
+    }
+    // 草稿未保存：验证只读已保存凭据，草稿看不到。
+    const draftKey = credentialChoice.value === "inline" && form.apiKey.trim().length > 0;
+    const storedBinding = connection.credentialId ?? "";
+    const bindingChanged =
+        credentialChoice.value === "bind" && form.credentialId.trim() !== storedBinding;
+    if (draftKey || bindingChanged) {
+        toast.error(t("settings.providerHub.verifyNeedsSave"));
+        return;
+    }
+    if (!connection.hasKey && !connection.credentialId) {
+        toast.error(t("settings.providerHub.toastApiKeyRequired"));
         return;
     }
     verifyTimeouts.clear(connection.id);
