@@ -7,12 +7,11 @@ export const messages = {
             // task-509 补提交：403 卡**仍点名缺失原子**（`OrgMembersView.spec.ts` 与
             // `packages/ui/AGENTS.md` 的 atom-denied 口径都要求点名），只把内部术语换成用户话。
             title: "组织成员",
-            desc: "按组织架构查看人类成员与智能体。在左树节点上用 + 新建子单元、就地改名或搬移；在成员表内新建或添加成员、编辑角色、移出成员。保存失败时会显示原因，并保留你已填写的内容。",
-            // task-1010：本页不再自带「智能体主体」列表，只留一个去实例设置「平台智能体」页的入口。
-            // task-1018：「平台级智能体」与设置页的「平台智能体」是两个名字 ⇒ 统一成后者；
-            // 末尾补一句「个人智能体在哪」，让 0 个平台智能体与本页的成员列表不再互相矛盾。
+            desc: "按组织架构查看人类成员与你有权看到的智能体。智能体不再按个人/平台分类，范围由归属与权限决定。左树节点可用 + 新建子单元、就地改名或搬移；成员表内可新建或添加成员、编辑角色、移出成员。",
+            // task-1450：智能体就是组织成员，不按「个人/平台」框定；设置里的智能体页
+            // 退化为管理入口之一（模板、停用、删除），不再是智能体的独占创建地。
             platformAgentsHint:
-                "你自己创建的智能体（个人智能体）按组织归属出现在本页成员表里，并在「工作区 → 智能体」里管理与绑定。平台智能体属于整个实例，在设置里统一创建与维护：",
+                "本页同时列出人类成员与你有权看到的智能体；不在当前单元的智能体会标成「不在当前单元」。模板、停用、删除等管理入口在设置有：",
             searchPlaceholder: "在可见组织树内搜索名称…",
             searchEmpty: "没有命中的组织单元。",
             treeEmpty: "当前账号不在任何组织单元中，或组织树为空。",
@@ -32,8 +31,16 @@ export const messages = {
             colKind: "类型",
             colUnit: "所在单元",
             colRole: "角色",
+            colOwnership: "归属",
             colActions: "操作",
             currentUnit: "当前单元：{name}",
+            ownershipUser: "用户账号",
+            ownershipUserAgent: "用户归属",
+            ownershipInstance: "实例归属",
+            unitOutsideView: "不在当前单元",
+            directoryHint:
+                "表内同时列出你有权看到的智能体；单元列写明它挂在哪，读不到单元的显示为「不在当前单元」。可见范围由单元成员读面与智能体读面共同决定。",
+            directoryPartial: "部分智能体目录未读取成功：{detail}",
             roleLoading: "正在读取角色…",
             roleGated: "需实例管理员",
             roleUnread: "角色读取失败",
@@ -221,6 +228,14 @@ export const messages = {
             createNameLabel: "显示名（可选）",
             createAgentNameLabel: "智能体名称",
             createAgentNameHint: "字母 / 汉字 / 数字，且不能以数字开头；创建后放进当前单元。",
+            createTemplateLabel: "模板（可选）",
+            createTemplateDefault: "不使用模板",
+            createTemplateHint: "模板提供默认配置；下面的模型意图会覆盖模板里的模型。",
+            createTemplateLoading: "正在读取可用模板…",
+            createTemplateUnavailable: "模板列表读取失败；仍可按名称创建。",
+            createTemplateEmpty: "没有可用模板；仍可按名称创建。",
+            createModelUnavailable:
+                "没有可用的模型连接或模型目录；可先只填名称创建，稍后在智能体详情里配置模型。",
             createSubmit: "创建并加入",
             createNeedsUnit: "先在左栏选中一个组织单元，才能建成员。",
             createPasswordDesc: "账号 {account} 已创建并加入当前单元。一次性临时密码如下：",
@@ -233,11 +248,11 @@ export const messages = {
     "en-US": {
         orgMembers: {
             title: "Org members",
-            desc: "Browse humans and agent principals by org structure. Use + on a tree node to create a sub-unit, rename or move in place; create or attach members, edit roles and remove them inside the member table. Failures show the reason and keep your input.",
+            desc: "Browse humans and the agents you are allowed to see by org structure. Agents are no longer split into personal/platform types; scope follows ownership and permissions. Use + on a tree node to create a sub-unit, rename or move in place; create or attach members, edit roles and remove them inside the member table.",
             // task-1010: this page no longer embeds the agent-principals list; it only links to settings.
-            // task-1018: one name for the instance-scoped set, plus where personal agents live.
+            // task-1450: agents are org members; settings is one management entry, not the only home.
             platformAgentsHint:
-                "Agents you created yourself (personal agents) appear under the Agent kind in this page's member table and are managed and bound under Workspace → Agents. Platform agents belong to the whole instance and are created and maintained in settings:",
+                "This page lists humans and the agents you are allowed to see; agents outside the current unit are marked “outside current unit”. Template, disable and delete management live in settings:",
             searchPlaceholder: "Search names in the visible tree…",
             searchEmpty: "No org unit matched.",
             treeEmpty: "This account belongs to no org unit, or the tree is empty.",
@@ -256,8 +271,16 @@ export const messages = {
             colKind: "Type",
             colUnit: "Unit",
             colRole: "Role",
+            colOwnership: "Ownership",
             colActions: "Actions",
             currentUnit: "Current unit: {name}",
+            ownershipUser: "User account",
+            ownershipUserAgent: "User-owned",
+            ownershipInstance: "Instance-owned",
+            unitOutsideView: "Outside current unit",
+            directoryHint:
+                "Agents you are allowed to see are listed here too; the Unit column says where each is attached, and “Outside current unit” means the member read face did not expose a unit. Visibility comes from the unit-member and agent read faces together.",
+            directoryPartial: "Part of the agent directory could not be read: {detail}",
             roleLoading: "Reading roles…",
             roleGated: "Instance administrator required",
             roleUnread: "Could not read roles",
@@ -469,6 +492,15 @@ export const messages = {
             createAgentNameLabel: "Agent name",
             createAgentNameHint:
                 "Letters / Chinese characters / digits, not starting with a digit; the agent is placed in the selected unit.",
+            createTemplateLabel: "Template (optional)",
+            createTemplateDefault: "No template",
+            createTemplateHint:
+                "The template supplies defaults; the model intent below overrides the template's model.",
+            createTemplateLoading: "Reading available templates…",
+            createTemplateUnavailable: "Could not read templates; you can still create by name.",
+            createTemplateEmpty: "No template available; you can still create by name.",
+            createModelUnavailable:
+                "No usable model connection or model catalog; you can create by name first and configure the model later in the agent detail.",
             createSubmit: "Create and add",
             createNeedsUnit: "Select an org unit in the left column before creating a member.",
             createPasswordDesc:

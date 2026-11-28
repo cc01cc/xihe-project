@@ -100,9 +100,9 @@ function onTreeWritten(): void {
             task-1010（用户 2026-11-24 裁定 A）：组织树 + 成员表 + 详情是成员与智能体的
             唯一读面，独立「智能体主体」列表与「创建智能体」按钮从本页移除。
 
-            保留的只是一个去实例设置「平台智能体」页的轻量入口：平台级主体的创建、删除
-            与凭据仍属于设置域，本页不再重复承载同一列表（否则两处各自取数、各自分页，
-            用户看到的是两套不完全同步的真相）。
+            task-1450：智能体就是组织成员，不按「个人/平台」框定；本页统一列出人类与
+            可见智能体。设置里的智能体页退化为管理入口之一（模板、停用、删除），
+            不再宣称自己是平台智能体的唯一创建/维护地。
         -->
         <div class="mx-auto w-full max-w-6xl px-6 pb-8" data-testid="org-members-agents-link">
             <p class="text-sm text-muted-foreground">
@@ -111,7 +111,7 @@ function onTreeWritten(): void {
                     :to="{ name: 'settings-instance-agent-principals' }"
                     class="font-medium text-foreground underline underline-offset-2 hover:text-primary"
                 >
-                    {{ t("settings.instanceResources.agents.title") }}
+                    {{ t("settings.ia.resourceAgents") }}
                 </RouterLink>
             </p>
         </div>

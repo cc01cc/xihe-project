@@ -35,7 +35,7 @@ export const shardMessages = {
         },
         permissionAtom: {
             credentialManage: "凭据管理",
-            createOwnAgent: "创建个人智能体",
+            createOwnAgent: "创建智能体",
             writeInstanceContent: "写入实例内容",
             // task-69：实例层**读面**原子的显示名（403 卡片点名的就是它）。
             readInstanceContent: "读取实例内容",
@@ -191,10 +191,9 @@ export const shardMessages = {
             groupSecurity: "安全与权限",
             groupInstanceResources: "实例资源",
             groupMyResources: "我的资源",
-            // task-88（用户裁定 A）：实例层叫「平台智能体」，不叫「智能体」也不叫「智能体主体」。
-            // 理由：实例层 = 全平台可用的那些；用户层 = 你个人的主体身份（组织成员页承载）。
-            // 改文案不改 key/id —— 别名换名会让 testid 与路由一起漂移，收益为零。
-            resourceAgents: "平台智能体",
+            // task-1450（用户 2026-11-28 裁定）：不再按「个人/平台」框定智能体；
+            // 这里是智能体管理入口之一，范围由归属与权限决定。key/id 不动，避免 testid 与路由漂移。
+            resourceAgents: "智能体管理",
             resourceMcp: "MCP 服务器",
             resourceCredentials: "凭据",
             resourceSkills: "技能",
@@ -217,7 +216,7 @@ export const shardMessages = {
             // task-108（2026-11-15）：`gapNoteAgent` 键已删 —— 3072eee0a（2026-11-10）引入时是
             // 「实例级资源行占位」的缺口说明，消费者在 task-165（b1e5d5eec）按「转真就摘缺口」摘除，
             // 此后 0 引用（唯一动态通道 `t(item.gapNoteKey)` 只被 gapNoteKnowledge 命中）。
-            // 文案亦已为假：实例级平台智能体真入口是 task-91 的 /settings/instance/agent-principals。
+            // 文案亦已为假：实例归属智能体的管理入口是 task-91 的 /settings/instance/agent-principals。
             // D-1043「层名只能是个人层」仍由 settings.contextTemplate.layerUser 作证（terminology.spec.ts）。
             // task-26（批 1）：层名只能是「个人层」（D-1043）。
             gapNoteMcp:
@@ -324,7 +323,7 @@ export const shardMessages = {
         },
         permissionAtom: {
             credentialManage: "Credential management",
-            createOwnAgent: "Create your own agents",
+            createOwnAgent: "Create agents",
             writeInstanceContent: "Write instance content",
             // task-69: display name of the instance-layer read atom (the 403 card names it).
             readInstanceContent: "Read instance content",
@@ -487,7 +486,7 @@ export const shardMessages = {
             groupSecurity: "Security & permissions",
             groupInstanceResources: "Instance resources",
             groupMyResources: "My resources",
-            resourceAgents: "Platform agents",
+            resourceAgents: "Agent management",
             resourceMcp: "MCP servers",
             resourceCredentials: "Credentials",
             resourceSkills: "Skills",

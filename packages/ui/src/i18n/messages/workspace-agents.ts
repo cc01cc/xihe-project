@@ -238,7 +238,7 @@ export const shardMessages = {
         agentMemoryWriteFailed: "记忆写入失败，请重试",
         agentDisabledSuccess: "智能体已禁用",
         agentDisableForbidden:
-            "缺少禁用权限：请让管理员为本工作区授予 MANAGE_WORKSPACE_AGENTS，或由该个人智能体的属主操作。",
+            "缺少禁用权限：请让管理员为本工作区授予 MANAGE_WORKSPACE_AGENTS，或由该智能体的属主操作。",
         agentDisableFailed: "禁用智能体失败",
         agentResourceFor: "{action} 资源范围",
         agentActionRead: "读取",

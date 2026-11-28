@@ -166,7 +166,7 @@ async function confirmMove(): Promise<void> {
 
 <template>
     <tr data-testid="org-member-attach-row">
-        <td colspan="5" class="bg-muted/30 px-4 py-3">
+        <td colspan="6" class="bg-muted/30 px-4 py-3">
             <div class="space-y-2">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-sm font-medium">{{ t("orgMembers.attachTitle") }}</span>

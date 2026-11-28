@@ -20,6 +20,7 @@ import {
     type ApiOrgUnitNode,
     type ApiPreset,
 } from "../../../composables/api";
+import { listInstanceAgents } from "../../../services/instanceResources";
 import {
     classifyOrgTreeError,
     orgUnitNames,
@@ -40,15 +41,23 @@ const props = defineProps<{
 const { t } = useI18n();
 const auth = useAuthStore();
 
+type MemberOwnership = "USER" | "INSTANCE" | null;
+
+/** task-1450：同一张表里既有单元成员，也有「有权限看到但不在当前单元」的智能体。 */
+interface OrgMemberRow extends ApiOrgUnitMember {
+    ownership: MemberOwnership;
+}
+
 function isSelfSuperAdmin(member: ApiOrgUnitMember): boolean {
     return auth.isInstanceSuper && !!auth.user && member.memberId === auth.user.id;
 }
 
-const members = ref<ApiOrgUnitMember[]>([]),
+const members = ref<OrgMemberRow[]>([]),
     loading = ref(false),
     error = ref<OrgTreeErrorKind | "">(""),
     errorDetail = ref(""),
-    includeDescendants = ref(true);
+    includeDescendants = ref(true),
+    directoryError = ref("");
 
 let loadSeq = 0;
 const loadedUnitId = ref<string | null>(null);
@@ -65,16 +74,65 @@ async function load() {
     loading.value = members.value.length === 0;
     error.value = "";
     errorDetail.value = "";
+    directoryError.value = "";
     try {
-        const rows = await api.listOrgUnitMembers(unit.id, {
-            includeDescendants: includeDescendants.value,
-        });
+        const [unitResult, mineResult, instanceResult] = await Promise.allSettled([
+            api.listOrgUnitMembers(unit.id, {
+                includeDescendants: includeDescendants.value,
+            }),
+            api.listMyAgentPrincipals(),
+            listInstanceAgents(),
+        ]);
+        if (unitResult.status === "rejected") throw unitResult.reason;
+        const rows = unitResult.value;
         await resolveOrgUnitNames(
             unit,
             rows.map((row) => row.orgUnitId),
         );
         if (seq !== loadSeq) return;
-        members.value = rows;
+        const directory = new Map<string, { name: string; ownership: MemberOwnership }>();
+        if (mineResult.status === "fulfilled") {
+            for (const principal of mineResult.value) {
+                directory.set(principal.principalId, {
+                    name: principal.name,
+                    ownership: principal.ownership ?? "USER",
+                });
+            }
+        }
+        if (instanceResult.status === "fulfilled") {
+            for (const agent of instanceResult.value.agents) {
+                directory.set(agent.id, { name: agent.name, ownership: "INSTANCE" });
+            }
+        }
+        const directoryProblems: string[] = [];
+        if (mineResult.status === "rejected")
+            directoryProblems.push(problemText(mineResult.reason));
+        if (instanceResult.status === "rejected") {
+            directoryProblems.push(problemText(instanceResult.reason));
+        }
+        directoryError.value = directoryProblems.join(" · ");
+        const merged: OrgMemberRow[] = rows.map((row) => ({
+            memberKind: row.memberKind,
+            memberId: row.memberId,
+            orgUnitId: row.orgUnitId,
+            displayName: row.displayName,
+            ownership:
+                row.memberKind === "human"
+                    ? "USER"
+                    : (directory.get(row.memberId)?.ownership ?? null),
+        }));
+        const seen = new Set(merged.map((row) => row.memberKind + ":" + row.memberId));
+        for (const [memberId, info] of directory) {
+            if (seen.has("agent_principal:" + memberId)) continue;
+            merged.push({
+                memberKind: "agent_principal",
+                memberId,
+                orgUnitId: "",
+                displayName: info.name,
+                ownership: info.ownership,
+            });
+        }
+        members.value = merged;
     } catch (cause) {
         if (seq !== loadSeq) return;
         error.value = classifyOrgTreeError(cause);
@@ -99,6 +157,17 @@ watch(
 
 function unitDisplayName(id: string): string {
     return orgUnitNames.value.get(id) ?? "—";
+}
+
+function memberUnitLabel(member: ApiOrgUnitMember): string {
+    return member.orgUnitId ? unitDisplayName(member.orgUnitId) : t("orgMembers.unitOutsideView");
+}
+
+function ownershipLabel(member: OrgMemberRow): string {
+    if (member.memberKind === "human") return t("orgMembers.ownershipUser");
+    if (member.ownership === "INSTANCE") return t("orgMembers.ownershipInstance");
+    if (member.ownership === "USER") return t("orgMembers.ownershipUserAgent");
+    return "—";
 }
 
 const detailMember = ref<ApiOrgUnitMember | null>(null);
@@ -242,6 +311,7 @@ function onMemberAttached(): void {
 }
 
 function beginRemove(member: ApiOrgUnitMember): void {
+    if (!member.orgUnitId) return;
     removeProblem.value = "";
     removingMember.value = member;
 }
@@ -266,7 +336,7 @@ async function confirmRemove(): Promise<void> {
 
 function openDetail(member: ApiOrgUnitMember) {
     detailMember.value = member;
-    detailUnitName.value = unitDisplayName(member.orgUnitId);
+    detailUnitName.value = memberUnitLabel(member);
     detailOpen.value = true;
 }
 
@@ -278,6 +348,7 @@ function onDetailChangeRole(member: ApiOrgUnitMember): void {
 
 function onDetailRemove(member: ApiOrgUnitMember): void {
     detailOpen.value = false;
+    if (!member.orgUnitId) return;
     beginRemove(member);
 }
 
@@ -320,6 +391,7 @@ const errorDesc = computed(() =>
                     @update:model-value="includeDescendants = $event"
                 />
             </label>
+            <p class="w-full text-xs text-muted-foreground">{{ t("orgMembers.directoryHint") }}</p>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
             <p v-if="!unit" data-testid="org-member-hint" class="p-4 text-sm text-muted-foreground">
@@ -345,152 +417,171 @@ const errorDesc = computed(() =>
                     {{ t("orgMembers.retry") }}
                 </button>
             </div>
-            <table v-else class="w-full text-sm" data-testid="org-member-table">
-                <thead>
-                    <tr class="border-b text-left text-muted-foreground">
-                        <th class="px-4 py-2 font-medium">{{ t("orgMembers.colName") }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t("orgMembers.colKind") }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t("orgMembers.colUnit") }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t("orgMembers.colRole") }}</th>
-                        <th class="px-4 py-2 text-right font-medium">
-                            {{ t("orgMembers.colActions") }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="member in members"
-                        :key="member.memberKind + ':' + member.memberId"
-                        class="border-b last:border-0"
-                        :data-testid="'org-member-row-' + member.memberId"
-                    >
-                        <td class="px-4 py-2">
-                            <button
-                                type="button"
-                                class="rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                                :title="member.memberId"
-                                :data-testid="'org-member-open-' + member.memberId"
-                                @click="openDetail(member)"
-                            >
-                                {{ member.displayName ?? "—" }}
-                            </button>
-                            <Badge
-                                v-if="isSelfSuperAdmin(member)"
-                                variant="outline"
-                                class="ms-2"
-                                :data-testid="'org-member-super-' + member.memberId"
-                            >
-                                {{ t("orgMembers.superAdminBadge") }}
-                            </Badge>
-                        </td>
-                        <td class="px-4 py-2">
-                            <Badge
-                                variant="secondary"
-                                :data-testid="'org-member-kind-' + member.memberId"
-                            >
-                                {{
-                                    member.memberKind === "human"
-                                        ? t("orgMembers.kindHuman")
-                                        : t("orgMembers.kindAgent")
-                                }}
-                            </Badge>
-                        </td>
-                        <td class="px-4 py-2" :data-testid="'org-member-unit-' + member.memberId">
-                            {{ unitDisplayName(member.orgUnitId) }}
-                        </td>
-                        <td class="px-4 py-2">
-                            <OrgMemberRoleCell
-                                :member="member"
-                                :roles="rolesFor(member)"
-                                :presets="rolePresetOptions"
-                                :state="rolesState"
-                                :busy="roleBusyId === member.memberId"
-                                :problem="roleProblemByMember[member.memberId]"
-                                :open="roleEditMemberId === member.memberId"
-                                @save="onRoleSave(member, $event)"
-                                @update:open="onRoleOpenChange(member, $event)"
-                            />
-                        </td>
-                        <td class="px-4 py-2 text-right whitespace-nowrap">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                :data-testid="'org-member-detail-' + member.memberId"
-                                @click="openDetail(member)"
-                            >
-                                {{ t("orgMembers.actionsDetail") }}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="text-destructive"
-                                :data-testid="'org-member-remove-' + member.memberId"
-                                @click="beginRemove(member)"
-                            >
-                                {{ t("orgMembers.actionsRemove") }}
-                            </Button>
-                        </td>
-                    </tr>
-                    <tr v-if="!members.length" data-testid="org-member-empty">
-                        <td colspan="5" class="px-4 py-6 text-sm text-muted-foreground">
-                            {{ t("orgMembers.membersEmpty") }}
-                        </td>
-                    </tr>
-                    <OrgUnitMemberCreateRow
-                        v-if="unit && createOpen"
-                        :unit="unit"
-                        :refresh="onMemberCreated"
-                        @close="createOpen = false"
-                        @cancel="createOpen = false"
-                    />
-                    <OrgUnitMemberAttachRow
-                        v-if="unit && attachOpen"
-                        :unit="unit"
-                        @attached="onMemberAttached"
-                        @close="attachOpen = false"
-                        @cancel="attachOpen = false"
-                    />
-                </tbody>
-                <tfoot v-if="unit">
-                    <tr class="border-t">
-                        <td colspan="5" class="px-4 py-2">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <Button
-                                    v-if="!createOpen"
+            <template v-else>
+                <p
+                    v-if="directoryError"
+                    data-testid="org-member-directory-warning"
+                    class="border-b px-4 py-2 text-xs text-destructive"
+                >
+                    {{ t("orgMembers.directoryPartial", { detail: directoryError }) }}
+                </p>
+                <table class="w-full text-sm" data-testid="org-member-table">
+                    <thead>
+                        <tr class="border-b text-left text-muted-foreground">
+                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colName") }}</th>
+                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colKind") }}</th>
+                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colUnit") }}</th>
+                            <th class="px-4 py-2 font-medium">
+                                {{ t("orgMembers.colOwnership") }}
+                            </th>
+                            <th class="px-4 py-2 font-medium">{{ t("orgMembers.colRole") }}</th>
+                            <th class="px-4 py-2 text-right font-medium">
+                                {{ t("orgMembers.colActions") }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="member in members"
+                            :key="member.memberKind + ':' + member.memberId"
+                            class="border-b last:border-0"
+                            :data-testid="'org-member-row-' + member.memberId"
+                        >
+                            <td class="px-4 py-2">
+                                <button
                                     type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    data-testid="org-member-add-new"
-                                    @click="
-                                        attachOpen = false;
-                                        createOpen = true;
-                                    "
+                                    class="rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                                    :title="member.memberId"
+                                    :data-testid="'org-member-open-' + member.memberId"
+                                    @click="openDetail(member)"
                                 >
-                                    {{ t("orgMembers.inlineCreate") }}
+                                    {{ member.displayName ?? "—" }}
+                                </button>
+                                <Badge
+                                    v-if="isSelfSuperAdmin(member)"
+                                    variant="outline"
+                                    class="ms-2"
+                                    :data-testid="'org-member-super-' + member.memberId"
+                                >
+                                    {{ t("orgMembers.superAdminBadge") }}
+                                </Badge>
+                            </td>
+                            <td class="px-4 py-2">
+                                <Badge
+                                    variant="secondary"
+                                    :data-testid="'org-member-kind-' + member.memberId"
+                                >
+                                    {{
+                                        member.memberKind === "human"
+                                            ? t("orgMembers.kindHuman")
+                                            : t("orgMembers.kindAgent")
+                                    }}
+                                </Badge>
+                            </td>
+                            <td
+                                class="px-4 py-2"
+                                :data-testid="'org-member-unit-' + member.memberId"
+                            >
+                                {{ memberUnitLabel(member) }}
+                            </td>
+                            <td class="px-4 py-2">
+                                <Badge variant="outline">{{ ownershipLabel(member) }}</Badge>
+                            </td>
+                            <td class="px-4 py-2">
+                                <OrgMemberRoleCell
+                                    :member="member"
+                                    :roles="rolesFor(member)"
+                                    :presets="rolePresetOptions"
+                                    :state="rolesState"
+                                    :busy="roleBusyId === member.memberId"
+                                    :problem="roleProblemByMember[member.memberId]"
+                                    :open="roleEditMemberId === member.memberId"
+                                    @save="onRoleSave(member, $event)"
+                                    @update:open="onRoleOpenChange(member, $event)"
+                                />
+                            </td>
+                            <td class="px-4 py-2 text-right whitespace-nowrap">
+                                <Button
+                                    v-if="member.orgUnitId"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    :data-testid="'org-member-detail-' + member.memberId"
+                                    @click="openDetail(member)"
+                                >
+                                    {{ t("orgMembers.actionsDetail") }}
                                 </Button>
                                 <Button
-                                    v-if="!attachOpen"
                                     type="button"
-                                    variant="outline"
+                                    variant="ghost"
                                     size="sm"
-                                    data-testid="org-member-add-existing"
-                                    @click="
-                                        createOpen = false;
-                                        attachOpen = true;
-                                    "
+                                    class="text-destructive"
+                                    :data-testid="'org-member-remove-' + member.memberId"
+                                    @click="beginRemove(member)"
                                 >
-                                    {{ t("orgMembers.inlineAttach") }}
+                                    {{ t("orgMembers.actionsRemove") }}
                                 </Button>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ t("orgMembers.addInlineHint") }}
-                                </p>
-                            </div>
-                        </td>
-                    </tr>
-                </tfoot>
-            </table>
+                            </td>
+                        </tr>
+                        <tr v-if="!members.length" data-testid="org-member-empty">
+                            <td colspan="6" class="px-4 py-6 text-sm text-muted-foreground">
+                                {{ t("orgMembers.membersEmpty") }}
+                            </td>
+                        </tr>
+                        <OrgUnitMemberCreateRow
+                            v-if="unit && createOpen"
+                            :unit="unit"
+                            :refresh="onMemberCreated"
+                            @close="createOpen = false"
+                            @cancel="createOpen = false"
+                        />
+                        <OrgUnitMemberAttachRow
+                            v-if="unit && attachOpen"
+                            :unit="unit"
+                            @attached="onMemberAttached"
+                            @close="attachOpen = false"
+                            @cancel="attachOpen = false"
+                        />
+                    </tbody>
+                    <tfoot v-if="unit">
+                        <tr class="border-t">
+                            <td colspan="6" class="px-4 py-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        v-if="!createOpen"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        data-testid="org-member-add-new"
+                                        @click="
+                                            attachOpen = false;
+                                            createOpen = true;
+                                        "
+                                    >
+                                        {{ t("orgMembers.inlineCreate") }}
+                                    </Button>
+                                    <Button
+                                        v-if="!attachOpen"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        data-testid="org-member-add-existing"
+                                        @click="
+                                            createOpen = false;
+                                            attachOpen = true;
+                                        "
+                                    >
+                                        {{ t("orgMembers.inlineAttach") }}
+                                    </Button>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ t("orgMembers.addInlineHint") }}
+                                    </p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </template>
         </div>
         <OrgMemberDetailSheet
             :member="detailMember"

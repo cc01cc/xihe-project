@@ -1,11 +1,28 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Check, Copy, LoaderCircle } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "../../../components/ui/select";
 import { api, ApiError, type ApiOrgUnitNode } from "../../../composables/api";
 import { validateField } from "../../../lib/formValidation";
+import { useConfigStore } from "../../../stores/config";
+import { chatModelNamesOf } from "../../../services/providerConnectionService";
+import AgentModelBindingFields, {
+    type AgentModelBindingDraft,
+} from "../../../components/settings/AgentModelBindingFields.vue";
+import {
+    bindingComplete,
+    emptyBinding,
+    modelIntentOf,
+} from "../../../components/settings/instance-agents/binding";
 
 /**
  * task-1449：成员表里的「新建成员」内联行。
@@ -17,8 +34,10 @@ import { validateField } from "../../../lib/formValidation";
 const props = defineProps<{ unit: ApiOrgUnitNode; refresh?: () => unknown }>();
 const emit = defineEmits<{ created: []; close: []; cancel: [] }>();
 const { t } = useI18n();
+const configStore = useConfigStore();
 
 type MemberKind = "human" | "agent_principal";
+type TemplateSummary = Awaited<ReturnType<typeof api.getAgentTemplates>>["templates"][number];
 
 const kind = ref<MemberKind>("human");
 const email = ref("");
@@ -30,6 +49,11 @@ const problem = ref("");
 const temporary = ref<{ account: string; password: string } | null>(null);
 const copied = ref(false);
 const pendingSubject = ref<{ id: string; kind: MemberKind } | null>(null);
+const modelBinding = ref<AgentModelBindingDraft>(emptyBinding());
+const templateChoice = ref("__default__");
+const templates = ref<TemplateSummary[]>([]);
+const templatesLoading = ref(false);
+const templatesError = ref("");
 
 const emailCheck = computed(() => validateField("orgMember.email", email.value));
 const usernameCheck = computed(() =>
@@ -53,10 +77,51 @@ const submitDisabled = computed(() => {
             (nameCheck.value?.submitDisabled ?? false)
         );
     }
-    return agentName.value.trim().length === 0 || (nameCheck.value?.submitDisabled ?? true);
+    return (
+        agentName.value.trim().length === 0 ||
+        (nameCheck.value?.submitDisabled ?? true) ||
+        !bindingComplete(modelBinding.value)
+    );
 });
 
 const fieldsDisabled = computed(() => busy.value || pendingSubject.value !== null);
+
+const modelUnavailable = computed(() => {
+    if (!configStore.providerConnectionsLoaded) return false;
+    if (configStore.providerConnectionsError || configStore.modelError) return true;
+    return !configStore.providerConnections.some(
+        (connection) =>
+            connection.operation === "chat" &&
+            connection.enabled &&
+            chatModelNamesOf(connection, configStore.modelCache.providers).length > 0,
+    );
+});
+
+async function loadTemplateOptions(): Promise<void> {
+    templatesLoading.value = true;
+    templatesError.value = "";
+    try {
+        const [user, instance] = await Promise.allSettled([
+            api.getAgentTemplates("user"),
+            api.getAgentTemplates("instance"),
+        ]);
+        const merged = new Map<string, TemplateSummary>();
+        for (const result of [user, instance]) {
+            if (result.status !== "fulfilled") continue;
+            for (const template of result.value.templates) merged.set(template.id, template);
+        }
+        templates.value = [...merged.values()];
+        if (user.status === "rejected" && instance.status === "rejected") {
+            templatesError.value = problemText(user.reason);
+        }
+    } finally {
+        templatesLoading.value = false;
+    }
+}
+
+onMounted(() => {
+    void loadTemplateOptions();
+});
 
 function problemText(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -77,6 +142,8 @@ function reset(): void {
     temporary.value = null;
     copied.value = false;
     pendingSubject.value = null;
+    modelBinding.value = emptyBinding();
+    templateChoice.value = "__default__";
 }
 
 function finish(): void {
@@ -130,6 +197,10 @@ async function submit(): Promise<void> {
             } else {
                 const created = await api.createAgentPrincipal({
                     name: agentName.value.trim(),
+                    ...(templateChoice.value !== "__default__"
+                        ? { templateId: templateChoice.value }
+                        : {}),
+                    ...(modelBinding.value.model ? modelIntentOf(modelBinding.value) : {}),
                 });
                 pendingSubject.value = { id: created.principalId, kind: "agent_principal" };
             }
@@ -146,7 +217,7 @@ async function submit(): Promise<void> {
 
 <template>
     <tr data-testid="org-member-create-row">
-        <td colspan="5" class="bg-muted/30 px-4 py-3">
+        <td colspan="6" class="bg-muted/30 px-4 py-3">
             <div v-if="temporary" class="space-y-2" data-testid="org-member-create-password">
                 <p class="text-sm">
                     {{ t("orgMembers.createPasswordDesc", { account: temporary.account }) }}
@@ -289,6 +360,76 @@ async function submit(): Promise<void> {
                             {{ t("orgMembers.createAgentNameHint") }}
                         </p>
                     </div>
+                </div>
+
+                <div v-if="kind === 'agent_principal'" class="space-y-2">
+                    <div class="space-y-1">
+                        <label class="text-xs font-medium" for="org-member-create-template">{{
+                            t("orgMembers.createTemplateLabel")
+                        }}</label>
+                        <Select
+                            v-model="templateChoice"
+                            :disabled="fieldsDisabled || templatesLoading || templates.length === 0"
+                        >
+                            <SelectTrigger
+                                id="org-member-create-template"
+                                class="w-full"
+                                data-testid="org-member-create-template"
+                            >
+                                <SelectValue :placeholder="t('orgMembers.createTemplateDefault')" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__default__">
+                                    {{ t("orgMembers.createTemplateDefault") }}
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="template in templates"
+                                    :key="template.id"
+                                    :value="template.id"
+                                >
+                                    {{ template.name }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p class="text-xs text-muted-foreground">
+                            {{ t("orgMembers.createTemplateHint") }}
+                        </p>
+                        <p
+                            v-if="templatesLoading"
+                            class="text-xs text-muted-foreground"
+                            data-testid="org-member-create-template-loading"
+                        >
+                            {{ t("orgMembers.createTemplateLoading") }}
+                        </p>
+                        <p
+                            v-else-if="templatesError"
+                            class="text-xs text-destructive"
+                            data-testid="org-member-create-template-error"
+                        >
+                            {{ t("orgMembers.createTemplateUnavailable") }}
+                        </p>
+                        <p
+                            v-else-if="templates.length === 0"
+                            class="text-xs text-muted-foreground"
+                            data-testid="org-member-create-template-empty"
+                        >
+                            {{ t("orgMembers.createTemplateEmpty") }}
+                        </p>
+                    </div>
+                    <AgentModelBindingFields
+                        v-model="modelBinding"
+                        field-prefix="org-member-create-model"
+                        hint-prefix="org-member-create-model-hint"
+                        hide-restrict
+                        :disabled="fieldsDisabled"
+                    />
+                    <p
+                        v-if="modelUnavailable"
+                        class="text-xs text-muted-foreground"
+                        data-testid="org-member-create-model-unavailable"
+                    >
+                        {{ t("orgMembers.createModelUnavailable") }}
+                    </p>
                 </div>
 
                 <p

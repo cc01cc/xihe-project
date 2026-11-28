@@ -212,7 +212,7 @@ export const shardMessages = {
             credentials: {
                 title: "实例凭据",
                 subtitle:
-                    "实例级凭据：只有实例级资源（平台智能体、实例 MCP 注册表）能引用；不是个人凭据的提权副本，也不能被个人凭据替代。",
+                    "实例级凭据：只有实例级资源（实例归属智能体、实例 MCP 注册表）能引用；不是个人凭据的提权副本，也不能被个人凭据替代。",
                 count: "{count} 份凭据",
                 emptyTitle: "实例层还没有凭据",
                 emptyBody: "实例级资源需要凭据时，先在这里建一份；它不会出现在个人凭据列表里。",
@@ -247,26 +247,24 @@ export const shardMessages = {
                 deleteBody: "删除「{label}」后，引用它的实例资源会立即失效。此操作不可撤销。",
             },
             agents: {
-                title: "平台智能体",
+                title: "实例归属的智能体",
                 subtitle:
-                    "平台智能体属于整个实例，只有实例管理员能创建。任何工作区要用它，都要先在该工作区的「智能体」面板里点「绑定到此工作区」。你自己创建的智能体不在本页，见：",
-                // 940-F12（task-1122）：成员页那 3 行也叫「智能体」，与本页的「0 个平台智能体」
-                // 词形相近却不指同一集合 ⇒ 入口文案必须自带限定词，不能只写「组织成员」。
-                orgMembersLink: "组织成员（含个人智能体）",
-                count: "{count} 个平台智能体",
-                emptyTitle: "还没有平台智能体",
+                    "这里管理归属实例的智能体；用户归属的智能体在组织成员页与工作区里管理，不在这里独占。实例智能体不会自动进入工作区，需要在该工作区的「智能体」面板里绑定：",
+                orgMembersLink: "组织成员（全部成员与智能体）",
+                count: "{count} 个实例归属智能体",
+                emptyTitle: "还没有实例归属的智能体",
                 emptyBody:
-                    "平台智能体建好后，要在目标工作区的「智能体」面板里点「绑定到此工作区」才能使用。这是正常的 —— 个人智能体不在这里，它们按组织归属出现在成员名录里。",
-                emptyCta: "创建第一个平台智能体",
+                    "新建的智能体会归属实例；要在目标工作区使用，还需要在该工作区的「智能体」面板里绑定。用户归属的智能体在组织成员页按归属出现。",
+                emptyCta: "创建第一个实例归属智能体",
                 fieldName: "名称",
                 fieldNamePlaceholder: "例如：代码评审助手",
-                createCta: "新建平台智能体",
-                createTitle: "新建平台智能体",
+                createCta: "新建智能体",
+                createTitle: "新建智能体",
                 createBody:
-                    "创建后全平台可引用；它不会自动出现在工作区里，需要在目标工作区的「智能体」面板里绑定后才能使用。",
+                    "创建后归属实例，可在全实例引用；它不会自动出现在工作区里，需要在目标工作区的「智能体」面板里绑定后才能使用。",
                 createSubmit: "创建",
-                created: "平台智能体已创建",
-                deleted: "平台智能体已删除",
+                created: "智能体已创建",
+                deleted: "智能体已删除",
                 columnModel: "默认模型",
                 // task-401 / `D-1248`：创建时选模型（provider＞连接＞模型）。编辑半是 CP 缺口
                 // （PATCH 只收 documents，task-413），所以这里只有创建面的文案。
@@ -323,7 +321,7 @@ export const shardMessages = {
                 nameHint: "只能用字母、汉字与数字，不能以数字开头，不含空格或符号。",
                 nameInvalid: "名称格式不正确：只能用字母、汉字与数字，且不能以数字开头。",
                 disabled: "已停用",
-                deleteTitle: "删除平台智能体",
+                deleteTitle: "删除智能体",
                 deleteBody:
                     "删除「{name}」后，绑定了它的工作区都会失去这个智能体。此操作不可撤销。",
             },
@@ -599,7 +597,7 @@ export const shardMessages = {
             credentials: {
                 title: "Instance credentials",
                 subtitle:
-                    "Instance-scope credentials: only instance-scope resources (platform agents, instance MCP registry) may reference them. They are not elevated copies of personal credentials, and personal credentials cannot replace them.",
+                    "Instance-scope credentials: only instance-scope resources (instance-owned agents, instance MCP registry) may reference them. They are not elevated copies of personal credentials, and personal credentials cannot replace them.",
                 count: "{count} credentials",
                 emptyTitle: "No instance credentials yet",
                 emptyBody:
@@ -639,26 +637,24 @@ export const shardMessages = {
                     'Deleting "{label}" immediately breaks every instance resource that references it. This cannot be undone.',
             },
             agents: {
-                title: "Platform agents",
+                title: "Instance-owned agents",
                 subtitle:
-                    "Platform agents belong to the whole instance and only an instance administrator can create one. To use one in a workspace, bind it first from that workspace's Agents panel via “Bind to this Workspace”. Agents you created yourself are not listed here; see:",
-                // 940-F12 (task-1122): the members page calls its own rows "agents" too, so the
-                // outbound link must carry a qualifier instead of the bare "Org members".
-                orgMembersLink: "Org members (incl. personal agents)",
-                count: "{count} platform agent(s)",
-                emptyTitle: "No platform agents yet",
+                    "This page manages instance-owned agents; user-owned agents are managed from Org members and workspaces. An instance agent does not enter a workspace automatically — bind it from that workspace's Agents panel:",
+                orgMembersLink: "Org members (all members and agents)",
+                count: "{count} instance-owned agent(s)",
+                emptyTitle: "No instance-owned agents yet",
                 emptyBody:
-                    "Once a platform agent exists, bind it from the target workspace's Agents panel via “Bind to this Workspace” before it can be used. Zero here is normal — personal agents live in the org member roster instead.",
-                emptyCta: "Create the first platform agent",
+                    "A new agent is instance-owned; to use it in a workspace, bind it from that workspace's Agents panel first. User-owned agents appear in the org member roster by ownership.",
+                emptyCta: "Create the first instance-owned agent",
                 fieldName: "Name",
                 fieldNamePlaceholder: "e.g. code review assistant",
-                createCta: "New platform agent",
-                createTitle: "New platform agent",
+                createCta: "New agent",
+                createTitle: "New agent",
                 createBody:
-                    "Once created it can be referenced platform-wide; it does not show up in a workspace automatically and has to be bound from that workspace's Agents panel first.",
+                    "A new agent is instance-owned and can be referenced across the instance; it does not show up in a workspace automatically and has to be bound from that workspace's Agents panel first.",
                 createSubmit: "Create",
-                created: "Platform agent created",
-                deleted: "Platform agent deleted",
+                created: "Agent created",
+                deleted: "Agent deleted",
                 columnModel: "Default model",
                 fieldModel: "Default model (optional)",
                 modelHint:
@@ -720,7 +716,7 @@ export const shardMessages = {
                 nameInvalid:
                     "Invalid name: use letters, Chinese characters and digits only, and don't start with a digit.",
                 disabled: "Disabled",
-                deleteTitle: "Delete platform agent",
+                deleteTitle: "Delete agent",
                 deleteBody:
                     'Deleting "{name}" removes it from every workspace that bound it. This cannot be undone.',
             },

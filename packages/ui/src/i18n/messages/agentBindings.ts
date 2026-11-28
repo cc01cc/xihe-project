@@ -30,9 +30,9 @@ export const messages = {
             openPage: "工作区绑定",
             instanceReadonlyTitle: "实例层主体不参与工作区绑定",
             instanceReadonlyBody:
-                "「{name}」是实例层平台智能体：由实例管理员创建、全实例共享，不参与工作区绑定，本页不提供写入。工作区可用的智能体请在目标工作区的「成员 → 智能体」页管理。",
+                "「{name}」是实例归属智能体：由实例管理员创建、全实例共享，不参与工作区绑定，本页不提供写入。工作区可用的智能体请在目标工作区的「成员 → 智能体」页管理。",
             instanceReadonlyPageNote:
-                "实例层平台智能体由实例管理员创建、全实例共享，不参与工作区绑定；工作区可用的智能体请在目标工作区的「成员 → 智能体」页管理。",
+                "实例归属智能体由实例管理员创建、全实例共享，不参与工作区绑定；工作区可用的智能体请在目标工作区的「成员 → 智能体」页管理。",
             rolesLoading: "正在读取该工作区的角色…",
             rolesNone: "该工作区还没有绑定任何角色。",
             rolesNotFound: "这个工作区下读不到该主体的角色（这是「读不到」，不是「没有角色」）。",
@@ -105,9 +105,9 @@ export const messages = {
             openPage: "Workspace bindings",
             instanceReadonlyTitle: "Instance-tier principals do not bind to a workspace",
             instanceReadonlyBody:
-                '"{name}" is an instance-tier platform agent: created by an instance administrator and shared across the instance. It does not participate in workspace binding, so this page offers no write surface. Manage workspace-usable agents from that workspace\'s Members → Agents tab.',
+                '"{name}" is an instance-owned agent: created by an instance administrator and shared across the instance. It does not participate in workspace binding, so this page offers no write surface. Manage workspace-usable agents from that workspace\'s Members → Agents tab.',
             instanceReadonlyPageNote:
-                "Instance-tier platform agents are created by an instance administrator and shared across the instance; they do not participate in workspace binding. Manage workspace-usable agents from that workspace's Members → Agents tab.",
+                "Instance-owned agents are created by an instance administrator and shared across the instance; they do not participate in workspace binding. Manage workspace-usable agents from that workspace's Members → Agents tab.",
             rolesLoading: "Reading this workspace's roles…",
             rolesNone: "No role is bound in this workspace yet.",
             rolesNotFound:
