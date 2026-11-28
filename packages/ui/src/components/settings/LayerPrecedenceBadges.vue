@@ -40,7 +40,7 @@ const badges = computed(() =>
 <template>
     <div data-testid="layer-precedence" class="rounded-md border bg-muted/20 px-3 py-1.5">
         <div class="flex items-center gap-1.5">
-            <span class="mr-1 text-xs text-muted-foreground">
+            <span class="mr-1 text-xs leading-none text-muted-foreground">
                 {{ t("settings.ia.fourLayerOrderLabel") }}
             </span>
             <template v-for="(badge, index) in badges" :key="badge.id">
@@ -53,13 +53,16 @@ const badges = computed(() =>
                     即便按 `aria-hidden` 论成装饰（1.4.11 3:1 已过），也不拿装饰口径当 1.4.3 的逃生门
                     （contrast-probe 第 28-32 行明令），故按 4.5 判。
                 -->
-                <span v-if="index > 0" class="text-xs text-muted-foreground" aria-hidden="true"
+                <span
+                    v-if="index > 0"
+                    class="text-xs leading-none text-muted-foreground"
+                    aria-hidden="true"
                     >→</span
                 >
                 <span
                     :data-testid="'layer-badge-' + badge.id"
                     :data-active="badge.active ? 'true' : undefined"
-                    class="rounded px-1.5 py-0.5 text-xs ring-1 ring-border ring-inset"
+                    class="rounded px-1.5 py-0.5 text-xs leading-none ring-1 ring-border ring-inset"
                     :class="
                         badge.active
                             ? 'bg-background font-medium text-foreground'
