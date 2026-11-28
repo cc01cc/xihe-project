@@ -172,7 +172,7 @@ function openStandalone(sessionId: string): void {
 }
 
 /** task-1132 / A-02：卡面用名称 + 短标识区分同名工作区；完整 UUID 只在「详情」展开后出现。
- *  task-1533：原先 `id.slice(0, 8)` 是独立一套口径，现统一走 `shortId()`。 */
+ *  task-1533：原先此处自截前缀是独立一套口径，现统一走 `shortId()`。 */
 function workspaceCode(id: string): string {
     return shortId(id);
 }

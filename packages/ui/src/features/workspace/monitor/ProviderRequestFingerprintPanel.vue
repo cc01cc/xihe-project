@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { shortDigest } from "../../../lib/shortId";
 import {
     Select,
     SelectContent,
@@ -97,10 +98,8 @@ function layerDiffOf(
     return diffView.layers?.[layer];
 }
 
-function hashShort(hash: string | undefined): string {
-    if (!hash) return "—";
-    return hash.length <= 12 ? hash : `${hash.slice(0, 8)}…`;
-}
+// task-1533：对外截断只留 `lib/shortId.ts` 一处实现（摘要是非 UUID 形状，走 shortDigest）。
+const hashShort = (hash: string | undefined): string => shortDigest(hash, "—");
 
 function roleEntries(meta: ProviderRequestFingerprintRequestMeta): [string, number][] {
     return Object.entries(meta.roleHistogram ?? {});

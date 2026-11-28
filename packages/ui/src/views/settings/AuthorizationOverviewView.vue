@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
 import { grantSourceLabelKey } from "../../i18n/grantSourceLabels";
+import { shortId as crockfordShortId } from "../../lib/shortId";
 import {
     api,
     ApiError,
@@ -158,11 +159,7 @@ function scopeText(row: SourceRow): string {
         : t("settings.authorizationOverview.scopeInstance");
 }
 
-/** grant id / scope id 只显示前 8 位：定位用，不占版面。 */
-function shortId(value: string | null | undefined): string {
-    if (!value) return "—";
-    return value.length > 8 ? value.slice(0, 8) : value;
-}
+const shortId = (value: string | null | undefined): string => crockfordShortId(value, "—");
 
 // ---------------- 六来源读面表 ----------------
 type ReadfaceTier = "a" | "b" | "c";

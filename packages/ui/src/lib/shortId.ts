@@ -33,6 +33,9 @@ export const SHORT_ID_MAX_LENGTH = 12;
 /** UUID 打包后的总长度：`ceil(128 / 5)` = 26，最高位字符只装 128 mod 5 = 3 bit。 */
 const ENCODED_UUID_LENGTH = 26;
 
+/** 非 UUID 指纹（sha256 摘要等）的展示长度；`shortId.ts` 是本仓唯一的对外截断实现。 */
+const DIGEST_SHORT_LENGTH = 8;
+
 /**
  * 手敲歧义的别名归一表（输入框与 B 段解析层共用）。
  *
@@ -84,6 +87,25 @@ export function shortId(value: string | null | undefined, fallback = ""): string
     const encoded = encodeUuid(raw);
     if (encoded === null) return raw;
     return encoded.slice(0, SHORT_ID_LENGTH).toLowerCase();
+}
+
+/**
+ * 对外呈现的**指纹/摘要**短值：UUID 走短标识，其余（sha256 摘要、连接串）截前缀加省略号。
+ *
+ * <p>与 `shortId()` 分开是因为语义不同：`shortId()` 对非 UUID 原样透传（摘要 64 字符整条印进
+ * 表格会撑破版面），而指纹面板要的恰恰是「只看头几位、后面用省略号」。两种形状都只在这里
+ * 实现一次，调用点不许再各写一套 `slice`。</p>
+ */
+export function shortDigest(
+    value: string | null | undefined,
+    fallback = "",
+    length = DIGEST_SHORT_LENGTH,
+): string {
+    const raw = (value ?? "").trim();
+    if (!raw) return fallback;
+    const encoded = encodeUuid(raw);
+    if (encoded !== null) return encoded.slice(0, SHORT_ID_LENGTH).toLowerCase();
+    return raw.length <= length ? raw : `${raw.slice(0, length)}…`;
 }
 
 /**

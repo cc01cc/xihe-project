@@ -6,6 +6,7 @@ import AgentDelegatedSessionsTable from "../../components/settings/AgentDelegate
 import AgentPrincipalSessionsTable from "../../components/settings/AgentPrincipalSessionsTable.vue";
 import AgentWorkspaceBindingsPanel from "../../components/settings/AgentWorkspaceBindingsPanel.vue";
 import { useSettingsTrail } from "../../components/settings/settingsTrail";
+import ShortIdText from "../../components/ShortIdText.vue";
 import { api } from "../../composables/api";
 import { listInstanceAgents } from "../../services/instanceResources";
 // task-92（缺口二）：绑定面板的勾选草稿是整页草稿，离开本页要确认；复用域页/组页/角色页同一套 composable。
@@ -166,7 +167,7 @@ onMounted(async () => {
                 </div>
                 <p class="mt-1 text-xs text-muted-foreground break-all">
                     {{ t("agentBindings.subjectIdLabel") }}
-                    <code class="select-all font-mono text-[11px]">{{ principalId }}</code>
+                    <ShortIdText :uuid="principalId" class="text-[11px]" />
                 </p>
             </div>
         </header>
