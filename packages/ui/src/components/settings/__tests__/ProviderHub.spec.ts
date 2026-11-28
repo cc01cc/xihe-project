@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { config, flushPromises, mount } from "@vue/test-utils";
 import ProviderHub from "../ProviderHub.vue";
@@ -1330,6 +1330,28 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
+    it("labels the key action as replace when the connection already has a key (task-1402 Q1)", async () => {
+        const wrapper = await mountHub();
+        const modal = await openManage(wrapper);
+        expect(modal.get('[data-testid="provider-credential-replace"]').text()).toBe(
+            i18n.global.t("settings.providerHub.credentialReplace"),
+        );
+        wrapper.unmount();
+    });
+
+    it("labels the key action as add when the connection has no key (task-1402 Q1)", async () => {
+        vi.mocked(listProviderConnections).mockResolvedValue({
+            connections: [{ ...user, hasKey: false }],
+        });
+        const wrapper = await mountHub();
+        const modal = await openManage(wrapper);
+        const action = modal.get('[data-testid="provider-credential-replace"]');
+        // 无密钥时按钮语义是「开始填一份新密钥」⇒ 显示 addKey，而不是无条件的「替换凭据」。
+        expect(action.text()).toBe(i18n.global.t("settings.providerHub.addKey"));
+        expect(action.text()).not.toBe(i18n.global.t("settings.providerHub.credentialReplace"));
+        wrapper.unmount();
+    });
+
     it("replaces the bound credential with another one", async () => {
         const bound = { ...user, credentialId: "cred-a" };
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [bound] });
@@ -1432,6 +1454,110 @@ describe("ProviderHub credential binding (task-146)", () => {
         expect(updateProviderConnection).toHaveBeenCalledWith(user.id, expect.anything());
         expect(verifyProviderConnection).not.toHaveBeenCalled();
         wrapper.unmount();
+    });
+
+    it("pulls the model catalog from the discovery field and reports the returned count (task-1402 Q2)", async () => {
+        // Start empty so the count can only come from an explicit pull, not the mount-time load.
+        vi.mocked(request).mockResolvedValue({ providers: {} });
+        const wrapper = await mountHub();
+        const modal = await openManage(wrapper);
+        expect(modal.get('[data-testid="provider-model-discovery-pull-count"]').text()).toContain(
+            "0",
+        );
+        vi.mocked(request).mockClear();
+        vi.mocked(request).mockResolvedValue({
+            providers: {
+                [user.id]: {
+                    connectionId: user.id,
+                    models: [{ name: "pulled-a" }, { name: "pulled-b" }],
+                },
+            },
+        });
+        await modal.get('[data-testid="provider-model-discovery-pull"]').trigger("click");
+        await flushPromises();
+        expect(request).toHaveBeenCalledWith("/models");
+        expect(modal.get('[data-testid="provider-model-discovery-pull-count"]').text()).toContain(
+            "2",
+        );
+        expect(modal.find('[data-testid="provider-model-discovery-pull-error"]').exists()).toBe(
+            false,
+        );
+        wrapper.unmount();
+    });
+
+    it("shows the model pull error instead of a silent button (task-1402 Q2)", async () => {
+        vi.mocked(request).mockResolvedValue({ providers: {} });
+        const wrapper = await mountHub();
+        const modal = await openManage(wrapper);
+        vi.mocked(request).mockClear();
+        vi.mocked(request).mockRejectedValue(new Error("model pull boom"));
+        await modal.get('[data-testid="provider-model-discovery-pull"]').trigger("click");
+        await flushPromises();
+        expect(modal.get('[data-testid="provider-model-discovery-pull-error"]').text()).toContain(
+            i18n.global.t("settings.providerHub.modelsError"),
+        );
+        // 失败时不再显示条数，避免「0 条」被误读成拉取成功。
+        expect(modal.find('[data-testid="provider-model-discovery-pull-count"]').exists()).toBe(
+            false,
+        );
+        wrapper.unmount();
+    });
+});
+
+// ── task-1402 Q3：连接弹窗改用栈内 Dialog 原语，验证滚动锁 / dialog 语义 / 背景 AT 不可达 ──
+describe("task-1402 Q3 dialog primitive", () => {
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
+    async function mountOpenManage() {
+        const wrapper = mount(ProviderHub, { props: { scope: "USER" }, attachTo: document.body });
+        await flushPromises();
+        try {
+            await useConfigStore().loadLayerDomains("user");
+        } catch {
+            // 少数用例不给 /config/* 的 mock 响应；取数失败不影响弹窗本身。
+        }
+        await flushPromises();
+        const row = wrapper.findAll('[data-testid="provider-connection-example"]')[0]!;
+        await row
+            .findAll("button")
+            .find((button) => button.text() === i18n.global.t("settings.providerHub.manage"))!
+            .trigger("click");
+        await flushPromises();
+        return wrapper;
+    }
+
+    it("renders the connection modal as a real dialog with aria-modal", async () => {
+        const wrapper = await mountOpenManage();
+        const dialog = wrapper.get('[data-testid="provider-connection-modal"]')
+            .element as HTMLElement;
+        expect(dialog.getAttribute("role")).toBe("dialog");
+        expect(dialog.getAttribute("aria-modal")).toBe("true");
+        wrapper.unmount();
+    });
+
+    it("locks background scroll while the modal is open (no wheel passthrough)", async () => {
+        const wrapper = await mountOpenManage();
+        // DialogContent 自带 DialogOverlay ⇒ reka useBodyScrollLock：弹窗开时背景页不可滚动，
+        // 表单内滚到底后滚轮不会再外溢到背后页面。
+        expect(document.body.style.overflow).toBe("hidden");
+        wrapper.unmount();
+        await flushPromises();
+        expect(document.body.style.overflow).not.toBe("hidden");
+    });
+
+    it("hides background content from assistive tech while the modal is open", async () => {
+        const sentinel = document.createElement("div");
+        sentinel.id = "qh-background-sentinel";
+        sentinel.textContent = "background content";
+        document.body.appendChild(sentinel);
+        const wrapper = await mountOpenManage();
+        // DialogContentModal ⇒ reka useHideOthers：弹窗外背景对 AT 惰性。
+        expect(sentinel.getAttribute("aria-hidden")).toBe("true");
+        wrapper.unmount();
+        await flushPromises();
+        expect(sentinel.hasAttribute("aria-hidden")).toBe(false);
     });
 });
 
