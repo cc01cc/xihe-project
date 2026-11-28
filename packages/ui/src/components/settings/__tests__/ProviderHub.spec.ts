@@ -1826,3 +1826,62 @@ describe("task-1024 LLM 连接 UX", () => {
         wrapper.unmount();
     });
 });
+
+describe("task-1401 walkthrough (banner / terms / sibling nav)", () => {
+    it("banner exposes a configure action that opens the first keyless connection (P1)", async () => {
+        vi.mocked(listProviderConnections).mockResolvedValue({
+            connections: [{ ...user, hasKey: false }],
+        });
+        const wrapper = await mountHub();
+        const banner = wrapper.get('[data-testid="provider-needs-key-banner"]');
+        await banner.get('[data-testid="provider-needs-key-configure"]').trigger("click");
+        await flushPromises();
+        // 点横幅 ⇒ 直接打开第一条缺密钥连接的配置表单，而不是只显示一句更长的说明。
+        const modal = wrapper.get('[data-testid="provider-connection-modal"]');
+        expect(modal.get('[data-testid="provider-credential-replace"]').text()).toBe(
+            i18n.global.t("settings.providerHub.addKey"),
+        );
+        expect(updateProviderConnection).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it("uses one credential noun across status and buttons in zh and en (P2)", () => {
+        const zh = (key: string) => i18n.global.t(key);
+        expect(zh("settings.providerHub.addKey")).toContain("凭据");
+        expect(zh("settings.providerHub.replaceKey")).toContain("凭据");
+        expect(zh("settings.providerHub.credentialReplace")).toContain("凭据");
+        expect(zh("settings.providerHub.addKey")).not.toContain("API key");
+        expect(zh("settings.providerHub.replaceKey")).not.toContain("API key");
+
+        const prev = i18n.global.locale.value;
+        i18n.global.locale.value = "en";
+        try {
+            const en = (key: string) => i18n.global.t(key);
+            expect(en("settings.providerHub.addKey")).toContain("credential");
+            expect(en("settings.providerHub.replaceKey")).toContain("credential");
+            expect(en("settings.providerHub.credentialReplace")).toContain("credential");
+        } finally {
+            i18n.global.locale.value = prev;
+        }
+    });
+
+    it("links the single-domain page back to the model-config group and sibling anchors (P3)", async () => {
+        const wrapper = mount(ProviderHub, { props: { scope: "INSTANCE", layer: "instance" } });
+        await flushPromises();
+        const nav = wrapper.get('[data-testid="provider-sibling-nav"]');
+        expect(nav.get('[data-testid="provider-sibling-group"]').attributes("href")).toBe(
+            "/settings/instance/model-config",
+        );
+        expect(nav.get('[data-testid="provider-sibling-context-policy"]').attributes("href")).toBe(
+            "/settings/instance/model-config#settings-domain-context-policy",
+        );
+        expect(
+            nav.get('[data-testid="provider-sibling-api-request-templates"]').attributes("href"),
+        ).toBe("/settings/instance/model-config#settings-domain-api-request-templates");
+        // 原生 <a href>，不依赖 RouterLink。
+        expect(nav.findAll("a").every((a) => a.attributes("href")?.startsWith("/settings/"))).toBe(
+            true,
+        );
+        wrapper.unmount();
+    });
+});

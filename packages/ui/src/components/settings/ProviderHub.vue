@@ -3,6 +3,7 @@ import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
 import ProviderConnectionDiscriminator from "./ProviderConnectionDiscriminator.vue";
 import ApiTypeDetail from "./ApiTypeDetail.vue";
 import ProviderCredentialSource from "./ProviderCredentialSource.vue";
+import ProviderSiblingNav from "./ProviderSiblingNav.vue";
 import Dialog from "../ui/dialog/Dialog.vue";
 import DialogContent from "../ui/dialog/DialogContent.vue";
 import DialogDescription from "../ui/dialog/DialogDescription.vue";
@@ -956,6 +957,12 @@ function openManage(connection: ProviderConnection) {
     }
 }
 
+/** task-1401（P1）：横幅「去配置」出口 —— 直接打开第一条缺密钥连接的配置表单。 */
+function configureFirstMissingKey() {
+    const first = needsKeyConnections.value[0];
+    if (first) openManage(first);
+}
+
 function closeForm() {
     if (saving.value) return;
     formOpen.value = false;
@@ -1318,6 +1325,9 @@ onMounted(() => {
             </h3>
             <p class="mt-1.5 text-sm text-muted-foreground">{{ t("settings.providerHub.desc") }}</p>
         </header>
+
+        <!-- task-1401（P3）：单域页回组页 + 兄弟域锚点（含 API 模板配置区），用原生 <a href>。 -->
+        <ProviderSiblingNav :layer="props.layer" />
 
         <div v-if="loading" class="py-10 text-center text-sm text-muted-foreground">
             {{ t("settings.providerHub.loading") }}
