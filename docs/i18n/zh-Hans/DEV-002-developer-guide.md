@@ -994,8 +994,17 @@ Native 运行期的探针口径（运维注意）：native CP 的 `/actuator/hea
     `<root>/<worktree 目录名>/`，保证两个 lane 跑同一 stack 不会互相覆盖 exe（该缺陷的失效模式）。优先级：`CARGO_TARGET_DIR`（`worktree-env.ps1` / 手工覆盖）> `XH_CARGO_TARGET_ROOT` > 旧推导
     `<one>/.tmp/cargo-target`；**未设该变量时行为与引入前逐字节相同**（回归断言见 `scripts/lib/stack-cargo-target.test.mjs`）。变量指向不存在的目录或相对路径时脚本 **fail-fast**，
     不静默回落到旧盘。换盘改 `mise.local.toml`（gitignored，优先级高于 `mise.toml`；外壳 export 在 `mise run` 下**不生效**，2026-11-08 实测 mise `[env]` 覆盖壳内变量）。**覆盖范围**：经
-    `scripts/cargo-run.mjs` 的 mise cargo 任务落 `<root>`；**未经 wrapper 的裸 `cargo` 与 IDE/rust-analyzer 仍按 `.cargo/config.toml` 落 H 盘**（`target-dir = "../.tmp/cargo-target/main"`
-    刻意保留，见下）。**结论：dev 栈、E2E、经 wrapper 的 mise 任务不再新增 H 占用；未经 wrapper 的裸 `cargo` 与 IDE 仍会。** <!-- task-80 BL-221 -->
+    `scripts/cargo-run.mjs` 的 mise cargo 任务落 `<root>`；**未经 wrapper 的裸 `cargo` 与 IDE/rust-analyzer 读生成物 `.cargo/config.toml`**
+    （task-1427 起该文件被忽略、由 `scripts/worktree-env.ps1` 按已解析 cargo 根写入 `target-dir = "<root>/main"`，linked worktree 为 `"<root>/<worktree 目录名>/main"`；
+    被跟踪文件里不再有本机绝对路径）。**结论：dev 栈、E2E、经 wrapper 的 mise 任务与裸 `cargo` 都落同一 `<root>`，前提是生成物已存在。** <!-- task-80 BL-221 task-1427 -->
+>
+> **`.cargo/config.toml` 是生成物（task-1427）**：文件不入库（`.gitignore` 已忽略），生成入口是 dot-source `scripts/worktree-env.ps1`
+    （`mise run setup` 同批执行环境脚本）。它写入的 `target-dir` 必须与 `XH_CARGO_TARGET_ROOT` 解析结果逐字一致，否则裸 `cargo` 与 wrapper 会产出双份 target。
+    换盘/换机只改 `mise.local.toml`（或环境变量），再重跑环境脚本；仓内不写盘符。验证（在 `packages/runtime` 下）：
+
+```bash
+cargo metadata --format-version 1 --no-deps | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).target_directory))"
+```
 >
 > **wrapper（该任务批次 2，2026-11-08）**：`mise.toml` 里直接调 cargo 的任务（`build:runtime` / `test:runtime` / `test:runtime:lib` / `test:runtime:lib:gate` /
     `test:runtime:lib:ignored:isolated|functional` / `lint:runtime` / `clean:runtime-sweep`）改经 `node scripts/cargo-run.mjs <cargo args…>`。wrapper 三条硬约束：①

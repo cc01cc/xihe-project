@@ -61,6 +61,9 @@ target/
 config.import.local.jsonc
 # 本地 mise 覆盖（冻结守卫等本地任务，勿提交）
 mise.local.toml
+# task-1427: .cargo/config.toml 是生成物（scripts/worktree-env.ps1 按已解析 cargo 根写入
+# target-dir），被跟踪文件里不许出现本机绝对路径；本机运行前先跑 setup/环境脚本生成。
+.cargo/config.toml
 # PLAN-0307 T2.25: exported config snapshots may contain plaintext credentials
 config.export*.jsonc
 *.log
