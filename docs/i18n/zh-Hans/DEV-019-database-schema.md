@@ -646,7 +646,7 @@ erDiagram
 | encryption_key_version | VARCHAR(32) | NOT NULL | 密钥版本 |
 | enabled | BOOLEAN | NOT NULL DEFAULT TRUE | 启用开关 |
 | status | VARCHAR(32) | NOT NULL DEFAULT 'UNVERIFIED' CHECK `UNVERIFIED/VERIFYING/READY/INVALID_CREDENTIALS/UNREACHABLE/DISABLED` | 可用态 |
-| model_discovery | VARCHAR(32) | NOT NULL DEFAULT 'remote-models' CHECK `remote-models/litellm-catalog/curated/manual` | 模型来源 |
+| model_discovery | VARCHAR(32) | NOT NULL DEFAULT 'remote-models' CHECK `remote-models/curated/manual` | 模型来源 |
 | manual_models | JSONB | nullable | 手工模型清单 |
 | revision | BIGINT | NOT NULL DEFAULT 1 | 每次改连接 +1，`sessions/chat_runs` 存快照比对 |
 | last_verified_at | TIMESTAMPTZ | nullable | 连通性验证时间 |

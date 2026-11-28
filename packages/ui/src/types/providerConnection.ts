@@ -83,7 +83,7 @@ export interface ProviderDefinition {
     adapter: ProviderAdapter;
     litellmProvider?: string | null;
     defaultBaseUrl?: string | null;
-    modelDiscovery: "remote-models" | "litellm-catalog" | "curated" | "manual";
+    modelDiscovery: "remote-models" | "curated" | "manual";
     credential: {
         type: ProviderCredentialType;
         required: boolean;

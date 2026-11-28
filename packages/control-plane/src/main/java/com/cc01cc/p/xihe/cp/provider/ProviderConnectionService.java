@@ -46,7 +46,7 @@ public class ProviderConnectionService {
     private static final Pattern CONNECTION_KEY_PATTERN =
             Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
     private static final java.util.Set<String> MODEL_DISCOVERY_VALUES =
-            java.util.Set.of("remote-models", "litellm-catalog", "curated", "manual");
+            java.util.Set.of("remote-models", "curated", "manual");
     private static final String MODEL_DISCOVERY_REMOTE = "remote-models";
     private static final int MODEL_DISCOVERY_URL_MAX_LENGTH = 2048;
     /** PLAN-0563: display names are short, single-line labels. */

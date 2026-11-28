@@ -152,7 +152,7 @@ test.describe("Provider protocol groups (PLAN-0364 M4, discovery modes per PLAN-
         await expect(streamingBadge).toBeVisible();
 
         // 模型发现按当前 CP 契约展示：ProviderConnectionService 接受
-        // remote-models / litellm-catalog / curated / manual 四种（PLAN-0438），
+        // remote-models / curated / manual 三种（PLAN-0438；原第三值已按 task-1422 删除），
         // 已退役的旧「精选模型」标签不得复现。
         await page.getByTestId("provider-picker-custom-openai-compatible").click();
         // BL-476 L1：模型发现是 reka `Select`（combobox + listbox），选项只在弹层打开时挂载。
@@ -164,7 +164,6 @@ test.describe("Provider protocol groups (PLAN-0364 M4, discovery modes per PLAN-
         const optionText = (await page.getByRole("option").allTextContents()).join(" | ");
         await page.keyboard.press("Escape");
         expect(optionText).toContain("从 Provider 拉取模型列表");
-        expect(optionText).toContain("LiteLLM 模型目录");
         expect(optionText).toContain("手动输入模型");
         expect(optionText).not.toContain("精选模型");
 

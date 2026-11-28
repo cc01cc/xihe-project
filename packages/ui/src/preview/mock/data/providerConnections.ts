@@ -276,8 +276,7 @@ export async function handleProviderConnectionResource(
             modelDiscovery:
                 body.modelDiscovery === "manual" ||
                 body.modelDiscovery === "curated" ||
-                body.modelDiscovery === "remote-models" ||
-                body.modelDiscovery === "litellm-catalog"
+                body.modelDiscovery === "remote-models"
                     ? body.modelDiscovery
                     : "manual",
             manualModels,
@@ -371,12 +370,7 @@ export async function handleProviderConnectionResource(
             );
         }
         const discovery = body.modelDiscovery;
-        if (
-            discovery === "manual" ||
-            discovery === "curated" ||
-            discovery === "remote-models" ||
-            discovery === "litellm-catalog"
-        ) {
+        if (discovery === "manual" || discovery === "curated" || discovery === "remote-models") {
             row.modelDiscovery = discovery;
         }
         const credentialId = asString(body.credentialId);

@@ -24,7 +24,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
  */
 const OPTIONS = [
     { value: "remote-models", label: "Provider /models" },
-    { value: "litellm-catalog", label: "LiteLLM Catalog" },
     { value: "manual", label: "Manual" },
 ] as const;
 
