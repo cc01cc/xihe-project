@@ -538,9 +538,14 @@ watch(isMobileViewport, (mobile) => {
         <!--
             task-1372（用户裁定）：右栏开合开关放在**页级顶栏**，两栏之上 —— 它不再随中栏宽度
             移动（旧形态挂在中栏第一行，右栏开合/侧栏折叠/窗口缩放都会改 x）。
-            同一屏只有一颗 toggle 的结构性保证：本行 `v-if="sessionId && onSessionRoute"`，
+            同一屏只有一颗 toggle 的结构性保证：本行 `v-if="onSessionRoute"`，
             而 `WorkspaceWorkbench` 容器页签行那颗是 `v-if="!onSessionRoute"` ⇒ 两者互斥。
             状态仍只有 `WorkspaceWorkbench#dockOpen` 一个来源（`defineExpose` 读同一份）。
+            task-1437：移动壳（`isMobileViewport`）不渲染右栏开关 —— `WorkspaceWorkbench`
+            在该形态渲染 `FileEditor` + sheets，右栏整列不存在；且壳层 `mobile-sidebar-toggle`
+            是 `fixed right-3 top-3` 的 36px 按钮，与本按钮的顶右角直接重叠，真实指针点击
+            落在导航键上（375×812 实测），aria 与图标都不会翻。移动端右栏的替身是
+            `WorkspaceToolbar` 的 files/monitor/changes 三个 sheet 入口。
         -->
         <div
             v-if="onSessionRoute"
@@ -566,6 +571,7 @@ watch(isMobileViewport, (mobile) => {
             <!-- task-1381：会话配置摘要从聊天列的独立横条并入这里（SessionSettingsPanel 用 Teleport 落进来）。 -->
             <div id="session-topbar-actions" class="ml-auto flex min-w-0 items-center gap-1" />
             <button
+                v-if="!isMobileViewport"
                 type="button"
                 data-testid="workspace-dock-toggle"
                 class="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
