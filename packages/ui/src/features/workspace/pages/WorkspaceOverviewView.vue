@@ -64,10 +64,7 @@ const environment = ref<WorkspaceEnvironment | null>(null),
     environmentFailed = ref(false),
     memberCount = ref<number | null>(null),
     agentCount = ref<number | null>(null),
-    membersFailed = ref(false),
-    sessionCount = ref<number | null>(null),
-    lastSessionAt = ref<string | null>(null),
-    sessionsFailed = ref(false);
+    membersFailed = ref(false);
 
 /** 四路读数是**独立**的：任一失败只让那一格说「读不到」，不把整页打成错误态。 */
 async function loadEnvironment(): Promise<void> {
@@ -106,30 +103,31 @@ async function loadMembers(): Promise<void> {
     }
 }
 
-async function loadSessions(): Promise<void> {
+/**
+ * 会话摘要 = **响应式派生**，本页不自己发请求。
+ *
+ * <p>会话投影由应用壳（`App.vue` 启动时 `loadSessions()`）与左栏分组共同维护；概览只读本工作区
+ * 的切片。若改成「挂载时快照一次」，壳层那笔请求尚未落地时本页会读到 0（实测首帧
+ * `sessionCount=0`）；若再补一笔 `GET /sessions`，同一屏就会请求两次。所以与投影同源、随它更新。</p>
+ */
+const workspaceSessions = computed(() => {
     const id = workspaceId.value;
-    if (!id) return;
-    sessionsFailed.value = false;
-    try {
-        const list = await sessionStore.loadWorkspaceSessions(id, true);
-        sessionCount.value = list.length;
-        lastSessionAt.value = list.reduce<string | null>((latestAt, session) => {
-            const at = session.updatedAt || session.createdAt;
-            return !latestAt || (at && at > latestAt) ? at : latestAt;
-        }, null);
-    } catch (cause) {
-        sessionsFailed.value = true;
-        sessionCount.value = null;
-        lastSessionAt.value = null;
-        logger.warn("Overview: session summary failed", cause);
-    }
-}
+    const live = sessionStore.sessions.filter((session) => session.workspaceId === id);
+    return live.length > 0 ? live : (sessionStore.sessionsByWorkspace[id] ?? []);
+});
+const sessionCount = computed(() => workspaceSessions.value.length);
+const lastSessionAt = computed(() =>
+    workspaceSessions.value.reduce<string | null>((latestAt, session) => {
+        const at = session.updatedAt || session.createdAt;
+        return !latestAt || (at && at > latestAt) ? at : latestAt;
+    }, null),
+);
 
 async function loadAll(): Promise<void> {
     if (!workspaceId.value) return;
     // 身份投影兜底：直连/刷新本页时 tab 上下文可能还没有该工作区（与环境页同形）。
     if (!identity.value) await auth.selectWorkspace(workspaceId.value).catch(() => null);
-    await Promise.all([loadEnvironment(), loadMembers(), loadSessions()]);
+    await Promise.all([loadEnvironment(), loadMembers()]);
 }
 
 onMounted(loadAll);
@@ -329,7 +327,7 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                             {{ t("workspace.overviewSeeDetail") }}
                         </button>
                     </div>
-                    <div v-if="sessionCount !== null" class="mt-3">
+                    <div class="mt-3">
                         <p
                             class="text-xl font-semibold tabular-nums"
                             data-testid="workspace-overview-session-count"
@@ -343,13 +341,6 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                             {{ lastSessionText }}
                         </p>
                     </div>
-                    <p v-else class="mt-3 text-xs text-muted-foreground">
-                        {{
-                            sessionsFailed
-                                ? t("workspace.overviewLoadFailed")
-                                : t("workspace.environmentLoading")
-                        }}
-                    </p>
                 </article>
             </div>
         </div>
