@@ -123,10 +123,8 @@ const stateReason = computed(() => {
             <span class="min-w-0 truncate text-xs">
                 {{ roleNames || t("orgMembers.roleNone") }}
             </span>
-            <OrgMemberReasonHint
-                :reason="blockedReason"
-                :testid="'org-member-role-reason-' + member.memberId"
-            />
+            <!-- task-1558 裁定 ①：这一枚锁与操作列的 ReasonHint 同源（ready 态下只会是 guardSelf），
+                 同一行重复两枚 ⇒ 去重收在角色列这一侧，原因只留操作列那一枚。角色名照常显示。 -->
         </template>
         <Popover v-else :open="innerOpen" @update:open="onOpenChange">
             <PopoverTrigger as-child>
