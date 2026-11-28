@@ -29,13 +29,11 @@ vi.mock("vue-i18n", async (importOriginal) => {
         ...actual,
         useI18n: () => ({
             t: (key: string, params?: Record<string, unknown>) =>
-                key === "onboarding.firstRunEntry"
-                    ? "查看首启管理员账号"
-                    : key === "authErrors.technicalDetails"
-                      ? "技术详情"
-                      : params
-                        ? `${key} ${JSON.stringify(params)}`
-                        : key,
+                key === "authErrors.technicalDetails"
+                    ? "技术详情"
+                    : params
+                      ? `${key} ${JSON.stringify(params)}`
+                      : key,
         }),
     };
 });
