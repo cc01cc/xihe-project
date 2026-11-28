@@ -39,6 +39,7 @@ import OrgMemberBatchBar from "./OrgMemberBatchBar.vue";
 import OrgMemberDetailSheet from "./OrgMemberDetailSheet.vue";
 import OrgMemberFilterBar from "./OrgMemberFilterBar.vue";
 import OrgMemberMoveDialog from "./OrgMemberMoveDialog.vue";
+import OrgMemberReasonHint from "./OrgMemberReasonHint.vue";
 import OrgMemberRemoveDialog from "./OrgMemberRemoveDialog.vue";
 import OrgMemberRoleCell from "./OrgMemberRoleCell.vue";
 import OrgUnitMemberAttachRow from "./OrgUnitMemberAttachRow.vue";
@@ -340,6 +341,10 @@ function memberSelectTestId(member: OrgMemberRow): string {
 
 function memberSelectDisabledTitle(member: OrgMemberRow): string | undefined {
     return isSelf(member) ? t("orgMembers.guardSelf") : undefined;
+}
+
+function actionBlockedReason(member: OrgMemberRow): string {
+    return [...new Set([moveReason(member), removeReason(member)].filter(Boolean))].join(" · ");
 }
 
 function beginMoveMember(member: ApiOrgUnitMember): void {
@@ -659,6 +664,11 @@ const errorDesc = computed(() =>
                             >
                                 {{ t("orgMembers.actionsDetail") }}
                             </Button>
+                            <OrgMemberReasonHint
+                                v-if="actionBlockedReason(row)"
+                                :reason="actionBlockedReason(row)"
+                                :testid="'org-member-action-reason-' + row.memberId"
+                            />
                             <DropdownMenu v-if="row.orgUnitId">
                                 <DropdownMenuTrigger as-child>
                                     <Button
@@ -678,36 +688,18 @@ const errorDesc = computed(() =>
                                 <DropdownMenuContent class="w-56 p-1.5">
                                     <DropdownMenuItem
                                         :disabled="!!moveReason(row)"
-                                        :title="moveReason(row) || undefined"
                                         :data-testid="'org-member-move-' + row.memberId"
                                         @select="beginMoveMember(row)"
                                     >
-                                        <div class="min-w-0">
-                                            <span>{{ t("orgMembers.rowMoveAction") }}</span>
-                                            <span
-                                                v-if="moveReason(row)"
-                                                class="mt-0.5 block text-xs whitespace-normal text-muted-foreground"
-                                            >
-                                                {{ moveReason(row) }}
-                                            </span>
-                                        </div>
+                                        {{ t("orgMembers.rowMoveAction") }}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         variant="destructive"
                                         :disabled="!!removeReason(row)"
-                                        :title="removeReason(row) || undefined"
                                         :data-testid="'org-member-remove-' + row.memberId"
                                         @select="beginRemove(row)"
                                     >
-                                        <div class="min-w-0">
-                                            <span>{{ t("orgMembers.actionsRemove") }}</span>
-                                            <span
-                                                v-if="removeReason(row)"
-                                                class="mt-0.5 block text-xs whitespace-normal text-muted-foreground"
-                                            >
-                                                {{ removeReason(row) }}
-                                            </span>
-                                        </div>
+                                        {{ t("orgMembers.actionsRemove") }}
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>

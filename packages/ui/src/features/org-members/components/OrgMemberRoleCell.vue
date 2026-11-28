@@ -5,6 +5,7 @@ import { Pencil } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../components/ui/popover";
 import type { ApiOrgUnitMember } from "../../../composables/api";
+import OrgMemberReasonHint from "./OrgMemberReasonHint.vue";
 
 /**
  * task-1449：成员表的「角色」列（行内可编辑）。
@@ -65,27 +66,68 @@ const roleNames = computed(() => props.roles.map((role) => role.name).join(" / "
 const editable = computed(
     () => props.member.memberKind === "human" && props.state === "ready" && !props.blockedReason,
 );
+
+const stateReason = computed(() => {
+    if (props.state === "loading") return t("orgMembers.roleLoading");
+    if (props.state === "gated") return t("orgMembers.roleGated");
+    if (props.state === "error") return t("orgMembers.roleUnread");
+    return "";
+});
 </script>
 
 <template>
-    <div class="group min-w-0" data-testid="org-member-role-cell">
-        <span v-if="member.memberKind === 'agent_principal'" class="text-xs text-muted-foreground">
-            {{ t("orgMembers.roleAgentScoped") }}
-        </span>
-        <span v-else-if="state === 'loading'" class="text-xs text-muted-foreground">
-            {{ t("orgMembers.roleLoading") }}
-        </span>
-        <span v-else-if="state === 'gated'" class="text-xs text-muted-foreground">
-            {{ t("orgMembers.roleGated") }}
-        </span>
-        <span v-else-if="state === 'error'" class="text-xs text-destructive">
-            {{ t("orgMembers.roleUnread") }}
-        </span>
+    <div
+        class="group flex min-w-0 items-center gap-1 whitespace-nowrap"
+        data-testid="org-member-role-cell"
+    >
+        <template v-if="member.memberKind === 'agent_principal'">
+            <span class="text-xs text-muted-foreground">{{ t("orgMembers.roleAgentScoped") }}</span>
+            <OrgMemberReasonHint
+                :reason="blockedReason || t('orgMembers.batchAgentRole')"
+                :testid="'org-member-role-reason-' + member.memberId"
+                icon="info"
+            />
+        </template>
+        <template v-else-if="state === 'loading'">
+            <span class="text-xs text-muted-foreground">
+                {{ t("orgMembers.roleLoadingShort") }}
+            </span>
+            <OrgMemberReasonHint
+                :reason="stateReason"
+                :testid="'org-member-role-reason-' + member.memberId"
+                icon="loading"
+            />
+        </template>
+        <template v-else-if="state === 'gated'">
+            <span class="text-xs text-muted-foreground">
+                {{ t("orgMembers.roleBlockedShort") }}
+            </span>
+            <OrgMemberReasonHint
+                :reason="stateReason"
+                :testid="'org-member-role-reason-' + member.memberId"
+            />
+        </template>
+        <template v-else-if="state === 'error'">
+            <span class="text-xs text-muted-foreground">
+                {{ t("orgMembers.roleBlockedShort") }}
+            </span>
+            <OrgMemberReasonHint
+                :reason="stateReason"
+                :testid="'org-member-role-reason-' + member.memberId"
+                icon="alert"
+                tone="danger"
+            />
+        </template>
         <span v-else-if="state === 'idle'" class="text-xs text-muted-foreground">—</span>
-        <div v-else-if="blockedReason" class="min-w-0">
-            <span class="text-xs">{{ roleNames || t("orgMembers.roleNone") }}</span>
-            <p class="mt-1 text-[11px] text-muted-foreground">{{ blockedReason }}</p>
-        </div>
+        <template v-else-if="blockedReason">
+            <span class="min-w-0 truncate text-xs">
+                {{ roleNames || t("orgMembers.roleNone") }}
+            </span>
+            <OrgMemberReasonHint
+                :reason="blockedReason"
+                :testid="'org-member-role-reason-' + member.memberId"
+            />
+        </template>
         <Popover v-else :open="innerOpen" @update:open="onOpenChange">
             <PopoverTrigger as-child>
                 <button
@@ -162,6 +204,5 @@ const editable = computed(
                 </div>
             </PopoverContent>
         </Popover>
-        <p v-if="problem" class="mt-1 text-xs break-words text-destructive">{{ problem }}</p>
     </div>
 </template>

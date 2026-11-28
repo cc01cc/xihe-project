@@ -2,6 +2,7 @@
  * task-1481 i18n 约定：设置 / 资源 / 成员页的描述性文案（如页头 `desc`）≤ 30 字。
  * 超限说明它把多件事塞进了一句：操作解释降到 tooltip，纯重复内容删除。
  * 本卡先以注释约束，后续可接门脚本。
+ * task-1489 补充：表格单元格只放值或短标记；禁用原因一律用图标 + tooltip 承载。
  */
 export const messages = {
     "zh-CN": {
@@ -76,7 +77,7 @@ export const messages = {
             batchResultClear: "清除结果",
             guardPermissionsLoading: "正在读取权限…",
             guardPermissionsUnread: "权限读取失败，写操作暂时关闭；稍后重试。",
-            guardManageMembers: "缺少 MANAGE_ORG_UNIT_MEMBERS 权限，不能移动或移出成员。",
+            guardManageMembers: "缺少成员管理权限，不能移动或移出。",
             guardManageRoles: "缺少 MANAGE_ROLES 权限，不能修改角色。",
             guardSelf: "当前账号不能修改自己；请由另一名有权限的管理员操作。",
             guardSuperUnknown: "无法确认该成员是否超级管理员，已禁止移出。",
@@ -91,6 +92,8 @@ export const messages = {
             unitOutsideView: "不在当前单元",
             directoryPartial: "部分智能体目录未读取成功：{detail}",
             roleLoading: "正在读取角色…",
+            roleLoadingShort: "加载中",
+            roleBlockedShort: "不可编辑",
             roleGated: "需实例管理员",
             roleUnread: "角色读取失败",
             roleNone: "无角色",
@@ -106,7 +109,7 @@ export const messages = {
             actionsMoreFor: "{name}的更多操作",
             inlineCreate: "＋ 新建成员",
             inlineAttach: "＋ 添加已有成员",
-            addInlineHint: "新建会创建账号或智能体；添加已有成员只把未归属主体放进当前单元。",
+            addInlineHint: "新建会创建账号或智能体；添加已有只改所属单元。",
             createIntoUnit: "创建后放进：{name}",
             createPendingPlace: "主体已创建，但还没加入当前单元；重试只会重发加入，不会重复建号。",
             createRetryPlace: "重试加入",
@@ -383,6 +386,8 @@ export const messages = {
             unitOutsideView: "Outside current unit",
             directoryPartial: "Part of the agent directory could not be read: {detail}",
             roleLoading: "Reading roles…",
+            roleLoadingShort: "Loading",
+            roleBlockedShort: "Read-only",
             roleGated: "Instance administrator required",
             roleUnread: "Could not read roles",
             roleNone: "No role",
@@ -398,8 +403,7 @@ export const messages = {
             actionsMoreFor: "More actions for {name}",
             inlineCreate: "+ New member",
             inlineAttach: "+ Attach existing",
-            addInlineHint:
-                "New creates an account or agent; attach only places an unassigned subject into the current unit.",
+            addInlineHint: "New creates an account or agent; attach only re-homes a subject here.",
             createIntoUnit: "Created into: {name}",
             createPendingPlace:
                 "The subject was created but is not in this unit yet; retry only re-sends the placement, not the account creation.",
