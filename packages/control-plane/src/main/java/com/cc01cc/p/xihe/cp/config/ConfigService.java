@@ -160,6 +160,26 @@ public class ConfigService {
     }
 
     public String resolve(String domain, String key, UUID userId, UUID workspaceId) {
+        return resolveInternal(domain, key, userId, workspaceId, true);
+    }
+
+    /**
+     * task-1537 item 4: the same precedence chain as {@link #resolve} but <b>without</b> the
+     * declared {@code default} fallback. Callers whose semantics are "the operator explicitly set
+     * this" must use this method; a declared default is a documented fallback, not a configured
+     * value, and conflating the two silently shadows stronger runtime evidence.
+     *
+     * <p>Concretely {@code model-config.defaults.maxInputTokens} declares 128000, while
+     * {@code ContextService.resolveWindowTokens} prefers the window the provider actually reported
+     * for this session. If this method fell back to the declared default it would always answer
+     * 128000 and shadow a 1M-token model's own reported window.</p>
+     */
+    public String resolveConfigured(String domain, String key, UUID userId, UUID workspaceId) {
+        return resolveInternal(domain, key, userId, workspaceId, false);
+    }
+
+    private String resolveInternal(String domain, String key, UUID userId, UUID workspaceId,
+                                   boolean includeDeclaredDefault) {
         // PLAN-0307 T2.14 (P1-1): the single-key channel merges env first, so
         // env-locked keys cannot silently fall back to a DB value.
         String envValue = envOverlay.activeOverrides(domain).get(key);
@@ -189,6 +209,9 @@ public class ConfigService {
         });
         if (hit.value() != null) {
             return hit.value();
+        }
+        if (!includeDeclaredDefault) {
+            return null;
         }
         Map<String, String> defaults = ConfigPolicy.codeDefaults(domain);
         return defaults.get(key);
@@ -677,10 +700,13 @@ public class ConfigService {
                 clearLlmKeys.add("modelParams");
             }
         }
-        List<String> errors = configValidator.validateBySchema(domain, effectiveEntries);
+        List<String> errors = configValidator.validateByDeclaration(domain, effectiveEntries);
         if (!errors.isEmpty()) {
             throw new IllegalArgumentException(
-                "Schema validation failed: " + String.join("; ", errors));
+                "Config declaration validation failed: " + String.join("; ", errors));
+        }
+        if ("model-config".equals(domain)) {
+            configValidator.validateThresholdOrder(effectiveEntries);
         }
         if ("agent-config".equals(domain)) {
             configValidator.validateDefaultParticipants(layer, effectiveEntries);
