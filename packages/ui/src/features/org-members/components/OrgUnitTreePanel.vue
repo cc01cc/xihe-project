@@ -104,9 +104,18 @@ function placeholderOf(item: OrgTreeItem, suffix: string): OrgTreeItem {
     };
 }
 
-function childrenOf(item: OrgTreeItem): OrgTreeItem[] {
+function childrenOf(item: OrgTreeItem): OrgTreeItem[] | undefined {
     if (item.childrenLoading) return [placeholderOf(item, LOADING_SUFFIX)];
     if (item.childrenError) return [placeholderOf(item, ERROR_SUFFIX)];
+    /**
+     * task-1418：reka 的 `hasChildren` 是 `!!getChildren(item)`（`TreeRoot.js:118`），
+     * 空数组也是**真值** ⇒ 无子层的行照样长出 chevron，点开是空的（同形死箭头）。两处收掉：
+     * - **搜索态**：命中结果是扁平列表，没有子列表可展开 ⇒ 不给 `children`；
+     * - **叶子**：`hasChildren=false` ⇒ 不给 `children`（与下方模板「叶子行没有 chevron」一致）。
+     * 有子层但还没拉过的节点必须继续返回数组，否则 chevron 消失、懒加载没有扳机。
+     */
+    if (tree.searchResults.value !== null) return undefined;
+    if (!item.unit.hasChildren && item.children.length === 0) return undefined;
     return item.children;
 }
 
@@ -151,11 +160,18 @@ watch(query, (q) => {
  *   在左栏点一下才知道要看谁；`selectedKey` 同时是树 `model-value` 的来源，选中态因此可见。
  * - M6：展开集是从 localStorage 恢复的（`useOrgUnitTree:149`），但恢复的只是 id 集合；
  *   子节点要靠 `ensureChildren` 拉。此前只有用户点 chevron 才会触发，刷新后「记得展开」
- *   却显示成收起 —— 这里按恢复的展开集逐个补拉，复用写后重取（下面 watch）的同一段逻辑。
+ *   却显示成收起 —— 这里按恢复的展开集补拉，复用写后重取（下面 watch）的同一段逻辑。
+ *
+ * <p><b>task-1418：M6 的补拉原先写成 `for (…) await ensureChildren(id)`，是顺序相关的</b> ——
+ * `loadRoots` 只建可见树顶，嵌套 id 此刻不在树里，`ensureChildren` 的 `findItem` 落空后
+ * 静默 return。localStorage 里是 `[子, 父]` 时子的子层再没人拉 ⇒ chevron 向下、内容为空。
+ * reka 的 `expanded` 数组顺序不由本仓控制，所以这条时好时坏。现在统一交给
+ * `tree.restoreExpanded()`（fixed-point 扫描，任意深度/任意顺序都收敛），
+ * **不存在第二份补拉逻辑** —— 本处与下面 watch 都调它。</p>
  */
 onMounted(async () => {
     await tree.loadRoots();
-    for (const id of Array.from(tree.expandedIds.value)) await tree.ensureChildren(id);
+    await tree.restoreExpanded();
     const first = tree.roots.value[0];
     if (first && !selectedItem.value) {
         selectedItem.value = first;
@@ -173,7 +189,8 @@ watch(
     async () => {
         tree.invalidateChildren();
         await tree.loadRoots();
-        for (const id of Array.from(tree.expandedIds.value)) await tree.ensureChildren(id);
+        // task-1418：与 onMounted 同一份补拉逻辑（顺序无关），别再写第二个 for 循环。
+        await tree.restoreExpanded();
     },
 );
 

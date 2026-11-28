@@ -207,6 +207,48 @@ export function useOrgUnitTree() {
     }
 
     /**
+     * task-1418：按展开集补拉子层，**与 id 的顺序无关**。
+     *
+     * <p><b>为什么不能直接遍历 `expandedIds` 逐个 `ensureChildren`</b>：`loadRoots` 只建
+     * **可见树顶**，每个 item 的 `children` 还是空数组 ⇒ 嵌套 id 在这一刻根本不在树里，
+     * `ensureChildren` 的 `findItem` 落空后**静默 return**。于是 `[父, 子]` 正常、
+     * `[子, 父]` 时子的子层再没人拉 —— chevron 向下、内容为空（用户 2026-11-28 截图）。
+     * reka 的 `expanded` 数组顺序不由本仓控制，所以这条时好时坏，静态正则发现不了。</p>
+     *
+     * <p><b>做法</b>：fixed-point 反复扫描。每轮只对「已在树中、且真的需要拉」的 id 发请求；
+     * 一轮下来没有任何 id 可拉就停。父层一加载，子层的 id 在下一轮自然变成可解析的，
+     * 因此任意深度、任意顺序都能收敛。**没有第二种补拉逻辑** —— `onMounted` 与写后重取
+     * 都调这一个函数。</p>
+     *
+     * <p>轮数上限取「展开集大小 + 2」：每轮至少消费一个 id 或触发一次加载，
+     * 正常数据下远到不了上限；上限只是防「节点在扫描途中被别处替换」这类意外死循环。</p>
+     */
+    async function restoreExpanded(): Promise<void> {
+        const pending = new Set(expandedIds.value);
+        if (pending.size === 0) return;
+        let guard = pending.size + 2;
+        while (guard-- > 0) {
+            const ready: string[] = [];
+            for (const id of pending) {
+                const item =
+                    findItem(roots.value, id) ??
+                    (searchResults.value ? findItem(searchResults.value, id) : null);
+                // 还不在树里：父层没加载完，留到下一轮再看（这是顺序无关的关键）。
+                if (!item) continue;
+                // 叶子 / 已拉过 / 拉失败：都不再需要请求，移出待办（失败留给行内重试键）。
+                if (!item.unit.hasChildren || item.childrenLoaded || item.childrenError) {
+                    pending.delete(id);
+                    continue;
+                }
+                if (item.childrenLoading) continue;
+                ready.push(id);
+            }
+            if (ready.length === 0) return;
+            for (const id of ready) await ensureChildren(id);
+        }
+    }
+
+    /**
      * 写后重取：把**已加载的子层全部作废**。
      *
      * <p>只调 `loadRoots()` 刷新不到子层 —— `ensureChildren` 对 `childrenLoaded` 的节点
@@ -262,6 +304,7 @@ export function useOrgUnitTree() {
         expandedIds,
         loadRoots,
         ensureChildren,
+        restoreExpanded,
         invalidateChildren,
         rememberExpanded,
         search,
