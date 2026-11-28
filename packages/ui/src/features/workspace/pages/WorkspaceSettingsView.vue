@@ -71,6 +71,15 @@ const route = useRoute(),
     { t } = useI18n();
 
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
+/**
+ * task-1505 的真栈权限门：`mcp-settings` 只认 `workspace:admin`（WS_OWNER 含它），
+ * **实例管理员不自动放行**。不能用 `auth.canManageWorkspace` —— 它把 `isAdmin` 也算进来；
+ * 这里读 `/me/capabilities.workspaceAdminOf` 的显式列表，与 CP `AuthzContext.canWorkspaceAdmin`
+ * 同一来源（实例绑定的 workspace:admin 会展开为成员工作区，裸 instance:admin 不会）。
+ */
+const canManageWorkspaceMcp = computed(() =>
+    auth.capabilities.workspaceAdminOf.includes(workspaceId.value),
+);
 
 /**
  * task-1133 要求 1（A-06/F26）：执行后端原来直显原始值（`windows-mxc` / `direct_attach`）。
@@ -487,7 +496,7 @@ onMounted(async () => {
                         <WorkspaceMcpPanel
                             :workspace-id="workspaceId"
                             :readonly="!auth.canWriteWorkspace"
-                            :can-manage="auth.canManageWorkspace"
+                            :can-manage="canManageWorkspaceMcp"
                         />
                     </div>
 

@@ -4,7 +4,7 @@ import { request, workspaceHeaders } from "../composables/api";
  * task-1505 · 工作区 MCP 开关的服务层（task-1504 的 CP 端点）。
  *
  * <p>两个面各管一件事：`mcp-effective` = 成员可读的有效清单（只含展示字段与启用态），
- * `mcp-settings` = 工作区 owner 读写的关闭清单。UI 不新建/编辑/删除服务器 ——
+ * `mcp-settings` = `workspace:admin` 读写的关闭清单（**实例管理员不自动放行**）。UI 不新建/编辑/删除服务器 ——
  * 注册面只在实例资源区的「工具 → MCP」。</p>
  *
  * <p><b>wire 对齐</b>：task-1504 的 CP 代码开工期间出现在工作树（`WorkspaceMcpScopeService`），
