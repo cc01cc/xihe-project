@@ -9910,10 +9910,14 @@ components:
         values:
           type: object
           minProperties: 1
-          description: 'Config key → new value. An empty object is refused with 400 INVALID_REQUEST rather than silently clearing nothing.'
+          description: >-
+            Config key → new value. An empty object is refused with 400 INVALID_REQUEST rather than
+            silently clearing nothing. A null or empty string writes an empty value for that key
+            (`v` becomes the empty string) — the snapshot does NOT re-apply the declared default on
+            a write, because defaults are applied once when the snapshot is computed (DEV-017 §3).
           additionalProperties:
             type: [string, number, boolean, 'null']
-            description: 'null clears the key back to its declared default within the snapshot.'
+            description: 'Sent as-is; a number or boolean is stored as its text, a null or empty string stores an empty value.'
     SessionTemporaryGrantRequest:
       type: object
       additionalProperties: false
