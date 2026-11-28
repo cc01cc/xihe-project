@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { MoreHorizontal, Plus } from "@lucide/vue";
+import { MoreHorizontal } from "@lucide/vue";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -20,9 +20,6 @@ import {
     type ApiOrgUnitNode,
     type ApiPreset,
 } from "../../../composables/api";
-import { listInstanceAgents } from "../../../services/instanceResources";
-import { useInstanceWriteGate } from "../../../composables/useInstanceWriteGate";
-import InstanceAgentCreateDialog from "../../../components/settings/instance-agents/InstanceAgentCreateDialog.vue";
 import {
     classifyOrgTreeError,
     orgUnitNames,
@@ -32,7 +29,6 @@ import {
 import {
     memberRowKey,
     useOrgMemberTable,
-    type MemberOwnership,
     type OrgMemberRow,
 } from "../composables/useOrgMemberTable";
 import { useOrgMemberGuards } from "../composables/useOrgMemberGuards";
@@ -59,8 +55,7 @@ const members = ref<OrgMemberRow[]>([]),
     loading = ref(false),
     error = ref<OrgTreeErrorKind | "">(""),
     errorDetail = ref(""),
-    includeDescendants = ref(true),
-    directoryError = ref("");
+    includeDescendants = ref(true);
 
 let loadSeq = 0;
 const loadedUnitId = ref<string | null>(null);
@@ -77,65 +72,22 @@ async function load() {
     loading.value = members.value.length === 0;
     error.value = "";
     errorDetail.value = "";
-    directoryError.value = "";
     try {
-        const [unitResult, mineResult, instanceResult] = await Promise.allSettled([
-            api.listOrgUnitMembers(unit.id, {
-                includeDescendants: includeDescendants.value,
-            }),
-            api.listMyAgentPrincipals(),
-            listInstanceAgents(),
-        ]);
-        if (unitResult.status === "rejected") throw unitResult.reason;
-        const rows = unitResult.value;
+        const rows = await api.listOrgUnitMembers(unit.id, {
+            includeDescendants: includeDescendants.value,
+        });
         await resolveOrgUnitNames(
             unit,
             rows.map((row) => row.orgUnitId),
         );
         if (seq !== loadSeq) return;
-        const directory = new Map<string, { name: string; ownership: MemberOwnership }>();
-        if (mineResult.status === "fulfilled") {
-            for (const principal of mineResult.value) {
-                directory.set(principal.principalId, {
-                    name: principal.name,
-                    ownership: principal.ownership ?? "USER",
-                });
-            }
-        }
-        if (instanceResult.status === "fulfilled") {
-            for (const agent of instanceResult.value.agents) {
-                directory.set(agent.id, { name: agent.name, ownership: "INSTANCE" });
-            }
-        }
-        const directoryProblems: string[] = [];
-        if (mineResult.status === "rejected")
-            directoryProblems.push(problemText(mineResult.reason));
-        if (instanceResult.status === "rejected") {
-            directoryProblems.push(problemText(instanceResult.reason));
-        }
-        directoryError.value = directoryProblems.join(" · ");
-        const merged: OrgMemberRow[] = rows.map((row) => ({
+        members.value = rows.map((row): OrgMemberRow => ({
             memberKind: row.memberKind,
             memberId: row.memberId,
             orgUnitId: row.orgUnitId,
             displayName: row.displayName,
-            ownership:
-                row.memberKind === "human"
-                    ? "USER"
-                    : (directory.get(row.memberId)?.ownership ?? null),
+            ownership: row.memberKind === "human" ? "USER" : null,
         }));
-        const seen = new Set(merged.map((row) => row.memberKind + ":" + row.memberId));
-        for (const [memberId, info] of directory) {
-            if (seen.has("agent_principal:" + memberId)) continue;
-            merged.push({
-                memberKind: "agent_principal",
-                memberId,
-                orgUnitId: "",
-                displayName: info.name,
-                ownership: info.ownership,
-            });
-        }
-        members.value = merged;
     } catch (cause) {
         if (seq !== loadSeq) return;
         error.value = classifyOrgTreeError(cause);
@@ -163,55 +115,13 @@ function unitDisplayName(id: string): string {
 }
 
 function memberUnitLabel(member: ApiOrgUnitMember): string {
-    return member.orgUnitId ? unitDisplayName(member.orgUnitId) : t("orgMembers.unitOutsideView");
+    return member.orgUnitId ? unitDisplayName(member.orgUnitId) : "—";
 }
 
-function ownershipLabel(member: OrgMemberRow): string {
-    if (member.memberKind === "human") return t("orgMembers.ownershipUser");
-    if (member.ownership === "INSTANCE") return t("orgMembers.ownershipInstance");
-    if (member.ownership === "USER") return t("orgMembers.ownershipUserAgent");
-    return "—";
-}
-
-/** task-1496：详情要区分实例主体与用户主体 ⇒ 保住列表行的 `ownership`，不在抽屉里重查。 */
+/** 成员行只来自 `org_unit_members`；`ownership` 不再由目录并表补齐。 */
 const detailMember = ref<OrgMemberRow | null>(null);
 const detailUnitName = ref("");
 const detailOpen = ref(false);
-
-/**
- * task-1508：实例层「新建」入口。1471 删掉设置页后，带模型意图的创建只剩这个挂载点。
- *
- * <p>权限与详情区同源（`MANAGE_AGENT_PRINCIPALS` 三态门）；创建后按 **id 差集**定位新主体
- * —— 对话框只回 `created` 不带 id，差集是唯一不依赖名字的定位方式。</p>
- */
-const INSTANCE_AGENT_ATOM = "MANAGE_AGENT_PRINCIPALS";
-const { canWrite: canManageInstanceAgent, state: instanceGateState } =
-    useInstanceWriteGate(INSTANCE_AGENT_ATOM);
-const instanceCreateOpen = ref(false);
-const instanceIdsBeforeCreate = ref<string[]>([]);
-
-const instanceCreateTitle = computed(() => {
-    if (instanceGateState.value === "allowed") return t("orgMembers.createInstanceAgentHint");
-    if (instanceGateState.value === "loading") return t("orgMembers.agentWriteGateLoading");
-    if (instanceGateState.value === "error") return t("orgMembers.agentWriteGateError");
-    return t("orgMembers.agentWriteAtomMissing");
-});
-
-function openInstanceCreate(): void {
-    instanceIdsBeforeCreate.value = members.value
-        .filter((row) => row.ownership === "INSTANCE")
-        .map((row) => row.memberId);
-    instanceCreateOpen.value = true;
-}
-
-async function onInstanceAgentCreated(): Promise<void> {
-    const before = new Set(instanceIdsBeforeCreate.value);
-    await load();
-    const created = members.value.find(
-        (row) => row.ownership === "INSTANCE" && !before.has(row.memberId),
-    );
-    if (created) openDetail(created);
-}
 
 const createOpen = ref(false);
 const attachOpen = ref(false);
@@ -317,12 +227,10 @@ const {
     search,
     kindFilter,
     unitFilter,
-    ownershipFilter,
     roleFilter,
     sortDir,
     columns,
     kindOptions,
-    ownershipOptions,
     unitOptions,
     roleOptions,
     roleFilterDisabled,
@@ -463,14 +371,13 @@ function onMemberAttached(): void {
 }
 
 function beginRemove(member: ApiOrgUnitMember): void {
-    if (!member.orgUnitId) return;
     removeProblem.value = "";
     removingMember.value = member;
 }
 
 async function confirmRemove(): Promise<void> {
     const member = removingMember.value;
-    if (!member || !member.orgUnitId) return;
+    if (!member) return;
     removeBusy.value = true;
     removeProblem.value = "";
     try {
@@ -499,7 +406,6 @@ function onDetailChangeRole(member: ApiOrgUnitMember): void {
 
 function onDetailRemove(member: ApiOrgUnitMember): void {
     detailOpen.value = false;
-    if (!member.orgUnitId) return;
     beginRemove(member);
 }
 
@@ -537,17 +443,17 @@ const errorDesc = computed(() =>
                     }}
                 </p>
             </div>
-            <label
+            <div
                 class="ms-auto flex items-center gap-2 text-sm text-muted-foreground"
                 :title="t('orgMembers.includeDescendantsTitle')"
             >
-                {{ t("orgMembers.includeDescendants") }}
+                <span>{{ t("orgMembers.includeDescendants") }}</span>
                 <Switch
                     :model-value="includeDescendants"
                     data-testid="org-member-descendants"
                     @update:model-value="includeDescendants = $event"
                 />
-            </label>
+            </div>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
             <p v-if="!unit" data-testid="org-member-hint" class="p-4 text-sm text-muted-foreground">
@@ -575,13 +481,6 @@ const errorDesc = computed(() =>
                 </button>
             </div>
             <template v-else>
-                <p
-                    v-if="directoryError"
-                    data-testid="org-member-directory-warning"
-                    class="border-b px-4 py-2 text-xs text-destructive"
-                >
-                    {{ t("orgMembers.directoryPartial", { detail: directoryError }) }}
-                </p>
                 <DataTable
                     :rows="filteredMembers"
                     :columns="columns"
@@ -620,18 +519,15 @@ const errorDesc = computed(() =>
                             :search="search"
                             :kind="kindFilter"
                             :unit="unitFilter"
-                            :ownership="ownershipFilter"
                             :role="roleFilter"
                             :kind-options="kindOptions"
                             :unit-options="unitOptions"
-                            :ownership-options="ownershipOptions"
                             :role-options="roleOptions"
                             :role-disabled="roleFilterDisabled"
                             :role-reason="roleFilterReason"
                             @update:search="search = $event"
                             @update:kind="kindFilter = $event"
                             @update:unit="unitFilter = $event"
-                            @update:ownership="ownershipFilter = $event"
                             @update:role="roleFilter = $event"
                         />
                     </template>
@@ -691,9 +587,6 @@ const errorDesc = computed(() =>
                         >
                             {{ memberUnitLabel(row) }}
                         </span>
-                    </template>
-                    <template #cell-ownership="{ row }">
-                        <Badge variant="outline">{{ ownershipLabel(row) }}</Badge>
                     </template>
                     <template #cell-role="{ row }">
                         <OrgMemberRoleCell
@@ -786,7 +679,7 @@ const errorDesc = computed(() =>
                     </template>
                     <template v-if="unit" #footer>
                         <tr class="border-t">
-                            <td colspan="7" class="px-4 py-2">
+                            <td colspan="6" class="px-4 py-2">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <Button
                                         v-if="!createOpen"
@@ -814,21 +707,6 @@ const errorDesc = computed(() =>
                                     >
                                         {{ t("orgMembers.inlineAttach") }}
                                     </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        data-testid="org-member-add-instance-agent"
-                                        :disabled="!canManageInstanceAgent"
-                                        :title="instanceCreateTitle"
-                                        @click="openInstanceCreate"
-                                    >
-                                        <Plus class="size-4" aria-hidden="true" />
-                                        {{ t("orgMembers.createInstanceAgent") }}
-                                    </Button>
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ t("orgMembers.addInlineHint") }}
-                                    </p>
                                 </div>
                             </td>
                         </tr>
@@ -847,10 +725,6 @@ const errorDesc = computed(() =>
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
             @retired="onDetailRetired"
-        />
-        <InstanceAgentCreateDialog
-            v-model:open="instanceCreateOpen"
-            @created="onInstanceAgentCreated"
         />
         <OrgMemberMoveDialog
             :open="movingMember !== null"

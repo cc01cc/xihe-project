@@ -103,7 +103,6 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         if (blocked) return blocked;
         if (!superAdminKnown.value) return t("orgMembers.guardSuperUnknown");
         if (isSuperAdmin(member)) return t("orgMembers.guardSuperAdmin");
-        if (!member.orgUnitId) return t("orgMembers.batchNoUnit");
         return "";
     }
 

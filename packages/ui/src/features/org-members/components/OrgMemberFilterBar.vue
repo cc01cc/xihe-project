@@ -7,17 +7,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from "../../../components/ui/select";
-import type { MemberKindFilter, MemberOwnershipFilter } from "../composables/useOrgMemberTable";
+import type { MemberKindFilter } from "../composables/useOrgMemberTable";
 
 const props = defineProps<{
     search: string;
     kind: MemberKindFilter;
     unit: string;
-    ownership: MemberOwnershipFilter;
     role: string;
     kindOptions: ReadonlyArray<{ value: string; label: string }>;
     unitOptions: ReadonlyArray<{ value: string; label: string }>;
-    ownershipOptions: ReadonlyArray<{ value: string; label: string }>;
     roleOptions: ReadonlyArray<{ value: string; label: string }>;
     roleDisabled: boolean;
     roleReason: string;
@@ -27,7 +25,6 @@ const emit = defineEmits<{
     "update:search": [value: string];
     "update:kind": [value: MemberKindFilter];
     "update:unit": [value: string];
-    "update:ownership": [value: MemberOwnershipFilter];
     "update:role": [value: string];
 }>();
 
@@ -80,26 +77,6 @@ const { t } = useI18n();
                 <SelectContent>
                     <SelectItem
                         v-for="option in unitOptions"
-                        :key="option.value"
-                        :value="option.value"
-                    >
-                        {{ option.label }}
-                    </SelectItem>
-                </SelectContent>
-            </Select>
-        </label>
-        <label class="flex flex-col gap-1 text-xs text-muted-foreground">
-            {{ t("orgMembers.colOwnership") }}
-            <Select
-                :model-value="ownership"
-                @update:model-value="emit('update:ownership', $event as MemberOwnershipFilter)"
-            >
-                <SelectTrigger class="w-36" data-testid="org-member-filter-ownership">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem
-                        v-for="option in ownershipOptions"
                         :key="option.value"
                         :value="option.value"
                     >

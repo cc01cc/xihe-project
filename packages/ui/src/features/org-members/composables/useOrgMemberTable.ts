@@ -16,20 +16,17 @@ import { orgUnitNames } from "./useOrgUnitTree";
 
 export type MemberOwnership = "USER" | "INSTANCE" | null;
 
-/** task-1450：同一张表里既有单元成员，也有「有权限看到但不在当前单元」的智能体。 */
 export interface OrgMemberRow extends ApiOrgUnitMember {
     ownership: MemberOwnership;
 }
 
 export type MemberKindFilter = "all" | ApiOrgUnitMember["memberKind"];
-export type MemberOwnershipFilter = "all" | "USER" | "INSTANCE" | "NONE";
 export type MemberSortDir = TableSortDirection | null;
 
 interface OrgMemberTableFilters extends Record<string, unknown> {
     search: string;
     kind: MemberKindFilter;
     unit: string;
-    ownership: MemberOwnershipFilter;
     role: string;
 }
 
@@ -66,7 +63,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         search: "",
         kind: "all",
         unit: "all",
-        ownership: "all",
         role: "all",
     };
     const kindOptions = computed(() => [
@@ -74,23 +70,17 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         { value: "human", label: t("orgMembers.kindHuman") },
         { value: "agent_principal", label: t("orgMembers.kindAgent") },
     ]);
-    const ownershipOptions = computed(() => [
-        { value: "all", label: t("orgMembers.filterAll") },
-        { value: "USER", label: t("orgMembers.filterOwnershipUser") },
-        { value: "INSTANCE", label: t("orgMembers.filterOwnershipInstance") },
-        { value: "NONE", label: t("orgMembers.filterOwnershipNone") },
-    ]);
     const unitOptions = computed(() => {
         const seen = new Map<string, string>();
         for (const member of options.members.value) {
             const id = member.orgUnitId;
             if (seen.has(id)) continue;
-            seen.set(id, id ? (orgUnitNames.value.get(id) ?? id) : t("orgMembers.unitOutsideView"));
+            seen.set(id, orgUnitNames.value.get(id) ?? id);
         }
         return [
             { value: "all", label: t("orgMembers.filterAll") },
             ...[...seen.entries()].map(([value, label]) => ({
-                value: value || "__outside__",
+                value,
                 label,
             })),
         ];
@@ -114,14 +104,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
 
     function matchesUnit(member: OrgMemberRow, filter: string): boolean {
         if (filter === "all") return true;
-        if (filter === "__outside__") return !member.orgUnitId;
         return member.orgUnitId === filter;
-    }
-
-    function matchesOwnership(member: OrgMemberRow, filter: MemberOwnershipFilter): boolean {
-        if (filter === "all") return true;
-        const value = member.ownership ?? "NONE";
-        return value === filter;
     }
 
     function matchesRole(member: OrgMemberRow, filter: string): boolean {
@@ -154,12 +137,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
             cellClass: "overflow-hidden",
         },
         {
-            key: "ownership",
-            label: t("orgMembers.colOwnership"),
-            width: "12%",
-            headerClass: "whitespace-nowrap",
-        },
-        {
             key: "role",
             label: t("orgMembers.colRole"),
             width: "18%",
@@ -181,11 +158,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         initialFilters,
         filter: (member, filters) => {
             if (filters.kind !== "all" && member.memberKind !== filters.kind) return false;
-            if (
-                !matchesUnit(member, filters.unit) ||
-                !matchesOwnership(member, filters.ownership) ||
-                !matchesRole(member, filters.role)
-            ) {
+            if (!matchesUnit(member, filters.unit) || !matchesRole(member, filters.role)) {
                 return false;
             }
             const term = filters.search.trim().toLowerCase();
@@ -206,10 +179,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
     const unitFilter = computed({
         get: () => table.filters.value.unit,
         set: (value: string) => table.setFilter("unit", value),
-    });
-    const ownershipFilter = computed({
-        get: () => table.filters.value.ownership,
-        set: (value: MemberOwnershipFilter) => table.setFilter("ownership", value),
     });
     const roleFilter = computed({
         get: () => table.filters.value.role,
@@ -351,15 +320,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
                 });
                 continue;
             }
-            if (!member.orgUnitId) {
-                batchResults.value.push({
-                    key,
-                    name: displayName(member),
-                    ok: false,
-                    detail: t("orgMembers.batchNoUnit"),
-                });
-                continue;
-            }
             try {
                 await api.removeOrgUnitMember(member.orgUnitId, member.memberId, member.memberKind);
                 batchResults.value.push({
@@ -485,12 +445,10 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         search,
         kindFilter,
         unitFilter,
-        ownershipFilter,
         roleFilter,
         sortDir,
         nameSort,
         kindOptions,
-        ownershipOptions,
         unitOptions,
         roleOptions,
         roleFilterDisabled,
