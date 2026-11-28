@@ -188,6 +188,8 @@ const selectedConnectionId = ref<string | null>(null);
 const detailRef = ref<InstanceType<typeof ProviderConnectionDetail> | null>(null);
 const modelCatalogs = ref<Record<string, ProviderCatalog>>({});
 const modelsError = ref(false);
+const modelsErrorMessage = ref("");
+const modelsLoadedOnce = ref(false);
 const templateOptions = ref<TemplateOption[]>([]);
 const ownerTemplateEntries = ref<Record<string, string>>({});
 const userTemplateEntries = ref<Record<string, string>>({});
@@ -561,6 +563,13 @@ const activeProvider = computed(
 const activeHasChatModels = computed(
     () => !!activeConnection.value && chatModelsOf(activeConnection.value).length > 0,
 );
+const activeModelCatalog = computed(() => {
+    const connection = activeConnection.value;
+    if (!connection) return null;
+    const catalog = modelCatalogs.value[connection.id];
+    return catalog?.connectionId === connection.id ? catalog : null;
+});
+const activeModelCount = computed(() => activeModelCatalog.value?.models.length ?? 0);
 const isDefaultConnectionActive = computed(
     () => !!defaultConnection.value && activeConnection.value?.id === defaultConnection.value.id,
 );
@@ -662,9 +671,15 @@ async function loadModels() {
         const data = await request<{ providers?: Record<string, ProviderCatalog> }>("/models");
         modelCatalogs.value = data.providers ?? {};
         modelsError.value = false;
+        modelsErrorMessage.value = "";
+        modelsLoadedOnce.value = true;
     } catch (cause: unknown) {
         modelCatalogs.value = {};
         modelsError.value = true;
+        modelsErrorMessage.value =
+            cause instanceof Error && cause.message
+                ? cause.message
+                : t("settings.providerHub.modelsError");
         logger.warn("Provider Hub models load failed", cause);
     }
 }
@@ -1201,6 +1216,40 @@ async function saveConnectionInput(input: ProviderConnectionInput) {
     }
 }
 
+/**
+ * task-1470：详情凭据块的内联密钥独立保存 —— 只发 apiKey，由 CP 以最小动作
+ * 新建凭据并绑定到这条连接；随后 `load()` 会重取连接与 `/models`，模型发现立刻可用。
+ */
+async function saveDetailKey(apiKey: string) {
+    const connection = activeConnection.value;
+    const key = apiKey.trim();
+    if (!connection || props.readonly || savingConnection.value) return;
+    if (!key) {
+        toast.error(t("settings.providerHub.toastApiKeyRequired"));
+        return;
+    }
+    savingConnection.value = true;
+    try {
+        const updated = await updateProviderConnection(connection.id, {
+            apiKey: key,
+            expectedRevision: connection.revision,
+        });
+        selectedConnectionId.value = updated.id;
+        configStore.invalidateProviderConnections();
+        await load();
+        toast.success(t("settings.providerHub.credentialSaved"));
+    } catch (cause: unknown) {
+        logger.warn("Provider Hub credential save failed", cause);
+        toast.error(
+            cause instanceof Error && cause.message
+                ? cause.message
+                : t("settings.providerHub.toastSaveFailed"),
+        );
+    } finally {
+        savingConnection.value = false;
+    }
+}
+
 /** task-1404：三态守卫 —— 未填密钥 / 填了未保存 / 已保存（直接验）。 */
 async function verifyOnly() {
     if (!validateForm()) return;
@@ -1625,7 +1674,13 @@ onMounted(() => {
                         :verifying="verifyingId === activeConnection.id"
                         :saving-default="savingDefault"
                         :can-set-default="activeHasChatModels"
+                        :models-loading="loading || pullingModels"
+                        :models-error="modelsErrorMessage"
+                        :models-count="activeModelCount"
+                        :models-fetched="modelsLoadedOnce && !modelsError"
                         @save="saveConnectionInput"
+                        @save-key="saveDetailKey"
+                        @pull-models="pullModels"
                         @verify="verify(activeConnection)"
                         @set-default="setAsDefault(activeConnection)"
                         @delete="remove(activeConnection)"

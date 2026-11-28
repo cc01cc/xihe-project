@@ -2,7 +2,7 @@
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { AlertTriangle, MoreHorizontal } from "@lucide/vue";
+import { AlertTriangle, Loader2, MoreHorizontal } from "@lucide/vue";
 import { api } from "../../composables/api";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { logger } from "../../lib/logger";
@@ -43,6 +43,11 @@ const props = defineProps<{
     verifying: boolean;
     savingDefault: boolean;
     canSetDefault: boolean;
+    /** task-1470：模型目录拉取状态。 */
+    modelsLoading: boolean;
+    modelsError: string;
+    modelsCount: number;
+    modelsFetched: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -50,6 +55,8 @@ const emit = defineEmits<{
     verify: [];
     delete: [];
     "set-default": [];
+    "save-key": [apiKey: string];
+    "pull-models": [];
 }>();
 
 const { t } = useI18n();
@@ -198,6 +205,16 @@ function beginCredential() {
     credentialEditorOpen.value = true;
     apiKey.value = "";
     credentialId.value = "";
+}
+
+function saveCredentialKey() {
+    if (props.readonly || props.saving) return;
+    const key = apiKey.value.trim();
+    if (!key) {
+        toast.error(t("settings.providerHub.toastApiKeyRequired"));
+        return;
+    }
+    emit("save-key", key);
 }
 
 function save() {
@@ -437,9 +454,11 @@ watch(() => props.connection, resetDraft, { immediate: true });
                     :options-loading="credentialsLoading"
                     :options-error="credentialsError"
                     :readonly="readonly"
+                    :saving="saving"
                     @update:choice="credentialChoice = $event"
                     @update:api-key="apiKey = $event"
                     @update:credential-id="credentialId = $event"
+                    @save-key="saveCredentialKey"
                 />
                 <a
                     v-if="connection.credentialId && credentialLink"
@@ -485,6 +504,37 @@ watch(() => props.connection, resetDraft, { immediate: true });
                     :disabled="readonly"
                 />
             </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                data-testid="provider-connection-detail-pull-models"
+                :disabled="readonly || modelsLoading"
+                @click="emit('pull-models')"
+            >
+                <Loader2 v-if="modelsLoading" class="size-3.5 animate-spin" aria-hidden="true" />
+                {{
+                    modelsLoading
+                        ? t("settings.providerHub.modelsFetching")
+                        : t("settings.providerHub.fetchModels")
+                }}
+            </Button>
+            <span
+                v-if="modelsError"
+                data-testid="provider-connection-detail-models-error"
+                class="text-xs text-destructive"
+            >
+                {{ modelsError }}
+            </span>
+            <span
+                v-else-if="modelsFetched"
+                data-testid="provider-connection-detail-models-count"
+                class="text-xs text-muted-foreground"
+            >
+                {{ t("settings.providerHub.modelsFetchedCount", { count: modelsCount }) }}
+            </span>
         </div>
 
         <ConnectionResourceLimits

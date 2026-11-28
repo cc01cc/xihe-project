@@ -43,12 +43,15 @@ const props = defineProps<{
     /** 候选凭据加载失败原文；空串 = 无错误。 */
     optionsError: string;
     readonly?: boolean;
+    /** task-1470：内联密钥独立保存进行中。 */
+    saving?: boolean;
 }>();
 
 const emit = defineEmits<{
     "update:choice": [value: CredentialChoice];
     "update:apiKey": [value: string];
     "update:credentialId": [value: string];
+    "save-key": [];
 }>();
 
 const { t } = useI18n();
@@ -57,6 +60,13 @@ const { credentialOptionLabel } = createProviderHubLabels(t);
 const selectedCredential = computed<CredentialSummary | null>(
     () => props.options.find((item) => item.id === props.credentialId) ?? null,
 );
+const hasOptions = computed(() => props.options.length > 0);
+const credentialPlaceholder = computed(() => {
+    if (props.optionsLoading) return t("settings.providerHub.credentialLoading");
+    return hasOptions.value
+        ? t("settings.providerHub.credentialSelectPlaceholder")
+        : t("settings.providerHub.credentialNoOptionsPlaceholder");
+});
 const boundCredential = computed<CredentialSummary | null>(() => {
     const linkedId = props.connection?.credentialId ?? "";
     if (!linkedId) return null;
@@ -177,31 +187,6 @@ function onApiKeyInput(event: Event) {
                 </Button>
             </div>
             <div v-if="choice === 'bind'" class="mt-2 space-y-2">
-                <Select
-                    :model-value="credentialId"
-                    :disabled="readonly"
-                    @update:model-value="pickCredential"
-                >
-                    <SelectTrigger
-                        data-testid="provider-credential-select"
-                        class="w-full"
-                        :aria-label="t('settings.providerHub.fieldCredentialSource')"
-                    >
-                        <SelectValue
-                            :placeholder="t('settings.providerHub.credentialSelectPlaceholder')"
-                        />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="option in props.options"
-                            :key="option.id"
-                            :value="option.id"
-                            :data-testid="'provider-credential-option-' + option.id"
-                        >
-                            {{ credentialOptionLabel(option) }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
                 <p
                     v-if="optionsLoading"
                     class="text-xs text-muted-foreground"
@@ -217,12 +202,35 @@ function onApiKeyInput(event: Event) {
                     {{ optionsError }}
                 </p>
                 <p
-                    v-else-if="props.options.length === 0"
+                    v-else-if="!hasOptions"
                     class="text-xs text-muted-foreground"
                     data-testid="provider-credential-empty"
                 >
                     {{ t("settings.providerHub.credentialEmpty") }}
                 </p>
+                <Select
+                    :model-value="credentialId"
+                    :disabled="readonly || optionsLoading || !hasOptions"
+                    @update:model-value="pickCredential"
+                >
+                    <SelectTrigger
+                        data-testid="provider-credential-select"
+                        class="w-full"
+                        :aria-label="t('settings.providerHub.fieldCredentialSource')"
+                    >
+                        <SelectValue :placeholder="credentialPlaceholder" />
+                    </SelectTrigger>
+                    <SelectContent v-if="hasOptions">
+                        <SelectItem
+                            v-for="option in props.options"
+                            :key="option.id"
+                            :value="option.id"
+                            :data-testid="'provider-credential-option-' + option.id"
+                        >
+                            {{ credentialOptionLabel(option) }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
                 <p
                     v-if="selectedCredential?.status === 'disabled'"
                     class="text-xs text-amber-600 dark:text-amber-400"
@@ -246,6 +254,20 @@ function onApiKeyInput(event: Event) {
                 <span class="mt-1.5 block text-xs text-muted-foreground">{{
                     t("settings.providerHub.credentialInlineHint")
                 }}</span>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        size="sm"
+                        data-testid="provider-credential-save-key"
+                        :disabled="readonly || saving || !apiKey.trim()"
+                        @click="emit('save-key')"
+                    >
+                        {{ t("settings.providerHub.saveKey") }}
+                    </Button>
+                    <span v-if="saving" class="text-xs text-muted-foreground">
+                        {{ t("common.saving") }}
+                    </span>
+                </div>
             </div>
         </template>
     </div>
