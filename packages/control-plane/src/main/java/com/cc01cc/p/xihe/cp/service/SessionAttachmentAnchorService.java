@@ -37,8 +37,18 @@ public class SessionAttachmentAnchorService {
     @Autowired
     private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
 
-    public SessionAttachmentAnchorService(SessionRepository sessionRepository) {
+    /**
+     * task-1543: an anchored Session is a real conversation, so it owes the task-1528 owner membership
+     * like every other creation path. The participant service carries no dependency back into this
+     * class or the files domain (verified by the constructor-injection closure: it reaches neither
+     * {@code ChatAttachmentService} nor {@code SessionService}), so the leaf stays acyclic.
+     */
+    private final SessionParticipantService sessionParticipantService;
+
+    public SessionAttachmentAnchorService(SessionRepository sessionRepository,
+                                          SessionParticipantService sessionParticipantService) {
         this.sessionRepository = sessionRepository;
+        this.sessionParticipantService = sessionParticipantService;
     }
 
     /**
@@ -64,7 +74,10 @@ public class SessionAttachmentAnchorService {
         Session session = new Session(workspaceId, userId, "Attachment Upload");
         session.setId(id);
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
-        sessionRepository.save(session);
+        Session saved = sessionRepository.save(session);
+        // task-1543: task-1528's invariant is "every creation path writes the owner membership".
+        // This anchor is a creation path, so it writes the owner row in the same transaction.
+        sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
         logger.info("Session created for attachments session={} workspace={}", sessionId, workspaceId);
     }
 
