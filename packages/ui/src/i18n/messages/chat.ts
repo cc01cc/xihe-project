@@ -187,9 +187,9 @@ export const messages = {
             approvalExpiredNotice: "这条审批已过期，已自动关闭；如需继续请重新发起。",
             providerAutoBound: "已自动绑定",
             failedSendTarget: "连接：{connection} · 模型：{model}",
-            providerBindingGuideTitle: "智能体没有可用模型连接",
+            providerBindingGuideTitle: "会话还没有绑定模型连接",
             providerBindingGuideProviderRequired:
-                "智能体还没有可用模型连接。发送会由 CP 返回真实错误；可自动绑定，或去设置手动选择。",
+                "这个会话还没有可用的默认智能体模型连接。点「自动绑定」按工作区→用户→实例的默认配置补齐，或去设置手动选择。",
             providerBindingGuideProfileConflict:
                 "生效的 LLM Provider 配置没有可用连接，无法自动绑定。请前往设置检查 Provider 与连接状态。",
             providerBindingGuideRetry: "自动绑定",
@@ -835,9 +835,9 @@ export const messages = {
                 "This approval request expired and was closed automatically; start it again if you still need it.",
             providerAutoBound: "Auto-bound",
             failedSendTarget: "Connection: {connection} · Model: {model}",
-            providerBindingGuideTitle: "The agent has no usable model connection",
+            providerBindingGuideTitle: "This session has no model connection yet",
             providerBindingGuideProviderRequired:
-                "The agent has no usable model connection. Sending will surface the CP error; auto-bind or pick one in Settings.",
+                "This session has no usable default-agent model connection yet. Auto-bind from the workspace → user → instance defaults, or pick one in Settings.",
             providerBindingGuideProfileConflict:
                 "The effective LLM Provider profile has no usable connection, so auto-binding is impossible. Check the provider and its connections in Settings.",
             providerBindingGuideRetry: "Auto-bind",

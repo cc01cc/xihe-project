@@ -2,6 +2,8 @@
 import ApprovalModal from "./ApprovalModal.vue";
 import RevertPreviewDialog from "./RevertPreviewDialog.vue";
 import RevertResultDialog from "./RevertResultDialog.vue";
+import ProviderBindingGuideDialog from "./ProviderBindingGuideDialog.vue";
+import type { ProviderBindingGuideReason } from "../composables/ensureProviderBinding";
 import type {
     ApprovalDecisionEnvelope,
     ApprovalRequest,
@@ -27,6 +29,9 @@ defineProps<{
     revertBusy: boolean;
     revertError: string | null;
     revertResult: CheckpointResult | null;
+    providerShow: boolean;
+    providerReason: ProviderBindingGuideReason;
+    providerDetail: string | null;
 }>();
 
 defineEmits<{
@@ -38,6 +43,9 @@ defineEmits<{
     revertClose: [];
     revertRetry: [sliceRef: string];
     revertResultClose: [];
+    providerRetry: [];
+    providerClose: [];
+    providerSettings: [];
 }>();
 </script>
 
@@ -74,5 +82,13 @@ defineEmits<{
         :result="revertResult"
         @retry="$emit('revertRetry', $event)"
         @close="$emit('revertResultClose')"
+    />
+    <ProviderBindingGuideDialog
+        :show="providerShow"
+        :reason="providerReason"
+        :detail="providerDetail"
+        @close="$emit('providerClose')"
+        @retry="$emit('providerRetry')"
+        @settings="$emit('providerSettings')"
     />
 </template>

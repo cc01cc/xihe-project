@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
-import { routeLocationKey, useRouter } from "vue-router";
+import { routeLocationKey } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAgentStore } from "../../../../stores/agent";
 import { useAuthStore } from "../../../../stores/auth";
-import type { AttachmentFile } from "../../../../types";
-import { settingsDomainPath } from "../../../../lib/settingsIa";
-import { logger } from "../../../../lib/logger";
 import { useChatStore } from "../stores/chat.ts";
 import MessageList from "./MessageList.vue";
 import InputArea from "./InputArea.vue";
@@ -30,6 +27,7 @@ import { useChatFollowUpQueue } from "../composables/useChatFollowUpQueue";
 import { useChatApprovals } from "../composables/useChatApprovals";
 import { useChatSteer } from "../composables/useChatSteer";
 import { useChatSend } from "../composables/useChatSend";
+import { useChatProviderBinding } from "../composables/useChatProviderBinding";
 import { useChatTeamBoard } from "../composables/useChatTeamBoard";
 import { useChatRunRecovery } from "../composables/useChatRunRecovery";
 import { useChatRevert } from "../composables/useChatRevert";
@@ -59,7 +57,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const route = inject(routeLocationKey, null);
-const router = useRouter();
 const chatStore = useChatStore();
 const agentStore = useAgentStore();
 const authStore = useAuthStore();
@@ -90,19 +87,12 @@ const streamComponent = ref<InstanceType<typeof SSEStream> | null>(null);
 const inputComponent = ref<InstanceType<typeof InputArea> | null>(null);
 
 let sendApi: ReturnType<typeof useChatSend> | null = null;
-const pendingProviderBindingSend = ref<
-    [string, AttachmentFile[]?, string?, string?, string[]?, string[]?] | null
->(null);
-/** CP is the send-readiness authority; never pre-block a message-only Session. */
-const guardProviderBinding = async (): Promise<boolean> => true;
-
-async function openProviderSettings(): Promise<void> {
-    try {
-        await router.push(settingsDomainPath("user", "model-config"));
-    } catch (cause) {
-        logger.error("Failed to open provider settings", cause);
-    }
-}
+const providerBinding = useChatProviderBinding({
+    sessionId: () => props.sessionId,
+    inputComponent,
+    send: (...args) => sendApi?.handleSend(...args) ?? Promise.resolve(),
+});
+const { providerBindingGuide, openProviderSettings } = providerBinding;
 
 let derivedApi: ReturnType<typeof useChatDerivedState>;
 const messagesApi = useChatMessages({
@@ -123,7 +113,7 @@ const followUpApi = useChatFollowUpQueue({
     toolMode: () => props.toolMode,
     isStreaming: () => isStreaming.value,
     selectedBranchId,
-    guardProviderBinding,
+    guardProviderBinding: providerBinding.guardProviderBinding,
     messages: messagesApi.messages,
     loadSessionMessages: messagesApi.loadSessionMessages,
     inputComponent,
@@ -152,8 +142,8 @@ sendApi = useChatSend({
     route,
     inputComponent,
     streamComponent,
-    pendingProviderBindingSend,
-    guardProviderBinding,
+    pendingProviderBindingSend: providerBinding.pendingProviderBindingSend,
+    guardProviderBinding: providerBinding.guardProviderBinding,
     isSteerMode: () => steerApi.steerMode.value,
     steer: steerApi.handleSteer,
 });
@@ -477,6 +467,9 @@ watch(isStreaming, (streaming, previous) => {
             :revert-busy="revertBusy"
             :revert-error="revertError"
             :revert-result="revertResult"
+            :provider-show="providerBindingGuide !== null"
+            :provider-reason="providerBindingGuide?.reason ?? 'provider_required'"
+            :provider-detail="providerBindingGuide?.detail ?? null"
             @update:draft="agentStore.setApprovalDraft(pendingApproval?.requestId ?? '', $event)"
             @approve="decideApproval"
             @reject="decideApproval"
@@ -485,6 +478,9 @@ watch(isStreaming, (streaming, previous) => {
             @revert-close="closeRevertPreview"
             @revert-retry="retryRevert"
             @revert-result-close="closeRevertResult"
+            @provider-retry="providerBinding.retryProviderBindingGuide"
+            @provider-close="providerBinding.closeProviderBindingGuide"
+            @provider-settings="openProviderSettings"
         />
         <SSEStream
             :session-id="sessionId"
