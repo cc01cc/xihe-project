@@ -56,15 +56,20 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { parse } from "../packages/devkit-core/src/kernel/index.mts";
 
-const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-const quiet = process.argv.includes("--quiet");
-const jsonOut = process.argv.includes("--json");
-const fixMode = process.argv.includes("--fix");
-const enforce = process.argv.includes("--enforce");
-const baselineArg = (process.argv.slice(2).find((a) => a.startsWith("--baseline=")) ?? "").slice("--baseline=".length);
-const baselineInlineArg = (process.argv.slice(2).find((a) => a.startsWith("--baseline-inline=")) ?? "").slice("--baseline-inline=".length);
-const writeBaselineArg = (process.argv.slice(2).find((a) => a.startsWith("--write-baseline=")) ?? "").slice("--write-baseline=".length);
+const CLI = parse(process.argv.slice(2), {
+  strings: ["baseline", "baseline-inline", "write-baseline"],
+  booleans: ["quiet", "json", "fix", "enforce", "selftest"],
+});
+const args = CLI.positionals;
+const quiet = CLI.values.quiet === true;
+const jsonOut = CLI.values.json === true;
+const fixMode = CLI.values.fix === true;
+const enforce = CLI.values.enforce === true;
+const baselineArg = CLI.values.baseline === undefined ? "" : String(CLI.values.baseline);
+const baselineInlineArg = CLI.values["baseline-inline"] === undefined ? "" : String(CLI.values["baseline-inline"]);
+const writeBaselineArg = CLI.values["write-baseline"] === undefined ? "" : String(CLI.values["write-baseline"]);
 const records = [];
 // 统一出口：文本模式逐行打印（与原格式逐字一致），JSON 模式只收集。
 const emit = (file, line, message, kind) => {
@@ -671,7 +676,7 @@ const runSelftest = () => {
   process.exit(fails.length === 0 ? 0 : 1);
 };
 
-if (process.argv.includes("--selftest")) runSelftest();
+if (CLI.values.selftest === true) runSelftest();
 
 // ── --fix：把表格行 code span 内的裸 | 机械转义成 \|（幂等） ───────────────────────
 // 只做这一种改写，理由：存量 20 处 code-pipe 全是这个形态，且 GFM 规定表格单元格内（含 code span）
