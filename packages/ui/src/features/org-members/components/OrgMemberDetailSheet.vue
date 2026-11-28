@@ -6,32 +6,22 @@ import { type ApiOrgUnitMember } from "../../../composables/api";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from "../../../components/ui/sheet";
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "../../../components/ui/dialog";
 import OrgMemberAccessSection from "./OrgMemberAccessSection.vue";
 import OrgMemberInstanceAgentSection from "./OrgMemberInstanceAgentSection.vue";
 import OrgMemberWorkspaceSection from "./OrgMemberWorkspaceSection.vue";
 import ShortIdText from "../../../components/ShortIdText.vue";
 
 /**
- * task-1517：组织成员详情抽屉，按成员类型分支。
- *
- * <ul>
- *   <li><b>账号</b>：基本信息 → 所属单元 → 实例级权限包 → 工作区 → 可执行动作；</li>
- *   <li><b>智能体</b>：基本信息 → 所属单元 → 工作区 → 可执行动作。</li>
- * </ul>
- *
- * <p>工作区相关（加入、权限三段式、跳转、移除）全部收进 `OrgMemberWorkspaceSection`；
- * 智能体不再渲染工作区成员角色、实例级绑定与权限原子三段。权限只有一份服务端求值结果，
- * 本页不做交集运算。</p>
- *
- * <p><b>所属单元的代价写清</b>：本卡只显示成员**直接挂载**的单元（`orgUnitId` 自带，
- * 0 次额外请求）。往上到根需要逐级查询（每级 1 次），故不推算链路，并在界面上写明。</p>
+ * task-1517 按成员类型分支（账号多一段权限包）；task-1556 容器由右侧 Sheet 改为居中 Dialog。
+ * 只换容器不重排层级：宽度取 `workbench` 档（1024，不裸写 `max-w-*`），高度 `max-h-[80vh]`
+ * + `overflow-y-auto`（视口相对，合形态门 R2/R1）。权限只有一份服务端求值结果，本页不交集运算。
  */
 const props = defineProps<{
     /** task-1570：两种归属都挂载。`ownership` 是可选权威透传；缺失时由段内探针取权威值，不按 `memberKind` 猜。 */
@@ -61,14 +51,18 @@ const kindLabel = computed(() =>
 </script>
 
 <template>
-    <Sheet :open="open" @update:open="(value: boolean) => emit('update:open', value)">
-        <SheetContent side="right" width="config" class="w-full overflow-y-auto">
-            <SheetHeader>
-                <SheetTitle data-testid="org-member-detail-title">
+    <Dialog :open="open" @update:open="(value: boolean) => emit('update:open', value)">
+        <DialogContent
+            width="workbench"
+            class="max-h-[80vh] overflow-y-auto"
+            data-testid="org-member-detail-dialog"
+        >
+            <DialogHeader>
+                <DialogTitle data-testid="org-member-detail-title">
                     {{ t("orgMembers.detailTitle") }}
-                </SheetTitle>
-                <SheetDescription>{{ t("orgMembers.detailDesc") }}</SheetDescription>
-            </SheetHeader>
+                </DialogTitle>
+                <DialogDescription>{{ t("orgMembers.detailDesc") }}</DialogDescription>
+            </DialogHeader>
 
             <div
                 v-if="member"
@@ -127,7 +121,10 @@ const kindLabel = computed(() =>
                     动作：task-136 起两个入口都接真实契约（写窗口是唯一实现点）。
                     task-1407 F3：点击**不再关抽屉**；task-1407 F4：移除类必须有危险态。
                 -->
-                <SheetFooter class="mt-4 border-t p-0 pt-4" data-testid="org-member-detail-actions">
+                <DialogFooter
+                    class="mt-4 border-t p-0 pt-4"
+                    data-testid="org-member-detail-actions"
+                >
                     <h3 class="text-sm font-semibold">{{ t("orgMembers.detailActionsTitle") }}</h3>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         <Button
@@ -177,7 +174,7 @@ const kindLabel = computed(() =>
                     >
                         {{ t("orgMembers.detailActionsAdminReason") }}
                     </p>
-                </SheetFooter>
+                </DialogFooter>
             </div>
 
             <p
@@ -187,6 +184,6 @@ const kindLabel = computed(() =>
             >
                 {{ t("orgMembers.selectUnit") }}
             </p>
-        </SheetContent>
-    </Sheet>
+        </DialogContent>
+    </Dialog>
 </template>
