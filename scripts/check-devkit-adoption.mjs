@@ -14,7 +14,8 @@
  *
  * 扫描面（默认，可用 --root 覆盖）：
  *   A03-xihe/scripts/**、A03-xihe/packages/ui/scripts/**、internal/A03-xihe/scripts/**
- *   排除 *.test.mjs、任意层级的 lib/ 子目录、packages/devkit-core。
+ *   排除 *.test.mjs、任意层级的 lib/ 子目录、packages/devkit-core，
+ *   以及 scripts/vendored/**（sync-vendored 生成物，上游才是维护点 —— task-1359）。
  *
  * 存量处置：一次性冻结在 scripts/devkit-adoption-legacy.txt，
  *   每行 `<sha256>  <workspace-relative-path>`，路径相对 one 工作区根（A03-xihe/…、internal/…）。
@@ -66,6 +67,16 @@ const SKIP_DIRS = new Set([
 ]);
 
 const DEVKIT_IMPORT = /\bfrom\s+["'][^"']*devkit-core[^"']*["']|\brequire\(\s*["'][^"']*devkit-core[^"']*["']/;
+
+/**
+ * 结构性排除：`scripts/vendored/**` 不参与「散装脚本」判据（task-1359）。
+ *
+ * 这些文件是 `sync-vendored` 从 one 侧上游逐字节拷进来的**生成物**（带 sha256 provenance），
+ * 维护点是上游脚本 + 同步流程；要求它们 `import devkit-core` 等于要求「生成物与上游分叉」。
+ * 若把它们冻进 legacy，冻结清单只会永久变长 —— task-1348 收口时剩下的 20 条 NEW 全落在这里。
+ * 排除是**按路径**判的，不按文件名：任何位于 scripts/vendored/ 下的 .mjs 都不计入扫描集。
+ */
+const VENDORED_PATH = /(^|\/)scripts\/vendored\//;
 
 export function countLines(text) {
     if (text.length === 0) return 0;
@@ -142,6 +153,7 @@ function collect(root, internalRoot, maxLines) {
             const rel = toPosix(path.relative(path.resolve(root, ".."), file));
             if (/(^|\/)lib\//.test(rel)) continue;
             if (/(^|\/)packages\/devkit-core\//.test(rel)) continue;
+            if (VENDORED_PATH.test(rel)) continue;
             const text = fs.readFileSync(file, "utf8");
             scanned += 1;
             if (!isViolation(text, maxLines)) continue;
