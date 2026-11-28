@@ -23,7 +23,6 @@ d4989f72cc2fabf66d79ca6d3ce73ff9a59b45e0ea777e41a0bf46ff694f2b36  A03-xihe/packa
 bbd8c67d6844aa8e7cf18e188605d322a42f146527e0b3b27dc055e4fcab3aa2  A03-xihe/packages/ui/scripts/test-ui-changed.mjs
 90182a2944f73350b27f1bd4d94e05086fc26b7e9bab2e6c4ef67d0cdd6c92f0  A03-xihe/packages/ui/scripts/typecheck-e2e.mjs
 6bb44cb4c2df96a09dbabd8c27a28208c0b952718aac9b0fc90640cc0bb87441  A03-xihe/packages/ui/scripts/typecheck-spec.mjs
-4a1a4c4e67b8a7c5a46bea4ee2cd02826921a48f8a003818a6e2064ff24d6d95  A03-xihe/packages/ui/scripts/ui-mock-shot.mjs
 2c06c6442f65c5654c50a4892f98f5f605ae6ef82c57fad001cedadb39efb812  A03-xihe/scripts/check-api-types-drift.mjs
 dfe41f68af2a0611d8675bc64e541ea0d7c98fab04973772444554a700ac27d6  A03-xihe/scripts/check-commit-msg.mjs
 85cbea0a2b9a6ec4a26a7b6f9c3c972567f861a2b89f0c886030b449128baeab  A03-xihe/scripts/check-context-cache-key-annotations.mjs
@@ -61,11 +60,8 @@ a6ff803fc3b942aa664ad8e6369107a48a6701e44017e73cba6ffcd086ddde9a  A03-xihe/scrip
 36e3fc120868b3347cdc7981c8d7539906148fa11615fc12b08b0092b439f797  A03-xihe/scripts/dev-host-import-config.mjs
 1443e9820f582f1e6f9e4a4b9a701b70fd7935bbe113eb1dcd9a6908b005c347  A03-xihe/scripts/dev-hot-cp.mjs
 47dcdb2540ea55131e0118fc8a67bbef2f1f540ac29c19038aceb764a3c5028b  A03-xihe/scripts/dev-hot-runtime.mjs
-ea1040e99a28e8b251264d51b60a0f6cc1202a361d59974a49bbccf1966ad64e  A03-xihe/scripts/dev-stack.mjs
 1826e8c8f8f428aeb0889e2c9482cbee52e92c58522b512c822493ca0614d04f  A03-xihe/scripts/e2e-batch-plan.mjs
 ac89e3c39959450120789215bab6eee67c1ac46436f0f0ed3ac243d9eaa96a85  A03-xihe/scripts/e2e-compose.mjs
-d0953167a9d4b5b297c7d5b9ee75cfb159bfe22ac55536f83be0e88fde58250d  A03-xihe/scripts/e2e-host.mjs
-f1f5c0f9d0ebd5f3e59b2906b15f87e589684b0ee17452393890ff2cd374ccae  A03-xihe/scripts/e2e-preflight.mjs
 b9766f19108b62d748c1de1bd9995e33856ba6c94ed9ae1b47cfbbde190e82be  A03-xihe/scripts/e2e-real-stack.mjs
 a8082a521cbb3037f5537ed402659d2ffe51abf14bf01856d36548b342cc9059  A03-xihe/scripts/e2e-window-preflight.mjs
 07d3fd4638068f1f34ba16836de5c735510eaac65510c983998e06cd381539e6  A03-xihe/scripts/file-size-shared.mjs

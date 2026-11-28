@@ -115,6 +115,7 @@ import {
   resolveDevAdminPasswordSafe,
 } from './lib/dev-admin-password.mjs';
 import { assertEnvValues, makeChildEnv } from './lib/env-values.mjs';
+import { parse } from '../packages/devkit-core/src/kernel/index.mts';
 import {
   findChecksumMismatches,
   redactDsn,
@@ -215,45 +216,43 @@ function usage(exitCode = 2) {
 function parseArgs(argv) {
   const args = { action: 'status', stack: undefined, cwd: undefined, withPg: false, json: false, all: false, timeout: 300 };
   const rest = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === '--help' || arg === '-h') usage(0);
-    else if (arg === '--json') args.json = true;
-    else if (arg === '--all') args.all = true;
-    else if (arg === '--with-pg') args.withPg = true;
-    else if (arg === '--reset-db') args.resetDb = true;
-    else if (arg === '--apply') args.apply = true;
-    // `gc` 永远 dry-run（P0 不给自动化口），`--dry-run` 只是让调用方把意图写明，不改变行为。
-    else if (arg === '--dry-run') args.dryRun = true;
-    // task-1343：`gc` 的三个分级读数（历史栈 / 孤儿进程 / 死锁巡检）。
-    else if (arg === '--stacks') args.stacks = true;
-    else if (arg === '--orphans') args.orphans = true;
-    else if (arg === '--min-idle-min') args.minIdleMin = Number(argv[(i += 1)]);
-    else if (arg.startsWith('--min-idle-min=')) args.minIdleMin = Number(arg.slice('--min-idle-min='.length));
-    else if (arg === '--stale-min') args.staleMin = Number(argv[(i += 1)]);
-    else if (arg.startsWith('--stale-min=')) args.staleMin = Number(arg.slice('--stale-min='.length));
-    // task-1361：验收锚点栈静态保护名单（默认含 stack-2）。--protect 追加、--protect-none 清空（留 WARN）。
-    else if (arg === '--protect') args.protectNames = [...(args.protectNames ?? []), argv[(i += 1)]];
-    else if (arg.startsWith('--protect=')) args.protectNames = [...(args.protectNames ?? []), arg.slice('--protect='.length)];
-    else if (arg === '--protect-none') args.protectNone = true;
-    // 测试缝（与 xh-heavy-lock 的 `--port-check` 同性质）：把容器/监听两层外部事实关掉，
-    // 让分级判定只依赖租约与文件 mtime。**只用于夹具**，正常调用不要传。
-    else if (arg === '--docker-check') args.dockerCheck = argv[(i += 1)];
-    else if (arg.startsWith('--docker-check=')) args.dockerCheck = arg.slice('--docker-check='.length);
-    else if (arg === '--listener-check') args.listenerCheck = argv[(i += 1)];
-    else if (arg.startsWith('--listener-check=')) args.listenerCheck = arg.slice('--listener-check='.length);
-    else if (arg === '--stack' || arg === '--stack=') {
-      args.stack = arg.includes('=') ? arg.slice('--stack='.length) : argv[(i += 1)];
-    } else if (arg.startsWith('--stack=')) args.stack = arg.slice('--stack='.length);
-    else if (arg === '--cwd') args.cwd = argv[(i += 1)];
-    else if (arg.startsWith('--cwd=')) args.cwd = arg.slice('--cwd='.length);
-    // G12 反证逃生门（task-154）：把 `--no-rebuild` 透传给 cp 子进程；默认关闭。
-    else if (arg === CP_NO_REBUILD_FLAG) args.cpNoRebuild = true;
-    else if (arg === '--timeout') args.timeout = Number(argv[(i += 1)]);
-    else if (arg.startsWith('--timeout=')) args.timeout = Number(arg.slice('--timeout='.length));
-    else if (arg.startsWith('-')) throw new Error(`unknown option: ${arg}`);
-    else rest.push(arg);
+  /* 参数解析统一走 devkit kernel/argv.mts（`--k v` 与 `--k=v` 同源）。
+   * `--no-rebuild`（CP_NO_REBUILD_FLAG）由 devkit 的 `no-` 前缀归一成 Boolean(false)。 */
+  const { values, positionals } = parse(argv, {
+    strings: ['stack', 'cwd', 'timeout', 'min-idle-min', 'stale-min', 'docker-check', 'listener-check'],
+    booleans: ['help', 'json', 'all', 'with-pg', 'reset-db', 'apply', 'dry-run', 'stacks', 'orphans',
+      'protect-none', 'rebuild'],
+    repeat: ['protect'],
+    aliases: { h: 'help' },
+  });
+  if (values.help === true) usage(0);
+  if (values.json === true) args.json = true;
+  if (values.all === true) args.all = true;
+  if (values['with-pg'] === true) args.withPg = true;
+  if (values['reset-db'] === true) args.resetDb = true;
+  if (values.apply === true) args.apply = true;
+  // `gc` 永远 dry-run（P0 不给自动化口），`--dry-run` 只是让调用方把意图写明，不改变行为。
+  if (values['dry-run'] === true) args.dryRun = true;
+  // task-1343：`gc` 的三个分级读数（历史栈 / 孤儿进程 / 死锁巡检）。
+  if (values.stacks === true) args.stacks = true;
+  if (values.orphans === true) args.orphans = true;
+  if (values['min-idle-min'] !== undefined) args.minIdleMin = Number(values['min-idle-min']);
+  if (values['stale-min'] !== undefined) args.staleMin = Number(values['stale-min']);
+  // task-1361：验收锚点栈静态保护名单（默认含 stack-2）。--protect 追加、--protect-none 清空（留 WARN）。
+  if (values.protect !== undefined) {
+    args.protectNames = (Array.isArray(values.protect) ? values.protect : [values.protect]).map(String);
   }
+  if (values['protect-none'] === true) args.protectNone = true;
+  // 测试缝（与 xh-heavy-lock 的 `--port-check` 同性质）：把容器/监听两层外部事实关掉，
+  // 让分级判定只依赖租约与文件 mtime。**只用于夹具**，正常调用不要传。
+  if (values['docker-check'] !== undefined) args.dockerCheck = String(values['docker-check']);
+  if (values['listener-check'] !== undefined) args.listenerCheck = String(values['listener-check']);
+  if (values.stack !== undefined) args.stack = String(values.stack);
+  if (values.cwd !== undefined) args.cwd = String(values.cwd);
+  // G12 反证逃生门（task-154）：把 `--no-rebuild` 透传给 cp 子进程；默认关闭。
+  if (values.rebuild === false) args.cpNoRebuild = true;
+  if (values.timeout !== undefined) args.timeout = Number(values.timeout);
+  rest.push(...positionals);
   if (rest.length > 0) args.action = rest[0];
   if (!['start', 'status', 'stop', 'acquire', 'release', 'gc', 'janitor', 'selftest'].includes(args.action)) usage(2);
   // `gc` is a sweep tool: without an explicit --stack it inspects every registered stack.

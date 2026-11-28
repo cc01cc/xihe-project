@@ -120,6 +120,7 @@ import {
   sampleDisksViaPsDrive,
 } from './lib/e2e-preflight-disk.mjs'
 import { inspectRuntimeBinaries, resolveRuntimeTargetDirs } from './lib/e2e-runtime-target.mjs'
+import { parse } from '../packages/devkit-core/src/kernel/index.mts'
 
 const projectDir = dirname(import.meta.dirname)
 const isWindows = process.platform === 'win32'
@@ -180,62 +181,67 @@ const selfPids = new Set()
 let ownRunId = ''
 const allowedPorts = new Set()
 const allowResidual = new Set()
-for (const arg of process.argv.slice(2)) {
-  if (arg === '--help' || arg === '-h') {
-    // The header comment is the help text: print every leading `//` line up to
-    // the first blank one (a fixed slice silently truncates the help whenever a
-    // check is documented, which is how the disk gate would have gone unseen).
-    const header = readFileSync(new URL(import.meta.url), 'utf8').split('\n')
-    const headerEnd = header.findIndex((line, index) => index > 0 && line.trim() === '')
-    console.log(header.slice(1, headerEnd).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'))
-    process.exit(0)
-  } else if (arg === '--strict') {
-    strict = true
-  } else if (arg === '--ignore-build') {
-    ignoreBuild = true
-  } else if (arg === '--disk-only') {
-    diskOnly = true
-  } else if (arg.startsWith('--self-pid=')) {
-    for (const part of arg.slice('--self-pid='.length).split(',')) {
-      const pid = Number(part.trim())
-      if (!Number.isInteger(pid) || pid <= 0) usage(`invalid --self-pid entry: ${part}`)
-      selfPids.add(pid)
-    }
-  } else if (arg.startsWith('--allow-ports=')) {
-    for (const part of arg.slice('--allow-ports='.length).split(',')) {
-      const port = Number(part.trim())
-      if (!Number.isInteger(port) || port <= 0 || port > 65535) usage(`invalid --allow-ports entry: ${part}`)
-      allowedPorts.add(port)
-    }
-  } else if (arg.startsWith('--own-run-id=')) {
-    ownRunId = arg.slice('--own-run-id='.length).trim()
-    if (!ownRunId) usage(`invalid --own-run-id: ${arg}`)
-  } else if (arg.startsWith('--allow-residual=')) {
-    for (const part of arg.slice('--allow-residual='.length).split(',')) {
-      const name = part.trim()
-      // Exact names only: a wildcard/glob would silently widen the audit surface,
-      // which is the opposite of why this flag exists.
-      if (!name || /[*?]/.test(name)) usage(`invalid --allow-residual entry (exact names only, no wildcards): ${part}`)
-      allowResidual.add(name)
-    }
-  } else if (arg.startsWith('--logs=')) {
-    logCount = Number(arg.slice('--logs='.length))
-    if (!Number.isInteger(logCount) || logCount < 1 || logCount > 50) usage(`invalid --logs: ${arg}`)
-  } else if (arg.startsWith('--jar-snapshot=')) {
-    jarSnapshotFile = arg.slice('--jar-snapshot='.length).trim()
-    if (!jarSnapshotFile) usage(`invalid --jar-snapshot: ${arg}`)
-  } else if (arg.startsWith('--ports=')) {
-    const parsed = []
-    for (const part of arg.slice('--ports='.length).split(',')) {
-      const match = /^(\d+)-(\d+)$/.exec(part.trim())
-      if (!match || Number(match[1]) > Number(match[2])) usage(`invalid --ports range: ${part}`)
-      parsed.push([Number(match[1]), Number(match[2])])
-    }
-    e2eRanges = [...(e2eRanges ?? []), ...parsed]
-    portsCustomized = true
-  } else {
-    usage(`unknown argument: ${arg}`)
+const { values: cli } = parse(process.argv.slice(2), {
+  strings: ['self-pid', 'allow-ports', 'own-run-id', 'allow-residual', 'logs', 'jar-snapshot', 'ports'],
+  booleans: ['help', 'strict', 'ignore-build', 'disk-only'],
+  aliases: { h: 'help' },
+})
+if (cli.help === true) {
+  // The header comment is the help text: print every leading `//` line up to
+  // the first blank one (a fixed slice silently truncates the help whenever a
+  // check is documented, which is how the disk gate would have gone unseen).
+  const header = readFileSync(new URL(import.meta.url), 'utf8').split('\n')
+  const headerEnd = header.findIndex((line, index) => index > 0 && line.trim() === '')
+  console.log(header.slice(1, headerEnd).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'))
+  process.exit(0)
+}
+if (cli.strict === true) strict = true
+if (cli['ignore-build'] === true) ignoreBuild = true
+if (cli['disk-only'] === true) diskOnly = true
+if (cli['self-pid'] !== undefined) {
+  for (const part of String(cli['self-pid']).split(',')) {
+    const pid = Number(part.trim())
+    if (!Number.isInteger(pid) || pid <= 0) usage(`invalid --self-pid entry: ${part}`)
+    selfPids.add(pid)
   }
+}
+if (cli['allow-ports'] !== undefined) {
+  for (const part of String(cli['allow-ports']).split(',')) {
+    const port = Number(part.trim())
+    if (!Number.isInteger(port) || port <= 0 || port > 65535) usage(`invalid --allow-ports entry: ${part}`)
+    allowedPorts.add(port)
+  }
+}
+if (cli['own-run-id'] !== undefined) {
+  ownRunId = String(cli['own-run-id']).trim()
+  if (!ownRunId) usage(`invalid --own-run-id: ${ownRunId}`)
+}
+if (cli['allow-residual'] !== undefined) {
+  for (const part of String(cli['allow-residual']).split(',')) {
+    const name = part.trim()
+    // Exact names only: a wildcard/glob would silently widen the audit surface,
+    // which is the opposite of why this flag exists.
+    if (!name || /[*?]/.test(name)) usage(`invalid --allow-residual entry (exact names only, no wildcards): ${part}`)
+    allowResidual.add(name)
+  }
+}
+if (cli.logs !== undefined) {
+  logCount = Number(cli.logs)
+  if (!Number.isInteger(logCount) || logCount < 1 || logCount > 50) usage(`invalid --logs: ${logCount}`)
+}
+if (cli['jar-snapshot'] !== undefined) {
+  jarSnapshotFile = String(cli['jar-snapshot']).trim()
+  if (!jarSnapshotFile) usage('invalid --jar-snapshot: empty')
+}
+if (cli.ports !== undefined) {
+  const parsed = []
+  for (const part of String(cli.ports).split(',')) {
+    const match = /^(\d+)-(\d+)$/.exec(part.trim())
+    if (!match || Number(match[1]) > Number(match[2])) usage(`invalid --ports range: ${part}`)
+    parsed.push([Number(match[1]), Number(match[2])])
+  }
+  e2eRanges = [...(e2eRanges ?? []), ...parsed]
+  portsCustomized = true
 }
 if (!e2eRanges) e2eRanges = [E2E_DEFAULT_RANGE]
 

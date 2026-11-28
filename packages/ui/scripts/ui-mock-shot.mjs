@@ -47,6 +47,7 @@ import path from "node:path";
 import process from "node:process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { parse } from "../../devkit-core/src/kernel/index.mts";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const uiRoot = path.resolve(scriptDir, "..");
@@ -571,72 +572,60 @@ function parseArgs(argv) {
         // task-206 P1：同调用跑两遍逐镜比 sha（默认关 ⇒ 日常出图零开销；发布/交付批次必跑）。
         verifyStable: false,
     };
-    for (let i = 0; i < argv.length; i += 1) {
-        const arg = argv[i];
-        const value = argv[i + 1];
-        if (arg === "--url") {
-            opts.url = value;
-            i += 1;
-        } else if (arg === "--out") {
-            opts.out = path.resolve(process.cwd(), value);
-            i += 1;
-        } else if (arg === "--channel") {
-            opts.channel = value;
-            i += 1;
-        } else if (arg === "--chromium-arg") {
-            if (!value)
-                throw new Error("--chromium-arg 需要一个值，例如 --chromium-arg=--disable-gpu");
-            opts.chromiumArgs.push(value);
-            i += 1;
-        } else if (arg.startsWith("--chromium-arg=")) {
-            opts.chromiumArgs.push(arg.slice("--chromium-arg=".length));
-        } else if (arg === "--only") {
-            opts.only = new Set(
-                value
-                    .split(",")
-                    .map((item) => item.trim())
-                    .filter(Boolean),
-            );
-            i += 1;
-        } else if (arg === "--extra-shot") {
-            if (!value) throw new Error("--extra-shot 需要一个 <id>:<name>:<path> 值");
-            opts.extraShots.push(value);
-            i += 1;
-        } else if (arg === "--extra-shot=") {
-            throw new Error("--extra-shot 用空格传值，不用 =");
-        } else if (arg.startsWith("--extra-shot=")) {
-            opts.extraShots.push(arg.slice("--extra-shot=".length));
-        } else if (arg === "--selftest") {
-            // 只跑探活自检：不起浏览器、不需要 dev server，秒级返回（负例必须快速失败）。
-            opts.selftest = true;
-        } else if (arg === "--verify-stable") {
-            // task-206 P1：把「跨批一致」从人工发现变门 —— 同调用两遍逐镜比 sha，不等 exit 1 点名。
-            opts.verifyStable = true;
-        } else if (arg === "--dirty-proof") {
-            opts.dirtyProof = path.resolve(process.cwd(), value);
-            i += 1;
-        } else if (arg === "--allow-dirty") {
-            // 只用于自查迭代：脏树出的图不得当交付批次，manifest 里会留 allowDirty: true。
-            opts.allowDirty = true;
-        } else if (arg === "--help" || arg === "-h") {
-            process.stdout.write(
-                [
-                    "用法: node packages/ui/scripts/ui-mock-shot.mjs [--url <base>] [--out <dir>] [--only 01,04] [--channel <chrome-beta|chrome>] [--chromium-arg=<arg> …] [--extra-shot <id>:<name>:<path>[;focus=<sel>][;tab=<n>][;expectFocus=<sel>] …] [--allow-dirty] [--dirty-proof <json>] [--selftest]",
-                    "--extra-shot 可重复传：临时加拍一镜（真路由真组件、同样双拍比 sha），不进 SHOTS 批次定义；manifest 里该镜带 adHoc: true。",
-                    "  焦点步骤可写在同一个参数里，字段用 ; 分隔：--extra-shot 't40:focus:/workspace/<uuid>/session/<sid>:focus=[data-testid=chat-input];tab=2'（值里的 : 不会被拆坏）。",
-                    "  三种焦点字段：focus=<CSS 选择器>（脚本聚焦，可重复）／tab=<整数>（键盘路径，与 focus 互斥）／expectFocus=<CSS 选择器>（拍前断言 activeElement 命中）。",
-                    "  视口字段：viewport=<宽>x<高>（如 900x1400）—— 导航前生效，且**同时决定输出画布**（图就是 900x1400）；用于拍 lg:hidden 的抽屉/Sheet 触发器。",
-                    "  点击字段：expand=<CSS 选择器>（可重复，按序连点）—— 抽屉/Sheet 这类「要先点开才有」的画面必须用它。",
-                    "  注意：同一次调用里既 --only 又 --extra-shot 时，--only 必须点名额外镜头的 id，否则它会被过滤掉。",
-                    "--chromium-arg 可重复传，原样进 chromium.launch 的 args（例：--chromium-arg=--disable-gpu 强制软件合成）；它和 channel/版本一起写进 manifest.browser。",
-                    "工作树脏时默认 exit 1；--allow-dirty **必须**配 --dirty-proof <json>（每个脏路径一条可复算命令 + 实际输出，脚本亲自跑并记录），单独传 --allow-dirty 无效。",
-                    "--selftest 只跑探活自检（不开浏览器、不起 dev server），用于验证「探不到要快速失败且报全 URL」。",
-                ].join("\n") + "\n",
-            );
-            process.exit(0);
-        } else {
-            throw new Error("未知参数: " + arg);
-        }
+    const { values } = parse(argv, {
+        strings: ["url", "out", "channel", "only", "dirty-proof"],
+        booleans: ["selftest", "verify-stable", "allow-dirty", "help"],
+        repeat: ["chromium-arg", "extra-shot"],
+        aliases: { h: "help" },
+    });
+    const listOf = (value) =>
+        value === undefined ? [] : (Array.isArray(value) ? value : [value]).map(String);
+    const oneOf = (value) => (value === undefined ? undefined : String(value));
+    if (oneOf(values.url) !== undefined) opts.url = oneOf(values.url);
+    if (oneOf(values.out) !== undefined) opts.out = path.resolve(process.cwd(), oneOf(values.out));
+    if (oneOf(values.channel) !== undefined) opts.channel = oneOf(values.channel);
+    opts.chromiumArgs = listOf(values["chromium-arg"]).map((item) => {
+        if (item.length === 0)
+            throw new Error("--chromium-arg 需要一个值，例如 --chromium-arg=--disable-gpu");
+        return item;
+    });
+    if (oneOf(values.only) !== undefined) {
+        opts.only = new Set(
+            oneOf(values.only)
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean),
+        );
+    }
+    opts.extraShots = listOf(values["extra-shot"]).map((item) => {
+        if (item.length === 0) throw new Error("--extra-shot 用空格传值，不用 =");
+        return item;
+    });
+    // 只跑探活自检：不起浏览器、不需要 dev server，秒级返回（负例必须快速失败）。
+    if (values.selftest === true) opts.selftest = true;
+    // task-206 P1：把「跨批一致」从人工发现变门 —— 同调用两遍逐镜比 sha，不等 exit 1 点名。
+    if (values["verify-stable"] === true) opts.verifyStable = true;
+    if (oneOf(values["dirty-proof"]) !== undefined) {
+        opts.dirtyProof = path.resolve(process.cwd(), oneOf(values["dirty-proof"]));
+    }
+    // 只用于自查迭代：脏树出的图不得当交付批次，manifest 里会留 allowDirty: true。
+    if (values["allow-dirty"] === true) opts.allowDirty = true;
+    if (values.help === true) {
+        process.stdout.write(
+            [
+                "用法: node packages/ui/scripts/ui-mock-shot.mjs [--url <base>] [--out <dir>] [--only 01,04] [--channel <chrome-beta|chrome>] [--chromium-arg=<arg> …] [--extra-shot <id>:<name>:<path>[;focus=<sel>][;tab=<n>][;expectFocus=<sel>] …] [--allow-dirty] [--dirty-proof <json>] [--selftest]",
+                "--extra-shot 可重复传：临时加拍一镜（真路由真组件、同样双拍比 sha），不进 SHOTS 批次定义；manifest 里该镜带 adHoc: true。",
+                "  焦点步骤可写在同一个参数里，字段用 ; 分隔：--extra-shot 't40:focus:/workspace/<uuid>/session/<sid>:focus=[data-testid=chat-input];tab=2'（值里的 : 不会被拆坏）。",
+                "  三种焦点字段：focus=<CSS 选择器>（脚本聚焦，可重复）／tab=<整数>（键盘路径，与 focus 互斥）／expectFocus=<CSS 选择器>（拍前断言 activeElement 命中）。",
+                "  视口字段：viewport=<宽>x<高>（如 900x1400）—— 导航前生效，且**同时决定输出画布**（图就是 900x1400）；用于拍 lg:hidden 的抽屉/Sheet 触发器。",
+                "  点击字段：expand=<CSS 选择器>（可重复，按序连点）—— 抽屉/Sheet 这类「要先点开才有」的画面必须用它。",
+                "  注意：同一次调用里既 --only 又 --extra-shot 时，--only 必须点名额外镜头的 id，否则它会被过滤掉。",
+                "--chromium-arg 可重复传，原样进 chromium.launch 的 args（例：--chromium-arg=--disable-gpu 强制软件合成）；它和 channel/版本一起写进 manifest.browser。",
+                "工作树脏时默认 exit 1；--allow-dirty **必须**配 --dirty-proof <json>（每个脏路径一条可复算命令 + 实际输出，脚本亲自跑并记录），单独传 --allow-dirty 无效。",
+                "--selftest 只跑探活自检（不开浏览器、不起 dev server），用于验证「探不到要快速失败且报全 URL」。",
+            ].join("\n") + "\n",
+        );
+        process.exit(0);
     }
     return opts;
 }

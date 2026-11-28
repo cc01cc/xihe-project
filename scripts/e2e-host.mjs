@@ -106,6 +106,7 @@ import {
 // reader has to trust. `bootPhasePlan()` is the single source and `main()` must `enter()` each
 // phase — a gate-before-rebuild drift (defect ① of PLAN-0680) now throws instead of staying green.
 import { BOOT_PHASE, bootPhasePlan, createBootPhaseCursor } from './lib/e2e-host-boot-phases.mjs'
+import { parse } from '../packages/devkit-core/src/kernel/index.mts'
 if (typeof process.env.CARGO_TARGET_DIR !== 'string' || process.env.CARGO_TARGET_DIR.trim() === '') {
   process.env.CARGO_TARGET_DIR = join(cargoTargetBase(projectDir), 'e2e')
 }
@@ -121,65 +122,75 @@ console.log(
 // 外部复用（XIHE_E2E_EXTERNAL_SERVER=1）时栈属于更早的 runId，而隔离 DB 名与 host root
 // 都由 runId 派生：传给 Playwright 的必须是**栈的** runId，否则会去查不存在的库/目录（假失败）。
 // 审计发现（PLAN-0337 Audit 2 B2）：reuse 分支此前只回写 ports，未回写 runId。
+// 参数解析：runner 自有 flag 交给 devkit kernel/argv.mts；其余原样透传给 Playwright。
+const RUNNER_OWNED_BOOLEANS = ['keep', 'skip-preflight', 'persistent', 'teardown', 'validate-at-end', 'list-batches', 'help', 'check-cli', 'plan-only', 'allow-llm-mode-override', 'allow-skip', 'include-docker-frozen', 'skip-runtime'];
+const RUNNER_OWNED_STRINGS = ['jar-mode', 'batch', 'report-name', 'expect-tests', 'allow-residual', 'llm-mode', 'auth-lane', 'registration-policy'];
+const RUNNER_OWNED_REPEAT = ['only'];
+const runnerOwned = (arg) => {
+  if (!arg.startsWith('--')) return false;
+  const name = arg.slice(2).split('=')[0];
+  return RUNNER_OWNED_BOOLEANS.includes(name) || RUNNER_OWNED_STRINGS.includes(name) || RUNNER_OWNED_REPEAT.includes(name);
+};
+const RUNNER = parse(process.argv.slice(2).filter(runnerOwned), {
+  booleans: RUNNER_OWNED_BOOLEANS,
+  strings: RUNNER_OWNED_STRINGS,
+  repeat: RUNNER_OWNED_REPEAT,
+  aliases: { h: 'help' },
+}).values;
+const runnerHas = (name) => RUNNER[name] === true;
+const runnerValue = (name, fallback) => (RUNNER[name] === undefined ? fallback : String(RUNNER[name]));
+const runnerList = (name) => (RUNNER[name] === undefined ? [] : (Array.isArray(RUNNER[name]) ? RUNNER[name] : [RUNNER[name]]).map(String));
 let runIdForTests = e2eRunId
-const isKeep = process.argv.includes('--keep')
+const isKeep = runnerHas('keep')
 // PLAN-294 M4-a: persistent stack for regression matrices — boot the whole
 // isolated stack once, then run Playwright repeatedly against it.
-const isPersistent = process.argv.includes('--persistent')
-const isTeardown = process.argv.includes('--teardown')
+const isPersistent = runnerHas('persistent')
+const isTeardown = runnerHas('teardown')
 const stateFile = join(projectDir, '.tmp', 'e2e-host', 'persistent-stack.json')
 const externalServer = process.env.XIHE_E2E_EXTERNAL_SERVER === '1'
 
 // PLAN-0375 (BL-40) runner flags. Everything the runner consumes itself must be
 // kept out of the Playwright passthrough (see runPlaywright), otherwise the
 // test CLI would reject the unknown option.
-const showHelp = process.argv.includes('--help') || process.argv.includes('-h')
-const listBatches = process.argv.includes('--list-batches')
-const skipPreflight = process.argv.includes('--skip-preflight')
+const showHelp = runnerHas('help')
+const listBatches = runnerHas('list-batches')
+const skipPreflight = runnerHas('skip-preflight')
 // PLAN-0680 task-76 (defect 2): what the gate actually decided this run, so the
 // run header can prove it later. Before this, `--skip-preflight` produced ONE
 // console line and left no artifact — a run that opened a window on a 12%-free
 // disk looked identical to one that passed every check.
 let preflightRecord = null
-const validateAtEnd = process.argv.includes('--validate-at-end')
-const jarModeArg = process.argv.find((arg) => arg.startsWith('--jar-mode='))
-const jarMode = jarModeArg?.slice('--jar-mode='.length) ?? 'auto'
-const batchArg = process.argv.find((arg) => arg.startsWith('--batch='))
-const batchName = batchArg?.slice('--batch='.length) ?? ''
+const validateAtEnd = runnerHas('validate-at-end')
+const jarMode = runnerValue('jar-mode', 'auto')
+const batchName = runnerValue('batch', '')
 // PLAN-0618: the docker workspace backend is frozen, so the docker-bound specs/cases are not collected by
 // default. `--include-docker-frozen` restores them (one switch; inventory in
 // plans/PLAN-0618-XH-docker-freeze-complete/evidence/m3-frozen-tests.md).
-const includeDockerFrozen = process.argv.includes('--include-docker-frozen')
+const includeDockerFrozen = runnerHas('include-docker-frozen')
 process.env.XIHE_E2E_INCLUDE_DOCKER_FROZEN = includeDockerFrozen ? '1' : '0'
-const reportNameArg = process.argv.find((arg) => arg.startsWith('--report-name='))
-const reportName = reportNameArg?.slice('--report-name='.length) ?? ''
+const reportName = runnerValue('report-name', '')
 // PLAN-0664 (BL-267) runner flags. Kept out of the Playwright passthrough exactly like the rest of
 // the runner-owned surface (see runPlaywright): a leaked `--only`/`--check-cli` would be rejected
 // by the Playwright CLI with a misleading "unknown option" error.
-const checkCli = process.argv.includes('--check-cli')
+const checkCli = runnerHas('check-cli')
 // task-86: dry-run the boot-phase ORDER only (enters the real phases, short-circuits the heavy work):
 // no rebuild, no preflight, no stack. Prints declared vs executed; exit 1 when they disagree.
-const planOnly = process.argv.includes('--plan-only')
-const allowLlmModeOverride = process.argv.includes('--allow-llm-mode-override')
+const planOnly = runnerHas('plan-only')
+const allowLlmModeOverride = runnerHas('allow-llm-mode-override')
 // BL-421: a gated spec that self-skips still exits 0, so "green" could mean "ran nothing".
 // `--expect-tests=N` pins how many tests must actually execute this round, and a non-zero
 // skip count fails the run unless the caller says `--allow-skip` out loud.
-const allowSkip = process.argv.includes('--allow-skip')
-const expectTestsArg = process.argv.find((arg) => arg.startsWith('--expect-tests='))
-const expectTestsRaw = expectTestsArg?.slice('--expect-tests='.length) ?? ''
+const allowSkip = runnerHas('allow-skip')
+const expectTestsRaw = runnerValue('expect-tests', '')
 const expectTests = expectTestsRaw === '' ? null : Number(expectTestsRaw)
-const onlyPatterns = process.argv
-  .filter((arg) => arg.startsWith('--only='))
-  .map((arg) => arg.slice('--only='.length))
+const onlyPatterns = runnerList('only')
 /**
  * task-238: exact residual names the caller deliberately keeps (e.g. a failed round's Postgres
  * volume for post-mortem). Forwarded verbatim to the preflight's audited `--allow-residual`;
  * omitted ⇒ the default "residue blocks the run" behaviour is unchanged.
  */
-const allowResidualArg = process.argv.find((arg) => arg.startsWith('--allow-residual='))
-const allowResidualNames = allowResidualArg
-  ? allowResidualArg.slice('--allow-residual='.length).split(',').map((name) => name.trim()).filter(Boolean)
-  : []
+const allowResidualNames = runnerValue('allow-residual', '')
+  .split(',').map((name) => name.trim()).filter(Boolean)
 const RUNNER_ONLY_ARGS = new Set(['--keep', '--skip-runtime', '--persistent', '--teardown', '--skip-preflight',
   '--validate-at-end', '--list-batches', '--help', '-h', '--check-cli', '--plan-only', '--allow-llm-mode-override', '--allow-skip'])
 const RUNNER_ONLY_PREFIXES = ['--llm-mode=', '--batch=', '--report-name=', '--jar-mode=', '--auth-lane=',
@@ -288,19 +299,19 @@ let pgPort = process.env.XIHE_PG_PORT ?? String(portBase + 4)
 let fakeOAuthPort = process.env.XIHE_FAKE_OAUTH_PORT ?? String(portBase + 10)
 let fakeMcpPort = process.env.XIHE_FAKE_MCP_PORT ?? String(portBase + 11)
 let fakeLlmPort = process.env.XIHE_FAKE_LLM_PORT ?? String(portBase + 12)
-const llmModeArg = process.argv.find((arg) => arg.startsWith('--llm-mode='))
+const llmModeArg = RUNNER['llm-mode']
 // PLAN-0758 (D-787): the retired local-mode first-run lane is gone. Every stack now
 // boots with the seeded dev admin, so the lane flags and their state round-trip went with it.
-const registrationPolicyArg = process.argv.find((arg) => arg.startsWith('--registration-policy='))
+const registrationPolicyArg = RUNNER['registration-policy']
 let registrationPolicy = registrationPolicyArg
-  ? registrationPolicyArg.slice('--registration-policy='.length)
+  ? String(registrationPolicyArg)
   : (batch?.registrationPolicy ?? 'open')
 if (registrationPolicy !== 'open' && registrationPolicy !== 'closed') {
   console.error(`[e2e-host] invalid --registration-policy=${registrationPolicy}; expected open|closed`)
   process.exit(2)
 }
 const requestedLlmMode = process.env.XIHE_E2E_LLM_MODE
-  ?? llmModeArg?.slice('--llm-mode='.length)
+  ?? (llmModeArg === undefined ? undefined : String(llmModeArg))
   ?? batch?.llmMode
 let batchSpecs = batch?.specs ?? []
 // PLAN-0664 (BL-267): `--only` narrows an expanded batch. Refuse before any side effect; `--help` /
@@ -360,12 +371,12 @@ const llmMode = checkpointResumeRequested && requestedLlmMode === undefined
 // registrations never trip AUTH_RATE_LIMITED; `ratelimit` lowers thresholds
 // and trusts the loopback proxies so the auth-lane specs can drive and assert
 // real 429 responses through a non-loopback X-Forwarded-For literal.
-const authLaneArg = process.argv.find((arg) => arg.startsWith('--auth-lane='))
-const authLane = authLaneArg ? authLaneArg.slice('--auth-lane='.length) : 'exempt'
+const authLaneArg = RUNNER['auth-lane']
+const authLane = authLaneArg ? String(authLaneArg) : 'exempt'
 if (authLane !== 'exempt' && authLane !== 'ratelimit') {
   throw new Error(`invalid --auth-lane value: ${authLane} (expected exempt|ratelimit)`)
 }
-const skipRuntime = process.argv.includes('--skip-runtime')
+const skipRuntime = runnerHas('skip-runtime')
 // task-732 counterexample lane: start the Agent with an empty XIHE_CP_URL so both
 // conditional-face builders (team_task + handoff) take their documented gray seam and
 // grant nothing. XIHE_CP_PORT is passed too so `CP_URL`'s fallback still points at this
