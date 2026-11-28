@@ -1151,9 +1151,9 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                     </div>
                 </details>
             </template>
+            <slot name="subsections" />
             <div v-if="!readonly" class="flex justify-end pt-1">
-                <!-- H-05：手搓 primary 按钮（自带 disabled:opacity-50 与 hover:opacity-90）换 vendor `Button`；
-                     尺寸取 `xs` 是为了贴住原形状（h-6 px-2 + text-xs），不改变这一行的视觉重量。 -->
+                <!-- H-05：手搓 primary 按钮换 vendor `Button`；`xs` 只贴住原形状，不改视觉重量。 -->
                 <!--
                     task-10 / batch-3（触控）：`size="xs"` = h-6，3.5px 栅格时代是 **21px**
                     （`--spacing` 3.5px × 6 步），低于 WCAG 2.2 SC 2.5.8 的 24×24（ui-2 rect 表当时

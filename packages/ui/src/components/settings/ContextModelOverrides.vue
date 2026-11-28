@@ -39,6 +39,8 @@ const emit = defineEmits<{
 
 const fields = modelOverrideFields();
 const rows = ref<ModelRowDraft[]>([]);
+const expanded = ref(false);
+const editing = ref<Set<number>>(new Set());
 
 function reload(): void {
     rows.value = decomposeModels(props.modelsRaw);
@@ -70,14 +72,40 @@ onBeforeUnmount(() => emit("dirty", false));
 
 function addRow(): void {
     rows.value.push({ name: "", values: {} });
+    editing.value = new Set([...editing.value, rows.value.length - 1]);
+    expanded.value = true;
 }
 
 function removeRow(index: number): void {
     rows.value.splice(index, 1);
+    editing.value = new Set();
 }
 
 function unknownFor(name: string): string[] {
     return name.trim() === "" ? [] : unknownKeysOf(props.modelsRaw, name.trim());
+}
+
+/** 行内摘要：只列真正覆盖了的键（未填 = 回落默认值，不算覆盖）。 */
+function overriddenKeys(row: ModelRowDraft): string {
+    const labels = fields
+        .filter((field) => (row.values[field.key] ?? "").trim() !== "")
+        .map((field) => t(`settings.ctx.${field.key}`));
+    return labels.length > 0 ? labels.join("、") : t("settings.notSet");
+}
+
+function toggleRow(index: number): void {
+    const next = new Set(editing.value);
+    if (next.has(index)) next.delete(index);
+    else next.add(index);
+    editing.value = next;
+}
+
+function isEditing(index: number): boolean {
+    return editing.value.has(index);
+}
+
+function onToggle(event: Event): void {
+    expanded.value = (event.target as HTMLDetailsElement).open;
 }
 
 function submit(): void {
@@ -90,152 +118,198 @@ function submit(): void {
 </script>
 
 <template>
-    <div class="border rounded-lg mb-2 overflow-hidden" data-testid="ctx-models-overrides">
-        <div class="px-4 py-3 bg-muted/30 space-y-1">
-            <div class="text-xs font-medium tracking-wide text-muted-foreground">
-                {{ t("settings.fieldCompactionModels") }}
-            </div>
-            <p class="text-xs text-muted-foreground">{{ t("settings.ctxModelsHint") }}</p>
-        </div>
-
-        <div class="px-4 py-3 space-y-3">
-            <p v-if="rows.length === 0" class="text-sm text-muted-foreground">
+    <section
+        class="overflow-hidden rounded-md border border-border/70"
+        data-testid="ctx-models-overrides"
+    >
+        <!-- 0 行：只留一行说明 + 添加入口，不渲染空表头与保存按钮。 -->
+        <div v-if="rows.length === 0" class="flex flex-wrap items-center gap-2 px-2 py-1.5">
+            <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                 {{ t("settings.ctxModelsEmpty") }}
             </p>
-
-            <div
-                v-for="(row, index) in rows"
-                :key="index"
-                class="border rounded-md p-3 space-y-2"
-                data-testid="ctx-model-row"
+            <button
+                v-if="!locked"
+                type="button"
+                data-testid="ctx-models-add"
+                class="shrink-0 text-xs text-primary hover:underline"
+                @click="addRow"
             >
-                <div class="flex items-center gap-2">
-                    <label
-                        class="text-xs text-muted-foreground shrink-0"
-                        :for="`ctx-model-name-${index}`"
-                    >
-                        {{ t("settings.ctxModelName") }}
-                    </label>
-                    <!-- task-310：形态回落 vendor `Input` 默认，只保留描边覆盖（见 ConfigDomainPanel 同款注释） -->
-                    <Input
-                        :id="`ctx-model-name-${index}`"
-                        v-model="row.name"
-                        :data-testid="`ctx-model-name-${index}`"
-                        :disabled="locked"
-                        :placeholder="t('settings.ctxModelNamePlaceholder')"
-                        class="min-w-0 flex-1"
-                    />
-                    <button
-                        v-if="!locked"
-                        type="button"
-                        :data-testid="`ctx-model-remove-${index}`"
-                        class="px-2 py-1 text-xs border rounded hover:bg-muted"
-                        @click="removeRow(index)"
-                    >
-                        {{ t("settings.ctxModelRemove") }}
-                    </button>
+                {{ t("settings.ctxModelAdd") }}
+            </button>
+        </div>
+
+        <details v-else :open="expanded" @toggle="onToggle">
+            <summary
+                class="cursor-pointer select-none px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+                {{ t("settings.fieldCompactionModels") }} ·
+                {{ t("settings.ctxModelsRowCount", { count: rows.length }) }}
+            </summary>
+            <div class="space-y-2 border-t border-border/70 p-2">
+                <p class="text-xs text-muted-foreground">{{ t("settings.ctxModelsHint") }}</p>
+
+                <div
+                    class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-center gap-2 px-1 text-xs text-muted-foreground"
+                >
+                    <span>{{ t("settings.ctxModelName") }}</span>
+                    <span>{{ t("settings.ctxModelsKeysLabel") }}</span>
+                    <span class="text-right">{{ t("settings.ctxModelsActions") }}</span>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    <div v-for="field in fields" :key="field.key" class="flex items-center gap-2">
-                        <label
-                            class="text-xs text-muted-foreground w-40 shrink-0"
-                            :for="`ctx-model-${index}-${field.key}`"
-                        >
-                            {{ t(`settings.ctx.${field.key}`) }}
-                        </label>
-                        <Select
-                            v-if="field.type === 'enum'"
-                            :model-value="row.values[field.key] || ''"
-                            :disabled="locked"
-                            @update:model-value="
-                                (value) =>
-                                    (row.values[field.key] =
-                                        value === '__unset__' ? '' : String(value ?? ''))
-                            "
-                        >
-                            <SelectTrigger
-                                :id="`ctx-model-${index}-${field.key}`"
-                                :data-testid="`ctx-model-${index}-${field.key}`"
-                                class="min-w-0 flex-1"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="__unset__">{{
-                                    t("settings.notSet")
-                                }}</SelectItem>
-                                <SelectItem
-                                    v-for="option in field.enumValues ?? []"
-                                    :key="option.value"
-                                    :value="option.value"
-                                >
-                                    {{
-                                        option.value === "llm"
-                                            ? t("settings.ctxSummaryProviderLlm")
-                                            : t("settings.ctxSummaryProviderRule")
-                                    }}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
+                <div
+                    v-for="(row, index) in rows"
+                    :key="index"
+                    class="rounded-md border"
+                    data-testid="ctx-model-row"
+                >
+                    <div
+                        class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-center gap-2 px-2 py-1.5"
+                    >
+                        <!-- task-310：形态回落 vendor `Input` 默认，只保留描边覆盖 -->
                         <Input
-                            v-else
-                            :id="`ctx-model-${index}-${field.key}`"
-                            v-model="row.values[field.key]"
-                            :data-testid="`ctx-model-${index}-${field.key}`"
+                            :id="`ctx-model-name-${index}`"
+                            v-model="row.name"
+                            :data-testid="`ctx-model-name-${index}`"
                             :disabled="locked"
-                            :type="
-                                field.type === 'integer' || field.type === 'number'
-                                    ? 'number'
-                                    : 'text'
-                            "
-                            class="min-w-0 flex-1"
+                            :placeholder="t('settings.ctxModelNamePlaceholder')"
+                            class="min-w-0"
                         />
+                        <span class="min-w-0 truncate text-xs" :title="overriddenKeys(row)">
+                            {{ overriddenKeys(row) }}
+                        </span>
+                        <div class="flex items-center justify-end gap-1">
+                            <button
+                                type="button"
+                                :data-testid="`ctx-model-edit-${index}`"
+                                class="rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                                @click="toggleRow(index)"
+                            >
+                                {{
+                                    isEditing(index)
+                                        ? t("settings.ctxModelsCollapse")
+                                        : t("settings.ctxModelsEdit")
+                                }}
+                            </button>
+                            <button
+                                v-if="!locked"
+                                type="button"
+                                :data-testid="`ctx-model-remove-${index}`"
+                                class="rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                                @click="removeRow(index)"
+                            >
+                                {{ t("settings.ctxModelRemove") }}
+                            </button>
+                        </div>
                     </div>
+
+                    <div
+                        v-if="isEditing(index)"
+                        class="grid grid-cols-1 gap-2 border-t border-border/70 p-2 md:grid-cols-2"
+                    >
+                        <div
+                            v-for="field in fields"
+                            :key="field.key"
+                            class="flex items-center gap-2"
+                        >
+                            <label
+                                class="w-40 shrink-0 text-xs text-muted-foreground"
+                                :for="`ctx-model-${index}-${field.key}`"
+                            >
+                                {{ t(`settings.ctx.${field.key}`) }}
+                            </label>
+                            <Select
+                                v-if="field.type === 'enum'"
+                                :model-value="row.values[field.key] || ''"
+                                :disabled="locked"
+                                @update:model-value="
+                                    (value) =>
+                                        (row.values[field.key] =
+                                            value === '__unset__' ? '' : String(value ?? ''))
+                                "
+                            >
+                                <SelectTrigger
+                                    :id="`ctx-model-${index}-${field.key}`"
+                                    :data-testid="`ctx-model-${index}-${field.key}`"
+                                    class="min-w-0 flex-1"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="__unset__">{{
+                                        t("settings.notSet")
+                                    }}</SelectItem>
+                                    <SelectItem
+                                        v-for="option in field.enumValues ?? []"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{
+                                            option.value === "llm"
+                                                ? t("settings.ctxSummaryProviderLlm")
+                                                : t("settings.ctxSummaryProviderRule")
+                                        }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <Input
+                                v-else
+                                :id="`ctx-model-${index}-${field.key}`"
+                                v-model="row.values[field.key]"
+                                :data-testid="`ctx-model-${index}-${field.key}`"
+                                :disabled="locked"
+                                :type="
+                                    field.type === 'integer' || field.type === 'number'
+                                        ? 'number'
+                                        : 'text'
+                                "
+                                class="min-w-0 flex-1"
+                            />
+                        </div>
+                    </div>
+
+                    <p
+                        v-if="unknownFor(row.name).length > 0"
+                        class="px-2 pb-1.5 text-xs text-muted-foreground"
+                        :data-testid="`ctx-model-unknown-${index}`"
+                    >
+                        {{
+                            t("settings.ctxModelsUnknownKept", {
+                                keys: unknownFor(row.name).join(", "),
+                            })
+                        }}
+                    </p>
                 </div>
 
                 <p
-                    v-if="unknownFor(row.name).length > 0"
-                    class="text-xs text-muted-foreground"
-                    :data-testid="`ctx-model-unknown-${index}`"
+                    v-if="nameProblem"
+                    class="text-xs text-destructive"
+                    data-testid="ctx-models-name-error"
                 >
-                    {{
-                        t("settings.ctxModelsUnknownKept", {
-                            keys: unknownFor(row.name).join(", "),
-                        })
-                    }}
+                    {{ t("settings.ctxModelsDuplicateName") }}
                 </p>
-            </div>
 
-            <p
-                v-if="nameProblem"
-                class="text-xs text-destructive"
-                data-testid="ctx-models-name-error"
-            >
-                {{ t("settings.ctxModelsDuplicateName") }}
-            </p>
-
-            <div class="flex flex-wrap gap-2">
-                <button
-                    v-if="!locked"
-                    type="button"
-                    data-testid="ctx-models-add"
-                    class="px-3 py-1 text-xs border rounded hover:bg-muted"
-                    @click="addRow"
-                >
-                    {{ t("settings.ctxModelAdd") }}
-                </button>
-                <button
-                    v-if="!locked"
-                    type="button"
-                    data-testid="ctx-models-save"
-                    :disabled="saving || nameProblem"
-                    class="px-3 py-1 text-xs border rounded hover:bg-muted disabled:opacity-50"
-                    @click="submit"
-                >
-                    {{ t("settings.ctxModelsSave") }}
-                </button>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                        v-if="!locked"
+                        type="button"
+                        data-testid="ctx-models-add"
+                        class="rounded border px-2 py-1 text-xs hover:bg-muted"
+                        @click="addRow"
+                    >
+                        {{ t("settings.ctxModelAdd") }}
+                    </button>
+                    <button
+                        v-if="!locked && draftDirty"
+                        type="button"
+                        data-testid="ctx-models-save"
+                        :disabled="saving || nameProblem"
+                        class="rounded border px-2 py-1 text-xs hover:bg-muted disabled:opacity-50"
+                        @click="submit"
+                    >
+                        {{ t("settings.ctxModelsSave") }}
+                    </button>
+                </div>
             </div>
-        </div>
-    </div>
+        </details>
+    </section>
 </template>

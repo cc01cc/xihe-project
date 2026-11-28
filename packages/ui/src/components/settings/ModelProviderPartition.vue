@@ -32,15 +32,11 @@ const { t } = useI18n();
             </div>
             <CardTitle>
                 <h3 class="text-sm font-semibold" data-testid="provider-hub-section-title">
-                    {{ t("settings.providerPartitionTitle") }}
+                    {{ t("settings.ia.modelSectionConnections") }}
                 </h3>
             </CardTitle>
             <p class="text-xs text-muted-foreground">
-                {{
-                    layer === "instance"
-                        ? t("settings.providerPartitionDescInstance")
-                        : t("settings.providerPartitionDesc")
-                }}
+                {{ t("settings.ia.modelSectionConnectionsHint") }}
             </p>
         </CardHeader>
         <CardContent class="space-y-3 px-4 py-3">

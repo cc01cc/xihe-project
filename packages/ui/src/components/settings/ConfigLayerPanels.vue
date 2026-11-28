@@ -40,9 +40,7 @@ import {
 } from "./contextPolicyForm";
 
 /**
- * PLAN-0560 T2.4: 域清单 + 摘要 + 保存/重置 + ProviderHub/embedding/templates 分派，
- * 从 ConfigSettings 抽出，供全局设置域页共用；工作区设置页的配置 tab 已随 task-253 移除，
- * 这里不再有 workspace 层分支（工作区层是每工作区的覆盖层，由工作区面承接）。
+ * PLAN-0560 T2.4: 域清单 + 摘要 + 保存/重置 + 专用面板分派；全局设置域页共用，无 workspace 层分支。
  * 只搬代码，不改 data-testid。
  */
 const props = withDefaults(
@@ -63,9 +61,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-    // 只有 instance 层引导按钮会发出，目标只会是全局页的另一层（user）。
-    // task-253：原来的 "go-workspace" 引导（跳 /workspace/:id/settings?tab=config）随工作区
-    // 配置 tab 一起移除 —— 那个 tab 已经不存在了，留着按钮就是死链。
+    // 只有 instance 层的切层按钮会发出；task-253 起 go-workspace 引导已随工作区配置 tab 移除。
     "switch-layer": [layer: "instance" | "user"];
     /** task-157：当前域页的可编辑字段数（SettingsDomainView 的页头次量纲 M）。 */
     "editable-count": [count: number];
@@ -969,25 +965,13 @@ async function handleReset(domain: string, key: string) {
         :id="'settings-domain-' + domain"
         class="scroll-mt-14"
     >
-        <!-- PLAN-0523 T3.1: model-config 合并为单一「模型提供方」分区
-             （spec/ui-surfaces.md S1/S3）；旧 ProfilePanel / 层全局参数表单
-             退役（组件删除在 T3.6）。 -->
+        <!-- PLAN-0523 T3.1: model-config 合并为「模型提供方」分区；旧 ProfilePanel 已退役。 -->
         <template v-if="domain === 'model-config'">
             <ModelProviderPartition
                 :layer="llmProviderLayer"
                 :readonly="readonly"
                 :meta="configStore.layerMeta[layer]['model-config'] || {}"
                 :own-credential-note="llmOwnCredentialNote"
-                @dirty="onPanelDirty(domain, $event)"
-            />
-            <ContextTemplatesPanel
-                :key="layer + '-templates'"
-                :entries="templatesEntriesFor(domain)"
-                :saving="savingDomains[domain] || false"
-                :layer="layer"
-                :readonly="readonly"
-                :submit="submitTemplates"
-                @save="handleSave(domain, $event, true)"
                 @dirty="onPanelDirty(domain, $event)"
             />
             <ConfigSourceSummary
@@ -997,25 +981,42 @@ async function handleReset(domain: string, key: string) {
             />
             <ConfigDomainPanel
                 :domain="domain"
-                :title="domainLabel(domain)"
+                :title="t('settings.ia.modelSectionContext')"
                 :entries="entriesFor(domain)"
                 :summary="generateSummary(domain)"
                 :schema="schemaFor(domain)"
                 :env-locked="envLockedFor(domain)"
                 :meta="configStore.layerMeta[layer][domain] || {}"
                 :layer="layer"
+                :note="t('settings.ia.modelSectionContextHint')"
                 :readonly="readonly"
                 :user-entries="userEntriesFor(domain)"
                 :effective="effectiveFor(domain)"
                 @save="handleSave(domain, $event)"
                 @reset="handleReset(domain, $event)"
                 @dirty="onDomainDirty(domain, $event)"
-            />
-            <ContextModelOverrides
-                :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
-                :readonly="readonly"
+            >
+                <template #subsections>
+                    <ContextModelOverrides
+                        :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
+                        :readonly="readonly"
+                        :saving="savingDomains[domain] || false"
+                        @save="handleSave(domain, $event)"
+                        @dirty="onPanelDirty(domain, $event)"
+                    />
+                </template>
+            </ConfigDomainPanel>
+            <p class="mb-2 mt-3 text-xs text-muted-foreground">
+                {{ t("settings.ia.modelSectionTemplatesHint") }}
+            </p>
+            <ContextTemplatesPanel
+                :key="layer + '-templates'"
+                :entries="templatesEntriesFor(domain)"
                 :saving="savingDomains[domain] || false"
-                @save="handleSave(domain, $event)"
+                :layer="layer"
+                :readonly="readonly"
+                :submit="submitTemplates"
+                @save="handleSave(domain, $event, true)"
                 @dirty="onPanelDirty(domain, $event)"
             />
         </template>
