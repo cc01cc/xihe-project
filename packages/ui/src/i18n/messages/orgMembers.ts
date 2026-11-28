@@ -14,7 +14,7 @@ export const messages = {
             // `packages/ui/AGENTS.md` 的 atom-denied 口径都要求点名），只把内部术语换成用户话。
             title: "组织成员",
             // task-1481：只回答「这是什么」；操作说明留在控件附近，不再塞进副标题。
-            desc: "按单元查看成员与可见智能体。",
+            desc: "按组织单元查看成员。",
             searchPlaceholder: "在可见组织树内搜索名称…",
             searchEmpty: "没有命中的组织单元。",
             treeEmpty: "当前账号不在任何组织单元中，或组织树为空。",
@@ -28,11 +28,9 @@ export const messages = {
                 "当前身份缺少 READ_ORG_UNIT_MEMBERS 权限原子；这是授权问题，不是功能没提供。",
             membersTitle: "单元成员",
             includeDescendants: "含子单元成员",
-            /**
-             * task-1481：开关 tooltip 同时说明「层级范围」与「可见智能体」两件事。
-             * 保持一句话，不把成员目录的实现细节搬到页面上。
-             */
-            includeDescendantsTitle: "含所有下级单元；成员表也列出可见智能体。",
+            // task-1511：≤30 字；只解释「层级范围」，不重复页头与开关标签。
+            includeDescendantsTitle: "含所有下级单元。",
+            resizeTree: "调整单元树宽度",
             colName: "名称",
             colKind: "类型",
             colUnit: "所在单元",
@@ -118,7 +116,7 @@ export const messages = {
             kindHuman: "人类",
             kindAgent: "智能体",
             superAdminBadge: "实例超管",
-            selectUnit: "在左栏选择一个组织单元，查看它的成员。",
+            selectUnit: "在左栏选择单元。",
             expand: "展开下级",
             collapse: "收起下级",
             membersEmpty: "该单元没有成员。",
@@ -325,7 +323,7 @@ export const messages = {
         orgMembers: {
             title: "Org members",
             // task-1481: name the page only; operational details belong next to the controls.
-            desc: "Members and agents by unit.",
+            desc: "Members by org unit.",
             searchPlaceholder: "Search names in the visible tree…",
             searchEmpty: "No org unit matched.",
             treeEmpty: "This account belongs to no org unit, or the tree is empty.",
@@ -339,8 +337,8 @@ export const messages = {
                 "This identity lacks the READ_ORG_UNIT_MEMBERS permission atom — a permission issue, not a missing feature.",
             membersTitle: "Unit members",
             includeDescendants: "Include sub-unit members",
-            includeDescendantsTitle:
-                "Include all nested units; the table also lists visible agents.",
+            includeDescendantsTitle: "Include nested units.",
+            resizeTree: "Resize unit tree",
             colName: "Name",
             colKind: "Type",
             colUnit: "Unit",
@@ -435,7 +433,7 @@ export const messages = {
             kindHuman: "Human",
             kindAgent: "Agent",
             superAdminBadge: "Instance super admin",
-            selectUnit: "Select an org unit in the left column to see its members.",
+            selectUnit: "Select a unit on the left.",
             expand: "Expand sub-units",
             collapse: "Collapse sub-units",
             membersEmpty: "No members in this unit.",

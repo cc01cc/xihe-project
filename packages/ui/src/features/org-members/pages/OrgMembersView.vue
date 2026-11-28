@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/button";
 import OrgUnitTreePanel from "../components/OrgUnitTreePanel.vue";
 import OrgUnitMemberList from "../components/OrgUnitMemberList.vue";
 import type { ApiOrgUnitNode } from "../../../composables/api";
+import { ORG_TREE_MIN_WIDTH, useOrgTreeWidth } from "../composables/useOrgTreeWidth";
 
 const { t } = useI18n();
 
@@ -20,6 +21,21 @@ const selectedUnit = ref<ApiOrgUnitNode | null>(null);
 const treeCollapsed = ref(false);
 const stacked = useMediaQuery("(max-width: 1023px)");
 const treePanelCollapsed = computed(() => !stacked.value && treeCollapsed.value);
+
+/** task-1511：左树可拖拽，宽度 [240, 520] 且 ≤ 容器 40%，双击复位，localStorage 记忆。 */
+const workspaceRef = ref<HTMLElement | null>(null);
+const {
+    width: treeWidthPx,
+    maxWidth: treeWidthMaxPx,
+    dragging: treeResizing,
+    attach: attachTreeWidth,
+    onPointerDown: onTreeResizePointerDown,
+    onPointerMove: onTreeResizePointerMove,
+    onPointerUp: onTreeResizePointerUp,
+    onKeydown: onTreeResizeKeydown,
+    onDoubleClick: onTreeResizeDoubleClick,
+} = useOrgTreeWidth({ containerRef: workspaceRef });
+onMounted(() => attachTreeWidth());
 
 function onSelect(unit: ApiOrgUnitNode) {
     selectedUnit.value = unit;
@@ -75,16 +91,19 @@ function onTreeWritten(): void {
             </div>
         </header>
         <!--
-            task-1488：结构借鉴 AppLayout「左 panel + 主列」，但宽度固定为 300px，
-            不复用工作台 splitter 状态。左树可折到 56px；<1024 退化为上下堆叠。
+            task-1488：结构借鉴 AppLayout「左 panel + 主列」。
+            task-1511：左树宽度可拖拽（240–520px 且 ≤ 容器 40%，双击复位，本地记忆）；
+            左树可折到 56px；<1024 退化为上下堆叠且不渲染分隔条。
         -->
         <div
+            ref="workspaceRef"
             class="flex min-h-0 w-full flex-1 gap-4 px-6 py-6 max-lg:flex-col"
             data-testid="org-members-workspace"
         >
             <aside
-                class="flex min-h-0 shrink-0 flex-col overflow-hidden border-r bg-background max-lg:w-full max-lg:flex-1 max-lg:border-r-0 max-lg:border-b"
-                :class="treePanelCollapsed ? 'w-14' : 'w-[300px]'"
+                class="flex min-h-0 shrink-0 flex-col overflow-hidden bg-background max-lg:w-full max-lg:flex-1 max-lg:border-b"
+                :class="treePanelCollapsed ? 'w-14' : ''"
+                :style="!stacked && !treePanelCollapsed ? { width: `${treeWidthPx}px` } : undefined"
                 data-testid="org-tree-scope"
             >
                 <div
@@ -126,6 +145,30 @@ function onTreeWritten(): void {
                     />
                 </div>
             </aside>
+            <div
+                v-if="!stacked && !treePanelCollapsed"
+                role="separator"
+                aria-orientation="vertical"
+                :aria-label="t('orgMembers.resizeTree')"
+                :aria-valuenow="treeWidthPx"
+                :aria-valuemin="ORG_TREE_MIN_WIDTH"
+                :aria-valuemax="treeWidthMaxPx"
+                tabindex="0"
+                data-testid="org-tree-resizer"
+                class="group/resizer relative -mx-2 flex w-4 shrink-0 cursor-col-resize touch-none items-center justify-center focus-visible:outline-none max-lg:hidden"
+                :class="treeResizing ? 'bg-primary/10' : ''"
+                @pointerdown="onTreeResizePointerDown"
+                @pointermove="onTreeResizePointerMove"
+                @pointerup="onTreeResizePointerUp"
+                @pointercancel="onTreeResizePointerUp"
+                @keydown="onTreeResizeKeydown"
+                @dblclick="onTreeResizeDoubleClick"
+            >
+                <span
+                    aria-hidden="true"
+                    class="h-full w-px bg-border transition-colors group-hover/resizer:bg-primary/40 group-focus-visible/resizer:bg-primary/60"
+                />
+            </div>
             <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <OrgUnitMemberList
                     class="min-h-0 flex-1"
