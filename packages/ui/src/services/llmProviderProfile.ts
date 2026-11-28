@@ -1,5 +1,5 @@
 /**
- * PLAN-0504: the whole llm-provider default profile unit
+ * PLAN-0504: the whole model-config default profile unit
  * (providerId + connectionKey + model). It is stored as one JSON value and
  * always written/cleared as a unit — layers never merge fields.
  */

@@ -3,7 +3,7 @@
  *
  * <p>为什么单独成文件：`ProviderHub.previewTypeChange()` 要两样东西才算整条修好 ——
  * ① `GET /provider-connections/{id}/api-type-change-impact` 的 `compatibleTemplates`；
- * ② `listVisibleTemplates()` 读 `GET /config/api-request-templates?layer=…` 的 `entries.templates`
+ * ② `listVisibleTemplates()` 读 `GET /config/model-config?layer=…` 的 `entries.templates`
  * （JSON 字符串 → `parseTemplates` → 再 filter `status==="published"`）。这两样若各写一份常量，
  * 迟早漂移（454/457 已踩过「两处名字不一致」）⇒ 单一事实源在这里，两个消费方都从它派生。</p>
  *
@@ -51,7 +51,7 @@ export const API_REQUEST_TEMPLATE_FIXTURE: readonly ApiRequestTemplate[] = [
     },
 ];
 
-/** 供 `entriesFor("api-request-templates")` 用：CP 的 config string map 里 `templates` 是 JSON 字符串。 */
+/** 供 `entriesFor("model-config")` 用：CP 的 config string map 里 `templates` 是 JSON 字符串。 */
 export function apiRequestTemplateEntries(): Record<string, string> {
     return { templates: JSON.stringify(API_REQUEST_TEMPLATE_FIXTURE) };
 }

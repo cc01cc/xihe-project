@@ -240,7 +240,7 @@ export const shardMessages = {
             leaveDraftDesc: "以下配置域有未保存的改动：{domains}。离开这一页会丢弃这些修改。",
             leaveDraftKeep: "继续编辑",
             leaveDraftDiscard: "丢弃并离开",
-            // task-285：计数只数静态可枚举字段；`context-policy` 的按模型覆盖子表行数另计，
+            // task-285：计数只数静态可枚举字段；`model-config` 的按模型覆盖子表行数另计，
             // 不写这句读者会以为「13 项」就是全部（Lead 2026-11-13 裁定：计数不完整须自述口径）。
             domainEditableCountNote: "（按模型覆盖 {rows} 行另计）",
             domainEditableCountNoteEmpty: "（按模型覆盖子表另计）",

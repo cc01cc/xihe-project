@@ -36,7 +36,7 @@ const isAdmin = computed(() => auth.isAdmin);
 
 const domains = INSTANCE_DOMAINS;
 /**
- * task-152：12 个配置域塞进 62px 的 Select 触发器后，长域名（api-request-templates）
+ * task-152：12 个配置域塞进 62px 的 Select 触发器后，长域名（model-config）
  * 在弹层里被裁掉半个词，只能靠调用点 `min-w-*` 覆写救——改可搜索面板，宽度不再靠覆写。
  */
 const domainOptions = computed<SearchableComboboxOption[]>(() =>

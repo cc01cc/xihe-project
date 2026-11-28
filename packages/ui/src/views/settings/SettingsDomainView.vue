@@ -64,11 +64,11 @@ const domainLabel = computed(() =>
 );
 
 /**
- * task-170（用户审阅补充）：内部术语域（如 agent-runtime）只靠域名读不出「这页是干嘛的」，
+ * task-170（用户审阅补充）：内部术语域（如 agent-config）只靠域名读不出「这页是干嘛的」，
  * 给一句白话副标题；只登记确实需要解释的域，其余域不加噪声。
  */
 const DOMAIN_HINT_KEY: Record<string, string> = {
-    "agent-runtime": "settings.domainAgentRuntimeHint",
+    "agent-config": "settings.domainAgentRuntimeHint",
 };
 const domainHintKey = computed(() =>
     resolved.value.ok ? DOMAIN_HINT_KEY[resolved.value.domain] : undefined,
@@ -184,7 +184,7 @@ const showSummary = computed(
 const editableCount = ref(0);
 /**
  * task-285：计数的口径附注（`ConfigLayerPanels` 用第二个事件给）。只有「静态字段数 != 全部可编辑项」
- * 的域才非空（目前是 `context-policy`：`models` 是行数随数据变化的按模型覆盖子表）。
+ * 的域才非空（目前是 `model-config`：`models` 是行数随数据变化的按模型覆盖子表）。
  * 为什么不写成「N 项」的一部分：句子由子表所在组件算（它才知道有几行），这里只负责显示。
  */
 const editableCountNote = ref("");

@@ -42,7 +42,7 @@ const statusTone = (status: string) => {
         id="config"
         index="05"
         title="配置页：连接与 API 请求模板"
-        description="ProviderHub 形态（连接列表 + 详情 + 验证状态 READY / 凭据无效）与 API 请求模板面板（API 类型 + 版本 + 草稿/发布）。字段名对齐 openapi.yaml 的 provider-connections 与 config/api-request-templates。"
+        description="ProviderHub 形态（连接列表 + 详情 + 验证状态 READY / 凭据无效）与 API 请求模板面板（API 类型 + 版本 + 草稿/发布）。字段名对齐 openapi.yaml 的 provider-connections 与 config/model-config。"
     >
         <div class="grid grid-cols-[320px_minmax(0,1fr)_minmax(0,1fr)] gap-5">
             <!-- connections -->

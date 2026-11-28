@@ -3,16 +3,71 @@
  *
  * 值域纪律：enum 字段的值必须 ∈ SCHEMA_CATALOG options（对账脚本逐键校验）；
  * 文案用产品语境真实样例（连接名 / 模型名 / 路径），不写 xxx / lorem / placeholder。
- * api-request-templates 无 config-schema（CP 侧专用面板承载），其内容由 MockSinglePage 手工排布。
+ * model-config 无 config-schema（CP 侧专用面板承载），其内容由 MockSinglePage 手工排布。
  */
 
 import { apiRequestTemplateEntries } from "./apiRequestTemplates";
+
+/** task-1411：并域后各旧域的夹具值在合并域内展开（避免同一 key 写三份字面量）。 */
+const MODEL_PROFILE_VALUES = {
+    "profile.providerId": "anthropic",
+    "profile.connectionKey": "conn-claude-primary",
+    "profile.model": "claude-sonnet-4-5",
+    "imageProfile.providerId": "openai",
+    "imageProfile.connectionKey": "conn-image-primary",
+    "imageProfile.model": "gpt-image-1",
+    imageProvider: "openai",
+    modelParams: {
+        "claude-sonnet-4-5": { maxTokens: 8192, temperature: 0.2 },
+        "gpt-image-1": { maxTokens: 4096, timeout: 60 },
+    },
+};
+
+const MODEL_TEMPLATE_VALUES = apiRequestTemplateEntries();
+
+const AGENT_TEMPLATE_VALUES = {
+    // task-910：CP 配置键 `agent-config.roles` → `presets`（task-903 重生成 schema-catalog），
+    // 本表必须同步；字段形态对齐 config-schemas/agent-config.json $defs.preset。
+    presets: [
+        {
+            id: "6f1c0d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f",
+            name: "编码助手",
+            permissions: [
+                { actionClass: "file_read", resource: "workspace-1" },
+                { actionClass: "file_write", resource: "workspace-1" },
+            ],
+        },
+        {
+            id: "7a2d1e3f-4b5c-4d6e-9f0a-1b2c3d4e5f6a",
+            name: "评审员",
+            permissions: [{ actionClass: "file_read", resource: "workspace-1" }],
+        },
+    ],
+    templates: [
+        {
+            id: "8b3e2f4a-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+            name: "默认任务模板",
+            description: "PLAN-0414 默认模板。",
+            systemPrompt: "先读后写，改动最小化。",
+            toolMode: "workspace",
+            presetId: "6f1c0d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f",
+        },
+        {
+            id: "9c4f3a5b-6d7e-4f8a-9b0c-1d2e3f4a5b6c",
+            name: "变更评审模板",
+            description: "变更评审用。",
+            systemPrompt: "只指出问题，不改代码。",
+            toolMode: "workspace",
+            presetId: "7a2d1e3f-4b5c-4d6e-9f0a-1b2c3d4e5f6a",
+        },
+    ],
+};
 
 export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
     "agent-profile": {
         userName: "xihe-operator",
     },
-    "agent-runtime": {
+    "agent-config": {
         useRegistry: "true",
         useSupervisor: "true",
         providerRequestFingerprintEnabled: "true",
@@ -63,49 +118,13 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
                 deliveryDefaults: ["to"],
             },
         ],
-    },
-    "agent-templates": {
-        // task-910：CP 配置键 `agent-templates.roles` → `presets`（task-903 重生成 schema-catalog），
-        // 本表必须同步；字段形态对齐 config-schemas/agent-templates.json $defs.preset。
-        presets: [
-            {
-                id: "6f1c0d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f",
-                name: "编码助手",
-                permissions: [
-                    { actionClass: "file_read", resource: "workspace-1" },
-                    { actionClass: "file_write", resource: "workspace-1" },
-                ],
-            },
-            {
-                id: "7a2d1e3f-4b5c-4d6e-9f0a-1b2c3d4e5f6a",
-                name: "评审员",
-                permissions: [{ actionClass: "file_read", resource: "workspace-1" }],
-            },
-        ],
-        templates: [
-            {
-                id: "8b3e2f4a-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
-                name: "默认任务模板",
-                description: "PLAN-0414 默认模板。",
-                systemPrompt: "先读后写，改动最小化。",
-                toolMode: "workspace",
-                presetId: "6f1c0d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f",
-            },
-            {
-                id: "9c4f3a5b-6d7e-4f8a-9b0c-1d2e3f4a5b6c",
-                name: "变更评审模板",
-                description: "变更评审用。",
-                systemPrompt: "只指出问题，不改代码。",
-                toolMode: "workspace",
-                presetId: "7a2d1e3f-4b5c-4d6e-9f0a-1b2c3d4e5f6a",
-            },
-        ],
+        ...AGENT_TEMPLATE_VALUES,
     },
     "approval-policy": {
         mode: "manual",
         askActionClasses: ["file.write", "shell.exec", "network.egress"],
     },
-    "context-policy": {
+    "model-config": {
         "defaults.fingerprintEnabled": true,
         "defaults.softThresholdPct": 0.72,
         "defaults.hardThresholdPct": 0.9,
@@ -139,6 +158,8 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
             summaryModel: "gpt-4o-mini",
             summaryTimeoutMs: 30000,
         },
+        ...MODEL_PROFILE_VALUES,
+        ...MODEL_TEMPLATE_VALUES,
     },
     embedding: {
         // 通用配置面板（ConfigLayerPanels）字段名；dotted profile 键给 ProviderHub/解析链用。
@@ -151,19 +172,6 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
     "job-policy": {
         defaultTimeoutSecs: 3600,
         maxTimeoutSecs: 86400,
-    },
-    "llm-provider": {
-        "profile.providerId": "anthropic",
-        "profile.connectionKey": "conn-claude-primary",
-        "profile.model": "claude-sonnet-4-5",
-        "imageProfile.providerId": "openai",
-        "imageProfile.connectionKey": "conn-image-primary",
-        "imageProfile.model": "gpt-image-1",
-        imageProvider: "openai",
-        modelParams: {
-            "claude-sonnet-4-5": { maxTokens: 8192, temperature: 0.2 },
-            "gpt-image-1": { maxTokens: 4096, timeout: 60 },
-        },
     },
     logging: {
         logLevel: "INFO",
@@ -217,8 +225,4 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
             dockTabs: ["files", "memory"],
         },
     },
-    // task-459：此前本域**没有任何夹具**（既无 config-schema 又不在本表）⇒ `entriesFor` 回 {} ⇒
-    // `entries.templates` undefined ⇒ `parseTemplates` 回 [] ⇒ `ProviderHub` 的模板选项恒空
-    // （切类型保存被 `:858-869` 的门挡住）。夹具与其派生函数在 `data/apiRequestTemplates.ts`。
-    "api-request-templates": apiRequestTemplateEntries(),
 };

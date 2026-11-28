@@ -26,7 +26,7 @@ import { compatibleTemplateOptions } from "./apiRequestTemplates";
  * 但它的两个「影响量」是夹具常量：`incompatibleOverrides` 恒 `[]`、`sessionRebindCount` 恒 `0`
  * —— mock 不建模 override 行与会话引用，**「无影响」是局限不是事实**（与 ④ 同形）。
  * `compatibleTemplates` 则**不是常量**：它由 `data/apiRequestTemplates.ts` 的已发布夹具按
- * 「类型 + 版本」派生，与 `GET /config/api-request-templates` 的 `entries.templates` **同源**。
+ * 「类型 + 版本」派生，与 `GET /config/model-config` 的 `entries.templates` **同源**。
  * 未知 suffix 仍回 `null`（上层 404 `MOCK_ENDPOINT_MISSING`，**不做通配 200**）。</p>
  *
  * <p><b>⑤ 的后果链不是「少一个端点」，别当无影响</b>（runtime-1 复核指出，我核了源码；

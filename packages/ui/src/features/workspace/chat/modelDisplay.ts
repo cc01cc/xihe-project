@@ -9,7 +9,7 @@ import type { SessionParticipantView } from "../../../types/participant";
  *
  * The server Session is authoritative for a bound run (CP reads
  * `providerConnectionId` and the Session model on dispatch), so the label uses
- * the Session first, then the local binding cache, then the llm-provider
+ * the Session first, then the local binding cache, then the model-config
  * profile. It never mutates config/session state and never changes what a run
  * dispatches.
  *
@@ -128,7 +128,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
             connectionKey = profile.connectionKey;
         }
     } else if (profile) {
-        // 3. llm-provider profile default.
+        // 3. model-config profile default.
         providerId = profile.providerId;
         model = profile.model;
         connectionKey = profile.connectionKey;
@@ -206,7 +206,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
  * 与 CP `ChatModelResolutionService.java:62-103` 同构（三步 + 兜底）：
  *   1. 会话覆盖（Session 的四列模型绑定完整 ⇒ source=`session`）；
  *   2. PRIMARY（To 主体）Agent 的 `default_model_*`（binding 门在 `AgentPrincipalService#defaultModel`）；
- *   3. 生效的 llm-provider profile（source=`llm-profile`）；
+ *   3. 生效的 model-config profile（source=`llm-profile`）；
  *   4. 全无 ⇒ `none`（CP 侧对应 409 `LLM_NOT_CONFIGURED`）。
  *
  * 两条与旧 `getEffectiveModel` 的**刻意差异**：

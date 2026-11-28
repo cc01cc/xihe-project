@@ -23,7 +23,7 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-/** api-request-templates 无 config-schema（CP 专用面板），字段级内容由本表给出。 */
+/** model-config 无 config-schema（CP 专用面板），字段级内容由本表给出。 */
 const API_TEMPLATE_ROWS = [
     {
         name: "chat-completion",
@@ -111,8 +111,8 @@ function inheritedText(field: MockSchemaField): string {
             >
         </header>
 
-        <!-- api-request-templates：无 schema，专用面板内容 -->
-        <div v-if="domain === 'api-request-templates'">
+        <!-- model-config：无 schema，专用面板内容 -->
+        <div v-if="domain === 'model-config'">
             <table class="w-full text-left">
                 <thead>
                     <tr class="mk-caption border-b text-muted-foreground">

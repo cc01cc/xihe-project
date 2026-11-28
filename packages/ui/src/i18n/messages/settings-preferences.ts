@@ -269,7 +269,7 @@ export const shardMessages = {
             summaryTimeoutMs: "Summary timeout (ms)",
             tokenizerRef: "Tokenizer ref",
         },
-        // task-1405: the 13 context-policy keys need a "when does this take effect / what breaks"
+        // task-1405: the 13 model-config keys need a "when does this take effect / what breaks"
         // note plus per-key tooltips; the counts and default values are still computed in the component.
         ctxGroupIntro:
             "When a request's input exceeds the per-request token limit, history is pruned and summarized according to the soft/hard thresholds. Wrong values truncate context too early or make summaries fail or time out. Blanks fall back to built-in defaults; keys without a default must be set explicitly.",

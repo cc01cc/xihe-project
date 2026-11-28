@@ -10,11 +10,9 @@ import {
     Circle,
     CircleUserRound,
     Database,
-    FileCode,
     FileSearch,
     Fingerprint,
     KeyRound,
-    LayoutTemplate,
     Lock,
     ScrollText,
     Search,
@@ -22,7 +20,6 @@ import {
     Server,
     Settings2,
     ShieldCheck,
-    SlidersHorizontal,
     Timer,
     User,
 } from "@lucide/vue";
@@ -235,17 +232,14 @@ const workspaceDefaultEntryCount = computed(() => workspaceDefaultDomains.value.
 
 /** task-175：条目图标（skill A13）。键 = 域 id / ops id；未知项回落 Circle。 */
 const DOMAIN_ICONS: Record<string, Component> = {
-    "llm-provider": Brain,
-    "context-policy": SlidersHorizontal,
+    "model-config": Brain,
     embedding: Fingerprint,
     rag: Search,
-    "agent-runtime": Bot,
+    "agent-config": Bot,
     "agent-profile": CircleUserRound,
     "user-preference": Settings2,
     logging: ScrollText,
     "approval-policy": ShieldCheck,
-    "agent-templates": LayoutTemplate,
-    "api-request-templates": FileCode,
     "job-policy": Timer,
 };
 const OPS_ICONS: Record<string, Component> = {

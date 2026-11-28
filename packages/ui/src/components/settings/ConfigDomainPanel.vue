@@ -26,7 +26,7 @@ export interface DomainField {
     options?: { label: string; value: string }[];
     /** Upper bound for `number` fields (e.g. systemToolTimeoutS ≤ 30, PLAN-0308 T3.1). */
     max?: number;
-    /** Written by the instance layer only (e.g. agent-runtime.instructions, decision #17). */
+    /** Written by the instance layer only (e.g. agent-config.instructions, decision #17). */
     instanceOnly?: boolean;
     /**
      * PLAN-0503: candidates computed at render time from a sibling field's
@@ -81,15 +81,15 @@ interface FieldSection {
  * task-1022：把平铺字段切成「基础设置 + 三个阈值组」。
  *
  * <p>分组键只看 key 形状（`loop*` / `runMax*` / `*Ceiling`），不另建一份字段清单 ——
- * schema 仍是唯一来源，CP 增删字段时分组自动跟随。非 `agent-runtime` 域只有「基础设置」
+ * schema 仍是唯一来源，CP 增删字段时分组自动跟随。非 `agent-config` 域只有「基础设置」
  * 一组且默认展开，页面观感与改前一致。</p>
  */
 const fieldSections = computed<FieldSection[]>(() => {
-    if (props.domain === "context-policy") {
+    if (props.domain === "model-config") {
         // task-1405 C3：13 个键平铺时既看不出「这是什么」，也分不清阈值 / 读取上限 / 摘要三类。
         return contextPolicySections(props.schema);
     }
-    if (props.domain !== "agent-runtime") {
+    if (props.domain !== "agent-config") {
         return [
             {
                 id: "all",
@@ -154,7 +154,7 @@ const emit = defineEmits<{
  * <p>证据：CP 只有 `DELETE /api/v1/config/instance/{domain}/{key}`（`ConfigController.java:350-351`，
  * 原子 `WRITE_INSTANCE_CONTENT`）；user/workspace 层没有删除端点，同款按钮会走
  * `PUT {key: ""}`，而通用写入路径把空串**原样入库**（`ConfigService.java:1374-1405`，只有
- * `llm-provider`/`embedding` 有空值=删行特例）⇒ 不回退继承，而是把该键钉成空串。</p>
+ * `model-config`/`embedding` 有空值=删行特例）⇒ 不回退继承，而是把该键钉成空串。</p>
  *
  * <p>因此这是**层的属性**，不由调用方传：传了就能传错（旧实现传的是 `layer !== 'user'`，
  * 于是 workspace 层也显示了假的 ↺）。将来 CP 给非实例层补删除语义时，改这一处即可。</p>
@@ -585,9 +585,9 @@ function effectiveLabel(field: DomainField, value: string): string {
     return hit ? hit.label : value;
 }
 
-/** task-1405 C4：`context-policy` 叶子键 `defaults.<leaf>`（合并读面已由 flattenEffective 拆好）。 */
+/** task-1405 C4：`model-config` 叶子键 `defaults.<leaf>`（合并读面已由 flattenEffective 拆好）。 */
 function contextLeafOf(field: DomainField): string | null {
-    if (props.domain !== "context-policy") return null;
+    if (props.domain !== "model-config") return null;
     if (!field.key.startsWith("defaults.")) return null;
     return field.key.slice("defaults.".length);
 }
@@ -787,7 +787,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             </p>
             <!-- task-1405 C3：上下文策略的组说明（触发条件 + 影响面），放在分组之前。 -->
             <p
-                v-if="domain === 'context-policy'"
+                v-if="domain === 'model-config'"
                 :data-testid="`config-domain-context-intro-${domain}`"
                 class="rounded-md border border-border bg-muted/40 px-2 py-1.5 text-xs text-muted-foreground"
             >
@@ -796,7 +796,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             <!--
                 task-1022：运行时阈值分组折叠。
 
-                `agent-runtime` 有 20+ 个阈值（循环保护 / 运行预算 / 硬上限），平铺时
+                `agent-config` 有 20+ 个阈值（循环保护 / 运行预算 / 硬上限），平铺时
                 「（未设置）」「代码默认」「仅实例层」重复占满首屏。这里按**展示语义**分组，
                 默认只展开「基础设置」；三个阈值组默认收起。分组只影响渲染，字段、顺序与
                 读写语义不变（同一个 schema 数组，只是切片）。
@@ -1157,7 +1157,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                 <!--
                     task-10 / batch-3（触控）：`size="xs"` = h-6，3.5px 栅格时代是 **21px**
                     （`--spacing` 3.5px × 6 步），低于 WCAG 2.2 SC 2.5.8 的 24×24（ui-2 rect 表当时
-                    实测 `config-save-context-policy` = 47×21）。4px 栅格现值 h-6 = **24px**，
+                    实测 `config-save-model-config` = 47×21）。4px 栅格现值 h-6 = **24px**，
                     恰好压在下限上（零余量）。只顶命中盒、**不动 `size` 档位**（改档位会连带一串
                     按钮的形状）；带余量的 24 档在 4px 步进下 = 7 步 ⇒ `min-h-7` = **28px**
                     （`min-h-6` 只有 24，不算富余档）。

@@ -1165,7 +1165,7 @@ export interface paths {
         /**
          * Replace an Agent principal's hook subscriptions and/or memory policy
          * @description PLAN-0625 M2 (D25-14) + PLAN-0629 M1 (D29-21) + D-174: there is no separate `/hooks` or
-         *     `/context-policy` sub-resource — the principal's own update surface accepts the
+         *     `/model-config` sub-resource — the principal's own update surface accepts the
          *     subject-level documents, so the same **creator-or-owner-or-N1-or-workspace** authority that
          *     guards `disable` is reused verbatim (the row's `created_by_user_id`, the row's
          *     `owner_user_id`, a holder of the instance-tier `MANAGE_AGENT_PRINCIPALS`, or

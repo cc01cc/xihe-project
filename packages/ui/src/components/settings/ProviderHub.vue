@@ -3,7 +3,6 @@ import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
 import ProviderConnectionDiscriminator from "./ProviderConnectionDiscriminator.vue";
 import ApiTypeDetail from "./ApiTypeDetail.vue";
 import ProviderCredentialSource from "./ProviderCredentialSource.vue";
-import ProviderSiblingNav from "./ProviderSiblingNav.vue";
 import Dialog from "../ui/dialog/Dialog.vue";
 import DialogContent from "../ui/dialog/DialogContent.vue";
 import DialogDescription from "../ui/dialog/DialogDescription.vue";
@@ -66,13 +65,13 @@ const props = withDefaults(
         /** 连接归属层：用户层建 USER、实例层建 INSTANCE。 */
         scope: ProviderScope;
         /**
-         * 本组件读写哪一层 `llm-provider` 配置（默认身份 `profile`、按模型采样参数、
+         * 本组件读写哪一层 `model-config` 配置（默认身份 `profile`、按模型采样参数、
          * 连接默认模板与按模型绑定）。
          *
          * <p>task-284（D-1140）：默认 `user` 保持既有挂载不变；实例层显式传 `"instance"`，
          * 于是两层共用<b>同一个组件与同一套数据流</b>，差别只在两处词表（层 / 连接归属三态）。</p>
          *
-         * <p>只允许这两个值：`llm-provider` 域的设置层矩阵里本来就只有 instance / user
+         * <p>只允许这两个值：`model-config` 域的设置层矩阵里本来就只有 instance / user
          * （`lib/settingsIa.ts`）；类型收窄在这里，比在调用点做 `as` 更能挡住「顺手接到
          * workspace-default」。</p>
          */
@@ -136,7 +135,7 @@ const configStore = useConfigStore(),
 
 // PLAN-0523 T3.2: layer-scope default identity (profile) and per-model
 // sampling params, both read/written on the current scope layer's
-// llm-provider domain. The default connection is pinned to the top of the
+// model-config domain. The default connection is pinned to the top of the
 // list; a stored profile whose connection is no longer visible renders as an
 // amber "kept" entry (drift, spec/ui-surfaces.md S2).
 /**
@@ -149,7 +148,7 @@ const configStore = useConfigStore(),
  */
 const currentLayer = computed(() => props.layer),
     layerLlmEntries = computed<Record<string, string>>(
-        () => configStore.layerConfig[currentLayer.value]?.["llm-provider"] ?? {},
+        () => configStore.layerConfig[currentLayer.value]?.["model-config"] ?? {},
     ),
     storedProfile = computed(() => parseLlmProfileValue(layerLlmEntries.value.profile)),
     defaultConnection = computed(() => {
@@ -309,7 +308,7 @@ async function saveBinding(model: string | null, value: string) {
             else delete refs[connection.id];
             entries.providerModelBindings = JSON.stringify(refs);
         }
-        await request(`/config/${layer}/api-request-templates`, {
+        await request(`/config/${layer}/model-config`, {
             method: "PUT",
             body: JSON.stringify(entries),
         });
@@ -391,7 +390,7 @@ async function setAsDefault(connection: ProviderConnection, modelOverride?: stri
     }
     savingDefault.value = true;
     try {
-        await configStore.putLayerConfig(currentLayer.value, "llm-provider", {
+        await configStore.putLayerConfig(currentLayer.value, "model-config", {
             ...layerLlmEntries.value,
             profile: JSON.stringify({
                 providerId: connection.providerId,
@@ -450,7 +449,7 @@ function parseParamValue(raw: string | number): number | undefined {
 /**
  * task-26：本域草稿是否有未保存编辑（只看已展开、有草稿的模型）。
  *
- * <p>基准层 = 当前设置层的 `llm-provider.modelParams` 整域 map（`storedModelParams` :403-411，
+ * <p>基准层 = 当前设置层的 `model-config.modelParams` 整域 map（`storedModelParams` :403-411，
  * 由 `layerLlmEntries.value.modelParams` 解析而来），不是内存里的历史拷贝 ——
  * 所以切层、外部改配置后不会残留旧的「已存值」。</p>
  */
@@ -493,7 +492,7 @@ async function saveModelParams(model: string) {
     const parse = parseParamValue;
     savingParams.value = true;
     try {
-        await configStore.putLayerConfig(currentLayer.value, "llm-provider", {
+        await configStore.putLayerConfig(currentLayer.value, "model-config", {
             ...layerLlmEntries.value,
             modelParams: JSON.stringify({
                 ...storedModelParams.value,
@@ -979,7 +978,7 @@ async function load() {
         // (template and computed read `.length`/`.map`).
         providers.value = catalog.providers ?? [];
         await configStore.loadProviderConnections();
-        // T3.2: profile / modelParams live on the current layer's llm-provider domain.
+        // T3.2: profile / modelParams live on the current layer's model-config domain.
         // task-121: 这里**不再**在 mount 时调 `loadLayerDomains`。取数由**页面**负责
         // （`SettingsDomainView` / `ConfigSettings` / `WorkspaceSettingsView` 各自 onMounted 调一次），
         // 子组件 mount 回写全局 `layerLoading` 是「面板挂载 → 页面 pending 门闩卸载面板 → 重挂 → 再取数」
@@ -1343,9 +1342,6 @@ onMounted(() => {
             </h3>
             <p class="mt-1.5 text-sm text-muted-foreground">{{ t("settings.providerHub.desc") }}</p>
         </header>
-
-        <!-- task-1401（P3）：单域页回组页 + 兄弟域锚点（含 API 模板配置区），用原生 <a href>。 -->
-        <ProviderSiblingNav :layer="props.layer" />
 
         <div v-if="loading" class="py-10 text-center text-sm text-muted-foreground">
             {{ t("settings.providerHub.loading") }}

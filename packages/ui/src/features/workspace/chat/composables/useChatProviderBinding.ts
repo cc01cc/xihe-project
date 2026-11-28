@@ -108,7 +108,7 @@ export function useChatProviderBinding(opts: {
     }
 
     /**
-     * 「去设置」：落**用户层 llm-provider 域页**（连接建在用户层；实例层只提供通往用户层的入口）。
+     * 「去设置」：落**用户层 model-config 域页**（连接建在用户层；实例层只提供通往用户层的入口）。
      *
      * 路径必须由 `settingsIa.settingsDomainPath()` 构造 —— 旧实现写的是路由名 `settings-config`，
      * 该 name 在 `6002ea603`（task-253/PLAN-0752 设置区收敛两层）删路由后就不存在了，于是
@@ -121,7 +121,7 @@ export function useChatProviderBinding(opts: {
     async function openProviderSettings(): Promise<void> {
         providerBindingGuide.value = null;
         try {
-            await router.push(settingsDomainPath("user", "llm-provider"));
+            await router.push(settingsDomainPath("user", "model-config"));
         } catch (cause) {
             // 导航失败（守卫抛错/路由表再次漂移）必须留痕，否则下一次同样是"弹窗关了、什么都没发生"。
             logger.error("Failed to open provider settings", cause);

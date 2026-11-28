@@ -19,7 +19,7 @@ import { Button } from "../../../../components/ui/button";
  * InputArea 只剩一条工具条动作，净行数是**下降**的（file-size 不产生新的基线内变大）。</p>
  *
  * <p><b>F23 的修法（选项 a：带会话上下文的落点）</b>：旧行为是点击后只 emit 一个不带目标的
- * `settings`，父层无条件下跳用户层 `/settings/user/llm-provider`。用户看到的是「个人层配置」，
+ * `settings`，父层无条件下跳用户层 `/settings/user/model-config`。用户看到的是「个人层配置」，
  * 而 chip 说的是「本会话正在用哪个模型」——两者语义不同，尤其当来源是「会话覆盖」或
  * 「智能体默认」时，个人层配置甚至不是实际生效项。</p>
  *

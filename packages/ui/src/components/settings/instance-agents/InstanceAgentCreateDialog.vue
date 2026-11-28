@@ -81,7 +81,7 @@ async function submitCreate(): Promise<void> {
     try {
         await createInstanceAgent({
             name: formName.value.trim(),
-            // 留空 = 不写模型意图，由 CP 沿用平台默认 llm-provider 偏好解析（不假装选了）。
+            // 留空 = 不写模型意图，由 CP 沿用平台默认 model-config 偏好解析（不假装选了）。
             ...(createBinding.value.model ? modelIntentOf(createBinding.value) : {}),
         });
         emit("update:open", false);

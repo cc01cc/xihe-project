@@ -1,5 +1,5 @@
 /**
- * task-385 / task-386（D-1233 / D-1232）：llm-provider profile 的两条**纯前端**判据。
+ * task-385 / task-386（D-1233 / D-1232）：model-config profile 的两条**纯前端**判据。
  *
  * 为什么是纯函数 + 纯前端：D-1203 守住契约面（不加 HTTP warning 字段、不加端点），
  * 服务端行为不变（实例层写入仍 accepted）。两条判据都只消费既有读面：

@@ -111,7 +111,7 @@ export function probeTemplate(input: TemplateProbeInput) {
 export async function readTemplateConfig(layer: TemplateRef["layer"]) {
     const query = new URLSearchParams({ layer, includeMeta: "true" });
     const body = await request<{ entries?: Record<string, string> }>(
-        `/config/api-request-templates?${query}`,
+        `/config/model-config?${query}`,
     );
     return body.entries ?? {};
 }

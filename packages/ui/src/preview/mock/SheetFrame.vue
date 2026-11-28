@@ -26,7 +26,7 @@ const props = defineProps<{
     active: number;
 }>();
 
-const BEFORE_URL = "http://localhost:12630/settings/instance/llm-provider";
+const BEFORE_URL = "http://localhost:12630/settings/instance/model-config";
 const selfUrl = computed(() => window.location.origin + "/preview-mock.html#" + props.active);
 
 const showNotes = ref(new URLSearchParams(window.location.search).get("notes") !== "0");

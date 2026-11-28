@@ -210,7 +210,7 @@ function entriesFor(domain: string): Record<string, string> {
         if (value === undefined) continue;
         entries[field.key] = typeof value === "string" ? value : JSON.stringify(value);
     }
-    // schema 与「产品面板字段」不完全同名（例：context-policy 的 schema 是 dotted 键
+    // schema 与「产品面板字段」不完全同名（例：model-config 的 schema 是 dotted 键
     // defaults.softThresholdPct，面板要的是整块 defaults/models JSON）⇒ fixtures 里多出来的
     // 键也要下发，否则面板取不到值只会渲染空编辑器。
     const catalogKeys = new Set(fields.map((field) => field.key));
@@ -928,7 +928,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                         });
                     return;
                 }
-                if (path === "/agent-templates" && methodIsGet) {
+                if (path === "/agent-config" && methodIsGet) {
                     // `api.getAgentTemplates(layer, workspaceId)`：`AgentTemplateLayerResponse`。
                     // `layer` 原样回显（调用方要么按 `layer=workspace` 要，要么拿 instance 层）。
                     const layer = url.searchParams.get("layer");
@@ -1291,7 +1291,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     });
                 }
 
-                // Provider 面（llm-provider 页 = ProviderHub）：目录 / 连接 / 模型目录 / 输入类型。
+                // Provider 面（model-config 页 = ProviderHub）：目录 / 连接 / 模型目录 / 输入类型。
                 /**
                  * task-284 ②a 前置（D-1281 假可用族）：这块原先缺 `defaultApiType` 与
                  * `supportedApiTypes`（`ProviderDefinition.required` 八项里的两项，`openapi.yaml:8069`），

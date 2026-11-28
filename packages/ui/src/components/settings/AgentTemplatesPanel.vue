@@ -392,7 +392,7 @@ function cancelPresetEdit() {
 </script>
 
 <template>
-    <section class="space-y-4 rounded-lg border p-4" data-testid="agent-templates-panel">
+    <section class="space-y-4 rounded-lg border p-4" data-testid="agent-config-panel">
         <div>
             <h3 class="text-sm font-semibold">{{ t("settings.agentTemplatesHeading") }}</h3>
             <p class="mt-1 text-xs text-muted-foreground">
@@ -615,7 +615,7 @@ function cancelPresetEdit() {
             </article>
             <Empty
                 v-if="templates.length === 0"
-                data-testid="agent-templates-empty"
+                data-testid="agent-config-empty"
                 class="border border-dashed p-3"
             >
                 <!-- 原文案与「下方新建表单即出口」的结构不变：只换渲染件。 -->

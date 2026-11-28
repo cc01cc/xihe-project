@@ -1,15 +1,15 @@
 import { writableAtOf, type MockDomain } from "./types";
 
 /**
- * 我（dev-3）负责的 4 个重域：llm-provider / agent-runtime / context-policy / rag。
+ * 我（dev-3）负责的 4 个重域：model-config / agent-config / model-config / rag。
  *
  * **键全部取自** `packages/control-plane/src/main/resources/config-schemas/<domain>.json`
- * （[实测] 2026-11-11 逐个 `ConvertFrom-Json | .properties` 计数）：llm-provider 4 / agent-runtime 30 /
- * context-policy 2 / rag 4。**左栏 badge 由本文件的字段数派生**（裁定 B），不再手写旧数字。
+ * （[实测] 2026-11-11 逐个 `ConvertFrom-Json | .properties` 计数）：model-config 4 / agent-config 30 /
+ * model-config 2 / rag 4。**左栏 badge 由本文件的字段数派生**（裁定 B），不再手写旧数字。
  *
- * `writableAt` 一律走 `writableAtOf()`；[裁定 A] `context-policy` 有跨层合并（不在 explicit-only），
- * 真 explicit-only 的是 agent-templates / api-request-templates。
- * [裁定 E] llm-provider 属专用面板域（整块列表编辑），不画成表单。
+ * `writableAt` 一律走 `writableAtOf()`；[裁定 A] `model-config` 有跨层合并（不在 explicit-only），
+ * 真 explicit-only 的是 agent-config / model-config。
+ * [裁定 E] model-config 属专用面板域（整块列表编辑），不画成表单。
  */
 
 const rag: MockDomain = {
@@ -61,12 +61,12 @@ const rag: MockDomain = {
 };
 
 /**
- * [裁定 E] llm-provider 属专用面板域：整块编辑（提供商列表 + 详情），不画成表单。
- * 详情字段 = `llm-provider.json` 的 4 个顶层键（profile / imageProfile / imageProvider / modelParams）；
+ * [裁定 E] model-config 属专用面板域：整块编辑（提供商列表 + 详情），不画成表单。
+ * 详情字段 = `model-config.json` 的 4 个顶层键（profile / imageProfile / imageProvider / modelParams）；
  * 列表行是**示例资源**（[推导] 非真实连接），仅用于表现「列表态」。
  */
 const llmProvider: MockDomain = {
-    id: "llm-provider",
+    id: "model-config",
     label: "LLM 提供商",
     summary: "提供商连接与默认模型整块编辑：列表选一条，进详情改它的默认模型与参数。",
     layout: "panel",
@@ -122,7 +122,7 @@ const llmProvider: MockDomain = {
                             help: "chat 默认走哪个提供商；改这里会影响所有没显式指定模型的会话。",
                             control: "text",
                             value: "openai-main",
-                            writableAt: writableAtOf("llm-provider", "profile.providerId"),
+                            writableAt: writableAtOf("model-config", "profile.providerId"),
                         },
                         {
                             key: "profile.connectionKey",
@@ -130,7 +130,7 @@ const llmProvider: MockDomain = {
                             help: "凭据与出口绑定在连接上；换连接等于换 key 与限流配额。",
                             control: "text",
                             value: "openai-main-prod",
-                            writableAt: writableAtOf("llm-provider", "profile.connectionKey"),
+                            writableAt: writableAtOf("model-config", "profile.connectionKey"),
                         },
                         {
                             key: "profile.model",
@@ -138,7 +138,7 @@ const llmProvider: MockDomain = {
                             help: "不写就用连接默认模型；写了则以这里为准（改错会导致会话 4xx）。",
                             control: "text",
                             value: "gpt-5.1",
-                            writableAt: writableAtOf("llm-provider", "profile.model"),
+                            writableAt: writableAtOf("model-config", "profile.model"),
                         },
                     ],
                 },
@@ -151,7 +151,7 @@ const llmProvider: MockDomain = {
                             help: "[源码] 仅实例层可写；空值表示该层不生成图像。",
                             control: "text",
                             value: "openai-main",
-                            writableAt: writableAtOf("llm-provider", "imageProvider"),
+                            writableAt: writableAtOf("model-config", "imageProvider"),
                         },
                         {
                             key: "modelParams",
@@ -159,7 +159,7 @@ const llmProvider: MockDomain = {
                             help: "透传给模型的附加参数（temperature 等）；改错会直接被上游拒绝。",
                             control: "textarea",
                             value: "{}",
-                            writableAt: writableAtOf("llm-provider", "modelParams"),
+                            writableAt: writableAtOf("model-config", "modelParams"),
                         },
                     ],
                 },
@@ -169,14 +169,14 @@ const llmProvider: MockDomain = {
 };
 
 /**
- * context-policy：13 个叶子键全部挂在 `defaults` 下（[实测] `context-policy.json` 顶层只有 `defaults` 一个键）
+ * model-config：13 个叶子键全部挂在 `defaults` 下（[实测] `model-config.json` 顶层只有 `defaults` 一个键）
  * ⇒ `key` 写全路径，否则回不到 schema 逐字核对。
  *
  * `layerDerivedOnly: true`：[源码] 未找到该域解析链（只在 USER/WORKSPACE 两个可写集合里），
  * 按裁定 ④ 改动 2，屏上显示可见的 `[推导]` 徽标，且不显示「继承自上层」。
  */
 const contextPolicy: MockDomain = {
-    id: "context-policy",
+    id: "model-config",
     label: "上下文策略",
     summary: "上下文压缩与预算：阈值、保留量、摘要模型。调大更连贯，调小更省钱。",
     layout: "form",
@@ -191,7 +191,7 @@ const contextPolicy: MockDomain = {
                     help: "[源码] 关掉后不再对上下文做哈希，改为显式写入 enabled:false 文档；审计侧会失去「两次运行上下文是否相同」的判据。",
                     control: "switch",
                     value: true,
-                    writableAt: writableAtOf("context-policy", "defaults.fingerprintEnabled"),
+                    writableAt: writableAtOf("model-config", "defaults.fingerprintEnabled"),
                 },
                 {
                     key: "defaults.softThresholdPct",
@@ -199,7 +199,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 触发软压缩的占用比例；调低会更早压缩、省 token 但更容易丢细节（0.1–1）。",
                     control: "number",
                     value: 0.7,
-                    writableAt: writableAtOf("context-policy", "defaults.softThresholdPct"),
+                    writableAt: writableAtOf("model-config", "defaults.softThresholdPct"),
                 },
                 {
                     key: "defaults.hardThresholdPct",
@@ -207,7 +207,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 触发强制压缩的比例；必须高于软阈值，否则软压缩还没跑就被硬压缩抢先。",
                     control: "number",
                     value: 0.9,
-                    writableAt: writableAtOf("context-policy", "defaults.hardThresholdPct"),
+                    writableAt: writableAtOf("model-config", "defaults.hardThresholdPct"),
                 },
                 {
                     key: "defaults.keepRecentMessages",
@@ -215,7 +215,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 压缩时原样保留的最近消息条数；调大能保住对话连贯，代价是压缩后仍占较多 token。",
                     control: "number",
                     value: 20,
-                    writableAt: writableAtOf("context-policy", "defaults.keepRecentMessages"),
+                    writableAt: writableAtOf("model-config", "defaults.keepRecentMessages"),
                 },
             ],
         },
@@ -228,7 +228,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 注入 AGENTS.md 的字节上限；超出会被截断，调大更容易顶满上下文预算。",
                     control: "number",
                     value: 32768,
-                    writableAt: writableAtOf("context-policy", "defaults.agentsMdMaxBytes"),
+                    writableAt: writableAtOf("model-config", "defaults.agentsMdMaxBytes"),
                 },
                 {
                     key: "defaults.envMaxBytes",
@@ -236,7 +236,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 注入环境信息（路径/工具列表等）的字节上限；调小可能让模型看不到可用工具。",
                     control: "number",
                     value: 16384,
-                    writableAt: writableAtOf("context-policy", "defaults.envMaxBytes"),
+                    writableAt: writableAtOf("model-config", "defaults.envMaxBytes"),
                 },
                 {
                     key: "defaults.maxInputTokens",
@@ -244,7 +244,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 单次请求可用的输入 token 上限；超过即触发压缩，调大更贵。",
                     control: "number",
                     value: 128000,
-                    writableAt: writableAtOf("context-policy", "defaults.maxInputTokens"),
+                    writableAt: writableAtOf("model-config", "defaults.maxInputTokens"),
                 },
                 {
                     key: "defaults.pruneWindowChars",
@@ -252,7 +252,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 按字符裁剪旧内容的窗口大小；越小越省 token、越容易丢掉前文引用。",
                     control: "number",
                     value: 2000,
-                    writableAt: writableAtOf("context-policy", "defaults.pruneWindowChars"),
+                    writableAt: writableAtOf("model-config", "defaults.pruneWindowChars"),
                 },
                 {
                     key: "defaults.recoveryBand",
@@ -260,7 +260,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 压缩后允许回补的余量比例；调大减少「刚压缩完立刻又满」的反复。",
                     control: "number",
                     value: 0.1,
-                    writableAt: writableAtOf("context-policy", "defaults.recoveryBand"),
+                    writableAt: writableAtOf("model-config", "defaults.recoveryBand"),
                 },
                 {
                     key: "defaults.maxConsecutiveIneffective",
@@ -268,10 +268,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 连续无效压缩的容忍次数；超过后停止重试，避免把一次会话拖死在压缩上。",
                     control: "number",
                     value: 3,
-                    writableAt: writableAtOf(
-                        "context-policy",
-                        "defaults.maxConsecutiveIneffective",
-                    ),
+                    writableAt: writableAtOf("model-config", "defaults.maxConsecutiveIneffective"),
                 },
             ],
         },
@@ -284,7 +281,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 压缩摘要用哪个提供商；为空则用默认 chat profile，量大时会额外计费。",
                     control: "text",
                     value: "openai-main",
-                    writableAt: writableAtOf("context-policy", "defaults.summaryProvider"),
+                    writableAt: writableAtOf("model-config", "defaults.summaryProvider"),
                 },
                 {
                     key: "defaults.summaryModel",
@@ -292,7 +289,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 压缩摘要用的模型；用小模型更省钱，但摘要质量下降会影响后续回答。",
                     control: "text",
                     value: "gpt-5.1-mini",
-                    writableAt: writableAtOf("context-policy", "defaults.summaryModel"),
+                    writableAt: writableAtOf("model-config", "defaults.summaryModel"),
                 },
                 {
                     key: "defaults.summaryTimeoutMs",
@@ -300,7 +297,7 @@ const contextPolicy: MockDomain = {
                     help: "[推导] 摘要调用超时；太短会让压缩频繁失败并回退到裁剪。",
                     control: "number",
                     value: 30000,
-                    writableAt: writableAtOf("context-policy", "defaults.summaryTimeoutMs"),
+                    writableAt: writableAtOf("model-config", "defaults.summaryTimeoutMs"),
                 },
             ],
         },

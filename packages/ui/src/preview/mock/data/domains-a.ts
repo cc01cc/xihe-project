@@ -12,7 +12,7 @@ import { writableAtOf, type MockDomain } from "./types";
  * 的虚构计数补出来的，已按 Lead 裁定全部删除；**只有下面这一个 gap 是被点名保留的**。
  *
  * ## 为什么只有这 4 行
- * - `embedding` / `agent-templates` / `api-request-templates` 三个域**已不在本文件**：它们是
+ * - `embedding` / `agent-config` / `model-config` 三个域**已不在本文件**：它们是
  *   专用面板域，整块编辑由 `panels/domains-dedicated.ts` 负责。同 id 的表单版会让 `?domain=`
  *   先命中表单、拿不到面板域（旧设计稿的 `TAKEN_IDS` 去重；该稿已随 `38c5b833` 删除）。
  * - `approval-policy.toolFaces` 是**唯一**允许的 gap 行：它覆盖在 `tool_faces` 表上

@@ -5,7 +5,6 @@ import {
     Gauge,
     KeyRound,
     Languages,
-    LayoutTemplate,
     ListChecks,
     LockKeyhole,
     MessageSquare,
@@ -50,17 +49,14 @@ export interface NavItem {
 }
 
 const ICONS: Record<string, typeof Wrench> = {
-    "llm-provider": Sparkles,
-    "context-policy": MessageSquare,
+    "model-config": Sparkles,
     embedding: Database,
     rag: BookOpenText,
-    "agent-runtime": Bot,
+    "agent-config": Bot,
     "agent-profile": UserCog,
     "user-preference": Languages,
     logging: ScrollText,
     "approval-policy": ShieldCheck,
-    "agent-templates": LayoutTemplate,
-    "api-request-templates": SlidersHorizontal,
     "job-policy": Gauge,
     monitoring: Gauge,
     data: Database,
@@ -85,17 +81,14 @@ const ICONS: Record<string, typeof Wrench> = {
 };
 
 const LABELS: Record<string, string> = {
-    "llm-provider": "LLM 提供商",
-    "context-policy": "上下文策略",
+    "model-config": "模型配置",
     embedding: "向量化",
     rag: "RAG 检索",
-    "agent-runtime": "智能体执行参数",
+    "agent-config": "智能体配置",
     "agent-profile": "智能体档案",
     "user-preference": "偏好设置",
     logging: "日志",
     "approval-policy": "审批策略",
-    "agent-templates": "智能体模板",
-    "api-request-templates": "API 请求模板",
     "job-policy": "任务策略",
     monitoring: "监控",
     data: "数据管理",

@@ -39,7 +39,7 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 /**
- * api-request-templates 只有 instance/user 两层显式读（契约 readTemplateConfig 的 type），
+ * model-config 只有 instance/user 两层显式读（契约 readTemplateConfig 的 type），
  * 而它的面板只在这两层出现；这里把共享的 ConfigLayer 收窄成面板真正会用的两个值。
  */
 const templateLayer = computed<"instance" | "user">(() =>
@@ -415,10 +415,7 @@ async function save(publish: boolean) {
 </script>
 
 <template>
-    <section
-        class="mb-2 overflow-hidden rounded-lg border"
-        data-testid="api-request-templates-panel"
-    >
+    <section class="mb-2 overflow-hidden rounded-lg border" data-testid="model-config-panel">
         <header class="flex flex-wrap items-center gap-2 border-b p-3">
             <h3 class="mr-auto text-sm font-semibold">
                 {{ t("settings.domainContextTemplates") }}

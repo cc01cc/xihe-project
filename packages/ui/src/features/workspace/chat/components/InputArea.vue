@@ -100,7 +100,7 @@ const emit = defineEmits<{
     stop: [];
     /**
      * task-133（DSD-1507 ④）：模型 chip 成了可点入口 —— 未绑定去绑定连接、已绑定去核对当前路由。
-     * 落点不由本组件拼路由：`settingsIa.settingsDomainPath("user", "llm-provider")` 是唯一稳妥的
+     * 落点不由本组件拼路由：`settingsIa.settingsDomainPath("user", "model-config")` 是唯一稳妥的
      * 构造方式，宿主页（ChatPanel 的 openProviderSettings）已经用过它一次。
      */
     settings: [];
@@ -286,7 +286,7 @@ const toTargetIds = ref<string[]>([]);
  * <p>为什么先做 UI 而不是只靠 CP 400：400 是「发出去才失败」——用户已经写完消息、点完发送；
  * 候选里根本没有自己这一行才不会走到那一步。**名册可以含本人**（CP 自己有 self-only HUMAN 行的概念，
  * `SessionParticipantService:220/247`；来源 = 有人显式把本人加为参与者，或 workspace-less 且
- * `agent-runtime.defaultParticipants` 列了本人）⇒ 不能以「默认新建会话不会有」为由不做。</p>
+ * `agent-config.defaultParticipants` 列了本人）⇒ 不能以「默认新建会话不会有」为由不做。</p>
  */
 const currentUserId = computed(() => authStore.user?.id ?? "");
 

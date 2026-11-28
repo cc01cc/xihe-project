@@ -305,7 +305,7 @@ export const agentPrincipalApi = {
     ): Promise<AgentTemplateLayerResponse> {
         const query = new URLSearchParams({ layer });
         if (layer === "workspace" && workspaceId) query.set("workspaceId", workspaceId);
-        return request<AgentTemplateLayerResponse>(`/agent-templates?${query.toString()}`);
+        return request<AgentTemplateLayerResponse>(`/agent-config?${query.toString()}`);
     },
     createAgentPrincipal(input: AgentPrincipalCreateInput): Promise<AgentPrincipalCreateResponse> {
         const body: Record<string, unknown> = { name: input.name };

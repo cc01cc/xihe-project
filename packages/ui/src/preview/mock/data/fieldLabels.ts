@@ -22,7 +22,7 @@ export interface FieldLabelEntry {
 }
 
 export const FIELD_LABELS: Record<string, Record<string, FieldLabelEntry>> = {
-    "llm-provider": {
+    "model-config": {
         "profile.providerId": {
             zh: "提供商 ID",
             desc: "默认对话模型所属的提供商标识。",
@@ -55,45 +55,6 @@ export const FIELD_LABELS: Record<string, Record<string, FieldLabelEntry>> = {
             zh: "模型采样参数",
             desc: "按模型名配置 maxTokens / temperature / timeout；整表替换。",
         },
-    },
-    embedding: {
-        "profile.providerId": {
-            zh: "嵌入提供商 ID",
-            desc: "嵌入模型所属的提供商标识。",
-        },
-        "profile.connectionKey": {
-            zh: "嵌入连接标识",
-            desc: "嵌入调用使用的 Provider 连接。",
-        },
-        "profile.model": {
-            zh: "嵌入模型",
-            desc: "向量化使用的嵌入模型。",
-        },
-    },
-    rag: {
-        // 产品 zh-CN 里这几个键文案仍是英文（"Chunk Size" 等，TODO(i18n) 待定稿）⇒ 同时给 zh。
-        chunkSize: {
-            key: "settings.fieldChunkSize",
-            zh: "切片长度",
-            desc: "切片长度（字符）。",
-        },
-        chunkOverlap: {
-            key: "settings.fieldChunkOverlap",
-            zh: "切片重叠",
-            desc: "相邻切片的重叠量，避免语义被切断。",
-        },
-        topK: {
-            key: "settings.fieldTopK",
-            zh: "检索条数",
-            desc: "检索返回的候选片段数。",
-        },
-        minScore: {
-            key: "settings.fieldMinScore",
-            zh: "相似度下限",
-            desc: "相似度下限，低于该值的片段不进入上下文。",
-        },
-    },
-    "context-policy": {
         "defaults.fingerprintEnabled": {
             zh: "上下文指纹",
             desc: "按工作区开启上下文指纹复用（默认开启）。",
@@ -153,7 +114,44 @@ export const FIELD_LABELS: Record<string, Record<string, FieldLabelEntry>> = {
             desc: "按模型名覆盖软/硬阈值；整表替换。",
         },
     },
-    "agent-runtime": {
+    embedding: {
+        "profile.providerId": {
+            zh: "嵌入提供商 ID",
+            desc: "嵌入模型所属的提供商标识。",
+        },
+        "profile.connectionKey": {
+            zh: "嵌入连接标识",
+            desc: "嵌入调用使用的 Provider 连接。",
+        },
+        "profile.model": {
+            zh: "嵌入模型",
+            desc: "向量化使用的嵌入模型。",
+        },
+    },
+    rag: {
+        // 产品 zh-CN 里这几个键文案仍是英文（"Chunk Size" 等，TODO(i18n) 待定稿）⇒ 同时给 zh。
+        chunkSize: {
+            key: "settings.fieldChunkSize",
+            zh: "切片长度",
+            desc: "切片长度（字符）。",
+        },
+        chunkOverlap: {
+            key: "settings.fieldChunkOverlap",
+            zh: "切片重叠",
+            desc: "相邻切片的重叠量，避免语义被切断。",
+        },
+        topK: {
+            key: "settings.fieldTopK",
+            zh: "检索条数",
+            desc: "检索返回的候选片段数。",
+        },
+        minScore: {
+            key: "settings.fieldMinScore",
+            zh: "相似度下限",
+            desc: "相似度下限，低于该值的片段不进入上下文。",
+        },
+    },
+    "agent-config": {
         useRegistry: {
             key: "settings.fieldUseRegistry",
             desc: "是否启用工具注册表。",
@@ -244,13 +242,11 @@ export const FIELD_LABELS: Record<string, Record<string, FieldLabelEntry>> = {
         delegationMaxCountCeiling: { zh: "委派数量上限", desc: "单次运行的子委派数量硬上限。" },
         delegationMaxDepthCeiling: { zh: "委派深度上限", desc: "委派链的最大嵌套层数。" },
         loopExemptTools: { zh: "循环豁免工具", desc: "这些工具调用不计入循环检测。" },
+        roles: { zh: "角色", desc: "智能体角色定义（标识 / 名称 / 指令）。" },
+        templates: { zh: "模板", desc: "任务模板集合，按角色引用。" },
     },
     "agent-profile": {
         userName: { key: "settings.fieldUserName", desc: "智能体在界面上显示的名字。" },
-    },
-    "agent-templates": {
-        roles: { zh: "角色", desc: "智能体角色定义（标识 / 名称 / 指令）。" },
-        templates: { zh: "模板", desc: "任务模板集合，按角色引用。" },
     },
     "approval-policy": {
         mode: {

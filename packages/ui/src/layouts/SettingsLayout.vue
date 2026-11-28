@@ -23,9 +23,7 @@ import SheetTitle from "../components/ui/sheet/SheetTitle.vue";
 import { useAuthStore } from "../stores/auth";
 import {
     DOMAIN_LABEL_KEY,
-    groupDefFor,
     isConfigDomain,
-    isSettingsGroup,
     isSettingsLayer,
     settingsLayerForPath,
     settingsPageTitleKey,
@@ -66,15 +64,10 @@ const layer = computed(() =>
 );
 
 /**
- * 面包屑末段：域页取域名；**组页**取组名（`meta.settingsGroup`）。
+ * 面包屑末段：域页取域名；运维/安全页取 `settingsPageTitleKey(route.path)`。
  *
- * <p>为什么不给组页也塞一个假 `settingsDomain`：那个字段的语义是"这一页是某个**配置域**"，
- * 而组 id（`model-config` / `agent-config`）不是域（不在 `INSTANCE_DOMAINS` 里、CP 也没有
- * 它们的 `/config/meta`）；塞进去会让所有读 `meta.settingsDomain` 的地方（面包屑、左栏高亮、
- * e2e 断言）都开始说谎。</p>
- *
- * <p>task-485：组名不再写死 `model-config` 一个，改为查组注册表（`groupDefFor`）——
- * 新增组只加注册表一行，面包屑自动跟上。</p>
+ * <p>task-1411：组页已随并域删除，`model-config` / `agent-config` 现在是**真域**
+ * （CP `DOMAINS` 里有、`/config/{domain}/meta` 可读），所以面包屑只走域名与运维页标题两支。</p>
  *
  * <p>task-63：运维/安全页（监控、数据、配置锁定、角色、平台智能体、审计、授权总览）
  * 既不是域也不是组，末段改为查 `settingsPageTitleKey(route.path)`（登记在
@@ -98,10 +91,6 @@ watch(
 );
 
 const domainLabel = computed(() => {
-    const group = isSettingsGroup(route.meta.settingsGroup)
-        ? groupDefFor(route.meta.settingsGroup)
-        : undefined;
-    if (group) return t(group.labelKey);
     const domain = route.meta.settingsDomain;
     if (isConfigDomain(domain)) return t(DOMAIN_LABEL_KEY[domain]);
     // task-63：运维/安全页不是配置域，末段取「目的页页标题」（登记在 settingsIa 的

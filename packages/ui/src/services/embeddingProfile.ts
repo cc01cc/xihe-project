@@ -54,7 +54,7 @@ export function fetchEmbeddingEffective(workspaceId?: string): Promise<Embedding
  * embedding 写入口所在的层 —— **只有 instance / user 两层**。
  *
  * <p>为什么不是 `ConfigLayer`（D-1122 49A / PLAN-0766 T2.4，2026-11-13）：模型 4 域
- * （llm-provider / context-policy / embedding / rag）**退出了工作区层**，CP 侧
+ * （model-config / model-config / embedding / rag）**退出了工作区层**，CP 侧
  * `WORKSPACE_WRITABLE_DOMAINS` 已不含它们 ⇒ 对 `workspace` / `workspace-default` 发
  * `PUT /config/<layer>/embedding` 必得 400。签名保留 `ConfigLayer` 等于把「能发必失败的
  * 请求」当成接口的一部分（宽签名留在外面），等于等着下一个调用点再把 400 报成产品缺陷

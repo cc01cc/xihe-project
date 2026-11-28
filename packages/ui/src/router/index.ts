@@ -20,15 +20,7 @@ import {
 } from "../lib/lastLocation";
 import { resolveUnauthenticatedEntry } from "../lib/authEntry";
 import { isEntryRouteName, shouldBounceEntryToWorkspace } from "./loginEntry";
-import {
-    SETTINGS_GROUPS,
-    SETTINGS_LAYERS,
-    defaultLayerPath,
-    defaultResourcePath,
-    groupDomainsForLayer,
-    isSettingsGroupLayer,
-    RESOURCE_DEFS,
-} from "../lib/settingsIa";
+import { defaultLayerPath, defaultResourcePath, RESOURCE_DEFS } from "../lib/settingsIa";
 import {
     normalizeResourceLayerQuery,
     resourceDetailRouteName,
@@ -40,22 +32,13 @@ import { LAYER_DOMAINS } from "../stores/config";
 import { RESOURCE_VIEWS } from "../lib/resourceViews";
 
 /**
- * 组 id → 组页视图（task-485：组变成注册表后，路由侧只需要这一张映射；
- * 没有映射的组**不注册路由**，而不是注册到某个兜底页 —— 后者会让「有组名、点进去空」重现）。
- */
-const SETTINGS_GROUP_VIEWS: Record<string, () => Promise<unknown>> = {
-    "model-config": () => import("../views/settings/ModelConfigView.vue"),
-    "agent-config": () => import("../views/settings/AgentConfigView.vue"),
-};
-
-/**
  * task-96（用户裁定「智能体是组织成员，不是资源」）：资源区不再有智能体页 ⇒ 旧 URL **302** 到新家。
  *
  * <p><b>为什么 302 写在本文件、不写 `lib/legacyRoutes.ts`</b>：那个文件的自述语义是「一次性删除、
  * 不留 redirect」（决策 10，用户 2026-11-12），消费者 `router/__tests__/legacy-paths.spec.ts` 与
  * `e2e/mock/resources-ia.spec.ts` 都按「旧资源路径必须 404」断言。一个文件同时承担两种相反语义，
  * 下一个人必然挑对自己方便的那条。302 的既有先例全在本文件（`instance/agent-profile`、
- * `workspace-default/agent-templates`、`tool-faces`），本条与它们同形。</p>
+ * `workspace-default/agent-config`、`tool-faces`），本条与它们同形。</p>
  *
  * <p><b>分流口径</b>（三条落点由 `task-91` 建成）：</p>
  * <ul>
@@ -257,7 +240,7 @@ const router = createRouter({
             /**
              * PLAN-0752 M1（V1/V3/V25）：设置区不再复用 AppLayout，层进 URL。
              *
-             * 只注册矩阵里存在的「层×域」组合（12 + 9）——不存在的组合根本不匹配，
+             * 只注册矩阵里存在的「层×域」组合（task-1411 并域后 8 + 5）——不存在的组合根本不匹配，
              * 落到末尾的 404 兜底；这是「路由不存在」的直译，而不是渲染一个错误页假装存在。
              */
             path: "/settings",
@@ -269,36 +252,8 @@ const router = createRouter({
                     path: "",
                     redirect: () => defaultLayerPath("instance"),
                 },
-                /**
-                 * task-227（用户 2026-11-13「合页，不合域」）：模型配置**组页** `/settings/<层>/model-config`。
-                 *
-                 * <p>三条刻意的取舍：①**只注册一次**（每个层一个组路由），而不是"重定向到某一段" ——
-                 * 重定向会让"一页三段"退化成"一页一段 + 两次跳转"，正好违反判据；
-                 * ②**三个域路由原样保留**（下面那三段 map 不动）：旧 URL 仍然直达单域页，
-                 * 深层链接/书签/文档引用不失效；③**是否注册由矩阵算**（`modelConfigDomainsForLayer`
-                 * 求交集，≥2 段才成组）—— D-1122 把工作区层的模型域整层下线后，那条路由会
-                 * 自动消失，不需要再改这里。</p>
-                 */
-                ...SETTINGS_GROUPS.flatMap((group) =>
-                    SETTINGS_LAYERS.flatMap((layer) => {
-                        // 政策层：组在这层是否允许成组（D-1122 把模型组关在工作区层之外；
-                        // task-485 把智能体组同样关在工作区层之外）—— 与矩阵链事实分开判。
-                        if (!isSettingsGroupLayer(group.id, layer)) return [];
-                        // 事实层：成员 < 2 不成组（点进去只有一段），与左栏 navItemsForLayer 同一条规则。
-                        if (groupDomainsForLayer(group.id, layer).length < 2) return [];
-                        const view = SETTINGS_GROUP_VIEWS[group.id];
-                        if (!view) return [];
-                        return [
-                            {
-                                path: `${layer}/${group.id}`,
-                                name: `settings-${layer}-${group.id}`,
-                                component: view,
-                                props: { layer },
-                                meta: { settingsLayer: layer, settingsGroup: group.id },
-                            },
-                        ];
-                    }),
-                ),
+                // task-1411：组页路由已删除。`model-config` / `agent-config` 现在由下面的
+                // `LAYER_DOMAINS` 循环注册成**一域一页**；旧组页/单域两套路由并成一套。
                 ...LAYER_DOMAINS.instance.map((domain) => ({
                     path: `instance/${domain}`,
                     name: `settings-instance-domain-${domain}`,
@@ -347,20 +302,6 @@ const router = createRouter({
                 {
                     path: "user/agent-profile",
                     redirect: { name: "org-members" },
-                },
-                /**
-                 * task-485 ①：`agent-templates` 撤出工作区层 ⇒ `/settings/workspace-default/agent-templates`
-                 * 已经没有页（矩阵里没有这一格），但旧书签/document 链接仍在 ⇒ **302 到它的新家**
-                 * （智能体配置组页，实例层），不做 404。
-                 *
-                 * <p>为什么新落点是**实例层**而不是用户层：模板与角色是**治理物**（实例层发布、全工作区
-                 * 引用），用户层那份是个人副本；从"工作区默认层曾经能写模板"这条路径进来的人，意图是
-                 * 治理面。若他不具备实例层权限，落点是既有的 403 视图（与任何实例层深链一致），
-                 * 不是白屏 404 —— 两者的支持成本不同，这是本卡判据 2 原文的要求。</p>
-                 */
-                {
-                    path: "workspace-default/agent-templates",
-                    redirect: { name: "settings-instance-agent-config" },
                 },
                 {
                     path: "config",

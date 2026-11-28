@@ -20,7 +20,7 @@ import { getProviderInfo } from "../../types/provider";
 import type { ProviderDefinition } from "../../types/providerConnection";
 
 /**
- * PLAN-0764 T1.6（task-150）：实例层的 llm-provider「默认偏好」编辑器。
+ * PLAN-0764 T1.6（task-150）：实例层的 model-config「默认偏好」编辑器。
  *
  * 只写一个完整的 profile 单元（providerId + connectionKey + model，D-913③：不扩
  * ProviderScope）。task-152 定稿 resolver（llm/embedding 共用单 helper）：profile 整组
@@ -64,7 +64,7 @@ const localSaving = ref(false);
 
 const CONNECTION_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-const entries = computed(() => configStore.layerConfig[props.layer]?.["llm-provider"] ?? {});
+const entries = computed(() => configStore.layerConfig[props.layer]?.["model-config"] ?? {});
 const currentProfile = computed(() => parseLlmProfileValue(entries.value["profile"]));
 
 function providerDisplayName(id: string): string {
@@ -205,7 +205,7 @@ async function handleSave() {
     if (!canSave.value) return;
     localSaving.value = true;
     try {
-        await configStore.putLayerConfig(props.layer, "llm-provider", {
+        await configStore.putLayerConfig(props.layer, "model-config", {
             profile: JSON.stringify({
                 providerId: providerId.value,
                 connectionKey: connectionKey.value.trim(),
@@ -230,7 +230,7 @@ async function handleClear() {
     try {
         // CP putLayer 的整单元清除语义：profile 空串 = 删除该层行，恢复继承
         // （ConfigService:731-735）。
-        await configStore.putLayerConfig(props.layer, "llm-provider", { profile: "" });
+        await configStore.putLayerConfig(props.layer, "model-config", { profile: "" });
         await configStore.loadLayerDomains(props.layer);
         syncFromCurrentProfile();
         toast.success(t("settings.llmInstanceCleared"));

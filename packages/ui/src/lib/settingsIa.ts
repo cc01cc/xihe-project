@@ -10,18 +10,18 @@ import {
  *
  * <p>为什么单独成模块（task-66）：路由注册、左栏、404 判定三处必须用**同一份**矩阵，
  * 否则"左栏能看到但路由 404"这类不一致会随域分批实施反复出现。矩阵本身不在前端另造：
- * `LAYER_DOMAINS`（stores/config）已是 CP 白名单的镜像 —— **实例 11 / 用户 8 /
+ * `LAYER_DOMAINS`（stores/config）已是 CP 白名单的镜像 —— **实例 8 / 用户 5 /
  * 工作区层 3**（工作区层 = `workspace-default` 与 per-workspace 层共用同一张矩阵），
- * 本模块只做**查询与分组**。域宇宙 `INSTANCE_DOMAINS` 仍是 12 —— `agent-profile`
+ * 本模块只做**查询与分组**。域宇宙 `INSTANCE_DOMAINS` 并域后是 9 —— `agent-profile`
  * 不进设置区（认证面用），**矩阵格数 ≠ 域宇宙**是有意的。</p>
  *
- * <p><b>工作区层当前是 3 域</b>（agent-runtime / approval-policy / job-policy）：2026-11-13
- * D-1122 49A / PLAN-0766 T2.4 先把模型 4 域（llm-provider / context-policy / embedding / rag）
- * 退出工作区层（→ 4 域），随后 **task-485 / task-226（2026-11-14 用户裁定）再把 `agent-templates`
+ * <p><b>工作区层当前是 3 域</b>（agent-config / approval-policy / job-policy）：2026-11-13
+ * D-1122 49A / PLAN-0766 T2.4 先把模型域（model-config / embedding / rag）
+ * 退出工作区层（→ 4 域），随后 **task-485 / task-226（2026-11-14 用户裁定）再把 `agent-config`
  * 撤下 ⇒ 3 域**（用户原话「工作区没有智能体模板与角色，工作区（能）有的是能用的智能体」）。
- * <b>旧读数「12 / 9 / 4」</b>（实例 12、用户 9、工作区 4）是 task-485 撤 `agent-profile`（实例、用户
- * 各减 1）与撤 `agent-templates`（工作区减 1）**之前**的数字，不得再引用；现值以 `LAYER_DOMAINS`
- * 为唯一事实（`stores/config.ts:177-193`）。注意 `logging` 只有实例层（`WORKSPACE_WRITABLE_DOMAINS`
+ * <b>旧读数「11 / 8 / 4」</b>（实例 11、用户 8、工作区 4）是 task-485 撤 `agent-profile`（实例、用户
+ * 各减 1）与撤 `agent-config`（工作区减 1）**之前**的数字，不得再引用；现值以 `LAYER_DOMAINS`
+ * 为唯一事实（`stores/config.ts`）。task-1411 并域后再降到 **8 / 5 / 3**。注意 `logging` 只有实例层（`WORKSPACE_WRITABLE_DOMAINS`
  * 从不含它），`context-templates` 是 service-only（通用 config API 不收）。改这里之前先核
  * CP `ConfigService.java` 的 `WORKSPACE_WRITABLE_DOMAINS` 与 `WORKSPACE_DEFAULT_WRITABLE_DOMAINS`。</p>
  */
@@ -74,17 +74,14 @@ export function isInstanceOnlyForUser(domain: ConfigDomain): boolean {
 
 /** 域的本地化 key（左栏、面包屑、域页 h2 共用）。 */
 export const DOMAIN_LABEL_KEY: Record<ConfigDomain, string> = {
-    "llm-provider": "settings.domainLlmProvider",
-    "context-policy": "settings.domainContextPolicy",
+    "model-config": "settings.groupModelConfig",
     embedding: "settings.domainEmbedding",
     rag: "settings.domainRag",
-    "agent-runtime": "settings.domainAgentRuntime",
+    "agent-config": "settings.groupAgentConfig",
     "agent-profile": "settings.domainAgentProfile",
     "user-preference": "settings.domainUserPreference",
     logging: "settings.domainLogging",
     "approval-policy": "settings.domainApprovalPolicy",
-    "agent-templates": "settings.domainAgentTemplates",
-    "api-request-templates": "settings.domainContextTemplates",
     "job-policy": "settings.domainJobPolicy",
 };
 
@@ -150,141 +147,11 @@ export function settingsLayerForPath(path: string): SettingsLayer {
 }
 
 /**
- * 设置区的**组页**（一页多段、**域不合并**）。task-227 立的口径（用户 2026-11-13「合页，不合域」），
- * task-485 / task-226（用户 2026-11-14）把它从「一个组的特例」泛化成**组注册表**：现有两组
- * `model-config`（三个模型域）与 `agent-config`（智能体模板与角色 + 运行阈值）。
+ * 左栏条目：**一域一条**。
  *
- * <p><b>为什么不合并域</b>：`{domain}` 合法集合由 CP `ConfigService.DOMAINS`（14 域）决定，
- * schema 文件只是可选的字段结构；且**锁定 / 继承 / env 覆盖都是按域求值** —— 合并域会让
- * 「只想让管理员锁模板、不锁 loop 阈值」做不到（"锁一半"没有表达方式）。所以这里只做**页面组装**：
- * 域 id 一个都不合并，各域自己的 `meta` / 保存 / 层矩阵语义原样不变。</p>
- *
- * <p><b>组 id 不是域 id</b>：组 id **不在** `INSTANCE_DOMAINS` 里，也**不进** `LAYER_DOMAINS`
- * —— 只出现在**路由段**与左栏条目标识上。因此 `resolveLayerRoute("instance", "model-config")`
- * 仍然返回 `unknown-domain`（路由侧另走 `isSettingsGroup()`），这条边界是刻意的：
- * 一旦它被当成域，`/config/model-config/meta` 这类请求就会打到 CP 上必然 400。</p>
- */
-export interface SettingsGroupDef {
-    /** 组 id = 路由段 = 左栏条目 id = 路由 `meta.settingsGroup`（四处同一个值）。 */
-    id: string;
-    /** 组名 / 组页副标题 / 页内锚点导航前缀的 i18n key。 */
-    labelKey: string;
-    descKey: string;
-    jumpKey: string;
-    /** 组内域的**唯一一份**清单（顺序 = 页内段顺序 = 左栏组入口顺序）。 */
-    domains: readonly ConfigDomain[];
-    /**
-     * 组**只在哪几层成组**（政策）。
-     *
-     * <p>「层能不能成组」与「矩阵里有没有这些域」是**两个问题**，两者今天一致但**仍旧分开写**：
-     * 矩阵一改就会**静默**让组页消失或出现；政策写死一次，各说各话且漂移可见（task-227 原裁定）。</p>
-     */
-    layers: readonly SettingsLayer[];
-}
-
-const MODEL_CONFIG_GROUP: SettingsGroupDef = {
-    id: "model-config",
-    labelKey: "settings.groupModelConfig",
-    descKey: "settings.groupModelConfigDesc",
-    jumpKey: "settings.groupModelConfigJump",
-    domains: ["llm-provider", "context-policy", "api-request-templates"],
-    layers: ["instance", "user"],
-};
-
-/**
- * task-485 / task-226（用户 2026-11-14 ③「智能体模板与角色应该放到智能体配置里」）。
- *
- * <p>为什么是**两段一页**而不是一个域：`agent-templates`（模板+角色）与 `agent-runtime`
- * （loop 阈值 / 超时 / 并发）是两个域、两种锁粒度，合并即破坏「合页不合域」；分两页又要用户
- * 在两处之间跳。工作区层不再出现 `agent-templates`（用户②：工作区只有能用的智能体），
- * 所以本组只在 instance / user 两层成组；工作区层即使矩阵里还有 `agent-runtime` 也**不折叠**
- * （只剩一个成员，规则同 `members.length >= 2`）。</p>
- */
-const AGENT_CONFIG_GROUP: SettingsGroupDef = {
-    id: "agent-config",
-    labelKey: "settings.groupAgentConfig",
-    descKey: "settings.groupAgentConfigDesc",
-    jumpKey: "settings.groupAgentConfigJump",
-    domains: ["agent-templates", "agent-runtime"],
-    layers: ["instance", "user"],
-};
-
-/** 全部组（顺序 = 左栏出现顺序的政策序；实际位置仍由矩阵里第一个成员决定）。 */
-export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
-    MODEL_CONFIG_GROUP,
-    AGENT_CONFIG_GROUP,
-];
-
-/**
- * 兼容导出（task-227 起的既有调用方与测试按名引用）。
- * 值一律**派生自** `SETTINGS_GROUPS`，不许在这里另写第二份字面量。
- */
-export const MODEL_CONFIG_GROUP_ID = MODEL_CONFIG_GROUP.id;
-export const MODEL_CONFIG_DOMAINS = MODEL_CONFIG_GROUP.domains;
-export const MODEL_CONFIG_LAYERS = MODEL_CONFIG_GROUP.layers;
-export const AGENT_CONFIG_GROUP_ID = AGENT_CONFIG_GROUP.id;
-export const AGENT_CONFIG_DOMAINS = AGENT_CONFIG_GROUP.domains;
-export const AGENT_CONFIG_LAYERS = AGENT_CONFIG_GROUP.layers;
-
-export function groupDefFor(id: string): SettingsGroupDef | undefined {
-    return SETTINGS_GROUPS.find((group) => group.id === id);
-}
-
-/** 该值是否是合法组 id（路由 `meta.settingsGroup` 与 URL 段共用这一个判据）。 */
-export function isSettingsGroup(value: unknown): value is string {
-    return typeof value === "string" && groupDefFor(value) !== undefined;
-}
-
-export function isModelConfigGroup(value: unknown): boolean {
-    return value === MODEL_CONFIG_GROUP.id;
-}
-
-export function isAgentConfigGroup(value: unknown): boolean {
-    return value === AGENT_CONFIG_GROUP.id;
-}
-
-/** 该层是否允许出现某个组（政策判据，先于此层矩阵里有没有这些域）。 */
-export function isSettingsGroupLayer(groupId: string, layer: SettingsLayer): boolean {
-    return groupDefFor(groupId)?.layers.includes(layer) ?? false;
-}
-
-/** 兼容名：模型配置组在该层是否成组（政策判据）。 */
-export function isModelConfigGroupLayer(layer: SettingsLayer): boolean {
-    return isSettingsGroupLayer(MODEL_CONFIG_GROUP.id, layer);
-}
-
-/** 组在该层实际承载的域（交集）：只看矩阵事实，不看政策。 */
-export function groupDomainsForLayer(groupId: string, layer: SettingsLayer): ConfigDomain[] {
-    const group = groupDefFor(groupId);
-    if (!group) return [];
-    return group.domains.filter((domain) => LAYER_DOMAINS[layer].includes(domain));
-}
-
-/** 模型配置组在该层实际承载的域：instance 3 段 / user 3 段 / 工作区层 **0 段**（T2.4 后无模型域）。 */
-export function modelConfigDomainsForLayer(layer: SettingsLayer): ConfigDomain[] {
-    return groupDomainsForLayer(MODEL_CONFIG_GROUP.id, layer);
-}
-
-/** 智能体配置组在该层实际承载的域：instance 2 段 / user 2 段 / 工作区层 **1 段**（只剩 agent-runtime，故不折叠）。 */
-export function agentConfigDomainsForLayer(layer: SettingsLayer): ConfigDomain[] {
-    return groupDomainsForLayer(AGENT_CONFIG_GROUP.id, layer);
-}
-
-/** 组页路径（与域页同构：`/settings/<layer>/<groupId>`）。 */
-export function settingsGroupPath(
-    layer: SettingsLayer,
-    groupId: string = MODEL_CONFIG_GROUP_ID,
-): string {
-    return `/settings/${layer}/${groupId}`;
-}
-
-/**
- * 左栏条目（**组折叠的唯一实现处**）：把每个组在**该层存在**的域折成**一个**组条目，其余域照旧一条一域。
- * 三层共用这一个函数，所以「左栏有组入口但路由没有」这类不一致不可能单独发生。
- *
- * <p>三条规则：①组的插入位置 = 它在矩阵里**第一个成员**的位置（不另造顺序）；②成员数 < 2 不折叠
- * （点进去只有一段，多一次点击没有收益）；③组在这层是否**允许**成组由政策 `group.layers` 先判 ——
- * 所以 `workspace-default` 即使矩阵里有 `agent-runtime` 也不会冒出「智能体配置」组。</p>
+ * <p>task-1411（2026-11-28 用户裁定 C）：组页机制（`SETTINGS_GROUPS` / 组折叠）随并域一起删除 ——
+ * 原来折叠成组的三域已并成 `model-config`、两域已并成 `agent-config`，条数不再靠折叠维持。
+ * 旧组 id 与单域 URL 一样不留别名（D-1953）：`/settings/<layer>/model-config` 现在是域页本身。</p>
  */
 export interface SettingsNavItem {
     id: string;
@@ -302,35 +169,11 @@ export interface SettingsNavItem {
 }
 
 export function navItemsForLayer(layer: SettingsLayer): SettingsNavItem[] {
-    const domains = domainsForLayer(layer),
-        // 政策先过滤，再与矩阵求交集：两层判据各自成立才成组（拆开写是刻意的，见 group.layers 注释）。
-        groups = SETTINGS_GROUPS.map((group) => ({
-            group,
-            members: isSettingsGroupLayer(group.id, layer)
-                ? groupDomainsForLayer(group.id, layer)
-                : [],
-        })).filter((entry) => entry.members.length >= 2),
-        items: SettingsNavItem[] = [],
-        folded = new Set<ConfigDomain>();
-    for (const domain of domains) {
-        if (folded.has(domain)) continue;
-        const host = groups.find((entry) => entry.members.includes(domain));
-        if (host) {
-            for (const member of host.members) folded.add(member);
-            items.push({
-                id: host.group.id,
-                labelKey: host.group.labelKey,
-                path: settingsGroupPath(layer, host.group.id),
-            });
-            continue;
-        }
-        items.push({
-            id: domain,
-            labelKey: DOMAIN_LABEL_KEY[domain],
-            path: settingsDomainPath(layer, domain),
-        });
-    }
-    return items;
+    return domainsForLayer(layer).map((domain) => ({
+        id: domain,
+        labelKey: DOMAIN_LABEL_KEY[domain],
+        path: settingsDomainPath(layer, domain),
+    }));
 }
 
 /** 全局设置页的域路径（instance / workspace-default / user 三层都进 `/settings`）。 */
@@ -341,7 +184,7 @@ export function settingsDomainPath(layer: SettingsLayer, domain: ConfigDomain): 
 /** 层默认页：实例层与非管理员都落到矩阵里的第一个域。 */
 export function defaultLayerPath(layer: SettingsLayer): string {
     const first = LAYER_DOMAINS[layer][0];
-    return first ? settingsDomainPath(layer, first) : "/settings/user/llm-provider";
+    return first ? settingsDomainPath(layer, first) : "/settings/user/model-config";
 }
 
 /** PLAN-0766 T3.3：写 workspace-default 层的唯一能力原子（CP 用自己的 catalog 求值，UI 不复制名单）。 */
@@ -725,8 +568,8 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                  * task-91（用户裁定「智能体是组织成员，不是资源」）：平台智能体的落点。
                  *
                  * <p>为什么在「安全与权限」而不是资源区：平台智能体是**治理物**（仅实例管理员可建、
-                 * 全平台引用），与 `agent-templates` 同类 —— 后者撤出资源面时也落在实例层
-                 * （`router/index.ts` 的 `workspace-default/agent-templates` 302）。标签复用
+                 * 全平台引用），与 `agent-config` 同类 —— 后者撤出资源面时也落在实例层
+                 * （`router/index.ts` 的 `workspace-default/agent-config` 302）。标签复用
                  * `settings.ia.resourceAgents`（「平台智能体」）而不是新造键：这是**迁移**，
                  * 不是新概念，旧键随资源区摘除后再决定去留。</p>
                  */

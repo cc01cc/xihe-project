@@ -71,35 +71,27 @@ export interface ConfigKeyMeta {
     lockReason?: string | null;
 }
 
-/** PLAN-0307 target domain set (decision #37). Instance layer only. */
+/**
+ * PLAN-0307 target domain set (decision #37). Instance layer only.
+ *
+ * task-1411：域宇宙 12 → 9（模型 3 域并为 `model-config`，智能体 2 域并为 `agent-config`）。
+ */
 export const INSTANCE_DOMAINS = [
-    "llm-provider",
-    "context-policy",
+    "model-config",
     "embedding",
     "rag",
-    "agent-runtime",
+    "agent-config",
     "agent-profile",
     "user-preference",
     "logging",
     "approval-policy",
-    "agent-templates",
-    "api-request-templates",
     "job-policy",
 ] as const;
 
 export type ConfigDomain = (typeof INSTANCE_DOMAINS)[number];
 
-/**
- * Merged-config domains; agent/context templates only have explicit-layer reads
- * (PLAN-0414: api-request-templates rejects merged effective on the CP side).
- */
-export const CONFIG_DOMAINS: readonly Exclude<
-    ConfigDomain,
-    "agent-templates" | "api-request-templates"
->[] = INSTANCE_DOMAINS.filter(
-    (domain): domain is Exclude<ConfigDomain, "agent-templates" | "api-request-templates"> =>
-        domain !== "agent-templates" && domain !== "api-request-templates",
-);
+/** 合并读面域：task-1411 后 `model-config` / `agent-config` 都可 layer-less 读，无排除项。 */
+export const CONFIG_DOMAINS: readonly ConfigDomain[] = [...INSTANCE_DOMAINS];
 
 /**
  * PLAN-0573: domains a non-admin session may read via the merged
@@ -107,19 +99,16 @@ export const CONFIG_DOMAINS: readonly Exclude<
  * (ConfigService.java:90-96,137-141: USER_WRITABLE ∪ WORKSPACE_WRITABLE ∪
  * EXPLICIT_ONLY; today only `logging` falls outside). CP stays authoritative —
  * the UI merely avoids issuing requests it knows will be rejected with 403.
- * Keep in sync when the CP sets change.
+ * task-1411 后仍是 8 域（`logging` 是唯一不在非管理员读白名单里的 UI 域）。
  */
 const NON_ADMIN_READABLE_DOMAINS: ReadonlySet<ConfigDomain> = new Set<ConfigDomain>([
-    "llm-provider",
-    "context-policy",
+    "model-config",
     "embedding",
     "rag",
-    "agent-runtime",
+    "agent-config",
     "agent-profile",
     "user-preference",
     "approval-policy",
-    "agent-templates",
-    "api-request-templates",
     "job-policy",
 ]);
 
@@ -132,21 +121,21 @@ export function isDomainReadableWithoutAdmin(domain: ConfigDomain): boolean {
  * `workspace-default`（部署级共享默认，PLAN-0766/D-928）与 `workspace`（per-workspace，
  * PLAN-0773 M4-1）**共用**这张矩阵：CP 侧两者都由 `WORKSPACE_WRITABLE_DOMAINS` 约束。
  *
- * <p><b>2026-11-13 D-1122 49A / PLAN-0766 T2.4</b>：模型 4 域（llm-provider / context-policy /
+ * <p><b>2026-11-13 D-1122 49A / PLAN-0766 T2.4</b>：模型 4 域（model-config / model-config /
  * embedding / rag）**退出工作区层** —— 它们在实例层与用户层仍可写、工作区层仍可读合并值，但
  * 不再是工作区层（含 workspace-default）的可写面。CP 侧 `ConfigService.java:102-103` 的
  * `WORKSPACE_WRITABLE_DOMAINS` 是 5 域（4 个行为域 + service-only 的 `context-templates`），
  * 通用 config API 只能服务 12 个 UI 域 ⇒ T2.4 后交集 = 4 域（`ConfigService.java:115-118`）。</p>
  *
- * <p><b>2026-11-14 task-485 / task-226（用户裁定）</b>：`agent-templates` 也**撤下工作区层**
+ * <p><b>2026-11-14 task-485 / task-226（用户裁定）</b>：`agent-config` 也**撤下工作区层**
  * ⇒ 交集 = **3 域**。用户原话「工作区没有智能体模板与角色，工作区（能）有的是能用的智能体」：
  * 模板与角色归**智能体配置**（实例/用户层），工作区只做**绑定**（绑定面 = task-226 P1，未实施）。
- * CP 侧 `WORKSPACE_WRITABLE_DOMAINS` **本轮未改**（仍含 `agent-templates`，那是 P1 的事）——
+ * CP 侧 `WORKSPACE_WRITABLE_DOMAINS` **本轮未改**（仍含 `agent-config`，那是 P1 的事）——
  * 本数组是「UI 有哪些域」的事实镜像，UI 不再出现的域不必等 CP 收缩。判据：
  * `stores/__tests__/configStore.spec.ts` 的矩阵事实断言 + 矩阵 v2 正文
  * `internal/A03-xihe/docs/settings-layer-domain-matrix-v2.md` §3。</p>
  */
-const GENERIC_WORKSPACE_DOMAINS = ["agent-runtime", "approval-policy", "job-policy"] as const;
+const GENERIC_WORKSPACE_DOMAINS = ["agent-config", "approval-policy", "job-policy"] as const;
 
 /**
  * **实例层在设置区出现的域集**（task-485 / task-226 D4，2026-11-14）。
@@ -162,23 +151,21 @@ const SETTINGS_INSTANCE_DOMAINS: readonly ConfigDomain[] = INSTANCE_DOMAINS.filt
     (domain) => domain !== "agent-profile",
 );
 
-/** **用户层在设置区出现的域集**：同上，实例独有的 3 域（logging / approval-policy / job-policy）不在其中。 */
+/** 用户层域集：task-1411 并域后 8 → 5；不为凑数补 logging/approval-policy/job-policy。 */
 const SETTINGS_USER_DOMAINS: readonly ConfigDomain[] = [
-    "llm-provider",
-    "context-policy",
+    "model-config",
     "embedding",
     "rag",
-    "agent-runtime",
+    "agent-config",
     "user-preference",
-    "agent-templates",
-    "api-request-templates",
 ];
 
 export const LAYER_DOMAINS: Record<ConfigLayer, readonly ConfigDomain[]> = {
-    // task-485：`agent-profile` 已迁出设置区 ⇒ 实例层 12 → 11 域（见 `SETTINGS_INSTANCE_DOMAINS`）。
+    // task-485：`agent-profile` 已迁出设置区；task-1411 并域后实例层 11 → 8 域
+    // （见 `SETTINGS_INSTANCE_DOMAINS`）。
     instance: SETTINGS_INSTANCE_DOMAINS,
     // task-485 / D-1122 49A + PLAN-0766 T2.4：工作区层（workspace-default 与 per-workspace 共用）
-    // 在 T2.4 后是 4 域，task-485 再把 `agent-templates` 撤下 ⇒ **3 域**（用户裁定「工作区没有
+    // 在 T2.4 后是 4 域，task-485 再把 `agent-config` 撤下 ⇒ **3 域**（用户裁定「工作区没有
     // 智能体模板与角色，只有能用的智能体」）。CP 侧 `WORKSPACE_WRITABLE_DOMAINS` 仍是 5 域
     // （含 service-only 的 `context-templates`），本数组是「UI 可服务 ∩ 矩阵允许」的交集。
     // 刻意不列 context-templates：列了就是左栏出现一个点进去必然失败的入口。
@@ -188,7 +175,7 @@ export const LAYER_DOMAINS: Record<ConfigLayer, readonly ConfigDomain[]> = {
     // 一个写"某一工作区自己的行"，一个写"没显式覆盖时的部署级默认行"。分成两份数组等于
     // 允许两层的可写域集漂移（今天相同、明天有人只改一处），而契约里它们是**同一个集合**。
     workspace: GENERIC_WORKSPACE_DOMAINS,
-    // task-485：`agent-profile` 迁出 ⇒ 用户层 9 → 8 域（见 `SETTINGS_USER_DOMAINS`）。
+    // task-485：`agent-profile` 迁出；task-1411 并域后用户层 8 → 5 域（见 `SETTINGS_USER_DOMAINS`）。
     user: SETTINGS_USER_DOMAINS,
 };
 
@@ -564,7 +551,7 @@ export const useConfigStore = defineStore("config", () => {
      */
     function getEffectiveModel(sessionId: string): SessionModelBinding | undefined {
         const sessionBinding = sessionModels.value[sessionId];
-        const profile = parseLlmProfileValue(mergedConfig.value["llm-provider"]?.profile);
+        const profile = parseLlmProfileValue(mergedConfig.value["model-config"]?.profile);
         const resolved = resolveChatModelSource({ sessionBinding, profile });
         if (!resolved.provider || !resolved.model) return undefined;
         if (resolved.source === "session" && sessionBinding) return sessionBinding;
@@ -677,7 +664,7 @@ export const useConfigStore = defineStore("config", () => {
         const sessionBound = Boolean(
             (sessionBinding?.provider ?? "").trim() && (sessionBinding?.model ?? "").trim(),
         );
-        const profile = parseLlmProfileValue(mergedConfig.value["llm-provider"]?.profile);
+        const profile = parseLlmProfileValue(mergedConfig.value["model-config"]?.profile);
         const pending = (): ChatModelSourceResolution => ({
             status: "loading",
             provider: null,

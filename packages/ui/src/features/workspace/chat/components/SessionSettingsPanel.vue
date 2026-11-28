@@ -87,7 +87,7 @@ const providerUnbound = computed(
     () => Boolean(session.value) && session.value?.providerConnectionId === null,
 );
 const router = useRouter();
-const providerSettingsPath = settingsDomainPath("user", "llm-provider");
+const providerSettingsPath = settingsDomainPath("user", "model-config");
 function openProviderSettings(): void {
     void router?.push(providerSettingsPath);
 }

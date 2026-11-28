@@ -12,7 +12,7 @@
  *
  * <p>级联用**显式 change 处理**而不是 watch：编辑弹窗要按存量意图预填三段，watch 会把预填当成
  * 「用户换了提供方」而清空连接与模型（预填即自毁）。整个草稿是一个 `modelValue` 单元，
- * 与 `llm-provider` profile「整组读写、不做键级合并」同形。</p>
+ * 与 `model-config` profile「整组读写、不做键级合并」同形。</p>
  */
 import { computed, onMounted, ref } from "vue";
 import type { AcceptableValue } from "reka-ui";

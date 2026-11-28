@@ -12,7 +12,7 @@ import type { ProviderInfo } from ".";
  * PLAN-0531 (decision #3): the `defaultModel` field was removed. The single
  * product-default definition lives in the Agent's `PROVIDER_DEFAULTS`
  * (`packages/agent/src/xihe_agent/llm/base.py`) and only serves the offline
- * path; the runtime model identity comes from `llm-provider.profile`.
+ * path; the runtime model identity comes from `model-config.profile`.
  */
 const BUILTIN_PROVIDERS_LIST: ProviderInfo[] = [
     {

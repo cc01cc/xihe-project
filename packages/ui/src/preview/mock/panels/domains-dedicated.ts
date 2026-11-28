@@ -1,15 +1,15 @@
 import { writableAtOf, type MockDomain } from "../data/types";
 
 /**
- * 专用面板域（整块编辑）三份数据：embedding / agent-templates / api-request-templates。
+ * 专用面板域（整块编辑）三份数据：embedding / agent-config / model-config。
  *
- * 分工（Lead 2026-11-11）：llm-provider 归另一份面板负责；本文件只写这三个域，且**只写数据、不建画布**
+ * 分工（Lead 2026-11-11）：model-config 归另一份面板负责；本文件只写这三个域，且**只写数据、不建画布**
  * —— 列表态 / 详情态的版式原由设计稿 `screens/DomainPanelCanvas.vue` 渲染，该文件已随 `38c5b833` 删除；
  * 本文件现在只留数据。
  *
  * 徽标：面板域的资源计数由统一派生函数 `badgeOf()` 计算（量资源条数，单位取 `panel.unit`）；
  * 本文件**不提供第二个派生实现** —— 早先的 `panelBadgeOf()` 要求写死 unit，导致没有该 unit 的面板域
- * （如 `llm-provider`）长期显示「—」；该函数已删除，勿重新引入。
+ * （如 `model-config`）长期显示「—」；该函数已删除，勿重新引入。
  *
  * 三条硬纪律的落点：
  * 1. 真组件：本文件不含任何标记，版式全部由 canvas 用 @/components/ui/** 渲染；
@@ -26,7 +26,7 @@ import { writableAtOf, type MockDomain } from "../data/types";
  * - embedding 整域只有 1 个整块键：config-schemas/embedding.json 的 profile；
  *   contract{modelId,dimension} 由 CP 下发、客户端不得重声明（services/embeddingProfile.ts:20-21）；
  *   候选连接 = enabled && status === "READY" && operation === "embedding"（同文件 :39-45）；
- * - api-request-templates **没有 config-schema 文件**（config-schemas/ 13 份里无它），
+ * - model-config **没有 config-schema 文件**（config-schemas/ 13 份里无它），
  *   读面走 ConfigController.java:313-316 → ApiRequestTemplateService.readLayer
  *   ⇒ 该域的键没有机器可读权威源，权威是服务接口 services/apiRequestTemplates.ts:10-19。
  *
@@ -144,7 +144,7 @@ const embedding: MockDomain = {
 };
 
 const agentTemplates: MockDomain = {
-    id: "agent-templates",
+    id: "agent-config",
     label: "智能体模板",
     // explicit-only：结论 + 源码标签；Java 异常串原样留在文件头注释里，不上屏。
     summary:
@@ -196,7 +196,7 @@ const agentTemplates: MockDomain = {
                     role: "writer",
                     model: "deepseek-v4-pro",
                 },
-                // [源码 config-schemas/agent-templates.json $defs.hookSubscriptions] 该模板带 hooks 订阅，
+                // [源码 config-schemas/agent-config.json $defs.hookSubscriptions] 该模板带 hooks 订阅，
                 // 而 UI 面板类型（AgentTemplatesPanel.vue:17-26）里没有 hooks 字段 ⇒ 后端有、编辑面无。
                 state: "gap",
             },
@@ -213,7 +213,7 @@ const agentTemplates: MockDomain = {
                             help: "新建智能体时用来选模板；同名不会互相覆盖，重复名只影响辨认。",
                             control: "text",
                             value: "code-reviewer",
-                            writableAt: writableAtOf("agent-templates", "templates[].name"),
+                            writableAt: writableAtOf("agent-config", "templates[].name"),
                         },
                         {
                             key: "templates[].description",
@@ -221,7 +221,7 @@ const agentTemplates: MockDomain = {
                             help: "给选模板的人看的一句话；不参与运行，不影响模型行为。",
                             control: "textarea",
                             value: "审阅 diff 与测试缺口，只读工作区。",
-                            writableAt: writableAtOf("agent-templates", "templates[].description"),
+                            writableAt: writableAtOf("agent-config", "templates[].description"),
                         },
                     ],
                 },
@@ -234,7 +234,7 @@ const agentTemplates: MockDomain = {
                             help: "智能体的固定指令；改错会直接改变它所有会话的行为，且不随会话回滚。",
                             control: "textarea",
                             value: "你是代码审阅者：先找回归，再找测试缺口。",
-                            writableAt: writableAtOf("agent-templates", "templates[].systemPrompt"),
+                            writableAt: writableAtOf("agent-config", "templates[].systemPrompt"),
                         },
                         {
                             key: "templates[].toolMode",
@@ -243,7 +243,7 @@ const agentTemplates: MockDomain = {
                             control: "select",
                             value: "workspace",
                             options: ["none", "workspace"],
-                            writableAt: writableAtOf("agent-templates", "templates[].toolMode"),
+                            writableAt: writableAtOf("agent-config", "templates[].toolMode"),
                         },
                         {
                             key: "templates[].provider",
@@ -251,7 +251,7 @@ const agentTemplates: MockDomain = {
                             help: "可留空；留空时按会话/default 连接解析，填了则固定走该提供方。",
                             control: "text",
                             value: "anthropic",
-                            writableAt: writableAtOf("agent-templates", "templates[].provider"),
+                            writableAt: writableAtOf("agent-config", "templates[].provider"),
                         },
                         {
                             key: "templates[].model",
@@ -259,7 +259,7 @@ const agentTemplates: MockDomain = {
                             help: "与提供方一起固定模型身份；留空则由连接默认模型决定。",
                             control: "text",
                             value: "claude-sonnet-4.6",
-                            writableAt: writableAtOf("agent-templates", "templates[].model"),
+                            writableAt: writableAtOf("agent-config", "templates[].model"),
                         },
                     ],
                 },
@@ -269,16 +269,16 @@ const agentTemplates: MockDomain = {
                         {
                             key: "templates[].roleId",
                             label: "绑定角色",
-                            help: "[源码 AgentTemplatesPanel.vue:509-646 · config-schemas/agent-templates.json $defs.template.roleId] 这里显示的是角色名，提交的是 template.roleId（schema 要求 UUID 格式）；权限本身在「角色」区维护，改角色会影响所有引用它的模板。",
+                            help: "[源码 AgentTemplatesPanel.vue:509-646 · config-schemas/agent-config.json $defs.template.roleId] 这里显示的是角色名，提交的是 template.roleId（schema 要求 UUID 格式）；权限本身在「角色」区维护，改角色会影响所有引用它的模板。",
                             control: "select",
                             value: "reviewer",
                             options: ["reviewer", "writer"],
-                            writableAt: writableAtOf("agent-templates", "templates[].roleId"),
+                            writableAt: writableAtOf("agent-config", "templates[].roleId"),
                         },
                         {
                             key: "templates[].hooks",
                             label: "钩子订阅（advisors）",
-                            help: "[源码 config-schemas/agent-templates.json $defs.hookSubscriptions] schema 允许模板声明 advisors（本轮示例结构，kind 按 D25-10 是开放字符串），但 UI 面板类型里没有该字段 ⇒ 后端有结构、当前没有编辑面。",
+                            help: "[源码 config-schemas/agent-config.json $defs.hookSubscriptions] schema 允许模板声明 advisors（本轮示例结构，kind 按 D25-10 是开放字符串），但 UI 面板类型里没有该字段 ⇒ 后端有结构、当前没有编辑面。",
                             control: "textarea",
                             value: '{"advisors":[{"kind":"memory","on":["before_model"]}]}',
                             // [推导] gap = 后端有这个结构、UI 没有任何编辑面 ⇒ 任何层都不可写，故为空集。
@@ -295,7 +295,7 @@ const agentTemplates: MockDomain = {
 };
 
 const apiRequestTemplates: MockDomain = {
-    id: "api-request-templates",
+    id: "model-config",
     label: "API 请求模板",
     // explicit-only：结论 + 源码标签；异常串原文留在文件头注释里。
     summary:
@@ -361,7 +361,7 @@ const apiRequestTemplates: MockDomain = {
                             help: "给绑定关系看：连接默认模板与模型级绑定按模板名辨认；引用按 id+version，所以改名不会断引用。",
                             control: "text",
                             value: "openai-chat-default",
-                            writableAt: writableAtOf("api-request-templates", "templates[].name"),
+                            writableAt: writableAtOf("model-config", "templates[].name"),
                         },
                         {
                             key: "templates[].apiTypeId",
@@ -375,10 +375,7 @@ const apiRequestTemplates: MockDomain = {
                                 "openai-responses@1",
                                 "dashscope-multimodal-embedding@1",
                             ],
-                            writableAt: writableAtOf(
-                                "api-request-templates",
-                                "templates[].apiTypeId",
-                            ),
+                            writableAt: writableAtOf("model-config", "templates[].apiTypeId"),
                         },
                     ],
                 },
@@ -397,10 +394,7 @@ const apiRequestTemplates: MockDomain = {
                                 '  "tools": {{tools}}',
                                 "}",
                             ].join("\n"),
-                            writableAt: writableAtOf(
-                                "api-request-templates",
-                                "templates[].bodySource",
-                            ),
+                            writableAt: writableAtOf("model-config", "templates[].bodySource"),
                         },
                     ],
                 },
@@ -416,7 +410,7 @@ const apiRequestTemplates: MockDomain = {
                             options: ["draft", "published"],
                             // [task-81 ⑦-3] 列表里写「已发布」、控件却显示 published ⇒ 同一产品两种写法
                             optionLabels: { draft: "草稿", published: "已发布" },
-                            writableAt: writableAtOf("api-request-templates", "templates[].status"),
+                            writableAt: writableAtOf("model-config", "templates[].status"),
                         },
                     ],
                 },
@@ -425,7 +419,7 @@ const apiRequestTemplates: MockDomain = {
     },
 };
 
-/** 三个专用面板域（顺序与 12 域清单一致：embedding / agent-templates / api-request-templates）。 */
+/** 三个专用面板域（顺序与 12 域清单一致：embedding / agent-config / model-config）。 */
 export const DEDICATED_DOMAINS: MockDomain[] = [embedding, agentTemplates, apiRequestTemplates];
 
 export default DEDICATED_DOMAINS;

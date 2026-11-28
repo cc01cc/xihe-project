@@ -17,7 +17,7 @@ import AgentTemplatesPanel from "./AgentTemplatesPanel.vue";
 import ContextTemplatesPanel from "./ContextTemplatesPanel.vue";
 import EmbeddingSettingsPanel from "./EmbeddingSettingsPanel.vue";
 import { isEmbeddingWriteLayer } from "../../services/embeddingProfile";
-import ProviderHub from "./ProviderHub.vue";
+import ModelProviderPartition from "./ModelProviderPartition.vue";
 import { logger } from "../../lib/logger";
 import { causeErrorToastText } from "../../lib/errorMessages";
 import { getProviderInfo } from "../../types/provider";
@@ -27,7 +27,6 @@ import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { usesOwnCredential } from "./llmProfileNotices";
 import { DOMAIN_LABEL_KEY } from "../../lib/settingsIa";
 import ContextModelOverrides from "./ContextModelOverrides.vue";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import {
     CONTEXT_POLICY_DOMAIN,
     DEFAULTS_KEY,
@@ -72,7 +71,7 @@ const emit = defineEmits<{
     "editable-count": [count: number];
     /**
      * task-285：计数的**口径附注**。`editableFieldCount` 只数静态可枚举字段，而
-     * `context-policy.models` 是行数随数据变化的子表 —— 光给 13 会让读者以为 13 就是全部。
+     * `model-config.models` 是行数随数据变化的子表 —— 光给 13 会让读者以为 13 就是全部。
      * 用第二个事件而不是把 count 改成对象：既有断言都断言在数字上，改形状会把别的域的读数
      * 一起打碎（additive 才不伤）。
      */
@@ -192,11 +191,11 @@ function providerDisplayName(providerId: string): string {
 }
 
 /**
- * task-285：`context-policy` 的控件按 catalog 的 typed 叶子生成，**不再手写两个 JSON 框**。
+ * task-285：`model-config` 的控件按 catalog 的 typed 叶子生成，**不再手写两个 JSON 框**。
  *
  * <p>用户原话：「压缩为什么用的是 JSON 呀？它不是就一个值就可以了吗？」——`defaults` 不是「一个值」，
  * 它是装了 13 个类型化键的包；**控件清单必须来自 `configSchemaCatalog`**（生成物，真源是 CP 的
- * `config-schemas/context-policy.json`），在这里手抄第二份就等于新造一个会漂的 SSOT。</p>
+ * `config-schemas/model-config.json`），在这里手抄第二份就等于新造一个会漂的 SSOT。</p>
  *
  * <p>两处「为什么不是全都有范围校验」是**实测**不是取舍：`ConfigDomainPanel.numberRule` 的判据是
  * `Number.isInteger(num) && num >= 1 && num <= max`，所以 ①小数键（三个比例）套上去会恒红；
@@ -248,13 +247,12 @@ function ctxPolicyFields(): DomainField[] {
 }
 
 const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
-    // PLAN-0523 T3.6 (决策 #13): llm-provider 不再有通用表单字段——默认身份
-    // profile / 每模型 modelParams 均由「模型提供方」分区（ProviderHub）就地编辑；
-    // 旧 imageProvider/三采样键随 schema 与迁移退役（imageProvider 键保留给冻结的图像块）。
-    "llm-provider": [],
+    // task-1411：`model-config` 是 llm-provider + context-policy + api-request-templates 的合并域。
+    // PLAN-0523 T3.6 (决策 #13)：profile / 每模型 modelParams 由「模型提供方」分区（ProviderHub）就地编辑，
+    // 所以这里只给 **context-policy 那一半**的字段。
     // task-285：`defaults` 的 13 个类型化键逐个给控件；`models` 是按模型覆盖子表，
     // 由下方 <ContextModelOverrides> 渲染（**不在这里出现**，所以本域没有 json 字段了）。
-    "context-policy": ctxPolicyFields(),
+    "model-config": ctxPolicyFields(),
     "approval-policy": [
         {
             key: "mode",
@@ -281,7 +279,7 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
         { key: "topK", label: t("settings.fieldTopK"), type: "number" },
         { key: "minScore", label: t("settings.fieldMinScore"), type: "number" },
     ],
-    "agent-runtime": [
+    "agent-config": [
         {
             key: "useRegistry",
             label: t("settings.fieldUseRegistry"),
@@ -486,11 +484,11 @@ function envLockedFor(domain: string): Record<string, string> {
  * 的 fieldReadonly / isLocked / isWritable 三个判据同源。</p>
  *
  * <p>专用面板没有统一 schema，按各自面板的字段级控件数固定折算（见注释）；连接管理页
- * （llm-provider 的 ProviderHub，实例层与用户层同一个组件 —— task-284）没有行内字段，记 0 ——
+ * （model-config 的 ProviderHub，实例层与用户层同一个组件 —— task-284）没有行内字段，记 0 ——
  * 连接是「条目」不是「字段」，两种量纲不混。</p>
  */
 /**
- * task-284：`llm-provider` 域只出现在 instance / user 两层（层×域矩阵在 `lib/settingsIa.ts`），
+ * task-284：`model-config` 域只出现在 instance / user 两层（层×域矩阵在 `lib/settingsIa.ts`），
  * 而本组件的 `layer` prop 是 `ConfigLayer`（含 `workspace`）。在这里收窄一次，ProviderHub 的
  * `layer` prop 就能保持两值联合，不必在组件里处理一个永远不会到来的层。
  */
@@ -509,7 +507,7 @@ const llmProviderLayer = computed<"instance" | "user">(() =>
  * `loadLayerDomains(layer)`（:183），不调 `loadAllDomains` ⇒ `mergedConfig` 可能是空的，
  * 判据就会恒假、标注永远不出现（这类「功能看起来做了但页面里从不渲染」正是本卡要防的）。
  * 按 task-31 的同一纪律补一次：inflight 去重 + **失败不画标注**（「不知道」不能画成「没有」）。
- * 只补 llm-provider 一个域的合并读面（`GET /config/llm-provider`，非管理员白名单内，
+ * 只补 model-config 一个域的合并读面（`GET /config/model-config`，非管理员白名单内，
  * 不读 `layerConfig.instance` —— 非管理员 403），写回 store 的 mergedConfig 缓存
  * （与 loadAllDomains 的落点一致），不引入第二份状态。
  */
@@ -519,8 +517,8 @@ let ownCredentialInFlight: Promise<void> | null = null;
 async function ensureOwnCredentialFaces(): Promise<void> {
     if (props.layer === "instance" || ownCredentialFacesLoaded.value) return;
     ownCredentialInFlight ??= Promise.all([
-        configStore.fetchDomain("llm-provider").then((entries) => {
-            configStore.mergedConfig["llm-provider"] = entries;
+        configStore.fetchDomain("model-config").then((entries) => {
+            configStore.mergedConfig["model-config"] = entries;
         }),
         configStore.loadProviderConnections(),
     ])
@@ -530,7 +528,7 @@ async function ensureOwnCredentialFaces(): Promise<void> {
             },
             (e: unknown) => {
                 logger.warn(
-                    "llm-provider merged/connections prefetch failed, credential note stays hidden",
+                    "model-config merged/connections prefetch failed, credential note stays hidden",
                     e,
                 );
             },
@@ -544,7 +542,7 @@ async function ensureOwnCredentialFaces(): Promise<void> {
 watch(
     () => [props.layer, props.domain] as const,
     () => {
-        if (props.layer !== "instance" && (!props.domain || props.domain === "llm-provider")) {
+        if (props.layer !== "instance" && (!props.domain || props.domain === "model-config")) {
             void ensureOwnCredentialFaces();
         }
     },
@@ -563,16 +561,11 @@ watch(
  */
 const effectiveByDomain = ref<Record<string, Record<string, string>>>({});
 const effectiveInFlight = new Set<string>();
-/** 走专用面板、没有通用下拉的域：不预取（llm-provider 由上面那条 ensure 负责）。 */
-const NO_GENERIC_SELECT_DOMAINS: ReadonlySet<string> = new Set([
-    "llm-provider",
-    "embedding",
-    "agent-templates",
-    "api-request-templates",
-]);
+/** 完全走专用面板、没有通用下拉的域：不预取（embedding 由自己的面板负责）。 */
+const NO_GENERIC_SELECT_DOMAINS: ReadonlySet<string> = new Set(["embedding"]);
 
 /**
- * 合并读面里的键与面板字段键可能不同构：`context-policy` 存的是 `defaults` 这一个 JSON，
+ * 合并读面里的键与面板字段键可能不同构：`model-config` 存的是 `defaults` 这一个 JSON，
  * 而字段键是 `defaults.<leaf>`（`ctxPolicyFields()` 由 `defaultsLeaves()` 展开）。
  * 这里用与保存侧同一个 `decomposeDefaults` 展平，避免两处各写一份拆解逻辑。
  */
@@ -628,39 +621,39 @@ watchEffect(() => {
 
 const llmOwnCredentialNote = computed(() => {
     if (props.layer === "instance" || !ownCredentialFacesLoaded.value) return false;
-    const meta = configStore.layerMeta[props.layer]?.["llm-provider"]?.profile;
+    const meta = configStore.layerMeta[props.layer]?.["model-config"]?.profile;
     if (meta?.source !== "instance") return false;
-    const profile = parseLlmProfileValue(configStore.mergedConfig["llm-provider"]?.profile);
+    const profile = parseLlmProfileValue(configStore.mergedConfig["model-config"]?.profile);
     return usesOwnCredential(profile, configStore.providerConnections);
 });
 const editableFieldCount = computed<number>(() => {
     const domain = props.domain;
     if (!domain || props.readonly) return 0;
-    if (domain === "llm-provider") {
-        // task-284：两层都挂 ProviderHub = 连接管理列表，**都没有行内字段**。
-        // （task-284 之前实例层挂的是 LlmDefaultProfilePanel，记 3 个行内字段；那张面板已不再挂载。）
-        return 0;
-    }
     // 连接选择（EmbeddingSettingsPanel）。D-1122 / T2.4：embedding 已退出工作区层 ⇒
     // 那两层**没有**可编辑字段（面板根本不渲染，见下方分派守卫），不是"渲染了但禁用"。
     if (domain === "embedding") return isEmbeddingWriteLayer(props.layer) ? 1 : 0;
-    if (domain === "agent-templates") return 7; // 名称/描述/prompt/工具模式/角色/provider/model
-    if (domain === "api-request-templates") return 3; // 类型选择/名称/正文
+    // task-1411：合并域 = 专用面板字段数 + 通用表单字段数，两者都算。
+    // model-config：ProviderHub 0 + API 请求模板 3（类型/名称/正文）+ context-policy 的 typed 叶子。
+    // agent-config：智能体模板 7（名称/描述/prompt/工具模式/角色/provider/model）+ 运行阈值。
+    const dedicated = domain === "model-config" ? 3 : domain === "agent-config" ? 7 : 0;
     const meta = configStore.layerMeta[props.layer]?.[domain] ?? {};
     const envLocked = envLockedFor(domain);
-    return (domainSchemas.value[domain] ?? []).filter((field) => {
-        const item = meta[field.key];
-        if (item?.locked || item?.adminLocked) return false;
-        if (item && item.writable === false) return false;
-        if (field.key in envLocked) return false;
-        if (
-            props.layer !== "instance" &&
-            (field.instanceOnly === true || item?.overridable === false)
-        ) {
-            return false;
-        }
-        return true;
-    }).length;
+    return (
+        dedicated +
+        (domainSchemas.value[domain] ?? []).filter((field) => {
+            const item = meta[field.key];
+            if (item?.locked || item?.adminLocked) return false;
+            if (item && item.writable === false) return false;
+            if (field.key in envLocked) return false;
+            if (
+                props.layer !== "instance" &&
+                (field.instanceOnly === true || item?.overridable === false)
+            ) {
+                return false;
+            }
+            return true;
+        }).length
+    );
 });
 /**
  * 计数口径附注（见 emit 声明处）。只有「静态可枚举字段数 != 该域全部可编辑项」的域才给附注；
@@ -735,6 +728,19 @@ function entriesFor(domain: string): Record<string, string> {
     return { ...entries, language: settings.language };
 }
 
+/**
+ * task-1411：合并域的模板面板只拿**模板键**。
+ *
+ * <p>为什么必须过滤：`ContextTemplatesPanel` 保存时是 `{ ...props.entries, templates }`。
+ * 并域前 `entries` 就是 api-request-templates 那一个域，整份回写无害；并域后整份会带上
+ * provider/defaults/models 等其它面板的键 ⇒ 一次模板保存变成整域覆盖，**保存粒度变粗**
+ * （违反卡面要求 6）。这里只传模板键，面板的 spread 自然只剩自己的面。</p>
+ */
+function templatesEntriesFor(domain: string): Record<string, string> {
+    const entries = configStore.layerConfig[props.layer][domain] || {};
+    return typeof entries.templates === "string" ? { templates: entries.templates } : {};
+}
+
 async function loadProviderCatalog() {
     try {
         const response = await listProviderCatalog();
@@ -766,7 +772,7 @@ async function reloadLayer() {
 function generateSummary(domain: string): string {
     const entries = configStore.layerConfig[props.layer][domain] || {};
     if (Object.keys(entries).length === 0) return "";
-    if (domain === "llm-provider") {
+    if (domain === "model-config") {
         // PLAN-0504: summarize the resolved profile unit (legacy fields retired).
         const profile = parseLlmProfileValue(entries["profile"]);
         if (!profile) return "";
@@ -811,7 +817,7 @@ function generateSummary(domain: string): string {
  *</p>
  *
  * <p>为什么「不在 body 里的叶子 = 取消该键」是安全的：`ConfigDomainPanel.handleSave` 只过滤
- * 「空值 / 锁定 / 不可写 / 实例专属落到下层」四种；而 context-policy 的 CP meta 键是 `defaults`
+ * 「空值 / 锁定 / 不可写 / 实例专属落到下层」四种；而 model-config 的 CP meta 键是 `defaults`
  * 与 `models` 两个整键，**不存在** `defaults.<leaf>` 级别的锁定或不可写，所以叶子缺席只可能是
  * 「本来就没设 / 用户清空了」，两种都该等于删键。</p>
  */
@@ -850,15 +856,19 @@ function validateJsonFields(domain: string, body: Record<string, string>): strin
 /**
  * API 请求模板面板的写入口（注入为 `submit`）：await 到真实 PUT 200 才 resolve，
  * 失败必须抛出——反馈（toast/内联错误）由面板自己给，所以本函数对
- * `api-request-templates` 域不弹 toast，也不吞异常。
+ * `model-config` 域不弹 toast，也不吞异常。
  */
 async function submitTemplates(entries: Record<string, string>) {
-    await handleSave("api-request-templates", entries);
+    await handleSave("model-config", entries, true);
 }
 
-async function handleSave(domain: string, body: Record<string, string>) {
-    // 这两个域的反馈由各自面板负责（agent-templates 一直如此，模板面板自 2026-11 起同样）。
-    const panelOwnsFeedback = domain === "agent-templates" || domain === "api-request-templates";
+/**
+ * @param quiet 专用面板自己给反馈时置 true（模板/智能体模板面板）；通用表单照旧由这里 toast。
+ *   task-1411 并域后 `model-config` / `agent-config` 同时承载「专用面板 + 通用表单」，
+ *   不能再用「按域白名单」判断谁负责反馈 —— 那会让通用表单的保存静默无反馈。
+ */
+async function handleSave(domain: string, body: Record<string, string>, quiet = false) {
+    const panelOwnsFeedback = quiet;
     const jsonError = validateJsonFields(domain, body);
     if (jsonError) {
         if (panelOwnsFeedback) throw new Error(jsonError);
@@ -876,7 +886,7 @@ async function handleSave(domain: string, body: Record<string, string>) {
     }
     savingDomains.value[domain] = true;
     try {
-        // task-285：`context-policy` 的逐字段表单在「什么都没改」时 payload 会是空对象
+        // task-285：`model-config` 的逐字段表单在「什么都没改」时 payload 会是空对象
         // （`composeDefaults` 深度相等就返回 null ⇒ 不放 defaults；models 子表 unchanged 直接不 emit）。
         // 这种情况必须**静默返回**：既不发空 PUT（有清库语义风险），也不报「已保存」——
         // 报成功而实际一个请求都没发，就是把「跳过」伪装成「通过」。
@@ -959,86 +969,84 @@ async function handleReset(domain: string, key: string) {
         :id="'settings-domain-' + domain"
         class="scroll-mt-14"
     >
-        <!-- PLAN-0523 T3.1: llm-provider 合并为单一「模型提供方」分区
+        <!-- PLAN-0523 T3.1: model-config 合并为单一「模型提供方」分区
              （spec/ui-surfaces.md S1/S3）；旧 ProfilePanel / 层全局参数表单
              退役（组件删除在 T3.6）。 -->
-        <template v-if="domain === 'llm-provider'">
-            <Card class="mb-2 gap-0 py-0" data-testid="provider-partition">
-                <!-- task-227 ⑨ 类 H-04：本卡不再手搓 \`border rounded-lg\` + 灰头 div + 自造 h3，
-                     改用 vendor \`Card\` 族（data-slot=card / card-header / card-title / card-content）。
-                     换的是容器不是版式：\`gap-0 py-0\` 抵掉 Card 自带间距，头/身内距与修前一致 ⇒
-                     页面其余部分（ProviderHub 内容）不动。
-                     \`CardTitle\` 只渲染 div（无 \`as\`）⇒ 标题语义仍由里层 h3 承担，别在换件时降级成纯文本。 -->
-                <CardHeader class="gap-1 bg-muted/30 px-4 py-3">
-                    <div class="text-xs font-medium tracking-wide text-muted-foreground">
-                        {{ t("settings.providerPartitionKicker") }}
-                    </div>
-                    <CardTitle>
-                        <!-- task-29（L-3）：15px 孤档落既有 sm(14)；h3 语义与 testid 不动（H-04 门）。 -->
-                        <h3 class="text-sm font-semibold" data-testid="provider-hub-section-title">
-                            {{ t("settings.providerPartitionTitle") }}
-                        </h3>
-                    </CardTitle>
-                    <p class="text-xs text-muted-foreground">
-                        {{
-                            layer === "instance"
-                                ? t("settings.providerPartitionDescInstance")
-                                : t("settings.providerPartitionDesc")
-                        }}
-                    </p>
-                </CardHeader>
-                <CardContent class="space-y-3 px-4 py-3">
-                    <!-- task-284（D-1140）：实例层与用户层挂【同一个】ProviderHub，只由 layer / scope 两个
-                         prop 区分 —— D-1140 的判据是「挂的是同一个组件 / 同一套数据流」，不是「长得像」。
-                         实例层配置出来的模型属于实例：连接 scope=INSTANCE、配置写 layer=instance；
-                         CP 的解析链仍以该层 `profile` 为真源（ChatModelResolutionService.java:91-97 调
-                         ConfigService.resolveLlmProfile），所以「设为默认」写出的 profile 是**派生值**，
-                         不是第二套真源 —— 过渡态，待 CP 卡改成「从连接实体推默认」后 UI 一行不用改。 -->
-                    <ProviderHub
-                        :layer="llmProviderLayer"
-                        :scope="layer === 'instance' ? 'INSTANCE' : 'USER'"
-                        :readonly="readonly"
-                        @dirty="onPanelDirty(domain, $event)"
-                    />
-                    <ConfigSourceSummary
-                        v-if="layer !== 'instance'"
-                        domain="llm-provider"
-                        :layer="layer"
-                        :meta="configStore.layerMeta[layer]['llm-provider'] || {}"
-                        :own-credential-note="llmOwnCredentialNote"
-                    />
-                </CardContent>
-            </Card>
-        </template>
-        <template v-else-if="domain === 'agent-templates'">
-            <AgentTemplatesPanel
-                :entries="configStore.layerConfig[layer][domain] || {}"
-                :saving="savingDomains[domain] || false"
+        <template v-if="domain === 'model-config'">
+            <ModelProviderPartition
+                :layer="llmProviderLayer"
                 :readonly="readonly"
-                @save="handleSave(domain, $event)"
+                :meta="configStore.layerMeta[layer]['model-config'] || {}"
+                :own-credential-note="llmOwnCredentialNote"
                 @dirty="onPanelDirty(domain, $event)"
             />
-            <ConfigSourceSummary
-                domain="agent-templates"
-                :layer="layer"
-                :meta="configStore.layerMeta[layer]['agent-templates'] || {}"
-            />
-        </template>
-        <template v-else-if="domain === 'api-request-templates'">
             <ContextTemplatesPanel
-                :key="layer"
-                :entries="configStore.layerConfig[layer][domain] || {}"
+                :key="layer + '-templates'"
+                :entries="templatesEntriesFor(domain)"
                 :saving="savingDomains[domain] || false"
                 :layer="layer"
                 :readonly="readonly"
                 :submit="submitTemplates"
-                @save="handleSave(domain, $event)"
+                @save="handleSave(domain, $event, true)"
                 @dirty="onPanelDirty(domain, $event)"
             />
             <ConfigSourceSummary
-                domain="api-request-templates"
+                domain="model-config"
                 :layer="layer"
-                :meta="configStore.layerMeta[layer]['api-request-templates'] || {}"
+                :meta="configStore.layerMeta[layer]['model-config'] || {}"
+            />
+            <ConfigDomainPanel
+                :domain="domain"
+                :title="domainLabel(domain)"
+                :entries="entriesFor(domain)"
+                :summary="generateSummary(domain)"
+                :schema="schemaFor(domain)"
+                :env-locked="envLockedFor(domain)"
+                :meta="configStore.layerMeta[layer][domain] || {}"
+                :layer="layer"
+                :readonly="readonly"
+                :user-entries="userEntriesFor(domain)"
+                :effective="effectiveFor(domain)"
+                @save="handleSave(domain, $event)"
+                @reset="handleReset(domain, $event)"
+                @dirty="onDomainDirty(domain, $event)"
+            />
+            <ContextModelOverrides
+                :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
+                :readonly="readonly"
+                :saving="savingDomains[domain] || false"
+                @save="handleSave(domain, $event)"
+                @dirty="onPanelDirty(domain, $event)"
+            />
+        </template>
+        <template v-else-if="domain === 'agent-config'">
+            <AgentTemplatesPanel
+                :entries="configStore.layerConfig[layer][domain] || {}"
+                :saving="savingDomains[domain] || false"
+                :readonly="readonly"
+                @save="handleSave(domain, $event, true)"
+                @dirty="onPanelDirty(domain, $event)"
+            />
+            <ConfigSourceSummary
+                domain="agent-config"
+                :layer="layer"
+                :meta="configStore.layerMeta[layer]['agent-config'] || {}"
+            />
+            <ConfigDomainPanel
+                :domain="domain"
+                :title="domainLabel(domain)"
+                :entries="entriesFor(domain)"
+                :summary="generateSummary(domain)"
+                :schema="schemaFor(domain)"
+                :env-locked="envLockedFor(domain)"
+                :meta="configStore.layerMeta[layer][domain] || {}"
+                :layer="layer"
+                :readonly="readonly"
+                :user-entries="userEntriesFor(domain)"
+                :effective="effectiveFor(domain)"
+                @save="handleSave(domain, $event)"
+                @reset="handleReset(domain, $event)"
+                @dirty="onDomainDirty(domain, $event)"
             />
         </template>
         <!-- PLAN-0764 T1.5：实例层同样走专用面板（profile 单元）；旧通用表单的 model/dimensions
@@ -1081,16 +1089,6 @@ async function handleReset(domain: string, key: string) {
             @save="handleSave(domain, $event)"
             @reset="handleReset(domain, $event)"
             @dirty="onDomainDirty(domain, $event)"
-        />
-        <!-- task-285：`context-policy` 的第二个键（models）是「按模型覆盖」子表。
-             它**不进** domainSchemas，所以该域页面上一个 json 字段都没有；未登记键由子表原样保留。 -->
-        <ContextModelOverrides
-            v-if="domain === 'context-policy'"
-            :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
-            :readonly="readonly"
-            :saving="savingDomains[domain] || false"
-            @save="handleSave(domain, $event)"
-            @dirty="onPanelDirty(domain, $event)"
         />
     </div>
 </template>

@@ -3,12 +3,12 @@
 // WHY 单一模块（task-81）：此前「域全集」有两处各拼一份，必然漂 ——
 //   ① 设计稿那一版用 DEDICATED + CORE + A/B 去重，给 `?domain=` 查详情（`screens/S1SettingsAfter.vue`，已随 `38c5b833` 删除）；
 //   ② `data.ts` 的 `badgeOf()` 只查 `domains-core.ts` 的 `CORE_DOMAINS`。
-// 后果实测：A/B 组 5 个域 + agent-runtime 在左栏**有徽标位却永远渲染 `—`**（②查不到），
-// 而 `?domain=agent-runtime` 在①里根本不存在 ⇒ 静默落回 rag（画错域的假绿）。
+// 后果实测：A/B 组 5 个域 + agent-config 在左栏**有徽标位却永远渲染 `—`**（②查不到），
+// 而 `?domain=agent-config` 在①里根本不存在 ⇒ 静默落回 rag（画错域的假绿）。
 // 收敛后两处都从这里取，新增域只改这一个文件。
 import { domains as GROUP_A_DOMAINS } from "./domains-a";
 import { domains as GROUP_B_DOMAINS } from "./domains-b";
-import { domains as AGENT_RUNTIME_DOMAINS } from "./domains-agent-runtime";
+import { domains as AGENT_RUNTIME_DOMAINS } from "./domains-agent-config";
 import { CORE_DOMAINS } from "./domains-core";
 import { DEDICATED_DOMAINS } from "../panels/domains-dedicated";
 import type { MockDomain } from "./types";
@@ -16,7 +16,7 @@ import type { MockDomain } from "./types";
 /** 面板域与核心域优先：同 id 时表单域让位（A/B 组里可能给出与面板域同名的表单版）。 */
 const TAKEN_IDS = new Set([...DEDICATED_DOMAINS, ...CORE_DOMAINS].map((domain) => domain.id));
 
-/** 表单域（画 Field 表）：核心 3 + A/B 5 + agent-runtime 1，去掉与面板域/核心域重名的。 */
+/** 表单域（画 Field 表）：核心 3 + A/B 5 + agent-config 1，去掉与面板域/核心域重名的。 */
 export const FORM_DOMAINS: MockDomain[] = [
     ...CORE_DOMAINS,
     ...[...GROUP_A_DOMAINS, ...GROUP_B_DOMAINS, ...AGENT_RUNTIME_DOMAINS].filter(

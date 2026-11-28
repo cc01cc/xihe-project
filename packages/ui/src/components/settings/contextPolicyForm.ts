@@ -1,7 +1,7 @@
 /**
- * task-285：`context-policy` 两个 JSON 键 → 分键表单的**纯逻辑**。
+ * task-285：`model-config` 两个 JSON 键 → 分键表单的**纯逻辑**。
  *
- * <p>为什么要有这一层：CP 把 `context-policy` 存成两个键 `defaults` / `models`，值是 JSON 文本
+ * <p>为什么要有这一层：CP 把 `model-config` 存成两个键 `defaults` / `models`，值是 JSON 文本
  * （`LlmSummaryProvider.java:269-270` 用 `parseObject(domain.get("defaults"))` 读）。UI 早先直接把
  * 它们当裸 JSON 文本框（`ConfigLayerPanels.vue:166-169`），等于把「13 个类型化键 + 1 张按模型覆盖表」
  * 退化成手写 JSON。这里只做「JSON ↔ 逐字段」的双向映射，渲染交给组件。
@@ -13,7 +13,7 @@
  */
 import { CONFIG_SCHEMA_CATALOG, type SchemaField } from "../../lib/configSchemaCatalog";
 
-export const CONTEXT_POLICY_DOMAIN = "context-policy";
+export const CONTEXT_POLICY_DOMAIN = "model-config";
 export const DEFAULTS_KEY = "defaults";
 export const MODELS_KEY = "models";
 export const DEFAULTS_PREFIX = DEFAULTS_KEY + ".";

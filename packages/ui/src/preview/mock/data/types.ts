@@ -12,9 +12,9 @@
  * 5. 字段数以**真实键数**为准，左栏 badge 由数据派生（裁定 B：不再从产品截图抄数字）。
  *
  * **规则（2026-11-11 升级）：顶层键数 ≠ 字段数，要数到叶子。**
- * 反例：`context-policy.json` 顶层只有 `defaults` 一个键，叶子却有 13 个
+ * 反例：`model-config.json` 顶层只有 `defaults` 一个键，叶子却有 13 个
  * （`defaults.fingerprintEnabled` / `softThresholdPct` / … / `summaryTimeoutMs`）。
- * 反方向也有：`agent-runtime.json` 顶层 30 个键，其中一个是嵌套对象。
+ * 反方向也有：`agent-config.json` 顶层 30 个键，其中一个是嵌套对象。
  * ⇒ 数键时必须展开到**叶子**，并且 `key` 写**全路径**（`defaults.xxx`），否则回不到 schema 逐字核对。
  * 下一个数键的人一定还会犯 —— 这条是给他们的。
  */
@@ -83,7 +83,7 @@ export interface MockDomain {
         rows: MockPanelRow[];
         /**
          * 主行动形状（默认 `add`）：
-         * - `add` = 列表页右上「新增 X」，行不可选中（如 llm-provider 的提供商）
+         * - `add` = 列表页右上「新增 X」，行不可选中（如 model-config 的提供商）
          * - `pick` = **没有新建动作**，本面板只「从候选里挑一条 + 保存/清除继承」
          *   （[源码] `embeddingProfile.ts:53-65`、`ConfigLayerPanels.vue:503`：embedding 在实例层根本不存在）
          * 形状差异还包括：行可选中态、空态文案、按钮位置。
@@ -108,19 +108,15 @@ export interface MockDomain {
 }
 
 /** 域集合，逐字取自 `ConfigService.java:76-101`（[源码] 2026-11-11 核对）。 */
-const EXPLICIT_ONLY_DOMAINS = new Set([
-    "agent-templates",
-    "context-templates",
-    "api-request-templates",
-]);
+const EXPLICIT_ONLY_DOMAINS = new Set(["agent-config", "context-templates", "model-config"]);
 const WORKSPACE_WRITABLE_DOMAINS = new Set([
-    "llm-provider",
-    "context-policy",
+    "model-config",
+    "model-config",
     "embedding",
     "rag",
-    "agent-runtime",
+    "agent-config",
     "approval-policy",
-    "agent-templates",
+    "agent-config",
     "context-templates",
     "job-policy",
 ]);
@@ -130,31 +126,31 @@ const WORKSPACE_WRITABLE_DOMAINS = new Set([
  * [源码] `ConfigService.java:77-80,114-117`。
  */
 const UI_DOMAINS = new Set([
-    "llm-provider",
-    "context-policy",
+    "model-config",
+    "model-config",
     "embedding",
     "rag",
-    "agent-runtime",
+    "agent-config",
     "agent-profile",
     "user-preference",
     "logging",
     "approval-policy",
-    "agent-templates",
-    "api-request-templates",
+    "agent-config",
+    "model-config",
     "job-policy",
 ]);
 const WORKSPACE_DEFAULT_WRITABLE_DOMAINS = new Set(
     [...WORKSPACE_WRITABLE_DOMAINS].filter((domain) => UI_DOMAINS.has(domain)),
 );
 const USER_WRITABLE_DOMAINS = new Set([
-    "llm-provider",
-    "context-policy",
+    "model-config",
+    "model-config",
     "embedding",
     "rag",
-    "agent-runtime",
+    "agent-config",
     "agent-profile",
     "user-preference",
-    "agent-templates",
+    "agent-config",
     "context-templates",
 ]);
 
@@ -180,7 +176,7 @@ export const RESOLVE_OVERRIDES: Record<string, DomainResolveOverride> = {
         chain: ["workspace", "workspace-default", "user"],
         source: "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/EmbeddingProfileService.java:97-104",
     },
-    "llm-provider": {
+    "model-config": {
         chain: ["workspace", "workspace-default", "user", "instance"],
         source: "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/ConfigService.java:1152-1174",
     },
@@ -193,13 +189,13 @@ const INSTANCE_ONLY_KEYS: Record<string, string[]> = {
      * 非实例层写入抛 ConfigAccessException（ConfigService.java:963-974）。
      *
      * **2026-11-11 修正**：这里原先只有 `instructions` 一个键，另外 11 个天花板/闸门键在屏上
-     * 会显示成「三层可写」，与 CP 行为**相反**。发现者是 agent-runtime 数据的 subagent
+     * 会显示成「三层可写」，与 CP 行为**相反**。发现者是 agent-config 数据的 subagent
      * （他按纪律没有手填 writableAt、也没有自建覆盖表，而是把缺陷报上来 —— 做法正确）。
      *
      * 注意：本表仍是**手抄镜像**，与 `STORES` 那三张域集合表同病。真正的解法是让层可写性
      * 由契约声明（OpenAPI 域枚举 + 层矩阵），见 Q-1111-22 的设计建议；本文件只是过渡。
      */
-    "agent-runtime": [
+    "agent-config": [
         "instructions",
         "runMaxTurnsCeiling",
         "runMaxElapsedSecondsCeiling",

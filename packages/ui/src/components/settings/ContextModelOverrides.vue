@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-285：「按模型覆盖」子表（`context-policy.models`）。
+ * task-285：「按模型覆盖」子表（`model-config.models`）。
  *
  * <p>为什么不再是 JSON 文本框：用户原话「模型窗口表又是什么」——`models` 是**按模型的覆盖表**
  * （`LlmSummaryProvider.java:282` 的 `models.path(baseModel)`，每行 `pick(modelCfg, defaults, key)`

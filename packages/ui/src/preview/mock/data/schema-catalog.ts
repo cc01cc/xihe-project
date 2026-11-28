@@ -21,7 +21,7 @@ const CATALOG_JSON = `{
             "type": "string"
         }
     ],
-    "agent-runtime": [
+    "agent-config": [
         {
             "key": "useRegistry",
             "type": "enum",
@@ -175,7 +175,7 @@ const CATALOG_JSON = `{
             "type": "json"
         }
     ],
-    "agent-templates": [
+    "agent-config": [
         {
             "key": "presets",
             "type": "json"
@@ -199,7 +199,7 @@ const CATALOG_JSON = `{
             "type": "json"
         }
     ],
-    "context-policy": [
+    "model-config": [
         {
             "key": "defaults.fingerprintEnabled",
             "type": "boolean",
@@ -304,7 +304,7 @@ const CATALOG_JSON = `{
             "type": "integer"
         }
     ],
-    "llm-provider": [
+    "model-config": [
         {
             "key": "profile.providerId",
             "type": "string"
