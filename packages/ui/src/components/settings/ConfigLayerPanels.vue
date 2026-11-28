@@ -452,6 +452,9 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
 
 const savingDomains = ref<Record<string, boolean>>({});
 
+/** task-1523a：保存被拒时按字段键回填服务端原文（消息自带 key；不解析边界）。 */
+const serverErrorsByDomain = ref<Record<string, Record<string, string>>>({});
+
 const visibleDomains = computed(() => {
     if (props.domains?.length) return [...props.domains];
     return props.domain ? [props.domain] : [...LAYER_DOMAINS[props.layer]];
@@ -890,6 +893,7 @@ async function handleSave(domain: string, body: Record<string, string>, quiet = 
         if (Object.keys(payload).length > 0) {
             await configStore.putLayerConfig(props.layer, domain, payload);
         }
+        serverErrorsByDomain.value = { ...serverErrorsByDomain.value, [domain]: {} };
         await reloadLayer();
         if (!panelOwnsFeedback) {
             toast.success(`${domainLabel(domain)} ${t("common.saved")}`);
@@ -897,6 +901,10 @@ async function handleSave(domain: string, body: Record<string, string>, quiet = 
     } catch (e) {
         // task-755：英文 detail 只进诊断日志，用户面走本地化文案 + 错误码。
         logger.warn("Failed to save config layer", e);
+        const message = e instanceof Error ? e.message : String(e);
+        const mapped: Record<string, string> = {};
+        for (const key of Object.keys(payload)) if (message.includes(key)) mapped[key] = message;
+        serverErrorsByDomain.value = { ...serverErrorsByDomain.value, [domain]: mapped };
         if (!panelOwnsFeedback) {
             toast.error(causeErrorToastText(t, e, `${t("settings.saveFailed")} ${domain}`));
         }
@@ -984,6 +992,7 @@ async function handleReset(domain: string, key: string) {
             />
             <ConfigDomainPanel
                 :domain="domain"
+                :server-errors="serverErrorsByDomain[domain] || {}"
                 :title="t('settings.ia.modelSectionContext')"
                 :entries="entriesFor(domain)"
                 :summary="generateSummary(domain)"
@@ -1022,6 +1031,7 @@ async function handleReset(domain: string, key: string) {
             />
             <ConfigDomainPanel
                 :domain="domain"
+                :server-errors="serverErrorsByDomain[domain] || {}"
                 :title="domainLabel(domain)"
                 :entries="entriesFor(domain)"
                 :summary="generateSummary(domain)"
@@ -1059,6 +1069,7 @@ async function handleReset(domain: string, key: string) {
         <ConfigDomainPanel
             v-else
             :domain="domain"
+            :server-errors="serverErrorsByDomain[domain] || {}"
             :title="domainLabel(domain)"
             :entries="entriesFor(domain)"
             :summary="generateSummary(domain)"
