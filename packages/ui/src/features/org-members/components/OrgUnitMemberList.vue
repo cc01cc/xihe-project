@@ -175,6 +175,10 @@ watch(
     },
 );
 
+watch(detailOpen, (open) => {
+    if (!open) void loadRoles();
+});
+
 function rolesFor(member: ApiOrgUnitMember): Array<{ id: string; name: string }> {
     return instanceBindings.value
         .filter((row) => row.subjectId === member.memberId)
