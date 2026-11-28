@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, defineAsyncComponent, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { CircleAlert, MoreHorizontal } from "@lucide/vue";
 import { useRouter } from "vue-router";
@@ -9,9 +9,20 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu";
-import { workspaceSettingsPath } from "../../../../lib/routes";
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from "../../../../components/ui/sheet";
+import { standaloneChatPath, workspaceSessionPath } from "../../../../lib/routes";
 import type { Session } from "../../../../types";
 import type { DelegationUsageView } from "../../../../composables/api";
+
+const SessionContextPanel = defineAsyncComponent(
+    () => import("../../components/SessionContextPanel.vue"),
+);
 
 const props = withDefaults(
     defineProps<{
@@ -51,11 +62,22 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const router = useRouter();
 
-/** task-89 ③：行内动作「打开工作区设置」—— 会话属于工作区时才有对象（独立会话没有）。 */
-function openWorkspaceSettings() {
-    const workspaceId = props.session.workspaceId;
-    if (!workspaceId) return;
-    void router.push(workspaceSettingsPath(workspaceId));
+/**
+ * task-1467：会话行 ⋯ 的「会话设置」—— 打开**这条会话**的 `SessionContextPanel`。
+ * 先把路由落到会话自身（工作区会话 / 独立会话各走既有地址），再在右侧 Sheet 承载面板；
+ * 已选中该会话时同样有效（Sheet 仍会打开）。
+ */
+const settingsOpen = ref(false);
+const isStandalone = computed(() => !props.session.workspaceId);
+const canOpenActions = computed(() => props.canMutate || isStandalone.value);
+
+async function openSessionSettings() {
+    showContextMenu.value = false;
+    const target = props.session.workspaceId
+        ? workspaceSessionPath(props.session.workspaceId, props.session.id)
+        : standaloneChatPath(props.session.id);
+    if (router.currentRoute.value.path !== target) await router.push(target);
+    settingsOpen.value = true;
 }
 
 const isRenaming = ref(false);
@@ -126,7 +148,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
         :aria-label="session.title"
         @click="handleClick"
         @keydown="handleKeydown"
-        @contextmenu="canMutate && handleContextMenu($event)"
+        @contextmenu="canOpenActions && handleContextMenu($event)"
     >
         <div v-if="isRenaming" class="flex-1 min-w-0">
             <input
@@ -166,7 +188,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
             task-89 ③：次级动作的**常驻可见**入口（⋯）。此前只有 @contextmenu —— 触摸设备没有右键，
             键盘更是没有；这里同时给 focus-visible 同等的可见性与 32px 级命中区（h-7 w-7）。
         -->
-        <DropdownMenu v-if="canMutate">
+        <DropdownMenu v-if="canOpenActions">
             <DropdownMenuTrigger as-child>
                 <button
                     type="button"
@@ -181,11 +203,15 @@ function handleRenameKeydown(e: KeyboardEvent) {
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" class="w-48" @click.stop>
-                <DropdownMenuItem data-testid="session-item-more-rename" @select="startRename">
+                <DropdownMenuItem
+                    v-if="canMutate"
+                    data-testid="session-item-more-rename"
+                    @select="startRename"
+                >
                     {{ t("sidebar.rename") }}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                    v-if="isActive"
+                    v-if="canMutate && isActive"
                     data-testid="session-item-more-fork"
                     :disabled="forkBusy"
                     @select="handleFork"
@@ -193,13 +219,16 @@ function handleRenameKeydown(e: KeyboardEvent) {
                     {{ forkBusy ? t("sidebar.forking") : t("sidebar.fork") }}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                    v-if="session.workspaceId"
-                    data-testid="session-item-more-workspace-settings"
-                    @select="openWorkspaceSettings"
+                    data-testid="session-item-more-session-settings"
+                    @select="openSessionSettings"
                 >
-                    {{ t("sidebar.workspaceSettings") }}
+                    {{ t("sessionSettings.title") }}
                 </DropdownMenuItem>
-                <DropdownMenuItem data-testid="session-item-more-delete" @select="handleDelete">
+                <DropdownMenuItem
+                    v-if="canMutate"
+                    data-testid="session-item-more-delete"
+                    @select="handleDelete"
+                >
                     {{ t("sidebar.delete") }}
                 </DropdownMenuItem>
             </DropdownMenuContent>
@@ -253,7 +282,32 @@ function handleRenameKeydown(e: KeyboardEvent) {
                         {{ t("sidebar.delete") }}
                     </button>
                 </template>
+                <button
+                    type="button"
+                    class="w-full px-3 py-1.5 text-left text-sm hover:bg-accent transition-colors"
+                    data-testid="session-item-session-settings"
+                    @click.stop="openSessionSettings"
+                >
+                    {{ t("sessionSettings.title") }}
+                </button>
             </div>
         </div>
     </Teleport>
+    <Sheet v-model:open="settingsOpen">
+        <SheetContent side="right" width="config" class="w-full">
+            <SheetHeader>
+                <SheetTitle data-testid="session-item-settings-title">
+                    {{ t("sessionSettings.title") }}
+                </SheetTitle>
+                <SheetDescription class="sr-only">
+                    {{ t("sessionSettings.openInPanel") }}
+                </SheetDescription>
+            </SheetHeader>
+            <SessionContextPanel
+                v-if="settingsOpen"
+                :session-id="session.id"
+                data-testid="session-item-settings-panel"
+            />
+        </SheetContent>
+    </Sheet>
 </template>
