@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronDown, Maximize2, Minimize2, Plus, X } from "@lucide/vue";
 import {
+    DOCK_MAX_TABS,
     DOCK_TAB_IDS,
     DOCK_WIDTH_DEFAULT,
     DOCK_WIDTH_KEYBOARD_STEP,
@@ -104,7 +105,7 @@ const props = withDefaults(
         sessionId?: string | null;
     }>(),
     {
-        maxVisibleTabs: 3,
+        maxVisibleTabs: DOCK_MAX_TABS,
         maxWidth: DOCK_WIDTH_MAX,
         defaultWidth: DOCK_WIDTH_DEFAULT,
         focus: false,
@@ -244,7 +245,18 @@ const panelStyle = computed(() => {
     return { width: `${effectiveWidth.value}px` } as Record<string, string>;
 });
 
-const visibleTabs = computed(() => props.tabs.slice(0, props.maxVisibleTabs));
+/**
+ * task-1484：可用宽度按页签数均分。页签列表把实测宽度回传到这里；
+ * 每枚页签至少 72px，超过放得下数量的页签进「更多面板」，容器变宽会自动回到栏内。
+ */
+const TAB_MIN_WIDTH = 72;
+const tabListWidth = ref(0);
+const visibleCount = computed(() => {
+    const cap = Math.min(props.tabs.length, props.maxVisibleTabs);
+    if (tabListWidth.value <= 0) return cap;
+    return Math.max(1, Math.min(cap, Math.floor(tabListWidth.value / TAB_MIN_WIDTH)));
+});
+const visibleTabs = computed(() => props.tabs.slice(0, visibleCount.value));
 
 /**
  * D-1777/D-1778 §8 第 1 步：右栏容器行的页签数据 = 可见 dock 页签（overflow 之外的前
@@ -252,7 +264,7 @@ const visibleTabs = computed(() => props.tabs.slice(0, props.maxVisibleTabs));
  */
 const withClosable = (tab: DockTab) => ({ ...tab, closable: true });
 const rowTabs = computed(() => visibleTabs.value.map(withClosable));
-const overflowTabs = computed(() => props.tabs.slice(props.maxVisibleTabs));
+const overflowTabs = computed(() => props.tabs.slice(visibleCount.value));
 const hasOverflow = computed(() => overflowTabs.value.length > 0);
 
 /**
@@ -392,6 +404,9 @@ function handleResizeKeydown(event: KeyboardEvent) {
             testid-prefix="dock-tab-"
             close-testid-prefix="dock-tab-close-"
             close-active-only
+            equal-width
+            reserve-close
+            @list-resize="tabListWidth = $event"
             @select="selectTab"
             @close="closeTab"
             @row-key="(payload) => emit('row-key', payload)"

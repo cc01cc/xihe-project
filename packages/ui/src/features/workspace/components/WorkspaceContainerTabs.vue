@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { AppWindow, ChevronDown, X } from "@lucide/vue";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
@@ -44,6 +44,10 @@ const props = defineProps<{
     closeTestidPrefix?: string;
     /** true = 只有 active 页签渲染 close 按钮（dock 行语义， today 只给 active 页签）。 */
     closeActiveOnly?: boolean;
+    /** task-1484：页签等分容器宽度（右栏 dock 行使用）。 */
+    equalWidth?: boolean;
+    /** task-1484：非 active 页签也渲染 close 按钮并预留位置（透明，hover/focus 显示）。 */
+    reserveClose?: boolean;
 }>();
 
 // 两个事件签名完全同形 ⇒ 用联合类型一次声明（unified-signatures）。
@@ -52,6 +56,8 @@ const emit = defineEmits<{
     /** 判定不在这里做：只有调用方知道「一共有哪些行」，本组件只上报按键事实。 */
     (event: "row-key", payload: ContainerRowKeyPayload): void;
     (event: "tab-auxclick", tabId: string, event_: MouseEvent): void;
+    /** task-1484：页签列表实测宽度（供调用方按宽度重算溢出）。 */
+    (event: "list-resize", width: number): void;
 }>();
 
 const MOVE_KEY_DIRECTIONS: Readonly<Record<string, MoveDirection>> = {
@@ -157,6 +163,26 @@ const overflowTabs = computed(() =>
 );
 const hasOverflow = computed(() => overflowTabs.value.length > 0);
 const overflowOpen = ref(false);
+const listRef = ref<HTMLElement | null>(null);
+let listResizeObserver: ResizeObserver | null = null;
+let lastListWidth = 0;
+
+function observeList(element: HTMLElement | null): void {
+    listResizeObserver?.disconnect();
+    listResizeObserver = null;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    listResizeObserver = new ResizeObserver((entries) => {
+        const width = entries[0]?.contentRect.width ?? 0;
+        if (width <= 0 || Math.abs(width - lastListWidth) < 1) return;
+        lastListWidth = width;
+        emit("list-resize", width);
+    });
+    listResizeObserver.observe(element);
+}
+
+onMounted(() => observeList(listRef.value));
+watch(listRef, (element) => observeList(element), { flush: "post" });
+onBeforeUnmount(() => listResizeObserver?.disconnect());
 
 /** 溢出触发器/菜单/菜单项的 testid：带容器段，main 行 = workspace-container-overflow-main-*。 */
 function overflowTestid(suffix: string): string {
@@ -204,28 +230,37 @@ const activeTab = computed<string>({
                 `min-w-0` + trigger `flex-1 min-w-0`）⇒ 正常态不再溢出；③ `overflow-x-clip` 作为兜底
                 （`clip` 不建滚动容器，且不裁纵轴 ⇒ active 下划线的 `after:bottom-[-5px]` 仍在）。
             -->
-            <TabsList variant="line" class="max-w-full min-w-0 justify-start overflow-x-clip p-0">
-                <div
-                    v-for="tab in visibleTabs"
-                    :key="tab.id"
-                    class="group inline-flex min-w-0 items-center rounded-md"
-                    :class="
-                        tab.id === activeId
-                            ? 'bg-primary/10 text-primary'
-                            : 'text-muted-foreground hover:bg-accent'
-                    "
+            <div ref="listRef" class="min-w-0">
+                <TabsList
+                    variant="line"
+                    class="max-w-full min-w-0 justify-start overflow-x-clip p-0"
+                    :class="equalWidth ? 'w-full' : ''"
                 >
-                    <TabsTrigger
-                        :value="tab.id"
-                        :data-testid="tabTestid(tab.id)"
-                        @auxclick="emit('tab-auxclick', tab.id, $event)"
-                        :data-tab-id="tab.id"
-                        :title="tab.label"
-                        class="h-auto max-w-52 min-w-0 flex-1 rounded-md px-2 py-1 text-xs after:hidden data-active:bg-transparent data-active:text-inherit dark:data-active:border-transparent dark:data-active:bg-transparent"
-                        :class="tab.id === activeId ? 'font-medium' : ''"
-                        @click="emit('select', tab.id)"
+                    <div
+                        v-for="tab in visibleTabs"
+                        :key="tab.id"
+                        class="group inline-flex min-w-0 items-center rounded-md"
+                        :class="[
+                            tab.id === activeId
+                                ? 'bg-primary/10 text-primary'
+                                : 'text-muted-foreground hover:bg-accent',
+                            equalWidth ? 'min-w-[72px] max-w-52 flex-1 basis-0' : '',
+                        ]"
                     >
-                        <!--
+                        <TabsTrigger
+                            :value="tab.id"
+                            :data-testid="tabTestid(tab.id)"
+                            @auxclick="emit('tab-auxclick', tab.id, $event)"
+                            :data-tab-id="tab.id"
+                            :title="tab.label"
+                            class="h-auto max-w-52 min-w-0 flex-1 rounded-md px-2 py-1 text-xs after:hidden data-active:bg-transparent data-active:text-inherit dark:data-active:border-transparent dark:data-active:bg-transparent"
+                            :class="[
+                                tab.id === activeId ? 'font-medium' : '',
+                                equalWidth ? 'w-full max-w-none' : '',
+                            ]"
+                            @click="emit('select', tab.id)"
+                        >
+                            <!--
                             task-52 / batch-02 ②（P1-3，`D-1703`）：**同名不同物**要能在视觉上分开。
                             侧栏会话行与本页签行渲染的是**同一个 title**，原先两者外观要素几乎一致
                             ⇒ 用户分不清「这一行是会话（点进去换会话）」还是「这是页签（换容器内视图）」。
@@ -233,31 +268,40 @@ const activeTab = computed<string>({
                             与侧栏会话行的对话气泡（`MessageSquareText`）语义相对 —— 页签=窗口、
                             会话=对话。图标走 `aria-hidden`，读屏靠 `role="tab"` 区分，不依赖图标。
                         -->
-                        <AppWindow
-                            data-testid="workspace-tab-identity"
-                            class="mr-1 size-3 shrink-0 opacity-60"
-                            aria-hidden="true"
-                        />
-                        <span class="min-w-0 truncate">{{ tab.label }}</span>
-                    </TabsTrigger>
-                    <!--
+                            <AppWindow
+                                data-testid="workspace-tab-identity"
+                                class="mr-1 size-3 shrink-0 opacity-60"
+                                aria-hidden="true"
+                            />
+                            <span class="min-w-0 truncate">{{ tab.label }}</span>
+                        </TabsTrigger>
+                        <!--
                         task-89（触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：`p-0.5` + `size-3`
                         ⇒ 14×14，与左邻 `workspace-container-tab-` 本体矩形距 7 ⇒ 是真缺陷。
                         `min-h-7 min-w-7` = 7 步 × `--spacing`；D-1842 起 4px 栅格 ⇒ **28px**
                         命中盒（3.5px 栅格时代是 24.5px）；`X` 图标仍 size-3 不放大。
                     -->
-                    <button
-                        v-if="tab.closable && (!closeActiveOnly || tab.id === activeId)"
-                        type="button"
-                        :data-testid="closeTestid(tab.id)"
-                        :aria-label="closeAriaLabel(tab.label)"
-                        class="mr-1 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        @click.stop="emit('close', tab.id)"
-                    >
-                        <X class="size-3" aria-hidden="true" />
-                    </button>
-                </div>
-            </TabsList>
+                        <button
+                            v-if="
+                                tab.closable &&
+                                (!closeActiveOnly || tab.id === activeId || reserveClose)
+                            "
+                            type="button"
+                            :data-testid="closeTestid(tab.id)"
+                            :aria-label="closeAriaLabel(tab.label)"
+                            class="mr-1 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            :class="
+                                reserveClose && tab.id !== activeId
+                                    ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
+                                    : ''
+                            "
+                            @click.stop="emit('close', tab.id)"
+                        >
+                            <X class="size-3" aria-hidden="true" />
+                        </button>
+                    </div>
+                </TabsList>
+            </div>
         </Tabs>
         <!--
             task-155：溢出下拉（照右栏 WorkspaceDock 的既有形态：上限 + 下拉 + 计数）。
