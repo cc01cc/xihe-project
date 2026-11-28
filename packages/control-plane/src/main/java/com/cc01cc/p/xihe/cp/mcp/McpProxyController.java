@@ -203,6 +203,10 @@ public class McpProxyController extends McpProxyControllerRules {
     private final com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService;
     private final BuildVersion buildVersion;
 
+    /**
+     * Test/caller overload without the budget bean; the inert charger keeps hand-built
+     * controllers compiling while production uses the annotated constructor below.
+     */
     public McpProxyController(
             RequestRewriter rewriter,
             PolicyEngine policy,
@@ -220,6 +224,42 @@ public class McpProxyController extends McpProxyControllerRules {
             AgentSpawnExecutionService agentSpawnExecutionService,
             McpInvocationService mcpInvocationService,
             LineageInvocationService lineageInvocationService,
+            McpToolTimeoutService toolTimeoutService,
+            CredentialLeaseService credentialLeaseService,
+            com.cc01cc.p.xihe.cp.skill.SkillReadService skillReadService,
+            BuildVersion buildVersion,
+            com.cc01cc.p.xihe.cp.chat.DelegationBudgetService delegationBudgetService,
+            com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService chatRunStatusReadService,
+            RuntimeCheckpointClient runtimeCheckpointClient,
+            com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService,
+            com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter) {
+        this(rewriter, policy, audit, approvalService, objectMapper, sse, catalogService,
+                workspaceService, sessionService, jobStateService, configService, toolTimeoutPolicy,
+                environment, agentSpawnExecutionService, mcpInvocationService, lineageInvocationService,
+                McpBudgetChargeService.noOp(), toolTimeoutService, credentialLeaseService,
+                skillReadService, buildVersion, delegationBudgetService, chatRunStatusReadService,
+                runtimeCheckpointClient, teamTaskService, pluginToolCatalogFilter);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public McpProxyController(
+            RequestRewriter rewriter,
+            PolicyEngine policy,
+            AuditLogger audit,
+            ApprovalService approvalService,
+            ObjectMapper objectMapper,
+            SseEmitterManager sse,
+            McpProxyCatalogService catalogService,
+            WorkspaceService workspaceService,
+            SessionService sessionService,
+            JobStateService jobStateService,
+            ConfigService configService,
+            ToolTimeoutPolicy toolTimeoutPolicy,
+            org.springframework.core.env.Environment environment,
+            AgentSpawnExecutionService agentSpawnExecutionService,
+            McpInvocationService mcpInvocationService,
+            LineageInvocationService lineageInvocationService,
+            McpBudgetChargeService mcpBudgetChargeService,
             McpToolTimeoutService toolTimeoutService,
             CredentialLeaseService credentialLeaseService,
             com.cc01cc.p.xihe.cp.skill.SkillReadService skillReadService,
@@ -273,6 +313,7 @@ public class McpProxyController extends McpProxyControllerRules {
                 delegationBudgetService,
                 mcpInvocationService,
                 lineageInvocationService,
+                mcpBudgetChargeService,
                 this.support,
                 this.auth,
                 this);

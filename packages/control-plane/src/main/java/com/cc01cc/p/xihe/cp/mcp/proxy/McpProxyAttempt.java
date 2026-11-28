@@ -180,6 +180,27 @@ public class McpProxyAttempt {
         }
     }
 
+    /** The durable invocation id keys the budget ledger; a call without one gets a fresh id. */
+    public UUID budgetOperationItemId(String body, HttpHeaders headers) {
+        String toolCallId = support.canonicalToolCallId(headers, body);
+        if (toolCallId != null) {
+            UUID invocationId = mcpInvocationService.findAgentInvocation(
+                    headers.getFirst("X-Chat-Run-Id"), toolCallId).orElse(null);
+            if (invocationId != null) {
+                return invocationId;
+            }
+        }
+        return UUID.randomUUID();
+    }
+
+    /** The leaf session for budget attribution: the authenticated application session wins. */
+    public static String leafSession(String sessionId, AccessContext access) {
+        if (access.applicationSessionId() != null && !access.applicationSessionId().isBlank()) {
+            return access.applicationSessionId();
+        }
+        return sessionId;
+    }
+
     public void settleRejectedLineageInvocation(UUID invocationId) {
         if (invocationId == null) {
             return;

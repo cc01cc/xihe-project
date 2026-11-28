@@ -32,6 +32,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import java.util.List;
 import java.util.Map;
 import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
+import com.cc01cc.p.xihe.cp.mcp.McpBudgetChargeService;
 import com.cc01cc.p.xihe.cp.mcp.McpToolTimeoutService;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
 import com.cc01cc.p.xihe.cp.mcp.RequestRewriter;
@@ -57,6 +58,7 @@ public class McpProxyInvoke {
     private final com.cc01cc.p.xihe.cp.chat.DelegationBudgetService delegationBudgetService;
     final McpInvocationService mcpInvocationService;
     final LineageInvocationService lineageInvocationService;
+    final McpBudgetChargeService budgetChargeService;
     final McpProxySupport support;
     final McpProxyAuth auth;
     McpProxyTransport transport;
@@ -80,7 +82,7 @@ public class McpProxyInvoke {
             AgentSpawnExecutionService agentSpawnExecutionService,
             com.cc01cc.p.xihe.cp.chat.DelegationBudgetService delegationBudgetService,
             McpInvocationService mcpInvocationService,
-            LineageInvocationService lineageInvocationService,
+            LineageInvocationService lineageInvocationService, McpBudgetChargeService budgetChargeService,
             McpProxySupport support,
             McpProxyAuth auth,
             McpProxyController host) {
@@ -96,6 +98,7 @@ public class McpProxyInvoke {
         this.delegationBudgetService = delegationBudgetService;
         this.mcpInvocationService = mcpInvocationService;
         this.lineageInvocationService = lineageInvocationService;
+        this.budgetChargeService = budgetChargeService;
         this.owned = new McpProxyDispatchOwned(this);
         this.support = support;
         this.auth = auth;
@@ -386,14 +389,18 @@ public class McpProxyInvoke {
         LineageInvocationService.Reservation lineageReservation = owned.reserveLineage(
                 wsId, body, headers, sessionId, access, toolName, face);
 
-        ResponseEntity<String> cpOwnedResponse = owned.dispatchCpOwned(body, headers, sessionId, access, wsId,
-                toolName, serverId, policySummary, lineageReservation, spawnInvocation,
-                deferredApprovalGrantId);
-        if (cpOwnedResponse != null) {
-            return cpOwnedResponse;
-        }
-        return applyForward(wsId, toolName, serverId, body, headers, sessionId, access,
-                rewritten, policySummary, lineageReservation);
+        // task-1531 (DEV-018 §3): reserve before the first byte leaves CP, then settle or refund.
+        final String approvalGrantId = deferredApprovalGrantId;
+        return budgetChargeService.run(attempt.budgetOperationItemId(body, headers), wsId, serverId,
+                attempt.leafSession(sessionId, access), headers.getFirst("X-Chat-Run-Id"),
+                access.userId(), body, () -> {
+                    ResponseEntity<String> cpOwned = owned.dispatchCpOwned(body, headers, sessionId,
+                            access, wsId, toolName, serverId, policySummary, lineageReservation,
+                            spawnInvocation, approvalGrantId);
+                    return cpOwned != null ? cpOwned
+                            : applyForward(wsId, toolName, serverId, body, headers, sessionId, access,
+                                    rewritten, policySummary, lineageReservation);
+                });
     }
 
     /** task-1264：预算头、job 覆写与最终转发（__system__ / remote / stdio 三出口）。 */
@@ -481,7 +488,6 @@ public class McpProxyInvoke {
         return transport.forwardToRuntime(wsId, serverId, body, headers, sessionId, access,
                 forwardWait, policySummary, lineageReservation);
     }
-
 
     /** task-1264：spawn 派发前的上下文预备（非 spawn 工具直接返回 null）。 */
 

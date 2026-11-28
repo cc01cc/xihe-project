@@ -198,8 +198,10 @@ public class McpBudgetLedgerService {
                 level.kind(), now));
         McpBudgetTypes.Reading reading = store.readLayer(level, serverName, caps.windowStart());
         Map<String, Object> extra = capExceededExtra(caps, level, reading, estimate);
-        String detail = "MCP budget cap exceeded at " + level.kind() + " for server '"
-                + serverName + "' (" + extra.get("metric") + ")";
+        String detail = "MCP budget is exhausted at the " + level.kind() + " level for server '"
+                + serverName + "': " + extra.get("metric") + " used " + extra.get("used")
+                + " of " + extra.get("cap") + " (remaining " + extra.get("remaining")
+                + "). Wait for the next budget window or ask an administrator to raise this cap.";
         return new CpApiException(HttpStatus.TOO_MANY_REQUESTS, "MCP_BUDGET_CAP_EXCEEDED", detail)
                 .withExtra(extra);
     }

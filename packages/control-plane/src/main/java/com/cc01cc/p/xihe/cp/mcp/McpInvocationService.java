@@ -61,6 +61,7 @@ public class McpInvocationService {
     private final McpDispatchHistoryRepository history;
     private final ChatRunRepository chatRuns;
     private final DbLockTimeout dbLockTimeout;
+    private final McpBudgetChargeService budgetChargeService;
     /**
      * PLAN-0510 A类修复：并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
      * 事务标记为 aborted / rollback-only。因此在**独立新事务**里执行插入尝试，并在另一个
@@ -68,17 +69,30 @@ public class McpInvocationService {
      */
     private final TransactionTemplate newTransaction;
 
+    /** Overload for callers that do not manage MCP budget (tests, read-only projections). */
     public McpInvocationService(McpInvocationRepository invocations,
                                 McpAttemptRepository attempts,
                                 McpDispatchHistoryRepository history,
                                 ChatRunRepository chatRuns,
                                 DbLockTimeout dbLockTimeout,
                                 PlatformTransactionManager transactionManager) {
+        this(invocations, attempts, history, chatRuns, dbLockTimeout, null, transactionManager);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public McpInvocationService(McpInvocationRepository invocations,
+                                McpAttemptRepository attempts,
+                                McpDispatchHistoryRepository history,
+                                ChatRunRepository chatRuns,
+                                DbLockTimeout dbLockTimeout,
+                                McpBudgetChargeService budgetChargeService,
+                                PlatformTransactionManager transactionManager) {
         this.invocations = invocations;
         this.attempts = attempts;
         this.history = history;
         this.chatRuns = chatRuns;
         this.dbLockTimeout = dbLockTimeout;
+        this.budgetChargeService = budgetChargeService;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -489,6 +503,11 @@ public class McpInvocationService {
         appendHistory(invocationId, target != null ? target.getId() : null,
                 McpDispatchHistory.EVENT_ATTEMPT_LATE_CONFIRMED, fromStatus, toStatus,
                 "runtime", "{\"confirmed\":" + confirmed + "}");
+        // task-1531: a confirmed termination is the moment an unknown-outcome reservation may be
+        // refunded (DEV-018 §3.1: never release before the underlying call is confirmed stopped).
+        if (budgetChargeService != null) {
+            budgetChargeService.releaseOnConfirmedTermination(invocationId, confirmed);
+        }
         logger.info("[LIFECYCLE] service=cp event=mcp_late_termination invocationId={} attemptId={} confirmed={} fromStatus={}",
                 invocationId, target != null ? target.getId() : null, confirmed, fromStatus);
     }
