@@ -151,7 +151,7 @@ flowchart LR
 | 语音 I/O | ✅ 已实现 | 浏览器支持 Web Speech API 时提供 STT/TTS |
 | PDF 处理 | ✅（有限制） | pdfjs-dist 预览与文本提取；提取路径不含 OCR |
 | 主题系统 | ✅ 已实现 | dark、light、system |
-| 国际化 | ✅ 已实现 | zh-CN / en-US；`src/i18n/locale.ts#applyLocale` 是统一入口，切换后持久化并同步 `<html lang>`（PLAN-0602） |
+| 国际化 | ✅ 已实现 | zh-Hans / en；`src/i18n/locale.ts#applyLocale` 是统一入口，切换后持久化并同步 `<html lang>`（PLAN-0602） |
 | 知识库（RAG） | ✅（有限制） | 文档分块、Embedding 与 pgvector；嵌入 profile 按 Workspace/User 整组配置（固定百炼 Multimodal-Embedding 模型、768 维），向量行按连接与 profile 分区；未配置 embedding profile 时 `/api/v1/rag/*` → `409 EMBEDDING_PROFILE_REQUIRED` |
 | API 请求模板 | ✅ 已实现 | 按 ProviderConnection 的 API Type 编辑原生请求体；解析顺序 Model override → Connection default → 类型内置默认；发布修订不可变（PLAN-0439） |
 | 多主体会话参与者 | ✅ 已实现 | `session_participants` 用多态引用存 HUMAN / AGENT，会话角色 PRIMARY / MEMBER / GUARD，`order_index` 单调递增（删除留空洞、不重排）；`@` 提及（含 `@all`）在提交时按当前 roster 最长匹配解析，歧义/未命中 fail-closed 并记 `unresolvedTokens`；唤醒策略 `ALL_MESSAGES` / `MENTION` / `SCHEDULE`，回应策略 `ALWAYS` / `WHEN_MENTIONED` / `JUDGE` / `MUTED`；`@all` 默认只 PRIMARY 回应；会话并发上限只作 UX 提示，真实并发由资源治理控制 |

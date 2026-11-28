@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         standaloneDialog: {
             title: "新建独立会话",
             body: "独立会话不属于任何工作区。选一个智能体作为这条会话的应答者。",
@@ -14,7 +14,7 @@ export const messages = {
             failed: "操作失败",
         },
     },
-    "en-US": {
+    en: {
         standaloneDialog: {
             title: "New standalone session",
             body: "A standalone session belongs to no workspace. Pick an agent to answer in it.",

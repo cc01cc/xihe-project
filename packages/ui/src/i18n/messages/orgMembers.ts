@@ -5,7 +5,7 @@
  * task-1489 补充：表格单元格只放值或短标记；禁用原因一律用图标 + tooltip 承载。
  */
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         orgMembers: {
             // PLAN-0773 M3（task-240）：全局模块「组织成员」读面。404 与 403 是**两个语义**：
             // 404 ORG_UNIT_NOT_FOUND = 非成员/不存在（不许说「没权限」）；403 FORBIDDEN = 缺
@@ -299,7 +299,7 @@ export const messages = {
             createDone: "我已保存，关闭",
         },
     },
-    "en-US": {
+    en: {
         orgMembers: {
             title: "Org members",
             // task-1481: name the page only; operational details belong next to the controls.

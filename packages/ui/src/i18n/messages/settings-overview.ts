@@ -6,7 +6,7 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         colorScheme: {
             title: "配色方案",
             hint: "选中后立即生效，并记住你的选择。",
@@ -294,7 +294,7 @@ export const shardMessages = {
         tabUser: "用户",
         tabInstance: "实例",
     },
-    "en-US": {
+    en: {
         colorScheme: {
             title: "Color scheme",
             hint: "Picking one applies immediately and is remembered.",

@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         // PLAN-0772 M2：资源模块（搬出 /settings 之后的新顶层入口）。
         // tab 文案写**所属主体**（我的 / 本工作区 / 全平台），不写层名 —— 这是用户 7/7 表态
         // 里唯一被改的一条（Q4 技能也要分层），其余四屏沿用同一套措辞。
@@ -263,7 +263,7 @@ export const messages = {
             },
         },
     },
-    "en-US": {
+    en: {
         // PLAN-0772 M2: the resources module (a new top-level entry after leaving /settings).
         resources: {
             navGroup: "Resources",

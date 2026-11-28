@@ -6,7 +6,7 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         /**
          * task-168（F-18）：设置区统一错误面。两类形态：
          * ① 404 / MOCK_ENDPOINT_MISSING ⇒ 后端缺口（中性虚线卡 + 解释弹窗，对齐左侧导航
@@ -377,7 +377,7 @@ export const shardMessages = {
         importChats: "会话",
         importMessages: "消息数",
     },
-    "en-US": {
+    en: {
         /**
          * task-168 (F-18): unified settings error surface. Two shapes:
          * ① 404 / MOCK_ENDPOINT_MISSING ⇒ backend gap (neutral dashed card + explainer

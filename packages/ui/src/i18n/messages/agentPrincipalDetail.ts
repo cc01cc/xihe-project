@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         // task-191：主体详情抽屉（三层共用）与委派预算字段组。
         agentPrincipalDetail: {
             configure: "配置",
@@ -104,7 +104,7 @@ export const messages = {
             unknownSectionHint: "该列表视图不携带此项现值；请到用户层的主体页面配置。",
         },
     },
-    "en-US": {
+    en: {
         // task-191: shared principal detail drawer (three layers) + delegation budget fields.
         agentPrincipalDetail: {
             configure: "Configure",

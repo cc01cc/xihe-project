@@ -1,6 +1,7 @@
 import { createI18n } from "vue-i18n";
 
 import { mergeMessages, type I18nMessageSource, type I18nTree } from "./shard-merge.ts";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "./locales";
 import { messages as errorsMessages } from "./messages/errors";
 import { messages as authErrorsMessages } from "./messages/authErrors";
 import { messages as userQuestionsMessages } from "./messages/userQuestions";
@@ -53,7 +54,6 @@ import { shardMessages as workspaceAgentsShardMessages } from "./messages/worksp
 import { shardMessages as workspaceLifecycleMessages } from "./messages/workspace-lifecycle";
 import { shardMessages as workspaceSettingsMessages } from "./messages/workspace-settings";
 
-type Locale = "zh-CN" | "en-US";
 type LocaleBundle = Record<Locale, I18nTree>;
 
 /** 一条合并来源：普通域自带根键（不填 `root`），平铺分片填自己的 `i18nRoot`。 */
@@ -123,14 +123,14 @@ function localeMessages(locale: Locale): I18nTree {
     return mergeMessages(sources);
 }
 
-export const messages = {
-    "zh-CN": localeMessages("zh-CN"),
-    "en-US": localeMessages("en-US"),
-};
+// task-1440：message 根键从 SSOT 派生（`zh-Hans` / `en`），不再各写一份字面量。
+export const messages = Object.fromEntries(
+    SUPPORTED_LOCALES.map((locale) => [locale, localeMessages(locale)]),
+) as LocaleBundle;
 
 export const i18n = createI18n({
     legacy: false,
-    locale: "zh-CN",
-    fallbackLocale: "en-US",
+    locale: DEFAULT_LOCALE,
+    fallbackLocale: "en",
     messages,
 });

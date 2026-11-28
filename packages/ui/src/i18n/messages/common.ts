@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         common: {
             loading: "加载中...",
             uploading: "上传中...",
@@ -36,7 +36,7 @@ export const messages = {
             unnamedUser: "未命名用户",
         },
     },
-    "en-US": {
+    en: {
         common: {
             loading: "Loading...",
             uploading: "Uploading...",

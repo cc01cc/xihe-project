@@ -79,7 +79,8 @@ export const I18N_INDEX = "src/i18n/index.ts";
 export const I18N_ROOT_NAME = "workspace";
 
 /** 必须同时取到键的 locale；缺一或取到 0 个 ⇒ 红。 */
-export const LOCALE_NAMES = ["zh-CN", "en-US"];
+// task-1440：UI locale 规范值（与 src/i18n/locales.ts SSOT 派生的 message 根键一致）。
+export const LOCALE_NAMES = ["zh-Hans", "en"];
 
 /** FT6 判据：文件树可见高度占面板高度的最小比例。 */
 export const TREE_MIN_RATIO = 0.6;

@@ -6,7 +6,7 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         presetsTitle: "授权预设与绑定",
         presetsSubtitle:
             "授权预设可选的能力项由服务端目录定义，本页只负责挑选；绑定按作用域整体保存。",
@@ -164,7 +164,7 @@ export const shardMessages = {
             generic: "操作失败，请稍后重试。",
         },
     },
-    "en-US": {
+    en: {
         presetsTitle: "Grant presets & bindings",
         presetsSubtitle:
             "The atoms available to a grant preset come from the server catalog; this page only selects them, and a binding save replaces the whole scope.",

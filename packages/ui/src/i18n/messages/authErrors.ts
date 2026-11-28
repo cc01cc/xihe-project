@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         // task-758：认证面（登录/注册/首装）的本地化错误文案。
         // 主文案永远不出现后端英文 detail；码单独渲染，原文只进可展开的技术详情。
         authErrors: {
@@ -17,7 +17,7 @@ export const messages = {
             technicalDetails: "技术详情",
         },
     },
-    "en-US": {
+    en: {
         // task-758: localized auth-surface copy. The raw backend detail never enters the
         // primary copy; the stable code renders separately and the detail sits in a disclosure.
         authErrors: {

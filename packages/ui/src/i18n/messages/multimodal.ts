@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         multimodal: {
             dropImage: "拖放图片到这里",
             uploadFailed: "上传失败",
@@ -8,7 +8,7 @@ export const messages = {
             cancel: "取消",
         },
     },
-    "en-US": {
+    en: {
         multimodal: {
             dropImage: "Drop image here",
             uploadFailed: "Upload failed",

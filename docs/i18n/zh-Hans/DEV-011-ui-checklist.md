@@ -151,7 +151,7 @@ status: active
 ## 8. i18n
 
 - [ ] 所有用户可见文案使用 `t()` 国际化函数
-- [ ] `zh-CN` 和 `en-US` 两个 locale 均有对应 key
+- [ ] `zh-Hans` 和 `en` 两个 locale 均有对应 key
 - [ ] 链接文字不出现原始 key（如 `login.login`）
 - [ ] 表单验证错误信息有对应翻译
 - [ ] 中英两侧键集合差集 = 0（2026-11-10 实测：`packages/ui/src/i18n/index.ts` zh 2307 / en 2307）—— 机器判据：`mise run lint:i18n`（该任务起为常驻门禁，只读、通过时零输出） <!-- task-96 -->

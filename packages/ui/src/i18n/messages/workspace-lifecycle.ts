@@ -6,7 +6,7 @@
 export const i18nRoot = "workspace";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         chatHeader: "工作区会话",
         eventsConnected: "文件事件已连接",
         eventsReconnecting: "文件事件重连中",
@@ -325,7 +325,7 @@ export const shardMessages = {
             errNotFound: "任务不存在或已删除",
         },
     },
-    "en-US": {
+    en: {
         chatHeader: "Workspace session",
         eventsConnected: "File events connected",
         eventsReconnecting: "Reconnecting file events",

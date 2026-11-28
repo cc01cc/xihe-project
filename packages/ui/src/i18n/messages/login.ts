@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         login: {
             title: "登录",
             username: "邮箱/用户名",
@@ -18,7 +18,7 @@ export const messages = {
             hasAccount: "已有账号？",
         },
     },
-    "en-US": {
+    en: {
         login: {
             title: "Login",
             username: "Email/Username",

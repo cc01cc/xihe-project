@@ -837,7 +837,7 @@ XIHE_VERIFY_PASSWORD=<admin 密码> mise run xihe -- verify \
   **整条车道加载失败**（`playwright test --list` 归零、报 `No tests found`），不是一条用例红。判据两条：①块注释正文以星号结尾 ②扫到文件末尾仍停在注释或字符串里；**行注释里的同样写法安全、
   不计入**。门本体**不依赖 typescript**（手写词法；门在仓库根 cwd 跑，typescript 只装在 `packages/ui`，用它会把这个门变成「依赖 UI 依赖树才能跑的门」）。变异样例
   `scripts/fixtures/e2e-block-comments/`，自测 `scripts/check-e2e-block-comments.test.mjs`（已接入 `mise run test:cli`）。 <!-- task-252 task-66 task-62 -->
-- **i18n 门禁（该任务，2026-11-10）**：`mise run lint:i18n`（= `node scripts/i18n-scan.mjs`，已并入 `mise run lint`）**只读**扫描三件事 —— ①zh-CN/en-US 键集合差集 ②同一键两侧 `{placeholder}`
+- **i18n 门禁（该任务，2026-11-10）**：`mise run lint:i18n`（= `node scripts/i18n-scan.mjs`，已并入 `mise run lint`）**只读**扫描三件事 —— ①zh-Hans/en 键集合差集 ②同一键两侧 `{placeholder}`
   集合是否一致 ③源码里 `t("…")` 的静态引用能否在两侧解析。**通过时零输出、exit 0**；有问题 exit 1 并逐条点名（第 ③ 类带 `file:line`）；脚本自身/仓库结构坏掉 exit 2（脚本问题不算产品问题）。
   `-- --json` 出结构化报告，`-- --root <dir>` 扫别的根（单测夹具用）。为什么要有这道门：2026-11-10 它抓到 `ApprovalModal.vue` 把 `workspace.approvalResolvedElsewhereDraftKept` 写成 `chat.*`
   ⇒ **用户看到一串裸 key**（静态类型不报、单测不崩、页面照渲染）。自动测：`node --test scripts/i18n-scan.test.mjs`（含缺键/占位漂移/未解析引用/结构坏掉四类负例）。 <!-- task-96 -->

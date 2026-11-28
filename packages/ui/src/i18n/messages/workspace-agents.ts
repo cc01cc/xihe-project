@@ -6,7 +6,7 @@
 export const i18nRoot = "workspace";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         noSession: "暂无活动会话",
         createSession: "新建会话",
         chooseAgentTitle: "选择智能体",
@@ -293,7 +293,7 @@ export const shardMessages = {
         agentAtomManageOrgUnitMembers: "管理组织成员",
         agentAtomReadOrgUnitMembers: "读取组织成员",
     },
-    "en-US": {
+    en: {
         noSession: "No active session",
         createSession: "New session",
         chooseAgentTitle: "Choose an Agent",

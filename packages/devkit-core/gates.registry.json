@@ -81,6 +81,10 @@
         "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
       },
       {
+        "file": "check-locale-normalized.mjs",
+        "reason": "package.json scripts（A03-xihe/packages/ui/package.json；task-1440）"
+      },
+      {
         "file": "check-lint-rule-registry.mjs",
         "reason": "mise task（A03-xihe/mise.toml）"
       },

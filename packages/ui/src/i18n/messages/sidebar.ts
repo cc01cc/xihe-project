@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         sidebar: {
             // task-89：工作区侧栏面板是无名 complementary ⇒ 补可访问名（描述内容，不描述位置）。
             panelLabel: "工作区与会话面板",
@@ -99,7 +99,7 @@ export const messages = {
             mobileDescription: "移动端侧边栏。",
         },
     },
-    "en-US": {
+    en: {
         sidebar: {
             // task-89: the workspace sidebar panel was an unnamed complementary landmark.
             panelLabel: "Workspace and session panel",

@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         steer: {
             fromLead: "来自 Lead",
             fromLeadNamed: "来自 {name}",
@@ -19,7 +19,7 @@ export const messages = {
             attachmentsUnsupported: "插话仅支持文本，请先移除附件",
         },
     },
-    "en-US": {
+    en: {
         steer: {
             fromLead: "From Lead",
             fromLeadNamed: "From {name}",

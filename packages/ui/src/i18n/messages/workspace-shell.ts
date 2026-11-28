@@ -6,7 +6,7 @@
 export const i18nRoot = "workspace";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         panelCode: "代码",
         panelChanges: "变更",
         noWorkspaceTitle: "暂无工作区",
@@ -142,7 +142,7 @@ export const shardMessages = {
         // 中文侧沿用既有「未命名」口径（`singleChat.untitled` / `standaloneChat.untitled`）。
         sessionDefaultTitle: "未命名会话",
     },
-    "en-US": {
+    en: {
         panelCode: "Code",
         panelChanges: "Changes",
         noWorkspaceTitle: "No workspace yet",

@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         files: {
             newFile: "新建文件",
             rename: "重命名",
@@ -59,7 +59,7 @@ export const messages = {
             mobileSheetDescription: "浏览和管理当前 workspace 的文件。",
         },
     },
-    "en-US": {
+    en: {
         files: {
             newFile: "New file",
             rename: "Rename",

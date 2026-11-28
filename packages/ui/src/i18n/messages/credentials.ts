@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         credentials: {
             title: "凭据",
             heading: "凭据管理",
@@ -153,7 +153,7 @@ export const messages = {
             eventRevealed: "查看",
         },
     },
-    "en-US": {
+    en: {
         credentials: {
             title: "Credentials",
             heading: "Credentials",

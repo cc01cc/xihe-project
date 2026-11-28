@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         validation: {
             principalNameRequired: "名称不能为空",
             principalNameWhitespace: "名称前后不能有空格",
@@ -13,7 +13,7 @@ export const messages = {
             controlCharacter: "不能包含换行、制表等控制字符",
         },
     },
-    "en-US": {
+    en: {
         validation: {
             principalNameRequired: "A name is required",
             principalNameWhitespace: "No leading or trailing spaces allowed",

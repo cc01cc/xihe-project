@@ -6,7 +6,7 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         light: "浅色",
         dark: "深色",
         system: "跟随系统",
@@ -186,7 +186,7 @@ export const shardMessages = {
             consolas: "Consolas",
         },
     },
-    "en-US": {
+    en: {
         light: "Light",
         dark: "Dark",
         system: "System",

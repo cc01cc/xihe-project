@@ -6,7 +6,7 @@
 export const i18nRoot = "workspace";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         tabChatFallback: "对话",
         tabClose: "关闭页签",
         // task-174（S2b）：容器内页签行的容器名（每个容器一行页签）。
@@ -148,7 +148,7 @@ export const shardMessages = {
         participantCursorSelfOnly: "只能推进你自己的已读位置。",
         participantCursorAdvanceFailed: "标记已读失败，请稍后重试。",
     },
-    "en-US": {
+    en: {
         tabChatFallback: "Chat",
         tabClose: "Close tab",
         // task-174 (S2b): container names for the per-container tab rows.

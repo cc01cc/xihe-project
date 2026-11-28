@@ -9,14 +9,14 @@
  * 会被判整棵覆盖（task-1059 / task-1035 的失明形态）。
  */
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         settingsLlm: {
             providerHub: {
                 verifyTimeout: "验证超时，请重试",
             },
         },
     },
-    "en-US": {
+    en: {
         settingsLlm: {
             providerHub: {
                 verifyTimeout: "Verification timed out; please retry",

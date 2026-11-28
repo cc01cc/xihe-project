@@ -6,7 +6,7 @@
 export const i18nRoot = "workspace";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         settingsTitle: "工作区设置",
         // task-53（batch-01 D3）：原先写「常规信息**与成员**」，但成员自 task-236 起
         // 已是一级页（/workspace/:id/members，自带 membersPageDesc）⇒ 描述许诺了本页
@@ -245,7 +245,7 @@ export const shardMessages = {
         environmentJobCleanupStatusUnknown: "未知清理状态",
         releaseReasonUnknown: "未知释放原因",
     },
-    "en-US": {
+    en: {
         settingsTitle: "Workspace Settings",
         // task-53: the members half-sentence was untrue (members is a first-class page
         // since task-236), so it is dropped rather than turned into a pointer.

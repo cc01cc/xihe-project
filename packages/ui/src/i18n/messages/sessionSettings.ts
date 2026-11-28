@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         sessionSettings: {
             title: "会话设置",
             expand: "展开会话设置",
@@ -23,7 +23,7 @@ export const messages = {
             tierReasonNoAtom: "缺少 session:permission:configure",
         },
     },
-    "en-US": {
+    en: {
         sessionSettings: {
             title: "Session settings",
             expand: "Expand session settings",

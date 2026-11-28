@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         register: {
             title: "注册",
             email: "邮箱（可选）",
@@ -19,7 +19,7 @@ export const messages = {
             login: "登录",
         },
     },
-    "en-US": {
+    en: {
         register: {
             title: "Register",
             email: "Email (optional)",

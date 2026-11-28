@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         chat: {
             titleChat: "对话",
             searchMessages: "搜索消息",
@@ -647,7 +647,7 @@ export const messages = {
             approvalAutoOffFailed: "关闭自动放行失败，自动放行仍然开启，请重试",
         },
     },
-    "en-US": {
+    en: {
         chat: {
             titleChat: "Chat",
             searchMessages: "Search messages",

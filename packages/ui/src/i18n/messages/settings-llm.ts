@@ -6,7 +6,7 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         domainLlmProvider: "LLM Provider",
         domainContextPolicy: "上下文策略",
         domainAgentRuntime: "智能体执行参数",
@@ -76,7 +76,7 @@ export const shardMessages = {
         addProvider: "添加 Provider",
         deleteProvider: "删除",
     },
-    "en-US": {
+    en: {
         domainLlmProvider: "LLM Provider",
         domainContextPolicy: "Context Policy",
         domainAgentRuntime: "Agent execution settings",

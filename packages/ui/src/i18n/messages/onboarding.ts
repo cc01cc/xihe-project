@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         onboarding: {
             title: "配置初始超级管理员账号",
             firstRunTitle: "首启管理员账号",
@@ -39,7 +39,7 @@ export const messages = {
             passwordRequired: "请填写密码",
         },
     },
-    "en-US": {
+    en: {
         onboarding: {
             title: "Set up the initial administrator account",
             firstRunTitle: "First-run administrator account",

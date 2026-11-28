@@ -142,8 +142,8 @@ const catalogProviders = ref<ProviderDefinition[]>([]);
 
 /** task-125：语言显示名只有 id → i18n key 映射；清单本体永远是 SUPPORTED_LOCALES。 */
 const LANGUAGE_LABEL_KEY: Record<Language, string> = {
-    "zh-CN": "settings.languageZh",
-    "en-US": "settings.languageEn",
+    "zh-Hans": "settings.languageZh",
+    en: "settings.languageEn",
 };
 
 /** task-170 / F-11：日志级别是 CP 值（INFO/...），正文给中文名，值仍用原文。 */

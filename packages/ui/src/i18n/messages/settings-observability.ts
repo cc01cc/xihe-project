@@ -6,7 +6,7 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         monitoring: "系统监控",
         audit: "操作审计",
         auditTitle: "操作审计",
@@ -136,7 +136,7 @@ export const shardMessages = {
         checkpointCleanupEmpty: "没有需要清理的切片",
         checkpointCleanupFailed: "清理失败",
     },
-    "en-US": {
+    en: {
         monitoring: "Monitoring",
         audit: "Audit",
         auditTitle: "Operation Audit",

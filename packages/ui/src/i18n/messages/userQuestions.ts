@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         userQuestions: {
             title: "待你回答",
             pendingCount: "{count} 条待答",
@@ -22,7 +22,7 @@ export const messages = {
             empty: "没有待你回答的问题",
         },
     },
-    "en-US": {
+    en: {
         userQuestions: {
             title: "Waiting for your answer",
             pendingCount: "{count} pending",

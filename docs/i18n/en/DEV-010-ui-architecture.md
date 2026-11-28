@@ -187,7 +187,7 @@ A session is **multi-principal** (human participants + multiple Agent principals
   attachment-only message; `MessageItem` renders via `/api/v1/files/{fileId}`; workspace files are writable through `POST /api/v1/files/upload` with a 64 MiB per-file limit (attachment
   read-only convention in DEV-017).
 - **Images**: drag/select triggers automatic Canvas compression (`maxDimension(file, 2048)`); PDFs preview via pdfjs-dist (dynamic import) plus text extraction.
-- **i18n**: `t()` based, `zh-CN`/`en-US` locales; convention: `t()` messages must avoid `{...}` placeholders (some historical copy still contains them — known exception).
+- **i18n**: `t()` based, `zh-Hans`/`en` locales; convention: `t()` messages must avoid `{...}` placeholders (some historical copy still contains them — known exception).
 - **Theme**: dark / light / system (`ConfigSettings` dropdown); reka-ui (coexisting with the shadcn-vue wrapper layer) + Tailwind v4 HSL variables. **Default visual language = B (dense,
   D31-M2)**: tokens live in `:root` of `packages/ui/src/styles/main.css` (body 14px / line-height 20px, 4px spacing step, primary radius 4px, single accent `#2450c8`; before this ruling it
   was a 3.5px step + line-height 1.55, see the `@theme` comment at `main.css:290`); A/C exist only via `?variant=a|c` for comparison and regression, and components must not scatter new

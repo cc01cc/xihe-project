@@ -1,10 +1,10 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         nav: {
             open: "打开导航",
         },
     },
-    "en-US": {
+    en: {
         nav: {
             open: "Open navigation",
         },

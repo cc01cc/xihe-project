@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         // TODO(i18n): 中文措辞待 B-7 落位定稿后统一打磨（PLAN-0660 T5.21）；键名已按 design 冻结。
         // task-45：错误面统一入口（lib/errorMessages.ts#presentError）的兜底文案。
         // 为什么放顶层：这个入口同时服务设置区 / 工作区 / 聊天三条面，塞进 settings.* 会让
@@ -17,7 +17,7 @@ export const messages = {
             errorCodeLabel: "错误码",
         },
     },
-    "en-US": {
+    en: {
         // task-45: fallback copy for the single error-presentation entry
         // (lib/errorMessages.ts#presentError). Top-level on purpose: it serves settings,
         // workspace and chat surfaces alike. States what happened and what to do next;

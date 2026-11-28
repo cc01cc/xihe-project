@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         monitor: {
             refresh: "刷新监控数据",
             loading: "正在加载监控数据…",
@@ -180,7 +180,7 @@ export const messages = {
             },
         },
     },
-    "en-US": {
+    en: {
         monitor: {
             refresh: "Refresh monitor data",
             loading: "Loading monitor data…",

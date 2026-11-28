@@ -6,7 +6,7 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         // task-1457：分区壳只留「标题 + 说明」两行；kicker 位保留但不再显示。
         providerPartitionKicker: "",
         providerPartitionTitle: "LLM 连接与默认身份",
@@ -267,7 +267,7 @@ export const shardMessages = {
             toastDeleteFailed: "Provider 删除失败",
         },
     },
-    "en-US": {
+    en: {
         // task-1457: section shell keeps title + description only; the kicker slot stays empty.
         providerPartitionKicker: "",
         providerPartitionTitle: "LLM Connections & Default Identity",

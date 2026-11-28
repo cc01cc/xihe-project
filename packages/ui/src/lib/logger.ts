@@ -438,7 +438,7 @@ class Logger {
         this.deduped = 0;
         this.dropped = 0;
         if (deduped === 0 && dropped === 0) return;
-        const ts = new Date().toLocaleTimeString("zh-CN");
+        const ts = new Date().toLocaleTimeString("zh");
         // 一行本地可见（logger 实现层允许落 console）；不与本批混淆 ⇒ 不推入 telemetry batch。
         // oxlint-disable-next-line no-console
         console.debug(`[${ts}] [DEBUG]`, "telemetry folded", { deduped, dropped });
@@ -489,7 +489,7 @@ class Logger {
             data: data ? this.sanitizeData(data) : undefined,
         };
 
-        const ts = new Date(entry.timestamp).toLocaleTimeString("zh-CN"),
+        const ts = new Date(entry.timestamp).toLocaleTimeString("zh"),
             prefix = `[${ts}] [${level.toUpperCase()}]${deviceTag}`;
         // oxlint-disable-next-line no-console
         const cfn =

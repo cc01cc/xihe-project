@@ -835,7 +835,7 @@ export interface ModelFavorite {
     model: string;
 }
 
-export type Language = "zh-CN" | "en-US";
+export type Language = "zh-Hans" | "en";
 
 export type SSEEventType =
     | "token"

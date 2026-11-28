@@ -19,8 +19,8 @@ import type { Language } from "../../types";
 const { t } = useI18n(),
     settings = useSettingsStore(),
     LABELS: Record<Language, string> = {
-        "zh-CN": "settings.languageZh",
-        "en-US": "settings.languageEn",
+        "zh-Hans": "settings.languageZh",
+        en: "settings.languageEn",
     };
 </script>
 

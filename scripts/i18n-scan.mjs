@@ -33,7 +33,7 @@ const FLATTEN_KEYS_MODULE = "packages/ui/src/i18n/flatten-keys.ts";
 const SOURCE_DIR = "packages/ui/src";
 const SOURCE_EXTENSIONS = [".vue", ".ts"];
 /** 期望存在的两个 locale（缺一个就不是"翻译没做全"而是"文件结构坏了"）。 */
-const EXPECTED_LOCALES = ["zh-CN", "en-US"];
+const EXPECTED_LOCALES = ["zh-Hans", "en"];
 const SKIP_DIRS = new Set(["node_modules", "__tests__", "dist", "preview"]);
 const SKIP_FILE_SUFFIXES = [".spec.ts", ".test.ts", ".d.ts"];
 

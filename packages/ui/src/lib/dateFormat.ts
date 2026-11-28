@@ -39,7 +39,7 @@ export type DateInput = string | number | Date | null | undefined;
 export const DATE_FALLBACK = "—";
 
 /**
- * 显式选项集，**不用** `dateStyle`/`timeStyle`：`short` 在 en-US 会退成两位年
+ * 显式选项集，**不用** `dateStyle`/`timeStyle`：`short` 在 en 会退成两位年
  * （`11/2/26`），而这里要的是与语言一致的完整年。
  */
 const OPTIONS = {
@@ -140,8 +140,8 @@ export interface FormatDateTimeOptions {
 /**
  * 日期 + 时间。
  *
- * <p>实测读数（`2026-11-01T17:00:00Z`，宿主 Asia/Singapore）：zh-CN ⇒
- * `2026/11/2 01:00:00`；en-US ⇒ `11/2/2026, 01:00:00 AM`。</p>
+ * <p>实测读数（`2026-11-01T17:00:00Z`，宿主 Asia/Singapore）：zh-Hans ⇒
+ * `2026/11/2 01:00:00`；en ⇒ `11/2/2026, 01:00:00 AM`。</p>
  */
 export function formatDateTime(
     value: DateInput,
@@ -162,7 +162,7 @@ export function formatDateTime(
  * 日期 + 时分秒，**月份用短名**（中「11月」/ 英「Nov」）。
  *
  * <p>存在的唯一理由：`RunTraceTimeline` 原先是 `dateStyle:"medium"`，而本入口整体不用
- * `dateStyle`（`short` 在 en-US 会退成两位年）。显式字段里只有 `month:"short"` 能复刻它的
+ * `dateStyle`（`short` 在 en 会退成两位年）。显式字段里只有 `month:"short"` 能复刻它的
  * 日期段，所以给它一个**具名**粒度，而不是把入口改造成能表达任意 `Intl` 选项的转发层。</p>
  *
  * <p>两种语言各自的字符串形态由 `__tests__/dateFormat.spec.ts` 钉住 —— 本注释不复制那些
@@ -178,7 +178,7 @@ export function formatDateTimeMedium(
     return formatterFor(currentLocale(), "dateTimeMedium", options.timeZone).format(date);
 }
 
-/** 只有日期，如 zh-CN `2026/11/2` / en-US `11/2/2026`。 */
+/** 只有日期，如 zh-Hans `2026/11/2` / en `11/2/2026`。 */
 export function formatDate(value: DateInput, fallback: string = DATE_FALLBACK): string {
     const date = toDate(value);
     return date ? formatterFor(currentLocale(), "date", undefined).format(date) : fallback;

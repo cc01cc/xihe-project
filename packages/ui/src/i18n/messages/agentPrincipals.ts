@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         agentPrincipals: {
             title: "智能体主体",
             heading: "智能体主体",
@@ -24,7 +24,7 @@ export const messages = {
             disabledBadge: "已停用",
         },
     },
-    "en-US": {
+    en: {
         agentPrincipals: {
             title: "Agent principals",
             heading: "Agent principals",

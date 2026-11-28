@@ -146,7 +146,7 @@ export function flattenI18nKeys(i18nDir: string): string[] {
             }
         }
     };
-    // 逐 locale 展开（不能从 messages 顶层展开，否则键会带 `zh-CN.` 前缀）
+    // 逐 locale 展开（不能从 messages 顶层展开，否则键会带 `zh-Hans.` 前缀）
     for (const locale of locales) {
         const sources: I18nMessageSource[] = modules.map((mod) => ({
             root: mod.i18nRoot,

@@ -6,10 +6,10 @@
 export const i18nRoot = "settings";
 
 export const shardMessages = {
-    "zh-CN": {
+    "zh-Hans": {
         platformAgentScope: {
-            count: "{count} 个实例归属智能体",
-            note: "这里只统计归属实例的智能体：由实例管理员创建、全实例共享。工作区「成员 → 智能体」与组织成员页里的主体通常更多，因为那里同时列出用户归属的智能体；两个数字范围不同，不是数据丢失。",
+            count: "{count} 个智能体",
+            note: "智能体按归属与权限可见。本页是实例层的管理入口，列出当前可管理的智能体；组织成员页与工作区「成员 → 智能体」按各自的归属和权限展示同一批主体。",
         },
         domainLogging: "日志设置",
         domainApprovalPolicy: "审批策略",
@@ -141,10 +141,10 @@ export const shardMessages = {
         fieldDefaultTimeoutSecs: "默认时限（秒）",
         fieldMaxTimeoutSecs: "上限（秒，0 = 未设上限）",
     },
-    "en-US": {
+    en: {
         platformAgentScope: {
-            count: "{count} instance-owned agent(s)",
-            note: "This page counts only instance-owned agents: created by an instance administrator and shared across the instance. The workspace's Members → Agents tab and Org members usually list more subjects because they also include user-owned agents. The two numbers use different scopes; nothing is missing.",
+            count: "{count} agent(s)",
+            note: "Agents are visible by ownership and permission. This page is the instance-tier management entry and lists the agents you can manage here; Org members and the workspace Members → Agents tab show the same subjects under their own ownership and permission scopes.",
         },
         domainLogging: "Logging",
         domainApprovalPolicy: "Approval Policy",

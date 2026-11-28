@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         workspacePicker: {
             title: "选择工作区",
             subtitle: "你的账号属于多个工作区。选择一个工作区开始工作。",
@@ -37,7 +37,7 @@ export const messages = {
             roleViewer: "只读",
         },
     },
-    "en-US": {
+    en: {
         workspacePicker: {
             title: "Choose a workspace",
             subtitle: "Your account belongs to more than one workspace. Pick one to continue.",

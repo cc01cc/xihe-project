@@ -1,5 +1,5 @@
 export const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         workspaceAgents: {
             setDefault: "设为默认",
             clearDefault: "取消默认",
@@ -12,7 +12,7 @@ export const messages = {
             frozenCapToggle: "展开查看全部",
         },
     },
-    "en-US": {
+    en: {
         workspaceAgents: {
             setDefault: "Set as default",
             clearDefault: "Clear default",
