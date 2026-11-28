@@ -17,6 +17,7 @@ import {
 import JsonFieldEditor from "./JsonFieldEditor.vue";
 import ContextTemplatesPanelProbeBar from "./ContextTemplatesPanelProbeBar.vue";
 import SettingsNavRow from "./SettingsNavRow.vue";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 import type { ApiInputType, ProviderConnection } from "../../types/providerConnection";
 import { logger } from "../../lib/logger";
 import { formatApiType } from "../../lib/apiTypeLabels";
@@ -413,38 +414,32 @@ async function save(publish: boolean) {
 </script>
 
 <template>
-    <section class="rounded-lg border bg-card" data-testid="model-config-panel">
-        <header class="border-b p-3">
-            <div class="flex flex-wrap items-center gap-2">
-                <h3 class="mr-auto text-sm font-semibold">
-                    {{ t("settings.ia.modelSectionTemplates") }}
-                </h3>
-                <Select v-model="selectedType">
-                    <SelectTrigger
-                        data-testid="api-request-type"
-                        :aria-label="t('common.apiType')"
-                        class="rounded-md border bg-background px-2 py-1 text-sm"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <!-- task-152: 选项名最长 191px（Anthropic Messages 协议@1），触发器 155px 装不下 4 个选项
-                         ⇒ 该处只有 4 项、不属 >8 项站点，保留 Select，仅给面板加下限 240px 让最长的那个完整显示
-                         （208px 实测文本区只有 162px，仍裁 2 项）。 -->
-                    <SelectContent class="min-w-60">
-                        <SelectItem
-                            v-for="type in types"
-                            :key="typeKey(type)"
-                            :value="typeKey(type)"
-                        >
-                            {{ formatApiType(type.apiTypeId, null, t) }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-            </div>
-            <p class="mt-1 text-xs text-muted-foreground">
-                {{ t("settings.ia.modelSectionTemplatesHint") }}
-            </p>
-        </header>
+    <SettingsSectionCard
+        data-testid="model-config-panel"
+        :title="t('settings.ia.modelSectionTemplates')"
+        :description="t('settings.ia.modelSectionTemplatesHint')"
+        :heading-level="3"
+        :padded="false"
+    >
+        <template #actions>
+            <Select v-model="selectedType">
+                <SelectTrigger
+                    data-testid="api-request-type"
+                    :aria-label="t('common.apiType')"
+                    class="rounded-md border bg-background px-2 py-1 text-sm"
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <!-- task-152: 选项名最长 191px（Anthropic Messages 协议@1），触发器 155px 装不下 4 个选项
+                     ⇒ 该处只有 4 项、不属 >8 项站点，保留 Select，仅给面板加下限 240px 让最长的那个完整显示
+                     （208px 实测文本区只有 162px，仍裁 2 项）。 -->
+                <SelectContent class="min-w-60">
+                    <SelectItem v-for="type in types" :key="typeKey(type)" :value="typeKey(type)">
+                        {{ formatApiType(type.apiTypeId, null, t) }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+        </template>
         <div class="grid min-h-80 md:grid-cols-[18rem_1fr]">
             <nav
                 class="border-b p-2 md:border-b-0 md:border-r"
@@ -700,5 +695,5 @@ async function save(publish: boolean) {
             </div>
         </div>
         <p v-if="error" role="alert" class="p-3 text-sm text-destructive">{{ error }}</p>
-    </section>
+    </SettingsSectionCard>
 </template>

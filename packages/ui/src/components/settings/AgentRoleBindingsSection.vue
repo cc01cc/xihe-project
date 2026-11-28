@@ -16,6 +16,7 @@ import { Badge } from "../ui/badge";
 import { Empty, EmptyDescription, EmptyHeader } from "../ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { LoaderCircle, X } from "@lucide/vue";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 /** T5.2: agent preset bindings live here so RoleBindingsPanel stays small. CP owns the gate;
  * errors render localized copy + code via presetErrorMessage (task-855), never CP detail. */
 const props = defineProps<{
@@ -215,14 +216,15 @@ watch(selectedPrincipalId, (next, previous) => {
 </script>
 
 <template>
-    <section data-testid="agent-preset-bindings-section" class="space-y-2 rounded border p-3">
-        <div class="flex items-start justify-between gap-2">
-            <div>
-                <h3 class="text-sm font-medium">{{ t("settings.presetsBindingsAgentTitle") }}</h3>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    {{ t("settings.presetsBindingsAgentHint") }}
-                </p>
-            </div>
+    <SettingsSectionCard
+        data-testid="agent-preset-bindings-section"
+        variant="nested"
+        :title="t('settings.presetsBindingsAgentTitle')"
+        :description="t('settings.presetsBindingsAgentHint')"
+        :heading-level="3"
+        body-class="space-y-2"
+    >
+        <template #actions>
             <Button
                 variant="outline"
                 size="sm"
@@ -232,7 +234,7 @@ watch(selectedPrincipalId, (next, previous) => {
             >
                 {{ t("settings.presetsDriftCompare") }}
             </Button>
-        </div>
+        </template>
 
         <p
             v-if="error"
@@ -394,5 +396,5 @@ watch(selectedPrincipalId, (next, previous) => {
             @close="driftOpen = false"
             @realigned="emit('notice', t('settings.presetsDriftRealigned'))"
         />
-    </section>
+    </SettingsSectionCard>
 </template>

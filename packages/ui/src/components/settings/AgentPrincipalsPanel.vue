@@ -14,6 +14,7 @@ import { causeErrorToastText } from "../../lib/errorMessages";
 import { logger } from "../../lib/logger";
 import { principalNameError } from "../../lib/principalName";
 import SettingsPermissionGate from "./SettingsPermissionGate.vue";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 import AgentPrincipalDetailDrawer, {
     type AgentPrincipalDetail,
 } from "./AgentPrincipalDetailDrawer.vue";
@@ -319,13 +320,16 @@ onMounted(refresh);
             {{ loadError }}
         </div>
 
-        <section class="min-w-0 rounded-lg border border-border bg-card">
-            <div class="flex items-center justify-between border-b border-border px-4 py-3">
-                <h2 class="text-sm font-medium" data-testid="agent-principals-list-heading">
-                    {{ t("agentPrincipals.listHeading") }}
-                </h2>
+        <SettingsSectionCard
+            class="min-w-0"
+            :title="t('agentPrincipals.listHeading')"
+            :heading-level="2"
+            title-test-id="agent-principals-list-heading"
+            :padded="false"
+        >
+            <template #actions>
                 <span class="text-xs text-muted-foreground">{{ agents.length }}</span>
-            </div>
+            </template>
             <div v-if="loading" class="p-4 text-sm text-muted-foreground">
                 {{ t("agentPrincipals.loading") }}
             </div>
@@ -394,7 +398,7 @@ onMounted(refresh);
                     </div>
                 </li>
             </ul>
-        </section>
+        </SettingsSectionCard>
 
         <AgentPrincipalDetailDrawer
             v-model:open="detailOpen"

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useCredentialsStore } from "../../../stores/credentials";
+import SettingsSectionCard from "../SettingsSectionCard.vue";
 
 type Permission = { actionClass: string; resource?: string };
 
@@ -74,13 +75,14 @@ onMounted(() => {
 </script>
 
 <template>
-    <section
-        class="space-y-2 rounded-md border border-dashed p-3"
+    <SettingsSectionCard
         data-testid="credential-role-block"
+        variant="nested"
+        :title="t('credentials.roleBlockTitle')"
+        :description="t('credentials.roleBlockHint')"
+        :heading-level="5"
+        body-class="space-y-2"
     >
-        <h5 class="text-sm font-medium">{{ t("credentials.roleBlockTitle") }}</h5>
-        <p class="text-xs text-muted-foreground">{{ t("credentials.roleBlockHint") }}</p>
-
         <ul
             v-if="attached.length > 0"
             class="flex flex-wrap gap-2"
@@ -151,5 +153,5 @@ onMounted(() => {
         <p v-else class="text-xs text-muted-foreground" data-testid="credential-role-empty">
             {{ t("credentials.roleBlockEmpty") }}
         </p>
-    </section>
+    </SettingsSectionCard>
 </template>

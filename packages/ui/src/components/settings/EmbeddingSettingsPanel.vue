@@ -17,6 +17,7 @@ import {
 import { useConfigStore, type ConfigLayer } from "../../stores/config";
 import type { ProviderConnection } from "../../types/providerConnection";
 import { logger } from "../../lib/logger";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 import {
     Select,
     SelectContent,
@@ -203,18 +204,19 @@ onMounted(load);
 </script>
 
 <template>
-    <div class="border rounded-lg mb-2 overflow-hidden bg-card" data-testid="embedding-settings">
-        <div class="px-4 py-3 text-sm font-medium bg-muted/30">
-            {{ t("settings.domainEmbedding") }}
-        </div>
+    <SettingsSectionCard
+        data-testid="embedding-settings"
+        :title="t('settings.domainEmbedding')"
+        :heading-level="3"
+    >
         <p
             v-if="layer === 'instance'"
-            class="px-4 pb-1 text-xs text-muted-foreground"
+            class="pb-1 text-xs text-muted-foreground"
             data-testid="embedding-instance-note"
         >
             {{ t("settings.embeddingInstanceNote") }}
         </p>
-        <div class="px-4 pb-4 space-y-3">
+        <div class="space-y-3">
             <div v-if="loading" class="text-sm text-muted-foreground">
                 {{ t("common.loading") }}
             </div>
@@ -346,5 +348,5 @@ onMounted(load);
                 </div>
             </template>
         </div>
-    </div>
+    </SettingsSectionCard>
 </template>

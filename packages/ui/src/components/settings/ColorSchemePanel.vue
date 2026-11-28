@@ -13,6 +13,7 @@ import {
 } from "../../composables/useCodeTheme";
 import { NAMED_CODE_THEME_LIST, type CodeThemePreview } from "../../composables/codeThemes";
 import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib/colorScheme";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 
 /**
  * 设置区 · 外观 · 配色方案（task-48 M2，用户 2026-11-11 裁定：统一用 shadcn-vue 官方 5 个 base color）。
@@ -96,21 +97,18 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
 </script>
 
 <template>
-    <section
+    <SettingsSectionCard
         data-testid="settings-color-scheme"
-        class="mt-4 rounded-lg border border-border bg-card p-4"
+        class="mt-4"
         aria-labelledby="settings-color-scheme-title"
+        :title="t('settings.colorScheme.title')"
+        :description="t('settings.colorScheme.hint')"
+        :title-id="'settings-color-scheme-title'"
+        :heading-level="3"
     >
-        <h3 id="settings-color-scheme-title" class="text-sm font-medium text-card-foreground">
-            {{ t("settings.colorScheme.title") }}
-        </h3>
-        <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {{ t("settings.colorScheme.hint") }}
-        </p>
-
         <RadioGroup
             :model-value="colorScheme"
-            class="mt-3 grid gap-2 sm:grid-cols-3"
+            class="grid gap-2 sm:grid-cols-3"
             data-testid="settings-color-scheme-options"
             @update:model-value="(value) => setColorScheme(value as ColorScheme)"
         >
@@ -275,5 +273,5 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                 </p>
             </div>
         </div>
-    </section>
+    </SettingsSectionCard>
 </template>

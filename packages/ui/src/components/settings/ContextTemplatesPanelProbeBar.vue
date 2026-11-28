@@ -5,6 +5,7 @@ import type { ProviderConnection } from "../../types/providerConnection";
 import { probeTemplate, type TemplateProbeResult } from "../../services/apiRequestTemplates";
 import { logger } from "../../lib/logger";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 
 /**
  * task-1328 · 试发工具条从 `ContextTemplatesPanel.vue` 抽出的内聚块。
@@ -129,8 +130,13 @@ async function runProbe() {
 </script>
 
 <template>
-    <div class="space-y-2 rounded-md border p-3" data-testid="api-request-probe">
-        <p class="text-xs font-medium">{{ t("settings.apiRequest.probeTitle") }}</p>
+    <SettingsSectionCard
+        data-testid="api-request-probe"
+        variant="nested"
+        :title="t('settings.apiRequest.probeTitle')"
+        :heading-level="4"
+        body-class="space-y-2"
+    >
         <p
             v-if="probeConnections.length === 0"
             data-testid="api-request-probe-no-connection"
@@ -213,5 +219,5 @@ async function runProbe() {
                     >{{ probeResult.first200 || "—" }}</pre>
             </div>
         </template>
-    </div>
+    </SettingsSectionCard>
 </template>

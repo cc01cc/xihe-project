@@ -7,11 +7,16 @@
  * `bg-muted/40`（卡内第二级），标题 `text-sm font-semibold`，折叠箭头统一
  * `DisclosureChevron`。折叠性由 `collapsible` 决定，由调用方保证同页一致。</p>
  *
+ * <p>task-1501：`variant="nested"` 给卡内二级分组用 —— 保留边框与头内距，但去掉阴影和
+ * 卡片底色，全页底色只有 `bg-card` 与 `bg-muted/40` 两级。`headingLevel` 保住原页面的
+ * 标题语义层级，`padded=false` 留给自带行内距的列表体。</p>
+ *
  * <p>根节点透传 `data-testid` / 锚点属性；`toggleTestId` / `titleTestId` 保住既有可寻址性。</p>
  */
+import { computed } from "vue";
 import { DisclosureChevron } from "../ui/disclosure";
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         title: string;
         description?: string;
@@ -20,7 +25,15 @@ withDefaults(
         collapsible?: boolean;
         toggleTestId?: string;
         titleTestId?: string;
+        /** 标题锚点（如 `aria-labelledby` 指向的 id）。 */
+        titleId?: string;
+        /** 保住原页面的标题语义层级，默认 h3。 */
+        headingLevel?: 2 | 3 | 4 | 5 | 6;
+        /** `nested` 是卡内二级分组：无阴影、无卡片底色。 */
+        variant?: "card" | "nested";
         bodyClass?: string;
+        /** `false` 时不加默认内距，交给列表行自己控制。 */
+        padded?: boolean;
     }>(),
     {
         description: undefined,
@@ -28,18 +41,32 @@ withDefaults(
         collapsible: false,
         toggleTestId: undefined,
         titleTestId: undefined,
+        titleId: undefined,
+        headingLevel: 3,
+        variant: "card",
         bodyClass: undefined,
+        padded: true,
     },
 );
 
 const open = defineModel<boolean>("open", { default: true });
+
+const nested = computed(() => props.variant === "nested");
 </script>
 
 <template>
     <section
-        class="mb-2 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]"
+        :class="[
+            'overflow-hidden border border-border',
+            nested ? 'rounded-md' : 'mb-2 rounded-lg bg-card shadow-[var(--shadow-card)]',
+        ]"
     >
-        <div class="flex items-start gap-2 border-b border-border/60 bg-muted/40 px-4 py-3">
+        <div
+            :class="[
+                'flex items-start gap-2',
+                nested ? 'px-3 py-2' : 'border-b border-border/60 bg-muted/40 px-4 py-3',
+            ]"
+        >
             <component
                 :is="collapsible ? 'button' : 'div'"
                 :type="collapsible ? 'button' : undefined"
@@ -58,12 +85,13 @@ const open = defineModel<boolean>("open", { default: true });
                         {{ kicker }}
                     </span>
                     <span class="flex items-center gap-2">
-                        <h3
+                        <component
+                            :is="`h${headingLevel}`"
                             :data-testid="titleTestId"
                             class="truncate text-sm font-semibold text-card-foreground"
                         >
                             {{ title }}
-                        </h3>
+                        </component>
                         <slot name="title-extra" />
                     </span>
                     <span v-if="description" class="mt-0.5 block text-xs text-muted-foreground">
@@ -76,10 +104,16 @@ const open = defineModel<boolean>("open", { default: true });
                 <slot name="actions" />
             </div>
         </div>
-        <div v-if="!collapsible || open" :class="['px-4 py-3', bodyClass]">
+        <div
+            v-if="!collapsible || open"
+            :class="[padded ? (nested ? 'px-3 py-2' : 'px-4 py-3') : '', bodyClass]"
+        >
             <slot />
         </div>
-        <div v-if="$slots.footer" class="border-t border-border/60 px-4 py-2">
+        <div
+            v-if="$slots.footer"
+            :class="['border-t border-border/60', nested ? 'px-3 py-2' : 'px-4 py-2']"
+        >
             <slot name="footer" />
         </div>
     </section>

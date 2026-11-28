@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { logger } from "../../lib/logger";
 import { api } from "../../composables/api";
 import CredentialRoleBlock from "./credentials/CredentialRoleBlock.vue";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 import {
     Select,
     SelectContent,
@@ -392,14 +393,13 @@ function cancelPresetEdit() {
 </script>
 
 <template>
-    <section class="space-y-4 rounded-lg border bg-card" data-testid="agent-config-panel">
-        <div>
-            <h3 class="text-sm font-semibold">{{ t("settings.agentTemplatesHeading") }}</h3>
-            <p class="mt-1 text-xs text-muted-foreground">
-                {{ t("settings.agentTemplateSnapshotNote") }}
-            </p>
-        </div>
-
+    <SettingsSectionCard
+        data-testid="agent-config-panel"
+        :title="t('settings.agentTemplatesHeading')"
+        :description="t('settings.agentTemplateSnapshotNote')"
+        :heading-level="3"
+        body-class="space-y-4"
+    >
         <p v-if="malformedConfig" role="alert" class="text-sm text-destructive">
             {{ t("settings.agentTemplateConfigInvalid") }}
         </p>
@@ -784,5 +784,5 @@ function cancelPresetEdit() {
         >
             {{ success }}
         </p>
-    </section>
+    </SettingsSectionCard>
 </template>

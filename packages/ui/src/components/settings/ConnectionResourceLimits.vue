@@ -10,6 +10,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { FieldControl, FieldError, FieldLabel, FieldRoot } from "reka-ui";
 import type { ConnectionModelLimit, ProviderConnection } from "../../types/providerConnection";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 
 const props = defineProps<{
     /** 正在编辑的连接；`null` 表示新建（限额区不渲染）。 */
@@ -62,7 +63,7 @@ watch(
             windowTokenBudget: toInput(connection?.windowTokenBudget),
             windowSeconds: toInput(connection?.windowSeconds),
         };
-        modelLimits.value = (connection?.modelLimits ?? []).map((entry) => ({ ...entry }));
+        modelLimits.value = (connection?.modelLimits ?? []).map(cloneModelLimit);
         emitLimits();
     },
     { immediate: true },
@@ -142,9 +143,20 @@ function removeModelLimit(index: number) {
     modelLimits.value = modelLimits.value.filter((_, current) => current !== index);
 }
 
+function cloneModelLimit(entry: ConnectionModelLimit): ConnectionModelLimit {
+    return { ...entry };
+}
+
+function withModelLimitPatch(
+    entry: ConnectionModelLimit,
+    patch: Partial<ConnectionModelLimit>,
+): ConnectionModelLimit {
+    return { ...entry, ...patch };
+}
+
 function setModelLimit(index: number, patch: Partial<ConnectionModelLimit>) {
     modelLimits.value = modelLimits.value.map((entry, current) =>
-        current === index ? { ...entry, ...patch } : entry,
+        current === index ? withModelLimitPatch(entry, patch) : entry,
     );
 }
 
@@ -179,17 +191,15 @@ defineExpose({ hasError, fieldErrors });
 </script>
 
 <template>
-    <section
+    <SettingsSectionCard
         v-if="connection"
-        class="space-y-2 rounded-md border p-3"
         data-testid="connection-resource-limits"
+        variant="nested"
+        :title="t('settings.providerHub.limitsTitle')"
+        :description="t('settings.providerHub.limitsHint')"
+        :heading-level="4"
+        body-class="space-y-2"
     >
-        <div>
-            <h4 class="text-sm font-medium">{{ t("settings.providerHub.limitsTitle") }}</h4>
-            <p class="mt-1 text-xs text-muted-foreground">
-                {{ t("settings.providerHub.limitsHint") }}
-            </p>
-        </div>
         <div class="grid grid-cols-2 gap-2">
             <FieldRoot
                 v-for="field in fields"
@@ -302,5 +312,5 @@ defineExpose({ hasError, fieldErrors });
                 {{ t("settings.providerHub.limitsUnset") }}
             </p>
         </div>
-    </section>
+    </SettingsSectionCard>
 </template>

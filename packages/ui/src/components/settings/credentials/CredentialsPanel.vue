@@ -8,6 +8,7 @@ import { Badge } from "../../ui/badge";
 import CredentialCreateDialog from "./CredentialCreateDialog.vue";
 import SettingsPermissionGate from "../SettingsPermissionGate.vue";
 import SettingsErrorSurface from "../SettingsErrorSurface.vue";
+import SettingsSectionCard from "../SettingsSectionCard.vue";
 import CredentialDetailDialog from "./CredentialDetailDialog.vue";
 import CredentialLinkDialog from "./CredentialLinkDialog.vue";
 import CredentialReplaceDialog from "./CredentialReplaceDialog.vue";
@@ -230,21 +231,17 @@ onMounted(async () => {
             </router-link>
         </div>
 
-        <section v-if="!store.scopeMissing" class="min-w-0 rounded-lg border border-border bg-card">
-            <div class="flex items-center justify-between border-b border-border px-4 py-3">
-                <!--
-                    task-53 item 4：这里原先是**页面标题那个键**（与上方 :158 的
-                    settings-page-title 复用同一个 i18n 键），于是同一屏出现两个「凭据管理」
-                    （b02-tab-资源.png 实测：h2 标题 + 卡片标题）。
-                    本区真正表达的是"列表分区"，不是第二个页名 ⇒ 换用列表语义的键。
-                    注意：注释里不要写裸键名 —— wrapper.html() 连注释一起被 i18n 裸键扫描，
-                    会把注释里的键报成"渲染出裸键"（本文件已因此红过一次）。
-                -->
-                <h2 class="text-sm font-medium" data-testid="credentials-list-heading">
-                    {{ t("credentials.listHeading") }}
-                </h2>
+        <SettingsSectionCard
+            v-if="!store.scopeMissing"
+            class="min-w-0"
+            :title="t('credentials.listHeading')"
+            :heading-level="2"
+            title-test-id="credentials-list-heading"
+            :padded="false"
+        >
+            <template #actions>
                 <span class="text-xs text-muted-foreground">{{ store.credentials.length }}</span>
-            </div>
+            </template>
             <div v-if="store.loading" class="p-4 text-sm text-muted-foreground">
                 {{ t("common.loading") }}
             </div>
@@ -334,7 +331,7 @@ onMounted(async () => {
                     />
                 </li>
             </ul>
-        </section>
+        </SettingsSectionCard>
 
         <CredentialCreateDialog :open="createOpen" @close="createOpen = false" />
         <CredentialDetailDialog
