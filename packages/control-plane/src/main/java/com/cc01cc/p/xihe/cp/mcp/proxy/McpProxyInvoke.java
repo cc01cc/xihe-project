@@ -155,7 +155,8 @@ public class McpProxyInvoke {
             }
         } else if (access.applicationSessionId() == null || access.applicationSessionId().isBlank()) {
             audit.record(sessionId, toolName, "agent_session_required", "Agent tools/call requires an application Session");
-            return new Route(toolName, earlyServerId, support.problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Tool execution is not permitted"));
+            return new Route(toolName, earlyServerId, support.problem(HttpStatus.BAD_REQUEST,
+                    "MCP_BUDGET_SESSION_PATH_REQUIRED", "MCP call needs X-Session-Id for budget attribution."));
         }
 
         Map<String, String> mapping = toolTimeoutService.mappingFor(wsId);
@@ -381,19 +382,18 @@ public class McpProxyInvoke {
                 verdict, face, policyContext,
                 reusedSessionGrant ? Boolean.TRUE : null).orElse(null);
 
-        // PLAN-0510 T1.3: reserve checkpoint-lineage mutations after current
-        // authorization/approval gates and before any CP-owned or Runtime dispatch.
-        // The provider-originated ID is a separate opaque key from the existing
-        // run-local UUID correlation header. It is consumed here and is never
-        // forwarded to an MCP server or Runtime.
+        // PLAN-0510 T1.3 reserves lineage after authorization, before dispatch; provider IDs never reach MCP or Runtime.
         LineageInvocationService.Reservation lineageReservation = owned.reserveLineage(
                 wsId, body, headers, sessionId, access, toolName, face);
 
         // task-1531 (DEV-018 §3): reserve before the first byte leaves CP, then settle or refund.
         final String approvalGrantId = deferredApprovalGrantId;
+        boolean workspaceBudget = !access.internalService() && access.applicationSessionId() == null
+                && McpProxyController.userWorkspaceFileTools().contains(toolName);
         return budgetChargeService.run(attempt.budgetOperationItemId(body, headers), wsId, serverId,
-                attempt.leafSession(sessionId, access), headers.getFirst("X-Chat-Run-Id"),
-                access.userId(), body, () -> {
+                workspaceBudget ? null : attempt.leafSession(sessionId, access),
+                workspaceBudget ? null : headers.getFirst("X-Chat-Run-Id"),
+                access.userId(), body, workspaceBudget, access.applicationSessionId() != null, () -> {
                     ResponseEntity<String> cpOwned = owned.dispatchCpOwned(body, headers, sessionId,
                             access, wsId, toolName, serverId, policySummary, lineageReservation,
                             spawnInvocation, approvalGrantId);

@@ -45,9 +45,7 @@ public class McpBudgetCapResolver {
         if (workspaceId == null) {
             throw invalid("workspaceId is required");
         }
-        if (path == null) {
-            throw invalid("sessionPath is required");
-        }
+        McpBudgetSessionPath sessionPath = path == null ? McpBudgetSessionPath.parse("") : path;
         McpBudgetStore.InstanceLimit limit = instanceLimit(server);
         Instant windowStart = windowStart(now == null ? Instant.now() : now, limit.period());
 
@@ -66,7 +64,7 @@ public class McpBudgetCapResolver {
         layers.add(workspace);
 
         McpBudgetTypes.Layer parent = workspace;
-        for (UUID node : path.nodes()) {
+        for (UUID node : sessionPath.nodes()) {
             parent = clamp(parent, storedLayer(
                     McpBudgetTypes.LEVEL_SESSION, node, node.toString(), server));
             layers.add(parent);

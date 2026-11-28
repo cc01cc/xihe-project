@@ -85,8 +85,23 @@ public class McpBudgetChargeService {
     public ResponseEntity<String> run(UUID operationItemId, String workspaceId, String serverId,
                                       String leafSessionId, String runId, String principalId,
                                       String requestBody, Supplier<ResponseEntity<String>> sender) {
+        return run(operationItemId, workspaceId, serverId, leafSessionId, runId, principalId,
+                requestBody, false, true, sender);
+    }
+
+    public ResponseEntity<String> run(UUID operationItemId, String workspaceId, String serverId,
+                                      String leafSessionId, String runId, String principalId,
+                                      String requestBody, boolean workspaceScope,
+                                      boolean hasApplicationSession,
+                                      Supplier<ResponseEntity<String>> sender) {
+        if (!workspaceScope && !hasApplicationSession) {
+            throw missingSession();
+        }
+        if (ledger == null) {
+            return sender.get();
+        }
         Charge charge = begin(operationItemId, workspaceId, serverId, leafSessionId, runId,
-                principalId, requestBody);
+                principalId, requestBody, workspaceScope);
         try {
             ResponseEntity<String> response = sender.get();
             complete(charge, response);
@@ -103,6 +118,13 @@ public class McpBudgetChargeService {
      */
     public Charge begin(UUID operationItemId, String workspaceId, String serverId,
                         String leafSessionId, String runId, String principalId, String requestBody) {
+        return begin(operationItemId, workspaceId, serverId, leafSessionId, runId, principalId,
+                requestBody, false);
+    }
+
+    private Charge begin(UUID operationItemId, String workspaceId, String serverId,
+                         String leafSessionId, String runId, String principalId,
+                         String requestBody, boolean workspaceScope) {
         if (operationItemId == null) {
             throw new IllegalStateException("budget charge requires an operation item id");
         }
@@ -111,7 +133,11 @@ public class McpBudgetChargeService {
         McpBudgetSessionPath path;
         try {
             workspace = requireUuid(workspaceId, "workspace");
-            path = sessionPath(leafSessionId);
+            if (workspaceScope && (principalId == null || principalId.isBlank())) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                        "A user principal is required for workspace budget attribution");
+            }
+            path = workspaceScope ? null : sessionPath(leafSessionId);
         } catch (CpApiException rejection) {
             ledger.recordRejected(operationItemId, uuidOrNull(workspaceId), server,
                     uuidOrNull(principalId), uuidOrNull(runId), uuidOrNull(leafSessionId), null,
@@ -191,9 +217,7 @@ public class McpBudgetChargeService {
     public McpBudgetSessionPath sessionPath(String leafSessionId) {
         UUID leaf = uuidOrNull(leafSessionId);
         if (leaf == null) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, CODE_SESSION_PATH_REQUIRED,
-                    "This MCP call has no session attribution. Send it from a chat session "
-                            + "(X-Session-Id) so its budget usage can be attributed.");
+            throw missingSession();
         }
         Deque<UUID> chain = new ArrayDeque<>();
         Set<UUID> seen = new HashSet<>();
@@ -211,6 +235,12 @@ public class McpBudgetChargeService {
             text.append(node);
         }
         return McpBudgetSessionPath.parse(text.toString());
+    }
+
+    private static CpApiException missingSession() {
+        return new CpApiException(HttpStatus.BAD_REQUEST, CODE_SESSION_PATH_REQUIRED,
+                "This MCP call has no session attribution. Send it from a chat session "
+                        + "(X-Session-Id) so its budget usage can be attributed.");
     }
 
     private boolean isToolError(String body) {

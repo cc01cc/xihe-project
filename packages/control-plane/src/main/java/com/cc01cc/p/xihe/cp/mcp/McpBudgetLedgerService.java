@@ -55,9 +55,7 @@ public class McpBudgetLedgerService {
         if (operationItemId == null) {
             throw invalid("operationItemId is required");
         }
-        if (path == null) {
-            throw invalid("sessionPath is required");
-        }
+        McpBudgetSessionPath sessionPath = path == null ? McpBudgetSessionPath.parse("") : path;
         if (workspaceId == null) {
             throw invalid("workspaceId is required");
         }
@@ -66,12 +64,12 @@ public class McpBudgetLedgerService {
         AtomicReference<McpBudgetTypes.Caps> capsRef = new AtomicReference<>();
         try {
             newTransaction.executeWithoutResult(status -> {
-                McpBudgetTypes.Caps caps = resolver.resolve(serverName, workspaceId, path,
+                McpBudgetTypes.Caps caps = resolver.resolve(serverName, workspaceId, sessionPath,
                         runId, now);
-                resolver.checkDepth(caps, path, null);
+                resolver.checkDepth(caps, sessionPath, null);
                 capsRef.set(caps);
                 store.insertReserved(entryId, operationItemId, workspaceId, caps.serverName(),
-                        principalId, runId, path.leaf(), path.text(), estimate, now);
+                        principalId, runId, sessionPath.leaf(), sessionPath.text(), estimate, now);
                 for (McpBudgetTypes.Layer layer : caps.layers()) {
                     store.ensureCounter(layer, caps.serverName(), caps.windowStart());
                     if (!store.reserveLayer(layer, caps.serverName(), caps.windowStart(),
@@ -93,11 +91,12 @@ public class McpBudgetLedgerService {
                 throw new IllegalStateException("cap exceeded before caps were resolved", exceeded);
             }
             throw reject(operationItemId, workspaceId, caps.serverName(), principalId, runId,
-                    path, estimate, caps, exceeded.layer());
+                    sessionPath, estimate, caps, exceeded.layer());
         } catch (CpApiException exception) {
             if ("MCP_BUDGET_DEPTH_EXCEEDED".equals(exception.getCode())) {
                 recordRejected(operationItemId, workspaceId, serverName, principalId, runId,
-                        path.leaf(), path.text(), McpBudgetTypes.LEVEL_INSTANCE, exception.getCode());
+                        sessionPath.leaf(), sessionPath.text(), McpBudgetTypes.LEVEL_INSTANCE,
+                        exception.getCode());
             }
             throw exception;
         }

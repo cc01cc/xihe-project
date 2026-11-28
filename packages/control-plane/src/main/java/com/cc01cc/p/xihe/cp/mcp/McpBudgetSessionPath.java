@@ -22,13 +22,13 @@ public final class McpBudgetSessionPath {
 
     private McpBudgetSessionPath(List<UUID> nodes) {
         this.nodes = List.copyOf(nodes);
-        this.text = join(nodes);
+        this.text = nodes.isEmpty() ? null : join(nodes);
     }
 
     public static McpBudgetSessionPath parse(String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.isEmpty()) {
-            throw invalid("sessionPath is required");
+            return new McpBudgetSessionPath(List.of());
         }
         String[] parts = value.split("/", -1);
         if (parts.length > MAX_NODES) {
@@ -73,7 +73,7 @@ public final class McpBudgetSessionPath {
     }
 
     public UUID leaf() {
-        return nodes.get(nodes.size() - 1);
+        return nodes.isEmpty() ? null : nodes.get(nodes.size() - 1);
     }
 
     public int depth() {
