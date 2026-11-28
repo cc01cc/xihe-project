@@ -393,11 +393,11 @@ public class SessionService {
         child.setSpawnedAt(Instant.now());
         bindProviderConnection(child, userId, workspaceId,
                 source.getProviderConnectionId(), source.getModelProvider());
-        // DEV-017 §3: a fork keeps its own copy of the source's frozen configuration.
-        JsonNode sourceSnapshot = source.getConfigSnapshot();
-        child.setConfigSnapshot(sourceSnapshot == null
-                ? sessionConfigSnapshotService.compute(userId, workspaceId)
-                : sourceSnapshot.deepCopy());
+        // DEV-017 §3: a fork copies the source's frozen document and never re-merges the upper
+        // layers. It keeps each value's real source layer — a fork is the same owner continuing the
+        // same conversation, not a subagent being narrowed.
+        child.setConfigSnapshot(sessionConfigSnapshotService
+                .inheritVerbatim(source.getConfigSnapshot(), source.getId()));
         Session savedChild = sessionRepository.saveAndFlush(child);
         // task-1528: a fork is a new conversation too — its creator owns it.
         sessionParticipantService.ensureOwnerParticipant(savedChild.getId(), userId);

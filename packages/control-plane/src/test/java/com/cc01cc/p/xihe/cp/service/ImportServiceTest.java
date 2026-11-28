@@ -31,7 +31,8 @@ class ImportServiceTest {
 
     private ImportService createService() {
         when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
-        return new ImportService(sessionRepo, messageRepo, objectMapper, transactionManager);
+        return new ImportService(sessionRepo, messageRepo, objectMapper, transactionManager,
+                mock(com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService.class));
     }
 
     @Test

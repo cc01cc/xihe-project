@@ -26,15 +26,19 @@ public class ImportService {
     private final MessageRepository messageRepository;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    /** task-1520 ruling 1: an imported chat becomes a real Session row and freezes a snapshot. */
+    private final com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
 
     public ImportService(SessionRepository sessionRepository,
                          MessageRepository messageRepository,
                          ObjectMapper objectMapper,
-                         PlatformTransactionManager transactionManager) {
+                         PlatformTransactionManager transactionManager,
+                         com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService) {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.objectMapper = objectMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.sessionConfigSnapshotService = sessionConfigSnapshotService;
     }
 
     public ImportResult importChats(String json, String userId, String workspaceId) {
@@ -91,6 +95,7 @@ public class ImportService {
         session.setTitle(chat.path("title").asText("Imported"));
         session.setCreatedAt(Instant.parse(chat.path("createdAt").asText()));
         session.setArchived(false);
+        session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         sessionRepository.save(session);
 
         JsonNode messages = chat.get("messages");

@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,14 @@ public class SessionAttachmentAnchorService {
     private static final Logger logger = LoggerFactory.getLogger(SessionAttachmentAnchorService.class);
 
     private final SessionRepository sessionRepository;
+
+    /**
+     * task-1520 ruling 1: an attachment anchor creates a real Session row, so it freezes a config
+     * snapshot like every other creation path. Field injection keeps the constructor (and the
+     * files-domain dependency shape described above) unchanged.
+     */
+    @Autowired
+    private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
 
     public SessionAttachmentAnchorService(SessionRepository sessionRepository) {
         this.sessionRepository = sessionRepository;
@@ -54,6 +63,7 @@ public class SessionAttachmentAnchorService {
         }
         Session session = new Session(workspaceId, userId, "Attachment Upload");
         session.setId(id);
+        session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         sessionRepository.save(session);
         logger.info("Session created for attachments session={} workspace={}", sessionId, workspaceId);
     }

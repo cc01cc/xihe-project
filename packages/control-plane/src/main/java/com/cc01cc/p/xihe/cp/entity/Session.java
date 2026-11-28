@@ -111,9 +111,12 @@ public class Session {
     /**
      * DEV-017 §3: the frozen session configuration document written at creation. Session reads
      * return this column; they never re-resolve the upper layers.
+     *
+     * <p>NOT NULL from V208: every Session creation path writes one, and task-1521 derives the run
+     * freeze from this column, so a NULL here would become a special case on the run side.</p>
      */
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "config_snapshot", columnDefinition = "jsonb")
+    @Column(name = "config_snapshot", nullable = false, columnDefinition = "jsonb")
     private JsonNode configSnapshot;
 
 

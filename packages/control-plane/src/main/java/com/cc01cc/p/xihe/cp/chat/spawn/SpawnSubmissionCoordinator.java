@@ -64,6 +64,9 @@ public class SpawnSubmissionCoordinator {
     private final BranchPathService branchPathService;
     private final com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence;
     private final com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService;
+    /** task-1520: the child's config document is derived from the parent's frozen snapshot. */
+    @Autowired
+    private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
     /** task-542: freeze-audit for the child Session this cluster creates; fail-open, same contract. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
     /** optional by contract: a missing hint publisher must not fail a durable spawn (task-21/F1). */
@@ -314,6 +317,10 @@ public class SpawnSubmissionCoordinator {
         childSession.setContextTemplateLayer(parentSession.getContextTemplateLayer());
         childSession.setContextTemplateId(parentSession.getContextTemplateId());
         childSession.setContextTemplateVersion(parentSession.getContextTemplateVersion());
+        // task-1520 ruling 3: a child inherits the parent's frozen config and never re-merges the
+        // upper layers; a parent without a snapshot is a broken V208 invariant, not a fallback case.
+        childSession.setConfigSnapshot(sessionConfigSnapshotService
+                .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
         sessionRepository.save(childSession);
         // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session (README frozen ruling
         // #1), so it must own exactly one PRIMARY — the same rule as create (SessionService.java:139)

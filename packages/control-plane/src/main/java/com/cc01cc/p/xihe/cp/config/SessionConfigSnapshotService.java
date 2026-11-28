@@ -99,6 +99,66 @@ public class SessionConfigSnapshotService {
     }
 
     /**
+     * Subagent snapshot: the parent's frozen document, never re-merged from the upper layers
+     * (task-1520 ruling 3). Called by {@code SpawnSubmissionCoordinator} and
+     * {@code DelegationSubmissionCoordinator}; a fork calls {@link #inheritVerbatim} instead.
+     *
+     * <p>Re-resolving {@code instance → user → workspace} would let a subagent hold a value its
+     * parent never had, which is the widening 1522 models as
+     * {@code allowed(child) = declared constraint ∧ parent allowed}. Taking the parent document as
+     * the only input is the sound half of that rule before {@code session_allowed_config} exists;
+     * the narrowing itself (whitelist intersection, permission AND, remaining budget) is 1522's.</p>
+     *
+     * <p>No {@code v} changes, so the {@code digest} carries over unchanged: same values, same
+     * fingerprint. Only {@code src} becomes {@code inherited} (except instance-only keys, which are
+     * nobody's to change) and {@code capturedAt}/{@code inheritedFrom} are stamped.</p>
+     *
+     * @throws IllegalStateException when the parent has no snapshot (a broken V208 invariant)
+     */
+    public JsonNode deriveForChild(JsonNode parentSnapshot, UUID parentSessionId) {
+        requireFrozen(parentSnapshot, parentSessionId);
+        ObjectNode root = parentSnapshot.deepCopy();
+        JsonNode inherited = root.get("values");
+        ObjectNode values = objectMapper.createObjectNode();
+        if (inherited.isObject()) {
+            inherited.fields().forEachRemaining(entry -> {
+                JsonNode node = entry.getValue();
+                if (node instanceof ObjectNode object) {
+                    ObjectNode copy = object.deepCopy();
+                    if (!"instance".equals(copy.path("src").asText())) {
+                        copy.put("src", "inherited");
+                    }
+                    values.set(entry.getKey(), copy);
+                } else {
+                    values.set(entry.getKey(), node);
+                }
+            });
+        }
+        root.set("values", values);
+        root.put("capturedAt", Instant.now().toString());
+        root.put("inheritedFrom", parentSessionId == null ? "" : parentSessionId.toString());
+        return root;
+    }
+
+    /**
+     * A fork keeps the source document byte-for-byte, including every {@code src} layer name: same
+     * owner, same history, branched — not a subagent being narrowed. The copy is independent from
+     * then on, so editing the fork never touches the source.
+     */
+    public JsonNode inheritVerbatim(JsonNode parentSnapshot, UUID parentSessionId) {
+        requireFrozen(parentSnapshot, parentSessionId);
+        return parentSnapshot.deepCopy();
+    }
+
+    private static void requireFrozen(JsonNode parentSnapshot, UUID parentSessionId) {
+        if (parentSnapshot == null || !parentSnapshot.isObject() || parentSnapshot.get("values") == null) {
+            throw new IllegalStateException(
+                    "parent session " + parentSessionId + " has no config_snapshot; a child must"
+                            + " inherit one and must not re-resolve the upper layers");
+        }
+    }
+
+    /**
      * Session-scoped edit: applies the declaration constraint and returns the updated snapshot.
      * Keys are fully qualified ({@code domain.leaf}); nested leaves update their parent object.
      */

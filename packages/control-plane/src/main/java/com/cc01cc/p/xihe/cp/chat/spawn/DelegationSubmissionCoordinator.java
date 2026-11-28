@@ -13,6 +13,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +44,9 @@ public class DelegationSubmissionCoordinator {
     private final BranchPathService branchPathService;
     private final com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService;
     private final SpawnSubmissionCoordinator spawnCoordinator;
+    /** task-1520: the delegated child's config document is derived from the parent's snapshot. */
+    @Autowired
+    private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
     /** task-542: the child Session freeze-audit for the delegation route. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
 
@@ -178,6 +182,10 @@ public class DelegationSubmissionCoordinator {
         childSession.setContextTemplateLayer(parentSession.getContextTemplateLayer());
         childSession.setContextTemplateId(parentSession.getContextTemplateId());
         childSession.setContextTemplateVersion(parentSession.getContextTemplateVersion());
+        // task-1520 ruling 3: the delegated child inherits the parent's frozen config; a parent
+        // without a snapshot is a broken V208 invariant, not a path to re-merge the upper layers.
+        childSession.setConfigSnapshot(sessionConfigSnapshotService
+                .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
         sessionRepository.save(childSession);
         sessionParticipantService.ensurePrimaryParticipant(childSession.getId(), agentPrincipalId);
 
