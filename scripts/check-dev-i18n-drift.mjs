@@ -68,15 +68,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "../packages/devkit-core/src/kernel/index.mts";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_WORKSPACE = path.resolve(SCRIPT_DIR, "..", "..");
 
-const args = new Set(process.argv.slice(2));
-const asJson = args.has("--json");
-const enforce = args.has("--enforce");
-const coverage = args.has("--coverage");
-const selftest = args.has("--selftest");
+const { values: CLI } = parse(process.argv.slice(2), {
+    booleans: ["json", "enforce", "coverage", "selftest"],
+});
+const asJson = CLI.json === true;
+const enforce = CLI.enforce === true;
+const coverage = CLI.coverage === true;
+const selftest = CLI.selftest === true;
 
 const CLASSES = [
     { key: "PLAN", re: /PLAN-(\d{4})/gu, id: (m) => `PLAN-${m[1]}` },

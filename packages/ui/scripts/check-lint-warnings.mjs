@@ -31,27 +31,28 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { parse } from "../../devkit-core/src/kernel/index.mts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const BASELINE = join(ROOT, "oxlint-warning-baseline.json");
-const args = process.argv.slice(2);
-const has = (flag) => args.includes(flag);
+const CLI = parse(process.argv.slice(2), {
+    strings: ["from-json", "list", "area"],
+    booleans: ["selftest", "write-baseline", "allow-foreign", "enforce", "enforce-total"],
+    repeat: ["scope"],
+});
+const has = (flag) => CLI.values[flag.slice(2)] === true;
 
 /** `--from-json <path>`：用已存盘的 oxlint JSON（自检与「修前真实输出」红样本用）。 */
 function optionValue(flag) {
-    const at = args.indexOf(flag);
-    return at >= 0 ? args[at + 1] : undefined;
+    const value = CLI.values[flag.slice(2)];
+    return value === undefined ? undefined : String(value);
 }
 
 /** 可重复选项（task-36 的 `--scope` 要能传多个写面前缀）。 */
 function optionValues(flag) {
-    const out = [];
-    for (let i = 0; i < args.length; i += 1) {
-        if (args[i] === flag && typeof args[i + 1] === "string" && args[i + 1].length > 0) {
-            out.push(args[i + 1]);
-        }
-    }
-    return out;
+    const value = CLI.values[flag.slice(2)];
+    if (value === undefined) return [];
+    return (Array.isArray(value) ? value : [value]).map(String).filter((item) => item.length > 0);
 }
 
 // ── 读数 ─────────────────────────────────────────────────────────────────────

@@ -41,6 +41,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "../packages/devkit-core/src/kernel/index.mts";
 
 import { DEFAULT_STACK_ID, deriveStack, normalizeStackArg } from "./lib/stack-ports.mjs";
 
@@ -115,68 +116,30 @@ function parseArgs(argv) {
         selftest: false,
         help: false,
     };
-    const valueOf = (i, arg) => (arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : String(argv[i + 1] ?? ""));
-    for (let i = 0; i < argv.length; i += 1) {
-        const arg = argv[i];
-        const name = arg.includes("=") ? arg.slice(0, arg.indexOf("=")) : arg;
-        switch (name) {
-            case "--help":
-            case "-h":
-                out.help = true;
-                break;
-            case "--session":
-                out.session = valueOf(i, arg);
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--stack":
-                out.stack = valueOf(i, arg) || DEFAULT_STACK_ID;
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--root-run":
-                out.rootRun = valueOf(i, arg);
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--wake-run":
-                out.wakeRun = valueOf(i, arg);
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--r4-session":
-                out.r4Session = valueOf(i, arg);
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--r4-run":
-                out.r4Run = valueOf(i, arg);
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--only":
-                out.only = valueOf(i, arg);
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--wait":
-                out.waitSeconds = Number(valueOf(i, arg));
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--timeout":
-                out.timeoutSeconds = Number(valueOf(i, arg));
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--out":
-                out.out = valueOf(i, arg);
-                if (!arg.includes("=")) i += 1;
-                break;
-            case "--json":
-                out.json = true;
-                break;
-            case "--dry-run":
-                out.dryRun = true;
-                break;
-            case "--selftest":
-                out.selftest = true;
-                break;
-            default:
-                usageFail("unknown argument " + JSON.stringify(arg));
-        }
+    let v;
+    try {
+        ({ values: v } = parse(argv, {
+            strings: ["session", "stack", "root-run", "wake-run", "r4-session", "r4-run", "only", "wait", "timeout", "out"],
+            booleans: ["help", "json", "dry-run", "selftest"],
+        }));
+    } catch (error) {
+        usageFail("unknown argument " + JSON.stringify(error.flag ?? error.message));
     }
+    const str = (key) => (v[key] === undefined ? null : String(v[key]));
+    if (v.help === true) out.help = true;
+    if (str("session") !== null) out.session = str("session");
+    out.stack = str("stack") || out.stack;
+    if (str("root-run") !== null) out.rootRun = str("root-run");
+    if (str("wake-run") !== null) out.wakeRun = str("wake-run");
+    if (str("r4-session") !== null) out.r4Session = str("r4-session");
+    if (str("r4-run") !== null) out.r4Run = str("r4-run");
+    if (str("only") !== null) out.only = str("only");
+    if (str("wait") !== null) out.waitSeconds = Number(str("wait"));
+    if (str("timeout") !== null) out.timeoutSeconds = Number(str("timeout"));
+    if (str("out") !== null) out.out = str("out");
+    if (v.json === true) out.json = true;
+    if (v["dry-run"] === true) out.dryRun = true;
+    if (v.selftest === true) out.selftest = true;
     if (out.help) return out;
     if (!Number.isFinite(out.waitSeconds) || out.waitSeconds < 0) usageFail("--wait must be a non-negative number of seconds");
     if (!Number.isFinite(out.timeoutSeconds) || out.timeoutSeconds <= 0) usageFail("--timeout must be a positive number of seconds");

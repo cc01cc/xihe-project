@@ -1,6 +1,5 @@
 # devkit-adoption legacy freeze — <sha256>  <workspace-relative-path>; list only shrinks
 # frozen=215
-519413a1dc24bb02fbee385eaf1f3c80b94c04b4a4044bc49b31bcaed0b82005  A03-xihe/packages/ui/scripts/check-copy-leak.mjs
 0fabb6d8781a5c4dc46f5491b1b8f73278b2660212c5567db62e6b6bba1d3890  A03-xihe/packages/ui/scripts/check-dialog-shape.mjs
 4d1337f09f8f1d70ebae51362fc10c74e5ae7d0df207eff5ecf206f5581d49c9  A03-xihe/packages/ui/scripts/check-e2e-time-named-dirs.mjs
 8e5cadd11ac1aa71c63691cb2424199b58b832e731fc6a77258fffbeb18f3d58  A03-xihe/packages/ui/scripts/check-filetree-ia.mjs
@@ -9,7 +8,6 @@ b5e42560811b4cbefdfeaabb1566e4e7d886d5f9b75582f2d0b360e661d0daf1  A03-xihe/packa
 60392549584e0c1b586c3fe4fb39146d917bed7de04306abe9647980b3736579  A03-xihe/packages/ui/scripts/check-gate-health.mjs
 db690558b0e252c17fb8811ee2cd41619ae231f196a803fb53a5d45807945d02  A03-xihe/packages/ui/scripts/check-i18n-hardcoded.mjs
 be7023141186cbdb8cc2a05b93110ea97bd1e62ba624fc95581b71c2acbac585  A03-xihe/packages/ui/scripts/check-i18n-key-invariant.mjs
-ee00eeacca090934ca888227f2823e636db3ca38991edb74d81ab95ec5c34316  A03-xihe/packages/ui/scripts/check-lint-warnings.mjs
 0a7027ea6783bce95b1251ce894de286a68ad026c711f535678e612d0d85620c  A03-xihe/packages/ui/scripts/check-mock-domains.mjs
 ea18fb69ba11f4479b1532b644b3c9d1401f7fe946b31d1b4fa5ddac00c6c322  A03-xihe/packages/ui/scripts/check-reka-select-tab-patch.mjs
 c0d2d7795435cf85a0134e275b818730a1d164549013cb822f90b12a5498ad46  A03-xihe/packages/ui/scripts/check-route-registry.mjs
@@ -31,7 +29,6 @@ dfe41f68af2a0611d8675bc64e541ea0d7c98fab04973772444554a700ac27d6  A03-xihe/scrip
 85cbea0a2b9a6ec4a26a7b6f9c3c972567f861a2b89f0c886030b449128baeab  A03-xihe/scripts/check-context-cache-key-annotations.mjs
 a2c415dbb8bc248fafc563b567c6be11f38f74665fadfd802692a8c77fd871a7  A03-xihe/scripts/check-cp-baseline.mjs
 f2abaafaefc05ce3c73745e7eb1ca250ef41d011c65772b0550d5085b75a38c1  A03-xihe/scripts/check-decision-test-map.mjs
-96ccbe80eab84a3b3fe91a4b59699145983a010503c84edc9aa64e7f32fb038c  A03-xihe/scripts/check-dev-i18n-drift.mjs
 13e8f1a38b17f6e730bb8bbf9f0cbf5501b6efcbd506a50b653cb13f247ff167  A03-xihe/scripts/check-doc-line-refs.mjs
 5e4dd42569925dccc34d0f70d82fd09d8d208b1b107cf3f42c87306c6d4a1fc1  A03-xihe/scripts/check-e2e-block-comments.mjs
 cc553505e863d2c28e4f21b313c1518282e6f54dbcb2f0b557fce90697fa5eb4  A03-xihe/scripts/check-e2e-fixture-diagnostics.mjs
@@ -39,7 +36,6 @@ cc553505e863d2c28e4f21b313c1518282e6f54dbcb2f0b557fce90697fa5eb4  A03-xihe/scrip
 56bb0b0e8fc7adb5bd4159f33c670cf87be2d3070b937edb6a660ec7d66a2b15  A03-xihe/scripts/check-e2e-spec-lane.mjs
 b07cdfc5c091671df70e06da961412485c0cc1b4180aebeba34d4e2fbb473646  A03-xihe/scripts/check-e2e-timeouts.mjs
 bf681414f0e9f0ecabeeb4be20d59ff54e682d06274b95e02206145256bfa3db  A03-xihe/scripts/check-event-keys.mjs
-68035af0469fe8eb6b2de306112a754a8c59e2d5859da7cf5046d6b5a1eed340  A03-xihe/scripts/check-fixture-schema.mjs
 9eecce833eaca06c57d5b5b4189a0ad891a872ec12b33050212dd2cc5b5d4817  A03-xihe/scripts/check-gate-registry.mjs
 c05fc61bacaea64e1269b8a7f56be58c72e56461973fcbbfee74970f286a7b29  A03-xihe/scripts/check-i18n-fixture-copies.mjs
 011e3c13c7920d26eacab8d19e7615ac7cfba96c89506f711195467a664a2dfd  A03-xihe/scripts/check-ignored-registry.mjs
@@ -50,7 +46,6 @@ f4624437c35f4d90ba345597587a6104b880bc939f512d285412bb2d113e7843  A03-xihe/scrip
 6e6ccdcddf6222a54efcd30f6374ab1eac3d96c82937599c9c0377459fee874c  A03-xihe/scripts/check-migration-numbers.mjs
 1bfe4b5bc76780fb8d4966df965ba2eb6af8c496e9be8ce8904a4f5fb8e0b92b  A03-xihe/scripts/check-migration-test-coverage.mjs
 c4313ce4be08723cfcc21b926b598c986886a91053d208165fa8362494f36c85  A03-xihe/scripts/check-mise-env.mjs
-ed19c8d780c7dcd62775046ebbfca6dfb9293024310549d8abd71e8b22ae922e  A03-xihe/scripts/check-mock-baseline.mjs
 e93bfe5ddd3cd4466bf19c32f2da0a3a3fd63c70b00c257ab14efa2fdaeecf6b  A03-xihe/scripts/check-ports-parity.mjs
 62e576e5ebb41c800e5996eac700cc19a68808a9e4eba279cfb4819b8fc8bac2  A03-xihe/scripts/check-provider-catalog.mjs
 bde3a84dd453137ff00ba904fdda3ea0861cfc21205f0a5f0be25498b248f2a7  A03-xihe/scripts/check-runtime-target.mjs
@@ -110,13 +105,8 @@ ac12ebeb8506112158fd7ad6a9e7e36401cb356de70ac2963731b286a3513839  A03-xihe/scrip
 ea98fed8503915db68559678a1e3d8f95d7dd7a30117f08a4f0c79e95556f96d  A03-xihe/scripts/ux/contrast-audit.mjs
 97d85c02d572a0579a7be0f691df288bde46e77fe0d94825cebc5b6f07ba0e05  A03-xihe/scripts/xh-log.mjs
 6f8cb063d7fc4e362780e001d6b25178dfa0bd5a91e7db5e7e4d7e80c733c1c7  A03-xihe/scripts/xh-mise-jobs-readings.mjs
-b0df113538376eef8c3902b32016500672f3d4f1b1aa35ea804f8aad5605e3ef  A03-xihe/scripts/xh-to-m2-readings.mjs
 9846a71c08ce6e7a835cae31f7ea82b7b2b04e59cba17d056efa53928533dd53  A03-xihe/scripts/xh-verify-gates.mjs
-ac20432febea4c8a7a54ff8fd8c5aa2409d43214f2462fb62cd23ec58f191037  A03-xihe/scripts/xihe-cli/coverage.mjs
 febdce55060e0466ba16a77746b1a7cd935fb8f5f82151e5b254298f45cded00  A03-xihe/scripts/xihe-cli/prepare-agent-e2e-connection.mjs
-734b685a3382a47d8499127a369d8aebede41b9e52a62f964289366986043d6c  A03-xihe/scripts/xihe-cli/run-agent-e2e.mjs
-c0095b8ae85efded1c34c8814ac8ac4fce68fe95d1b1c3f0aba0a6742e7f7946  A03-xihe/scripts/xihe-cli/window-preflight.mjs
-a4e4ddd5f631c1b4acddb17e72f3a66a3edda463a53eac7f239ec2172595a4f7  A03-xihe/scripts/xihe.mjs
 a0e7de20b271c19d30c2b3c5913c3d0665b121d7f41570b3dc18ff60e3d4af5f  internal/A03-xihe/scripts/agent-liveness.mjs
 41583488dfdacf136638b7aed4a6dcca598e1283d3cb9fa60068d6795f5894fa  internal/A03-xihe/scripts/analyze-first-paint.mjs
 b334150b93a48bf828e0be76bae7611b0441f26742e8a30da1e047e0bddec58c  internal/A03-xihe/scripts/audit-reading-validity.mjs
@@ -130,14 +120,11 @@ ef5fd1ec2aa309ba433b540884ef7d9a7f9706e974e5c0ba280c8f9446fc00e0  internal/A03-x
 1edada816e1ca0c953a894e9fa339fb4cb7d8039d2f2e1e9ff0a57bfd2d109da  internal/A03-xihe/scripts/check-atom-evaluated.mjs
 a7c57c316d088b340d980df244fa6bc929dfe0084c506dc2bff85cac5a93775d  internal/A03-xihe/scripts/check-backlog-decision-ref.mjs
 582e1f83d1c2ac161f9217781e729e750d14dbd66afac826f7ce14e1f55c86a3  internal/A03-xihe/scripts/check-branch-scope.mjs
-128273cf2e1cbe1bb023910e91650e7d02e8d118587a488e72a9923d02dafadc  internal/A03-xihe/scripts/check-danger-entry.mjs
 579d43a121fa910b9647445aa8cc7b8d8d64db874c0df60ba2be5dbfa191e693  internal/A03-xihe/scripts/check-decision-hygiene.mjs
 f4a0f199bd607a662a6a718e3cd8c9b3139f3e9687b486c739028a691189615d  internal/A03-xihe/scripts/check-delivery-receipt.mjs
-fd686662827b3e56c4068ea97be89522e69ccef770e710e8e5b56db84e131475  internal/A03-xihe/scripts/check-doc-count-claims.mjs
 881d534960e9af5eaf826e4b2496dcf912405e699f6265aa6da48d41c2e7e6d9  internal/A03-xihe/scripts/check-e2e-agent-names.mjs
 7137dea5613680fded54f6b29bf5ae359cdbbd20f48d3ead9bb7ee84d3a42d05  internal/A03-xihe/scripts/check-env-file-hygiene.mjs
 22d59d99765428854c0565c1a0541fdf59a947a0938da15458e0df70bdd9b3d8  internal/A03-xihe/scripts/check-fact-single-source.mjs
-8c7dcbc70ad147faa20121ae3a79747128c76be1bed8049fbc483861141d46e9  internal/A03-xihe/scripts/check-form-contract.mjs
 fb93234be154154a3681e49d01612f6872172e26802f44cdd3736a0dcbc1e07e  internal/A03-xihe/scripts/check-hardcoded-aria.mjs
 663438f6bc322a5653f7d76d7bed8bd079631fe4577f12204bf7b3b834861e7d  internal/A03-xihe/scripts/check-i18n-consumers.mjs
 4a6f4760b28cff5e38ce74dcef8ce733027b3cb500e50225aa3fbe1524f45665  internal/A03-xihe/scripts/check-locale-entry.mjs
@@ -149,13 +136,10 @@ fba0efc75b9eedbbb5ef488697642ce9f1fd3e769a794123fc2414731356cafd  internal/A03-x
 a041360e1f1150ddc95b4756ce0f63be16958dbe0b4cd308a5d90706153aeb58  internal/A03-xihe/scripts/check-script-tests.mjs
 cb023e073882352af506ba0d4f3da903ddc1af4dd9aab8d57bf17b07063765a2  internal/A03-xihe/scripts/check-select-contract.mjs
 5e69105e4d7fcb74d03920ce6898b60877f0246c49a474e486e276a256f2adb0  internal/A03-xihe/scripts/check-testid-contract.mjs
-e7f6e3dd2e3ee6c0af5fa3f51939254d51c411cb5abc640830c1b3a2d15c70a6  internal/A03-xihe/scripts/check-ui-four-dimensions.mjs
 d999688aaf11b9459a51f736da237449e41e3bb5fb399feb0260a93627ce3f40  internal/A03-xihe/scripts/check-ui-overflow.mjs
 bd0f02146529cdf2500cfec0e9508bbe5bd3b9e3997b0d471d84b1ed3a5b1a8e  internal/A03-xihe/scripts/check-ui-route-scroll.mjs
-16912bf6c0fbc9d9abd960450c87033a0bb6f712f5750a5d0e5819100f763993  internal/A03-xihe/scripts/check-ui-rulings.mjs
 2261456d3a7ed83bc172ae4a2f60af6879abd2ac304fd9ac00bc4d71c96bc8f4  internal/A03-xihe/scripts/check-vite-warmup.mjs
 6bfedcbd2fb10c9b909290b444fe03259957011a13be16c711aa3fb06dce1889  internal/A03-xihe/scripts/check-window-residue.mjs
-e8716060001f472e90c7c14ee8d2b807e9f541d9448ae3992ab77b0416f0e86b  internal/A03-xihe/scripts/contrast-probe.mjs
 24228d99646cf116ac23c28fe517a5c40356a240b1b2dd9b247873ee08eb3f69  internal/A03-xihe/scripts/copy-leak-signal.mjs
 b9a90acd965aa1f2d9e230e91d55b3ce2bfc697a55059665797a63e8366f691a  internal/A03-xihe/scripts/dsh-xh-audit/xh-audit-history.mjs
 dcbe35fc6f8f8c8c14a788fd56ad2b8f761ac8cf660a6259995e83f13c20b363  internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs
@@ -169,8 +153,6 @@ dcbe35fc6f8f8c8c14a788fd56ad2b8f761ac8cf660a6259995e83f13c20b363  internal/A03-x
 8c1d2c1c2fa59c1d29711b6891aa38cf50fe786a7b79608420af9e4105ba4e35  internal/A03-xihe/scripts/lint-wiring-probe.mjs
 3e3ceebb1ccf2bfbbddf9c6d604e0c82b046a7674c47420b4a384b77b022595c  internal/A03-xihe/scripts/md-table-signals.mjs
 a80c951ce07b4127e9e2193a2105a4409732b9ba9ec993b4ee5f89e5a1d05728  internal/A03-xihe/scripts/measure-first-paint.mjs
-d28ce24960374d572e52f7db323c71607e9713d14cbd8d7f0798fdc98c6735fe  internal/A03-xihe/scripts/measure-mono-width.mjs
-801ee1ffda2a763e044ebd5f20edf8a4fbea9a3c56a3f79034fad030025674b1  internal/A03-xihe/scripts/merge-train.mjs
 10fc6ba375b9cdbefdd7476ef9beae392912e50568794de00a1ee3d2b55c0557  internal/A03-xihe/scripts/mock-transfer-matrix.mjs
 252ba28f305be481b6e00a8b2d9c9d1d064370dcc21e8358dad2ff27c750740d  internal/A03-xihe/scripts/mvp-acceptance-env.mjs
 4b1dfd0e4ab4a672e84f012821bc11475149e04f727cc3362318b49bd86647e4  internal/A03-xihe/scripts/scopestate.mjs
@@ -179,11 +161,9 @@ b7a78c76baa0d59d8940cb93d5817701c0af360bd8735c6980852078446daf12  internal/A03-x
 343030b0b6d7fba59780f49ec7c2aab4329e3983cee1182a687d5c10418a0832  internal/A03-xihe/scripts/stack-auth-state.mjs
 3d1de7c792efba2795786c2491c4275a0ebd33fce1d12862cceda3b9e80f7aab  internal/A03-xihe/scripts/stack-face-check.mjs
 c718c5a8b2a3d20e025d8c33755ac6efc483144fb673e68a68085b69de739eaf  internal/A03-xihe/scripts/support-blast-radius.mjs
-2aed9351073e50c0cd4cb82f02138710fa7bbaccb329963003968081166aaa58  internal/A03-xihe/scripts/task-board-gen.mjs
 9b5d91cab048a2259a9909a74090ea85f582947538e36ab28356640c1344ec3d  internal/A03-xihe/scripts/test-source-pairing.mjs
 d9657b4358a3b6c6e44dccf41c0b3950ca8432074732a4e26636b0878e050203  internal/A03-xihe/scripts/tmp-pointer-audit.mjs
 562579474676219e8f36fffdfad225e393adf36d363cf598547f928499c180d7  internal/A03-xihe/scripts/tmp-signals.mjs
-51dc995c91577f4d53f13d22f23499e281d49015d6634cea755a7348937638ff  internal/A03-xihe/scripts/trace-check.mjs
 3dc5e1ba208f4922402543f8d947e9cd3a1d1efd7f8b0b694b78e8aee1cd0337  internal/A03-xihe/scripts/verify-supplement.mjs
 5ff358cf72e69fadc76c8da83ee83fe4f993c40649b9cf226ce412d4a764e308  internal/A03-xihe/scripts/walkthrough-snapshot.mjs
 88cef44d160a224f40e47ce648c998f2289e402191725456d0e041b91536758d  internal/A03-xihe/scripts/webui-face-audit.mjs

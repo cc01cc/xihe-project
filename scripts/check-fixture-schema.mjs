@@ -30,6 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { parse } from "../packages/devkit-core/src/kernel/index.mts";
 
 const require = createRequire(import.meta.url);
 const LF = String.fromCharCode(10);
@@ -48,10 +49,13 @@ const TS_ENTRY = path.join(
     "typescript.js",
 );
 const SCAN_ROOTS = [path.join(REPO, "packages", "ui", "src")];
-const ENFORCE = process.argv.includes("--enforce");
-const JSON_OUT = process.argv.includes("--json");
-const SELFTEST = process.argv.includes("--selftest");
-const VERBOSE = process.argv.includes("--verbose");
+const { values: CLI } = parse(process.argv.slice(2), {
+    booleans: ["enforce", "json", "selftest", "verbose"],
+});
+const ENFORCE = CLI.enforce === true;
+const JSON_OUT = CLI.json === true;
+const SELFTEST = CLI.selftest === true;
+const VERBOSE = CLI.verbose === true;
 
 const PY_CANDIDATES = [
     process.env.XH_PYTHON,

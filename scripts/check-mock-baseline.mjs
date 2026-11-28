@@ -36,6 +36,7 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { parse } from "../packages/devkit-core/src/kernel/index.mts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -100,23 +101,29 @@ function parseArgs(argv) {
         writeBaseline: false,
         noWriteBaseline: false,
     };
-    for (let i = 0; i < argv.length; i += 1) {
-        const arg = argv[i];
-        if (arg === "--report") out.report = path.resolve(argv[++i]);
-        else if (arg === "--baseline") out.baseline = path.resolve(argv[++i]);
-        else if (arg === "--allow-drift") out.allowDrift = true;
-        else if (arg === "--allow-stale-report") out.allowStaleReport = true;
-        else if (arg === "--changed-specs") {
-            out.changedSpecs = argv[++i].split(",").map(normalizePath).filter(Boolean);
-        } else if (arg === "--flaky-history") out.flakyHistory = path.resolve(argv[++i]);
-        else if (arg === "--no-flaky-history") out.noFlakyHistory = true;
-        else if (arg === "--no-probe-procs") out.noProbeProcs = true;
-        else if (arg === "--workers") out.workers = argv[++i];
-        else if (arg === "--selftest") out.selftest = true;
-        else if (arg === "--write-baseline") out.writeBaseline = true;
-        else if (arg === "--no-write-baseline") out.noWriteBaseline = true;
-        else throw new Error("unknown argument: " + arg);
+    // `--no-flaky-history` 与 `--flaky-history <path>` 同名不同型，devkit 不允许同名字段兼作
+    // string/boolean ⇒ 先把否定形态归一成独立 Boolean 名。
+    const normalized = argv.map((arg) => (arg === "--no-flaky-history" ? "--skip-flaky-history" : arg));
+    const { values } = parse(normalized, {
+        strings: ["report", "baseline", "changed-specs", "flaky-history", "workers"],
+        // `--no-flaky-history` / `--no-probe-procs` / `--no-write-baseline` 由 devkit 的 `no-` 前缀
+        // 归一到同名 Boolean（false），所以这里只声明正名。
+        booleans: ["allow-drift", "allow-stale-report", "skip-flaky-history", "probe-procs", "selftest", "write-baseline"],
+    });
+    if (values.report !== undefined) out.report = path.resolve(String(values.report));
+    if (values.baseline !== undefined) out.baseline = path.resolve(String(values.baseline));
+    if (values["allow-drift"] === true) out.allowDrift = true;
+    if (values["allow-stale-report"] === true) out.allowStaleReport = true;
+    if (values["changed-specs"] !== undefined) {
+        out.changedSpecs = String(values["changed-specs"]).split(",").map(normalizePath).filter(Boolean);
     }
+    if (values["flaky-history"] !== undefined) out.flakyHistory = path.resolve(String(values["flaky-history"]));
+    if (values["skip-flaky-history"] === true) out.noFlakyHistory = true;
+    if (values["probe-procs"] === false) out.noProbeProcs = true;
+    if (values.workers !== undefined) out.workers = String(values.workers);
+    if (values.selftest === true) out.selftest = true;
+    if (values["write-baseline"] === true) out.writeBaseline = true;
+    if (values["write-baseline"] === false) out.noWriteBaseline = true;
     if (!out.flakyHistory) {
         out.flakyHistory = path.join(path.dirname(out.report), ".mock-flaky-history.json");
     }

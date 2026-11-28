@@ -41,6 +41,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { parse } from "../../devkit-core/src/kernel/index.mts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(HERE, "..");
@@ -94,50 +95,64 @@ export function classify({
 }
 
 function parseArgs(argv) {
-    const a = {
-        url: process.env.XIHE_UI_URL || "http://localhost:12640",
-        api: process.env.XIHE_API_URL || "http://localhost:12641",
-        matrix: resolve(HERE, "copy-leak-matrix.json"),
-        json: null,
-        identifier: "admin@xihe.local",
-        language: "zh-CN",
-        channel: "chrome-beta",
-        enforce: false,
-        requireStack: false,
-        selftest: false,
-        surveyRoots: false,
-        anchor: false,
-        viewport: "1920x1080",
-        out: null,
-        portalsEnforce: false,
-    };
-    for (let i = 0; i < argv.length; i++) {
-        const k = argv[i];
-        const next = () => argv[++i];
-        if (k === "--url") a.url = next();
-        else if (k === "--api") a.api = next();
-        else if (k === "--matrix") a.matrix = resolve(next());
-        else if (k === "--json") a.json = resolve(next());
-        else if (k === "--identifier") a.identifier = next();
-        else if (k === "--language") a.language = next();
-        else if (k === "--channel") a.channel = next();
-        else if (k === "--enforce") a.enforce = true;
-        else if (k === "--require-stack") a.requireStack = true;
-        else if (k === "--selftest") a.selftest = true;
-        else if (k === "--survey-roots") a.surveyRoots = true;
-        else if (k === "--anchor") a.anchor = true;
-        else if (k === "--viewport") a.viewport = next();
-        else if (k === "--out") a.out = resolve(next());
-        else if (k === "--portals-enforce") a.portalsEnforce = true;
-        else if (k === "--help" || k === "-h") {
-            console.log("see header docs");
-            process.exit(0);
-        } else {
-            console.error("[copy-leak] unknown arg: " + k);
-            process.exit(2);
-        }
+    let CLI;
+    try {
+        CLI = parse(argv, {
+            strings: [
+                "url",
+                "api",
+                "matrix",
+                "json",
+                "identifier",
+                "language",
+                "channel",
+                "viewport",
+                "out",
+            ],
+            booleans: [
+                "enforce",
+                "require-stack",
+                "selftest",
+                "survey-roots",
+                "anchor",
+                "portals-enforce",
+                "help",
+            ],
+        }).values;
+    } catch (error) {
+        console.error("[copy-leak] " + error.message);
+        process.exit(2);
     }
-    return a;
+    if (CLI.help === true) {
+        console.log("see header docs");
+        process.exit(0);
+    }
+    return {
+        url:
+            CLI.url !== undefined
+                ? String(CLI.url)
+                : process.env.XIHE_UI_URL || "http://localhost:12640",
+        api:
+            CLI.api !== undefined
+                ? String(CLI.api)
+                : process.env.XIHE_API_URL || "http://localhost:12641",
+        matrix:
+            CLI.matrix !== undefined
+                ? resolve(String(CLI.matrix))
+                : resolve(HERE, "copy-leak-matrix.json"),
+        json: CLI.json !== undefined ? resolve(String(CLI.json)) : null,
+        identifier: CLI.identifier !== undefined ? String(CLI.identifier) : "admin@xihe.local",
+        language: CLI.language !== undefined ? String(CLI.language) : "zh-CN",
+        channel: CLI.channel !== undefined ? String(CLI.channel) : "chrome-beta",
+        enforce: CLI.enforce === true,
+        requireStack: CLI["require-stack"] === true,
+        selftest: CLI.selftest === true,
+        surveyRoots: CLI["survey-roots"] === true,
+        anchor: CLI.anchor === true,
+        viewport: CLI.viewport !== undefined ? String(CLI.viewport) : "1920x1080",
+        out: CLI.out !== undefined ? resolve(String(CLI.out)) : null,
+        portalsEnforce: CLI["portals-enforce"] === true,
+    };
 }
 
 function selftest() {
