@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { useColorScheme } from "../../composables/useColorScheme";
 import { useTheme } from "../../composables/useTheme";
 import { useCodeTheme, type CodeThemePreference } from "../../composables/useCodeTheme";
+import { NAMED_CODE_THEME_LIST, type CodeThemePreview } from "../../composables/codeThemes";
 import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib/colorScheme";
 
 /**
@@ -51,11 +52,32 @@ const options = computed(() =>
 const modeOptions = computed(() =>
     MODES.map((value) => ({ value, label: t(MODE_LABEL_KEYS[value]) })),
 );
-const codeThemeOptions = computed<{ value: CodeThemePreference; label: string }[]>(() => [
-    { value: "follow", label: t("settings.colorScheme.codeThemeFollow") },
-    { value: "light", label: t("settings.colorScheme.codeThemeLight") },
-    { value: "dark", label: t("settings.colorScheme.codeThemeDark") },
+interface CodeThemeOption {
+    value: CodeThemePreference;
+    label: string;
+    preview: CodeThemePreview;
+}
+
+const codeThemeOptions = computed<CodeThemeOption[]>(() => [
+    {
+        value: "follow",
+        label: t("settings.colorScheme.codeThemeFollow"),
+        preview: {
+            background: "var(--background)",
+            foreground: "var(--foreground)",
+            accent: "var(--primary)",
+        },
+    },
+    ...NAMED_CODE_THEME_LIST.map((theme) => ({
+        value: theme.id,
+        label: theme.label,
+        preview: theme.preview,
+    })),
 ]);
+
+const activeCodeThemePreview = computed<CodeThemePreview>(() => {
+    return codeThemeOptions.value.find((option) => option.value === codeTheme.value)!.preview;
+});
 const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
 </script>
 
@@ -173,10 +195,48 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                         :key="option.value"
                         :value="option.value"
                     >
-                        {{ option.label }}
+                        <span class="flex min-w-0 items-center gap-2">
+                            <span
+                                class="flex shrink-0 overflow-hidden rounded-sm border border-border"
+                            >
+                                <span
+                                    class="size-2.5"
+                                    :style="{ backgroundColor: option.preview.background }"
+                                />
+                                <span
+                                    class="size-2.5"
+                                    :style="{ backgroundColor: option.preview.foreground }"
+                                />
+                                <span
+                                    class="size-2.5"
+                                    :style="{ backgroundColor: option.preview.accent }"
+                                />
+                            </span>
+                            <span class="truncate">{{ option.label }}</span>
+                        </span>
                     </SelectItem>
                 </SelectContent>
             </Select>
+            <div
+                class="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+                data-testid="settings-code-theme-preview"
+            >
+                <span>{{ t("settings.colorScheme.previewLabel") }}</span>
+                <span class="flex overflow-hidden rounded-md border border-border">
+                    <span
+                        class="size-6"
+                        :style="{ backgroundColor: activeCodeThemePreview.background }"
+                    />
+                    <span
+                        class="size-6"
+                        :style="{ backgroundColor: activeCodeThemePreview.foreground }"
+                    />
+                    <span
+                        class="size-6"
+                        :style="{ backgroundColor: activeCodeThemePreview.accent }"
+                    />
+                </span>
+            </div>
         </div>
     </section>
 </template>

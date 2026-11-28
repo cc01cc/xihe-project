@@ -36,8 +36,8 @@
  *
  * task-1433：撤销 task-1405 的 `--chart-*` 图表色阶。图表色是为数据可视化挑的高饱和色，
  * 放进编辑器会让键名/数字/布尔呈现红橙，与产品其余灰阶界面割裂。这里只保留
- * lezer tag → 设计 token 的薄绑定；中性浅/深两档由 `@uiw/codemirror-themes` 的
- * `createTheme` 提供（见 `cmTheme.ts` 的 `neutralLight` / `neutralDark`）。
+ * lezer tag → 设计 token 的薄绑定；命名主题由 `@uiw/codemirror-themes-all` 提供
+ * （见 `codeThemes.ts`），它们自带完整 JSON 上色。
  *
  * | 层 | 元素 | 取值 |
  * | --- | --- | --- |
@@ -115,7 +115,7 @@ export const jsonHighlighting = [
 ];
 
 /**
- * task-1433：中性浅/深主题自带完整的 JSON 高亮；此时必须让出 token 版高亮，
+ * task-1433：命名主题自带完整的 JSON 高亮；此时必须让出 token 版高亮，
  * 否则 `var(--foreground)` / `var(--primary)` 会在固定浅底/深底上变成反色文字。
  */
 export function buildJsonHighlighting() {

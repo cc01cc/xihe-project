@@ -12,7 +12,8 @@
 import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
-import { createTheme } from "@uiw/codemirror-themes";
+import type { Extension } from "@codemirror/state";
+import { NAMED_CODE_THEMES } from "./codeThemes";
 import { readCodeThemePreference } from "./useCodeTheme";
 
 /** 统一 mono 字体栈：三个代码主题分支（跟随 / 中性浅 / 中性深）共用一份。 */
@@ -68,62 +69,6 @@ export const cmHighlight = HighlightStyle.define([
     { tag: t.quote, color: "var(--muted-foreground)" },
 ]);
 
-/** 中性浅色代码主题（代码配色偏好 = 中性浅色）。 */
-export const neutralLight = createTheme({
-    theme: "light",
-    settings: {
-        fontFamily: CM_MONO_FONT_FAMILY,
-        background: "#ffffff",
-        foreground: "#24292f",
-        caret: "#0969da",
-        selection: "#b6d7ff",
-        selectionMatch: "#ddf4ff",
-        lineHighlight: "#f6f8fa",
-        gutterBackground: "#f6f8fa",
-        gutterForeground: "#57606a",
-        gutterBorder: "#d0d7de",
-    },
-    styles: [
-        { tag: t.propertyName, color: "#0550ae", fontWeight: "600" },
-        { tag: t.string, color: "#0a3069" },
-        { tag: t.number, color: "#116329" },
-        { tag: [t.bool, t.null], color: "#8250df" },
-        { tag: [t.separator, t.brace, t.squareBracket, t.bracket], color: "#57606a" },
-    ],
-});
-
-/** 中性深色代码主题（代码配色偏好 = 中性深色）。 */
-export const neutralDark = createTheme({
-    theme: "dark",
-    settings: {
-        fontFamily: CM_MONO_FONT_FAMILY,
-        background: "#0d1117",
-        foreground: "#c9d1d9",
-        caret: "#58a6ff",
-        selection: "#264f78",
-        selectionMatch: "#1f3b5c",
-        lineHighlight: "#161b22",
-        gutterBackground: "#0d1117",
-        gutterForeground: "#8b949e",
-        gutterBorder: "#30363d",
-    },
-    styles: [
-        { tag: t.propertyName, color: "#79c0ff", fontWeight: "600" },
-        { tag: t.string, color: "#a5d6ff" },
-        { tag: t.number, color: "#7ee787" },
-        { tag: [t.bool, t.null], color: "#d2a8ff" },
-        { tag: [t.separator, t.brace, t.squareBracket, t.bracket], color: "#8b949e" },
-    ],
-});
-
-const neutralLightFocus = EditorView.theme({
-    "&.cm-focused": { outline: "2px solid #0969da", outlineOffset: "-1px" },
-});
-
-const neutralDarkFocus = EditorView.theme({
-    "&.cm-focused": { outline: "2px solid #58a6ff", outlineOffset: "-1px" },
-});
-
 /** 供 jsdom 断言：这些选择器/属性必须出现在注入的 CSS 里（POC theme.dom.test 同款口径）。 */
 export const CM_THEME_CONTRACT: Array<[string, string]> = [
     ["cm-editor", "var(--background)"],
@@ -138,13 +83,12 @@ export const cmExtensions = [cmTheme, cmFocus, syntaxHighlighting(cmHighlight)];
 /**
  * task-1433：按用户偏好返回编辑器主题扩展。
  *
- * <p>`follow` 沿用 A03 的 `--token` 主题；`light` / `dark` 走 `@uiw/codemirror-themes`
- * 的 `createTheme` 生成的中性灰阶主题（不依赖明暗自动推断，避免「暗色主题下亮底白字」）。
- * 单测与既有契约仍消费静态的 `cmExtensions`；编辑器宿主走本函数。</p>
+ * <p>`follow` 沿用 A03 的 `--token` 主题；命名主题走 `@uiw/codemirror-themes-all`
+ * 的选择表（`codeThemes.ts`），焦点环仍用本仓 `cmFocus`。单测与既有契约仍消费静态的
+ * `cmExtensions`；编辑器宿主走本函数。</p>
  */
-export function buildCodeThemeExtensions() {
+export function buildCodeThemeExtensions(): Extension[] {
     const preference = readCodeThemePreference();
-    if (preference === "light") return [neutralLight, neutralLightFocus];
-    if (preference === "dark") return [neutralDark, neutralDarkFocus];
+    if (preference !== "follow") return [NAMED_CODE_THEMES[preference].theme, cmFocus];
     return cmExtensions;
 }

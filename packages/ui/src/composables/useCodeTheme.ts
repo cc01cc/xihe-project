@@ -1,7 +1,8 @@
 import { readonly, ref, type Ref } from "vue";
+import { NAMED_CODE_THEME_IDS, type NamedCodeThemeId } from "./codeThemes";
 
 /**
- * task-1433：代码配色偏好（跟随主题 / 中性浅色 / 中性深色）。
+ * task-1448：代码配色偏好（跟随主题 + 多个命名主题）。
  *
  * <p>存储是**客户端偏好**，与 `theme`（明暗）和 `color-scheme`（5 套 base color）正交；
  * 沿用 `xihe-*` 前缀的裸字符串键（与 `xihe-theme` 同族），不写 CP 配置。CodeMirror 的
@@ -10,13 +11,24 @@ import { readonly, ref, type Ref } from "vue";
  */
 export const CODE_THEME_STORAGE_KEY = "xihe-code-theme";
 
-export type CodeThemePreference = "follow" | "light" | "dark";
+export type CodeThemePreference = "follow" | NamedCodeThemeId;
+export const CODE_THEME_IDS = ["follow", ...NAMED_CODE_THEME_IDS] as const;
 
 const DEFAULTS: CodeThemePreference = "follow";
 
 export function isCodeThemePreference(value: unknown): value is CodeThemePreference {
-    return value === "follow" || value === "light" || value === "dark";
+    return typeof value === "string" && (CODE_THEME_IDS as readonly string[]).includes(value);
 }
+
+/**
+ * task-1448：旧三档一次性映射（不留双分支）。`light` / `dark` 分别落到 GitHub 浅/深，
+ * 读到时立刻写回新值 ⇒ cmTheme 永远只认新集合。
+ */
+const LEGACY_CODE_THEME_MAP: Record<string, CodeThemePreference> = {
+    follow: "follow",
+    light: "githubLight",
+    dark: "githubDark",
+};
 
 function storage(): Storage | null {
     try {
@@ -32,6 +44,11 @@ export function readCodeThemePreference(): CodeThemePreference {
     if (!store) return DEFAULTS;
     try {
         const raw = store.getItem(CODE_THEME_STORAGE_KEY);
+        if (raw !== null && raw in LEGACY_CODE_THEME_MAP) {
+            const mapped = LEGACY_CODE_THEME_MAP[raw];
+            if (mapped !== raw) store.setItem(CODE_THEME_STORAGE_KEY, mapped);
+            return mapped;
+        }
         return isCodeThemePreference(raw) ? raw : DEFAULTS;
     } catch {
         return DEFAULTS;

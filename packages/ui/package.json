@@ -57,7 +57,7 @@
         "@lucide/vue": "^1.74.0",
         "@microsoft/fetch-event-source": "^2.0.1",
         "@tailwindcss/vite": "^4.3.5",
-        "@uiw/codemirror-themes": "4.25.12",
+        "@uiw/codemirror-themes-all": "4.25.12",
         "@vueuse/core": "^15.0.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
