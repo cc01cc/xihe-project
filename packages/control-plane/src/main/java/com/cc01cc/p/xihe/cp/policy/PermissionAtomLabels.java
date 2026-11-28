@@ -106,6 +106,9 @@ public final class PermissionAtomLabels {
         // task-108 / D-1908 rev3: relaxing (never tightening) one session's permission tier.
         put(labels, ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE,
                 "放宽会话权限档位", "Relax session permission tier");
+        // task-1541 (DEV-017 第五步): the session-configuration write face.
+        put(labels, ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG,
+                "修改会话配置", "Manage session config");
         // PLAN-0673 M2 (D-166, 2026-11-05): the subset-bypass atom — SUPER_ADMIN-only by default.
         put(labels, ToolFaceRegistry.ACTION_GRANT_ANY_ATOM,
                 "授予任意原子（旁路）", "Grant any atom (bypass)");
