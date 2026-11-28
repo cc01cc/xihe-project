@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
 import CredentialsPanel from "../../components/settings/credentials/CredentialsPanel.vue";
-import InstanceCredentialsPanel from "../../components/settings/InstanceCredentialsPanel.vue";
-import ResourceWorkspaceRequired from "../../components/resources/ResourceWorkspaceRequired.vue";
-import { resolveResourceLayer, type ResourceLayer } from "../../lib/settingsIa";
+import CredentialsResourceTable from "../../features/resources/credentials/CredentialsResourceTable.vue";
+import type { ResourceLayer } from "../../lib/settingsIa";
 import { readTabWorkspaceId } from "../../lib/workspaceContext";
 
 /**
  * PLAN-0772 M2：凭据资源页（`/resources/credentials?layer=USER|WORKSPACE|INSTANCE`）。
  *
- * <p>**只做宿主**：三层各自沿用原面板（凭据 = `CredentialsPanel` 的两个 ownerType 分支 +
- * `InstanceCredentialsPanel`），本文件不复制任何列表/表单逻辑 —— 与 `task-83`「视图只做壳」的同一条纪律。</p>
+ * <p>**只做宿主**：全局资源页渲染统一表（`features/resources/credentials`），三层以「归属」列
+ * 合并；工作区资源页仍钉死本工作区面板，避免把工作区页变成跨层入口。</p>
  *
  * <p>层从 `?layer=` 来（大小写都收，非法值回落默认层），**不读 `meta.settingsLayer`**：资源面的层
  * 不是设置区的层（`RESOURCE_DEFS` 是唯一口径，见 `settingsIa`）。</p>
@@ -26,15 +24,12 @@ import { readTabWorkspaceId } from "../../lib/workspaceContext";
  */
 const props = defineProps<{ layer?: ResourceLayer; workspaceId?: string }>();
 
-const route = useRoute();
-const layer = computed(() => props.layer ?? resolveResourceLayer("credentials", route.query.layer));
 /** 先看显式 prop（工作区页），再回落本页签上下文（全局资源页的既有口径）。 */
-const workspaceId = computed(() => props.workspaceId?.trim() || readTabWorkspaceId());
+const workspaceId = computed(() => props.workspaceId?.trim() || readTabWorkspaceId() || undefined);
+const workspacePinned = computed(() => props.layer === "WORKSPACE");
 </script>
 
 <template>
-    <InstanceCredentialsPanel v-if="layer === 'INSTANCE'" />
-    <ResourceWorkspaceRequired v-else-if="layer === 'WORKSPACE' && !workspaceId" />
-    <CredentialsPanel v-else-if="layer === 'WORKSPACE'" owner-type="WORKSPACE" />
-    <CredentialsPanel v-else owner-type="USER" />
+    <CredentialsPanel v-if="workspacePinned" owner-type="WORKSPACE" />
+    <CredentialsResourceTable v-else :workspace-id="workspaceId" />
 </template>
