@@ -2200,6 +2200,11 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
               example: { type: "https://xihe.dev/problems/approval-required", title: "Approval required", status: 409, code: "APPROVAL_REQUIRED", detail: "Tool execution requires approval before dispatch", requestId: "req-..." }
+        '429':
+          description: 'MCP_BUDGET_CAP_EXCEEDED — the call would push one node of the session path over its server budget (DEV-018 §5.1). level names instance/workspace/session/run; the body also carries serverName, scopeId, metric, used, cap, remaining and windowStart. A rejected call is written to the ledger with outcome=rejected. MCP_BUDGET_DEPTH_EXCEEDED and MCP_BUDGET_FANOUT_EXCEEDED use the same status for the instance-level depth/fanout limits.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/McpBudgetCapExceededProblem' }
     get: { tags: [mcp], operationId: mcpStream, summary: Open the MCP event stream, security: [{ bearerAuth: [] }], responses: { '200': { description: MCP SSE stream, content: { text/event-stream: {} } } } }
     delete: { tags: [mcp], operationId: mcpDisconnect, summary: Disconnect the MCP stream, security: [{ bearerAuth: [] }], responses: { '204': { description: Disconnected } } }
   /internal/v1/attachments/{attachmentId}/content:
@@ -10941,6 +10946,42 @@ components:
         reason: { type: string, description: 'PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).' }
         outcome: { type: string, enum: [success, error, partial, ambiguous] }
         branch: { type: string, description: 'task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.' }
+    McpBudgetCapExceededProblem:
+      type: object
+      description: '429 MCP_BUDGET_CAP_EXCEEDED (task-1524, DEV-018 §5.1). The refusal names the layer that is at its cap; used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node. The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.'
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [code, serverName, level, scopeId, metric, used, cap, remaining, windowStart]
+          properties:
+            code: { type: string, enum: [MCP_BUDGET_CAP_EXCEEDED] }
+            serverName: { type: string }
+            level: { type: string, enum: [instance, workspace, session, run] }
+            scopeId: { type: string, description: 'instance: the server name; workspace/session/run: the scope UUID.' }
+            metric: { type: string, enum: [calls, tokens, bytes] }
+            used: { type: integer, format: int64 }
+            cap: { type: integer, format: int64 }
+            remaining: { type: integer, format: int64, description: 'cap - used; negative when a cap was lowered under existing usage.' }
+            windowStart: { type: string, format: date-time }
+            estimate:
+              type: object
+              properties:
+                calls: { type: integer, format: int64 }
+                tokens: { type: integer, format: int64 }
+                bytes: { type: integer, format: int64 }
+            usage:
+              type: object
+              properties:
+                calls: { $ref: '#/components/schemas/McpBudgetMetricUsage' }
+                tokens: { $ref: '#/components/schemas/McpBudgetMetricUsage' }
+                bytes: { $ref: '#/components/schemas/McpBudgetMetricUsage' }
+    McpBudgetMetricUsage:
+      type: object
+      required: [used]
+      properties:
+        used: { type: integer, format: int64 }
+        cap: { type: [integer, 'null'], format: int64, description: 'Null when this dimension is unbounded at this layer.' }
+        remaining: { type: [integer, 'null'], format: int64 }
     JobOutputChunk:
       type: object
       description: 'Durable Job output chunk. `jobId` is the Workspace Job domain identity and `runtimeJobId` is the backend handle. `nextOffset` is always a UTF-8 rune boundary; `truncated` means the output file hit the 1 MiB JOB_CAP.'
