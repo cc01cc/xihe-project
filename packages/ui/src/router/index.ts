@@ -421,6 +421,13 @@ const router = createRouter({
             component: () => import("../features/org-members/pages/OrgMembersView.vue"),
             meta: { requiresAuth: true },
         },
+        // task-1579 / D-1964：全局「消息」页，与 /members 同形（无工作区上下文）。
+        {
+            path: "/notifications",
+            name: "notifications",
+            component: () => import("../features/notifications/pages/NotificationsView.vue"),
+            meta: { requiresAuth: true },
+        },
         {
             /**
              * task-934（R4）：全局导航「自动化任务」的**顶层落点**。

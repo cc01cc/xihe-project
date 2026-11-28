@@ -41,8 +41,8 @@ import WorkspaceCreateDialog from "../../features/workspace/components/Workspace
 import WorkspaceSourceImportDialog from "../../features/workspace/components/WorkspaceSourceImportDialog.vue";
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { useGlobalRailState } from "./globalRailState";
-// PLAN-0762 T2.1：NavRail 已提升为全局层（components/sidebar/GlobalRail.vue，App.vue 常驻），
-// 本组件不再自带 rail —— 它只负责工作区模块的导航面板。
+import NotificationsEntry from "../../features/notifications/components/NotificationsEntry.vue";
+// PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
 import { standaloneChatPath, workspacePath, workspaceSessionsPath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { defaultLayerPath } from "../../lib/settingsIa";
@@ -76,7 +76,6 @@ const { t } = useI18n();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const globalRail = useGlobalRailState();
-
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
 
 /**
@@ -346,9 +345,10 @@ function handleLogout() {
                 </DropdownMenu>
             </div>
 
-            <!-- PLAN-0660 T5.21（B-7 全局导航入口）：有欠答时才占位，零态不渲染（见组件头注释）。 -->
+            <!-- PLAN-0660 T5.21：有欠答才占位；1579 恒在。 -->
             <div class="px-3 pb-2">
                 <UserQuestionsEntry />
+                <NotificationsEntry />
             </div>
 
             <!--
