@@ -7,9 +7,8 @@ export interface NavSplitterPolicyOptions {
 }
 
 /**
- * task-1469：release 宽度回写成产品唯一两态。reka 的 px 组已按 collapsed/min 中点吸附；
- * 这里兜住真值，保证持久化宽度永不落在 (rail, min) 之间。拖拽中的 collapse 事件不写
- * `navOpen` —— 那会在 pointerup 之前卸载抓手，让 release 永远收不到。
+ * task-1469：导航宽度持久化保持在产品最小宽以上。桥接先用 `clampNavWidth` 夹取
+ * release 真值，因此下方小于最小宽的分支是防御兜底，不是正常拖拽出口。
  */
 export function useNavSplitterPolicy(options: NavSplitterPolicyOptions) {
     function commit(width: number, setWidth: (value: number) => void): void {
@@ -18,7 +17,7 @@ export function useNavSplitterPolicy(options: NavSplitterPolicyOptions) {
             return;
         }
         if (width < NAV_WIDTH_MIN) {
-            options.navOpen.value = false;
+            setWidth(NAV_WIDTH_MIN);
             return;
         }
         setWidth(width);

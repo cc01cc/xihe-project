@@ -23,8 +23,8 @@ interface SidebarRailOptions {
  *
  * <p>task-1485 两条边界：① 用 border-box 而不是 content-box —— aside 有 1px 右边框，
  * min 档（56 + 220 = 276）的 contentRect 是 275，会误判进 rail；② 非拖拽态先看父级
- * splitter group 宽度：容器放得下导航目标宽时，窄只是 GlobalRail 让位的瞬时挤压，
- * 不能把 `open` 收回 false（否则折叠 GlobalRail 会把工作台导航降级成 rail）。</p>
+ * splitter group 宽度：容器放不下导航目标宽时仅切换 rail 排版，不能把 `open` 收回 false；
+ * 容器恢复后按宽度自动回到展开排版。</p>
  */
 export function useSidebarRail(options: SidebarRailOptions) {
     const renderedWidth = ref(0);
@@ -75,12 +75,11 @@ export function useSidebarRail(options: SidebarRailOptions) {
     });
 
     /**
-     * 容器真的放不下导航目标宽时才把 `open` 收回 false。拖拽中不写 `open`
-     * （pointerup 前卸载抓手会让 release 永远收不到）；GlobalRail 的瞬时挤压
-     * 由上面的 `containerWidth` 判据排除。
+     * 只有实际面板已落到 rail 宽、且并非拖拽时才同步 `open=false`。容器挤压只切换排版，
+     * `open` 保持原值以便容器恢复后回到展开态；拖拽中不写 `open`，以免 pointerup 前卸载抓手。
      */
     watch(
-        () => railByWidth.value && !options.resizing(),
+        () => railByWidth.value && !options.resizing() && renderedWidth.value <= RAIL_WIDTH + 1,
         (shouldCollapse) => {
             if (shouldCollapse) options.onCollapse();
         },

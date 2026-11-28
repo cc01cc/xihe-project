@@ -110,7 +110,7 @@ function startPendingPolling() {
  * handle by the same value in its capture-phase keyboard router.
  */
 const NAV_RESIZE_HANDLE_ID = "nav-resize-handle";
-/** Panel #1 constraints are element pixels: the fixed 56px rail + the stored panel width. */
+/** Panel #1 is the 56px rail plus the stored nav width. */
 const NAV_PANEL_MIN_SIZE = RAIL_WIDTH + NAV_WIDTH_MIN;
 const NAV_PANEL_MAX_SIZE = RAIL_WIDTH + NAV_WIDTH_MAX;
 
@@ -445,7 +445,7 @@ onUnmounted(() => {
                 :ref="setNavPanel"
                 as-child
                 size-unit="px"
-                collapsible
+                :collapsible="navPanelCollapsed"
                 :default-size="navPanelDefaultSize"
                 :min-size="NAV_PANEL_MIN_SIZE"
                 :max-size="NAV_PANEL_MAX_SIZE"
