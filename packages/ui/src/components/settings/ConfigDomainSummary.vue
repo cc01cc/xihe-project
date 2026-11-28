@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { ConfigKeyMeta, ConfigLayer } from "../../stores/config";
+import type { ConfigKeyMeta, ConfigLayer, ConfigSource } from "../../stores/config";
 
 const { t } = useI18n();
 
@@ -31,36 +31,30 @@ const inherited = computed(() => {
 });
 
 /** 摘要与列表用人话层名（「实例层」），不用 meta 里的机器值（`instance`）。 */
+const SOURCE_LAYER_KEYS: Record<ConfigSource, string> = {
+    env: "settings.configSourceEnvShort",
+    workspace: "settings.ia.layerWorkspaceShort",
+    "workspace-default": "settings.ia.layerWorkspaceDefaultShort",
+    user: "settings.ia.layerUserShort",
+    instance: "settings.ia.layerInstanceShort",
+    code: "settings.configSourceCode",
+    none: "settings.configSourceNone",
+};
+
 function sourceLabel(item: ConfigKeyMeta): string {
     if (item.locked) return t("settings.configSourceEnvShort");
-    switch (item.source) {
-        case "env":
-            return t("settings.configSourceEnvShort");
-        case "workspace":
-            return t("settings.ia.layerWorkspaceShort");
-        case "workspace-default":
-            return t("settings.ia.layerWorkspaceDefaultShort");
-        case "user":
-            return t("settings.ia.layerUserShort");
-        case "instance":
-            return t("settings.ia.layerInstanceShort");
-        default:
-            return t("settings.configSourceUpper");
-    }
+    return t(SOURCE_LAYER_KEYS[item.source]);
 }
 
-/** 同一层来源时直接点名（「3 项由实例层设定」），混合来源时只说「上层」。 */
+/** 同一层来源时直接点名（「3 项由实例层设定」）；混合来源时逐层列出，不写「上层」。 */
 const summaryText = computed(() => {
     const rows = inherited.value;
     if (rows.length === 0) return "";
     const layers = new Set(rows.map((item) => sourceLabel(item)));
-    if (layers.size === 1) {
-        return t("settings.configSummaryInheritedLayer", {
-            count: rows.length,
-            source: rows[0] ? sourceLabel(rows[0]) : "",
-        });
-    }
-    return t("settings.configSummaryInheritedMany", { count: rows.length });
+    return t("settings.configSummaryInheritedLayer", {
+        count: rows.length,
+        source: [...layers].join(" / "),
+    });
 });
 </script>
 
@@ -68,7 +62,7 @@ const summaryText = computed(() => {
     <div
         v-if="inherited.length"
         :data-testid="`config-domain-summary-${domain}`"
-        class="border-b bg-muted/30 px-4 py-1.5 text-xs text-muted-foreground"
+        class="border-b border-border/60 px-4 py-1 text-xs text-muted-foreground"
     >
         <div class="flex min-w-0 items-center gap-2">
             <span

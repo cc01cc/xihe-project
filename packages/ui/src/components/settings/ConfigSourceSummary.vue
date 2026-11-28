@@ -36,7 +36,13 @@ const summaryText = computed(() => {
     const readonly = rows.value.filter((item) => item.writable === false);
     const parts = [t("settings.configSourceTitle")];
     if (inherited.length > 0) {
-        parts.push(t("settings.configSummaryInheritedMany", { count: inherited.length }));
+        const layers = [...new Set(inherited.map((item) => sourceText(item)))];
+        parts.push(
+            t("settings.configSummaryInheritedLayer", {
+                count: inherited.length,
+                source: layers.join(" / "),
+            }),
+        );
     }
     if (readonly.length > 0) parts.push(t("settings.configSourceReadonly"));
     return parts.join(" · ");

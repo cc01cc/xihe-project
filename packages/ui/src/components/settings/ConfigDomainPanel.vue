@@ -734,7 +734,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             variant="ghost"
             :data-testid="`config-domain-toggle-${domain}`"
             :aria-expanded="expanded"
-            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none px-4 py-3 text-left text-sm font-medium hover:bg-muted/50"
+            class="h-auto w-full items-start justify-start gap-2 whitespace-normal rounded-none border-b border-border/60 px-4 py-2.5 text-left text-sm font-medium hover:bg-muted/50"
             @click="toggle"
         >
             <!--
@@ -756,7 +756,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                     <span
                         v-if="!expanded && schema.length > 0"
                         :data-testid="`config-domain-field-count-${domain}`"
-                        class="shrink-0 rounded border border-border px-1.5 py-0.5 text-xs font-normal text-muted-foreground"
+                        class="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] leading-none font-normal text-muted-foreground"
                     >
                         {{ t("settings.configCardFieldCount", { count: schema.length }) }}
                     </span>
@@ -789,7 +789,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             <p
                 v-if="domain === 'model-config'"
                 :data-testid="`config-domain-context-intro-${domain}`"
-                class="rounded-md border border-border bg-muted/40 px-2 py-1.5 text-xs text-muted-foreground"
+                class="border-l-2 border-border pl-2.5 text-xs leading-5 text-muted-foreground"
             >
                 {{ t("settings.ctxGroupIntro") }}
             </p>
@@ -811,12 +811,12 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                     :data-testid="`config-group-${domain}-${section.id}`"
                 >
                     <summary
-                        class="cursor-pointer select-none px-2 py-1.5 text-xs text-muted-foreground"
+                        class="cursor-pointer select-none px-2.5 py-2 text-xs font-medium text-foreground/70 hover:bg-muted/40"
                     >
                         {{ t(section.labelKey) }} ·
                         {{ t("settings.configGroupCount", { count: section.fields.length }) }}
                     </summary>
-                    <div class="space-y-2 p-2">
+                    <div class="space-y-2 border-t border-border/60 p-2.5">
                         <div
                             v-for="field in section.fields"
                             :key="field.key"

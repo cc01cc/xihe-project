@@ -43,6 +43,10 @@ const props = defineProps<{
      * <p>默认宿主是 `max-h-64`；API 请求模板需要更高的编辑区（原 `<textarea min-h-80>`）。
      * 用「调用方传 class」而不是在组件里加 height 枚举：差异留在调用方，其它使用者（配置域）
      * 的观感一个像素都不动。</p>
+     *
+     * <p>task-1444：默认高度从 `max-h-64` 放宽到 `max-h-80`，且**调用方给了 hostClass 时
+     * 不再叠加默认 max-height**。两个 max-height 工具类同时出现时谁生效取决于生成顺序，
+     * API 模板的 `max-h-[60vh]` 曾被 `max-h-64` 压回 256px，看起来像被折叠。</p>
      */
     hostClass?: string;
 }>();
@@ -167,8 +171,8 @@ function formatNow(): void {
             ref="host"
             :data-testid="testId"
             :class="[
-                'min-w-0 rounded-lg border border-input bg-background overflow-auto max-h-64 text-xs',
-                hostClass ?? '',
+                'min-w-0 rounded-lg border border-input bg-background overflow-auto text-xs',
+                hostClass ?? 'max-h-80',
             ]"
             :aria-invalid="error ? 'true' : undefined"
         ></div>

@@ -46,7 +46,7 @@ export function sourceTextForKey(
  *
  * 继承行（design.md:105 要求 badge + 继承说明**并存**）：
  *   badge = 来源类型短语（实例默认 / 工作区覆盖 / 代码默认），
- *   hint  = 「继承自上层」（不复述源名）⇒ 两句各说一件事，无同词/近义重复。
+ *   hint  = 「继承自 <具体层名>」（task-1444：用户裁定不再泛称「上层」）。
  * 自有层 / 锁定 / env / 只读行的文案一字不动。
  */
 export function sourceDisplayFor(
@@ -81,7 +81,9 @@ export function sourceDisplayFor(
     if (layer && item.source !== layer) {
         return {
             badge: sourceTextForKey(meta, key, t, "badge"),
-            hint: t("settings.configSourceInheritedAbove"),
+            hint: t("settings.configSourceInherited", {
+                source: sourceTextForKey(meta, key, t),
+            }),
             showBadge: true,
         };
     }

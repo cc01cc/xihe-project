@@ -974,6 +974,16 @@ async function handleReset(domain: string, key: string) {
                 :own-credential-note="llmOwnCredentialNote"
                 @dirty="onPanelDirty(domain, $event)"
             />
+            <!-- task-1444：按模型覆盖是连接/模型的直接子表，紧贴「模型提供方」分区；
+                 不再沉到上下文策略 13 个字段之后。保存与 dirty 仍走同一域通道。 -->
+            <ContextModelOverrides
+                class="mb-2"
+                :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
+                :readonly="readonly"
+                :saving="savingDomains[domain] || false"
+                @save="handleSave(domain, $event)"
+                @dirty="onPanelDirty(domain, $event)"
+            />
             <ConfigSourceSummary
                 domain="model-config"
                 :layer="layer"
@@ -995,17 +1005,7 @@ async function handleReset(domain: string, key: string) {
                 @save="handleSave(domain, $event)"
                 @reset="handleReset(domain, $event)"
                 @dirty="onDomainDirty(domain, $event)"
-            >
-                <template #subsections>
-                    <ContextModelOverrides
-                        :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
-                        :readonly="readonly"
-                        :saving="savingDomains[domain] || false"
-                        @save="handleSave(domain, $event)"
-                        @dirty="onPanelDirty(domain, $event)"
-                    />
-                </template>
-            </ConfigDomainPanel>
+            />
             <p class="mb-2 mt-3 text-xs text-muted-foreground">
                 {{ t("settings.ia.modelSectionTemplatesHint") }}
             </p>
