@@ -22,7 +22,7 @@ import java.util.regex.PatternSyntaxException;
 final class ConfigKeyValueValidator {
 
     private static final Set<String> CONSTRAINT_FIELDS = Set.of(
-            "min", "max", "enum", "pattern", "allowlist", "locked", "mode");
+            "min", "max", "enum", "pattern", "allowlist", "locked", "mode", "unit");
 
     private final ConfigKeyRegistry registry;
     private final ObjectMapper objectMapper;
@@ -39,12 +39,12 @@ final class ConfigKeyValueValidator {
      */
     ConfigKeyRegistry.Constraint parse(String text, String key, List<String> problems) {
         if (text == null || text.isBlank()) {
-            return new ConfigKeyRegistry.Constraint(null, null, null, null, null, null, "reject");
+            return new ConfigKeyRegistry.Constraint(null, null, null, null, null, null, "reject", null);
         }
         JsonNode node = readJson(text, key + ".constraint");
         if (!node.isObject()) {
             problems.add(key + ": constraint must be a JSON object");
-            return new ConfigKeyRegistry.Constraint(null, null, null, null, null, null, "reject");
+            return new ConfigKeyRegistry.Constraint(null, null, null, null, null, null, "reject", null);
         }
         node.fieldNames().forEachRemaining(field -> {
             if (!CONSTRAINT_FIELDS.contains(field)) {
@@ -92,7 +92,16 @@ final class ConfigKeyValueValidator {
             }
         }
 
-        return new ConfigKeyRegistry.Constraint(min, max, enumValues, pattern, allowlist, locked, mode);
+        String unit = null;
+        if (node.has("unit")) {
+            if (!node.path("unit").isTextual()) {
+                problems.add(key + ": constraint.unit must be a string");
+            } else {
+                unit = node.path("unit").asText();
+            }
+        }
+
+        return new ConfigKeyRegistry.Constraint(min, max, enumValues, pattern, allowlist, locked, mode, unit);
     }
 
     /**
