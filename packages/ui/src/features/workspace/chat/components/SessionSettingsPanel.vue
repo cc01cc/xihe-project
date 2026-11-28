@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronDown, CircleAlert, Settings2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -84,11 +84,51 @@ const tierInherited = computed(() => {
     // 「继承中 · 未设默认值」，这一句只在会话配置面板的档位控件旁出现一次。
     return !state?.loaded || (state.source !== "session" && state.canConfigure);
 });
-const teleportTargetFound = ref(false);
+/**
+ * task-1563（用户 2026-11-29 走查「为什么这栏又出现了」）：摘要行的 teleport 目标由
+ * `WorkspaceView.vue` 的 `v-if="onSessionRoute"` 控制，**可能晚于本面板挂载**。
+ * 旧实现只在 `onMounted` 探一次，而 `workspace` 与 `workspace-session` 两条路由记录渲染
+ * **同一个** `WorkspaceView` 组件（`router/index.ts:118-150`）⇒ SPA 内从工作区首页进会话页时
+ * 实例被复用、`onMounted` 不再跑（实测：SPA 导航前后 `session-settings` 是同一个 DOM 节点），
+ * `teleported` 就被永久钉在 false，独立横条永久可见。
+ *
+ * 修法是**持续判定**，不是再加一层 `v-if` 遮罩：观察 DOM 里宿主元素的真实存在性
+ * （= `Teleport` 自己依赖的那份契约），而不是复制页面级的 `onSessionRoute` 判据 ——
+ * 复制判据只会把耦合换成第二个真相源，宿主条件一改就重新漂移。
+ */
+const SESSION_TOPBAR_HOST_ID = "session-topbar-actions";
+// 外部 DOM 节点用手柄存：不需要深度响应（同 `useCodeMirror.ts:48` 的 EditorView 口径）。
+const teleportHost = shallowRef<HTMLElement | null>(null);
+let hostObserver: MutationObserver | null = null;
+/**
+ * 探针只认「宿主元素在不在 DOM 里」这一个事实，写同一个元素不触发重渲染（ref 值未变），
+ *  teleport 自身造成的 DOM 变更因此不会和观察器成环。
+ */
+function probeTeleportHost(): void {
+    teleportHost.value = document.getElementById(SESSION_TOPBAR_HOST_ID);
+}
 onMounted(() => {
-    teleportTargetFound.value = Boolean(document.getElementById("session-topbar-actions"));
+    probeTeleportHost();
+    if (typeof MutationObserver === "undefined") return;
+    // 观察 body 而不是本列子树：宿主由 `WorkspaceView` 的 `v-if` 决定，挂在本面板之外。
+    // MutationObserver 回调本身就是微任务合批，流式输出高频改 DOM 时不会逐次全表扫描。
+    hostObserver = new MutationObserver(probeTeleportHost);
+    hostObserver.observe(document.body, { childList: true, subtree: true });
 });
-const teleported = computed(() => !props.isMobile && teleportTargetFound.value);
+onBeforeUnmount(() => {
+    // 卸载必须摘掉观察器：它挂着 body 与本组件的 ref，不摘会让已销毁面板随页面存活。
+    hostObserver?.disconnect();
+    hostObserver = null;
+});
+const teleported = computed(() => !props.isMobile && teleportHost.value !== null);
+/**
+ * 绑定**元素本身**而不是选择器字符串，且只在 teleport 生效时给目标：
+ * `to` 字符串不变时 Vue 直接复用挂载期缓存的 `n1.target`（`runtime-core.cjs.js:1142`），
+ * 而挂载期宿主不存在 ⇒ 缓存是 `null`，此时光翻 `disabled` 会把内容 move 进空容器；
+ * `to` 从 `null` 变成元素才会走「重新 resolveTarget + moveTeleport」那条恢复分支（`:1191-1201`）。
+ * 移动端/无宿主回传 `null`：`disabled` 分支下 `prepareAnchor` 不会往宿主里插锚点文本节点。
+ */
+const teleportTarget = computed(() => (teleported.value ? teleportHost.value : null));
 const hasDeviation = computed(() => !tierInherited.value || branchDetached.value);
 
 /**
@@ -158,7 +198,7 @@ async function closeAutoApproval() {
         class="shrink-0 border-b bg-background/80"
         :aria-label="t('sessionSettings.title')"
     >
-        <Teleport to="#session-topbar-actions" :disabled="!teleported">
+        <Teleport :to="teleportTarget" :disabled="!teleported">
             <button
                 type="button"
                 data-testid="session-settings-summary"
