@@ -34,7 +34,7 @@ import ShortIdText from "../../../components/ShortIdText.vue";
  * 0 次额外请求）。往上到根需要逐级查询（每级 1 次），故不推算链路，并在界面上写明。</p>
  */
 const props = defineProps<{
-    /** task-1496：列表行额外带 `ownership`（主体目录派生）。实例主体区只在 `INSTANCE` 时出现。 */
+    /** task-1570：两种归属都挂载。`ownership` 是可选权威透传；缺失时由段内探针取权威值，不按 `memberKind` 猜。 */
     member: (ApiOrgUnitMember & { ownership?: "USER" | "INSTANCE" | null }) | null;
     open: boolean;
     /** 成员直接挂载单元的名字：调用方从树节点注册表解析；解析不到由调用方回退传 id。 */
@@ -110,11 +110,9 @@ const kindLabel = computed(() =>
                     </div>
                 </section>
 
-                <!-- task-1496：「实例主体」写面独立成组件，避免把本抽屉推过 file-size 阈值。 -->
+                <!-- task-1496 拆出本组件；task-1570 删掉恒假的 ownership 门（真值由段内探针取）。 -->
                 <OrgMemberInstanceAgentSection
-                    v-if="
-                        member.memberKind === 'agent_principal' && member.ownership === 'INSTANCE'
-                    "
+                    v-if="member.memberKind === 'agent_principal'"
                     :member="member"
                     @retired="emit('retired', $event)"
                 />
