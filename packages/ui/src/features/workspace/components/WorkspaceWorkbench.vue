@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useWindowSize } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -61,6 +61,17 @@ import {
     type ContainerRow,
     type ContainerRowKeyPayload,
 } from "../lib/containerTabNav";
+import {
+    dockTabContainer,
+    dockTabCountInContainer,
+    firstDockTabInContainer,
+    moveDockTabAcrossContainers,
+    reorderDockTabs,
+    retargetDockTabId,
+    shouldCollapseDockAfterTabMove,
+} from "../lib/dockTabMoves";
+import { capturePanelScroll, restorePanelScroll } from "../lib/panelScroll";
+import { endDockTabDrag, useDockTabDrag } from "../composables/useDockTabDrag";
 import WorkspaceDockPanelContent from "./WorkspaceDockPanelContent.vue";
 import WorkspaceShellDockview from "./WorkspaceShellDockview.vue";
 import { useWorkbenchDockGeometry } from "./useWorkbenchDockGeometry";
@@ -324,7 +335,11 @@ const mainContainerTabs = computed(() =>
 const mainDockTabs = computed<DockTab[]>(() =>
     layout.value.dockTabs
         .filter((id) => containerOfDockTab(id) === "main")
-        .map((id) => ({ id, label: dockTabLabelWithObject(id, t, ws.activeFile?.name ?? null) })),
+        .map((id) => ({
+            id,
+            label: dockTabLabelWithObject(id, t, ws.activeFile?.name ?? null),
+            movable: true,
+        })),
 );
 const mainBlankTab = computed(() => blankTabs.value.main);
 const mainRowTabs = computed(() => [
@@ -467,7 +482,11 @@ function containerOfDockTab(id: DockTabId): ContainerId {
 const dockTabs = computed<DockTab[]>(() =>
     layout.value.dockTabs
         .filter((id) => containerOfDockTab(id) === "right")
-        .map((id) => ({ id, label: dockTabLabelWithObject(id, t, ws.activeFile?.name ?? null) })),
+        .map((id) => ({
+            id,
+            label: dockTabLabelWithObject(id, t, ws.activeFile?.name ?? null),
+            movable: true,
+        })),
 );
 
 /** 右栏里的 pane 形态页签（今天只有 session-config）：面板体由 `WorkspaceDockPanelContent` 渲染。 */
@@ -559,7 +578,7 @@ watch(workbenchRootRef, (el) => {
 const rightTabsForDock = computed<DockTab[]>(() => {
     const blank = blankTabs.value.right;
     return blank
-        ? [...dockTabs.value, { id: blank.id, label: t("workspace.blankTab") }]
+        ? [...dockTabs.value, { id: blank.id, label: t("workspace.blankTab"), movable: false }]
         : dockTabs.value;
 });
 const rightContainerTabs = computed(() =>
@@ -1030,6 +1049,155 @@ function closeDockTab(id: string): void {
     }
 }
 
+/* ------------------------------------------------------------------------- *
+ * task-1527：容器页签重排 / 中栏 ↔ 右栏迁移
+ *
+ * 顺序与容器归属的唯一真源仍是 `layout.dockTabs`（单 writer）；本块只把 `tab-move` /
+ * `tab-transfer` / `tab-drop` 翻译成数组变更并立刻 flush。迁移后源右栏为空沿用
+ * `closeDockTab` 的收起语义；活动页签、旧镜像与分片落盘都复用既有入口。
+ * ------------------------------------------------------------------------- */
+const dragState = useDockTabDrag();
+const mainDropHover = ref(false);
+const isForeignMainDrag = computed(
+    () => dragState.value !== null && dragState.value.container !== "main",
+);
+
+function panelScrollRoot(container: ContainerId): HTMLElement | null {
+    const selector =
+        container === "right"
+            ? '[data-testid="dock-active-panel"]'
+            : '[data-testid="workspace-main-active-panel"]';
+    return document.querySelector<HTMLElement>(selector);
+}
+
+function persistActiveDockTabs(next: ActiveDockTabs): void {
+    layout.value.activeDockTabs = next;
+    layout.value.activeDockTab = next.right;
+    if (props.workspaceId && !props.isMobile) {
+        writeWorkspaceActiveDockTabs(props.workspaceId, next);
+    }
+}
+
+/** 键盘 Alt+←/→ 与右键「左移/右移」：只改同容器的相对顺序。 */
+function moveDockTabWithin(payload: { id: string; delta: number }): void {
+    if (!isDockTabId(payload.id)) return;
+    const id: DockTabId = payload.id;
+    const tabs = layout.value.dockTabs;
+    if (!tabs.includes(id)) return;
+    const container = containerOfDockTab(id);
+    const siblings = tabs.filter((tab) => containerOfDockTab(tab) === container);
+    const index = siblings.indexOf(id);
+    const targetIndex = index + payload.delta;
+    if (index < 0 || targetIndex < 0 || targetIndex >= siblings.length) return;
+    layout.value.dockTabs = reorderDockTabs(tabs, {
+        id,
+        targetId: siblings[targetIndex],
+        before: payload.delta < 0,
+    });
+    layoutWriter.flush();
+}
+
+/** 拖拽落下的统一入口：同容器 = 重排，跨容器 = 迁移（可重复 view 时去重并激活）。 */
+async function dropDockTab(payload: {
+    id: string;
+    targetContainer: ContainerId;
+    targetId: string | null;
+    before: boolean;
+}): Promise<void> {
+    if (!isDockTabId(payload.id)) return;
+    const id: DockTabId = payload.id;
+    const tabs = layout.value.dockTabs;
+    if (!tabs.includes(id)) return;
+    const source = containerOfDockTab(id);
+    if (source === payload.targetContainer) {
+        layout.value.dockTabs = reorderDockTabs(tabs, {
+            id,
+            targetId: payload.targetId,
+            before: payload.before,
+        });
+        layoutWriter.flush();
+        return;
+    }
+    const projected = retargetDockTabId(id, payload.targetContainer);
+    if (projected === null) return;
+    const duplicate = tabs.includes(projected);
+    if (
+        !duplicate &&
+        !canOpenPaneTab(
+            payload.targetContainer,
+            dockTabCountInContainer(tabs, payload.targetContainer),
+        )
+    ) {
+        toast.warning(t("workspace.dockTabsFull"));
+        return;
+    }
+    const current: ActiveDockTabs = layout.value.activeDockTabs ?? { main: null, right: null };
+    const movingActive = current[source] === id;
+    const scrollSnapshot = movingActive ? capturePanelScroll(panelScrollRoot(source)) : [];
+    const result = moveDockTabAcrossContainers(tabs, {
+        id,
+        targetContainer: payload.targetContainer,
+        targetId: payload.targetId,
+        before: payload.before,
+    });
+    if (!result) return;
+    layout.value.dockTabs = result.tabs;
+    activeBlankId.value = null;
+    const next: ActiveDockTabs = { ...current };
+    if (current[source] === id) next[source] = firstDockTabInContainer(result.tabs, source);
+    next[payload.targetContainer] = result.newId;
+    persistActiveDockTabs(next);
+    if (payload.targetContainer === "right") {
+        layout.value.dockCollapsed = false;
+        revealRightColumn();
+    }
+    if (shouldCollapseDockAfterTabMove(result.tabs, source, blankTabs.value.right !== null)) {
+        layout.value.dockCollapsed = true;
+        layout.value.dockFocus = false;
+    }
+    layoutWriter.flush();
+    if (movingActive) {
+        await nextTick();
+        restorePanelScroll(panelScrollRoot(payload.targetContainer), scrollSnapshot);
+    }
+}
+
+/** 键盘 Alt+Shift+←/→、右键菜单与容器体投放：送到「另一个」容器。 */
+function transferDockTab(payload: { id: string }): void {
+    if (!isDockTabId(payload.id)) return;
+    const target: ContainerId = dockTabContainer(payload.id) === "main" ? "right" : "main";
+    void dropDockTab({ id: payload.id, targetContainer: target, targetId: null, before: false });
+}
+
+function onMainDragEnter(): void {
+    if (isForeignMainDrag.value) mainDropHover.value = true;
+}
+
+function onMainDragOver(event: DragEvent): void {
+    if (!isForeignMainDrag.value) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+}
+
+function onMainDragLeave(event: DragEvent): void {
+    const target = event.currentTarget as HTMLElement | null;
+    if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
+        return;
+    }
+    mainDropHover.value = false;
+}
+
+function onMainDrop(event: DragEvent): void {
+    if (!isForeignMainDrag.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const drag = dragState.value;
+    mainDropHover.value = false;
+    endDockTabDrag();
+    if (drag)
+        void dropDockTab({ id: drag.id, targetContainer: "main", targetId: null, before: false });
+}
+
 /** Collapse keeps the tab set and the width: collapse and width are independent. */
 function collapseDock(): void {
     // Collapsing is itself the stored truth: `initialLayout` only applies the
@@ -1323,9 +1491,17 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                     <div
                         v-show="!dockFocus && mainVisible"
                         data-testid="workspace-main"
-                        class="flex min-w-0 flex-1 flex-col bg-card"
+                        :class="[
+                            'flex min-w-0 flex-1 flex-col bg-card transition-colors',
+                            { 'ring-2 ring-inset ring-primary/60': mainDropHover },
+                        ]"
                         :data-main-hidden="dockFocus ? 'true' : 'false'"
                         :data-main-column-visible="mainVisible ? 'true' : 'false'"
+                        :data-dock-drop-target="mainDropHover ? 'true' : 'false'"
+                        @dragenter="onMainDragEnter"
+                        @dragover="onMainDragOver"
+                        @dragleave="onMainDragLeave"
+                        @drop="onMainDrop"
                     >
                         <!--
                             task-174（S2b）：内容容器页签行（页面/会话页签归这里）。
@@ -1342,6 +1518,9 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                             @select="selectMainTab"
                             @close="closeMainTab"
                             @row-key="onContainerRowKey"
+                            @tab-move="moveDockTabWithin"
+                            @tab-transfer="transferDockTab"
+                            @tab-drop="dropDockTab"
                         >
                             <!--
                                 task-140（D-1907 rev7）：main 行「+」= **组件选择器**，与右栏「+」
@@ -1411,15 +1590,20 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                             :choices="panelChoices"
                             @select="choosePanel('main', $event)"
                         />
-                        <WorkspaceDockPanelContent
+                        <div
                             v-else-if="activeMainDockTab"
-                            :id="paneTabView(activeMainDockTab) ?? activeMainDockTab"
-                            :session-id="sessionId"
-                            :workspace-id="workspaceId"
-                            @collapse-tree="toggleTree"
-                            @close="collapseDock"
-                            @mention="emit('mention', $event)"
-                        />
+                            data-testid="workspace-main-active-panel"
+                            class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                        >
+                            <WorkspaceDockPanelContent
+                                :id="paneTabView(activeMainDockTab) ?? activeMainDockTab"
+                                :session-id="sessionId"
+                                :workspace-id="workspaceId"
+                                @collapse-tree="toggleTree"
+                                @close="collapseDock"
+                                @mention="emit('mention', $event)"
+                            />
+                        </div>
                         <slot v-else name="center" />
                     </div>
                 </div>
@@ -1456,6 +1640,9 @@ defineExpose({ openDockTab, openSessionConfigTab, dockOpen, toggleDock });
                 @toggle-focus="toggleDockFocus"
                 @row-key="onContainerRowKey"
                 @create-blank-tab="createBlankTab('right')"
+                @tab-move="moveDockTabWithin"
+                @tab-transfer="transferDockTab"
+                @tab-drop="dropDockTab"
             >
                 <!--
                     D-1777/D-1778：files = 目录树的面板身份（右栏容器）。树宽 = 右栏 dock 宽；

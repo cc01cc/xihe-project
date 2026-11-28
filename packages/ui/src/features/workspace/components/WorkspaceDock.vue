@@ -38,6 +38,8 @@ import { type DockTab } from "./workspaceDockTabs";
 import WorkspaceContainerTabs from "./WorkspaceContainerTabs.vue";
 import WorkspaceContainerAddButton from "./WorkspaceContainerAddButton.vue";
 import type { ContainerRowKeyPayload } from "../lib/containerTabNav";
+import type { ContainerId } from "../lib/containers";
+import { endDockTabDrag, useDockTabDrag } from "../composables/useDockTabDrag";
 
 /**
  * PLAN-0582 S2: the right dock. Presentation only — the open tab set, the active
@@ -102,6 +104,17 @@ const emit = defineEmits<{
     "row-key": [payload: ContainerRowKeyPayload];
     /** 「+」新建空白页签；面板选择在页签体内完成。 */
     "create-blank-tab": [];
+    /** task-1527：容器页签移动/迁移事实（顺序与归属的写入仍归 Workbench）。 */
+    "tab-move": [payload: { id: string; delta: number }];
+    "tab-transfer": [payload: { id: string }];
+    "tab-drop": [
+        payload: {
+            id: string;
+            targetContainer: ContainerId;
+            targetId: string | null;
+            before: boolean;
+        },
+    ];
 }>();
 
 const { t } = useI18n();
@@ -129,6 +142,43 @@ const dockviewEnabled = computed(() => false),
     focusLabel = computed(() =>
         props.focus ? t("workspace.dockFocusRestore") : t("workspace.dockFocusExpand"),
     );
+
+/* task-1527：右栏整体作为「主栏 → 右栏」的投放区（页签行由 WorkspaceContainerTabs 处理，行外落到面板体）。 */
+const dockDragState = useDockTabDrag();
+const bodyDropHover = ref(false);
+const isForeignDockDrag = computed(
+    () => dockDragState.value !== null && dockDragState.value.container !== "right",
+);
+
+function onDockDragEnter(): void {
+    if (isForeignDockDrag.value) bodyDropHover.value = true;
+}
+
+function onDockDragOver(event: DragEvent): void {
+    if (!isForeignDockDrag.value) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+}
+
+function onDockDragLeave(event: DragEvent): void {
+    if (
+        panelRef.value &&
+        event.relatedTarget instanceof Node &&
+        panelRef.value.contains(event.relatedTarget)
+    ) {
+        return;
+    }
+    bodyDropHover.value = false;
+}
+
+function onDockDrop(event: DragEvent): void {
+    if (!isForeignDockDrag.value) return;
+    event.preventDefault();
+    const drag = dockDragState.value;
+    bodyDropHover.value = false;
+    endDockTabDrag();
+    if (drag) emit("tab-transfer", { id: drag.id });
+}
 
 /**
  * task-94 S1（`D-1754 ④` 判据 3）：**右栏只有一种形态 —— 行内列**。
@@ -187,7 +237,7 @@ const visibleTabs = computed(() => props.tabs.slice(0, visibleCount.value));
  * D-1777/D-1778 §8 第 1 步：右栏容器行的页签数据 = 可见 dock 页签（overflow 之外的前
  * maxVisibleTabs 个），与下方 chips 渲染的始终是同一份。
  */
-const withClosable = (tab: DockTab) => ({ ...tab, closable: true });
+const withClosable = (tab: DockTab) => ({ ...tab, closable: true, movable: tab.movable === true });
 const rowTabs = computed(() => visibleTabs.value.map(withClosable));
 const overflowTabs = computed(() => props.tabs.slice(visibleCount.value));
 const hasOverflow = computed(() => overflowTabs.value.length > 0);
@@ -272,9 +322,20 @@ function handleResizeKeydown(event: KeyboardEvent) {
         data-testid="workspace-aux-panel"
         :data-dock-mode="focus ? 'focus' : 'pinned'"
         :data-dock-focus="focus ? 'true' : 'false'"
+        :data-dock-drop-target="bodyDropHover ? 'true' : 'false'"
         :aria-label="t('workspace.dockTabs')"
-        :class="[panelClass, { 'is-resizing': resizingWidth !== null }]"
+        :class="[
+            panelClass,
+            {
+                'is-resizing': resizingWidth !== null,
+                'ring-2 ring-inset ring-primary/60': bodyDropHover,
+            },
+        ]"
         :style="panelStyle"
+        @dragenter="onDockDragEnter"
+        @dragover="onDockDragOver"
+        @dragleave="onDockDragLeave"
+        @drop="onDockDrop"
     >
         <!-- Focus fills the row, so a resize handle (and its width) has no meaning. -->
         <!--
@@ -335,6 +396,9 @@ function handleResizeKeydown(event: KeyboardEvent) {
             @close="closeTab"
             @row-key="(payload) => emit('row-key', payload)"
             @tab-auxclick="(id, event) => handleTabAuxClick(event, id)"
+            @tab-move="emit('tab-move', $event)"
+            @tab-transfer="emit('tab-transfer', $event)"
+            @tab-drop="emit('tab-drop', $event)"
         >
             <template #actions>
                 <div v-if="hasOverflow" class="relative shrink-0">

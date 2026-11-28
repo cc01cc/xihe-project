@@ -101,6 +101,12 @@ export const shardMessages = {
         // task-88 ②：0 页签时右栏的空态提示 + 「+」菜单里的已打开标记。
         dockEmptyHint: "右栏还没有页签。点上方的「+」选择要打开的面板。",
         dockTabOpen: "已打开",
+        // task-1527：页签拖拽/键盘移位的右键菜单（可发现性入口；键位见 aria-keyshortcuts）。
+        tabMoveMenuLabel: "页签操作",
+        tabMoveLeft: "左移一位",
+        tabMoveRight: "右移一位",
+        tabMoveToMain: "移到主栏容器",
+        tabMoveToRight: "移到右栏容器",
         // task-162 ①连带：dock 形态「手动/自动」两个标签键随字段删除（死键，卡面 5 键之外，报备）。
         treeResize: "调整文件树宽度",
         editorSelectFile: "从文件树选择文件",
@@ -250,6 +256,12 @@ export const shardMessages = {
         dockToggleClose: "Collapse the right panel",
         dockEmptyHint: "No panels are open yet. Use + above to pick one.",
         dockTabOpen: "Open",
+        // task-1527: tab move/transfer context menu (discoverability; shortcuts via aria-keyshortcuts).
+        tabMoveMenuLabel: "Tab actions",
+        tabMoveLeft: "Move left",
+        tabMoveRight: "Move right",
+        tabMoveToMain: "Move to main container",
+        tabMoveToRight: "Move to right container",
         treeResize: "Resize the file tree",
         editorSelectFile: "Select a file from the tree",
         editorSave: "Save",

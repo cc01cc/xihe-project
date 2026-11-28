@@ -5,6 +5,12 @@ import { AppWindow, ChevronDown, X } from "@lucide/vue";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import type { ContainerId } from "../lib/containers";
 import type { ContainerRowKeyPayload, MoveDirection } from "../lib/containerTabNav";
+import {
+    DOCK_TAB_DRAG_MIME,
+    beginDockTabDrag,
+    endDockTabDrag,
+    useDockTabDrag,
+} from "../composables/useDockTabDrag";
 
 /**
  * task-174（S2b）容器内页签行 —— **同一组件两实例**（左树容器 / 中内容容器）。
@@ -21,7 +27,7 @@ const props = withDefaults(
     defineProps<{
         /** 本行属于哪个容器（同时作为 DOM 读数锚点 data-container）。 */
         containerId: ContainerId;
-        tabs: readonly { id: string; label: string; closable: boolean }[];
+        tabs: readonly { id: string; label: string; closable: boolean; movable?: boolean }[];
         activeId: string | null;
         /**
          * 无页签时是否仍渲染这一行（默认 `false`）。
@@ -64,6 +70,20 @@ const emit = defineEmits<{
     (event: "tab-auxclick", tabId: string, event_: MouseEvent): void;
     /** task-1484：页签列表实测宽度（供调用方按宽度重算溢出）。 */
     (event: "list-resize", width: number): void;
+    /** task-1527：同容器内移动一位（键盘 Alt+←/→、右键菜单）。 */
+    (event: "tab-move", payload: { id: string; delta: number }): void;
+    /** task-1527：送到另一个容器（键盘 Alt+Shift+←/→、右键菜单）。 */
+    (event: "tab-transfer", payload: { id: string }): void;
+    /** task-1527：拖拽落下（同容器重排 + 跨容器迁移共用一条载荷）。 */
+    (
+        event: "tab-drop",
+        payload: {
+            id: string;
+            targetContainer: ContainerId;
+            targetId: string | null;
+            before: boolean;
+        },
+    ): void;
 }>();
 
 const MOVE_KEY_DIRECTIONS: Readonly<Record<string, MoveDirection>> = {
@@ -202,16 +222,180 @@ const activeTab = computed<string>({
         if (next) emit("select", next);
     },
 });
+
+/* ------------------------------------------------------------------------- *
+ * task-1527：页签拖拽 / 键盘移位 / 右键菜单
+ *
+ * 同容器重排与跨容器迁移都只上报**事实**（`tab-drop` / `tab-move` / `tab-transfer`），
+ * 顺序与容器归属的写入仍归 `WorkspaceWorkbench` —— 本组件不读布局、不写持久化。
+ * 两个容器行是同一文档里的兄弟实例 ⇒ 「源容器是谁」经模块级响应式状态共享。
+ * ------------------------------------------------------------------------- */
+const dragState = useDockTabDrag();
+const navRef = ref<HTMLElement | null>(null);
+/** 同容器拖拽的插入位（落点指示线）；跨容器只高亮整行。 */
+const dropHint = ref<{ id: string; before: boolean } | null>(null);
+const rowHover = ref(false);
+
+const isForeignDrag = computed(
+    () => dragState.value !== null && dragState.value.container !== props.containerId,
+);
+const movableTabs = computed(() => props.tabs.filter((tab) => tab.movable === true));
+const otherContainer = computed<ContainerId>(() =>
+    props.containerId === "main" ? "right" : "main",
+);
+const tabShortcuts = "Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight";
+
+function onTabDragStart(event: DragEvent, tab: { id: string; label: string; movable?: boolean }) {
+    if (tab.movable !== true) return;
+    beginDockTabDrag({ id: tab.id, container: props.containerId, label: tab.label });
+    if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(DOCK_TAB_DRAG_MIME, tab.id);
+    }
+}
+
+function clearDragVisuals(): void {
+    dropHint.value = null;
+    rowHover.value = false;
+}
+
+function onTabDragEnd(): void {
+    clearDragVisuals();
+    endDockTabDrag();
+}
+
+function onRowDragEnter(): void {
+    if (dragState.value) rowHover.value = true;
+}
+
+function computeDropHint(
+    target: HTMLElement,
+    clientX: number,
+): { id: string; before: boolean } | null {
+    const wrappers = Array.from(
+        target.querySelectorAll<HTMLElement>('[data-dock-tab-movable="true"]'),
+    );
+    let hint: { id: string; before: boolean } | null = null;
+    for (const wrapper of wrappers) {
+        const id = wrapper.dataset.dockTabId;
+        if (id === undefined) continue;
+        const rect = wrapper.getBoundingClientRect();
+        if (clientX <= rect.left + rect.width / 2) return { id, before: true };
+        hint = { id, before: false };
+    }
+    return hint;
+}
+
+function onRowDragOver(event: DragEvent): void {
+    if (!dragState.value) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    const target = navRef.value;
+    if (target) dropHint.value = computeDropHint(target, event.clientX);
+}
+
+function onRowDragLeave(event: DragEvent): void {
+    const target = navRef.value;
+    if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
+        return;
+    }
+    clearDragVisuals();
+}
+
+function onRowDrop(event: DragEvent): void {
+    const drag = dragState.value;
+    if (!drag) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const foreign = isForeignDrag.value;
+    const hint = dropHint.value;
+    const before = hint?.before ?? false;
+    const targetId = hint?.id ?? null;
+    clearDragVisuals();
+    endDockTabDrag();
+    if (!foreign && targetId === drag.id) return;
+    emit("tab-drop", {
+        id: drag.id,
+        targetContainer: props.containerId,
+        targetId,
+        before,
+    });
+}
+
+function onTabKeydown(tab: { id: string; movable?: boolean }, event: KeyboardEvent): void {
+    if (tab.movable !== true) return;
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.shiftKey) {
+        emit("tab-transfer", { id: tab.id });
+        return;
+    }
+    emit("tab-move", { id: tab.id, delta: event.key === "ArrowLeft" ? -1 : 1 });
+}
+
+const contextMenu = ref<{ id: string; x: number; y: number } | null>(null);
+const contextTab = computed(
+    () => props.tabs.find((tab) => tab.id === contextMenu.value?.id) ?? null,
+);
+const contextIndex = computed(() =>
+    contextTab.value ? movableTabs.value.indexOf(contextTab.value) : -1,
+);
+const contextCanMoveLeft = computed(() => contextIndex.value > 0);
+const contextCanMoveRight = computed(
+    () => contextIndex.value >= 0 && contextIndex.value < movableTabs.value.length - 1,
+);
+
+function openContextMenu(tab: { id: string; movable?: boolean }, event: MouseEvent): void {
+    if (tab.movable !== true) return;
+    event.preventDefault();
+    contextMenu.value = {
+        id: tab.id,
+        x: Math.min(event.clientX, window.innerWidth - 180),
+        y: Math.min(event.clientY, window.innerHeight - 140),
+    };
+}
+
+function onWindowClick(): void {
+    contextMenu.value = null;
+}
+
+watch(contextMenu, (value) => {
+    if (value) window.addEventListener("click", onWindowClick);
+    else window.removeEventListener("click", onWindowClick);
+});
+
+onBeforeUnmount(() => window.removeEventListener("click", onWindowClick));
+
+function chooseMenuMove(delta: number): void {
+    const tab = contextTab.value;
+    contextMenu.value = null;
+    if (tab) emit("tab-move", { id: tab.id, delta });
+}
+
+function chooseMenuTransfer(): void {
+    const tab = contextTab.value;
+    contextMenu.value = null;
+    if (tab) emit("tab-transfer", { id: tab.id });
+}
 </script>
 
 <template>
     <nav
+        ref="navRef"
         v-if="tabs.length > 0 || emptyRow"
-        class="flex h-8 shrink-0 items-center gap-1 border-b bg-card px-2"
+        class="relative flex h-8 shrink-0 items-center gap-1 border-b bg-card px-2 transition-colors"
+        :class="{ 'bg-primary/5 ring-2 ring-inset ring-primary/60': isForeignDrag && rowHover }"
         data-testid="workspace-container-tabs"
         :data-container="containerId"
+        :data-dock-drop-target="isForeignDrag && rowHover ? 'true' : 'false'"
         :aria-label="containerTabsLabel"
         @keydown="onRowKeydown"
+        @dragenter="onRowDragEnter"
+        @dragover="onRowDragOver"
+        @dragleave="onRowDragLeave"
+        @drop="onRowDrop"
     >
         <!--
             task-100（用户 2026-11-19）：容器名对用户没有信息量，改视觉隐藏。
@@ -244,7 +428,9 @@ const activeTab = computed<string>({
                     <div
                         v-for="tab in visibleTabs"
                         :key="tab.id"
-                        class="group inline-flex min-w-0 items-center rounded-md"
+                        class="group relative inline-flex min-w-0 items-center rounded-md"
+                        :data-dock-tab-id="tab.id"
+                        :data-dock-tab-movable="tab.movable === true ? 'true' : 'false'"
                         :class="[
                             tab.id === activeId
                                 ? 'bg-muted/60 text-foreground'
@@ -252,12 +438,25 @@ const activeTab = computed<string>({
                             equalWidth ? 'min-w-[72px] max-w-52 flex-1 basis-0' : '',
                         ]"
                     >
+                        <span
+                            v-if="dropHint?.id === tab.id"
+                            aria-hidden="true"
+                            class="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-primary"
+                            :class="dropHint.before ? 'left-0' : 'right-0'"
+                        />
                         <TabsTrigger
                             :value="tab.id"
                             :data-testid="tabTestid(tab.id)"
                             @auxclick="emit('tab-auxclick', tab.id, $event)"
+                            @contextmenu="openContextMenu(tab, $event)"
+                            @keydown="onTabKeydown(tab, $event)"
+                            :draggable="tab.movable === true"
+                            @dragstart="onTabDragStart($event, tab)"
+                            @dragend="onTabDragEnd"
                             :data-tab-id="tab.id"
+                            :data-dock-tab-movable="tab.movable === true ? 'true' : 'false'"
                             :title="tab.label"
+                            :aria-keyshortcuts="tab.movable === true ? tabShortcuts : undefined"
                             class="h-auto max-w-52 min-w-0 flex-1 justify-start rounded-md px-2 py-1 text-left text-xs after:hidden data-active:bg-transparent data-active:text-inherit dark:data-active:border-transparent dark:data-active:bg-transparent"
                             :class="[
                                 tab.id === activeId ? 'font-medium' : '',
@@ -365,6 +564,49 @@ const activeTab = computed<string>({
         -->
         <div class="ml-auto flex shrink-0 items-center gap-1">
             <slot name="actions" />
+        </div>
+        <div
+            v-if="contextTab"
+            role="menu"
+            data-testid="dock-tab-context-menu"
+            :aria-label="t('workspace.tabMoveMenuLabel')"
+            class="fixed z-50 w-44 rounded-md border bg-popover p-1 text-sm shadow-md"
+            :style="{ left: `${contextMenu?.x ?? 0}px`, top: `${contextMenu?.y ?? 0}px` }"
+        >
+            <button
+                type="button"
+                role="menuitem"
+                data-testid="dock-tab-context-move-left"
+                :disabled="!contextCanMoveLeft"
+                class="w-full rounded px-2 py-1.5 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                @click="chooseMenuMove(-1)"
+            >
+                {{ t("workspace.tabMoveLeft") }}
+            </button>
+            <button
+                type="button"
+                role="menuitem"
+                data-testid="dock-tab-context-move-right"
+                :disabled="!contextCanMoveRight"
+                class="w-full rounded px-2 py-1.5 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                @click="chooseMenuMove(1)"
+            >
+                {{ t("workspace.tabMoveRight") }}
+            </button>
+            <div class="my-1 h-px bg-border" />
+            <button
+                type="button"
+                role="menuitem"
+                data-testid="dock-tab-context-transfer"
+                class="w-full rounded px-2 py-1.5 text-left hover:bg-accent"
+                @click="chooseMenuTransfer"
+            >
+                {{
+                    otherContainer === "right"
+                        ? t("workspace.tabMoveToRight")
+                        : t("workspace.tabMoveToMain")
+                }}
+            </button>
         </div>
     </nav>
 </template>

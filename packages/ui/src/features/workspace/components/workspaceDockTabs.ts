@@ -23,6 +23,11 @@ export interface DockTab {
     /** Tab id; the dock stays string-generic so tests and future panels can inject. */
     id: string;
     label: string;
+    /**
+     * task-1527：该页签是否可在容器内重排 / 跨容器迁移。
+     * 只有真正的 dock 面板页签为 `true`；空白页签与路由会话页签恒 `false`。
+     */
+    movable?: boolean;
 }
 
 /** One row in a container "+" menu. */
