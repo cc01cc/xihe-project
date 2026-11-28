@@ -115,13 +115,13 @@ export const messages = {
                 // task-102：**两条都要回答「会不会被免打扰屏蔽」**——只让 ccHint 说，读者会以为只有抄送免打扰。
                 // 事实两侧都不吃 muted：HUMAN TO 在 `WakeDispatchService:181-185` 直接 return notify，
                 // **早于** `:205` 的 `RESPOND_MUTED` 闸；CC 走 `WakeFanOutService:485 notifyObserver`（该文件 MUTED 零命中）。
-                toHint: "不选即由默认 TO 作答；本会话暂无候选时请先添加成员。选了相当于 {'@'}，作为重要通知送达，不受免打扰影响（可多选）",
+                toHint: "不选由默认 TO 作答；选了相当于 {'@'}（重要通知，不受免打扰影响，可多选）",
                 // 用户裁定 P-6 原话：抄送就是普通抄送通知，**不会被免打扰屏蔽**（task-65 起代码已实现）。
-                ccHint: "普通抄送通知（不会被免打扰屏蔽）",
+                ccHint: "普通抄送通知（不受免打扰影响）",
                 // task-38 C3（DEV-011 §13.4）：候选为空时入口**不许静默消失** —— 禁用态入口 + 这一句说明。
                 // 说「为什么现在不能抄送」与「怎么才能抄送」，不解释「抄送」这个词。
-                ccEmptyHint: "暂无可抄送成员：把成员加进这个会话后就能抄送",
-                addMembers: "添加成员",
+                ccEmptyHint: "暂无可抄送成员：在右侧成员面板加入成员即可抄送",
+                noParticipants: "本会话暂无参与者",
                 // task-17（源 = task-6 候选 C-1）：**显式空 TO 的语义可见性**。清空定向栏后发送，
                 // wire 上是显式 []（CP 抑制通知）⇒ 消息照常记录、但谁都不通知；界面必须说出来一次。
                 // 两条文案刻意分开：提示语义（本条不通知）≠ 失败语义（发送失败），不得共用错误通道。
@@ -760,12 +760,12 @@ export const messages = {
                 toTargetsLabel: "Send",
                 // task-102: BOTH hints answer the same question (do-not-disturb). Only ccHint used to,
                 // which read as "only CC bypasses DND" — both bypass it (see zh block for CP line refs).
-                toHint: "Leave empty and the default TO answers; add a member first when nobody is selectable. Selecting is equivalent to {'@'} (multi-select)",
+                toHint: "Leave empty and the default TO answers; selecting is equivalent to {'@'} (important notification, not muted by do-not-disturb, multi-select)",
                 ccHint: "Ordinary CC notification (not muted by do-not-disturb)",
                 // task-38 C3: when there is nobody to cc the entry must NOT vanish silently.
                 ccEmptyHint:
-                    "No one to cc yet: add a member to this session and CC becomes available",
-                addMembers: "Add member",
+                    "No one to cc yet: add a member in the right-hand members panel to enable CC",
+                noParticipants: "No participants in this session",
                 // task-17 (source: task-6 candidate C-1): make an explicit empty TO visible.
                 toEmptyHint:
                     "This message notifies no participant (it is still recorded in this session)",

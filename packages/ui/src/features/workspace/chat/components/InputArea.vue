@@ -22,7 +22,6 @@ import RecipientField from "./RecipientField.vue";
 import SessionTierSelect from "./SessionTierSelect.vue";
 import ComposerModelChip from "./ComposerModelChip.vue";
 import ComposerRecipientEmpty from "./ComposerRecipientEmpty.vue";
-import ComposerRecipientEmptyHelp from "./ComposerRecipientEmptyHelp.vue";
 import InputToolbar, { type ToolbarAction } from "./InputToolbar.vue";
 import { uploadAttachments, validateAttachment } from "../../../../services/attachmentService";
 import DelegationDialog, {
@@ -315,6 +314,9 @@ const toTargetCandidates = computed(() =>
 );
 
 const showToTargets = computed(() => toTargetCandidates.value.length > 0);
+
+// task-1476：参与者为空时输入区只留一行空态；`null` 尚未加载 ⇒ `?.length` 为 undefined，不当成空。
+const participantsEmpty = computed(() => participantsStore.participants?.length === 0);
 
 const activeToTargetIds = computed(() =>
     toTargetIds.value.filter((id) =>
@@ -1041,6 +1043,7 @@ const toolbarActions = computed<ToolbarAction[]>(() => [
         props: {
             sessionId: props.sessionId,
             responderNames: activeToTargetNames.value,
+            responderIds: activeToTargetIds.value,
             onOpenSettings: openModelSettings,
         },
     },
@@ -1682,7 +1685,19 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                 投递对象」，同一语义族、同一视线高度；分两行的唯一后果是 composer 多啃一截消息视口，
                 而 DSD-1465 的门量的就是这个（composer 块高 ≤15% 视口高）。
             -->
-            <div class="flex min-w-0 items-center gap-2" data-testid="composer-recipient-row">
+            <!-- task-1476：参与者为空时收起发送/抄送空态，只留一行「本会话暂无参与者」。 -->
+            <p
+                v-if="participantsEmpty"
+                data-testid="composer-no-participants"
+                class="px-2 text-xs text-muted-foreground"
+            >
+                {{ t("chat.input.noParticipants") }}
+            </p>
+            <div
+                v-else
+                class="flex min-w-0 items-center gap-2"
+                data-testid="composer-recipient-row"
+            >
                 <RecipientField
                     v-if="showToTargets"
                     class="min-w-0 flex-1"
@@ -1771,15 +1786,7 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                     </template>
                 </div>
             </div>
-            <ComposerRecipientEmptyHelp
-                v-if="!workspaceLess && (!showToTargets || !showCcSection)"
-                :session-id="sessionId"
-                :reasons="[
-                    ...(!showToTargets ? [t('chat.input.toHint')] : []),
-                    ...(!showCcSection ? [t('chat.input.ccEmptyHint')] : []),
-                ]"
-                :action-label="t('chat.input.addMembers')"
-            />
+            <!-- task-1476：移除行内重复空态 + 「添加成员」入口；加人改走右侧参与者面板。 -->
             <!--
                 task-50（用户裁定 P-6）：「发送」= @ 重要通知，「抄送」= 普通通知。
                 说明文案必须**贴着各自的栏**，不然用户只看到两个词、不知道差别在哪。
