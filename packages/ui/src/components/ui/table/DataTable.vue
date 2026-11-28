@@ -19,6 +19,7 @@ interface DataTableProps<T> {
     loadingText?: string;
     emptyText?: string;
     emptyMode?: "block" | "row";
+    tableLabel?: string;
     tableTestId?: string;
     emptyTestId?: string;
     wrapperClass?: string;
@@ -78,6 +79,10 @@ function isSelectable(row: T): boolean {
 
 function isRowSelected(row: T): boolean {
     return isSelectable(row) && selectedSet.value.has(props.rowKey(row));
+}
+
+function isRowSelectDisabled(row: T): boolean {
+    return !isSelectable(row) || (props.rowSelectDisabled?.(row) ?? false);
 }
 
 const selectableRows = computed(() => props.rows.filter(isSelectable));
@@ -160,18 +165,28 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
             </Button>
         </div>
         <slot name="toolbar" />
-        <div :class="cn(tableWrapperClass)">
-            <div v-if="loading" class="p-4 text-sm text-muted-foreground">
+        <div :class="cn(tableWrapperClass)" :aria-busy="loading ? 'true' : undefined">
+            <div
+                v-if="loading && rows.length === 0"
+                role="status"
+                class="p-4 text-sm text-muted-foreground"
+            >
                 {{ loadingText }}
             </div>
             <div
                 v-else-if="rows.length === 0 && emptyMode === 'block'"
                 :data-testid="emptyTestId"
+                role="status"
                 class="p-8 text-center text-sm text-muted-foreground"
             >
                 <slot name="empty">{{ emptyText }}</slot>
             </div>
-            <table v-else :data-testid="tableTestId" :class="cn(tableClass)">
+            <table
+                v-else
+                :data-testid="tableTestId"
+                :aria-label="tableLabel"
+                :class="cn(tableClass)"
+            >
                 <thead :class="cn(headClass)">
                     <tr>
                         <th
@@ -191,6 +206,7 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                                           : 'false'
                                 "
                                 :aria-label="selectAllLabel"
+                                :aria-disabled="selectAllDisabled ? 'true' : undefined"
                                 :disabled="selectAllDisabled"
                                 :data-testid="selectAllTestId"
                                 @change="toggleAll()"
@@ -242,9 +258,9 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                                 <input
                                     type="checkbox"
                                     :checked="isRowSelected(row)"
-                                    :disabled="
-                                        !isSelectable(row) || (rowSelectDisabled?.(row) ?? false)
-                                    "
+                                    :aria-checked="isRowSelected(row) ? 'true' : 'false'"
+                                    :aria-disabled="isRowSelectDisabled(row) ? 'true' : undefined"
+                                    :disabled="isRowSelectDisabled(row)"
                                     :title="rowSelectDisabledTitle?.(row)"
                                     :aria-label="rowSelectLabel?.(row)"
                                     :data-testid="rowSelectTestId?.(row)"
@@ -280,7 +296,9 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                     </template>
                     <tr v-if="rows.length === 0" :data-testid="emptyTestId">
                         <td :colspan="columnSpan" class="px-4 py-6 text-sm text-muted-foreground">
-                            <slot name="empty">{{ emptyText }}</slot>
+                            <div role="status">
+                                <slot name="empty">{{ emptyText }}</slot>
+                            </div>
                         </td>
                     </tr>
                     <slot name="body-extra" />

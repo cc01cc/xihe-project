@@ -171,7 +171,8 @@ function ownershipLabel(member: OrgMemberRow): string {
     return "—";
 }
 
-const detailMember = ref<ApiOrgUnitMember | null>(null);
+/** task-1496：详情要区分实例主体与用户主体 ⇒ 保住列表行的 `ownership`，不在抽屉里重查。 */
+const detailMember = ref<OrgMemberRow | null>(null);
 const detailUnitName = ref("");
 const detailOpen = ref(false);
 
@@ -447,7 +448,7 @@ async function confirmRemove(): Promise<void> {
     }
 }
 
-function openDetail(member: ApiOrgUnitMember) {
+function openDetail(member: OrgMemberRow) {
     detailMember.value = member;
     detailUnitName.value = memberUnitLabel(member);
     detailOpen.value = true;
@@ -463,6 +464,12 @@ function onDetailRemove(member: ApiOrgUnitMember): void {
     detailOpen.value = false;
     if (!member.orgUnitId) return;
     beginRemove(member);
+}
+
+/** task-1496：实例主体退役成功后关闭抽屉并重拉列表 —— 主体不该继续出现在成员表里。 */
+function onDetailRetired(): void {
+    detailOpen.value = false;
+    void load();
 }
 
 const errorTitle = computed(() =>
@@ -512,6 +519,7 @@ const errorDesc = computed(() =>
             <p
                 v-else-if="loading"
                 data-testid="org-member-loading"
+                role="status"
                 class="p-4 text-sm text-muted-foreground"
             >
                 {{ t("orgMembers.membersLoading") }}
@@ -557,6 +565,7 @@ const errorDesc = computed(() =>
                     header-cell-class="px-3 py-2"
                     body-cell-class="px-3 py-2 align-middle"
                     table-class="w-full table-fixed text-sm"
+                    :table-label="t('orgMembers.membersTitle')"
                     table-test-id="org-member-table"
                     empty-mode="row"
                     empty-test-id="org-member-empty"
@@ -788,6 +797,7 @@ const errorDesc = computed(() =>
             @update:open="detailOpen = $event"
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
+            @retired="onDetailRetired"
         />
         <OrgMemberMoveDialog
             :open="movingMember !== null"

@@ -284,7 +284,7 @@ onMounted(async () => {
             </div>
         </header>
 
-        <div v-if="!permissionsReady" class="p-4 text-sm text-muted-foreground">
+        <div v-if="!permissionsReady" role="status" class="p-4 text-sm text-muted-foreground">
             {{ t("common.loading") }}
         </div>
 
@@ -306,13 +306,14 @@ onMounted(async () => {
                 :columns="credentialColumns"
                 :row-key="(row) => row.id"
                 :row-attrs="credentialRowAttrs"
-                :loading="loading"
+                :loading="loading || reloading"
                 :loading-text="t('common.loading')"
-                :empty-text="t('credentials.empty')"
+                :empty-text="rows.length ? t('credentials.filterNoMatch') : t('credentials.empty')"
                 empty-test-id="credentials-empty"
                 table-test-id="credentials-table"
                 table-wrapper-class="overflow-x-auto rounded-lg border border-border bg-card"
                 table-class="w-full text-left text-sm"
+                :table-label="t('credentials.heading')"
                 head-class="border-b border-border text-xs text-muted-foreground"
                 header-cell-class="px-4 py-3"
                 body-cell-class="px-4 py-3"

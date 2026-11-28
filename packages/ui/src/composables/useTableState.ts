@@ -134,7 +134,12 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
     }
 
     function setSelectedKeys(keys: Iterable<string>): void {
-        selectedKeys.value = new Set(keys);
+        const allowed = new Set(
+            toValue(options.rows)
+                .filter(isSelectable)
+                .map((row) => options.rowKey(row)),
+        );
+        selectedKeys.value = new Set([...keys].filter((key) => allowed.has(key)));
     }
 
     function setFilter<K extends keyof F>(key: K, value: F[K]): void {
@@ -143,8 +148,11 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
     }
 
     const hasActiveFilters = computed(() => {
-        const keys = Object.keys(initialFilters) as Array<keyof F>;
-        return keys.some((key) => !Object.is(filters.value[key], initialFilters[key]));
+        const keys = new Set([
+            ...(Object.keys(initialFilters) as Array<keyof F>),
+            ...(Object.keys(filters.value) as Array<keyof F>),
+        ]);
+        return [...keys].some((key) => !Object.is(filters.value[key], initialFilters[key]));
     });
 
     function clearFilters(): void {
@@ -167,6 +175,9 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
     }
 
     const selectableRows = computed(() => filteredRows.value.filter(isSelectable));
+    const selectionSource = computed(() =>
+        options.pruneSelectionOnFilterChange === false ? toValue(options.rows) : filteredRows.value,
+    );
 
     function toggleAll(): void {
         selectedKeys.value = nextTableSelectionKeys(
@@ -180,7 +191,9 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
         resolveTableSelectionState(selectableRows.value, selectedKeys.value, options.rowKey),
     );
     const selectedRows = computed(() =>
-        selectableRows.value.filter((row) => selectedKeys.value.has(options.rowKey(row))),
+        selectionSource.value.filter(
+            (row) => isSelectable(row) && selectedKeys.value.has(options.rowKey(row)),
+        ),
     );
     const selectedCount = computed(() => selectedRows.value.length);
     const allSelected = computed(() => selectionState.value === "all");
@@ -208,9 +221,6 @@ export function useTableState<T, F extends Record<string, unknown> = Record<stri
         return sort.value.direction === "asc" ? "ascending" : "descending";
     }
 
-    const selectionSource = computed(() =>
-        options.pruneSelectionOnFilterChange === false ? toValue(options.rows) : filteredRows.value,
-    );
     watch(
         () => selectionSource.value.map((row) => options.rowKey(row)),
         (keys) => {
