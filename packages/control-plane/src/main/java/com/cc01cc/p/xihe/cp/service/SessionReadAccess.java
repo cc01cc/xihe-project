@@ -136,6 +136,21 @@ public class SessionReadAccess {
     }
 
     /**
+     * task-1541: the same read guard as {@link #requireReadable}, but returning the resolved
+     * decision too. A write face must not call {@code resolve} on its own — that skips
+     * {@code requireWorkspaceFor} and would let a caller reach a session in a workspace they cannot
+     * access.
+     */
+    public Resolved requireResolvedReadable(String actorId, String workspaceId, String sessionId) {
+        Resolved resolved = resolve(actorId, workspaceId, sessionId);
+        requireWorkspaceFor(actorId, workspaceId, resolved.session());
+        if (!resolved.access().readAllowed()) {
+            throw sessionNotFound();
+        }
+        return resolved;
+    }
+
+    /**
      * D23-08 / PLAN-0651 A8: the existing manager predicate — one implementation, moved here so
      * the roster guard and any future caller cannot drift. Requires
      * {@code MANAGE_WORKSPACE_AGENTS} at workspace scope or {@code MANAGE_WORKSPACE_MEMBERS} at
