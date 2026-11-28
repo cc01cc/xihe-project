@@ -88,7 +88,7 @@ function gapTitle(item: ResourceNavItem): string {
                 >{{ items.length }}</span
             >
         </SidebarGroupLabel>
-        <SidebarMenu class="gap-0.5">
+        <SidebarMenu class="gap-1">
             <SidebarMenuItem v-for="item in items" :key="item.id">
                 <!-- PLAN-0762 T3.1：真链接走 `SidebarMenuButton as-child` + router-link —— 语义与
                      样式仍由条目自己决定（class 落在被克隆的 `<a>` 上），组件族只提供 hover/选中/
