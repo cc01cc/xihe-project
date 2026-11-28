@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import Dialog from "../../../components/ui/dialog/Dialog.vue";
+import DialogContent from "../../../components/ui/dialog/DialogContent.vue";
+import DialogTitle from "../../../components/ui/dialog/DialogTitle.vue";
 import { api } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 
@@ -177,15 +180,17 @@ onBeforeUnmount(stopPolling);
 </script>
 
 <template>
-    <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <section
-            class="w-full max-w-xl rounded-lg border bg-background p-5 shadow-xl"
-            role="dialog"
-            aria-modal="true"
+    <Dialog :open="open" @update:open="(value) => !value && close()">
+        <DialogContent
+            width="form"
+            :show-close-button="false"
+            class="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-lg border bg-background p-5 shadow-xl"
             data-testid="workspace-import-dialog"
         >
             <div class="flex items-center justify-between">
-                <h2 class="text-base font-semibold">{{ t("workspace.importDialogTitle") }}</h2>
+                <DialogTitle class="text-base font-semibold">
+                    {{ t("workspace.importDialogTitle") }}
+                </DialogTitle>
                 <button
                     type="button"
                     class="text-muted-foreground"
@@ -285,6 +290,6 @@ onBeforeUnmount(stopPolling);
                     </button>
                 </div>
             </div>
-        </section>
-    </div>
+        </DialogContent>
+    </Dialog>
 </template>

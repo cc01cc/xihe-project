@@ -31,6 +31,10 @@ import type { CredentialOwnerType, CredentialSummary } from "../../types";
 import { Button } from "../ui/button";
 import { profileReadiness } from "./llmProfileNotices";
 import { AlertTriangle, Search } from "@lucide/vue";
+import AlertDialog from "../ui/alert-dialog/AlertDialog.vue";
+import AlertDialogContent from "../ui/alert-dialog/AlertDialogContent.vue";
+import AlertDialogDescription from "../ui/alert-dialog/AlertDialogDescription.vue";
+import AlertDialogTitle from "../ui/alert-dialog/AlertDialogTitle.vue";
 import {
     chatModelNamesOf,
     createProviderConnection,
@@ -2069,29 +2073,24 @@ onMounted(() => {
         </template>
 
         <!-- PLAN-0505 删除二次确认：预览计数 → 确认 → 回显；取消即零变更。 -->
-        <div
-            v-if="deleteTarget"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 sm:p-6"
-            data-testid="provider-delete-confirm-modal"
-            @click.self="cancelDelete"
-        >
-            <!-- cancelDelete no-ops while deleting -->
-            <div
-                class="flex w-full max-w-md flex-col rounded-xl border bg-card shadow-2xl"
-                role="alertdialog"
-                aria-modal="true"
+        <AlertDialog :open="!!deleteTarget" @update:open="(value) => !value && cancelDelete()">
+            <AlertDialogContent
+                v-if="deleteTarget"
+                data-testid="provider-delete-confirm-modal"
+                width="confirm"
+                class="max-h-[calc(100vh-2rem)] overflow-y-auto flex flex-col rounded-xl border bg-card p-0 shadow-2xl"
             >
                 <header class="border-b px-5 py-4">
-                    <h3 class="text-lg font-semibold text-destructive">
+                    <AlertDialogTitle class="text-lg font-semibold text-destructive">
                         {{ t("settings.providerHub.deleteTitle") }}
-                    </h3>
-                    <p class="mt-1 text-sm text-muted-foreground">
+                    </AlertDialogTitle>
+                    <AlertDialogDescription class="mt-1 text-sm text-muted-foreground">
                         {{
                             t("settings.providerHub.deleteConfirmDesc", {
                                 label: deleteTarget.label,
                             })
                         }}
-                    </p>
+                    </AlertDialogDescription>
                 </header>
                 <div class="px-5 py-4 text-sm">
                     <p v-if="deleteImpactLoading" class="text-muted-foreground">
@@ -2171,20 +2170,20 @@ onMounted(() => {
                         }}
                     </button>
                 </footer>
-            </div>
-        </div>
+            </AlertDialogContent>
+        </AlertDialog>
 
-        <div
-            v-if="modalOpen"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 sm:p-6"
-            data-testid="provider-picker-modal"
-            @click.self="modalOpen = false"
-        >
-            <div
-                class="flex max-h-[calc(100vh-48px)] w-full max-w-lg flex-col overflow-hidden rounded-xl border bg-card shadow-2xl"
+        <Dialog :open="modalOpen" @update:open="(value) => !value && (modalOpen = false)">
+            <DialogContent
+                data-testid="provider-picker-modal"
+                width="config"
+                :show-close-button="false"
+                class="flex max-h-[calc(100vh-48px)] flex-col overflow-hidden rounded-xl border bg-card p-0 shadow-2xl"
             >
                 <header class="border-b px-5 py-4">
-                    <h3 class="text-lg font-semibold">{{ t("settings.providerHub.pickTitle") }}</h3>
+                    <DialogTitle class="text-lg font-semibold">
+                        {{ t("settings.providerHub.pickTitle") }}
+                    </DialogTitle>
                     <label
                         class="mt-3 flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2"
                     >
@@ -2285,16 +2284,10 @@ onMounted(() => {
                         {{ t("settings.providerHub.cancel") }}
                     </button>
                 </footer>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
 
-        <!-- task-1402（Q3）：改前这里是手写 `div.fixed inset-0` + `<form>`，既没有滚动锁、
-             也没有 dialog 语义（实测 bodyOverflow=visible、[role=dialog] 查不到、背景无 aria-hidden），
-             滚轮在表单内到底后直接外溢到背后整页。现换成栈内 Dialog 原语：
-             DialogContent 自带 DialogOverlay（reka `useBodyScrollLock` ⇒ body 锁）+
-             `DialogContentModal`（`useHideOthers` ⇒ 背景 aria-hidden、`trap-focus`）+
-             `role="dialog"`/`aria-modal`。宽度走档位表 `width="config"`（=768px，等价旧 max-w-3xl），
-             调用点不写任何 `max-w-*`（`dialogWidthSmVariants.spec.ts` 硬判）。 -->
+        <!-- task-1402：DialogContent 提供 body lock、背景 aria-hidden 和 focus trap；宽度用 config。 -->
         <Dialog
             v-if="formOpen && selectedProvider"
             :open="true"
