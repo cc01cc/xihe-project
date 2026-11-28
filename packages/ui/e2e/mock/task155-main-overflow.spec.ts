@@ -192,6 +192,7 @@ test.describe("task-155 主栏页签行溢出策略", () => {
         await page
             .getByTestId("workspace-container-overflow-main-item-session:task155-s12")
             .click({ timeout: ACTION_TIMEOUT_MS });
-        await expect(page).toHaveURL(/\/chat\/task155-s12$/, { timeout: EXPECT_TIMEOUT_MS });
+        // 会话页 URL 已并入工作区路径：`/workspace/:workspaceId/session/:sessionId`。
+        await expect(page).toHaveURL(/\/session\/task155-s12$/, { timeout: EXPECT_TIMEOUT_MS });
     });
 });

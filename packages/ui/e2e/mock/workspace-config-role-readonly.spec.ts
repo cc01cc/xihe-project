@@ -32,7 +32,7 @@
  *    **至少一次** `GET /api/v1/config/<domain>?layer=workspace` 被发出。
  * 2. **再断它没产出坏东西**：只读态下可写动作 count 0。顺序反过来就是「页面没渲染」也能通过的假绿。
  * 3. **扫描器自证**（OWNER 用例）：同一个扫描函数在可写身份下**必须**扫出**具名**写控件
- *    （`config-save-agent-runtime`）与可编辑输入控件，否则第 2 条永远绿而毫无意义
+ *    （`config-save-agent-config`）与可编辑输入控件，否则第 2 条永远绿而毫无意义
  *    （`D-1034`：没红 ≠ 断言了正确行为）。`task-364` 后保存/重置按钮都有了具名 testid，
  *    故判据不再依赖「卡里恰好没有无 testid 控件」这个偶然事实 —— 残余盲点见 `writeControls` 注释。
  *
@@ -211,13 +211,13 @@ async function writeControls(page: Page): Promise<string[]> {
 
 /**
  * 每个工作区层域在面板里的**读面标记**：通用域用 `ConfigDomainPanel` 的域卡，
- * `agent-templates` 走专用面板（`ConfigLayerPanels.vue:810-820` 的 v-else-if 分支 ⇒ `AgentTemplatesPanel`）。
+ * `agent-config` 走专用面板（`ConfigLayerPanels.vue` 的 v-else-if 分支 ⇒ `AgentConfigPanel`）。
  *
  * 为什么逐域断言而不是只断「面板在」：面板挂载了但一个域都没渲染，等于读面是空壳，
  * 那时下面的「可写动作 0」也是空转（没有控件可扫）。
  */
 const DOMAIN_MARKER: Record<string, string> = {
-    "agent-templates": "agent-config-panel",
+    "agent-config": "config-domain-agent-config",
 };
 
 async function expectDomainsRendered(page: Page): Promise<void> {
@@ -235,7 +235,7 @@ function expectReadOnlyTraffic(calls: ConfigCall[]): void {
     // ②-b 除它之外不得出现**别的显式层** —— 串到 instance / user 层就是把别人的数据当自己的。
     //
     // 允许 `layer === null`：那是**resolved 读**（`GET /config/<domain>` 不带 layer = 合并后的
-    // 有效值），由专用面板（`agent-templates`）自己发，语义上不属于「本页在写哪一层」。
+    // 有效值），由专用面板（`agent-config`）自己发，语义上不属于「本页在写哪一层」。
     // 实测本次请求集合 = ["workspace", null]（2026-11-13，本 spec 首跑）。
     expect([...new Set(reads.map((call) => call.layer))].filter((layer) => layer !== null)).toEqual(
         [EXPECTED_LAYER],
@@ -278,6 +278,6 @@ test("扫描器自证（OWNER 可写）：同一函数必须扫出具名写控�
     // 可写身份下必须看到**具名的**保存按钮 + 至少一个可编辑输入控件。
     // 缺任一 ⇒ 扫描器坏了或写面没了，两条只读用例的 count 0 就是空转。
     const controls = await writeControls(page);
-    expect(controls).toContain("write-testid:config-save-agent-runtime");
+    expect(controls).toContain("write-testid:config-save-agent-config");
     expect(controls.some((entry) => entry.startsWith("editable-control:"))).toBe(true);
 });

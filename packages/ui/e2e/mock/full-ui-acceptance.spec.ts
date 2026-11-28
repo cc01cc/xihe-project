@@ -223,7 +223,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         // 与 i18n 改词而漂移 ⇒ 比按名字更强；按名字的断言留在单测里
         // （`src/components/__tests__/GlobalRail.spec.ts` 的 task-30 用例）。
         await page.getByTestId("global-rail-module-settings").click();
-        await expect(page).toHaveURL(/\/settings\/instance\/llm-provider$/);
+        await expect(page).toHaveURL(/\/settings\/instance\/model-config$/);
         await expect(page.getByTestId("settings-domain-view")).toBeVisible();
         await expectPlatformScreenshot(page, "plan-269-sidebar-settings-navigation.png");
     });
@@ -243,8 +243,9 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         await page.getByLabel("邮箱/用户名").fill("wrong@xihe.local");
         await page.getByLabel("密码").fill("wrong-password");
         await page.getByRole("button", { name: "登录" }).click();
-        await expect(page.locator("p.text-destructive")).toBeVisible();
-        await expect(page.locator("p.text-destructive")).not.toContainText("[object Object]");
+        const authError = page.getByTestId("auth-error");
+        await expect(authError).toBeVisible();
+        await expect(authError).not.toContainText("[object Object]");
         await expectPlatformScreenshot(page, "plan-269-login-error.png");
     });
 
@@ -419,7 +420,9 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         // task-146：默认「绑定已有凭据」态没有 key 输入框 ⇒ 先切「内联新建」。
         await form.getByTestId("provider-credential-mode-inline").click();
         await form.getByTestId("provider-credential-api-key").fill("sk-test-key");
-        await form.getByRole("button", { name: "验证并保存" }).click();
+        // task-1404：弹窗拆成「验证」（只读已保存凭据）与「保存」（保存成功后自动验证一次）。
+        // 本夹具走保存路径；自动验证由产品在保存成功后发起。
+        await form.getByTestId("provider-connection-submit").click();
         await expect(form).toBeHidden({ timeout: EXPECT_TIMEOUT_MS });
         // The label now renders both on the connection card and in the layer
         // default row, so scope the assertion to the created connection card.
@@ -427,7 +430,8 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         await expect(connectionCard.getByText("Test OpenAI")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await expect(connectionCard.getByText("已连接")).toBeVisible();
+        // task-1404：保存后自动验证是异步的，夹具返回的初始状态仍是 UNVERIFIED。
+        // 「已连接」由各用例按自己的路径（显式验证）断言，不在 setup 里抢跑。
         return { hub, connectionCard };
     }
 
@@ -452,6 +456,12 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
     test("renders the connected provider card (visual baseline)", async ({ page }) => {
         // 读就绪断言留在截图之前：它在 Windows 上照样执行，只有截图本身被 skip。
         const { connectionCard } = await setupProviderHubWithConnection(page);
+        // task-1404 的保存后自动验证在 mock 夹具里不保证已完成（state 仍 UNVERIFIED）⇒
+        // 本用例的目标是「已连接卡片」的视觉基线，显式点一次验证把状态推到 READY。
+        await connectionCard.getByRole("button", { name: "验证", exact: true }).click();
+        await expect(connectionCard.getByText("已连接")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         await expect(connectionCard.getByText("已连接")).toBeVisible();
         await expectPlatformScreenshot(page, "plan-269-provider-connected.png");
     });

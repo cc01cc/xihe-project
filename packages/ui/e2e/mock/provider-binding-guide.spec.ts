@@ -89,7 +89,7 @@ test.describe("C1: provider binding guide before send", () => {
         // 1) 发送被拦下：引导弹窗可见，消息没有上屏（不是静默失败，也不是直接 409）。
         const guide = page.locator('[data-testid="provider-binding-guide-body"]');
         await expect(guide).toBeVisible();
-        await expect(page.getByText("会话尚未绑定模型")).toBeVisible();
+        await expect(page.getByText("作答智能体还没有可用模型连接")).toBeVisible();
         await expect(page.locator("text=hello from c1")).toHaveCount(0);
 
         // 2) 点「自动绑定」→ CP 200 → toast 提示 + 引导关闭。
@@ -144,8 +144,8 @@ test.describe("C1: provider binding guide before send", () => {
         await page.locator('[data-testid="provider-binding-guide-settings"]').click();
 
         // ① URL：真实域路由（instance|user|workspace-default/<domain>），不是已删的 /settings/config。
-        await expect(page).toHaveURL(/\/settings\/user\/llm-provider/);
-        // ② 目标页渲面：域页外壳 + llm-provider 分区 + 连接管理面（ProviderHub）。
+        await expect(page).toHaveURL(/\/settings\/user\/model-config/);
+        // ② 目标页渲面：域页外壳 + model-config 分区 + 连接管理面（ProviderHub）。
         await expect(page.locator('[data-testid="settings-domain-view"]')).toBeVisible();
         await expect(page.locator('[data-testid="provider-partition"]')).toBeVisible();
         await expect(page.locator('[data-testid="provider-hub"]')).toBeVisible();

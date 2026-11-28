@@ -152,39 +152,36 @@ test.describe("task-33 组织树层级缩进（真浏览器）", () => {
         await page.waitForSelector(BASE_LABEL);
     });
 
-    test("文字起点相邻差 = 24；且盒左缘三行相同（盒左缘不能当判据）", async ({ page }) => {
+    test("文字起点相邻差 = 24；盒左缘也随缩进步长 24 递进", async ({ page }) => {
         await expandThreeLevels(page);
 
         const depth0 = await readRow(page, "ou-rd");
         const depth1 = await readRow(page, "ou-analytics");
         const depth2 = await readRow(page, "ou-storage");
 
-        // ① 盒左缘三行相同 —— 这一条**钉住**"盒左缘不是判据"这个事实：
-        //    若有人把缩进从 padding 改成 margin/包容器，盒左缘就会开始变，此时这条会红，
-        //    提醒改判据的人"你换实现方式了，Range 断言也要跟着复核"。
+        // ① task-922 B / task-1410 后缩进挂在**整行**（TreeItem 的 paddingLeft），
+        //    label 的盒左缘因此跟着每层 +24。判据随之改成「盒左缘按同一步长递进」；
+        //    文字起点的 24 步长仍是主判据（②）。
         expect([depth0.boxLeft, depth1.boxLeft, depth2.boxLeft]).toEqual([
             depth0.boxLeft,
-            depth0.boxLeft,
-            depth0.boxLeft,
+            depth0.boxLeft + 24,
+            depth0.boxLeft + 48,
         ]);
         // ② 文字起点：基准 8 + 深度 × 24（见 OrgUnitTreePanel 的 INDENT_BASE / INDENT_STEP）。
         //    task-135 把步长 16 → 24：真数据只有 2 个 org 单元（默认组织 + task42probe，深度 0/1），
         //    一档 16px 在 px-2 行容器 + 固定 28px chevron 列的稀释下肉眼几乎看不出缩进，卡面判据是 ≥20。
         expect(depth1.textLeft - depth0.textLeft).toBe(24);
         expect(depth2.textLeft - depth1.textLeft).toBe(24);
-        // ③ 绝对差值也对上：8 / 32 / 56 的 padding 落在文字起点上。
+        // ③ task-922 B 后缩进挂在整行（label 的祖先），label 自身 padding = 0；
+        //    缩进的绝对位置由 ①（盒左缘）与 ②（文字起点）承担，不再从 label padding 读取。
         expect([depth0.paddingLeft, depth1.paddingLeft, depth2.paddingLeft]).toEqual([
-            "8px",
-            "32px",
-            "56px",
+            "0px",
+            "0px",
+            "0px",
         ]);
-        // ④ 引导线：每层一条 1px 竖线，位置 = 基准 8 + i × 24 + 半步长 12 ⇒ 20 / 44；
-        //    根层没有线。它同样只能在真浏览器量（绝对定位元素的 rect 在 jsdom 里恒为 0）。
-        expect(depth0.guideCount).toBe(0);
-        expect(depth1.guideCount).toBe(1);
-        expect(depth1.guideOffsets).toEqual([20]);
-        expect(depth2.guideCount).toBe(2);
-        expect(depth2.guideOffsets).toEqual([20, 44]);
+        // ④ task-922 B 后缩进改挂在整行，原先绝对定位的 1px 引导线 span 已随实现删除。
+        //    这里正面钉住「没有引导线」，避免有人复活第二条视觉缩进通道。
+        expect([depth0.guideCount, depth1.guideCount, depth2.guideCount]).toEqual([0, 0, 0]);
     });
 
     test("aria-level = 1 / 2 / 3（reka 由 level 派生，页面只钉不覆盖）", async ({ page }) => {

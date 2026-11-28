@@ -380,7 +380,7 @@ test.describe("Policy management (desktop)", () => {
         );
         await page.goto("/settings/policy");
 
-        await expect(page).toHaveURL(/\/settings\/instance\/llm-provider$/);
+        await expect(page).toHaveURL(/\/settings\/instance\/model-config$/);
         await expect(page.getByTestId("settings-forbidden")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -398,7 +398,7 @@ test.describe("Policy management (desktop)", () => {
         await setupMockAuth(page, { capabilities: {}, permissionAtoms: [] });
         await page.goto("/settings/policy");
 
-        await expect(page).toHaveURL(/\/settings\/instance\/llm-provider$/);
+        await expect(page).toHaveURL(/\/settings\/instance\/model-config$/);
         await expect(page.getByTestId("settings-forbidden")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -424,7 +424,7 @@ test.describe("Policy management (desktop)", () => {
         installPolicyApi(page);
         await page.goto("/settings/policy");
 
-        await expect(page).toHaveURL(/\/settings\/instance\/llm-provider$/);
+        await expect(page).toHaveURL(/\/settings\/instance\/model-config$/);
         // 管理员落在实例层默认域页（不是 403）：域页 + 侧栏两层都在。
         await expect(page.getByTestId("settings-domain-view")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
@@ -587,7 +587,7 @@ test.describe("Policy management (mobile)", () => {
 
         // Same retirement as the desktop cases, at 390 px: the old URL resolves to the default
         // instance domain page (admins see the domain view, not the 403 view).
-        await expect(page).toHaveURL(/\/settings\/instance\/llm-provider$/);
+        await expect(page).toHaveURL(/\/settings\/instance\/model-config$/);
         await expect(page.getByTestId("settings-domain-view")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });

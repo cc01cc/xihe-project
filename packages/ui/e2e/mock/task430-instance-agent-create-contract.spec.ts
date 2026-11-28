@@ -154,7 +154,7 @@ test.describe("instance agent create contract (task-430)", () => {
                 .click({ timeout: ACTION_TIMEOUT_MS });
             const error = page.getByTestId("instance-agents-action-error");
             await expect(error).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-            await expect(error).toContainText("名字格式不合契约");
+            await expect(error).toContainText("名称格式不正确");
             await expect(error).not.toContainText("name format rejected by server");
             await expect(page.getByTestId("instance-agents-create-dialog")).toBeVisible();
         });

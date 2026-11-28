@@ -3,7 +3,7 @@
  *
  * <p>**为什么这条必须有**：这个端点是「按域展开」的，域集合来自产品侧 `INSTANCE_DOMAINS`。
  * 手写桩的失效形态是**静默的** —— 新加一个域时没人会想起去补一条 `page.route`，症状出现在
- * 别处（面板少一域、断言红在文案上）。所以判据不是「12 个桩都在」，而是：**给定任意一个域，
+ * 别处（面板少一域、断言红在文案上）。所以判据不是「9 个桩都在」，而是：**给定任意一个域，
  * 路径解析 → 键生成 → 结构齐备 这条链自洽，且域集合与产品侧那份清单一致**。
  */
 import { expect, test } from "@playwright/test";
@@ -39,9 +39,9 @@ function wireEntries(domain: string): Record<string, string> {
 }
 
 test.describe("task-149 A：config/{domain}/meta 按域生成器", () => {
-    test("12 域逐条：路径命中 + 键集合来自该域夹具 + 结构逐字段一致", () => {
+    test("9 域逐条：路径命中 + 键集合来自该域夹具 + 结构逐字段一致", () => {
         // 域集合是产品侧清单（`src/stores/config.ts` 的 INSTANCE_DOMAINS）。
-        expect(INSTANCE_DOMAINS.length, "INSTANCE_DOMAINS 至少 12 域").toBeGreaterThanOrEqual(12);
+        expect(INSTANCE_DOMAINS.length, "INSTANCE_DOMAINS 至少 9 域").toBeGreaterThanOrEqual(9);
         const seenPaths = new Set<string>();
         for (const domain of INSTANCE_DOMAINS) {
             const pathname = `/api/v1/config/${domain}/meta`;

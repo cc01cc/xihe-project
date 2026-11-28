@@ -264,53 +264,64 @@ test.describe("task-485 智能体个人迁出设置区（302 不 404）", () => 
         });
     }
 
-    // task-485 ①：`agent-templates` 撤出工作区层 ⇒ 该层旧深层链接 302 到智能体配置组页（实例层），
-    // 不是 404。判据是**终态 URL**：既要离开旧路径，也要真落到组页（只断"不是 404"会让
-    // 重定向到任意页也算通过）。
-    test("redirects /settings/workspace-default/agent-config to the agent-config group", async ({
+    // task-1411：组页删除后 `workspace-default/agent-config` 是**真实域页**（不是 302 到实例层）。
+    // 判据：URL 不变、不是 404、域页外壳真的渲染。
+    test("renders /settings/workspace-default/agent-config as a first-class domain page", async ({
         page,
     }) => {
         await mockSettingsAPIs(page);
         await page.goto("/settings/workspace-default/agent-config", { waitUntil: "load" });
-        await expect(page).toHaveURL(/\/settings\/instance\/agent-config$/);
+        await expect(page).toHaveURL(/\/settings\/workspace-default\/agent-config$/);
         await expect(page.getByTestId("settings-not-found")).toHaveCount(0);
+        await expect(page.getByTestId("settings-domain-view")).toBeVisible();
+        await expect(page.getByTestId("settings-domain-title")).toBeVisible();
     });
 });
 
 /**
- * task-485「智能体配置」组页（用户 2026-11-14 ③「智能体模板与角色应该放到智能体配置里」）。
+ * task-1411 并域后：组页已删除，`agent-config` 是**一域一页**的域页。
  *
- * <p>判据：两段**同时挂载**（不是 tab）、各自 testid 落在同一页、页内锚点导航给出两个段的链接；
- * 且锚点是 `#settings-domain-<域>`（只改 hash 不触发路由），不是两条路由。</p>
+ * <p>判据：不再有 `settings-agent-config-view` 组外壳；实例/用户/工作区默认三层都在自己的
+ * `/settings/<layer>/agent-config` 路径渲染 `settings-domain-view` 与域名标题。</p>
  */
-test.describe("task-485 智能体配置组页（两段一页，域不合并）", () => {
+test.describe("task-1411 并域后 agent-config 一域一页", () => {
     for (const layer of ["instance", "user"] as const) {
-        test("renders both agent sections on " + layer, async ({ page }) => {
+        test("renders agent-config domain page on " + layer, async ({ page }) => {
             await mockSettingsAPIs(page);
             await page.goto(`/settings/${layer}/agent-config`, { waitUntil: "load" });
-            await expect(page.getByTestId("settings-agent-config-view")).toBeVisible();
-            await expect(page.getByTestId("settings-agent-config-title")).toBeVisible();
-            // 两段都在 DOM 里（不是"点导航才出现"）。task-134：组页 testid 由 `testIdPrefix`
-            // （= "settings-" + groupId）拼出，前缀通配选择器改成精确枚举（门按 ^= 算 prefix，
-            // 无法静态证明族成员存在）。
-            const anchors = page.locator(
-                '[data-testid="settings-agent-config-nav-agent-templates"]',
-            );
-            await expect(anchors).toHaveCount(1);
-            await expect(
-                page.getByTestId("settings-agent-config-nav-agent-templates"),
-            ).toHaveAttribute("href", "#settings-domain-agent-templates");
-            await expect(
-                page.getByTestId("settings-agent-config-nav-agent-runtime"),
-            ).toHaveAttribute("href", "#settings-domain-agent-runtime");
+            await expect(page.getByTestId("settings-not-found")).toHaveCount(0);
+            await expect(page.getByTestId("settings-domain-view")).toBeVisible();
+            await expect(page.getByTestId("settings-domain-title")).toBeVisible();
+            await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
+            // 组页外壳已随 task-1411 删除；有人复活它 ⇒ 本条红。
+            await expect(page.getByTestId("settings-agent-config-view")).toHaveCount(0);
         });
     }
 
-    test("workspace layers do not register the agent-config group route", async ({ page }) => {
+    test("retired single-domain URLs 404 while merged domains land", async ({ page }) => {
         await mockSettingsAPIs(page);
-        // 工作区层撤掉 `agent-templates` 后该组只剩 1 段 ⇒ 不成组、不注册组路由 ⇒ 走 404 视图。
-        await page.goto("/settings/workspace-default/agent-config", { waitUntil: "load" });
-        await expect(page.getByTestId("settings-not-found")).toBeVisible();
+        for (const domain of [
+            "llm-provider",
+            "context-policy",
+            "api-request-templates",
+            "agent-runtime",
+            "agent-templates",
+        ]) {
+            await page.goto(`/settings/instance/${domain}`, { waitUntil: "load" });
+            await expect(
+                page.getByTestId("settings-not-found"),
+                `旧单域 ${domain} 必须落 404 视图`,
+            ).toBeVisible();
+            await expect(page.getByTestId("settings-domain-view")).toHaveCount(0);
+        }
+        for (const domain of ["model-config", "agent-config"]) {
+            await page.goto(`/settings/instance/${domain}`, { waitUntil: "load" });
+            await expect(page.getByTestId("settings-not-found")).toHaveCount(0);
+            await expect(
+                page.getByTestId("settings-domain-view"),
+                `并域 ${domain} 必须渲染真实域页`,
+            ).toBeVisible();
+        }
     });
 });
 

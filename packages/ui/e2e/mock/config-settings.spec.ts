@@ -273,11 +273,11 @@ test.describe("Config Settings (three layers)", () => {
 
     test("instance layer keeps the instance-only instructions field", async ({ page }) => {
         await mockConfigAPIs(page);
-        // 旧：/settings/config 的 instance 层签里展开 agent-runtime；新：instance 层的 agent-runtime 域页（一页一域）。
+        // 旧：/settings/config 的 instance 层签里展开 agent-runtime；新：instance 层的 agent-config 域页（一页一域）。
         await page.goto("/settings/instance/agent-config", { waitUntil: "load" });
         await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
 
-        await ensureDomainExpanded(page, "agent-runtime");
+        await ensureDomainExpanded(page, "agent-config");
         await expect(page.getByTestId("config-field-agent-config-instructions")).toBeVisible();
     });
 
@@ -543,7 +543,7 @@ test.describe("Config Settings (three layers)", () => {
         // 不再静默隐藏（隐藏会让人以为没这项），而是渲染成只读行 + 「仅实例层」徽标。
         await page.goto("/settings/user/agent-config", { waitUntil: "load" });
         await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
-        await ensureDomainExpanded(page, "agent-runtime");
+        await ensureDomainExpanded(page, "agent-config");
         const instructions = page.getByTestId("config-field-agent-config-instructions");
         await expect(instructions).toBeVisible();
         await expect(

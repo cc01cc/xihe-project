@@ -13,15 +13,15 @@ const SESSION_ID = "task264-session";
  * <p><b>为什么选 environment 而不是 scheduled-tasks</b>：连接态「正确与否」取决于该页是否订阅
  * workspace SSE。实测（本 spec 首跑）scheduled-tasks 也调 useWorkspaceSSE（ScheduledTasksView.vue:182）
  * ⇒ 它上面 connected 才是对的；而 environment **不订阅** SSE（WorkspaceEnvironmentView 无
- * useWorkspaceSSE）⇒ 它上面应当是 disconnected。选非订阅页才能把「连接态随页面生命周期归零」
+ * useWorkspaceSSE）⇒ 它上面应当是 unsubscribed（task-81：未订阅是独立中性态）。选非订阅页才能把「连接态随页面生命周期归零」
  * （useWorkspaceSSE onBeforeUnmount → connectionStore.reset）这条咬出来。</p>
  *
  * <p>两条用例各咬一个回归方向：</p>
  * <ol>
  *   <li><b>直链非聊天页</b>：面包屑三段 + 唯一 aria-current + 连接态=未连接。
  *       咬「面包屑只在聊天页可见」（把状态栏搬回页面级即红）。</li>
- *   <li><b>会话页已连接 → 导航到非订阅页</b>：连接态从 connected 归零为 disconnected。
- *       咬两个方向的假绿：① 状态栏读数若是硬编码 disconnected，会话页那腿（connected）红；
+ *   <li><b>会话页已连接 → 导航到非订阅页</b>：连接态从 connected 归零为 unsubscribed。
+ *       咬两个方向的假绿：① 状态栏读数若是硬编码 unsubscribed，会话页那腿（connected）红；
  *       ② 页面卸载若不 reset，非聊天页会残留上一页的 connected，本腿红。
  *       ⇒ 证明读数是「活的 store 通道」且随页面生命周期归零。</li>
  * </ol>
@@ -60,7 +60,7 @@ test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接�
         // ③ 连接态正确：environment 不订阅 SSE ⇒ 未连接（不是「元素存在」就算过）。
         await expect(page.locator('[data-testid="workspace-status-connection"]')).toHaveAttribute(
             "data-connection-state",
-            "disconnected",
+            "unsubscribed",
             { timeout: EXPECT_TIMEOUT_MS },
         );
     });
@@ -90,7 +90,7 @@ test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接�
         await expect(breadcrumb.locator('[data-slot="breadcrumb-item"]')).toHaveCount(3);
 
         // ④ 连接态归零：页面卸载 reset ⇒ 未连接，不能残留上一页的 connected。
-        await expect(connection).toHaveAttribute("data-connection-state", "disconnected", {
+        await expect(connection).toHaveAttribute("data-connection-state", "unsubscribed", {
             timeout: EXPECT_TIMEOUT_MS,
         });
     });

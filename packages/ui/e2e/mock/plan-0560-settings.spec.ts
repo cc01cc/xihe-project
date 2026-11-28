@@ -13,14 +13,14 @@ async function assertNoHorizontalOverflow(page: Page) {
 }
 
 const CONFIG_DOMAINS: Record<string, Record<string, string>> = {
-    "llm-provider": {
+    "model-config": {
         profile: JSON.stringify({
             providerId: "deepseek",
             connectionKey: "default",
             model: "deepseek-chat",
         }),
     },
-    "agent-runtime": { useRegistry: "true" },
+    "agent-config": { useRegistry: "true" },
     "approval-policy": { mode: "manual" },
 };
 
@@ -51,6 +51,25 @@ test.describe("PLAN-0560 workspace settings", () => {
                     ownerId: "user-1",
                 }),
             }),
+        );
+        // MCP 面板读面：stdio-server 配置与运行态快照。空集是合法响应，不会让面板渲染错误态。
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/stdio-servers",
+            (route) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ generation: 1, hash: "mock", servers: {} }),
+                }),
+        );
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp/servers",
+            (route) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ servers: [], count: 0 }),
+                }),
         );
         await page.route("**/api/v1/config/**", (route) => {
             const url = new URL(route.request().url()),
@@ -98,7 +117,7 @@ test.describe("PLAN-0560 workspace settings", () => {
         // 非管理员在该域页看到 403 视图（入口分层），不会被 tabs 参数分派到别的层。
         await page.goto("/settings/config?tab=workspace", { waitUntil: "load" });
         // 重定向保留 query（路由只换 path），但层已由路径段决定 ⇒ tab=workspace 不再有分派作用。
-        await expect(page).toHaveURL(/\/settings\/instance\/llm-provider(\?.*)?$/);
+        await expect(page).toHaveURL(/\/settings\/instance\/model-config(\?.*)?$/);
         await expect(page.getByTestId("settings-forbidden")).toBeVisible();
         await expect(page.getByTestId("settings-domain-view")).toHaveCount(0);
     });
@@ -110,6 +129,28 @@ test.describe("PLAN-0560 workspace settings", () => {
     // 且不渲染保存按钮）。判据对象换成资源页容器，不能继续在 settings 页里判「没有保存按钮」：
     // 那会恒真（假绿）。
     test("VIEWER sees read-only general info and read-only MCP", async ({ page }) => {
+        // 只读判据是能力位（`workspaceAdminOf`）而不是 `workspaceRole` 文案 ⇒ 用 viewer 预设
+        // 把「缺管理能力」显式表达出来；否则默认夹具仍带 workspaceAdminOf，textarea 会是 enabled。
+        await setupMockAuth(page, { capabilitiesPreset: "viewer" });
+        // setupMockAuth 的 catch-all 是 LIFO 最后注册 ⇒ 必须在它之后补回 MCP 读面桩。
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/stdio-servers",
+            (route) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ generation: 1, hash: "mock", servers: {} }),
+                }),
+        );
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp/servers",
+            (route) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ servers: [], count: 0 }),
+                }),
+        );
         await page.addInitScript(() => {
             sessionStorage.setItem(
                 "xihe-workspace",

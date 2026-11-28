@@ -203,7 +203,7 @@ test.describe("Context templates (PLAN-0414)", () => {
         });
 
         // Visible result: the summary reflects the pinned revision.
-        await expect(page.getByTestId("session-context-template-current")).toContainText(
+        await expect(page.getByTestId("session-context-template-current-label")).toContainText(
             "User Bound Template v1",
             { timeout: LONG_TIMEOUT_MS },
         );

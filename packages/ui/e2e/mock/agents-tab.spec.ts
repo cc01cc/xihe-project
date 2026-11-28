@@ -200,9 +200,11 @@ test.describe("PLAN-0626 M3: workspace Agent management in the dock `agents` tab
 
         const panel = page.getByTestId("workspace-agent-management-dialog");
         await expect(panel).toBeVisible();
-        // ── the normalisation gate: exactly one panel, one form, one row ──────────────
+        // ── the normalisation gate: exactly one panel, one create entry, one row ──────
         await expect(panel).toHaveCount(1);
-        await expect(page.getByTestId("agent-principal-create-form")).toHaveCount(1);
+        // task-91：智能体主体创建已迁到实例设置 `/settings/instance/agent-principals`，
+        // 本面板只留入口链接（不再内嵌创建表单）。
+        await expect(page.getByTestId("agent-principals-page-link")).toHaveCount(1);
         await expect(page.getByTestId(`workspace-agent-${AGENT_ID}`)).toHaveCount(1);
 
         // ── PLAN-0629 C: the read-only memory section survived the migration ─────────

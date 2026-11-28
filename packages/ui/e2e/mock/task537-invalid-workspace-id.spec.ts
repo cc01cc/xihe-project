@@ -59,7 +59,9 @@ test("task-537 非 UUID 工作区路径：回列表页 + 明确错误态 + 不�
 
     // ① 落地在工作区列表页（可行动作就在眼前），不是停在一个空壳工作区里
     await expect(page.getByTestId("workspace-picker")).toBeVisible();
-    await expect(page).toHaveURL(/\/workspace(?:\?|$)/);
+    // task-537 的守卫重定向到 `workspace-home`；该路由的 URL 已迁到 `/workbench`
+    // （`router/index.ts:88-104`，路由名保持 `workspace-home`）。
+    await expect(page).toHaveURL(/\/workbench(?:\?|$)/);
 
     // ② 明确错误态：文案说清是「链接无效」，且带一个可关闭的动作
     const banner = page.getByTestId("workspace-invalid-id");

@@ -148,7 +148,7 @@ async function mockConfig(page: Page, role: "ADMIN" | "USER") {
         const keys =
             domain === "rag"
                 ? Object.values(META).map((item) => ({ ...item }))
-                : domain === "llm-provider"
+                : domain === "model-config"
                   ? [
                         {
                             key: "profile",
@@ -404,20 +404,25 @@ test.describe("PLAN-0554 config provenance", () => {
         page,
     }) => {
         await mockConfig(page, "ADMIN");
-        // 旧：切到用户层签再看 ProviderHub；新：用户层 llm-provider 域页就是 ProviderHub 的宿主。
+        // 旧：切到用户层签再看 ProviderHub；新：用户层 model-config 域页就是 ProviderHub 的宿主。
         await page.goto("/settings/user/model-config", { waitUntil: "load" });
 
         await expect(page.getByTestId("provider-hub")).toBeVisible();
         await expect(page.getByTestId("provider-hub-connect")).toBeVisible();
         await expect(page.getByTestId("provider-connection-search")).toBeVisible();
         // task-170/F-07：摘要默认只留人话结论 + 「查看」；技术标识在展开区，先展开再断言明细。
-        const summary = page.getByTestId("config-source-summary-llm-provider");
+        // 并域后 model-config 页里 ProviderHub 分区与通用面板各渲染一份摘要 ⇒ 收进
+        // provider-partition，避免 strict-mode 双命中。
+        const providerPartition = page.getByTestId("provider-partition");
+        const summary = providerPartition.getByTestId("config-source-summary-model-config");
         await expect(summary).toContainText("生效来源");
-        await expect(summary).not.toContainText("llm-provider.profile");
-        const summaryToggle = page.getByTestId("config-source-summary-toggle-llm-provider");
+        await expect(summary).not.toContainText("model-config.profile");
+        const summaryToggle = providerPartition.getByTestId(
+            "config-source-summary-toggle-model-config",
+        );
         await expect(summaryToggle).toHaveAttribute("aria-expanded", "false");
         await summaryToggle.click();
         await expect(summaryToggle).toHaveAttribute("aria-expanded", "true");
-        await expect(summary).toContainText("llm-provider.profile");
+        await expect(summary).toContainText("model-config.profile");
     });
 });

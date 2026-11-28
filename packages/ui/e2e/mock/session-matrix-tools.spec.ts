@@ -126,7 +126,8 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
         await expect(page.getByTestId("raw-result").first()).toContainText("BEGIN-OF-LONG-OUTPUT", {
             timeout: ACTION_TIMEOUT_MS,
         });
-        await expect(page.getByText(/Output truncated \(\d+ chars total\)/)).toBeVisible({
+        // task-988 后截断提示只保留固定文案（不再拼字符总数），并跟随 locale。
+        await expect(page.getByText(/输出已截断|Output truncated/)).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
     });

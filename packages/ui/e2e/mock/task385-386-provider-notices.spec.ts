@@ -54,8 +54,12 @@ const PROFILE = JSON.stringify({
 });
 
 const WARNING = '[data-testid="provider-profile-warning"]';
-const NOTE = '[data-testid="config-source-own-credential-llm-provider"]';
-const SUMMARY = '[data-testid="config-source-summary-llm-provider"]';
+// 并域后 model-config 页里 ProviderHub 分区与通用面板各渲染一份摘要 ⇒ 收进 provider-partition，
+// 避免 strict-mode 双命中（判据仍是「ProviderHub 的凭据归属标注」）。
+const NOTE =
+    '[data-testid="provider-partition"] [data-testid="config-source-own-credential-model-config"]';
+const SUMMARY =
+    '[data-testid="provider-partition"] [data-testid="config-source-summary-model-config"]';
 
 async function login(page: Page, admin: boolean): Promise<void> {
     await page.addInitScript((isAdmin: boolean) => {
@@ -96,7 +100,7 @@ async function mockApis(page: Page, fixture: Fixture) {
      * task-248（2026-11-15）：兜底 `{}` 会把 `GET /me/permissions` 吃成空投影，而自 D-1521
      * （`f66d091d3`，11:37）起实例层配置面的读面判据是动作原子 `READ_INSTANCE_CONTENT`
      * （`src/views/settings/SettingsDomainView.vue:86-92`）⇒ 页面渲 403 视图、
-     * `provider-profile-warning` / `config-source-own-credential-llm-provider` 都不挂载。
+     * `provider-profile-warning` / `config-source-own-credential-model-config` 都不挂载。
      * 本 spec 的 `login()` 只种能力位 `isInstanceAdmin` ⇒ 4 条里 2 条红在 `toBeVisible`。
      * 依同族先例（`config-settings.spec.ts:42-66`）只补这一条投影、复用 `PERMISSION_ATOMS`；
      * **必须注册在兜底之后**（LIFO ⇒ 后注册者胜）。

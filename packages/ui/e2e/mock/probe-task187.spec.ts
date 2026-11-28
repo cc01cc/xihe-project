@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./helpers/mock-test";
-import { setupMockAuth } from "./helpers/auth";
+import { permissionAtomsWithout, setupMockAuth } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
@@ -194,7 +194,12 @@ test.describe("task-187 探针（只读分诊）", () => {
     });
 
     test("探针 2：policy-management:378 —— 域面板节点 + closest 宿主", async ({ page }) => {
-        await setupMockAuth(page, { capabilities: { isInstanceAdmin: false } });
+        // D-1521 起实例域页的读面判据是动作原子（不是能力位）⇒ 只摘掉 READ_INSTANCE_CONTENT，
+        // 其余原子保留，才能稳定复现 403 视图。
+        await setupMockAuth(page, {
+            capabilities: { isInstanceAdmin: false },
+            permissionAtoms: permissionAtomsWithout("READ_INSTANCE_CONTENT"),
+        });
         await page.goto("/settings/policy");
         await page.locator('[data-testid="settings-forbidden"]').waitFor({
             state: "visible",

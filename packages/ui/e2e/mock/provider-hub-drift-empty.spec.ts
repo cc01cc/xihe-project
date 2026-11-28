@@ -88,7 +88,7 @@ function connection(key: string, label: string): Connection {
 const KEPT_CONNECTION = connection("kept-line", "保留的连接");
 
 interface StubOptions {
-    /** 是否让 user 层 llm-provider 的 profile 指向一条不可见连接（= 制造漂移）。 */
+    /** 是否让 user 层 model-config 的 profile 指向一条不可见连接（= 制造漂移）。 */
     driftProfile: boolean;
     /** 连接列表返回的行（零连接态传 []）。 */
     connections: Connection[];
@@ -107,7 +107,7 @@ async function stubApi(page: Page, options: StubOptions) {
         );
     });
     // 兜底：设置页外壳会顺带拉 /auth/me、/me/permissions、/sessions 等；本 spec 只关心
-    // llm-provider 的漂移渲染，其余一律给空的 200（未桩 = 打到 vite 代理 = 502，公共失败门禁会红）。
+    // model-config 的漂移渲染，其余一律给空的 200（未桩 = 打到 vite 代理 = 502，公共失败门禁会红）。
     await page.route("**/api/v1/**", (route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
     );
@@ -118,7 +118,7 @@ async function stubApi(page: Page, options: StubOptions) {
             body: JSON.stringify({ id: "ws-1", name: "Mock Workspace" }),
         }),
     );
-    // 配置面：只有 user 层 llm-provider 的 profile 可能被预置；其余域一律空条目（形状与 CP 一致）。
+    // 配置面：只有 user 层 model-config 的 profile 可能被预置；其余域一律空条目（形状与 CP 一致）。
     await page.route("**/api/v1/config/**", (route) => {
         const url = new URL(route.request().url());
         if (url.pathname.endsWith("/meta")) {
@@ -131,7 +131,7 @@ async function stubApi(page: Page, options: StubOptions) {
         const domain = url.pathname.split("/").pop() ?? "";
         const layer = url.searchParams.get("layer") ?? "user";
         const entries =
-            options.driftProfile && domain === "llm-provider" && layer === "user"
+            options.driftProfile && domain === "model-config" && layer === "user"
                 ? { profile: JSON.stringify(GHOST_PROFILE) }
                 : {};
         return route.fulfill({
