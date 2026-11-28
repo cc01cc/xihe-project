@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
+import { CircleCheck, CircleHelp, TriangleAlert } from "@lucide/vue";
 import { logger } from "../../../../lib/logger";
 import {
     Collapsible,
@@ -48,6 +49,14 @@ const emit = defineEmits<{ changeExecutionMode: [value: string] }>();
 
 const { t } = useI18n();
 const { statusLabel, executionModeLabel, maturityLabel } = useEnvironmentLabels();
+const executionStatusIcon = computed(() =>
+    executionSpecSnapshot.value?.status === "assigned" ? CircleCheck : CircleHelp,
+);
+const executionStatusClass = computed(() =>
+    executionSpecSnapshot.value?.status === "assigned"
+        ? "text-emerald-700 dark:text-emerald-300"
+        : "text-muted-foreground",
+);
 
 /**
  * task-91：执行配置快照 —— `executionSpec` 优先，旧的 `assignment` 兜底。
@@ -105,9 +114,9 @@ function handleExecutionModeChange(value: string): void {
 </script>
 
 <template>
-    <article class="rounded-lg border p-5">
+    <article class="rounded-lg border bg-card/50 p-5">
         <h2 class="font-medium">{{ t("workspace.environmentExecutionTitle") }}</h2>
-        <dl class="mt-4 space-y-3 text-sm">
+        <dl class="mt-4 grid gap-x-6 gap-y-4 text-sm xl:grid-cols-2">
             <div class="flex items-start justify-between gap-4">
                 <dt class="shrink-0 text-muted-foreground">
                     {{ t("workspace.environmentFieldStatus") }}
@@ -116,7 +125,14 @@ function handleExecutionModeChange(value: string): void {
                     data-testid="workspace-execution-spec-status"
                     :title="executionSpecSnapshot?.status ?? ''"
                     :data-value="executionSpecSnapshot?.status ?? ''"
+                    class="flex items-center gap-2 font-medium"
                 >
+                    <component
+                        :is="executionStatusIcon"
+                        class="size-4 shrink-0"
+                        :class="executionStatusClass"
+                        aria-hidden="true"
+                    />
                     {{
                         // task-53 item 2 第二层：整个 executionSpec 缺失（CP 未给 / 未探测）
                         // 与「值不认识」是两件事 —— 前者应说「未探测」，后者才是「未知状态」。
@@ -136,7 +152,7 @@ function handleExecutionModeChange(value: string): void {
                     </p>
                 </dd>
             </div>
-            <div class="space-y-1">
+            <div class="min-w-0">
                 <div class="flex items-start justify-between gap-4">
                     <dt class="shrink-0 text-muted-foreground">
                         {{ t("workspace.environmentFieldExecutionMode") }}
@@ -213,7 +229,10 @@ function handleExecutionModeChange(value: string): void {
                     </dd>
                 </div>
             </div>
-            <div v-if="environment.capability" class="flex items-start justify-between gap-4">
+            <div
+                v-if="environment.capability"
+                class="flex min-w-0 items-start justify-between gap-3"
+            >
                 <dt class="shrink-0 text-muted-foreground">
                     {{ t("workspace.environmentFieldCapability") }}
                 </dt>
@@ -221,10 +240,15 @@ function handleExecutionModeChange(value: string): void {
                     :class="
                         environment.capability.available
                             ? 'text-emerald-700 dark:text-emerald-300'
-                            : 'text-destructive'
+                            : 'text-amber-700 dark:text-amber-300'
                     "
-                    class="text-right"
+                    class="flex min-w-0 items-start justify-end gap-2 text-right"
                 >
+                    <component
+                        :is="environment.capability.available ? CircleCheck : TriangleAlert"
+                        class="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                    />
                     {{
                         environment.capability.available
                             ? t("workspace.environmentCapabilityAvailable", {

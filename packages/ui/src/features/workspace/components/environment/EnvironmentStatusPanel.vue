@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { LoaderCircle } from "@lucide/vue";
+import { CircleCheck, CircleHelp, CircleX, LoaderCircle, TriangleAlert } from "@lucide/vue";
+import { computed } from "vue";
 import { Button } from "../../../../components/ui/button";
 // task-31：确认层用 vendor AlertDialog（与同页「删除工作区」、成员移除、任务移除同族）。
 import AlertDialog from "../../../../components/ui/alert-dialog/AlertDialog.vue";
@@ -52,8 +53,82 @@ const releaseConfirmOpen = defineModel<boolean>("releaseConfirmOpen", {
 const { t } = useI18n();
 const { statusLabel, executionModeLabel } = useEnvironmentLabels();
 
-/** 与原视图同一个 `statusMetaFor`（词表与兜底已收敛到 lib/environmentLabels）。 */
-const statusMeta = statusMetaFor(props.environment.status);
+const summaryVisuals = {
+    ready: {
+        cls: "border-emerald-500/50 bg-emerald-500/5 text-emerald-800 dark:text-emerald-200",
+        icon: CircleCheck,
+    },
+    degraded: {
+        cls: "border-amber-500/50 bg-amber-500/5 text-amber-800 dark:text-amber-200",
+        icon: TriangleAlert,
+    },
+    unavailable: {
+        cls: "border-red-500/50 bg-red-500/5 text-red-800 dark:text-red-200",
+        icon: CircleX,
+    },
+    unknown: {
+        cls: "border-slate-400/50 bg-muted/40 text-foreground",
+        icon: CircleHelp,
+    },
+} as const;
+
+const environmentSummary = computed(() => {
+    const status = String(props.environment.status ?? "")
+        .trim()
+        .toLowerCase();
+    const runtimeStatus = String(props.environment.runtime?.status ?? "")
+        .trim()
+        .toLowerCase();
+    const knownStatuses = new Set([
+        "ready",
+        "materializing",
+        "paused",
+        "stopped",
+        "destroying",
+        "degraded",
+        "blocked",
+        "stale",
+        "unbound",
+        "pending",
+    ]);
+    const unavailableStatuses = new Set(["blocked", "destroying"]);
+    const degradedStatuses = new Set([
+        "materializing",
+        "paused",
+        "stopped",
+        "degraded",
+        "stale",
+        "unbound",
+        "pending",
+    ]);
+
+    if (!knownStatuses.has(status)) {
+        return { state: "unknown" as const, status: "unknown" };
+    }
+    if (unavailableStatuses.has(status)) {
+        return { state: "unavailable" as const, status };
+    }
+    if (runtimeStatus === "blocked" || runtimeStatus === "destroying") {
+        return { state: "unavailable" as const, status: runtimeStatus };
+    }
+    if (runtimeStatus === "unavailable") {
+        return { state: "unavailable" as const, status: "blocked" };
+    }
+    if (
+        degradedStatuses.has(status) ||
+        (runtimeStatus.length > 0 && runtimeStatus !== "ready") ||
+        props.environment.capability?.available === false ||
+        props.environment.jobCapability?.available === false
+    ) {
+        return {
+            state: "degraded" as const,
+            status: degradedStatuses.has(status) ? status : "degraded",
+        };
+    }
+    return { state: "ready" as const, status: "ready" };
+});
+const summaryVisual = computed(() => summaryVisuals[environmentSummary.value.state]);
+const statusMeta = computed(() => statusMetaFor(environmentSummary.value.status));
 
 /**
  * 模板仍写 `handlePrepare` / `handleRelease`（逐字搬移，不改一个字符）——
@@ -82,58 +157,79 @@ function handleRelease(): void {
             {{ t("workspace.executionBackendFrozenHint") }}
         </p>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-5">
-        <div>
-            <p class="text-sm text-muted-foreground">
-                {{ t("workspace.environmentFieldExecutionMode") }}
-            </p>
-            <p class="mt-1 text-sm" data-testid="workspace-environment-execution-mode">
-                {{ executionModeLabel(environment.executionMode) }}
-            </p>
-            <!--
-                task-1133 要求 1（A-06/F26）：工作区 ID 是 36 位 UUID，首屏不再直出；
-                原值收进「技术详情」，折叠态不渲染节点。
-            -->
-            <Collapsible data-testid="workspace-environment-technical">
-                <CollapsibleTrigger as-child>
-                    <button
-                        type="button"
-                        class="text-xs text-muted-foreground underline underline-offset-2"
-                        data-testid="workspace-environment-technical-toggle"
-                    >
-                        {{ t("errors.technicalDetail") }}
-                    </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        {{ t("workspace.environmentWorkspaceId") }}
+    <section
+        class="rounded-xl border-l-4 border p-5 shadow-sm"
+        :class="summaryVisual.cls"
+        data-testid="workspace-environment-summary"
+        :data-state="environmentSummary.state"
+        aria-live="polite"
+    >
+        <div class="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+            <div class="flex min-w-0 items-start gap-3">
+                <component
+                    :is="summaryVisual.icon"
+                    class="mt-1 size-6 shrink-0"
+                    aria-hidden="true"
+                />
+                <div class="min-w-0">
+                    <p class="text-xs font-medium uppercase tracking-wide opacity-75">
+                        {{ t("workspace.environmentFieldStatus") }}
                     </p>
                     <p
-                        class="break-all font-mono text-xs"
-                        data-testid="workspace-environment-technical-id"
+                        class="mt-1 text-xl font-semibold tracking-tight"
+                        data-testid="workspace-environment-status"
+                        data-summary-testid="workspace-environment-summary-status"
+                        :title="environment.status"
+                        :data-value="environment.status"
+                        :data-summary-status="environmentSummary.status"
                     >
-                        {{ environment.workspaceId }}
+                        {{ statusLabel(environmentSummary.status) }}
                     </p>
-                </CollapsibleContent>
-            </Collapsible>
+                    <p
+                        v-if="environmentSummary.state !== 'ready'"
+                        class="mt-1 max-w-2xl text-sm opacity-90"
+                        data-testid="workspace-environment-recovery"
+                        data-summary-testid="workspace-environment-summary-hint"
+                    >
+                        {{ t(statusMeta.recoveryKey) }}
+                    </p>
+                </div>
+            </div>
+            <div class="min-w-48 sm:text-right">
+                <p class="text-xs font-medium opacity-75">
+                    {{ t("workspace.environmentFieldExecutionMode") }}
+                </p>
+                <p
+                    class="mt-1 text-base font-semibold"
+                    data-testid="workspace-environment-execution-mode"
+                >
+                    {{ executionModeLabel(environment.executionMode) }}
+                </p>
+            </div>
         </div>
-        <span
-            class="rounded-full border px-3 py-1 text-sm font-medium"
-            data-testid="workspace-environment-status"
-            :class="statusMeta.cls"
-            :title="environment.status"
-            :data-value="environment.status"
-        >
-            {{ statusLabel(environment.status) }}
-        </span>
-    </div>
-
-    <p
-        class="rounded-lg border p-4 text-sm text-muted-foreground"
-        data-testid="workspace-environment-recovery"
-    >
-        {{ t(statusMeta.recoveryKey) }}
-    </p>
+        <Collapsible class="mt-3">
+            <CollapsibleTrigger as-child>
+                <button
+                    type="button"
+                    class="text-xs underline underline-offset-2 opacity-75 hover:opacity-100"
+                    data-testid="workspace-environment-technical-toggle"
+                >
+                    {{ t("errors.technicalDetail") }}
+                </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+                <p class="mt-2 text-xs opacity-75">
+                    {{ t("workspace.environmentWorkspaceId") }}
+                </p>
+                <p
+                    class="mt-1 break-all font-mono text-xs"
+                    data-testid="workspace-environment-technical-id"
+                >
+                    {{ environment.workspaceId }}
+                </p>
+            </CollapsibleContent>
+        </Collapsible>
+    </section>
 
     <div
         v-if="showPrepare"
