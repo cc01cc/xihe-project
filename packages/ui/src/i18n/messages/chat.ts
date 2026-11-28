@@ -223,6 +223,16 @@ export const messages = {
                 modelOutOfCatalogBadge: "本地清单未发现",
                 modelOutOfCatalogHint:
                     "本地模型清单里没有它；发送口径仍以来源为准，清单只用于候选项与角标。",
+                modelNoConnection: "未配置模型连接 · 去配置",
+                modelNoConnectionHint: "实例还没有模型连接；先创建连接并完成验证。",
+                modelConnectionUnready: "连接未就绪（缺密钥/未验证）· 去处理",
+                modelConnectionUnreadyHint:
+                    "已有模型连接，但没有连接处于 READY；补齐密钥或完成验证。",
+                modelAgentUnbound: "智能体未绑定模型 · 为它选一个",
+                modelAgentUnboundHint:
+                    "模型连接已就绪，但当前智能体没有绑定模型；为该智能体选择一个模型。",
+                modelConnectionUnknown: "模型连接状态未知 · 去查看",
+                modelConnectionUnknownHint: "模型连接列表读取失败；先打开设置确认连接状态。",
             },
             followUpQueueTitle: "接下来",
             followUpCount: "{count} / {capacity} 项未结束",
@@ -498,6 +508,8 @@ export const messages = {
             approvalAutoClose: "关闭自动放行",
             contextTemplateLabel: "模板",
             contextTemplateUnavailable: "请求模板不可用",
+            contextTemplateFollowDefault: "模板：跟随连接默认",
+            contextTemplateLocked: "模板：已锁定 {name}",
             approvalModeChanged: "已切换审批模式",
             contextSourcesTitle: "上下文源",
             contextSourcesToggle: "切换上下文源摘要",
@@ -860,6 +872,18 @@ export const messages = {
                 modelOutOfCatalogBadge: "not in local catalog",
                 modelOutOfCatalogHint:
                     "The local model catalog does not list it; the source still decides what is sent — the catalog only feeds candidates and this badge.",
+                modelNoConnection: "No model connection configured · Set one up",
+                modelNoConnectionHint:
+                    "The instance has no model connection yet; create and verify one first.",
+                modelConnectionUnready: "Connection not ready (missing key or unverified) · Fix it",
+                modelConnectionUnreadyHint:
+                    "Model connections exist, but none is READY; add the key or finish verification.",
+                modelAgentUnbound: "Agent has no model · Choose one for it",
+                modelAgentUnboundHint:
+                    "A model connection is ready, but this agent has no model bound; choose one for it.",
+                modelConnectionUnknown: "Model connection status unknown · Review",
+                modelConnectionUnknownHint:
+                    "The model connection list could not be read; open settings to confirm its state.",
             },
             followUpQueueTitle: "Up next",
             followUpCount: "{count} / {capacity} unfinished",
@@ -1143,6 +1167,8 @@ export const messages = {
             approvalAutoClose: "Turn off auto allow",
             contextTemplateLabel: "Template",
             contextTemplateUnavailable: "Request template unavailable",
+            contextTemplateFollowDefault: "Template: follow connection default",
+            contextTemplateLocked: "Template: locked to {name}",
             approvalModeChanged: "Approval mode changed",
             contextSourcesTitle: "Context sources",
             contextSourcesToggle: "Toggle context source summary",
