@@ -83,16 +83,6 @@ export const BASELINE = Object.freeze({
         // 两个新文件各 1，旧条目删除（文件仍在盘、命中归零 ⇒ SHRINK 收账）。
         {
             rule: "SH3",
-            file: "src/features/workspace/components/agents/AgentRolesSection.vue",
-            count: 1,
-        },
-        {
-            rule: "SH3",
-            file: "src/features/workspace/components/agents/AgentSkillsSection.vue",
-            count: 1,
-        },
-        {
-            rule: "SH3",
             file: "src/features/workspace/components/WorkspaceMembersPanel.vue",
             count: 2,
         },
