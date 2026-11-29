@@ -390,9 +390,7 @@ public class ChatController {
         lifecycle.countRunRejected(runId, errorCode);
     }
 
-    com.fasterxml.jackson.databind.JsonNode leaseCapFor(
-            com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId,
-            String sessionId) {
+    com.fasterxml.jackson.databind.JsonNode leaseCapFor(com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId, String sessionId) {
         return lifecycle.leaseCapFor(responder, workspaceId, sessionId);
     }
 

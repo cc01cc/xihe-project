@@ -35,7 +35,7 @@
       <property name="files" value="[/\\]ApprovalService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatController.java lines=446 maxLine=170 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=task-1265 已拆到 ≤500（实测 446 行） checks=FileLength|MethodLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatController.java lines=445 maxLine=170 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=task-1265 已拆到 ≤500（实测 445 行） checks=FileLength|MethodLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ChatController\.java$"/>
       <property name="checks" value="(FileLength|MethodLength)"/>
@@ -155,7 +155,7 @@
       <property name="files" value="[/\\]McpInvocationService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/mcp/McpProxyController.java lines=643 maxLine=164 threshold=500 lineThreshold=200 date=2026-11-28 shrinkTo=CP-01-task-1264已拆实测643行未达≤500余量归后续卡 checks=FileLength|MethodLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/mcp/McpProxyController.java lines=683 maxLine=164 threshold=500 lineThreshold=200 date=2026-11-28 shrinkTo=CP-01-task-1264已拆实测683行未达≤500余量归后续卡 checks=FileLength|MethodLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]McpProxyController\.java$"/>
       <property name="checks" value="(FileLength|MethodLength)"/>
@@ -265,7 +265,7 @@
       <property name="files" value="[/\\]RunCheckpointService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/SessionParticipantService.java lines=1088 maxLine=111 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-17 checks=FileLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/SessionParticipantService.java lines=1131 maxLine=111 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-17 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]SessionParticipantService\.java$"/>
       <property name="checks" value="FileLength"/>

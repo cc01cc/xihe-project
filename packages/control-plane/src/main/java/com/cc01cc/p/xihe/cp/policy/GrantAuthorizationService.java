@@ -124,8 +124,11 @@ public class GrantAuthorizationService {
             if (request.responderPrincipalId() != null && !request.responderPrincipalId().isBlank()) {
                 // task-1591: resolve the PRIMARY as a participant (kind included), never its raw
                 // principal id — a HUMAN PRIMARY's id is a users.id with no workspace_agents row.
+                // responderFor(sessionId, null) IS the PRIMARY row (kind included) — one resolver,
+                // no parallel lookup method.
                 Optional<com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder> primary =
-                        sessionParticipants.primaryResponderFor(UUID.fromString(request.sessionId()));
+                        Optional.ofNullable(sessionParticipants.responderFor(
+                                UUID.fromString(request.sessionId()), null));
                 if (primary.isEmpty() || primary.get().principalId() == null) {
                     logger.warn("[POLICY] event=grant_evaluation_fail_closed reason=responder_primary_missing"
                             + " sessionId={}", request.sessionId());

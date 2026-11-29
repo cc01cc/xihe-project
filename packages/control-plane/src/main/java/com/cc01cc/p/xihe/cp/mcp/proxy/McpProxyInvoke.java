@@ -105,8 +105,8 @@ public class McpProxyInvoke {
         this.auth = auth;
         this.host = host;
     }
-    public void wireResponder(McpProxyResponderResolver responderResolver) {
-        this.responderResolver = responderResolver;
+    public void wireResponder(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService runStatusRead) {
+        this.responderResolver = new McpProxyResponderResolver(runStatusRead);
     }
     // task-1264: 段间协作者后注入；task-1591 的 responder resolver 同样后注入。
     public void wire(McpProxyTransport transport) {

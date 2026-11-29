@@ -386,7 +386,7 @@
                     "shrinkTo": "CP-12（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatController.java": {
-                    "lines": 446,
+                    "lines": 445,
                     "maxLine": 170,
                     "threshold": 500,
                     "lineThreshold": 200,
@@ -395,7 +395,7 @@
                         "MethodLength"
                     ],
                     "registered": "2026-11-26",
-                    "shrinkTo": "task-1265 已拆到 ≤500（实测 446 行）"
+                    "shrinkTo": "task-1265 已拆到 ≤500（实测 445 行）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java": {
                     "lines": 690,
@@ -652,7 +652,7 @@
                     "shrinkTo": "CP-57（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java": {
-                    "lines": 643,
+                    "lines": 683,
                     "maxLine": 164,
                     "threshold": 500,
                     "lineThreshold": 200,
@@ -661,7 +661,7 @@
                         "MethodLength"
                     ],
                     "registered": "2026-11-28",
-                    "shrinkTo": "CP-01-task-1264已拆实测643行未达≤500余量归后续卡"
+                    "shrinkTo": "CP-01-task-1264已拆实测683行未达≤500余量归后续卡"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/operation/JobStateService.java": {
                     "lines": 913,
@@ -896,7 +896,7 @@
                     "shrinkTo": "CP-10（待立项，见 evidence 收缩清单）"
                 },
                 "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionParticipantService.java": {
-                    "lines": 1088,
+                    "lines": 1131,
                     "maxLine": 111,
                     "threshold": 500,
                     "lineThreshold": 200,

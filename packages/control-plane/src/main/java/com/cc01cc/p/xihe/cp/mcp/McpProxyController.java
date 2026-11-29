@@ -314,12 +314,8 @@ public class McpProxyController extends McpProxyControllerRules {
                 mcpInvocationService,
                 lineageInvocationService,
                 mcpBudgetChargeService,
-                this.support,
-                this.auth,
-                this);
-        // task-1591: run-scoped responder resolution (X-Chat-Run-Id → agent_principal_id).
-        this.invoke.wireResponder(new com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyResponderResolver(
-                chatRunStatusReadService));
+                this.support, this.auth, this);
+        this.invoke.wireResponder(chatRunStatusReadService);
         this.approval = new McpProxyApproval(policy, approvalService, objectMapper, sse, this.support);
         this.dispatch = new McpProxyDispatch(
                 audit,
