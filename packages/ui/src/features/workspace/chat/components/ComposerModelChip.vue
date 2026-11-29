@@ -156,9 +156,60 @@ const STATUS_COPY = {
     },
 } as const;
 
-const settingsTarget = computed(() => ({
-    path: chipState.value === "agent-unbound" ? "/members" : "/settings/instance/model-config",
-}));
+/**
+ * task-1582：连接类告警只改 CTA 目标，不动文案判定。
+ *
+ * <p>连接未就绪 / 无连接时优先落到**那条连接**：连接 id 只在能唯一确定时带上，
+ * 依次取会话级绑定（`getChatModelSource` 的 provider/model 对 `providerConnections`
+ * 的唯一命中）或作答智能体自己的模型绑定。匹配先用 `providerId`，同 provider 多条时
+ * 再用 `manualModels` 收窄；远端发现下 `manualModels` 为空自然不唯一。不按 label 猜，
+ * 多条候选 ⇒ 退回页面级，不发明 id。</p>
+ */
+function uniqueConnectionId(provider: string, model: string): string | null {
+    const trimmedProvider = provider.trim();
+    if (!trimmedProvider) return null;
+    const candidates = chatConnections.value.filter((item) => item.providerId === trimmedProvider);
+    if (candidates.length === 0) return null;
+    if (candidates.length === 1) return candidates[0]!.id;
+
+    const trimmedModel = model.trim();
+    if (!trimmedModel) return null;
+    const matches = candidates.filter((item) => (item.manualModels ?? []).includes(trimmedModel));
+    return matches.length === 1 ? matches[0]!.id : null;
+}
+
+const boundConnectionId = computed(() =>
+    uniqueConnectionId(source.value.provider ?? "", source.value.model ?? ""),
+);
+
+const responderConnectionId = computed(() => {
+    const agents = unboundResponders.value;
+    if (agents.length === 0) return null;
+    let resolved: string | null = null;
+    for (const agent of agents) {
+        const id = uniqueConnectionId(
+            agent.defaultModelProvider ?? "",
+            agent.defaultModelName ?? "",
+        );
+        if (!id || (resolved && resolved !== id)) return null;
+        resolved = id;
+    }
+    return resolved;
+});
+
+const connectionTargetId = computed(() => boundConnectionId.value ?? responderConnectionId.value);
+
+const settingsTarget = computed(() => {
+    if (chipState.value === "agent-unbound") return { path: "/members" };
+    const targetId =
+        chipState.value === "no-connection" || chipState.value === "connection-unready"
+            ? connectionTargetId.value
+            : null;
+    return {
+        path: "/settings/instance/model-config",
+        ...(targetId ? { query: { connection: targetId } } : {}),
+    };
+});
 
 const MODEL_SOURCE_LABEL_KEYS = {
     session: "chat.composerMeta.modelSourceSession",
