@@ -12,6 +12,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,12 +37,15 @@ public class McpBudgetLedgerService {
     private final McpBudgetCapResolver resolver;
     private final TransactionTemplate newTransaction;
     private final AuditLogger audit;
+    private final McpBudgetSoftThresholdAuditor softThreshold;
 
     public McpBudgetLedgerService(McpBudgetStore store, McpBudgetCapResolver resolver,
-                                  PlatformTransactionManager transactionManager, AuditLogger audit) {
+                                  PlatformTransactionManager transactionManager, AuditLogger audit,
+                                  McpBudgetSoftThresholdAuditor softThreshold) {
         this.store = store;
         this.resolver = resolver;
         this.audit = audit;
+        this.softThreshold = softThreshold;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -129,14 +133,17 @@ public class McpBudgetLedgerService {
         }
         Instant now = Instant.now();
         try {
+            List<McpBudgetTypes.Reading> readings = new ArrayList<>();
             newTransaction.executeWithoutResult(status -> {
                 store.insertSettled(reservation, actual, "success", now);
                 for (McpBudgetTypes.Layer layer : caps.layers()) {
                     store.settleLayer(layer, caps.serverName(), caps.windowStart(),
                             reservation.estimate(), actual);
+                    readings.add(store.readLayer(layer, caps.serverName(), caps.windowStart()));
                 }
                 store.insertReleased(reservation, reservation.estimate(), "success", now);
             });
+            softThreshold.afterSettle(caps, reservation, readings);
         } catch (DuplicateKeyException duplicate) {
             logger.info("[MCP_BUDGET] event=settle_idempotent operationItemId={}",
                     operationItemId);

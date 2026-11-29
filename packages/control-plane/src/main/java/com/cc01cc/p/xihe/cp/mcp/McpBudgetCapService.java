@@ -16,6 +16,7 @@ import java.util.UUID;
 @Service
 public class McpBudgetCapService {
     private static final Set<String> KINDS = Set.of("workspace", "session", "run");
+    static final String MCP_TOKENS_UNSUPPORTED = "MCP_BUDGET_TOKENS_UNSUPPORTED";
     private final NamedParameterJdbcTemplate jdbc;
     private final AuditLogger audit;
 
@@ -29,6 +30,8 @@ public class McpBudgetCapService {
         UUID workspaceId = workspace(kind, scopeId);
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("kind", kind).addValue("scope", scopeId).addValue("workspace", workspaceId);
+        // task-1545: maxTokens is always null on the read face — MCP calls expose no token
+        // usage, so a stored token cap would name a dimension that can never be enforced.
         return jdbc.query("""
                 SELECT c.scope_kind, c.scope_id, c.server_name, c.max_calls, c.max_tokens,
                        c.max_bytes, c.soft_pct,
@@ -43,7 +46,7 @@ public class McpBudgetCapService {
                  ORDER BY c.server_name
                 """, params, (row, index) -> new CapView(row.getString("scope_kind"),
                 row.getObject("scope_id", UUID.class), row.getString("server_name"),
-                row.getObject("max_calls", Long.class), row.getObject("max_tokens", Long.class),
+                row.getObject("max_calls", Long.class), null,
                 row.getObject("max_bytes", Long.class), row.getInt("soft_pct"),
                 row.getBoolean("matched")));
     }
@@ -58,8 +61,14 @@ public class McpBudgetCapService {
             throw invalid("serverName must be a nonblank external stdio name or remote UUID, "
                     + "at most 255 characters, without surrounding whitespace or a __ prefix");
         }
-        if (negative(request.maxCalls()) || negative(request.maxTokens()) || negative(request.maxBytes())) {
+        if (negative(request.maxCalls()) || negative(request.maxBytes())) {
             throw invalid("cap values must be nonnegative");
+        }
+        if (request.maxTokens() != null) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, MCP_TOKENS_UNSUPPORTED,
+                    "MCP tool calls expose no token usage, so a token cap can never be "
+                    + "enforced or settled. Do not set maxTokens on an MCP budget cap; use "
+                    + "maxCalls or maxBytes instead.");
         }
         int softPct = request.softPct() == null ? 80 : request.softPct();
         if (softPct < 0 || softPct > 100) {

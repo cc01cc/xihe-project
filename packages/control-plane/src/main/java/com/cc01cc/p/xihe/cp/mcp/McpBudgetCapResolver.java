@@ -32,6 +32,7 @@ public class McpBudgetCapResolver {
     static final int DEFAULT_DEPTH_LIMIT = 3;
     static final int DEFAULT_RUN_FANOUT_LIMIT = 8;
     static final String DEFAULT_PERIOD = "month";
+    static final int DEFAULT_SOFT_PCT = 80;
 
     private final McpBudgetStore store;
 
@@ -55,8 +56,9 @@ public class McpBudgetCapResolver {
                 instanceScopeId(server),
                 server,
                 limit.maxCalls(),
-                limit.maxTokens(),
-                limit.maxBytes());
+                tokenCapOrNull(McpBudgetTypes.LEVEL_INSTANCE, server, limit.maxTokens()),
+                limit.maxBytes(),
+                DEFAULT_SOFT_PCT);
         layers.add(instance);
 
         McpBudgetTypes.Layer workspace = clamp(instance, storedLayer(
@@ -105,11 +107,28 @@ public class McpBudgetCapResolver {
                                              String serverName) {
         Optional<McpBudgetStore.CapRow> row = store.findCap(kind, scopeId, serverName);
         if (row.isEmpty()) {
-            return new McpBudgetTypes.Layer(kind, scopeId, publicScopeId, null, null, null);
+            return new McpBudgetTypes.Layer(kind, scopeId, publicScopeId, null, null, null,
+                    null);
         }
         McpBudgetStore.CapRow cap = row.get();
         return new McpBudgetTypes.Layer(kind, scopeId, publicScopeId,
-                cap.maxCalls(), cap.maxTokens(), cap.maxBytes());
+                cap.maxCalls(), tokenCapOrNull(kind, serverName, cap.maxTokens()),
+                cap.maxBytes(), cap.softPct());
+    }
+
+    /**
+     * task-1545 (DEV-018 §5.2 boundary): MCP responses carry no token usage, so a token cap can
+     * never be settled. New writes are refused by {@code McpBudgetCapService}; a row that
+     * predates that refusal is surfaced here instead of silently pretending to enforce a
+     * dimension that always reads zero.
+     */
+    private static Long tokenCapOrNull(String kind, String serverName, Long maxTokens) {
+        if (maxTokens == null) {
+            return null;
+        }
+        logger.warn("[MCP_BUDGET] event=token_cap_unsupported level={} server={} value={}",
+                kind, serverName, maxTokens);
+        return null;
     }
 
     private McpBudgetStore.InstanceLimit instanceLimit(String serverName) {
@@ -130,7 +149,8 @@ public class McpBudgetCapResolver {
         return new McpBudgetTypes.Layer(child.kind(), child.counterScopeId(), child.scopeId(),
                 tighten(parent.kind(), child.kind(), parent.capCalls(), child.capCalls(), "calls"),
                 tighten(parent.kind(), child.kind(), parent.capTokens(), child.capTokens(), "tokens"),
-                tighten(parent.kind(), child.kind(), parent.capBytes(), child.capBytes(), "bytes"));
+                tighten(parent.kind(), child.kind(), parent.capBytes(), child.capBytes(), "bytes"),
+                child.softPct() == null ? parent.softPct() : child.softPct());
     }
 
     private static Long tighten(String parentKind, String childKind, Long parent, Long child,

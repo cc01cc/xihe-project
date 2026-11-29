@@ -47,7 +47,8 @@ public final class McpBudgetTypes {
             String scopeId,
             Long capCalls,
             Long capTokens,
-            Long capBytes) {
+            Long capBytes,
+            Integer softPct) {
     }
 
     /** Resolved effective caps for one call, in the fixed reserve order. */

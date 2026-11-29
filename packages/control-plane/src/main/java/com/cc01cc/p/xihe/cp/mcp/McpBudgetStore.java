@@ -271,6 +271,40 @@ public class McpBudgetStore {
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
 
+    /**
+     * task-1545 (DEV-018 §5.2): at most one soft-threshold audit row per window, server and
+     * threshold. The audit row is keyed by the window start in {@code resource_id} and carries
+     * the numeric threshold in its detail, so the caller can test "already emitted" with one
+     * indexed action lookup and never needs a second read table.
+     */
+    public List<String> softThresholdAuditDetails(String workspaceId, Instant windowStart) {
+        return jdbc.query("""
+                SELECT details FROM audit_logs
+                 WHERE action = 'mcp_budget_soft_threshold'
+                   AND CAST(workspace_id AS text) = :workspace
+                   AND resource_id = :window
+                """, new MapSqlParameterSource()
+                .addValue("workspace", workspaceId)
+                .addValue("window", windowStart.toString()),
+                (rs, rowNum) -> rs.getString("details"));
+    }
+
+    /**
+     * task-1545: serializes "check then insert" for one workspace window inside the caller's
+     * transaction, so two concurrent settlements cannot both believe no soft row exists. The
+     * two-key form takes {@code int4} arguments, so the UUID halves are narrowed (collision
+     * means serialization, never a lost row) and the window epoch seconds are folded in.
+     */
+    public void lockSoftThreshold(String workspaceId, Instant windowStart) {
+        UUID workspace = UUID.fromString(workspaceId);
+        int key1 = (int) workspace.getMostSignificantBits();
+        int key2 = (int) (workspace.getLeastSignificantBits() ^ windowStart.getEpochSecond());
+        jdbc.query("SELECT pg_advisory_xact_lock(:key1, :key2)",
+                new MapSqlParameterSource("key1", key1).addValue("key2", key2),
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                });
+    }
+
     public boolean hasPhase(UUID operationItemId, String phase) {
         Long count = jdbc.queryForObject("""
                 SELECT count(*) FROM mcp_budget_entries
