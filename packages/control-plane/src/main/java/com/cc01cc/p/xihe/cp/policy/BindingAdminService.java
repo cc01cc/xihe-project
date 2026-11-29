@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
 import com.cc01cc.p.xihe.cp.entity.InstanceOwner;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
@@ -428,9 +429,17 @@ public class BindingAdminService {
         for (GrantPreset role : roles.findAllById(roleIds)) {
             roleNames.put(role.getId(), role.getName());
         }
+        Set<UUID> subjectIds = new LinkedHashSet<>();
+        rows.forEach(binding -> subjectIds.add(binding.getSubjectId()));
+        Map<UUID, Boolean> subjectUsable = new LinkedHashMap<>();
+        for (User user : users.findAllById(subjectIds)) {
+            subjectUsable.put(user.getId(), user.getStatus() == UserStatus.ACTIVE
+                    && user.getDeletedAt() == null);
+        }
         List<GrantPresetAdminViews.BindingView> views = new ArrayList<>(rows.size());
         for (GrantPresetBinding binding : rows) {
-            boolean removable = guard == null || guard.keepsOwnerAfterRemoval(binding.getRoleId());
+            boolean usable = subjectUsable.getOrDefault(binding.getSubjectId(), false);
+            boolean removable = guard == null || guard.keepsOwnerAfterRemoval(binding.getRoleId(), usable);
             views.add(new GrantPresetAdminViews.BindingView(binding.getId(), binding.getSubjectType(),
                     binding.getSubjectId(), binding.getRoleId(),
                     roleNames.get(binding.getRoleId()), binding.getGrantedBy(),

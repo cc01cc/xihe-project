@@ -61,15 +61,23 @@ public final class ScopeOwnerGuard {
         }
 
         /**
-         * Would dropping <b>one</b> binding of {@code roleId} still satisfy I5?
+         * Would dropping <b>this</b> binding still satisfy I5?
          *
          * <p>{@code uq_role_bindings} (V87) makes {@code (subject, role, scope)} unique, so one row
-         * is exactly one holder and removing the last usable holder's row takes the count to zero.
-         * Rows of any other role are always removable — this guard protects the one role the write
+         * is exactly one holder. A row whose subject is not usable (DISABLED or soft-deleted) is not
+         * counted in {@link #activeHolders}, so removing it can never take the count to zero; the
+         * read side must <b>not</b> call it the last holder. {@code subjectUsable} is the fact the
+         * binding view already has to fetch; the caller passes {@code true} only for an ACTIVE,
+         * non-deleted account.</p>
+         *
+         * <p>Rows of any other role are always removable — this guard protects the one role the write
          * side protects.</p>
          */
-        public boolean keepsOwnerAfterRemoval(UUID roleId) {
+        public boolean keepsOwnerAfterRemoval(UUID roleId, boolean subjectUsable) {
             if (!ownerRoleId.equals(roleId)) {
+                return true;
+            }
+            if (!subjectUsable) {
                 return true;
             }
             return meetsMinimum(activeHolders - 1);
