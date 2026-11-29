@@ -1,43 +1,20 @@
 <script setup lang="ts">
-import ProviderConnectionDiscriminator from "./ProviderConnectionDiscriminator.vue";
 import ProviderConnectionDetail from "./ProviderConnectionDetail.vue";
-import { DisclosureChevron } from "../ui/disclosure";
-// BL-476 L1 pilot: the first native select element replaced by the vendored
-// reka-based `Select` (see src/components/ui/VENDOR.md). Keep this pilot small:
-// the remaining native selects stay untouched until the L2 batch.
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { createProviderHubLabels, createVerifyTimeoutWatcher } from "./providerHubUx";
+import { request } from "../../composables/api";
 import { toast } from "vue-sonner";
 import { logger } from "../../lib/logger";
-import { validateField } from "../../lib/formValidation";
-import {
-    createProviderHubLabels,
-    createVerifyTimeoutWatcher,
-    verifyFailureText,
-} from "./providerHubUx";
-import { ApiError, api, request } from "../../composables/api";
-import type { ProviderCatalog, CatalogModel, ModelPricing } from "../../types/provider";
+import type { ProviderCatalog, CatalogModel } from "../../types/provider";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
-import type { CredentialOwnerType, CredentialSummary } from "../../types";
+import type { CredentialSummary } from "../../types";
 import { Button } from "../ui/button";
-import { profileReadiness } from "./llmProfileNotices";
 import { AlertTriangle, Search } from "@lucide/vue";
-import AlertDialog from "../ui/alert-dialog/AlertDialog.vue";
-import AlertDialogContent from "../ui/alert-dialog/AlertDialogContent.vue";
-import AlertDialogDescription from "../ui/alert-dialog/AlertDialogDescription.vue";
-import AlertDialogTitle from "../ui/alert-dialog/AlertDialogTitle.vue";
 import {
     chatModelNamesOf,
-    createProviderConnection,
-    deleteProviderConnection,
     inspectModelDiscoveryUrl,
-    listProviderCatalog,
-    updateProviderConnection,
-    verifyProviderConnection,
-    getConnectionTypeImpact,
-    getDeleteImpact,
     type ConnectionTypeImpact,
     type DeleteImpact,
 } from "../../services/providerConnectionService";
@@ -45,23 +22,21 @@ import { useConfigStore } from "../../stores/config";
 import {
     listVisibleTemplates,
     readTemplateConfig,
-    templateKey,
     type TemplateOption,
-    type TemplateRef,
 } from "../../services/apiRequestTemplates";
 import {
     discoveryLabelOf as discoveryOptionLabelOf,
-    formatModalities as formatModalitiesOf,
-    formatPricing as formatPricingOf,
-    formatTokenCount as formatTokenCountOf,
     providerHubDiscoveryOptions,
 } from "./provider-hub/providerHubDisplay";
 import ProviderModelPickerDialog from "./provider-hub/ProviderModelPickerDialog.vue";
 import ProviderConnectionFormDialog from "./provider-hub/ProviderConnectionFormDialog.vue";
 import type { ProviderResourceLimitsDraft } from "./provider-hub/ProviderConnectionFormDialog.vue";
+import ProviderConnectionList from "./provider-hub/ProviderConnectionList.vue";
+import ProviderDeleteDialog from "./provider-hub/ProviderDeleteDialog.vue";
+import { useProviderModelBindings } from "./provider-hub/useProviderModelBindings";
+import { useProviderConnections } from "./provider-hub/useProviderConnections";
 import type {
     ProviderConnection,
-    ProviderConnectionInput,
     ProviderDefinition,
     ProviderScope,
 } from "../../types/providerConnection";
@@ -193,6 +168,20 @@ const modelCatalogs = ref<Record<string, ProviderCatalog>>({});
 const modelsError = ref(false);
 const modelsErrorMessage = ref("");
 const modelsLoadedOnce = ref(false);
+const storedModelParams = computed<
+    Record<string, { maxTokens?: number; temperature?: number; timeout?: number }>
+>(() => {
+    try {
+        const parsed: unknown = JSON.parse(layerLlmEntries.value.modelParams ?? "{}");
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+        return parsed as Record<
+            string,
+            { maxTokens?: number; temperature?: number; timeout?: number }
+        >;
+    } catch {
+        return {};
+    }
+});
 const templateOptions = ref<TemplateOption[]>([]);
 const ownerTemplateEntries = ref<Record<string, string>>({});
 const userTemplateEntries = ref<Record<string, string>>({});
@@ -200,27 +189,34 @@ const bindingBusy = ref(false);
 const typeImpact = ref<ConnectionTypeImpact | null>(null);
 const confirmedTypeChange = ref(false);
 const targetDefaultKey = ref("");
-function parseMap<T>(source?: string): Record<string, T> {
-    if (!source) return {};
-    try {
-        return JSON.parse(source) as Record<string, T>;
-    } catch (cause) {
-        logger.warn("Invalid template binding configuration", cause);
-        return {};
-    }
-}
-const connectionDefaults = computed(() =>
-    parseMap<TemplateRef>(ownerTemplateEntries.value.connectionDefaultTemplates),
+const credentialChoice = ref<"keep" | "bind" | "inline">("inline");
+const credentialOptions = ref<CredentialSummary[]>([]);
+const credentialsLoading = ref(false);
+const credentialsError = ref("");
+const verifyingForm = ref(false);
+const verifyTimeouts = createVerifyTimeoutWatcher();
+// PLAN-0505: 删除走「预览 → 二次确认（展示数量）→ 删除 → 回显」流。
+const deleteTarget = ref<ProviderConnection | null>(null),
+    deleteImpact = ref<DeleteImpact | null>(null),
+    deleteImpactLoading = ref(false),
+    deleting = ref(false),
+    deleteError = ref("");
+const form = reactive({
+    label: "",
+    apiKey: "",
+    credentialId: "",
+    baseUrl: "",
+    connectionKey: "default",
+    modelDiscovery: "remote-models" as ProviderDefinition["modelDiscovery"],
+    modelDiscoveryUrl: "",
+    manualModels: "",
+    apiType: "",
+});
+const modelDiscoveryUrlState = computed(() =>
+    inspectModelDiscoveryUrl(form.baseUrl, form.modelDiscoveryUrl),
 );
-const modelBindings = computed(() =>
-    parseMap<Record<string, TemplateRef>>(userTemplateEntries.value.providerModelBindings),
-);
-const activeTemplates = computed(() =>
-    templateOptions.value.filter(
-        (item) =>
-            item.apiTypeId === activeConnection.value?.apiTypeId &&
-            item.apiTypeVersion === activeConnection.value?.apiTypeVersion,
-    ),
+const modelDiscoveryFallbackUrl = computed(
+    () => inspectModelDiscoveryUrl(form.baseUrl, "").effective,
 );
 const formType = computed(() =>
     selectedProvider.value?.supportedApiTypes.find(
@@ -243,88 +239,6 @@ const formTemplates = computed(() =>
             item.apiTypeVersion === formType.value?.version,
     ),
 );
-function refOnly(item: TemplateRef): TemplateRef {
-    return { layer: item.layer, templateId: item.templateId, version: item.version };
-}
-function currentDefaultKey() {
-    const connection = activeConnection.value;
-    const binding = connection && connectionDefaults.value[connection.id];
-    return binding ? templateKey(binding) : "";
-}
-function currentModelKey(model: string) {
-    const binding =
-        activeConnection.value && modelBindings.value[activeConnection.value.id]?.[model];
-    return binding ? templateKey(binding) : "";
-}
-/**
- * task-170（R7）：请求模板标签的唯一拼接点。
- *
- * 为什么要有它：四处 SelectItem 原来各自在模板里写「名称 + 空格 + v + 版本号」，同一段格式散在四处；
- * 而且模板名本身常自带版本后缀（如「OpenAI 对话补全 v2」），再拼一次就成了「… v2 v2」。
- * 所以：名称已带同版本后缀时原样返回，否则补一次。
- */
-function templateOptionLabel(item: TemplateOption): string {
-    const name = item.name.trim();
-    const version = String(item.version);
-    const existing = /(?:^|[\s·])v([\w.]+)$/.exec(name);
-    if (existing && existing[1] === version) return name;
-    return name + " v" + version;
-}
-function templateLabelFor(key: string, fallback: string) {
-    if (!key) return fallback;
-    const item = activeTemplates.value.find((candidate) => templateKey(candidate) === key);
-    return item ? templateOptionLabel(item) : key;
-}
-const defaultTemplateLabel = computed(() =>
-    templateLabelFor(currentDefaultKey(), t("settings.providerHub.builtinTemplate")),
-);
-function modelTemplateLabel(model: string) {
-    return templateLabelFor(currentModelKey(model), t("settings.providerHub.inheritTemplate"));
-}
-async function saveBinding(model: string | null, value: string) {
-    const connection = activeConnection.value;
-    if (!connection || bindingBusy.value || props.readonly) return;
-    const option = activeTemplates.value.find((item) => templateKey(item) === value);
-    if (value && !option) return;
-    bindingBusy.value = true;
-    try {
-        // task-284：模板配置层跟随 `layer` —— 实例层的默认模板与按模型绑定写实例层，
-        // 用户层写用户层（task-253 时期这里固定 user，因为组件只挂用户层）。
-        const layer = currentLayer.value;
-        const entries = await readTemplateConfig(layer);
-        if (model === null) {
-            const refs = parseMap<TemplateRef>(entries.connectionDefaultTemplates);
-            if (option) refs[connection.id] = refOnly(option);
-            else delete refs[connection.id];
-            entries.connectionDefaultTemplates = JSON.stringify(refs);
-        } else {
-            const refs = parseMap<Record<string, TemplateRef>>(entries.providerModelBindings);
-            const models = { ...refs[connection.id] };
-            if (option) models[model] = refOnly(option);
-            else delete models[model];
-            if (Object.keys(models).length) refs[connection.id] = models;
-            else delete refs[connection.id];
-            entries.providerModelBindings = JSON.stringify(refs);
-        }
-        await request(`/config/${layer}/model-config`, {
-            method: "PUT",
-            body: JSON.stringify(entries),
-        });
-        if (activeConnection.value?.id !== connection.id) return;
-        if (model === null) ownerTemplateEntries.value = entries;
-        else userTemplateEntries.value = entries;
-    } catch (cause) {
-        logger.warn("Template binding save failed", cause);
-        toast.error(
-            cause instanceof Error
-                ? cause.message
-                : t("settings.providerHub.toastTemplateBindingFailed"),
-        );
-    } finally {
-        bindingBusy.value = false;
-    }
-}
-
 // PLAN-0523 T3.2: in-place default identity + per-model sampling params.
 /**
  * task-385（D-1233）：保存 profile 时连接未就绪 / ghost ⇒ **inline 警示，不阻断保存**。
@@ -333,10 +247,6 @@ async function saveBinding(model: string | null, value: string) {
  * 判据②：READY 连接保存 ⇒ 重算为 null ⇒ 无警示；判据③：可关闭，且不禁用任何后续操作。
  */
 const profileWarning = ref<"unverified" | "ghost" | null>(null);
-function refreshProfileWarning(): void {
-    const readiness = profileReadiness(storedProfile.value, connections.value);
-    profileWarning.value = readiness === "unverified" || readiness === "ghost" ? readiness : null;
-}
 const savingDefault = ref(false),
     savingParams = ref(false),
     expandedModel = ref<string | null>(null),
@@ -347,189 +257,18 @@ const savingDefault = ref(false),
         >
     >({});
 
-/**
- * 一条连接下可用于对话的模型名。**task-284（D-1140 同构判据）：改为委托唯一口径**
- * `providerConnectionService.chatModelNamesOf`（task-401 抽出，`AgentModelBindingFields` 已在用，
- * 且有专门 spec `providerConnectionService.chatModels.spec.ts` 钉住）。此前本组件持一份**逐字同逻辑的副本**，
- * 该 helper 的注释里就写着「迁移到本 helper 是后续项」—— 同构判据要的是「同一套数据流」，
- * 两份副本迟早漂（例如目录校验或 manual 回落条件改一处忘另一处）。行为不变：入参仍是本组件的
- * `modelCatalogs`（`GET /models` 的 providers 映射），只是算法不再重复实现。
- */
-function chatModelsOf(connection: ProviderConnection): string[] {
-    return chatModelNamesOf(connection, modelCatalogs.value);
-}
-
-/**
- * 连接归属层的展示文案（三态）。task-284 之前只有 WORKSPACE/USER 两态，且实例层的连接在 mock 里是小写
- * `"instance"` ⇒ 落到 else 分支被渲染成「User」。词表唯一来源是 `ProviderScope`，这里穷举它，
- * 未知名不再静默降级成「个人」。
- */
-function scopeLabel(scope: ProviderScope): string {
-    if (scope === "INSTANCE") return t("settings.providerHub.scopeInstance");
-    if (scope === "WORKSPACE") return t("settings.providerHub.scopeWorkspace");
-    return t("settings.providerHub.scopeUser");
-}
-
-/**
- * 就地设定默认连接（列表项「设为默认」）。模型取 stored（若存在于该连接
- * 目录）否则目录首个 chat 模型；无可用模型则拒绝写入（T3.2 实施语义）。
- * modelOverride pins a specific model (默认模型置顶行)。
- */
-async function setAsDefault(connection: ProviderConnection, modelOverride?: string) {
-    if (props.readonly || savingDefault.value) return;
-    const models = chatModelsOf(connection),
-        profile = storedProfile.value,
-        model =
-            modelOverride ??
-            (profile && models.includes(profile.model) ? profile.model : models[0]);
-    if (!model) {
-        toast.error(t("settings.providerHub.toastNoModel"));
-        return;
-    }
-    savingDefault.value = true;
-    try {
-        await configStore.putLayerConfig(currentLayer.value, "model-config", {
-            ...layerLlmEntries.value,
-            profile: JSON.stringify({
-                providerId: connection.providerId,
-                connectionKey: connection.connectionKey,
-                model,
-            }),
-        });
-        await configStore.loadLayerDomains(currentLayer.value);
-        refreshProfileWarning();
-        toast.success(
-            modelOverride
-                ? t("settings.providerHub.toastDefaultModelUpdated")
-                : t("settings.providerHub.toastDefaultConnectionUpdated"),
-        );
-    } catch (cause) {
-        logger.warn("Set default failed", cause);
-        toast.error(
-            cause instanceof Error
-                ? cause.message
-                : t("settings.providerHub.toastDefaultUpdateFailed"),
-        );
-    } finally {
-        savingDefault.value = false;
-    }
-}
-
-interface ModelSamplingParams {
-    maxTokens?: number;
-    temperature?: number;
-    timeout?: number;
-}
-/** 当前层 `modelParams` 整域 map（模型名 → 采样参数）。 */
-const storedModelParams = computed<Record<string, ModelSamplingParams>>(() => {
-    try {
-        const parsed: unknown = JSON.parse(layerLlmEntries.value.modelParams ?? "{}");
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-        return parsed as Record<string, ModelSamplingParams>;
-    } catch {
-        return {};
-    }
-});
-/**
- * task-26：采样参数草稿与**已存值**的比较口径 —— 比较「解析后的数值」，不是输入框字符串。
- *
- * <p>为什么不比字符串：`saveModelParams` 存的是 `parse()` 出来的 number（:430-435），
- * 存完回读 `storedModelParams` 得到 `5` 而草稿仍是 `"5.0"`/ `" 5 "` —— 比字符串会让保存后
- * 依然「脏」，离开时无故弹确认框。用与保存**同一个** `parseParamValue` 归一，才谈得上
- * 「保存后自然回落 false」。</p>
- */
-function parseParamValue(raw: string | number): number | undefined {
-    const trimmed = String(raw).trim();
-    if (!trimmed) return undefined;
-    const value = Number(trimmed);
-    return Number.isFinite(value) ? value : undefined;
-}
-/**
- * task-26：本域草稿是否有未保存编辑（只看已展开、有草稿的模型）。
- *
- * <p>基准层 = 当前设置层的 `model-config.modelParams` 整域 map（`storedModelParams` :403-411，
- * 由 `layerLlmEntries.value.modelParams` 解析而来），不是内存里的历史拷贝 ——
- * 所以切层、外部改配置后不会残留旧的「已存值」。</p>
- */
-const draftDirty = computed(() =>
-    Object.entries(paramDrafts).some(([model, draft]) => {
-        if (!draft) return false;
-        const stored = storedModelParams.value[model] ?? {};
-        return (
-            parseParamValue(draft.maxTokens) !== stored.maxTokens ||
-            parseParamValue(draft.temperature) !== stored.temperature ||
-            parseParamValue(draft.timeout) !== stored.timeout
-        );
-    }),
+const connectedProviderIds = computed(
+    () => new Set(connections.value.map((connection) => connection.providerId)),
 );
-watch(draftDirty, (dirty) => emit("dirty", dirty), { immediate: true });
-// 卸载归零，理由同 ConfigDomainPanel.vue:188-192。
-onBeforeUnmount(() => {
-    emit("dirty", false);
-    verifyTimeouts.clearAll();
-});
-
-function toggleModel(model: string) {
-    if (expandedModel.value === model) {
-        expandedModel.value = null;
-        return;
-    }
-    expandedModel.value = model;
-    const stored = storedModelParams.value[model] ?? {};
-    paramDrafts[model] = {
-        maxTokens: stored.maxTokens?.toString() ?? "",
-        temperature: stored.temperature?.toString() ?? "",
-        timeout: stored.timeout?.toString() ?? "",
-    };
-}
-/** 每模型参数配置就地保存：整域 map 合并该模型项后写回当前层。 */
-async function saveModelParams(model: string) {
-    if (props.readonly || savingParams.value) return;
-    const draft = paramDrafts[model];
-    if (!draft) return;
-    const parse = parseParamValue;
-    savingParams.value = true;
-    try {
-        await configStore.putLayerConfig(currentLayer.value, "model-config", {
-            ...layerLlmEntries.value,
-            modelParams: JSON.stringify({
-                ...storedModelParams.value,
-                [model]: {
-                    maxTokens: parse(draft.maxTokens),
-                    temperature: parse(draft.temperature),
-                    timeout: parse(draft.timeout),
-                },
-            }),
-        });
-        await configStore.loadLayerDomains(currentLayer.value);
-        refreshProfileWarning();
-        toast.success(t("settings.providerHub.toastParamsSaved"));
-    } catch (cause) {
-        logger.warn("Model params save failed", cause);
-        toast.error(
-            cause instanceof Error
-                ? cause.message
-                : t("settings.providerHub.toastParamsSaveFailed"),
-        );
-    } finally {
-        savingParams.value = false;
-    }
-}
-
-// T3.3 详情格式化（缺省「未知」）。
-const formatModalities = (modalities?: string[]) => formatModalitiesOf(t, modalities);
-const formatTokenCount = (value?: number) => formatTokenCountOf(t, value);
-const formatPricing = (pricing?: ModelPricing) => formatPricingOf(t, pricing);
 
 const connectionGroups = computed(() => {
     const query = search.value.trim().toLowerCase();
     const groups = new Map<string, ProviderConnection[]>();
     for (const connection of connections.value) {
-        // T3.2: the default connection renders pinned above the groups.
         if (defaultConnection.value && connection.id === defaultConnection.value.id) continue;
         if (
             query &&
-            !`${providerName(connection.providerId)} ${connection.connectionKey} ${connection.label} ${connection.scope}`
+            !`${connection.providerId} ${connection.connectionKey} ${connection.label} ${connection.scope}`
                 .toLowerCase()
                 .includes(query)
         )
@@ -551,9 +290,6 @@ const activeProvider = computed(
         providers.value.find((provider) => provider.id === activeConnection.value?.providerId) ??
         null,
 );
-const activeHasChatModels = computed(
-    () => !!activeConnection.value && chatModelsOf(activeConnection.value).length > 0,
-);
 const activeModelCatalog = computed(() => {
     const connection = activeConnection.value;
     if (!connection) return null;
@@ -561,9 +297,6 @@ const activeModelCatalog = computed(() => {
     return catalog?.connectionId === connection.id ? catalog : null;
 });
 const activeModelCount = computed(() => activeModelCatalog.value?.models.length ?? 0);
-const isDefaultConnectionActive = computed(
-    () => !!defaultConnection.value && activeConnection.value?.id === defaultConnection.value.id,
-);
 const activeModels = computed(() => {
     const connection = activeConnection.value;
     if (!connection) return [];
@@ -571,11 +304,12 @@ const activeModels = computed(() => {
     if (catalog?.connectionId === connection.id) return catalog.models.map((model) => model.name);
     return connection.modelDiscovery === "manual" ? connection.manualModels : [];
 });
-/**
- * PLAN-0523 T3.2: on the default connection the profile model is pinned to
- * the top of the model list; a stored model missing from the catalog is kept
- * as a drifted row (amber), never auto-rewritten.
- */
+const activeHasChatModels = computed(
+    () => !!activeConnection.value && (activeModelCatalog.value?.models.length ?? 0) > 0,
+);
+const isDefaultConnectionActive = computed(
+    () => !!defaultConnection.value && activeConnection.value?.id === defaultConnection.value.id,
+);
 const displayModels = computed(() => {
     const models = [...activeModels.value];
     if (!isDefaultConnectionActive.value) return models;
@@ -589,52 +323,28 @@ const displayModels = computed(() => {
     }
     return models;
 });
-/** T3.3: per-model catalog metadata (absent = unknown → 未知). */
-const activeModelDetails = computed<Record<string, CatalogModel>>(() => {
-    const connection = activeConnection.value;
-    if (!connection) return {};
-    const catalog = modelCatalogs.value[connection.id];
-    if (catalog?.connectionId !== connection.id) return {};
-    return Object.fromEntries(catalog.models.map((model) => [model.name, model]));
-});
-function isDefaultModel(model: string): boolean {
-    return isDefaultConnectionActive.value && storedProfile.value?.model === model;
+function parseParamValue(raw: string | number): number | undefined {
+    const trimmed = String(raw).trim();
+    if (!trimmed) return undefined;
+    const value = Number(trimmed);
+    return Number.isFinite(value) ? value : undefined;
 }
-function isDriftedDefaultModel(model: string): boolean {
-    return isDefaultModel(model) && !!activeConnection.value && !activeModels.value.includes(model);
-}
-/**
- * PLAN-0503 T2.6 (I4): models with a stored template binding that are not in
- * the current catalog must stay visible (never rendered as an absent row);
- * the binding is kept and can be cleared by the user, never auto-deleted.
- */
-const orphanModels = computed(() => {
-    const connection = activeConnection.value;
-    if (!connection) return [];
-    const bound = Object.keys(modelBindings.value[connection.id] ?? {});
-    const active = new Set(activeModels.value);
-    return bound.filter((model) => !active.has(model));
-});
-/**
- * PLAN-0503 review P2: a directory fetch failure means availability is
- * unknown, not "gone" — never nudge clearing in that state, and only mention
- * clearing when the row actually has the control (chat connections).
- */
-const orphanNotice = computed(() => {
-    if (modelsError.value) return t("settings.providerHub.orphanNoticeError");
-    return activeConnection.value?.operation === "chat"
-        ? t("settings.providerHub.orphanNoticeChat")
-        : t("settings.providerHub.orphanNoticeOther");
-});
-
-/** T3.2: 离开连接时收起展开行，避免参数草稿串连接。 */
-watch(
-    () => activeConnection.value?.id,
-    () => {
-        expandedModel.value = null;
-    },
+const draftDirty = computed(() =>
+    Object.entries(paramDrafts).some(([model, draft]) => {
+        if (!draft) return false;
+        const stored = storedModelParams.value[model] ?? {};
+        return (
+            parseParamValue(draft.maxTokens) !== stored.maxTokens ||
+            parseParamValue(draft.temperature) !== stored.temperature ||
+            parseParamValue(draft.timeout) !== stored.timeout
+        );
+    }),
 );
-
+watch(draftDirty, (dirty) => emit("dirty", dirty), { immediate: true });
+onBeforeUnmount(() => {
+    emit("dirty", false);
+    verifyTimeouts.clearAll();
+});
 watch(
     () => activeConnection.value?.id,
     async (id) => {
@@ -656,64 +366,20 @@ watch(
         }
     },
 );
-
-async function loadModels() {
-    try {
-        const data = await request<{ providers?: Record<string, ProviderCatalog> }>("/models");
-        modelCatalogs.value = data.providers ?? {};
-        modelsError.value = false;
-        modelsErrorMessage.value = "";
-        modelsLoadedOnce.value = true;
-    } catch (cause: unknown) {
-        modelCatalogs.value = {};
-        modelsError.value = true;
-        modelsErrorMessage.value =
-            cause instanceof Error && cause.message
-                ? cause.message
-                : t("settings.providerHub.modelsError");
-        logger.warn("Provider Hub models load failed", cause);
-    }
-}
-
-const form = reactive({
-    label: "",
-    apiKey: "",
-    /** task-146：绑定已有凭据时提交的 credentialId（与 apiKey 互斥，只会发一个）。 */
-    credentialId: "",
-    baseUrl: "",
-    connectionKey: "default",
-    modelDiscovery: "remote-models" as ProviderDefinition["modelDiscovery"],
-    /** task-953（R17）：连接级模型列表地址；留空回落 `{baseUrl}/models`。 */
-    modelDiscoveryUrl: "",
-    manualModels: "",
-    apiType: "",
+const activeModelDetails = computed<Record<string, CatalogModel>>(() => {
+    const connection = activeConnection.value;
+    if (!connection) return {};
+    const catalog = modelCatalogs.value[connection.id];
+    if (catalog?.connectionId !== connection.id) return {};
+    return Object.fromEntries(catalog.models.map((model) => [model.name, model]));
 });
-
-const connectedProviderIds = computed(
-    () => new Set(connections.value.map((connection) => connection.providerId)),
-);
-
-/** task-1464：横幅、列表徽标、详情空态共用这一个「缺凭据」判定。 */
-function connectionNeedsKey(connection: ProviderConnection): boolean {
-    const provider = providers.value.find((item) => item.id === connection.providerId);
-    const credential = provider?.credential;
-    const required = !!credential && credential.type !== "none" && credential.required !== false;
-    return required && !connection.hasKey && !connection.credentialId;
-}
-const needsKeyConnections = computed(() => connections.value.filter(connectionNeedsKey));
-
-/**
- * task-1402（Q2）：「模型发现」原先只有四档下拉 + 一句说明，**没有任何拉取动作** ——
- * 而拉取本身早就存在（`loadModels()` 走 `GET /models`，写 `modelCatalogs` 与 `modelsError`，
- * 详情区的模型列表就是它两份消费者）。缺的是出口，不是能力，所以这里只接按钮，不另造第二套取数。
- *
- * <p>判据「条数与错误态可见」由既有渲染面承担：拉取后详情区的
- * `provider-model-<name>` 行数即条数、空列表落 `noModels`、失败落 `modelsError`。
- * 不新增叶子键（`settings.shards.json` 与 `i18n-key-baseline.json` 在本批写域之外）。</p>
- */
+const orphanNotice = computed(() => {
+    if (modelsError.value) return t("settings.providerHub.orphanNoticeError");
+    return activeConnection.value?.operation === "chat"
+        ? t("settings.providerHub.orphanNoticeChat")
+        : t("settings.providerHub.orphanNoticeOther");
+});
 const pullingModels = ref(false);
-
-/** 拉取结果只如实读**这条连接**的目录（`connectionId` 不匹配就不算它的模型）。 */
 const pulledModelCount = computed(() => {
     const connection = editingConnection.value;
     if (!connection) return 0;
@@ -721,6 +387,20 @@ const pulledModelCount = computed(() => {
     if (catalog?.connectionId !== connection.id) return 0;
     return catalog.models.length;
 });
+
+const needsKeyConnections = computed(() =>
+    connections.value.filter((connection) => {
+        const provider = providers.value.find((item) => item.id === connection.providerId);
+        const credential = provider?.credential;
+        const required =
+            !!credential && credential.type !== "none" && credential.required !== false;
+        return required && !connection.hasKey && !connection.credentialId;
+    }),
+);
+
+function chatModelsOf(connection: ProviderConnection): string[] {
+    return chatModelNamesOf(connection, modelCatalogs.value);
+}
 
 async function pullModels() {
     if (pullingModels.value) return;
@@ -732,186 +412,62 @@ async function pullModels() {
     }
 }
 
-function providerName(providerId: string): string {
-    return (
-        providers.value.find((provider) => provider.id === providerId)?.displayName ?? providerId
-    );
-}
-
-/* task-146（DSD-1512）：连接的密钥在 CP 侧是**凭据引用**，不是连接行上的字符串 ——
-   ProviderConnectionService.resolveCredentialLink 对 apiKey 会新建一条 USER 层 lease 凭据，
-   对 credentialId 只做可用性校验，且两者互斥（同时给 = 400）。因此表单把密钥来源拆成：
-   编辑态 keep 保留当前绑定（PATCH 不带任何密钥键）；新建态只有 bind 绑定已有凭据 /
-   inline 内联新建（只发 apiKey，服务端再建一条凭据并绑定）两态。
-   task-953（R10）：两态顺序与默认值按用户定稿 —— 新建密钥在前且默认选中，绑定已有凭据在后。
-   互斥由 UI 保证，后端 400 原文照显示。 */
-const credentialChoice = ref<"keep" | "bind" | "inline">("inline");
-const credentialOptions = ref<CredentialSummary[]>([]);
-const credentialsLoading = ref(false);
-const credentialsError = ref("");
-const verifyingForm = ref(false);
-
-/* task-1024：验证终态由 `providerHubUx.createVerifyTimeoutWatcher` 管理；
-   这里只把「读 store 状态」与「超时后的本地化提示 + 落 UNVERIFIED」接上。 */
-const verifyTimeouts = createVerifyTimeoutWatcher();
-
-function markVerifyTimedOut(connectionId: string) {
-    toast.error(t("settingsLlm.providerHub.verifyTimeout"));
-    const connection = configStore.providerConnections.find((item) => item.id === connectionId);
-    if (connection && connection.status === "VERIFYING") connection.status = "UNVERIFIED";
-}
-
-function watchVerifyTerminal(connectionId: string) {
-    verifyTimeouts.watch(
-        connectionId,
-        (id) => configStore.providerConnections.find((item) => item.id === id)?.status,
-        markVerifyTimedOut,
-    );
-}
-
-const credentialOwnerType = computed<CredentialOwnerType>(() => {
-    if (formScope.value === "WORKSPACE") return "WORKSPACE";
-    if (formScope.value === "INSTANCE") return "INSTANCE";
-    return "USER";
+const {
+    connectionDefaults,
+    activeTemplates,
+    currentDefaultKey,
+    currentModelKey,
+    defaultTemplateLabel,
+    modelTemplateLabel,
+    saveBinding,
+    refreshProfileWarning,
+    toggleModel,
+    saveModelParams,
+    isDefaultModel,
+    isDriftedDefaultModel,
+    orphanModels,
+    loadModels,
+} = useProviderModelBindings({
+    activeConnection,
+    connections,
+    modelCatalogs,
+    modelsError,
+    modelsErrorMessage,
+    modelsLoadedOnce,
+    templateOptions,
+    ownerTemplateEntries,
+    userTemplateEntries,
+    bindingBusy,
+    readonly: props.readonly,
+    currentLayer,
+    layerLlmEntries,
+    storedProfile,
+    profileWarning,
+    isDefaultConnectionActive,
+    activeModels,
+    readTemplateConfig,
+    putLayerConfig: (layer, domain, entries) => configStore.putLayerConfig(layer, domain, entries),
+    loadLayerDomains: (layer) => configStore.loadLayerDomains(layer),
+    request,
+    paramDrafts,
+    expandedModel,
+    savingParams,
+    storedModelParams,
 });
-/** INSTANCE 层凭据不接受 ownerId（CP normalizeOwnerId 会判 400），只有 WORKSPACE 需要带工作区。 */
-const credentialOwnerId = computed(() =>
-    credentialOwnerType.value === "WORKSPACE" ? (props.workspaceId ?? "") : "",
-);
-const modelDiscoveryUrlState = computed(() =>
-    inspectModelDiscoveryUrl(form.baseUrl, form.modelDiscoveryUrl),
-);
-const modelDiscoveryFallbackUrl = computed(
-    () => inspectModelDiscoveryUrl(form.baseUrl, "").effective,
-);
 
-/** 按表单所属层拉候选凭据；失败只影响下拉，不阻断表单（错误原文照显示）。 */
-async function loadCredentialOptions() {
-    const ownerType = credentialOwnerType.value;
-    const ownerId = credentialOwnerId.value;
-    if (ownerType === "WORKSPACE" && !ownerId) {
-        credentialOptions.value = [];
-        credentialsError.value = t("settings.providerHub.credentialWorkspaceMissing");
-        return;
-    }
-    credentialsLoading.value = true;
-    credentialsError.value = "";
-    try {
-        const response = await api.listCredentials({
-            ownerType,
-            ...(ownerId ? { ownerId } : {}),
-        });
-        credentialOptions.value = response.credentials ?? [];
-    } catch (cause) {
-        credentialOptions.value = [];
-        credentialsError.value =
-            cause instanceof Error ? cause.message : t("settings.providerHub.credentialLoadFailed");
-        logger.warn("Provider Hub credential options failed", cause);
-    } finally {
-        credentialsLoading.value = false;
-    }
-}
-
-function resetForm(provider: ProviderDefinition, connection?: ProviderConnection) {
-    selectedProvider.value = provider;
-    editingConnection.value = connection ?? null;
-    // 换连接时清空上一轮的限额草稿，交给组件从新连接重新初始化。
-    resourceLimits.value = null;
-
-    formScope.value = connection?.scope ?? props.scope;
-    form.label =
-        connection?.label ??
-        t("settings.providerHub.connectionNameFallback", { name: provider.displayName });
-    form.apiKey = "";
-    form.credentialId = "";
-    // 编辑态默认「保留当前绑定」：用户不做动作就不动凭据；新建态默认「内联新建密钥」（R10）。
-    credentialChoice.value = connection ? "keep" : "inline";
-    credentialsError.value = "";
-    void loadCredentialOptions();
-    form.apiType =
-        (connection?.apiTypeId ?? provider.defaultApiType.apiTypeId) +
-        "@" +
-        (connection?.apiTypeVersion ?? provider.defaultApiType.version);
-    typeImpact.value = null;
-    confirmedTypeChange.value = false;
-    targetDefaultKey.value = "";
-    const pair = provider.supportedApiTypes.find(
-        (item) =>
-            item.apiTypeId === (connection?.apiTypeId ?? provider.defaultApiType.apiTypeId) &&
-            item.version === (connection?.apiTypeVersion ?? provider.defaultApiType.version),
-    );
-    form.baseUrl =
-        connection?.baseUrl ??
-        (pair?.defaultBaseUrl !== undefined ? pair.defaultBaseUrl : provider.defaultBaseUrl) ??
-        "";
-    form.connectionKey = connection?.connectionKey ?? "default";
-    form.modelDiscovery =
-        connection?.modelDiscovery ?? pair?.modelDiscovery ?? provider.modelDiscovery;
-    form.modelDiscoveryUrl = connection?.modelDiscoveryUrl ?? "";
-    form.manualModels = connection?.manualModels.join("\n") ?? "";
-}
-
-async function previewTypeChange() {
-    const connection = editingConnection.value;
-    const pair = formType.value;
-    typeImpact.value = null;
-    confirmedTypeChange.value = false;
-    targetDefaultKey.value = "";
-    if (!pair) return;
-    form.baseUrl = pair.defaultBaseUrl ?? selectedProvider.value?.defaultBaseUrl ?? "";
-    form.modelDiscovery = pair.modelDiscovery ?? selectedProvider.value?.modelDiscovery ?? "manual";
-    form.modelDiscoveryUrl = "";
-    try {
-        if (connection) {
-            const impact = await getConnectionTypeImpact(
-                connection.id,
-                pair.apiTypeId,
-                pair.version,
-            );
-            if (editingConnection.value?.id !== connection.id || formType.value !== pair) return;
-            typeImpact.value = impact;
-        }
-        const options = await listVisibleTemplates();
-        if (formType.value !== pair) return;
-        templateOptions.value = options;
-    } catch (cause) {
-        logger.warn("Connection Type impact failed", cause);
-        toast.error(
-            cause instanceof Error ? cause.message : t("settings.providerHub.toastImpactFailed"),
-        );
-    }
-}
-
-function openPicker() {
-    if (props.readonly) return;
-    pickerSearch.value = "";
-    modalOpen.value = true;
-}
-
-function openConnect(provider: ProviderDefinition) {
-    modalOpen.value = false;
-    resetForm(provider);
-    formOpen.value = true;
-}
-
-/** task-1401 / task-1464：横幅出口 —— 选中首条缺凭据连接并定位到详情凭据块。 */
-async function configureFirstMissingKey() {
-    const first = needsKeyConnections.value[0];
-    if (!first) return;
-    search.value = "";
-    selectedConnectionId.value = first.id;
-    await nextTick();
-    detailRef.value?.focusCredential();
-}
-
-function closeForm() {
-    if (saving.value) return;
-    formOpen.value = false;
-    selectedProvider.value = null;
-    editingConnection.value = null;
-    form.apiKey = "";
-}
-
+/**
+ * 一条连接下可用于对话的模型名。**task-284（D-1140 同构判据）：改为委托唯一口径**
+ * `providerConnectionService.chatModelNamesOf`（task-401 抽出，`AgentModelBindingFields` 已在用，
+ * 且有专门 spec `providerConnectionService.chatModels.spec.ts` 钉住）。此前本组件持一份**逐字同逻辑的副本**，
+ * 该 helper 的注释里就写着「迁移到本 helper 是后续项」—— 同构判据要的是「同一套数据流」，
+ * 两份副本迟早漂（例如目录校验或 manual 回落条件改一处忘另一处）。行为不变：入参仍是本组件的
+ * `modelCatalogs`（`GET /models` 的 providers 映射），只是算法不再重复实现。
+ */
+/**
+ * 连接归属层的展示文案（三态）。task-284 之前只有 WORKSPACE/USER 两态，且实例层的连接在 mock 里是小写
+ * `"instance"` ⇒ 落到 else 分支被渲染成「User」。词表唯一来源是 `ProviderScope`，这里穷举它，
+ * 未知名不再静默降级成「个人」。
+ */
 function setFormField(field: string, value: string) {
     (form as Record<string, unknown>)[field] = value;
 }
@@ -920,436 +476,83 @@ function setResourceLimits(value: ProviderResourceLimitsDraft | null) {
     resourceLimits.value = value;
 }
 
-async function load() {
-    loading.value = true;
-    try {
-        const catalog = await listProviderCatalog();
-        // Defensive: a malformed/partial response must not leave undefined state
-        // (template and computed read `.length`/`.map`).
-        providers.value = catalog.providers ?? [];
-        await configStore.loadProviderConnections();
-        // T3.2: profile / modelParams live on the current layer's model-config domain.
-        // task-121: 这里**不再**在 mount 时调 `loadLayerDomains`。取数由**页面**负责
-        // （`SettingsDomainView` / `ConfigSettings` / `WorkspaceSettingsView` 各自 onMounted 调一次），
-        // 子组件 mount 回写全局 `layerLoading` 是「面板挂载 → 页面 pending 门闩卸载面板 → 重挂 → 再取数」
-        // 自持循环的闭环节点（dev-3 实测 63 轮/秒、672 次 `/provider-catalog`）。
-        // 显示侧本来就只读 store：`layerLlmEntries` = computed(() => configStore.layerConfig[…]…)（:90-92）。
-        try {
-            const typeList = await request<{
-                types: import("../../types/providerConnection").ApiInputType[];
-            }>("/api-input-types");
-            apiInputTypes.value = typeList.types ?? [];
-        } catch (cause) {
-            logger.warn("API Type metadata load failed", cause);
-            apiInputTypes.value = [];
-        }
-        if (!connections.value.some((connection) => connection.id === selectedConnectionId.value)) {
-            selectedConnectionId.value = connections.value[0]?.id ?? null;
-        }
-        await loadModels();
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub load failed", cause);
-        toast.error(
-            cause instanceof Error ? cause.message : t("settings.providerHub.toastLoadFailed"),
-        );
-    } finally {
-        loading.value = false;
-    }
-}
-
-/** task-953（R19）：验证与保存共用同一套表单校验；两者失败信息分别回显。 */
-function validateForm(): boolean {
-    const provider = selectedProvider.value;
-    if (!provider) return false;
-    const pair = formType.value;
-    if (!pair) return false;
-    const existing = editingConnection.value;
-    const label = form.label.trim();
-    if (!label) {
-        toast.error(t("settings.providerHub.toastLabelRequired"));
-        return false;
-    }
-    if ([...label].length > 40) {
-        toast.error(t("settings.providerHub.toastLabelTooLong"));
-        return false;
-    }
-    // PLAN-0563: C0/C1 controls plus Unicode line/paragraph separators.
-    // oxlint-disable-next-line no-control-regex -- 有意匹配控制字符（PLAN-0563 校验）
-    if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(label)) {
-        toast.error(t("settings.providerHub.toastLabelControl"));
-        return false;
-    }
-    const duplicateLabel = connections.value.some(
-        (item) =>
-            item.id !== existing?.id &&
-            item.providerId === provider.id &&
-            item.scope === formScope.value &&
-            item.label.trim().toLowerCase() === label.toLowerCase(),
-    );
-    const changedType =
-        existing &&
-        (existing.apiTypeId !== pair.apiTypeId || existing.apiTypeVersion !== pair.version);
-    const defaultTemplate = formTemplates.value.find(
-        (item) => templateKey(item) === targetDefaultKey.value,
-    );
-    if (
-        changedType &&
-        (!typeImpact.value ||
-            !confirmedTypeChange.value ||
-            (formOperation.value === "chat" && !defaultTemplate))
-    ) {
-        toast.error(t("settings.providerHub.toastTypePreviewRequired"));
-        return false;
-    }
-    // task-146（DSD-1512）：密钥来源互斥 —— credentialId 与 apiKey 永远只发一个。
-    const inlineKey = form.apiKey.trim();
-    const linkedCredentialId = form.credentialId.trim();
-    const keepingBinding =
-        credentialChoice.value === "keep" && !!editingConnection.value?.credentialId;
-    if (
-        provider.credential.required &&
-        !keepingBinding &&
-        !editingConnection.value &&
-        !linkedCredentialId &&
-        !inlineKey
-    ) {
-        toast.error(t("settings.providerHub.toastApiKeyRequired"));
-        return false;
-    }
-    const connectionKey = form.connectionKey.trim();
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(connectionKey) || connectionKey.length > 64) {
-        toast.error(t("settings.providerHub.toastKeyInvalid"));
-        return false;
-    }
-    // task-953（R17）：连接级模型列表地址只做 UI 契约位；CP 尚未提供该列 ⇒ 填写时
-    // 明确报「当前后端未支持」，绝不静默丢弃（空值仍回落 `{baseUrl}/models`）。
-    if (form.modelDiscovery === "remote-models" && form.modelDiscoveryUrl.trim()) {
-        const issue = validateField(
-            "provider.modelDiscoveryUrl",
-            form.modelDiscoveryUrl,
-        ).primaryIssue;
-        if (issue) {
-            toast.error(t(issue.messageKey));
-            return false;
-        }
-        if (modelDiscoveryUrlState.value.kind === "cross-origin")
-            toast.warning(t("settings.providerHub.modelDiscoveryUrlCrossOrigin"));
-        toast.error(t("settings.providerHub.modelDiscoveryUrlUnsupported"));
-        return false;
-    }
-    // PLAN-0555: warn early but let the server's unique index decide; the 409
-    // below is the authoritative answer (another writer may race).
-    if (duplicateLabel) toast.warning(t("settings.providerHub.toastLabelDuplicate"));
-    // PLAN-0622：限额必须是正整数（留空 = 不限额）；非法就不发请求。
-    if (limitsRef.value?.limitsHasError()) {
-        toast.error(t("settings.providerHub.limitsPositiveInteger"));
-        return false;
-    }
-    return true;
-}
-
-/** task-1404：保存后按需自动验证一次。 */
-async function save() {
-    if (!validateForm()) return;
-    const provider = selectedProvider.value!;
-    const pair = formType.value!;
-    const existing = editingConnection.value;
-    const label = form.label.trim();
-    const connectionKey = form.connectionKey.trim();
-    const inlineKey = form.apiKey.trim();
-    const linkedCredentialId = form.credentialId.trim();
-    const changedType =
-        existing &&
-        (existing.apiTypeId !== pair.apiTypeId || existing.apiTypeVersion !== pair.version);
-    const defaultTemplate = formTemplates.value.find(
-        (item) => templateKey(item) === targetDefaultKey.value,
-    );
-
-    saving.value = true;
-    try {
-        const input: ProviderConnectionInput = {
-            providerId: provider.id,
-            label,
-            scope: formScope.value,
-            connectionKey,
-            apiTypeId: pair.apiTypeId,
-            apiTypeVersion: pair.version,
-            ...(existing
-                ? { expectedRevision: typeImpact.value?.connectionRevision ?? existing.revision }
-                : {}),
-            ...(changedType
-                ? {
-                      confirmedTypeChange: true,
-                      ...(defaultTemplate
-                          ? { connectionDefaultTemplateRef: refOnly(defaultTemplate) }
-                          : {}),
-                  }
-                : {}),
-            // task-146：绑定已有凭据只发 credentialId；内联新建才发 apiKey（服务端会另建一条凭据）。
-            ...(credentialChoice.value === "bind" && linkedCredentialId
-                ? { credentialId: linkedCredentialId }
-                : {}),
-            ...(credentialChoice.value === "inline" && inlineKey ? { apiKey: inlineKey } : {}),
-            baseUrl: form.baseUrl.trim(),
-            modelDiscovery: form.modelDiscovery,
-            manualModels: form.manualModels
-                .split(/[,\n]/)
-                .map((item) => item.trim())
-                .filter(Boolean),
-            // PLAN-0622：限额只在编辑已有连接时随 PATCH 提交（新建时由 CP 取默认）。
-            ...(existing && resourceLimits.value ? resourceLimits.value : {}),
-        };
-        const connection = existing
-            ? await updateProviderConnection(existing.id, input)
-            : await createProviderConnection(input);
-        selectedConnectionId.value = connection.id;
-        configStore.invalidateProviderConnections();
-        await load();
-        toast.success(t("settings.providerHub.toastSaved"));
-        // task-1404：有凭据则自动验证一次（复用只读 verify）。
-        if (connection.hasKey || connection.credentialId) {
-            editingConnection.value = connection;
-            credentialChoice.value = "keep";
-            form.apiKey = "";
-            form.credentialId = "";
-            await verifyOnly();
-        }
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub save failed", cause);
-        const problem = cause instanceof ApiError ? cause.problem : undefined;
-        if (problem?.code === "PROVIDER_CONNECTION_LABEL_CONFLICT") {
-            toast.error(t("settings.providerHub.toastLabelConflict"));
-        } else if (problem?.code === "PROVIDER_CONNECTION_INVALID" && problem.field === "label") {
-            toast.error(t("settings.providerHub.toastLabelInvalid"));
-        } else {
-            toast.error(
-                cause instanceof Error ? cause.message : t("settings.providerHub.toastSaveFailed"),
-            );
-        }
-        return;
-    } finally {
-        saving.value = false;
-    }
-    closeForm();
-}
-
-async function saveConnectionInput(input: ProviderConnectionInput) {
-    const connection = activeConnection.value;
-    if (!connection || props.readonly || savingConnection.value) return;
-    const label = input.label.trim();
-    const duplicate = connections.value.some(
-        (item) =>
-            item.id !== connection.id &&
-            item.providerId === input.providerId &&
-            item.scope === input.scope &&
-            item.label.trim().toLowerCase() === label.toLowerCase(),
-    );
-    if (duplicate) {
-        toast.warning(t("settings.providerHub.toastLabelDuplicate"));
-        return;
-    }
-    savingConnection.value = true;
-    try {
-        const updated = await updateProviderConnection(connection.id, input);
-        selectedConnectionId.value = updated.id;
-        configStore.invalidateProviderConnections();
-        await load();
-        toast.success(t("settings.providerHub.toastSaved"));
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub inline save failed", cause);
-        const problem = cause instanceof ApiError ? cause.problem : undefined;
-        if (problem?.code === "PROVIDER_CONNECTION_LABEL_CONFLICT") {
-            toast.error(t("settings.providerHub.toastLabelConflict"));
-        } else if (problem?.code === "PROVIDER_CONNECTION_INVALID" && problem.field === "label") {
-            toast.error(t("settings.providerHub.toastLabelInvalid"));
-        } else {
-            toast.error(
-                cause instanceof Error ? cause.message : t("settings.providerHub.toastSaveFailed"),
-            );
-        }
-    } finally {
-        savingConnection.value = false;
-    }
-}
-
-/**
- * task-1470：详情凭据块的内联密钥独立保存 —— 只发 apiKey，由 CP 以最小动作
- * 新建凭据并绑定到这条连接；随后 `load()` 会重取连接与 `/models`，模型发现立刻可用。
- */
-async function saveDetailKey(apiKey: string) {
-    const connection = activeConnection.value;
-    const key = apiKey.trim();
-    if (!connection || props.readonly || savingConnection.value) return;
-    if (!key) {
-        toast.error(t("settings.providerHub.toastApiKeyRequired"));
-        return;
-    }
-    savingConnection.value = true;
-    try {
-        const updated = await updateProviderConnection(connection.id, {
-            apiKey: key,
-            expectedRevision: connection.revision,
-        });
-        selectedConnectionId.value = updated.id;
-        configStore.invalidateProviderConnections();
-        await load();
-        toast.success(t("settings.providerHub.credentialSaved"));
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub credential save failed", cause);
-        toast.error(
-            cause instanceof Error && cause.message
-                ? cause.message
-                : t("settings.providerHub.toastSaveFailed"),
-        );
-    } finally {
-        savingConnection.value = false;
-    }
-}
-
-/** task-1404：三态守卫 —— 未填密钥 / 填了未保存 / 已保存（直接验）。 */
-async function verifyOnly() {
-    if (!validateForm()) return;
-    const connection = editingConnection.value;
-    if (!connection) {
-        toast.error(t("settings.providerHub.verifyNeedsSave"));
-        return;
-    }
-    // 草稿未保存：验证只读已保存凭据，草稿看不到。
-    const draftKey = credentialChoice.value === "inline" && form.apiKey.trim().length > 0;
-    const storedBinding = connection.credentialId ?? "";
-    const bindingChanged =
-        credentialChoice.value === "bind" && form.credentialId.trim() !== storedBinding;
-    if (draftKey || bindingChanged) {
-        toast.error(t("settings.providerHub.verifyNeedsSave"));
-        return;
-    }
-    if (!connection.hasKey && !connection.credentialId) {
-        toast.error(t("settings.providerHub.toastApiKeyRequired"));
-        return;
-    }
-    verifyTimeouts.clear(connection.id);
-    verifyingForm.value = true;
-    try {
-        const result = await verifyProviderConnection(connection.id);
-        configStore.invalidateProviderConnections();
-        await load();
-        watchVerifyTerminal(connection.id);
-        if (result.connection.status === "READY")
-            toast.success(t("settings.providerHub.toastVerifyOk"));
-        else
-            toast.error(
-                t("settings.providerHub.toastStatus", {
-                    status: statusLabel(result.connection.status),
-                }),
-            );
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub form verification failed", cause);
-        toast.error(verifyFailureText(t, cause, t("settings.providerHub.toastVerifyFailed")));
-    } finally {
-        verifyingForm.value = false;
-    }
-}
-
-async function verify(connection: ProviderConnection) {
-    verifyTimeouts.clear(connection.id);
-    verifyingId.value = connection.id;
-    try {
-        const result = await verifyProviderConnection(connection.id);
-        configStore.invalidateProviderConnections();
-        await load();
-        watchVerifyTerminal(connection.id);
-        if (result.connection.status === "READY")
-            toast.success(t("settings.providerHub.toastVerifyOk"));
-        else
-            toast.error(
-                t("settings.providerHub.toastStatus", {
-                    status: statusLabel(result.connection.status),
-                }),
-            );
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub verification failed", cause);
-        toast.error(verifyFailureText(t, cause, t("settings.providerHub.toastVerifyFailed")));
-    } finally {
-        verifyingId.value = null;
-    }
-}
-
-// PLAN-0505: 删除走「预览 → 二次确认（展示数量）→ 删除 → 回显」流。
-const deleteTarget = ref<ProviderConnection | null>(null),
-    deleteImpact = ref<DeleteImpact | null>(null),
-    deleteImpactLoading = ref(false),
-    deleting = ref(false),
-    deleteError = ref("");
-
-function impactSummary(impact: DeleteImpact): string[] {
-    const parts: string[] = [];
-    if (impact.bindingCount > 0) {
-        parts.push(
-            t("settings.providerHub.impactModelBindings", {
-                count: impact.bindingCount,
-                scopes: impact.bindingUserScopes,
-            }),
-        );
-    }
-    if (impact.defaultTemplateRef) parts.push(t("settings.providerHub.impactDefaultTemplate"));
-    if (impact.profileCount > 0)
-        parts.push(t("settings.providerHub.impactProfiles", { count: impact.profileCount }));
-    return parts;
-}
-
-async function remove(connection: ProviderConnection) {
-    deleteError.value = "";
-    deleteImpact.value = null;
-    deleteTarget.value = connection;
-    deleteImpactLoading.value = true;
-    try {
-        deleteImpact.value = await getDeleteImpact(connection.id);
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub delete impact failed", cause);
-        deleteError.value =
-            cause instanceof Error
-                ? cause.message
-                : t("settings.providerHub.toastDeletePreviewFailed");
-    } finally {
-        deleteImpactLoading.value = false;
-    }
-}
-
-function closeDeleteDialog() {
-    deleteTarget.value = null;
-    deleteImpact.value = null;
-    deleteError.value = "";
-}
-
-function cancelDelete() {
-    // User-initiated close; no-op while a delete is in flight so the dialog
-    // stays mounted and the outcome remains visible.
-    if (deleting.value) return;
-    closeDeleteDialog();
-}
-
-async function confirmDelete() {
-    const target = deleteTarget.value;
-    if (!target || deleting.value) return;
-    deleting.value = true;
-    deleteError.value = "";
-    try {
-        await deleteProviderConnection(target.id);
-        configStore.invalidateProviderConnections();
-        await load();
-        toast.success(t("settings.providerHub.toastDeleted"));
-        closeDeleteDialog();
-    } catch (cause: unknown) {
-        logger.warn("Provider Hub delete failed", cause);
-        deleteError.value =
-            cause instanceof Error ? cause.message : t("settings.providerHub.toastDeleteFailed");
-    } finally {
-        deleting.value = false;
-    }
-}
-
-onMounted(() => {
-    void load();
+const {
+    providerName,
+    scopeLabel,
+    connectionNeedsKey,
+    impactSummary,
+    previewTypeChange,
+    openPicker,
+    openConnect,
+    configureFirstMissingKey,
+    closeForm,
+    save,
+    saveConnectionInput,
+    saveDetailKey,
+    verifyOnly,
+    verify,
+    setAsDefault,
+    remove,
+    cancelDelete,
+    confirmDelete,
+} = useProviderConnections({
+    propsReadonly: props.readonly,
+    propsScope: props.scope,
+    workspaceId: props.workspaceId,
+    t,
+    statusLabel,
+    providers,
+    connections,
+    activeConnection,
+    loading,
+    selectedProvider,
+    editingConnection,
+    selectedConnectionId,
+    search,
+    form,
+    formScope,
+    formType,
+    formOperation,
+    formTemplates,
+    apiInputTypes,
+    modelDiscoveryUrlState,
+    modelDiscoveryFallbackUrl,
+    templateOptions,
+    typeImpact,
+    confirmedTypeChange,
+    targetDefaultKey,
+    credentialChoice,
+    credentialOptions,
+    credentialsLoading,
+    credentialsError,
+    verifyingForm,
+    verifyingId,
+    saving,
+    savingConnection,
+    savingDefault,
+    savingParams,
+    resourceLimits,
+    deleteTarget,
+    deleteImpact,
+    deleteImpactLoading,
+    deleting,
+    deleteError,
+    modalOpen,
+    formOpen,
+    pickerSearch,
+    modelCatalogs,
+    configStore,
+    currentLayer,
+    layerLlmEntries,
+    storedProfile,
+    needsKeyConnections,
+    chatModelsOf,
+    loadModels,
+    refreshProfileWarning,
+    verifyTimeouts,
+    focusDetailCredential: () => detailRef.value?.focusCredential(),
+    limitsHasError: () => limitsRef.value?.limitsHasError() ?? false,
+    onMounted,
 });
 </script>
 
@@ -1439,573 +642,101 @@ onMounted(() => {
                 </AlertAction>
             </Alert>
 
-            <section
-                data-testid="provider-master-detail"
-                class="grid min-w-0 gap-4 lg:grid-cols-[minmax(240px,0.31fr)_minmax(0,0.69fr)]"
-            >
-                <nav :aria-label="t('settings.providerHub.navLabel')" class="min-w-0">
-                    <div class="mb-2.5 flex items-center justify-between">
-                        <h4 class="text-sm font-semibold">
-                            {{ t("settings.providerHub.connected") }}
-                        </h4>
-                        <span class="text-xs text-muted-foreground">{{
-                            t("settings.providerHub.connectionCount", { count: connections.length })
-                        }}</span>
-                    </div>
-                    <div
-                        v-if="connections.length === 0"
-                        class="rounded-lg border border-dashed px-4 py-7 text-center text-sm text-muted-foreground"
-                    >
-                        {{ t("settings.providerHub.empty") }}
-                    </div>
-                    <!-- task-94：零连接时不能整枝跳过（原来这里是 v-else，空态命中即短路），
-                         否则 profile 指向的失效连接条目会被藏起来；只要存在漂移就渲染这一块，
-                         连接列表与筛选提示各自再有条件渲染。 -->
-                    <div v-if="connections.length > 0 || driftedProfile" class="space-y-4">
-                        <!-- PLAN-0523 T3.2 漂移：存储的默认连接已不可见 → 顶部保留琥珀色失效条目 -->
-                        <article
-                            v-if="driftedProfile"
-                            data-testid="provider-default-drift"
-                            class="min-w-0 rounded-lg border border-amber-300 bg-amber-50 p-3"
-                        >
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="break-all font-mono text-sm font-semibold">{{
-                                    driftedProfile.connectionKey
-                                }}</span>
-                                <span
-                                    class="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-semibold text-amber-900"
-                                    >{{ t("settings.providerHub.badgeDefault") }}</span
-                                >
-                                <span
-                                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700"
-                                >
-                                    <span class="size-1.5 rounded-full bg-current" />{{
-                                        t("settings.providerHub.driftBadge")
-                                    }}
-                                </span>
-                            </div>
-                            <p class="mt-1 text-xs text-amber-700">
-                                {{ t("settings.providerHub.driftDesc") }}
-                            </p>
-                        </article>
-                        <p
-                            v-if="
-                                connections.length > 0 &&
-                                connectionGroups.length === 0 &&
-                                !defaultConnection
-                            "
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{ t("settings.providerHub.noMatch") }}
-                        </p>
-                        <!-- PLAN-0523 T3.2 默认连接置顶（徽标） -->
-                        <article
-                            v-if="defaultConnection"
-                            data-testid="provider-default-connection"
-                            class="min-w-0 rounded-lg border bg-background p-3"
-                            :class="{
-                                'border-primary': activeConnection?.id === defaultConnection.id,
-                            }"
-                            :data-connection-key="defaultConnection.connectionKey"
-                        >
-                            <button
-                                type="button"
-                                class="block w-full min-w-0 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                                :aria-pressed="activeConnection?.id === defaultConnection.id"
-                                @click="selectedConnectionId = defaultConnection.id"
-                            >
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="break-all font-mono text-sm font-semibold">{{
-                                        defaultConnection.connectionKey
-                                    }}</span>
-                                    <span
-                                        class="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary"
-                                        >{{ t("settings.providerHub.badgeDefault") }}</span
-                                    >
-                                    <span class="text-xs text-muted-foreground">{{
-                                        scopeLabel(defaultConnection.scope)
-                                    }}</span>
-                                    <span
-                                        class="inline-flex items-center gap-1.5 text-xs font-semibold"
-                                        :class="statusClass(defaultConnection.status)"
-                                    >
-                                        <span class="size-1.5 rounded-full bg-current" />{{
-                                            statusLabel(defaultConnection.status)
-                                        }}
-                                    </span>
-                                    <span
-                                        v-if="connectionNeedsKey(defaultConnection)"
-                                        :data-testid="`provider-connection-needs-key-${defaultConnection.id}`"
-                                        class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-700"
-                                    >
-                                        <AlertTriangle class="size-3" aria-hidden="true" />
-                                        {{ t("settings.providerHub.needsKeyBadge") }}
-                                    </span>
-                                </div>
-                                <div
-                                    class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
-                                >
-                                    <span class="break-all">{{ defaultConnection.label }}</span>
-                                </div>
-                            </button>
-                        </article>
-                        <section
-                            v-for="group in connectionGroups"
-                            :key="group.providerId"
-                            class="space-y-2"
-                        >
-                            <h5 class="text-xs font-semibold text-muted-foreground">
-                                {{ providerName(group.providerId) }}
-                            </h5>
-                            <article
-                                v-for="connection in group.items"
-                                :key="connection.id"
-                                class="min-w-0 rounded-lg border bg-background p-3"
-                                :class="{
-                                    'border-primary': activeConnection?.id === connection.id,
-                                }"
-                                :data-testid="`provider-connection-${connection.providerId}`"
-                                :data-connection-key="connection.connectionKey"
-                            >
-                                <button
-                                    type="button"
-                                    class="block w-full min-w-0 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                                    :aria-pressed="activeConnection?.id === connection.id"
-                                    @click="selectedConnectionId = connection.id"
-                                >
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="break-all font-mono text-sm font-semibold">{{
-                                            connection.connectionKey
-                                        }}</span>
-                                        <span class="text-xs text-muted-foreground">{{
-                                            scopeLabel(connection.scope)
-                                        }}</span>
-                                        <span
-                                            class="inline-flex items-center gap-1.5 text-xs font-semibold"
-                                            :class="statusClass(connection.status)"
-                                        >
-                                            <span class="size-1.5 rounded-full bg-current" />{{
-                                                statusLabel(connection.status)
-                                            }}
-                                        </span>
-                                        <span
-                                            v-if="connectionNeedsKey(connection)"
-                                            :data-testid="`provider-connection-needs-key-${connection.id}`"
-                                            class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-700"
-                                        >
-                                            <AlertTriangle class="size-3" aria-hidden="true" />
-                                            {{ t("settings.providerHub.needsKeyBadge") }}
-                                        </span>
-                                    </div>
-                                    <div
-                                        class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
-                                    >
-                                        <span class="break-all">{{ connection.label }}</span>
-                                        <ProviderConnectionDiscriminator
-                                            :connection="connection"
-                                            :connections="connections"
-                                        />
-                                    </div>
-                                </button>
-                            </article>
-                        </section>
-                    </div>
-                </nav>
-                <section
-                    v-if="activeConnection"
-                    data-testid="provider-connection-detail"
-                    :data-connection-key="activeConnection.connectionKey"
-                    :data-connection-id="activeConnection.id"
-                    class="min-w-0 space-y-5 rounded-lg border bg-background p-4"
-                >
-                    <ProviderConnectionDetail
-                        ref="detailRef"
-                        :connection="activeConnection"
-                        :provider="activeProvider"
-                        :needs-key="connectionNeedsKey(activeConnection)"
-                        :api-input-types="apiInputTypes"
-                        :workspace-id="props.workspaceId"
-                        :readonly="props.readonly"
-                        :saving="savingConnection"
-                        :verifying="verifyingId === activeConnection.id"
-                        :saving-default="savingDefault"
-                        :can-set-default="activeHasChatModels"
-                        :models-loading="loading || pullingModels"
-                        :models-error="modelsErrorMessage"
-                        :models-count="activeModelCount"
-                        :models-fetched="modelsLoadedOnce && !modelsError"
-                        @save="saveConnectionInput"
-                        @save-key="saveDetailKey"
-                        @pull-models="pullModels"
-                        @verify="verify(activeConnection)"
-                        @set-default="setAsDefault(activeConnection)"
-                        @delete="remove(activeConnection)"
-                    />
-                    <section v-if="activeConnection.operation === 'chat'" class="border-t pt-4">
-                        <label class="block text-xs"
-                            >{{ t("settings.providerHub.connDefaultTemplate") }}
-                            <Select
-                                :model-value="currentDefaultKey() || '__builtin__'"
-                                :disabled="props.readonly || bindingBusy"
-                                @update:model-value="
-                                    (value) =>
-                                        saveBinding(
-                                            null,
-                                            value === '__builtin__' ? '' : String(value ?? ''),
-                                        )
-                                "
-                            >
-                                <SelectTrigger
-                                    class="mt-1 w-full"
-                                    :aria-label="t('settings.providerHub.connDefaultTemplate')"
-                                >
-                                    <SelectValue>{{ defaultTemplateLabel }}</SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="__builtin__">{{
-                                        t("settings.providerHub.builtinTemplate")
-                                    }}</SelectItem>
-                                    <SelectItem
-                                        v-for="item in activeTemplates"
-                                        :key="templateKey(item)"
-                                        :value="templateKey(item)"
-                                    >
-                                        {{ templateOptionLabel(item) }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </label>
-                    </section>
-                    <section data-testid="provider-connection-models" class="border-t pt-4">
-                        <!-- PLAN-0523 批注 v5-①: 模型区标题即「模型」，请求模板与参数配置地位相同（两个平级块）。 -->
-                        <h5 class="text-sm font-semibold">
-                            {{ t("settings.providerHub.models") }}
-                        </h5>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            {{
-                                t("settings.providerHub.modelDiscovery", {
-                                    mode: discoveryLabelOf(activeConnection.modelDiscovery),
-                                })
-                            }}
-                        </p>
-                        <p v-if="modelsError" class="mt-2 text-xs text-destructive">
-                            {{ t("settings.providerHub.modelsError") }}
-                        </p>
-                        <ul v-if="displayModels.length" class="mt-2 divide-y">
-                            <li
-                                v-for="model in displayModels"
-                                :key="model"
-                                class="py-2 text-xs"
-                                :data-testid="`provider-model-${model}`"
-                            >
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <button
-                                        type="button"
-                                        class="flex min-w-0 items-center gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                                        :aria-expanded="expandedModel === model"
-                                        @click="toggleModel(model)"
-                                    >
-                                        <DisclosureChevron :expanded="expandedModel === model" />
-                                        <span class="break-all font-medium">{{ model }}</span>
-                                        <span
-                                            v-if="isDefaultModel(model)"
-                                            class="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary"
-                                            >{{ t("settings.providerHub.badgeDefault") }}</span
-                                        >
-                                        <span
-                                            v-if="isDriftedDefaultModel(model)"
-                                            class="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-700"
-                                            >{{ t("settings.providerHub.driftBadge") }}</span
-                                        >
-                                    </button>
-                                    <!-- 默认连接的其余模型：就地设定为层默认模型 -->
-                                    <button
-                                        v-if="
-                                            isDefaultConnectionActive &&
-                                            !isDefaultModel(model) &&
-                                            activeConnection
-                                        "
-                                        class="rounded-md border px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-50"
-                                        :disabled="props.readonly || savingDefault"
-                                        :data-testid="`provider-model-default-${model}`"
-                                        @click="setAsDefault(activeConnection, model)"
-                                    >
-                                        {{ t("settings.providerHub.setAsDefault") }}
-                                    </button>
-                                </div>
-                                <!-- 展开区：模型详情（T3.3）+ 请求模板 / 参数配置两个平级块（T3.2 批注⑤） -->
-                                <div
-                                    v-if="expandedModel === model"
-                                    class="mt-2 space-y-3 rounded-md border bg-muted/20 p-3"
-                                >
-                                    <dl
-                                        class="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3"
-                                        :data-testid="`provider-model-detail-${model}`"
-                                    >
-                                        <div>
-                                            <dt class="text-muted-foreground">
-                                                {{ t("settings.providerHub.detailInput") }}
-                                            </dt>
-                                            <dd>
-                                                {{
-                                                    formatModalities(
-                                                        activeModelDetails[model]?.inputModalities,
-                                                    )
-                                                }}
-                                            </dd>
-                                        </div>
-                                        <div>
-                                            <dt class="text-muted-foreground">
-                                                {{ t("settings.providerHub.detailOutput") }}
-                                            </dt>
-                                            <dd>
-                                                {{
-                                                    formatModalities(
-                                                        activeModelDetails[model]?.outputModalities,
-                                                    )
-                                                }}
-                                            </dd>
-                                        </div>
-                                        <div>
-                                            <dt class="text-muted-foreground">
-                                                {{ t("settings.providerHub.detailContext") }}
-                                            </dt>
-                                            <dd>
-                                                {{
-                                                    formatTokenCount(
-                                                        activeModelDetails[model]
-                                                            ?.contextWindowTokens,
-                                                    )
-                                                }}
-                                            </dd>
-                                        </div>
-                                        <div>
-                                            <dt class="text-muted-foreground">
-                                                {{ t("settings.providerHub.detailMaxOutput") }}
-                                            </dt>
-                                            <dd>
-                                                {{
-                                                    formatTokenCount(
-                                                        activeModelDetails[model]?.maxOutputTokens,
-                                                    )
-                                                }}
-                                            </dd>
-                                        </div>
-                                        <div class="col-span-2">
-                                            <dt class="text-muted-foreground">
-                                                {{ t("settings.providerHub.detailPricing") }}
-                                            </dt>
-                                            <dd>
-                                                {{
-                                                    formatPricing(
-                                                        activeModelDetails[model]?.pricing,
-                                                    )
-                                                }}
-                                            </dd>
-                                        </div>
-                                    </dl>
-                                    <div v-if="activeConnection?.operation === 'chat'">
-                                        <h6
-                                            class="mb-1 text-xs font-semibold text-muted-foreground"
-                                        >
-                                            {{ t("settings.providerHub.requestTemplate") }}
-                                        </h6>
-                                        <Select
-                                            :model-value="currentModelKey(model) || '__inherit__'"
-                                            :disabled="props.readonly || bindingBusy"
-                                            @update:model-value="
-                                                (value) =>
-                                                    saveBinding(
-                                                        model,
-                                                        value === '__inherit__'
-                                                            ? ''
-                                                            : String(value ?? ''),
-                                                    )
-                                            "
-                                        >
-                                            <SelectTrigger
-                                                class="w-full max-w-full"
-                                                :aria-label="
-                                                    t('settings.providerHub.modelTemplateAria', {
-                                                        model,
-                                                    })
-                                                "
-                                            >
-                                                <SelectValue>{{
-                                                    modelTemplateLabel(model)
-                                                }}</SelectValue>
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="__inherit__">{{
-                                                    t("settings.providerHub.inheritTemplate")
-                                                }}</SelectItem>
-                                                <SelectItem
-                                                    v-for="item in activeTemplates"
-                                                    :key="templateKey(item)"
-                                                    :value="templateKey(item)"
-                                                >
-                                                    {{ templateOptionLabel(item) }}
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div>
-                                        <h6
-                                            class="mb-1 text-xs font-semibold text-muted-foreground"
-                                        >
-                                            {{ t("settings.providerHub.params") }}
-                                        </h6>
-                                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                                            <label class="block">
-                                                <span class="text-muted-foreground">{{
-                                                    t("settings.providerHub.maxTokens")
-                                                }}</span>
-                                                <input
-                                                    v-model="paramDrafts[model].maxTokens"
-                                                    type="number"
-                                                    min="0"
-                                                    class="mt-0.5 w-full rounded border bg-background p-1.5"
-                                                    :disabled="props.readonly"
-                                                    :aria-label="
-                                                        t('settings.providerHub.maxTokensAria', {
-                                                            model,
-                                                        })
-                                                    "
-                                                />
-                                            </label>
-                                            <label class="block">
-                                                <span class="text-muted-foreground">{{
-                                                    t("settings.providerHub.temperature")
-                                                }}</span>
-                                                <input
-                                                    v-model="paramDrafts[model].temperature"
-                                                    type="number"
-                                                    step="0.1"
-                                                    class="mt-0.5 w-full rounded border bg-background p-1.5"
-                                                    :disabled="props.readonly"
-                                                    :aria-label="
-                                                        t('settings.providerHub.temperatureAria', {
-                                                            model,
-                                                        })
-                                                    "
-                                                />
-                                            </label>
-                                            <label class="block">
-                                                <span class="text-muted-foreground">{{
-                                                    t("settings.providerHub.timeout")
-                                                }}</span>
-                                                <input
-                                                    v-model="paramDrafts[model].timeout"
-                                                    type="number"
-                                                    min="0"
-                                                    class="mt-0.5 w-full rounded border bg-background p-1.5"
-                                                    :disabled="props.readonly"
-                                                    :aria-label="
-                                                        t('settings.providerHub.timeoutAria', {
-                                                            model,
-                                                        })
-                                                    "
-                                                />
-                                            </label>
-                                        </div>
-                                        <div class="mt-2 flex items-center gap-2">
-                                            <button
-                                                class="rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:border-primary disabled:opacity-50"
-                                                :disabled="props.readonly || savingParams"
-                                                :data-testid="`provider-model-params-save-${model}`"
-                                                @click="saveModelParams(model)"
-                                            >
-                                                {{
-                                                    savingParams
-                                                        ? t("settings.providerHub.savingParams")
-                                                        : t("settings.providerHub.saveParams")
-                                                }}
-                                            </button>
-                                            <span class="text-xs text-muted-foreground">
-                                                {{ t("settings.providerHub.paramsHint") }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </li>
-                        </ul>
-                        <p
-                            v-else-if="!orphanModels.length"
-                            class="mt-2 text-sm text-muted-foreground"
-                        >
-                            {{ t("settings.providerHub.noModels") }}
-                        </p>
-                        <section
-                            v-if="orphanModels.length"
-                            data-testid="provider-orphan-bindings"
-                            class="mt-3"
-                        >
-                            <h6 class="text-xs font-semibold text-amber-600">
-                                {{
-                                    modelsError
-                                        ? t("settings.providerHub.orphanTitleError")
-                                        : t("settings.providerHub.orphanTitle")
-                                }}
-                            </h6>
-                            <ul class="mt-1 divide-y">
-                                <li
-                                    v-for="model in orphanModels"
-                                    :key="`orphan-${model}`"
-                                    :data-testid="`provider-orphan-model-${model}`"
-                                    class="flex flex-wrap justify-between gap-2 py-2 text-xs"
-                                >
-                                    <span class="break-all">{{ model }}</span>
-                                    <Select
-                                        v-if="activeConnection.operation === 'chat'"
-                                        :model-value="currentModelKey(model) || '__inherit__'"
-                                        :disabled="props.readonly || bindingBusy"
-                                        @update:model-value="
-                                            (value) =>
-                                                saveBinding(
-                                                    model,
-                                                    value === '__inherit__'
-                                                        ? ''
-                                                        : String(value ?? ''),
-                                                )
-                                        "
-                                    >
-                                        <SelectTrigger
-                                            class="max-w-full"
-                                            :aria-label="
-                                                t('settings.providerHub.modelTemplateAria', {
-                                                    model,
-                                                })
-                                            "
-                                        >
-                                            <SelectValue>{{
-                                                modelTemplateLabel(model)
-                                            }}</SelectValue>
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="__inherit__">{{
-                                                t("settings.providerHub.inheritTemplate")
-                                            }}</SelectItem>
-                                            <SelectItem
-                                                v-for="item in activeTemplates"
-                                                :key="templateKey(item)"
-                                                :value="templateKey(item)"
-                                            >
-                                                {{ templateOptionLabel(item) }}
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <span class="break-all text-amber-600">
-                                        {{ orphanNotice }}
-                                    </span>
-                                </li>
-                            </ul>
-                        </section>
-                    </section>
-                </section>
-                <p v-else class="py-7 text-sm text-muted-foreground">
-                    {{ t("settings.providerHub.selectConnection") }}
-                </p>
-            </section>
+            <ProviderConnectionList
+                :state="{
+                    connections,
+                    connectionGroups,
+                    defaultConnection,
+                    driftedProfile,
+                    activeConnection,
+                    activeProvider,
+                    activeHasChatModels,
+                    activeModelCount,
+                    activeModels,
+                    activeModelDetails,
+                }"
+                :callbacks="{
+                    providerName,
+                    scopeLabel,
+                    statusLabel,
+                    statusClass,
+                    connectionNeedsKey,
+                    selectConnection: (id: string) => (selectedConnectionId = id),
+                }"
+                :detail="{
+                    apiInputTypes,
+                    workspaceId: props.workspaceId,
+                    readonly: props.readonly,
+                    savingConnection,
+                    verifyingId,
+                    savingDefault,
+                    loading,
+                    pullingModels,
+                    modelsErrorMessage,
+                    modelsLoadedOnce,
+                    modelsError,
+                }"
+                :model-state="{
+                    expandedModel,
+                    isDefaultConnectionActive,
+                    savingDefault,
+                    savingParams,
+                    bindingBusy,
+                    readonly: props.readonly,
+                }"
+                :model-lookup="{
+                    discoveryLabelOf,
+                    modelsError,
+                    displayModels,
+                    activeModelDetails,
+                    orphanModels,
+                    orphanNotice,
+                    isDefaultModel,
+                    isDriftedDefaultModel,
+                    currentModelKey,
+                    modelTemplateLabel,
+                }"
+                :model-catalog="{ activeConnection }"
+                :model-binding="{ activeTemplates, paramDrafts }"
+                :default-template-label="defaultTemplateLabel"
+                :active-templates="activeTemplates"
+                :current-default-key="currentDefaultKey"
+                :connection-defaults="connectionDefaults"
+                @select-connection="selectedConnectionId = $event"
+                @save-connection="saveConnectionInput"
+                @save-detail-key="saveDetailKey"
+                @pull-models="pullModels"
+                @verify="activeConnection && verify(activeConnection)"
+                @set-default="activeConnection && setAsDefault(activeConnection)"
+                @delete="activeConnection && remove(activeConnection)"
+                @save-default-binding="(value: string) => saveBinding(null, value)"
+                @toggle-model="toggleModel"
+                @set-model-default="
+                    (model: string) => activeConnection && setAsDefault(activeConnection, model)
+                "
+                @save-model-params="saveModelParams"
+                @save-model-binding="(model: string, value: string) => saveBinding(model, value)"
+                @update-param="
+                    (
+                        model: string,
+                        field: 'maxTokens' | 'temperature' | 'timeout',
+                        value: string | number,
+                    ) => {
+                        if (paramDrafts[model]) paramDrafts[model][field] = value;
+                    }
+                "
+            />
+            <ProviderDeleteDialog
+                :target="deleteTarget"
+                :impact="deleteImpact"
+                :impact-loading="deleteImpactLoading"
+                :deleting="deleting"
+                :error="deleteError"
+                :impact-summary="impactSummary"
+                @update:open="(value) => !value && cancelDelete()"
+                @cancel="cancelDelete"
+                @confirm="confirmDelete"
+            />
 
             <div
                 class="flex items-start gap-3 rounded-lg border-l-[3px] border-primary bg-muted/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground"
@@ -2022,166 +753,65 @@ onMounted(() => {
                     {{ t("settings.providerHub.scopeNoteBody") }}
                 </div>
             </div>
+
+            <ProviderModelPickerDialog
+                v-model:open="modalOpen"
+                v-model:search="pickerSearch"
+                :providers="providers"
+                :connected-provider-ids="connectedProviderIds"
+                :readonly="props.readonly"
+                @select="openConnect"
+            />
+
+            <ProviderConnectionFormDialog
+                ref="limitsRef"
+                :open="formOpen"
+                :selected-provider="selectedProvider"
+                :editing-connection="editingConnection"
+                :readonly="props.readonly"
+                :form="form"
+                :form-scope-label="
+                    formScope === 'WORKSPACE'
+                        ? t('settings.providerHub.scopeWorkspace')
+                        : formScope === 'INSTANCE'
+                          ? t('settings.providerHub.scopeInstance')
+                          : t('settings.providerHub.scopeUser')
+                "
+                :form-operation="formOperation"
+                :form-templates="formTemplates"
+                :discovery-options="discoveryOptions"
+                :discovery-label="discoveryLabel"
+                :credential-choice="credentialChoice"
+                :credential-options="credentialOptions"
+                :credentials-loading="credentialsLoading"
+                :credentials-error="credentialsError"
+                :type-impact="typeImpact"
+                :confirmed-type-change="confirmedTypeChange"
+                :target-default-key="targetDefaultKey"
+                :saving="saving"
+                :verifying-form="verifyingForm"
+                :pulling-models="pullingModels"
+                :pulled-model-count="pulledModelCount"
+                :models-error="modelsError"
+                :model-discovery-fallback-url="modelDiscoveryFallbackUrl"
+                :model-discovery-url-state="modelDiscoveryUrlState"
+                @update:open="(value) => !value && closeForm()"
+                @close="closeForm"
+                @save="save"
+                @verify-only="verifyOnly"
+                @pull-models="pullModels"
+                @update:form="setFormField"
+                @update:api-type="
+                    (value) => {
+                        form.apiType = value;
+                        previewTypeChange();
+                    }
+                "
+                @update:target-default-key="targetDefaultKey = $event"
+                @update:confirmed-type-change="confirmedTypeChange = $event"
+                @update:credential-choice="credentialChoice = $event"
+                @update:limits="setResourceLimits"
+            />
         </template>
-
-        <!-- PLAN-0505 删除二次确认：预览计数 → 确认 → 回显；取消即零变更。 -->
-        <AlertDialog :open="!!deleteTarget" @update:open="(value) => !value && cancelDelete()">
-            <AlertDialogContent
-                v-if="deleteTarget"
-                data-testid="provider-delete-confirm-modal"
-                width="confirm"
-                class="max-h-[calc(100vh-2rem)] overflow-y-auto flex flex-col rounded-xl border bg-card p-0 shadow-2xl"
-            >
-                <header class="border-b px-5 py-4">
-                    <AlertDialogTitle class="text-lg font-semibold text-destructive">
-                        {{ t("settings.providerHub.deleteTitle") }}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription class="mt-1 text-sm text-muted-foreground">
-                        {{
-                            t("settings.providerHub.deleteConfirmDesc", {
-                                label: deleteTarget.label,
-                            })
-                        }}
-                    </AlertDialogDescription>
-                </header>
-                <div class="px-5 py-4 text-sm">
-                    <p v-if="deleteImpactLoading" class="text-muted-foreground">
-                        {{ t("settings.providerHub.deleteImpactLoading") }}
-                    </p>
-                    <template v-else-if="deleteImpact">
-                        <div
-                            v-if="deleteImpact.blocked"
-                            class="rounded-lg border border-destructive/40 bg-background px-3 py-2.5"
-                            data-testid="provider-delete-blocked"
-                        >
-                            <p class="font-semibold text-destructive">
-                                {{
-                                    t("settings.providerHub.deleteBlocked", {
-                                        count: deleteImpact.sessionCount,
-                                    })
-                                }}
-                            </p>
-                            <p class="mt-1 text-xs text-muted-foreground">
-                                {{ t("settings.providerHub.deleteBlockedHint") }}
-                            </p>
-                        </div>
-                        <div
-                            v-else-if="impactSummary(deleteImpact).length > 0"
-                            data-testid="provider-delete-impact-summary"
-                        >
-                            <p class="mb-1.5 font-semibold">
-                                {{ t("settings.providerHub.deleteCascade") }}
-                            </p>
-                            <ul class="list-inside list-disc space-y-0.5 text-muted-foreground">
-                                <li v-for="part in impactSummary(deleteImpact)" :key="part">
-                                    {{ part }}
-                                </li>
-                            </ul>
-                            <p class="mt-2 text-xs text-muted-foreground">
-                                {{ t("settings.providerHub.deleteCascadeNote") }}
-                            </p>
-                        </div>
-                        <p v-else class="text-muted-foreground">
-                            {{ t("settings.providerHub.deleteNoRefs") }}
-                        </p>
-                    </template>
-                    <p
-                        v-if="deleteError"
-                        class="mt-2 text-destructive"
-                        data-testid="provider-delete-error"
-                    >
-                        {{ deleteError }}
-                    </p>
-                </div>
-                <footer class="flex justify-end gap-2 border-t bg-muted/30 px-5 py-3.5">
-                    <button
-                        type="button"
-                        class="rounded-md border px-3.5 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-50"
-                        :disabled="deleting"
-                        data-testid="provider-delete-cancel"
-                        @click="cancelDelete"
-                    >
-                        {{ t("settings.providerHub.cancel") }}
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md bg-destructive px-3.5 py-2 text-xs font-semibold text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                        :disabled="
-                            deleteImpactLoading ||
-                            deleting ||
-                            !deleteImpact ||
-                            !!deleteImpact.blocked
-                        "
-                        data-testid="provider-delete-confirm"
-                        @click="confirmDelete"
-                    >
-                        {{
-                            deleting
-                                ? t("settings.providerHub.deleting")
-                                : t("settings.providerHub.confirmDelete")
-                        }}
-                    </button>
-                </footer>
-            </AlertDialogContent>
-        </AlertDialog>
-
-        <ProviderModelPickerDialog
-            v-model:open="modalOpen"
-            v-model:search="pickerSearch"
-            :providers="providers"
-            :connected-provider-ids="connectedProviderIds"
-            :readonly="props.readonly"
-            @select="openConnect"
-        />
-
-        <ProviderConnectionFormDialog
-            ref="limitsRef"
-            :open="formOpen"
-            :selected-provider="selectedProvider"
-            :editing-connection="editingConnection"
-            :readonly="props.readonly"
-            :form="form"
-            :form-scope-label="
-                formScope === 'WORKSPACE'
-                    ? t('settings.providerHub.scopeWorkspace')
-                    : formScope === 'INSTANCE'
-                      ? t('settings.providerHub.scopeInstance')
-                      : t('settings.providerHub.scopeUser')
-            "
-            :form-operation="formOperation"
-            :form-templates="formTemplates"
-            :discovery-options="discoveryOptions"
-            :discovery-label="discoveryLabel"
-            :credential-choice="credentialChoice"
-            :credential-options="credentialOptions"
-            :credentials-loading="credentialsLoading"
-            :credentials-error="credentialsError"
-            :type-impact="typeImpact"
-            :confirmed-type-change="confirmedTypeChange"
-            :target-default-key="targetDefaultKey"
-            :saving="saving"
-            :verifying-form="verifyingForm"
-            :pulling-models="pullingModels"
-            :pulled-model-count="pulledModelCount"
-            :models-error="modelsError"
-            :model-discovery-fallback-url="modelDiscoveryFallbackUrl"
-            :model-discovery-url-state="modelDiscoveryUrlState"
-            @update:open="(value) => !value && closeForm()"
-            @close="closeForm"
-            @save="save"
-            @verify-only="verifyOnly"
-            @pull-models="pullModels"
-            @update:form="setFormField"
-            @update:api-type="
-                (value) => {
-                    form.apiType = value;
-                    previewTypeChange();
-                }
-            "
-            @update:target-default-key="targetDefaultKey = $event"
-            @update:confirmed-type-change="confirmedTypeChange = $event"
-            @update:credential-choice="credentialChoice = $event"
-            @update:limits="setResourceLimits"
-        />
     </section>
 </template>
