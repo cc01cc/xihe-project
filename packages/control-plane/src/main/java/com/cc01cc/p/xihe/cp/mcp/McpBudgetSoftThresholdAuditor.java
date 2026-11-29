@@ -114,7 +114,7 @@ public class McpBudgetSoftThresholdAuditor {
 
     private static String crossedMetric(McpBudgetTypes.Layer layer,
                                         McpBudgetTypes.Reading reading) {
-        if (layer.softPct() == null || layer.softPct() <= 0) {
+        if (layer.softPct() == null) {
             return null;
         }
         if (atOrOver(reading.usedCalls(), layer.capCalls(), layer.softPct())) {
@@ -127,7 +127,7 @@ public class McpBudgetSoftThresholdAuditor {
     }
 
     private static boolean atOrOver(long used, Long cap, int softPct) {
-        return cap != null && cap > 0 && used * 100L >= cap * softPct;
+        return cap != null && cap > 0 && used > 0 && used * 100L >= cap * softPct;
     }
 
     private static long used(McpBudgetTypes.Reading reading, String metric) {
