@@ -2,6 +2,7 @@
 import { useI18n } from "vue-i18n";
 import SessionTierSelect from "../chat/components/SessionTierSelect.vue";
 import SessionContextTemplate from "../chat/components/SessionContextTemplate.vue";
+import SessionModelBindingSection from "../chat/components/SessionModelBindingSection.vue";
 import ContextSourcesU1 from "../chat/components/ContextSourcesU1.vue";
 import { useSessionBranches } from "../chat/composables/useSessionBranches";
 import {
@@ -33,6 +34,9 @@ import {
  * `session-settings-body-<id>`. Uniqueness is asserted by
  * `chat/__tests__/sessionSettingsExpandedUnique.spec.ts` (count === 1 through the
  * real composition) — a comment is not the judgment.
+ *
+ * task-1580: the model block is its own component (`SessionModelBindingSection.vue`);
+ * this body only mounts it. The model implementation must not be duplicated here.
  */
 const props = defineProps<{ sessionId: string | null }>();
 
@@ -76,6 +80,8 @@ const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch }
                     <SessionTierSelect :session-id="sessionId" />
                 </div>
             </div>
+
+            <SessionModelBindingSection :session-id="sessionId" />
 
             <div
                 class="flex min-w-0 items-center gap-2 px-3 py-2"

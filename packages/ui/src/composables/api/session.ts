@@ -16,6 +16,7 @@ export interface SessionBindingPatch {
     modelName?: string;
     providerConnectionId?: string;
     connectionRevision?: number;
+    clearModelBinding?: boolean;
     contextTemplateLayer?: "instance" | "user" | "workspace";
     contextTemplateId?: string;
     contextTemplateVersion?: number;

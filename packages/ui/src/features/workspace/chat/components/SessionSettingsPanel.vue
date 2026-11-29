@@ -9,6 +9,7 @@ import { useAuthStore } from "../../../../stores/auth";
 import type { SessionPolicyMode } from "../../../../types";
 import SessionTierBadge from "./SessionTierBadge.vue";
 import { useSessionTierStore } from "../../../../stores/sessionTier";
+import { useSessionStore } from "../../../../stores/session";
 import SessionContextPanel from "../../components/SessionContextPanel.vue";
 
 export interface SettingsBranchOption {
@@ -46,6 +47,7 @@ const policyStore = usePolicyStore();
  */
 const authStore = useAuthStore();
 const canWriteWorkspace = computed(() => authStore.canWriteWorkspace);
+const sessionStore = useSessionStore();
 
 const open = ref(false),
     closingAuto = ref(false);
@@ -130,6 +132,20 @@ const teleported = computed(() => !props.isMobile && teleportHost.value !== null
  */
 const teleportTarget = computed(() => (teleported.value ? teleportHost.value : null));
 const hasDeviation = computed(() => !tierInherited.value || branchDetached.value);
+/**
+ * task-1580：模型覆盖是**会话行事实**，不是本地镜像。三列齐全即覆盖，与 CP 的
+ * `isModelBindingComplete` 同口径；模板 pin 不单独算偏离（它只能在覆盖态存在）。
+ */
+const modelOverridden = computed(() => {
+    const row = sessionStore.sessions.find((item) => item.id === props.sessionId);
+    return Boolean(
+        row &&
+        (row.modelProvider ?? "").trim() &&
+        (row.modelName ?? "").trim() &&
+        (row.providerConnectionId ?? "").trim() &&
+        typeof row.connectionRevision === "number",
+    );
+});
 
 /**
  * 折叠态（移动端 sheet）的 title 读数：只保留摘要行仍表达的偏离项。
@@ -234,6 +250,14 @@ async function closeAutoApproval() {
                         aria-hidden="true"
                     />
                     <SessionTierBadge v-if="!tierInherited" :session-id="sessionId" />
+                    <span
+                        v-if="modelOverridden"
+                        data-testid="session-settings-summary-model"
+                        class="inline-flex max-w-36 shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-300"
+                        :title="t('sessionSettings.modelOverrideBadge')"
+                    >
+                        <span class="truncate">{{ t("sessionSettings.modelOverrideBadge") }}</span>
+                    </span>
                 </span>
                 <span
                     v-if="branchDetached"
