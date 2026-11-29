@@ -398,6 +398,8 @@ function openDetail(member: OrgMemberRow) {
     detailOpen.value = true;
 }
 
+defineExpose({ openDetail });
+
 function onDetailChangeRole(member: ApiOrgUnitMember): void {
     if (member.memberKind !== "human") return;
     detailOpen.value = false;

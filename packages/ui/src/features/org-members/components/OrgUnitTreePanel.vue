@@ -11,7 +11,7 @@ const props = defineProps<{
     /** 写操作成功后的重取令牌：父页 bump 时作废子层并重拉（J5，禁乐观更新）。 */
     refreshToken?: number;
 }>();
-const emit = defineEmits<{ select: [unit: ApiOrgUnitNode]; written: [] }>();
+const emit = defineEmits<{ select: [unit: ApiOrgUnitNode]; written: []; ready: [] }>();
 const { t } = useI18n();
 
 const tree = useOrgUnitTree();
@@ -267,6 +267,7 @@ onMounted(async () => {
         selectedItem.value = first;
         emit("select", first.unit);
     }
+    emit("ready");
 });
 
 /**
@@ -316,7 +317,39 @@ function findItem(nodes: readonly OrgTreeItem[], id: string): OrgTreeItem | null
     return null;
 }
 
-defineExpose({ expandUnit });
+function loadedUnits(id: string): ApiOrgUnitNode[] {
+    const root = findItem(tree.roots.value, id);
+    if (!root) return [];
+    const collect = (item: OrgTreeItem): ApiOrgUnitNode[] => [
+        item.unit,
+        ...item.children.flatMap(collect),
+    ];
+    return collect(root);
+}
+
+async function selectLoadedUnit(id: string): Promise<boolean> {
+    function pathTo(nodes: readonly OrgTreeItem[]): OrgTreeItem[] | null {
+        for (const node of nodes) {
+            if (node.key === id) return [node];
+            const path = pathTo(node.children);
+            if (path) return [node, ...path];
+        }
+        return null;
+    }
+    const path = pathTo(tree.roots.value);
+    if (!path) return false;
+    query.value = "";
+    await tree.search("");
+    tree.rememberExpanded([
+        ...new Set([...tree.expandedIds.value, ...path.slice(0, -1).map((item) => item.key)]),
+    ]);
+    const item = path[path.length - 1];
+    selectedItem.value = item;
+    emit("select", item.unit);
+    return true;
+}
+
+defineExpose({ expandUnit, loadedUnits, selectLoadedUnit });
 
 /**
  * 树级错误文案（卡面 ② 在列表侧还有一份同款判据）：404 与 403 不许混 ——

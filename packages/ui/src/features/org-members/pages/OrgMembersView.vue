@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
 import OrgUnitTreePanel from "../components/OrgUnitTreePanel.vue";
 import OrgUnitMemberList from "../components/OrgUnitMemberList.vue";
-import type { ApiOrgUnitNode } from "../../../composables/api";
+import { api, type ApiOrgUnitNode } from "../../../composables/api";
 import { ORG_TREE_MIN_WIDTH, useOrgTreeWidth } from "../composables/useOrgTreeWidth";
 
 const { t } = useI18n();
@@ -16,6 +17,60 @@ const { t } = useI18n();
  * task-236）是两个面，入口也不共享（全局 rail 第 4 项 vs 工作区二级导航）。
  */
 const selectedUnit = ref<ApiOrgUnitNode | null>(null);
+const treePanel = ref<InstanceType<typeof OrgUnitTreePanel> | null>(null);
+const memberList = ref<InstanceType<typeof OrgUnitMemberList> | null>(null);
+const treeReady = ref(false);
+const deepLinkNotice = ref(false);
+const route = useRoute();
+const router = useRouter();
+let deepLinkSequence = 0;
+
+watch(
+    () => [treeReady.value, route.query.member] as const,
+    async ([ready, raw]) => {
+        if (!ready || raw === undefined) return;
+        const sequence = ++deepLinkSequence;
+        deepLinkNotice.value = false;
+        void router.replace({ query: { ...route.query, member: undefined } });
+        const match =
+            typeof raw === "string"
+                ? /^(human|agent_principal):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(
+                      raw,
+                  )
+                : null;
+        const unitId = selectedUnit.value?.id;
+        if (!match || !unitId || !treePanel.value) {
+            deepLinkNotice.value = true;
+            return;
+        }
+        const [kind, id] = [match[1], match[2].toLowerCase()];
+        try {
+            for (const unit of treePanel.value.loadedUnits(unitId)) {
+                const members = await api.listOrgUnitMembers(unit.id, {
+                    includeDescendants: false,
+                });
+                if (sequence !== deepLinkSequence || selectedUnit.value?.id !== unitId) return;
+                const member = members.find(
+                    (row) => row.memberKind === kind && row.memberId.toLowerCase() === id,
+                );
+                if (!member) continue;
+                if (!(await treePanel.value.selectLoadedUnit(unit.id))) break;
+                await nextTick();
+                if (sequence !== deepLinkSequence || selectedUnit.value?.id !== unit.id) return;
+                if (!memberList.value) break;
+                memberList.value.openDetail({
+                    ...member,
+                    ownership: member.memberKind === "human" ? "USER" : null,
+                });
+                return;
+            }
+        } catch {
+            // A denied or unavailable read has the same visible outcome as a missing member.
+        }
+        if (sequence === deepLinkSequence) deepLinkNotice.value = true;
+    },
+    { immediate: true },
+);
 const stacked = useMediaQuery("(max-width: 1023px)");
 
 /** task-1511：左树可拖拽，宽度 [240, 520] 且 ≤ 容器 40%，双击复位，localStorage 记忆。 */
@@ -98,9 +153,11 @@ function onTreeWritten(): void {
                 data-testid="org-tree-scope"
             >
                 <OrgUnitTreePanel
+                    ref="treePanel"
                     class="min-h-0 flex-1"
                     @select="onSelect"
                     @written="onTreeWritten"
+                    @ready="treeReady = true"
                 />
             </aside>
             <div
@@ -128,7 +185,15 @@ function onTreeWritten(): void {
                 />
             </div>
             <section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <p
+                    v-if="deepLinkNotice"
+                    role="status"
+                    class="px-3 py-2 text-sm text-muted-foreground"
+                >
+                    {{ t("orgMembers.filterNoMatch") }}
+                </p>
                 <OrgUnitMemberList
+                    ref="memberList"
                     class="min-h-0 flex-1"
                     :unit="selectedUnit"
                     :refresh-token="memberRefresh"
