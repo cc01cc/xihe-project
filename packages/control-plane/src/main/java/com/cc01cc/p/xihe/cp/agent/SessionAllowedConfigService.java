@@ -136,15 +136,17 @@ public class SessionAllowedConfigService {
     }
 
     /**
-     * Validates one configuration change against the child's frozen rows. A root session (no rows)
-     * keeps the declaration-only path; a child outside its boundary is refused with the key, the
-     * source layer and the stored {@code constraint_json}, so the refusal is attributable rather
-     * than a bare 400.
+     * Validates one configuration change against the child's frozen rows. A child that carries no
+     * rows at all fails closed: "no rows" is not "no restriction", it is a missing V211 boundary
+     * and must never fall back to the declaration-only path. A child outside its boundary is
+     * refused with the key, the source layer and the stored {@code constraint_json}, so the
+     * refusal is attributable rather than a bare 400.
      */
     public void requireWithinAllowed(UUID sessionId, Map<String, String> changes) {
         List<AllowedRow> rows = rowsFor(sessionId);
         if (rows.isEmpty()) {
-            return;
+            throw outsideAllowed("-", "-", "-",
+                    "child session has no frozen allowed-config boundary; refusing the write");
         }
         Map<String, AllowedRow> byKey = new java.util.LinkedHashMap<>();
         rows.forEach(row -> byKey.put(row.key(), row));
