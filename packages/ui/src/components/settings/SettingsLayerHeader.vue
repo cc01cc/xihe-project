@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import type { SettingsLayer } from "../../lib/settingsIa";
+import { DOMAIN_LABEL_KEY, type SettingsLayer } from "../../lib/settingsIa";
 
 /**
  * PLAN-0752 T1.1b：层标题 + 域标题，实例 / 用户两层归一。
@@ -14,13 +14,12 @@ import type { SettingsLayer } from "../../lib/settingsIa";
  * 域标题降为 14px（text-sm），与条目同字号、靠字重区分；层标题仍 <code>text-2xl
  * font-semibold</code>（24px/600）、sticky 固定。V20 的「域 18px」表述由 Lead 另行收口。</p>
  *
- * <p>task-1451：删除面包屑。用户走查指出「面包屑 / 页头标题 / 面板内标题」三处重复；
- * 层标题仍是唯一 h1，域标题以 14px 与之同行呈现（`settings-domain-title`）。页头不再
- * `sticky` —— 滚动所有权回到文档后，页头随整页滚出视口，左栏另走自己的 sticky。</p>
+ * <p>task-1435：配置域页的域名由域页 h2（或 model-config 的左栏）承担，页头不重复；
+ * 运维/安全页仍保留域名段作为页标题。页头不 `sticky`，滚动归文档。</p>
  */
 const props = defineProps<{
     layer: SettingsLayer;
-    /** 当前域显示名；空 = 层首页（只渲染层标题）。 */
+    /** 当前域显示名；`model-config` 页由左栏承担，页头不重复。 */
     domain?: string;
     summary?: string;
 }>();
@@ -38,6 +37,10 @@ const LAYER_TITLE_KEYS: Record<SettingsLayer, string> = {
     user: "settings.ia.layerUser",
 };
 const layerTitle = computed(() => t(LAYER_TITLE_KEYS[props.layer]));
+const configDomainLabels = computed(
+    () => new Set(Object.values(DOMAIN_LABEL_KEY).map((key) => t(key))),
+);
+const showDomain = computed(() => !!props.domain && !configDomainLabels.value.has(props.domain));
 </script>
 
 <template>
@@ -55,7 +58,7 @@ const layerTitle = computed(() => t(LAYER_TITLE_KEYS[props.layer]));
                     {{ layerTitle }}
                 </h1>
                 <p
-                    v-if="domain"
+                    v-if="showDomain"
                     data-testid="settings-domain-title"
                     class="text-sm font-medium text-foreground"
                 >

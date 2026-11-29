@@ -25,7 +25,7 @@ import { listProviderCatalog } from "../../services/providerConnectionService";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { usesOwnCredential } from "./llmProfileNotices";
 import { DOMAIN_LABEL_KEY } from "../../lib/settingsIa";
-import ContextModelOverrides from "./ContextModelOverrides.vue";
+import ModelConfigOverridesSection from "./ModelConfigOverridesSection.vue";
 import {
     CONTEXT_POLICY_DOMAIN,
     DEFAULTS_KEY,
@@ -246,7 +246,7 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
     // PLAN-0523 T3.6 (决策 #13)：profile / 每模型 modelParams 由「模型提供方」分区（ProviderHub）就地编辑，
     // 所以这里只给 **context-policy 那一半**的字段。
     // task-285：`defaults` 的 13 个类型化键逐个给控件；`models` 是按模型覆盖子表，
-    // 由下方 <ContextModelOverrides> 渲染（**不在这里出现**，所以本域没有 json 字段了）。
+    // 由下方 <ModelConfigOverridesSection> 渲染（**不在这里出现**，所以本域没有 json 字段了）。
     "model-config": ctxPolicyFields(),
     "approval-policy": [
         {
@@ -683,7 +683,7 @@ function onDomainDirty(domain: string, dirty: boolean) {
 }
 /**
  * task-26：五个**专用面板**（ProviderHub / AgentTemplatesPanel / ContextTemplatesPanel /
- * EmbeddingSettingsPanel / ContextModelOverrides）的脏状态也走上面这张**同一张**聚合表。
+ * EmbeddingSettingsPanel / ModelConfigOverridesSection）的脏状态也走上面这张**同一张**聚合表。
  *
  * <p>为什么不另开一张表：离开守卫消费的是「哪几域有未保存编辑」这一个集合；两张表必然漂移，
  * 而漂移的表现是「改了 A 面板却提示 B 域」或「两个都改了只提示一个」。</p>
@@ -980,16 +980,6 @@ async function handleReset(domain: string, key: string) {
                 :own-credential-note="llmOwnCredentialNote"
                 @dirty="onPanelDirty(domain, $event)"
             />
-            <!-- task-1444：按模型覆盖是连接/模型的直接子表，紧贴「模型提供方」分区；
-                 不再沉到上下文策略 13 个字段之后。保存与 dirty 仍走同一域通道。 -->
-            <ContextModelOverrides
-                class="mb-2"
-                :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
-                :readonly="readonly"
-                :saving="savingDomains[domain] || false"
-                @save="handleSave(domain, $event)"
-                @dirty="onPanelDirty(domain, $event)"
-            />
             <ConfigDomainPanel
                 :domain="domain"
                 :server-errors="serverErrorsByDomain[domain] || {}"
@@ -1007,7 +997,17 @@ async function handleReset(domain: string, key: string) {
                 @save="handleSave(domain, $event)"
                 @reset="handleReset(domain, $event)"
                 @dirty="onDomainDirty(domain, $event)"
-            />
+            >
+                <template #subsections>
+                    <ModelConfigOverridesSection
+                        :models-raw="(configStore.layerConfig[layer][domain] || {}).models || ''"
+                        :readonly="readonly"
+                        :saving="savingDomains[domain] || false"
+                        @save="handleSave(domain, $event)"
+                        @dirty="onPanelDirty(domain, $event)"
+                    />
+                </template>
+            </ConfigDomainPanel>
             <ContextTemplatesPanel
                 :key="layer + '-templates'"
                 class="mb-2"

@@ -179,8 +179,9 @@ export const shardMessages = {
             fourLayerDetail:
                 "同键高优先：工作区 › 工作区默认 › 个人 › 实例；环境变量与管理员锁定最优先",
             fourLayerHelp: "生效顺序说明",
-            modelSectionConnections: "模型连接",
+            modelSectionConnections: "连接",
             modelSectionConnectionsHint: "管理本层的模型连接与默认模型。",
+            modelSectionOverrides: "按模型覆盖",
             modelSectionContext: "上下文策略",
             modelSectionContextHint: "决定上下文何时压缩、保留多少，以及按模型如何覆盖。",
             modelSectionTemplates: "API 请求模板",
@@ -476,8 +477,9 @@ export const shardMessages = {
             fourLayerDetail:
                 "Higher wins: workspace › workspace default › personal › instance; environment and admin locks override all",
             fourLayerHelp: "Precedence details",
-            modelSectionConnections: "Model connections",
+            modelSectionConnections: "Connections",
             modelSectionConnectionsHint: "Manage this layer's model connections and default model.",
+            modelSectionOverrides: "Per-model overrides",
             modelSectionContext: "Context policy",
             modelSectionContextHint:
                 "When context is compacted, how much is kept, and per-model overrides.",

@@ -259,8 +259,8 @@ watch(
     },
 );
 // 三态：投影一落定就补取数（挂载时它可能还是 idle/loading）。
-watch(projectionPending, (pending) => {
-    if (!pending) void load();
+watch(projectionPending, (projectionReady) => {
+    if (!projectionReady) void load();
 });
 
 /**
@@ -281,22 +281,16 @@ const {
     <SettingsForbiddenView v-else-if="forbidden" />
     <section v-else data-testid="settings-domain-view">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <!-- task-29（L-3，Lead 2026-11-17 裁定）：域标题 18px 孤档归并到既有 sm(14) token，
-                 与条目同字号、靠字重/语义标签区分；同屏字阶收敛 {12,14,24}。原 V20「层24>域18>条目14」
-                 阈值由 Lead 另行收口，见 evidence/2026-11-17-ui-light-fixes-p1/。 -->
-            <h2 data-testid="settings-domain-title" class="text-sm font-medium">
+            <!-- task-29：域标题归并到 text-sm；task-1435：model-config 页不再重复域名。 -->
+            <h2
+                v-if="resolved.ok && resolved.domain !== 'model-config'"
+                data-testid="settings-domain-title"
+                class="text-sm font-medium"
+            >
                 {{ domainLabel }}
             </h2>
-            <!--
-                task-78（用户点名的第 5 条）：这句「本页 N 个可编辑字段」原来是一整句元信息放在
-                右侧，用户不会因为知道"共有 3 个"而改变操作 ⇒ 降级为**标题右侧的极小号计数徽标**。
-                为什么不整句删：`ConfigDomainPanel` 的字段行只在**展开后**存在（`:462 v-if="expanded"`），
-                默认折叠 ⇒ 用户**默认看不见**字段、数不出来，"这一域有多少可编辑字段"就只剩这一处
-                线索（判据按"用户实际能看到什么"算，不按 DOM 里有没有算）。分类与证据见
-                `evidence/2026-11-12-copy-sweep/domain-editable-count.md`。
-                量纲保留「可编辑 N 项」而不是裸数字：域卡标题上的徽标数的是**该卡字段数**（含锁定的），
-                两者量纲不同，裸数字会读成同一件事。
-            -->
+            <!-- task-78：可编辑字段数降为标题右侧徽标；字段行展开后才存在，默认折叠时这是唯一线索。
+                 量纲保留「可编辑 N 项」，避免与域卡的字段数徽标混读（证据见 copy-sweep/domain-editable-count）。 -->
             <span
                 v-if="showEditableCount"
                 data-testid="settings-domain-editable-count"
