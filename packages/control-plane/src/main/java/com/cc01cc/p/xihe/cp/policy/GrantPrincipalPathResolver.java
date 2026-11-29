@@ -76,16 +76,33 @@ public class GrantPrincipalPathResolver {
      * predicate when the chain carries exactly one principal.</p>
      */
     public AgentPath resolveAgent(String userId, String workspaceId, String sessionId) {
+        return resolveAgent(userId, workspaceId, sessionId, null, null);
+    }
+
+    /**
+     * task-1591 first cut: responder-aware overload. The responder identity is not consumed yet —
+     * this skeleton only carries the two extra arguments so {@link PolicyRequest} can flow through
+     * unchanged in behaviour. The actual "effective identity = responder" switch and the PRIMARY
+     * ceiling land in the next cut.
+     */
+    public AgentPath resolveAgent(String userId, String workspaceId, String sessionId,
+                                  String responderPrincipalId, String responderParticipantId) {
         UUID userUuid = parseUuid(userId);
         UUID workspaceUuid = parseUuid(workspaceId);
         SessionReadService.SessionPathView current = sessionReadService.findById(parseUuid(sessionId))
                 .orElseThrow(() -> invalidPath("session-missing", sessionId));
+        // task-1591: the run's own stamp is the execution identity when the caller resolved one.
+        // Fail closed on an unparsable value rather than silently keeping the PRIMARY — a broken
+        // responder must never widen the decision back to the Session anchor.
+        UUID responderUuid = responderPrincipalId == null || responderPrincipalId.isBlank()
+                ? null
+                : parseUuid(responderPrincipalId);
         // Identity is the leaf's own principal; a leaf without a PRIMARY participant has no identity
         // and stays fail closed (that is the genuine AGENT_PRINCIPAL_MISSING case).
         if (!hasResolvedPrincipal(current)) {
             throw invalidPath("leaf-principal-missing", sessionId);
         }
-        UUID agentPrincipalId = parseUuid(current.agentPrincipalId());
+        UUID agentPrincipalId = responderUuid != null ? responderUuid : parseUuid(current.agentPrincipalId());
         List<SessionReadService.SessionPathView> reverseSessionPath = new ArrayList<>();
         Set<UUID> visited = new HashSet<>();
 

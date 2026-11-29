@@ -191,7 +191,7 @@ final class ChatRunExecution {
                             ctx.persistedRun.connectionRevision(), null, leasePrincipalId,
                             // PLAN-0623 M1b-② / PLAN-0689 A7/D-55: single-source cap — the same
                             // Responder that names the lease identity also bounds it.
-                            c.lifecycle.leaseCapFor(ctx.effectiveResponder, ctx.workspaceId),
+                            c.lifecycle.leaseCapFor(ctx.effectiveResponder, ctx.workspaceId, ctx.sessionId),
                             ctx.continuationContext == null ? ctx.admission : null);
                 }
     }

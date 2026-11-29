@@ -217,7 +217,7 @@ public class CredentialBindingService {
     private void requireCredentialManage(UUID actorId, String resource) {
         PolicyRequest request = new PolicyRequest("credential_binding",
                 List.of(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE), List.of(resource),
-                ToolShape.OPAQUE, actorId.toString(), null, null);
+                ToolShape.OPAQUE, actorId.toString(), null, null, null, null);
         if (!evaluator.allows(request, List.of(evaluator.union(
                 grantRepository.findBySubjectTypeAndSubjectId(GrantPrincipalPathResolver.USER, actorId))))) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",

@@ -17,7 +17,11 @@ public record PolicyRequest(
         ToolShape shape,
         String userId,
         String workspaceId,
-        String sessionId) {
+        String sessionId,
+        // task-1591: the principal that actually answers this Run. Null for user-only paths; a
+        // tool call must carry it so authorization follows the responder, never the PRIMARY.
+        String responderPrincipalId,
+        String responderParticipantId) {
 
     public PolicyRequest {
         Objects.requireNonNull(tool, "tool");

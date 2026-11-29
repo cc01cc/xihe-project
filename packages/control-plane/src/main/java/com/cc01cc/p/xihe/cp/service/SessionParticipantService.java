@@ -514,6 +514,22 @@ public class SessionParticipantService {
     public record Responder(UUID participantId, String principalKind, UUID principalId) {}
 
     /**
+     * task-1591: the Session PRIMARY as a responder value object (kind included), so authorization'
+     * ceiling resolution never has to look up {@code workspace_agents} for a HUMAN principal. Empty
+     * when the Session has no PRIMARY row — callers must fail closed.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Responder> primaryResponderFor(UUID sessionId) {
+        if (sessionId == null) {
+            return Optional.empty();
+        }
+        return participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()
+                .filter(participant -> SessionParticipant.ROLE_PRIMARY.equals(participant.getRole()))
+                .findFirst()
+                .map(row -> new Responder(row.getId(), row.getPrincipalKind(), row.getPrincipalId()));
+    }
+
+    /**
      * PLAN-0669 D2: the participant row for a (session, principal) pair — used by the single
      * assistant-write point to stamp durable message attribution. Empty when the pair has no row, so
      * the caller persists NULL instead of guessing a participant (an attribution that is wrong is

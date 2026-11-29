@@ -69,6 +69,7 @@ public class McpProxyInvoke {
     private final McpProxyController host;
 
     private final McpProxyDispatchOwned owned;
+    private McpProxyResponderResolver responderResolver;
 
     public McpProxyInvoke(
             McpToolTimeoutService toolTimeoutService,
@@ -104,24 +105,22 @@ public class McpProxyInvoke {
         this.auth = auth;
         this.host = host;
     }
-
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    public void wireResponder(McpProxyResponderResolver responderResolver) {
+        this.responderResolver = responderResolver;
+    }
+    // task-1264: 段间协作者后注入；task-1591 的 responder resolver 同样后注入。
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyAttempt attempt) {
         this.attempt = attempt;
     }
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyCatalog catalog) {
         this.catalog = catalog;
     }
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyDispatch dispatch) {
         this.dispatch = dispatch;
     }
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyApproval approval) {
         this.approval = approval;
     }
@@ -267,6 +266,14 @@ public class McpProxyInvoke {
     private ResponseEntity<String> applyPolicy(
             String wsId, String toolName, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access) {
+        // task-1591: only the Agent path is run-bound; a direct user MCP mutation keeps DEV-016.
+        String runId = headers.getFirst("X-Chat-Run-Id");
+        String responderPrincipalId = access.internalService()
+                ? responderResolver.resolve(runId).orElse(null) : null;
+        if (access.internalService() && (responderPrincipalId == null || responderPrincipalId.isBlank())) {
+            audit.record(sessionId, toolName, "authorization_grant_denied", "run_responder_unresolved");
+            return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
+        }
         ChatSubmissionService.SpawnInvocation spawnInvocation;
         try {
             spawnInvocation = owned.prepareSpawn(wsId, body, toolName, serverId, headers, sessionId, access);
@@ -293,13 +300,9 @@ public class McpProxyInvoke {
                     "catalog server id cannot be canonicalized");
             return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
-        // The 7-arg call is the exact pre-task-870 shape; use it when there is no gateway pair so
-        // existing callers/wrappers see the same method they always did.
-        boolean grantAllowed = gatewayResources.isEmpty()
-                ? policy.allowsByGrant(policyContext, toolName, rewritten, sessionId,
-                        access.userId(), wsId, userPrincipalOnly)
-                : policy.allowsByGrant(policyContext, toolName, rewritten, sessionId,
-                        access.userId(), wsId, userPrincipalOnly, gatewayResources);
+        boolean grantAllowed = policy.allowsByGrant(policyContext, toolName, rewritten, sessionId,
+                access.userId(), wsId, userPrincipalOnly, gatewayResources, List.of(),
+                runId, responderPrincipalId, null);
         if (!grantAllowed) {
             sse.send(sessionId, "tool_exec_denied", Map.of("tool", toolName, "reason", "authorization grant denied"));
             audit.record(sessionId, toolName, "authorization_grant_denied", "no matching grant or workspace membership");
@@ -309,11 +312,8 @@ public class McpProxyInvoke {
             // card carries no `refusalCode` — the opaque-failure shape 0649 exists to remove.
             return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
-        PolicyVerdict verdict = gatewayResources.isEmpty()
-                ? policy.evaluateVerdict(policyContext, toolName, rewritten, sessionId, null,
-                        access.userId(), wsId)
-                : policy.evaluateVerdict(policyContext, toolName, rewritten, sessionId, null,
-                        access.userId(), wsId, gatewayResources);
+        PolicyVerdict verdict = policy.evaluateVerdict(policyContext, toolName, rewritten, sessionId, null,
+                access.userId(), wsId, gatewayResources, runId, responderPrincipalId, null);
         audit.record(sessionId, toolName, "request", rewritten);
 
         if (verdict.effect() == PolicyEffect.DENY) {

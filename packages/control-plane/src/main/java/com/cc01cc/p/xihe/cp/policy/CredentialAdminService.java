@@ -226,7 +226,7 @@ public class CredentialAdminService {
             } else {
                 covered = evaluator.allows(new PolicyRequest("credential_precheck",
                         List.of(permission.actionClass()), List.of(permission.resource()),
-                        ToolShape.STRUCTURED, actorId.toString(), null, null),
+                        ToolShape.STRUCTURED, actorId.toString(), null, null, null, null),
                         List.of(actorPermissions));
             }
             if (!covered) {
@@ -284,7 +284,7 @@ public class CredentialAdminService {
         String resource = "credential:" + credentialId;
         PolicyRequest request = new PolicyRequest("credential_admin",
                 List.of(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE), List.of(resource),
-                ToolShape.OPAQUE, actorId.toString(), null, null);
+                ToolShape.OPAQUE, actorId.toString(), null, null, null, null);
         if (!evaluator.allows(request, List.of(evaluator.union(
                 grantRepository.findBySubjectTypeAndSubjectId(GrantPrincipalPathResolver.USER, actorId))))) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",

@@ -114,6 +114,21 @@ public class PolicyEngine {
                                  String userId, String workspaceId, boolean userPrincipalOnly,
                                  List<String> additionalResources,
                                  List<String> additionalActionClasses) {
+        return allowsByGrant(context, toolName, body, sessionId, userId, workspaceId, userPrincipalOnly,
+                additionalResources, additionalActionClasses, null, null, null);
+    }
+
+    /**
+     * task-1591: responder-aware grant check. {@code runId} is carried for callers that resolved the
+     * responder from a durable Run; {@link PolicyRequest} deliberately stores only the responder
+     * identity, so the correlation id never enters the authorization snapshot.
+     */
+    public boolean allowsByGrant(PolicyContext context, String toolName, String body, String sessionId,
+                                 String userId, String workspaceId, boolean userPrincipalOnly,
+                                 List<String> additionalResources,
+                                 List<String> additionalActionClasses,
+                                 String runId, String responderPrincipalId,
+                                 String responderParticipantId) {
         if (grantAuthorizationService == null || context == null || toolName == null || toolName.isBlank()) {
             return false;
         }
@@ -128,7 +143,8 @@ public class PolicyEngine {
                 mergeResources(
                         declarationResources(toolName, workspaceId, PolicyResourceExtractor.extract(body)),
                         additionalResources),
-                face.shape(), userId, workspaceId, sessionId);
+                face.shape(), userId, workspaceId, sessionId,
+                responderPrincipalId, responderParticipantId);
         var hardDeny = hardGuard.checkWorkspaceResources(toolName, request.resources())
                 .or(() -> hardGuard.check(request));
         if (hardDeny.isPresent()) {
@@ -155,7 +171,7 @@ public class PolicyEngine {
             return false;
         }
         PolicyRequest request = new PolicyRequest("tools/list", List.of(actionClass),
-                List.of(resource), ToolShape.STRUCTURED, userId, workspaceId, sessionId);
+                List.of(resource), ToolShape.STRUCTURED, userId, workspaceId, sessionId, null, null);
         var hardDeny = hardGuard.checkWorkspaceResources(request.tool(), request.resources())
                 .or(() -> hardGuard.check(request));
         if (hardDeny.isPresent()) {
@@ -347,6 +363,20 @@ public class PolicyEngine {
     public PolicyVerdict evaluateVerdict(PolicyContext context, String toolName, String body,
                                          String sessionId, String mode, String userId,
                                          String workspaceId, List<String> additionalResources) {
+        return evaluateVerdict(context, toolName, body, sessionId, mode, userId, workspaceId,
+                additionalResources, null, null, null);
+    }
+
+    /**
+     * task-1591: responder-aware verdict twin of {@link #allowsByGrant}. The same responder identity
+     * must reach both the grant gate and the approval verdict, or the two layers decide about two
+     * different principals.
+     */
+    public PolicyVerdict evaluateVerdict(PolicyContext context, String toolName, String body,
+                                         String sessionId, String mode, String userId,
+                                         String workspaceId, List<String> additionalResources,
+                                         String runId, String responderPrincipalId,
+                                         String responderParticipantId) {
         if (toolName == null || toolName.isBlank()) {
             audit.record(sessionId, toolName, "policy_check", "deny_empty_tool");
             return PolicyVerdict.of(PolicyEffect.DENY, null, PolicyLayer.BUILTIN, mode, "tool name is required");
@@ -361,7 +391,8 @@ public class PolicyEngine {
                 mergeResources(
                         declarationResources(toolName, workspaceId, PolicyResourceExtractor.extract(body)),
                         additionalResources),
-                face.shape(), userId, workspaceId, sessionId);
+                face.shape(), userId, workspaceId, sessionId,
+                responderPrincipalId, responderParticipantId);
 
         var hardDeny = hardGuard.check(request);
         if (hardDeny.isPresent()) {

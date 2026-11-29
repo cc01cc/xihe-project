@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
+import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -8,6 +9,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -72,5 +75,32 @@ public class ParticipantCapabilityService {
             break;
         }
         return cap;
+    }
+
+    /**
+     * task-1591 / D-1971: a responder may only use a subset of the Session PRIMARY's cap. This is
+     * the lease-side twin of the grant-path ceiling; both sides must agree or one Run runs with two
+     * principals. Delegates atom parsing, coverage and rendering to {@link PrincipalCapSupport},
+     * which already owns that comparison — no second JSON comparator here.
+     */
+    public JsonNode intersectCapWithCeiling(JsonNode cap, JsonNode ceiling) {
+        if (cap == null || ceiling == null) {
+            return JsonNodeFactory.instance.arrayNode();
+        }
+        try {
+            PrincipalCapSupport support = new PrincipalCapSupport(agentPrincipalService);
+            Set<GrantIntersectionEvaluator.PermissionAtom> allowed = support.parsePermissions(cap);
+            Set<GrantIntersectionEvaluator.PermissionAtom> ceilingAtoms = support.parsePermissions(ceiling);
+            Set<GrantIntersectionEvaluator.PermissionAtom> effective = new LinkedHashSet<>();
+            for (GrantIntersectionEvaluator.PermissionAtom atom : allowed) {
+                if (support.isCoveredBy(atom, ceilingAtoms)) {
+                    effective.add(atom);
+                }
+            }
+            return support.toJson(effective);
+        } catch (RuntimeException unreadable) {
+            // Fail closed: a malformed cap must never degrade into "uncapped".
+            return JsonNodeFactory.instance.arrayNode();
+        }
     }
 }

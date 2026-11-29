@@ -83,7 +83,7 @@ public class TieredQueryService {
                 ToolShape.STRUCTURED,
                 requester.userId(),
                 requester.workspaceId(),
-                requester.id().toString());
+                requester.id().toString(), null, null);
         if (!grantAuthorizationService.allows(request)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Tier-2 content read requires an explicit grant");

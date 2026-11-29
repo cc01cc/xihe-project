@@ -178,7 +178,7 @@ public class ProviderCredentialAccess {
                 List.of(ToolFaceRegistry.ACTION_CREDENTIAL_USE),
                 List.of("credential:" + credential.getId()),
                 ToolShape.STRUCTURED,
-                userId, workspaceId, null));
+                userId, workspaceId, null, null, null));
     }
 
     private String decryptToken(Credential credential) {

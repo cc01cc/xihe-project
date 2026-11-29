@@ -364,7 +364,7 @@ public class WorkspaceController {
                     ToolShape.OPAQUE,
                     TenantContext.getUserId(),
                     workspaceId,
-                    null), UUID.fromString(workspaceId));
+                    null, null, null), UUID.fromString(workspaceId));
         } catch (IllegalArgumentException e) {
             // A non-UUID subject/workspace has no grant scope; fail closed instead of widening.
             return false;

@@ -395,7 +395,7 @@ public class UserQuestionService {
                     ToolShape.OPAQUE,
                     userId,
                     run.getWorkspaceId(),
-                    null), UUID.fromString(run.getWorkspaceId()));
+                    null, null, null), UUID.fromString(run.getWorkspaceId()));
         } catch (IllegalArgumentException e) {
             return false;
         }

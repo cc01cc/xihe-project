@@ -558,7 +558,7 @@ public class ScheduledTaskApiService {
                     orgUnitGrants.forPrincipal(subjectType, subjectId)));
             PolicyRequest request = new PolicyRequest(policyTool, List.of(actionClass),
                     List.of(workspaceId.toString()), ToolShape.OPAQUE, userId,
-                    workspaceId.toString(), null);
+                    workspaceId.toString(), null, null, null);
             allowed = evaluator.allows(request, List.of(permissions));
         } catch (RuntimeException e) {
             logger.error("[POLICY] event=scheduled_task_grant_evaluation_failed actor={} "

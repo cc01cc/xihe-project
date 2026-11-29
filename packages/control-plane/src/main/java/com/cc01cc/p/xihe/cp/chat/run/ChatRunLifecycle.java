@@ -309,7 +309,8 @@ class ChatRunLifecycle {
         return runId == null ? null : c.runParticipants.get(runId);
     }
 
-    JsonNode leaseCapFor(SessionParticipantService.Responder responder, String workspaceId) {
+    JsonNode leaseCapFor(SessionParticipantService.Responder responder, String workspaceId,
+                         String sessionId) {
         if (responder == null || responder.principalId() == null) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRINCIPAL_MISSING",
                     "Chat run has no Agent principal to bound the credential lease");
@@ -321,7 +322,27 @@ class ChatRunLifecycle {
             // stays null (D-686, "not applicable"), the lease cap is [] (D-697, "zero grants").
             return c.objectMapper.createArrayNode();
         }
-        return c.participantCapabilityService.resolveParticipantCap(responder, UUID.fromString(workspaceId));
+        UUID workspaceUuid = UUID.fromString(workspaceId);
+        JsonNode responderCap = c.participantCapabilityService.resolveParticipantCap(responder, workspaceUuid);
+        // task-1591 / D-1971: the lease cap must obey the same PRIMARY ceiling as the grant path.
+        UUID primaryPrincipalId = c.sessionParticipantService
+                .primaryPrincipalIdFor(UUID.fromString(sessionId)).orElse(null);
+        if (primaryPrincipalId == null) {
+            return c.objectMapper.createArrayNode(); // fail closed; null would mean "uncapped"
+        }
+        if (primaryPrincipalId.equals(responder.principalId())) {
+            return responderCap;
+        }
+        // responderFor(sessionId, null) IS the PRIMARY row, so its principalKind is the real one —
+        // a HUMAN PRIMARY must go through the projection branch, not the AGENT cap.
+        SessionParticipantService.Responder primary = c.sessionParticipantService
+                .responderFor(UUID.fromString(sessionId), null);
+        if (primary == null || primary.principalId() == null
+                || !primaryPrincipalId.equals(primary.principalId())) {
+            return c.objectMapper.createArrayNode(); // fail closed; null would mean "uncapped"
+        }
+        JsonNode primaryCap = c.participantCapabilityService.resolveParticipantCap(primary, workspaceUuid);
+        return c.participantCapabilityService.intersectCapWithCeiling(responderCap, primaryCap);
     }
 
     boolean tryOverflowRecovery(String sessionId, String workspaceId, String userId,

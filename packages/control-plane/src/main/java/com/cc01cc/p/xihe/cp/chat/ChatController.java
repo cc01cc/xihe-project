@@ -391,8 +391,9 @@ public class ChatController {
     }
 
     com.fasterxml.jackson.databind.JsonNode leaseCapFor(
-            com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId) {
-        return lifecycle.leaseCapFor(responder, workspaceId);
+            com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId,
+            String sessionId) {
+        return lifecycle.leaseCapFor(responder, workspaceId, sessionId);
     }
 
     void addRagCredentials(Map<String, Object> request, com.fasterxml.jackson.databind.JsonNode snapshot,

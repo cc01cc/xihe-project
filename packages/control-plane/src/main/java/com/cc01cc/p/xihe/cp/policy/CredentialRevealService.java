@@ -136,7 +136,7 @@ public class CredentialRevealService {
         PolicyRequest request = new PolicyRequest("credential_reveal",
                 List.of(ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL),
                 List.of("credential:" + credentialId), ToolShape.OPAQUE, actorId.toString(),
-                null, null);
+                null, null, null, null);
         if (!grantAuthorizationService.allowsUserOnly(request)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "credential_reveal@credential:" + credentialId + " is required");
@@ -153,7 +153,7 @@ public class CredentialRevealService {
         PolicyRequest request = new PolicyRequest("credential_reveal",
                 List.of(ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL),
                 List.of("credential:" + credentialId), ToolShape.OPAQUE, actorId.toString(),
-                workspaceId, null);
+                workspaceId, null, null, null);
         if (!grantAuthorizationService.allowsUserOnly(request)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "credential_reveal@credential:" + credentialId + " is required");

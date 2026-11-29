@@ -37,6 +37,9 @@ public class GrantAuthorizationService {
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMembershipService memberships;
     private final SessionTemporaryGrantStore temporaryGrants;
+    /** task-1591: PRIMARY ceiling resolution by participant kind (breaks the existing bean cycle). */
+    private final com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants;
+    private final com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection;
 
     public GrantAuthorizationService(AuthorizationGrantRepository grantRepository,
                                      AgentPrincipalRepository agentPrincipalRepository,
@@ -45,7 +48,10 @@ public class GrantAuthorizationService {
                                      GrantIntersectionEvaluator evaluator,
                                      WorkspaceRepository workspaceRepository,
                                      WorkspaceMembershipService memberships,
-                                     SessionTemporaryGrantStore temporaryGrants) {
+                                     SessionTemporaryGrantStore temporaryGrants,
+                                     @org.springframework.context.annotation.Lazy
+                                     com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants,
+                                     com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection) {
         this.grantRepository = grantRepository;
         this.agentPrincipalRepository = agentPrincipalRepository;
         this.workspaceAgentRepository = workspaceAgentRepository;
@@ -54,6 +60,8 @@ public class GrantAuthorizationService {
         this.workspaceRepository = workspaceRepository;
         this.memberships = memberships;
         this.temporaryGrants = temporaryGrants;
+        this.sessionParticipants = sessionParticipants;
+        this.capabilityProjection = capabilityProjection;
     }
 
     /**
@@ -91,7 +99,8 @@ public class GrantAuthorizationService {
                 return false;
             }
             GrantPrincipalPathResolver.AgentPath path = principalPathResolver.resolveAgent(
-                    request.userId(), request.workspaceId(), request.sessionId());
+                    request.userId(), request.workspaceId(), request.sessionId(),
+                    request.responderPrincipalId(), request.responderParticipantId());
             AgentPrincipal principal = agentPrincipalRepository.findById(path.principalId())
                     .filter(candidate -> candidate.getDisabledAt() == null)
                     .orElseThrow(() -> new IllegalArgumentException("Agent principal is unavailable"));
@@ -107,6 +116,30 @@ public class GrantAuthorizationService {
             List<Set<GrantIntersectionEvaluator.PermissionAtom>> permissionPath = new ArrayList<>();
             permissionPath.add(evaluator.union(principalGrants));
             permissionPath.add(evaluator.parse(binding.getPermissionsSnapshot()));
+            // task-1591 / D-1971: a responder that is not the Session PRIMARY may only use a SUBSET of
+            // the PRIMARY's binding cap. The leaf hop was skipped below because "the leaf's own binding
+            // cap is the layer above" — true only while the leaf identity IS the PRIMARY. Once the
+            // identity follows the responder, the PRIMARY cap must be added explicitly as a ceiling or
+            // a MEMBER could mint a second trust source.
+            if (request.responderPrincipalId() != null && !request.responderPrincipalId().isBlank()) {
+                // task-1591: resolve the PRIMARY as a participant (kind included), never its raw
+                // principal id — a HUMAN PRIMARY's id is a users.id with no workspace_agents row.
+                Optional<com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder> primary =
+                        sessionParticipants.primaryResponderFor(UUID.fromString(request.sessionId()));
+                if (primary.isEmpty() || primary.get().principalId() == null) {
+                    logger.warn("[POLICY] event=grant_evaluation_fail_closed reason=responder_primary_missing"
+                            + " sessionId={}", request.sessionId());
+                    return false;
+                }
+                Set<GrantIntersectionEvaluator.PermissionAtom> primaryCeiling =
+                        primaryCeiling(primary.get(), workspaceId);
+                if (primaryCeiling == null) {
+                    logger.warn("[POLICY] event=grant_evaluation_fail_closed reason=responder_primary_binding_missing"
+                            + " sessionId={}", request.sessionId());
+                    return false;
+                }
+                permissionPath.add(primaryCeiling);
+            }
             // task-1373: the per-session cap copy is gone (V193), so each hop's ceiling is read from
             // the hop's PRIMARY participant (session_participants) + that principal's CURRENT
             // workspace binding cap — never from a per-session copy. Same reason as D-1865: attaching
@@ -153,6 +186,36 @@ public class GrantAuthorizationService {
      * malformed session id yields no tokens: an agent tool call always has a session, so "absent" means
      * the request did not come from one and must not inherit a token from somewhere else.</p>
      */
+    /**
+     * task-1591: the PRIMARY ceiling by participant kind. AGENT → its workspace binding snapshot;
+     * HUMAN → the same permission projection {@code GET /me/permissions} uses, filtered to this
+     * workspace. {@code null} means unresolved and the caller denies (fail closed).
+     */
+    private Set<GrantIntersectionEvaluator.PermissionAtom> primaryCeiling(
+            com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder primary,
+            UUID workspaceId) {
+        if ("AGENT".equals(primary.principalKind())) {
+            WorkspaceAgent binding = workspaceAgentRepository.findById(
+                    new WorkspaceAgentId(primary.principalId(), workspaceId)).orElse(null);
+            return binding == null ? null : evaluator.parse(binding.getPermissionsSnapshot());
+        }
+        if (!"HUMAN".equals(primary.principalKind())) {
+            return null;
+        }
+        Set<GrantIntersectionEvaluator.PermissionAtom> ceiling = new java.util.LinkedHashSet<>();
+        for (com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.WorkspacePermissions workspace
+                : capabilityProjection.permissionsFor(primary.principalId()).workspaces()) {
+            if (!workspaceId.toString().equals(workspace.workspaceId())) {
+                continue;
+            }
+            for (com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.AtomView atom : workspace.permissions()) {
+                ceiling.add(new GrantIntersectionEvaluator.PermissionAtom(atom.actionClass(), atom.resource()));
+            }
+            break;
+        }
+        return ceiling;
+    }
+
     private List<GrantIntersectionEvaluator.GrantAtom> liveSessionTokens(PolicyRequest request,
                                                                          UUID workspaceId,
                                                                          UUID principalId) {

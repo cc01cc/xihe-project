@@ -145,7 +145,7 @@ public class RequesterAuthority {
             UUID workspaceId = parse(TenantContext.getWorkspaceId());
             PolicyRequest request = new PolicyRequest("authorization.deny", List.of(canonical),
                     List.of(resource), ToolShape.OPAQUE, TenantContext.getUserId(),
-                    TenantContext.getWorkspaceId(), null);
+                    TenantContext.getWorkspaceId(), null, null, null);
             GrantIntersectionEvaluator.GrantExplanation explanation =
                     explainForUser(request, workspaceId);
             if (explanation.allowed()) {

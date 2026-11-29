@@ -349,7 +349,7 @@ public class AgentTemplateService {
                     grantRepository.findBySubjectTypeAndSubjectId(GrantPrincipalPathResolver.USER, actorId));
             PolicyRequest request = new PolicyRequest("config.agent-config.write", List.of(actionClass),
                     List.of(resource), ToolShape.STRUCTURED, actorId.toString(),
-                    workspaceId == null ? null : workspaceId.toString(), null);
+                    workspaceId == null ? null : workspaceId.toString(), null, null, null);
             if (!evaluator.allows(request, List.of(permissions))) {
                 throw new ConfigService.ConfigAccessException("Template write grant is required");
             }
@@ -431,7 +431,7 @@ public class AgentTemplateService {
                 }
                 PolicyRequest request = new PolicyRequest("config.agent-config.preset", List.of(permission.actionClass()),
                         List.of(permission.resource()), ToolShape.STRUCTURED, actorId.toString(),
-                        workspaceId == null ? null : workspaceId.toString(), null);
+                        workspaceId == null ? null : workspaceId.toString(), null, null, null);
                 if (!evaluator.allows(request, List.of(actorPermissions))) {
                     logger.warn("Denied Agent preset permission beyond writer grants: actor={}, presetId={}",
                             actorId, text(preset, "id"));

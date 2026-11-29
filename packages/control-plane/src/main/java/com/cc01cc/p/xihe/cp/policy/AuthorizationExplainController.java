@@ -73,7 +73,7 @@ public class AuthorizationExplainController {
                     ToolShape.OPAQUE,
                     userId,
                     workspaceId,
-                    sessionId);
+                    sessionId, null, null);
             UUID scopedWorkspaceId = workspaceId == null ? null : UUID.fromString(workspaceId);
             GrantIntersectionEvaluator.GrantExplanation explanation =
                     requesterAuthority.explainForUser(request, scopedWorkspaceId);

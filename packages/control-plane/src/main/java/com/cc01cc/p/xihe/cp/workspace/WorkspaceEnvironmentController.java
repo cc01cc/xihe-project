@@ -325,7 +325,7 @@ public class WorkspaceEnvironmentController {
                     ToolShape.OPAQUE,
                     userId,
                     workspaceId,
-                    null), java.util.UUID.fromString(workspaceId));
+                    null, null, null), java.util.UUID.fromString(workspaceId));
         } catch (IllegalArgumentException e) {
             return false;
         }

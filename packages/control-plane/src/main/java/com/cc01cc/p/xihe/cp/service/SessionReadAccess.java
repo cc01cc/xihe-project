@@ -170,7 +170,7 @@ public class SessionReadAccess {
         boolean instanceAdministrator = grantAuthorizationService.allowsUserOnly(new PolicyRequest(
                 "manage_session_participants_instance",
                 List.of(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS), List.of("*"),
-                ToolShape.OPAQUE, actorId, null, session.getId().toString()));
+                ToolShape.OPAQUE, actorId, null, session.getId().toString(), null, null));
         if (instanceAdministrator) {
             return true;
         }
@@ -189,7 +189,7 @@ public class SessionReadAccess {
         }
         PolicyRequest request = new PolicyRequest("manage_session_participants",
                 List.of(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS), List.of("*"),
-                ToolShape.OPAQUE, actorId, workspaceId, session.getId().toString());
+                ToolShape.OPAQUE, actorId, workspaceId, session.getId().toString(), null, null);
         return grantAuthorizationService.allowsUserOnly(request);
     }
 
