@@ -56,6 +56,23 @@ export type ConfigSource =
     | "code"
     | "none";
 
+/**
+ * task-1541 / DEV-017 §2: one declared bound of a config meta row, as projected by
+ * `GET /config/{domain}/meta`. `leaf` is the declaration key without its domain prefix —
+ * the spelling the settings field keys use — so a field is matched to its bounds by name.
+ *
+ * The UI renders these values and never infers a limit: a null `min`/`max` means that side
+ * is unbounded, and a null `unit` means no unit label is shown (it must not be derived from
+ * the key name). On an array-typed key `max` is the item-count limit, not a value range.
+ */
+export interface ConfigKeyBounds {
+    key: string;
+    leaf: string;
+    min?: number | null;
+    max?: number | null;
+    unit?: string | null;
+}
+
 /** PLAN-0554: per-key provenance returned by GET /config/{domain}/meta. */
 export interface ConfigKeyMeta {
     key: string;
@@ -69,6 +86,8 @@ export interface ConfigKeyMeta {
     /** PLAN-0556: administrator lock; the instance value is pinned above workspace/user. */
     adminLocked?: boolean;
     lockReason?: string | null;
+    /** task-1541: declared bounds of this storage row, one entry per nested declaration. */
+    bounds?: ConfigKeyBounds[];
 }
 
 /**

@@ -17,6 +17,7 @@ import { FieldDescription, FieldLabel } from "../ui/field";
 import { contextPolicySections } from "./contextPolicySections";
 import { decomposeDefaults } from "./contextPolicyForm";
 import { sourceDisplayForField, sourceMetaKey, sourceTextForKey } from "./configSourceDisplay";
+import ConfigFieldHint from "./ConfigFieldHint.vue";
 
 const { t, te } = useI18n();
 
@@ -25,8 +26,6 @@ export interface DomainField {
     label: string;
     type: "text" | "password" | "select" | "number" | "json" | "textarea";
     options?: { label: string; value: string }[];
-    /** Upper bound for `number` fields (e.g. systemToolTimeoutS ≤ 30, PLAN-0308 T3.1). */
-    max?: number;
     /** Written by the instance layer only (e.g. agent-config.instructions, decision #17). */
     instanceOnly?: boolean;
     /**
@@ -382,11 +381,7 @@ function readonlyValueText(field: DomainField): string {
     return formatJsonText(raw).text;
 }
 
-/** 来源文案（词表与判定在 configSourceDisplay.ts；这里只留薄包装，调用点不变）。 */
-function sourceText(key: string, face: "layer" | "badge" = "layer"): string {
-    return sourceTextForKey(props.meta, key, t, face);
-}
-function sourceDisplay(field: DomainField): { badge: string; hint: string; showBadge: boolean } {
+function sourceDisplay(field: DomainField): ReturnType<typeof sourceDisplayForField> {
     return sourceDisplayForField(
         props.meta,
         field.key,
@@ -665,7 +660,12 @@ function selectPlaceholder(field: DomainField): string {
     const label = effectiveLabel(field, effective);
     // 来源短语取「来源类型短语」面（实例默认 / 工作区覆盖 / 代码默认），与继承行 badge 同一词表；
     // meta 缺失或来源是 none（本键没有值）时不硬贴来源，只显示值本身。
-    const source = sourceText(sourceMetaKey(props.meta, field.key) ?? field.key, "badge");
+    const source = sourceTextForKey(
+        props.meta,
+        sourceMetaKey(props.meta, field.key) ?? field.key,
+        t,
+        "badge",
+    );
     if (!source || source === t("settings.configSourceNone")) return label;
     return t("settings.configSelectInherited", { value: label, source });
 }
@@ -1020,13 +1020,11 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                 class="shrink-0 text-xs text-destructive"
                                 :data-testid="`config-number-error-${domain}-${field.key}`"
                             />
-                            <!-- task-1523a：服务端拒绝原文（含真实边界），前端不改写、不推算。 -->
-                            <span
-                                v-if="serverErrorFor(field.key)"
-                                :data-testid="`config-server-error-${domain}-${field.key}`"
-                                class="shrink-0 text-xs text-destructive"
-                                >{{ serverErrorFor(field.key) }}</span
-                            >
+                            <ConfigFieldHint
+                                :error="serverErrorFor(field.key)"
+                                :range="sourceDisplay(field).range"
+                                :test-id-base="`${domain}-${field.key}`"
+                            />
                         </FieldRoot>
                         <Input
                             v-else-if="!readonly"

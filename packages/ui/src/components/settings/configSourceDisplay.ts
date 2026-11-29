@@ -120,6 +120,34 @@ export function sourceMetaKey(
     return undefined;
 }
 
+/**
+ * task-1523: the declared range CP enforces, rendered from `meta[].bounds` — **never** from
+ * `DomainField.max` and never from a hard-coded constant (task-1523a deleted the front-end
+ * `numberRule` for exactly that reason). Returns "" when the row declares no bound, so the
+ * caller renders nothing rather than inventing one.
+ *
+ * A whole-unit row (`model-config.defaults`) carries one bound per nested declaration, so the
+ * field key (`defaults.softThresholdPct`) is matched against `leaf`, not the row key. A
+ * one-sided declaration renders one side only; a null/blank `unit` adds no unit suffix.
+ */
+export function boundsTextFor(
+    meta: Record<string, ConfigKeyMeta> | undefined,
+    fieldKey: string,
+): string {
+    const metaKey = sourceMetaKey(meta, fieldKey);
+    if (!metaKey) return "";
+    const bounds = meta?.[metaKey]?.bounds ?? [];
+    const hit = bounds.find((entry) => entry.leaf === fieldKey);
+    if (!hit) return "";
+    const min = hit.min ?? null;
+    const max = hit.max ?? null;
+    if (min === null && max === null) return "";
+    const unit = typeof hit.unit === "string" && hit.unit.trim() ? ` ${hit.unit.trim()}` : "";
+    if (min !== null && max !== null) return `${min}–${max}${unit}`;
+    if (max !== null) return `≤ ${max}${unit}`;
+    return `≥ ${min}${unit}`;
+}
+
 /** 行内三态入口：父键下无生效值的叶子单独标「未设置」，其余交给 `sourceDisplayFor`。 */
 // oxlint-disable-next-line eslint/max-params -- 调用点只有一个，拆对象只增加噪音
 export function sourceDisplayForField(
@@ -128,11 +156,12 @@ export function sourceDisplayForField(
     layer: ConfigLayer | undefined,
     t: Translate,
     hasEffectiveValue: boolean,
-): { badge: string; hint: string; showBadge: boolean } {
+): { badge: string; hint: string; showBadge: boolean; range: string } {
     const key = sourceMetaKey(meta, fieldKey);
-    if (!key) return { badge: "", hint: "", showBadge: false };
+    const range = boundsTextFor(meta, fieldKey);
+    if (!key) return { badge: "", hint: "", showBadge: false, range };
     if (key !== fieldKey && !hasEffectiveValue) {
-        return { badge: t("settings.configSourceNone"), hint: "", showBadge: true };
+        return { badge: t("settings.configSourceNone"), hint: "", showBadge: true, range };
     }
-    return sourceDisplayFor(meta, key, layer, t);
+    return { ...sourceDisplayFor(meta, key, layer, t), range };
 }

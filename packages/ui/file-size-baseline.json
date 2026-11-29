@@ -15,8 +15,8 @@
             "bytes": 22763
         },
         "src/components/settings/ConfigDomainPanel.vue": {
-            "lines": 1146,
-            "bytes": 58593
+            "lines": 1144,
+            "bytes": 58129
         },
         "src/components/settings/ConfigLayerPanels.vue": {
             "lines": 1088,
@@ -199,8 +199,8 @@
             "bytes": 38641
         },
         "src/stores/config.ts": {
-            "lines": 854,
-            "bytes": 41200
+            "lines": 873,
+            "bytes": 42030
         },
         "src/types/index.ts": {
             "lines": 1643,
@@ -235,5 +235,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-29T05:18:18.386Z"
+    "generatedAt": "2026-11-29T06:07:10.486Z"
 }
