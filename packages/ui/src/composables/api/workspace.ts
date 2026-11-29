@@ -13,6 +13,7 @@ import type {
 import { request, apiPost, workspaceHeaders } from "./_core";
 import { asRecord, asNonNegativeInteger, normalizeWorkspaceResponse } from "./_normalize";
 import type { ApiWorkspace } from "./_types";
+import type { components } from "../../types/generated/openapi";
 
 export type ApiNestedRepoKind = "nested" | "gitdir" | "submodule" | "bare" | "symlink";
 export interface ApiNestedRepoItem {
@@ -34,6 +35,8 @@ export interface ApiWorkspaceMember {
     role: "OWNER" | "EDITOR" | "VIEWER";
     createdAt: string;
 }
+/** task-1562: the CP candidate face returns no role or membership facts. */
+export type ApiWorkspaceMemberCandidate = components["schemas"]["MemberCandidateView"];
 export type MemberAssignableRole = "EDITOR" | "VIEWER";
 export interface MxcInstallSnapshot {
     state: "managed" | "system" | "missing";
@@ -352,6 +355,20 @@ export const workspaceApi = {
                 body: JSON.stringify(input),
             },
         );
+    },
+    async listWorkspaceMemberCandidates(
+        wsId: string,
+        q: string,
+        signal?: AbortSignal,
+    ): Promise<ApiWorkspaceMemberCandidate[]> {
+        const params = new URLSearchParams();
+        if (q.trim().length > 0) params.set("q", q.trim());
+        const suffix = params.toString();
+        const response = await request<unknown>(
+            `/workspaces/${encodeURIComponent(wsId)}/member-candidates${suffix ? `?${suffix}` : ""}`,
+            { headers: workspaceHeaders(wsId), signal },
+        );
+        return Array.isArray(response) ? (response as ApiWorkspaceMemberCandidate[]) : [];
     },
     async updateWorkspaceMemberRole(
         wsId: string,

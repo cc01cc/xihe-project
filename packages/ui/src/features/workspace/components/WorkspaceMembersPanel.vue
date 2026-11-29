@@ -7,8 +7,8 @@ import { api, ApiError, type MemberAssignableRole } from "../../../composables/a
 import { logger } from "../../../lib/logger";
 import { withErrorCode } from "../../../lib/errorMessages";
 import { usernameError } from "../../../lib/principalName";
-import Input from "../../../components/ui/input/Input.vue";
 import { Button } from "../../../components/ui/button";
+import WorkspaceMemberCandidateCombobox from "./WorkspaceMemberCandidateCombobox.vue";
 import {
     Select,
     SelectContent,
@@ -140,14 +140,11 @@ async function handleAdd() {
                 {{ t("workspace.membersAddUsernameLabel") }}
             </label>
             <div class="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-                <Input
+                <WorkspaceMemberCandidateCombobox
                     v-model="addUsername"
+                    :workspace-id="props.workspaceId"
                     :disabled="!addFormInteractive"
-                    :placeholder="t('workspace.membersAddUsernamePlaceholder')"
-                    :aria-labelledby="addUsernameLabelId"
-                    maxlength="32"
-                    data-testid="ws-members-add-input"
-                    @keyup.enter="() => void handleAdd()"
+                    :labelled-by="addUsernameLabelId"
                 />
                 <Select v-model="addRole" :disabled="!addFormInteractive">
                     <SelectTrigger
