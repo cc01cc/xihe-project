@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { request } from "@/composables/api";
+import { presentCauseError } from "@/lib/errorMessages";
+import { isMaskedFieldKey } from "../../../components/settings/configDraft";
+import type { components } from "@/types/generated/openapi";
 import SessionTierSelect from "../chat/components/SessionTierSelect.vue";
 import SessionContextTemplate from "../chat/components/SessionContextTemplate.vue";
 import SessionModelBindingSection from "../chat/components/SessionModelBindingSection.vue";
@@ -43,6 +48,72 @@ const props = defineProps<{ sessionId: string | null }>();
 const { t } = useI18n();
 const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch } =
     useSessionBranches(() => props.sessionId ?? "");
+
+type SessionConfigSnapshot = components["schemas"]["SessionConfigSnapshot"];
+
+/**
+ * task-1590: the session's frozen config snapshot is read-only here. It is the only face
+ * that can say *which layer supplied each value* (`src`), because the settings meta only
+ * covers the four editable layers. CP exposes no per-run projection, so the Run face cannot
+ * repeat these values; that stays a blocker rather than a second read source.
+ */
+const SOURCE_LABEL_KEYS: Record<string, string> = {
+    instance: "sessionSettings.configSnapshotSourceInstance",
+    user: "sessionSettings.configSnapshotSourceUser",
+    "workspace-default": "sessionSettings.configSnapshotSourceWorkspaceDefault",
+    workspace: "sessionSettings.configSnapshotSourceWorkspace",
+    default: "sessionSettings.configSnapshotSourceDefault",
+    env: "sessionSettings.configSnapshotSourceEnv",
+    inherited: "sessionSettings.configSnapshotSourceInherited",
+    session: "sessionSettings.configSnapshotSourceSession",
+};
+
+const snapshot = ref<SessionConfigSnapshot | null>(null);
+const snapshotLoading = ref(false);
+const snapshotError = ref("");
+const snapshotEntries = computed(() =>
+    Object.entries(snapshot.value?.values ?? {})
+        .map(([key, value]) => ({ key, value }))
+        .sort((left, right) => left.key.localeCompare(right.key)),
+);
+
+function sourceLabel(src: string): string {
+    const key = SOURCE_LABEL_KEYS[src];
+    return key ? t(key) : src;
+}
+
+/** Same masking rule as the settings panel: apiKey / secret / password never print whole. */
+function displayValue(key: string, value: string): string {
+    if (!value) return t("sessionSettings.configSnapshotEmptyValue");
+    if (!isMaskedFieldKey(key)) return value;
+    return value.length > 8 ? `${value.slice(0, 3)}****${value.slice(-4)}` : "****";
+}
+
+async function loadSnapshot(sessionId: string | null): Promise<void> {
+    snapshot.value = null;
+    snapshotError.value = "";
+    if (!sessionId) return;
+    snapshotLoading.value = true;
+    try {
+        snapshot.value = await request<SessionConfigSnapshot>(`/sessions/${sessionId}/config`);
+    } catch (cause) {
+        snapshotError.value = presentCauseError(
+            t,
+            cause,
+            t("sessionSettings.configSnapshotReadFailed"),
+        ).copy;
+    } finally {
+        snapshotLoading.value = false;
+    }
+}
+
+watch(
+    () => props.sessionId,
+    (sessionId) => {
+        void loadSnapshot(sessionId);
+    },
+    { immediate: true },
+);
 </script>
 
 <template>
@@ -97,6 +168,66 @@ const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch }
 
             <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-context">
                 <ContextSourcesU1 :session-id="sessionId" />
+            </div>
+
+            <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-config-snapshot">
+                <span class="mb-1 block truncate text-muted-foreground">{{
+                    t("sessionSettings.configSnapshotTitle")
+                }}</span>
+                <p
+                    v-if="snapshotLoading"
+                    class="text-muted-foreground"
+                    data-testid="session-config-snapshot-loading"
+                >
+                    {{ t("sessionSettings.configSnapshotLoading") }}
+                </p>
+                <p
+                    v-else-if="snapshotError"
+                    class="text-destructive"
+                    data-testid="session-config-snapshot-error"
+                >
+                    {{ snapshotError }}
+                </p>
+                <p
+                    v-else-if="snapshotEntries.length === 0"
+                    class="text-muted-foreground"
+                    data-testid="session-config-snapshot-empty"
+                >
+                    {{ t("sessionSettings.configSnapshotEmpty") }}
+                </p>
+                <ul v-else class="space-y-1">
+                    <li
+                        v-for="entry in snapshotEntries"
+                        :key="entry.key"
+                        class="flex min-w-0 items-start gap-2"
+                        :data-testid="`session-config-snapshot-${entry.key}`"
+                    >
+                        <span class="min-w-0 flex-1 truncate font-mono" :title="entry.key">{{
+                            entry.key
+                        }}</span>
+                        <span
+                            class="shrink-0 rounded border px-1"
+                            :data-testid="`session-config-snapshot-src-${entry.key}`"
+                            >{{ sourceLabel(entry.value.src) }}</span
+                        >
+                        <span
+                            class="max-w-[45%] min-w-0 truncate"
+                            :title="displayValue(entry.key, entry.value.v)"
+                            :data-testid="`session-config-snapshot-value-${entry.key}`"
+                            >{{ displayValue(entry.key, entry.value.v) }}</span
+                        >
+                        <span
+                            v-if="entry.value.clamped"
+                            class="shrink-0 text-muted-foreground"
+                            :data-testid="`session-config-snapshot-clamped-${entry.key}`"
+                            >{{
+                                t("sessionSettings.configSnapshotClampedFrom", {
+                                    value: entry.value.clampedFrom ?? "",
+                                })
+                            }}</span
+                        >
+                    </li>
+                </ul>
             </div>
 
             <div
