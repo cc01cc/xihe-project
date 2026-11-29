@@ -352,6 +352,13 @@ public class SpawnSubmissionCoordinator {
         childRun.setWaitingOnRunId(parentRun.getId().toString());
         childRun.setWaitingToolCallId(invocation.toolCallId());
         chatRunRepository.save(childRun);
+        // task-1592: the parent-side mirror of the awaiting link, written in THIS transaction.
+        // Without it nothing ever enters awaiting_child, so RunWakeupService has no parent to wake
+        // and the suspension columns stay dead. Single-child only: the columns are scalars (V191).
+        parentRun.setStatus(com.cc01cc.p.xihe.cp.chat.RunWakeupService.AWAITING_CHILD_STATUS);
+        parentRun.setAwaitingChildRunId(childRun.getId().toString());
+        parentRun.setAwaitingChildToolCallId(invocation.toolCallId());
+        chatRunRepository.save(parentRun);
         publishSpawnedHint(parentSession.getId().toString(), childSession.getId().toString(),
                 childRun.getId().toString());
 
