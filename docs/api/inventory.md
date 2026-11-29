@@ -87,6 +87,7 @@ one turn span several runs.
 | — | `GET/POST /api/v1/agent-principals/{principalId}/skills`, `/api/v1/skill-bindings` | 同角色面授权… | UI 0667 技能区块（PLAN-0680 加档位… | — |
 | — | `GET /api/v1/presets?workspaceId=` | user Bearer + 上述三原子之一 | PLAN-0667 UI 绑定候选下拉（lane-0659 实测 OWNER… | — |
 | Workspace members（**new**, PLAN-0565） | `GET/POST /api/v1/workspaces/{workspaceId}/members`, `PATCH/DELETE /api/v1/workspaces/{workspaceId}/members/{userId}` | user… | UI… | — |
+| — | `GET /api/v1/workspaces/{workspaceId}/member-candidates?q=` | user Bearer + workspace OWNER | UI 添加成员实时搜索（task-1562） | ACTIVE 未删非成员，username 升序，≤20 |
 | — | `POST /api/v1/agent-principals`, `GET /api/v1/agent-principals?workspaceId=`, `POST /api/v1/agent-principals/{principalId}/disable` | user Bearer + 创建门… | Principal… | — |
 | — | `GET /api/v1/agent-principals/{principalId}`, `GET /api/v1/agent-principals`, `/api/v1/instance/agent-principals` | 同列表（不引入新原子） | — | — |
 | — | `PATCH /api/v1/agent-principals/{principalId}`, `/hooks` | user Bearer + owner-or-N1（该裁定） | UI 只读订阅行（`WorkspaceAgentManagementDialog`… | — <!-- D-174 --> |
@@ -277,6 +278,14 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
     `role_bindings(scope=workspace)`（`WS_OWNER`/`WS_EDITOR`/`WS_VIEWER`），响应字段与上述矩阵不变，`workspace_users` 行在 V89 前仅作过渡镜像
   - 权限：user Bearer + Workspace 成员身份（矩阵见上）；写仅 OWNER / ADMIN 紧急移除
   - 调用方：UI Workspace Settings 成员 tab（PLAN-0565 M2）
+
+- `GET /api/v1/workspaces/{workspaceId}/member-candidates?q=`
+  - 来源：添加成员实时搜索（**new**, task-1562；Lead 裁定路线甲）
+  - 说明：只给工作区 OWNER，实例 ADMIN 无 OWNER 角色同样 403（与 addMember 的 PLAN-0565 ruling #3 对齐，否则展示不可执行的操作）。
+    候选 = `status=ACTIVE`、未软删、且不是本工作区当前成员；`q` 对 username/email/name 做大小写不敏感 contains，空或省略返回全部。
+    按 username 升序，固定上限 20；响应 `MemberCandidateView` 只含 `{userId, username, email, name}`，不携带角色或成员事实。只读，无 durable write。
+  - 权限：user Bearer + workspace OWNER
+  - 调用方：UI 添加成员输入框实时候选（task-1562 第二刀）
 
 - `POST /api/v1/agent-principals`, `GET /api/v1/agent-principals?workspaceId=`, `POST /api/v1/agent-principals/{principalId}/disable`
 - 来源：Agent principal creation（**改写**, PLAN-0622 M1；**PLAN-0629 该任务加 `roleIds`**；**该裁定 tier 移除 2026-11-05**） <!-- task-12 D-174 -->

@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**401** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 295 · 服务间 106
+- 规模：**402** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 296 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（401 / 401 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（402 / 402 个操作带 tag）。
 
-## public（295 operations · 公开 · 17 tags）
+## public（296 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -65,7 +65,7 @@
 | `POST /api/v1/users/{userId}/password-reset` | `resetUserPassword` | `bearerAuth` | Admin password reset (PLAN-0581) | 公开 |
 | `PATCH /api/v1/users/{userId}/status` | `changeUserStatus` | `bearerAuth` | Enable or disable an account (PLAN-0581) | 公开 |
 
-### workspace（37）
+### workspace（38）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/imports` | `listWorkspaceImports` | `bearerAuth` | List imports of one workspace | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/imports` | `createWorkspaceImport` | `bearerAuth` | Start a new workspace import | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/materialize` | `materializeWorkspace` | `bearerAuth` | Materialize one workspace | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/member-candidates` | `listWorkspaceMemberCandidates` | `bearerAuth` | List not-yet-member accounts for the add-member live search (task-1562) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/members` | `listWorkspaceMembers` | `bearerAuth` | List workspace members (PLAN-0565) | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/members` | `addWorkspaceMember` | `bearerAuth` | Add an existing account as a workspace member (PLAN-0565) | 公开 |
 | `PATCH /api/v1/workspaces/{workspaceId}/members/{userId}` | `updateWorkspaceMemberRole` | `bearerAuth` | Change one member's role (PLAN-0565) | 公开 |

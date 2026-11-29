@@ -7,21 +7,31 @@ import com.cc01cc.p.xihe.cp.auth.NameFormat;
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.workspace.MemberView;
+import com.cc01cc.p.xihe.cp.workspace.MemberCandidateView;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.MaintenanceWriteFreeze;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
+import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * PLAN-0565: workspace membership management (spec/api-members-contract.md).
@@ -50,6 +60,8 @@ import java.util.UUID;
 public class WorkspaceMemberService {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceMemberService.class);
+    /** task-1562: the add-member live search returns at most this many not-yet-member accounts. */
+    private static final int MEMBER_CANDIDATE_LIMIT = 20;
 
     private final WorkspaceRepository workspaceRepository;
     private final UserRepository userRepository;
@@ -84,6 +96,58 @@ public class WorkspaceMemberService {
         return memberships.members(UUID.fromString(workspaceId)).stream()
                 .map(WorkspaceMemberService::toView)
                 .toList();
+    }
+
+    /**
+     * task-1562 (甲): not-yet-member accounts for the add-member live search.
+     *
+     * <p>Same gate as {@link #addMember}: a caller must pass {@link #authorize} and be the
+     * workspace OWNER. Instance administrators without the workspace role are deliberately
+     * refused, because they cannot add members either (PLAN-0565 ruling #3); showing them
+     * candidates would advertise an operation they cannot perform.</p>
+     *
+     * <p>{@code q} is a case-insensitive substring over username/email/name, the same match
+     * shape as the admin user list. Blank means "all candidates", still capped at
+     * {@value #MEMBER_CANDIDATE_LIMIT}. Only ACTIVE, non-soft-deleted accounts qualify, and a
+     * current workspace member is never a candidate (adding them would answer 409).</p>
+     */
+    @Transactional(readOnly = true)
+    public List<MemberCandidateView> listMemberCandidates(String workspaceId, String q,
+            String callerUserId) {
+        Caller caller = authorize(workspaceId, callerUserId);
+        requireOwner(caller);
+        UUID workspaceUuid = UUID.fromString(workspaceId);
+        String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        Set<UUID> memberIds = memberships.members(workspaceUuid).stream()
+                .map(WorkspaceMembershipService.Member::userId)
+                .collect(Collectors.toSet());
+        Specification<User> spec = candidateSpec(memberIds, needle);
+        return userRepository.findAll(spec,
+                        PageRequest.of(0, MEMBER_CANDIDATE_LIMIT,
+                                Sort.by(Sort.Direction.ASC, "username")))
+                .getContent().stream()
+                .map(user -> new MemberCandidateView(user.getId(), user.getUsername(),
+                        user.getEmail(), user.getName()))
+                .toList();
+    }
+
+    private static Specification<User> candidateSpec(Set<UUID> memberIds, String needle) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("status"), UserStatus.ACTIVE));
+            predicates.add(cb.isNull(root.get("deletedAt")));
+            if (!needle.isEmpty()) {
+                String pattern = "%" + needle + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("username")), pattern),
+                        cb.like(cb.lower(root.get("email")), pattern),
+                        cb.like(cb.lower(root.get("name")), pattern)));
+            }
+            if (!memberIds.isEmpty()) {
+                predicates.add(cb.not(root.get("id").in(memberIds)));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     /**

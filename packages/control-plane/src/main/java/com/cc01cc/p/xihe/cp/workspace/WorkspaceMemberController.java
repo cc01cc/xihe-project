@@ -1,10 +1,12 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.service.WorkspaceMemberService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -25,7 +28,7 @@ import java.util.List;
  * ({@code TenantContext} user id + instance role, ruling #3).
  */
 @RestController
-@RequestMapping("/api/v1/workspaces/{workspaceId}/members")
+@RequestMapping("/api/v1/workspaces/{workspaceId}")
 public class WorkspaceMemberController {
 
     private final WorkspaceMemberService memberService;
@@ -34,13 +37,29 @@ public class WorkspaceMemberController {
         this.memberService = memberService;
     }
 
-    @GetMapping
+    @GetMapping("/members")
     @PreAuthorize("isAuthenticated()")
     public List<MemberView> list(@PathVariable String workspaceId) {
         return memberService.listMembers(workspaceId, TenantContext.getUserId());
     }
 
-    @PostMapping
+    /**
+     * task-1562: non-ADMIN member candidates for the add-member live search.
+     * Authorization lives in {@link WorkspaceMemberService}; the controller only bounds
+     * the needle length and forwards the caller context.
+     */
+    @GetMapping("/member-candidates")
+    @PreAuthorize("isAuthenticated()")
+    public List<MemberCandidateView> memberCandidates(@PathVariable String workspaceId,
+            @RequestParam(value = "q", required = false) String q) {
+        if (q != null && q.length() > 120) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "q must be at most 120 characters");
+        }
+        return memberService.listMemberCandidates(workspaceId, q, TenantContext.getUserId());
+    }
+
+    @PostMapping("/members")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<MemberView> add(@PathVariable String workspaceId,
             @Valid @RequestBody AddMemberRequest request) {
@@ -49,7 +68,7 @@ public class WorkspaceMemberController {
         return ResponseEntity.status(201).body(view);
     }
 
-    @PatchMapping("/{userId}")
+    @PatchMapping("/members/{userId}")
     @PreAuthorize("isAuthenticated()")
     public MemberView updateRole(@PathVariable String workspaceId,
             @PathVariable String userId,
@@ -63,14 +82,14 @@ public class WorkspaceMemberController {
      * ({@code CapabilityProjectionService.permissionsFor}) that backs {@code GET /api/v1/me/permissions},
      * so the two faces cannot drift. Authorization lives in the service.
      */
-    @GetMapping("/{userId}/effective-permissions")
+    @GetMapping("/members/{userId}/effective-permissions")
     @PreAuthorize("isAuthenticated()")
     public CapabilityProjectionService.SelfPermissions effectivePermissions(
             @PathVariable String workspaceId, @PathVariable String userId) {
         return memberService.effectivePermissions(workspaceId, userId, TenantContext.getUserId());
     }
 
-    @DeleteMapping("/{userId}")
+    @DeleteMapping("/members/{userId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> remove(@PathVariable String workspaceId,
             @PathVariable String userId) {
