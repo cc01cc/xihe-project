@@ -67,6 +67,9 @@ public class SpawnSubmissionCoordinator {
     /** task-1520: the child's config document is derived from the parent's frozen snapshot. */
     @Autowired
     private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
+    /** task-1522: the child's allowed rows are written from the inherited document. */
+    @Autowired
+    private com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService sessionAllowedConfigService;
     /** task-542: freeze-audit for the child Session this cluster creates; fail-open, same contract. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
     /** optional by contract: a missing hint publisher must not fail a durable spawn (task-21/F1). */
@@ -322,6 +325,8 @@ public class SpawnSubmissionCoordinator {
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
         sessionRepository.save(childSession);
+        sessionAllowedConfigService.freezeForChild(childSession.getId(), parentSession, parentRun,
+                childSession.getConfigSnapshot());
         // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session (README frozen ruling
         // #1), so it must own exactly one PRIMARY — the same rule as create (SessionService.java:139)
         // and fork (SessionService.java:173). Without it the child's roster is empty, so the 0624

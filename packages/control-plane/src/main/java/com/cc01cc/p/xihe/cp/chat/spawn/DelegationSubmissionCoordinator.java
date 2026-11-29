@@ -47,6 +47,9 @@ public class DelegationSubmissionCoordinator {
     /** task-1520: the delegated child's config document is derived from the parent's snapshot. */
     @Autowired
     private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
+    /** task-1522: the delegated child's allowed rows are written from the inherited document. */
+    @Autowired
+    private com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService sessionAllowedConfigService;
     /** task-542: the child Session freeze-audit for the delegation route. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
 
@@ -187,6 +190,8 @@ public class DelegationSubmissionCoordinator {
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
         sessionRepository.save(childSession);
+        sessionAllowedConfigService.freezeForChild(childSession.getId(), parentSession, parentRun,
+                childSession.getConfigSnapshot());
         sessionParticipantService.ensurePrimaryParticipant(childSession.getId(), agentPrincipalId);
 
         String requestId = UUID.randomUUID().toString();

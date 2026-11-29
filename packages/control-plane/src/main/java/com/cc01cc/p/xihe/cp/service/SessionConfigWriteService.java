@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -37,11 +38,14 @@ public class SessionConfigWriteService {
 
     private final SessionRepository sessionRepository;
     private final SessionConfigSnapshotService snapshotService;
+    private final SessionAllowedConfigService allowedConfigService;
 
     public SessionConfigWriteService(SessionRepository sessionRepository,
-                                     SessionConfigSnapshotService snapshotService) {
+                                     SessionConfigSnapshotService snapshotService,
+                                     SessionAllowedConfigService allowedConfigService) {
         this.sessionRepository = sessionRepository;
         this.snapshotService = snapshotService;
+        this.allowedConfigService = allowedConfigService;
     }
 
     @Transactional
@@ -49,6 +53,9 @@ public class SessionConfigWriteService {
         Session session = sessionRepository.findById(parseUuid(sessionId))
                 .filter(found -> !found.isArchived())
                 .orElseThrow(SessionConfigWriteService::sessionNotFound);
+        if (session.getSpawnedFromSessionId() != null) {
+            allowedConfigService.requireWithinAllowed(session.getId(), changes);
+        }
         JsonNode updated = snapshotService.update(session.getConfigSnapshot(), changes, actorId);
         session.setConfigSnapshot(updated);
         sessionRepository.save(session);
