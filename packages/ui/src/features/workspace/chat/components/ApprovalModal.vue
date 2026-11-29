@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { getActivePinia } from "pinia";
 import BaseModal from "../../../../components/shared/BaseModal.vue";
@@ -9,20 +9,13 @@ import { bareAtom, useAuthStore } from "../../../../stores/auth";
 import { logger } from "../../../../lib/logger";
 import type {
     ApprovalDecisionEnvelope,
-    ApprovalPolicyMode,
     ApprovalPolicyShape,
-    ApprovalPolicySourceLayer,
     ApprovalRequest,
-    ApprovalRequestOrigin,
 } from "../../../../types";
-import { Bot, LoaderCircle, ShieldAlert, ShieldCheck } from "@lucide/vue";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import ApprovalSummary from "./approval-modal/ApprovalSummary.vue";
+import ApprovalDecisionActions from "./approval-modal/ApprovalDecisionActions.vue";
+import ApprovalClassifyForm from "./approval-modal/ApprovalClassifyForm.vue";
+import ApprovalSaveRuleForm from "./approval-modal/ApprovalSaveRuleForm.vue";
 
 const props = withDefaults(
     defineProps<{
@@ -81,13 +74,14 @@ const feedback = computed({
     set: (value: string) => emit("update:draft", value),
 });
 const saveValidationError = ref<string | null>(null),
-    onceButton = ref<HTMLButtonElement | null>(null);
-const sessionButton = ref<HTMLButtonElement | null>(null),
-    saveButton = ref<HTMLButtonElement | null>(null);
-const saveConfirmButton = ref<HTMLButtonElement | null>(null),
     approvalContent = ref<HTMLDivElement | null>(null);
 let previouslyFocused: HTMLElement | null = null;
 const maxDecisionTextLength = 512;
+
+const decisionActions =
+    useTemplateRef<InstanceType<typeof ApprovalDecisionActions>>("decisionActions");
+const classifyForm = useTemplateRef<InstanceType<typeof ApprovalClassifyForm>>("classifyForm");
+const saveRuleForm = useTemplateRef<InstanceType<typeof ApprovalSaveRuleForm>>("saveRuleForm");
 
 // Classification workflow (PLAN-0328 T1.14 / spec/ui-ux §3.4): unclassified tools may only be
 // allowed once, and only after an explicit classification. Never auto-approve.
@@ -99,57 +93,6 @@ const classifyError = ref<string | null>(null);
 // Monotonic token for the classify step: reset/cancel/request-change bumps it so a write that
 // resolves later can never emit a decision for a request (or form state) that no longer applies.
 let classifyGeneration = 0;
-const classifyEntryButton = ref<HTMLButtonElement | null>(null),
-    classifyInput = ref<HTMLInputElement | null>(null);
-const classifyActionClassSuggestions = ["read", "write", "delete", "exec", "network", "credential"];
-
-const sourceLayerLabels: Record<ApprovalPolicySourceLayer, string> = {
-    builtin: "chat.approvalLayerBuiltin",
-    instance: "chat.approvalLayerInstance",
-    user: "chat.approvalLayerUser",
-    workspace: "chat.approvalLayerWorkspace",
-    session: "chat.approvalLayerSession",
-    per_call: "chat.approvalLayerPerCall",
-};
-
-const modeLabels: Record<Exclude<ApprovalPolicyMode, null>, string> = {
-    manual: "chat.approvalModeManual",
-    auto: "chat.approvalModeAuto",
-};
-
-const originLabels: Record<ApprovalRequestOrigin, string> = {
-    cp_gate: "chat.approvalOriginCpGate",
-    agent_relay: "chat.approvalOriginAgentRelay",
-};
-
-/** Durable provenance badge (PLAN-0371); unknown/missing/null values render nothing. */
-const originLabel = computed(() => {
-    const origin = props.approval?.origin;
-    if (!origin) return "";
-    const labelKey = (originLabels as Record<string, string | undefined>)[origin];
-    return labelKey ? t(labelKey) : "";
-});
-
-const shapeLabels: Record<ApprovalPolicyShape, string> = {
-    structured: "chat.approvalShapeStructured",
-    interpreter: "chat.approvalShapeInterpreter",
-    opaque: "chat.approvalShapeOpaque",
-};
-
-/** Shape label that tolerates values outside the contract instead of failing the i18n lookup. */
-const shapeLabel = computed(() => {
-    const shape = props.approval?.policy?.shape;
-    if (!shape) return "";
-    const labelKey = (shapeLabels as Record<string, string | undefined>)[shape];
-    return labelKey ? t(labelKey) : shape;
-});
-
-const shapeWarning = computed(() => {
-    const shape = props.approval?.policy?.shape;
-    if (shape === "interpreter") return t("chat.approvalShapeInterpreterWarning");
-    if (shape === "opaque") return t("chat.approvalShapeOpaqueWarning");
-    return "";
-});
 
 const canSubmit = computed(
     () =>
@@ -168,13 +111,6 @@ const isDeleteActionClass = computed(
     () => bareAtom(props.approval?.policy?.actionClass) === "delete",
 );
 
-/**
- * PLAN-0625 G（D25-04"守卫不执行"）：守卫建议是**审批的输入**，不是裁决。
- * - 只在 `policy.hooks` 通过严格版本解析（version===1）后才有内容；
- * - **deny 建议用琥珀色，不用红色** —— 红色在本卡语义里 = 拒绝，建议不能越权；
- * - 无 hooks / 版本未知 ⇒ 区块不渲染（normalize 层已 fail-closed）。
- */
-const guardAdvisors = computed(() => props.approval?.policy?.hooks?.advisors ?? []);
 /**
  * Decision tiers the server accepts for this tool shape (CP ReusePolicy.allowedTiers):
  * structured → once/session/saved; structured+delete and opaque/unclassified → once only;
@@ -222,11 +158,6 @@ const canSubmitClassify = computed(
         !classifySubmitting.value &&
         classifyActionClass.value.trim().length > 0,
 );
-const modeAtGrant = computed(() =>
-    props.approval?.modeAtGrant !== undefined
-        ? props.approval.modeAtGrant
-        : props.approval?.policy?.modeAtGrant,
-);
 const normalizedResource = computed(() => resource.value.trim());
 const normalizedFeedback = computed(() => feedback.value.trim());
 const feedbackTooLong = computed(() => normalizedFeedback.value.length > maxDecisionTextLength);
@@ -262,12 +193,14 @@ function resetForm() {
 
 function focusMainAction() {
     void nextTick(() => {
-        if (onceButton.value) {
-            onceButton.value.focus();
-        } else if (sessionButton.value) {
-            sessionButton.value.focus();
+        const actions = decisionActions.value;
+        if (!actions) return;
+        if (actions.onceButton) {
+            actions.onceButton.focus();
+        } else if (actions.sessionButton) {
+            actions.sessionButton.focus();
         } else {
-            saveButton.value?.focus();
+            actions.saveButton?.focus();
         }
     });
 }
@@ -328,13 +261,13 @@ function submitAllow(decision: "once" | "session") {
 function openSaveConfirmation() {
     if (!canSubmit.value || !isStructuredPolicy.value) return;
     saveConfirming.value = true;
-    void nextTick(() => saveConfirmButton.value?.focus());
+    void nextTick(() => saveRuleForm.value?.confirmButton?.focus());
 }
 
 function cancelSaveConfirmation() {
     saveConfirming.value = false;
     saveValidationError.value = null;
-    void nextTick(() => saveButton.value?.focus());
+    void nextTick(() => decisionActions.value?.saveButton?.focus());
 }
 
 function submitSaved() {
@@ -377,7 +310,7 @@ function openClassifyConfirmation() {
     classifyError.value = null;
     classifyActionClass.value = "";
     classifyShape.value = "opaque";
-    void nextTick(() => classifyInput.value?.focus());
+    void nextTick(() => classifyForm.value?.input?.focus());
 }
 
 function cancelClassifyConfirmation() {
@@ -387,7 +320,7 @@ function cancelClassifyConfirmation() {
     classifyConfirming.value = false;
     classifySubmitting.value = false;
     classifyError.value = null;
-    void nextTick(() => classifyEntryButton.value?.focus());
+    void nextTick(() => decisionActions.value?.classifyEntryButton?.focus());
 }
 
 async function submitClassification() {
@@ -503,626 +436,64 @@ onBeforeUnmount(() => {
             @keydown="handleContentKeydown"
         >
             <template v-if="approval">
-                <p class="mb-4 text-sm text-muted-foreground">
-                    {{ t("chat.approvalDescription") }}
-                </p>
-                <p
-                    v-if="queueTotal > 1"
-                    data-testid="approval-queue-progress"
-                    class="mb-4 text-xs text-muted-foreground"
-                >
-                    {{ t("chat.approvalQueueProgress", { position: 1, total: queueTotal }) }}
-                </p>
-                <p
-                    v-if="approval.state === 'dispatch_unknown'"
-                    data-testid="approval-retry-warning"
-                    class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
-                    role="alert"
-                >
-                    {{ t("chat.approvalDispatchUnknown") }}
-                </p>
-
-                <section
-                    class="mb-4 space-y-3"
-                    :aria-labelledby="`approval-tool-${approval.requestId}`"
-                >
-                    <div class="flex flex-wrap items-center gap-2 text-sm">
-                        <Bot class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        <span
-                            :id="`approval-tool-${approval.requestId}`"
-                            data-testid="approval-tool"
-                            class="font-medium"
-                            >{{ approval.tool }}</span
-                        >
-                        <span
-                            v-if="originLabel"
-                            data-testid="approval-origin"
-                            class="inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs text-muted-foreground"
-                            >{{ originLabel }}</span
-                        >
-                    </div>
-                    <div>
-                        <p class="mb-1 text-xs font-medium tracking-wide text-muted-foreground">
-                            {{ t("chat.approvalAction") }}
-                        </p>
-                        <p data-testid="approval-action" class="text-sm whitespace-pre-wrap">
-                            {{ approval.action }}
-                        </p>
-                    </div>
-                    <div>
-                        <p class="mb-1 text-xs font-medium tracking-wide text-muted-foreground">
-                            {{ t("chat.approvalDetails") }}
-                        </p>
-                        <pre
-                            data-testid="approval-details"
-                            class="max-h-48 overflow-y-auto whitespace-pre-wrap break-all rounded-lg border bg-muted/50 p-3 text-xs font-mono"
-                            >{{ approval.details }}</pre>
-                    </div>
-                </section>
-
-                <!--
-                    PLAN-0625 G：守卫建议区块。琥珀色 = "建议拒绝"（D25-04：守卫不执行，
-                    建议不是拒绝 —— 红色在本卡是"已拒绝"的语义，不能给建议用）。
-                -->
-                <section
-                    v-if="guardAdvisors.length > 0"
-                    data-testid="approval-guard-advice"
-                    class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3"
-                >
-                    <h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-                        <ShieldAlert class="size-4 text-amber-600 dark:text-amber-400" />
-                        {{ t("chat.approvalGuardAdvice") }}
-                    </h3>
-                    <ul class="space-y-2 text-xs">
-                        <li
-                            v-for="advisor in guardAdvisors"
-                            :key="`${advisor.kind}-${advisor.at}`"
-                            class="rounded border border-amber-500/30 bg-background/60 p-2"
-                            :data-guard-kind="advisor.kind"
-                            :data-guard-verdict="advisor.verdict"
-                        >
-                            <p class="flex items-center gap-1.5">
-                                <span
-                                    class="rounded border border-amber-500/40 px-1.5 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400"
-                                    data-testid="approval-guard-verdict"
-                                >
-                                    {{
-                                        advisor.verdict === "deny"
-                                            ? t("chat.approvalGuardVerdictDeny")
-                                            : t("chat.approvalGuardVerdictApprove")
-                                    }}
-                                </span>
-                                <span class="text-muted-foreground">{{ advisor.at }}</span>
-                            </p>
-                            <p
-                                v-if="advisor.reason"
-                                class="mt-1 whitespace-pre-wrap"
-                                data-testid="approval-guard-reason"
-                            >
-                                {{ advisor.reason }}
-                            </p>
-                        </li>
-                    </ul>
-                </section>
-                <section
-                    data-testid="approval-evidence-section"
-                    class="mb-4 rounded-lg border bg-muted/20 p-3"
-                >
-                    <h3 class="mb-2 text-sm font-semibold">{{ t("chat.approvalEvidence") }}</h3>
-                    <div
-                        v-if="approval.policy || modeAtGrant !== undefined"
-                        data-testid="approval-evidence"
-                        class="space-y-2 text-xs"
-                    >
-                        <dl class="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-2">
-                            <template v-if="approval.policy">
-                                <dt class="text-muted-foreground">
-                                    {{ t("chat.approvalEvidenceActionClass") }}
-                                </dt>
-                                <dd
-                                    data-testid="approval-evidence-action-class"
-                                    class="break-all font-mono"
-                                >
-                                    {{ approval.policy.actionClass }}
-                                </dd>
-                                <dt class="text-muted-foreground">
-                                    {{ t("chat.approvalEvidenceShape") }}
-                                </dt>
-                                <dd data-testid="approval-evidence-shape">{{ shapeLabel }}</dd>
-                                <dt class="text-muted-foreground">
-                                    {{ t("chat.approvalEvidenceMatchedRule") }}
-                                </dt>
-                                <dd
-                                    data-testid="approval-evidence-matched-rule"
-                                    class="break-all font-mono"
-                                >
-                                    {{
-                                        approval.policy.matchedRule ??
-                                        t("chat.approvalNoMatchedRule")
-                                    }}
-                                </dd>
-                                <dt class="text-muted-foreground">
-                                    {{ t("chat.approvalEvidenceSourceLayer") }}
-                                </dt>
-                                <dd data-testid="approval-evidence-source-layer">
-                                    {{ t(sourceLayerLabels[approval.policy.sourceLayer]) }}
-                                </dd>
-                                <dt class="text-muted-foreground">
-                                    {{ t("chat.approvalEvidenceReason") }}
-                                </dt>
-                                <dd
-                                    data-testid="approval-evidence-reason"
-                                    class="whitespace-pre-wrap"
-                                >
-                                    {{ approval.policy.reason }}
-                                </dd>
-                                <dt class="text-muted-foreground">
-                                    {{ t("chat.approvalEvidenceMode") }}
-                                </dt>
-                                <dd data-testid="approval-evidence-mode">
-                                    {{
-                                        approval.policy.mode === null
-                                            ? t("chat.approvalModeUnavailable")
-                                            : t(modeLabels[approval.policy.mode])
-                                    }}
-                                </dd>
-                            </template>
-                            <template v-if="modeAtGrant !== undefined">
-                                <dt class="text-muted-foreground">
-                                    {{ t("chat.approvalEvidenceModeAtGrant") }}
-                                </dt>
-                                <dd data-testid="approval-evidence-mode-at-grant">
-                                    {{
-                                        modeAtGrant === null
-                                            ? t("chat.approvalModeUnavailable")
-                                            : t(modeLabels[modeAtGrant])
-                                    }}
-                                </dd>
-                            </template>
-                        </dl>
-                        <p
-                            v-if="shapeWarning"
-                            data-testid="approval-shape-warning"
-                            class="border-t border-border/70 pt-2 text-muted-foreground"
-                        >
-                            {{ shapeWarning }}
-                        </p>
-                    </div>
-                    <p
-                        v-else
-                        data-testid="approval-evidence-unavailable"
-                        class="text-sm text-muted-foreground"
-                    >
-                        {{ t("chat.approvalEvidenceUnavailable") }}
-                    </p>
-                </section>
+                <ApprovalSummary :approval="approval" :queue-total="queueTotal" />
 
                 <template v-if="!saveConfirming && !classifyConfirming">
-                    <p
-                        v-if="isUnclassifiedPolicy"
-                        data-testid="approval-unclassified-notice"
-                        class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
-                        role="status"
-                    >
-                        {{ t("chat.approvalUnclassifiedNotice") }}
-                    </p>
-
-                    <p
-                        v-if="resolvedElsewhere"
-                        data-testid="approval-resolved-elsewhere"
-                        class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
-                        role="status"
-                    >
-                        {{ t("workspace.approvalResolvedElsewhere") }}
-                        <span class="block text-xs text-muted-foreground">
-                            {{ t("workspace.approvalResolvedElsewhereDraftKept") }}
-                        </span>
-                    </p>
-
-                    <div class="mb-4 space-y-1.5">
-                        <label for="approval-feedback" class="text-sm font-medium">{{
-                            t("chat.approvalRejectFeedbackLabel")
-                        }}</label>
-                        <p class="text-xs text-muted-foreground">
-                            {{ t("chat.approvalRejectFeedbackOptional") }}
-                        </p>
-                        <textarea
-                            id="approval-feedback"
-                            v-model="feedback"
-                            data-testid="approval-feedback"
-                            rows="3"
-                            class="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                            :placeholder="t('chat.approvalRejectFeedbackPlaceholder')"
-                            :disabled="busy || submitted"
-                            maxlength="512"
-                        />
-                        <p
-                            v-if="feedbackTooLong"
-                            data-testid="approval-feedback-validation"
-                            class="text-sm text-destructive"
-                            role="alert"
-                        >
-                            {{ t("chat.approvalRejectFeedbackTooLong") }}
-                        </p>
-                    </div>
-
-                    <p
-                        v-if="error"
-                        id="approval-error"
-                        data-testid="approval-error"
-                        class="mb-3 text-sm text-destructive"
-                        role="alert"
-                    >
-                        {{ error }}
-                    </p>
-                    <p
-                        v-if="tierGateReason"
-                        data-testid="approval-tier-gate-reason"
-                        class="mb-3 text-xs text-muted-foreground"
-                    >
-                        {{ tierGateReason }}
-                    </p>
-
-                    <div class="flex flex-wrap justify-end gap-2 border-t pt-3">
-                        <button
-                            ref="onceButton"
-                            data-testid="approval-approve"
-                            type="button"
-                            class="order-first inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="!canSubmit"
-                            @click="submitAllow('once')"
-                        >
-                            <LoaderCircle
-                                v-if="busy"
-                                class="mr-1.5 size-4 animate-spin"
-                                aria-hidden="true"
-                            />
-                            {{ busy ? t("common.saving") : t("chat.approvalAllowOnce") }}
-                        </button>
-                        <button
-                            ref="sessionButton"
-                            v-if="canOfferSessionTier"
-                            data-testid="approval-allow-session"
-                            type="button"
-                            class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="!canSubmit"
-                            @click="submitAllow('session')"
-                        >
-                            {{ t("chat.approvalAllowSession") }}
-                        </button>
-                        <button
-                            v-if="canOfferSavedTier"
-                            ref="saveButton"
-                            data-testid="approval-save-rule"
-                            type="button"
-                            class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="!canSubmit"
-                            @click="openSaveConfirmation"
-                        >
-                            {{ t("chat.approvalSaveRule") }}
-                        </button>
-                        <button
-                            v-if="showClassifyEntry"
-                            ref="classifyEntryButton"
-                            data-testid="approval-classify-entry"
-                            type="button"
-                            class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 px-3 py-2 text-sm font-medium transition hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="!canSubmit"
-                            @click="openClassifyConfirmation"
-                        >
-                            <ShieldCheck class="size-4" aria-hidden="true" />
-                            {{ t("chat.approvalClassifyAndAllow") }}
-                        </button>
-                        <button
-                            data-testid="approval-reject"
-                            type="button"
-                            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-destructive/40 px-3 py-2 text-sm font-medium text-destructive transition hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="!canSubmitReject"
-                            @click="submitReject"
-                        >
-                            {{ t("chat.reject") }}
-                        </button>
-                    </div>
+                    <ApprovalDecisionActions
+                        ref="decisionActions"
+                        v-model:draft="feedback"
+                        :approval="approval"
+                        :busy="busy"
+                        :submitted="submitted"
+                        :error="error"
+                        :resolved-elsewhere="resolvedElsewhere"
+                        :is-unclassified-policy="isUnclassifiedPolicy"
+                        :can-submit="canSubmit"
+                        :can-submit-reject="canSubmitReject"
+                        :feedback-too-long="feedbackTooLong"
+                        :can-offer-session-tier="canOfferSessionTier"
+                        :can-offer-saved-tier="canOfferSavedTier"
+                        :show-classify-entry="showClassifyEntry"
+                        :tier-gate-reason="tierGateReason"
+                        @submit-allow="submitAllow"
+                        @open-save="openSaveConfirmation"
+                        @open-classify="openClassifyConfirmation"
+                        @submit-reject="submitReject"
+                    />
                 </template>
 
                 <template v-else-if="classifyConfirming">
-                    <section data-testid="approval-classifying" class="space-y-4">
-                        <div>
-                            <h3 class="text-base font-semibold">
-                                {{ t("chat.approvalClassifyTitle") }}
-                            </h3>
-                            <p class="mt-1 text-sm text-muted-foreground">
-                                {{ t("chat.approvalClassifyDescription") }}
-                            </p>
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="approval-classify-action-class" class="text-sm font-medium">
-                                {{ t("chat.approvalClassifyActionClass") }}
-                            </label>
-                            <input
-                                id="approval-classify-action-class"
-                                ref="classifyInput"
-                                v-model="classifyActionClass"
-                                data-testid="approval-classify-action-class"
-                                type="text"
-                                list="approval-classify-action-classes"
-                                autocomplete="off"
-                                maxlength="64"
-                                class="w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                                :placeholder="t('chat.approvalClassifyActionClassPlaceholder')"
-                                :disabled="busy || submitted || classifySubmitting"
-                            />
-                            <datalist id="approval-classify-action-classes">
-                                <option
-                                    v-for="item in classifyActionClassSuggestions"
-                                    :key="item"
-                                    :value="item"
-                                />
-                            </datalist>
-                            <p
-                                v-if="!classifyActionClass.trim()"
-                                class="text-xs text-muted-foreground"
-                            >
-                                {{ t("chat.approvalClassifyActionClassRequired") }}
-                            </p>
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="approval-classify-shape" class="text-sm font-medium">{{
-                                t("chat.approvalClassifyShape")
-                            }}</label>
-                            <Select
-                                :model-value="classifyShape"
-                                :disabled="busy || submitted || classifySubmitting"
-                                @update:model-value="
-                                    (value) =>
-                                        (classifyShape = String(value) as ApprovalPolicyShape)
-                                "
-                            >
-                                <SelectTrigger
-                                    id="approval-classify-shape"
-                                    data-testid="approval-classify-shape"
-                                    class="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="structured">{{
-                                        t("chat.approvalShapeStructured")
-                                    }}</SelectItem>
-                                    <SelectItem value="interpreter">{{
-                                        t("chat.approvalShapeInterpreter")
-                                    }}</SelectItem>
-                                    <SelectItem value="opaque">{{
-                                        t("chat.approvalShapeOpaque")
-                                    }}</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <p
-                            data-testid="approval-classify-authority"
-                            class="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground"
-                        >
-                            {{ t("chat.approvalClassifyAuthorityHint") }}
-                        </p>
-                        <p
-                            data-testid="approval-classify-once-note"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{ t("chat.approvalClassifyRequiresOnce") }}
-                        </p>
-
-                        <p
-                            v-if="classifyError"
-                            data-testid="approval-classify-error"
-                            class="text-sm text-destructive"
-                            role="alert"
-                        >
-                            {{ classifyError }}
-                        </p>
-                        <p
-                            v-if="error"
-                            data-testid="approval-error"
-                            class="text-sm text-destructive"
-                            role="alert"
-                        >
-                            {{ error }}
-                        </p>
-
-                        <div class="flex flex-wrap justify-end gap-2 border-t pt-3">
-                            <button
-                                type="button"
-                                data-testid="approval-classify-back"
-                                class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                                :disabled="busy || classifySubmitting"
-                                @click="cancelClassifyConfirmation"
-                            >
-                                {{ t("chat.approvalClassifyBack") }}
-                            </button>
-                            <button
-                                type="button"
-                                data-testid="approval-classify-submit"
-                                class="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                                :disabled="!canSubmitClassify"
-                                @click="submitClassification"
-                            >
-                                <LoaderCircle
-                                    v-if="classifySubmitting"
-                                    class="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                                {{ t("chat.approvalClassifySubmit") }}
-                            </button>
-                        </div>
-                    </section>
+                    <ApprovalClassifyForm
+                        ref="classifyForm"
+                        v-model:action-class="classifyActionClass"
+                        v-model:shape="classifyShape"
+                        v-model:submitting="classifySubmitting"
+                        v-model:classification-error="classifyError"
+                        :busy="busy"
+                        :submitted="submitted"
+                        :error="error"
+                        :can-submit="canSubmitClassify"
+                        @cancel="cancelClassifyConfirmation"
+                        @submit="submitClassification"
+                    />
                 </template>
 
                 <template v-else>
-                    <section data-testid="approval-save-confirm" class="space-y-4">
-                        <div>
-                            <h3 class="text-base font-semibold">
-                                {{ t("chat.approvalSaveRuleTitle") }}
-                            </h3>
-                            <p class="mt-1 text-sm text-muted-foreground">
-                                {{ t("chat.approvalSaveRuleDescription") }}
-                            </p>
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="approval-rule-layer" class="text-sm font-medium">{{
-                                t("chat.approvalRuleLayer")
-                            }}</label>
-                            <Select
-                                :model-value="savedLayer"
-                                :disabled="busy || submitted"
-                                @update:model-value="
-                                    (value) => (savedLayer = String(value) as 'workspace' | 'user')
-                                "
-                            >
-                                <SelectTrigger
-                                    id="approval-rule-layer"
-                                    data-testid="approval-rule-layer"
-                                    class="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="workspace">{{
-                                        t("chat.approvalLayerWorkspace")
-                                    }}</SelectItem>
-                                    <SelectItem value="user">{{
-                                        t("chat.approvalLayerUser")
-                                    }}</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="approval-rule-resource" class="text-sm font-medium">{{
-                                t("chat.approvalRuleResource")
-                            }}</label>
-                            <input
-                                id="approval-rule-resource"
-                                v-model="resource"
-                                data-testid="approval-rule-resource"
-                                type="text"
-                                class="w-full rounded-lg border bg-background px-3 py-2 text-sm font-mono outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                                :disabled="busy || submitted"
-                                maxlength="512"
-                            />
-                        </div>
-
-                        <div
-                            data-testid="approval-rule-preview"
-                            class="rounded-lg border bg-muted/30 p-3 text-sm"
-                        >
-                            <p class="mb-2 font-medium">{{ t("chat.approvalRulePreview") }}</p>
-                            <dl class="space-y-1 text-xs">
-                                <div class="flex items-start justify-between gap-3">
-                                    <dt class="shrink-0 text-muted-foreground">
-                                        {{ t("chat.approvalEvidenceActionClass") }}
-                                    </dt>
-                                    <dd class="font-mono">
-                                        {{
-                                            approval.policy?.actionClass ??
-                                            t("chat.approvalRuleActionClassDerived")
-                                        }}
-                                    </dd>
-                                </div>
-                                <div class="flex items-start justify-between gap-3">
-                                    <dt class="shrink-0 text-muted-foreground">
-                                        {{ t("chat.approvalRuleResource") }}
-                                    </dt>
-                                    <dd class="break-all font-mono">
-                                        {{
-                                            normalizedResource ||
-                                            t("chat.approvalRuleResourceUnset")
-                                        }}
-                                    </dd>
-                                </div>
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-muted-foreground">
-                                        {{ t("chat.approvalRuleEffect") }}
-                                    </dt>
-                                    <dd>{{ t("chat.approvalRuleAllow") }}</dd>
-                                </div>
-                            </dl>
-                        </div>
-
-                        <label
-                            v-if="normalizedResource === '*'"
-                            class="flex items-start gap-2 text-sm"
-                        >
-                            <input
-                                v-model="wildcardConfirmed"
-                                data-testid="approval-rule-wildcard-confirm"
-                                type="checkbox"
-                                class="mt-0.5 size-4 rounded border"
-                                :disabled="busy || submitted"
-                            />
-                            <span>{{ t("chat.approvalRuleWildcardConfirmation") }}</span>
-                        </label>
-                        <p
-                            v-if="saveValidationError || savedRuleValidationMessage"
-                            data-testid="approval-rule-validation"
-                            class="text-sm text-destructive"
-                            role="alert"
-                        >
-                            {{ saveValidationError || savedRuleValidationMessage }}
-                        </p>
-
-                        <p
-                            data-testid="approval-rule-warning"
-                            class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground"
-                        >
-                            {{ t("chat.approvalPersistentWarning") }}
-                        </p>
-                        <p
-                            data-testid="approval-rule-preflight"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{ t("chat.approvalPreflightUnavailable") }}
-                        </p>
-
-                        <p
-                            v-if="error"
-                            id="approval-error"
-                            data-testid="approval-error"
-                            class="text-sm text-destructive"
-                            role="alert"
-                        >
-                            {{ error }}
-                        </p>
-
-                        <div class="flex flex-wrap justify-end gap-2 border-t pt-3">
-                            <button
-                                type="button"
-                                data-testid="approval-save-back"
-                                class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                                :disabled="busy"
-                                @click="cancelSaveConfirmation"
-                            >
-                                {{ t("chat.approvalSaveBack") }}
-                            </button>
-                            <button
-                                ref="saveConfirmButton"
-                                type="button"
-                                data-testid="approval-save-confirm-button"
-                                class="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                                :disabled="!canSubmitSaved"
-                                @click="submitSaved"
-                            >
-                                <LoaderCircle
-                                    v-if="busy"
-                                    class="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                                {{ busy ? t("common.saving") : t("chat.approvalSaveConfirm") }}
-                            </button>
-                        </div>
-                    </section>
+                    <ApprovalSaveRuleForm
+                        ref="saveRuleForm"
+                        v-model:layer="savedLayer"
+                        v-model:resource="resource"
+                        v-model:wildcard-confirmed="wildcardConfirmed"
+                        v-model:validation-error="saveValidationError"
+                        :approval="approval"
+                        :busy="busy"
+                        :submitted="submitted"
+                        :error="error"
+                        :can-submit="canSubmitSaved"
+                        :validation-message="savedRuleValidationMessage"
+                        @cancel="cancelSaveConfirmation"
+                        @submit="submitSaved"
+                    />
                 </template>
             </template>
         </div>
