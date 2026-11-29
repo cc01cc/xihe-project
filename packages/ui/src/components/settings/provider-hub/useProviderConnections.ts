@@ -28,6 +28,7 @@ import type {
     ProviderDefinition,
     ProviderScope,
 } from "../../../types/providerConnection";
+import type { ProviderCatalog } from "../../../types/provider";
 import type { CredentialOwnerType, CredentialSummary } from "../../../types";
 import { verifyFailureText } from "../providerHubUx";
 
@@ -91,7 +92,7 @@ export interface UseProviderConnectionsInput {
     modalOpen: Ref<boolean>;
     formOpen: Ref<boolean>;
     pickerSearch: Ref<string>;
-    modelCatalogs: Ref<Record<string, import("../../../types/provider").ProviderCatalog>>;
+    modelCatalogs: Ref<Record<string, ProviderCatalog>>;
     configStore: {
         loadProviderConnections: () => Promise<void>;
         invalidateProviderConnections: () => void;

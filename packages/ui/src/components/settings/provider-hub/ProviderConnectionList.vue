@@ -9,10 +9,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import type {
     ApiInputType,
     ProviderConnection,
+    ProviderConnectionInput,
     ProviderDefinition,
 } from "../../../types/providerConnection";
-import type { TemplateOption } from "../../../services/apiRequestTemplates";
-import { templateKey, type TemplateRef } from "../../../services/apiRequestTemplates";
+import {
+    templateKey,
+    type TemplateOption,
+    type TemplateRef,
+} from "../../../services/apiRequestTemplates";
 import { templateOptionLabel } from "./providerHubDisplay";
 import type {
     ProviderModelBindingSource,
@@ -75,7 +79,7 @@ const props = defineProps<Props>();
 
 const emit = defineEmits<{
     "select-connection": [id: string];
-    "save-connection": [input: import("../../../types/providerConnection").ProviderConnectionInput];
+    "save-connection": [input: ProviderConnectionInput];
     "save-detail-key": [apiKey: string];
     "pull-models": [];
     verify: [];

@@ -35,8 +35,8 @@
             "bytes": 22867
         },
         "src/components/settings/ProviderHub.vue": {
-            "lines": 2688,
-            "bytes": 136414
+            "lines": 817,
+            "bytes": 33344
         },
         "src/components/settings/RoleBindingsPanel.vue": {
             "lines": 592,
@@ -235,5 +235,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-29T06:07:10.486Z"
+    "generatedAt": "2026-11-29T07:11:46.691Z"
 }

@@ -3,8 +3,11 @@ import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { logger } from "../../../lib/logger";
 import { chatModelNamesOf } from "../../../services/providerConnectionService";
+import type { ProviderCatalog } from "../../../types/provider";
+import type { ProviderConnection } from "../../../types/providerConnection";
+import type { LlmProviderProfile } from "../../../services/llmProviderProfile";
 import {
-    readTemplateConfig,
+    type readTemplateConfig,
     templateKey,
     type TemplateOption,
     type TemplateRef,
@@ -12,11 +15,9 @@ import {
 import { profileReadiness } from "../llmProfileNotices";
 
 export interface ProviderModelBindingsInput {
-    activeConnection: ComputedRef<
-        import("../../../types/providerConnection").ProviderConnection | undefined
-    >;
-    connections: ComputedRef<import("../../../types/providerConnection").ProviderConnection[]>;
-    modelCatalogs: Ref<Record<string, import("../../../types/provider").ProviderCatalog>>;
+    activeConnection: ComputedRef<ProviderConnection | undefined>;
+    connections: ComputedRef<ProviderConnection[]>;
+    modelCatalogs: Ref<Record<string, ProviderCatalog>>;
     modelsError: Ref<boolean>;
     modelsErrorMessage: Ref<string>;
     modelsLoadedOnce: Ref<boolean>;
@@ -27,9 +28,7 @@ export interface ProviderModelBindingsInput {
     readonly: boolean;
     currentLayer: ComputedRef<"instance" | "user">;
     layerLlmEntries: ComputedRef<Record<string, string>>;
-    storedProfile: ComputedRef<
-        import("../../../services/llmProviderProfile").LlmProviderProfile | null
-    >;
+    storedProfile: ComputedRef<LlmProviderProfile | null>;
     profileWarning: Ref<"unverified" | "ghost" | null>;
     isDefaultConnectionActive: ComputedRef<boolean>;
     activeModels: ComputedRef<string[]>;
@@ -221,9 +220,7 @@ export function useProviderModelBindings(input: ProviderModelBindingsInput) {
         }
     }
 
-    function chatModelsOf(
-        connection: import("../../../types/providerConnection").ProviderConnection,
-    ): string[] {
+    function chatModelsOf(connection: ProviderConnection): string[] {
         return chatModelNamesOf(connection, input.modelCatalogs.value);
     }
 
@@ -242,7 +239,7 @@ export function useProviderModelBindings(input: ProviderModelBindingsInput) {
     async function loadModels() {
         try {
             const data = await input.request<{
-                providers?: Record<string, import("../../../types/provider").ProviderCatalog>;
+                providers?: Record<string, ProviderCatalog>;
             }>("/models");
             input.modelCatalogs.value = data.providers ?? {};
             input.modelsError.value = false;
