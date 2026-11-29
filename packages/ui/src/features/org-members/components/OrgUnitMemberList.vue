@@ -683,6 +683,9 @@ const errorDesc = computed(() =>
                         <tr class="border-t">
                             <td colspan="6" class="px-4 py-2">
                                 <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs text-muted-foreground">
+                                        {{ t("orgMembers.inlineFooterHint") }}
+                                    </span>
                                     <Button
                                         v-if="!createOpen"
                                         type="button"

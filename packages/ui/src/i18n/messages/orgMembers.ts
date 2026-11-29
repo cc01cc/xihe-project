@@ -99,6 +99,7 @@ export const messages = {
             actionsRemove: "移出",
             // task-1481：操作列只留详情与 ⋯；⋯ 的无障碍名必须点名成员。
             actionsMoreFor: "{name}的更多操作",
+            inlineFooterHint: "新建成员或移入本单元",
             inlineCreate: "＋ 新建成员",
             inlineAttach: "＋ 移入本单元",
             createIntoUnit: "创建后放进：{name}",
@@ -406,6 +407,7 @@ export const messages = {
             actionsDetail: "Details",
             actionsRemove: "Remove",
             actionsMoreFor: "More actions for {name}",
+            inlineFooterHint: "Create a member or move one into this unit",
             inlineCreate: "+ New member",
             inlineAttach: "+ Move into this unit",
             createIntoUnit: "Created into: {name}",
