@@ -1,0 +1,106 @@
+/**
+ * task-1062 · chat 域分片（根键 `chat`），属 工具拒绝、作业输出与取消。
+ * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
+ * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
+ */
+export const i18nRoot = "chat";
+
+export const shardMessages = {
+    "zh-Hans": {
+        /*
+         * PLAN-0649：拒绝态展示。原因码 → 文案的唯一映射在
+         * `lib/errorMessages.ts#toolRefusalCopyKey`（未映射码回落到通用文案 + 原码，B5 裁定）；
+         * 文案里不出现配额数字（B4 裁定）。
+         */
+        toolRefusedTitle: "该调用被拒绝，未执行",
+        toolRefusedGeneric: "该工具调用被拒绝，未产生执行",
+        toolRefusedCodeLabel: "原因码：",
+        toolRefusedHint: "可以调整任务范围或稍后重试；原样重试同一请求通常仍会被拒",
+        toolRefusalDelegationLimit: "委托预算已用尽：这次没有再派子任务",
+        toolRefusalDelegationPolicy: "委托策略当前不可用，本次没有派子任务",
+        toolRefusalSpawnFailed: "派发子任务时出错，本次没有产生子任务",
+        toolRefusalAcquireFailed: "获取凭据时出错，本次没有取到凭据",
+        // task-54：给「被拒绝」一个能照着做的出口。两段分开——先讲本会话为何被拒，
+        // 再讲去哪改以及改完为什么这次仍不生效（快照在会话创建时冻结）。
+        toolRefusalGrantDenied:
+            "本次运行没有被授予该工具所需的能力（读取/执行等），因此 CP 拒绝了这次调用",
+        toolRefusalGrantDeniedHint:
+            "到「工作区 → 智能体 → 编辑工作区角色」为这个智能体勾上对应能力后，新建一个会话再试；当前会话的权限在创建时已冻结，改角色不会追溯生效",
+        jobOutputTitle: "后台任务输出",
+        jobOutputLoad: "查看输出",
+        jobOutputReload: "重新加载",
+        jobOutputMore: "加载更多",
+        jobOutputEmpty: "（暂无输出）",
+        jobOutputTruncated: "输出已达 1MB 上限，仅保留开头部分",
+        jobOutputLost: "任务输出已不可用（容器已销毁）",
+        jobOutputExpired: "任务输出已过期（TTL 清理）",
+        jobOutputUnavailable: "Runtime 暂不可达，请稍后重试",
+        jobOutputLoadFailed: "加载任务输出失败",
+        jobCancelButton: "取消这个 job",
+        jobCancelHint: "取消仅终止该 job，不影响本轮对话",
+        jobCancelConfirmHint: "确认取消？该 job（{jobId}）的输出将保留，run 继续。",
+        jobCancelConfirm: "确认取消",
+        jobCancelBack: "返回",
+        jobCancelPending: "取消中…",
+        jobCancelDone: "已取消：该 job 已终止；本轮对话继续。",
+        jobCancelOrphaned: "该 job 已失联，档案已按丢失收口。",
+        jobCancelFailed: "取消任务失败",
+        jobCancelUnconfirmed: "取消未确认：进程可能仍在运行，可稍后重试",
+        jobCancelUnavailable: "Runtime 暂不可达，请稍后重试",
+        jobStatus: {
+            running: "运行中",
+            succeeded: "成功",
+            cancelled: "已取消",
+            timeout: "超时",
+            orphaned: "孤儿",
+        },
+    },
+    en: {
+        /* PLAN-0649: refusal copy; the code→copy map lives in `lib/errorMessages.ts`. */
+        toolRefusedTitle: "This call was refused and never ran",
+        toolRefusedGeneric: "The tool call was refused; nothing was executed",
+        toolRefusedCodeLabel: "Reason code:",
+        toolRefusedHint:
+            "Adjust the task or retry later; retrying the same request verbatim will usually be refused again",
+        toolRefusalDelegationLimit:
+            "The delegation budget is exhausted, so no child task was spawned",
+        toolRefusalDelegationPolicy:
+            "The delegation policy is unavailable, so no child task was spawned",
+        toolRefusalSpawnFailed: "Spawning the child task failed, so no child task was created",
+        toolRefusalAcquireFailed: "Fetching the credential failed, so no credential was delivered",
+        toolRefusalGrantDenied:
+            "This run was not granted the capability this tool needs (read/exec), so CP refused the call",
+        toolRefusalGrantDeniedHint:
+            'Grant the capability under "Workspace → Agents → Edit workspace role", then start a new session and retry; the current session\'s permissions were frozen at creation, so a role edit does not apply retroactively',
+        jobOutputTitle: "Background job output",
+        jobOutputLoad: "View output",
+        jobOutputReload: "Reload",
+        jobOutputMore: "Load more",
+        jobOutputEmpty: "(no output yet)",
+        jobOutputTruncated: "Output reached the 1 MiB cap; only the beginning is kept",
+        jobOutputLost: "Job output is no longer available (container destroyed)",
+        jobOutputExpired: "Job output expired (cleaned after TTL)",
+        jobOutputUnavailable: "Runtime is temporarily unavailable; try again later",
+        jobOutputLoadFailed: "Failed to load the job output",
+        jobCancelButton: "Cancel this job",
+        jobCancelHint: "Only this job is terminated; the chat continues",
+        jobCancelConfirmHint:
+            "Cancel this job ({jobId})? Its output is kept and the run continues.",
+        jobCancelConfirm: "Confirm cancel",
+        jobCancelBack: "Back",
+        jobCancelPending: "Cancelling…",
+        jobCancelDone: "Cancelled: the job was terminated; this chat continues.",
+        jobCancelOrphaned: "The job is gone; the archive was closed as orphaned.",
+        jobCancelFailed: "Failed to cancel the job",
+        jobCancelUnconfirmed:
+            "Cancellation unconfirmed: the process may still be running; retry later",
+        jobCancelUnavailable: "Runtime is temporarily unavailable; try again later",
+        jobStatus: {
+            running: "Running",
+            succeeded: "Succeeded",
+            cancelled: "Cancelled",
+            timeout: "Timeout",
+            orphaned: "Orphaned",
+        },
+    },
+};

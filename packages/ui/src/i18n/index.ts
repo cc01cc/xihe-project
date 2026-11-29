@@ -18,7 +18,17 @@ import { messages as sidebarMessages } from "./messages/sidebar";
 import { messages as monitorMessages } from "./messages/monitor";
 import { messages as workspacePickerMessages } from "./messages/workspacePicker";
 import { messages as workspaceAgentsMessages } from "./messages/workspaceAgents";
-import { messages as chatMessages } from "./messages/chat";
+import { shardMessages as chatMessageShellMessages } from "./messages/chat-message-shell";
+import { shardMessages as chatComposerBasicsMessages } from "./messages/chat-composer-basics";
+import { shardMessages as chatDelegationInputMessages } from "./messages/chat-delegation-input";
+import { shardMessages as chatBranchProviderMessages } from "./messages/chat-branch-provider";
+import { shardMessages as chatFollowUpMessages } from "./messages/chat-follow-up";
+import { shardMessages as chatGuidanceAttachmentsMessages } from "./messages/chat-guidance-attachments";
+import { shardMessages as chatDerivedStateMessages } from "./messages/chat-derived-state";
+import { shardMessages as chatToolJobsMessages } from "./messages/chat-tool-jobs";
+import { shardMessages as chatApprovalContextMessages } from "./messages/chat-approval-context";
+import { shardMessages as chatParticipantResourcesMessages } from "./messages/chat-participant-resources";
+import { shardMessages as chatCheckpointMessages } from "./messages/chat-checkpoint";
 import { messages as resourcesMessages } from "./messages/resources";
 import { messages as knowledgeMessages } from "./messages/knowledge";
 import { messages as settingsLlmMessages } from "./messages/settingsLlm";
@@ -89,7 +99,19 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { root: "workspace", bundle: workspaceLifecycleMessages },
     { root: "workspace", bundle: workspaceSettingsMessages },
     { bundle: workspaceAgentsMessages },
-    { bundle: chatMessages },
+    // chat（原单文件域）→ 11 个语义族分片，位置不变
+
+    { root: "chat", bundle: chatMessageShellMessages },
+    { root: "chat", bundle: chatComposerBasicsMessages },
+    { root: "chat", bundle: chatDelegationInputMessages },
+    { root: "chat", bundle: chatBranchProviderMessages },
+    { root: "chat", bundle: chatFollowUpMessages },
+    { root: "chat", bundle: chatGuidanceAttachmentsMessages },
+    { root: "chat", bundle: chatDerivedStateMessages },
+    { root: "chat", bundle: chatToolJobsMessages },
+    { root: "chat", bundle: chatApprovalContextMessages },
+    { root: "chat", bundle: chatParticipantResourcesMessages },
+    { root: "chat", bundle: chatCheckpointMessages },
     { bundle: resourcesMessages },
     { bundle: knowledgeMessages },
     // settings（原单文件域）→ 8 个语义族分片，位置不变
