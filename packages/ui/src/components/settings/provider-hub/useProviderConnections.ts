@@ -1,5 +1,6 @@
 import { computed, nextTick, type ComputedRef, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { logger } from "../../../lib/logger";
 import { validateField } from "../../../lib/formValidation";
@@ -127,6 +128,18 @@ export interface UseProviderConnectionsInput {
 
 export function useProviderConnections(input: UseProviderConnectionsInput) {
     const { t } = useI18n();
+    const route = useRoute(),
+        router = useRouter();
+
+    /** task-1582：只取一次 `?connection=<id>`（首个字符串 trim；空/非法 null），并清 query。 */
+    function consumeDeepLinkConnectionId(): string | null {
+        const raw = route.query.connection;
+        if (raw !== undefined) {
+            void router.replace({ query: { ...route.query, connection: undefined } });
+        }
+        const value = Array.isArray(raw) ? raw[0] : raw;
+        return typeof value === "string" && value.trim() ? value.trim() : null;
+    }
 
     function providerName(providerId: string): string {
         return (
@@ -336,6 +349,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             const catalog = await listProviderCatalog();
             input.providers.value = catalog.providers ?? [];
             await input.configStore.loadProviderConnections();
+            const deepLinked = consumeDeepLinkConnectionId();
             try {
                 const typeList = await request<{ types: ApiInputType[] }>("/api-input-types");
                 input.apiInputTypes.value = typeList.types ?? [];
@@ -343,7 +357,9 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
                 logger.warn("API Type metadata load failed", cause);
                 input.apiInputTypes.value = [];
             }
-            if (
+            if (deepLinked && input.connections.value.some((item) => item.id === deepLinked)) {
+                input.selectedConnectionId.value = deepLinked;
+            } else if (
                 !input.connections.value.some(
                     (connection) => connection.id === input.selectedConnectionId.value,
                 )
