@@ -251,7 +251,8 @@ public class SessionController {
             Session session = sessionService.updateBinding(sessionId, userId, workspaceId,
                     title, modelProvider, modelName, providerConnectionId,
                     request == null ? null : request.connectionRevision(), selection,
-                    request != null && Boolean.TRUE.equals(request.confirmedTypeChange()));
+                    request != null && Boolean.TRUE.equals(request.confirmedTypeChange()),
+                    request != null && Boolean.TRUE.equals(request.clearModelBinding()));
             return ResponseEntity.ok(view(session));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
@@ -382,9 +383,9 @@ public class SessionController {
     public record UpdateSessionRequest(String title, String modelProvider, String modelName,
                                        String providerConnectionId, Long connectionRevision,
                                        String contextTemplateLayer, String contextTemplateId, Integer contextTemplateVersion,
-                                       Boolean confirmedTypeChange) {
+                                       Boolean confirmedTypeChange, Boolean clearModelBinding) {
         public UpdateSessionRequest(String title, String modelProvider, String modelName, String providerConnectionId) {
-            this(title, modelProvider, modelName, providerConnectionId, null, null, null, null, null);
+            this(title, modelProvider, modelName, providerConnectionId, null, null, null, null, null, false);
         }
     }
 

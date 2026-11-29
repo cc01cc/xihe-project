@@ -550,15 +550,29 @@ public class SessionService {
     @Transactional
     public Session updateBinding(String sessionId, String userId, String workspaceId, String title,
                                  String provider, String model, String connectionId, Long revision,
-                                 ContextTemplateService.TemplateSelection selection, boolean confirmed) {
+                                 ContextTemplateService.TemplateSelection selection, boolean confirmed,
+                                 boolean clearModelBinding) {
         Session session = lockCurrentForMutation(sessionId, userId, workspaceId);
+        boolean binding = provider != null || model != null || connectionId != null || revision != null || selection != null;
+        if (clearModelBinding && binding) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "clearModelBinding cannot be combined with model or template fields");
+        }
+        if (clearModelBinding) {
+            session.setModelProvider(null);
+            session.setModelName(null);
+            session.setProviderConnectionId(null);
+            session.setConnectionRevision(null);
+            session.setContextTemplateLayer(null);
+            session.setContextTemplateId(null);
+            session.setContextTemplateVersion(null);
+        }
         if (title != null) {
             if (title.isBlank()) {
                 throw ApiRequestTemplateService.invalid("title must not be blank");
             }
             session.setTitle(title.trim());
         }
-        boolean binding = provider != null || model != null || connectionId != null || revision != null || selection != null;
         if (binding) {
             if (provider == null || model == null || model.isBlank() || connectionId == null || revision == null) {
                 throw ApiRequestTemplateService.invalid("Complete model/Connection/revision bundle is required");
@@ -594,7 +608,7 @@ public class SessionService {
         }
         return updateBinding(sessionId, userId, workspaceId, null, session.getModelProvider(), session.getModelName(),
                 session.getProviderConnectionId(), revision,
-                new ContextTemplateService.TemplateSelection(layer, templateId, version), true);
+                new ContextTemplateService.TemplateSelection(layer, templateId, version), true, false);
     }
 
     private void bindApiTemplate(Session session, ContextTemplateService.TemplateSelection selection) {
