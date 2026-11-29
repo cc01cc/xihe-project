@@ -1,13 +1,7 @@
 <script setup lang="ts">
-import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
 import ProviderConnectionDiscriminator from "./ProviderConnectionDiscriminator.vue";
-import ProviderCredentialSource from "./ProviderCredentialSource.vue";
 import ProviderConnectionDetail from "./ProviderConnectionDetail.vue";
 import { DisclosureChevron } from "../ui/disclosure";
-import Dialog from "../ui/dialog/Dialog.vue";
-import DialogContent from "../ui/dialog/DialogContent.vue";
-import DialogDescription from "../ui/dialog/DialogDescription.vue";
-import DialogTitle from "../ui/dialog/DialogTitle.vue";
 // BL-476 L1 pilot: the first native select element replaced by the vendored
 // reka-based `Select` (see src/components/ui/VENDOR.md). Keep this pilot small:
 // the remaining native selects stay untouched until the L2 batch.
@@ -17,7 +11,6 @@ import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { logger } from "../../lib/logger";
 import { validateField } from "../../lib/formValidation";
-import { formatApiType } from "../../lib/apiTypeLabels";
 import {
     createProviderHubLabels,
     createVerifyTimeoutWatcher,
@@ -56,6 +49,16 @@ import {
     type TemplateOption,
     type TemplateRef,
 } from "../../services/apiRequestTemplates";
+import {
+    discoveryLabelOf as discoveryOptionLabelOf,
+    formatModalities as formatModalitiesOf,
+    formatPricing as formatPricingOf,
+    formatTokenCount as formatTokenCountOf,
+    providerHubDiscoveryOptions,
+} from "./provider-hub/providerHubDisplay";
+import ProviderModelPickerDialog from "./provider-hub/ProviderModelPickerDialog.vue";
+import ProviderConnectionFormDialog from "./provider-hub/ProviderConnectionFormDialog.vue";
+import type { ProviderResourceLimitsDraft } from "./provider-hub/ProviderConnectionFormDialog.vue";
 import type {
     ProviderConnection,
     ProviderConnectionInput,
@@ -106,17 +109,13 @@ const { statusLabel, statusClass } = createProviderHubLabels(t);
  * so the trigger renders its label from this same list through the
  * `SelectValue` slot — one source for both the options and the closed state.
  */
-const discoveryOptions = computed<
-    Array<{ value: ProviderDefinition["modelDiscovery"]; label: string }>
->(() => [
-    { value: "remote-models", label: t("settings.providerHub.discoveryRemote") },
-    { value: "curated", label: t("settings.providerHub.discoveryCurated") },
-    { value: "manual", label: t("settings.providerHub.discoveryManual") },
-]);
+const discoveryOptions = computed<ReturnType<typeof providerHubDiscoveryOptions>>(() =>
+    providerHubDiscoveryOptions(t),
+);
 
 /** F-07：`modelDiscovery` 是 CP 机器值（curated/...），展示必须走同一份选项标签。 */
 function discoveryLabelOf(mode: ProviderDefinition["modelDiscovery"]): string {
-    return discoveryOptions.value.find((option) => option.value === mode)?.label ?? mode;
+    return discoveryOptionLabelOf(discoveryOptions.value, mode);
 }
 
 const discoveryLabel = computed(() => discoveryLabelOf(form.modelDiscovery));
@@ -182,7 +181,7 @@ const resourceLimits = ref<{
     }>;
 } | null>(null);
 /** 限额表单的校验结论由子组件暴露（`hasError`），保存前读一次，非法就不发请求。 */
-const limitsRef = ref<{ hasError: boolean } | null>(null);
+const limitsRef = ref<InstanceType<typeof ProviderConnectionFormDialog> | null>(null);
 const formScope = ref<ProviderScope>(props.scope),
     saving = ref(false),
     savingConnection = ref(false),
@@ -518,21 +517,9 @@ async function saveModelParams(model: string) {
 }
 
 // T3.3 详情格式化（缺省「未知」）。
-function formatModalities(modalities?: string[]): string {
-    return modalities?.length ? modalities.join(" / ") : t("settings.providerHub.unknown");
-}
-function formatTokenCount(value?: number): string {
-    return value === undefined ? t("settings.providerHub.unknown") : value.toLocaleString();
-}
-function formatPricing(pricing?: ModelPricing): string {
-    if (!pricing) return t("settings.providerHub.unknown");
-    return t("settings.providerHub.pricingFormat", {
-        currency: pricing.currency,
-        input: pricing.input,
-        unit: pricing.unit,
-        output: pricing.output,
-    });
-}
+const formatModalities = (modalities?: string[]) => formatModalitiesOf(t, modalities);
+const formatTokenCount = (value?: number) => formatTokenCountOf(t, value);
+const formatPricing = (pricing?: ModelPricing) => formatPricingOf(t, pricing);
 
 const connectionGroups = computed(() => {
     const query = search.value.trim().toLowerCase();
@@ -751,49 +738,6 @@ function providerName(providerId: string): string {
     );
 }
 
-function adapterLabel(provider: ProviderDefinition): string {
-    return {
-        "native-litellm": t("settings.providerHub.adapterNative"),
-        "openai-compatible": t("settings.providerHub.adapterOpenAi"),
-        "manual-model": t("settings.providerHub.adapterManual"),
-    }[provider.adapter];
-}
-
-const selectableProviders = computed(() => {
-    const query = pickerSearch.value.trim().toLowerCase();
-    return providers.value
-        .filter(() => !props.readonly)
-        .filter((provider) => {
-            if (!query) return true;
-            return `${provider.displayName} ${provider.id} ${provider.description ?? ""}`
-                .toLowerCase()
-                .includes(query);
-        });
-});
-
-function pickerGroupLabel(provider: ProviderDefinition): string {
-    // PLAN-0364 M4：按协议族（catalog adapter）一级分组，未来可加组（如 Anthropic）。
-    if (provider.adapter === "openai-compatible") return t("settings.providerHub.groupOpenAi");
-    if (provider.adapter === "native-litellm") return t("settings.providerHub.groupNative");
-    return t("settings.providerHub.groupLocal");
-}
-
-const pickerGroups = computed(() => {
-    const groups: Array<{ label: string; items: ProviderDefinition[] }> = [],
-        labels = [
-            t("settings.providerHub.groupNative"),
-            t("settings.providerHub.groupOpenAi"),
-            t("settings.providerHub.groupLocal"),
-        ];
-    for (const label of labels) {
-        const items = selectableProviders.value.filter(
-            (provider) => pickerGroupLabel(provider) === label,
-        );
-        if (items.length > 0) groups.push({ label, items });
-    }
-    return groups;
-});
-
 /* task-146（DSD-1512）：连接的密钥在 CP 侧是**凭据引用**，不是连接行上的字符串 ——
    ProviderConnectionService.resolveCredentialLink 对 apiKey 会新建一条 USER 层 lease 凭据，
    对 credentialId 只做可用性校验，且两者互斥（同时给 = 400）。因此表单把密钥来源拆成：
@@ -968,6 +912,14 @@ function closeForm() {
     form.apiKey = "";
 }
 
+function setFormField(field: string, value: string) {
+    (form as Record<string, unknown>)[field] = value;
+}
+
+function setResourceLimits(value: ProviderResourceLimitsDraft | null) {
+    resourceLimits.value = value;
+}
+
 async function load() {
     loading.value = true;
     try {
@@ -1089,7 +1041,7 @@ function validateForm(): boolean {
     // below is the authoritative answer (another writer may race).
     if (duplicateLabel) toast.warning(t("settings.providerHub.toastLabelDuplicate"));
     // PLAN-0622：限额必须是正整数（留空 = 不限额）；非法就不发请求。
-    if (limitsRef.value?.hasError) {
+    if (limitsRef.value?.limitsHasError()) {
         toast.error(t("settings.providerHub.limitsPositiveInteger"));
         return false;
     }
@@ -2173,516 +2125,63 @@ onMounted(() => {
             </AlertDialogContent>
         </AlertDialog>
 
-        <Dialog :open="modalOpen" @update:open="(value) => !value && (modalOpen = false)">
-            <DialogContent
-                data-testid="provider-picker-modal"
-                width="config"
-                :show-close-button="false"
-                class="flex max-h-[calc(100vh-48px)] flex-col overflow-hidden rounded-xl border bg-card p-0 shadow-2xl"
-            >
-                <header class="border-b px-5 py-4">
-                    <DialogTitle class="text-lg font-semibold">
-                        {{ t("settings.providerHub.pickTitle") }}
-                    </DialogTitle>
-                    <label
-                        class="mt-3 flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2"
-                    >
-                        <Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        <input
-                            v-model="pickerSearch"
-                            data-testid="provider-picker-search"
-                            class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                            :placeholder="t('settings.providerHub.pickSearchPlaceholder')"
-                        />
-                    </label>
-                </header>
-                <div class="flex-1 overflow-y-auto px-2 py-2">
-                    <p
-                        v-if="selectableProviders.length === 0"
-                        class="px-3 py-8 text-center text-sm text-muted-foreground"
-                    >
-                        {{ t("settings.providerHub.pickNoMatch") }}
-                    </p>
-                    <template v-for="group in pickerGroups" :key="group.label">
-                        <div
-                            class="px-3 pb-1 pt-3 text-xs font-semibold tracking-wider text-muted-foreground"
-                        >
-                            {{ group.label }}
-                        </div>
-                        <button
-                            v-for="provider in group.items"
-                            :key="provider.id"
-                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted"
-                            :data-testid="`provider-picker-${provider.id}`"
-                            @click="openConnect(provider)"
-                        >
-                            <span class="min-w-0 flex-1">
-                                <span class="block text-sm font-medium">{{
-                                    provider.displayName
-                                }}</span>
-                                <span class="block truncate text-xs text-muted-foreground">
-                                    {{ provider.description || provider.displayName }}
-                                </span>
-                                <span class="mt-0.5 block text-xs text-muted-foreground">
-                                    {{ adapterLabel(provider) }} ·
-                                    {{ discoveryLabelOf(provider.modelDiscovery) }}
-                                </span>
-                                <span
-                                    class="mt-0.5 flex flex-wrap items-center gap-1"
-                                    :data-testid="`provider-supports-${provider.id}`"
-                                >
-                                    <!-- task-168：这 5 个 supports 徽章是纯 bg-muted 底 + text-muted-foreground 字，
-                                         实测 4.286 < 4.5（"新建连接"弹窗内实名量，13 个同类徽章一起验）。
-                                         改 text-foreground/60 后 4.903，五套配色 × 浅深全 PASS；
-                                         与 task-167 的 DEFAULT 徽章同族同值同手。 -->
-                                    <span
-                                        v-if="provider.supports.streaming"
-                                        class="rounded bg-muted px-1 text-xs text-foreground/60"
-                                        >{{ t("settings.providerHub.supportsStreaming") }}</span
-                                    >
-                                    <span
-                                        v-if="provider.supports.tools"
-                                        class="rounded bg-muted px-1 text-xs text-foreground/60"
-                                        >{{ t("settings.providerHub.supportsTools") }}</span
-                                    >
-                                    <span
-                                        v-if="provider.supports.toolsPartial"
-                                        class="rounded bg-muted px-1 text-xs text-foreground/60"
-                                        :data-testid="`provider-supports-tools-partial-${provider.id}`"
-                                        >{{ t("settings.providerHub.supportsToolsPartial") }}</span
-                                    >
-                                    <span
-                                        v-if="provider.supports.vision"
-                                        class="rounded bg-muted px-1 text-xs text-foreground/60"
-                                        >{{ t("settings.providerHub.supportsVision") }}</span
-                                    >
-                                    <span
-                                        v-if="provider.supports.customBaseUrl"
-                                        class="rounded bg-muted px-1 text-xs text-foreground/60"
-                                        >{{ t("settings.providerHub.supportsCustomBaseUrl") }}</span
-                                    >
-                                </span>
-                            </span>
-                            <span
-                                v-if="connectedProviderIds.has(provider.id)"
-                                class="shrink-0 text-xs text-muted-foreground"
-                                >{{ t("settings.providerHub.pickConnected") }}</span
-                            >
-                        </button>
-                    </template>
-                </div>
-                <footer
-                    class="flex items-center justify-between border-t px-5 py-3 text-xs text-muted-foreground"
-                >
-                    <span>{{
-                        t("settings.providerHub.pickCount", { count: selectableProviders.length })
-                    }}</span>
-                    <button
-                        class="rounded-md border px-3 py-1.5 transition-colors hover:border-primary hover:text-foreground"
-                        @click="modalOpen = false"
-                    >
-                        {{ t("settings.providerHub.cancel") }}
-                    </button>
-                </footer>
-            </DialogContent>
-        </Dialog>
+        <ProviderModelPickerDialog
+            v-model:open="modalOpen"
+            v-model:search="pickerSearch"
+            :providers="providers"
+            :connected-provider-ids="connectedProviderIds"
+            :readonly="props.readonly"
+            @select="openConnect"
+        />
 
-        <!-- task-1402：DialogContent 提供 body lock、背景 aria-hidden 和 focus trap；宽度用 config。 -->
-        <Dialog
-            v-if="formOpen && selectedProvider"
-            :open="true"
+        <ProviderConnectionFormDialog
+            ref="limitsRef"
+            :open="formOpen"
+            :selected-provider="selectedProvider"
+            :editing-connection="editingConnection"
+            :readonly="props.readonly"
+            :form="form"
+            :form-scope-label="
+                formScope === 'WORKSPACE'
+                    ? t('settings.providerHub.scopeWorkspace')
+                    : formScope === 'INSTANCE'
+                      ? t('settings.providerHub.scopeInstance')
+                      : t('settings.providerHub.scopeUser')
+            "
+            :form-operation="formOperation"
+            :form-templates="formTemplates"
+            :discovery-options="discoveryOptions"
+            :discovery-label="discoveryLabel"
+            :credential-choice="credentialChoice"
+            :credential-options="credentialOptions"
+            :credentials-loading="credentialsLoading"
+            :credentials-error="credentialsError"
+            :type-impact="typeImpact"
+            :confirmed-type-change="confirmedTypeChange"
+            :target-default-key="targetDefaultKey"
+            :saving="saving"
+            :verifying-form="verifyingForm"
+            :pulling-models="pullingModels"
+            :pulled-model-count="pulledModelCount"
+            :models-error="modelsError"
+            :model-discovery-fallback-url="modelDiscoveryFallbackUrl"
+            :model-discovery-url-state="modelDiscoveryUrlState"
             @update:open="(value) => !value && closeForm()"
-        >
-            <DialogContent
-                data-testid="provider-connection-modal"
-                width="config"
-                :show-close-button="false"
-                class="gap-0 overflow-hidden p-0"
-            >
-                <DialogTitle class="sr-only">
-                    {{
-                        editingConnection
-                            ? t("settings.providerHub.formManageTitle")
-                            : t("settings.providerHub.formConnectTitle")
-                    }}
-                </DialogTitle>
-                <DialogDescription class="sr-only">
-                    {{ t("settings.providerHub.desc") }}
-                </DialogDescription>
-                <form
-                    class="max-h-[calc(100vh-8rem)] w-full overflow-y-auto"
-                    @submit.prevent="save"
-                >
-                    <header class="flex items-center justify-between border-b px-5 py-4">
-                        <h3 class="text-lg font-semibold">
-                            {{
-                                editingConnection
-                                    ? t("settings.providerHub.formManageTitle")
-                                    : t("settings.providerHub.formConnectTitle")
-                            }}
-                        </h3>
-                        <button
-                            type="button"
-                            class="text-2xl leading-none text-muted-foreground transition-colors hover:text-foreground"
-                            :aria-label="t('settings.providerHub.close')"
-                            @click="closeForm"
-                        >
-                            ×
-                        </button>
-                    </header>
-                    <div class="px-5 py-5">
-                        <div class="mb-5">
-                            <strong class="block text-sm">{{
-                                selectedProvider.displayName
-                            }}</strong>
-                            <span class="text-xs text-muted-foreground"
-                                >{{ adapterLabel(selectedProvider) }} · {{ discoveryLabel }} ·
-                                {{
-                                    editingConnection
-                                        ? formatApiType(
-                                              editingConnection.apiTypeId,
-                                              editingConnection.apiTypeVersion,
-                                              t,
-                                          )
-                                        : formatApiType(
-                                              selectedProvider.defaultApiType.apiTypeId,
-                                              selectedProvider.defaultApiType.version,
-                                              t,
-                                          )
-                                }}</span
-                            >
-                            <label class="mt-3 block text-xs"
-                                >{{ t("common.apiType") }}
-                                <Select
-                                    v-model="form.apiType"
-                                    @update:model-value="previewTypeChange"
-                                >
-                                    <SelectTrigger
-                                        data-testid="provider-connection-api-type"
-                                        class="mt-1 w-full text-sm"
-                                        :aria-label="t('common.apiType')"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem
-                                            v-for="pair in selectedProvider.supportedApiTypes"
-                                            :key="pair.apiTypeId + '@' + pair.version"
-                                            :value="pair.apiTypeId + '@' + pair.version"
-                                        >
-                                            {{ formatApiType(pair.apiTypeId, pair.version, t) }}
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </label>
-                            <div
-                                v-if="
-                                    selectedProvider.supportedApiTypes.some(
-                                        (pair) => pair.capability,
-                                    )
-                                "
-                                class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
-                                data-testid="connection-api-type-capabilities"
-                            >
-                                <span
-                                    v-for="pair in selectedProvider.supportedApiTypes"
-                                    :key="'cap-' + pair.apiTypeId + '@' + pair.version"
-                                >
-                                    {{ formatApiType(pair.apiTypeId, pair.version, t) }} ·
-                                    {{
-                                        pair.capability?.tools
-                                            ? t("settings.providerHub.apiTypeToolsSupported")
-                                            : t("settings.providerHub.apiTypeToolsUnsupported")
-                                    }}
-                                </span>
-                            </div>
-                            <div
-                                v-if="typeImpact"
-                                class="mt-3 space-y-2 rounded border p-3 text-xs"
-                                data-testid="connection-type-impact"
-                            >
-                                <p>
-                                    {{
-                                        t("settings.providerHub.typeImpactSummary", {
-                                            overrides: typeImpact.incompatibleOverrides.reduce(
-                                                (sum, item) => sum + item.count,
-                                                0,
-                                            ),
-                                            sessions: typeImpact.sessionRebindCount,
-                                        })
-                                    }}
-                                </p>
-                                <label v-if="formOperation === 'chat'" class="block"
-                                    >{{ t("settings.providerHub.newDefaultTemplate") }}
-                                    <Select v-model="targetDefaultKey">
-                                        <SelectTrigger
-                                            class="mt-1 w-full"
-                                            :aria-label="
-                                                t('settings.providerHub.newDefaultTemplate')
-                                            "
-                                        >
-                                            <SelectValue
-                                                :placeholder="
-                                                    t('settings.providerHub.chooseCompatible')
-                                                "
-                                            />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem
-                                                v-for="item in formTemplates"
-                                                :key="templateKey(item)"
-                                                :value="templateKey(item)"
-                                            >
-                                                {{ templateOptionLabel(item) }}
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </label>
-                                <label class="flex items-center gap-2"
-                                    ><input v-model="confirmedTypeChange" type="checkbox" />{{
-                                        t("settings.providerHub.confirmTypeChange")
-                                    }}</label
-                                >
-                            </div>
-                        </div>
-
-                        <label class="block">
-                            <span class="mb-1.5 block text-xs font-semibold">{{
-                                t("settings.providerHub.fieldLabel")
-                            }}</span>
-                            <input
-                                v-model="form.label"
-                                data-testid="provider-connection-form-label"
-                                class="w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-                                required
-                                maxlength="40"
-                            />
-                        </label>
-                        <label class="mt-4 block">
-                            <span class="mb-1.5 block text-xs font-semibold">{{
-                                t("settings.providerHub.fieldKey")
-                            }}</span>
-                            <input
-                                v-model="form.connectionKey"
-                                data-testid="provider-connection-form-key"
-                                class="w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-                                :readonly="Boolean(editingConnection)"
-                                required
-                                maxlength="64"
-                                pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                                :placeholder="t('settings.providerHub.defaultPlaceholder')"
-                            />
-                            <span class="mt-1.5 block text-xs text-muted-foreground">{{
-                                t("settings.providerHub.keyHint")
-                            }}</span>
-                        </label>
-                        <!-- task-146（DSD-1512）+ task-953（R10）+ task-1402（Q1）+ task-1458：密钥来源块搬出行到
-                         `ProviderCredentialSource`（ProviderHub 已从 file-size 基线收缩，后续仍只能减不能增）。
-                         Q1 修的是**状态分支**：改前按钮无 `v-if`，无密钥也写「替换凭据」⇒ 现按 hasKey 分支。 -->
-                        <ProviderCredentialSource
-                            v-if="selectedProvider.credential.type !== 'none'"
-                            :provider="selectedProvider"
-                            :connection="editingConnection"
-                            :choice="credentialChoice"
-                            :api-key="form.apiKey"
-                            :credential-id="form.credentialId"
-                            :options="credentialOptions"
-                            :options-loading="credentialsLoading"
-                            :options-error="credentialsError"
-                            @update:choice="credentialChoice = $event"
-                            @update:api-key="form.apiKey = $event"
-                            @update:credential-id="form.credentialId = $event"
-                        />
-                        <label v-if="selectedProvider.supports.customBaseUrl" class="mt-4 block">
-                            <span class="mb-1.5 block text-xs font-semibold"
-                                >{{ t("settings.providerHub.fieldBaseUrl") }}
-                                <span class="font-normal text-muted-foreground">{{
-                                    t("settings.providerHub.optional")
-                                }}</span></span
-                            >
-                            <input
-                                v-model="form.baseUrl"
-                                class="w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-                                type="url"
-                                :placeholder="selectedProvider.defaultBaseUrl || 'https://...'"
-                            />
-                        </label>
-                        <p class="mt-4 text-xs text-muted-foreground">
-                            {{
-                                t("settings.providerHub.formScopeHint", {
-                                    scope:
-                                        formScope === "WORKSPACE"
-                                            ? t("settings.providerHub.scopeWorkspace")
-                                            : formScope === "INSTANCE"
-                                              ? t("settings.providerHub.scopeInstance")
-                                              : t("settings.providerHub.scopeUser"),
-                                })
-                            }}
-                        </p>
-                        <label class="mt-4 block">
-                            <span class="mb-1.5 block text-xs font-semibold">{{
-                                t("settings.providerHub.fieldDiscovery")
-                            }}</span>
-                            <Select v-model="form.modelDiscovery">
-                                <SelectTrigger
-                                    data-testid="provider-connection-field-discovery"
-                                    class="mt-1 w-full"
-                                    :aria-label="t('settings.providerHub.fieldDiscovery')"
-                                >
-                                    <SelectValue>
-                                        <span class="truncate">{{ discoveryLabel }}</span>
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="option in discoveryOptions"
-                                        :key="option.value"
-                                        :value="option.value"
-                                        :data-testid="`provider-connection-discovery-option-${option.value}`"
-                                    >
-                                        {{ option.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <span class="mt-1.5 block text-xs text-muted-foreground">{{
-                                t("settings.providerHub.discoveryHint")
-                            }}</span>
-                            <!-- task-1402（Q2）：卡面实测「这一栏只有下拉与说明，没有任何拉取动作」。
-                             拉取能力本来就在（`loadModels()` → `GET /models` → `modelCatalogs`/`modelsError`），
-                             这里把出口接上，并把**条数**与**错误态**就地读回：条数走同一份目录、
-                             失败落既有 `modelsError` 文案。零新增叶子键，标签复用 `common.refresh`。 -->
-                            <div class="mt-1.5 flex flex-wrap items-center gap-2">
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    data-testid="provider-model-discovery-pull"
-                                    :disabled="pullingModels"
-                                    @click="pullModels"
-                                >
-                                    {{ t("common.refresh") }}
-                                </Button>
-                                <span
-                                    v-if="modelsError"
-                                    data-testid="provider-model-discovery-pull-error"
-                                    class="text-xs text-destructive"
-                                    >{{ t("settings.providerHub.modelsError") }}</span
-                                >
-                                <span
-                                    v-else
-                                    data-testid="provider-model-discovery-pull-count"
-                                    class="text-xs text-muted-foreground"
-                                    >{{ t("settings.providerHub.models") }} ·
-                                    {{ pulledModelCount }}</span
-                                >
-                            </div>
-                        </label>
-                        <label v-if="form.modelDiscovery === 'remote-models'" class="mt-4 block">
-                            <span class="mb-1.5 block text-xs font-semibold"
-                                >{{ t("settings.providerHub.fieldModelDiscoveryUrl") }}
-                                <span class="font-normal text-muted-foreground">{{
-                                    t("settings.providerHub.optional")
-                                }}</span></span
-                            >
-                            <input
-                                v-model="form.modelDiscoveryUrl"
-                                data-testid="provider-connection-model-discovery-url"
-                                data-form-field="provider.modelDiscoveryUrl"
-                                class="w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-                                type="url"
-                                :placeholder="modelDiscoveryFallbackUrl || 'https://...'"
-                            />
-                            <span
-                                v-if="modelDiscoveryFallbackUrl"
-                                class="mt-1.5 block text-xs text-muted-foreground"
-                                data-testid="provider-model-discovery-url-fallback"
-                            >
-                                {{
-                                    t("settings.providerHub.modelDiscoveryUrlHint", {
-                                        url: modelDiscoveryFallbackUrl,
-                                    })
-                                }}
-                            </span>
-                            <span
-                                v-if="modelDiscoveryUrlState.kind === 'invalid'"
-                                class="mt-1.5 block text-xs text-destructive"
-                                data-testid="provider-model-discovery-url-invalid"
-                            >
-                                {{ t("settings.providerHub.modelDiscoveryUrlInvalid") }}
-                            </span>
-                            <span
-                                v-else-if="modelDiscoveryUrlState.kind === 'cross-origin'"
-                                class="mt-1.5 block text-xs text-amber-600 dark:text-amber-400"
-                                data-testid="provider-model-discovery-url-cross-origin"
-                            >
-                                {{ t("settings.providerHub.modelDiscoveryUrlCrossOrigin") }}
-                            </span>
-                            <span
-                                v-if="
-                                    form.modelDiscoveryUrl.trim() &&
-                                    modelDiscoveryUrlState.kind !== 'invalid'
-                                "
-                                class="mt-1.5 block text-xs text-amber-600 dark:text-amber-400"
-                                data-testid="provider-model-discovery-url-unsupported"
-                            >
-                                {{ t("settings.providerHub.modelDiscoveryUrlUnsupported") }}
-                            </span>
-                        </label>
-                        <!-- PLAN-0622 Resource Governor：连接级限额（只在编辑已有连接时出现；
-                         无编辑权限时组件自身只读，保存时随 PATCH 一起提交）。 -->
-                        <ConnectionResourceLimits
-                            ref="limitsRef"
-                            class="mt-4"
-                            :connection="editingConnection"
-                            :readonly="props.readonly"
-                            @update:limits="resourceLimits = $event"
-                        />
-                        <label v-if="form.modelDiscovery === 'manual'" class="mt-4 block">
-                            <span class="mb-1.5 block text-xs font-semibold">{{
-                                t("settings.providerHub.fieldManualModels")
-                            }}</span>
-                            <textarea
-                                v-model="form.manualModels"
-                                class="min-h-20 w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-                                :placeholder="t('settings.providerHub.manualModelsPlaceholder')"
-                            />
-                        </label>
-                    </div>
-                    <footer class="flex justify-end gap-2 border-t bg-muted/30 px-5 py-3.5">
-                        <!-- task-427 P2（ui-1 请求代做，卡归 ui-1）：连接弹窗的取消/提交补稳定 testid，
-                         让 e2e 不必靠文案或 button[type=submit] 定位（文案会随 locale 变）。 -->
-                        <button
-                            type="button"
-                            data-testid="provider-connection-cancel"
-                            class="rounded-md border px-3.5 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
-                            @click="closeForm"
-                        >
-                            {{ t("settings.providerHub.cancel") }}
-                        </button>
-                        <button
-                            type="button"
-                            data-testid="provider-connection-verify-only"
-                            class="rounded-md border px-3.5 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-50"
-                            :disabled="saving || verifyingForm"
-                            @click="verifyOnly"
-                        >
-                            {{
-                                verifyingForm
-                                    ? t("settings.providerHub.verifying")
-                                    : t("settings.providerHub.verify")
-                            }}
-                        </button>
-                        <button
-                            type="submit"
-                            data-testid="provider-connection-submit"
-                            class="rounded-md bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                            :disabled="saving"
-                        >
-                            {{ saving ? t("settings.providerHub.saving") : t("common.save") }}
-                        </button>
-                    </footer>
-                </form>
-            </DialogContent>
-        </Dialog>
+            @close="closeForm"
+            @save="save"
+            @verify-only="verifyOnly"
+            @pull-models="pullModels"
+            @update:form="setFormField"
+            @update:api-type="
+                (value) => {
+                    form.apiType = value;
+                    previewTypeChange();
+                }
+            "
+            @update:target-default-key="targetDefaultKey = $event"
+            @update:confirmed-type-change="confirmedTypeChange = $event"
+            @update:credential-choice="credentialChoice = $event"
+            @update:limits="setResourceLimits"
+        />
     </section>
 </template>
