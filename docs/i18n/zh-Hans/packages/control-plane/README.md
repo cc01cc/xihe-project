@@ -13,7 +13,7 @@ lang: zh-Hans
 
 ## 技术栈
 
-- **Java 25** + **Spring Boot 4.0.6**
+- **Java 25** + **Spring Boot 4.1.3**
 - **PostgreSQL** — 数据存储
 - **Maven** — 构建工具
 

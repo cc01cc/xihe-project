@@ -10,7 +10,7 @@ sidebar_group: "Developer Guide"
 
 ## 1. Documentation Location Overview
 
-All public documentation is centralized under `docs/i18n/{lang}/`.
+All public documentation is centralized under `docs/i18n/{lang}/`, with one exception: the repository and package READMEs (see §1.1).
 
 | Location | File Type | lang Value |
 | -------- | -------------------------------- | -------------- |
@@ -27,8 +27,34 @@ The project-root `spec/` directory contains Agent/GitHub-only XH contracts. It i
 | `.github/`, `.kilo/` | Agent configuration |
 | `AGENTS.md` | AI Agent guidance |
 | `spec/` | Agent/GitHub-only project SPEC; excluded from the documentation site |
+| `README.md`, `README.zh-Hans.md` (repository root) | GitHub repository entry points; no frontmatter or sidebar |
 | `CHANGELOG.md` | Changelog with its own format |
 | `.changeset/` | Changeset files |
+
+### 1.1. Where the repository READMEs live
+
+Both repository-root entry points are **real files**, neither is a symlink:
+
+| File | Language | Audience |
+| --- | --- | --- |
+| `README.md` | English | GitHub default entry |
+| `README.zh-Hans.md` | Chinese | Chinese-speaking contributors |
+
+Symlinks are not used because GitHub does not follow them in the web UI: it renders the link target string.
+Both entries also carry many links relative to the repository root, so a symlink would introduce a dual baseline
+(the file's own directory vs the repository root).
+
+The documentation site homepage **does not reuse either README**: it is served by a separate overview page.
+Neither README is scanned into the site, carries frontmatter, or participates in `check:dev-i18n-drift` page pairing.
+
+Package READMEs are real files too: `packages/*/README.md` (Chinese) and `packages/*/README.en.md`
+(English) are **one-off copies** of `docs/i18n/{lang}/packages/*/README.md`, without frontmatter.
+
+Package READMEs no longer use symlinks: GitHub does not follow them in the web UI, and a clone on a
+machine with `core.symlinks=false` degrades them into plain files whose content is the path string.
+Real files keep both audiences reading actual text; the cost is two copies to maintain —
+`packages/*/README.md` is the in-package entry, `docs/i18n/{lang}/packages/*/README.md` is the docs-site page,
+so a wording change must be applied to both in the same batch.
 
 ## 2. Unified Frontmatter Schema
 

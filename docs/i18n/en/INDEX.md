@@ -64,10 +64,11 @@ These guides exist only as Chinese originals in [`zh-Hans`](../zh-Hans/) today. 
 - [DEV-025: Agent Evaluation](../zh-Hans/DEV-025-agent-evaluation.md)
 - [DEV-036: Lead Workflow on DSH](../zh-Hans/DEV-036-lead-workflow-on-dsh.md) (zh)
 - [DEV-037: Authorization Model](../zh-Hans/DEV-037-authorization-model.md) (zh)
+- [DEV-028: Project Overview (docs-site entry)](../zh-Hans/DEV-028-project-overview.md) (zh, 待翻译)
 - [DEV-041: UI Engineering Gates](../zh-Hans/DEV-041-ui-engineering-gates.md) (zh, 待翻译)
 - [DEV-042: UI Implementation Notes](../zh-Hans/DEV-042-ui-implementation-notes.md) (zh, 待翻译)
 
-The Chinese [README](../zh-Hans/README.md) is **intentionally** zh-only: the repository root `README.md` is the English GitHub facade and the Chinese docs page is a separate artefact (DEV-030 §layout).
+Repository READMEs are GitHub entry points, not documentation-site pages: the English one is the root `README.md` and the Chinese one is root `README.zh-Hans.md`. Both live outside `docs/i18n/`, carry no frontmatter, and are never scanned by the site (DEV-030 §1).
 
 **English-only guides (no Chinese counterpart)** — English originals that have no Chinese page and are not on the translation backlog: the ADR/RFC series is an English-first design record, so a `zh-Hans` page would be a second original rather than a translation. The dev-i18n drift check reads this block, so a guide listed here counts as an intentionally one-sided page instead of a translation gap (the mirror-image convention is the "Chinese-only guides" section above).
 

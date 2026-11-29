@@ -1,6 +1,6 @@
-[简体中文](docs/i18n/zh-Hans/README.md)
+[简体中文](README.zh-Hans.md)
 
-<!-- Sync with docs/i18n/zh-Hans/README.md: architecture diagram, Quick Start commands, port, and stack summary. Feature status is maintained in the Chinese README. -->
+<!-- This root README is the English repository entry (real file, not a symlink, no frontmatter). The Chinese entry is README.zh-Hans.md; neither is rendered by the documentation site. -->
 
 # Xihe (羲和)
 
@@ -127,7 +127,7 @@ Dependency details are maintained in the [UI manifest](packages/ui/package.json)
 
 ## 4. Status and Roadmap
 
-Per-feature status, progress markers, and the current boundary of each capability are maintained in the **[Chinese feature status table](docs/i18n/zh-Hans/README.md)** — this English facade does not duplicate that table. The buckets below are the short version.
+Per-feature status, progress markers, and the current boundary of each capability are maintained in the **[Chinese feature status table](README.zh-Hans.md)** — this English facade does not duplicate that table. The buckets below are the short version.
 
 **Implemented**
 

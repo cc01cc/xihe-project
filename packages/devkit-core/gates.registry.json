@@ -261,10 +261,6 @@
         "reason": "mise task（mise.toml）"
       },
       {
-        "file": "check-readme-symlinks.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
         "file": "check-retired-surfaces.mjs",
         "reason": "mise task（A03-xihe/mise.toml）"
       },

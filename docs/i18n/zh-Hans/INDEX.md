@@ -14,6 +14,7 @@ sidebar_order: 0
 
 ### 基础
 
+- [DEV-028: 羲和项目概览（文档站入口）](DEV-028-project-overview.md)
 - [DEV-001: 系统架构](DEV-001-system-architecture.md)
 - [DEV-002: 开发者指南](DEV-002-developer-guide.md)
 - [DEV-003: 配置管理](DEV-003-config-management.md)
@@ -53,6 +54,7 @@ sidebar_order: 0
 - [DEV-035: API 设计标准](DEV-035-api-design.md)
 - [DEV-036: 在 DSH 上跑 XH Lead 工作流](DEV-036-lead-workflow-on-dsh.md)
 - [DEV-037: 授权模型（交集授权）](DEV-037-authorization-model.md)
+- [DEV-038: 授权词汇类型学](DEV-038-authorization-vocabulary.md)
 - [DEV-039: 主体级编排（run 不是图节点）](DEV-039-principal-orchestration.md)
 - [DEV-040: Agent 身份（主体模型、凭据链、缺口清单）](DEV-040-agent-identity.md)
 

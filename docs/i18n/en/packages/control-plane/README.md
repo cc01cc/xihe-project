@@ -13,7 +13,7 @@ Xihe Control Plane — Spring Boot-based management service responsible for conf
 
 ## Tech Stack
 
-- **Java 25** + **Spring Boot 4.0.6**
+- **Java 25** + **Spring Boot 4.1.3**
 - **PostgreSQL** — Data storage
 - **Maven** — Build tool
 

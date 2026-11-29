@@ -10,7 +10,7 @@ sidebar_group: "开发指南"
 
 ## 1. 文档位置概览
 
-所有公开文档集中在 `docs/i18n/{lang}/` 下。
+所有公开文档集中在 `docs/i18n/{lang}/` 下，**仓库与包 README 例外**（见本文 §1.1）。
 
 | 位置 | 文件类型 | lang 值 |
 | ---- | -------------------------------- | -------------- |
@@ -27,8 +27,32 @@ sidebar_group: "开发指南"
 | `.github/`、`.kilo/` | Agent 配置 |
 | `AGENTS.md` | AI Agent 指引 |
 | `spec/` | Agent/GitHub-only 项目级 SPEC，不进入文档站 |
+| `README.md`、`README.zh-Hans.md`（仓库根） | GitHub 仓库入口，不使用 frontmatter 或 sidebar |
 | `CHANGELOG.md` | 变更日志，有自身格式 |
 | `.changeset/` | Changeset 文件 |
+
+### 1.1. 仓库 README 的位置
+
+两个仓库根入口都是**实体文件**，都不是 symlink：
+
+| 文件 | 语言 | 读者 |
+| --- | --- | --- |
+| `README.md` | 英文 | GitHub 默认入口 |
+| `README.zh-Hans.md` | 中文 | 中文开发者入口 |
+
+不使用 symlink 的原因：GitHub 网页端不解析软链，只显示路径字符串；
+两个入口都含大量相对仓根的链接，软链会引入「文件所在目录 / 仓根」双基准。
+
+文档站首页**不复用 README**：站点首页由独立概览页承接，
+两个 README 都不扫描进站、不加 frontmatter、不参与 `check:dev-i18n-drift` 的篇目配对。
+
+包级 README 同样是实体文件：`packages/*/README.md`（中文）与 `packages/*/README.en.md`（英文）
+都由 `docs/i18n/{lang}/packages/*/README.md` **一次性拷贝**而来，不带 frontmatter。
+
+包 README 不再使用软链：GitHub 网页端不解析软链，clone 到 `core.symlinks=false` 的机器上还会
+退化成内容是路径字符串的普通文件。实体化后两类读者都能直接看到正文，代价是改文案要改两处——
+`packages/*/README.md` 是包内读者入口，`docs/i18n/{lang}/packages/*/README.md` 是文档站页面，
+改任一处必须同批改另一处。
 
 ## 2. 统一 Frontmatter Schema
 

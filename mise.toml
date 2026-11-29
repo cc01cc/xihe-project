@@ -664,8 +664,8 @@ alias = "check:dialog-shape"
 # ── task-923 接线批次（2026-11-24，Lead 裁定「门在、没人跑」必须收口）────────────────
 # 四个已交付但**零执行者**的门一次接进 `mise run lint` 聚合（门清单见 scripts/lint-run.mjs
 # 的 LINT_GATES）。判据与基线一律不改：890/892/898/927 定的东西只加挂点。
-# 前三张门本体在 one 侧 `internal/A03-xihe/scripts/`（跨仓），沿用本仓既有 6 个同族任务的挂法
-# `node ../internal/A03-xihe/scripts/<gate>.mjs`（check:readme-symlinks / check:env-file-hygiene /
+# 前三张门本体在 one 侧 `internal/A03-xihe/scripts/`（跨仓），沿用本仓既有同族任务的挂法
+# `node ../internal/A03-xihe/scripts/<gate>.mjs`（check:env-file-hygiene /
 # check:dsd-reconcile …）。已知残余：A03 **worktree 槽位**里 `<slot>/../internal` 不存在 ⇒ MODULE_NOT_FOUND，
 # 与 check:branch-scope 当年同型（其修法见 scripts/run-branch-scope.mjs 的 git-common-dir 定位）；
 # 主检出（lane 常态 cwd）实测四门均可跑，读数见 internal/A03-xihe/evidence/2026-11-23-static-gate-wiring/。
@@ -1380,10 +1380,6 @@ description = "Fixture shape ⊇ contract required (task-166/172): YAML via back
 run = "node scripts/check-versions.mjs"
 description = "PLAN-0534 version consistency: the four manifests are the only authority, production source carries no version literal, derivation anchors exist, CHANGELOG structure intact. Also exported as checkVersions(root) for `xihe version --check` (PLAN-0574 T1.4, no duplicated logic). Current reading: PASS: 4 manifests, 19 checks ⇒ exit 0."
 
-[tasks."check:readme-symlinks"]
-run = "node scripts/vendored/check-readme-symlinks.mjs"
-description = "Package-root README symlinks (task-99, from task-89 candidate A): A) index mode 120000 set is exactly packages/{agent,control-plane,runtime,ui}/README.md; B) each link is a real symlink on disk, index blob target == readlink target, target resolves to a non-empty file (reading only file content is a false green: with core.symlinks=false the file degrades to plain text while git status stays clean); C) the /en/ counterpart of each zh-Hans target exists and is non-empty. --selftest runs 3 fixtures in throwaway git repos (1 positive, 2 negative). Report-only, not part of validate. Current reading: 120000 4 / expected 4, 4 links PASS, selftest OK 3/3 ⇒ exit 0."
-
 [tasks."check:ui-four-dimensions"]
 run = "node scripts/vendored/check-ui-four-dimensions.mjs"
 description = "UI four-dimension judgement executor (task-129, ruling DSD-1506): D1 density (truncated leaves must be inside a whitelist that still truncates, and allowlisted ones must carry a full-text title) / D2 layout (page-level nav band count == 1 with container tabs excluded plus composer <= 15% viewport) / D3 discoverability (cc entry rect inside first screen, not below composer bottom) / D4 focus (visible focus indicator count == 1 in composer subtree, textarea draws none) plus a report-only --ring === --primary breakline (DSD-1506; token change belongs to task-131). Every dimension carries a counter-anchor so it cannot pass trivially. --selftest runs 29 positive/negative cases with no stack (three throwaway fixtures are not needed: the judges are pure functions). Report-only, needs a live stack, not part of validate. Current reading is printed by the script itself on every run (stack caliber + build caliber lines, plus per-dimension PASS and any report-only breakline), so no build sha and no stale snapshot are pinned here; see internal/A03-xihe/evidence/2026-11-21-gate-text-drift for one such caliber correction."
@@ -1421,10 +1417,10 @@ description = "select/combobox popup contract (task-152 / DSD-1508 ③): the ven
 
 # ── task-706 统一接线批次：三门内部门补执行者（report-only）─────────────────────────────
 # 三张门本体都在 one 侧 `internal/A03-xihe/scripts/`（task-157/158/700），此前只被 docs/卡面提及，
-# `scripts/audit-gate-executors.mjs` 判为「真孤儿：没人认领」。本仓已有 6 个同类内部门用
-# `node ../internal/A03-xihe/scripts/<gate>.mjs` 的独立任务挂在这里（check:readme-symlinks /
-# check:ui-four-dimensions / check:ui-route-scroll / check:retired-surfaces / check:vite-warmup /
-# check:select-contract），故沿用同一挂点。
+# `scripts/audit-gate-executors.mjs` 判为「真孤儿：没人认领」。本仓已有 5 个同类内部门用
+# `node ../internal/A03-xihe/scripts/<gate>.mjs` 的独立任务挂在这里（check:ui-four-dimensions /
+# check:ui-route-scroll / check:retired-surfaces / check:vite-warmup / check:select-contract），
+# 故沿用同一挂点。
 # 姿态 = **report-only**：只提供可执行的独立入口，不进 `validate`、也不进 `mise run lint`
 # （后者的门清单 `scripts/lint-run.mjs` 的 `LINT_GATES` 不在 task-706 写域内；若要并入 lint 聚合，
 # 由 Lead 另卡加 3 行）。接入时三张门在真实树上都是 exit 0，不是生而红。
