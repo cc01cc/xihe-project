@@ -40,9 +40,8 @@ import { Button } from "../../../components/ui/button";
  * <p><b>为什么单独成文件</b>：`OrgMemberDetailSheet.vue` 是 file-size 基线内条目，
  * 新增 300+ 行会把行数推过 error 阈值；把实例写面独立出来，抽屉只留一个挂载点。</p>
  *
- * <p><b>权限</b>与设置页同源：`useInstanceWriteGate("MANAGE_AGENT_PRINCIPALS")` 三态门
- * （CP 双门 = `instance:admin` 能力位 + 动作原子）。只有 `denied` 才说缺原子；
- * `loading` / `error` 分别给「读取中」与「读取失败 + 重试」，不把未知说成拒绝。</p>
+ * <p><b>权限</b>：实例主体文档使用实例写门；技能绑定接口只检查管理动作原子，
+ * 权限投影未就绪时不展示技能操作，并区分读取中、读取失败与确定无权。</p>
  *
  * <p><b>数据来源</b>：成员行只带 id/name，模型意图与文档四段在 `AgentPrincipalView` 上。
  * 本组件按 id 从实例目录里挑出当前主体（`GET /instance/agent-principals` 对任何已登录用户可读），
@@ -66,6 +65,11 @@ const {
     state: instanceGateState,
     retry: retryInstanceGate,
 } = useInstanceWriteGate(INSTANCE_AGENT_ATOM);
+const skillsGateState = computed(() => {
+    if (auth.selfPermissionsStatus === "error") return "error";
+    if (auth.selfPermissionsStatus !== "ready") return "loading";
+    return auth.hasInstanceAtom(INSTANCE_AGENT_ATOM) ? "allowed" : "denied";
+});
 
 /** 抽屉四个分区的写面：与设置页实例面板逐条一致（persona 自 task-974 起可改）。 */
 const INSTANCE_SECTIONS: AgentPrincipalDetailSection[] = [
@@ -103,6 +107,9 @@ const ownership = ref<"USER" | "INSTANCE" | null>(null);
 const sectionState = ref<SectionState>("loading");
 const editTarget = ref<InstanceAgent | null>(null);
 const skillsOpen = ref(false);
+watch(skillsGateState, (state) => {
+    if (state !== "allowed") skillsOpen.value = false;
+});
 const detailOpen = ref(false);
 const retireTarget = ref<InstanceAgent | null>(null);
 
@@ -256,7 +263,7 @@ const modelLabel = computed(() => {
 const templateLabel = computed(() => principal.value?.templateName ?? "—");
 
 const skillsPrincipal = computed(() =>
-    agent.value ? { id: agent.value.id, name: agent.value.name } : null,
+    principal.value ? { id: principal.value.principalId, name: principal.value.name } : null,
 );
 
 /**
@@ -399,13 +406,11 @@ watch(
                     {{ t("orgMembers.agentAbilityModel") }}
                 </Button>
                 <Button
-                    v-if="isInstance"
+                    v-if="skillsGateState === 'allowed'"
                     type="button"
                     variant="outline"
                     size="sm"
                     data-testid="org-member-detail-instance-agent-skills"
-                    :disabled="!canManageInstanceAgent"
-                    :title="instanceGateTitle"
                     @click="skillsOpen = true"
                 >
                     {{ t("orgMembers.agentAbilitySkills") }}
@@ -441,6 +446,28 @@ watch(
                     {{ t("orgMembers.agentAbilityRetire") }}
                 </Button>
             </div>
+            <p
+                v-if="skillsGateState !== 'allowed'"
+                class="mt-2 text-xs text-muted-foreground"
+                data-testid="org-member-detail-agent-skills-gate"
+                :data-gate-state="skillsGateState"
+            >
+                <template v-if="skillsGateState === 'loading'">
+                    {{ t("orgMembers.agentWriteGateLoading") }}
+                </template>
+                <template v-else-if="skillsGateState === 'error'">
+                    {{ t("orgMembers.agentSkillsGateError") }}
+                    <Button
+                        variant="link"
+                        size="sm"
+                        class="h-auto p-0 text-xs"
+                        @click="void retryInstanceGate()"
+                    >
+                        {{ t("orgMembers.agentWriteGateRetry") }}
+                    </Button>
+                </template>
+                <template v-else>{{ t("orgMembers.agentSkillsForbidden") }}</template>
+            </p>
             <p
                 v-if="isInstance"
                 class="mt-2 text-xs text-muted-foreground"

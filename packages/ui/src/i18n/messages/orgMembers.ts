@@ -129,6 +129,8 @@ export const messages = {
             agentAbilityTemplateLabel: "模板",
             agentAbilityModel: "改模型意图",
             agentAbilitySkills: "技能绑定",
+            agentSkillsForbidden: "缺少智能体管理权限，无权读取或修改技能绑定。",
+            agentSkillsGateError: "权限读取失败，暂无法读取或修改技能绑定。",
             agentAbilityDetail: "详情配置",
             agentAbilityRetire: "退役主体",
             agentAbilityRetireHint: "退役不可逆：主体与绑定一并删除。",
@@ -435,6 +437,8 @@ export const messages = {
             agentAbilityTemplateLabel: "Template",
             agentAbilityModel: "Change model",
             agentAbilitySkills: "Skill bindings",
+            agentSkillsForbidden: "You do not have permission to read or modify skill bindings.",
+            agentSkillsGateError: "Could not read permissions; skill bindings are unavailable.",
             agentAbilityDetail: "Details",
             agentAbilityRetire: "Retire agent",
             agentAbilityRetireHint:
