@@ -1,6 +1,6 @@
 {
     "$comment": "文件长度 ratchet 基线（task-1030）：行数 + 字节双阈值，存量只许变小。只能由 node scripts/check-file-size.mjs --write-baseline 生成/收缩，勿手改；新增超标文件或基线内变大都会被限制。",
-    "total": 58,
+    "total": 57,
     "files": {
         "src/components/settings/AgentPrincipalDetailDrawer.vue": {
             "lines": 1641,
@@ -71,8 +71,8 @@
             "bytes": 42571
         },
         "src/features/workspace/chat/components/ApprovalModal.vue": {
-            "lines": 1151,
-            "bytes": 53980
+            "lines": 528,
+            "bytes": 20131
         },
         "src/features/workspace/chat/components/ChatPanel.vue": {
             "lines": 513,
@@ -143,8 +143,8 @@
             "bytes": 37075
         },
         "src/features/workspace/components/WorkspaceWorkbench.vue": {
-            "lines": 1414,
-            "bytes": 70837
+            "lines": 688,
+            "bytes": 32209
         },
         "src/features/workspace/monitor/SessionMonitorPanel.vue": {
             "lines": 1028,
@@ -169,10 +169,6 @@
         "src/features/workspace/stores/workspace.ts": {
             "lines": 1450,
             "bytes": 64696
-        },
-        "src/i18n/messages/chat.ts": {
-            "lines": 1297,
-            "bytes": 83458
         },
         "src/layouts/AppLayout.vue": {
             "lines": 587,
@@ -239,5 +235,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-29T02:14:46.928Z"
+    "generatedAt": "2026-11-29T05:18:18.386Z"
 }
