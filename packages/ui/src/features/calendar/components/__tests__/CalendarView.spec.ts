@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import CalendarView from "../../pages/CalendarView.vue";
+import { i18n } from "../../../../i18n";
+import { request } from "../../../../composables/api";
+import type * as apiModule from "../../../../composables/api";
+import type { CalendarEventRow } from "../calendarTypes";
+
+const routeState = vi.hoisted(() => ({
+    query: {} as Record<string, string>,
+}));
+
+vi.mock("vue-router", () => ({
+    useRoute: () => ({ query: routeState.query }),
+}));
+
+vi.mock("../../../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return {
+        ...actual,
+        request: vi.fn<typeof actual.request>(),
+    };
+});
+
+const mockedRequest = vi.mocked(request);
+let wrapper: VueWrapper | null = null;
+
+function event(overrides: Partial<CalendarEventRow> = {}): CalendarEventRow {
+    return {
+        id: "evt-1",
+        workspaceId: "ws-1",
+        ownerUserId: "user-1",
+        creatorType: "human",
+        createdByUserId: "user-1",
+        createdByAgentPrincipalId: null,
+        view: "schedule",
+        status: "accepted",
+        title: "产品周会",
+        description: null,
+        startsAt: "2026-12-02T01:00:00Z",
+        endsAt: "2026-12-02T02:00:00Z",
+        timezone: "Asia/Singapore",
+        availability: "busy",
+        disturbance: "async",
+        agentQuestionPolicy: "allowed",
+        visibility: "private",
+        occurrenceKey: "weekly:2026-12-02",
+        participants: [{ type: "human", id: "user-1", label: "owner" }],
+        refs: [],
+        scheduledTaskId: null,
+        linkedRunId: null,
+        conclusion: null,
+        actualSource: null,
+        confirmedByUserId: null,
+        confirmedAt: null,
+        preparationEnabled: false,
+        revision: 1,
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+        ...overrides,
+    };
+}
+
+async function mountView(): Promise<VueWrapper> {
+    wrapper = mount(CalendarView, { global: { plugins: [i18n] } });
+    await flushPromises();
+    return wrapper;
+}
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    routeState.query = { workspaceId: "ws-1" };
+    mockedRequest.mockImplementation((async (path: string) => {
+        if (path.startsWith("/calendar/events?")) {
+            return { events: [event()] };
+        }
+        if (path.includes("/calendar/availability?")) {
+            return {
+                workspaceId: "ws-1",
+                from: "2026-12-01T00:00:00Z",
+                to: "2026-12-31T00:00:00Z",
+                blocks: [
+                    {
+                        ownerUserId: "user-2",
+                        startsAt: "2026-12-02T03:00:00Z",
+                        endsAt: "2026-12-02T04:00:00Z",
+                        availability: "busy",
+                        masked: true,
+                        title: "私密评审",
+                    },
+                ],
+            };
+        }
+        return event();
+    }) as never);
+});
+
+afterEach(() => {
+    wrapper?.unmount();
+    wrapper = null;
+});
+
+describe("CalendarView", () => {
+    it("accepts a proposed occurrence and keeps the team view detail-masked", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) {
+                return {
+                    events: [
+                        event({
+                            status: "proposed",
+                            creatorType: "agent",
+                            title: "Agent 提议的评审",
+                        }),
+                    ],
+                };
+            }
+            if (path.includes("/calendar/availability?")) {
+                return {
+                    blocks: [
+                        {
+                            ownerUserId: "user-2",
+                            startsAt: "2026-12-02T03:00:00Z",
+                            endsAt: "2026-12-02T04:00:00Z",
+                            availability: "busy",
+                            masked: true,
+                            title: "私密评审",
+                        },
+                    ],
+                };
+            }
+            return event({ status: "accepted" });
+        }) as never);
+
+        const view = await mountView();
+        expect(view.get('[data-testid="calendar-event-evt-1"]').text()).toContain(
+            "Agent 提议的评审",
+        );
+        expect(view.get('[data-testid="calendar-team-busy"]').text()).not.toContain("私密评审");
+
+        const accept = view.findAll("button").find((button) => button.text() === "接受");
+        expect(accept).toBeTruthy();
+        await accept!.trigger("click");
+        await flushPromises();
+
+        const patch = mockedRequest.mock.calls.find(([path]) => path === "/calendar/events/evt-1");
+        expect(patch?.[1]).toEqual(
+            expect.objectContaining({
+                method: "PATCH",
+                body: JSON.stringify({
+                    action: "accept",
+                    expectedRevision: 1,
+                }),
+            }),
+        );
+    });
+
+    it("switches to human-confirmed actuals and opens an actual-only form", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.includes("view=actual")) {
+                return {
+                    events: [
+                        event({
+                            id: "actual-1",
+                            view: "actual",
+                            status: "confirmed",
+                            title: "参加架构评审",
+                            conclusion: "确认方案边界并留下跟进项",
+                            linkedRunId: "run-1",
+                            actualSource: "human_confirmed",
+                            confirmedByUserId: "user-1",
+                            confirmedAt: "2026-12-02T02:00:00Z",
+                        }),
+                    ],
+                };
+            }
+            if (path.startsWith("/calendar/events?")) {
+                return { events: [event()] };
+            }
+            if (path.includes("/calendar/availability?")) {
+                return { blocks: [] };
+            }
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
+        await flushPromises();
+
+        expect(
+            mockedRequest.mock.calls.some(([path]) => String(path).includes("view=actual")),
+        ).toBe(true);
+        expect(view.get('[data-testid="calendar-actual-source"]').text()).toBe("本人确认");
+        expect(view.get('[data-testid="calendar-event-actual-1"]').text()).toContain(
+            "确认方案边界并留下跟进项",
+        );
+
+        await view.get('[data-testid="calendar-add"]').trigger("click");
+        expect(view.get('[data-testid="calendar-event-form"]').text()).toContain(
+            "系统不会从 run、文件或接受状态自动推断",
+        );
+        expect(view.get('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
+    });
+});
