@@ -8,7 +8,7 @@ import {
     Settings,
     Users,
 } from "@lucide/vue";
-import { api } from "../composables/api";
+import { api, request } from "../composables/api";
 import {
     clearTabWorkspace,
     migrateLegacyWorkspace,
@@ -593,16 +593,37 @@ const router = createRouter({
  * login wall, so an unreachable CP never changes the entry (PLAN-0758 keeps only
  * the `initialized` discriminator).
  */
-let bootstrapCache: { initialized: boolean } | null = null;
+interface EntryBootstrap {
+    initialized: boolean;
+    firstRunPending: boolean;
+}
 
-async function resolveBootstrap(): Promise<{ initialized: boolean }> {
-    if (bootstrapCache) return bootstrapCache;
-    try {
-        bootstrapCache = await api.bootstrapStatus();
-    } catch {
-        bootstrapCache = { initialized: true };
+let bootstrapCache: Pick<EntryBootstrap, "initialized"> | null = null;
+
+async function resolveBootstrap(): Promise<EntryBootstrap> {
+    let initialized: boolean;
+    if (bootstrapCache) {
+        initialized = bootstrapCache.initialized;
+    } else {
+        try {
+            initialized = (await api.bootstrapStatus()).initialized;
+        } catch {
+            initialized = true;
+        }
+        bootstrapCache = { initialized };
     }
-    return bootstrapCache;
+    let firstRunPending = false;
+    try {
+        const status = await request<{ pending: boolean }>("/bootstrap/first-run-account/status", {
+            cache: "no-store",
+        });
+        firstRunPending = status.pending === true;
+    } catch {
+        // A host/development launch may not install the launcher marker. That is not a
+        // failure of the ordinary login path. It is deliberately not cached: acknowledging
+        // the marker must be visible to the very next entry navigation.
+    }
+    return { initialized, firstRunPending };
 }
 
 router.beforeEach(async (to, from) => {
@@ -610,18 +631,67 @@ router.beforeEach(async (to, from) => {
     const token = localStorage.getItem("xihe-token"),
         requiresAuth = to.matched.some((r) => r.meta?.requiresAuth);
 
+    const firstRunProviderSetupPending =
+        Boolean(token) &&
+        localStorage.getItem("xihe-user") !== null &&
+        sessionStorage.getItem("xihe:first-run-provider-setup") === "1";
+    if (
+        firstRunProviderSetupPending &&
+        !(to.name === "onboarding" && to.query.providerSetup === "1")
+    ) {
+        return {
+            name: "onboarding",
+            query: { providerSetup: "1", redirect: to.fullPath },
+        };
+    }
+
+    if (!token && isEntryRouteName(to.name)) {
+        const bootstrap = await resolveBootstrap();
+        const asksForFirstRun = to.name === "onboarding" && to.query.firstRun === "1";
+        if (bootstrap.firstRunPending && !asksForFirstRun) {
+            if (to.name === "onboarding") {
+                return {
+                    name: "onboarding",
+                    query: { ...to.query, firstRun: "1" },
+                };
+            }
+            return {
+                name: "onboarding",
+                query: { firstRun: "1", redirect: to.fullPath },
+            };
+        }
+        if (!bootstrap.firstRunPending && asksForFirstRun) {
+            // task-1668 ④: `seed-admin=false` has no credential to disclose. A stale
+            // `?firstRun=1` (LoginView's old fallback, a bookmark, or an acknowledged
+            // first run) must render the account-creation form directly — not mount
+            // FirstRunAccount and turn its expected 403 into a dead end.
+            const query = { ...to.query };
+            delete query.firstRun;
+            return { name: "onboarding", query };
+        }
+        if (to.name === "login" && !bootstrap.initialized) {
+            return { name: "onboarding", query: { redirect: to.fullPath } };
+        }
+    }
+
     if (requiresAuth && !token) {
         const bootstrap = await resolveBootstrap();
         // PLAN-0612 T6.3：入口判定抽成纯函数（`lib/authEntry.ts`），才能对"仍跳 /login"这类回归
         // 做单测。PLAN-0758 后只剩 onboarding / login 两态。
         const entry = resolveUnauthenticatedEntry(bootstrap);
         if (entry === "onboarding") {
-            return { name: "onboarding", query: { redirect: to.fullPath } };
+            return {
+                name: "onboarding",
+                query: bootstrap.firstRunPending
+                    ? { firstRun: "1", redirect: to.fullPath }
+                    : { redirect: to.fullPath },
+            };
         }
         return { name: "login", query: { redirect: to.fullPath } };
     } else if (
         isEntryRouteName(to.name) &&
-        shouldBounceEntryToWorkspace(Boolean(token), localStorage.getItem("xihe-user") !== null)
+        shouldBounceEntryToWorkspace(Boolean(token), localStorage.getItem("xihe-user") !== null) &&
+        !(to.name === "onboarding" && to.query.providerSetup === "1")
     ) {
         // task-224 档 3（守卫语义，**行为变更**）：旧判据是"localStorage 里有 token 就弹走"，
         // 于是半个会话（token 残留、user 已没了，或 token 早已过期但没被校验）也会被当成

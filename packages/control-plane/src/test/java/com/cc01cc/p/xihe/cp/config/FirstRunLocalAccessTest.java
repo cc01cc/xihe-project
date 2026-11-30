@@ -97,4 +97,18 @@ class FirstRunLocalAccessTest {
         assertEquals("prod", FirstRunLocalAccess.denial(
                 request("127.0.0.1", "127.0.0.1:12641", null), env(" PROD ")).orElseThrow());
     }
+
+    @Test
+    void pendingPackagedFirstRunMayOpenTheFaceInProd() {
+        assertTrue(FirstRunLocalAccess.denial(
+                request("127.0.0.1", "127.0.0.1:12641", "http://localhost:12640"),
+                env("prod"), true).isEmpty());
+    }
+
+    @Test
+    void pendingPackagedFirstRunStillRefusesRemotePeers() {
+        assertEquals("peer", FirstRunLocalAccess.denial(
+                request("10.0.0.7", "127.0.0.1:12641", null),
+                env("prod"), true).orElseThrow());
+    }
 }

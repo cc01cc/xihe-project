@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,7 +21,8 @@ import java.util.function.Function;
  * a GET reaches the dispatcher and gets 405 instead of being authenticated or mapped.</p>
  *
  * <p>Authorization is not a role: the gate is {@link FirstRunLocalAccess} (loopback peer, loopback
- * {@code Host}, loopback {@code Origin} when present, prod closed) plus the single-account count in
+ * {@code Host}, loopback {@code Origin} when present, prod closed unless the packaged pending marker
+ * exists) plus the single-account count in
  * {@link FirstRunAccountService}. The window precedes any usable login, so there is no principal to
  * check and no new capability atom (D-1535 ③).</p>
  *
@@ -58,6 +60,27 @@ public class FirstRunAccountController {
         return ResponseEntity.ok(service.disclose());
     }
 
+    /** A non-consuming probe used by the entry guard and the onboarding shell. */
+    @GetMapping("/status")
+    public ResponseEntity<?> status(HttpServletRequest request) {
+        boolean pending = service.pending();
+        ResponseEntity<?> denied = localGate(request, pending);
+        if (denied != null) {
+            return denied;
+        }
+        return ResponseEntity.ok(Map.of("pending", pending));
+    }
+
+    /** Ends the disclosure window without changing the credential. */
+    @PostMapping("/acknowledge")
+    public ResponseEntity<?> acknowledge(HttpServletRequest request) {
+        ResponseEntity<?> denied = localGate(request);
+        if (denied != null) {
+            return denied;
+        }
+        return ResponseEntity.ok(Map.of("acknowledged", service.acknowledge()));
+    }
+
     @PostMapping("/rewrite")
     public ResponseEntity<?> rewrite(@RequestBody(required = false) Map<String, Object> body,
                                      HttpServletRequest request) {
@@ -78,7 +101,11 @@ public class FirstRunAccountController {
 
     /** @return a problem response when the caller is not a local first-run caller, else {@code null}. */
     private ResponseEntity<?> localGate(HttpServletRequest request) {
-        String denial = FirstRunLocalAccess.denial(request, env).orElse(null);
+        return localGate(request, service.pending());
+    }
+
+    private ResponseEntity<?> localGate(HttpServletRequest request, boolean pending) {
+        String denial = FirstRunLocalAccess.denial(request, env, pending).orElse(null);
         if (denial == null) {
             return null;
         }

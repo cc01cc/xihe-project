@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { useConfigStore } from "../../stores/config";
 import { safeRedirect } from "../../router/safeRedirect";
-import { api } from "../../composables/api";
 import { Sun } from "@lucide/vue";
 
 const { t } = useI18n(),
@@ -24,18 +23,6 @@ const identifier = ref(""),
 /** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
 const authErrorDetail = computed(() => (errorMsg.value ? (auth.errorDetail ?? null) : null));
-
-onMounted(async () => {
-    try {
-        const bootstrap = await api.bootstrapStatus();
-        if (!bootstrap.initialized) {
-            await router.replace({ name: "onboarding", query: { firstRun: "1" } });
-        }
-    } catch {
-        // The bootstrap probe is an entry hint, not a login gate. If it fails,
-        // keep this page usable instead of replacing it with a blank state.
-    }
-});
 
 function rateLimitMessage(): string | null {
     if (auth.lastError?.code !== "AUTH_RATE_LIMITED") return null;

@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import { Check, Copy } from "@lucide/vue";
 import { api, ApiError, type FirstRunAccountDisclosure } from "../../composables/api";
 
+const props = defineProps<{ autoReveal?: boolean }>();
+const emit = defineEmits<{ unavailable: [] }>();
 const { t } = useI18n();
+const router = useRouter();
 const disclosure = ref<FirstRunAccountDisclosure | null>(null);
 const username = ref("");
 const password = ref("");
@@ -11,8 +16,11 @@ const busy = ref(false);
 const attempted = ref(false);
 const consumed = ref(false);
 const rewritten = ref(false);
+const copied = ref(false);
+const unavailable = ref(false);
 const error = ref("");
 let active = true;
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * task-1398 缺陷 A：410 有两个来源——本 boot 已经披露过，或账号已经改写。
@@ -49,6 +57,11 @@ onUnmounted(() => {
     disclosure.value = null;
     consumed.value = false;
     password.value = "";
+    if (copiedTimer) clearTimeout(copiedTimer);
+});
+
+onMounted(() => {
+    if (props.autoReveal) void reveal();
 });
 
 async function reveal() {
@@ -70,7 +83,9 @@ async function reveal() {
         if (status === 410) {
             consumed.value = true;
         } else if (status === 403) {
+            unavailable.value = true;
             error.value = "onboarding.firstRunUnavailable";
+            emit("unavailable");
         } else {
             attempted.value = false;
             error.value = "onboarding.firstRunRevealFailed";
@@ -104,6 +119,40 @@ async function rewrite() {
         if (active) busy.value = false;
     }
 }
+
+async function copySecret() {
+    const value = disclosure.value?.secret?.value;
+    if (!value) return;
+    try {
+        await navigator.clipboard.writeText(value);
+        copied.value = true;
+        if (copiedTimer) clearTimeout(copiedTimer);
+        copiedTimer = setTimeout(() => {
+            copied.value = false;
+        }, 2000);
+    } catch {
+        error.value = "onboarding.firstRunRevealFailed";
+    }
+}
+
+async function acknowledgeLater() {
+    if (busy.value) return;
+    busy.value = true;
+    error.value = "";
+    try {
+        const { request } = await import("../../composables/api");
+        await request("/bootstrap/first-run-account/acknowledge", {
+            method: "POST",
+            cache: "no-store",
+        });
+        sessionStorage.setItem("xihe:first-run-provider-setup", "1");
+        await router.push({ name: "login" });
+    } catch {
+        error.value = "onboarding.firstRunFailed";
+    } finally {
+        if (active) busy.value = false;
+    }
+}
 </script>
 
 <template>
@@ -129,11 +178,27 @@ async function rewrite() {
             <p class="text-xs text-muted-foreground">
                 {{ t("onboarding.firstRunLoginHint") }}
             </p>
-            <p
+            <div
                 v-if="disclosure.state === 'generated-secret' && disclosure.secret?.value"
-                class="break-all text-sm"
+                class="flex items-start gap-2 text-sm"
             >
-                {{ t("onboarding.firstRunSecret") }}: <code>{{ disclosure.secret.value }}</code>
+                <p class="min-w-0 break-all">
+                    {{ t("onboarding.firstRunSecret") }}:
+                    <code>{{ disclosure.secret.value }}</code>
+                </p>
+                <button
+                    type="button"
+                    class="shrink-0 rounded-md border p-1.5 hover:bg-muted"
+                    :aria-label="t('chat.copy')"
+                    :title="t('chat.copy')"
+                    @click="copySecret"
+                >
+                    <Check v-if="copied" class="size-4" aria-hidden="true" />
+                    <Copy v-else class="size-4" aria-hidden="true" />
+                </button>
+            </div>
+            <p v-if="copied" role="status" class="text-xs text-muted-foreground">
+                {{ t("chat.copied") }}
             </p>
         </template>
         <template v-else-if="consumed">
@@ -184,11 +249,14 @@ async function rewrite() {
             {{ t("onboarding.firstRunRewritten") }}
         </p>
         <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
-        <router-link
-            :to="{ name: 'login' }"
-            class="block text-center text-sm text-primary hover:underline"
+        <button
+            v-if="!unavailable && (disclosure || consumed || rewritten)"
+            type="button"
+            class="block w-full text-center text-sm text-primary hover:underline disabled:opacity-60"
+            :disabled="busy"
+            @click="acknowledgeLater"
         >
             {{ t("onboarding.firstRunLogin") }}
-        </router-link>
+        </button>
     </div>
 </template>

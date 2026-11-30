@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.auth.NameFormat;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
@@ -12,9 +13,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -23,12 +31,10 @@ import java.util.function.Supplier;
  * D-1535 (task-5, formerly task-149): the one-time disclosure of the first-run administrator
  * credential, and its in-place rewrite.
  *
- * <p><b>Carrier is process memory, on purpose.</b> A generated password belongs to the boot that
- * minted it; a restart mints a new one and the old value is unknowable to the new process (the row
- * keeps its hash, so {@link #disclose()} refuses instead of handing out a value that cannot log in).
- * Persisting the plaintext would add a second copy of the secret to backups and replication for a
- * window that lasts one boot — see the rejected options in
- * {@code internal/A03-xihe/evidence/2026-11-21-first-run-secret-handoff/README.md} §5.</p>
+ * <p><b>Carrier is the launcher's owner-only credential file.</b> The packaged launcher already
+ * persists the generated administrator password in its protected secrets directory so a machine
+ * agent can log in; this service reads that delivery surface instead of minting a second secret.
+ * The process-memory branch remains for host/development launches that do not install the file.</p>
  *
  * <p><b>Three paths must be told apart</b> (the same split {@link DataSeeder} documents):</p>
  * <ul>
@@ -71,13 +77,28 @@ public class FirstRunAccountService {
     private static final int PASSWORD_MIN = 8;
     private static final int PASSWORD_MAX = 128;
 
-    private enum Phase { OPEN, DISCLOSED, REWRITTEN }
+    private enum Phase { OPEN, DISCLOSED, ACKNOWLEDGED, REWRITTEN }
+
+    static final String ADMIN_CREDENTIALS_FILE = "admin-credentials.json";
+    static final String FIRST_RUN_PENDING_FILE = "first-run.pending";
+    static final String FIRST_RUN_ACKNOWLEDGED_FILE = "first-run.acknowledged";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    record LauncherCredentials(
+            int version,
+            String email,
+            String username,
+            String password,
+            String loginUrl,
+            String generatedAt) {
+    }
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final boolean seedAdmin;
     private final Function<String, String> env;
     private final Supplier<String> property;
+    private final Path credentialsDir;
     private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.OPEN);
     private final Instant issuedAt = Instant.now();
 
@@ -91,17 +112,63 @@ public class FirstRunAccountService {
     public FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder,
                                   @Value("${cp.bootstrap.seed-admin:false}") boolean seedAdmin) {
         this(users, passwordEncoder, seedAdmin, FirstRunLocalAccess::envValue,
-                () -> System.getProperty(PASSWORD_ENV_KEY));
+                () -> System.getProperty(PASSWORD_ENV_KEY),
+                credentialsDir(FirstRunLocalAccess::envValue));
     }
 
     /** Test seam: the two suppliers are the same pair {@link DataSeeder#isPasswordConfigured} consumes. */
     FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
                            Function<String, String> env, Supplier<String> property) {
+        this(users, passwordEncoder, seedAdmin, env, property, credentialsDir(env));
+    }
+
+    FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
+                           Function<String, String> env, Supplier<String> property,
+                           Path credentialsDir) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.seedAdmin = seedAdmin;
         this.env = env;
         this.property = property;
+        this.credentialsDir = credentialsDir;
+    }
+
+    /**
+     * The launcher sets {@code XIHE_WORKSPACE_HOST_ROOT=<data>/workspaces}. Both processes can
+     * therefore derive {@code <data-root>/secrets} without adding an environment variable.
+     */
+    static Path credentialsDir(Function<String, String> env) {
+        String hostRoot = env.apply("XIHE_WORKSPACE_HOST_ROOT");
+        if (hostRoot != null && !hostRoot.isBlank()) {
+            Path workspaces = Path.of(hostRoot).toAbsolutePath().normalize();
+            Path data = workspaces.getParent();
+            Path root = data == null ? null : data.getParent();
+            if (root != null) {
+                return root.resolve("secrets");
+            }
+        }
+        String localAppData = env.apply("LOCALAPPDATA");
+        if (localAppData != null && !localAppData.isBlank()
+                && Path.of(localAppData).isAbsolute()) {
+            return Path.of(localAppData).resolve("Xihe").resolve("secrets");
+        }
+        return null;
+    }
+
+    static Optional<LauncherCredentials> readLauncherCredentials(Path dir) {
+        if (dir == null) {
+            return Optional.empty();
+        }
+        Path file = dir.resolve(ADMIN_CREDENTIALS_FILE);
+        if (!Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(JSON.readValue(file.toFile(), LauncherCredentials.class));
+        } catch (IOException unreadable) {
+            log.warn("first-run credentials file is unreadable: {}", file);
+            return Optional.empty();
+        }
     }
 
     /**
@@ -119,7 +186,20 @@ public class FirstRunAccountService {
         account.put("email", admin.getEmail());
         account.put("username", admin.getUsername());
         body.put("account", account);
-        if (DataSeeder.isPasswordConfigured(() -> env.apply(PASSWORD_ENV_KEY), property)) {
+        Optional<LauncherCredentials> launcher = readLauncherCredentials(credentialsDir);
+        if (launcher.isPresent()) {
+            String generated = launcher.get().password();
+            if (!passwordEncoder.matches(generated, admin.getPasswordHash())) {
+                throw notAvailable("the launcher credential file is not the stored credential;"
+                        + " recover the account with `mise run reset-admin`");
+            }
+            Map<String, Object> secret = new LinkedHashMap<>();
+            secret.put("value", generated);
+            secret.put("issuedAt", issuedAt);
+            body.put("state", STATE_GENERATED);
+            body.put("secret", secret);
+            body.put("source", null);
+        } else if (DataSeeder.isPasswordConfigured(() -> env.apply(PASSWORD_ENV_KEY), property)) {
             body.put("state", STATE_OPERATOR);
             body.put("secret", null);
             body.put("source", "env");
@@ -142,6 +222,56 @@ public class FirstRunAccountService {
         log.info("[LIFECYCLE] service=cp event=first_run_account_disclosed target={} state={}",
                 admin.getId(), body.get("state"));
         return body;
+    }
+
+    /** Whether the packaged first-run page is still waiting for the user to confirm the credential. */
+    public boolean pending() {
+        if (!seedAdmin || credentialsDir == null) {
+            return false;
+        }
+        Path pending = credentialsDir.resolve(FIRST_RUN_PENDING_FILE);
+        Path acknowledged = credentialsDir.resolve(FIRST_RUN_ACKNOWLEDGED_FILE);
+        if (!Files.isRegularFile(pending) || Files.exists(acknowledged)) {
+            return false;
+        }
+        try {
+            User admin = requireSingleSeededAccount();
+            Optional<LauncherCredentials> launcher = readLauncherCredentials(credentialsDir);
+            return launcher.isEmpty()
+                    || passwordEncoder.matches(launcher.get().password(), admin.getPasswordHash());
+        } catch (CpApiException unavailable) {
+            return false;
+        }
+    }
+
+    /**
+     * Ends the first-run disclosure window without changing the password. The credential file stays
+     * in place for local automation; a separate acknowledged marker records the user's decision.
+     */
+    @Transactional(readOnly = true)
+    public synchronized boolean acknowledge() {
+        if (credentialsDir == null) {
+            return false;
+        }
+        Path pending = credentialsDir.resolve(FIRST_RUN_PENDING_FILE);
+        Path acknowledged = credentialsDir.resolve(FIRST_RUN_ACKNOWLEDGED_FILE);
+        if (Files.exists(acknowledged)) {
+            phase.set(Phase.ACKNOWLEDGED);
+            return true;
+        }
+        if (!Files.isRegularFile(pending) || !seedAdmin) {
+            return false;
+        }
+        requireSingleSeededAccount();
+        try {
+            Files.move(pending, acknowledged, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException failure) {
+            throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "FIRST_RUN_ACKNOWLEDGE_FAILED",
+                    "The first-run acknowledgement marker could not be recorded");
+        }
+        phase.set(Phase.ACKNOWLEDGED);
+        return true;
     }
 
     /**
@@ -180,7 +310,9 @@ public class FirstRunAccountService {
         admin.bumpTokenVersion();
         admin.bumpSessionVersion();
         User saved = users.save(admin);
+        updateLauncherCredentials(saved.getUsername(), rawPassword);
         phase.set(Phase.REWRITTEN);
+        acknowledgeMarker();
         log.info("[LIFECYCLE] service=cp event=first_run_account_rewritten target={}", saved.getId());
         Map<String, Object> account = new LinkedHashMap<>();
         account.put("email", saved.getEmail());
@@ -205,9 +337,62 @@ public class FirstRunAccountService {
             throw notAvailable("the instance holds " + accounts
                     + " accounts; first-run disclosure needs exactly the seeded one");
         }
+        Optional<LauncherCredentials> launcher = readLauncherCredentials(credentialsDir);
+        if (launcher.isPresent()) {
+            Optional<User> byUsername = users.findByUsername(launcher.get().username());
+            if (byUsername.isPresent() && byUsername.get().isUsable()) {
+                return byUsername.get();
+            }
+            if (launcher.get().email() != null && !launcher.get().email().isBlank()) {
+                Optional<User> byEmail = users.findByEmail(launcher.get().email());
+                if (byEmail.isPresent() && byEmail.get().isUsable()) {
+                    return byEmail.get();
+                }
+            }
+        }
         return users.findByEmail(SEEDED_ADMIN_EMAIL)
                 .filter(User::isUsable)
                 .orElseThrow(() -> notAvailable("the seeded admin account is absent or not usable"));
+    }
+
+    private void updateLauncherCredentials(String username, String password) {
+        if (credentialsDir == null) {
+            return;
+        }
+        Path file = credentialsDir.resolve(ADMIN_CREDENTIALS_FILE);
+        Optional<LauncherCredentials> existing = readLauncherCredentials(credentialsDir);
+        if (existing.isEmpty()) {
+            return;
+        }
+        LauncherCredentials current = existing.get();
+        LauncherCredentials updated = new LauncherCredentials(
+                current.version(), current.email(), username, password,
+                current.loginUrl(), current.generatedAt());
+        try {
+            Files.writeString(file, JSON.writeValueAsString(updated) + System.lineSeparator(),
+                    StandardCharsets.UTF_8, StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE);
+        } catch (IOException failure) {
+            throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "FIRST_RUN_CREDENTIAL_WRITE_FAILED",
+                    "The first-run credential file could not be updated");
+        }
+    }
+
+    private void acknowledgeMarker() {
+        if (credentialsDir == null) {
+            return;
+        }
+        Path pending = credentialsDir.resolve(FIRST_RUN_PENDING_FILE);
+        Path acknowledged = credentialsDir.resolve(FIRST_RUN_ACKNOWLEDGED_FILE);
+        if (!Files.isRegularFile(pending)) {
+            return;
+        }
+        try {
+            Files.move(pending, acknowledged, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException failure) {
+            log.warn("first-run: could not record acknowledgement marker {}", pending);
+        }
     }
 
     private static CpApiException notAvailable(String detail) {

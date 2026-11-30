@@ -141,9 +141,18 @@ public class DataSeeder implements CommandLineRunner {
         // onboarding path can start from it (dev/test/demo convenience).
         User admin = userRepository.findByEmail("admin@xihe.local").orElse(null);
         if (admin == null) {
-            admin = new User("admin@xihe.local", passwordEncoder.encode(ADMIN_PASSWORD), "Admin");
+            FirstRunAccountService.LauncherCredentials launcher = launcherCredentials();
+            String email = launcher != null && launcher.email() != null && !launcher.email().isBlank()
+                    ? launcher.email()
+                    : "admin@xihe.local";
+            String username = launcher != null && launcher.password() != null
+                    && launcher.password().equals(ADMIN_PASSWORD)
+                    && launcher.username() != null && !launcher.username().isBlank()
+                    ? launcher.username()
+                    : User.defaultUsernameFromEmail(email);
+            admin = new User(email, passwordEncoder.encode(ADMIN_PASSWORD), "Admin", username);
             admin = userRepository.save(admin);
-            log.info("Seeded default admin user: admin@xihe.local");
+            log.info("Seeded default admin user: {}", email);
             logSeededPasswordDisclosure(true);
         } else {
             logSeededPasswordDisclosure(false);
@@ -167,12 +176,18 @@ public class DataSeeder implements CommandLineRunner {
         // unit; this places the seeded admin in it. Both halves are seeds, and a seed is worth
         // nothing if the subject is missing (an empty tree 404s the page that needs it) or if the
         // placement is not re-runnable (a restart must not duplicate or move it).
-        placeSeedAdminInRootUnit(admin);
+        placeHumanInRootUnit(admin);
         // DSD-1513 (task-148): the content group rides on the seeded admin, so it must stay inside
         // this branch — an instance that is still uninitialised (seed-admin=false, the product
         // default) is seeded by the onboarding path instead (task-183). The call is idempotent and
         // gates itself on cp.bootstrap.seed-content.
         contentSeeder.seed(admin);
+    }
+
+    private static FirstRunAccountService.LauncherCredentials launcherCredentials() {
+        return FirstRunAccountService
+                .readLauncherCredentials(FirstRunAccountService.credentialsDir(FirstRunLocalAccess::envValue))
+                .orElse(null);
     }
 
     /**
@@ -199,14 +214,14 @@ public class DataSeeder implements CommandLineRunner {
      * created <i>under</i> the root, which is what the tree is for; the instance-level atom still
      * lets a non-member create roots.</p>
      */
-    private void placeSeedAdminInRootUnit(User admin) {
+    public void placeHumanInRootUnit(User admin) {
         if (!postgres) {
             // H2 profile: org_units is an ltree table with no JPA entity, so it is absent here.
             return;
         }
         if (orgUnits.findUnit(ROOT_ORG_UNIT_ID).isEmpty()) {
             log.warn("Org-unit root seed missing: V167 did not run on this database,"
-                    + " so admin@xihe.local stays unplaced (org members page will be empty)");
+                    + " so the first human stays unplaced (org members page will be empty)");
             return;
         }
         orgUnitMembers.place(HUMAN, admin.getId(), ROOT_ORG_UNIT_ID);

@@ -191,8 +191,8 @@
             "bytes": 42096
         },
         "src/services/instanceResources.ts": {
-            "lines": 594,
-            "bytes": 25593
+            "lines": 619,
+            "bytes": 26469
         },
         "src/stores/auth.ts": {
             "lines": 804,

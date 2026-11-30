@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -23,6 +24,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +66,9 @@ class FirstRunAccountDisclosureHttpTest {
     private User admin;
     private FirstRunAccountService service;
     private MockMvc mockMvc;
+
+    @TempDir
+    Path credentialsDir;
 
     @BeforeEach
     void setUp() {
@@ -204,6 +211,15 @@ class FirstRunAccountDisclosureHttpTest {
     }
 
     @Test
+    void seedSwitchedOffReportsNoPendingDisclosure() throws Exception {
+        FirstRunAccountService off = new FirstRunAccountService(users, encoder, false,
+                key -> null, () -> null);
+        mvc(off, DEV).perform(local(get(BASE + "/status")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(false));
+    }
+
+    @Test
     void anotherAccountClosesTheSingleUserGate() throws Exception {
         when(users.count()).thenReturn(2L);
         mockMvc.perform(local(post(BASE)))
@@ -221,6 +237,76 @@ class FirstRunAccountDisclosureHttpTest {
         mockMvc.perform(local(post(BASE)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
+    }
+
+    @Test
+    void launcherCredentialFileDrivesDisclosureAndPendingMarker() throws Exception {
+        String username = "admin" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+        admin.setUsername(username);
+        when(users.findByUsername(username)).thenReturn(Optional.of(admin));
+        Files.writeString(credentialsDir.resolve(FirstRunAccountService.ADMIN_CREDENTIALS_FILE),
+                "{\"version\":1,\"email\":\"admin@xihe.local\",\"username\":\"" + username
+                        + "\",\"password\":\"" + DataSeeder.seededAdminPassword()
+                        + "\",\"loginUrl\":\"http://127.0.0.1:12641/\",\"generatedAt\":\""
+                        + java.time.Instant.now() + "\"}",
+                StandardCharsets.UTF_8);
+        Files.writeString(credentialsDir.resolve(FirstRunAccountService.FIRST_RUN_PENDING_FILE),
+                "pending\n", StandardCharsets.UTF_8);
+        FirstRunAccountService fileService = new FirstRunAccountService(
+                users, encoder, true, key -> null, () -> null, credentialsDir);
+        MockMvc fileMvc = mvc(fileService, DEV);
+
+        fileMvc.perform(local(get(BASE + "/status")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(true));
+        MvcResult disclosure = fileMvc.perform(local(post(BASE)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account.username").value(username))
+                .andReturn();
+        @SuppressWarnings("unchecked")
+        Object value = ((Map<String, Object>) json(disclosure).get("secret")).get("value");
+        assertEquals(DataSeeder.seededAdminPassword(), value);
+
+        fileMvc.perform(local(post(BASE + "/acknowledge")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acknowledged").value(true));
+        fileMvc.perform(local(get(BASE + "/status")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(false));
+        assertTrue(Files.exists(credentialsDir.resolve(
+                FirstRunAccountService.FIRST_RUN_ACKNOWLEDGED_FILE)));
+        assertFalse(Files.exists(credentialsDir.resolve(
+                FirstRunAccountService.FIRST_RUN_PENDING_FILE)));
+    }
+
+    @Test
+    void packagedProdFirstRunOpensOnlyWhileThePendingMarkerExists() throws Exception {
+        String username = "admin" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+        admin.setUsername(username);
+        when(users.findByUsername(username)).thenReturn(Optional.of(admin));
+        Files.writeString(credentialsDir.resolve(FirstRunAccountService.ADMIN_CREDENTIALS_FILE),
+                "{\"version\":1,\"email\":\"admin@xihe.local\",\"username\":\"" + username
+                        + "\",\"password\":\"" + DataSeeder.seededAdminPassword()
+                        + "\",\"loginUrl\":\"http://127.0.0.1:12641/\",\"generatedAt\":\""
+                        + java.time.Instant.now() + "\"}",
+                StandardCharsets.UTF_8);
+        Files.writeString(credentialsDir.resolve(FirstRunAccountService.FIRST_RUN_PENDING_FILE),
+                "pending\n", StandardCharsets.UTF_8);
+        FirstRunAccountService fileService = new FirstRunAccountService(
+                users, encoder, true, key -> null, () -> null, credentialsDir);
+        MockMvc prodMvc = mvc(fileService, key -> "prod");
+
+        prodMvc.perform(local(get(BASE + "/status")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(true));
+        prodMvc.perform(local(post(BASE)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value(FirstRunAccountService.STATE_GENERATED));
+        prodMvc.perform(local(post(BASE + "/acknowledge")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acknowledged").value(true));
+        prodMvc.perform(local(get(BASE + "/status")))
+                .andExpect(status().isForbidden());
     }
 
     /* ---------------- judgement 3: rewrite swaps the credential and revokes tokens ---------------- */

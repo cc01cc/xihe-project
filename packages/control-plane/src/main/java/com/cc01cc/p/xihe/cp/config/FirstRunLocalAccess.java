@@ -40,10 +40,12 @@ import java.util.regex.Pattern;
  * exposure (another local dev server on this machine could call it) is the same exposure any local
  * process already has.</p>
  *
- * <p><b>prod fail-fast.</b> {@code XIHE_ENV=prod} closes the face unconditionally: a deployment has
- * an operator-supplied credential and must never expose a generated one. The check reads the same
- * lookup order as {@code SecurityDefaultsValidator} (env-file chain first, then OS env), so a
- * {@code .env} value that landed in system properties wins as it does everywhere else.</p>
+ * <p><b>prod fail-fast.</b> {@code XIHE_ENV=prod} closes the face unless the packaged launcher has
+ * installed a pending first-run marker. That marker exists only on a local first install, and the
+ * loopback checks still apply; a deployment without the marker never exposes a generated credential.
+ * The check reads the same lookup order as {@code SecurityDefaultsValidator} (env-file chain first,
+ * then OS env), so a {@code .env} value that landed in system properties wins as it does everywhere
+ * else.</p>
  */
 public final class FirstRunLocalAccess {
 
@@ -72,7 +74,17 @@ public final class FirstRunLocalAccess {
      *     refused it (a short token for the problem detail — never request data).
      */
     public static Optional<String> denial(HttpServletRequest request, Function<String, String> env) {
-        if (PROD_ENV.equalsIgnoreCase(trim(env.apply(ENV_NAME_KEY)))) {
+        return denial(request, env, false);
+    }
+
+    /**
+     * @param allowProd when true, a local pending first-run marker may open the face even though
+     *     the packaged launcher boots CP with {@code XIHE_ENV=prod}. The peer/Host/Origin checks
+     *     still run first; a real deployment has no pending marker and stays closed.
+     */
+    public static Optional<String> denial(HttpServletRequest request, Function<String, String> env,
+                                          boolean allowProd) {
+        if (!allowProd && PROD_ENV.equalsIgnoreCase(trim(env.apply(ENV_NAME_KEY)))) {
             return Optional.of("prod");
         }
         if (!isLoopbackAddress(request.getRemoteAddr())) {

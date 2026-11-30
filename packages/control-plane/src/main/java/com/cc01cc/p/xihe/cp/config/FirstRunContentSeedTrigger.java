@@ -11,8 +11,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -89,7 +93,7 @@ public class FirstRunContentSeedTrigger {
 
     /** J2 retry entry: a later first-run product request retries a failed attempt. */
     public void retryIfPending() {
-        if (pendingRetry.get()) {
+        if (pendingRetry.get() || seeder.needsRetry()) {
             attempt("retry");
         }
     }
@@ -116,7 +120,7 @@ public class FirstRunContentSeedTrigger {
                 seeder.seed(first);
                 return Boolean.TRUE;
             });
-            pendingRetry.set(false);
+            pendingRetry.set(seeder.needsRetry());
             if (Boolean.TRUE.equals(seeded)) {
                 logger.info("[LIFECYCLE] service=cp event=first_run_content_seeded reason={} pendingModelIntent={}",
                         reason, seeder.lastModelIntentPending());
@@ -142,5 +146,25 @@ public class FirstRunContentSeedTrigger {
                 .stream()
                 .findFirst()
                 .orElse(null);
+    }
+
+    /**
+     * Read-only first-run seed diagnostics. Nested here so it can depend only on the seeder and
+     * cannot grow its own repositories or a second content-state model.
+     */
+    @RestController
+    @RequestMapping("/api/v1/auth")
+    public static class SeedStatusController {
+
+        private final FirstRunContentSeeder seeder;
+
+        public SeedStatusController(FirstRunContentSeeder seeder) {
+            this.seeder = seeder;
+        }
+
+        @GetMapping("/seed-status")
+        Map<String, Object> status() {
+            return seeder.statusSnapshot();
+        }
     }
 }

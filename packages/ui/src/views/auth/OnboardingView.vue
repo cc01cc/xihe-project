@@ -3,6 +3,8 @@ import { useI18n } from "vue-i18n";
 import { computed, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
+import { completeFirstRunProviderSetup } from "../../components/settings/provider-hub/useProviderConnections";
+import { ApiError } from "../../composables/api";
 import { Sun } from "@lucide/vue";
 import FirstRunAccount from "./FirstRunAccount.vue";
 
@@ -17,7 +19,14 @@ const email = ref(""),
     errorMsg = ref<string | null>(null),
     loading = ref(false),
     emailTouched = ref(false),
-    passwordTouched = ref(false);
+    passwordTouched = ref(false),
+    firstRunMode = ref(route.query.firstRun === "1"),
+    registered = ref(false),
+    providerSetupMode = ref(route.query.providerSetup === "1"),
+    providerKey = ref(""),
+    providerBusy = ref(false),
+    providerError = ref(""),
+    providerModel = ref("");
 
 /** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
@@ -55,10 +64,72 @@ async function handleSubmit() {
     const ok = await auth.register(email.value.trim(), password.value, name.value);
     loading.value = false;
     if (ok) {
+        registered.value = true;
+        if (auth.workspaceSeedError) {
+            errorMsg.value = auth.workspaceSeedError;
+            return;
+        }
+        sessionStorage.setItem("xihe:first-run-provider-setup", "1");
         router.push((route.query.redirect as string) || "/workbench");
     } else {
         errorMsg.value = auth.error ?? t("authErrors.registerFailed");
     }
+}
+
+async function retryFirstWorkspace() {
+    if (loading.value) return;
+    loading.value = true;
+    errorMsg.value = null;
+    const ready = await auth.retryFirstRunWorkspace();
+    loading.value = false;
+    if (ready) {
+        sessionStorage.setItem("xihe:first-run-provider-setup", "1");
+        router.push((route.query.redirect as string) || "/workbench");
+    } else {
+        errorMsg.value = auth.workspaceSeedError ?? t("onboarding.failed");
+    }
+}
+
+async function saveProviderKey() {
+    if (providerBusy.value || !providerKey.value.trim()) return;
+    providerBusy.value = true;
+    providerError.value = "";
+    try {
+        const { useConfigStore } = await import("../../stores/config");
+        const result = await completeFirstRunProviderSetup({
+            apiKey: providerKey.value,
+            instanceAdmin: auth.isAdmin,
+            configStore: useConfigStore(),
+        });
+        if (result.errorCode) {
+            providerError.value = `${t("onboarding.providerWizardFailed")} (${result.errorCode})`;
+            return;
+        }
+        providerKey.value = "";
+        providerModel.value = result.model ?? "";
+        sessionStorage.removeItem("xihe:first-run-provider-setup");
+    } catch (cause) {
+        const code =
+            cause instanceof ApiError
+                ? cause.problem.code
+                : cause instanceof Error && cause.message
+                  ? cause.message
+                  : "PROVIDER_SETUP_FAILED";
+        providerError.value = `${t("onboarding.providerWizardFailed")} (${code})`;
+    } finally {
+        providerBusy.value = false;
+    }
+}
+
+async function openProviderSettings() {
+    sessionStorage.removeItem("xihe:first-run-provider-setup");
+    const { settingsDomainPath } = await import("../../lib/settingsIa");
+    void router.push(settingsDomainPath(auth.isAdmin ? "instance" : "user", "model-config"));
+}
+
+function finishProviderSetup() {
+    sessionStorage.removeItem("xihe:first-run-provider-setup");
+    void router.push((route.query.redirect as string) || "/workbench");
 }
 </script>
 
@@ -67,24 +138,89 @@ async function handleSubmit() {
          （W3C ARIA APG · Main Landmark：每页一个、应为顶层地标、用 main 元素定义）。
          auth 面无侧栏，故不套 SidebarInset（它带 sidebar 布局语义，产品代码里也零引用）。 -->
     <main class="flex items-center justify-center min-h-screen bg-muted/30">
-        <div class="w-full max-w-md p-8 bg-background rounded-xl shadow-sm border">
+        <div
+            class="w-full p-8 bg-background rounded-xl shadow-sm border"
+            :class="providerSetupMode ? 'max-w-lg' : 'max-w-md'"
+        >
             <div class="text-center mb-6">
                 <div class="mb-2 text-3xl"><Sun class="mx-auto size-8" aria-hidden="true" /></div>
                 <h1 class="text-2xl font-bold">
                     {{
                         t(
-                            route.query.firstRun === "1"
-                                ? "onboarding.firstRunTitle"
-                                : "onboarding.title",
+                            providerSetupMode
+                                ? "onboarding.providerWizardTitle"
+                                : firstRunMode
+                                  ? "onboarding.firstRunTitle"
+                                  : "onboarding.title",
                         )
                     }}
                 </h1>
-                <p v-if="route.query.firstRun !== '1'" class="text-sm text-muted-foreground mt-1">
+                <p v-if="providerSetupMode" class="text-sm text-muted-foreground mt-1">
+                    {{ t("onboarding.providerWizardIntro") }}
+                </p>
+                <p v-else-if="!firstRunMode" class="text-sm text-muted-foreground mt-1">
                     {{ t("onboarding.hint") }}
                 </p>
             </div>
 
-            <FirstRunAccount v-if="route.query.firstRun === '1'" />
+            <div v-if="providerSetupMode" class="space-y-4">
+                <template v-if="providerModel">
+                    <p role="status" class="rounded-md border p-3 text-sm">
+                        {{ t("onboarding.providerWizardReady", { model: providerModel }) }}
+                    </p>
+                    <button
+                        type="button"
+                        class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground"
+                        @click="finishProviderSetup"
+                    >
+                        {{ t("onboarding.providerWizardFinish") }}
+                    </button>
+                </template>
+                <form v-else class="space-y-4" @submit.prevent="saveProviderKey">
+                    <label class="block text-sm font-medium" for="first-run-provider-key">
+                        {{ t("onboarding.providerWizardKey") }}
+                    </label>
+                    <input
+                        id="first-run-provider-key"
+                        v-model="providerKey"
+                        type="password"
+                        autocomplete="off"
+                        spellcheck="false"
+                        class="w-full rounded-md border bg-background px-3 py-2"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{ t("onboarding.providerWizardKeyHint") }}
+                    </p>
+                    <button
+                        type="submit"
+                        class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
+                        :disabled="providerBusy || !providerKey.trim()"
+                    >
+                        {{
+                            providerBusy
+                                ? t("onboarding.providerWizardBusy")
+                                : t("onboarding.providerWizardSubmit")
+                        }}
+                    </button>
+                </form>
+                <p v-if="providerError" role="alert" class="text-sm text-destructive">
+                    {{ providerError }}
+                </p>
+                <button
+                    type="button"
+                    class="w-full text-center text-sm text-primary hover:underline"
+                    :disabled="providerBusy"
+                    @click="openProviderSettings"
+                >
+                    {{ t("onboarding.providerWizardGoSettings") }}
+                </button>
+            </div>
+
+            <FirstRunAccount
+                v-else-if="firstRunMode"
+                auto-reveal
+                @unavailable="firstRunMode = false"
+            />
             <form v-else class="space-y-4" @submit.prevent="handleSubmit">
                 <div>
                     <label class="block text-sm font-medium mb-1" for="email">{{
@@ -158,6 +294,15 @@ async function handleSubmit() {
                     :disabled="loading"
                 >
                     {{ loading ? t("onboarding.creating") : t("onboarding.submit") }}
+                </button>
+                <button
+                    v-if="registered && auth.workspaceSeedError"
+                    type="button"
+                    class="w-full rounded-md border px-4 py-2 font-medium"
+                    :disabled="loading"
+                    @click="retryFirstWorkspace"
+                >
+                    {{ t("common.retry") }}
                 </button>
 
                 <div

@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.config.DataSeeder;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.User;
@@ -47,20 +49,33 @@ public class AuthController {
     private final LoginAttemptService loginAttemptService;
     private final ClientIpResolver clientIpResolver;
     private final TransactionTemplate transactionTemplate;
+    private final DataSeeder dataSeeder;
     /** PLAN-0581 §6: bootstrap env switch for public self-registration (default open). */
     private final RegistrationPolicy registrationPolicy;
 
+    AuthController(AuthService authService, WorkspaceService workspaceService,
+                   LoginAttemptService loginAttemptService,
+                   ClientIpResolver clientIpResolver,
+                   RegistrationPolicy registrationPolicy,
+                   PlatformTransactionManager transactionManager) {
+        this(authService, workspaceService, loginAttemptService, clientIpResolver,
+                registrationPolicy, transactionManager, null);
+    }
+
+    @Autowired
     public AuthController(AuthService authService, WorkspaceService workspaceService,
                           LoginAttemptService loginAttemptService,
                           ClientIpResolver clientIpResolver,
                           RegistrationPolicy registrationPolicy,
-                          PlatformTransactionManager transactionManager) {
+                          PlatformTransactionManager transactionManager,
+                          DataSeeder dataSeeder) {
         this.authService = authService;
         this.workspaceService = workspaceService;
         this.loginAttemptService = loginAttemptService;
         this.clientIpResolver = clientIpResolver;
         this.registrationPolicy = registrationPolicy;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.dataSeeder = dataSeeder;
     }
 
     /**
@@ -99,6 +114,9 @@ public class AuthController {
         try {
             AuthResponse response = transactionTemplate.execute(status -> {
                 User user = authService.registerUser(request);
+                if (dataSeeder != null) {
+                    dataSeeder.placeHumanInRootUnit(user);
+                }
                 return withFirstWorkspace(user);
             });
             return ResponseEntity.status(HttpStatus.CREATED).body(response);

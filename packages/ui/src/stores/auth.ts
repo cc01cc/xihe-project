@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import {
     api,
+    request,
     type ApiWorkspace,
     type SelfPermissionsView,
     onAuthTokensRefreshed,
@@ -94,6 +95,8 @@ export const useAuthStore = defineStore("auth", () => {
         workspace = ref<ApiWorkspace | null>(readWorkspace()),
         loading = ref(false),
         error = ref<string | null>(null),
+        workspaceSeedPending = ref(false),
+        workspaceSeedError = ref<string | null>(null),
         /** task-758：仅诊断面（可展开区/日志）可见的后端原始 detail。 */
         errorDetail = ref<string | null>(null),
         lastError = ref<{ code: string; retryAfterSeconds?: number } | null>(null);
@@ -366,10 +369,8 @@ export const useAuthStore = defineStore("auth", () => {
             localStorage.setItem("xihe-refresh-token", rt);
         }
         // PLAN-0608 (I6): the login response's workspace is a *fallback*, not the
-        // user's choice. Persisting it as tab intent made every later request
-        // carry the wrong workspace (review P0-1). A multi-workspace member now
-        // picks explicitly; the router sends them to the picker.
-        clearTabWorkspace();
+        // user's choice. The post-auth landing decides from the real list: exactly
+        // one workspace is selected, zero/many clears the tab context for the picker.
         // New authentication session: rotate the anonymous telemetry session id (PLAN-0527).
         rotateAnonSessionId();
     }
@@ -421,6 +422,7 @@ export const useAuthStore = defineStore("auth", () => {
                 (res.workspaceId ? { id: res.workspaceId, name: "Default Workspace" } : null);
             _saveToken(res.accessToken, res.user, ws, res.refreshToken);
             clearSessionCaches();
+            await landInExistingWorkspace();
             return true;
         } catch (e) {
             applyAuthError(e, "authErrors.loginFailed", "Login");
@@ -443,6 +445,7 @@ export const useAuthStore = defineStore("auth", () => {
                 (res.workspaceId ? { id: res.workspaceId, name: "Default Workspace" } : null);
             _saveToken(res.accessToken, res.user, ws, res.refreshToken);
             clearSessionCaches();
+            await awaitFirstRunWorkspace();
             return true;
         } catch (e) {
             applyAuthError(e, "authErrors.registerFailed", "Registration");
@@ -450,6 +453,74 @@ export const useAuthStore = defineStore("auth", () => {
         } finally {
             loading.value = false;
         }
+    }
+
+    async function landInExistingWorkspace(): Promise<void> {
+        workspaceSeedPending.value = false;
+        workspaceSeedError.value = null;
+        try {
+            const available = await api.listWorkspaces();
+            if (available.length === 1) {
+                await selectWorkspace(available[0].id);
+                return;
+            }
+            workspace.value = null;
+            clearTabWorkspace();
+        } catch (cause) {
+            logger.warn("Failed to resolve the post-login workspace landing", cause);
+            workspace.value = null;
+            clearTabWorkspace();
+        }
+    }
+
+    /**
+     * First registration can answer before the content seed has created the default workspace.
+     * Wait on the seed status instead of sending the user to an empty picker; a terminal failure
+     * stays on the onboarding page with an explicit retry action.
+     */
+    async function awaitFirstRunWorkspace(): Promise<void> {
+        workspaceSeedPending.value = true;
+        workspaceSeedError.value = null;
+        const deadline = Date.now() + 15_000;
+        try {
+            while (Date.now() <= deadline) {
+                const available = await api.listWorkspaces();
+                if (available.length === 1) {
+                    await selectWorkspace(available[0].id);
+                    return;
+                }
+                if (available.length > 1) {
+                    workspace.value = null;
+                    clearTabWorkspace();
+                    return;
+                }
+                const status = await request<{
+                    pending?: boolean;
+                    groups?: Record<string, { status?: string }>;
+                }>("/auth/seed-status", { cache: "no-store" });
+                const workspaceState = status.groups?.workspace?.status;
+                if (
+                    workspaceState === "failed" ||
+                    workspaceState === "skipped" ||
+                    (status.pending === false && workspaceState !== "pending")
+                ) {
+                    break;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 400));
+            }
+        } catch (cause) {
+            logger.warn("Failed to wait for the first-run workspace", cause);
+        } finally {
+            workspaceSeedPending.value = false;
+        }
+        workspace.value = null;
+        clearTabWorkspace();
+        workspaceSeedError.value = i18n.global.t("onboarding.failed");
+    }
+
+    async function retryFirstRunWorkspace(): Promise<boolean> {
+        await awaitFirstRunWorkspace();
+        return workspaceSeedError.value === null;
     }
 
     /**
@@ -551,6 +622,7 @@ export const useAuthStore = defineStore("auth", () => {
         localStorage.removeItem("xihe-token");
         localStorage.removeItem("xihe-refresh-token");
         localStorage.removeItem("xihe-user");
+        sessionStorage.removeItem("xihe:first-run-provider-setup");
         clearTabWorkspace();
         // task-111 / H3：上一跳（跨 tab，localStorage）同批清 —— 登出换账号后绝不能把
         // 上一个账号的会话恢复回来（跨账号信息泄漏）。清理在 clearAuthState 内部，
@@ -674,6 +746,7 @@ export const useAuthStore = defineStore("auth", () => {
         const sequence = ++selectSequence;
         const cached = workspace.value;
         if (cached?.id === workspaceId && (cached.name || cached.workspaceRole)) {
+            writeTabWorkspace(cached);
             void refreshProjection(workspaceId, sequence);
             return cached;
         }
@@ -771,6 +844,8 @@ export const useAuthStore = defineStore("auth", () => {
         error,
         errorDetail,
         lastError,
+        workspaceSeedPending,
+        workspaceSeedError,
         isAuthenticated,
         userName,
         capabilities,
@@ -794,6 +869,7 @@ export const useAuthStore = defineStore("auth", () => {
         enterWorkspaceless,
         login,
         register,
+        retryFirstRunWorkspace,
         adoptGuardSession,
         refreshCapabilities,
         logout,

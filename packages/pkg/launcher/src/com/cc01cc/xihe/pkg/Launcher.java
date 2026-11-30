@@ -77,6 +77,9 @@ public final class Launcher {
     private static final long RUNTIME_TIMEOUT_MS = 60_000;
     private static final long UI_TIMEOUT_MS = 60_000;
     private static final long POLL_MS = 500;
+    private static final String ADMIN_CREDENTIALS_FILE = "admin-credentials.json";
+    private static final String FIRST_RUN_PENDING_FILE = "first-run.pending";
+    private static final String FIRST_RUN_ACKNOWLEDGED_FILE = "first-run.acknowledged";
 
     private static final Map<String, String> PHASE_HINTS = Map.of(
             "pg", "PostgreSQL 未监听：确认 payload/pgsql 已解压、data/pg 已初始化，并查看 logs/pg.err.log；"
@@ -400,7 +403,11 @@ public final class Launcher {
         // could configure an LLM provider. Pinning it to a generated, persisted secret is the
         // minimum viable onboarding for a per-user install; the human-readable copy is
         // %LOCALAPPDATA%\Xihe\FIRST-RUN.txt (see writeFirstRunNote).
-        props.setProperty("admin.password", randomToken(random, 24));
+        // NameFormat forbids symbols: the generated username must remain valid when the
+        // first-run page rewrites only the password and submits the prefilled username.
+        String adminUsername = "admin" + randomToken(random, 6).toLowerCase(Locale.ROOT);
+        String adminPassword = randomToken(random, 24);
+        props.setProperty("admin.password", adminPassword);
         if (!persistSecrets(props, file)) {
             // Another launcher won the create race between the existence check and the move.
             Properties existing = new Properties();
@@ -415,7 +422,8 @@ public final class Launcher {
             rehardenExistingSecrets(file, dir);
             return existing;
         }
-        writeFirstRunNote(requireSecret(props, "admin.password"));
+        writeAdminCredentials(adminUsername, adminPassword);
+        writeFirstRunNote(adminUsername, adminPassword);
         return props;
     }
 
@@ -805,7 +813,7 @@ public final class Launcher {
     }
 
     /** One-time human-readable bootstrap note. Contains a local-only credential by design. */
-    private void writeFirstRunNote(String adminPassword) {
+    private void writeFirstRunNote(String adminUsername, String adminPassword) {
         Path note = dataRoot.resolve("FIRST-RUN.txt");
         if (Files.exists(note)) {
             return;
@@ -819,13 +827,14 @@ public final class Launcher {
                 "",
                 "初始管理员账号（安装时随机生成，仅本机有效）:",
                 "  email:    admin@xihe.local",
+                "  username: " + adminUsername,
                 "  password: " + adminPassword,
                 "",
                 "用法:",
                 "  1) 双击桌面 / 开始菜单的「启动 XH」，等浏览器自动打开；",
                 "  2) 用上面的管理员账号登录；",
-                "  3) 首次使用还需要：新建工作区（选择本机目录）+ 在设置里配置一个模型供应商（API Key）。",
-                "     本版本没有引导向导，也没有内置模型额度——模型回复依赖你自己配置的供应商。",
+                "  3) 首启页会再次显示这组凭据；登录后按向导配置模型 API Key 即可。",
+                "     默认工作区由首启内容自动创建，无需手工新建；本版本没有内置模型额度。",
                 "",
                 "这个密码保存在，也可在 " + dataRoot.resolve("secrets").resolve(ENV_FILE) + " 里查看 admin.password。",
                 "注意: 本版本没有「忘记密码」重置入口；丢了密码只能停止 XH 后删除 " + dataRoot.resolve("data")
@@ -841,6 +850,62 @@ public final class Launcher {
         } catch (IOException error) {
             log("WARN: could not write FIRST-RUN.txt: " + error.getMessage());
         }
+    }
+
+    /**
+     * The machine-readable delivery face consumed by developers and agents. It lives beside the
+     * secrets file and inherits the same owner-only directory. The CP reads the username from this
+     * file when seeding the packaged admin; the file is not a second account store.
+     */
+    private void writeAdminCredentials(String username, String password) throws IOException {
+        Path file = dataRoot.resolve("secrets").resolve(ADMIN_CREDENTIALS_FILE);
+        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.deleteIfExists(tmp);
+        String cpPort = ports == null ? "<ports.json missing>" : String.valueOf(ports.get("cp"));
+        String json = String.join(System.lineSeparator(),
+                "{",
+                "  \"version\": 1,",
+                "  \"email\": \"admin@xihe.local\",",
+                "  \"username\": \"" + username + "\",",
+                "  \"password\": \"" + password + "\",",
+                "  \"loginUrl\": \"http://127.0.0.1:" + cpPort + "/\",",
+                "  \"generatedAt\": \"" + Instant.now() + "\"",
+                "}",
+                "");
+        try (OutputStream out = Files.newOutputStream(tmp, StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE)) {
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
+        try {
+            hardenPermissions(tmp);
+            hardenPermissions(file.getParent());
+        } catch (LauncherException failure) {
+            Files.deleteIfExists(tmp);
+            throw failure;
+        }
+        Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
+        verifyHardened(file);
+        log("first-run: wrote " + file + " (machine-readable admin credential, owner-only ACL)");
+    }
+
+    /**
+     * The launcher owns creation of the pending marker; the CP owns acknowledgement after the user
+     * has seen the credential. A separate marker is used so the credential file remains available
+     * to development tools after the first-run page is dismissed.
+     */
+    private void ensureFirstRunPendingMarker() throws IOException {
+        Path dir = dataRoot.resolve("secrets");
+        Path credentials = dir.resolve(ADMIN_CREDENTIALS_FILE);
+        Path pending = dir.resolve(FIRST_RUN_PENDING_FILE);
+        Path acknowledged = dir.resolve(FIRST_RUN_ACKNOWLEDGED_FILE);
+        if (!Files.isRegularFile(credentials) || Files.exists(acknowledged) || Files.exists(pending)) {
+            return;
+        }
+        Files.writeString(pending, "pending\n", StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        hardenPermissions(pending);
+        verifyHardened(pending);
     }
 
     private static String randomToken(SecureRandom random, int length) {
@@ -1163,6 +1228,7 @@ public final class Launcher {
         // A-3 must run before any spawn: a missing key has to be a named refusal (exit 4), never a
         // child that silently receives the literal string "null" as its secret.
         this.secrets = loadOrCreateSecrets();
+        ensureFirstRunPendingMarker();
         requireAllSecrets(secrets);
         // A-1 positive evidence: what we are about to hand the CP. The negative gate below is the
         // real proof, because only the CP's own log can say which mode it actually booted in.

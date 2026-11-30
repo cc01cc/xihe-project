@@ -619,6 +619,21 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             input.configStore.invalidateProviderConnections();
             await load();
             toast.success(t("settings.providerHub.credentialSaved"));
+            // task-1671 ③: saving a new key must not leave the row in VERIFYING until a
+            // second click. Reuse the existing verify entry, then let the terminal watcher
+            // land the final READY / failure state.
+            input.verifyTimeouts.clear(updated.id);
+            const result = await verifyProviderConnection(updated.id);
+            input.configStore.invalidateProviderConnections();
+            await load();
+            watchVerifyTerminal(updated.id);
+            if (result.connection.status !== "READY") {
+                toast.error(
+                    t("settings.providerHub.toastStatus", {
+                        status: input.statusLabel(result.connection.status),
+                    }),
+                );
+            }
         } catch (cause: unknown) {
             logger.warn("Provider Hub credential save failed", cause);
             toast.error(
@@ -826,3 +841,9 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
         confirmDelete,
     };
 }
+
+export { completeFirstRunProviderSetup } from "./firstRunProviderSetup";
+export type {
+    FirstRunProviderSetupInput,
+    FirstRunProviderSetupResult,
+} from "./firstRunProviderSetup";
