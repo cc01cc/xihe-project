@@ -7,6 +7,7 @@ import { completeFirstRunProviderSetup } from "../../components/settings/provide
 import { ApiError } from "../../composables/api";
 import { Sun } from "@lucide/vue";
 import FirstRunAccount from "./FirstRunAccount.vue";
+import InstanceMcpCatalogSection from "../../components/settings/InstanceMcpCatalogSection.vue";
 
 const { t } = useI18n(),
     router = useRouter(),
@@ -26,7 +27,8 @@ const email = ref(""),
     providerKey = ref(""),
     providerBusy = ref(false),
     providerError = ref(""),
-    providerModel = ref("");
+    providerModel = ref(""),
+    showMcpRecommendations = ref(false);
 
 /** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
@@ -168,6 +170,21 @@ function finishProviderSetup() {
                     <p role="status" class="rounded-md border p-3 text-sm">
                         {{ t("onboarding.providerWizardReady", { model: providerModel }) }}
                     </p>
+                    <div class="space-y-2 rounded-md border p-3">
+                        <button
+                            type="button"
+                            class="w-full text-left text-sm font-medium"
+                            data-testid="onboarding-mcp-recommendations-toggle"
+                            :aria-expanded="showMcpRecommendations"
+                            @click="showMcpRecommendations = !showMcpRecommendations"
+                        >
+                            {{ t("onboarding.providerWizardMcpTitle") }}
+                        </button>
+                        <p class="text-xs text-muted-foreground">
+                            {{ t("onboarding.providerWizardMcpHint") }}
+                        </p>
+                        <InstanceMcpCatalogSection v-if="showMcpRecommendations" :servers="[]" />
+                    </div>
                     <button
                         type="button"
                         class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground"

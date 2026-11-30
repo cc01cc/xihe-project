@@ -27,6 +27,20 @@ export const messages = {
             firstRunRevealFailed:
                 "无法确认口令是否已披露。请返回登录页；如无法登录，请联系管理员重置密码。",
             firstRunLogin: "返回登录",
+            providerWizardTitle: "配置模型凭据",
+            providerWizardIntro: "用一步完成 DeepSeek 密钥、连通性校验、模型选择和默认配置。",
+            providerWizardKey: "DeepSeek API Key",
+            providerWizardKeyHint:
+                "密钥只发送到本机控制平面的既有凭据通道，不写入浏览器存储或日志。",
+            providerWizardSubmit: "校验并完成配置",
+            providerWizardBusy: "正在校验并写入默认模型…",
+            providerWizardFailed: "凭据配置未完成，请检查密钥与网络后重试",
+            providerWizardReady: "配置完成，默认模型为 {model}。",
+            providerWizardFinish: "进入工作区",
+            providerWizardGoSettings: "改为前往设置",
+            providerWizardMcpTitle: "推荐工具（可选）",
+            providerWizardMcpHint:
+                "需要时可直接添加推荐 MCP；不添加也能完成首装，之后可在资源页继续配置。",
             hint: "本机尚未创建账号，创建后即可直接进入。",
             email: "邮箱",
             name: "显示名称",
@@ -70,6 +84,22 @@ export const messages = {
             firstRunRevealFailed:
                 "The password may already have been disclosed. Return to sign in; if you cannot sign in, ask an administrator to reset the password.",
             firstRunLogin: "Return to sign in",
+            providerWizardTitle: "Connect a model",
+            providerWizardIntro:
+                "Complete the DeepSeek key, connectivity check, model selection and default profile in one step.",
+            providerWizardKey: "DeepSeek API key",
+            providerWizardKeyHint:
+                "The key goes only to the local control plane's existing credential channel; it is never stored in browser storage or logs.",
+            providerWizardSubmit: "Verify and finish",
+            providerWizardBusy: "Verifying and writing the default model…",
+            providerWizardFailed:
+                "The credential setup did not finish. Check the key and network, then retry",
+            providerWizardReady: "Setup complete. The default model is {model}.",
+            providerWizardFinish: "Enter the workspace",
+            providerWizardGoSettings: "Go to settings instead",
+            providerWizardMcpTitle: "Recommended tools (optional)",
+            providerWizardMcpHint:
+                "Add recommended MCP servers now, or skip and continue later from Resources.",
             hint: "No account exists yet locally; create one to enter.",
             email: "Email",
             name: "Display name",

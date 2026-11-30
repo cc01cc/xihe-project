@@ -82,9 +82,11 @@ const confirming = ref<CatalogEntry | null>(null);
 const enabledOnAdd = ref(false);
 const submitting = ref(false);
 const addError = ref<string | null>(null);
+const locallyAddedIds = ref<Set<string>>(new Set());
 
 const addedIds = computed(() => {
     const ids = new Set<string>();
+    for (const id of locallyAddedIds.value) ids.add(id);
     for (const server of props.servers) {
         if (server.catalogId) ids.add(server.catalogId);
     }
@@ -198,6 +200,7 @@ async function confirmAdd(): Promise<void> {
             body: JSON.stringify({ enabled: enabledOnAdd.value }),
         });
         toast.success(t("settings.mcpCatalog.addedToast", { name: entry.name }));
+        locallyAddedIds.value = new Set([...locallyAddedIds.value, entry.id]);
         confirming.value = null;
         emit("added");
     } catch (cause) {
