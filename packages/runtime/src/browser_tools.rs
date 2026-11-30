@@ -7,12 +7,16 @@
 //!
 //! 安全口径（与 CP `PolicyEngine` 的 ASK 地板配套）：
 //! - 浏览器跑在**宿主**（MXC 之外），默认不隔离；产品文案不得宣称安全边界。
-//! - 只允许 `http` / `https`，并按 origin allowlist 校验；`file:` / `about:` /
-//!   `chrome:` 一律拒（`BROWSER_ORIGIN_BLOCKED`）。allowlist 为空 ⇒ 全部拒。
+//! - 只允许 `http` / `https`，并按 instance-level origin allowlist 校验；
+//!   `file:` / `about:` / `chrome:` 一律拒（`BROWSER_ORIGIN_BLOCKED`）。
+//!   allowlist 为空或保存文件不可读 ⇒ 全部拒。
+//! - Launcher 首装注入 loopback-only env 默认值；设置页保存的
+//!   `runtime-state/browser-tools/allowed-origins.json` 优先于 env，并在每次调用时重读。
 //! - 失败一律带稳定错误码前缀，UI/审计可以解析，不允许静默变「没有工具」。
 //! - 截图只落 artifact 文件并回引用 + 缩略预览，原始 PNG 不进模型/durable。
 
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -24,6 +28,7 @@ use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Mutex;
+use xihe_runtime::device;
 
 // The name constants and the census below are consumed by the tool-router regression
 // tests and the evidence ledger, not by a runtime code path.
@@ -54,6 +59,7 @@ pub const ERROR_SCREENSHOT_FAILED: &str = "BROWSER_SCREENSHOT_FAILED";
 pub const ENV_EXECUTABLE: &str = "XIHE_BROWSER_EXECUTABLE";
 pub const ENV_ALLOWED_ORIGINS: &str = "XIHE_BROWSER_ALLOWED_ORIGINS";
 
+const ALLOWLIST_RELATIVE_PATH: &str = "browser-tools/allowed-origins.json";
 const SNAPSHOT_MAX_CHARS: usize = 8_000;
 const NAV_TIMEOUT: Duration = Duration::from_secs(20);
 const OP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -159,15 +165,74 @@ fn find_on_path(name: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Parse one allowlist entry (`scheme://host[:port]`) into its normalized origin.
-fn normalize_origin(raw: &str) -> Option<String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct OriginParts {
+    scheme: String,
+    host: String,
+    port: Option<u16>,
+}
+
+fn parse_origin(raw: &str) -> Option<OriginParts> {
     let parsed = url::Url::parse(raw.trim()).ok()?;
-    if !matches!(parsed.scheme(), "http" | "https") {
+    let scheme = parsed.scheme().to_ascii_lowercase();
+    if !matches!(scheme.as_str(), "http" | "https") {
         return None;
     }
-    let host = parsed.host_str()?.to_ascii_lowercase();
-    let port = parsed.port_or_known_default()?;
-    Some(format!("{}://{}:{}", parsed.scheme(), host, port))
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return None;
+    }
+    let host = parsed
+        .host_str()?
+        .trim_matches(['[', ']'])
+        .to_ascii_lowercase();
+    if host.is_empty() || host.contains('*') {
+        return None;
+    }
+    Some(OriginParts {
+        scheme,
+        host,
+        port: parsed.port(),
+    })
+}
+
+fn render_origin(origin: &OriginParts) -> String {
+    let host = if origin.host.contains(':') {
+        format!("[{}]", origin.host)
+    } else {
+        origin.host.clone()
+    };
+    match origin.port {
+        Some(port) => format!("{}://{}:{}", origin.scheme, host, port),
+        None => format!("{}://{}", origin.scheme, host),
+    }
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
+}
+
+fn default_port(scheme: &str) -> u16 {
+    if scheme == "https" { 443 } else { 80 }
+}
+
+fn origin_matches(target: &OriginParts, rule: &OriginParts) -> bool {
+    if target.scheme != rule.scheme || target.host != rule.host {
+        return false;
+    }
+    // A loopback entry without an explicit port intentionally covers every local port.
+    // That is the first-install default (`http://127.0.0.1,http://localhost`) and keeps
+    // local dev servers usable without a wildcard or a public-network default.
+    if rule.port.is_none() && is_loopback_host(&rule.host) {
+        return true;
+    }
+    let rule_port = rule.port.unwrap_or_else(|| default_port(&rule.scheme));
+    let target_port = target.port.unwrap_or_else(|| default_port(&target.scheme));
+    rule_port == target_port
+}
+
+/// Parse one allowlist entry (`scheme://host[:port]`) into its normalized origin.
+fn normalize_origin(raw: &str) -> Option<String> {
+    parse_origin(raw).map(|origin| render_origin(&origin))
 }
 
 /// Validate a navigation target against the configured origin allowlist.
@@ -188,21 +253,79 @@ pub fn check_origin(raw_url: &str, allowed_origins: &[String]) -> BrowserResult<
             ));
         }
     }
-    let origin = normalize_origin(trimmed)
+    let target = parse_origin(trimmed)
         .ok_or_else(|| BrowserError::new(ERROR_ORIGIN_BLOCKED, "url has no usable origin"))?;
+    let blocked_origin = render_origin(&target);
     if allowed_origins.is_empty() {
         return Err(BrowserError::new(
             ERROR_ORIGIN_BLOCKED,
-            format!("origin allowlist is empty; set {ENV_ALLOWED_ORIGINS} to permit {origin}"),
+            format!(
+                "browser origin allowlist is empty; add {blocked_origin} in \
+                 Settings > Instance > Browser Tools"
+            ),
         ));
     }
-    if !allowed_origins.iter().any(|allowed| allowed == &origin) {
+    if !allowed_origins
+        .iter()
+        .filter_map(|allowed| parse_origin(allowed))
+        .any(|allowed| origin_matches(&target, &allowed))
+    {
         return Err(BrowserError::new(
             ERROR_ORIGIN_BLOCKED,
-            format!("origin {origin} is not in the allowlist"),
+            format!(
+                "origin {blocked_origin} is not in the allowlist; add it in \
+                 Settings > Instance > Browser Tools"
+            ),
         ));
     }
     Ok(parsed.to_string())
+}
+
+#[derive(Debug, Deserialize)]
+struct SavedAllowlist {
+    #[serde(default)]
+    origins: Vec<String>,
+}
+
+fn allowlist_path() -> PathBuf {
+    device::resolve_state_dir().join(ALLOWLIST_RELATIVE_PATH)
+}
+
+fn load_allowlist_file(path: &Path) -> Option<Vec<String>> {
+    let raw = fs::read_to_string(path).ok()?;
+    let saved: SavedAllowlist = serde_json::from_str(&raw).ok()?;
+    Some(
+        saved
+            .origins
+            .into_iter()
+            .filter_map(|origin| normalize_origin(&origin))
+            .collect(),
+    )
+}
+
+fn load_env_allowlist() -> Vec<String> {
+    std::env::var(ENV_ALLOWED_ORIGINS)
+        .ok()
+        .map(|raw| {
+            raw.split(',')
+                .filter_map(normalize_origin)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default()
+}
+
+fn load_runtime_allowlist() -> Vec<String> {
+    let path = allowlist_path();
+    if path.is_file() {
+        return load_allowlist_file(&path).unwrap_or_else(|| {
+            tracing::warn!(
+                path = %path.display(),
+                "browser allowlist file is unreadable; failing closed"
+            );
+            Vec::new()
+        });
+    }
+    load_env_allowlist()
 }
 
 fn truncate_chars(text: &str, limit: usize) -> (String, bool) {
@@ -414,30 +537,37 @@ pub fn browser_sessions() -> &'static BrowserSessionRegistry {
 #[derive(Clone)]
 pub struct BrowserTools {
     workspace: PathBuf,
-    allowed_origins: Vec<String>,
+    explicit_allowed_origins: Option<Vec<String>>,
     session: Arc<Mutex<Option<Session>>>,
 }
 
 impl BrowserTools {
     pub fn new(workspace: impl AsRef<Path>) -> Self {
-        let allowed_origins = std::env::var(ENV_ALLOWED_ORIGINS)
-            .ok()
-            .map(|raw| {
-                raw.split(',')
-                    .filter_map(normalize_origin)
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        Self::with_origins(workspace, allowed_origins)
+        Self {
+            workspace: workspace.as_ref().to_path_buf(),
+            explicit_allowed_origins: None,
+            session: Arc::new(Mutex::new(None)),
+        }
     }
 
-    /// Explicit-origin constructor (tests and future workspace-level config wiring).
+    /// Explicit-origin constructor (tests).
     pub fn with_origins(workspace: impl AsRef<Path>, allowed_origins: Vec<String>) -> Self {
         Self {
             workspace: workspace.as_ref().to_path_buf(),
-            allowed_origins,
+            explicit_allowed_origins: Some(
+                allowed_origins
+                    .into_iter()
+                    .filter_map(|origin| normalize_origin(&origin))
+                    .collect(),
+            ),
             session: Arc::new(Mutex::new(None)),
         }
+    }
+
+    fn allowed_origins(&self) -> Vec<String> {
+        self.explicit_allowed_origins
+            .clone()
+            .unwrap_or_else(load_runtime_allowlist)
     }
 
     async fn ensure_session(&self, slot: &mut Option<Session>) -> BrowserResult<()> {
@@ -455,7 +585,8 @@ impl BrowserTools {
     }
 
     pub async fn navigate(&self, url: &str) -> BrowserResult<NavigateOutcome> {
-        let target = check_origin(url, &self.allowed_origins)?;
+        let allowed_origins = self.allowed_origins();
+        let target = check_origin(url, &allowed_origins)?;
         let mut guard = self.session.lock().await;
         self.ensure_session(&mut guard).await?;
         let session = guard
@@ -484,7 +615,7 @@ impl BrowserTools {
             .ok()
             .flatten()
             .unwrap_or(target.clone());
-        check_origin(&final_url, &self.allowed_origins).map_err(|error| {
+        check_origin(&final_url, &allowed_origins).map_err(|error| {
             BrowserError::new(
                 ERROR_ORIGIN_BLOCKED,
                 format!("redirect landed outside the allowlist: {}", error.message),
@@ -539,6 +670,7 @@ impl BrowserTools {
                 "target is empty; pass a ref from browser_snapshot or a CSS selector",
             ));
         }
+        let allowed_origins = self.allowed_origins();
         let mut guard = self.session.lock().await;
         let session = guard.as_mut().ok_or_else(|| {
             BrowserError::new(
@@ -584,7 +716,7 @@ impl BrowserTools {
             .flatten()
             .unwrap_or_else(|| session.last_url.clone());
         if url != session.last_url {
-            check_origin(&url, &self.allowed_origins)?;
+            check_origin(&url, &allowed_origins)?;
             session.last_url = url.clone();
             session.refs.clear();
         }
@@ -862,6 +994,46 @@ mod tests {
         let err = check_origin("http://127.0.0.1/", &[]).unwrap_err();
         assert_eq!(err.code, ERROR_ORIGIN_BLOCKED);
         assert!(err.message.contains("allowlist is empty"));
+        assert!(err.message.contains("http://127.0.0.1"));
+        assert!(err.message.contains("Settings > Instance > Browser Tools"));
+    }
+
+    #[test]
+    fn loopback_default_without_wildcard_covers_local_ports() {
+        let allow = origins(&["http://127.0.0.1", "http://localhost"]);
+        assert!(check_origin("http://127.0.0.1:5199/", &allow).is_ok());
+        assert!(check_origin("http://localhost:12641/", &allow).is_ok());
+        assert!(check_origin("https://localhost:12641/", &allow).is_err());
+        assert!(check_origin("http://example.com:5199/", &allow).is_err());
+        assert!(!allow.iter().any(|origin| origin.contains('*')));
+    }
+
+    #[test]
+    fn saved_allowlist_file_is_reloaded_on_each_read() {
+        let dir = tempfile::tempdir().expect("temp allowlist dir");
+        let path = dir
+            .path()
+            .join("browser-tools")
+            .join("allowed-origins.json");
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("create dir");
+
+        std::fs::write(
+            &path,
+            r#"{"version":1,"origins":["http://127.0.0.1:5199"]}"#,
+        )
+        .expect("first write");
+        let first = load_allowlist_file(&path).expect("first load");
+        assert!(check_origin("http://127.0.0.1:5199/", &first).is_ok());
+        assert!(check_origin("http://127.0.0.1:5200/", &first).is_err());
+
+        std::fs::write(
+            &path,
+            r#"{"version":1,"origins":["http://127.0.0.1:5200"]}"#,
+        )
+        .expect("second write");
+        let second = load_allowlist_file(&path).expect("second load");
+        assert!(check_origin("http://127.0.0.1:5200/", &second).is_ok());
+        assert!(check_origin("http://127.0.0.1:5199/", &second).is_err());
     }
 
     #[test]
@@ -890,6 +1062,7 @@ mod tests {
             Some("http://127.0.0.1:12640".to_string())
         );
         assert_eq!(normalize_origin("file:///C:/tmp"), None);
+        assert_eq!(normalize_origin("http://*"), None);
         assert_eq!(normalize_origin("not a url"), None);
     }
 
@@ -1040,6 +1213,12 @@ mod tests {
         let error = tools.navigate(&format!("{origin}/")).await.unwrap_err();
         assert_eq!(error.code, ERROR_ORIGIN_BLOCKED);
         assert!(error.message.contains("not in the allowlist"));
+        assert!(error.message.contains(&origin));
+        assert!(
+            error
+                .message
+                .contains("Settings > Instance > Browser Tools")
+        );
         server.abort();
     }
 

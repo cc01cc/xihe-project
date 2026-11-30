@@ -682,7 +682,7 @@ impl XiheRuntime {
     // Everything outside these four names (evaluate / run_code_unsafe / cookies / tabs /
     // routes / uploads) is deliberately absent, so the model cannot reach it at all.
     #[tool(
-        description = "Open an http/https page in a headless system browser. Runs on the host (not inside the MXC sandbox): not isolated by default. Only origins listed in XIHE_BROWSER_ALLOWED_ORIGINS are accepted."
+        description = "Open an http/https page in a headless system browser. Runs on the host (not inside the MXC sandbox): not isolated by default. First install allows http loopback (localhost / 127.0.0.1) on any local port; other origins must be added in Settings > Instance > Browser Tools."
     )]
     pub(crate) async fn browser_navigate(
         &self,

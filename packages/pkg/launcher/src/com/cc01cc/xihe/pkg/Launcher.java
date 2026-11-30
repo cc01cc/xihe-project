@@ -80,6 +80,8 @@ public final class Launcher {
     private static final String ADMIN_CREDENTIALS_FILE = "admin-credentials.json";
     private static final String FIRST_RUN_PENDING_FILE = "first-run.pending";
     private static final String FIRST_RUN_ACKNOWLEDGED_FILE = "first-run.acknowledged";
+    private static final String BROWSER_ALLOWED_ORIGINS_DEFAULT =
+            "http://127.0.0.1,http://localhost";
 
     private static final Map<String, String> PHASE_HINTS = Map.of(
             "pg", "PostgreSQL 未监听：确认 payload/pgsql 已解压、data/pg 已初始化，并查看 logs/pg.err.log；"
@@ -1155,6 +1157,7 @@ public final class Launcher {
         cpEnv.put("XIHE_RUNTIME_STATE_DIR", dataRoot.resolve("data").resolve("runtime-state").toString());
         cpEnv.put("XIHE_WORKSPACE_DOCKER_BACKEND", "disabled");
         cpEnv.put("XIHE_CHANNEL_ENABLED", "true");
+        cpEnv.put("XIHE_BROWSER_ALLOWED_ORIGINS", BROWSER_ALLOWED_ORIGINS_DEFAULT);
         // PLAN-0758 (D-787): the retired local single-user mode is gone. D-1818 (task-205): the
         // packaged launcher seeds admin@xihe.local (XIHE_SEED_ADMIN above) with the generated
         // admin.password, so a fresh install boots WITH the instance owner named in FIRST-RUN.txt;
@@ -1187,6 +1190,7 @@ public final class Launcher {
         runtimeEnv.put("XIHE_WORKSPACE_IMAGE", "xihe/workspace:latest");
         runtimeEnv.put("XIHE_WORKSPACE_HOST_ROOT", dataRoot.resolve("data").resolve("workspaces").toString());
         runtimeEnv.put("XIHE_RUNTIME_STATE_DIR", dataRoot.resolve("data").resolve("runtime-state").toString());
+        runtimeEnv.put("XIHE_BROWSER_ALLOWED_ORIGINS", BROWSER_ALLOWED_ORIGINS_DEFAULT);
         services.put("runtime", new ServiceSpec(
                 "runtime",
                 payloadDir.resolve("runtime").resolve("xihe-runtime.exe"),

@@ -145,8 +145,14 @@ materializable into a session/saved rule, regardless of mode.
 | `browser_click` | Click a snapshot ref or a CSS selector | **target** | may navigate; refs are invalidated by navigation |
 | `browser_take_screenshot` | PNG under the workspace `.xihe/browser-artifacts/` + small JPEG preview | — | writes one artifact file |
 
-Origin control is an **instance-level** allowlist (`XIHE_BROWSER_ALLOWED_ORIGINS`, comma-separated
-origins); an empty list blocks every navigation. `file:`/`about:`/`chrome:` are always rejected.
+Origin control is an **instance-level** allowlist. The launcher injects a loopback-only default
+(`http://127.0.0.1`, `http://localhost`) on first install; there is no wildcard and no public
+default. A loopback entry without an explicit port matches any local port. The Settings page
+(`Settings > Instance > Browser Tools`) saves the same allowlist atomically to
+`<runtime-state>/browser-tools/allowed-origins.json`; Runtime rereads that file on every browser
+call, so a save applies without a restart. The saved file wins over the env default, and an empty
+saved list is an explicit fail-closed state. `file:`/`about:`/`chrome:` are always rejected.
+After a blocked navigation, the tool error names the exact origin and points to that Settings page.
 
 ## 4. CP-owned tools (service face only, +6)
 
