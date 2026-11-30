@@ -50,22 +50,23 @@ flowchart LR
 ### 1.2. Agent 模块 — Python / LangChain
 
 职责：LLM 调用、多 Agent 编排、工具选择、规划决策。
-chat 请求由 `ApiChatModel` 按模板渲染请求体、`ApiSender` 以 httpx 按 apiType 直发 provider
-（single-attempt，无 SDK 重建/自动重试），不经 CP 组装（见 DEV-013 §2.3）。
-Python + LangChain + httpx；`litellm` 仅余摘要、embedding、tokenizer 与价格/窗口表等残余用途。
+chat 请求由 `ApiChatModel` 按模板渲染请求体，`ApiSender` 以 httpx 单次转发到 CP `/internal/v1/llm/dispatch`；
+CP 持 provider 凭据与 base URL 并转发到 provider（single-attempt，无 SDK 重建/自动重试，见 DEV-013 §2.3）。
+Python + LangChain + httpx；本服务不直接持有 provider 凭据。
 uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
 
 | 方面 | 选型 |
 |------|------|
 | 语言 / 包管理 | Python + uv |
-| 编排 / LLM | LangChain 编排 + `ApiChatModel`/`ApiSender`（按 apiType 直发）；`litellm` 仅残余库依赖 |
+| 编排 / LLM | LangChain 编排 + `ApiChatModel`/`ApiSender`（按 apiType 渲染，经 CP 代发） |
 | 部署 / 边界 | 长驻后端服务；不碰文件系统/Shell，只做“思考” |
 
 **LLM 出口**：
 
-- 当前：chat 由 `ApiChatModel` + `ApiSender` 直发 provider，CP 只做配置治理与 SSE 中继；
-  `litellm` 仅剩摘要、embedding、tokenizer 与价格/窗口表等残余。
-- 已裁定目标（proxy-only）：LLM 出口收敛到 CP 代发，不保留 direct/proxy 双模；usage 由 CP 自扫；
+- 当前：chat 与摘要由 Agent 渲染请求体、经 CP `/internal/v1/llm/dispatch` 代发；
+  chat/摘要路径上 Agent 不持有 provider 凭据与 base URL，CP 对转发 body 只读。
+  RAG embedding 仍按既有请求级租约在 Agent 内请求，见 DEV-013 §3.7。
+- 约束：LLM 出口只保留 CP 代发这一条路，不保留 direct/proxy 双模；usage 由 CP 自扫；
   Responses 协议统一用 `openai-responses`（旧 id 直接替换、不保留别名，D-1953）；MVP 不开放用户自定义 apiType，模板只能改请求体
   （bodySource + 变量绑定）、改不了响应/流式形状；审计按发送侧记录，CP 转发对 body 只读。
 - 详见 DEV-013 §2.3。

@@ -6,7 +6,7 @@
 
 > **开发状态：** 项目仍在积极开发，API 与数据结构可能变化，不建议用于生产环境。
 
-本文件是**中文仓库入口**，面向克隆本仓的开发者；文档站首页由 EW Project 站的 `XiHeLanding` 承接，不读本文件。
+本文件是**中文仓库入口**，面向克隆本仓的开发者；文档站首页不属于本文件，见 `docs/i18n/zh-Hans/INDEX.md`。
 
 ## 1. 最短启动路径
 
@@ -33,7 +33,7 @@ mise run reset-admin                # 本地重置开发管理员密码（输出
 首跑判据（空白实例 → 首条回复）见 [DEV-033](docs/i18n/zh-Hans/DEV-033-first-run-gold-path.md)。
 **首用是空白起步**：注册后不会自动创建任何工作区，需用 `direct_attach` 手动建第一个。
 
-**暂无安装包**：原生打包（PLAN-0632）进行中，现在不能双击即用，最短路径就是上面三条命令。
+**暂无安装包**：原生打包仍在进行中，现在不能双击即用，最短路径就是上面三条命令。
 
 ### CLI（`xihe` 命令族）
 
@@ -47,7 +47,8 @@ exit code 契约：`0` 成功、`1` 业务或运行失败（含 `partial`）、`
 
 本仓可单独 clone 运行，不依赖上层 ONE 工作区：`mise run check:standalone`。
 端口默认值的事实源是 `scripts/lib/stack-ports.mjs`；ONE 侧 `config/ports.mjs` 只是编排镜像。
-改任一侧须同批改另一侧，由 `mise run check:ports` 做 parity 校验（**fail-closed**：ONE 不存在即 exit 2）。
+两者同时存在时须同批修改，再由 `mise run check:ports` 校验（**fail-closed**：ONE 不存在即 exit 2）；
+单独 clone 时本仓自检会明确报 `SKIP`，这只说明“镜像校验不适用”，不代表端口已通过。
 
 ## 2. 架构
 
@@ -76,7 +77,7 @@ flowchart LR
     CP -->|"MCP 反向代理"| RT
     CP -->|"REST 工作区 API"| RT
     CP --> PG
-    AG -.->|"当前：按 apiType 直发"| LLM
+    CP -->|"CP 代发 LLM"| LLM
     classDef ui fill:#dbeafe,stroke:#2563eb,color:#172554,stroke-width:2px
     classDef agent fill:#f3e8ff,stroke:#9333ea,color:#3b0764,stroke-width:2px
     classDef control fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:2px
@@ -93,8 +94,8 @@ flowchart LR
 
 聊天请求与 SSE 事件是两个方向的独立 HTTP 通道；工具调用经 CP 的 MCP 反向代理。
 
-**LLM 出口现状与目标要分开读**：当前 chat 由 Agent 侧 `ApiChatModel` + `ApiSender` 按 apiType 直发 provider；
-已裁定目标是收敛为 **CP 代发（proxy-only）**，不保留 direct/proxy 双模。现状与迁移细节见 DEV-013 §2.3。
+**LLM 出口已收敛为 CP 代发**：Agent 负责按 apiType 渲染请求体，经 CP 的 `/internal/v1/llm/dispatch`
+转发到 provider；provider 凭据与 base URL 不下发到 Agent。CP 对转发 body 只读，不注入字段。
 
 协议与模块边界见 [DEV-001](docs/i18n/zh-Hans/DEV-001-system-architecture.md) 与 [DEV-014](docs/i18n/zh-Hans/DEV-014-control-plane-architecture.md)。
 
@@ -116,47 +117,22 @@ flowchart LR
 ## 4. 功能状态
 
 进度只有四态：`✅ 可用` / `✅ 有限制` / `🔄 进行中` / `⏸ 冻结`。
-本表只回答「现在能不能用、边界一句话」；表号、类名、错误码与验收证据写在各领域文档，不在这里复述。
+本表只按能力域给结论；逐项表号、错误码、验收证据与完整边界在领域文档维护，不在这里复述。
 
-| 能力 | 状态 | 一句话边界 |
-|---|---|---|
-| 多会话管理与搜索 | ✅ 可用 | 创建、切换、删除、重命名 |
-| 聊天消息与多主体归因 | ✅ 可用 | 按 run 的真实回应者显示头像与身份行 |
-| Markdown 渲染 | ✅ 有限制 | Shiki 高亮 + KaTeX；未集成 Mermaid |
-| SSE 流式 | ✅ 可用 | 会话级持久连接与增量 MessagePart 渲染 |
-| MCP 反向代理 | ✅ 可用 | CP 执行工具名与权限检查；不接受 `mcp-session-id` |
-| 多用户认证 | ✅ 可用 | JWT + BCrypt |
-| 工作区执行 | ⏸ 冻结 | docker 后端三面冻结，唯一可用值是 `direct_attach` |
-| 图片上传 | ✅ 有限制 | 拖拽/选择上传 + Canvas 压缩；粘贴未实现 |
-| 语音 I/O | ✅ 可用 | 依赖浏览器 Web Speech API |
-| PDF 处理 | ✅ 有限制 | 预览与文本提取；提取路径不含 OCR |
-| 主题与国际化 | ✅ 可用 | 三主题；zh-Hans / en 双语 |
-| 知识库（RAG） | ✅ 有限制 | 需配置 embedding profile，否则 `/api/v1/rag/*` 返回 409 |
-| API 请求模板 | ✅ 可用 | 按 Provider 的 API Type 编辑原生请求体，修订不可变 |
-| 多主体会话参与者 | ✅ 可用 | `PRIMARY` / `MEMBER` / `GUARD` + `@` 提及与唤醒/回应策略 |
-| Agent 主体与权限 | ✅ 可用 | 三档 scope；创建/绑定/使用三段独立授权，默认 deny |
-| 写操作审批门 | ✅ 可用 | allow / ask / deny + 审批历史 + checkpoint 与 revert |
-| Judge 决策 | ✅ 可用 | 独立决策模型判「该不该发言」，失败 fail-closed 不发言 |
-| 嵌套 AGENTS.md 注入 | ✅ 有限制 | 子目录层按祖先链 JIT 加载；真栈行为面证据仍薄 |
-| 工作区多标签 dock | ✅ 有限制 | 布局按 workspace 存 localStorage，无服务端持久化 |
-| 记忆（memory） | ✅ 有限制 | 表/服务/模型槽位/管理面板已通；被动写入默认关闭，无向量检索 |
-| Skills 平台 | ✅ 有限制 | 表/服务/绑定 API/模型槽位/资源页已通；工作区技能面搬回工作区设置，candidate 不注入 |
-| Subagent 委派 | ✅ 有限制 | 子会话 = 正常 session，预算只递减 root；**无会话树 UI**，不跨工作区/实例 |
-| CLI（`xihe` 命令族） | ✅ 可用 | 命令组以 `--help` 为准；面向开发与运维，不是终端用户入口 |
-| 原生打包 / MVP 分发 | 🔄 进行中 | 已 spike 过各产物，**暂无安装包可下载** |
-
-**Known boundaries**
-
-1. **docker 执行后端三面冻结**（2026-11-01，PLAN-0618）：产品面、测试面、默认值一起冻。
-   `storageMode` 必填无默认；显式 `managed_import` → `409 BACKEND_DISABLED`；
-   既有 docker 工作区的执行/文件/会话/聊天 → `503 BACKEND_DISABLED`（fail-closed，不回退宿主）。
-   范围与解冻步骤见 [DEV-018](docs/i18n/zh-Hans/DEV-018-known-issues.md)。host 模式不是进程沙盒，安全边界见 DEV-031。
-2. **memory / skills 的模型可见槽位与管理面已上线**：两者的缺口在检索质量与注入策略，不是「没有表」——memory 无向量检索，被动写入（summary / judge）默认 `passive=off`；skills 的 candidate 不注入。
-3. **暂不提供下载安装包**：当前最快路径是本地 dev 模式（mise + Docker 仅跑 PostgreSQL + 四个原生进程）。
+| 能力域 | 状态 | 现在可用 | 主要边界 | 详见 |
+|---|---|---|---|---|
+| 会话与多主体协作 | ✅ 有限制 | 多会话管理、消息归因、参与者与 `@` 提及、Judge、子会话委派 | 委派不跨工作区/实例 | DEV-017、DEV-039 |
+| 权限、审批与审计 | ✅ 可用 | JWT 多用户认证、三档 Agent scope、默认 deny、allow/ask/deny、checkpoint 与 revert | 创建、绑定、使用三段独立授权 | DEV-024、DEV-037、DEV-040 |
+| 模型出口、工具与流式 | ✅ 有限制 | CP 代发、请求模板、MCP 反代、SSE；宿主后端无长驻 stdio MCP | 模板只改请求体；MCP 不收 `mcp-session-id` | DEV-013 §2.3、DEV-016 |
+| 上下文与 Agent 能力 | ✅ 有限制 | memory / skills 模型槽位、Skills 绑定与资源页、嵌套 AGENTS.md JIT | memory 无向量检索、被动写入默认关闭；skills candidate 不注入 | DEV-013、DEV-017 |
+| 工作区执行 | ⏸ 冻结 | `direct_attach` + `windows-mxc` 或 `windows-host` | docker 后端完全冻结；`windows-host` 只做路径守卫，不是进程沙盒 | DEV-018、DEV-031 |
+| 文件、知识与多模态 | ✅ 有限制 | 图片上传、PDF 预览与文本提取、语音 I/O、RAG、Markdown + KaTeX | 未集成 Mermaid 与 OCR；RAG 需 embedding profile | USER-001、DEV-010、DEV-018 |
+| UI 与本地化 | ✅ 可用 | 三主题、zh-Hans / en 双语、工作区多标签 dock | 布局仅存 localStorage，无服务端持久化 | DEV-010、DEV-011 |
+| 开发、测试与分发 | 🔄 进行中 | `mise run dev:host`、`xihe` CLI、`validate` 与 `validate:full` | 暂无安装包，原生打包仍在进行 | DEV-002、DEV-033 |
 
 ## 5. 测试
 
-日常必跑（实施期唯一默认，L0 受影响子集随时可跑）：
+日常按改动面选跑（实施期默认只跑受影响子集，完整口径见 DEV-002 §3）：
 
 ```bash
 mise run validate             # lint + typecheck + build + test（含 e2e 夹具自测）

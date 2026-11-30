@@ -73,32 +73,29 @@ LangChain 特定代码收敛到 `agent_runner/`（`langgraph_runner.py`、`tool_
 
 ### 2.3 LLMProvider
 
-`LLMProvider` 的 `complete()` / `stream_complete()` 有两个实现：`ApiChatModel`（chat 生产路径）与
-`MockChatModel`（测试）。`XiheLiteLLM` 已不在 chat 路径，仅服务摘要这一条残余出网（Worker Registry 已于 2026-11-26 移除）。
+`LLMProvider` 的 `complete()` / `stream_complete()` 在生产路径由 `ApiChatModel` 实现，测试用 `MockChatModel`。
+`XiheLiteLLM` 已不在生产代码中；Worker Registry 也已在 2026-11-26 移除。
 
-**调用路径（chat 直发，不经 CP 组装）**：chat 生产路径由 `api/chat.py` 构造 `ApiChatModel`
+**调用路径（渲染在 Agent，出网经 CP）**：`api/chat.py` 构造 `ApiChatModel`
 （`adapters/api_chat_model.py`）→ `render_request()` 按模板渲染请求体 → `ApiSender`
-（`llm/api_sender.py`，httpx 直发；single-attempt，无 SDK 体重建、无自动重试）。
+（`llm/api_sender.py`，httpx 单次转发；single-attempt，无 SDK 体重建、无自动重试）→
+CP `/internal/v1/llm/dispatch` → provider。CP 持 provider 凭据、endpoint 与 auth header；
+Agent 收到的 grant 即使仍带这些字段也不得使用。
 provider/model 来自 per-run 合成（PLAN-0590：run 开始时按 CP payload 的 `(workspaceId, userId)` 拉 5 域
 effective **run 快照**，再叠加 run payload 的 user/workspace overrides；进程级 effective 快照不再作为
-run 基线。无租约时用 env 兜底 key，常规路径由 `provider_connections` 租约下发密钥，PLAN-0307 决策
-#3a/#40）。CP 负责配置治理与 relay，不组装 LLM 请求；运行日志、catalog 和 health 不暴露 provider key/base URL。
+run 基线。`provider_connections` 租约只用于 CP 侧解析连接，PLAN-0307 决策 #3a/#40）。
+CP 负责配置治理、凭据与 relay；运行日志、catalog 和 health 不暴露 provider key/base URL。
 
-`litellm` 的残余用途：摘要（`api/misc.py`）、embedding
-（`rag/embeddings.py`）、tokenizer（`llm/token_counter.py`）、模型信息与价格/窗口表（`llm/models.py`、
-`app_state.py`）。Worker Registry 已于 2026-11-26 移除，删除后它只剩摘要这一条真实出网。
+`litellm` 已从 Agent 运行依赖移除；tokenizer 与模型窗口/价格表按本地实现或配置读取。
 
-**目标方向（已裁定，尚未落地）**：
+**已落地约束**：
 
-- **LLM 出口 = CP 代发（proxy-only）**：不保留 direct/proxy 双模；Agent 侧的密钥下发、`env_api_key` 兜底与
-  base URL 校验随迁移删除。
+- **LLM 出口 = CP 代发（proxy-only）**：不保留 direct/proxy 双模；Agent 侧不持有密钥与 base URL。
 - **usage 由 CP 自扫**，不依赖 Agent 自报。
 - **Responses 协议统一用 `openai-responses`**（Mimo 官方已改为 OpenAI 兼容形态；按 D-1953 直接替换，不保留旧 id）。
 - **MVP 不开放用户自定义 apiType**；模板可自定义，但边界固定：模板只能改请求体（bodySource + 变量绑定），
   改不了响应/流式形状（由 apiType 固定）。
 - **审计口径 = 从哪儿发送记录哪儿**；CP 代发后由 CP 记录。CP 转发路径对 body 只读，禁止注入任何字段。
-
-`XiheLiteLLM` 仍继承 `ChatLiteLLM`，以复用摘要路径的既有实现；这不是 chat 路径的依赖。
 
 ## 3. Event Sourcing 上下文管理
 
@@ -166,7 +163,18 @@ PLAN-0509 Run Trace 将耐久 `prompt.admitted` 独立投影为不含消息正�
 
 **Agent Run 累计预算（PLAN-0492，2026-10-13）**
 
-- **维度与键**：`agent-runtime` 域三组键——值键 `runMaxTurns`（一轮 = 一次完成的 LLM 调用，按 `llm_usage` 事件计）、`runMaxElapsedSeconds`（累计墙钟，审批/人工等待暂停计时）、`runMaxTokens`；硬上限键 `runMaxTurnsCeiling` / `runMaxElapsedSecondsCeiling` / `runMaxTokensCeiling` 仅 instance 层可写（`0` = 不钳制），生效值 = `ceiling > 0 ? min(值, ceiling) : 值`，钳制记 `run_budget_clamp`。任一值 `0` = 该维度仅观测（仍计数上报，不停止 Run）。代码默认：turns 25/100、elapsed 600/3600、tokens 500000/1000000（2026-11-19 按用户裁定上调：现役模型 1M 上下文下 40k 级预算不再有护栏意义，task-91 实测 ≈6.8k token/次调用 ⇒ 500000 ≈ 73 次调用，旧值只够 ≈5.6 次；token 维度 2026-11-19 起（task-101/B）比较的是**记账值**：`budgetAccounting=growth`（默认）每次记 `(input − cache_read) + output`，`cumulative` 为回滚开关，provider 不报 cache 计数时 fail-open 全额计（最坏态等于旧口径），真实消费与记账值两个数同批落库（`chat_runs.token_count` 与 `budget_consumed`，历史行 NULL 不是 0）；旧标定 p95=25535/15 run、复采脚本 batch `run-budget-calibration` 见 PLAN-0492 `evidence/m0-token-calibration.md`）。
+- **维度与键**：`agent-runtime` 域有三组值键——`runMaxTurns`（一轮 = 一次完成的 LLM 调用，按 `llm_usage` 事件计）、
+  `runMaxElapsedSeconds`（累计墙钟，审批/人工等待暂停计时）、`runMaxTokens`。
+  对应的硬上限键 `runMaxTurnsCeiling` / `runMaxElapsedSecondsCeiling` / `runMaxTokensCeiling` 仅 instance 层可写；
+  `0` = 不钳制，生效值 = `ceiling > 0 ? min(值, ceiling) : 值`，钳制记 `run_budget_clamp`。
+  任一值 `0` = 该维度仅观测（仍计数上报，不停止 Run）。
+- **默认与记账**：代码默认 turns 25/100、elapsed 600/3600、tokens 500000/1000000。
+  2026-11-19 按用户裁定上调：现役模型 1M 上下文下 40k 级预算不再有护栏意义；
+  task-91 实测 ≈6.8k token/次调用 ⇒ 500000 ≈ 73 次调用，旧值只够 ≈5.6 次。
+  token 维度自 2026-11-19（task-101/B）起比较**记账值**：`budgetAccounting=growth`（默认）每次记
+  `(input − cache_read) + output`，`cumulative` 为回滚开关；provider 不报 cache 计数时 fail-open 全额计（最坏态等于旧口径）。
+  真实消费与记账值两个数同批落库（`chat_runs.token_count` 与 `budget_consumed`，历史行 NULL 不是 0）。
+  旧标定 p95=25535/15 run；复采脚本 batch `run-budget-calibration`，证据见 PLAN-0492 `evidence/m0-token-calibration.md`。
 - **归属**：Agent 从 CP 配置（合并链 + run payload 层覆盖）解析生效预算并在消费时执行；CP 拥有配置面、钳制语义与 durable 终态，不重复计算。
 - **触发与终态**：超限时 Agent 发结构化 `error`（`code=RUN_BUDGET_EXHAUSTED` + `dimension=turns|elapsed|tokens`，SSE 映射必须透传 `dimension`）；CP relay 将维度写入 durable 终态（`errorDetail=budgetDimension=<dim>` + run history payload）并把 Run 收敛为 `failed`（已有助手内容时 `partial`）；UI 呈现本地化原因，接管复用普通发送/Follow-up Queue，不恢复旧 Run 图状态。
 - **不变式**：预算耗尽不替代授权/审批/沙盒门禁；非 instance 层不能扩大上限（键级锁 + 钳制）。与输入窗口预算、per-tool 超时/输出上限相互独立。
@@ -239,15 +247,15 @@ CP `ContextSourceRefreshService`（**每 run** 在 `ChatController.execAsync` �
 
 ### 3.6 LLM 摘要端点与 `llm/summarize.py`（PLAN-0354）
 
-- **端点**：`POST /internal/v1/agent/summarize`（service Bearer；调用方仅 CP `LlmSummaryProvider`）。CP 在压缩时签发 2 分钟短租约并在请求中携带，Agent 经既有 CP `/internal/v1/provider-leases/redeem` 兑换后单次调用 provider（不新增凭据通道）。
+- **端点**：`POST /internal/v1/agent/summarize`（service Bearer；调用方仅 CP `LlmSummaryProvider`）。CP 在压缩时签发 2 分钟短租约并在请求中携带；Agent 仍经 `/internal/v1/provider-leases/redeem` 换取 `apiType` 与模型身份，但请求体经 CP `/internal/v1/llm/dispatch` 发出，provider 凭据与 base URL 不下发到 Agent。
 - **请求契约（camelCase）**：`sessionId` / `runId` / `provider` / `model` / `credentialLease` / `providerConnectionId` / `connectionRevision` / `text` / `priorSummary`。`credentialLease` 与 `text` 必填 fail-closed（缺 → 400 `INVALID_REQUEST`）；租约兑换失败 → 503 `PROVIDER_CONNECTION_UNAVAILABLE`；provider 调用异常 → 502 + `_classify_llm_exception` 细分码（如 `LLM_PROVIDER_UNREACHABLE`、`LLM_NOT_CONFIGURED`）。错误体为 problem+json（`code`/`detail`/`retryable`/`requestId`，回写 `X-Request-Id`）。
-- **组装（`llm/summarize.py`）**：`SUMMARIZE_SECTIONS` 固定六节 `[Goal]/[Work State]/[Next Move]/[Files&Artifacts]/[Errors]/[Recent]`；系统提示为固定常量，明确禁止输出 `[Constraints]`（SC/审批原文永不进 LLM，I3）；输入 = `priorSummary`（CP 已剥 `[Constraints]`）+ `text`（CP 已按单条上限 4000 chars 与 `pruneWindowChars` 预算截断）；`LLMConfig` 的 provider/model/apiKey/apiBase 来自兑换 grant，timeout/maxTokens/temperature 取**请求级 run 快照**（PLAN-0590：请求体带 `workspaceId`/`userId` 时按该 `(ws,user)` 解析 `llm-provider` 的 per-model `modelParams`；缺身份时用代码默认 timeout 60s / maxTokens 2048 并 WARN，不读进程 workspace 快照），`max_tokens = min(config.maxTokens, 2048)`。
+- **组装（`llm/summarize.py`）**：`SUMMARIZE_SECTIONS` 固定六节 `[Goal]/[Work State]/[Next Move]/[Files&Artifacts]/[Errors]/[Recent]`；系统提示为固定常量，明确禁止输出 `[Constraints]`（SC/审批原文永不进 LLM，I3）；输入 = `priorSummary`（CP 已剥 `[Constraints]`）+ `text`（CP 已按单条上限 4000 chars 与 `pruneWindowChars` 预算截断）；provider/model/apiType 来自兑换 grant，timeout/maxTokens/temperature 取**请求级 run 快照**（PLAN-0590：请求体带 `workspaceId`/`userId` 时按该 `(ws,user)` 解析 `llm-provider` 的 per-model `modelParams`；缺身份时用代码默认 timeout 60s / maxTokens 2048 并 WARN，不读进程 workspace 快照），`max_tokens = min(config.maxTokens, 2048)`。
 - **usage 三档**：`usage_metadata` 命中 → `source=real`；未命中 → 本地 `TokenCounter` 估算 → `estimated`；两者皆无 → `fallback` + 计数 0；`main.py` 追加 `model=provider/model`（CP pricing 查表键）。
 - **边界**：端点不写事件、不碰 SC/审批、无持久化；请求/响应日志不含摘要正文与凭据。
 
 ### 3.7 type-specific Chat sender 与请求级 RAG 适配（PLAN-0439/0485/0416）
 
-- **Chat sender（PLAN-0439）**：Chat 请求不再由 provider-neutral `messages` 序列化器重建；Agent 按连接的 `apiTypeId/version` 选择 type-specific sender/stream parser（内置 `openai-chat-completions`、`anthropic-messages`、`openai-responses`），直接发送 CP 快照中的用户请求体：`${xh.*}` 单遍替换（`$${...}` 输出字面量）、结构化历史 splice 只出现在约定槽位；model 槽、凭据与 baseUrl 一律取租约 grant，模板声明这些字段会被 CP validator 拒绝。非 chat 类型在 dispatch 前 fail-closed。
+- **Chat sender（PLAN-0439）**：Chat 请求不再由 provider-neutral `messages` 序列化器重建；Agent 按连接的 `apiTypeId/version` 选择 type-specific sender/stream parser（内置 `openai-chat-completions`、`anthropic-messages`、`openai-responses`），把 CP 快照中的用户请求体渲染好后发往 CP `/internal/v1/llm/dispatch`：`${xh.*}` 单遍替换（`$${...}` 输出字面量）、结构化历史 splice 只出现在约定槽位。provider 凭据与 baseUrl 由 CP 持有；Agent 即使收到租约中的同类字段也不得使用，模板声明这些字段会被 CP validator 拒绝。非 chat 类型在 dispatch 前 fail-closed。
 - **RAG 请求级适配（PLAN-0485）**：`/internal/v1/agent/rag/{ingest,search,stats,embedding/test}` 按请求携带非密 `embeddingProfile` 与一次性 `embeddingCredentialLease`；Agent 逐请求兑换 grant 构造 request-scoped embedding adapter（不再持有全局凭据单例），并按 profile 的完整身份 tuple 建立/检索分区（langchain_postgres 过滤下推，WHERE 先于 ORDER BY/LIMIT）；维度来自 profile（fresh store 固定 768），profile/租约缺失或不匹配 → stable `409 EMBEDDING_PROFILE_*`，provider 故障按类别返回可区分错误码，响应不泄漏凭据或向量。
 
 PLAN-0416 动态检索使用只读字符串 `${xh.rag_context}`，不改变授权 `instructions` 或稳定 ContextEpoch。只有原模板未转义 token 触发检索，`$${xh.rag_context}` 保留字面量。CP/Agent 同时限制在 API-native 数据槽：OpenAI user/assistant/tool `messages[].content`、Anthropic user/assistant 消息的 text block `.text` 或 tool_result 字符串 `.content`、MiMo 字面量 user/assistant/tool 角色的 `input[].content`。对象键、system/developer 角色与顶层 system/instructions 禁止注入。
@@ -300,7 +308,8 @@ if recover_ids:
 
 - **路由来源唯一**：调用串为 `{route_provider}/{model}`，`route_provider` 来自 CP 租约（catalog 条目 `litellmProvider`）；Agent **不得**按工具/模型自行改写 slug（`XiheLiteLLM.bind_tools` 的 xiaomi→`openai/...` 静默切换已在 M3 移除）。
 - **工具能力不匹配显式失败**：native `xiaomi_mimo` 无工具元数据，带工具请求由 litellm 抛 `UnsupportedParamsError`，Agent 经 `_classify_llm_exception` 映射为 `LLM_TOOL_ROUTE_UNSUPPORTED`；需要工具请使用 OpenAI 兼容连接（`litellmProvider: openai` + 显式 `baseUrl`）。**PLAN-0591 起**该判定前移为 catalog 驱动的**预发送门**（`supportedApiTypes[].capability.tools` 是唯一判定源；次序 = 渲染 → `validate_body` → capability gate → `begin_attempt()`，`api_sender.py:610-617`）：不支持的 apiType 在 dispatch 前即以 `LLM_TOOL_ROUTE_UNSUPPORTED` 失败（`attempt=0`、0 `tools/call`、0 文件），litellm `UnsupportedParamsError` 仅作兜底残余。契约见 `spec/capability-gate.md`；模型级能力残余见 DEV-018。
-- **图像渲染器后置变换（PLAN-0605，M2 裁定 B）**：模板只负责文本槽；当 CP 在 dispatch 体带 `images[]`（**仅** `attachmentId/mimeType/sizeBytes`，无字节）且该 `apiTypeId` 在 `VISION_RENDERERS`（首批 `openai-chat-completions`）时，Agent 在模板渲染之后、能力门通过之后，把**本轮最后一条 user 消息**的 `content` 改写为 `[{type:"text",text:原文}, {type:"image_url",image_url:{url:"data:<mime>;base64,…"}}…]`——原文本逐字保留，其它消息与字段原样透传。字节凭 `runId` 从 CP 内部路由 `GET /internal/v1/attachments/{id}/content?runId=` 拉取（run/workspace/attachment 三元归属 + lease 已 redeem），只在内存组装 data URL，**不落盘、不进日志/SSE/DB**；拉取失败（403/404/413/超时）以 `LLM_VISION_ATTACHMENT_UNAVAILABLE` 失败，**不得**降级为纯文本。顺序契约见 `spec/capability-gate.md` §2a。- **OpenAI wire 必须有显式 baseUrl**：`openai` / `custom_openai` / `openai_like` 在 `baseUrl` 为空或空白时于 `XiheLiteLLM.__init__` fail-fast（`LLMRouteConfigError` → `LLM_BASE_URL_MISSING`），禁止回落到 OpenAI 默认端点。
+- **图像渲染器后置变换（PLAN-0605，M2 裁定 B）**：模板只负责文本槽；当 CP 在 dispatch 体带 `images[]`（**仅** `attachmentId/mimeType/sizeBytes`，无字节）且该 `apiTypeId` 在 `VISION_RENDERERS`（首批 `openai-chat-completions`）时，Agent 在模板渲染之后、能力门通过之后，把**本轮最后一条 user 消息**的 `content` 改写为 `[{type:"text",text:原文}, {type:"image_url",image_url:{url:"data:<mime>;base64,…"}}…]`——原文本逐字保留，其它消息与字段原样透传。字节凭 `runId` 从 CP 内部路由 `GET /internal/v1/attachments/{id}/content?runId=` 拉取（run/workspace/attachment 三元归属 + lease 已 redeem），只在内存组装 data URL，**不落盘、不进日志/SSE/DB**；拉取失败（403/404/413/超时）以 `LLM_VISION_ATTACHMENT_UNAVAILABLE` 失败，**不得**降级为纯文本。顺序契约见 `spec/capability-gate.md` §2a。
+- **OpenAI wire 必须有显式 baseUrl**：`baseUrl` 由 CP 的 `LlmDispatchResolver` 校验——必须存在且以该 apiType 的 `requiredBaseSuffix` 收尾，否则 `PROVIDER_BASE_URL_INVALID` fail-closed，禁止回落到 OpenAI 默认端点。
 
 ## 6. 相关文件
 

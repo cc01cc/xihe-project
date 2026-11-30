@@ -1,6 +1,6 @@
 // vendored — 禁止手改
 // upstream: .agents/skills/doc/scripts/check-md-width.mjs
-// sha256: bedf4cea2957fea23764431a3db9ed1398e646e9a2ae8d11ded1d15a0a44323e  synced: 2026-11-28
+// sha256: 92813dee2222c1647b99cb428cb7fce755cdbd0a655c557d194ba34cb30b1e6d  synced: 2026-11-30
 // 改上游后跑: node scripts/sync-vendored.mjs --repo <repo> --skill doc --file check-md-width.mjs
 // check-md-width.mjs — Markdown 行宽 + 段落级判据（单算法：显示列，CJK/全角记 2）
 //
@@ -32,6 +32,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
 
 export const DEFAULT_MAX_COLUMNS = 200;
 export const PARAGRAPH_WARN_COLUMNS = 400;
@@ -224,6 +225,20 @@ function collect(root, entries, pruneDirs) {
   return [...new Set(files.map((file) => path.resolve(file)))].sort();
 }
 
+/** 单文件 hook 没有全量基线：以 HEAD 同名文件为基线，只拦新增/变宽的超宽行。 */
+function headLineBaseline(scanRoot, rel, maxColumns) {
+  try {
+    const text = execFileSync("git", ["-C", scanRoot, "show", `HEAD:${rel}`], {
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+      windowsHide: true,
+    });
+    return scanLines(text, maxColumns).over;
+  } catch {
+    return 0;
+  }
+}
+
 export function runGate(options) {
   const {
     repoRoot,
@@ -282,11 +297,13 @@ export function runGate(options) {
   }
 
   const files = collect(scanRoot, roots, pruneDirs);
+  const targeted = options.rootsOverride?.length === 1 && options.rootsOverride[0].toLowerCase().endsWith(".md");
   const rows = files.map((abs) => {
     const rel = path.relative(scanRoot, abs).replace(/\\/g, "/");
     const text = fs.readFileSync(abs, "utf8");
     const line = scanLines(text, maxColumns);
-    return { file: rel, abs, ...line, allowed: lineBaseline[rel] ?? 0 };
+    const allowed = lineBaseline[rel] ?? (targeted ? headLineBaseline(scanRoot, rel, maxColumns) : 0);
+    return { file: rel, abs, ...line, allowed };
   });
   rows.sort((a, b) => b.over - a.over || a.file.localeCompare(b.file));
 
