@@ -4,8 +4,11 @@ import com.cc01cc.p.xihe.cp.entity.McpServer;
 import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -81,5 +84,20 @@ class McpProxyCatalogServiceTest {
         IllegalArgumentException disabledError = assertThrows(IllegalArgumentException.class,
                 () -> service.registerOrValidateRemoteServer("workspace-1", rawId, "https://new.example/rpc"));
         assertEquals("mcp_server_disabled", disabledError.getMessage());
+    }
+
+    @Test
+    void rejectsStdioEnvBecauseRuntimeDoesNotInjectIt() throws Exception {
+        McpStdioServerRepository stdio = mock(McpStdioServerRepository.class);
+        McpServerRepository remote = mock(McpServerRepository.class);
+        McpToolAliasRepository aliases = mock(McpToolAliasRepository.class);
+        McpProxyCatalogService service = new McpProxyCatalogService(stdio, remote, aliases);
+        JsonNode config = new ObjectMapper().readTree(
+                "{\"command\":\"npx\",\"args\":[\"-y\",\"@playwright/mcp\"],\"env\":{\"TOKEN\":\"x\"}}");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.replaceStdioConfigs("workspace-1", Map.of("playwright", config)));
+
+        assertEquals("stdio_env_unsupported", error.getMessage());
     }
 }

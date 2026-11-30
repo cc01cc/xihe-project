@@ -86,6 +86,8 @@ public class ConfigController {
     /** One detail string for both MCP write faces: they share an atom, so they must read alike. */
     private static final String MCP_WRITE_FORBIDDEN_DETAIL =
             "Workspace MCP configuration is not writable by this member";
+    private static final String STDIO_ENV_UNSUPPORTED_DETAIL =
+            "stdio MCP env is not supported; XH does not inject process environment for stdio servers";
 
     /**
      * PLAN-0651 M3 T3.6 (A1): the instance-layer read surface is the N2 atom,
@@ -883,6 +885,10 @@ public class ConfigController {
                     return ProblemDetailsHandler.problemResponse(
                             HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Stdio server config must be an object");
                 }
+                if (node.has("env")) {
+                    return ProblemDetailsHandler.problemResponse(
+                            HttpStatus.BAD_REQUEST, "STDIO_ENV_UNSUPPORTED", STDIO_ENV_UNSUPPORTED_DETAIL);
+                }
                 next.put(name, node);
             }
             mcpProxyCatalogService.replaceStdioConfigs(wsId, next);
@@ -1005,7 +1011,12 @@ public class ConfigController {
                         "MCP server entry mixes stdio and remote fields: " + name);
             }
             if (hasCommand) {
-                stdio.put(name, objectMapper.valueToTree(value));
+                JsonNode node = objectMapper.valueToTree(value);
+                if (node.has("env")) {
+                    return ProblemDetailsHandler.problemResponse(
+                            HttpStatus.BAD_REQUEST, "STDIO_ENV_UNSUPPORTED", STDIO_ENV_UNSUPPORTED_DETAIL);
+                }
+                stdio.put(name, node);
             } else if (hasRemote) {
                 Object endpoint = value.containsKey("url") ? value.get("url") : value.get("endpoint");
                 if (!(endpoint instanceof String url) || url.isBlank()) {

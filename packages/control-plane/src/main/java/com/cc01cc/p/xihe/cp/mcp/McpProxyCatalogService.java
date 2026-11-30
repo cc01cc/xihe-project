@@ -85,6 +85,11 @@ public class McpProxyCatalogService {
 
     public void replaceStdioConfigs(String workspaceId, Map<String, JsonNode> next) {
         next.keySet().forEach(McpProxyCatalogService::requireUserServerName);
+        for (Map.Entry<String, JsonNode> entry : next.entrySet()) {
+            if (entry.getValue().has("env")) {
+                throw new IllegalArgumentException("stdio_env_unsupported");
+            }
+        }
         List<McpStdioServer> existing = stdioServers.findByWorkspaceIdOrderByNameAsc(workspaceId);
         for (McpStdioServer row : existing) {
             if (!next.containsKey(row.getName())) {
