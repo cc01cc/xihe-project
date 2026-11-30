@@ -543,7 +543,7 @@ async fn execute_mxc(request: ProcessRequest) -> Result<ProcessResult> {
             .map_err(|error| RuntimeError::Command(format!("{}: {error}", error.code())))?;
         // PLAN-0394: the same builder serves one-shot and job paths.
         let cwd = request.cwd.clone().expect("validated cwd");
-        let config = build_mxc_policy(&MxcPolicyRequest {
+        let config = build_mxc_policy_checked(&MxcPolicyRequest {
             program: request.program.clone(),
             args: request.args.clone(),
             cwd,
@@ -551,7 +551,8 @@ async fn execute_mxc(request: ProcessRequest) -> Result<ProcessResult> {
             timeout_ms: request.timeout_ms,
             read_only_roots: request.filesystem.read_only_roots.clone(),
             read_write_roots: request.filesystem.read_write_roots.clone(),
-        });
+        })
+        .map_err(|error| RuntimeError::Command(format!("{}: {error}", error.code())))?;
         let config_path = std::env::temp_dir().join(format!(
             "xihe-mxc-{}-{}.json",
             std::process::id(),
@@ -702,7 +703,11 @@ async fn read_capped<R: tokio::io::AsyncRead + Unpin>(
 }
 
 mod policy;
-pub use policy::{MxcPolicyRequest, SANDBOX_ENV_ALLOWLIST, build_mxc_policy, sandbox_env};
+#[cfg(test)]
+pub use policy::build_mxc_policy_for_test as build_mxc_policy;
+pub use policy::{
+    MxcEnvError, MxcPolicyRequest, SANDBOX_ENV_ALLOWLIST, build_mxc_policy_checked, resolve_mxc_env,
+};
 
 /// BL-606 regression seam (compiled into **test builds on Windows only**).
 ///

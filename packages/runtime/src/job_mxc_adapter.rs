@@ -10,7 +10,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::job_engine::{JobEngineError, LaunchPlan};
-use crate::process_guard::{FilesystemPolicy, MxcPolicyRequest, build_mxc_policy};
+use crate::process_guard::{
+    FilesystemPolicy, MxcEnvError, MxcPolicyRequest, build_mxc_policy_checked, resolve_mxc_env,
+};
 
 /// Inputs from the job route (`windows-mxc` workspaces).
 pub struct MxcJobRequest {
@@ -48,12 +50,23 @@ pub fn build_mxc_job_with_roots(
         .filter(|value| !value.trim().is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| workspace.clone());
+    let file_worker = request.args.iter().any(|arg| arg == "--file-worker");
+    // Validate and resolve env before resolving or starting the launcher. An
+    // invalid key therefore returns POLICY_DENIED without writing a policy file.
+    let worker_env = if request.env.is_empty() {
+        if file_worker {
+            resolve_mxc_env(&BTreeMap::new(), true).map_err(policy_env_error)?
+        } else {
+            BTreeMap::new()
+        }
+    } else {
+        resolve_mxc_env(&request.env, true).map_err(policy_env_error)?
+    };
     // task-992: the job/file-worker path shares the same resolver as the probe and
     // one-shot execution, so a managed install is used here too.
     let executable = crate::mxc_install::resolve_mxc_executable_or_path()
         .map(|resolved| resolved.path.to_string_lossy().into_owned())
         .map_err(|error| JobEngineError::LaunchPending(format!("{}: {error}", error.code())))?;
-    let file_worker = request.args.iter().any(|arg| arg == "--file-worker");
     let mut args = request.args;
     let granted_roots = mxc_granted_roots(&workspace, roots);
     let mut worker_parents = BTreeSet::new();
@@ -68,14 +81,9 @@ pub fn build_mxc_job_with_roots(
             args.push(format!("{root_id}={host_path}"));
         }
     }
-    let mut worker_env = request.env;
-    if file_worker && worker_env.is_empty() {
-        // task-544: the worker identifies itself through its argv
-        // (`--file-worker`), so no marker variable is needed. It still gets the
-        // allowlisted system variables so the child can initialize on Windows.
-        worker_env = crate::process_guard::sandbox_env(&BTreeMap::new());
-    }
-    let policy = build_mxc_policy(&MxcPolicyRequest {
+    // task-544: the worker identifies itself through its argv (`--file-worker`),
+    // so its empty-env path carries only the startup allowlist.
+    let policy = build_mxc_policy_checked(&MxcPolicyRequest {
         program: request.command,
         args,
         cwd: cwd.clone(),
@@ -91,7 +99,8 @@ pub fn build_mxc_job_with_roots(
             Vec::new()
         },
         read_write_roots: granted_roots.clone(),
-    });
+    })
+    .map_err(policy_env_error)?;
     std::fs::create_dir_all(job_output_dir).map_err(|error| {
         JobEngineError::Unavailable(format!("job output dir creation failed: {error}"))
     })?;
@@ -126,6 +135,10 @@ pub fn build_mxc_job_with_roots(
         },
         policy_artifact: Some(policy_path),
     })
+}
+
+fn policy_env_error(error: MxcEnvError) -> JobEngineError {
+    JobEngineError::PolicyDenied(format!("{}: {error}", error.code()))
 }
 
 /// task-979: the primary root plus every declared root, de-duplicated by path.
@@ -172,13 +185,15 @@ mod tests {
     fn build_mxc_job_writes_the_policy_into_the_job_output_dir() {
         let root = PathBuf::from("target/.tmp")
             .join(format!("xihe-mxc-adapter-test-{}", uuid::Uuid::new_v4()));
+        let mut env = BTreeMap::new();
+        env.insert("NODE_ENV".to_string(), "test".to_string());
         let plan = build_mxc_job(
             MxcJobRequest {
                 workspace_path: std::env::temp_dir().to_string_lossy().into_owned(),
                 command: "cmd".to_string(),
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
-                env: BTreeMap::new(),
+                env,
                 timeout_secs: 5,
             },
             &root,
@@ -190,6 +205,10 @@ mod tests {
         assert_eq!(plan.args, vec![policy_path.to_string_lossy().into_owned()]);
         assert_eq!(plan.backend_kind, "windows-mxc");
         assert_eq!(plan.timeout_ms, 5_000);
+        assert!(
+            plan.env.is_empty(),
+            "MXC must receive env through policy process.env, not the launcher"
+        );
         let policy: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&policy_path).expect("policy file"))
                 .expect("policy json");
@@ -200,7 +219,51 @@ mod tests {
                 .as_array()
                 .is_some_and(|paths| !paths.is_empty())
         );
+        let env_names = policy["process"]["env"]
+            .as_array()
+            .expect("MXC policy replacement env")
+            .iter()
+            .filter_map(|entry| entry.as_str())
+            .filter_map(|entry| entry.split_once('=').map(|(key, _)| key))
+            .collect::<Vec<_>>();
+        assert!(env_names.contains(&"NODE_ENV"), "{env_names:?}");
+        assert!(
+            env_names.iter().any(|key| key.eq_ignore_ascii_case("PATH")),
+            "startup PATH must survive the replacement env: {env_names:?}"
+        );
+        assert!(
+            env_names
+                .iter()
+                .any(|key| key.eq_ignore_ascii_case("SystemRoot")),
+            "startup SystemRoot must survive the replacement env: {env_names:?}"
+        );
         std::fs::remove_dir_all(root).expect("remove adapter test output");
+    }
+
+    #[test]
+    fn invalid_job_env_fails_before_policy_write_or_launcher_resolution() {
+        let root = PathBuf::from("target/.tmp").join(format!(
+            "xihe-mxc-invalid-env-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        let mut env = BTreeMap::new();
+        env.insert("NODE=ENV".to_string(), "value-must-not-leak".to_string());
+        let error = build_mxc_job(
+            MxcJobRequest {
+                workspace_path: std::env::temp_dir().to_string_lossy().into_owned(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                cwd: None,
+                env,
+                timeout_secs: 5,
+            },
+            &root,
+        )
+        .expect_err("invalid env must fail before launch");
+
+        assert_eq!(error.code(), "POLICY_DENIED");
+        assert!(!error.reason().contains("value-must-not-leak"));
+        assert!(!root.exists(), "no policy artifact may be written");
     }
 
     /// task-979: every declared root gets its own read/write grant in one MXC
@@ -308,6 +371,15 @@ mod tests {
             unexpected.is_empty(),
             "file worker env must be allowlist-only: {unexpected:?}"
         );
+        assert!(
+            plan.env.is_empty(),
+            "file-worker env must be carried by the MXC policy"
+        );
+        #[cfg(windows)]
+        {
+            assert!(names.iter().any(|name| name == "PATH"), "{names:?}");
+            assert!(names.iter().any(|name| name == "SystemRoot"), "{names:?}");
+        }
         println!("task-552 file-worker policy env names: {names:?}");
         std::fs::remove_dir_all(root).expect("remove worker test output");
     }

@@ -2,6 +2,8 @@
 
 use super::*;
 
+use std::collections::BTreeSet;
+
 /// Inputs for the shared MXC policy builder (PLAN-0394 decision #5): both the
 /// one-shot path and the job adapter must generate the same field set.
 pub struct MxcPolicyRequest {
@@ -52,22 +54,131 @@ pub const SANDBOX_ENV_ALLOWLIST: &[&str] = &[
     "PROCESSOR_ARCHITECTURE",
 ];
 
-/// Builds the sandbox environment: allowlisted host variables plus the caller's
-/// explicit variables. Nothing else from the Runtime's environment crosses.
-pub fn sandbox_env(extra: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let mut environment = SANDBOX_ENV_ALLOWLIST
-        .iter()
-        .filter_map(|key| {
-            std::env::var(key)
-                .ok()
-                .map(|value| ((*key).to_string(), value))
-        })
-        .collect::<BTreeMap<_, _>>();
-    environment.extend(extra.iter().map(|(k, v)| (k.clone(), v.clone())));
-    environment
+#[cfg(windows)]
+const REQUIRED_STARTUP_ENV_KEYS: &[&str] = &["PATH", "SYSTEMROOT"];
+
+/// A rejected MXC environment. Keys may be named, values never are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MxcEnvError {
+    InvalidKey { index: usize },
+    DuplicateKey { key: String },
+    InvalidValue { key: String },
+    MissingStartupKey { key: &'static str },
 }
 
-pub fn build_mxc_policy(request: &MxcPolicyRequest) -> serde_json::Value {
+impl MxcEnvError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::InvalidKey { .. } => "MXC_ENV_KEY_INVALID",
+            Self::DuplicateKey { .. } => "MXC_ENV_KEY_DUPLICATE",
+            Self::InvalidValue { .. } => "MXC_ENV_VALUE_INVALID",
+            Self::MissingStartupKey { .. } => "MXC_ENV_SYSTEM_KEY_MISSING",
+        }
+    }
+}
+
+impl std::fmt::Display for MxcEnvError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidKey { index } => {
+                write!(formatter, "MXC env key at index {index} is invalid")
+            }
+            Self::DuplicateKey { key } => {
+                write!(formatter, "MXC env keys differ only by case: {key}")
+            }
+            Self::InvalidValue { key } => {
+                write!(formatter, "MXC env value for {key} contains NUL")
+            }
+            Self::MissingStartupKey { key } => {
+                write!(formatter, "MXC sandbox startup env key is missing: {key}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for MxcEnvError {}
+
+type MxcEnvResult<T> = std::result::Result<T, MxcEnvError>;
+
+fn normalized_env_key(raw: &str, index: usize) -> MxcEnvResult<String> {
+    let mut bytes = raw.bytes();
+    let first_is_valid = bytes
+        .next()
+        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_');
+    let rest_is_valid = bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+    if raw.is_empty() || raw.len() > 128 || !first_is_valid || !rest_is_valid {
+        return Err(MxcEnvError::InvalidKey { index });
+    }
+    Ok(raw.to_ascii_uppercase())
+}
+
+/// Resolves the explicit env plus the allowlisted parent variables. The lookup
+/// is intentionally narrower than `std::env::vars()`: a parent-only secret has
+/// no code path into this map.
+fn resolve_mxc_env_with_lookup<F>(
+    extra: &BTreeMap<String, String>,
+    include_startup_env: bool,
+    mut lookup: F,
+) -> MxcEnvResult<BTreeMap<String, String>>
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    let mut resolved = BTreeMap::<String, (String, String)>::new();
+    if include_startup_env {
+        for allowlisted_key in SANDBOX_ENV_ALLOWLIST {
+            let canonical_key = allowlisted_key.to_ascii_uppercase();
+            if resolved.contains_key(&canonical_key) {
+                continue;
+            }
+            let Some(value) = lookup(allowlisted_key) else {
+                continue;
+            };
+            if value.contains('\0') {
+                return Err(MxcEnvError::InvalidValue { key: canonical_key });
+            }
+            resolved.insert(canonical_key, ((*allowlisted_key).to_string(), value));
+        }
+    }
+
+    let mut explicit_keys = BTreeSet::new();
+    for (index, (raw_key, value)) in extra.iter().enumerate() {
+        let canonical_key = normalized_env_key(raw_key, index)?;
+        if !explicit_keys.insert(canonical_key.clone()) {
+            return Err(MxcEnvError::DuplicateKey { key: canonical_key });
+        }
+        if value.contains('\0') {
+            return Err(MxcEnvError::InvalidValue { key: canonical_key });
+        }
+        if let Some((_, current_value)) = resolved.get_mut(&canonical_key) {
+            *current_value = value.clone();
+        } else {
+            resolved.insert(canonical_key.clone(), (canonical_key, value.clone()));
+        }
+    }
+
+    #[cfg(windows)]
+    if include_startup_env {
+        for required_key in REQUIRED_STARTUP_ENV_KEYS {
+            if !resolved.contains_key(*required_key) {
+                return Err(MxcEnvError::MissingStartupKey { key: required_key });
+            }
+        }
+    }
+
+    Ok(resolved.into_values().collect())
+}
+
+/// Builds the replacement environment for MXC. `include_startup_env` stays true
+/// whenever any explicit env is present; the file-worker path also forces it
+/// without inventing a caller variable.
+pub fn resolve_mxc_env(
+    extra: &BTreeMap<String, String>,
+    include_startup_env: bool,
+) -> MxcEnvResult<BTreeMap<String, String>> {
+    resolve_mxc_env_with_lookup(extra, include_startup_env, |key| std::env::var(key).ok())
+}
+
+pub fn build_mxc_policy_checked(request: &MxcPolicyRequest) -> MxcEnvResult<serde_json::Value> {
     let command_line = std::iter::once(request.program.clone())
         .chain(request.args.iter().cloned())
         .map(|part| quote_windows_argument(&part))
@@ -84,7 +195,7 @@ pub fn build_mxc_policy(request: &MxcPolicyRequest) -> serde_json::Value {
         },
     });
     if !request.env.is_empty() {
-        let environment = sandbox_env(&request.env);
+        let environment = resolve_mxc_env(&request.env, true)?;
         process["env"] = serde_json::json!(
             environment
                 .iter()
@@ -107,7 +218,7 @@ pub fn build_mxc_policy(request: &MxcPolicyRequest) -> serde_json::Value {
             readonly.push(program_dir);
         }
     }
-    serde_json::json!({
+    Ok(serde_json::json!({
         "version": "0.8.0-alpha",
         "containment": "processcontainer",
         "process": process,
@@ -128,8 +239,114 @@ pub fn build_mxc_policy(request: &MxcPolicyRequest) -> serde_json::Value {
             "capabilities": ["internetClient", "privateNetworkClientServer"]
         },
         "ui": { "disable": false }
-    })
+    }))
 }
 
 /// MXC policy `process.timeout` when the caller asks for no deadline.
 const MXC_UNBOUNDED_TIMEOUT_MS: u64 = 86_400_000;
+
+#[cfg(test)]
+pub fn build_mxc_policy_for_test(request: &MxcPolicyRequest) -> serde_json::Value {
+    build_mxc_policy_checked(request).expect("test MXC environment must be valid")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn policy_request(env: BTreeMap<String, String>) -> MxcPolicyRequest {
+        MxcPolicyRequest {
+            program: r"C:\tools\node\node.exe".to_string(),
+            args: Vec::new(),
+            cwd: PathBuf::from(r"C:\ws"),
+            env,
+            timeout_ms: 1_000,
+            read_only_roots: Vec::new(),
+            read_write_roots: vec![PathBuf::from(r"C:\ws")],
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn explicit_env_always_keeps_windows_startup_keys() {
+        let mut extra = BTreeMap::new();
+        extra.insert("node_env".to_string(), "test".to_string());
+        extra.insert("EMPTY_VALUE".to_string(), String::new());
+        let resolved = resolve_mxc_env_with_lookup(&extra, true, |key| match key {
+            "PATH" => Some(r"C:\Windows\System32".to_string()),
+            "SystemRoot" => Some(r"C:\Windows".to_string()),
+            _ => None,
+        })
+        .expect("valid environment");
+
+        assert_eq!(resolved.get("NODE_ENV").map(String::as_str), Some("test"));
+        assert_eq!(resolved.get("EMPTY_VALUE").map(String::as_str), Some(""));
+        assert_eq!(
+            resolved.get("PATH").map(String::as_str),
+            Some(r"C:\Windows\System32")
+        );
+        assert_eq!(
+            resolved.get("SystemRoot").map(String::as_str),
+            Some(r"C:\Windows")
+        );
+        let keys = resolved.keys().cloned().collect::<Vec<_>>();
+        assert!(keys.windows(2).all(|pair| pair[0] <= pair[1]));
+    }
+
+    #[test]
+    fn parent_secret_is_never_read_or_forwarded() {
+        let mut extra = BTreeMap::new();
+        extra.insert("NODE_ENV".to_string(), "test".to_string());
+        let mut requested = Vec::new();
+        let resolved = resolve_mxc_env_with_lookup(&extra, true, |key| {
+            requested.push(key.to_string());
+            match key {
+                "PATH" => Some(r"C:\Windows\System32".to_string()),
+                "SystemRoot" => Some(r"C:\Windows".to_string()),
+                "OPENAI_API_KEY" => Some("must-never-cross".to_string()),
+                _ => None,
+            }
+        })
+        .expect("valid environment");
+
+        assert!(
+            requested
+                .iter()
+                .all(|key| SANDBOX_ENV_ALLOWLIST.contains(&key.as_str()))
+        );
+        assert!(!resolved.contains_key("OPENAI_API_KEY"));
+        assert!(!resolved.values().any(|value| value == "must-never-cross"));
+    }
+
+    #[test]
+    fn invalid_and_case_duplicate_keys_fail_without_echoing_values() {
+        let mut duplicate = BTreeMap::new();
+        duplicate.insert("NODE_ENV".to_string(), "first-secret".to_string());
+        duplicate.insert("node_env".to_string(), "second-secret".to_string());
+        let error = resolve_mxc_env_with_lookup(&duplicate, false, |_| None)
+            .expect_err("case-only duplicate must fail");
+        assert_eq!(error.code(), "MXC_ENV_KEY_DUPLICATE");
+        assert!(!error.to_string().contains("secret"));
+
+        let mut invalid_key = BTreeMap::new();
+        invalid_key.insert("NODE=ENV".to_string(), "not-a-secret".to_string());
+        let error = resolve_mxc_env_with_lookup(&invalid_key, false, |_| None)
+            .expect_err("unsupported key syntax must fail");
+        assert_eq!(error.code(), "MXC_ENV_KEY_INVALID");
+        assert!(!error.to_string().contains("not-a-secret"));
+
+        let mut nul_value = BTreeMap::new();
+        nul_value.insert("NODE_ENV".to_string(), "test\0leak".to_string());
+        let error =
+            resolve_mxc_env_with_lookup(&nul_value, false, |_| None).expect_err("NUL must fail");
+        assert_eq!(error.code(), "MXC_ENV_VALUE_INVALID");
+        assert!(!error.to_string().contains("leak"));
+    }
+
+    #[test]
+    fn empty_environment_keeps_the_legacy_policy_shape() {
+        let policy = build_mxc_policy_checked(&policy_request(BTreeMap::new()))
+            .expect("empty environment is compatible");
+        assert!(policy["process"].get("env").is_none());
+    }
+}
