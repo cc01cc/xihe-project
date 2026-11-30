@@ -107,8 +107,10 @@ async function mountView() {
 
 /** 选中根节点（点开根 → 点标签 = 选中），等成员列表落位。 */
 async function selectRoot(wrapper: Awaited<ReturnType<typeof mountView>>) {
-    await wrapper.get('[data-testid="org-tree-toggle-u-root"]').trigger("click");
-    await flushPromises();
+    if (!wrapper.find('[data-testid="org-tree-label-u-child"]').exists()) {
+        await wrapper.get('[data-testid="org-tree-toggle-u-root"]').trigger("click");
+        await flushPromises();
+    }
     await wrapper.get('[data-testid="org-tree-label-u-root"]').trigger("click");
     await flushPromises();
 }
@@ -178,9 +180,11 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     it("行点击只选中、不收起子树（reka 行默认 select+toggle 的坑，已在组件里拦掉）", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
-        // 展开根单元 ⇒ 子节点行出现。
-        await wrapper.get('[data-testid="org-tree-toggle-u-root"]').trigger("click");
-        await flushPromises();
+        // 展开根单元 ⇒ 子节点行出现。task-1684 首访可能已经展开，先判态再点。
+        if (!wrapper.find('[data-testid="org-tree-label-u-child"]').exists()) {
+            await wrapper.get('[data-testid="org-tree-toggle-u-root"]').trigger("click");
+            await flushPromises();
+        }
         expect(wrapper.find('[data-testid="org-tree-label-u-child"]').exists()).toBe(true);
 
         // 点父单元标签 = 只选中：子树**不许**在同一击里收起（收起来右栏还显示子树成员，左右错位）。
@@ -229,6 +233,9 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
      * 补发的是 `parentId` 查询（不是猜 id、不是把 UUID 截短）。
      */
     it("未展开的子单元也显示名称：所在单元列不出现 UUID（task-922 A）", async () => {
+        // task-1684 起首访默认展开根 + 第 1 层；本用例专门守「树没展开时」的名字解析，
+        // 用显式空展开集模拟用户已把树收起。
+        localStorage.setItem(ORG_TREE_EXPANDED_KEY, "[]");
         mockFetch(happyHandler);
         const wrapper = await mountView();
 
@@ -363,6 +370,8 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
      * 让树展开父单元，节点本身仍然来自服务端读面（J5：不往本地塞节点）。
      */
     it("新建子单元后自动展开父单元：新节点来自重取的读面，不是本地插入", async () => {
+        // task-1684 首访默认展开；本用例要守的是「原本收起时」写后揭示，显式模拟收起态。
+        localStorage.setItem(ORG_TREE_EXPANDED_KEY, "[]");
         const created = {
             id: "u-new",
             name: "数据平台",
@@ -504,10 +513,14 @@ describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
 
     /** 展开到三层都可见。 */
     async function expandAll(wrapper: Awaited<ReturnType<typeof mountView>>) {
-        await wrapper.get('[data-testid="org-tree-toggle-d-root"]').trigger("click");
-        await flushPromises();
-        await wrapper.get('[data-testid="org-tree-toggle-d-child"]').trigger("click");
-        await flushPromises();
+        if (!wrapper.find('[data-testid="org-tree-label-d-child"]').exists()) {
+            await wrapper.get('[data-testid="org-tree-toggle-d-root"]').trigger("click");
+            await flushPromises();
+        }
+        if (!wrapper.find('[data-testid="org-tree-label-d-grand"]').exists()) {
+            await wrapper.get('[data-testid="org-tree-toggle-d-child"]').trigger("click");
+            await flushPromises();
+        }
     }
 
     // task-135 J3：步长 16 → 24。真实数据只有深度 0/1 两档（默认组织 + task42probe），

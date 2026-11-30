@@ -11,6 +11,14 @@ import { api, ApiError, type ApiOrgUnitNode } from "../../../composables/api";
  * （服务端忽略 parentId），`search()` 是 UI 侧唯一发 `q` 的地方 —— 不许把 q 发成全局搜索。</p>
  */
 export const ORG_TREE_EXPANDED_KEY = "xihe-org-tree-expanded";
+/**
+ * task-1684：首访默认展开的节点预算。首屏只展开「根 + 第 1 层」，超过预算时退回
+ * 只展示根（不展开任何根），并把 `firstVisitLimited` 交给面板提示。
+ *
+ * <p>取 40 落在卡面 30–50 的区间内；预算按**已加载节点**计（根自身 + 第 1 层子级），
+ * 不是按请求数计。</p>
+ */
+export const ORG_TREE_FIRST_VISIT_NODE_LIMIT = 40;
 
 /**
  * 已加载单元节点的 id → 名称注册表（模块级单例）。成员行的「所在单元」列从这里解析
@@ -117,15 +125,17 @@ export function classifyOrgTreeError(error: unknown): OrgTreeErrorKind {
     return "other";
 }
 
-function readExpandedIds(): string[] {
+/** 读取用户手动保存的展开集；`null` = 从未操作过（首访），与显式空数组区分。 */
+function readExpandedIds(): string[] | null {
     try {
         const raw = localStorage.getItem(ORG_TREE_EXPANDED_KEY);
-        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        if (raw === null) return null;
+        const parsed: unknown = JSON.parse(raw);
         return Array.isArray(parsed)
             ? parsed.filter((x): x is string => typeof x === "string")
             : [];
     } catch {
-        return [];
+        return null;
     }
 }
 
@@ -138,6 +148,7 @@ function writeExpandedIds(ids: readonly string[]): void {
 }
 
 export function useOrgUnitTree() {
+    const storedExpandedIds = readExpandedIds();
     const roots = ref<OrgTreeItem[]>([]),
         loading = ref(false),
         error = ref<OrgTreeErrorKind | "">(""),
@@ -146,7 +157,9 @@ export function useOrgUnitTree() {
         searchResults = ref<OrgTreeItem[] | null>(null),
         searching = ref(false),
         searchError = ref<OrgTreeErrorKind | "">(""),
-        expandedIds = ref<string[]>(readExpandedIds());
+        expandedIds = ref<string[]>(storedExpandedIds ?? []),
+        firstVisitLimited = ref(false);
+    const hasStoredExpandedPreference = storedExpandedIds !== null;
 
     function toItem(unit: ApiOrgUnitNode): OrgTreeItem {
         rememberUnitName(unit);
@@ -185,6 +198,50 @@ export function useOrgUnitTree() {
         } finally {
             loading.value = false;
         }
+    }
+
+    /**
+     * task-1684：首访展开策略。
+     *
+     * <p>只有**从未写过**展开键时才生效；用户手动操作过（哪怕存的是空数组）就完全按
+     * 用户状态恢复。默认展开根 + 第 1 层，预算 `ORG_TREE_FIRST_VISIT_NODE_LIMIT`：
+     * 根数本身超预算时一个都不展开；某个根的第 1 层会挤爆预算时跳过该根。这里只把
+     * 结果写进内存 `expandedIds`，**不调用 `rememberExpanded`** —— 首访默认值不落库。</p>
+     */
+    async function applyFirstVisitExpansion(): Promise<void> {
+        if (
+            hasStoredExpandedPreference ||
+            expandedIds.value.length > 0 ||
+            roots.value.length === 0
+        ) {
+            return;
+        }
+        if (roots.value.length > ORG_TREE_FIRST_VISIT_NODE_LIMIT) {
+            firstVisitLimited.value = true;
+            return;
+        }
+        let budget = ORG_TREE_FIRST_VISIT_NODE_LIMIT - roots.value.length;
+        const next: string[] = [];
+        let limited = false;
+        for (const root of roots.value) {
+            if (!root.unit.hasChildren) continue;
+            await ensureChildren(root.key);
+            if (root.childrenError) {
+                limited = true;
+                continue;
+            }
+            const childCount = root.children.length;
+            if (childCount === 0) continue;
+            if (childCount > budget) {
+                limited = true;
+                continue;
+            }
+            budget -= childCount;
+            next.push(root.key);
+        }
+        // 直接写内存，不写 localStorage：首访默认值不是用户偏好。
+        expandedIds.value = next;
+        firstVisitLimited.value = limited;
     }
 
     /** 懒加载：只有 hasChildren 且未拉取过的节点会发请求（卡面 ① 的语义本体）。 */
@@ -270,6 +327,7 @@ export function useOrgUnitTree() {
 
     function rememberExpanded(ids: string[]): void {
         expandedIds.value = ids;
+        firstVisitLimited.value = false;
         writeExpandedIds(ids);
     }
 
@@ -302,7 +360,10 @@ export function useOrgUnitTree() {
         searching,
         searchError,
         expandedIds,
+        firstVisitLimited,
+        hasStoredExpandedPreference,
         loadRoots,
+        applyFirstVisitExpansion,
         ensureChildren,
         restoreExpanded,
         invalidateChildren,

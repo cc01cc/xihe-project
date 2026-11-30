@@ -23,6 +23,34 @@ const query = ref("");
  * 所以这里存条目本身，既驱动 `<Tree>`（浅底/加粗）也给左侧指示条用。
  */
 const selectedItem = ref<OrgTreeItem | null>(null);
+/**
+ * task-1684：动作按钮的显示规则（二选一里选「仅选中行常显」）：
+ * - 选中行：常显，且已有浅底 + 加粗 + 左侧指示条；
+ * - 其他行：hover / focus 只做**预览**，进入行内即显示，离开即收起；
+ * - 触屏：点行标签会先选中该行，动作按钮随后常显 —— 不依赖 hover。
+ *
+ * <p>显示与否由 `actionsVisible()` 决定并用 `v-if` 渲染，不是只靠 `opacity-0` 隐藏；
+ * 这样 DOM 里有没有动作与用户当前选中的行一致，测试也能直接断言。</p>
+ */
+const previewItemKey = ref<string | null>(null);
+
+function actionsVisible(item: OrgTreeItem): boolean {
+    return item.key === selectedItem.value?.key || item.key === previewItemKey.value;
+}
+
+function previewActions(item: OrgTreeItem): void {
+    previewItemKey.value = item.key;
+}
+
+function clearActionPreview(item: OrgTreeItem): void {
+    if (previewItemKey.value === item.key) previewItemKey.value = null;
+}
+
+function onRowFocusOut(event: FocusEvent, item: OrgTreeItem): void {
+    const next = event.relatedTarget;
+    if (next instanceof Node && (event.currentTarget as HTMLElement).contains(next)) return;
+    clearActionPreview(item);
+}
 
 type NodeMode = "create" | "rename";
 
@@ -261,6 +289,7 @@ watch(query, (q) => {
  */
 onMounted(async () => {
     await tree.loadRoots();
+    await tree.applyFirstVisitExpansion();
     await tree.restoreExpanded();
     const first = tree.roots.value[0];
     if (first && !selectedItem.value) {
@@ -396,6 +425,17 @@ function retryChildren(item: OrgTreeItem) {
             >
                 {{ nodeNotice }}
             </p>
+            <!--
+                task-1684：大组织首访只展开根。这里用既有的「展开下级」作为可执行提示；
+                专属说明文案需要新增 orgMembers i18n 键，不在本卡写域内（见卡末实施记录）。
+            -->
+            <p
+                v-if="tree.firstVisitLimited.value"
+                data-testid="org-tree-first-visit-hint"
+                class="mt-2 text-xs text-muted-foreground"
+            >
+                {{ t("orgMembers.expand") }}
+            </p>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
             <p
@@ -457,6 +497,10 @@ function retryChildren(item: OrgTreeItem) {
                         :data-testid="'org-tree-node-' + fi.value.key"
                         class="group relative flex min-h-8 w-full items-center gap-1 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[selected]:bg-selected-bg data-[selected]:font-semibold data-[selected]:text-selected-fg"
                         :style="{ paddingLeft: indentOf(fi.level) + 'px' }"
+                        @mouseenter="previewActions(fi.value)"
+                        @mouseleave="clearActionPreview(fi.value)"
+                        @focusin="previewActions(fi.value)"
+                        @focusout="onRowFocusOut($event, fi.value)"
                     >
                         <!--
                             task-1400 M2：选中态此前**根本没生效** —— `<Tree>` 没接
@@ -548,12 +592,8 @@ function retryChildren(item: OrgTreeItem) {
                                 {{ fi.value.label }}
                             </button>
                             <span
+                                v-if="actionsVisible(fi.value)"
                                 class="absolute end-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded bg-card/90 px-0.5 transition"
-                                :class="
-                                    fi.value.key === selectedItem?.key
-                                        ? 'pointer-events-auto opacity-100'
-                                        : 'pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'
-                                "
                             >
                                 <button
                                     type="button"

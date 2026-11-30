@@ -76,6 +76,11 @@ const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const globalRail = useGlobalRailState();
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
+/**
+ * task-1681：工作台导航是否被全局 rail 折叠压住。它是**渲染前提**，不是工作台自己的
+ * 展开状态 —— 工作台只写 `storedNavOpen`，从不回写全局 rail。
+ */
+const railCollapsed = computed(() => !globalRail.value.open);
 
 /**
  * task-1469：只看 `open` 不够 —— reka 会把面板塌到 `collapsed-size` 而不改 `open`
@@ -104,11 +109,8 @@ const showCollapsedStrip = computed(
 );
 
 function expandSidebar() {
-    // task-1513：全局条折叠时工作台左面板是 render-only 收起；这里点「展开」应先把
-    // 外层全局条打开，否则 `navOpen` 会被 railCollapsed 继续压住，按钮看起来没反应。
-    if (!globalRail.value.open) {
-        globalRail.value = { ...globalRail.value, open: true };
-    }
+    // task-1681：工作台展开只改工作台自己的存储态。全局 rail 是否展开由它自己的
+    // 控件决定；把两者绑在同一击里会让「展开工作台」隐式打开全局 rail。
     beginExpand();
     emit("update:open", true);
     emit("expand");
@@ -260,6 +262,7 @@ function handleLogout() {
         <SidebarRail
             v-if="showCollapsedStrip"
             :can-expand="!forceCollapsed"
+            :global-rail-collapsed="railCollapsed"
             @expand="expandSidebar"
         />
         <!-- 桌面：panel #1 的剩余宽度全部归导航面板（全局条不在其中）。折叠态改渲染上面的折叠条。 -->
