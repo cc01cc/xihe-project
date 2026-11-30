@@ -66,6 +66,12 @@ class WakeDispatchHintCommitTimingTest extends AbstractH2Test {
             public void questionChanged(String userId, String questionId, String sessionId, String state) {
                 pushedSessionIds.add("question:" + questionId);
             }
+
+            @Override
+            public void announcementChanged(String userId, String announcementId, String channelId,
+                                            String state) {
+                pushedSessionIds.add("announcement:" + announcementId);
+            }
         };
     }
 
@@ -159,6 +165,12 @@ class WakeDispatchHintCommitTimingTest extends AbstractH2Test {
 
             @Override
             public void questionChanged(String userId, String questionId, String pushedSession, String state) {
+                throw new IllegalStateException("simulated push failure after commit");
+            }
+
+            @Override
+            public void announcementChanged(String userId, String announcementId, String channelId,
+                                            String state) {
                 throw new IllegalStateException("simulated push failure after commit");
             }
         });

@@ -208,6 +208,12 @@ class WakeDispatchServiceTest {
                                                 String state) {
                         // unused here
                     }
+
+                    @Override
+                    public void announcementChanged(String userId, String announcementId, String channelId,
+                                                    String state) {
+                        // unused here
+                    }
                 });
 
         WakeDispatchService.WakeFireResult result = service.fire(PARTICIPANT_ID, "to", ROUND, SESSION_ID, null);
