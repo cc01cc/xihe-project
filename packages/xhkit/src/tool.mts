@@ -23,6 +23,26 @@ export function renderToolHelp(help: ToolHelp, commands: ToolCommands): string {
     return `${help.description}\n\nUsage:\n  xhkit ${help.name} <command> [args...]\n\nCommands:\n${rows}\n\nUse --help after a command for script-specific options.\n`;
 }
 
+export function runBundledScript(
+    context: XhkitContext,
+    script: string,
+    argv: string[],
+    label: string,
+): number {
+    const target = path.join(context.a03Root, "packages", "xhkit", "src", script);
+    const result = spawnSync(process.execPath, [target, ...argv], {
+        cwd: context.a03Root,
+        env: process.env,
+        stdio: "inherit",
+        windowsHide: true,
+    });
+    if (result.error !== undefined) {
+        process.stderr.write(`xhkit ${label}: ${result.error.message}\n`);
+        return 2;
+    }
+    return result.status ?? 2;
+}
+
 export function runToolCommand(
     context: XhkitContext,
     help: ToolHelp,
@@ -41,16 +61,5 @@ export function runToolCommand(
         return 4;
     }
 
-    const script = path.join(context.a03Root, "packages", "xhkit", "src", command.script);
-    const result = spawnSync(process.execPath, [script, ...rest], {
-        cwd: context.a03Root,
-        env: process.env,
-        stdio: "inherit",
-        windowsHide: true,
-    });
-    if (result.error !== undefined) {
-        process.stderr.write(`xhkit ${help.name} ${name}: ${result.error.message}\n`);
-        return 2;
-    }
-    return result.status ?? 2;
+    return runBundledScript(context, command.script, rest, `${help.name} ${name}`);
 }

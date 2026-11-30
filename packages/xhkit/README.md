@@ -6,8 +6,10 @@
 xhkit gate list [--json]
 xhkit gate run <id>... [--json] [--concurrency <n>] [--fail-fast]
 xhkit gate run --all [--json] [--concurrency <n>] [--fail-fast]
+xhkit e2e <command> [args...]
 xhkit perf <command> [args...]
 xhkit l2 <command> [args...]
+xhkit log [--run <id> | --request <id> | --session <id>] [options]
 ```
 
 ## 边界
@@ -17,7 +19,7 @@ xhkit l2 <command> [args...]
 - 加载 registry 时校验 `executor.file` 存在；缺失直接 exit 2，不再出现“能 list 不能 run”。
 - `@xihe/devkit-core` 仍是库，不加 `bin`；依赖方向固定为 `xhkit -> devkit-core`。
 - `xhkit` 不接管 A03 产品 API、登录或部署命令；那些仍归 `@xihe/cli`。
-- 长期性能探针与 L2 验收工具归 `xhkit perf` / `xhkit l2`，不再在 `scripts/` 下另留入口。
+- 长期性能、L2、E2E 与日志关联工具归对应 `xhkit` 子命令，不再在 `scripts/` 下另留入口。
 
 ## 执行
 

@@ -1,8 +1,8 @@
-import { dirname, join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 
-const projectDir = dirname(import.meta.dirname)
+const projectDir = resolve(import.meta.dirname, '..', '..', '..', '..')
 const uiDir = join(projectDir, 'packages', 'ui')
 const composeFile = join(projectDir, 'docker-compose.yml')
 const portSeed = 20000 + ((process.pid * 7) % 10000)
@@ -20,7 +20,7 @@ process.env.XIHE_AGENT_API_TOKEN = process.env.XIHE_CP_API_TOKEN
 process.env.XIHE_E2E_EXTERNAL_SERVER = 'true'
 const e2eProfile = process.env.XIHE_E2E_PROFILE ?? 'compose'
 if (e2eProfile !== 'compose') {
-  throw new Error('scripts/e2e-compose.mjs only supports the compose profile; run host E2E against an active dev:host stack')
+  throw new Error('xhkit e2e compose only supports the compose profile; run host E2E against an active dev:host stack')
 }
 // Export resolved isolated ports so docker-compose port bindings use them too
 process.env.XIHE_UI_PORT = uiPort

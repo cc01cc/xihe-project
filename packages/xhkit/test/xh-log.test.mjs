@@ -28,7 +28,7 @@ import {
   parseTimestamp,
   run,
   stripAnsi,
-} from "./xh-log.mjs";
+} from "../src/log.mjs";
 
 const TZ = 480; // +08:00 —— 显式钉住，避免测试随机器时区漂移
 const RUN_ID = "3c58bebf-5602-4911-b084-f46327eba3e2";

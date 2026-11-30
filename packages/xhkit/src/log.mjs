@@ -20,10 +20,10 @@
  *   3. 无时区的时间戳是**假定时区**，输出头必须写明 assumption，不许假装精确。
  *
  * 用法：
- *   node scripts/xh-log.mjs --run <runId>              [--stack 7] [--repo <path>] [--json]
- *   node scripts/xh-log.mjs --request <requestId>      ...
- *   node scripts/xh-log.mjs --session <sessionId>      [--with-ui]
- *   node scripts/xh-log.mjs --dir <logsDir> --run <id>    # 直接指一个日志目录（测试用）
+ *   xhkit log --run <runId>              [--stack 7] [--repo <path>] [--json]
+ *   xhkit log --request <requestId>      ...
+ *   xhkit log --session <sessionId>      [--with-ui]
+ *   xhkit log --dir <logsDir> --run <id>    # 直接指一个日志目录（测试用）
  *   --tz +08:00   无时区行的假定偏移（默认本机偏移）
  *
  * 退出码：0 = 全部模块都有命中
@@ -784,12 +784,12 @@ export function run(argv, io = { stdout: (m) => console.log(m), stderr: (m) => c
   return code;
 }
 
-export const HELP = `xh-log — 跨模块日志关联查询（只读）
+export const HELP = `xhkit log — 跨模块日志关联查询（只读）
 
-  node scripts/xh-log.mjs --run <runId>        --stack 7 --repo <A03 root>
-  node scripts/xh-log.mjs --request <uuid>     --stack 7 --repo <A03 root>
-  node scripts/xh-log.mjs --session <id>       --stack 7 --repo <A03 root> --with-ui
-  node scripts/xh-log.mjs --dir <logsDir> --run <id>     # 直接指目录
+  xhkit log --run <runId>        --stack 7 --repo <A03 root>
+  xhkit log --request <uuid>     --stack 7 --repo <A03 root>
+  xhkit log --session <id>       --stack 7 --repo <A03 root> --with-ui
+  xhkit log --dir <logsDir> --run <id>     # 直接指目录
 
 选项：
   --tz +08:00     无偏移量行的假定时区（默认本机偏移；输出头标注 assumed）
@@ -798,6 +798,6 @@ export const HELP = `xh-log — 跨模块日志关联查询（只读）
 
 退出码 0 ok / 3 no-match / 4 unknown（有模块缺日志）/ 2 什么都没扫到`;
 
-if (process.argv[1] && basename(process.argv[1]) === "xh-log.mjs") {
+if (process.argv[1] && basename(process.argv[1]) === "log.mjs") {
   process.exit(run(process.argv.slice(2)));
 }

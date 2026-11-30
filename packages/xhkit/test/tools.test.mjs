@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { E2E_COMMANDS } from "../src/e2e.mts";
 import { L2_COMMANDS } from "../src/l2.mts";
 import { PERF_COMMANDS } from "../src/perf.mts";
 
@@ -20,8 +21,8 @@ function run(args) {
     });
 }
 
-test("perf and l2 commands point at package-owned scripts", () => {
-    for (const commands of [PERF_COMMANDS, L2_COMMANDS]) {
+test("domain commands point at package-owned scripts", () => {
+    for (const commands of [E2E_COMMANDS, PERF_COMMANDS, L2_COMMANDS]) {
         for (const command of Object.values(commands)) {
             assert.ok(existsSync(path.join(src, command.script)), command.script);
         }
@@ -29,11 +30,17 @@ test("perf and l2 commands point at package-owned scripts", () => {
 });
 
 test("tool help is discoverable without running a probe", () => {
-    for (const name of ["perf", "l2"]) {
+    for (const name of ["e2e", "perf", "l2"]) {
         const result = run([name, "--help"]);
         assert.equal(result.status, 0, result.stderr);
         assert.match(result.stdout, new RegExp(`xhkit ${name} <command>`));
     }
+});
+
+test("log help is forwarded to the package-owned implementation", () => {
+    const result = run(["log", "--help"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /xhkit log/);
 });
 
 test("unknown tool command is a usage error", () => {
