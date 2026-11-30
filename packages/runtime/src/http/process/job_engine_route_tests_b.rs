@@ -198,6 +198,7 @@
                 timeout_secs,
                 cwd: None,
                 env: None,
+                env_allowlist: Vec::new(),
             }),
         )
         .await
@@ -619,6 +620,7 @@
                 timeout_secs: 30,
                 cwd: Some(dir.path().to_string_lossy().into_owned()),
                 env: Some(env),
+                env_allowlist: vec!["XIHE_IT_MARKER".to_string()],
             }),
         )
         .await

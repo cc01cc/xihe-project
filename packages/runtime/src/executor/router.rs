@@ -553,6 +553,10 @@ impl WorkspaceExecutionRouter {
                             args,
                             cwd: cwd.map(|path| path.to_string_lossy().into_owned()),
                             env,
+                            // The one-shot face has no CP-issued allowlist. Keep
+                            // env fail-closed instead of treating request keys as
+                            // authorization; CP Job start is the supported injector.
+                            env_allowlist: Vec::new(),
                             timeout_secs: timeout_ms.div_ceil(1_000),
                         },
                         &self.job_engine.output_dir(&job_id),

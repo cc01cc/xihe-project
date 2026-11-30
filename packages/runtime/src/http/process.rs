@@ -59,6 +59,10 @@ pub struct JobStartRequest {
     pub cwd: Option<String>,
     #[serde(default)]
     pub env: Option<std::collections::BTreeMap<String, String>>,
+    /// CP-authorized env keys. It stays separate from `env` so Runtime never
+    /// derives the policy from the values it is asked to inject.
+    #[serde(default)]
+    pub env_allowlist: Vec<String>,
 }
 
 pub(crate) fn job_not_found_problem(
@@ -410,6 +414,7 @@ pub(crate) async fn workspace_job_start_handler(
         timeout_secs,
         cwd,
         env,
+        env_allowlist,
     } = req;
     // PLAN-0393 T1.8: non-Docker workspaces start through the process job
     // engine; Docker keeps the container launcher.
@@ -424,6 +429,7 @@ pub(crate) async fn workspace_job_start_handler(
             args,
             cwd,
             env,
+            env_allowlist,
             timeout_secs,
         )
         .await;
@@ -470,6 +476,7 @@ pub(crate) async fn start_direct_attach_job(
     args: Vec<String>,
     cwd: Option<String>,
     env: Option<std::collections::BTreeMap<String, String>>,
+    env_allowlist: Vec<String>,
     timeout_secs: u64,
 ) -> Result<(StatusCode, AxumJson<serde_json::Value>), (StatusCode, AxumJson<serde_json::Value>)> {
     if mode == "windows-mxc" {
@@ -526,6 +533,7 @@ pub(crate) async fn start_direct_attach_job(
             args,
             cwd,
             env: env.unwrap_or_default(),
+            env_allowlist,
             timeout_secs,
         },
         &app.job_engine.output_dir(job_id),

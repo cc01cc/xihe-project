@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -32,15 +33,32 @@ class WorkspaceCreationSupport {
             String profile, String image, String storageMode, String hostPath,
             String executionMode, String idempotencyKey) {
         return createWorkspace(name, description, ownerId, profile, image,
-                storageMode, hostPath, null, executionMode, idempotencyKey);
+                storageMode, hostPath, null, executionMode, idempotencyKey, null);
     }
 
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             List<Map<String, String>> roots, String executionMode, String idempotencyKey) {
+        return createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath,
+                roots, executionMode, idempotencyKey, null);
+    }
+
+    public Workspace createWorkspace(String name, String description, String ownerId,
+            String profile, String image, String storageMode, String hostPath,
+            String executionMode, String idempotencyKey, WorkspaceEnvDeclaration runtimeEnv) {
+        return createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath,
+                null, executionMode, idempotencyKey, runtimeEnv);
+    }
+
+    public Workspace createWorkspace(String name, String description, String ownerId,
+            String profile, String image, String storageMode, String hostPath,
+            List<Map<String, String>> roots, String executionMode, String idempotencyKey,
+            WorkspaceEnvDeclaration runtimeEnv) {
         s.lifecycle.requireNonBlank(ownerId, "ownerId");
         String normalizedStorageMode = normalizeStorageMode(storageMode);
         String normalizedExecutionMode = normalizeExecutionMode(executionMode, normalizedStorageMode);
+        WorkspaceEnvDeclaration normalizedEnv = runtimeEnv == null
+                ? null : s.envPolicy.normalizeDeclaration(runtimeEnv);
 
         // PLAN-0639 M1: roots[] and hostPath are mutually exclusive.
         boolean hasRoots = roots != null && !roots.isEmpty();
@@ -68,7 +86,7 @@ class WorkspaceCreationSupport {
         String normalizedImage = s.probe.normalizeImageForExecution(image, normalizedExecutionMode);
         String normalizedIdempotencyKey = normalizeIdempotencyKey(idempotencyKey);
         String requestHash = requestHash(name, description, normalizedProfile, normalizedImage,
-                normalizedStorageMode, normalizedHostPath, normalizedExecutionMode);
+                normalizedStorageMode, normalizedHostPath, normalizedExecutionMode, normalizedEnv);
 
         if (normalizedIdempotencyKey != null) {
             Optional<Workspace> existing = s.workspaceRepository
@@ -92,7 +110,7 @@ class WorkspaceCreationSupport {
 
         return s.createWorkspaceLocked(name, description, ownerId, normalizedProfile, normalizedImage,
                 normalizedStorageMode, normalizedHostPath, validatedRoots, normalizedExecutionMode,
-                normalizedIdempotencyKey, requestHash);
+                normalizedIdempotencyKey, requestHash, normalizedEnv);
     }
 
     String normalizeStorageMode(String storageMode) {
@@ -269,10 +287,21 @@ class WorkspaceCreationSupport {
 
     String requestHash(String name, String description, String profile, String image,
             String storageMode, String hostPath, String executionMode) {
-        String canonical = String.join("\u0000", List.of(
+        return requestHash(name, description, profile, image, storageMode, hostPath,
+                executionMode, null);
+    }
+
+    String requestHash(String name, String description, String profile, String image,
+            String storageMode, String hostPath, String executionMode,
+            WorkspaceEnvDeclaration runtimeEnv) {
+        java.util.ArrayList<String> parts = new java.util.ArrayList<>(java.util.Arrays.asList(
                 name == null ? "" : name.trim(), description == null ? "" : description,
                 profile == null ? "" : profile, image == null ? "" : image,
                 storageMode, hostPath == null ? "" : hostPath, executionMode));
+        if (runtimeEnv != null && !runtimeEnv.isEmpty()) {
+            parts.add(runtimeEnv.canonicalFingerprint());
+        }
+        String canonical = String.join("\u0000", parts);
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));

@@ -1,16 +1,13 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
-import com.cc01cc.p.xihe.cp.policy.AtomNames;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.config.WorkspaceWriteGuard;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
@@ -18,6 +15,8 @@ import com.cc01cc.p.xihe.cp.service.WorkspaceImportSourceService;
 import com.cc01cc.p.xihe.cp.service.MxcManagedInstallService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceNestedReposService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,9 +29,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,6 +45,7 @@ public class WorkspaceController {
     private final WorkspaceNestedReposService nestedReposService;
     private final RequesterAuthority requesterAuthority;
     private final WorkspaceImportSourceService importSourceService;
+    private final WorkspaceEnvPolicy envPolicy;
 
     /**
      * task-992: optional so existing constructor-based tests keep working; production
@@ -54,15 +54,26 @@ public class WorkspaceController {
     @Autowired(required = false)
     private MxcManagedInstallService mxcManagedInstallService;
 
+    @Autowired
     public WorkspaceController(WorkspaceService workspaceService, WorkspaceBackendPolicy backendPolicy,
                                WorkspaceNestedReposService nestedReposService,
                                RequesterAuthority requesterAuthority,
-                               WorkspaceImportSourceService importSourceService) {
+                               WorkspaceImportSourceService importSourceService,
+                               WorkspaceEnvPolicy envPolicy) {
         this.workspaceService = workspaceService;
         this.backendPolicy = backendPolicy;
         this.nestedReposService = nestedReposService;
         this.requesterAuthority = requesterAuthority;
         this.importSourceService = importSourceService;
+        this.envPolicy = envPolicy;
+    }
+
+    WorkspaceController(WorkspaceService workspaceService, WorkspaceBackendPolicy backendPolicy,
+            WorkspaceNestedReposService nestedReposService,
+            RequesterAuthority requesterAuthority,
+            WorkspaceImportSourceService importSourceService) {
+        this(workspaceService, backendPolicy, nestedReposService, requesterAuthority,
+                importSourceService, new WorkspaceEnvPolicy());
     }
 
     private MxcManagedInstallService mxcInstaller() {
@@ -155,7 +166,7 @@ public class WorkspaceController {
                 .<ResponseEntity<?>>map(workspace -> ResponseEntity.ok(toMap(workspace,
                         workspaceService.ownerIdOf(workspace.getId()),
                         userId, canSeeHostPaths(workspace), roleFor(workspace, userId),
-                        workspaceService.listRoots(workspace.getId().toString()))))
+                        workspaceService.listRoots(workspace.getId().toString()), envPolicy, false)))
                 .orElseGet(() -> ProblemDetailsHandler.problemResponse(
                         HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found"));
     }
@@ -172,19 +183,26 @@ public class WorkspaceController {
         return ResponseEntity.ok(workspaceService.getWorkspacesByUser(userId).stream()
                 .map(workspace -> toMap(workspace, workspaceService.ownerIdOf(workspace.getId()),
                         userId, canSeeHostPaths(workspace), roleFor(workspace, userId),
-                        workspaceService.listRoots(workspace.getId().toString()))).toList());
+                        workspaceService.listRoots(workspace.getId().toString()), envPolicy, false)).toList());
     }
 
     @GetMapping("/{workspaceId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
-    public ResponseEntity<?> get(@PathVariable String workspaceId) {
+    public ResponseEntity<?> get(@PathVariable String workspaceId,
+            @RequestParam(name = "includeRuntimeEnvValues", required = false, defaultValue = "false")
+            boolean includeRuntimeEnvValues) {
         String userId = TenantContext.getUserId();
         try {
-            return toView(workspaceService.requireAccessibleWorkspace(workspaceId, userId), userId);
+            return toView(workspaceService.requireAccessibleWorkspace(workspaceId, userId), userId,
+                    includeRuntimeEnvValues);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
+    }
+
+    ResponseEntity<?> get(String workspaceId) {
+        return get(workspaceId, false);
     }
 
     /**
@@ -240,9 +258,10 @@ public class WorkspaceController {
             // D-1961 D1: the ack rule lives in WorkspaceBackendPolicy (next to the other backend gates).
             WorkspaceBackendPolicy.requireNoIsolationAck(executionMode,
                     request != null && request.isNoIsolationAcknowledged());
-            Workspace workspace = workspaceService.createWorkspace(
+            Workspace workspace = workspaceService.createWorkspaceWithRuntimeEnv(
                     name, description, userId, profile, image,
-                    storageMode, hostPath, roots, executionMode, idempotencyKey);
+                    storageMode, hostPath, roots, executionMode, idempotencyKey,
+                    request == null ? null : request.runtimeEnv());
             // toView already returns a ResponseEntity. Nesting it as the body
             // serializes `{body, headers, statusCode}` and hides workspace.id
             // from the UI response.
@@ -250,7 +269,7 @@ public class WorkspaceController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toMap(workspace,
                 workspaceService.ownerIdOf(workspace.getId()), userId, canSeeHostPaths(workspace),
                 "OWNER",
-                workspaceService.listRoots(workspace.getId().toString())));
+                workspaceService.listRoots(workspace.getId().toString()), envPolicy, false));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
@@ -266,8 +285,10 @@ public class WorkspaceController {
         try {
             String name = request == null ? null : request.name();
             String description = request == null ? null : request.description();
-            Workspace workspace = workspaceService.updateWorkspace(workspaceId, userId, name, description);
-            return toView(workspace, userId);
+            WorkspaceEnvDeclaration runtimeEnv = request == null ? null : request.runtimeEnv();
+            Workspace workspace = workspaceService.updateWorkspace(workspaceId, userId, name, description,
+                    runtimeEnv);
+            return toView(workspace, userId, false);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
@@ -301,7 +322,7 @@ public class WorkspaceController {
             WorkspaceRoot root = workspaceService.addRoot(workspaceId, userId, path, alias);
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(rootToMap(workspace, root, canSeeHostPaths(workspace)));
+                    .body(WorkspaceWireView.rootToMap(workspace, root, canSeeHostPaths(workspace)));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
@@ -320,7 +341,7 @@ public class WorkspaceController {
             Integer position = request == null ? null : request.position();
             WorkspaceRoot root = workspaceService.patchRoot(workspaceId, rootId, userId, alias, position);
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-            return ResponseEntity.ok(rootToMap(workspace, root, canSeeHostPaths(workspace)));
+            return ResponseEntity.ok(WorkspaceWireView.rootToMap(workspace, root, canSeeHostPaths(workspace)));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
@@ -371,52 +392,15 @@ public class WorkspaceController {
         }
     }
 
-    private static Map<String, Object> rootToMap(Workspace workspace, WorkspaceRoot root,
-            boolean canSeePaths) {
-        Map<String, Object> view = new LinkedHashMap<>();
-        view.put("id", root.getId());
-        view.put("alias", root.getAlias());
-        view.put("position", root.getPosition());
-        // PLAN-0641 B12 (minimal additive): workspace-relative path so two roots that
-        // share a leaf name stay distinguishable (rootId stays the key). Null for the
-        // primary root and for callers who cannot see host paths — the same rule that
-        // already governs Workspace.hostPath.
-        view.put("path", canSeePaths ? workspaceRelativeRootPath(workspace, root) : null);
-        return view;
-    }
-
-    /**
-     * Workspace-relative POSIX path of one root, or {@code null} when the root IS the
-     * workspace (primary root) or sits outside its tree. Windows paths are normalised
-     * before comparing (workspace rule: forward slashes + lowercase compare).
-     */
-    private static String workspaceRelativeRootPath(Workspace workspace, WorkspaceRoot root) {
-        String base = workspace.getHostPath();
-        String candidate = root.getHostPath();
-        if (base == null || candidate == null) {
-            return null;
-        }
-        // task-505: both sides call PathKey's LEXICAL level, so this containment check and the
-        // policy matcher cannot disagree on case / trailing slashes; dot segments fail closed.
-        String normalizedBase = PathKey.lexical(base);
-        String normalizedCandidate = PathKey.lexical(candidate);
-        if (normalizedBase == null || normalizedBase.isEmpty() || normalizedCandidate == null) {
-            return null;
-        }
-        if (PathKey.sameLexical(candidate, base) || !PathKey.withinLexical(candidate, base)) {
-            return null;
-        }
-        String relative = normalizedCandidate.substring(normalizedBase.length() + 1);
-        return relative.isEmpty() ? null : relative;
-    }
-
     public record RootCreateRequest(String path, String alias) {}
     public record RootPatchRequest(String alias, Integer position) {}
 
-    private ResponseEntity<Map<String, Object>> toView(Workspace workspace, String userId) {
+    private ResponseEntity<Map<String, Object>> toView(Workspace workspace, String userId,
+            boolean includeRuntimeEnvValues) {
         return ResponseEntity.ok(toMap(workspace, workspaceService.ownerIdOf(workspace.getId()),
                 userId, canSeeHostPaths(workspace), roleFor(workspace, userId),
-                workspaceService.listRoots(workspace.getId().toString())));
+                workspaceService.listRoots(workspace.getId().toString()), envPolicy,
+                includeRuntimeEnvValues));
     }
 
     private String roleFor(Workspace workspace, String userId) {
@@ -430,31 +414,15 @@ public class WorkspaceController {
      */
     static Map<String, Object> toMap(Workspace workspace, String ownerId, String userId,
             boolean canSeeHostPaths, String workspaceRole, java.util.List<WorkspaceRoot> roots) {
-        Map<String, Object> view = new LinkedHashMap<>();
-        view.put("id", workspace.getId());
-        view.put("name", workspace.getName());
-        view.put("description", workspace.getDescription());
-        // PLAN-0610 W4b: derived from the WS_OWNER binding (workspaces.owner_id was dropped by V89).
-        view.put("ownerId", ownerId);
-        view.put("storageBackend", workspace.getStorageBackend());
-        view.put("storageRef", workspace.getStorageRef());
-        view.put("storageMode", workspace.getStorageMode());
-        view.put("hostPath", canSeeHostPaths ? workspace.getHostPath() : null);
-        // PLAN-0639 M1: ordered root projection; PLAN-0641 B12 adds the nullable
-        // workspace-relative `path` for callers allowed to see host paths.
-        boolean canSeePaths = canSeeHostPaths;
-        view.put("roots", roots == null ? java.util.List.of() : roots.stream()
-                .map(root -> rootToMap(workspace, root, canSeePaths)).toList());
-        view.put("executionMode", workspace.getExecutionMode());
-        view.put("generation", workspace.getGeneration());
-        view.put("workspaceRole", workspaceRole);
-        // task-859: the projection is the atom set of the canonical workspace role, not a
-        // WorkspaceRole.canWrite branch (identical for OWNER/EDITOR/VIEWER).
-        view.put("canWrite", WorkspaceWriteGuard.atomsFor(workspaceRole)
-                .contains(AtomNames.action(ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT)));
-        view.put("createdAt", workspace.getCreatedAt() == null ? null : workspace.getCreatedAt().toString());
-        view.put("updatedAt", workspace.getUpdatedAt() == null ? null : workspace.getUpdatedAt().toString());
-        return view;
+        return toMap(workspace, ownerId, userId, canSeeHostPaths, workspaceRole, roots,
+                new WorkspaceEnvPolicy(), false);
+    }
+
+    static Map<String, Object> toMap(Workspace workspace, String ownerId, String userId,
+            boolean canSeeHostPaths, String workspaceRole, java.util.List<WorkspaceRoot> roots,
+            WorkspaceEnvPolicy envPolicy, boolean includeRuntimeEnvValues) {
+        return WorkspaceWireView.toMap(workspace, ownerId, userId, canSeeHostPaths, workspaceRole,
+                roots, envPolicy, includeRuntimeEnvValues);
     }
 
     // task-859 supersedes the D51-06 "keep admin-or-owner, do not atomize" residue: host-path
@@ -470,26 +438,38 @@ public class WorkspaceController {
             String hostPath,
             List<Map<String, String>> roots,
             String executionMode,
-            Boolean acknowledgeNoIsolation) {
+            Boolean acknowledgeNoIsolation,
+            WorkspaceEnvDeclaration runtimeEnv) {
         /** D-1961 D1: absent means false. Name differs from the component: a record cannot override
          *  an accessor with a different return type ({@code Boolean} vs {@code boolean}). */
         public boolean isNoIsolationAcknowledged() {
             return Boolean.TRUE.equals(acknowledgeNoIsolation);
         }
 
+        /** Back-compat for the pre-1664 acknowledgement call sites. */
+        public CreateWorkspaceRequest(String name, String description, String profile, String image,
+                String storageMode, String hostPath, List<Map<String, String>> roots,
+                String executionMode, Boolean acknowledgeNoIsolation) {
+            this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
+                    acknowledgeNoIsolation, null);
+        }
+
         /** Back-compat for the pre-D-1961 8-arg call sites (no acknowledgement). */
         public CreateWorkspaceRequest(String name, String description, String profile, String image,
                 String storageMode, String hostPath, List<Map<String, String>> roots, String executionMode) {
-            this(name, description, profile, image, storageMode, hostPath, roots, executionMode, null);
+            this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
+                    null, null);
         }
 
         /** Back-compat for the pre-0639 7-arg call sites. */
         public CreateWorkspaceRequest(String name, String description, String profile,
                 String image, String storageMode, String hostPath, String executionMode) {
-            this(name, description, profile, image, storageMode, hostPath, null, executionMode, null);
+            this(name, description, profile, image, storageMode, hostPath, null, executionMode,
+                    null, null);
         }
     }
-    public record UpdateWorkspaceRequest(String name, String description) {}
+    public record UpdateWorkspaceRequest(String name, String description,
+            WorkspaceEnvDeclaration runtimeEnv) {}
 }
 
 

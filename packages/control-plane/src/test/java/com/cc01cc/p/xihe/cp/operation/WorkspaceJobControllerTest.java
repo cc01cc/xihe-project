@@ -97,7 +97,7 @@ class WorkspaceJobControllerTest {
                         "session", null, null, "ui", null));
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        verify(workspaceJobStartService, Mockito.never()).start(any(), any(), any(), any(), any());
+        verify(workspaceJobStartService, Mockito.never()).startForWorkspace(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -114,7 +114,7 @@ class WorkspaceJobControllerTest {
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals("BACKEND_DISABLED", ((Map<?, ?>) response.getBody()).get("code"));
-        verify(workspaceJobStartService, Mockito.never()).start(any(), any(), any(), any(), any());
+        verify(workspaceJobStartService, Mockito.never()).startForWorkspace(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -122,7 +122,7 @@ class WorkspaceJobControllerTest {
         Map<String, Object> job = Map.of("jobId", "f3b6f0c1-0000-4000-8000-000000000002",
                 "status", "running");
         workspaceWithMode("docker");
-        when(workspaceJobStartService.start(eq("workspace-1"), eq("user-1"), any(), eq("key-1"), eq("docker")))
+        when(workspaceJobStartService.startForWorkspace(eq("workspace-1"), eq("user-1"), any(), eq("key-1"), any()))
                 .thenReturn(new WorkspaceJobStartService.StartOutcome(job, false));
 
         ResponseEntity<?> response = controller.start("workspace-1", "key-1",
@@ -138,7 +138,7 @@ class WorkspaceJobControllerTest {
         Map<String, Object> job = Map.of("jobId", "f3b6f0c1-0000-4000-8000-000000000003",
                 "status", "running");
         workspaceWithMode("docker");
-        when(workspaceJobStartService.start(eq("workspace-1"), eq("user-1"), any(), eq("key-1"), eq("docker")))
+        when(workspaceJobStartService.startForWorkspace(eq("workspace-1"), eq("user-1"), any(), eq("key-1"), any()))
                 .thenReturn(new WorkspaceJobStartService.StartOutcome(job, true));
 
         ResponseEntity<?> response = controller.start("workspace-1", "key-1",
@@ -152,7 +152,7 @@ class WorkspaceJobControllerTest {
     @Test
     void startMapsBackendLaunchPendingTo501() {
         workspaceWithMode("docker");
-        when(workspaceJobStartService.start(eq("workspace-1"), eq("user-1"), any(), eq("key-1"), eq("docker")))
+        when(workspaceJobStartService.startForWorkspace(eq("workspace-1"), eq("user-1"), any(), eq("key-1"), any()))
                 .thenThrow(new CpApiException(HttpStatus.NOT_IMPLEMENTED, "JOB_BACKEND_LAUNCH_PENDING",
                         "not available"));
 
@@ -167,7 +167,7 @@ class WorkspaceJobControllerTest {
     @Test
     void startPreservesRuntimeProblemRequestId() {
         workspaceWithMode("docker");
-        when(workspaceJobStartService.start(eq("workspace-1"), eq("user-1"), any(), eq("key-2"), eq("docker")))
+        when(workspaceJobStartService.startForWorkspace(eq("workspace-1"), eq("user-1"), any(), eq("key-2"), any()))
                 .thenThrow(new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_PATH",
                         "cwd rejected", "runtime-request-1"));
 

@@ -104,7 +104,8 @@ class CapabilityEnvelopeRefusalTest extends AbstractIntegrationTest {
                         "execute_command", List.of("exec"), List.of("run.sh"), ToolShape.STRUCTURED,
                         userId, workspaceId, null, null, null)),
                 "big role: the actor's permission set authorizes exec — authorization passes");
-        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
+                any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, false, true, null,
                         "JOB_BACKEND_LAUNCH_PENDING"));
 
@@ -116,7 +117,7 @@ class CapabilityEnvelopeRefusalTest extends AbstractIntegrationTest {
                 "the envelope refuses with its own error code, not an authorization/approval answer");
         assertEquals("interrupted", jobStateService.listView(workspaceId).get(0).get("status"));
         verify(runtimeJobClient, times(1))
-                .startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any());
+                .startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any(), any());
         assertZeroPendingApprovals("envelope refusal must not create a pending approval");
     }
 
@@ -124,7 +125,8 @@ class CapabilityEnvelopeRefusalTest extends AbstractIntegrationTest {
     void unreachableRuntimeRefusalIsAlsoPhysicalErrorWithZeroPendingApprovals() {
         registerFixture();
         grantMaximalRole();
-        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
+                any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(false, false, false, null, null));
 
         HttpServerErrorException error = org.junit.jupiter.api.Assertions.assertThrows(

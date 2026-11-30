@@ -1,8 +1,10 @@
 package com.cc01cc.p.xihe.cp.operation;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -42,6 +44,7 @@ class WorkspaceJobStartServiceTest {
     private JobStateService jobStateService;
     private RuntimeJobClient runtimeJobClient;
     private ApplicationContext applicationContext;
+    private WorkspaceEnvPolicy envPolicy;
     private WorkspaceJobStartService service;
 
     @BeforeEach
@@ -49,8 +52,9 @@ class WorkspaceJobStartServiceTest {
         jobStateService = Mockito.mock(JobStateService.class);
         runtimeJobClient = Mockito.mock(RuntimeJobClient.class);
         applicationContext = Mockito.mock(ApplicationContext.class);
+        envPolicy = new WorkspaceEnvPolicy("NODE_ENV", "", "32", "4096");
         service = new WorkspaceJobStartService(jobStateService,
-                runtimeJobClient, applicationContext);
+                runtimeJobClient, applicationContext, envPolicy);
         when(applicationContext.getBean(WorkspaceJobStartService.class)).thenReturn(service);
 
         // Default: no idempotent row exists, and the domain row is inserted.
@@ -61,6 +65,26 @@ class WorkspaceJobStartServiceTest {
     private static WorkspaceJobStartService.StartRequest request() {
         return new WorkspaceJobStartService.StartRequest("echo", List.of("hi"), null, 0L,
                 "workspace", null, null, "ui", null);
+    }
+
+    private static Workspace workspaceWithEnv(String executionMode, String key, String value) {
+        Workspace workspace = new Workspace();
+        workspace.setExecutionMode(executionMode);
+        workspace.setSandboxSpec("{\"env\":{\"vars\":{\"" + key + "\":\"" + value
+                + "\"},\"secretRefs\":[]}}");
+        return workspace;
+    }
+
+    private static Workspace workspaceForMode(String executionMode) {
+        Workspace workspace = new Workspace();
+        workspace.setExecutionMode(executionMode);
+        return workspace;
+    }
+
+    private WorkspaceJobStartService.StartOutcome start(
+            WorkspaceJobStartService.StartRequest request, String key, String executionMode) {
+        return service.startForWorkspace(WORKSPACE_ID, USER_ID, request, key,
+                workspaceForMode(executionMode));
     }
 
     /** 捕获 insertJob 原子双写产出的 domain 行（其 id 即 wire jobId）。 */
@@ -74,19 +98,19 @@ class WorkspaceJobStartServiceTest {
     @Test
     void rejectsMissingIdempotencyKey() {
         CpApiException error = assertThrows(CpApiException.class,
-                () -> service.start(WORKSPACE_ID, USER_ID, request(), " ", "docker"));
+                () -> start(request(), " ", "docker"));
         assertEquals("IDEMPOTENCY_KEY_REQUIRED", error.getCode());
     }
 
     /** PLAN-0489 T1.3（0486 §4）：SOURCES 收编 'scheduled'，normalizeSource 不得再回落 ui。 */
     @Test
     void scheduledSourceIsAcceptedWithoutUiFallback() {
-        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, "job-1", null));
         when(jobStateService.wireViewById(any()))
                 .thenReturn(Optional.of(Map.of("jobId", "domain-s", "status", "running")));
 
-        service.start(WORKSPACE_ID, USER_ID,
+        start(
                 new WorkspaceJobStartService.StartRequest("echo", List.of(), null, 0L,
                         "workspace", null, null, "scheduled", null), "key-s", "docker");
 
@@ -98,7 +122,7 @@ class WorkspaceJobStartServiceTest {
     @Test
     void rejectsBlankCommand() {
         CpApiException error = assertThrows(CpApiException.class,
-                () -> service.start(WORKSPACE_ID, USER_ID,
+                () -> start(
                         new WorkspaceJobStartService.StartRequest(" ", List.of(), null, 0L,
                                 "workspace", null, null, "ui", null), "key-1", "docker"));
         assertEquals("INVALID_REQUEST", error.getCode());
@@ -106,20 +130,20 @@ class WorkspaceJobStartServiceTest {
 
     @Test
     void windowsHostDispatchUsesRuntimeWithoutFallback() {
-        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, "host-job", null));
         when(jobStateService.wireViewById(any()))
                 .thenReturn(Optional.of(Map.of("jobId", "domain-1", "status", "running")));
 
         WorkspaceJobStartService.StartOutcome outcome =
-                service.start(WORKSPACE_ID, USER_ID, request(), "key-1", "windows-host");
+                start(request(), "key-1", "windows-host");
 
         assertFalse(outcome.replayed());
         assertEquals("domain-1", outcome.job().get("jobId"));
         // Runtime receives the canonical domain jobId, not the runtime handle.
         ArgumentCaptor<String> jobKey = ArgumentCaptor.forClass(String.class);
         verify(runtimeJobClient).startJob(eq(WORKSPACE_ID), jobKey.capture(), eq("echo"),
-                any(), any(), any(), any());
+                any(), any(), any(), any(), any());
         UUID domainKey = UUID.fromString(jobKey.getValue());
         assertNotNull(domainKey);
         assertNotEquals("host-job", jobKey.getValue());
@@ -140,11 +164,11 @@ class WorkspaceJobStartServiceTest {
         when(jobStateService.wireView(existing)).thenReturn(projection);
 
         WorkspaceJobStartService.StartOutcome outcome =
-                service.start(WORKSPACE_ID, USER_ID, request(), "key-1", "docker");
+                start(request(), "key-1", "docker");
 
         assertTrue(outcome.replayed());
         assertEquals(projection, outcome.job());
-        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any());
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -157,22 +181,22 @@ class WorkspaceJobStartServiceTest {
                 .thenReturn(Optional.of(existing));
 
         CpApiException error = assertThrows(CpApiException.class,
-                () -> service.start(WORKSPACE_ID, USER_ID, request(), "key-1", "docker"));
+                () -> start(request(), "key-1", "docker"));
 
         assertEquals("JOB_IDEMPOTENCY_CONFLICT", error.getCode());
-        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any());
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void successfulDispatchMarksRunningAndStoresBootId() {
-        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, "job-1", null));
         when(runtimeJobClient.runtimeBootId()).thenReturn("boot-1");
         when(jobStateService.wireViewById(any()))
                 .thenReturn(Optional.of(Map.of("jobId", "domain-2", "status", "running")));
 
         WorkspaceJobStartService.StartOutcome outcome =
-                service.start(WORKSPACE_ID, USER_ID, request(), "key-1", "docker");
+                start(request(), "key-1", "docker");
 
         assertFalse(outcome.replayed());
         UUID jobId = captureCreatedRowId();
@@ -195,11 +219,11 @@ class WorkspaceJobStartServiceTest {
 
     @Test
     void unreachableRuntimeMarksInterruptedAndFails() {
-        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(false, false, false, null, null));
 
         CpApiException error = assertThrows(CpApiException.class,
-                () -> service.start(WORKSPACE_ID, USER_ID, request(), "key-1", "docker"));
+                () -> start(request(), "key-1", "docker"));
 
         assertEquals("RUNTIME_UNAVAILABLE", error.getCode());
         assertEquals(502, error.getStatus().value());
@@ -212,12 +236,12 @@ class WorkspaceJobStartServiceTest {
 
     @Test
     void runtimeBackendPendingFailsDurableJobWithoutFallback() {
-        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, false, true, null,
                         "JOB_BACKEND_LAUNCH_PENDING"));
 
         CpApiException error = assertThrows(CpApiException.class,
-                () -> service.start(WORKSPACE_ID, USER_ID, request(), "key-1", "windows-mxc"));
+                () -> start(request(), "key-1", "windows-mxc"));
 
         assertEquals("JOB_BACKEND_LAUNCH_PENDING", error.getCode());
         UUID jobId = captureCreatedRowId();
@@ -232,5 +256,75 @@ class WorkspaceJobStartServiceTest {
         assertEquals(base, WorkspaceJobStartService.inputHash("echo", List.of("a"), null, 0L));
         assertFalse(base.equals(WorkspaceJobStartService.inputHash("echo", List.of("b"), null, 0L)));
         assertFalse(base.equals(WorkspaceJobStartService.inputHash("echo", List.of("a"), null, 5L)));
+    }
+
+    @Test
+    void workspaceDeclarationAndAllowedRequestOverrideReachRuntimeWithExplicitAllowlist() {
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, "job-1", null));
+        when(jobStateService.wireViewById(any()))
+                .thenReturn(Optional.of(Map.of("jobId", "domain-env", "status", "running")));
+
+        service.startForWorkspace(WORKSPACE_ID, USER_ID,
+                new WorkspaceJobStartService.StartRequest("echo", List.of(), null, 0L,
+                        "workspace", null, null, "ui", Map.of("NODE_ENV", "request")),
+                "key-env", workspaceWithEnv("windows-host", "NODE_ENV", "declared"));
+
+        ArgumentCaptor<Map<String, String>> env = ArgumentCaptor.forClass(Map.class);
+        ArgumentCaptor<List<String>> allowlist = ArgumentCaptor.forClass(List.class);
+        verify(runtimeJobClient).startJob(eq(WORKSPACE_ID), any(), eq("echo"), any(), any(), any(),
+                env.capture(), allowlist.capture());
+        assertEquals("request", env.getValue().get("NODE_ENV"));
+        assertEquals(List.of("NODE_ENV"), allowlist.getValue());
+    }
+
+    @Test
+    void undeclaredRequestEnvFailsBeforeJobInsertOrRuntimeDispatch() {
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.startForWorkspace(WORKSPACE_ID, USER_ID,
+                        new WorkspaceJobStartService.StartRequest("echo", List.of(), null, 0L,
+                                "workspace", null, null, "ui", Map.of("UNAUTHORIZED", "x")),
+                        "key-env-bad", workspaceWithEnv("windows-host", "NODE_ENV", "declared")));
+
+        assertEquals(WorkspaceEnvPolicy.CODE_KEY_NOT_DECLARED, error.getCode());
+        verify(jobStateService, never()).createJob(any(), any());
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void sameIdempotencyKeyWithDifferentEnvConflictsBeforeDispatch() {
+        WorkspaceJob existing = new WorkspaceJob();
+        existing.setId(UUID.randomUUID());
+        existing.setWorkspaceId(UUID.fromString(WORKSPACE_ID));
+        existing.setInputHash(WorkspaceJobStartService.inputHash("echo", List.of("hi"), null, 0L,
+                Map.of("NODE_ENV", "old")));
+        when(jobStateService.findForReplay(any(), any(), any(), any()))
+                .thenReturn(Optional.of(existing));
+
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.startForWorkspace(WORKSPACE_ID, USER_ID,
+                        new WorkspaceJobStartService.StartRequest("echo", List.of("hi"), null, 0L,
+                                "workspace", null, null, "ui", Map.of("NODE_ENV", "new")),
+                        "key-env-idem", workspaceWithEnv("windows-host", "NODE_ENV", "declared")));
+
+        assertEquals("JOB_IDEMPOTENCY_CONFLICT", error.getCode());
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void secretRefsFailClosedInsteadOfBeingDropped() {
+        Workspace workspace = new Workspace();
+        workspace.setExecutionMode("windows-host");
+        workspace.setSandboxSpec("{\"env\":{\"vars\":{},\"secretRefs\":["
+                + "{\"key\":\"TOKEN\",\"credentialId\":\"11111111-1111-1111-1111-111111111111\","
+                + "\"field\":\"token\"}]}}");
+
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.startForWorkspace(WORKSPACE_ID, USER_ID, request(),
+                        "key-secret", workspace));
+
+        assertEquals(WorkspaceEnvPolicy.CODE_SECRET_REFS_UNSUPPORTED, error.getCode());
+        verify(jobStateService, never()).createJob(any(), any());
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
 }

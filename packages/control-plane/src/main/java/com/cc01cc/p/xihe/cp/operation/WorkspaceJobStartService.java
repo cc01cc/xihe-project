@@ -1,8 +1,10 @@
 package com.cc01cc.p.xihe.cp.operation;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -52,13 +54,23 @@ public class WorkspaceJobStartService {
     private final JobStateService jobStateService;
     private final RuntimeJobClient runtimeJobClient;
     private final ApplicationContext applicationContext;
+    private final WorkspaceEnvPolicy envPolicy;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public WorkspaceJobStartService(JobStateService jobStateService,
                                     RuntimeJobClient runtimeJobClient,
-                                    ApplicationContext applicationContext) {
+                                    ApplicationContext applicationContext,
+                                    WorkspaceEnvPolicy envPolicy) {
         this.jobStateService = jobStateService;
         this.runtimeJobClient = runtimeJobClient;
         this.applicationContext = applicationContext;
+        this.envPolicy = envPolicy;
+    }
+
+    WorkspaceJobStartService(JobStateService jobStateService,
+                             RuntimeJobClient runtimeJobClient,
+                             ApplicationContext applicationContext) {
+        this(jobStateService, runtimeJobClient, applicationContext, new WorkspaceEnvPolicy());
     }
 
     /** Start 请求（wire camelCase，与 spec/execution-job-contract.md 一致）。 */
@@ -73,8 +85,8 @@ public class WorkspaceJobStartService {
         return applicationContext.getBean(WorkspaceJobStartService.class);
     }
 
-    public StartOutcome start(String workspaceId, String userId, StartRequest request,
-                              String idempotencyKey, String executionMode) {
+    public StartOutcome startForWorkspace(String workspaceId, String userId, StartRequest request,
+                              String idempotencyKey, Workspace workspace) {
         if (request == null || request.command() == null || request.command().isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "command is required");
         }
@@ -85,9 +97,15 @@ public class WorkspaceJobStartService {
         String scope = normalizeScope(request.scope());
         String source = normalizeSource(request.source());
         List<String> args = request.args() == null ? List.of() : request.args();
-        String inputHash = inputHash(request.command(), args, request.cwd(), request.timeoutSecs());
+        WorkspaceEnvPolicy.ResolvedEnvelope resolvedEnv =
+                envPolicy.resolveForJob(workspace, request.env());
+        String inputHash = inputHash(request.command(), args, request.cwd(), request.timeoutSecs(),
+                resolvedEnv.env());
         String sessionId = normalize(request.sessionId());
         String runId = normalize(request.runId());
+        String executionMode = workspace.getExecutionMode() == null
+                || workspace.getExecutionMode().isBlank()
+                ? "docker" : workspace.getExecutionMode();
 
         // 1) 域内幂等重读（workspace_jobs 主身份）。
         Optional<WorkspaceJob> replayRow = jobStateService.findForReplay(
@@ -113,11 +131,13 @@ public class WorkspaceJobStartService {
         }
         logger.info("[LIFECYCLE] service=cp event=workspace_job_started jobId={} workspaceId={}",
                 jobId, workspaceId);
+        logRuntimeEnvAudit(workspaceId, resolvedEnv.audit());
 
         // 3) Runtime receives the same canonical domain jobId.
         RuntimeJobClient.JobStartResult result = runtimeJobClient.startJob(
                 workspaceId, jobId.toString(), request.command(), args,
-                request.cwd(), request.timeoutSecs(), request.env());
+                request.cwd(), request.timeoutSecs(), resolvedEnv.env(),
+                resolvedEnv.envAllowlist());
 
         if (!result.reachable()) {
             markSettled(jobId, JobStateService.STATUS_INTERRUPTED, "RUNTIME_UNAVAILABLE", "failed");
@@ -234,6 +254,19 @@ public class WorkspaceJobStartService {
         return value == null || value.isBlank() ? null : value;
     }
 
+    private static void logRuntimeEnvAudit(String workspaceId,
+            List<WorkspaceEnvPolicy.AuditEntry> audit) {
+        if (audit.isEmpty()) {
+            return;
+        }
+        String summary = audit.stream()
+                .map(entry -> entry.key() + ":" + entry.source() + ":"
+                        + entry.fingerprint() + ":" + entry.length())
+                .collect(java.util.stream.Collectors.joining(","));
+        logger.info("[AUDIT] service=cp event=workspace_job_runtime_env workspaceId={} entries={}",
+                workspaceId, summary);
+    }
+
     private static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -246,8 +279,25 @@ public class WorkspaceJobStartService {
     }
 
     static String inputHash(String command, List<String> args, String cwd, Long timeoutSecs) {
+        return inputHash(command, args, cwd, timeoutSecs, Map.of());
+    }
+
+    static String inputHash(String command, List<String> args, String cwd, Long timeoutSecs,
+            Map<String, String> env) {
+        java.util.TreeMap<String, String> canonicalEnv = new java.util.TreeMap<>();
+        if (env != null) {
+            env.forEach((key, value) ->
+                    canonicalEnv.put(key == null ? "" : key.toUpperCase(Locale.ROOT),
+                            WorkspaceEnvPolicy.fingerprint(value)));
+        }
+        String envCanonical = canonicalEnv.entrySet().stream()
+                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining("\u0000"));
         String canonical = String.join("\n", command, String.join("\u0000", args),
                 cwd == null ? "" : cwd, String.valueOf(timeoutSecs == null ? 0L : timeoutSecs));
+        if (!canonicalEnv.isEmpty()) {
+            canonical = canonical + "\n" + envCanonical;
+        }
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(canonical.getBytes(StandardCharsets.UTF_8)));

@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.chat.ChatRunTerminalService;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJobHistory;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
@@ -19,6 +20,8 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceJobHistoryRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceJobRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
+import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpClientErrorException;
+import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -46,6 +51,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -93,6 +99,9 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private WorkspaceJobHistoryRepository jobHistory;
+
+    @Autowired
+    private WorkspaceService workspaceService;
 
     private String authToken;
     private String userId;
@@ -166,12 +175,19 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, Object> body(String command, String scope) {
+        return body(command, scope, null);
+    }
+
+    private Map<String, Object> body(String command, String scope, Map<String, String> env) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("command", command);
         body.put("args", List.of("hi"));
         body.put("scope", scope);
         if ("session".equals(scope)) {
             body.put("sessionId", sessionId);
+        }
+        if (env != null) {
+            body.put("env", env);
         }
         return body;
     }
@@ -183,7 +199,8 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void stubDispatch(String runtimeJobHandle) {
-        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
+                any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, runtimeJobHandle, null));
         when(runtimeJobClient.runtimeBootId()).thenReturn("boot-1");
     }
@@ -241,7 +258,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertEquals(first.getBody().get("jobId"), second.getBody().get("jobId"));
         assertEquals("job-2", second.getBody().get("runtimeJobId"));
         verify(runtimeJobClient, times(1))
-                .startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any());
+                .startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -263,7 +280,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertTrue(String.valueOf(response.getBody()).contains("IDEMPOTENCY_KEY_REQUIRED"));
-        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any());
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -277,7 +294,66 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals("host-job", response.getBody().get("runtimeJobId"));
-        verify(runtimeJobClient).startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any());
+        verify(runtimeJobClient).startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
+                any(), any());
+    }
+
+    @Test
+    void workspaceDeclarationIsPersistedAndJobOverrideUsesExplicitAllowlist() {
+        Workspace workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
+        workspace.setExecutionMode("windows-host");
+        workspaceRepository.saveAndFlush(workspace);
+        String beforeHash = workspace.getSandboxSpecHash();
+        workspaceService.updateWorkspace(workspaceId, userId, null, null,
+                new WorkspaceEnvDeclaration(Map.of("NODE_ENV", "declared"), List.of()));
+        Workspace stored = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
+        assertTrue(stored.getSandboxSpec().contains("\"NODE_ENV\":\"declared\""));
+        assertNotEquals(beforeHash, stored.getSandboxSpecHash(),
+                "env declaration must move the existing sandboxSpecHash");
+        stubDispatch("env-job");
+
+        ResponseEntity<Map> response = postStart("key-env", body("echo", "workspace",
+                Map.of("NODE_ENV", "request")));
+
+        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
+        ArgumentCaptor<Map<String, String>> env = ArgumentCaptor.forClass(Map.class);
+        ArgumentCaptor<List<String>> allowlist = ArgumentCaptor.forClass(List.class);
+        verify(runtimeJobClient).startJob(eq(workspaceId), anyString(), eq("echo"), any(), any(), any(),
+                env.capture(), allowlist.capture());
+        assertEquals(Map.of("NODE_ENV", "request"), env.getValue());
+        assertEquals(List.of("NODE_ENV"), allowlist.getValue());
+    }
+
+    @Test
+    void undeclaredJobEnvIsRejectedBeforeRuntimeDispatch() {
+        stubDispatch("env-bad");
+
+        HttpClientErrorException error = org.junit.jupiter.api.Assertions.assertThrows(
+                HttpClientErrorException.class,
+                () -> postStart("key-env-bad", body("echo", "workspace",
+                        Map.of("UNAUTHORIZED", "x"))));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getResponseBodyAsString().contains("RUNTIME_ENV_KEY_NOT_DECLARED"));
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void sameKeyWithDifferentDeclaredEnvConflicts() {
+        workspaceService.updateWorkspace(workspaceId, userId, null, null,
+                new WorkspaceEnvDeclaration(Map.of("NODE_ENV", "declared"), List.of()));
+        stubDispatch("env-idem");
+        postStart("key-env-idem", body("echo", "workspace", Map.of("NODE_ENV", "old")));
+
+        HttpClientErrorException error = org.junit.jupiter.api.Assertions.assertThrows(
+                HttpClientErrorException.class,
+                () -> postStart("key-env-idem", body("echo", "workspace",
+                        Map.of("NODE_ENV", "new"))));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertTrue(error.getResponseBodyAsString().contains("JOB_IDEMPOTENCY_CONFLICT"));
+        verify(runtimeJobClient, times(1))
+                .startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -291,7 +367,8 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals("mxc-job", response.getBody().get("runtimeJobId"));
-        verify(runtimeJobClient).startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any());
+        verify(runtimeJobClient).startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
+                any(), any());
     }
 
     @Test
@@ -299,7 +376,8 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         var workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
         workspace.setExecutionMode("windows-mxc");
         workspaceRepository.save(workspace);
-        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
+                any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, false, true, null,
                         "JOB_BACKEND_LAUNCH_PENDING"));
 
@@ -309,13 +387,14 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.NOT_IMPLEMENTED, error.getStatusCode());
         assertTrue(error.getResponseBodyAsString().contains("JOB_BACKEND_LAUNCH_PENDING"));
-        verify(runtimeJobClient, times(1)).startJob(any(), any(), any(), any(), any(), any(), any());
+        verify(runtimeJobClient, times(1)).startJob(any(), any(), any(), any(), any(), any(), any(), any());
         assertEquals("interrupted", jobStateService.listView(workspaceId).get(0).get("status"));
     }
 
     @Test
     void unreachableRuntimeLeavesInterruptedDurableJobAndReports502() {
-        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any()))
+        when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
+                any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(false, false, false, null, null));
 
         HttpServerErrorException error = org.junit.jupiter.api.Assertions.assertThrows(

@@ -239,14 +239,12 @@ public class ScheduledTaskDispatcher {
         try {
             Workspace workspace = workspaceService.requireAccessibleWorkspace(
                     task.getWorkspaceId().toString(), task.getUserId().toString());
-            String executionMode = workspace.getExecutionMode() == null || workspace.getExecutionMode().isBlank()
-                    ? DEFAULT_EXECUTION_MODE : workspace.getExecutionMode();
-            outcome = workspaceJobStartService.start(
+            outcome = workspaceJobStartService.startForWorkspace(
                     task.getWorkspaceId().toString(),
                     task.getUserId().toString(),
                     request,
                     idempotencyKey,
-                    executionMode);
+                    workspace);
         } catch (CpApiException e) {
             logger.error("[LIFECYCLE] service=cp event=scheduled_task_job_dispatch_failed taskId={} "
                     + "code={}", task.getId(), e.getCode(), e);

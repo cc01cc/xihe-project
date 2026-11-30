@@ -10,6 +10,8 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -89,6 +91,7 @@ public class WorkspaceService {
     final WorkspaceRootSupport roots;
     final WorkspaceMaterializationSupport materialization;
     final WorkspaceProbeSupport probe;
+    final WorkspaceEnvPolicy envPolicy;
     public WorkspaceService(WorkspaceRepository workspaceRepository,
                             WorkspaceRootRepository workspaceRootRepository,
                             WorkspaceMembershipService memberships,
@@ -105,7 +108,8 @@ public class WorkspaceService {
                             com.cc01cc.p.xihe.cp.config.ConfigService configService,
                             org.springframework.beans.factory.ObjectProvider<AgentPrincipalService> agentPrincipals,
                             com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository workspaceAgents,
-                            org.springframework.transaction.PlatformTransactionManager transactionManager) {
+                            org.springframework.transaction.PlatformTransactionManager transactionManager,
+                            WorkspaceEnvPolicy envPolicy) {
         this.workspaceRepository = workspaceRepository;
         this.workspaceRootRepository = workspaceRootRepository;
         this.memberships = memberships;
@@ -136,6 +140,7 @@ public class WorkspaceService {
         this.roots = new WorkspaceRootSupport(this);
         this.materialization = new WorkspaceMaterializationSupport(this);
         this.probe = new WorkspaceProbeSupport(this);
+        this.envPolicy = envPolicy;
     }
 
     /** The interceptor and /workspaces/current view of {@link #firstActiveWorkspace}. */
@@ -143,7 +148,8 @@ public class WorkspaceService {
     Workspace createWorkspaceLocked(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             List<WorkspaceRoot> validatedRoots,
-            String executionMode, String idempotencyKey, String requestHash) {
+            String executionMode, String idempotencyKey, String requestHash,
+            WorkspaceEnvDeclaration runtimeEnv) {
         this.lifecycle.requireNonBlank(name, "name");
         Workspace workspace = new Workspace(name.trim());
         workspace.setDescription(description);
@@ -171,6 +177,9 @@ public class WorkspaceService {
         String initialSpec = "docker".equals(executionMode)
                 ? "{\"image\":\"" + image + "\",\"profile\":\"" + profile + "\"}"
                 : "{}";
+        if (runtimeEnv != null) {
+            initialSpec = runtimeEnv.mergeIntoSandboxSpec(initialSpec);
+        }
         executionSpecService.createExecutionSpec(workspace.getId().toString(), initialSpec, ownerId, "create");
         // task-932 (D-1922 / 根源1): a default SET is materialized, never read through at decision
         // time. The rows this writes are the workspace's own truth from here on — removable and
@@ -272,12 +281,31 @@ public class WorkspaceService {
     @Transactional
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
-            String executionMode, String idempotencyKey) { return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath, executionMode, idempotencyKey); }
+            String executionMode, String idempotencyKey) {
+        return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode,
+                hostPath, executionMode, idempotencyKey, null);
+    }
+    @Transactional
+    public Workspace createWorkspaceWithRuntimeEnv(String name, String description, String ownerId,
+            String profile, String image, String storageMode, String hostPath,
+            String executionMode, String idempotencyKey, WorkspaceEnvDeclaration runtimeEnv) {
+        return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode,
+                hostPath, executionMode, idempotencyKey, runtimeEnv);
+    }
     @Transactional
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             List<Map<String, String>> roots, String executionMode, String idempotencyKey) {
-        return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath, roots, executionMode, idempotencyKey);
+        return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode,
+                hostPath, roots, executionMode, idempotencyKey, null);
+    }
+    @Transactional
+    public Workspace createWorkspaceWithRuntimeEnv(String name, String description, String ownerId,
+            String profile, String image, String storageMode, String hostPath,
+            List<Map<String, String>> roots, String executionMode, String idempotencyKey,
+            WorkspaceEnvDeclaration runtimeEnv) {
+        return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode,
+                hostPath, roots, executionMode, idempotencyKey, runtimeEnv);
     }
     @Transactional(readOnly = true)
     public Optional<Workspace> findCurrentWorkspace(String userId) { return this.access.findCurrentWorkspace(userId); }
@@ -338,7 +366,14 @@ public class WorkspaceService {
     @Transactional(readOnly = true)
     public String resolveWorkspaceRole(String workspaceId, String userId) { return this.access.resolveWorkspaceRole(workspaceId, userId); }
     @Transactional
-    public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description) { return this.lifecycle.updateWorkspace(workspaceId, ownerId, name, description); }
+    public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description) {
+        return this.lifecycle.updateWorkspace(workspaceId, ownerId, name, description, null);
+    }
+    @Transactional
+    public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description,
+            WorkspaceEnvDeclaration runtimeEnv) {
+        return this.lifecycle.updateWorkspace(workspaceId, ownerId, name, description, runtimeEnv);
+    }
     @Transactional
     public Workspace changeExecutionMode(String workspaceId, String actorId, boolean admin,
             String executionMode) { return this.lifecycle.changeExecutionMode(workspaceId, actorId, admin, executionMode); }

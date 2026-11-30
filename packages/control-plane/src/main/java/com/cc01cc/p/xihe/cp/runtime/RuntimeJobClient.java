@@ -215,7 +215,7 @@ public class RuntimeJobClient {
 
     public JobStartResult startJob(String workspaceId, String jobId, String command,
                                    List<String> args, String cwd, Long timeoutSecs,
-                                   Map<String, String> env) {
+                                   Map<String, String> env, List<String> envAllowlist) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jobId", jobId);
         body.put("command", command);
@@ -227,6 +227,7 @@ public class RuntimeJobClient {
         if (env != null && !env.isEmpty()) {
             body.put("env", env);
         }
+        body.put("envAllowlist", envAllowlist == null ? List.of() : envAllowlist);
         HttpResponse<String> response = post(workspaceId, "/jobs/start", body);
         if (response == null) {
             return JobStartResult.unreachableResult();

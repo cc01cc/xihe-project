@@ -70,8 +70,8 @@ class WorkspaceHostIsolationAckTest {
         assertNotNull(response.getBody());
         assertEquals(WorkspaceBackendPolicy.HOST_ISOLATION_ACK_REQUIRED,
                 ((Map<?, ?>) response.getBody()).get("code"));
-        verify(workspaceService, never()).createWorkspace(any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any());
+        verify(workspaceService, never()).createWorkspaceWithRuntimeEnv(any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -81,22 +81,22 @@ class WorkspaceHostIsolationAckTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals(WorkspaceBackendPolicy.HOST_ISOLATION_ACK_REQUIRED,
                 ((Map<?, ?>) response.getBody()).get("code"));
-        verify(workspaceService, never()).createWorkspace(any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any());
+        verify(workspaceService, never()).createWorkspaceWithRuntimeEnv(any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void hostCreationWithAckReachesTheService() {
-        when(workspaceService.createWorkspace(any(), any(), eq("user-1"), any(), any(),
-                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-host"), any()))
+        when(workspaceService.createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
+                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-host"), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));
 
         ResponseEntity<?> response = controller.create(hostRequest(Boolean.TRUE), null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("SEEN_BY_SERVICE", ((Map<?, ?>) response.getBody()).get("code"));
-        verify(workspaceService).createWorkspace(any(), any(), eq("user-1"), any(), any(),
-                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-host"), any());
+        verify(workspaceService).createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
+                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-host"), any(), any());
     }
 
     @Test
@@ -104,8 +104,8 @@ class WorkspaceHostIsolationAckTest {
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
                 "Mxc workspace", null, null, null, "direct_attach", "H:/tmp/ws",
                 List.of(Map.of("path", "H:/tmp/ws")), "windows-mxc");
-        when(workspaceService.createWorkspace(any(), any(), eq("user-1"), any(), any(),
-                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-mxc"), any()))
+        when(workspaceService.createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
+                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-mxc"), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));
 
         ResponseEntity<?> response = controller.create(request, null);
@@ -119,8 +119,8 @@ class WorkspaceHostIsolationAckTest {
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
                 "Mxc workspace", null, null, null, "direct_attach", "H:/tmp/ws",
                 List.of(Map.of("path", "H:/tmp/ws")), "windows-mxc", Boolean.TRUE);
-        when(workspaceService.createWorkspace(any(), any(), eq("user-1"), any(), any(),
-                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-mxc"), any()))
+        when(workspaceService.createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
+                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-mxc"), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));
 
         ResponseEntity<?> response = controller.create(request, null);
@@ -135,8 +135,8 @@ class WorkspaceHostIsolationAckTest {
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
                 "Future", null, null, null, "direct_attach", "H:/tmp/ws",
                 List.of(Map.of("path", "H:/tmp/ws")), "windows-container");
-        when(workspaceService.createWorkspace(any(), any(), eq("user-1"), any(), any(),
-                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-container"), any()))
+        when(workspaceService.createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
+                eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-container"), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));
 
         ResponseEntity<?> response = controller.create(request, null);

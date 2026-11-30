@@ -2,6 +2,8 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -28,7 +30,8 @@ class WorkspaceLifecycleSupport {
         this.s = s;
     }
 
-    public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description) {
+    public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description,
+            WorkspaceEnvDeclaration runtimeEnv) {
         Workspace workspace = s.workspaceRepository.findByIdForUpdate(UUID.fromString(workspaceId))
                 .orElseThrow(() -> new CpApiException(
                         org.springframework.http.HttpStatus.NOT_FOUND,
@@ -42,7 +45,26 @@ class WorkspaceLifecycleSupport {
         if (description != null) {
             workspace.setDescription(description);
         }
-        return s.workspaceRepository.save(workspace);
+        workspace = s.workspaceRepository.save(workspace);
+        if (runtimeEnv != null) {
+            WorkspaceEnvDeclaration normalized = s.envPolicy.normalizeDeclaration(runtimeEnv);
+            String nextSpec = normalized.mergeIntoSandboxSpec(workspace.getSandboxSpec());
+            s.executionSpecService.createExecutionSpec(workspaceId, nextSpec, ownerId,
+                    "runtime-env-update");
+            recordRuntimeEnvChanged(ownerId, workspaceId, normalized);
+        }
+        return workspace;
+    }
+
+    private void recordRuntimeEnvChanged(String actorId, String workspaceId,
+            WorkspaceEnvDeclaration declaration) {
+        String summary = declaration.vars().entrySet().stream()
+                .map(entry -> entry.getKey() + ":workspace:"
+                        + WorkspaceEnvPolicy.fingerprint(entry.getValue()) + ":"
+                        + entry.getValue().length())
+                .collect(java.util.stream.Collectors.joining(","));
+        s.auditLogger.recordDurableChange(actorId, workspaceId, "workspace_runtime_env_changed",
+                "workspace", workspaceId, "vars=" + summary);
     }
 
     public Workspace changeExecutionMode(String workspaceId, String actorId, boolean admin,

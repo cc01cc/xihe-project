@@ -357,6 +357,7 @@
         assert_eq!(req.timeout_secs, 5);
         assert!(req.cwd.is_none());
         assert!(req.env.is_none());
+        assert!(req.env_allowlist.is_empty());
     }
 
     #[test]

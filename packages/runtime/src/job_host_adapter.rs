@@ -18,6 +18,10 @@ pub struct HostJobRequest {
     pub args: Vec<String>,
     pub cwd: Option<String>,
     pub env: BTreeMap<String, String>,
+    /// Explicit CP-authorized env keys. This is intentionally independent from
+    /// `env`: the adapter must never infer authorization from the keys a caller
+    /// happens to put in the payload.
+    pub env_allowlist: Vec<String>,
     pub timeout_secs: u64,
 }
 
@@ -46,12 +50,12 @@ pub fn build_host_job(
         .unwrap_or_else(|| workspace.clone());
     // Empty program whitelist is the documented "no program-level restriction"
     // semantics (CP does not send a whitelist yet, tracked as A2). The env
-    // allowlist is exactly the keys this request already carries, so the
-    // artifact can never widen the plan's own env surface.
+    // allowlist is a separate CP-authorized input, never a projection of the
+    // request values.
     let policy = HostJobPolicy {
         read_write_roots: vec![workspace.clone()],
         program_whitelist: Vec::new(),
-        env_allowlist: request.env.keys().cloned().collect(),
+        env_allowlist: request.env_allowlist,
     };
     let policy_artifact = crate::job_policy::write_artifact(&policy, job_output_dir)?;
     tracing::debug!(
@@ -125,6 +129,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env,
+                env_allowlist: vec!["XIHE_HOST_JOB_TEST".to_string()],
                 timeout_secs: 7,
             },
             directory.path(),
@@ -178,12 +183,41 @@ mod tests {
                     args: Vec::new(),
                     cwd: None,
                     env: BTreeMap::new(),
+                    env_allowlist: Vec::new(),
                     timeout_secs: 0,
                 },
                 directory.path(),
             ),
             Err(JobEngineError::Unavailable(_))
         ));
+    }
+
+    #[test]
+    fn host_policy_allowlist_is_explicit_not_derived_from_request_env_keys() {
+        let workspace = std::env::temp_dir().to_string_lossy().into_owned();
+        let directory = tempfile::tempdir().expect("tempdir");
+        let mut env = BTreeMap::new();
+        env.insert("XIHE_HOST_AUTHORIZED".to_string(), "ok".to_string());
+        env.insert("XIHE_HOST_UNLISTED".to_string(), "must-fail".to_string());
+        let plan = build_host_job(
+            HostJobRequest {
+                workspace_path: workspace,
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                cwd: None,
+                env,
+                env_allowlist: vec!["XIHE_HOST_AUTHORIZED".to_string()],
+                timeout_secs: 7,
+            },
+            directory.path(),
+        )
+        .expect("host plan");
+        let artifact = plan.policy_artifact.as_deref().expect("policy artifact");
+        let parsed = crate::job_policy::parse(artifact).expect("parsed policy");
+        assert_eq!(parsed.env_allowlist, vec!["XIHE_HOST_AUTHORIZED"]);
+        let error = crate::job_policy::enforce(&plan).expect_err("unlisted key must fail");
+        assert_eq!(error.code(), "POLICY_DENIED");
+        assert!(error.reason().contains("XIHE_HOST_UNLISTED"));
     }
 
     #[test]

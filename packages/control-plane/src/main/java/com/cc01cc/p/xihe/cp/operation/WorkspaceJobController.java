@@ -98,10 +98,8 @@ public class WorkspaceJobController {
             // PLAN-0612 M4: starting a Job executes in the workspace backend; docker
             // workspaces fail closed (503 BACKEND_DISABLED) while the backend is frozen.
             backendPolicy.requireOperationAllowed(workspace);
-            String executionMode = workspace.getExecutionMode() == null || workspace.getExecutionMode().isBlank()
-                    ? "docker" : workspace.getExecutionMode();
-            WorkspaceJobStartService.StartOutcome outcome = workspaceJobStartService.start(
-                    workspaceId, userId, request, idempotencyKey, executionMode);
+            WorkspaceJobStartService.StartOutcome outcome = workspaceJobStartService.startForWorkspace(
+                    workspaceId, userId, request, idempotencyKey, workspace);
             if (outcome.replayed()) {
                 return ResponseEntity.ok(outcome.job());
             }

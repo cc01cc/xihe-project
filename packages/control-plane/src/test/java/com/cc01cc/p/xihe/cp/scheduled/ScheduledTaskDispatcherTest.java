@@ -293,8 +293,8 @@ class ScheduledTaskDispatcherTest {
         task.setPayload(payload);
         UUID jobId = UUID.randomUUID();
         stubWorkspace("docker");
-        when(workspaceJobStartService.start(anyString(), anyString(), any(),
-                anyString(), anyString()))
+        when(workspaceJobStartService.startForWorkspace(anyString(), anyString(), any(),
+                anyString(), any()))
                 .thenReturn(new WorkspaceJobStartService.StartOutcome(Map.of("jobId", jobId.toString()), false));
 
         ScheduledTaskDispatcher.DispatchOutcome outcome = dispatcher.dispatch(task);
@@ -303,8 +303,8 @@ class ScheduledTaskDispatcherTest {
         ArgumentCaptor<WorkspaceJobStartService.StartRequest> request =
                 ArgumentCaptor.forClass(WorkspaceJobStartService.StartRequest.class);
         ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
-        verify(workspaceJobStartService).start(eq(task.getWorkspaceId().toString()),
-                eq(task.getUserId().toString()), request.capture(), key.capture(), eq("docker"));
+        verify(workspaceJobStartService).startForWorkspace(eq(task.getWorkspaceId().toString()),
+                eq(task.getUserId().toString()), request.capture(), key.capture(), any());
         assertEquals("echo", request.getValue().command());
         assertEquals(List.of("hello"), request.getValue().args());
         assertEquals("/tmp", request.getValue().cwd());
@@ -324,8 +324,8 @@ class ScheduledTaskDispatcherTest {
         ScheduledTask task = task(ScheduledTask.TRIGGER_CRON, ScheduledTask.TARGET_JOB_DISPATCH);
         task.setPayload(commandPayload());
         stubWorkspace("docker");
-        when(workspaceJobStartService.start(anyString(), anyString(), any(),
-                anyString(), anyString()))
+        when(workspaceJobStartService.startForWorkspace(anyString(), anyString(), any(),
+                anyString(), any()))
                 .thenReturn(new WorkspaceJobStartService.StartOutcome(Map.of("jobId", "existing"), true));
 
         ScheduledTaskDispatcher.DispatchOutcome outcome = dispatcher.dispatch(task);
@@ -340,8 +340,8 @@ class ScheduledTaskDispatcherTest {
         ScheduledTask task = task(ScheduledTask.TRIGGER_DELAY_ONCE, ScheduledTask.TARGET_JOB_DISPATCH);
         task.setPayload(commandPayload());
         stubWorkspace("docker");
-        when(workspaceJobStartService.start(anyString(), anyString(), any(),
-                anyString(), anyString()))
+        when(workspaceJobStartService.startForWorkspace(anyString(), anyString(), any(),
+                anyString(), any()))
                 .thenThrow(new CpApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,
                         "RUNTIME_UNAVAILABLE", "runtime down"));
 
@@ -361,8 +361,8 @@ class ScheduledTaskDispatcherTest {
         ScheduledTaskDispatcher.DispatchOutcome outcome = dispatcher.dispatch(task);
 
         assertEquals(ScheduledTaskDispatcher.DispatchOutcome.MISSED_DISPATCH_FAILED, outcome);
-        verify(workspaceJobStartService, never()).start(anyString(), anyString(), any(),
-                anyString(), anyString());
+        verify(workspaceJobStartService, never()).startForWorkspace(anyString(), anyString(), any(),
+                anyString(), any());
     }
 
     @Test

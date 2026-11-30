@@ -182,7 +182,7 @@ class RuntimeJobClientTest {
         RuntimeJobClient client = new RuntimeJobClient(url, "test-token");
 
         RuntimeJobClient.JobStartResult start = client.startJob("ws-1", "item-1", "echo",
-                java.util.List.of(), "../outside", 0L, java.util.Map.of());
+                java.util.List.of(), "../outside", 0L, java.util.Map.of(), java.util.List.of());
         RuntimeJobClient.JobStatusResult status = client.jobStatus("ws-1", "job-1");
         RuntimeJobClient.JobOutputResult output = client.jobOutput("ws-1", "job-1", "stdout", 0L, 100L);
 
@@ -201,12 +201,16 @@ class RuntimeJobClientTest {
         RuntimeJobClient client = new RuntimeJobClient(url, "test-token");
 
         RuntimeJobClient.JobStartResult result = client.startJob("ws-1", "domain-job-1", "echo",
-                java.util.List.of("ok"), null, 0L, java.util.Map.of());
+                java.util.List.of("ok"), null, 0L,
+                java.util.Map.of("NODE_ENV", "test"),
+                java.util.List.of("NODE_ENV"));
 
         assertTrue(result.launched());
         assertEquals("runtime-handle-1", result.runtimeJobId());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/jobs/start", lastPath.get());
         assertTrue(lastBody.get().contains("\"jobId\":\"domain-job-1\""));
+        assertTrue(lastBody.get().contains("\"envAllowlist\":[\"NODE_ENV\"]"));
+        assertTrue(lastBody.get().contains("\"env\":{\"NODE_ENV\":\"test\"}"));
         assertFalse(lastBody.get().contains("operationItemId"));
     }
 
@@ -218,7 +222,7 @@ class RuntimeJobClientTest {
         RuntimeJobClient client = new RuntimeJobClient(url, "test-token");
 
         RuntimeJobClient.JobStartResult result = client.startJob("ws-1", "domain-job-1", "echo",
-                java.util.List.of(), null, 0L, java.util.Map.of());
+                java.util.List.of(), null, 0L, java.util.Map.of(), java.util.List.of());
 
         assertFalse(result.launched());
         assertEquals("RUNTIME_ERROR", result.errorCode());

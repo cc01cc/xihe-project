@@ -645,6 +645,7 @@
                 timeout_secs: 30,
                 cwd: None,
                 env: None,
+                env_allowlist: Vec::new(),
             }),
         )
         .await
@@ -666,6 +667,7 @@
                 timeout_secs: 30,
                 cwd: None,
                 env: None,
+                env_allowlist: Vec::new(),
             }),
         )
         .await
