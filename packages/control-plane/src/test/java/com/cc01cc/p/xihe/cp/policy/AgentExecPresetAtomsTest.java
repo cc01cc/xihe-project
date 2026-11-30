@@ -43,6 +43,9 @@ class AgentExecPresetAtomsTest {
                 ToolFaceRegistry.ACTION_NETWORK,
                 ToolFaceRegistry.ACTION_PLUGIN_INVOKE,
                 ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE,
+                // task-1695: proposal and calendar authoring join the agent registration set.
+                ToolFaceRegistry.ACTION_DECISION_PROPOSE,
+                ToolFaceRegistry.ACTION_CALENDAR_WRITE,
                 // task-935 / D-1935 (V187): clone joins the agent default stack.
                 ToolFaceRegistry.ACTION_CLONE));
         // R2: the default workspace role — same removal, so the intersection cannot re-admit exec.
@@ -57,7 +60,14 @@ class AgentExecPresetAtomsTest {
                 ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT,
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MCP,
                 ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE,
-                ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE));
+                ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE,
+                // task-1695: the collaboration write faces join the editor default stack.
+                ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH,
+                ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE,
+                ToolFaceRegistry.ACTION_DECISION_PROPOSE,
+                ToolFaceRegistry.ACTION_CALENDAR_WRITE,
+                // task-1541: a workspace editor may change the sessions it can already edit.
+                ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG));
         // R3: the three presets.
         table.put(SystemGrantPresetCatalog.AGENT_READER, Set.of(
                 ToolFaceRegistry.ACTION_READ,
