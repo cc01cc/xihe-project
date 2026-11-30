@@ -190,8 +190,6 @@ scripts/lib/reset-admin-input.test.mjs:158 spawnSync
 scripts/lib/stack-lease-three-cases.test.mjs:40 spawnSync
 scripts/lib/stack-lease-three-cases.test.mjs:164 spawnSync
 scripts/lib/stack-lease-three-cases.test.mjs:191 spawnSync
-scripts/migrate-host-root.mjs:235 spawnSync
-scripts/migrate-host-root.mjs:270 spawnSync
 scripts/mise/run-posix.mjs:60 spawnSync
 scripts/perf/bl301-cp-concurrency.mjs:36 execFileSync
 scripts/perf/bl301-cp-concurrency.mjs:41 execFileSync
@@ -241,6 +239,3 @@ scripts/stack-run.test.mjs:82 spawnSync
 scripts/validate-openapi.mjs:78 spawnSync
 scripts/validate-openapi.test.mjs:26 spawnSync
 scripts/validate-run.mjs:54 spawnSync
-scripts/xh-to-m2-readings.mjs:225 spawnSync
-scripts/xh-to-m2-readings.mjs:316 spawnSync
-scripts/xh-to-m2-readings.mjs:317 spawnSync
