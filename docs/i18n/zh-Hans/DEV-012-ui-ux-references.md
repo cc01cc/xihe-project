@@ -7,6 +7,7 @@ sidebar_order: 12
 status: active
 created: 2026-07-01
 updated: 2026-09-03
+doc_type: architecture
 ---
 
 # DEV-012: UI/UX Reference Projects
@@ -90,3 +91,4 @@ updated: 2026-09-03
 | Refactoring UI（Wathan & Schoger） | 「层级=字号+字重+色彩」三因子、间距节奏、去边框靠留白 | 书（无公开站点，按章节引） |
 
 **用法约束**：这些是**判据来源**不是抄的对象——数值以条目原文为准，落地换算到 xihe token（`--spacing` 档、`--radius` 档、字阶档）；引条目必须写「哪一条 + 阈值 + 换算后本地值」，抄错数值比不引更糟。
+

@@ -6,6 +6,8 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-09-15
+updated: 2026-11-30
+doc_type: standard
 ---
 
 # DEV-031: 沙盒后端契约
@@ -130,7 +132,7 @@ capabilities() -> { available, reason, diagnostics? }
 
 现状：`session` 档已在 docker 后端落地（PLAN-0347 起宿主 `exec attach` 长驻会话直连，容器内 HTTP bridge、端口发布与容器 IP 解析已删除）；`windows-mxc` / `windows-host` 后端尚未声明 `session`，stdio MCP 在它们上面不可用——按第 3 档 fail-closed 返回 `UNSUPPORTED`，不会静默改走 per-call execute。
 
-## 7. 现状映射（Docker 后端）
+## 7. 现状映射（三后端）
 
 | 契约项 | 现状实现 | 备注 |
 |---|---|---|
@@ -141,6 +143,11 @@ capabilities() -> { available, reason, diagnostics? }
 | `network(policy)` | `network_mode` none/bridge + 代理 env | 接缝下实现 |
 | 快照/回滚 | 不在沙盒层（属工作区文件变更层，归 PLAN-0328 范围） | 与执行实体解耦 |
 
+| 后端 | 当前状态 | 能力边界 |
+|---|---|---|
+| `windows-mxc` | 可用，优先 | 宿主侧受限沙盒；路径白名单来自 ExecutionRoot |
+| `windows-host` | 可用，需用户显式选择 | 只做路径守卫，不是进程级隔离 |
+| `docker` | 完全冻结 | `managed_import` 保留 identity，产品与测试面一起冻 |
 当前 backend 方向：`windows-mxc` 由 PLAN-0379 承接，成熟度通过 `maturity: "experimental"` 报告；`windows-host/unrestricted` 是用户显式选择的宿主执行兜底，不宣称 workspace 外写保护；`docker` 保持稳定 backend identity，但 Docker 卷/guard 线由 PLAN-0377/0380 后置。三者共用 `contractVersion: "v1"`，消费方按 `available/reason` 和 executionMode 分支，platform/provider version 只作 diagnostics，不按 backend 名称拼接传输细节。
 
 `docker` 没有退役，但**当前不可用**：它仍是 `managed_import` 的唯一执行后端（backend identity 保留、代码不删），按 PLAN-0618（2026-11-01 用户裁定）**完全冻结**——产品面（新建/执行/聊天）+ 测试面 + 默认值一起冻，CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。解冻后行为恢复（改 `XIHE_WORKSPACE_DOCKER_BACKEND` + 恢复冻结测试组，见 [DEV-018](DEV-018-known-issues.md)「docker 后端冻结范围」）。用户侧入口（新建 direct-attach、挂载已有目录、MXC 与宿主的能力/风险差异、受管工作区不可转换）见 USER-001 §2.6。
@@ -149,3 +156,4 @@ capabilities() -> { available, reason, diagnostics? }
 
 - 契约向「能力扩展」演进，不回退为后端名分支；冻结后修改须在对应 PLAN 记录 supersede。
 - 新增后端只实现契约 + `capabilities()`；消费方按能力分支，缺失能力显式 `UNSUPPORTED`。
+

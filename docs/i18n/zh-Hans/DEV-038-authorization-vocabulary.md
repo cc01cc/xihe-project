@@ -13,6 +13,7 @@ tags:
   - policy
   - security
   - terminology
+doc_type: standard
 ---
 
 # DEV-038: 授权词汇类型学
@@ -124,3 +125,4 @@ tags:
 - 术语该写哪个词：[DEV-032 术语规范](DEV-032-terminology.md)。
 - 授权契约的输入、步骤与错误码：`spec/security/authorization.md`。
 - 本篇不定义 scope，也不复制资源匹配算法；出现分歧时以 DEV-037 与源码为准。
+

@@ -6,7 +6,8 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-11-11
-updated: 2026-11-11
+updated: 2026-11-30
+doc_type: standard
 description: XH HTTP REST 面（公开 /api/v1 + 服务间 /internal/v1）的设计标准：路由、认证、错误契约、命名、幂等、分页、长操作、废弃与契约治理。DEV-034 管「四类契约地图」，本文管其中 HTTP 路由这一类的设计规则。
 tags:
   - api
@@ -16,8 +17,10 @@ tags:
 
 # DEV-035 - API 设计标准
 
-> **三态标注**：【已落地】= 现状已如此且有 file:line 实证（见 01-fragments-inventory.md）；
-> 【业界建议】= 从 RFC/Zalando/AIP/Microsoft 取经的新增条目；【需裁定】= 与现状冲突或涉及取舍，**归用户**。
+> 定位：CP 暴露的 HTTP REST 面设计规则。
+> 读者：新增或修改 API 的开发者。
+> 不负责：四类契约地图（见 DEV-034）与 OpenAPI 字段正文。
+> 标注：`[已落地]` 现状如此；`[业界建议]` 尚未采纳；`[待裁定]` 涉取舍，归用户。
 
 ## 0. 定位与边界
 

@@ -1,19 +1,21 @@
 ---
-title: DEV-001 - xihe Agent 系统架构
+title: DEV-001 - 羲和系统架构
 category: dev-guide
 lang: zh-Hans
 sidebar_group: "开发指南"
 sidebar_order: 1
 created: 2026-05-28
-updated: 2026-09-19
+updated: 2026-11-30
 status: active
+doc_type: architecture
 ---
 
-# DEV-001: xihe Agent 系统架构
+# DEV-001: 羲和系统架构
 
-> 面向新人阅读：5 分钟建立全系统心智模型（四模块分工 + 两流 + 协议总表）。模块细节见 DEV-010/013/014/015/016/017。
->
-> xihe 是一个通用 Agent 运行时平台，提供多 Agent 编排、工具调用、沙盒执行、权限控制等能力。四模块 Hub-Module 架构：各模块独立演进、独立部署、独立技术栈。模块专篇：UI 见 DEV-010、Agent 见 DEV-013、CP 见 DEV-014、Runtime 见 DEV-015、MCP 见 DEV-016、Session 见 DEV-017；本文保留总览与实现导航，冻结的跨模块契约见根级 `spec/architecture/` 与 `spec/protocol/`。
+> 定位：5 分钟建立全系统心智模型（四模块分工 + 两流 + 协议边界）。
+> 读者：第一次接触 xh 的开发、测试与审查者。
+> 不负责：模块端点、字段、错误码与排障步骤；这些归 DEV-010/013/014/015/016/017。
+> 主权威：跨模块契约在 `spec/architecture/` 与 `spec/protocol/`，冲突时以专篇与 `spec/` 为准。
 
 ## 1. 四模块详解
 
@@ -206,16 +208,7 @@ sequenceDiagram
 
 状态流：Runtime/Workspace storage watcher → CP `POST /internal/v1/runtime/workspaces/{workspaceId}/events` → UI Workspace SSE（`GET /api/v1/workspaces/{workspaceId}/events`）；ChatRun 仍独立走 Session SSE（`GET /api/v1/events?sessionId=`）。文件正文与目录树继续走 HTTP/MCP，不进入事件流。
 
-## 3. 架构优势
-
-1. **多进程解耦** — 模块独立部署/扩缩/故障隔离；Agent Crash 不影响 UI，Runtime OOM 不影响 Agent。
-2. **多语言各取所长** — Vue（Web 生态）、LangChain/Python（AI 生态）、Java + Spring Boot（服务端生态）。
-3. **显式消息路由** — CP 是唯一通信枢纽，消息路径全程可追踪、可拦截、可 replay。
-4. **多租户与隔离分级** — 多进程边界 + 按后端声明的隔离等级（docker namespace、MXC policy、宿主路径守卫）。
-5. **执行后端接缝** — `SandboxBackend` + `WorkspaceExecutionRouter` 把执行面抽象成能力声明，后端可替换（docker / windows-mxc / windows-host）；缺失能力显式失败，对 LLM「幻觉执行」按后端分级防御。
-6. **多终端天然支持** — Web/TUI/App 只需实现 CP 协议。
-
-## 4. 统一 Session 与附件（摘要，详见 DEV-017）
+## 3. 统一 Session 与附件（摘要，详见 DEV-017）
 
 chat 与 workspace 可以在同一工作界面协作，但 Workspace 是独立资源，Session 只是可选绑定与上下文层：
 
@@ -224,13 +217,13 @@ chat 与 workspace 可以在同一工作界面协作，但 Workspace 是独立�
 - `useSessionStore` 承载服务端 Session 数据的 UI 本地视图；`useChatStore`/`useWorkspaceStore` 为视图层状态。
 - 附件持久化到后端 Session 专属空间（`{base}/{sessionId}/{fileId}`），刷新仍可渲染。
 
-## 5. 远程 MCP 与 OAuth 边界（摘要，详见 DEV-016/DEV-014）
+## 4. 远程 MCP 与 OAuth 边界（摘要，详见 DEV-016/DEV-014）
 
 - UI 发起 Authorization Code + PKCE；CP 保存加密 refresh token，按 user/workspace/server 发短期 access token。
 - Agent 只连 CP logical MCP endpoint；Runtime host-side connector 负责远程 MCP 出网；workspace sandbox 不直接出网。
 - Fake OAuth/Fake MCP 只作真实 integration/E2E fixture。
 
-## 6. ChatRun 与工具边界（PLAN-247）
+## 5. ChatRun 与工具边界（摘要，详见 DEV-013/DEV-014）
 
 - `POST /api/v1/chat` 是唯一聊天提交入口；`GET /api/v1/events?sessionId=` 是会话级持久 SSE，`done` 只结束当前 run。
 - CP 在 gate 通过后持久化 `ChatRun` 与 user `Message`，以 `(userId, sessionId, Idempotency-Key)` 幂等；request hash 含所选 `branchId`，并由 Run/Message 固化；`Message.runId` 关联 durable terminal outcome。

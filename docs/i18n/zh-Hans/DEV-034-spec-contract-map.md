@@ -1,12 +1,13 @@
 ---
-title: DEV-034 - 四类规范契约地图
+title: DEV-034 - 契约地图
 category: dev-guide
 sidebar_order: 34
 lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-11-10
-updated: 2026-11-10
+updated: 2026-11-30
+doc_type: reference
 description: 跨模块改动开工前的指路页：HTTP 路由 / 事件流 SSE / MCP / 持久化 四类契约各自的单一权威在哪，以及事件流 payload 形状的已知缺口与抽取坐标
 tags:
   - contract
@@ -16,7 +17,9 @@ tags:
 
 # DEV-034: 四类规范契约地图
 
-> **定位**：跨模块改动开工前，用一页确认「这类契约的权威正文在哪」。**本页只指路，不复述正文** —— 每格给出的是可点开的权威；本页与权威冲突时**以权威为准**，并改本页。
+> 定位：跨模块改动开工前，确认「这类契约的权威正文在哪」。
+> 读者：改 route、SSE、MCP 或持久化的开发者。
+> 不负责：契约正文与门实现；本页只指路，冲突时以权威为准。
 >
 > **不是什么**：不是第五份规范，不是字段手册。本页**禁止**出现字段级正文（见 §6）。范围只覆盖 CP / Agent / Runtime / UI 之间的四类跨边界契约面。
 
@@ -76,7 +79,7 @@ tags:
 
 ## 4. ③ MCP 工具面
 
-- **正文（在建）**：`docs/api/mcp-tools.md` —— 截至 2026-11-10 该文件**尚不存在**（由 research-2 建）。落地后它是唯一权威。
+- **正文**：`docs/api/mcp-tools.md`；文件存在性以当前 HEAD 为准。若尚未生成，按 `packages/runtime` 的握手注册点临时取证。
 - **当前兜底**：[DEV-016](DEV-016-mcp-architecture.md)（MCP 架构与边界）+ OpenAPI 的 `/api/v1/mcp/*` 路径。注意二者覆盖不同：DEV-016 讲**协议与信任边界**（为什么没有 `mcp-session-id`、OAuth 归谁），OpenAPI 讲**wire**。工具**清单**与逐工具的入参语义在 mcp-tools.md 落地前没有权威。
 - **落地后要做**：把 §1 表格第一列指向它，状态改「齐备」。
 

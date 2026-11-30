@@ -11,6 +11,7 @@ description: 以当前实现说明 XH 的主体级 Agent 编排：编排单位�
 tags:
   - agent
   - orchestration
+doc_type: reference
 ---
 
 # DEV-039：主体级编排（Principal Orchestration）
@@ -235,3 +236,5 @@ rg -n 'SPAWN_ALREADY|already spawned' packages/control-plane/src --glob '*.java'
 rg -c 'NON_TERMINAL_STATUSES' packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunCancellationService.java
 ⇒ 3（定义 + 两处引用）
 ```
+
+

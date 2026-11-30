@@ -1,12 +1,16 @@
 ---
-title: DEV-030 - 文档布局与 Frontmatter 要求
+title: DEV-030 - 文档布局、Frontmatter 与写作骨架
 category: dev-guide
 sidebar_order: 30
 lang: zh-Hans
 sidebar_group: "开发指南"
+updated: 2026-11-30
+doc_type: standard
 ---
 
-# DEV-030: 文档布局与 Frontmatter 要求
+# DEV-030: 文档布局、Frontmatter 与写作骨架
+
+> 定位：公开文档的位置、frontmatter、稳定编号与写作骨架。样式细则以根 `AGENTS.md` 与 `doc-design` 为准，本文不复制第二份。
 
 ## 1. 文档位置概览
 
@@ -72,6 +76,8 @@ sidebar_group:                    # text, 可选。侧边栏分组
 status: active                    # text, 可选。active | deprecated | draft
 created: 2026-05-28               # date, 可选。ISO 8601，创建日期
 updated: 2026-06-03               # date, 可选。ISO 8601，最后更新日期
+doc_type: architecture            # text, 可选。architecture | standard | runbook | reference
+family: DEV-014                   # text, 可选。拆分后指向原册稳定身份
 ---
 ```
 
@@ -111,31 +117,37 @@ BCP 47 语言标签，使用 script-based 而非 region-based：
 
 | 位置 | 必填字段 | 可选字段 |
 | ------------------------------------------- | ---------------------- | ----------------------------------------------------- |
-| `docs/i18n/{lang}/*.md` (根文档) | title, category, lang | sidebar_order, tags, status, created, updated |
+| `docs/i18n/{lang}/*.md` (根文档) | title, category, lang | sidebar_order, tags, status, created, updated, doc_type, family |
 
 > INDEX.md 由 LYJ 端排除，无需 frontmatter 约束。
 
-### 2.5. sidebar_order 分配策略
+### 2.5. 分类与写作骨架
 
-编号按主题分块，sidebar_order 与编号同序：
+`sidebar_order` 与编号同序，只决定导航位置，不再承担主题分块。主题由 `sidebar_group` 与 INDEX 分组表达。
 
-| 块 | 范围 | 内容 |
-|----|------|------|
-| 00x 基础 | DEV-001~004 | 系统架构、开发者指南、配置管理、日志 |
-| 01x 模块 | DEV-010~019 | UI（010 架构/011 清单/012 参考）、Agent（013）、CP（014）、Runtime（015）、MCP（016）、Session（017）、Known Issues（018）、数据库设计（019） |
-| 02x 测试 | DEV-020~023 | E2E、集成、单元、Mock |
-| 03x 规范 | DEV-030 | 本文档 |
+`doc_type` 是可选的写作骨架声明，只使用以下四值：
 
-块内留空位可扩展（如 005-009、024-029）；新文档按主题落块，不得复用已退役编号含义。
+| 值 | 用途 | 最小骨架 |
+|---|---|---|
+| `architecture` | 模块或系统架构 | 定位/非目标 → 边界 → 数据流 → 当前契约 → 指针 |
+| `standard` | 规则与判据 | 适用范围 → 规则表 → 例外与执行器 → 验证 → 证据指针 |
+| `runbook` | 可执行路径 | 前置 → 步骤 → 成功判据 → 故障处理 → 自动化入口 |
+| `reference` | 速查与目录 | 索引 → 查找表 → 生成来源 → 新鲜度检查 |
+
+拆分产生的子册可加 `family: DEV-NNN`，指向原册的稳定身份。
+`doc_type` 在没有消费方之前不得扩张为准入条件；分类由 frontmatter 表达，路径继续扁平。
 
 ## 3. 文档编号约定
 
 | 前缀 | 范围 | 说明 |
 | ---- | ---- | ---- |
-| DEV-NNN | 开发指南 | 架构、开发环境、日志、UI 规范等 |
+| DEV-NNN | 开发指南 | 稳定身份，不表达主题块；退役编号不复用 |
 | USER-NNN | 用户手册 | 操作指南、快速入门 |
 
 `adr/` 目录下的 ADR 文档使用独立编号体系（`ADR-NNN-title.md`）。
+
+新增或拆分文档使用当前空号；不重排旧号，不改已发布链接。
+INDEX 只有一份，分类视图由 frontmatter 派生，不另建第二套索引页。
 
 ## 4. 新增文档检查清单
 
@@ -156,16 +168,12 @@ INDEX.md 等纯导航文件不需要特殊设置——LYJ 端自动排除。
 - CMTX 仓同名文档布局规范 — 原始规范（含完整调研背景）
 - `LingYiJu/packages/project/generate-config.ts` — LYJ 端扫描和排除逻辑（待复核，见 §2.1 注）
 
-## 6. 风格体系（PLAN-241 可读性基线）
+## 6. 风格体系
 
-三原则：① **倒金字塔**：H1 下导读（读者 + 内容 + 前置阅读），先结论后细节；② **表格优先**：对比/矩阵/清单用表不用段；③ **渐进披露**：正文留结论与常用路径，考据/历史/全量清单进附录。
+三原则不变：先结论后细节；对比与清单优先用表；正文留结论与常用路径，考据和历史进附录或证据。
 
-- 标题：H1 唯一，H2/H3 编号，禁 H4+（超层拆表或进附录）。
-- 图：默认 Mermaid——流程/时序/状态、结构/分层/区域命名/对照矩阵，只要能落成「节点 + 边」就用 Mermaid（含 subgraph 承载细节）；仅 Mermaid 表达不了的空间排布才用脚本生成并校验过的内联 SVG。目录树/层级一览保持 ASCII（Mermaid 无更优类型）；转换图必须与原文信息一一对齐（PLAN-241 Decision 7 教训：压缩式转换丢信息）；每图注代码锚点。ASCII 流程图不再新增。
-- 重复内容：各留摘要 + 指主篇（传输主篇 DEV-010，附件领域主篇 DEV-017），保证单篇自包含。
-- 符号：保留 ✅/⚠️/❌/→ 扫描标记（项目例外，见下）；中英文术语首次对照，后续用中文。
-
-> 项目例外声明：workspace DOC-002 要求全 ASCII、无 emoji。本系列因扫描可读性与存量一致，保留 ✅/⚠️/❌/→ 四个标记，其余仍遵守 DOC-002（无其他 emoji/装饰字符）。
+具体行宽、列表形状、表格单元格、标题层级与图选型以根 `AGENTS.md` 与 `doc` skill 的 `doc-design` 为准。
+本文只保留文档站特有约束：每图注代码锚点；重复内容各留摘要并指主篇；术语首次中英对照。
 
 ### 6.1 示意图选用（2026-11-22 修订）
 
@@ -218,24 +226,10 @@ INDEX.md 等纯导航文件不需要特殊设置——LYJ 端自动排除。
 | MCP | DEV-016 |
 | Session | DEV-017 |
 | DB schema | DEV-019 |
-| 测试 | DEV-020/021/022/023 |
+| 测试 | DEV-020/021/022 |
 | 认证/安全 | DEV-024 |
 | 用户可见行为 | USER-001 |
 
-## 附录：术语表（全系列通用，首次出现中英对照）
+## 附录：术语表
 
-| 术语 | 英文 | 说明 |
-|------|------|------|
-| 物化 | materialization | Runtime 按需创建 Sandbox / 加载 Workspace 的过程 |
-| 执行规格 | ExecutionSpec | CP 下发的工作区执行描述，Runtime 按 `workspaceId` 定向获取 |
-| 存储引用 | storageRef | WorkspaceStorage 的持久化定位 |
-| 连接代数 | generation | SSE 会话连接的递增版本号，用于隔离新旧 emitter |
-| 轮次 | run / runId | 一次 `POST /api/v1/chat` 触发的单次模型执行 |
-| 消息分区 | MessagePart | 流式消息的内容单元（text/reasoning/citation/artifact） |
-| 工具命名空间 | tool namespace | 冲突时加 `serverId__` 前缀的按需隔离（sticky 落盘永不晋升，见 DEV-016 §4） |
-| 服务标识 | serverId | 路由键：STDIO 取用户配置顶层 key，remote 取 `mcp_servers` 表行 |
-| 工具代数 | tool generation | 每次 `tools/list` 合并递增，随审计四元组记录，用于历史回放 |
-| 免鉴权远端 | no-auth remote | `authMode=no-auth` 的公开 remote server，跳过 CP token broker |
-| 沙盒 | Sandbox | Agent 操作的执行实体抽象（`SandboxBackend` 接缝）：docker 后端即 per-workspace 容器，`windows-mxc` / `windows-host` 后端为宿主侧执行面 |
-| 桥 | bridge（已退役） | 原容器内 STDIO MCP server ↔ HTTP 的桥接进程，随 PLAN-0347 删除；现为宿主 `exec attach` 长驻会话（见 DEV-016 §5） |
-| 画像 | profile（Strict/Coding/Isolated） | docker 后端的容器隔离等级；MXC/host 后端无此维度（MXC 走 policy 路径白名单，host 无进程级隔离） |
+术语正名、禁用别名与分义规则统一以 [DEV-032](DEV-032-terminology.md) 为准，本文不再维护第二份词表。

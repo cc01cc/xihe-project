@@ -12,6 +12,7 @@ tags:
   - agent
   - identity
   - security
+doc_type: runbook
 ---
 
 # DEV-040 Agent 身份
@@ -230,3 +231,4 @@ cd A03-xihe && node scripts/check-api-types-drift.mjs
 - 要看授权判定：读 `DEV-037`。
 - 要看编排单位：读 `DEV-039`。
 - 要改凭据链：先定 §1 的威胁模型，再按 §8 的 B1 选项取舍。
+

@@ -8,6 +8,7 @@ sidebar_order: 24
 status: active
 created: 2026-10-19
 updated: 2026-10-27
+doc_type: reference
 ---
 
 # DEV-024: 模块认证与密钥矩阵
@@ -84,3 +85,5 @@ L1 与 L2–L5 是两套独立机制；L6/L7 是外部边界，不属平台认�
 - PLAN-0308 M2（2026-09-13）：逻辑 MCP 改为无会话，CP 停止签发/回传/转发 `mcp-session-id`。
 - PLAN-0407 T1.3（2026-09-24）：HMAC 签名密钥外置为必需环境变量。
 - PLAN-0537（2026-10-19）：该密钥整体退役（签发端已不存在），入站携带改为显式 403；Agent 侧 token 解析统一。
+
+

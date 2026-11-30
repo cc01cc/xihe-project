@@ -7,6 +7,7 @@ sidebar_group: "项目概览"
 status: active
 created: 2026-11-29
 updated: 2026-11-29
+doc_type: runbook
 ---
 
 # DEV-028: 羲和项目概览
@@ -76,3 +77,4 @@ Apache-2.0。
 - [DEV-002: 开发者指南](DEV-002-developer-guide.md)
 - [DEV-032: 术语规范](DEV-032-terminology.md)
 - [DEV-034: 四类规范契约地图](DEV-034-spec-contract-map.md)
+
