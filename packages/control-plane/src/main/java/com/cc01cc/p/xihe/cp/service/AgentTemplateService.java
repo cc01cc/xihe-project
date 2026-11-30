@@ -28,6 +28,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -139,7 +140,8 @@ public class AgentTemplateService {
             }
             String storedTemplateId = findTemplate(config, templateId, scope.layer());
             if (storedTemplateId != null) {
-                matches.add(new ResolvedTemplate(scope.layer(), snapshotFromTemplate(config, storedTemplateId)));
+                matches.add(new ResolvedTemplate(scope.layer(),
+                        snapshotFromTemplate(config, storedTemplateId, actorId)));
             }
         }
         if (matches.isEmpty()) {
@@ -760,6 +762,7 @@ public class AgentTemplateService {
         snapshot.putNull("presetName");
         snapshot.put("systemPrompt", DEFAULT_SYSTEM_PROMPT);
         snapshot.set("permissions", toJson(userPermissions));
+        withInitialPersona(snapshot, DEFAULT_SYSTEM_PROMPT, creatorId);
         return snapshot;
     }
 
@@ -814,7 +817,7 @@ public class AgentTemplateService {
         return matchedId;
     }
 
-    private JsonNode snapshotFromTemplate(ObjectNode config, String templateId) {
+    private JsonNode snapshotFromTemplate(ObjectNode config, String templateId, UUID creatorId) {
         ArrayNode templates = (ArrayNode) config.get("templates");
         JsonNode template = null;
         for (JsonNode candidate : templates) {
@@ -851,7 +854,8 @@ public class AgentTemplateService {
         snapshot.put("presetId", presetId);
         snapshot.put("presetName", text(preset, "name"));
         snapshot.put("description", text(template, "description"));
-        snapshot.put("systemPrompt", text(template, "systemPrompt"));
+        String systemPrompt = text(template, "systemPrompt");
+        snapshot.put("systemPrompt", systemPrompt);
         snapshot.put("toolMode", text(template, "toolMode"));
         copyTextIfPresent(template, snapshot, "provider");
         copyTextIfPresent(template, snapshot, "model");
@@ -865,7 +869,30 @@ public class AgentTemplateService {
         if (hooks != null && !hooks.isNull()) {
             snapshot.set("hooks", hooks.deepCopy());
         }
+        withInitialPersona(snapshot, systemPrompt, creatorId);
         return snapshot;
+    }
+
+    /**
+     * task-1675: persona history lives beside the frozen template snapshot. It is intentionally a
+     * JSON subtree, not a second table or an audit-only fact: every revision is readable and can be
+     * restored while {@code templateId} remains frozen.
+     */
+    static void withInitialPersona(ObjectNode snapshot, String systemPrompt, UUID createdBy) {
+        String personaId = UUID.randomUUID().toString();
+        Instant now = Instant.now();
+        snapshot.put("personaId", personaId);
+        snapshot.put("personaRevision", 1);
+        ArrayNode revisions = snapshot.putArray("personaRevisions");
+        ObjectNode first = revisions.addObject();
+        first.put("revision", 1);
+        if (systemPrompt == null) {
+            first.putNull("systemPrompt");
+        } else {
+            first.put("systemPrompt", systemPrompt);
+        }
+        first.put("createdAt", now.toString());
+        first.put("createdBy", createdBy == null ? "" : createdBy.toString());
     }
 
     private ArrayNode toJson(Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {

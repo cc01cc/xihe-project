@@ -221,14 +221,6 @@ watch(
                     {{ rootsError }}
                 </p>
                 <p
-                    v-if="error"
-                    class="text-sm text-destructive"
-                    data-testid="directory-picker-error"
-                >
-                    {{ error }}
-                </p>
-
-                <p
                     class="truncate font-mono text-xs text-muted-foreground"
                     data-testid="directory-picker-current"
                 >
@@ -237,7 +229,7 @@ watch(
 
                 <div
                     data-testid="directory-picker-tree"
-                    class="max-h-[45vh] overflow-auto rounded-md border text-sm"
+                    class="h-[clamp(16rem,45vh,24rem)] overflow-auto rounded-md border text-sm"
                 >
                     <button
                         v-if="canGoUp"
@@ -249,7 +241,14 @@ watch(
                         <span class="truncate">..</span>
                     </button>
                     <p
-                        v-if="loading"
+                        v-if="error"
+                        class="p-3 text-sm text-destructive"
+                        data-testid="directory-picker-error"
+                    >
+                        {{ error }}
+                    </p>
+                    <p
+                        v-else-if="loading"
                         class="p-3 text-muted-foreground"
                         data-testid="directory-picker-loading"
                     >

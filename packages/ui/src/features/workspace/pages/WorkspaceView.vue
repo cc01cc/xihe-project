@@ -393,27 +393,26 @@ async function createSessionForWorkspace() {
     }
     agentUnavailableReason.value = "";
     agentSessionNotice.value = null;
-    // task-116（方案 A）：本地有默认智能体就带上它，省掉一步选择；标记只认服务端列表
-    // （`isDefault`），不做本地缓存/乐观默认。
+    // task-1669：默认标记只认服务端列表（`isDefault`）。列表没有默认时不发空字符串请求 ——
+    // CP 的 resolveOrNull 会合法地建出无 PRIMARY 的会话，这正是本卡要消掉的静默路径。
     const defaultAgent = boundWorkspaceAgents.value.find((agent) => agent.isDefault === true);
-    // task-928（用户裁定）：前端**不得**本地判空后 return —— 默认链由 CP 解析
-    // （env > 管理员锁定 > workspace-default-binding > workspace > workspace-default > user > instance）。
-    // 本地没有默认时传空串，让 CP 决定；解析不出时 CP 的 400 文案直接上屏。
-    const result = await submitAgentSession(defaultAgent?.principalId ?? "", true);
-    if (!result.missingDefault && result.id) return result.id;
-    if (!result.missingDefault) return null;
-    // 回退到手动选择：原因按列表**事实**分两类，且只在 CP 说「没有可用默认」后才说 ——
-    // 这不是前端短路，是服务端结论的呈现。
-    // task-1366：判据必须同时看 bound 与 disabled —— 有可用 agent 只是缺默认时，
-    // 说「已绑定的智能体已被禁用」是错误的归因（用户会去启用一个本来就能用的 agent）。
-    agentUnavailableReason.value =
-        boundWorkspaceAgents.value.length > 0
-            ? "no-default"
-            : workspaceAgents.value.some((agent) => agent.bound === true && agent.disabled === true)
-              ? "all-disabled"
-              : "none-bound";
-    selectedAgentPrincipalId.value = "";
-    showAgentSelection.value = true;
+    if (!defaultAgent) {
+        // `isDefault` is the effective config chain projected by CP, so this is the server's
+        // conclusion rather than a client-side guess.
+        agentUnavailableReason.value =
+            boundWorkspaceAgents.value.length > 0
+                ? "no-default"
+                : workspaceAgents.value.some(
+                        (agent) => agent.bound === true && agent.disabled === true,
+                    )
+                  ? "all-disabled"
+                  : "none-bound";
+        selectedAgentPrincipalId.value = "";
+        showAgentSelection.value = true;
+        return null;
+    }
+    const result = await submitAgentSession(defaultAgent.principalId, true);
+    if (result.id) return result.id;
     return null;
 }
 

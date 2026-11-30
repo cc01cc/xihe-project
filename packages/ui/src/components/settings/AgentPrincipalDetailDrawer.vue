@@ -13,13 +13,19 @@ import {
     type AgentRoleBinding,
 } from "../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
-import { validateField } from "../../lib/formValidation";
 // task-92（缺口二，抽屉段）：换页时的整页草稿守卫；与 widget 内 `unsavedConfirmOpen` 共用同一 dirty 真源。
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
 import { formatDate } from "../../lib/dateFormat";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "../ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import {
     AlertDialog,
@@ -31,7 +37,6 @@ import {
     AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Switch } from "../ui/switch";
-import { Textarea } from "../ui/textarea";
 import AgentModelBindingFields, {
     type AgentModelBindingDraft,
 } from "./AgentModelBindingFields.vue";
@@ -39,6 +44,7 @@ import { useConfigStore } from "../../stores/config";
 import { chatModelNamesOf } from "../../services/providerConnectionService";
 import DelegationPolicyFields from "./DelegationPolicyFields.vue";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
+import AgentPersonaSection from "./AgentPersonaSection.vue";
 import {
     buildDelegationPolicy,
     delegationPolicyDirty,
@@ -146,7 +152,7 @@ const props = withDefaults(
         readonly: false,
         showDanger: false,
         editableSections: () =>
-            ["model", "delegation", "memory", "hooks"] as AgentPrincipalDetailSection[],
+            ["persona", "model", "delegation", "memory", "hooks"] as AgentPrincipalDetailSection[],
         unknownSections: () => [] as AgentPrincipalDetailSection[],
         // 快照只能写字面量：`defineProps` 的默认值会被 hoist 到模块外层，不能引用 setup 里的局部常量
         // （vue 编译期硬约束，BaseModal 那类双 script 块才解决）。这两个字面量就是上面注释里的 CP 快照。
@@ -203,8 +209,6 @@ const modelDraft = reactive<ModelDraft>({
     model: "",
 });
 const modelBaseline = ref("");
-const personaDraft = ref("");
-const personaBaseline = ref("");
 const delegationDraft = ref<DelegationPolicyValue>({ maxCount: null, maxDepth: null });
 const delegationBaseline = ref<DelegationPolicyValue>({ maxCount: null, maxDepth: null });
 const memoryEnabled = ref(false);
@@ -228,19 +232,17 @@ const rolesError = ref<ErrorPresentation | null>(null);
 const rolesLoading = ref(false);
 
 const sectionErrors = reactive<{
-    persona: ErrorPresentation | null;
     model: ErrorPresentation | null;
     delegation: ErrorPresentation | null;
     memory: ErrorPresentation | null;
     hooks: ErrorPresentation | null;
-}>({ persona: null, model: null, delegation: null, memory: null, hooks: null });
+}>({ model: null, delegation: null, memory: null, hooks: null });
 
 const disableConfirmOpen = ref(false);
 const disabling = ref(false);
 const disableError = ref<ErrorPresentation | null>(null);
 
 const modelSaving = ref(false);
-const personaSaving = ref(false);
 const delegationSaving = ref(false);
 const memorySaving = ref(false);
 const hooksSaving = ref(false);
@@ -266,6 +268,17 @@ function parseAdvisors(doc: Record<string, unknown> | null): HookAdvisorDraft[] 
     });
 }
 
+/** task-1685: wire values stay untouched; only the display layer gets a readable label. */
+function hookKindLabel(kind: string): string {
+    if (kind === "guard") return t(K + "hookKindGuard");
+    return kind;
+}
+
+function hookEventLabel(action: string): string {
+    if (action === "approval.ask") return t(K + "hookEventApprovalAsk");
+    return action;
+}
+
 function snapshotModel(draft: ModelDraft): string {
     // 连接只是挑选态，不进快照 —— 换个等价连接不算脏。
     return JSON.stringify([draft.provider.trim(), draft.model.trim()]);
@@ -282,8 +295,6 @@ function resetDrafts() {
     modelDraft.model = principal?.defaultModelName ?? "";
     modelDraft.connectionId = resolveConnectionId(modelDraft.provider, modelDraft.model);
     modelBaseline.value = snapshotModel(modelDraft);
-    personaDraft.value = principal?.systemPrompt ?? "";
-    personaBaseline.value = personaDraft.value;
     delegationDraft.value = parseDelegationPolicy(principal?.delegationPolicy ?? null);
     delegationBaseline.value = { ...delegationDraft.value };
     memoryEnabled.value = readMemoryEnabled(principal?.contextPolicy ?? null);
@@ -293,7 +304,6 @@ function resetDrafts() {
     newAdvisorKind.value = advisorKindOptions.value[0] ?? "";
     newAdvisorEvent.value = advisorEventOptions.value[0] ?? "";
     memoryRetryTarget.value = null;
-    sectionErrors.persona = null;
     sectionErrors.model = null;
     sectionErrors.delegation = null;
     sectionErrors.memory = null;
@@ -441,16 +451,14 @@ const modelSaveBlocked = computed(
     () => props.readonly || !modelDirty.value || !modelValid.value || modelSaving.value,
 );
 
-/** task-974: CP bounds the persona at 65536 chars; mirror it so the form fails fast. */
-const PERSONA_MAX_LENGTH = 65_536;
-const personaValidation = computed(() =>
-    validateField("principal.systemPrompt", personaDraft.value),
-);
-const personaDirty = computed(() => personaDraft.value !== personaBaseline.value);
-const personaValid = computed(() => personaValidation.value.valid);
-const personaSaveBlocked = computed(
-    () => props.readonly || !personaDirty.value || !personaValid.value || personaSaving.value,
-);
+/** task-1675: the child owns the persona draft/history; the drawer only asks its save state. */
+const personaSection = ref<{
+    dirty: boolean;
+    valid: boolean;
+    saving: boolean;
+    save: () => Promise<void>;
+} | null>(null);
+const personaDirty = computed(() => personaSection.value?.dirty === true);
 
 /** 当前 provider 名下的可用 chat 连接（诊断徽标口径，和建会话时后端现查的那组同源）。 */
 const modelProviderConnections = computed(() =>
@@ -548,7 +556,7 @@ const hooksSaveBlocked = computed(() => props.readonly || !hooksDirty.value || h
  */
 const pendingSectionCount = computed(() => {
     let count = 0;
-    if (personaDirty.value && personaValid.value) count += 1;
+    if (personaSection.value?.dirty && personaSection.value.valid) count += 1;
     if (modelDirty.value && modelValid.value) count += 1;
     if (delegationDirty.value && delegationValid.value) count += 1;
     if (hooksDirty.value) count += 1;
@@ -556,7 +564,11 @@ const pendingSectionCount = computed(() => {
 });
 
 const groupSaving = computed(
-    () => personaSaving.value || modelSaving.value || delegationSaving.value || hooksSaving.value,
+    () =>
+        personaSection.value?.saving === true ||
+        modelSaving.value ||
+        delegationSaving.value ||
+        hooksSaving.value,
 );
 
 const groupSaveBlocked = computed(
@@ -565,7 +577,9 @@ const groupSaveBlocked = computed(
 
 /** 顺序提交：三段共用同一 view 回填，串行避免后一段拿旧 view 覆盖前一段；每段错误各自落位。 */
 async function saveDirtySections(): Promise<void> {
-    if (personaDirty.value && personaValid.value) await savePersona();
+    if (personaSection.value?.dirty && personaSection.value.valid) {
+        await personaSection.value.save();
+    }
     if (modelDirty.value && modelValid.value) await saveModel();
     if (delegationDirty.value && delegationValid.value) await saveDelegation();
     if (hooksDirty.value) await saveHooks();
@@ -675,38 +689,10 @@ function usesInstanceWriteDoor(): boolean {
     return props.principal?.ownership === "INSTANCE";
 }
 
-/**
- * task-974 / R35: the persona is the ONE snapshot key this write may touch. An empty box
- * (whitespace-only counts) is an explicit null = clear; the CP service still validates the
- * length and refuses preset guards.
- */
-async function savePersona() {
+/** task-1675: persona save lives in AgentPersonaSection; the drawer keeps the group entry. */
+function onPersonaChanged(systemPrompt: string | null): void {
     const principalId = props.principal?.principalId;
-    if (!principalId || personaSaveBlocked.value) return;
-    personaSaving.value = true;
-    sectionErrors.persona = null;
-    try {
-        const body: AgentPrincipalUpdateBody = {
-            systemPrompt: personaDraft.value.trim() === "" ? null : personaDraft.value,
-        };
-        // Persona is exposed only on the instance panel (editableSections), and the instance
-        // prefix is the only writable door for INSTANCE-owned rows. A USER row therefore never
-        // reaches this save; the guard fails closed instead of writing through the user door.
-        if (!usesInstanceWriteDoor()) return;
-        const view = await patchInstancePrincipalDocuments(principalId, body);
-        // Guards mirror every other section: a late response must not revive a closed drawer.
-        if (!principalGuard(principalId)) return;
-        personaDraft.value = view.systemPrompt ?? "";
-        personaBaseline.value = personaDraft.value;
-        emit("changed", { principalId, systemPrompt: view.systemPrompt });
-        toast.success(t(K + "personaSaved"));
-    } catch (cause) {
-        if (principalGuard(principalId)) {
-            sectionErrors.persona = sectionError(cause, t(K + "saveFailed"));
-        }
-    } finally {
-        personaSaving.value = false;
-    }
+    if (principalId) emit("changed", { principalId, systemPrompt });
 }
 
 async function saveModel() {
@@ -962,71 +948,15 @@ function discardAndClose() {
                         </div>
                     </dl>
 
-                    <!-- task-151 ④：人设并入身份组（form-contract F4 只允许 6 个顶级语义组），
-                         仍是只读（Q1：templateId 创建时钉住）。 -->
-                    <div class="space-y-1" data-testid="apd-persona" :data-dirty="personaDirty">
-                        <p class="text-sm font-medium text-muted-foreground">
-                            {{ t(K + "sectionPersona") }}
-                        </p>
-                        <p class="text-sm">
-                            {{
-                                principal.templateName
-                                    ? principal.templateName
-                                    : t(K + "personaFallback")
-                            }}
-                        </p>
-                        <!-- task-974 / R35: only hosts that opt into the "persona" section
-                             (today: the instance panel) get the editor; templateId stays frozen. -->
-                        <Textarea
-                            v-if="canEdit('persona')"
-                            v-model="personaDraft"
-                            data-form-field="principal.systemPrompt"
-                            data-testid="apd-persona-input"
-                            rows="6"
-                            :maxlength="PERSONA_MAX_LENGTH"
-                            :disabled="personaSaving"
-                            :placeholder="t(K + 'personaPlaceholder')"
-                        />
-                        <p
-                            v-if="!personaValid"
-                            class="text-xs text-destructive"
-                            role="alert"
-                            data-testid="apd-persona-too-long"
-                        >
-                            {{ t(K + "personaTooLong", { max: PERSONA_MAX_LENGTH }) }}
-                        </p>
-                        <span
-                            v-if="canEdit('persona') && personaDirty"
-                            class="text-xs text-amber-600 dark:text-amber-400"
-                            data-testid="apd-persona-unsaved"
-                        >
-                            {{ t(K + "unsaved") }}
-                        </span>
-                        <div v-if="sectionErrors.persona" class="space-y-2">
-                            <ErrorBlock
-                                :presentation="sectionErrors.persona"
-                                testid="apd-persona-error"
-                            />
-                            <Button
-                                v-if="canEdit('persona')"
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                data-testid="apd-persona-retry"
-                                :disabled="personaSaving"
-                                @click="savePersona"
-                            >
-                                {{ t(K + "retry") }}
-                            </Button>
-                        </div>
-                        <p class="text-xs leading-5 text-muted-foreground">
-                            {{
-                                canEdit("persona")
-                                    ? t(K + "personaEditHint")
-                                    : t(K + "personaFrozenNote")
-                            }}
-                        </p>
-                    </div>
+                    <AgentPersonaSection
+                        ref="personaSection"
+                        :principal-id="principal.principalId"
+                        :ownership="principal.ownership"
+                        :template-name="principal.templateName"
+                        :system-prompt="principal.systemPrompt"
+                        :editable="canEdit('persona')"
+                        @changed="onPersonaChanged"
+                    />
                 </section>
 
                 <!-- 模型意图（可写；instance 层只读） -->
@@ -1211,6 +1141,9 @@ function discardAndClose() {
                     <h3 class="text-sm font-medium text-muted-foreground">
                         {{ t(K + "sectionHooks") }}
                     </h3>
+                    <p class="text-xs leading-5 text-muted-foreground">
+                        {{ t(K + "hooksHelp") }}
+                    </p>
                     <p v-if="advisors.length === 0" class="text-sm text-muted-foreground">
                         {{ t(K + "hooksEmpty") }}
                     </p>
@@ -1218,9 +1151,22 @@ function discardAndClose() {
                         <li
                             v-for="(advisor, index) in advisors"
                             :key="index"
-                            class="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                            class="flex flex-wrap items-start gap-2 rounded-md border border-border px-3 py-2 text-sm"
                         >
-                            <span class="font-medium">{{ advisor.kind }}</span>
+                            <div class="min-w-0 space-y-0.5">
+                                <p>
+                                    <span class="text-muted-foreground">
+                                        {{ t(K + "hooksKindLabel") }}：
+                                    </span>
+                                    <span class="font-medium">
+                                        {{ hookKindLabel(advisor.kind) }}
+                                    </span>
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ t(K + "hooksEventLabel") }}：
+                                    {{ hookEventLabel(advisor.on[0] ?? "") }}
+                                </p>
+                            </div>
                             <Select
                                 v-if="canEdit('hooks')"
                                 :model-value="advisor.on[0] ?? advisorEventOptions[0]"
@@ -1242,11 +1188,13 @@ function discardAndClose() {
                                         :key="action"
                                         :value="action"
                                     >
-                                        {{ action }}
+                                        {{ hookEventLabel(action) }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
-                            <Badge v-else variant="outline">{{ advisor.on.join(" · ") }}</Badge>
+                            <Badge v-else variant="outline">
+                                {{ advisor.on.map(hookEventLabel).join(" · ") }}
+                            </Badge>
                             <Button
                                 v-if="canEdit('hooks')"
                                 type="button"
@@ -1277,7 +1225,7 @@ function discardAndClose() {
                                         :key="kind"
                                         :value="kind"
                                     >
-                                        {{ kind }}
+                                        {{ hookKindLabel(kind) }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -1295,7 +1243,7 @@ function discardAndClose() {
                                         :key="action"
                                         :value="action"
                                     >
-                                        {{ action }}
+                                        {{ hookEventLabel(action) }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -1342,6 +1290,12 @@ function discardAndClose() {
                     <h3 class="text-sm font-medium text-muted-foreground">
                         {{ t(K + "sectionCapabilities") }}
                     </h3>
+                    <p class="text-xs leading-5 text-muted-foreground">
+                        {{ t(K + "authorizationVocabulary") }}
+                    </p>
+                    <p class="text-xs leading-5 text-muted-foreground">
+                        {{ t(K + "rolesHelp") }}
+                    </p>
                     <p
                         v-if="rolesLoading"
                         class="flex items-center gap-2 text-sm text-muted-foreground"
@@ -1493,16 +1447,33 @@ function discardAndClose() {
                      spacer 紧跟其前：粘性条是覆盖式的（sticky bottom-0），滚到底时会盖住最后一节
                      （真栈实测过「工作区角色」标题被盖掉一半），留一条与条等高的空白让覆盖区落在空处。 -->
                 <div
-                    v-if="canEdit('model') || canEdit('delegation') || canEdit('hooks')"
+                    v-if="
+                        canEdit('persona') ||
+                        canEdit('model') ||
+                        canEdit('delegation') ||
+                        canEdit('hooks')
+                    "
                     class="h-14"
                     aria-hidden="true"
                     data-testid="apd-save-bar-spacer"
                 />
-                <div
-                    v-if="canEdit('model') || canEdit('delegation') || canEdit('hooks')"
-                    class="sticky bottom-0 -mx-6 flex items-center gap-2 border-t border-border bg-background px-6 py-3"
+                <DialogFooter
+                    v-if="
+                        canEdit('persona') ||
+                        canEdit('model') ||
+                        canEdit('delegation') ||
+                        canEdit('hooks')
+                    "
+                    class="sticky bottom-0 z-10 flex-col px-4 py-3 sm:justify-end"
                     data-testid="apd-save-bar"
                 >
+                    <span
+                        v-if="pendingSectionCount > 0"
+                        class="text-xs text-muted-foreground"
+                        data-testid="apd-save-all-hint"
+                    >
+                        {{ t(K + "saveAllPending", { count: pendingSectionCount }) }}
+                    </span>
                     <Button
                         type="button"
                         size="sm"
@@ -1512,14 +1483,7 @@ function discardAndClose() {
                     >
                         {{ groupSaving ? t(K + "saving") : t(K + "saveAll") }}
                     </Button>
-                    <span
-                        v-if="pendingSectionCount > 0"
-                        class="text-xs text-muted-foreground"
-                        data-testid="apd-save-all-hint"
-                    >
-                        {{ t(K + "saveAllPending", { count: pendingSectionCount }) }}
-                    </span>
-                </div>
+                </DialogFooter>
             </div>
 
             <AlertDialog

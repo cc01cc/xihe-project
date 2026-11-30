@@ -3,12 +3,14 @@ package com.cc01cc.p.xihe.cp.workspace;
 import com.cc01cc.p.xihe.cp.agent.AgentMemoryWire;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.service.AgentMemoryService;
 import com.cc01cc.p.xihe.cp.service.AgentMemoryWriteAuthorizer;
+import com.cc01cc.p.xihe.cp.service.AgentPrincipalBindingAuthority;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.AgentSpawnSessionReadService;
 import com.cc01cc.p.xihe.cp.util.JacksonNodeExit;
@@ -46,6 +48,8 @@ public class WorkspaceAgentController {
     private final AgentMemoryService agentMemoryService;
     private final AgentMemoryWriteAuthorizer memoryWriteAuthorizer;
     private final AgentSpawnSessionReadService spawnSessionReadService;
+    private final AgentPrincipalBindingAuthority bindingAuthority;
+    private final ConfigService configService;
     private final ObjectMapper objectMapper;
     private final AuditLogger auditLogger;
 
@@ -53,12 +57,16 @@ public class WorkspaceAgentController {
                                     AgentMemoryService agentMemoryService,
                                     AgentMemoryWriteAuthorizer memoryWriteAuthorizer,
                                     AgentSpawnSessionReadService spawnSessionReadService,
+                                    AgentPrincipalBindingAuthority bindingAuthority,
+                                    ConfigService configService,
                                     ObjectMapper objectMapper,
                                     AuditLogger auditLogger) {
         this.agentPrincipalService = agentPrincipalService;
         this.agentMemoryService = agentMemoryService;
         this.memoryWriteAuthorizer = memoryWriteAuthorizer;
         this.spawnSessionReadService = spawnSessionReadService;
+        this.bindingAuthority = bindingAuthority;
+        this.configService = configService;
         this.objectMapper = objectMapper;
         this.auditLogger = auditLogger;
     }
@@ -90,9 +98,11 @@ public class WorkspaceAgentController {
         try {
             String actor = requireActor();
             UUID workspace = parseUuid(workspaceId);
+            String defaultPrincipalId = trimToNull(configService.resolve(
+                    "agent-config", "defaultAgentPrincipalId", UUID.fromString(actor), workspace));
             List<Map<String, Object>> views = agentPrincipalService.listWorkspaceAgents(
                     actor, workspace).stream()
-                    .map(this::toView).toList();
+                    .map(view -> toView(view, defaultPrincipalId)).toList();
             // PLAN-0622 M1.2 frozen envelope: `{agents:[…]}` (was a bare array before).
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("agents", views);
@@ -109,9 +119,45 @@ public class WorkspaceAgentController {
         }
     }
 
-    // task-1373: PUT/DELETE /{principalId}/default are removed with the binding default flag (V193).
-    // "Which agent answers by default" is a roster question (session_participants) plus the
-    // agent-config.defaultAgentPrincipalId config chain — never a per-binding flag on the wire.
+    /**
+     * task-1669: the default is a config value, not a per-binding flag. The route remains the
+     * workspace-agent face so the caller still passes the same two-tier authorization that the
+     * panel already uses; the stored source is exactly {@code agent-config.defaultAgentPrincipalId}.
+     */
+    @PreAuthorize("isAuthenticated()")
+    @PutMapping("/{principalId}/default")
+    public ResponseEntity<?> setDefault(@PathVariable String workspaceId, @PathVariable String principalId) {
+        try {
+            AgentPrincipalBindingAuthority.Caller caller =
+                    bindingAuthority.require(principalId, workspaceId);
+            agentPrincipalService.requireActiveWorkspaceBinding(principalId, workspaceId);
+            configService.putLayer("workspace", "agent-config",
+                    Map.of("defaultAgentPrincipalId", principalId), caller.actorUserId(), null,
+                    caller.workspaceId());
+            auditLogger.record(null, "workspace-agent", "default_agent_set",
+                    "principalId=" + principalId, workspaceId, caller.actorUserId());
+            return ResponseEntity.noContent().build();
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /** Clears the workspace layer; the config chain then falls back to user/instance. */
+    @PreAuthorize("isAuthenticated()")
+    @DeleteMapping("/{principalId}/default")
+    public ResponseEntity<?> clearDefault(@PathVariable String workspaceId, @PathVariable String principalId) {
+        try {
+            AgentPrincipalBindingAuthority.Caller caller =
+                    bindingAuthority.require(principalId, workspaceId);
+            configService.deleteKey("workspace", "agent-config", "defaultAgentPrincipalId",
+                    caller.actorUserId(), null, caller.workspaceId());
+            auditLogger.record(null, "workspace-agent", "default_agent_cleared",
+                    "principalId=" + principalId, workspaceId, caller.actorUserId());
+            return ResponseEntity.noContent().build();
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
 
     /**
      * task-448 (D-1286 / ui-2 417 P1-6): the live-cap public read face. Returns the LIVE
@@ -452,7 +498,8 @@ public class WorkspaceAgentController {
         return view;
     }
 
-    private Map<String, Object> toView(AgentPrincipalService.WorkspaceAgentView view) {
+    private Map<String, Object> toView(AgentPrincipalService.WorkspaceAgentView view,
+                                       String defaultPrincipalId) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("principalId", view.principalId());
         result.put("name", view.name());
@@ -476,6 +523,9 @@ public class WorkspaceAgentController {
         result.put("contextPolicy", JacksonNodeExit.toDocument(objectMapper, view.contextPolicy()));
         // D27: `disabledAt` is projected as a boolean — the UI gates badges/buttons on it.
         result.put("disabled", view.disabled());
+        // task-1669: one server-side default read face. The value is the resolved config chain,
+        // not a local guess and not a resurrected workspace_agents flag.
+        result.put("isDefault", view.principalId().toString().equals(defaultPrincipalId));
         // BL-326 / BL-320 L2 (2026-11-05): `presetIds` is `required` in the published WorkspaceAgentView
         // and the service record computes it (PLAN-0629: "the workspace-scoped presets that authorize
         // this row"), but this hand-written serializer never emitted it — `git log -S'roleIds'` on this
@@ -483,6 +533,10 @@ public class WorkspaceAgentController {
         // AgentRoleBindingsSection is designed against it.
         result.put("presetIds", view.roleIds());
         return result;
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     /**

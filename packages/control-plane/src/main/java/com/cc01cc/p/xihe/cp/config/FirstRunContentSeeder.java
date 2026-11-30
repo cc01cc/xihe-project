@@ -24,22 +24,32 @@ import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
 import com.cc01cc.p.xihe.cp.service.WorkspacelessDefaultRoster;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.skill.FirstRunSkillSeeder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.env.Environment;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.UUID;
 
 /**
@@ -97,6 +107,24 @@ public class FirstRunContentSeeder {
 
     private static final Logger logger = LoggerFactory.getLogger(FirstRunContentSeeder.class);
 
+    /** Independently retryable first-run units. Order is the dependency order. */
+    static final String GROUP_CONNECTIONS = "connections";
+    static final String GROUP_SUBJECTS = "subjects";
+    static final String GROUP_GRANTS = "grants";
+    static final String GROUP_DEFAULT_AGENT_SET = "defaultAgentSet";
+    static final String GROUP_WORKSPACE = "workspace";
+    static final String GROUP_SKILLS = "skills";
+    static final List<String> SEED_GROUPS = List.of(
+            GROUP_CONNECTIONS, GROUP_SUBJECTS, GROUP_GRANTS,
+            GROUP_DEFAULT_AGENT_SET, GROUP_WORKSPACE, GROUP_SKILLS);
+
+    static final String STATUS_COMPLETE = "complete";
+    static final String STATUS_PENDING = "pending";
+    static final String STATUS_SKIPPED = "skipped";
+    static final String STATUS_FAILED = "failed";
+
+    private static final String STATUS_FILE = ".first-run-seed-status.properties";
+
     /** {@code cp.bootstrap.seed-content}: {@code auto} (product default) | {@code true} | {@code false}. */
     static final String MODE_AUTO = "auto";
     static final String MODE_TRUE = "true";
@@ -107,6 +135,11 @@ public class FirstRunContentSeeder {
 
     static final String LEAD_NAME = "Lead";
     static final List<String> WORKER_NAMES = List.of("WorkerA", "WorkerB");
+
+    /** task-1675: the persona bodies are seed resources, not Java string literals. */
+    static final String LEAD_PERSONA_RESOURCE = "agent-personas/lead.md";
+    static final String WORKER_A_PERSONA_RESOURCE = "agent-personas/worker-a.md";
+    static final String WORKER_B_PERSONA_RESOURCE = "agent-personas/worker-b.md";
 
     /**
      * task-994 (user ruling 2026-11-24, option A): a fresh install grants instance-scope
@@ -216,6 +249,7 @@ public class FirstRunContentSeeder {
     private final GrantPresetRepository presets;
     private final PresetGrantMaterializer grantMaterializer;
     private final AuditLogger audit;
+    private final FirstRunSkillSeeder skillSeeder;
 
     private final boolean postgres;
     private final String seedContent;
@@ -224,8 +258,24 @@ public class FirstRunContentSeeder {
     /** Warnings of the last run, for the first-run page (task-149); never null, never unmodifiable. */
     private final List<String> lastRunWarnings = new ArrayList<>();
 
+    /** Per-group journal. DB rows remain the content truth; this only makes retries explicit. */
+    private final Map<String, GroupStatus> groupStatuses = new LinkedHashMap<>();
+    private boolean statusLoaded;
+    private boolean seedInitialized;
+    private boolean persistRegistered;
+
     /** task-18 J4: the last run left the subjects unbound ("待绑定") because the catalog had no model id. */
     private boolean lastModelIntentPending;
+
+    record GroupStatus(String state, String lastError, Instant finishedAt) {
+        static GroupStatus pending() {
+            return new GroupStatus(STATUS_PENDING, null, null);
+        }
+
+        boolean terminal() {
+            return STATUS_COMPLETE.equals(state) || STATUS_SKIPPED.equals(state);
+        }
+    }
 
     public FirstRunContentSeeder(WorkspaceService workspaceService,
                                  WorkspaceRepository workspaces,
@@ -246,7 +296,8 @@ public class FirstRunContentSeeder {
                                  GrantPresetBindingRepository presetBindings,
                                  GrantPresetRepository presets,
                                  PresetGrantMaterializer grantMaterializer,
-                                 AuditLogger audit) {
+                                 AuditLogger audit,
+                                 FirstRunSkillSeeder skillSeeder) {
         this.workspaceService = workspaceService;
         this.workspaces = workspaces;
         this.providerConnectionService = providerConnectionService;
@@ -270,6 +321,7 @@ public class FirstRunContentSeeder {
         this.presets = presets;
         this.grantMaterializer = grantMaterializer;
         this.audit = audit;
+        this.skillSeeder = skillSeeder;
     }
 
     /** Warnings of the most recent {@link #seed(User)} call; empty when everything landed. */
@@ -287,37 +339,85 @@ public class FirstRunContentSeeder {
     }
 
     /**
+     * The status face for {@code GET /api/v1/auth/seed-status}. Group state is persisted below the
+     * default workspace root, not inferred from "any row exists": the whole P0 was caused by one
+     * global non-empty check turning every later group into a permanent no-op.
+     */
+    public synchronized Map<String, Object> statusSnapshot() {
+        loadStatus();
+        Map<String, Object> groups = new LinkedHashMap<>();
+        for (String group : SEED_GROUPS) {
+            GroupStatus status = groupStatuses.getOrDefault(group, GroupStatus.pending());
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("status", status.state());
+            row.put("lastError", status.lastError());
+            row.put("finishedAt", status.finishedAt() == null ? null : status.finishedAt().toString());
+            groups.put(group, row);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("initialized", seedInitialized);
+        result.put("pending", needsRetry());
+        result.put("groups", groups);
+        result.put("warnings", List.copyOf(lastRunWarnings));
+        return result;
+    }
+
+    /** True while a group can still be completed without restarting CP. */
+    public synchronized boolean needsRetry() {
+        loadStatus();
+        return SEED_GROUPS.stream()
+                .map(group -> groupStatuses.getOrDefault(group, GroupStatus.pending()))
+                .anyMatch(status -> !status.terminal());
+    }
+
+    /**
      * Seeds the content group for {@code admin}, in the caller's transaction. Idempotent: see the
      * class javadoc for the three keys, and reads {@code cp.bootstrap.seed-content} for the gate.
      */
-    public void seed(User admin) {
+    public synchronized void seed(User admin) {
+        loadStatus();
         lastRunWarnings.clear();
         lastModelIntentPending = false;
         if (!postgres) {
+            markAll(STATUS_SKIPPED, H2_SKIP_MESSAGE);
             logger.info(H2_SKIP_MESSAGE);
+            persistAfterTransaction();
             return;
         }
         String mode = normalizeMode(seedContent);
         if (MODE_FALSE.equals(mode)) {
+            markAll(STATUS_SKIPPED, "cp.bootstrap.seed-content=false");
             logger.info("seed-content: disabled by cp.bootstrap.seed-content=false");
+            persistAfterTransaction();
             return;
         }
-        if (!MODE_TRUE.equals(mode) && instanceHasContent()) {
-            logger.info(SKIPPED_NON_EMPTY);
+        if (!seedInitialized) {
+            if (MODE_AUTO.equals(mode) && hasSeededContent()) {
+                markAll(STATUS_SKIPPED, SKIPPED_NON_EMPTY);
+                seedInitialized = true;
+                logger.info(SKIPPED_NON_EMPTY);
+                persistAfterTransaction();
+                return;
+            }
+            markAll(STATUS_PENDING, null);
+            seedInitialized = true;
+        } else if (MODE_AUTO.equals(mode) && !needsRetry()) {
+            logger.info("seed-content: all groups are already terminal");
             return;
         }
         String previousUser = TenantContext.getUserId();
         TenantContext.setUserId(admin.getId().toString());
         try {
-            ProviderConnection connection = seedConnections();
-            seedSubjects(admin, connection);
-            seedExecGrant(admin);
+            ProviderConnection connection = groupConnections();
+            groupSubjects(admin, connection);
+            groupExecGrant(admin);
             // task-932 order matters: the default agent set NAMES the seeded subjects, so it can only be
             // written after they exist, and the seeded workspace must be created after it so that the
             // ordinary workspace-creation path materializes it. The seed deliberately does not write
             // workspace_agents rows itself — one code path, one set of gates (D-1922).
-            seedDefaultAgentSet(admin);
-            seedWorkspace(admin);
+            groupDefaultAgentSet(admin);
+            groupWorkspace(admin);
+            groupSkills(admin);
         } finally {
             if (previousUser == null) {
                 TenantContext.clear();
@@ -325,9 +425,10 @@ public class FirstRunContentSeeder {
                 TenantContext.setUserId(previousUser);
             }
         }
-        logger.info("seed-content: first-run content seeded (workspace, provider connections={}, subjects={}) warnings={}",
+        persistAfterTransaction();
+        logger.info("seed-content: grouped seed finished (provider connections={}, subjects={}) warnings={} pending={}",
                 SEED_CONNECTIONS.size(),
-                WORKER_NAMES.size() + 1, lastRunWarnings.size());
+                WORKER_NAMES.size() + 1, lastRunWarnings.size(), needsRetry());
     }
 
     /**
@@ -351,9 +452,123 @@ public class FirstRunContentSeeder {
         return MODE_AUTO;
     }
 
-    /** "Has content" is about the three groups this seeder owns, not about users or org units. */
-    private boolean instanceHasContent() {
+    /**
+     * First-run claim only. It deliberately does not gate later group retries: once the state file
+     * exists, {@link #needsRetry()} decides what runs.
+     */
+    private boolean hasSeededContent() {
         return workspaces.count() > 0 || providerConnections.count() > 0 || agentPrincipals.count() > 0;
+    }
+
+    private ProviderConnection groupConnections() {
+        if (!shouldRun(GROUP_CONNECTIONS)) {
+            return findPrimaryConnection();
+        }
+        int warningsBefore = lastRunWarnings.size();
+        ProviderConnection connection = seedConnections();
+        String warning = warningSince(warningsBefore);
+        if (connection == null) {
+            record(GROUP_CONNECTIONS, STATUS_PENDING, warning);
+        } else {
+            record(GROUP_CONNECTIONS, STATUS_COMPLETE, warning);
+        }
+        return connection;
+    }
+
+    private void groupSubjects(User admin, ProviderConnection connection) {
+        if (!shouldRun(GROUP_SUBJECTS)) {
+            return;
+        }
+        int warningsBefore = lastRunWarnings.size();
+        seedSubjects(admin, connection);
+        record(GROUP_SUBJECTS, STATUS_COMPLETE, warningSince(warningsBefore));
+    }
+
+    private void groupExecGrant(User admin) {
+        if (!shouldRun(GROUP_GRANTS)) {
+            return;
+        }
+        int warningsBefore = lastRunWarnings.size();
+        seedExecGrant(admin);
+        record(GROUP_GRANTS, STATUS_COMPLETE, warningSince(warningsBefore));
+    }
+
+    private void groupDefaultAgentSet(User admin) {
+        if (!shouldRun(GROUP_DEFAULT_AGENT_SET)) {
+            return;
+        }
+        int warningsBefore = lastRunWarnings.size();
+        seedDefaultAgentSet(admin);
+        seedDefaultAgentPrincipalId(admin);
+        String warning = warningSince(warningsBefore);
+        record(GROUP_DEFAULT_AGENT_SET,
+                warning == null ? STATUS_COMPLETE : STATUS_SKIPPED, warning);
+    }
+
+    private void groupWorkspace(User admin) {
+        if (!shouldRun(GROUP_WORKSPACE)) {
+            return;
+        }
+        int warningsBefore = lastRunWarnings.size();
+        Workspace workspace = seedWorkspace(admin);
+        String warning = warningSince(warningsBefore);
+        record(GROUP_WORKSPACE,
+                workspace == null ? STATUS_PENDING : STATUS_COMPLETE, warning);
+    }
+
+    private void groupSkills(User admin) {
+        if (!shouldRun(GROUP_SKILLS)) {
+            return;
+        }
+        if (skillSeeder == null) {
+            record(GROUP_SKILLS, STATUS_SKIPPED,
+                    "starter Skill seeder is not installed in this build");
+            return;
+        }
+        int warningsBefore = lastRunWarnings.size();
+        FirstRunSkillSeeder.Result result = skillSeeder.seed(admin);
+        result.warnings().forEach(this::warn);
+        String warning = warningSince(warningsBefore);
+        record(GROUP_SKILLS,
+                result.bindingsCreated() + result.bindingsExisting() == FirstRunSkillSeeder.STARTER_SKILLS.size()
+                        ? STATUS_COMPLETE : STATUS_PENDING,
+                warning);
+    }
+
+    private ProviderConnection findPrimaryConnection() {
+        if (SEED_CONNECTIONS.isEmpty()) {
+            return null;
+        }
+        try {
+            String ownerId = instanceIdentity.ownerId();
+            SeedConnection first = SEED_CONNECTIONS.getFirst();
+            return providerConnections.findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
+                    ProviderConnection.OWNER_INSTANCE, ownerId, first.providerId(), CONNECTION_KEY)
+                    .orElse(null);
+        } catch (IllegalStateException notSeededYet) {
+            return null;
+        }
+    }
+
+    private boolean shouldRun(String group) {
+        return !groupStatuses.getOrDefault(group, GroupStatus.pending()).terminal();
+    }
+
+    private void record(String group, String state, String lastError) {
+        groupStatuses.put(group, new GroupStatus(state, trimToNull(lastError), Instant.now()));
+    }
+
+    private void markAll(String state, String lastError) {
+        for (String group : SEED_GROUPS) {
+            record(group, state, lastError);
+        }
+    }
+
+    private String warningSince(int index) {
+        if (lastRunWarnings.size() <= index) {
+            return null;
+        }
+        return String.join(" | ", lastRunWarnings.subList(index, lastRunWarnings.size()));
     }
 
     /**
@@ -666,6 +881,35 @@ public class FirstRunContentSeeder {
                 ids.size(), DEFAULT_SET_DOMAIN, DEFAULT_SET_KEY);
     }
 
+    /**
+     * task-1669: the default-agent key is a sibling of {@code defaultParticipants}, never a
+     * replacement for it. The subjects have just been seeded, so Lead is the only honest default.
+     */
+    private void seedDefaultAgentPrincipalId(User admin) {
+        String key = "defaultAgentPrincipalId";
+        if (configService.envOverridden("agent-config").containsKey(key)) {
+            warn("seed-content: skipped the default Agent -- agent-config." + key + " is env-locked");
+            return;
+        }
+        if (configService.isAdminLocked("agent-config", key)) {
+            warn("seed-content: skipped the default Agent -- agent-config." + key
+                    + " is administrator-locked");
+            return;
+        }
+        if (trimToNull(configService.instanceValue("agent-config", key)) != null) {
+            return;
+        }
+        for (AgentPrincipal subject : agentPrincipals.findByCreatedByUserId(admin.getId().toString())) {
+            if (LEAD_NAME.equals(subject.getName())) {
+                configService.putLayer("instance", "agent-config",
+                        Map.of(key, subject.getId().toString()), "first-run-seed", null, null);
+                logger.info("seed-content: seeded defaultAgentPrincipalId principalId={}", subject.getId());
+                return;
+            }
+        }
+        warn("seed-content: skipped the default Agent -- the seeded Lead subject was not found");
+    }
+
     /** The default set's order: Lead first, then the workers, exactly as {@link #seedSubjects} creates them. */
     private static List<String> seedSubjectNames() {
         List<String> names = new ArrayList<>();
@@ -686,9 +930,26 @@ public class FirstRunContentSeeder {
         String model = intent.model();
         AgentPrincipal created = agentPrincipalService.createPrincipalFromTemplate(adminId, name, null,
                 provider, model, null, null, null, null, null);
+        created = agentPrincipalService.seedPersona(created.getId(),
+                UUID.nameUUIDFromBytes(("first-run-persona:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                        .toString(),
+                personaFor(name));
         logger.info("seed-content: seeded the subject name={} id={} model={}/{}", name, created.getId(),
                 provider, model);
         return created;
+    }
+
+    private static String personaFor(String name) {
+        String resource = LEAD_NAME.equals(name)
+                ? LEAD_PERSONA_RESOURCE
+                : "WorkerA".equals(name) ? WORKER_A_PERSONA_RESOURCE : WORKER_B_PERSONA_RESOURCE;
+        try {
+            return new ClassPathResource(resource)
+                    .getContentAsString(StandardCharsets.UTF_8).trim();
+        } catch (IOException failure) {
+            throw new IllegalStateException("First-run seed persona resource is missing: " + resource,
+                    failure);
+        }
     }
 
     /**
@@ -710,9 +971,130 @@ public class FirstRunContentSeeder {
         }
     }
 
+    private void loadStatus() {
+        if (statusLoaded) {
+            return;
+        }
+        statusLoaded = true;
+        groupStatuses.clear();
+        Path file = statusFile();
+        if (!Files.isRegularFile(file)) {
+            SEED_GROUPS.forEach(group -> groupStatuses.put(group, GroupStatus.pending()));
+            return;
+        }
+        Properties properties = new Properties();
+        try (InputStream input = Files.newInputStream(file)) {
+            properties.load(input);
+        } catch (IOException | SecurityException failure) {
+            logger.warn("seed-content: could not read grouped seed status {} ({})",
+                    file, failure.getClass().getSimpleName());
+            SEED_GROUPS.forEach(group -> groupStatuses.put(group, GroupStatus.pending()));
+            return;
+        }
+        seedInitialized = Boolean.parseBoolean(properties.getProperty("initialized", "false"));
+        for (String group : SEED_GROUPS) {
+            String prefix = "group." + group + ".";
+            String state = properties.getProperty(prefix + "state", STATUS_PENDING);
+            String error = trimToNull(properties.getProperty(prefix + "error"));
+            String finishedAt = trimToNull(properties.getProperty(prefix + "finishedAt"));
+            Instant instant = null;
+            if (finishedAt != null) {
+                try {
+                    instant = Instant.parse(finishedAt);
+                } catch (java.time.format.DateTimeParseException ignored) {
+                    instant = null;
+                }
+            }
+            groupStatuses.put(group, new GroupStatus(state, error, instant));
+        }
+        int warningCount = 0;
+        try {
+            warningCount = Integer.parseInt(properties.getProperty("warnings.count", "0"));
+        } catch (NumberFormatException ignored) {
+            warningCount = 0;
+        }
+        lastRunWarnings.clear();
+        for (int i = 0; i < warningCount; i++) {
+            String warning = properties.getProperty("warnings." + i);
+            if (warning != null) {
+                lastRunWarnings.add(warning);
+            }
+        }
+    }
+
+    private void persistAfterTransaction() {
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+                && TransactionSynchronizationManager.isSynchronizationActive()) {
+            if (!persistRegistered) {
+                persistRegistered = true;
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        persistRegistered = false;
+                        persistStatus();
+                    }
+
+                    @Override
+                    public void afterCompletion(int status) {
+                        persistRegistered = false;
+                    }
+                });
+            }
+            return;
+        }
+        persistStatus();
+    }
+
+    private void persistStatus() {
+        Path file = statusFile();
+        Path directory = file.getParent();
+        Properties properties = new Properties();
+        properties.setProperty("initialized", Boolean.toString(seedInitialized));
+        for (String group : SEED_GROUPS) {
+            GroupStatus status = groupStatuses.getOrDefault(group, GroupStatus.pending());
+            String prefix = "group." + group + ".";
+            properties.setProperty(prefix + "state", status.state());
+            if (status.lastError() != null) {
+                properties.setProperty(prefix + "error", status.lastError());
+            }
+            if (status.finishedAt() != null) {
+                properties.setProperty(prefix + "finishedAt", status.finishedAt().toString());
+            }
+        }
+        properties.setProperty("warnings.count", Integer.toString(lastRunWarnings.size()));
+        for (int i = 0; i < lastRunWarnings.size(); i++) {
+            properties.setProperty("warnings." + i, lastRunWarnings.get(i));
+        }
+        try {
+            if (directory != null) {
+                Files.createDirectories(directory);
+            }
+            Path temporary = Files.createTempFile(directory, "seed-status-", ".properties");
+            try (OutputStream output = Files.newOutputStream(temporary)) {
+                properties.store(output, "Xihe first-run seed group status");
+            }
+            try {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException notAtomic) {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException | InvalidPathException | SecurityException failure) {
+            logger.warn("seed-content: could not persist grouped seed status {} ({})",
+                    file, failure.getClass().getSimpleName());
+        }
+    }
+
+    private Path statusFile() {
+        // Kept inside the seeded workspace root: the launcher's host root may hold several
+        // workspaces, while this journal belongs to the one default workspace this seeder owns.
+        return Path.of(resolveWorkspaceRoot()).resolve(STATUS_FILE);
+    }
+
     /**
-     * Four levels, highest first: {@code XIHE_SEED_WORKSPACE_ROOT}, {@code cp.bootstrap.seed-workspace-root},
-     * {@code $XIHE_DATA_DIR/workspaces/default}, {@code ~/.xihe/workspaces/default}.
+     * Five levels, highest first: {@code XIHE_SEED_WORKSPACE_ROOT}, {@code cp.bootstrap.seed-workspace-root},
+     * {@code XIHE_WORKSPACE_HOST_ROOT/default}, {@code $XIHE_DATA_DIR/workspaces/default},
+     * {@code ~/.xihe/workspaces/default}.
      */
     private String resolveWorkspaceRoot() {
         String fromEnv = trimToNull(environment.getProperty("XIHE_SEED_WORKSPACE_ROOT"));
@@ -722,6 +1104,10 @@ public class FirstRunContentSeeder {
         String fromProperty = trimToNull(seedWorkspaceRoot);
         if (fromProperty != null) {
             return fromProperty;
+        }
+        String hostRoot = trimToNull(environment.getProperty("XIHE_WORKSPACE_HOST_ROOT"));
+        if (hostRoot != null) {
+            return Path.of(hostRoot, "default").toString();
         }
         String dataDir = trimToNull(environment.getProperty("XIHE_DATA_DIR"));
         if (dataDir != null) {

@@ -1,6 +1,8 @@
 package com.cc01cc.p.xihe.cp.service;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
@@ -18,13 +20,23 @@ import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 /**
@@ -201,11 +213,75 @@ public class AgentPrincipalService {
     public JsonNode updatePrincipalHooks(String actorUserId, UUID principalId, JsonNode hooks) { return this.settings.updatePrincipalHooks(actorUserId, principalId, hooks); }
     @Transactional
     public PrincipalSettings applyPrincipalSettings(String actorUserId, UUID principalId, PrincipalSettingsPatch patch) {
-        return this.settings.applyPrincipalSettings(actorUserId, principalId, patch);
+        return applySettingsWithPersonaHistory(actorUserId, principalId, patch, false);
     }
     @Transactional
     public PrincipalSettings applyInstancePrincipalSettings(String actorUserId, UUID principalId, PrincipalSettingsPatch patch) {
-        return this.settings.applyInstancePrincipalSettings(actorUserId, principalId, patch);
+        return applySettingsWithPersonaHistory(actorUserId, principalId, patch, true);
+    }
+
+    /** Read face for the persona history; visibility is the same principal read gate. */
+    @Transactional(readOnly = true)
+    public List<PersonaRevision> personaRevisions(String actorUserId, UUID principalId) {
+        getPrincipal(actorUserId, principalId);
+        return readPersonaRevisions(principalId);
+    }
+
+    /**
+     * task-1675 instance-prefix read face. The user-prefix read gate deliberately refuses
+     * INSTANCE-owned rows (task-173), so the platform detail panel needs its own door. The
+     * service still enforces the lifecycle authority; the controller adds the same
+     * {@code cap:instance:admin} + {@code MANAGE_AGENT_PRINCIPALS} gate as every other instance write.
+     */
+    @Transactional(readOnly = true)
+    public List<PersonaRevision> instancePersonaRevisions(String actorUserId, UUID principalId) {
+        UUID actorId = lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
+        lifecycle.requireUser(actorId);
+        AgentPrincipal principal = requireInstancePrincipal(principalId);
+        lifecycle.requireLifecycleAuthority(actorId, principal);
+        return readPersonaRevisions(principal);
+    }
+
+    /** Restore appends a new revision; old revisions are never rewritten. */
+    @Transactional
+    public PrincipalSettings restorePersonaRevision(String actorUserId, UUID principalId, int revision) {
+        // The user prefix must keep refusing INSTANCE-owned rows; applyPrincipalSettings owns that
+        // door check. The instance prefix has its own method below.
+        return restorePersonaRevision(actorUserId, principalId, revision, false);
+    }
+
+    /** task-1675 instance-prefix restore: same append-only rule, instance write door. */
+    @Transactional
+    public PrincipalSettings restoreInstancePersonaRevision(String actorUserId, UUID principalId,
+                                                            int revision) {
+        UUID actorId = lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
+        lifecycle.requireUser(actorId);
+        AgentPrincipal principal = requireInstancePrincipal(principalId);
+        lifecycle.requireLifecycleAuthority(actorId, principal);
+        return restorePersonaRevision(actorUserId, principalId, revision, true);
+    }
+
+    /**
+     * task-1675 seed hook: the bootstrap seeder owns no persona policy, but it must give the three
+     * default subjects distinct initial revisions.
+     */
+    @Transactional
+    public AgentPrincipal seedPersona(UUID principalId, String personaId, String systemPrompt) {
+        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
+                .orElseThrow(AgentPrincipalService::principalNotFound);
+        ObjectNode snapshot = snapshot(principal);
+        snapshot.put("personaId", personaId);
+        snapshot.put("personaRevision", 1);
+        snapshot.put("systemPrompt", systemPrompt);
+        ArrayNode revisions = snapshot.putArray("personaRevisions");
+        ObjectNode first = revisions.addObject();
+        first.put("revision", 1);
+        first.put("systemPrompt", systemPrompt);
+        first.put("createdAt", Instant.now().toString());
+        first.put("createdBy", principal.getCreatedByUserId() == null
+                ? "" : principal.getCreatedByUserId());
+        principal.setTemplateSnapshot(snapshot);
+        return agentPrincipalRepository.save(principal);
     }
     public JsonNode readDelegationPolicy(String principalIdValue) { return this.settings.readDelegationPolicy(principalIdValue); }
     public String readPrincipalName(String principalIdValue) { return this.settings.readPrincipalName(principalIdValue); }
@@ -311,6 +387,158 @@ public class AgentPrincipalService {
     public record PrincipalSettings(JsonNode hooks, JsonNode contextPolicy, JsonNode delegationPolicy,
                                     String defaultModelProvider, String defaultModelName,
                                     JsonNode allowedModels, String systemPrompt) {}
+
+    /** One readable persona revision. The text is returned; audit logs still carry only a hash. */
+    public record PersonaRevision(int revision, String systemPrompt, String createdAt, String createdBy) {}
+
+    private PrincipalSettings applySettingsWithPersonaHistory(String actorUserId, UUID principalId,
+                                                              PrincipalSettingsPatch patch,
+                                                              boolean instancePrefix) {
+        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
+                .orElseThrow(AgentPrincipalService::principalNotFound);
+        ObjectNode snapshot = snapshot(principal);
+        boolean changed = false;
+        int nextRevision = snapshot.path("personaRevision").asInt(1);
+        String nextPrompt = null;
+        if (patch.systemPromptPresent()) {
+            nextPrompt = normalizePersonaPrompt(patch.systemPrompt());
+            String current = optionalText(snapshot, "systemPrompt");
+            changed = !Objects.equals(current, nextPrompt);
+            ensureInitialPersonaRevision(snapshot, principal, current);
+            principal.setTemplateSnapshot(snapshot);
+        }
+        PrincipalSettings result = instancePrefix
+                ? this.settings.applyInstancePrincipalSettings(actorUserId, principalId, patch)
+                : this.settings.applyPrincipalSettings(actorUserId, principalId, patch);
+        if (!changed) {
+            return result;
+        }
+        AgentPrincipal updated = agentPrincipalRepository.findById(principalId)
+                .orElseThrow(AgentPrincipalService::principalNotFound);
+        ObjectNode updatedSnapshot = snapshot(updated);
+        ensureInitialPersonaRevision(updatedSnapshot, updated, null);
+        nextRevision = updatedSnapshot.path("personaRevision").asInt(1) + 1;
+        ArrayNode revisions = updatedSnapshot.withArray("personaRevisions");
+        ObjectNode revision = revisions.addObject();
+        revision.put("revision", nextRevision);
+        if (nextPrompt == null) {
+            revision.putNull("systemPrompt");
+        } else {
+            revision.put("systemPrompt", nextPrompt);
+        }
+        revision.put("createdAt", Instant.now().toString());
+        revision.put("createdBy", actorUserId == null ? "" : actorUserId);
+        updatedSnapshot.put("personaRevision", nextRevision);
+        updated.setTemplateSnapshot(updatedSnapshot);
+        agentPrincipalRepository.save(updated);
+        return result;
+    }
+
+    private PrincipalSettings restorePersonaRevision(String actorUserId, UUID principalId,
+                                                     int revision, boolean instancePrefix) {
+        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
+                .orElseThrow(AgentPrincipalService::principalNotFound);
+        PersonaRevision target = readPersonaRevisions(principal).stream()
+                .filter(item -> item.revision() == revision)
+                .findFirst()
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "PERSONA_REVISION_NOT_FOUND", "Persona revision not found"));
+        PrincipalSettingsPatch patch = new PrincipalSettingsPatch(
+                null, false, null, false, null, false,
+                null, false, null, false, null, false,
+                target.systemPrompt(), true);
+        return instancePrefix
+                ? applyInstancePrincipalSettings(actorUserId, principalId, patch)
+                : applyPrincipalSettings(actorUserId, principalId, patch);
+    }
+
+    private AgentPrincipal requireInstancePrincipal(UUID principalId) {
+        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
+                .orElseThrow(AgentPrincipalService::principalNotFound);
+        if (!principal.isInstanceOwned()) {
+            throw principalNotFound();
+        }
+        return principal;
+    }
+
+    private List<PersonaRevision> readPersonaRevisions(UUID principalId) {
+        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
+                .orElseThrow(AgentPrincipalService::principalNotFound);
+        return readPersonaRevisions(principal);
+    }
+
+    private List<PersonaRevision> readPersonaRevisions(AgentPrincipal principal) {
+        ObjectNode snapshot = snapshot(principal);
+        ensureInitialPersonaRevision(snapshot, principal,
+                optionalText(snapshot, "systemPrompt"));
+        JsonNode revisions = snapshot.path("personaRevisions");
+        List<PersonaRevision> result = new java.util.ArrayList<>();
+        if (revisions.isArray()) {
+            for (JsonNode revision : revisions) {
+                result.add(new PersonaRevision(
+                        revision.path("revision").asInt(),
+                        revision.has("systemPrompt") && revision.get("systemPrompt").isTextual()
+                                ? revision.get("systemPrompt").asText() : null,
+                        revision.path("createdAt").asText(""),
+                        revision.path("createdBy").asText("")));
+            }
+        }
+        result.sort(java.util.Comparator.comparingInt(PersonaRevision::revision).reversed());
+        return List.copyOf(result);
+    }
+
+    private static ObjectNode snapshot(AgentPrincipal principal) {
+        JsonNode raw = principal.getTemplateSnapshot();
+        return raw != null && raw.isObject()
+                ? ((ObjectNode) raw).deepCopy()
+                : com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+    }
+
+    private static void ensureInitialPersonaRevision(ObjectNode snapshot, AgentPrincipal principal,
+                                                     String currentPrompt) {
+        if (!snapshot.hasNonNull("personaId")) {
+            snapshot.put("personaId", UUID.randomUUID().toString());
+        }
+        ArrayNode revisions = snapshot.withArray("personaRevisions");
+        if (!revisions.isEmpty()) {
+            if (!snapshot.has("personaRevision")) {
+                snapshot.put("personaRevision",
+                        revisions.get(revisions.size() - 1).path("revision").asInt(1));
+            }
+            return;
+        }
+        String prompt = currentPrompt == null
+                ? optionalText(snapshot, "systemPrompt") : currentPrompt;
+        snapshot.put("personaRevision", 1);
+        ObjectNode first = revisions.addObject();
+        first.put("revision", 1);
+        if (prompt == null) {
+            first.putNull("systemPrompt");
+        } else {
+            first.put("systemPrompt", prompt);
+        }
+        first.put("createdAt", principal.getCreatedAt() == null
+                ? Instant.now().toString() : principal.getCreatedAt().toString());
+        first.put("createdBy", principal.getCreatedByUserId() == null
+                ? "" : principal.getCreatedByUserId());
+    }
+
+    private static String normalizePersonaPrompt(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private static String optionalText(JsonNode node, String field) {
+        if (node == null || node.path(field).isMissingNode() || !node.path(field).isTextual()) {
+            return null;
+        }
+        String value = node.path(field).asText();
+        return value.isBlank() ? null : value;
+    }
+
+    private static CpApiException principalNotFound() {
+        return new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",
+                "Agent principal not found");
+    }
     /** D25-02/D25-08: preset guards (and any future hook-only preset) never get their cap rewritten. */
     Set<GrantIntersectionEvaluator.PermissionAtom> retainCovered(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
@@ -369,4 +597,85 @@ public class AgentPrincipalService {
                                     boolean disabled,
                                     boolean bindable, String unbindableReason) {}
     record ActiveWorkspaceBinding(AgentPrincipal principal, WorkspaceAgent workspaceAgent) {}
+
+    /**
+     * task-1675 read/restore face. Nested in the service file so the controller can only call the
+     * already-authorized service methods and cannot grow a second persistence path.
+     */
+    @RestController
+    @RequestMapping("/api/v1/agent-principals/{principalId}/persona")
+    public static class PersonaRevisionController {
+
+        private final AgentPrincipalService service;
+
+        public PersonaRevisionController(AgentPrincipalService service) {
+            this.service = service;
+        }
+
+        @GetMapping("/revisions")
+        List<PersonaRevision> revisions(@PathVariable String principalId) {
+            return service.personaRevisions(TenantContext.getUserId(),
+                    parse(principalId));
+        }
+
+        @PostMapping("/revisions/{revision}/restore")
+        ResponseEntity<Void> restore(@PathVariable String principalId,
+                                     @PathVariable int revision) {
+            service.restorePersonaRevision(TenantContext.getUserId(), parse(principalId), revision);
+            return ResponseEntity.noContent().build();
+        }
+
+        private static UUID parse(String value) {
+            try {
+                return UUID.fromString(value);
+            } catch (IllegalArgumentException failure) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                        "A valid principal id is required");
+            }
+        }
+    }
+
+    /**
+     * task-1675 instance-prefix persona read/restore. Kept beside the user-prefix controller so a
+     * platform-owned row never needs the user-prefix read face, which by contract never answers an
+     * INSTANCE row. The gate is the instance write gate used by {@code InstanceAgentPrincipalController}.
+     */
+    @RestController
+    @RequestMapping("/api/v1/instance/agent-principals/{principalId}/persona")
+    public static class InstancePersonaRevisionController {
+
+        private static final String INSTANCE_PERSONA_GATE =
+                "@requesterAuthority.holdsCapabilityAtom('instance:admin')"
+                        + " and @requesterAuthority.holdsActionAtom('MANAGE_AGENT_PRINCIPALS')";
+
+        private final AgentPrincipalService service;
+
+        public InstancePersonaRevisionController(AgentPrincipalService service) {
+            this.service = service;
+        }
+
+        @GetMapping("/revisions")
+        @org.springframework.security.access.prepost.PreAuthorize(INSTANCE_PERSONA_GATE)
+        List<PersonaRevision> revisions(@PathVariable String principalId) {
+            return service.instancePersonaRevisions(TenantContext.getUserId(),
+                    parse(principalId));
+        }
+
+        @PostMapping("/revisions/{revision}/restore")
+        @org.springframework.security.access.prepost.PreAuthorize(INSTANCE_PERSONA_GATE)
+        ResponseEntity<Void> restore(@PathVariable String principalId,
+                                     @PathVariable int revision) {
+            service.restoreInstancePersonaRevision(TenantContext.getUserId(), parse(principalId), revision);
+            return ResponseEntity.noContent().build();
+        }
+
+        private static UUID parse(String value) {
+            try {
+                return UUID.fromString(value);
+            } catch (IllegalArgumentException failure) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                        "A valid principal id is required");
+            }
+        }
+    }
 }

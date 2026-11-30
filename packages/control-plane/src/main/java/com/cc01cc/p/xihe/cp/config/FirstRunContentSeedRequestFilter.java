@@ -15,7 +15,9 @@ import java.io.IOException;
  * task-18 J1/J2: binds the first-run content seed to the <b>product path</b> without inventing an
  * endpoint. The onboarding registration ({@code POST /api/v1/auth/register}) is the request that
  * creates the first account on a default installation, and {@code GET /api/v1/auth/bootstrap-status}
- * is the request the UI issues on every load — it doubles as the retry entry.
+ * is the request the UI issues on every load — it doubles as the retry entry. The first-run page
+ * polls {@code GET /api/v1/auth/seed-status} while it waits for the runtime, so that read is the
+ * second retry entry: a pending workspace group is completed without restarting CP.
  *
  * <h2>Why a servlet filter and not a controller</h2>
  * <p>J2 forbids a new side-channel controller: the trigger has to ride the real flow. The register
@@ -36,6 +38,8 @@ public class FirstRunContentSeedRequestFilter extends OncePerRequestFilter {
 
     static final String REGISTER_PATH = "/api/v1/auth/register";
     static final String BOOTSTRAP_STATUS_PATH = "/api/v1/auth/bootstrap-status";
+    /** The first-run page polls this endpoint while it waits for the runtime to answer. */
+    static final String SEED_STATUS_PATH = "/api/v1/auth/seed-status";
 
     private final FirstRunContentSeedTrigger trigger;
 
@@ -60,7 +64,7 @@ public class FirstRunContentSeedRequestFilter extends OncePerRequestFilter {
                     && status >= 200 && status < 300) {
                 trigger.afterFirstAccountCreated();
             } else if ("GET".equalsIgnoreCase(request.getMethod())
-                    && path.endsWith(BOOTSTRAP_STATUS_PATH)
+                    && (path.endsWith(BOOTSTRAP_STATUS_PATH) || path.endsWith(SEED_STATUS_PATH))
                     && status == 200) {
                 trigger.retryIfPending();
             }

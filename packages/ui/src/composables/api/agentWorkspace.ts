@@ -22,8 +22,9 @@ export interface WorkspaceAgentBinding {
     /** 主体被禁用后不能用于新会话。 */
     disabled: boolean;
     /**
-     * task-116：该主体是本工作区的默认智能体（CP `GET /agents` 透出，迁移 V177）。
-     * 读面唯一来源是这份列表 —— UI 不缓存、不做乐观默认，取消后再新建必须回到选择框。
+     * task-1669：该主体是当前调用者在当前工作区解析出的默认智能体。
+     * CP 以 `agent-config.defaultAgentPrincipalId` 的有效层级链计算并随 `GET /agents` 透出；
+     * 读面唯一来源是这份列表 —— UI 不缓存、不做乐观默认。
      */
     isDefault?: boolean;
     defaultModelProvider?: string | null;

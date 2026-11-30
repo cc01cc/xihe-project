@@ -6,7 +6,7 @@ lang: en
 sidebar_group: "Developer Guide"
 status: active
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-12-01
 description: A four-layer typology of XH authorization vocabulary: 44 action atoms, 3 capability atoms, 11 built-in grant presets and the resource families. Each layer states what it is, where to read it, whether evaluation reads it, and why it is designed that way; ORG_LEADER is marked comment-only with no seed.
 tags:
   - authz
@@ -124,3 +124,16 @@ Each layer owns one question: **atoms decide "what may be done", resources decid
 - Which term to use: [DEV-032 Terminology](../zh-Hans/DEV-032-terminology.md).
 - Authorization contract inputs, steps and error codes: `spec/security/authorization.md`.
 - This document defines no scope and copies no resource-matching algorithm; when in doubt, DEV-037 and the source code win.
+
+## 8. UI vocabulary
+
+The UI uses three words and keeps member relations separate from authorization bundles:
+
+- **Member role**: `OWNER` / `PRIMARY` / `AGENT` / `HUMAN`, answering "who".
+- **Grant preset**: the grant preset bound to a subject, answering "what may it do".
+- **Permission atom**: `(actionClass, resource)`, the smallest grantable unit.
+
+`isSystem=true` means "default binding, platform-managed, cannot be unbound" and renders as
+**默认绑定**, not "system role". The Hook section names **Hook type** and **trigger event**:
+`guard` renders as "守门（guard）" and `approval.ask` as "审批请求（approval.ask）"; unknown
+values fall back to the raw wire value and are never hidden.

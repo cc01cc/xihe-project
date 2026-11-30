@@ -224,7 +224,7 @@ class FirstRunExecGrantTest {
                 null, null,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate",
                 FirstRunContentSeeder.MODE_TRUE, null, null, null,
-                presetBindings, presets, grantMaterializer, audit);
+                presetBindings, presets, grantMaterializer, audit, null);
     }
 
     private AgentPrincipalPresetBindingService bindingService(GrantPresetBinding row) {

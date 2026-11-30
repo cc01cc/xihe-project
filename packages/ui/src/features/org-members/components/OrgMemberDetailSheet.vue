@@ -9,7 +9,6 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from "../../../components/ui/dialog";
@@ -121,12 +120,12 @@ const kindLabel = computed(() =>
                     动作：task-136 起两个入口都接真实契约（写窗口是唯一实现点）。
                     task-1407 F3：点击**不再关抽屉**；task-1407 F4：移除类必须有危险态。
                 -->
-                <DialogFooter
-                    class="mt-4 border-t p-0 pt-4"
+                <section
+                    class="mt-4 space-y-2 border-t pt-4"
                     data-testid="org-member-detail-actions"
                 >
                     <h3 class="text-sm font-semibold">{{ t("orgMembers.detailActionsTitle") }}</h3>
-                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <Button
                             v-if="
                                 member?.memberKind === 'human' &&
@@ -157,24 +156,24 @@ const kindLabel = computed(() =>
                     </div>
                     <p
                         v-if="blockedReason"
-                        class="mt-2 text-xs text-muted-foreground"
+                        class="text-xs text-muted-foreground"
                         data-testid="org-member-detail-blocked-reason"
                     >
                         {{ blockedReason }}
                     </p>
                     <p
-                        class="mt-2 text-xs text-muted-foreground"
+                        class="text-xs text-muted-foreground"
                         data-testid="org-member-detail-action-reason-batch"
                     >
                         {{ t("orgMembers.detailActionsBatchReason") }}
                     </p>
                     <p
-                        class="mt-1 text-xs text-muted-foreground"
+                        class="text-xs text-muted-foreground"
                         data-testid="org-member-detail-action-reason-admin"
                     >
                         {{ t("orgMembers.detailActionsAdminReason") }}
                     </p>
-                </DialogFooter>
+                </section>
             </div>
 
             <p

@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
 import com.cc01cc.p.xihe.cp.provider.ProviderCatalogService;
@@ -29,6 +30,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -133,6 +135,19 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
         assertTrue(providerCatalog.providerIds().containsAll(seedProviderIds()),
                 "the seed set may only name providers the catalog declares; seed=" + seedProviderIds());
         assertEquals(3, count("agent_principals"), "the subjects do not depend on the workspace either");
+        AgentPrincipal lead = agentPrincipals.findByCreatedByUserId(admin.getId().toString()).stream()
+                .filter(principal -> FirstRunContentSeeder.LEAD_NAME.equals(principal.getName()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the seeded Lead subject must exist"));
+        assertEquals(lead.getId().toString(),
+                configService.instanceValue("agent-config", "defaultAgentPrincipalId"),
+                "task-1669: the instance default Agent is the seeded Lead");
+        Set<String> seededPersonas = agentPrincipals.findByCreatedByUserId(admin.getId().toString())
+                .stream()
+                .map(principal -> principal.getTemplateSnapshot().path("systemPrompt").asText())
+                .collect(Collectors.toSet());
+        assertEquals(3, seededPersonas.size(),
+                "task-1675: Lead/WorkerA/WorkerB each get a distinct seeded persona");
         assertEquals(4, count("org_unit_members"), "the admin plus the three placed subjects");
         List<String> warnings = degraded.lastRunWarnings();
         assertEquals(1, warnings.size(), "exactly one degradation warning, got: " + warnings);
@@ -140,15 +155,20 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 "the warning has to name the runtime answer, got: " + warnings.get(0));
         assertTrue(warnings.get(0).contains("direct-attach"),
                 "and the capability it asked the runtime about, got: " + warnings.get(0));
+        assertTrue(degraded.needsRetry(), "the workspace group must remain retryable");
+        assertEquals("pending", groupState(degraded, FirstRunContentSeeder.GROUP_WORKSPACE),
+                "Runtime unavailable leaves only the workspace group pending");
+        assertEquals("complete", groupState(degraded, FirstRunContentSeeder.GROUP_CONNECTIONS),
+                "the connection group completed before the workspace probe");
 
-        // The runtime comes up: the workspace is the only thing missing, and the keyed writes below it
-        // must all be no-ops.
+        // The runtime comes up: the same CP-side seeder instance is retried from the next
+        // bootstrap-status request. No restart and no second seeder instance are involved.
         PROBE.answerAvailable(true);
-        FirstRunContentSeeder healthy = seeder(FirstRunContentSeeder.MODE_TRUE);
-        healthy.seed(admin);
-        assertEquals(List.of(), healthy.lastRunWarnings(), "nothing is left to warn about");
+        degraded.seed(admin);
+        assertEquals(List.of(), degraded.lastRunWarnings(), "nothing is left to warn about");
+        assertTrue(!degraded.needsRetry(), "all groups are terminal after the backfill");
 
-        assertEquals(1, count("workspaces"), "the next start backfills the one missing group");
+        assertEquals(1, count("workspaces"), "the same seeder backfills the one missing group");
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "backfill does not duplicate the connections");
         assertEquals(seedProviderIds(), instanceProviderIds(),
@@ -167,7 +187,7 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 instanceIdentity, instanceOwnership, environment,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate", mode,
                 workspaceRoot.toString(), providerCatalog, configService,
-                presetBindings, presets, grantMaterializer, audit);
+                presetBindings, presets, grantMaterializer, audit, null);
     }
 
     private int count(String table) {
@@ -186,5 +206,12 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
     private Set<String> instanceProviderIds() {
         return jdbc.queryForList("SELECT provider_id FROM provider_connections WHERE owner_type = ?",
                 String.class, "INSTANCE").stream().collect(Collectors.toSet());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String groupState(FirstRunContentSeeder seeder, String group) {
+        Map<String, Object> groups = (Map<String, Object>) seeder.statusSnapshot().get("groups");
+        Map<String, Object> row = (Map<String, Object>) groups.get(group);
+        return (String) row.get("status");
     }
 }

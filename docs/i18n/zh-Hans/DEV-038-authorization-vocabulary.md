@@ -6,7 +6,7 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-12-01
 description: XH 授权词汇的四层类型学：44 个动作原子、3 个能力原子、11 个内置授权预设与资源族。每层给出「是什么 / 从哪读 / 求值期是否读」与设计理由，并标注 ORG_LEADER 仅有注释、没有种子。
 tags:
   - authz
@@ -125,4 +125,16 @@ doc_type: standard
 - 术语该写哪个词：[DEV-032 术语规范](DEV-032-terminology.md)。
 - 授权契约的输入、步骤与错误码：`spec/security/authorization.md`。
 - 本篇不定义 scope，也不复制资源匹配算法；出现分歧时以 DEV-037 与源码为准。
+
+## 8. 界面词表
+
+界面只使用三层词，不把成员关系与授权包混写：
+
+- **成员角色**：`OWNER` / `PRIMARY` / `AGENT` / `HUMAN`，回答“是谁”。
+- **授权预设**：主体绑定的 grant preset，回答“能做什么”。
+- **权限原子**：`(actionClass, resource)`，最小可授予项。
+
+主体详情里的 `isSystem=true` 表示“默认绑定、由平台维护、不能解绑”，显示为**默认绑定**，
+不是“系统角色”。Hook 区显示**Hook 类型**与**触发事件**；`guard` 显示为“守门（guard）”，
+`approval.ask` 显示为“审批请求（approval.ask）”，未知值原样回退显示，不隐藏。
 
