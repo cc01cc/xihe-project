@@ -324,7 +324,7 @@ public class SpawnSubmissionCoordinator {
         // upper layers; a parent without a snapshot is a broken V208 invariant, not a fallback case.
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
-        sessionRepository.save(childSession);
+        sessionRepository.saveAndFlush(childSession);
         sessionAllowedConfigService.freezeForChild(childSession.getId(), parentSession, parentRun,
                 childSession.getConfigSnapshot());
         // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session (README frozen ruling

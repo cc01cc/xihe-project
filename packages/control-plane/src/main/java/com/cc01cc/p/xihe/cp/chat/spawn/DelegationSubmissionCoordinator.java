@@ -189,7 +189,7 @@ public class DelegationSubmissionCoordinator {
         // without a snapshot is a broken V208 invariant, not a path to re-merge the upper layers.
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
-        sessionRepository.save(childSession);
+        sessionRepository.saveAndFlush(childSession);
         sessionAllowedConfigService.freezeForChild(childSession.getId(), parentSession, parentRun,
                 childSession.getConfigSnapshot());
         sessionParticipantService.ensurePrimaryParticipant(childSession.getId(), agentPrincipalId);

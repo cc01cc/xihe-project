@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -66,6 +68,7 @@ public class RunWakeupService {
      * {@code awaiting_child} and returns {@link WakeOutcome#NO_WAKEUP}.</p>
      */
     @EventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onChildRunTerminalized(com.cc01cc.p.xihe.cp.chat.ChatRunTerminalizedEvent event) {
         WakeOutcome outcome = wakeParentOfChild(event.runId());
         if (outcome != WakeOutcome.NO_WAKEUP) {

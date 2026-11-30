@@ -13,6 +13,7 @@ import com.cc01cc.p.xihe.cp.service.RunCheckpointService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -206,6 +207,33 @@ class ChatRunRecoveryServiceTest {
                 eq(UUID.fromString(RUN_ID)), eq(UUID.fromString(SESSION_ID)),
                 eq("dispatch_unknown"), eq("dispatching"), eq("dispatch_unknown"),
                 any(), any(), eq("system"), eq("CP_RESTARTED"));
+    }
+
+    @Test
+    void recoveryKeepsAwaitingChildParentSuspendedInsteadOfTerminalizingIt() {
+        // task-1596: awaiting_child is a live status, not a terminal one. The recovery scan must
+        // leave the parent on its single child and must never hand it to the ambiguous settle path.
+        String childRunId = "33333333-3333-3333-3333-333333333333";
+        String toolCallId = "66666666-6666-6666-6666-666666666666";
+        ChatRun parent = runWithStatus(RunWakeupService.AWAITING_CHILD_STATUS);
+        parent.setAwaitingChildRunId(childRunId);
+        parent.setAwaitingChildToolCallId(toolCallId);
+        RunWakeupService wakeup = mock(RunWakeupService.class);
+        when(wakeup.reconcileAfterRestart(parent)).thenReturn(RunWakeupService.WakeOutcome.STILL_WAITING);
+        ReflectionTestUtils.setField(service, "runWakeupService", wakeup);
+        when(chatRunRepository.findByStatus(RunWakeupService.AWAITING_CHILD_STATUS))
+                .thenReturn(List.of(parent));
+        when(chatRunRepository.findRecoverableRuns(any())).thenReturn(List.of(parent));
+
+        service.reconcileOnStartup();
+
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parent.getStatus(),
+                "recovery must leave the parent suspended, not terminalize it");
+        assertEquals(childRunId, parent.getAwaitingChildRunId(),
+                "recovery must keep waiting on the original child");
+        assertEquals(toolCallId, parent.getAwaitingChildToolCallId());
+        verify(wakeup).reconcileAfterRestart(parent);
+        verify(terminalService, never()).terminalize(any());
     }
 
     @Test

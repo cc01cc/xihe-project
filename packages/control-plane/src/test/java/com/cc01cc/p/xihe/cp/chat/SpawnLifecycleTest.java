@@ -60,6 +60,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       <b>spawn 创建事务</b>注入失败后的同滚（child Session/provenance/snapshot/run/
  *       waiting link/audit 全量回滚）。</li>
  * </ul>
+ *
+ * <p><b>单子等待，不是 join（single-child wait, not a join）.</b> {@code awaiting_child} 只承载
+ * 一个 child run 与一个 tool call；本类只断言这条单值链路，不用测试冒充多子 join。</p>
  */
 class SpawnLifecycleTest extends AbstractIntegrationTest {
 
@@ -117,6 +120,9 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
 
     @Autowired
     private RunWakeupService runWakeupService;
+
+    @Autowired
+    private ChatRunTerminalService chatRunTerminalService;
 
     private String userId;
     private String workspaceId;
@@ -183,6 +189,13 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         assertTrue(messagesContain(failure, "injected spawn rollback"),
                 "the spawn must fail on the injected DB error, not on an earlier gate: " + failure);
 
+        ChatRun parentAfterRollback = chatRunRepository.findById(UUID.fromString(parent.parentRunId)).orElseThrow();
+        assertEquals("running", parentAfterRollback.getStatus(),
+                "the parent suspension must roll back with the child insert");
+        assertEquals(null, parentAfterRollback.getAwaitingChildRunId(),
+                "a rolled-back spawn must not leave a dangling awaiting child id");
+        assertEquals(null, parentAfterRollback.getAwaitingChildToolCallId(),
+                "a rolled-back spawn must not leave a dangling awaiting tool call id");
         assertEquals(sessionsBefore, sessionCount(),
                 "the child Session (provenance + snapshot) must roll back with the transaction");
         assertEquals(runsBefore, runCount(), "the child ChatRun must roll back with the transaction");
@@ -199,6 +212,11 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         assertEquals(parent.parentRunId, retriedChild.getWaitingOnRunId(),
                 "the retry writes the child waiting link");
         assertEquals(parent.toolCallId, retriedChild.getWaitingToolCallId());
+        ChatRun parentAfterRetry = chatRunRepository.findById(UUID.fromString(parent.parentRunId)).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentAfterRetry.getStatus(),
+                "the retry writes the parent suspension in the same spawn transaction");
+        assertEquals(retried.runId(), parentAfterRetry.getAwaitingChildRunId());
+        assertEquals(parent.toolCallId, parentAfterRetry.getAwaitingChildToolCallId());
     }
 
     /**
@@ -345,8 +363,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     @Test
     void spawnRefusesParentSessionWithoutAgentPrincipal() {
         ensureWorkspace();
-        Session parent = new Session(workspaceId, userId, "Spawn null-principal parent");
-        parent.setId(UUID.randomUUID());
+        Session parent = newParentSession("Spawn null-principal parent");
         ChatBindingTestSupport.bindNewChatConnection(parent, providerConnectionRepository,
                 apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parent);
@@ -376,12 +393,21 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
      * toolCallId must be refused with {@code SPAWN_LIMIT_REACHED} instead of writing a second child.
      */
     @Test
-    void secondSpawnFromSameRunIsRefusedAndIdempotentReplayStillWorks() {
+    void secondSpawnIsRefusedWithoutOverwritingTheSingleChildAwaitingMirror() {
         ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"first child\"}");
         ChatSubmissionService.SpawnResult first = spawnDirect(parent.parentRunId(), parent.toolCallId());
+        ChatRun parentAfterFirst = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentAfterFirst.getStatus(),
+                "the first spawn suspends the parent on its single child");
+        assertEquals(first.runId(), parentAfterFirst.getAwaitingChildRunId());
+        assertEquals(parent.toolCallId(), parentAfterFirst.getAwaitingChildToolCallId());
 
         ChatSubmissionService.SpawnResult replay = spawnDirect(parent.parentRunId(), parent.toolCallId());
         assertEquals(first.runId(), replay.runId(), "same toolCallId must replay the existing child");
+        ChatRun parentAfterReplay = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentAfterReplay.getStatus());
+        assertEquals(first.runId(), parentAfterReplay.getAwaitingChildRunId());
+        assertEquals(parent.toolCallId(), parentAfterReplay.getAwaitingChildToolCallId());
 
         String secondCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, parent.parentSessionId(),
@@ -400,74 +426,74 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 .filter(run -> parent.parentRunId().equals(run.getWaitingOnRunId()))
                 .count();
         assertEquals(1, spawnChildren, "one Run keeps exactly one spawned child after the refusal");
+        ChatRun parentAfterRefusal = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentAfterRefusal.getStatus(),
+                "the refused second spawn must leave the parent suspended");
+        assertEquals(first.runId(), parentAfterRefusal.getAwaitingChildRunId(),
+                "the refused second spawn must not overwrite the first child id");
+        assertEquals(parent.toolCallId(), parentAfterRefusal.getAwaitingChildToolCallId(),
+                "the refused second spawn must not overwrite the first tool call id");
     }
 
     /**
-     * task-1232 (D-1958) 路 B: the parent-side suspension mirror is real storage, not a transient.
+     * task-1596 / task-1232 (D-1958): the parent-side suspension mirror is written by the real
+     * spawn transaction, not by a test SQL fixture.
      *
-     * <p>{@code awaiting_child} has to survive a reload because that is the only durable fact a
-     * wakeup or a post-restart reconciliation can key on. The parent here is written straight to
-     * {@code awaiting_child} (the controller-side transition is out of this card's write scope) and
-     * read back through a fresh transaction, so a column that silently truncated or never bound
-     * would surface as a null assertion failure.</p>
+     * <p><b>单子等待，不是 join.</b> {@code awaiting_child} has to survive a reload because that is
+     * the only durable fact a wakeup or a post-restart reconciliation can key on. The parent is
+     * driven through {@code createSpawnFromParent}; the rollback test above proves the child insert
+     * and both parent columns share that one transaction.</p>
      */
     @Test
-    void awaitingChildFactsRoundTripThroughTheDatabase() {
-        ensureWorkspace();
-        Session parentSession = new Session(workspaceId, userId, "spawn join parent");
-        parentSession.setId(UUID.randomUUID());
-        parentSession.setModelProvider("provider");
-        parentSession.setModelName("model");
-        parentSession.setProviderConnectionId(UUID.randomUUID().toString());
-        sessionRepository.saveAndFlush(parentSession);
-        String parentRunId = saveRun(parentSession, "awaiting_child");
+    void spawnWritesSingleChildAwaitingMirrorAndItRoundTripsThroughTheDatabase() {
+        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME,
+                "{\"prompt\":\"single child wait\"}");
+        ChatSubmissionService.SpawnResult child = spawnDirect(parent.parentRunId(), parent.toolCallId());
 
-        Session childSession = new Session(workspaceId, userId, "spawn join child");
-        childSession.setId(UUID.randomUUID());
-        childSession.setKind(Session.KIND_SPAWN);
-        childSession.setSpawnedFromSessionId(parentSession.getId());
-        childSession.setSpawnedFromRunId(UUID.fromString(parentRunId));
-        // V40 ck_sessions_provenance_shape: spawn provenance needs all three columns + kind.
-        childSession.setSpawnedAt(java.time.Instant.now());
-        sessionRepository.saveAndFlush(childSession);
-        String childRunId = saveRun(childSession, "running");
-        String toolCallId = UUID.randomUUID().toString();
-
-        jdbcTemplate.update("UPDATE chat_runs SET awaiting_child_run_id = CAST(? AS UUID), "
-                        + "awaiting_child_tool_call_id = CAST(? AS UUID) WHERE id = CAST(? AS UUID)",
-                childRunId, toolCallId, parentRunId);
-
-        // Read back through the repository (a new find re-binds the columns from the row).
-        ChatRun reloaded = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
-        assertEquals("awaiting_child", reloaded.getStatus(),
+        ChatRun reloaded = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, reloaded.getStatus(),
                 "awaiting_child must remain a non-terminal status the recovery scan can see");
-        assertEquals(childRunId, reloaded.getAwaitingChildRunId(),
+        assertEquals(child.runId(), reloaded.getAwaitingChildRunId(),
                 "the parent-side mirror must round-trip, otherwise no wakeup can find the parent");
-        assertEquals(toolCallId, reloaded.getAwaitingChildToolCallId(),
+        assertEquals(parent.toolCallId(), reloaded.getAwaitingChildToolCallId(),
                 "the tool-call half must round-trip so a wakeup stays bound to one spawn_agent call");
-        assertTrue(ChatRunCancellationService.NON_TERMINAL_STATUSES.contains("awaiting_child"),
+        ChatRun childRun = chatRunRepository.findById(UUID.fromString(child.runId())).orElseThrow();
+        assertEquals(parent.parentRunId(), childRun.getWaitingOnRunId(),
+                "the child-side link points at the same single parent run");
+        assertEquals(parent.toolCallId(), childRun.getWaitingToolCallId(),
+                "the child-side link points at the same single tool call");
+        assertTrue(ChatRunCancellationService.NON_TERMINAL_STATUSES.contains(
+                        RunWakeupService.AWAITING_CHILD_STATUS),
                 "a suspended parent is cancellable, admission-counted and UI-visible: it is non-terminal");
     }
 
     /**
-     * task-1232 (D-1958) 路 B: the wakeup entry turns a suspended parent back into a dispatchable
-     * one and clears the mirror in the same operation.
+     * task-1596 / task-1232 (D-1958): a real child terminal transition wakes the single-child
+     * parent back to {@code queued}, and a repeated wake is a no-op.
      *
-     * <p>Idempotency is asserted too: the second call must be a no-op, because the wakeup is
-     * driven by an event that can fire twice (the child terminal publish plus a recovery replay).</p>
+     * <p><b>单子等待，不是 join.</b> The wakeup is driven by the terminal event, not by a test
+     * update of the parent row; the second call must be a no-op because the child terminal publish
+     * and a recovery replay can both arrive.</p>
      */
     @Test
-    void wakeupReturnsSuspendedParentToQueuedAndIsIdempotent() {
-        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"await child\"}");
+    void childTerminalWakesSingleChildParentToQueuedAndRepeatedWakeIsIdempotent() {
+        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME,
+                "{\"prompt\":\"await child\"}");
         ChatSubmissionService.SpawnResult child = spawnDirect(parent.parentRunId(), parent.toolCallId());
 
-        // Drive the parent into the suspension shape the wakeup exists for.
-        jdbcTemplate.update("UPDATE chat_runs SET status = 'awaiting_child', "
-                        + "awaiting_child_run_id = CAST(? AS UUID), "
-                        + "awaiting_child_tool_call_id = CAST(? AS UUID) WHERE id = CAST(? AS UUID)",
-                child.runId(), parent.toolCallId(), parent.parentRunId());
+        ChatRun suspended = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, suspended.getStatus(),
+                "the spawn transaction supplies the suspension; no SQL fixture is used");
+        assertEquals(child.runId(), suspended.getAwaitingChildRunId());
+        assertEquals(parent.toolCallId(), suspended.getAwaitingChildToolCallId());
 
-        assertEquals(RunWakeupService.WakeOutcome.WOKEN, runWakeupService.wakeParentOfChild(child.runId()));
+        ChatRunTerminalService.TerminalResult terminal = chatRunTerminalService.terminalize(
+                new ChatRunTerminalService.TerminalRequest(child.runId(), java.util.List.of("accepted"),
+                        "succeeded", "success", null, null, 0, 0,
+                        ChatRunTerminalService.TerminalSource.STREAM, null));
+        assertEquals(ChatRunTerminalService.Outcome.COMMITTED, terminal.outcome(),
+                "the child terminal transition must commit before the wakeup can be observed");
+
         ChatRun woken = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
         assertEquals("queued", woken.getStatus(), "the woken parent must be dispatchable again");
         assertEquals(null, woken.getAwaitingChildRunId(), "the mirror is cleared by the wake itself");
@@ -475,46 +501,42 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
 
         assertEquals(RunWakeupService.WakeOutcome.NO_WAKEUP, runWakeupService.wakeParentOfChild(child.runId()),
                 "a second wakeup must be a no-op: the parent already left awaiting_child");
+        ChatRun stillQueued = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals("queued", stillQueued.getStatus(), "a repeated wake must not change the parent status");
+        assertEquals(null, stillQueued.getAwaitingChildRunId());
+        assertEquals(null, stillQueued.getAwaitingChildToolCallId());
     }
 
     /**
-     * task-1232 (D-1958) 路 B: a restart must not bury a suspended parent. The recovery pass either
-     * re-arms it (child already terminal) or leaves it suspended (child still running), and in
-     * neither case does the ambiguous-settle branch terminalize it.
+     * task-1596 / task-1232 (D-1958): restart reconciliation must not bury a suspended parent while
+     * its single child is still running. The recovery-service unit test covers the
+     * {@code ChatRunRecoveryService} filter itself.
+     *
+     * <p><b>单子等待，不是 join.</b></p>
      */
     @Test
-    void restartReconciliationReArmsOrKeepsSuspendedParent() {
-        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"restart join\"}");
+    void restartReconciliationKeepsSingleChildParentSuspendedWhileChildRuns() {
+        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME,
+                "{\"prompt\":\"restart single child\"}");
         ChatSubmissionService.SpawnResult child = spawnDirect(parent.parentRunId(), parent.toolCallId());
-        jdbcTemplate.update("UPDATE chat_runs SET status = 'awaiting_child', "
-                        + "awaiting_child_run_id = CAST(? AS UUID), "
-                        + "awaiting_child_tool_call_id = CAST(? AS UUID) WHERE id = CAST(? AS UUID)",
-                child.runId(), parent.toolCallId(), parent.parentRunId());
-        jdbcTemplate.update("UPDATE chat_runs SET status = 'running' WHERE id = CAST(? AS UUID)",
-                child.runId());
 
         ChatRun suspendedParent = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
         assertEquals(RunWakeupService.WakeOutcome.STILL_WAITING,
                 runWakeupService.reconcileAfterRestart(suspendedParent),
                 "a running child means the parent stays suspended, not terminalized");
-        assertEquals("awaiting_child", runStatus(parent.parentRunId()),
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, runStatus(parent.parentRunId()),
                 "the restart pass must not move a still-waiting parent");
-        assertEquals("running", runStatus(child.runId()), "the child is untouched by reconciliation");
-
-        // Once the child is terminal, the same pass re-arms the parent.
-        jdbcTemplate.update("UPDATE chat_runs SET status = 'succeeded', terminal_outcome = 'success' "
-                + "WHERE id = CAST(? AS UUID)", child.runId());
-        ChatRun parentAgain = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
-        assertEquals(RunWakeupService.WakeOutcome.WOKEN, runWakeupService.reconcileAfterRestart(parentAgain),
-                "a terminal child found across a restart must be re-armed, not left suspended");
-        assertEquals("queued", runStatus(parent.parentRunId()));
+        assertEquals("accepted", runStatus(child.runId()), "the child is untouched by reconciliation");
+        ChatRun stillWaiting = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(child.runId(), stillWaiting.getAwaitingChildRunId(),
+                "the parent keeps waiting on the original single child");
+        assertEquals(parent.toolCallId(), stillWaiting.getAwaitingChildToolCallId());
     }
 
     private ParentFixture fixture(String toolName, String argumentsPreview) {
         ensureWorkspace();
-        Session parentSession = new Session(workspaceId, userId,
+        Session parentSession = newParentSession(
                 "Spawn lifecycle parent " + UUID.randomUUID().toString().substring(0, 8));
-        parentSession.setId(UUID.randomUUID());
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
@@ -528,6 +550,16 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 parentRunId, toolCallId, "agent").orElseThrow().getId();
         return new ParentFixture(parentSession.getId().toString(), parentRunId,
                 toolCallId, invocationId);
+    }
+
+    /** V208 requires a frozen document; spawn derives the child snapshot from this one. */
+    private Session newParentSession(String title) {
+        Session session = new Session(workspaceId, userId, title);
+        session.setId(UUID.randomUUID());
+        com.fasterxml.jackson.databind.node.ObjectNode snapshot = objectMapper.createObjectNode();
+        snapshot.putObject("values");
+        session.setConfigSnapshot(snapshot);
+        return session;
     }
 
     /** This suite isolates spawn lifecycle serialization; gate behavior is tested separately. */
