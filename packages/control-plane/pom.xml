@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.3</version>
+        <version>4.2.0</version>
     </parent>
     
     <groupId>com.cc01cc.p.xihe</groupId>
@@ -20,7 +20,7 @@
         <!-- PLAN-0618: the single switch for frozen docker tests (default: excluded). -->
         <docker.frozen.excludedGroups>docker-frozen</docker.frozen.excludedGroups>
         <java.version>25</java.version>
-        <springdoc.version>3.2.0</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <!-- task-1292（LEAD 裁定）: 13.12.2 -> 13.13.0（发布 2026-11-19T10:39:41Z，+7d =
@@ -108,6 +108,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-jackson2</artifactId>
         </dependency>
 
         <!-- WebSocket (XH Channel, PLAN-245; endpoint registered only when xihe.channel.enabled=true) -->
