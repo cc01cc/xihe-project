@@ -96,7 +96,6 @@ task-727	R3	legacy：id<800（D-1919 前无 receipt 约定）
 task-728	R3	legacy：id<800（D-1919 前无 receipt 约定）
 task-729	R3	legacy：id<800（D-1919 前无 receipt 约定）
 task-730	R3	legacy：id<800（D-1919 前无 receipt 约定）
-task-731	R3	legacy：id<800（D-1919 前无 receipt 约定）
 task-732	R3	legacy：id<800（D-1919 前无 receipt 约定）
 task-733	R3	legacy：id<800（D-1919 前无 receipt 约定）
 task-734	R3	legacy：id<800（D-1919 前无 receipt 约定）

@@ -750,7 +750,7 @@ alias = "check-spring-ctor"
 
 [tasks."check-delivery-receipt"]
 run = "node scripts/check-delivery-receipt.mjs"
-description = "Delivery-receipt gate: scans delivered cards for an existing receipt pointer, enforces the only-shrink baseline, and checks host evidence for real-stack e2e scopes. Missing cards, broken pointers, or a stale baseline fail closed."
+description = "Delivery-proof gate: accepts a tracked receipt or a card-level 「## 读数」 proof, enforces the only-shrink baseline, and requires a real-stack host step for real e2e scopes. Missing proof, broken pointers, or a stale baseline fail closed."
 alias = "check-delivery-receipt"
 
 [tasks."check:a11y-name-snapshot"]

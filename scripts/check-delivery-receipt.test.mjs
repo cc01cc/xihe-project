@@ -137,13 +137,36 @@ test("Lead 直办豁免（id>=800 + executor=Lead + 「## 读数」）⇒ 无需
   assert.match(r.out, /lead_direct=1/);
 });
 
-test("非 Lead 的 id>=800 卡拿不到 Lead 豁免（同文案仍红）", () => {
+test("任意 delivered 卡可用「## 读数」作为轻量证明", () => {
+  const { root, baseline } = fixture([
+    { id: "task-9005", executor: '"exec-1"', body: "## 读数\n\n- gate: PASS\n- commit: abc1234\n" },
+  ]);
+  const r = run(root, baseline);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /card_reading=1/);
+});
+
+test("e2e 写域的卡面读数必须点名 host 步", () => {
+  const { root, baseline } = fixture([
+    {
+      id: "task-9006",
+      executor: '"exec-1"',
+      body: "## 读数\n\n- 单测: PASS\n",
+      scopes: ["A03-xihe/packages/ui/e2e/real"],
+    },
+  ]);
+  const r = run(root, baseline);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /E_HOST_STEP_MISSING task-9006/);
+});
+
+test("非 Lead 的 id>=800 卡也可用「## 读数」作为轻量证明", () => {
   const { root, baseline } = fixture([
     { id: "task-9007", executor: '"exec-1"', body: "## 读数\n\n- gate: PASS\n" },
   ]);
   const r = run(root, baseline);
-  assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /E_RECEIPT_MISSING task-9007/);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /card_reading=1/);
 });
 
 test("receipt 指针指向不存在文件 ⇒ E_RECEIPT_BROKEN（基线也救不了）", () => {

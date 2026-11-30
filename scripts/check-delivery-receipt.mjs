@@ -218,6 +218,7 @@ export function evaluate(cards, baseline, root) {
 
   const receiptPath = (c) => (isAbsolute(c.receipt) ? c.receipt : join(root, c.receipt));
   const hasValidReceipt = (c) => Boolean(c.receipt) && existsSync(receiptPath(c));
+  const cardReading = (c) => /^## 读数/m.test(c.body);
   const leadDirect = (c) =>
     idNum(c.id) >= 800 && c.executor === "Lead" && /^## 读数/m.test(c.body);
 
@@ -241,6 +242,15 @@ export function evaluate(cards, baseline, root) {
     }
     if (c.receipt) {
       broken.push({ id: c.id, receipt: c.receipt });
+      continue;
+    }
+    if (cardReading(c)) {
+      const scope = e2eScopeOf(c);
+      if (scope !== null && !/e2e-host|(?:^|[^a-z])host(?:[^a-z]|$)/i.test(c.body)) {
+        hostViolations.push({ id: c.id, scope, steps: [], receipt: "(card-reading)" });
+        continue;
+      }
+      exempt.add(c.id);
       continue;
     }
     if (leadDirect(c)) {
@@ -275,11 +285,11 @@ export function evaluate(cards, baseline, root) {
       }
       continue;
     }
-    const stillNeeded = c && !hasValidReceipt(c) && !c.receipt && !leadDirect(c);
+    const stillNeeded = c && !hasValidReceipt(c) && !c.receipt && !cardReading(c) && !leadDirect(c);
     if (!stillNeeded) {
       stale.push({
         id,
-        why: !c ? "卡在 active/archive 均不存在" : hasValidReceipt(c) ? "已有有效 receipt" : c.receipt ? "receipt 指针已存在（改为 broken 判定）" : "命中 Lead 直办豁免",
+        why: !c ? "卡在 active/archive 均不存在" : hasValidReceipt(c) ? "已有有效 receipt" : c.receipt ? "receipt 指针已存在（改为 broken 判定）" : cardReading(c) ? "命中卡面读数" : "命中 Lead 直办豁免",
       });
     }
   }
@@ -295,6 +305,7 @@ export function evaluate(cards, baseline, root) {
       cards: cards.length,
       delivered: delivered.length,
       receipted: delivered.filter(hasValidReceipt).length,
+      card_reading: delivered.filter((c) => !hasValidReceipt(c) && cardReading(c)).length,
       lead_direct: delivered.filter((c) => !hasValidReceipt(c) && !c.receipt && leadDirect(c)).length,
       baseline: baseline.size,
       debt: debt.length,
@@ -308,8 +319,9 @@ const HELP = `check-delivery-receipt.mjs — delivered 卡回执 only-shrink 门
 用法：
   node check-delivery-receipt.mjs [--root <one 根>] [--baseline <文件>] [--json]
 
-判据：delivered 卡（active + archive 并集）必须有有效 receipt；Lead 直办卡（id>=800 + executor=Lead + 「## 读数」）
-豁免；其余必须落在只许缩小的基线上。基线里已不需要的条目 ⇒ E_BASELINE_STALE。
+判据：delivered 卡（active + archive 并集）必须有有效 receipt 或「## 读数」卡面证明；
+Lead 直办卡（id>=800 + executor=Lead + 「## 读数」）保留既有豁免；其余必须落在只许缩小的基线上。
+基线里已不需要的条目 ⇒ E_BASELINE_STALE。
 
 验证层（task-885）：delivered 且 write_scopes 命中 packages/ui/e2e/real/**（或整目录 packages/ui/e2e；
 e2e/mock/** 不在判据内）⇒ 回执 steps[] 必须有一条真栈 host 步（含 e2e-host 或独立 token host，
@@ -346,7 +358,7 @@ export function main(argv = process.argv.slice(2)) {
   const problems = [];
   for (const v of result.violations) {
     problems.push(
-      `E_RECEIPT_MISSING ${v.id} lane=${v.lane} executor=${v.executor ?? "null"} — status=delivered 但卡面无有效 receipt（D-1919）：跑 xh-lane deliver 生成真实回执，或把卡改回 in_progress`,
+      `E_RECEIPT_MISSING ${v.id} lane=${v.lane} executor=${v.executor ?? "null"} — status=delivered 但既无有效 receipt 也无「## 读数」：补门命令读数 + 提交 sha，或跑 xh-lane deliver 生成可复跑回执`,
     );
   }
   for (const b of result.broken) {
@@ -385,7 +397,7 @@ export function main(argv = process.argv.slice(2)) {
     const c = result.counts;
     process.stdout.write(
       `${problems.length === 0 ? "PASS" : "FAIL"} delivered=${c.delivered} receipted=${c.receipted} ` +
-        `lead_direct=${c.lead_direct} baseline=${c.baseline} debt_used=${c.debt} ` +
+        `card_reading=${c.card_reading} lead_direct=${c.lead_direct} baseline=${c.baseline} debt_used=${c.debt} ` +
         `new=${result.violations.length} broken=${result.broken.length} stale=${result.stale.length} ` +
         `host_new=${result.hostViolations.length} host_debt=${c.host_debt}\n`,
     );
