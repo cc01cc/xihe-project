@@ -7,7 +7,7 @@ sidebar_group: "Developer Guide"
 sidebar_order: 16
 status: active
 created: 2026-06-03
-updated: 2026-10-27
+updated: 2026-12-01
 ---
 
 # DEV-016: MCP Three-Layer Routing Architecture
@@ -299,3 +299,47 @@ The runnable script and acceptance criteria are in [`docs/api/mcp-tools.md`](../
 
 - **Two protocol-version layers** (CP wire contract `2026-07-28` vs rmcp negotiated `2025-11-25`) and **the condition for sessionless mode** (`MCP-Protocol-Version: 2026-07-28` + `params._meta`): see the erratum in §1; not repeated here.
 - **Do not document `X-Workspace-Id` as optional**: a single-workspace dev stack returns the same catalog without it, but multi-workspace behavior is unverified, so the user face must send it.
+
+## 11. Managed Node runtime (task-1678)
+
+The installer carries no Node runtime. An instance admin installs the pinned LTS explicitly for Node-based
+stdio MCP servers; startup and status reads never download.
+
+Pinned releases:
+
+- `win-x64`: `node-v24.22.3-win-x64.zip`, SHA-256 `e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f`.
+- `win-arm64`: `node-v24.22.3-win-arm64.zip`, SHA-256 `b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14`.
+- Default root: `%LOCALAPPDATA%\Xihe\runtimes\node\<version>`.
+- No system `PATH`, registry or installer mutation; no administrator privilege.
+
+The admin face is one chain:
+
+- `GET /api/v1/instance/mcp/runtimes/node` returns the pinned version, download size, install directory,
+  probed version and PATH-isolation reading.
+- `POST /api/v1/instance/mcp/runtimes/node/install` requires `confirm=true`; the UI shows version and size
+  before the confirmation.
+- `DELETE /api/v1/instance/mcp/runtimes/node` removes only the versioned managed directory.
+- All three endpoints require `cap:instance:admin`.
+
+Download and publication:
+
+- Range resume and at most three attempts; proxy from `cp.mcp.node.proxy`, then `HTTPS_PROXY` / `HTTP_PROXY`.
+- `cp.mcp.node.archive-path` selects an offline archive; `cp.mcp.node.mirror-base-url` selects an HTTPS mirror.
+- SHA-256, safe zip extraction limits and `node --version` must all pass before the version directory is published.
+- Checksum, extraction or probe failure removes `.staging`; a failed replacement restores the previous working version.
+
+Stdio package consumption:
+
+- `runtime.kind=node` in `mcp-manifest.json` resolves `node` / `npx` / `npm` to the managed `node.exe`
+  and its CLI scripts.
+- `runtime.minVersion` is checked against the pinned managed version before binding.
+- Binding persists the managed absolute command and arguments; the package directory remains `cwd`, and no
+  system Node directory is inherited.
+
+Known boundary:
+
+- The current stdio MCP session runs inside the workspace container; the host-managed Node directory is not
+  mounted into it yet.
+- Host-side `node --version`, PATH isolation and failure cleanup are measured; the real container session is
+  `UNMEASURED`.
+- That last hop belongs to a Runtime/container wiring card; CP must not introduce a second runtime manager.

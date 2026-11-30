@@ -5,9 +5,11 @@ import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.runtime.NodeRuntimeManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -47,21 +49,32 @@ public class McpPackageInstallerService {
     private final InstanceMcpServerRepository servers;
     private final InstanceMcpRegistryService registry;
     private final McpPackageSourceService sources;
+    private final NodeRuntimeManager runtimes;
     private final AuditLogger audit;
     private final ObjectMapper json;
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
 
+    /** Direct-construction seam; Spring uses the autowired constructor below. */
+    McpPackageInstallerService(McpPackageRepository packages, InstanceMcpServerRepository servers,
+            InstanceMcpRegistryService registry, McpPackageSourceService sources,
+            AuditLogger audit, ObjectMapper json) {
+        this(packages, servers, registry, sources, null, audit, json);
+    }
+
+    @Autowired
     public McpPackageInstallerService(
             McpPackageRepository packages,
             InstanceMcpServerRepository servers,
             InstanceMcpRegistryService registry,
             McpPackageSourceService sources,
+            NodeRuntimeManager runtimes,
             AuditLogger audit,
             ObjectMapper json) {
         this.packages = packages;
         this.servers = servers;
         this.registry = registry;
         this.sources = sources;
+        this.runtimes = runtimes;
         this.audit = audit;
         this.json = json;
     }
@@ -289,13 +302,32 @@ public class McpPackageInstallerService {
             throw invalid("server.cwd escapes the package directory");
         }
         String program = manifest.server().command();
+        List<String> declaredArgs = manifest.argv();
+        List<String> runtimePrefix = List.of();
+        if (manifest.runtime() != null && manifest.runtime().kind() != null
+                && !manifest.runtime().kind().isBlank()) {
+            if (!"node".equalsIgnoreCase(manifest.runtime().kind())) {
+                throw invalid("unsupported MCP package runtime: " + manifest.runtime().kind());
+            }
+            requireMinimumNodeVersion(manifest.runtime().minVersion());
+            if (runtimes != null) {
+                NodeRuntimeManager.ResolvedCommand managed =
+                        runtimes.resolve(program, declaredArgs);
+                program = managed.command();
+                List<String> runtimeArgs = managed.arguments();
+                int prefixCount = Math.max(0, runtimeArgs.size() - declaredArgs.size());
+                runtimePrefix = runtimeArgs.subList(0, prefixCount);
+                declaredArgs = runtimeArgs.subList(prefixCount, runtimeArgs.size());
+            }
+        }
         if (isRelativePath(program)) {
             Path resolvedProgram = cwd.resolve(program).normalize();
             requireInside(installDir, resolvedProgram, "server.command");
             program = resolvedProgram.toString();
         }
         List<String> args = new ArrayList<>();
-        for (String arg : manifest.argv()) {
+        args.addAll(runtimePrefix);
+        for (String arg : declaredArgs) {
             Path candidate = cwd.resolve(arg).normalize();
             if ((isRelativePath(arg) || pathLike(arg)) && !candidate.startsWith(installDir)) {
                 throw invalid("server.args escapes the package directory: " + arg);
@@ -307,6 +339,42 @@ public class McpPackageInstallerService {
             args.add(arg);
         }
         return new ResolvedCommand(program, args, cwd.toString());
+    }
+
+    private void requireMinimumNodeVersion(String minVersion) {
+        if (minVersion == null || minVersion.isBlank()) {
+            return;
+        }
+        String installed = runtimes == null ? "" : runtimes.status().version();
+        if (installed.isBlank()) {
+            return;
+        }
+        if (compareVersions(installed, minVersion) < 0) {
+            throw invalid("MCP package requires Node " + minVersion + "+, managed version is "
+                    + installed);
+        }
+    }
+
+    private static int compareVersions(String left, String right) {
+        String[] a = left.split("[.-]");
+        String[] b = right.split("[.-]");
+        int length = Math.max(a.length, b.length);
+        for (int index = 0; index < length; index++) {
+            int av = index < a.length ? numericPart(a[index]) : 0;
+            int bv = index < b.length ? numericPart(b[index]) : 0;
+            if (av != bv) {
+                return Integer.compare(av, bv);
+            }
+        }
+        return 0;
+    }
+
+    private static int numericPart(String value) {
+        int end = 0;
+        while (end < value.length() && Character.isDigit(value.charAt(end))) {
+            end++;
+        }
+        return end == 0 ? 0 : Integer.parseInt(value.substring(0, end));
     }
 
     private static boolean isRelativePath(String value) {

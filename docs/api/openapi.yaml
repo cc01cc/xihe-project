@@ -6609,7 +6609,7 @@ paths:
       tags: [admin]
       operationId: getRoleCatalog
       summary: Access-role atom catalog (PLAN-0610 W3-2a; labels PLAN-0651 D51-37)
-      description: 'The permission vocabulary of the access-role model: 47 atoms = 44 action atoms + 3 capability atoms (PLAN-0651 adds N1–N10; PLAN-0673 M2 adds GRANT_ANY_ATOM, instance-only; task-935 adds action:clone). scope_class (instance|both) is the SSOT of PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never materialized into grants (decision #23). Each atom carries displayName resolved server-side from the explicit locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37). Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities (R2-5). Since migration V125 (PLAN-0673 D-168) the built-in ADMIN role holds MANAGE_ROLES as well.'
+      description: 'The permission vocabulary of the access-role model: 53 atoms = 50 action atoms + 3 capability atoms (PLAN-0651 adds N1–N10; PLAN-0673 M2 adds GRANT_ANY_ATOM, instance-only; task-935 adds action:clone; task-1695 adds the five collaboration faces). scope_class (instance|both) is the SSOT of PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never materialized into grants (decision #23). Each atom carries displayName resolved server-side from the explicit locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37). Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities (R2-5). Since migration V125 (PLAN-0673 D-168) the built-in ADMIN role holds MANAGE_ROLES as well.'
       parameters:
         - name: locale
           in: query
@@ -8107,6 +8107,59 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { description: 'MCP_CATALOG_ENTRY_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { description: 'MCP_CATALOG_UNAVAILABLE / MCP_RUNTIME_MANAGER_REQUIRED / MCP_CREDENTIAL_REQUIRED / MCP_SERVER_EXISTS', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/runtimes/node:
+    get:
+      tags: [mcp]
+      operationId: getInstanceMcpNodeRuntime
+      summary: Read the managed Node runtime status (instance admin only)
+      description: 'task-1678: reports the pinned Node LTS version, platform, install directory, archive/download sizes, managed executable and PATH-isolation flag. Reading never downloads. The default install root is `%LOCALAPPDATA%\\Xihe\\runtimes\\node\\<version>`; the CP never writes system PATH or the registry.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Managed Node runtime status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpNodeRuntimeStatus' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [mcp]
+      operationId: uninstallInstanceMcpNodeRuntime
+      summary: Uninstall the managed Node runtime (instance admin only)
+      description: 'task-1678: removes the versioned runtime directory. It does not touch system PATH, the registry, MCP package directories or server bindings. A runtime still in use may answer 409 NODE_RUNTIME_UNINSTALL_FAILED until the owning processes stop.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Runtime status after uninstall
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpNodeRuntimeStatus' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'NODE_RUNTIME_UNINSTALL_FAILED / NODE_RUNTIME_INSTALL_BUSY', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/runtimes/node/install:
+    post:
+      tags: [mcp]
+      operationId: installInstanceMcpNodeRuntime
+      summary: Install the pinned Node runtime after explicit confirmation (instance admin only)
+      description: 'task-1678: requires `confirm=true` and the download size shown by the status face. Downloads the pinned official LTS archive (or the configured local/mirror source), verifies SHA-256, extracts into `.staging`, probes `node --version`, then atomically publishes the version directory. Interrupted downloads resume by range; checksum, extraction or probe failures leave no half install and preserve the previous working version. Startup and status reads never trigger a download.'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstanceMcpNodeRuntimeInstallRequest' }
+      responses:
+        '200':
+          description: Installed managed runtime
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpNodeRuntimeStatus' }
+        '400': { description: 'RUNTIME_INSTALL_CONFIRMATION_REQUIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'NODE_RUNTIME_INSTALL_BUSY / NODE_RUNTIME_CHECKSUM_MISMATCH', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '502': { description: 'NODE_RUNTIME_DOWNLOAD_FAILED / NODE_RUNTIME_ARCHIVE_INVALID / NODE_RUNTIME_PROBE_FAILED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
 
   /api/v1/agent-principals/{principalId}/persona/revisions:
     get:
@@ -12969,6 +13022,32 @@ components:
       properties:
         name: { type: string, maxLength: 255 }
         enabled: { type: boolean }
+    InstanceMcpNodeRuntimeStatus:
+      type: object
+      required: [kind, version, platform, state, installDir, sourceKind, source, downloadBytes, downloadedBytes, installedBytes, pathIsolated, checkedAt]
+      properties:
+        kind: { type: string, enum: [node] }
+        version: { type: string, description: 'Pinned plain version without the leading v.' }
+        platform: { type: string, enum: [win-x64, win-arm64] }
+        state: { type: string, enum: [not_installed, downloading, verifying, installing, installed, invalid, failed] }
+        installDir: { type: string, description: 'XH-managed absolute runtime directory.' }
+        executablePath: { type: [string, 'null'], description: 'Managed node.exe; null when the file is absent.' }
+        sourceKind: { type: string, enum: [official, mirror, local] }
+        source: { type: string, description: 'Pinned archive URL or local archive path.' }
+        downloadBytes: { type: integer, format: int64 }
+        downloadedBytes: { type: integer, format: int64 }
+        installedBytes: { type: integer, format: int64 }
+        probedVersion: { type: [string, 'null'], description: 'Output of the managed node --version probe.' }
+        pathIsolated: { type: boolean, description: 'True means child env starts from the XH-managed runtime without inheriting a system Node directory.' }
+        errorCode: { type: [string, 'null'] }
+        errorDetail: { type: [string, 'null'] }
+        checkedAt: { type: string, format: date-time }
+    InstanceMcpNodeRuntimeInstallRequest:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm: { type: boolean, description: 'Must be true; the status face exposes version and downloadBytes for the confirmation step.' }
     InstanceMcpCatalogAddResult:
       type: object
       required: [server, credentialRequired, availability]

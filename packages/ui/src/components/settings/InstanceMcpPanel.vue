@@ -1,10 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { Info, Loader2, Pencil, Plug, Plus, Radar, Trash2 } from "@lucide/vue";
+import {
+    Download,
+    HardDrive,
+    Info,
+    Loader2,
+    Pencil,
+    Plug,
+    Plus,
+    Radar,
+    RefreshCw,
+    Trash2,
+} from "@lucide/vue";
 
 import { useAuthStore } from "../../stores/auth";
+import { request } from "../../composables/api";
+import { formatFileSize } from "../../lib/fileSize";
 import { logger } from "../../lib/logger";
 import {
     createInstanceMcpServer,
@@ -37,6 +50,27 @@ import {
 import SettingsErrorSurface from "./SettingsErrorSurface.vue";
 import { Alert, AlertDescription } from "../ui/alert";
 
+const NODE_RUNTIME_PATH = "/instance/mcp/runtimes/node";
+
+interface ManagedNodeRuntimeStatus {
+    kind: string;
+    version: string;
+    platform: string;
+    state: string;
+    installDir: string;
+    executablePath: string | null;
+    sourceKind: string;
+    source: string;
+    downloadBytes: number;
+    downloadedBytes: number;
+    installedBytes: number;
+    probedVersion: string | null;
+    pathIsolated: boolean;
+    errorCode: string | null;
+    errorDetail: string | null;
+    checkedAt: string;
+}
+
 /**
  * task-1494 · 实例「MCP」工具页（资源区 · 工具组）。
  *
@@ -63,9 +97,42 @@ const deleteTarget = ref<InstanceMcpServer | null>(null);
 const probingId = ref<string | null>(null);
 const probeResults = ref<Record<string, InstanceMcpProbeResult>>({});
 
+const nodeRuntime = ref<ManagedNodeRuntimeStatus | null>(null);
+const nodeRuntimeCause = ref<unknown>(null);
+const nodeRuntimeLoading = ref(false);
+const nodeRuntimeSubmitting = ref(false);
+const nodeRuntimeInstallConfirmOpen = ref(false);
+const nodeRuntimeUninstallConfirmOpen = ref(false);
+let nodeRuntimePollTimer: ReturnType<typeof setInterval> | null = null;
+
 const countLabel = computed(() =>
     t("settings.instanceResources.mcp.count", { count: servers.value.length }),
 );
+const nodeRuntimeState = computed(() => nodeRuntime.value?.state ?? "not_installed");
+const nodeRuntimeBusy = computed(() =>
+    ["downloading", "verifying", "installing"].includes(nodeRuntimeState.value),
+);
+const nodeRuntimeInstalled = computed(() => nodeRuntimeState.value === "installed");
+const nodeRuntimeCanInstall = computed(
+    () =>
+        nodeRuntime.value !== null &&
+        !nodeRuntimeBusy.value &&
+        !nodeRuntimeInstalled.value &&
+        !nodeRuntimeSubmitting.value,
+);
+const nodeRuntimeProgress = computed(() => {
+    const total = nodeRuntime.value?.downloadBytes ?? 0;
+    const downloaded = nodeRuntime.value?.downloadedBytes ?? 0;
+    if (total <= 0) return 0;
+    return Math.max(0, Math.min(100, Math.round((downloaded / total) * 100)));
+});
+const nodeRuntimeVariant = computed<"default" | "outline" | "destructive">(() => {
+    if (nodeRuntimeInstalled.value) return "default";
+    if (nodeRuntimeState.value === "failed" || nodeRuntimeState.value === "invalid") {
+        return "destructive";
+    }
+    return "outline";
+});
 
 function transportLabel(transport: string): string {
     if (transport === "sse") return t("settings.instanceResources.mcp.transportSse");
@@ -133,6 +200,75 @@ async function load(): Promise<void> {
     }
 }
 
+async function loadNodeRuntime(quiet = false): Promise<void> {
+    if (!canManage.value) return;
+    if (!quiet) nodeRuntimeLoading.value = true;
+    nodeRuntimeCause.value = null;
+    try {
+        nodeRuntime.value = await request<ManagedNodeRuntimeStatus>(NODE_RUNTIME_PATH);
+    } catch (cause) {
+        nodeRuntimeCause.value = cause;
+        logger.warn("Failed to load the managed Node runtime", cause);
+    } finally {
+        if (!quiet) nodeRuntimeLoading.value = false;
+    }
+}
+
+function stopNodeRuntimePoll(): void {
+    if (nodeRuntimePollTimer !== null) {
+        clearInterval(nodeRuntimePollTimer);
+        nodeRuntimePollTimer = null;
+    }
+}
+
+function startNodeRuntimePoll(): void {
+    stopNodeRuntimePoll();
+    nodeRuntimePollTimer = setInterval(() => {
+        void loadNodeRuntime(true);
+    }, 1000);
+}
+
+async function installNodeRuntime(): Promise<void> {
+    if (!nodeRuntimeCanInstall.value) return;
+    nodeRuntimeInstallConfirmOpen.value = false;
+    nodeRuntimeSubmitting.value = true;
+    nodeRuntimeCause.value = null;
+    startNodeRuntimePoll();
+    try {
+        nodeRuntime.value = await request<ManagedNodeRuntimeStatus>(
+            `${NODE_RUNTIME_PATH}/install`,
+            {
+                method: "POST",
+                body: JSON.stringify({ confirm: true }),
+            },
+        );
+    } catch (cause) {
+        nodeRuntimeCause.value = cause;
+        logger.warn("Failed to install the managed Node runtime", cause);
+    } finally {
+        stopNodeRuntimePoll();
+        nodeRuntimeSubmitting.value = false;
+        await loadNodeRuntime(true);
+    }
+}
+
+async function uninstallNodeRuntime(): Promise<void> {
+    if (nodeRuntimeSubmitting.value) return;
+    nodeRuntimeUninstallConfirmOpen.value = false;
+    nodeRuntimeSubmitting.value = true;
+    nodeRuntimeCause.value = null;
+    try {
+        nodeRuntime.value = await request<ManagedNodeRuntimeStatus>(NODE_RUNTIME_PATH, {
+            method: "DELETE",
+        });
+    } catch (cause) {
+        nodeRuntimeCause.value = cause;
+        logger.warn("Failed to uninstall the managed Node runtime", cause);
+    } finally {
+        nodeRuntimeSubmitting.value = false;
+    }
+}
+
 /** 凭据候选只服务管理表单；取不到就只剩「不引用凭据」，不拖垮整页。 */
 async function loadCredentialOptions(): Promise<void> {
     try {
@@ -150,15 +286,21 @@ watch(
         if (!authenticated) return;
         if (!allowed) {
             servers.value = [];
+            nodeRuntime.value = null;
+            nodeRuntimeCause.value = null;
             loadCause.value = null;
             loading.value = false;
+            nodeRuntimeLoading.value = false;
             return;
         }
         void load();
         void loadCredentialOptions();
+        void loadNodeRuntime();
     },
     { immediate: true },
 );
+
+onBeforeUnmount(stopNodeRuntimePoll);
 
 function openCreate(): void {
     formMode.value = "create";
@@ -288,12 +430,161 @@ async function confirmDelete(): Promise<void> {
             <template v-if="canManage">
                 <SettingsErrorSurface :cause="loadCause" :retry="load" />
                 <p
+                    v-if="nodeRuntimeCause"
+                    data-testid="instance-node-runtime-load-error"
+                    class="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+                >
+                    <span>{{ t("settings.instanceResources.actionFailed") }}</span>
+                    <Button variant="ghost" size="sm" @click="loadNodeRuntime()">
+                        {{ t("settings.errorSurface.retry") }}
+                    </Button>
+                </p>
+                <p
                     v-if="actionError && !formOpen"
                     data-testid="instance-mcp-action-error"
                     class="rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
                 >
                     {{ actionError }}
                 </p>
+
+                <Card data-testid="instance-node-runtime">
+                    <CardContent class="space-y-3 pt-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <HardDrive
+                                        class="size-4 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="text-sm font-medium">Node.js</span>
+                                    <Badge
+                                        :variant="nodeRuntimeVariant"
+                                        class="font-mono font-normal"
+                                        data-testid="instance-node-runtime-state"
+                                    >
+                                        {{ nodeRuntimeState }}
+                                    </Badge>
+                                    <Loader2
+                                        v-if="nodeRuntimeBusy || nodeRuntimeSubmitting"
+                                        class="size-3.5 animate-spin text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </div>
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    <code>{{ nodeRuntime?.version ?? "—" }}</code>
+                                    ·
+                                    <code>{{ nodeRuntime?.platform ?? "—" }}</code>
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    data-testid="instance-node-runtime-refresh"
+                                    :disabled="nodeRuntimeLoading"
+                                    :title="t('settings.mcpCatalog.refresh')"
+                                    @click="loadNodeRuntime()"
+                                >
+                                    <Loader2
+                                        v-if="nodeRuntimeLoading"
+                                        class="size-3.5 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                    <RefreshCw v-else class="size-3.5" aria-hidden="true" />
+                                </Button>
+                                <Button
+                                    v-if="nodeRuntimeCanInstall"
+                                    size="sm"
+                                    data-testid="instance-node-runtime-install"
+                                    @click="nodeRuntimeInstallConfirmOpen = true"
+                                >
+                                    <Download class="size-3.5" aria-hidden="true" />
+                                    {{ t("settings.mcpCatalog.add") }} Node.js
+                                </Button>
+                                <Button
+                                    v-else-if="nodeRuntimeInstalled"
+                                    variant="destructive"
+                                    size="sm"
+                                    data-testid="instance-node-runtime-uninstall"
+                                    :disabled="nodeRuntimeSubmitting"
+                                    @click="nodeRuntimeUninstallConfirmOpen = true"
+                                >
+                                    <Trash2 class="size-3.5" aria-hidden="true" />
+                                    {{ t("settings.instanceResources.delete") }} Node.js
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div
+                            v-if="nodeRuntimeState === 'downloading'"
+                            class="space-y-1"
+                            data-testid="instance-node-runtime-progress"
+                        >
+                            <div
+                                class="flex items-center justify-between text-xs text-muted-foreground"
+                            >
+                                <span>{{ t("settings.importSize") }}</span>
+                                <span>
+                                    {{ formatFileSize(nodeRuntime?.downloadedBytes ?? 0) }} /
+                                    {{ formatFileSize(nodeRuntime?.downloadBytes ?? 0) }}
+                                </span>
+                            </div>
+                            <div class="h-1.5 overflow-hidden rounded-full bg-muted">
+                                <div
+                                    class="h-full bg-primary transition-[width]"
+                                    :style="{ width: `${nodeRuntimeProgress}%` }"
+                                />
+                            </div>
+                        </div>
+
+                        <dl
+                            class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs"
+                            data-testid="instance-node-runtime-readings"
+                        >
+                            <dt class="text-muted-foreground">
+                                {{ t("settings.importSize") }}
+                            </dt>
+                            <dd>{{ formatFileSize(nodeRuntime?.downloadBytes ?? 0) }}</dd>
+                            <dt class="text-muted-foreground">
+                                {{ t("settings.mcpCatalog.runtime") }}
+                            </dt>
+                            <dd class="break-all font-mono">
+                                {{ nodeRuntime?.probedVersion ?? nodeRuntime?.version ?? "—" }}
+                            </dd>
+                            <dt class="text-muted-foreground">PATH</dt>
+                            <dd>
+                                <code>{{ nodeRuntime?.pathIsolated ?? "—" }}</code>
+                            </dd>
+                            <dt class="text-muted-foreground">installDir</dt>
+                            <dd class="break-all font-mono">
+                                {{ nodeRuntime?.installDir ?? "—" }}
+                            </dd>
+                            <dt class="text-muted-foreground">NODE_EXE</dt>
+                            <dd class="break-all font-mono">
+                                {{ nodeRuntime?.executablePath ?? "—" }}
+                            </dd>
+                            <dt class="text-muted-foreground">source</dt>
+                            <dd class="break-all font-mono">
+                                {{ nodeRuntime?.sourceKind ?? "—" }}
+                                ·
+                                {{ nodeRuntime?.source ?? "—" }}
+                            </dd>
+                            <dt class="text-muted-foreground">installedBytes</dt>
+                            <dd>{{ formatFileSize(nodeRuntime?.installedBytes ?? 0) }}</dd>
+                        </dl>
+
+                        <p
+                            v-if="nodeRuntime?.errorCode"
+                            data-testid="instance-node-runtime-error"
+                            class="rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+                        >
+                            <code>{{ nodeRuntime.errorCode }}</code>
+                            <span v-if="nodeRuntime.errorDetail">
+                                · {{ nodeRuntime.errorDetail }}
+                            </span>
+                        </p>
+                    </CardContent>
+                </Card>
 
                 <InstanceMcpCatalogSection :servers="servers" @added="load" />
 
@@ -487,6 +778,83 @@ async function confirmDelete(): Promise<void> {
                             data-testid="instance-mcp-delete-confirm"
                             :disabled="submitting"
                             @click="confirmDelete"
+                        >
+                            {{ t("settings.instanceResources.delete") }}
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog
+                v-if="canManage"
+                :open="nodeRuntimeInstallConfirmOpen"
+                @update:open="(open) => (nodeRuntimeInstallConfirmOpen = open)"
+            >
+                <AlertDialogContent data-testid="instance-node-runtime-install-dialog">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Node.js</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {{ t("settings.mcpCatalog.confirmBody") }}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <dl class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs">
+                        <dt class="text-muted-foreground">
+                            {{ t("settings.mcpCatalog.version") }}
+                        </dt>
+                        <dd class="font-mono">
+                            {{ nodeRuntime?.version ?? "—" }}
+                        </dd>
+                        <dt class="text-muted-foreground">
+                            {{ t("settings.importSize") }}
+                        </dt>
+                        <dd>{{ formatFileSize(nodeRuntime?.downloadBytes ?? 0) }}</dd>
+                        <dt class="text-muted-foreground">PATH</dt>
+                        <dd>
+                            <code>{{ nodeRuntime?.pathIsolated ?? "—" }}</code>
+                        </dd>
+                        <dt class="text-muted-foreground">installDir</dt>
+                        <dd class="break-all font-mono">
+                            {{ nodeRuntime?.installDir ?? "—" }}
+                        </dd>
+                    </dl>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel data-testid="instance-node-runtime-install-cancel">
+                            {{ t("settings.mcpCatalog.cancel") }}
+                        </AlertDialogCancel>
+                        <Button
+                            data-testid="instance-node-runtime-install-confirm"
+                            :disabled="nodeRuntimeSubmitting"
+                            @click="installNodeRuntime"
+                        >
+                            {{ t("settings.mcpCatalog.confirmAdd") }}
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog
+                v-if="canManage"
+                :open="nodeRuntimeUninstallConfirmOpen"
+                @update:open="(open) => (nodeRuntimeUninstallConfirmOpen = open)"
+            >
+                <AlertDialogContent data-testid="instance-node-runtime-uninstall-dialog">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {{ t("settings.instanceResources.delete") }} Node.js
+                        </AlertDialogTitle>
+                        <AlertDialogDescription class="break-all font-mono">
+                            {{ nodeRuntime?.installDir ?? "—" }}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel data-testid="instance-node-runtime-uninstall-cancel">
+                            {{ t("settings.mcpCatalog.cancel") }}
+                        </AlertDialogCancel>
+                        <Button
+                            variant="destructive"
+                            data-testid="instance-node-runtime-uninstall-confirm"
+                            :disabled="nodeRuntimeSubmitting"
+                            @click="uninstallNodeRuntime"
                         >
                             {{ t("settings.instanceResources.delete") }}
                         </Button>

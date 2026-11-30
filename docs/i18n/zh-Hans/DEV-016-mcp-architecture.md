@@ -7,7 +7,7 @@ sidebar_group: "开发指南"
 sidebar_order: 16
 status: active
 created: 2026-06-03
-updated: 2026-11-30
+updated: 2026-12-01
 doc_type: architecture
 ---
 
@@ -112,3 +112,40 @@ curl.exe -s http://127.0.0.1:12631/api/v1/mcp -H "Authorization: Bearer <token>"
 - MCP 会话与 run 的关联必须真实；不能用请求头伪造。
 - CP 自有网关 id 没有 catalog 行，不追加 `mcp:` 通道资源。
 - 内置工具不受通道闸影响。
+
+## 10. 受管 Node 运行时
+
+安装包不携带 Node。需要 Node 的 stdio MCP 由实例管理员显式安装固定 LTS，不随首启自动下载。
+
+固定版本与宿主架构：
+
+- `win-x64`：`node-v24.22.3-win-x64.zip`，SHA-256 `e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f`。
+- `win-arm64`：`node-v24.22.3-win-arm64.zip`，SHA-256 `b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14`。
+- 默认安装根：`%LOCALAPPDATA%\Xihe\runtimes\node\<version>`。
+- 不修改系统 `PATH`，不写注册表，不执行安装器，不要求管理员权限。
+
+管理面只有一条运行时链：
+
+- `GET /api/v1/instance/mcp/runtimes/node` 读状态、固定下载体积、安装目录、探测版本与 `PATH` 隔离读数。
+- `POST /api/v1/instance/mcp/runtimes/node/install` 必须带 `confirm=true`；确认前 UI 展示版本与下载体积。
+- `DELETE /api/v1/instance/mcp/runtimes/node` 只删除受管版本目录。
+- 三个端点都要求 `cap:instance:admin`。
+
+安装与回滚：
+
+- 下载支持 Range 续传与最多 3 次尝试；代理取 `cp.mcp.node.proxy`，否则回退 `HTTPS_PROXY` / `HTTP_PROXY`。
+- 离线包用 `cp.mcp.node.archive-path`；镜像用 `cp.mcp.node.mirror-base-url`；镜像必须是 HTTPS。
+- SHA-256、zip 路径与解压上限、`node --version` 全部通过后才原子发布版本目录。
+- 校验、解压或探测失败会清理 `.staging`；替换安装失败会恢复上一份可用版本。
+
+stdio 包消费：
+
+- `mcp-manifest.json` 的 `runtime.kind=node` 把 `node` / `npx` / `npm` 解析为受管 `node.exe` 与对应 CLI 脚本。
+- `runtime.minVersion` 在绑定前与固定受管版本比较；不满足时拒绝绑定。
+- 绑定只持久化受管绝对路径与参数；包目录仍是 `cwd`，不继承系统 Node 目录。
+
+已知边界：
+
+- 当前 stdio MCP 会话在 workspace 容器内执行；宿主受管 Node 目录尚未挂入容器。
+- 因此 `node --version`、`PATH` 隔离与失败清理已在宿主验证；容器内真实启动链路仍是 `UNMEASURED`。
+- 该最后一跳应由 Runtime/容器接线卡完成，不能在 CP 再造第二套运行时。
