@@ -5,9 +5,9 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**443** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 337 · 服务间 106
+- 规模：**445** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 339 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（439 / 443 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（441 / 445 个操作带 tag）。
 
 ## public（333 operations · 公开 · 17 tags）
 
@@ -552,7 +552,7 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（4 operations · 未归组，按 path 前缀兜底）
+## 其它（6 operations · 未归组，按 path 前缀兜底）
 
 ### /api/v1（4）
 
@@ -562,3 +562,10 @@
 | `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or confirm a human actual | 公开 |
 | `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | — | Read the masked team-busy projection for a workspace | 公开 |
+
+### instance（2）
+
+| METHOD path | operationId | security | summary | 面 |
+| --- | --- | --- | --- | --- |
+| `GET /api/v1/browser-tools/allowlist` | `getBrowserToolsAllowlist` | `bearerAuth` | Read the effective browser origin allowlist | 公开 |
+| `PUT /api/v1/browser-tools/allowlist` | `putBrowserToolsAllowlist` | `bearerAuth` | Replace the browser origin allowlist | 公开 |

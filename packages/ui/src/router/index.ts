@@ -410,6 +410,12 @@ const router = createRouter({
                     meta: { settingsLayer: "instance" },
                 },
                 {
+                    path: "browser-tools",
+                    name: "settings-browser-tools",
+                    component: () => import("../views/settings/BrowserToolsSettingsView.vue"),
+                    meta: { settingsLayer: "instance" },
+                },
+                {
                     path: "config-locks",
                     name: "settings-config-locks",
                     component: () => import("../views/settings/ConfigLocksView.vue"),

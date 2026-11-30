@@ -614,6 +614,12 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
             labelKey: "settings.ia.groupSecurity",
             items: [
                 {
+                    id: "browser-tools",
+                    labelKey: "settings.ia.navBrowserTools",
+                    pageTitleKey: "settings.browserToolsTitle",
+                    path: "/settings/browser-tools",
+                },
+                {
                     id: "config-locks",
                     labelKey: "settings.ia.navConfigLocks",
                     pageTitleKey: "settings.configLockTitle",

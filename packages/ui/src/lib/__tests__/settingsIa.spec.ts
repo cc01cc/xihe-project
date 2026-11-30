@@ -206,10 +206,9 @@ describe("instance ops groups", () => {
         expect(groups.flatMap((group) => group.items.map((item) => item.id))).toEqual([
             "monitoring",
             "data",
+            "browser-tools",
             "config-locks",
             "presets",
-            // task-91：平台智能体的落点（资源区摘除后它的新家）。
-            "agent-principals",
             "audit",
             // task-8：授权总览（安全组末尾；已登录者视角，人人可见）。
             "authorization-overview",
@@ -327,9 +326,9 @@ describe("面包屑末段标题来源守卫（task-74）", () => {
         expect(keyed.map((entry) => entry.id)).toEqual([
             "monitoring",
             "data",
+            "browser-tools",
             "config-locks",
             "presets",
-            "agent-principals",
             "audit",
             "authorization-overview",
         ]);

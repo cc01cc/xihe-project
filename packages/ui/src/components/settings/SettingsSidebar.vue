@@ -12,6 +12,7 @@ import {
     Database,
     FileSearch,
     Fingerprint,
+    Globe,
     KeyRound,
     Lock,
     ScrollText,
@@ -261,6 +262,7 @@ const OPS_ICONS: Record<string, Component> = {
     "config-locks": Lock,
     presets: KeyRound,
     audit: FileSearch,
+    "browser-tools": Globe,
     // task-8：授权总览（已登录者视角的读面补充）——盾牌表示「授权」而非「审计记录」。
     "authorization-overview": ShieldCheck,
 };

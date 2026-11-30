@@ -232,6 +232,8 @@ export const shardMessages = {
             gapNoteKnowledge:
                 "知识库目前只能按工作区访问：控制面没有可管理的知识库实体，只有 4 个按工作区分区的接口，所以这里没有可管理的「库」。",
             navMonitoring: "监控",
+            navBrowserTools: "浏览器工具",
+            browserToolsTitle: "浏览器工具访问策略",
             navData: "数据",
             navToolFaces: "工具分类",
             approvalTabPolicy: "审批策略",
@@ -527,6 +529,8 @@ export const shardMessages = {
             gapNoteKnowledge:
                 "Knowledge bases are workspace-scoped today: the control plane has no manageable knowledge-base entity, only four workspace-partitioned endpoints, so there is no “library” to manage here.",
             navMonitoring: "Monitoring",
+            navBrowserTools: "Browser tools",
+            browserToolsTitle: "Browser tool access policy",
             navData: "Data",
             navToolFaces: "Tool classes",
             approvalTabPolicy: "Approval policy",

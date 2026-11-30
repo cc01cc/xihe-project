@@ -181,18 +181,18 @@ describe("SettingsSidebar", () => {
         expect(ops.map((item) => item.attributes("data-testid"))).toEqual([
             "settings-nav-ops-monitoring",
             "settings-nav-ops-data",
+            "settings-nav-ops-browser-tools",
             "settings-nav-ops-config-locks",
             "settings-nav-ops-presets",
-            "settings-nav-ops-agent-principals",
             "settings-nav-ops-audit",
             "settings-nav-ops-authorization-overview",
         ]);
         expect(ops.map((item) => item.attributes("to"))).toEqual([
             "/settings/monitoring",
             "/settings/data",
+            "/settings/browser-tools",
             "/settings/config-locks",
             "/settings/presets",
-            "/settings/instance/agent-principals",
             "/settings/audit",
             "/settings/authorization-overview",
         ]);
