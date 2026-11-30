@@ -118,5 +118,5 @@
 - **Allowed**：按当前 TASK 范围改本项目文档/源码/配置。
 - **Require Approval**：架构级变更（新增模块/通信协议）、破坏式 API、生产部署。
 - **提交首行** 用简短的 `<type>(<scope>): <摘要>`；正文只写必要背景。
-- XH 提交使用 one 根 `packages/xh-commit` 提供的 CLI。
+- XH 提交使用 one 根 `packages/onekit` 的 `onekit commit`。
 - 修改该 CLI 时运行包内 `build` 与 `test`。
