@@ -13,7 +13,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from loguru import logger
 
-from xihe_agent import app_state, event_keys as event_key, observability
+from xihe_agent import app_state, observability
+from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.api_chat_model import ApiChatModel, native_history, native_tools
 from xihe_agent.adapters.approval_tool import ApprovalExecutorUnsupportedError, ApprovalTerminalError
 from xihe_agent.adapters.sse_adapter import render_sse
