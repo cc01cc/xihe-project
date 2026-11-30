@@ -15,7 +15,7 @@
 //   node scripts/run-l2-stages.mjs --only build,test     # 仅实施期定位用
 //   node scripts/run-l2-stages.mjs --list                # 打印阶段顺序与命令
 //
-// 缓存：<evidence-dir>/.cache/<head>.json，逐节点 record `{key, command, exit, seconds, log}`。
+// 缓存：<run-dir>/.cache/<head>.json，逐节点 record `{key, command, exit, seconds, log}`。
 // key = sha256(命令 argv JSON)，故改命令（如 host 的 --output 目录）即自然失效。
 //
 // 结果文件名（W3 契约）：只有**六步全跑**才写 `run<N>-results.json`；`--only` / `--from`
@@ -39,9 +39,9 @@ import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const ONE_ROOT = path.resolve(REPO_ROOT, "..");
-const DEFAULT_EVIDENCE_DIR = path.join(
+const DEFAULT_RUN_DIR = path.join(
   ONE_ROOT,
-  "internal/A03-xihe/evidence/2026-11-22-l2-full",
+  ".local/A03-xihe/l2-runs",
 );
 
 export const STAGE_ORDER = [
@@ -95,9 +95,9 @@ function usage(exitCode = 0) {
     "  --from <stage>     从该阶段起跑后续（缓存命中的前序阶段自动跳过）",
     "  --run <n>          结果编号（默认取下一个未占用的规范编号）",
     "  --out <file>       结果 JSON 路径；部分跑不得占用 run<n>-results.json",
-    "  --cache-dir <dir>  缓存目录（默认 <evidence-dir>/.cache）",
-    "  --log-dir <dir>    每步日志目录（默认 <evidence-dir>）",
-    "  --evidence-dir <d> 证据根（默认 internal/A03-xihe/evidence/2026-11-22-l2-full）",
+    "  --cache-dir <dir>  缓存目录（默认 <run-dir>/.cache）",
+    "  --log-dir <dir>    每步日志目录（默认 <run-dir>）",
+    "  --run-dir <d>      运行产物根（默认 .local/A03-xihe/l2-runs）",
     "  --restart-stack    有 host 步需要真跑时，先 dev-stack stop/start --stack 2 --with-pg",
     "  --require-clean    A03 worktree 有未提交改动则直接退出（W3 取证建议开）",
     "  --keep-going       便宜门（build/typecheck/lint/test）失败后继续跑后续便宜门；host 两段仍 fail-fast。",
@@ -121,7 +121,7 @@ function parseArgs(argv) {
     out: null,
     cacheDir: null,
     logDir: null,
-    evidenceDir: DEFAULT_EVIDENCE_DIR,
+    runDir: DEFAULT_RUN_DIR,
     restartStack: false,
     requireClean: false,
     keepGoing: false,
@@ -172,8 +172,8 @@ function parseArgs(argv) {
         opts.logDir = path.resolve(need(i, arg));
         i += 1;
         break;
-      case "--evidence-dir":
-        opts.evidenceDir = path.resolve(need(i, arg));
+      case "--run-dir":
+        opts.runDir = path.resolve(need(i, arg));
         i += 1;
         break;
       case "--restart-stack":
@@ -278,10 +278,10 @@ function writeCache(file, data) {
   }
 }
 
-function nextRunNumber(evidenceDir) {
-  if (!existsSync(evidenceDir)) return 13;
+function nextRunNumber(runDir) {
+  if (!existsSync(runDir)) return 13;
   let max = 0;
-  for (const name of readdirSync(evidenceDir)) {
+  for (const name of readdirSync(runDir)) {
     const m = CANONICAL_RUN_RE.exec(name);
     if (m) max = Math.max(max, Number.parseInt(m[1], 10));
   }
@@ -351,17 +351,11 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   const stages = selectStages(opts);
-  const evidenceDir = opts.evidenceDir;
-  if (!existsSync(evidenceDir)) {
-    console.error(
-      `E_EVIDENCE_DIR: 不存在 ${evidenceDir}（worktree 下请显式 --evidence-dir）`,
-    );
-    process.exitCode = 2;
-    return;
-  }
-  const cacheDir = opts.cacheDir ?? path.join(evidenceDir, ".cache");
-  const logDir = opts.logDir ?? evidenceDir;
-  const runNo = opts.run ?? nextRunNumber(evidenceDir);
+  const runDir = opts.runDir;
+  mkdirSync(runDir, { recursive: true });
+  const cacheDir = opts.cacheDir ?? path.join(runDir, ".cache");
+  const logDir = opts.logDir ?? runDir;
+  const runNo = opts.run ?? nextRunNumber(runDir);
   const full = isFullStageSet(stages);
   const canonicalName = `run${runNo}-results.json`;
   let outFile;
@@ -377,8 +371,8 @@ export function main(argv = process.argv.slice(2)) {
     outFile = opts.out;
   } else {
     outFile = full
-      ? path.join(evidenceDir, canonicalName)
-      : path.join(evidenceDir, `run${runNo}-partial-${partialSlug(opts, stages)}.json`);
+      ? path.join(runDir, canonicalName)
+      : path.join(runDir, `run${runNo}-partial-${partialSlug(opts, stages)}.json`);
   }
 
   if (opts.requireClean) {

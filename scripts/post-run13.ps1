@@ -8,12 +8,12 @@
 #     （W3 判据是 step.verdict !== "PASS" || Number(step.exit) !== 0，缺 verdict 会判 FAIL）。
 #
 # 用法：
-#   pwsh A03-xihe/scripts/post-run13.ps1 [-Run 13] [-WaitMinutes 150] [-OneRoot <dir>] [-EvidenceDir <dir>] [-SkipPostChecks]
+#   pwsh A03-xihe/scripts/post-run13.ps1 [-Run 13] [-WaitMinutes 150] [-OneRoot <dir>] [-RunDir <dir>] [-SkipPostChecks]
 param(
   [int]$Run = 13,
   [int]$WaitMinutes = 150,
   [string]$OneRoot = "",
-  [string]$EvidenceDir = "",
+  [string]$RunDir = "",
   [switch]$SkipPostChecks
 )
 
@@ -22,12 +22,15 @@ if (-not $OneRoot) {
   $OneRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 }
 $repo = Join-Path $OneRoot 'A03-xihe'
-if (-not $EvidenceDir) {
-  $EvidenceDir = Join-Path $OneRoot 'internal\A03-xihe\evidence\2026-11-22-l2-full'
+if (-not $RunDir) {
+  $RunDir = Join-Path $OneRoot '.local\A03-xihe\l2-runs'
 }
-$log = Join-Path $EvidenceDir 'post-run13.log'
-$statusPath = Join-Path $EvidenceDir "run$Run-status.txt"
-$resultsPath = Join-Path $EvidenceDir "run$Run-results.json"
+if (-not (Test-Path $RunDir)) {
+  New-Item -ItemType Directory -Force -Path $RunDir | Out-Null
+}
+$log = Join-Path $RunDir 'post-run13.log'
+$statusPath = Join-Path $RunDir "run$Run-status.txt"
+$resultsPath = Join-Path $RunDir "run$Run-results.json"
 
 function Log($m) {
   "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content -Path $log -Encoding utf8
@@ -86,7 +89,7 @@ if (Test-Path $resultsPath) {
       verdict = $(if ($code -eq 0) { 'PASS' } else { 'FAIL' })
       seconds = [double]$m.Groups['sec'].Value
       cached  = $false
-      log     = "internal/A03-xihe/evidence/2026-11-22-l2-full/run$Run-$logName.log"
+      log     = ".local/A03-xihe/l2-runs/run$Run-$logName.log"
     }
   }
   $results = [ordered]@{
@@ -146,16 +149,7 @@ if ($SkipPostChecks) {
 }
 
 Log 'POST13_STACK2_STATUS_READ'
-& node (Join-Path $repo 'scripts\dev-stack.mjs') status --stack 2 --json *> (Join-Path $EvidenceDir 'post-run13-stack2-status.json')
+& node (Join-Path $repo 'scripts\dev-stack.mjs') status --stack 2 --json *> (Join-Path $RunDir 'post-run13-stack2-status.json')
 
-Log 'POST13_FACE_AUDIT_START'
-Set-Location $repo
-& node (Join-Path $OneRoot 'internal\A03-xihe\scripts\webui-face-audit.mjs') --evidence-dir 2026-11-22-webui-product-audit *>> $log
-$faceExit = $LASTEXITCODE
-Set-Location $OneRoot
-Log "POST13_FACE_AUDIT exit=$faceExit"
-
-Log 'POST13_MVP_VERIFY_START'
-& node (Join-Path $OneRoot 'internal\A03-xihe\scripts\xh-mvp-verify.mjs') --json *>> $log
-Log "POST13_MVP_VERIFY exit=$LASTEXITCODE"
+Log 'POST13_POSTCHECKS_RETIRED face-audit / mvp-verify 已随证据树退役；本脚本只保留 W3 步判定'
 Log 'POST13_DONE'
