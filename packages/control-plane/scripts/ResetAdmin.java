@@ -1,5 +1,9 @@
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -9,6 +13,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * PLAN-229: XH reset-admin — dev 密码重置 CLI（对应 EW reset-admin.ts, PLAN-138 M4.5）。
@@ -152,10 +158,79 @@ public class ResetAdmin {
             System.out.println("[reset-admin] 已更新 " + email + " 密码（免重启，可直接登录；source=" + source + "）");
         }
 
+        writeCredentialsFile(email, password);
+
         if (generated) {
             System.out.println("[reset-admin] 新随机密码:");
             System.out.println("  " + password);
         }
+    }
+
+    /**
+     * Keep the launcher's machine-readable delivery face in sync. Developers and agents copy this
+     * file after creating a stack; leaving the old password here makes the copied value unusable.
+     * The file is not an account store: it mirrors the launcher-generated admin identity.
+     */
+    private static void writeCredentialsFile(String email, String password) {
+        Path dir = credentialsDir();
+        if (dir == null) {
+            System.err.println("[reset-admin] 提示: 未找到 data-root，跳过 admin-credentials.json 同步");
+            return;
+        }
+        Path file = dir.resolve("admin-credentials.json");
+        String username = email.contains("@") ? email.substring(0, email.indexOf('@')) : "admin";
+        String loginUrl = "http://127.0.0.1:" + envOr("XIHE_CP_PORT", "12740") + "/";
+        try {
+            if (Files.isRegularFile(file)) {
+                String old = Files.readString(file, StandardCharsets.UTF_8);
+                username = firstGroup(old, "\"username\"\\s*:\\s*\"([^\"]+)\"", username);
+                loginUrl = firstGroup(old, "\"loginUrl\"\\s*:\\s*\"([^\"]+)\"", loginUrl);
+            }
+            String json = String.join(System.lineSeparator(),
+                    "{",
+                    "  \"version\": 1,",
+                    "  \"email\": \"" + jsonEscape(email) + "\",",
+                    "  \"username\": \"" + jsonEscape(username) + "\",",
+                    "  \"password\": \"" + jsonEscape(password) + "\",",
+                    "  \"loginUrl\": \"" + jsonEscape(loginUrl) + "\",",
+                    "  \"generatedAt\": \"" + Instant.now() + "\"",
+                    "}",
+                    "");
+            Files.createDirectories(dir);
+            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.deleteIfExists(tmp);
+            Files.writeString(tmp, json, StandardCharsets.UTF_8);
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            System.out.println("[reset-admin] 已同步 admin-credentials.json（username=" + username + "）");
+        } catch (Exception error) {
+            System.err.println("[reset-admin] 警告: 同步 admin-credentials.json 失败（" + error.getMessage() + "）");
+        }
+    }
+
+    private static Path credentialsDir() {
+        String hostRoot = System.getenv("XIHE_WORKSPACE_HOST_ROOT");
+        if (hostRoot != null && !hostRoot.isBlank()) {
+            Path workspaces = Path.of(hostRoot).toAbsolutePath().normalize();
+            Path data = workspaces.getParent();
+            Path root = data == null ? null : data.getParent();
+            if (root != null) {
+                return root.resolve("secrets");
+            }
+        }
+        String local = System.getenv("LOCALAPPDATA");
+        if (local != null && !local.isBlank()) {
+            return Path.of(local).resolve("Xihe").resolve("secrets");
+        }
+        return null;
+    }
+
+    private static String firstGroup(String value, String regex, String fallback) {
+        Matcher matcher = Pattern.compile(regex).matcher(value);
+        return matcher.find() ? matcher.group(1) : fallback;
+    }
+
+    private static String jsonEscape(String value) {
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     /** `--password` 已废弃：明文 argv 会进进程表与 shell 历史（BL-523）。 */
