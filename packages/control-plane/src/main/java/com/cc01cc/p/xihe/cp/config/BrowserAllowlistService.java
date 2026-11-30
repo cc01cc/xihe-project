@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -47,6 +48,7 @@ public class BrowserAllowlistService {
     private final String environmentValue;
     private final Object lock = new Object();
 
+    @Autowired
     public BrowserAllowlistService(ObjectMapper mapper) {
         this(mapper, resolveStateDir(), System.getenv(ENV_ALLOWED_ORIGINS));
     }
