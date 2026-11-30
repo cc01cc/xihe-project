@@ -1,6 +1,8 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.entity.McpServer;
+import com.cc01cc.p.xihe.cp.entity.McpStdioServer;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
@@ -9,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class McpProxyCatalogServiceTest {
@@ -99,5 +104,48 @@ class McpProxyCatalogServiceTest {
                 () -> service.replaceStdioConfigs("workspace-1", Map.of("playwright", config)));
 
         assertEquals("stdio_env_unsupported", error.getMessage());
+    }
+
+    @Test
+    void materializesBeforeReadingAndRefusesInstanceManagedWrites() throws Exception {
+        McpStdioServerRepository stdio = mock(McpStdioServerRepository.class);
+        McpServerRepository remote = mock(McpServerRepository.class);
+        McpToolAliasRepository aliases = mock(McpToolAliasRepository.class);
+        InstanceMcpMaterializationService materialization =
+                mock(InstanceMcpMaterializationService.class);
+        when(stdio.findByWorkspaceIdOrderByNameAsc("workspace-1")).thenReturn(List.of());
+        McpProxyCatalogService service =
+                new McpProxyCatalogService(stdio, remote, aliases, materialization);
+
+        service.listStdioServers("workspace-1");
+        verify(materialization).synchronize("workspace-1");
+
+        when(materialization.isInstanceManaged("instance-owned")).thenReturn(true);
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.replaceStdioConfigs("workspace-1",
+                        Map.of("instance-owned", new ObjectMapper().readTree(
+                                "{\"command\":\"node\",\"args\":[\"server.js\"]}"))));
+        assertEquals("MCP_SERVER_MANAGED_BY_INSTANCE", error.getCode());
+    }
+
+    @Test
+    void replaceStdioConfigsKeepsInstanceManagedRowsOutOfTheWorkspaceList() throws Exception {
+        McpStdioServerRepository stdio = mock(McpStdioServerRepository.class);
+        McpServerRepository remote = mock(McpServerRepository.class);
+        McpToolAliasRepository aliases = mock(McpToolAliasRepository.class);
+        InstanceMcpMaterializationService materialization =
+                mock(InstanceMcpMaterializationService.class);
+        McpStdioServer instanceRow = new McpStdioServer(
+                "workspace-1", "instance-owned",
+                new ObjectMapper().readTree("{\"command\":\"node\",\"args\":[\"server.js\"]}"));
+        when(stdio.findByWorkspaceIdOrderByNameAsc("workspace-1"))
+                .thenReturn(List.of(instanceRow));
+        when(materialization.isInstanceManaged("instance-owned")).thenReturn(true);
+        McpProxyCatalogService service =
+                new McpProxyCatalogService(stdio, remote, aliases, materialization);
+
+        service.replaceStdioConfigs("workspace-1", Map.of());
+
+        verify(stdio, never()).delete(instanceRow);
     }
 }

@@ -18,7 +18,7 @@ import java.util.UUID;
  * <p>This is NOT the workspace-scoped carrier ({@code mcp_remote_servers} /
  * {@code mcp_stdio_servers}): design §3 makes the instance the only registration point, so the row
  * has no {@code workspace_id}. Workspaces inherit the enabled subset by default and keep their own
- * close-list (phase 2); nothing here changes the existing workspace execution path yet.</p>
+ * close-list; task-1676 projects these rows into the workspace execution carriers.</p>
  *
  * <p>{@code credentialId} references the existing {@code credentials} row (never a second secret
  * store). {@code credentialScope} is written as {@code instance} in the MVP but the column already
@@ -47,9 +47,37 @@ public class InstanceMcpServer {
     @Column(nullable = false, length = 16)
     private String transport = TRANSPORT_HTTP;
 
-    /** Remote endpoint (http/sse) or the stdio command line. Wire field name is {@code url}. */
+    /**
+     * Remote endpoint (http/sse). For stdio this stays NULL: task-1676 made the command a
+     * structured {@code command + args} pair, never a single shell line.
+     */
     @Column(length = 512)
     private String endpoint;
+
+    /** stdio program (no shell interpretation). */
+    @Column(length = 512)
+    private String command;
+
+    /** stdio argv; a text array so null/empty stays distinguishable from "no argument". */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(columnDefinition = "text array")
+    private String[] args;
+
+    /** Optional working directory, already resolved by the installer. */
+    @Column(length = 1024)
+    private String cwd;
+
+    @Column(name = "package_id", length = 128)
+    private String packageId;
+
+    @Column(name = "package_version", length = 64)
+    private String packageVersion;
+
+    @Column(name = "package_digest", length = 64)
+    private String packageDigest;
+
+    @Column(name = "catalog_id", length = 128)
+    private String catalogId;
 
     @Column(nullable = false)
     private boolean enabled = true;
@@ -105,6 +133,27 @@ public class InstanceMcpServer {
 
     public String getEndpoint() { return endpoint; }
     public void setEndpoint(String endpoint) { this.endpoint = endpoint; }
+
+    public String getCommand() { return command; }
+    public void setCommand(String command) { this.command = command; }
+
+    public String[] getArgs() { return args; }
+    public void setArgs(String[] args) { this.args = args; }
+
+    public String getCwd() { return cwd; }
+    public void setCwd(String cwd) { this.cwd = cwd; }
+
+    public String getPackageId() { return packageId; }
+    public void setPackageId(String packageId) { this.packageId = packageId; }
+
+    public String getPackageVersion() { return packageVersion; }
+    public void setPackageVersion(String packageVersion) { this.packageVersion = packageVersion; }
+
+    public String getPackageDigest() { return packageDigest; }
+    public void setPackageDigest(String packageDigest) { this.packageDigest = packageDigest; }
+
+    public String getCatalogId() { return catalogId; }
+    public void setCatalogId(String catalogId) { this.catalogId = catalogId; }
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }

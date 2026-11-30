@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +26,23 @@ public class McpProxyCatalogService {
     private final McpStdioServerRepository stdioServers;
     private final McpServerRepository remoteServers;
     private final McpToolAliasRepository aliases;
+    private final InstanceMcpMaterializationService materialization;
 
     public McpProxyCatalogService(McpStdioServerRepository stdioServers,
                                   McpServerRepository remoteServers,
                                   McpToolAliasRepository aliases) {
+        this(stdioServers, remoteServers, aliases, null);
+    }
+
+    @Autowired
+    public McpProxyCatalogService(McpStdioServerRepository stdioServers,
+                                  McpServerRepository remoteServers,
+                                  McpToolAliasRepository aliases,
+                                  InstanceMcpMaterializationService materialization) {
         this.stdioServers = stdioServers;
         this.remoteServers = remoteServers;
         this.aliases = aliases;
+        this.materialization = materialization;
     }
 
     /**
@@ -40,6 +51,7 @@ public class McpProxyCatalogService {
      */
     @Transactional(readOnly = true)
     public boolean isWorkspaceEnabledServer(String workspaceId, String serverId) {
+        materialize(workspaceId);
         return remoteServers.findById(UUID.fromString(serverId))
                 .filter(server -> workspaceId.equals(server.getWorkspaceId()) && server.isEnabled())
                 .isPresent();
@@ -51,6 +63,7 @@ public class McpProxyCatalogService {
      */
     @Transactional
     public void registerOrValidateRemoteServer(String workspaceId, String serverId, String endpoint) {
+        materialize(workspaceId);
         UUID id = UUID.fromString(serverId);
         remoteServers.findById(id).ifPresentOrElse(server -> {
             if (!workspaceId.equals(server.getWorkspaceId())) {
@@ -70,12 +83,14 @@ public class McpProxyCatalogService {
     }
 
     public List<StdioServerView> listStdioServers(String workspaceId) {
+        materialize(workspaceId);
         return stdioServers.findByWorkspaceIdOrderByNameAsc(workspaceId).stream()
                 .map(server -> new StdioServerView(server.getName(), server.isEnabled()))
                 .toList();
     }
 
     public List<StdioConfigView> listStdioConfigs(String workspaceId) {
+        materialize(workspaceId);
         return stdioServers.findByWorkspaceIdOrderByNameAsc(workspaceId).stream()
                 .map(server -> new StdioConfigView(
                         server.getName(), server.getConfig(), server.getUpdatedAt(),
@@ -86,13 +101,14 @@ public class McpProxyCatalogService {
     public void replaceStdioConfigs(String workspaceId, Map<String, JsonNode> next) {
         next.keySet().forEach(McpProxyCatalogService::requireUserServerName);
         for (Map.Entry<String, JsonNode> entry : next.entrySet()) {
+            rejectInstanceManaged(entry.getKey());
             if (entry.getValue().has("env")) {
                 throw new IllegalArgumentException("stdio_env_unsupported");
             }
         }
         List<McpStdioServer> existing = stdioServers.findByWorkspaceIdOrderByNameAsc(workspaceId);
         for (McpStdioServer row : existing) {
-            if (!next.containsKey(row.getName())) {
+            if (!next.containsKey(row.getName()) && !isInstanceManaged(row.getName())) {
                 stdioServers.delete(row);
             }
         }
@@ -105,6 +121,7 @@ public class McpProxyCatalogService {
     }
 
     public List<RemoteServerConfigView> listEnabledRemoteConfigs(String workspaceId) {
+        materialize(workspaceId);
         return remoteServers.findByWorkspaceIdAndEnabledTrue(workspaceId).stream()
                 .map(McpProxyCatalogService::toRemoteServerConfigView)
                 .toList();
@@ -136,6 +153,7 @@ public class McpProxyCatalogService {
     public void saveRemoteEndpoints(String workspaceId, Map<String, RemoteEndpointInput> endpoints) {
         endpoints.keySet().forEach(McpProxyCatalogService::requireUserServerName);
         for (Map.Entry<String, RemoteEndpointInput> entry : endpoints.entrySet()) {
+            rejectInstanceManaged(entry.getKey());
             String name = entry.getKey();
             RemoteEndpointInput input = entry.getValue();
             McpServer row = remoteServers.findByWorkspaceIdAndName(workspaceId, name)
@@ -152,6 +170,7 @@ public class McpProxyCatalogService {
     }
 
     public List<RemoteServerView> listEnabledRemoteServers(String workspaceId) {
+        materialize(workspaceId);
         return remoteServers.findByWorkspaceIdAndEnabledTrue(workspaceId).stream()
                 .map(McpProxyCatalogService::toRemoteServerView)
                 .toList();
@@ -162,6 +181,7 @@ public class McpProxyCatalogService {
      * block so stored values win over blank request parameters. Returns the raw row.
      */
     public Optional<McpServer> findEnabledRemoteServerRow(String workspaceId, String serverId) {
+        materialize(workspaceId);
         try {
             return remoteServers.findById(UUID.fromString(serverId))
                     .filter(server -> workspaceId.equals(server.getWorkspaceId()) && server.isEnabled());
@@ -173,6 +193,7 @@ public class McpProxyCatalogService {
     }
 
     public Optional<RemoteServerView> findEnabledRemoteServer(String workspaceId, String serverId) {
+        materialize(workspaceId);
         return remoteServers.findById(UUID.fromString(serverId))
                 .filter(server -> workspaceId.equals(server.getWorkspaceId()) && server.isEnabled())
                 .map(McpProxyCatalogService::toRemoteServerView);
@@ -186,6 +207,7 @@ public class McpProxyCatalogService {
      */
     @Transactional(readOnly = true)
     public boolean isCatalogServer(String workspaceId, String serverId) {
+        materialize(workspaceId);
         if (serverId == null || serverId.isBlank()) {
             return false;
         }
@@ -214,6 +236,25 @@ public class McpProxyCatalogService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "MCP server name must not start with '__' (reserved for CP-owned tools): " + name);
         }
+    }
+
+    private void materialize(String workspaceId) {
+        if (materialization != null) {
+            materialization.synchronize(workspaceId);
+        }
+    }
+
+    private void rejectInstanceManaged(String name) {
+        if (isInstanceManaged(name)) {
+            throw new CpApiException(HttpStatus.CONFLICT,
+                    "MCP_SERVER_MANAGED_BY_INSTANCE",
+                    "MCP server '" + name + "' is registered in the instance registry; "
+                            + "edit it there instead of the workspace config");
+        }
+    }
+
+    private boolean isInstanceManaged(String name) {
+        return materialization != null && materialization.isInstanceManaged(name);
     }
 
     public List<ToolAliasView> listAliases(String workspaceId) {

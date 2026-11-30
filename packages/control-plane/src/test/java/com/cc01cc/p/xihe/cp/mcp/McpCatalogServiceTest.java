@@ -1,0 +1,163 @@
+package com.cc01cc.p.xihe.cp.mcp;
+
+import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.InstanceMcpServerView;
+import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
+
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** task-1677: catalog metadata rules and the one-click add face. */
+class McpCatalogServiceTest {
+
+    @TempDir
+    Path temp;
+
+    @Test
+    void loadsReadyEntriesAndAddsThemDisabledWhenNeeded() throws Exception {
+        McpCatalogService service = serviceWith("""
+                {
+                  "version": 1,
+                  "entries": [
+                    {
+                      "id": "context7",
+                      "name": "Context7",
+                      "category": "docs",
+                      "description": "docs",
+                      "transport": "http",
+                      "url": "https://mcp.context7.com/mcp",
+                      "risk": "low",
+                      "sideEffect": "read",
+                      "defaultEnabled": true,
+                      "availability": "ready"
+                    },
+                    {
+                      "id": "linear",
+                      "name": "Linear",
+                      "category": "tasks",
+                      "description": "tasks",
+                      "transport": "http",
+                      "url": "https://mcp.linear.app/mcp/readonly",
+                      "credential": { "required": true, "kind": "oauth" },
+                      "risk": "medium",
+                      "sideEffect": "read",
+                      "defaultEnabled": false,
+                      "availability": "oauth_required"
+                    }
+                  ]
+                }
+                """);
+
+        assertEquals(2, service.catalog().count());
+        when(registry.create(eq("admin"), any(UpsertRequest.class)))
+                .thenAnswer(invocation -> viewOf(invocation.getArgument(1)));
+
+        McpCatalogService.AddResult added =
+                service.add("admin", "context7", new McpCatalogService.AddRequest(null, null));
+        ArgumentCaptor<UpsertRequest> captured = ArgumentCaptor.forClass(UpsertRequest.class);
+        verify(registry).create(eq("admin"), captured.capture());
+        assertTrue(captured.getValue().enabled());
+        assertEquals("context7", captured.getValue().catalogId());
+        assertFalse(added.credentialRequired());
+
+        McpCatalogService.AddResult oauth =
+                service.add("admin", "linear", null);
+        ArgumentCaptor<UpsertRequest> oauthCaptured = ArgumentCaptor.forClass(UpsertRequest.class);
+        verify(registry, times(2)).create(eq("admin"), oauthCaptured.capture());
+        UpsertRequest oauthWrite = oauthCaptured.getAllValues().get(1);
+        assertFalse(oauthWrite.enabled());
+        assertEquals("linear", oauthWrite.catalogId());
+        assertTrue(oauth.credentialRequired());
+
+        CpApiException enableOauth = assertThrows(CpApiException.class,
+                () -> service.add("admin", "linear", new McpCatalogService.AddRequest(null, true)));
+        assertEquals("MCP_CREDENTIAL_REQUIRED", enableOauth.getCode());
+    }
+
+    @Test
+    void rejectsForbiddenDefaultEntries() throws Exception {
+        McpCatalogService service = serviceWith("""
+                {
+                  "version": 1,
+                  "entries": [
+                    {
+                      "id": "filesystem",
+                      "name": "Filesystem",
+                      "category": "files",
+                      "description": "files",
+                      "transport": "stdio",
+                      "command": "npx",
+                      "risk": "low",
+                      "sideEffect": "read",
+                      "defaultEnabled": false,
+                      "availability": "runtime_required"
+                    }
+                  ]
+                }
+                """);
+
+        CpApiException error = assertThrows(CpApiException.class, service::catalog);
+        assertEquals("MCP_CATALOG_INVALID", error.getCode());
+    }
+
+    @Test
+    void shipsAValidCatalog() {
+        McpCatalogService service = new McpCatalogService(
+                mock(InstanceMcpRegistryService.class),
+                mock(AuditLogger.class),
+                new ObjectMapper(),
+                "");
+
+        assertEquals(9, service.catalog().count());
+    }
+
+    private McpCatalogService serviceWith(String body) throws Exception {
+        Path catalog = temp.resolve("mcp-catalog.json");
+        Files.writeString(catalog, body, StandardCharsets.UTF_8);
+        registry = mock(InstanceMcpRegistryService.class);
+        return new McpCatalogService(registry, mock(AuditLogger.class),
+                new ObjectMapper(), catalog.toString());
+    }
+
+    private InstanceMcpRegistryService registry;
+
+    private static InstanceMcpServerView viewOf(UpsertRequest request) {
+        return new InstanceMcpServerView(
+                "00000000-0000-0000-0000-000000000002",
+                request.name(),
+                request.transport(),
+                request.url(),
+                request.command(),
+                request.args(),
+                request.cwd(),
+                request.enabled() == null || request.enabled(),
+                request.toolAllowlist(),
+                null,
+                "instance",
+                request.packageId(),
+                request.packageVersion(),
+                request.packageDigest(),
+                request.catalogId(),
+                Instant.now(),
+                Instant.now());
+    }
+}

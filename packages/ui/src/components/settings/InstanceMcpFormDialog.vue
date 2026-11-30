@@ -16,6 +16,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { Textarea } from "../ui/textarea";
 import type { InstanceMcpFormPayload } from "./instanceMcpForm";
 
 /** task-1494：注册 / 编辑共用一个表单；名称在编辑态只读（资源身份不可改）。 */
@@ -42,6 +43,8 @@ const NO_CREDENTIAL = "__none__";
 const name = ref("");
 const transport = ref("http");
 const url = ref("");
+const command = ref("");
+const argsText = ref("");
 const tools = ref("");
 const enabled = ref(true);
 const credentialId = ref(NO_CREDENTIAL);
@@ -53,6 +56,8 @@ watch(
         name.value = props.initial?.name ?? "";
         transport.value = props.initial?.transport ?? "http";
         url.value = props.initial?.url ?? "";
+        command.value = props.initial?.command ?? "";
+        argsText.value = (props.initial?.args ?? []).join("\n");
         tools.value = (props.initial?.toolAllowlist ?? []).join(", ");
         enabled.value = props.initial?.enabled ?? true;
         credentialId.value = props.initial?.credentialId ?? NO_CREDENTIAL;
@@ -61,7 +66,9 @@ watch(
 );
 
 const canSubmit = computed(
-    () => Boolean(url.value.trim()) && (props.mode === "edit" || Boolean(name.value.trim())),
+    () =>
+        (transport.value === "stdio" ? Boolean(command.value.trim()) : Boolean(url.value.trim())) &&
+        (props.mode === "edit" || Boolean(name.value.trim())),
 );
 
 function submit(): void {
@@ -70,10 +77,16 @@ function submit(): void {
         .split(/[,，\s]+/)
         .map((tool) => tool.trim())
         .filter(Boolean);
+    const stdio = transport.value === "stdio";
+    const parsedArgs = argsText.value
+        .split(/\r?\n/)
+        .map((arg) => arg.trim())
+        .filter(Boolean);
     emit("save", {
         name: name.value.trim(),
         transport: transport.value,
-        url: url.value.trim(),
+        url: stdio ? "" : url.value.trim(),
+        ...(stdio ? { command: command.value.trim(), args: parsedArgs } : {}),
         toolAllowlist: parsedTools,
         enabled: enabled.value,
         ...(credentialId.value === NO_CREDENTIAL
@@ -134,23 +147,45 @@ function submit(): void {
                         </SelectContent>
                     </Select>
                 </div>
-                <div class="space-y-1">
+                <template v-if="transport === 'stdio'">
+                    <div class="space-y-1">
+                        <Label for="instance-mcp-command">
+                            {{ t("settings.instanceResources.mcp.fieldCommand") }}
+                        </Label>
+                        <Input
+                            id="instance-mcp-command"
+                            v-model="command"
+                            data-testid="instance-mcp-form-command"
+                            :placeholder="
+                                t('settings.instanceResources.mcp.fieldCommandPlaceholder')
+                            "
+                        />
+                    </div>
+                    <div class="space-y-1">
+                        <Label for="instance-mcp-args">
+                            {{ t("settings.instanceResources.mcp.fieldArgs") }}
+                        </Label>
+                        <Textarea
+                            id="instance-mcp-args"
+                            v-model="argsText"
+                            data-testid="instance-mcp-form-args"
+                            rows="4"
+                            :placeholder="t('settings.instanceResources.mcp.fieldArgsPlaceholder')"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            {{ t("settings.instanceResources.mcp.fieldArgsHint") }}
+                        </p>
+                    </div>
+                </template>
+                <div v-else class="space-y-1">
                     <Label for="instance-mcp-url">
-                        {{
-                            transport === "stdio"
-                                ? t("settings.instanceResources.mcp.fieldUrlStdio")
-                                : t("settings.instanceResources.mcp.fieldUrl")
-                        }}
+                        {{ t("settings.instanceResources.mcp.fieldUrl") }}
                     </Label>
                     <Input
                         id="instance-mcp-url"
                         v-model="url"
                         data-testid="instance-mcp-form-url"
-                        :placeholder="
-                            transport === 'stdio'
-                                ? t('settings.instanceResources.mcp.fieldUrlStdioPlaceholder')
-                                : t('settings.instanceResources.mcp.fieldUrlPlaceholder')
-                        "
+                        :placeholder="t('settings.instanceResources.mcp.fieldUrlPlaceholder')"
                     />
                 </div>
                 <div class="space-y-1">

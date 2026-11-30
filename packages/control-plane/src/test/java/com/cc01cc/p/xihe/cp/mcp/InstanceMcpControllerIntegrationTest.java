@@ -178,7 +178,12 @@ class InstanceMcpControllerIntegrationTest extends AbstractReusableIntegrationTe
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("transport", transport);
-        body.put("url", url);
+        if ("stdio".equals(transport)) {
+            body.put("command", "node");
+            body.put("args", List.of("fake-mcp.js"));
+        } else {
+            body.put("url", url);
+        }
         ResponseEntity<String> response = exchange(adminToken, HttpMethod.POST, REGISTRY, body);
         assertEquals(HttpStatus.CREATED, response.getStatusCode(), response.getBody());
     }

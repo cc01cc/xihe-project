@@ -1,5 +1,8 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
+import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.InstanceMcpServerView;
+import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
+
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialEnvelope;
@@ -17,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -49,6 +51,7 @@ public class InstanceMcpRegistryService {
     private static final int MAX_NAME_LENGTH = 255;
     private static final int MAX_ENDPOINT_LENGTH = 512;
     private static final int MAX_TOOL_NAME_LENGTH = 128;
+    public static final String STDIO_COMMAND_LINE_UNSUPPORTED = "STDIO_COMMAND_LINE_UNSUPPORTED";
     private static final Set<String> TRANSPORTS = Set.of(
             InstanceMcpServer.TRANSPORT_HTTP,
             InstanceMcpServer.TRANSPORT_SSE,
@@ -181,10 +184,10 @@ public class InstanceMcpRegistryService {
         if (create || request.transport() != null) {
             row.setTransport(requireTransport(request.transport()));
         }
-        if (create || request.url() != null) {
-            row.setEndpoint(validateEndpointValue(request.url(), row.getTransport()));
-        } else if (InstanceMcpServer.TRANSPORT_STDIO.equals(row.getTransport())) {
-            row.setEndpoint(validateEndpointValue(row.getEndpoint(), row.getTransport()));
+        if (InstanceMcpServer.TRANSPORT_STDIO.equals(row.getTransport())) {
+            applyStdio(row, request, create);
+        } else {
+            applyRemote(row, request, create);
         }
         if (create) {
             row.setEnabled(request.enabled() == null || request.enabled());
@@ -199,6 +202,58 @@ public class InstanceMcpRegistryService {
         } else if (request.credentialScope() != null) {
             applyCredential(row, row.getCredentialId() == null ? null : row.getCredentialId().toString(),
                     request.credentialScope());
+        }
+    }
+
+    /**
+     * task-1676: stdio is a structured program + argv pair. The old single command line is
+     * refused instead of parsed, so a shell string can never sneak back into the execution face.
+     */
+    private void applyStdio(InstanceMcpServer row, UpsertRequest request, boolean create) {
+        if (request.url() != null && !request.url().isBlank()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, STDIO_COMMAND_LINE_UNSUPPORTED,
+                    "stdio transport takes command + args, not a single url command line");
+        }
+        if (request.command() != null || create) {
+            row.setCommand(InstanceMcpStdioFields.validateCommand(request.command()));
+        }
+        if (create || request.args() != null) {
+            row.setArgs(InstanceMcpStdioFields.normalizeArgs(request.args()));
+        }
+        if (request.cwd() != null || create) {
+            row.setCwd(InstanceMcpStdioFields.validateCwd(request.cwd()));
+        }
+        if (create || request.packageId() != null) {
+            row.setPackageId(InstanceMcpStdioFields.validateOptionalLength(
+                    "packageId", request.packageId(), 128));
+        }
+        if (create || request.packageVersion() != null) {
+            row.setPackageVersion(InstanceMcpStdioFields.validateOptionalLength(
+                    "packageVersion", request.packageVersion(), 64));
+        }
+        if (create || request.packageDigest() != null) {
+            row.setPackageDigest(InstanceMcpStdioFields.validateDigest(request.packageDigest()));
+        }
+        if (create || request.catalogId() != null) {
+            row.setCatalogId(InstanceMcpStdioFields.validateOptionalLength(
+                    "catalogId", request.catalogId(), 128));
+        }
+    }
+
+    private void applyRemote(InstanceMcpServer row, UpsertRequest request, boolean create) {
+        if (request.command() != null || request.args() != null || request.cwd() != null
+                || request.packageId() != null || request.packageVersion() != null
+                || request.packageDigest() != null) {
+            throw badRequest("command/args/cwd/package fields are only valid for transport=stdio");
+        }
+        if (create || request.url() != null) {
+            row.setEndpoint(validateEndpointValue(request.url(), row.getTransport()));
+        } else if (row.getEndpoint() == null || row.getEndpoint().isBlank()) {
+            throw badRequest("url is required for transport=" + row.getTransport());
+        }
+        if (create || request.catalogId() != null) {
+            row.setCatalogId(InstanceMcpStdioFields.validateOptionalLength(
+                    "catalogId", request.catalogId(), 128));
         }
     }
 
@@ -254,15 +309,6 @@ public class InstanceMcpRegistryService {
 
     private String validateEndpointValue(String rawUrl, String transport) {
         String url = rawUrl == null ? "" : rawUrl.trim();
-        if (InstanceMcpServer.TRANSPORT_STDIO.equals(transport)) {
-            if (url.isEmpty()) {
-                throw badRequest("url (the stdio command line) is required for transport=stdio");
-            }
-            if (url.length() > MAX_ENDPOINT_LENGTH) {
-                throw badRequest("url must be at most " + MAX_ENDPOINT_LENGTH + " characters");
-            }
-            return url;
-        }
         if (url.isEmpty()) {
             throw badRequest("url is required for transport=" + transport);
         }
@@ -401,6 +447,8 @@ public class InstanceMcpRegistryService {
         parts.add("credentialBound=" + (row.getCredentialId() != null));
         parts.add("toolAllowlist=" + (row.getToolAllowlist() == null
                 ? "*" : Integer.toString(row.getToolAllowlist().length)));
+        parts.add("package=" + (row.getPackageId() == null ? "-" : row.getPackageId()));
+        parts.add("command=" + (row.getCommand() == null ? "-" : "set"));
         return String.join(" ", parts);
     }
 
@@ -423,10 +471,17 @@ public class InstanceMcpRegistryService {
                 row.getName(),
                 row.getTransport(),
                 row.getEndpoint(),
+                row.getCommand(),
+                row.getArgs() == null ? null : Arrays.asList(row.getArgs().clone()),
+                row.getCwd(),
                 row.isEnabled(),
                 tools,
                 row.getCredentialId() == null ? null : row.getCredentialId().toString(),
                 row.getCredentialScope(),
+                row.getPackageId(),
+                row.getPackageVersion(),
+                row.getPackageDigest(),
+                row.getCatalogId(),
                 row.getCreatedAt(),
                 row.getUpdatedAt());
     }
@@ -442,31 +497,4 @@ public class InstanceMcpRegistryService {
 
     private static final String RESOURCE_TYPE = "mcp_instance_server";
 
-    /** Wire row. {@code url} is the database {@code endpoint} column, matching the MCP config wire. */
-    public record InstanceMcpServerView(
-            String id,
-            String name,
-            String transport,
-            String url,
-            boolean enabled,
-            List<String> toolAllowlist,
-            String credentialId,
-            String credentialScope,
-            Instant createdAt,
-            Instant updatedAt) {
-    }
-
-    /**
-     * Create/replace input. Absent keys keep the stored value on update; a blank {@code credentialId}
-     * clears the binding; an empty {@code toolAllowlist} clears the allowlist (= every tool).
-     */
-    public record UpsertRequest(
-            String name,
-            String transport,
-            String url,
-            Boolean enabled,
-            List<String> toolAllowlist,
-            String credentialId,
-            String credentialScope) {
-    }
 }

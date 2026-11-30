@@ -1,5 +1,8 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
+import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.InstanceMcpServerView;
+import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
+
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
@@ -56,7 +59,7 @@ public class InstanceMcpController {
             return unauthorized();
         }
         try {
-            List<InstanceMcpRegistryService.InstanceMcpServerView> servers = registry.list();
+            List<InstanceMcpServerView> servers = registry.list();
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("servers", servers);
             body.put("count", servers.size());
@@ -68,7 +71,7 @@ public class InstanceMcpController {
 
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody(required = false) InstanceMcpRegistryService.UpsertRequest request) {
+    public ResponseEntity<?> create(@RequestBody(required = false) UpsertRequest request) {
         String actorUserId = requireActor();
         if (actorUserId == null) {
             return unauthorized();
@@ -83,7 +86,7 @@ public class InstanceMcpController {
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PatchMapping("/{name}")
     public ResponseEntity<?> update(@PathVariable("name") String name,
-                                    @RequestBody(required = false) InstanceMcpRegistryService.UpsertRequest request) {
+                                    @RequestBody(required = false) UpsertRequest request) {
         String actorUserId = requireActor();
         if (actorUserId == null) {
             return unauthorized();

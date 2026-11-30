@@ -1,0 +1,447 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
+import { BookOpen, Globe2, KeyRound, Plus, RefreshCw, ShieldAlert, Terminal } from "@lucide/vue";
+
+import { ApiError, request } from "../../composables/api";
+import { logger } from "../../lib/logger";
+import type { InstanceMcpServer } from "../../services/instanceResources";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Card, CardContent } from "../ui/card";
+import { Skeleton } from "../ui/skeleton";
+import { Switch } from "../ui/switch";
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "../ui/alert-dialog";
+import SettingsErrorSurface from "./SettingsErrorSurface.vue";
+
+/**
+ * task-1677: curated MCP recommendations.
+ *
+ * <p>The backend catalog is metadata; one-click add creates an instance registry row. stdio
+ * entries stay visible but cannot be added until the runtime manager (task-1679) exists.</p>
+ */
+
+interface CatalogRuntime {
+    kind: string;
+    minVersion: string | null;
+}
+
+interface CatalogCredential {
+    required: boolean;
+    kind: string;
+    fields: string[];
+}
+
+interface CatalogEntry {
+    id: string;
+    name: string;
+    category: string;
+    description: string;
+    transport: string;
+    url: string | null;
+    command: string | null;
+    args: string[] | null;
+    runtime: CatalogRuntime | null;
+    credential: CatalogCredential | null;
+    risk: "low" | "medium" | "high";
+    sideEffect: "read" | "write" | "browser" | "database";
+    defaultEnabled: boolean;
+    toolAllowlist: string[] | null;
+    homepage: string | null;
+    license: string | null;
+    versionLabel: string | null;
+    availability: "ready" | "runtime_required" | "oauth_required" | "phase2";
+    notes: string | null;
+}
+
+interface CatalogPayload {
+    version: number;
+    updatedAt: string;
+    entries: CatalogEntry[];
+    count: number;
+}
+
+const props = defineProps<{ servers: InstanceMcpServer[] }>();
+const emit = defineEmits<{ added: [] }>();
+
+const { t } = useI18n();
+
+const entries = ref<CatalogEntry[]>([]);
+const loading = ref(false);
+const loadCause = ref<unknown>(null);
+const confirming = ref<CatalogEntry | null>(null);
+const enabledOnAdd = ref(false);
+const submitting = ref(false);
+const addError = ref<string | null>(null);
+
+const addedIds = computed(() => {
+    const ids = new Set<string>();
+    for (const server of props.servers) {
+        if (server.catalogId) ids.add(server.catalogId);
+    }
+    return ids;
+});
+
+function isAdded(entry: CatalogEntry): boolean {
+    return addedIds.value.has(entry.id);
+}
+
+function canAdd(entry: CatalogEntry): boolean {
+    return (
+        (entry.availability === "ready" || entry.availability === "oauth_required") &&
+        !isAdded(entry)
+    );
+}
+
+function availabilityLabel(entry: CatalogEntry): string {
+    if (entry.availability === "runtime_required") {
+        return t("settings.mcpCatalog.unavailableRuntime");
+    }
+    if (entry.availability === "oauth_required") {
+        return t("settings.mcpCatalog.unavailableOAuth");
+    }
+    if (entry.availability === "phase2") {
+        return t("settings.mcpCatalog.unavailablePhase2");
+    }
+    return "";
+}
+
+function riskLabel(risk: CatalogEntry["risk"]): string {
+    if (risk === "high") return t("settings.mcpCatalog.riskHigh");
+    if (risk === "medium") return t("settings.mcpCatalog.riskMedium");
+    return t("settings.mcpCatalog.riskLow");
+}
+
+function riskVariant(
+    risk: CatalogEntry["risk"],
+): "default" | "secondary" | "destructive" | "outline" {
+    if (risk === "high") return "destructive";
+    if (risk === "medium") return "outline";
+    return "secondary";
+}
+
+function sideEffectLabel(effect: CatalogEntry["sideEffect"]): string {
+    if (effect === "write") return t("settings.mcpCatalog.sideEffectWrite");
+    if (effect === "browser") return t("settings.mcpCatalog.sideEffectBrowser");
+    if (effect === "database") return t("settings.mcpCatalog.sideEffectDatabase");
+    return t("settings.mcpCatalog.sideEffectRead");
+}
+
+function transportLabel(transport: string): string {
+    if (transport === "sse") return "SSE";
+    if (transport === "stdio") return "stdio";
+    return "HTTP";
+}
+
+function credentialLabel(entry: CatalogEntry): string {
+    if (!entry.credential?.required) {
+        return t("settings.mcpCatalog.credentialNone");
+    }
+    return t("settings.mcpCatalog.credentialRequired", {
+        kind: entry.credential.kind,
+    });
+}
+
+function toolsLabel(entry: CatalogEntry): string {
+    if (!entry.toolAllowlist || entry.toolAllowlist.length === 0) {
+        return t("settings.mcpCatalog.toolsAll");
+    }
+    return entry.toolAllowlist.join(", ");
+}
+
+async function load(): Promise<void> {
+    loading.value = true;
+    loadCause.value = null;
+    try {
+        const payload = await request<CatalogPayload>("/instance/mcp/catalog");
+        entries.value = Array.isArray(payload.entries) ? payload.entries : [];
+    } catch (cause) {
+        loadCause.value = cause;
+        entries.value = [];
+        logger.warn("Failed to load the MCP catalog", cause);
+    } finally {
+        loading.value = false;
+    }
+}
+
+function openConfirm(entry: CatalogEntry): void {
+    if (!canAdd(entry)) return;
+    confirming.value = entry;
+    enabledOnAdd.value = entry.defaultEnabled && !entry.credential?.required;
+    addError.value = null;
+}
+
+function closeConfirm(open: boolean): void {
+    if (!open && !submitting.value) {
+        confirming.value = null;
+        addError.value = null;
+    }
+}
+
+async function confirmAdd(): Promise<void> {
+    const entry = confirming.value;
+    if (!entry || submitting.value) return;
+    submitting.value = true;
+    addError.value = null;
+    try {
+        await request<unknown>(`/instance/mcp/catalog/${encodeURIComponent(entry.id)}/add`, {
+            method: "POST",
+            body: JSON.stringify({ enabled: enabledOnAdd.value }),
+        });
+        toast.success(t("settings.mcpCatalog.addedToast", { name: entry.name }));
+        confirming.value = null;
+        emit("added");
+    } catch (cause) {
+        addError.value =
+            cause instanceof ApiError
+                ? cause.problem.detail || cause.message
+                : t("settings.instanceResources.actionFailed");
+        logger.warn("Failed to add an MCP catalog entry", cause);
+    } finally {
+        submitting.value = false;
+    }
+}
+
+onMounted(() => {
+    void load();
+});
+</script>
+
+<template>
+    <section data-testid="instance-mcp-catalog" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+                <h3 class="text-sm font-medium">
+                    {{ t("settings.mcpCatalog.title") }}
+                </h3>
+                <p class="mt-1 text-xs leading-5 text-muted-foreground">
+                    {{ t("settings.mcpCatalog.subtitle") }}
+                </p>
+            </div>
+            <Button
+                variant="ghost"
+                size="sm"
+                data-testid="instance-mcp-catalog-refresh"
+                @click="load"
+            >
+                <RefreshCw class="size-3.5" aria-hidden="true" />
+                {{ t("settings.mcpCatalog.refresh") }}
+            </Button>
+        </div>
+
+        <SettingsErrorSurface :cause="loadCause" :retry="load" />
+
+        <div
+            v-if="loading"
+            data-testid="instance-mcp-catalog-loading"
+            class="grid gap-3 md:grid-cols-2"
+        >
+            <Skeleton v-for="row in 4" :key="row" class="h-36 w-full rounded-md" />
+        </div>
+
+        <p
+            v-else-if="!entries.length && !loadCause"
+            data-testid="instance-mcp-catalog-empty"
+            class="rounded-md border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground"
+        >
+            {{ t("settings.mcpCatalog.emptyTitle") }} ·
+            {{ t("settings.mcpCatalog.emptyBody") }}
+        </p>
+
+        <div v-else class="grid gap-3 md:grid-cols-2">
+            <Card
+                v-for="entry in entries"
+                :key="entry.id"
+                :data-testid="`instance-mcp-catalog-entry-${entry.id}`"
+                class="min-w-0"
+            >
+                <CardContent class="flex h-full flex-col gap-2 pt-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="truncate text-sm font-medium">{{ entry.name }}</span>
+                                <Badge variant="outline" class="font-normal">
+                                    {{ entry.category }}
+                                </Badge>
+                                <Badge :variant="riskVariant(entry.risk)" class="font-normal">
+                                    {{ riskLabel(entry.risk) }}
+                                </Badge>
+                            </div>
+                            <p class="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                                {{ entry.description }}
+                            </p>
+                        </div>
+                        <BookOpen
+                            class="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span class="inline-flex items-center gap-1">
+                            <Globe2 class="size-3.5" aria-hidden="true" />
+                            {{ transportLabel(entry.transport) }}
+                        </span>
+                        <span class="inline-flex items-center gap-1">
+                            <ShieldAlert class="size-3.5" aria-hidden="true" />
+                            {{ sideEffectLabel(entry.sideEffect) }}
+                        </span>
+                        <span v-if="entry.runtime" class="inline-flex items-center gap-1">
+                            <Terminal class="size-3.5" aria-hidden="true" />
+                            {{
+                                t("settings.mcpCatalog.runtimeNode", {
+                                    version: entry.runtime.minVersion || "?",
+                                })
+                            }}
+                        </span>
+                        <span class="inline-flex items-center gap-1">
+                            <KeyRound class="size-3.5" aria-hidden="true" />
+                            {{ credentialLabel(entry) }}
+                        </span>
+                    </div>
+
+                    <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span class="text-xs text-muted-foreground">
+                            {{ t("settings.mcpCatalog.toolAllowlist") }}:
+                            {{ toolsLabel(entry) }}
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <Badge
+                                v-if="entry.availability !== 'ready'"
+                                variant="outline"
+                                class="font-normal"
+                            >
+                                {{ availabilityLabel(entry) }}
+                            </Badge>
+                            <Badge
+                                v-else-if="isAdded(entry)"
+                                variant="secondary"
+                                class="font-normal"
+                            >
+                                {{ t("settings.mcpCatalog.added") }}
+                            </Badge>
+                            <Button
+                                size="sm"
+                                :disabled="!canAdd(entry)"
+                                :data-testid="`instance-mcp-catalog-add-${entry.id}`"
+                                @click="openConfirm(entry)"
+                            >
+                                <Plus class="size-3.5" aria-hidden="true" />
+                                {{ t("settings.mcpCatalog.add") }}
+                            </Button>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+
+        <AlertDialog :open="Boolean(confirming)" @update:open="closeConfirm">
+            <AlertDialogContent v-if="confirming" data-testid="instance-mcp-catalog-confirm">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {{
+                            t("settings.mcpCatalog.confirmTitle", {
+                                name: confirming.name,
+                            })
+                        }}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {{ t("settings.mcpCatalog.confirmBody") }}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <dl class="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-xs">
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.mcpCatalog.risk") }}
+                    </dt>
+                    <dd>
+                        {{ riskLabel(confirming.risk) }} ·
+                        {{ sideEffectLabel(confirming.sideEffect) }}
+                    </dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.mcpCatalog.transport") }}
+                    </dt>
+                    <dd class="break-all font-mono">
+                        {{ transportLabel(confirming.transport) }}
+                        <span v-if="confirming.url"> · {{ confirming.url }}</span>
+                        <span v-else-if="confirming.command">
+                            · {{ confirming.command }}
+                            {{ (confirming.args ?? []).join(" ") }}
+                        </span>
+                    </dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.mcpCatalog.runtime") }}
+                    </dt>
+                    <dd>
+                        {{
+                            confirming.runtime
+                                ? `${confirming.runtime.kind} ${
+                                      confirming.runtime.minVersion ?? ""
+                                  }`.trim()
+                                : "—"
+                        }}
+                    </dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.mcpCatalog.credential") }}
+                    </dt>
+                    <dd>{{ credentialLabel(confirming) }}</dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.mcpCatalog.toolAllowlist") }}
+                    </dt>
+                    <dd class="break-words">{{ toolsLabel(confirming) }}</dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.mcpCatalog.version") }}
+                    </dt>
+                    <dd>{{ confirming.versionLabel ?? "—" }}</dd>
+                    <dt v-if="confirming.notes" class="text-muted-foreground">
+                        {{ t("settings.mcpCatalog.notes") }}
+                    </dt>
+                    <dd v-if="confirming.notes" class="text-muted-foreground">
+                        {{ confirming.notes }}
+                    </dd>
+                </dl>
+                <div class="flex items-center gap-2">
+                    <Switch
+                        id="instance-mcp-catalog-enable"
+                        v-model="enabledOnAdd"
+                        :disabled="Boolean(confirming.credential?.required)"
+                        data-testid="instance-mcp-catalog-enable"
+                    />
+                    <label for="instance-mcp-catalog-enable" class="text-xs">
+                        {{ t("settings.mcpCatalog.enableOnAdd") }}
+                    </label>
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    {{ t("settings.mcpCatalog.enableHint") }}
+                </p>
+                <p
+                    v-if="addError"
+                    data-testid="instance-mcp-catalog-error"
+                    class="rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+                >
+                    {{ addError }}
+                </p>
+                <AlertDialogFooter>
+                    <AlertDialogCancel :disabled="submitting">
+                        {{ t("settings.mcpCatalog.cancel") }}
+                    </AlertDialogCancel>
+                    <Button
+                        :disabled="submitting"
+                        data-testid="instance-mcp-catalog-confirm-add"
+                        @click="confirmAdd"
+                    >
+                        {{ t("settings.mcpCatalog.confirmAdd") }}
+                    </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    </section>
+</template>

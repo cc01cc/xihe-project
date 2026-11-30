@@ -3,6 +3,9 @@ export interface InstanceMcpFormPayload {
     name: string;
     transport: string;
     url: string;
+    command?: string;
+    args?: string[];
+    cwd?: string;
     toolAllowlist: string[];
     enabled: boolean;
     /** `""` = 解绑；`undefined` = 不引用（仅新建时省略键）。 */

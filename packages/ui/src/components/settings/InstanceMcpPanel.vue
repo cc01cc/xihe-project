@@ -18,6 +18,7 @@ import {
     type InstanceMcpServer,
 } from "../../services/instanceResources";
 import InstanceMcpFormDialog from "./InstanceMcpFormDialog.vue";
+import InstanceMcpCatalogSection from "./InstanceMcpCatalogSection.vue";
 import type { InstanceMcpFormPayload } from "./instanceMcpForm";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -39,15 +40,8 @@ import { Alert, AlertDescription } from "../ui/alert";
 /**
  * task-1494 · 实例「MCP」工具页（资源区 · 工具组）。
  *
- * <p><b>权限（task-1493 真栈口径）</b>：五个端点都要求 `cap:instance:admin`，GET 也不例外
- * ——注册表携带出口地址与凭据引用。所以非管理员**不取数、不渲染管理面**：只显示一条非阻断说明，
- * 不把 403 原文丢给用户，也不把「没有权限」伪装成「后端未实现」。</p>
- *
- * <p><b>五个动作</b>：列表（GET）、注册（POST）、编辑（PATCH：启停/地址/凭据/工具白名单）、
- * 删除（DELETE）、探测（POST /{name}/probe，三态 ready / credential_required / unreachable）。
- * 名称是资源身份，注册后不可改名（要换名就新建再删旧）。表单在 `InstanceMcpFormDialog`。</p>
- *
- * <p><b>文案</b>：可见说明 ≤ 30 字；长解释放 `title`（tooltip），不放正文。</p>
+ * <p>权限：五个端点都要求 `cap:instance:admin`，GET 也不例外；非管理员不取数、不渲染管理面。</p>
+ * <p>动作：列表 / 注册 / 编辑 / 删除 / 探测；名称是资源身份，注册后不可改名。</p>
  */
 const { t } = useI18n();
 const auth = useAuthStore();
@@ -190,6 +184,8 @@ async function saveForm(payload: InstanceMcpFormPayload): Promise<void> {
                 name: payload.name,
                 transport: payload.transport,
                 url: payload.url,
+                ...(payload.command ? { command: payload.command } : {}),
+                ...(payload.args ? { args: payload.args } : {}),
                 enabled: payload.enabled,
                 toolAllowlist: payload.toolAllowlist,
                 ...(payload.credentialId ? { credentialId: payload.credentialId } : {}),
@@ -199,6 +195,8 @@ async function saveForm(payload: InstanceMcpFormPayload): Promise<void> {
             await updateInstanceMcpServer(editing.value.name, {
                 transport: payload.transport,
                 url: payload.url,
+                ...(payload.command ? { command: payload.command } : {}),
+                ...(payload.args ? { args: payload.args } : {}),
                 enabled: payload.enabled,
                 toolAllowlist: payload.toolAllowlist,
                 credentialId: payload.credentialId,
@@ -296,6 +294,8 @@ async function confirmDelete(): Promise<void> {
                 >
                     {{ actionError }}
                 </p>
+
+                <InstanceMcpCatalogSection :servers="servers" @added="load" />
 
                 <div
                     v-if="loading"
