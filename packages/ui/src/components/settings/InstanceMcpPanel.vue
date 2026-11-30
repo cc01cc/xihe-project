@@ -586,7 +586,16 @@ async function confirmDelete(): Promise<void> {
                     </CardContent>
                 </Card>
 
-                <InstanceMcpCatalogSection :servers="servers" @added="load" />
+                <InstanceMcpCatalogSection
+                    :servers="servers"
+                    :runtime-installed="nodeRuntimeInstalled"
+                    :runtime-version="nodeRuntime?.probedVersion ?? nodeRuntime?.version ?? null"
+                    :runtime-installed-bytes="nodeRuntime?.installedBytes ?? 0"
+                    :runtime-busy="nodeRuntimeBusy || nodeRuntimeSubmitting"
+                    runtime-install-action
+                    @install-runtime="nodeRuntimeInstallConfirmOpen = true"
+                    @added="load"
+                />
 
                 <div
                     v-if="loading"

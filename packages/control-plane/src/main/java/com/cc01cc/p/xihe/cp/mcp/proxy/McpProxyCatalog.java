@@ -87,6 +87,12 @@ public class McpProxyCatalog {
         this.host = host;
     }
 
+    /** The projected stdio row plus its instance-owned tool policy, when this is a stdio route. */
+    public Optional<McpProxyCatalogService.StdioServerView> findStdioServer(
+            String workspaceId, String serverId) {
+        return catalogService.findStdioServer(workspaceId, serverId);
+    }
+
     /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyTransport transport) {
         this.transport = transport;

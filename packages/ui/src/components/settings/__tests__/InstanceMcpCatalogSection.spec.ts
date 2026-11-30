@@ -1,0 +1,127 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { request } from "../../../composables/api";
+import { i18n } from "../../../i18n";
+import InstanceMcpCatalogSection from "../InstanceMcpCatalogSection.vue";
+import type * as apiModule from "../../../composables/api";
+
+vi.mock("../../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return {
+        ...actual,
+        request: vi.fn<typeof actual.request>(),
+    };
+});
+
+const mockedRequest = vi.mocked(request);
+
+const runtimeEntry = {
+    id: "playwright",
+    name: "Playwright",
+    category: "Browser",
+    description: "Browser automation",
+    transport: "stdio",
+    url: null,
+    command: "npx",
+    args: ["@playwright/mcp@0.0.86"],
+    runtime: { kind: "node", minVersion: "20" },
+    browser: { kind: "system", channel: "chrome", download: false },
+    installSizeBytes: 19_190_362,
+    credential: { required: false, kind: "none", fields: [] },
+    risk: "medium",
+    sideEffect: "browser",
+    defaultEnabled: false,
+    toolAllowlist: ["browser_navigate"],
+    homepage: null,
+    license: "Apache-2.0",
+    versionLabel: "0.0.86",
+    availability: "runtime_required",
+    notes: null,
+};
+
+function mountSection(
+    props: {
+        runtimeInstalled?: boolean;
+        runtimeVersion?: string | null;
+        runtimeInstalledBytes?: number;
+        runtimeBusy?: boolean;
+        runtimeInstallAction?: boolean;
+    } = {},
+) {
+    return mount(InstanceMcpCatalogSection, {
+        props: { servers: [], runtimeInstallAction: true, ...props },
+        global: { plugins: [i18n] },
+    });
+}
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    mockedRequest.mockResolvedValue({
+        version: 1,
+        updatedAt: "2026-12-01",
+        entries: [runtimeEntry],
+        count: 1,
+    });
+});
+
+describe("InstanceMcpCatalogSection", () => {
+    it("runtime 未安装时只提供安装动作，不复制 Node 安装请求", async () => {
+        const wrapper = mountSection({ runtimeInstalled: false });
+        await flushPromises();
+
+        const install = wrapper.find(
+            '[data-testid="instance-mcp-catalog-install-runtime-playwright"]',
+        );
+        expect(install.exists()).toBe(true);
+        expect(install.text()).toContain("Node.js");
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-add-playwright"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.text()).toContain("Chrome (system)");
+
+        await install.trigger("click");
+        expect(wrapper.emitted("installRuntime")).toHaveLength(1);
+        expect(mockedRequest).toHaveBeenCalledTimes(1);
+        expect(mockedRequest).toHaveBeenCalledWith("/instance/mcp/catalog");
+        wrapper.unmount();
+    });
+
+    it("runtime 已安装后恢复普通添加入口，并显示版本与磁盘读数", async () => {
+        const wrapper = mountSection({
+            runtimeInstalled: true,
+            runtimeVersion: "v24.22.3",
+            runtimeInstalledBytes: 107_375_634,
+        });
+        await flushPromises();
+
+        expect(
+            wrapper
+                .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+                .exists(),
+        ).toBe(false);
+        const add = wrapper.find('[data-testid="instance-mcp-catalog-add-playwright"]');
+        expect(add.exists()).toBe(true);
+        expect(add.attributes("disabled")).toBeUndefined();
+        expect(wrapper.text()).toContain("v24.22.3");
+        expect(wrapper.text()).toContain("18.3 MB");
+        expect(wrapper.text()).toContain("102.4 MB");
+        expect(wrapper.text()).toContain("Chrome (system)");
+        wrapper.unmount();
+    });
+
+    it("没有父级安装动作时给出明确资源页链接，不渲染死按钮", async () => {
+        const wrapper = mountSection({ runtimeInstallAction: false, runtimeInstalled: false });
+        await flushPromises();
+
+        expect(
+            wrapper
+                .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+                .exists(),
+        ).toBe(false);
+        const link = wrapper.find('[data-testid="instance-mcp-catalog-runtime-link-playwright"]');
+        expect(link.exists()).toBe(true);
+        expect(link.attributes("href")).toBe("/resources/mcp");
+        wrapper.unmount();
+    });
+});

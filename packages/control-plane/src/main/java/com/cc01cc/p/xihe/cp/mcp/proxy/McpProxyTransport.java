@@ -144,6 +144,8 @@ public class McpProxyTransport {
             } else {
                 path = "/internal/v1/runtime/workspaces/" + wsId + "/mcp/stdio/" + serverId;
             }
+            String outboundBody = McpProxyToolNames.rewriteStdioToolName(
+                    objectMapper, catalogService.findStdioServer(wsId, serverId).orElse(null), body);
 
             // PLAN-0308 M2（决策 #34）：上游按 MCP 规范**同时**声明两种 Accept
             // （rmcp 对只声明 application/json 的请求回 406 Not Acceptable），
@@ -179,14 +181,15 @@ public class McpProxyTransport {
                 requestBuilder.header("Mcp-Method", requestMethod);
             }
             if ("tools/call".equals(requestMethod)) {
-                String toolName = auth.extractToolName(body);
+                String toolName = auth.extractToolName(outboundBody);
                 if (toolName != null && !toolName.isEmpty()) {
                     requestBuilder.header("Mcp-Name", toolName);
                 }
             }
 
             HttpRequest forwardRequest = requestBuilder
-                .POST(HttpRequest.BodyPublishers.ofString(protocol.normalizeRuntimeBody(body, STATELESS_PROTOCOL_VERSION, buildVersion.versionOrUnknown())))
+                .POST(HttpRequest.BodyPublishers.ofString(protocol.normalizeRuntimeBody(
+                        outboundBody, STATELESS_PROTOCOL_VERSION, buildVersion.versionOrUnknown())))
                 .timeout(Duration.ofSeconds(waitSeconds > 0 ? waitSeconds : 30))
                 .build();
 

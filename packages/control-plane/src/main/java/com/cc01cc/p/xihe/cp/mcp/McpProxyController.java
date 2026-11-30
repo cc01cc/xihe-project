@@ -42,6 +42,7 @@ import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.GitToolArguments;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.TeamTaskToolArguments;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -488,14 +489,31 @@ public class McpProxyController extends McpProxyControllerRules {
         if (stdioTools == null) {
             return;
         }
+        McpProxyCatalogService.StdioServerView policy =
+                catalogService.findStdioServer(wsId, serverId).orElse(null);
+        String prefix = policy == null || policy.toolPrefix() == null ? "" : policy.toolPrefix();
+        Set<String> allowed = policy == null || policy.toolAllowlist() == null
+                ? null : Set.copyOf(policy.toolAllowlist());
         for (Map<String, Object> tool : stdioTools) {
-            String name = (String) tool.get("name");
-            if (name != null && !seenNames.contains(name)) {
+            String backendName = (String) tool.get("name");
+            if (backendName == null || backendName.isBlank()) {
+                continue;
+            }
+            if (allowed != null && !allowed.contains(backendName)) {
+                logger.debug("Tool '{}' from server '{}' is outside the catalog allowlist, skipped",
+                        backendName, serverId);
+                continue;
+            }
+            String name = prefix + backendName;
+            if (!seenNames.contains(name)) {
                 mapping.put(name, serverId);
-                allTools.add(tool);
+                Map<String, Object> published = new HashMap<>(tool);
+                published.put("name", name);
+                allTools.add(published);
                 seenNames.add(name);
-            } else if (name != null && seenNames.contains(name)) {
-                logger.warn("Tool '{}' from server '{}' conflicts with built-in, skipped", name, serverId);
+            } else {
+                logger.warn("Tool '{}' from server '{}' conflicts with another tool, skipped",
+                        name, serverId);
             }
         }
     }

@@ -261,11 +261,12 @@ public class McpProxyInvoke {
         }
         return new Route(toolName, serverId, null);
     }
-
     /** task-1264：tools/call 策略段 —— 调用上下文、授权/策略、审批、lineage 预留与派发编排。 */
     private ResponseEntity<String> applyPolicy(
             String wsId, String toolName, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access) {
+        String policyToolName = McpProxyToolNames.backendName(
+                catalog.findStdioServer(wsId, serverId).orElse(null), toolName);
         // task-1591: only the Agent path is run-bound; a direct user MCP mutation keeps DEV-016.
         String runId = headers.getFirst("X-Chat-Run-Id");
         String responderPrincipalId = access.internalService()
@@ -284,7 +285,7 @@ public class McpProxyInvoke {
         // PLAN-275 M1: All tools, including __system__, go through policy evaluation.
         // __system__ tools are auto_allow (read-only) or require_approval (mutations).
         // Unknown tools are deny (fail-closed).
-        String rewritten = rewriter.rewrite(toolName, body, sessionId);
+        String rewritten = rewriter.rewrite(policyToolName, body, sessionId);
         // PLAN-0328 M1：闸门按分层 Verdict 判定（身份入参供 instance/user/workspace 层解析；
         // mode 传 null 表示由会话态决定）。硬保护/模式/命中层已在引擎内记录审计。
         // T1.15：同一次加载的 context 同时供 Verdict 与工具面解析使用（不二次加载）。
@@ -300,7 +301,7 @@ public class McpProxyInvoke {
                     "catalog server id cannot be canonicalized");
             return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
-        boolean grantAllowed = policy.allowsByGrant(policyContext, toolName, rewritten, sessionId,
+        boolean grantAllowed = policy.allowsByGrant(policyContext, policyToolName, rewritten, sessionId,
                 access.userId(), wsId, userPrincipalOnly, gatewayResources, List.of(),
                 runId, responderPrincipalId, null);
         if (!grantAllowed) {
@@ -312,7 +313,7 @@ public class McpProxyInvoke {
             // card carries no `refusalCode` — the opaque-failure shape 0649 exists to remove.
             return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
-        PolicyVerdict verdict = policy.evaluateVerdict(policyContext, toolName, rewritten, sessionId, null,
+        PolicyVerdict verdict = policy.evaluateVerdict(policyContext, policyToolName, rewritten, sessionId, null,
                 access.userId(), wsId, gatewayResources, runId, responderPrincipalId, null);
         audit.record(sessionId, toolName, "request", rewritten);
 
@@ -376,7 +377,7 @@ public class McpProxyInvoke {
         // PLAN-0328 T1.15：只为**实际派发**的调用构建安全 Verdict 快照（deny/未获批不落账本，
         // 也不得凭空造 Verdict）；快照随后挂到该次派发的既有账本条目上。
         // T1.7：会话指纹命中判为 reused=true（可审计），其余为 null（不适用）。
-        ToolFaceRegistry.Face face = policy.faceOf(policyContext, toolName);
+        ToolFaceRegistry.Face face = policy.faceOf(policyContext, policyToolName);
         // PLAN-0338：捕获改由 Run 终止触发（单次补拍）；派发前不再建立 checkpoint。
         String policySummary = SafePolicySummary.buildSnapshot(
                 verdict, face, policyContext,
@@ -402,7 +403,6 @@ public class McpProxyInvoke {
                                     rewritten, policySummary, lineageReservation);
                 });
     }
-
     /** task-1264：预算头、job 覆写与最终转发（__system__ / remote / stdio 三出口）。 */
     private ResponseEntity<String> applyForward(String wsId, String toolName, String serverId,
             String body, HttpHeaders headers, String sessionId, AccessContext access,

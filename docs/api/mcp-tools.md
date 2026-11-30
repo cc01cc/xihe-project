@@ -331,3 +331,37 @@ evidence. The reusable scripts (static extractor, handshake probe) live in
 - Wire contracts for the HTTP endpoints behind the tools: [`openapi.yaml`](openapi.yaml),
   [`inventory.md`](inventory.md)
 - Policy faces and approval gating: `ToolFaceRegistry.java`, `spec/protocol/mcp.md`
+
+## 9. Curated MCP catalog: Playwright local stdio
+
+`config/mcp-catalog.json` contains the first installable stdio recommendation, `playwright`.
+It pins `@playwright/mcp@0.0.86`, runs through the XH-managed Node runtime, defaults to headless
+system Chrome (`--browser chrome`), and never downloads a Playwright browser.
+The entry carries the measured `installSizeBytes` of the npm install (`19,190,362` bytes).
+
+`McpCatalogService.add` resolves `npx` to the managed Node executable before it creates the
+instance registry row. A missing runtime returns `NODE_RUNTIME_MISSING`; a missing system browser
+returns `BROWSER_NOT_INSTALLED`. Both errors point an operator at the instance MCP or browser
+settings surface instead of silently enabling a broken entry.
+
+The browser check follows the catalog `browser.channel` (`chrome` or `msedge`). When
+`XIHE_BROWSER_EXECUTABLE` is set, the CP verifies the file and appends
+`--executable-path <path>` to the stored stdio arguments, so a checked browser is also the browser
+Playwright launches. The instance MCP card shows the system-browser source and both the runtime
+and package disk readings. Its Node action delegates to the existing `NodeRuntimeManager`
+status/install flow owned by `InstanceMcpPanel`; no second runtime API is introduced.
+
+The first-run MCP recommendation section has no runtime installer owner. For a
+`runtime_required` entry it therefore renders a direct `/resources/mcp` link instead of a button
+whose event has no listener.
+
+The instance materialization publishes tools with the server name as a stable prefix. The CP
+advertises `playwright__browser_navigate`, `playwright__browser_snapshot`, and so on, then strips
+the prefix before forwarding to the backend MCP server. The catalog `toolAllowlist` is applied at
+`tools/list`; because `tools/call` resolves through that mapping, an unlisted tool such as
+`browser_evaluate` or `browser_run_code_unsafe` has no route.
+
+The stdio process was smoke-tested with `initialize`, `tools/list`, a loopback `browser_navigate`,
+`browser_snapshot`, `browser_click`, and `browser_take_screenshot`. Workspace-container launch is
+still `UNMEASURED` until the Runtime mounts the managed Node directory into the workspace
+container; `mcp_session.rs` currently receives the host absolute command path inside `docker exec`.

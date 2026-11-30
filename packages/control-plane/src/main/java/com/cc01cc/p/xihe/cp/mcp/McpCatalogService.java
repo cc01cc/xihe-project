@@ -5,10 +5,12 @@ import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.runtime.NodeRuntimeManager;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -39,10 +42,12 @@ public class McpCatalogService {
     private static final Set<String> SIDE_EFFECTS = Set.of("read", "write", "browser", "database");
     private static final Set<String> AVAILABILITY =
             Set.of("ready", "runtime_required", "oauth_required", "phase2");
+    private static final String BROWSER_NOT_INSTALLED = "BROWSER_NOT_INSTALLED";
 
     private final InstanceMcpRegistryService registry;
     private final AuditLogger audit;
     private final ObjectMapper json;
+    private final NodeRuntimeManager runtimes;
     private final String catalogPathValue;
 
     public McpCatalogService(
@@ -50,9 +55,20 @@ public class McpCatalogService {
             AuditLogger audit,
             ObjectMapper json,
             @Value("${cp.mcp.catalog-path:}") String catalogPath) {
+        this(registry, audit, json, null, catalogPath);
+    }
+
+    @Autowired
+    public McpCatalogService(
+            InstanceMcpRegistryService registry,
+            AuditLogger audit,
+            ObjectMapper json,
+            NodeRuntimeManager runtimes,
+            @Value("${cp.mcp.catalog-path:}") String catalogPath) {
         this.registry = registry;
         this.audit = audit;
         this.json = json;
+        this.runtimes = runtimes;
         this.catalogPathValue = catalogPath;
     }
 
@@ -68,14 +84,28 @@ public class McpCatalogService {
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "MCP_CATALOG_ENTRY_NOT_FOUND", "No MCP catalog entry with id " + catalogId));
         if (!"ready".equals(entry.availability())
-                && !"oauth_required".equals(entry.availability())) {
+                && !"oauth_required".equals(entry.availability())
+                && !"runtime_required".equals(entry.availability())) {
             throw new CpApiException(HttpStatus.CONFLICT, "MCP_CATALOG_UNAVAILABLE",
                     "catalog entry " + entry.id() + " is " + entry.availability()
                             + " and cannot be added from this build");
         }
+        String command = entry.command();
+        List<String> args = entry.args() == null ? List.of() : List.copyOf(entry.args());
         if ("stdio".equals(entry.transport())) {
-            throw new CpApiException(HttpStatus.CONFLICT, "MCP_RUNTIME_MANAGER_REQUIRED",
-                    "stdio catalog entries are installed by the runtime manager (task-1679)");
+            if (entry.runtime() != null && "node".equalsIgnoreCase(entry.runtime().kind())) {
+                if (runtimes == null) {
+                    throw new CpApiException(HttpStatus.CONFLICT,
+                            NodeRuntimeManager.NODE_RUNTIME_MISSING,
+                            "The MCP catalog entry " + entry.id()
+                                    + " requires the XH-managed Node runtime. Install Node from "
+                                    + "Settings > Instance > MCP before adding it.");
+                }
+                NodeRuntimeManager.ResolvedCommand resolved = runtimes.resolve(command, args);
+                command = resolved.command();
+                args = resolved.arguments();
+            }
+            args = browserArguments(entry, args);
         }
         boolean credentialRequired = entry.credential() != null && entry.credential().required();
         boolean enabled = request != null && request.enabled() != null
@@ -90,8 +120,8 @@ public class McpCatalogService {
                 name,
                 entry.transport(),
                 entry.url(),
-                null,
-                null,
+                command,
+                args,
                 null,
                 enabled,
                 entry.toolAllowlist(),
@@ -197,6 +227,20 @@ public class McpCatalogService {
             } else if (entry.command() == null || entry.command().isBlank()) {
                 throw invalid("stdio catalog entry requires a command: " + entry.id());
             }
+            if (entry.browser() != null && !"system".equals(entry.browser().kind())) {
+                throw invalid("catalog entry browser.kind must be 'system': " + entry.id());
+            }
+            if (entry.browser() != null && entry.browser().download()) {
+                throw invalid("catalog entry browser.download must be false: " + entry.id());
+            }
+            if (entry.browser() != null
+                    && !Set.of("chrome", "msedge").contains(entry.browser().channel())) {
+                throw invalid("catalog entry browser.channel must be chrome or msedge: "
+                        + entry.id());
+            }
+            if (entry.installSizeBytes() != null && entry.installSizeBytes() < 0) {
+                throw invalid("catalog entry installSizeBytes must not be negative: " + entry.id());
+            }
             boolean credentialRequired = entry.credential() != null && entry.credential().required();
             if (entry.defaultEnabled()
                     && (!"low".equals(entry.risk()) || credentialRequired
@@ -210,6 +254,82 @@ public class McpCatalogService {
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                 "MCP_CATALOG_INVALID", detail);
+    }
+
+    private static List<String> browserArguments(CatalogEntry entry, List<String> args) {
+        if (entry.browser() == null || "none".equals(entry.browser().kind())) {
+            return args;
+        }
+        String channel = entry.browser().channel();
+        String executable = resolveBrowserExecutable(entry, channel);
+        List<String> result = new ArrayList<>(args);
+        removeFlag(result, "--browser");
+        removeFlag(result, "--executable-path");
+        result.add("--browser");
+        result.add(channel);
+        if (executable != null) {
+            result.add("--executable-path");
+            result.add(executable);
+        }
+        return List.copyOf(result);
+    }
+
+    private static String resolveBrowserExecutable(CatalogEntry entry, String channel) {
+        String configured = System.getenv("XIHE_BROWSER_EXECUTABLE");
+        if (configured != null && !configured.isBlank()) {
+            if (!Files.isRegularFile(Path.of(configured))) {
+                throw new CpApiException(HttpStatus.CONFLICT, BROWSER_NOT_INSTALLED,
+                        "XIHE_BROWSER_EXECUTABLE does not point to an existing browser executable: "
+                                + configured);
+            }
+            return Path.of(configured).toAbsolutePath().normalize().toString();
+        }
+        List<String> candidates = switch (channel) {
+            case "chrome" -> List.of(
+                    path(System.getenv("PROGRAMFILES"), "Google", "Chrome", "Application", "chrome.exe"),
+                    path(System.getenv("PROGRAMFILES(X86)"), "Google", "Chrome", "Application", "chrome.exe"),
+                    path(System.getenv("LOCALAPPDATA"), "Google", "Chrome", "Application", "chrome.exe"));
+            case "msedge" -> List.of(
+                    path(System.getenv("PROGRAMFILES(X86)"), "Microsoft", "Edge", "Application", "msedge.exe"),
+                    path(System.getenv("PROGRAMFILES"), "Microsoft", "Edge", "Application", "msedge.exe"),
+                    path(System.getenv("LOCALAPPDATA"), "Microsoft", "Edge", "Application", "msedge.exe"));
+            default -> List.of();
+        };
+        for (String candidate : candidates) {
+            if (candidate != null && Files.isRegularFile(Path.of(candidate))) {
+                return null;
+            }
+        }
+        String display = "msedge".equals(channel) ? "Microsoft Edge" : "Google Chrome";
+        throw new CpApiException(HttpStatus.CONFLICT, BROWSER_NOT_INSTALLED,
+                "The MCP catalog entry " + entry.id() + " needs a system "
+                        + display
+                        + " browser but none was found. Install "
+                        + display
+                        + ", or set XIHE_BROWSER_EXECUTABLE to its executable path, then retry.");
+    }
+
+    private static void removeFlag(List<String> args, String flag) {
+        for (int index = args.size() - 1; index >= 0; index--) {
+            if (!flag.equals(args.get(index))) {
+                continue;
+            }
+            args.remove(index);
+            if (index < args.size()) {
+                args.remove(index);
+            }
+        }
+    }
+
+    private static String path(String base, String... parts) {
+        if (base == null || base.isBlank()) {
+            return null;
+        }
+        Path value = Path.of(base);
+        for (String part : parts) {
+            value = value.resolve(part);
+        }
+        return value.toString();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -226,6 +346,8 @@ public class McpCatalogService {
             String command,
             List<String> args,
             RuntimeRequirement runtime,
+            BrowserRequirement browser,
+            Long installSizeBytes,
             CredentialRequirement credential,
             String risk,
             String sideEffect,
@@ -239,6 +361,13 @@ public class McpCatalogService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RuntimeRequirement(String kind, String minVersion) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record BrowserRequirement(String kind, String channel, boolean download) {
+        public BrowserRequirement {
+            channel = channel == null || channel.isBlank() ? "msedge" : channel;
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CredentialRequirement(boolean required, String kind, List<String> fields) {}

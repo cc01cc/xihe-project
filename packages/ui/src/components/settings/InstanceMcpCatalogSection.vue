@@ -2,9 +2,19 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { BookOpen, Globe2, KeyRound, Plus, RefreshCw, ShieldAlert, Terminal } from "@lucide/vue";
+import {
+    BookOpen,
+    Globe2,
+    KeyRound,
+    Loader2,
+    Plus,
+    RefreshCw,
+    ShieldAlert,
+    Terminal,
+} from "@lucide/vue";
 
 import { ApiError, request } from "../../composables/api";
+import { formatFileSize } from "../../lib/fileSize";
 import { logger } from "../../lib/logger";
 import type { InstanceMcpServer } from "../../services/instanceResources";
 import { Badge } from "../ui/badge";
@@ -26,13 +36,20 @@ import SettingsErrorSurface from "./SettingsErrorSurface.vue";
 /**
  * task-1677: curated MCP recommendations.
  *
- * <p>The backend catalog is metadata; one-click add creates an instance registry row. stdio
- * entries stay visible but cannot be added until the runtime manager (task-1679) exists.</p>
+ * <p>The backend catalog is metadata; one-click add creates an instance registry row. Runtime
+ * requirements are owned by the parent panel's 1678 status/install controls; this section only
+ * exposes the existing install action and does not load or install Node itself.</p>
  */
 
 interface CatalogRuntime {
     kind: string;
     minVersion: string | null;
+}
+
+interface CatalogBrowser {
+    kind: string;
+    channel: string;
+    download: boolean;
 }
 
 interface CatalogCredential {
@@ -51,6 +68,8 @@ interface CatalogEntry {
     command: string | null;
     args: string[] | null;
     runtime: CatalogRuntime | null;
+    browser?: CatalogBrowser | null;
+    installSizeBytes: number | null;
     credential: CatalogCredential | null;
     risk: "low" | "medium" | "high";
     sideEffect: "read" | "write" | "browser" | "database";
@@ -70,8 +89,24 @@ interface CatalogPayload {
     count: number;
 }
 
-const props = defineProps<{ servers: InstanceMcpServer[] }>();
-const emit = defineEmits<{ added: [] }>();
+const props = withDefaults(
+    defineProps<{
+        servers: InstanceMcpServer[];
+        runtimeInstalled?: boolean;
+        runtimeVersion?: string | null;
+        runtimeInstalledBytes?: number;
+        runtimeBusy?: boolean;
+        runtimeInstallAction?: boolean;
+    }>(),
+    {
+        runtimeInstalled: false,
+        runtimeVersion: null,
+        runtimeInstalledBytes: 0,
+        runtimeBusy: false,
+        runtimeInstallAction: false,
+    },
+);
+const emit = defineEmits<{ added: []; installRuntime: [] }>();
 
 const { t } = useI18n();
 
@@ -97,9 +132,26 @@ function isAdded(entry: CatalogEntry): boolean {
     return addedIds.value.has(entry.id);
 }
 
+function needsRuntime(entry: CatalogEntry): boolean {
+    return Boolean(entry.runtime) && !props.runtimeInstalled;
+}
+
+function browserLabel(browser: CatalogBrowser): string {
+    const channel =
+        browser.channel === "msedge"
+            ? "Edge"
+            : browser.channel === "chrome"
+              ? "Chrome"
+              : browser.channel;
+    return `${sideEffectLabel("browser")} · ${channel} (${browser.kind})`;
+}
+
 function canAdd(entry: CatalogEntry): boolean {
     return (
-        (entry.availability === "ready" || entry.availability === "oauth_required") &&
+        (entry.availability === "ready" ||
+            entry.availability === "oauth_required" ||
+            (entry.availability === "runtime_required" && props.runtimeInstalled)) &&
+        !needsRuntime(entry) &&
         !isAdded(entry)
     );
 }
@@ -158,6 +210,10 @@ function toolsLabel(entry: CatalogEntry): string {
         return t("settings.mcpCatalog.toolsAll");
     }
     return entry.toolAllowlist.join(", ");
+}
+
+function installRuntime(): void {
+    if (!props.runtimeBusy) emit("installRuntime");
 }
 
 async function load(): Promise<void> {
@@ -301,10 +357,22 @@ onMounted(() => {
                         <span v-if="entry.runtime" class="inline-flex items-center gap-1">
                             <Terminal class="size-3.5" aria-hidden="true" />
                             {{
-                                t("settings.mcpCatalog.runtimeNode", {
-                                    version: entry.runtime.minVersion || "?",
-                                })
+                                runtimeVersion
+                                    ? `Node ${runtimeVersion}`
+                                    : t("settings.mcpCatalog.runtimeNode", {
+                                          version: entry.runtime.minVersion || "?",
+                                      })
                             }}
+                            <span v-if="entry.installSizeBytes">
+                                · {{ formatFileSize(entry.installSizeBytes) }}
+                            </span>
+                            <span v-if="runtimeInstalled && runtimeInstalledBytes">
+                                · {{ formatFileSize(runtimeInstalledBytes) }}
+                            </span>
+                        </span>
+                        <span v-if="entry.browser" class="inline-flex items-center gap-1">
+                            <Globe2 class="size-3.5" aria-hidden="true" />
+                            {{ browserLabel(entry.browser) }}
                         </span>
                         <span class="inline-flex items-center gap-1">
                             <KeyRound class="size-3.5" aria-hidden="true" />
@@ -318,29 +386,62 @@ onMounted(() => {
                             {{ toolsLabel(entry) }}
                         </span>
                         <div class="flex items-center gap-2">
-                            <Badge
-                                v-if="entry.availability !== 'ready'"
-                                variant="outline"
-                                class="font-normal"
-                            >
-                                {{ availabilityLabel(entry) }}
-                            </Badge>
-                            <Badge
-                                v-else-if="isAdded(entry)"
-                                variant="secondary"
-                                class="font-normal"
-                            >
-                                {{ t("settings.mcpCatalog.added") }}
-                            </Badge>
-                            <Button
-                                size="sm"
-                                :disabled="!canAdd(entry)"
-                                :data-testid="`instance-mcp-catalog-add-${entry.id}`"
-                                @click="openConfirm(entry)"
-                            >
-                                <Plus class="size-3.5" aria-hidden="true" />
-                                {{ t("settings.mcpCatalog.add") }}
-                            </Button>
+                            <template v-if="needsRuntime(entry)">
+                                <Badge variant="outline" class="font-normal">
+                                    {{ availabilityLabel(entry) }}
+                                </Badge>
+                                <Button
+                                    v-if="runtimeInstallAction"
+                                    size="sm"
+                                    :disabled="runtimeBusy"
+                                    :data-testid="`instance-mcp-catalog-install-runtime-${entry.id}`"
+                                    @click="installRuntime"
+                                >
+                                    <Loader2
+                                        v-if="runtimeBusy"
+                                        class="size-3.5 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                    <Plus v-else class="size-3.5" aria-hidden="true" />
+                                    {{ t("settings.mcpCatalog.add") }} Node.js
+                                </Button>
+                                <a
+                                    v-else
+                                    href="/resources/mcp"
+                                    class="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                                    :data-testid="`instance-mcp-catalog-runtime-link-${entry.id}`"
+                                >
+                                    Node.js · /resources/mcp
+                                </a>
+                            </template>
+                            <template v-else>
+                                <Badge
+                                    v-if="
+                                        entry.availability !== 'ready' &&
+                                        entry.availability !== 'runtime_required'
+                                    "
+                                    variant="outline"
+                                    class="font-normal"
+                                >
+                                    {{ availabilityLabel(entry) }}
+                                </Badge>
+                                <Badge
+                                    v-else-if="isAdded(entry)"
+                                    variant="secondary"
+                                    class="font-normal"
+                                >
+                                    {{ t("settings.mcpCatalog.added") }}
+                                </Badge>
+                                <Button
+                                    size="sm"
+                                    :disabled="!canAdd(entry)"
+                                    :data-testid="`instance-mcp-catalog-add-${entry.id}`"
+                                    @click="openConfirm(entry)"
+                                >
+                                    <Plus class="size-3.5" aria-hidden="true" />
+                                    {{ t("settings.mcpCatalog.add") }}
+                                </Button>
+                            </template>
                         </div>
                     </div>
                 </CardContent>

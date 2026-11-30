@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -85,8 +86,17 @@ public class McpProxyCatalogService {
     public List<StdioServerView> listStdioServers(String workspaceId) {
         materialize(workspaceId);
         return stdioServers.findByWorkspaceIdOrderByNameAsc(workspaceId).stream()
-                .map(server -> new StdioServerView(server.getName(), server.isEnabled()))
+                .map(this::stdioView)
                 .toList();
+    }
+
+    public Optional<StdioServerView> findStdioServer(String workspaceId, String serverId) {
+        if (serverId == null || serverId.isBlank()) {
+            return Optional.empty();
+        }
+        materialize(workspaceId);
+        return stdioServers.findByWorkspaceIdAndName(workspaceId, serverId)
+                .map(this::stdioView);
     }
 
     public List<StdioConfigView> listStdioConfigs(String workspaceId) {
@@ -244,6 +254,21 @@ public class McpProxyCatalogService {
         }
     }
 
+    private StdioServerView stdioView(McpStdioServer server) {
+        InstanceMcpServer instance = materialization == null
+                ? null
+                : materialization.instanceServer(server.getName()).orElse(null);
+        if (instance == null) {
+            return new StdioServerView(server.getName(), server.isEnabled(), null, null);
+        }
+        String[] allowlist = instance.getToolAllowlist();
+        return new StdioServerView(
+                server.getName(),
+                server.isEnabled(),
+                server.getName() + "__",
+                allowlist == null ? null : Arrays.asList(allowlist.clone()));
+    }
+
     private void rejectInstanceManaged(String name) {
         if (isInstanceManaged(name)) {
             throw new CpApiException(HttpStatus.CONFLICT,
@@ -283,7 +308,15 @@ public class McpProxyCatalogService {
                 alias.getServerId().toString(), alias.getBackendName(), alias.getGeneration());
     }
 
-    public record StdioServerView(String name, boolean enabled) {
+    /**
+     * One projected stdio server plus the instance-owned tool policy. A non-null prefix means the
+     * CP publishes {@code <server>__<backendName>} so an instance MCP cannot take a built-in name.
+     */
+    public record StdioServerView(
+            String name,
+            boolean enabled,
+            String toolPrefix,
+            List<String> toolAllowlist) {
     }
 
     /** {@code canonicalId} is read-only metadata (task-984); the stored server id is unchanged. */

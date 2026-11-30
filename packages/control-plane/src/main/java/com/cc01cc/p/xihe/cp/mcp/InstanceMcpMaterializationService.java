@@ -98,6 +98,11 @@ public class InstanceMcpMaterializationService {
         return serverName != null && servers.findByName(serverName).isPresent();
     }
 
+    /** The registry row behind one projected stdio server; used by the CP tool-face gate. */
+    public Optional<InstanceMcpServer> instanceServer(String serverName) {
+        return serverName == null ? Optional.empty() : servers.findByName(serverName);
+    }
+
     private void apply(UUID workspace, List<InstanceMcpServer> rows, Set<String> closed, String hash) {
         Map<UUID, Mapping> mappings = mappings(workspace);
         Map<UUID, InstanceMcpServer> byId = new HashMap<>();
