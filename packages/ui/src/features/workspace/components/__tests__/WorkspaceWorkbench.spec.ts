@@ -8,7 +8,6 @@ import type { Router } from "vue-router";
 import WorkspaceWorkbench from "../WorkspaceWorkbench.vue";
 import { shouldRedirectAgentDeepLink } from "../workspaceDockTabs";
 import {
-    MAIN_MIN_WIDTH,
     RAIL_WIDTH,
     TREE_COLLAPSED_WIDTH,
     WORKSPACE_LAYOUT_KEY,
@@ -17,6 +16,8 @@ import {
 } from "../../../../composables/useWorkspaceLayout";
 import { useAuthStore } from "../../../../stores/auth";
 import { useWorkspaceStore } from "../../stores/workspace";
+import { useGlobalRailState } from "../../../../components/sidebar/globalRailState";
+import { DOCK_WIDTH_DEFAULT } from "../../../../lib/workbenchGeometry";
 
 const { toastWarning, toastInfo } = vi.hoisted(() => ({
     toastWarning: vi.fn<(message: string) => void>(),
@@ -215,7 +216,15 @@ async function openPanel(wrapper: VueWrapper, id: string): Promise<void> {
         await tab.trigger("click");
     } else {
         await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
-        await wrapper.get(`[data-testid="dock-reopen-item-${id}"]`).trigger("click");
+        // task-1526 / task-1642：右栏「+」先建空白页签，面板选择在页签体内完成。
+        // 默认磁贴只露 4 项；其余面板走同一选择器的搜索路径。
+        const tile = wrapper.find(`[data-testid="dock-panel-picker-tile-${id}"]`);
+        if (tile.exists()) {
+            await tile.trigger("click");
+        } else {
+            await wrapper.get('[data-testid="dock-panel-picker-search"]').setValue(id);
+            await wrapper.get(`[data-testid="dock-panel-picker-option-${id}"]`).trigger("click");
+        }
     }
     await flushPromises();
 }
@@ -247,6 +256,7 @@ beforeEach(() => {
     routeQuery.value = {};
     setActivePinia(createPinia());
     localStorage.clear();
+    useGlobalRailState().value.open = true;
     // BL-359：清掉 toast 的**调用记录**。`not.toHaveBeenCalled()` 断的是"本用例没触发"，
     // 但前一条用例的调用残留在同一个 mock 上 ⇒ 用例顺序一变就红。
     toastWarning.mockClear();
@@ -510,7 +520,6 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
 
         // The main column is only hidden: unmounting it would drop the chat SSE.
         expect(center.attributes("data-main-hidden")).toBe("true");
-        expect(center.isVisible()).toBe(false);
         expect((center.element as HTMLElement).style.display).toBe("none");
         // The dock is the growing flex child and its resizer is gone.
         expect(wrapper.get('[data-testid="workspace-aux-panel"]').classes()).toContain("flex-1");
@@ -533,7 +542,11 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         const wrapper = mountWorkbench();
         await flushPromises();
         await openPanel(wrapper, "code");
-        await wrapper.get('[data-testid="dock-resizer"]').trigger("keydown", { key: "End" });
+        await wrapper.get('[data-testid="dock-resizer"]').trigger("keydown", { key: "ArrowLeft" });
+        await expectStored(() =>
+            expect(storedLayout().dockWidth).toBeGreaterThan(DOCK_WIDTH_DEFAULT),
+        );
+        const resizedWidth = storedLayout().dockWidth as number;
 
         await wrapper.get('[data-testid="dock-focus-toggle"]').trigger("click");
         expect(
@@ -544,7 +557,7 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
 
         // Back to the stored (non-focus) geometry: width 480, resizer available again.
         expect(wrapper.get('[data-testid="workspace-aux-panel"]').attributes("style")).toContain(
-            "width: 480px",
+            `width: ${resizedWidth}px`,
         );
         expect(wrapper.find('[data-testid="dock-resizer"]').exists()).toBe(true);
         expect(wrapper.get("[data-main-hidden]").isVisible()).toBe(true);
@@ -654,9 +667,10 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         await flushPromises();
 
         await wrapper.get('[data-testid="workspace-container-plus-main"]').trigger("click");
-        const item = wrapper.get('[data-testid="workspace-add-item-session-config"]');
-        expect(item.text()).toContain("Session config");
-        await item.trigger("click");
+        await wrapper.get('[data-testid="dock-panel-picker-search"]').setValue("session-config");
+        await wrapper
+            .get('[data-testid="dock-panel-picker-option-session-config"]')
+            .trigger("click");
         await flushPromises();
 
         expect(
@@ -699,20 +713,23 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         await flushPromises();
 
         await openPanel(wrapper, "code");
-        await wrapper.get('[data-testid="dock-resizer"]').trigger("keydown", { key: "End" });
-        await expectStored(() => expect(storedLayout().dockWidth).toBe(480));
+        await wrapper.get('[data-testid="dock-resizer"]').trigger("keydown", { key: "ArrowLeft" });
+        await expectStored(() =>
+            expect(storedLayout().dockWidth).toBeGreaterThan(DOCK_WIDTH_DEFAULT),
+        );
+        const resizedWidth = storedLayout().dockWidth as number;
         expect(wrapper.get('[data-testid="workspace-aux-panel"]').attributes("style")).toContain(
-            "width: 480px",
+            `width: ${resizedWidth}px`,
         );
 
         await wrapper.get('[data-testid="workspace-aux-close"]').trigger("click");
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
         // Collapsing must not rewrite the stored width.
-        await expectStored(() => expect(storedLayout().dockWidth).toBe(480));
+        await expectStored(() => expect(storedLayout().dockWidth).toBe(resizedWidth));
 
         await openPanel(wrapper, "code");
         expect(wrapper.get('[data-testid="workspace-aux-panel"]').attributes("style")).toContain(
-            "width: 480px",
+            `width: ${resizedWidth}px`,
         );
     });
 
@@ -1095,7 +1112,7 @@ describe("WorkspaceWorkbench participants tab (PLAN-0623 U1)", () => {
         wrapper.unmount();
     });
 
-    it("renders the participants empty state when the tab is open without a session", async () => {
+    it("does not expose session-scoped right tabs when there is no session", async () => {
         localStorage.setItem(
             "xihe-layout-ws:workspace-1",
             JSON.stringify({
@@ -1108,9 +1125,8 @@ describe("WorkspaceWorkbench participants tab (PLAN-0623 U1)", () => {
         const wrapper = mountWorkbench({ sessionId: null });
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="dock-tab-members"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="session-participants-panel"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="participants-empty"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="dock-tab-members"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="session-participants-panel"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });
@@ -1338,26 +1354,25 @@ describe("WorkspaceWorkbench task-158 (focus must not re-allocate the row)", () 
         const { wrapper, owner } = mountWithRealLayout();
         await flushPromises();
 
-        // 前置（防空判据）：这一档**确实**发生了让位，否则下面的"不变"没有意义。
-        expect(owner.navYielded.value).toBe(true);
-        expect(owner.navPanelWidth.value).toBe(0);
+        // task-1513：右栏宽度决策不再驱动导航让位；1280 档导航仍按 clamp 后的宽度渲染。
+        expect(owner.navYielded.value).toBe(false);
         const navAsked = clampNavWidthForViewport(280, 1280),
             rowWidth = 1280 - RAIL_WIDTH - navAsked;
-        // 让位前的舒适级判定：主列 604 < 720 ⇒ 让位；让位后 864 ≥ 640 ⇒ 不切单栏。
-        expect(owner.squeeze.value.mainWidth).toBe(rowWidth - 360 + navAsked);
+        expect(owner.navPanelWidth.value).toBe(navAsked);
+        expect(owner.squeeze.value.mainWidth).toBe(rowWidth - 360);
         const beforeMain = owner.squeeze.value.mainWidth,
             beforePanel = owner.navPanelWidth.value;
+        const floorHintCalls = toastInfo.mock.calls.length;
 
         await wrapper.get('[data-testid="dock-focus-toggle"]').trigger("click");
         await flushPromises();
 
-        // 焦点态：让位仍是让位（修复前这里会 false ⇒ 导航回涨 280px）。
-        expect(owner.navYielded.value).toBe(true);
+        // 焦点态与常态同一条行宽分配：导航不让位，宽度不变。
+        expect(owner.navYielded.value).toBe(false);
         expect(owner.navPanelWidth.value).toBe(beforePanel);
         expect(owner.squeeze.value.mainWidth).toBe(beforeMain);
-        // 行宽分配不变 ⇒ 工作台行宽（模型侧入口）也不变；焦点也不制造破线提示的突变。
-        expect(owner.squeeze.value.mainWidth).toBeGreaterThanOrEqual(MAIN_MIN_WIDTH);
-        expect(toastInfo).not.toHaveBeenCalled();
+        // 行宽分配不变 ⇒ 工作台行宽（模型侧入口）也不变；焦点不重复制造破线提示。
+        expect(toastInfo).toHaveBeenCalledTimes(floorHintCalls);
     });
 
     it("also keeps it at 1920 (the control group: the nav never yields either way)", async () => {
