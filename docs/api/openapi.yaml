@@ -7668,6 +7668,723 @@ paths:
         '404': { description: 'ORG_UNIT_NOT_FOUND — unit not visible to the caller', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { $ref: '#/components/responses/OrgScopePresetForbidden' }
 
+  /api/v1/workspaces/{workspaceId}/tasks:
+    get:
+      tags: [workspace]
+      summary: List workspace-level collaboration tasks
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Workspace task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceTaskList"
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [workspace]
+      summary: Create a workspace-level collaboration task
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceTaskInput"
+      responses:
+        "201":
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceTask"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}:
+    get:
+      tags: [workspace]
+      summary: Read one workspace task with execution links
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: taskId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Workspace task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceTask"
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [workspace]
+      summary: Update, start, or complete a workspace task
+      description: |
+        The action fixes the allowed transition. `update` edits details while pending/in_progress.
+        `start` is CAS pending -> in_progress and is refused while blocked dependencies remain.
+        `complete` is CAS in_progress -> completed and returns the only completion fact accepted
+        by the unified automation bus.
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: taskId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceTaskPatch"
+      responses:
+        "200":
+          description: Updated task, or task plus completion fact for `complete`
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/WorkspaceTask"
+                  - $ref: "#/components/schemas/WorkspaceTaskCompletion"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [workspace]
+      summary: Soft-delete a workspace task
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: taskId, required: true, schema: { type: string, format: uuid } }
+        - name: expectedRevision
+          in: query
+          required: true
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        "200":
+          description: Deleted task tombstone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceTask"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/sessions/{sessionId}/workspace-tasks:
+    get:
+      tags: [workspace]
+      summary: List tasks whose active execution links include this session
+      parameters:
+        - { in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Session execution task slice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceTaskList"
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions:
+    post:
+      tags: [workspace]
+      summary: Attach a session/run/agent execution link to a task
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: taskId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceTaskExecutionInput"
+      responses:
+        "200":
+          description: Task with the attached execution link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceTask"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}:
+    delete:
+      tags: [workspace]
+      summary: Retire one execution link without deleting the task
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: taskId, required: true, schema: { type: string, format: uuid } }
+        - name: linkId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Task with the retired execution link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceTask"
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/calendar/events:
+    get:
+      summary: List the caller's schedule or actual calendar occurrences
+      parameters:
+        - name: workspaceId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: view
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CalendarViewKind"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Owner-visible occurrences
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CalendarEventView"
+    post:
+      summary: Create a human schedule occurrence or confirm a human actual
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarCreateRequest"
+      responses:
+        "201":
+          description: Created occurrence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventView"
+  /api/v1/calendar/events/{eventId}:
+    patch:
+      summary: Accept, decline, reschedule, or cancel an owned schedule occurrence
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarPatchRequest"
+      responses:
+        "200":
+          description: Updated occurrence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventView"
+  /api/v1/workspaces/{workspaceId}/calendar/availability:
+    get:
+      summary: Read the masked team-busy projection for a workspace
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Busy/tentative intervals without event details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarBusyView"
+
+  /api/v1/instance/mcp/packages:
+    get:
+      tags: [mcp]
+      operationId: listInstanceMcpPackages
+      summary: List installed MCP packages (instance admin only)
+      description: 'task-1676: one row per installed package version. `totalBytes` is the sum of all installed versions. `installPath` is stored relative to cp.mcp.package-root; absolute host paths are never returned for binding decisions.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Installed package versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpPackageList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [mcp]
+      operationId: installInstanceMcpPackage
+      summary: Install one MCP package (instance admin only)
+      description: 'task-1676: sourceType=url downloads a zip over an allowed https/loopback endpoint and requires sha256; sourceType=directory copies a tree under cp.mcp.package-source-root. Both paths reject traversal, symlinks, oversized archives and any mcp-manifest.json containing env. The manifest must be transport=stdio. A repeat install of the same id@version+digest is idempotent; a different digest answers 409 MCP_PACKAGE_CONFLICT.'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstanceMcpPackageInstallRequest' }
+      responses:
+        '201':
+          description: Installed package version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpPackageView' }
+        '400': { description: 'MCP_PACKAGE_SOURCE_INVALID - bad sourceType/source/sha256/expectedId', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'MCP_PACKAGE_CONFLICT - id/version or digest already exists with a different artifact', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '422': { description: 'MCP_PACKAGE_DIGEST_MISMATCH or MCP_PACKAGE_MANIFEST_INVALID', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/install:
+    post:
+      tags: [mcp]
+      operationId: installAndBindInstanceMcpPackage
+      summary: Install and bind one MCP package (instance admin only)
+      description: 'task-1676: the one-click path. Installs the package, then creates/updates an instance registry stdio entry whose command/args are resolved to absolute paths under the install directory. A name collision with a server bound to another package answers 409 MCP_PACKAGE_BIND_CONFLICT.'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstanceMcpInstallRequest' }
+      responses:
+        '201':
+          description: Installed package and bound registry entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpInstallResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'MCP_PACKAGE_CONFLICT / MCP_PACKAGE_BIND_CONFLICT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+  /api/v1/instance/mcp/packages/{packageId}/bind:
+    post:
+      tags: [mcp]
+      operationId: bindInstanceMcpPackage
+      summary: Bind an installed MCP package to the instance registry (instance admin only)
+      description: 'task-1676: resolves the current package version into a structured stdio registry entry. The name defaults to the package id; an existing entry must already be bound to the same package.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: packageId, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstanceMcpBindRequest' }
+      responses:
+        '200':
+          description: Bound registry entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpServer' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'MCP_PACKAGE_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'MCP_PACKAGE_BIND_CONFLICT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/packages/{packageId}/rollback:
+    post:
+      tags: [mcp]
+      operationId: rollbackInstanceMcpPackage
+      summary: Roll an MCP package back to its previous version (instance admin only)
+      description: 'task-1676: switches every registry entry bound to the package to the previous installed version and recomputes its absolute command/args. Requires at least two installed versions.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: packageId, required: true, schema: { type: string, maxLength: 128 } }
+      responses:
+        '200':
+          description: The version now current
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpPackageView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'MCP_PACKAGE_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'MCP_PACKAGE_NO_ROLLBACK', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/packages/{packageId}:
+    delete:
+      tags: [mcp]
+      operationId: uninstallInstanceMcpPackage
+      summary: Uninstall an MCP package (instance admin only)
+      description: 'task-1676: removes every installed version and its directory. Refused with 409 MCP_PACKAGE_UNINSTALL_BLOCKED while an instance registry entry still references the package.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: packageId, required: true, schema: { type: string, maxLength: 128 } }
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'MCP_PACKAGE_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'MCP_PACKAGE_UNINSTALL_BLOCKED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/catalog:
+    get:
+      tags: [mcp]
+      operationId: listInstanceMcpCatalog
+      summary: Read the curated MCP catalog (instance admin only)
+      description: 'task-1677: metadata loaded from cp.mcp.catalog-path (default config/mcp-catalog.json). Each entry declares transport, risk, side effect, runtime, credential requirement, tool allowlist and availability; secrets are never present. The catalog never recommends filesystem/git/fetch/memory.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Curated catalog
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpCatalogView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '500': { description: 'MCP_CATALOG_UNAVAILABLE / MCP_CATALOG_INVALID', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/catalog/{catalogId}/add:
+    post:
+      tags: [mcp]
+      operationId: addInstanceMcpCatalogEntry
+      summary: Add one curated catalog entry to the instance registry (instance admin only)
+      description: 'task-1677: availability=ready and availability=oauth_required entries can be added. remote HTTP entries create a registry row; stdio entries answer 409 MCP_RUNTIME_MANAGER_REQUIRED until task-1679. Credential-required entries are created disabled; enabling one with a required credential answers 409 MCP_CREDENTIAL_REQUIRED.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: catalogId, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstanceMcpCatalogAddRequest' }
+      responses:
+        '201':
+          description: Added registry entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstanceMcpCatalogAddResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'MCP_CATALOG_ENTRY_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'MCP_CATALOG_UNAVAILABLE / MCP_RUNTIME_MANAGER_REQUIRED / MCP_CREDENTIAL_REQUIRED / MCP_SERVER_EXISTS', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+
+  /api/v1/agent-principals/{principalId}/persona/revisions:
+    get:
+      tags: [agent]
+      operationId: listAgentPrincipalPersonaRevisions
+      summary: List readable persona revisions (newest first)
+      description: |
+        task-1675: persona history is stored beside the frozen template snapshot as
+        `personaRevisions[]`; this face returns every readable revision, newest first.
+        The current revision is the first item. Old revisions are never overwritten.
+        This user prefix answers USER-owned rows only; an INSTANCE-owned row is the same
+        404 the user principal read face answers (task-173).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: principalId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Persona revisions, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PersonaRevision' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-principals/{principalId}/persona/revisions/{revision}/restore:
+    post:
+      tags: [agent]
+      operationId: restoreAgentPrincipalPersonaRevision
+      summary: Restore a persona revision as current
+      description: |
+        task-1675: restore is an append, not an in-place rewrite. The selected revision's
+        prompt becomes a NEW revision; every older revision stays readable. The write
+        takes effect on the next run; an in-flight run keeps the prompt captured when it
+        started.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: revision, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '204': { description: Restored as a new current revision }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'AGENT_PRINCIPAL_NOT_FOUND / PERSONA_REVISION_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+
+  /api/v1/instance/agent-principals/{principalId}/persona/revisions:
+    get:
+      tags: [agent]
+      operationId: listInstanceAgentPrincipalPersonaRevisions
+      summary: List platform Agent persona revisions
+      description: |
+        task-1675 instance-prefix mirror. Gate: `cap:instance:admin` AND
+        `MANAGE_AGENT_PRINCIPALS`. A row that is not INSTANCE-owned answers the same 404
+        as an unknown id (no cross-layer existence oracle).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: principalId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Persona revisions, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PersonaRevision' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/instance/agent-principals/{principalId}/persona/revisions/{revision}/restore:
+    post:
+      tags: [agent]
+      operationId: restorePlatformPersona
+      summary: Restore platform persona
+      description: |
+        task-1675 instance-prefix mirror of the restore append. Gate: `cap:instance:admin`
+        AND `MANAGE_AGENT_PRINCIPALS`; a non-INSTANCE row answers 404.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: revision, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '204': { description: Restored as a new current revision }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'AGENT_PRINCIPAL_NOT_FOUND / PERSONA_REVISION_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+
+  /api/v1/announcements:
+    get:
+      tags: [workspace]
+      operationId: listAnnouncements
+      summary: List the visible announcement feed
+      description: The global message-center feed; the page has no workspace context. Every row is filtered by the caller-visible channel and read state.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: channel
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        '200': { description: Visible announcements, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AnnouncementView' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [workspace]
+      operationId: publishInstanceAnnouncement
+      summary: Publish an instance-visible announcement
+      description: Instance-visible announcements use this path. A body workspaceId is an optional tag only; private/workspace visibility must use the workspace-scoped path.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementPublishRequest' } } }
+      responses:
+        '201': { description: Published announcement, content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/announcements/subscriptions:
+    get:
+      tags: [workspace]
+      operationId: listAnnouncementSubscriptions
+      summary: Read the caller's announcement subscriptions
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Subscription rows, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AnnouncementSubscriptionView' } } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/announcements/subscriptions/{channel}:
+    put:
+      tags: [workspace]
+      operationId: updateAnnouncementSubscription
+      summary: Set one channel subscription for the caller
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: channel, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementSubscriptionUpdate' } } }
+      responses:
+        '200': { description: Updated subscription, content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementSubscriptionView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/announcements/{announcementId}:
+    get:
+      tags: [workspace]
+      operationId: getAnnouncement
+      summary: Read one visible announcement
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: announcementId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Announcement, content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/announcements/{announcementId}/read:
+    post:
+      tags: [workspace]
+      operationId: markAnnouncementRead
+      summary: Mark one visible announcement read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: announcementId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Marked read }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/announcements:
+    post:
+      tags: [workspace]
+      operationId: publishWorkspaceAnnouncement
+      summary: Publish a private or workspace announcement
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementPublishRequest' } } }
+      responses:
+        '201': { description: Published announcement, content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/decisions:
+    get:
+      tags: [workspace]
+      operationId: listDecisions
+      summary: List decisions visible in one workspace
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { name: screen, in: query, required: false, schema: { type: string, enum: [pending, unfulfilled, review] } }
+      responses:
+        '200': { description: Decision records, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DecisionRecordView' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [workspace]
+      operationId: proposeDecision
+      summary: Propose a decision record
+      description: A human proposal starts in proposed state. Agent-authored proposals can only remain proposed until an authorized human marks them effective.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DecisionRecordCreateRequest' } } }
+      responses:
+        '201': { description: Proposed decision, content: { application/json: { schema: { $ref: '#/components/schemas/DecisionRecordView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/decisions/{decisionId}:
+    get:
+      tags: [workspace]
+      operationId: getDecision
+      summary: Read one visible decision
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: decisionId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Decision, content: { application/json: { schema: { $ref: '#/components/schemas/DecisionRecordView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/decisions/{decisionId}/effective:
+    post:
+      tags: [workspace]
+      operationId: markDecisionEffective
+      summary: Mark a proposed decision effective
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: decisionId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Effective decision, content: { application/json: { schema: { $ref: '#/components/schemas/DecisionRecordView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/decisions/{decisionId}/voided:
+    post:
+      tags: [workspace]
+      operationId: voidDecision
+      summary: Void an effective decision
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: decisionId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: '#/components/schemas/DecisionVoidRequest' } } }
+      responses:
+        '200': { description: Voided decision, content: { application/json: { schema: { $ref: '#/components/schemas/DecisionRecordView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/decisions/by-ref:
+    get:
+      tags: [workspace]
+      operationId: listDecisionsByRef
+      summary: Reverse-lookup visible decisions by reference
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { name: type, in: query, required: true, schema: { type: string } }
+        - { name: refId, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Visible referenced decisions, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DecisionRecordView' } } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/decisions/export:
+    get:
+      tags: [workspace]
+      operationId: exportDecisions
+      summary: Export visible decision records deterministically
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Canonical JSON export, content: { application/json: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
@@ -11167,46 +11884,12 @@ components:
         oauth:
           allOf:
             - $ref: '#/components/schemas/RemoteOauth'
-    InstanceMcpServer:
-      type: object
-      description: |
-        task-1493: one row of the instance MCP registry (`mcp_instance_servers`). `url` is the
-        database `endpoint` column and intentionally matches the workspace MCP wire name. The row
-        references an existing credential (`credentialId`) instead of carrying secret material;
-        `toolAllowlist` null means every tool the server exposes is allowed.
-      required: [id, name, transport, enabled, credentialScope, createdAt, updatedAt]
-      properties:
-        id: { type: string, format: uuid, description: Immutable row id; the registry name stays the primary address. }
-        name: { type: string, maxLength: 255, description: Unique registry name; names starting with `__` are reserved for CP-owned tools. }
-        transport: { type: string, enum: [http, sse, stdio], description: '`sse` is the legacy HTTP+SSE MCP transport; `stdio` stores the command line in `url`.' }
-        url: { type: [string, 'null'], maxLength: 512, description: 'Remote endpoint (http/sse) or the stdio command line; null only for a stdio row that has none (which the probe reports as unreachable).' }
-        enabled: { type: boolean }
-        toolAllowlist: { type: [array, 'null'], items: { type: string }, description: 'null = every tool; an explicit list restricts the exposed tools.' }
-        credentialId: { type: [string, 'null'], format: uuid, description: 'Reference to an existing instance-owned credential; never the secret itself.' }
-        credentialScope: { type: string, enum: [instance, workspace, user], description: 'MVP writes `instance`; the column already admits workspace/user for the future layered resolution.' }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
     InstanceMcpServerList:
       type: object
       required: [servers, count]
       properties:
         servers: { type: array, items: { $ref: '#/components/schemas/InstanceMcpServer' } }
         count: { type: integer }
-    InstanceMcpServerUpsert:
-      type: object
-      additionalProperties: false
-      description: |
-        task-1493 create/update body. `name` is required on create and immutable on update; every
-        other key is optional and, on update, absent keeps the stored value. A blank `credentialId`
-        clears the binding; an empty `toolAllowlist` clears the allowlist.
-      properties:
-        name: { type: string, maxLength: 255 }
-        transport: { type: string, enum: [http, sse, stdio], default: http }
-        url: { type: string, maxLength: 512 }
-        enabled: { type: boolean, default: true }
-        toolAllowlist: { type: array, items: { type: string } }
-        credentialId: { type: string, format: uuid }
-        credentialScope: { type: string, enum: [instance], description: 'MVP accepts `instance` only.' }
     InstanceMcpProbeResult:
       type: object
       required: [name, result, checkedAt]
@@ -11690,4 +12373,741 @@ components:
       properties:
         doc: { type: object, additionalProperties: true, description: 'The record document; stored verbatim as jsonb, at most 1048576 bytes' }
 
+    WorkspaceTaskRef:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: { type: string, maxLength: 32 }
+        id: { type: string, maxLength: 200 }
+    WorkspaceTaskExecution:
+      type: object
+      additionalProperties: false
+      required: [linkId, sessionId, runId, agentPrincipalId, retired, retiredAt, createdAt]
+      properties:
+        linkId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid, nullable: true }
+        runId: { type: string, format: uuid, nullable: true }
+        agentPrincipalId: { type: string, format: uuid, nullable: true }
+        retired: { type: boolean }
+        retiredAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    WorkspaceTask:
+      type: object
+      additionalProperties: false
+      required:
+        - taskId
+        - workspaceId
+        - taskNo
+        - revision
+        - subject
+        - description
+        - acceptanceCriteria
+        - status
+        - blocked
+        - ownerKind
+        - ownerPrincipalId
+        - ownerName
+        - blockedBy
+        - refs
+        - createdByUserId
+        - completedByUserId
+        - completedAt
+        - createdAt
+        - updatedAt
+        - executions
+      properties:
+        taskId: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        taskNo: { type: integer, format: int64, minimum: 1 }
+        revision: { type: integer, format: int64, minimum: 0 }
+        subject: { type: string, maxLength: 200 }
+        description: { type: string, nullable: true }
+        acceptanceCriteria: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [pending, in_progress, completed, deleted]
+        blocked:
+          type: boolean
+          description: Derived; true only while pending and at least one dependency is unfinished.
+        ownerKind: { type: string, enum: [human, agent], nullable: true }
+        ownerPrincipalId: { type: string, format: uuid, nullable: true }
+        ownerName: { type: string, maxLength: 128, nullable: true }
+        blockedBy:
+          type: array
+          items: { type: string, format: uuid }
+        refs:
+          type: array
+          items: { $ref: "#/components/schemas/WorkspaceTaskRef" }
+        createdByUserId: { type: string, format: uuid }
+        completedByUserId: { type: string, format: uuid, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        executions:
+          type: array
+          items: { $ref: "#/components/schemas/WorkspaceTaskExecution" }
+    WorkspaceTaskList:
+      type: object
+      additionalProperties: false
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          items: { $ref: "#/components/schemas/WorkspaceTask" }
+    WorkspaceTaskInput:
+      type: object
+      additionalProperties: false
+      required: [subject]
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, nullable: true }
+        acceptanceCriteria: { type: string, nullable: true }
+        ownerKind: { type: string, enum: [human, agent], nullable: true }
+        ownerPrincipalId: { type: string, format: uuid, nullable: true }
+        ownerName: { type: string, maxLength: 128, nullable: true }
+        blockedBy:
+          type: array
+          maxItems: 50
+          items: { type: string, format: uuid }
+        refs:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/WorkspaceTaskRef" }
+    WorkspaceTaskPatch:
+      type: object
+      additionalProperties: false
+      required: [action, expectedRevision]
+      properties:
+        action: { type: string, enum: [update, start, complete] }
+        expectedRevision: { type: integer, format: int64, minimum: 0 }
+        task: { $ref: "#/components/schemas/WorkspaceTaskInput" }
+    WorkspaceTaskCompletedEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - eventKey
+        - taskId
+        - revision
+        - workspaceId
+        - completedBy
+        - completedAt
+        - ownerPrincipalId
+        - refs
+      properties:
+        eventType: { type: string, const: workspace_task.completed }
+        eventKey: { type: string }
+        taskId: { type: string, format: uuid }
+        revision: { type: integer, format: int64, minimum: 0 }
+        workspaceId: { type: string, format: uuid }
+        completedBy: { type: string, format: uuid }
+        completedAt: { type: string, format: date-time }
+        ownerPrincipalId: { type: string, format: uuid, nullable: true }
+        refs:
+          type: array
+          items: { $ref: "#/components/schemas/WorkspaceTaskRef" }
+    WorkspaceTaskCompletion:
+      type: object
+      additionalProperties: false
+      required: [task, completedEvent]
+      properties:
+        task: { $ref: "#/components/schemas/WorkspaceTask" }
+        completedEvent: { $ref: "#/components/schemas/WorkspaceTaskCompletedEvent" }
+    WorkspaceTaskExecutionInput:
+      type: object
+      additionalProperties: false
+      description: At least one of sessionId, runId, agentPrincipalId is required.
+      properties:
+        sessionId: { type: string, format: uuid, nullable: true }
+        runId: { type: string, format: uuid, nullable: true }
+        agentPrincipalId: { type: string, format: uuid, nullable: true }
 
+    CalendarViewKind:
+      type: string
+      enum: [schedule, actual]
+    CalendarAvailability:
+      type: string
+      enum: [free, busy, tentative]
+    CalendarDisturbance:
+      type: string
+      enum: [silent, async, urgent, live]
+    CalendarAgentQuestionPolicy:
+      type: string
+      enum: [allowed, async_only, blocked]
+    CalendarVisibility:
+      type: string
+      enum: [private, workspace]
+    CalendarParticipant:
+      type: object
+      required: [type, id]
+      properties:
+        type:
+          type: string
+          enum: [human, agent]
+        id:
+          type: string
+        label:
+          type: string
+          nullable: true
+    CalendarRef:
+      type: object
+      required: [type, id]
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+    CalendarCreateRequest:
+      type: object
+      required:
+        - view
+        - title
+        - startsAt
+        - endsAt
+        - availability
+        - disturbance
+        - agentQuestionPolicy
+        - visibility
+      properties:
+        workspaceId:
+          type: string
+          format: uuid
+          nullable: true
+        view:
+          $ref: "#/components/schemas/CalendarViewKind"
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 20000
+          nullable: true
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          maxLength: 64
+        availability:
+          $ref: "#/components/schemas/CalendarAvailability"
+        disturbance:
+          $ref: "#/components/schemas/CalendarDisturbance"
+        agentQuestionPolicy:
+          $ref: "#/components/schemas/CalendarAgentQuestionPolicy"
+        visibility:
+          $ref: "#/components/schemas/CalendarVisibility"
+        occurrenceKey:
+          type: string
+          maxLength: 200
+          nullable: true
+        scheduledTaskId:
+          type: string
+          format: uuid
+          nullable: true
+        linkedRunId:
+          type: string
+          format: uuid
+          nullable: true
+        participants:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CalendarParticipant"
+        refs:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/CalendarRef"
+        conclusion:
+          type: string
+          maxLength: 20000
+          nullable: true
+        preparationEnabled:
+          type: boolean
+    CalendarPatchRequest:
+      type: object
+      required: [action, expectedRevision]
+      properties:
+        action:
+          type: string
+          enum: [accept, decline, cancel, reschedule]
+        expectedRevision:
+          type: integer
+          format: int64
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+    CalendarEventView:
+      type: object
+      required:
+        - id
+        - ownerUserId
+        - view
+        - status
+        - title
+        - startsAt
+        - endsAt
+        - timezone
+        - availability
+        - disturbance
+        - agentQuestionPolicy
+        - visibility
+        - occurrenceKey
+        - participants
+        - refs
+        - preparationEnabled
+        - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+          nullable: true
+        ownerUserId:
+          type: string
+          format: uuid
+        creatorType:
+          type: string
+          enum: [human, agent]
+        createdByUserId:
+          type: string
+          format: uuid
+          nullable: true
+        createdByAgentPrincipalId:
+          type: string
+          format: uuid
+          nullable: true
+        view:
+          $ref: "#/components/schemas/CalendarViewKind"
+        status:
+          type: string
+          enum: [proposed, accepted, declined, cancelled, confirmed]
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        availability:
+          $ref: "#/components/schemas/CalendarAvailability"
+        disturbance:
+          $ref: "#/components/schemas/CalendarDisturbance"
+        agentQuestionPolicy:
+          $ref: "#/components/schemas/CalendarAgentQuestionPolicy"
+        visibility:
+          $ref: "#/components/schemas/CalendarVisibility"
+        occurrenceKey:
+          type: string
+        participants:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarParticipant"
+        refs:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarRef"
+        scheduledTaskId:
+          type: string
+          format: uuid
+          nullable: true
+        linkedRunId:
+          type: string
+          format: uuid
+          nullable: true
+        conclusion:
+          type: string
+          nullable: true
+        actualSource:
+          type: string
+          enum: [human_confirmed, agent_reported, linked_run]
+          nullable: true
+        confirmedByUserId:
+          type: string
+          format: uuid
+          nullable: true
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        preparationEnabled:
+          type: boolean
+        revision:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CalendarBusyView:
+      type: object
+      required: [workspaceId, from, to, blocks]
+      properties:
+        workspaceId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [ownerUserId, startsAt, endsAt, availability, masked]
+            properties:
+              ownerUserId:
+                type: string
+                format: uuid
+              startsAt:
+                type: string
+                format: date-time
+              endsAt:
+                type: string
+                format: date-time
+              availability:
+                $ref: "#/components/schemas/CalendarAvailability"
+              masked:
+                type: boolean
+                enum: [true]
+
+    InstanceMcpServer:
+      type: object
+      description: |
+        task-1493 / task-1676: one row of the instance MCP registry (`mcp_instance_servers`).
+        `url` is the remote endpoint; stdio rows use `command` + `args` and never a single
+        shell line. `cwd` is the installer-resolved working directory (metadata; Runtime
+        currently receives absolute command/args). The row references an existing credential
+        (`credentialId`) instead of carrying secret material. `packageId`/`packageVersion`
+        identify the installed package version when the row was created by the installer.
+      required: [id, name, transport, enabled, credentialScope, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid, description: Immutable row id; the registry name stays the primary address. }
+        name: { type: string, maxLength: 255, description: Unique registry name; names starting with `__` are reserved for CP-owned tools. }
+        transport: { type: string, enum: [http, sse, stdio], description: '`sse` is the legacy HTTP+SSE MCP transport; `stdio` uses the structured command/args fields.' }
+        url: { type: [string, 'null'], maxLength: 512, description: 'Remote endpoint (http/sse); null for stdio.' }
+        command: { type: [string, 'null'], maxLength: 512, description: 'stdio program; no shell interpretation.' }
+        args: { type: [array, 'null'], items: { type: string }, description: 'stdio argv in execution order.' }
+        cwd: { type: [string, 'null'], maxLength: 1024, description: 'Installer-resolved working directory; metadata in v1.' }
+        enabled: { type: boolean }
+        toolAllowlist: { type: [array, 'null'], items: { type: string }, description: 'null = every tool; an explicit list restricts the exposed tools.' }
+        credentialId: { type: [string, 'null'], format: uuid, description: 'Reference to an existing instance-owned credential; never the secret itself.' }
+        credentialScope: { type: string, enum: [instance, workspace, user], description: 'MVP writes `instance`; the column already admits workspace/user for the future layered resolution.' }
+        packageId: { type: [string, 'null'], maxLength: 128, description: 'Installed package id when created by the installer.' }
+        packageVersion: { type: [string, 'null'], maxLength: 64 }
+        packageDigest: { type: [string, 'null'], description: 'SHA-256 of the installed package version.' }
+        catalogId: { type: [string, 'null'], maxLength: 128, description: 'Catalog entry that created this row, when applicable.' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    InstanceMcpServerUpsert:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1493 / task-1676 create/update body. `name` is required on create and immutable on
+        update; every other key is optional and, on update, absent keeps the stored value.
+        transport=stdio requires `command` and accepts `args`/`cwd`; a non-blank `url` is refused
+        with 400 STDIO_COMMAND_LINE_UNSUPPORTED. transport=http/sse requires `url` and refuses
+        command/args/cwd. A blank `credentialId` clears the binding; an empty `toolAllowlist`
+        clears the allowlist. `package*` fields are installer-owned but accepted here so the
+        installer and one-click catalog share the same write face.
+      properties:
+        name: { type: string, maxLength: 255 }
+        transport: { type: string, enum: [http, sse, stdio], default: http }
+        url: { type: string, maxLength: 512 }
+        command: { type: string, maxLength: 512 }
+        args: { type: array, maxItems: 128, items: { type: string, maxLength: 1024 } }
+        cwd: { type: string, maxLength: 1024 }
+        enabled: { type: boolean, default: true }
+        toolAllowlist: { type: array, items: { type: string } }
+        credentialId: { type: string, format: uuid }
+        credentialScope: { type: string, enum: [instance], description: 'MVP accepts `instance` only.' }
+        packageId: { type: string, maxLength: 128 }
+        packageVersion: { type: string, maxLength: 64 }
+        packageDigest: { type: string, pattern: '^[0-9a-f]{64}$' }
+        catalogId: { type: string, maxLength: 128 }
+    InstanceMcpPackageManifest:
+      type: object
+      required: [id, version, transport, server]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9][a-z0-9._-]{1,127}$' }
+        name: { type: string }
+        version: { type: string, maxLength: 64 }
+        description: { type: string }
+        transport: { type: string, enum: [stdio] }
+        server:
+          type: object
+          required: [command]
+          properties:
+            command: { type: string, maxLength: 512, description: 'Program; no shell interpretation.' }
+            args: { type: array, maxItems: 128, items: { type: string, maxLength: 1024 } }
+            cwd: { type: string, maxLength: 1024, description: 'Relative to the package directory; must not escape it.' }
+        runtime:
+          type: [object, 'null']
+          properties:
+            kind: { type: string }
+            minVersion: { type: string }
+        toolAllowlist: { type: array, items: { type: string } }
+        homepage: { type: string }
+        license: { type: string }
+    InstanceMcpPackageView:
+      type: object
+      required: [id, name, version, digest, sourceKind, installPath, sizeBytes, current, manifest, installedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        digest: { type: string }
+        sourceKind: { type: string, enum: [url, directory] }
+        sourceRef: { type: string }
+        installPath: { type: string, description: 'Relative to cp.mcp.package-root.' }
+        sizeBytes: { type: integer, format: int64 }
+        current: { type: boolean }
+        currentVersion: { type: string }
+        manifest: { $ref: '#/components/schemas/InstanceMcpPackageManifest' }
+        installedAt: { type: string, format: date-time }
+    InstanceMcpPackageList:
+      type: object
+      required: [packages, count, totalBytes]
+      properties:
+        packages: { type: array, items: { $ref: '#/components/schemas/InstanceMcpPackageView' } }
+        count: { type: integer }
+        totalBytes: { type: integer, format: int64 }
+    InstanceMcpPackageInstallRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceType, source]
+      properties:
+        sourceType: { type: string, enum: [url, directory] }
+        source: { type: string, maxLength: 1024 }
+        sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$', description: 'Required for url; optional for directory (if supplied it is verified).' }
+        expectedId: { type: string, maxLength: 128 }
+    InstanceMcpInstallRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceType, source]
+      properties:
+        sourceType: { type: string, enum: [url, directory] }
+        source: { type: string, maxLength: 1024 }
+        sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
+        expectedId: { type: string, maxLength: 128 }
+        name: { type: string, maxLength: 255, description: 'Registry name; defaults to the package id.' }
+    InstanceMcpBindRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 255 }
+    InstanceMcpInstallResult:
+      type: object
+      required: [packageView, server]
+      properties:
+        packageView: { $ref: '#/components/schemas/InstanceMcpPackageView' }
+        server: { $ref: '#/components/schemas/InstanceMcpServer' }
+    InstanceMcpCatalogEntry:
+      type: object
+      required: [id, name, category, description, transport, risk, sideEffect, defaultEnabled, availability]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string }
+        description: { type: string }
+        transport: { type: string, enum: [http, sse, stdio] }
+        url: { type: [string, 'null'] }
+        command: { type: [string, 'null'] }
+        args: { type: [array, 'null'], items: { type: string } }
+        runtime:
+          type: [object, 'null']
+          properties:
+            kind: { type: string }
+            minVersion: { type: string }
+        credential:
+          type: [object, 'null']
+          properties:
+            required: { type: boolean }
+            kind: { type: string }
+            fields: { type: array, items: { type: string } }
+        risk: { type: string, enum: [low, medium, high] }
+        sideEffect: { type: string, enum: [read, write, browser, database] }
+        defaultEnabled: { type: boolean }
+        toolAllowlist: { type: [array, 'null'], items: { type: string } }
+        homepage: { type: [string, 'null'] }
+        license: { type: [string, 'null'] }
+        versionLabel: { type: [string, 'null'] }
+        availability: { type: string, enum: [ready, runtime_required, oauth_required, phase2] }
+        notes: { type: [string, 'null'] }
+    InstanceMcpCatalogView:
+      type: object
+      required: [version, updatedAt, entries, count]
+      properties:
+        version: { type: integer }
+        updatedAt: { type: string }
+        entries: { type: array, items: { $ref: '#/components/schemas/InstanceMcpCatalogEntry' } }
+        count: { type: integer }
+    InstanceMcpCatalogAddRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 255 }
+        enabled: { type: boolean }
+    InstanceMcpCatalogAddResult:
+      type: object
+      required: [server, credentialRequired, availability]
+      properties:
+        server: { $ref: '#/components/schemas/InstanceMcpServer' }
+        credentialRequired: { type: boolean }
+        availability: { type: string, enum: [ready, runtime_required, oauth_required, phase2] }
+
+    PersonaRevision:
+      type: object
+      additionalProperties: false
+      required: [revision, systemPrompt, createdAt, createdBy]
+      description: |
+        task-1675: one append-only persona revision. `systemPrompt` may be null when the
+        persona was explicitly cleared (the clear is itself a revision). The current
+        revision is the highest `revision` value / first item of the list.
+      properties:
+        revision: { type: integer, minimum: 1 }
+        systemPrompt: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string, description: 'Actor user id, empty string for a seed-created revision.' }
+
+    AnnouncementRef:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type: { type: string, maxLength: 32 }
+        id: { type: string, maxLength: 200 }
+    AnnouncementView:
+      type: object
+      additionalProperties: false
+      required: [id, workspaceId, channel, title, body, visibility, notify, authorId, authorType, mentions, refs, createdAt, read]
+      properties:
+        id: { type: string, format: uuid }
+        workspaceId: { type: [string, 'null'], format: uuid }
+        channel: { type: string }
+        title: { type: string }
+        body: { type: string }
+        visibility: { type: string, enum: [private, workspace, instance] }
+        notify: { type: string, enum: [none, all, mentions, digest] }
+        authorId: { type: [string, 'null'], format: uuid }
+        authorType: { type: string, enum: [human, agent, system] }
+        mentions: { type: array, items: { type: string } }
+        refs: { type: array, items: { $ref: '#/components/schemas/AnnouncementRef' } }
+        createdAt: { type: string, format: date-time }
+        read: { type: boolean }
+    AnnouncementPublishRequest:
+      type: object
+      additionalProperties: false
+      required: [channel, title, body, visibility]
+      properties:
+        workspaceId: { type: [string, 'null'], format: uuid }
+        channel: { type: string }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 20000 }
+        visibility: { type: string, enum: [private, workspace, instance] }
+        notify: { type: string, enum: [none, all, mentions, digest] }
+        mentions: { type: array, items: { type: string } }
+        refs:
+          type: array
+          items:
+            type: object
+            required: [type, id]
+            properties:
+              type: { type: string }
+              id: { type: string }
+    AnnouncementSubscriptionView:
+      type: object
+      additionalProperties: false
+      required: [channel, subscription]
+      properties:
+        channel: { type: string }
+        subscription: { type: string, enum: [all, mentions, digest, none] }
+    AnnouncementSubscriptionUpdate:
+      type: object
+      additionalProperties: false
+      required: [subscription]
+      properties:
+        subscription: { type: string, enum: [all, mentions, digest, none] }
+    DecisionRef:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type: { type: string, maxLength: 32 }
+        id: { type: string, maxLength: 200 }
+    DecisionRecordView:
+      type: object
+      additionalProperties: false
+      required: [id, workspaceId, projectKey, title, summary, status, visibility, decidedBy, decidedByType, decidedAt, replaces, revisitWhen, deferUntil, refs, evidence, optionsConsidered, createdBy, createdByType, createdAt, updatedAt, voidReason, unfulfilled, reviewDue]
+      properties:
+        id: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        projectKey: { type: [string, 'null'] }
+        title: { type: string }
+        summary: { type: string }
+        status: { type: string, enum: [proposed, effective, voided, superseded] }
+        visibility: { type: string, enum: [private, workspace] }
+        decidedBy: { type: [string, 'null'], format: uuid }
+        decidedByType: { type: [string, 'null'], enum: [human, agent, null] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        replaces: { type: array, items: { type: string, format: uuid } }
+        revisitWhen: { type: [string, 'null'], format: date-time }
+        deferUntil: { type: [string, 'null'], format: date-time }
+        refs: { type: array, items: { $ref: '#/components/schemas/DecisionRef' } }
+        evidence: { type: array, items: { type: string } }
+        optionsConsidered: { type: array, items: { type: string } }
+        createdBy: { type: [string, 'null'], format: uuid }
+        createdByType: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        voidReason: { type: [string, 'null'] }
+        unfulfilled: { type: boolean }
+        reviewDue: { type: boolean }
+    DecisionRecordCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [title, summary, visibility]
+      properties:
+        projectKey: { type: [string, 'null'] }
+        title: { type: string, maxLength: 200 }
+        summary: { type: string, maxLength: 20000 }
+        visibility: { type: string, enum: [private, workspace] }
+        replaces: { type: array, items: { type: string, format: uuid } }
+        revisitWhen: { type: [string, 'null'], format: date-time }
+        deferUntil: { type: [string, 'null'], format: date-time }
+        refs:
+          type: array
+          items:
+            type: object
+            required: [type, id]
+            properties:
+              type: { type: string }
+              id: { type: string }
+        evidence: { type: array, items: { type: string } }
+        optionsConsidered: { type: array, items: { type: string } }
+    DecisionVoidRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: [string, 'null'], maxLength: 2000 }

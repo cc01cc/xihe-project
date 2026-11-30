@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**400** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 294 · 服务间 106
-- security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（400 / 400 个操作带 tag）。
+- 规模：**438** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 332 · 服务间 106
+- security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（434 / 438 个操作带 tag）。
 
-## public（294 operations · 公开 · 17 tags）
+## public（328 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -65,10 +65,17 @@
 | `POST /api/v1/users/{userId}/password-reset` | `resetUserPassword` | `bearerAuth` | Admin password reset (PLAN-0581) | 公开 |
 | `PATCH /api/v1/users/{userId}/status` | `changeUserStatus` | `bearerAuth` | Enable or disable an account (PLAN-0581) | 公开 |
 
-### workspace（38）
+### workspace（60）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
+| `GET /api/v1/announcements` | `listAnnouncements` | `bearerAuth` | List the visible announcement feed | 公开 |
+| `POST /api/v1/announcements` | `publishInstanceAnnouncement` | `bearerAuth` | Publish an instance-visible announcement | 公开 |
+| `GET /api/v1/announcements/subscriptions` | `listAnnouncementSubscriptions` | `bearerAuth` | Read the caller's announcement subscriptions | 公开 |
+| `PUT /api/v1/announcements/subscriptions/{channel}` | `updateAnnouncementSubscription` | `bearerAuth` | Set one channel subscription for the caller | 公开 |
+| `GET /api/v1/announcements/{announcementId}` | `getAnnouncement` | `bearerAuth` | Read one visible announcement | 公开 |
+| `POST /api/v1/announcements/{announcementId}/read` | `markAnnouncementRead` | `bearerAuth` | Mark one visible announcement read | 公开 |
+| `GET /api/v1/sessions/{sessionId}/workspace-tasks` | `` | — | List tasks whose active execution links include this session | 公开 |
 | `GET /api/v1/workspace-imports/{importId}` | `getWorkspaceImport` | `bearerAuth` | Get one workspace import by id | 公开 |
 | `POST /api/v1/workspace-imports/{importId}/cancel` | `cancelWorkspaceImport` | `bearerAuth` | Cancel a running workspace import | 公开 |
 | `GET /api/v1/workspaces` | `listWorkspaces` | `bearerAuth` | List workspaces visible to the caller | 公开 |
@@ -84,6 +91,7 @@
 | `GET /api/v1/workspaces/{workspaceId}` | `getWorkspace` | `bearerAuth` | Get one workspace by id | 公开 |
 | `PATCH /api/v1/workspaces/{workspaceId}` | `updateWorkspace` | `bearerAuth` | Update workspace settings | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}` | `deleteWorkspace` | `bearerAuth` | Delete a workspace | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/announcements` | `publishWorkspaceAnnouncement` | `bearerAuth` | Publish a private or workspace announcement | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/checkpoints` | `listWorkspaceCheckpoints` | `bearerAuth` | List the workspace checkpoint slices | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/checkpoints/blob` | `getWorkspaceCheckpointBlob` | `bearerAuth` | Read one plain-text file from a slice | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/checkpoints/cleanup` | `cleanupWorkspaceCheckpoints` | `bearerAuth` | Physically clear all workspace checkpoint history | 公开 |
@@ -91,6 +99,13 @@
 | `GET /api/v1/workspaces/{workspaceId}/checkpoints/retention` | `getWorkspaceCheckpointRetention` | `bearerAuth` | Checkpoint retention constants and current slice/ref counts | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/checkpoints/revert` | `executeWorkspaceCheckpointRevert` | `bearerAuth` | Restore a workspace to a slice | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/checkpoints/revert/preview` | `previewWorkspaceCheckpointRevert` | `bearerAuth` | Preview restoring a workspace to a slice | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/decisions` | `listDecisions` | `bearerAuth` | List decisions visible in one workspace | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/decisions` | `proposeDecision` | `bearerAuth` | Propose a decision record | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/decisions/by-ref` | `listDecisionsByRef` | `bearerAuth` | Reverse-lookup visible decisions by reference | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/decisions/export` | `exportDecisions` | `bearerAuth` | Export visible decision records deterministically | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/decisions/{decisionId}` | `getDecision` | `bearerAuth` | Read one visible decision | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/decisions/{decisionId}/effective` | `markDecisionEffective` | `bearerAuth` | Mark a proposed decision effective | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/decisions/{decisionId}/voided` | `voidDecision` | `bearerAuth` | Void an effective decision | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/environment` | `getWorkspaceEnvironment` | `bearerAuth` | Get environment variables of one workspace | 公开 |
 | `PATCH /api/v1/workspaces/{workspaceId}/execution-mode` | `updateWorkspaceExecutionMode` | `bearerAuth` | Update the execution mode of one workspace | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/git-status` | `getWorkspaceGitStatus` | `bearerAuth` | User-repository git status (dual-diff "待提交" side) | 公开 |
@@ -107,8 +122,15 @@
 | `PATCH /api/v1/workspaces/{workspaceId}/roots/{rootId}` | `updateWorkspaceRoot` | `bearerAuth` | Update root alias or position (PLAN-0639 D39-3) | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId}` | `deleteWorkspaceRoot` | `bearerAuth` | Soft-delete a root (PLAN-0639 D39-3) | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/runtime/release` | `releaseWorkspaceRuntime` | `bearerAuth` | Release workspace execution resources (any accessible member) | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/tasks` | `` | — | List workspace-level collaboration tasks | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/tasks` | `` | — | Create a workspace-level collaboration task | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | — | Read one workspace task with execution links | 公开 |
+| `PATCH /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | — | Update, start, or complete a workspace task | 公开 |
+| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | — | Soft-delete a workspace task | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions` | `` | — | Attach a session/run/agent execution link to a task | 公开 |
+| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}` | `` | — | Retire one execution link without deleting the task | 公开 |
 
-### agent（32）
+### agent（36）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -121,6 +143,8 @@
 | `POST /api/v1/agent-principals/{principalId}/memories` | `createAgentMemory` | `bearerAuth` | Write one agent memory assertion (subject-level, V107) | 公开 |
 | `PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `updateAgentMemory` | `bearerAuth` | Edit one agent memory assertion (subject-level, V107) | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `deleteAgentMemory` | `bearerAuth` | Archive (soft-delete) one agent memory assertion (subject-level, V107) | 公开 |
+| `GET /api/v1/agent-principals/{principalId}/persona/revisions` | `listAgentPrincipalPersonaRevisions` | `bearerAuth` | List readable persona revisions (newest first) | 公开 |
+| `POST /api/v1/agent-principals/{principalId}/persona/revisions/{revision}/restore` | `restoreAgentPrincipalPersonaRevision` | `bearerAuth` | Restore a persona revision as current | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/presets` | `listAgentPrincipalRoles` | `bearerAuth` | List one agent principal's role bindings (PLAN-0667) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/presets` | `bindAgentPrincipalRole` | `bearerAuth` | Bind one role to an agent principal (PLAN-0667) | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/presets/{bindingId}` | `unbindAgentPrincipalRole` | `bearerAuth` | Remove one role binding from an agent principal (PLAN-0667) | 公开 |
@@ -133,6 +157,8 @@
 | `POST /api/v1/instance/agent-principals` | `createInstanceAgentPrincipal` | `bearerAuth` | Create an instance platform agent (instance admin only) | 公开 |
 | `PATCH /api/v1/instance/agent-principals/{principalId}` | `updateInstanceAgentPrincipalDocuments` | `bearerAuth` | Update an instance platform agent's documents (instance admin only) | 公开 |
 | `DELETE /api/v1/instance/agent-principals/{principalId}` | `deleteInstanceAgentPrincipal` | `bearerAuth` | Retire an instance platform agent (instance admin only; never a hard delete) | 公开 |
+| `GET /api/v1/instance/agent-principals/{principalId}/persona/revisions` | `listInstanceAgentPrincipalPersonaRevisions` | `bearerAuth` | List platform Agent persona revisions | 公开 |
+| `POST /api/v1/instance/agent-principals/{principalId}/persona/revisions/{revision}/restore` | `restorePlatformPersona` | `bearerAuth` | Restore platform persona | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents` | `listWorkspaceAgents` | `bearerAuth` | List the Agent principals a Workspace can use | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}` | `setWorkspaceAgentCap` | `bearerAuth` | Add or update one Workspace Agent binding cap | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}` | `unbindWorkspaceAgent` | `bearerAuth` | Remove one Workspace Agent binding | 公开 |
@@ -287,7 +313,7 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（18）
+### mcp（26）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -295,6 +321,14 @@
 | `POST /api/v1/instance/mcp` | `createInstanceMcpServer` | `bearerAuth` | Register one instance MCP server (instance admin only) | 公开 |
 | `GET /api/v1/instance/mcp/budget-caps` | `listMcpBudgetCaps` | `bearerAuth` | List MCP budget caps for a scope | 公开 |
 | `PUT /api/v1/instance/mcp/budget-caps` | `putMcpBudgetCap` | `bearerAuth` | Set an MCP budget cap for a scope | 公开 |
+| `GET /api/v1/instance/mcp/catalog` | `listInstanceMcpCatalog` | `bearerAuth` | Read the curated MCP catalog (instance admin only) | 公开 |
+| `POST /api/v1/instance/mcp/catalog/{catalogId}/add` | `addInstanceMcpCatalogEntry` | `bearerAuth` | Add one curated catalog entry to the instance registry (instance admin only) | 公开 |
+| `POST /api/v1/instance/mcp/install` | `installAndBindInstanceMcpPackage` | `bearerAuth` | Install and bind one MCP package (instance admin only) | 公开 |
+| `GET /api/v1/instance/mcp/packages` | `listInstanceMcpPackages` | `bearerAuth` | List installed MCP packages (instance admin only) | 公开 |
+| `POST /api/v1/instance/mcp/packages` | `installInstanceMcpPackage` | `bearerAuth` | Install one MCP package (instance admin only) | 公开 |
+| `DELETE /api/v1/instance/mcp/packages/{packageId}` | `uninstallInstanceMcpPackage` | `bearerAuth` | Uninstall an MCP package (instance admin only) | 公开 |
+| `POST /api/v1/instance/mcp/packages/{packageId}/bind` | `bindInstanceMcpPackage` | `bearerAuth` | Bind an installed MCP package to the instance registry (instance admin only) | 公开 |
+| `POST /api/v1/instance/mcp/packages/{packageId}/rollback` | `rollbackInstanceMcpPackage` | `bearerAuth` | Roll an MCP package back to its previous version (instance admin only) | 公开 |
 | `PATCH /api/v1/instance/mcp/{name}` | `updateInstanceMcpServer` | `bearerAuth` | Update one instance MCP server (instance admin only) | 公开 |
 | `DELETE /api/v1/instance/mcp/{name}` | `deleteInstanceMcpServer` | `bearerAuth` | Remove one instance MCP server from the registry (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/{name}/probe` | `probeInstanceMcpServer` | `bearerAuth` | Probe one instance MCP server's connectivity (instance admin only) | 公开 |
@@ -512,3 +546,14 @@
 | `GET /internal/v1/queries/tier1/status` | `tier1ChainStatus` | `bearerAuth` | Tier-1 provenance-chain status metadata (grant-free, downward only) | 服务间 |
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
+
+## 其它（4 operations · 未归组，按 path 前缀兜底）
+
+### /api/v1（4）
+
+| METHOD path | operationId | security | summary | 面 |
+| --- | --- | --- | --- | --- |
+| `GET /api/v1/calendar/events` | `` | — | List the caller's schedule or actual calendar occurrences | 公开 |
+| `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or confirm a human actual | 公开 |
+| `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | — | Read the masked team-busy projection for a workspace | 公开 |
