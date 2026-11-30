@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -229,9 +230,22 @@ class WorkspaceJobStartServiceTest {
         assertEquals(502, error.getStatus().value());
         UUID jobId = captureCreatedRowId();
         ArgumentCaptor<Map> captor = ArgumentCaptor.forClass(Map.class);
-        verify(jobStateService).upsertById(eq(jobId), captor.capture());
+        verify(jobStateService).upsertByIdOrThrow(eq(jobId), captor.capture());
         assertEquals(JobStateService.STATUS_INTERRUPTED, captor.getValue().get("status"));
         assertEquals("RUNTIME_UNAVAILABLE", captor.getValue().get("errorCode"));
+    }
+
+    @Test
+    void terminalEventFailureIsNotSwallowedDuringStartFailure() {
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new RuntimeJobClient.JobStartResult(false, false, false, null, null));
+        doThrow(new IllegalStateException("job.terminal insert failed"))
+                .when(jobStateService).upsertByIdOrThrow(any(), any());
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> start(request(), "key-1", "docker"));
+
+        assertEquals("job.terminal insert failed", error.getMessage());
     }
 
     @Test
@@ -246,7 +260,7 @@ class WorkspaceJobStartServiceTest {
         assertEquals("JOB_BACKEND_LAUNCH_PENDING", error.getCode());
         UUID jobId = captureCreatedRowId();
         ArgumentCaptor<Map> captor = ArgumentCaptor.forClass(Map.class);
-        verify(jobStateService).upsertById(eq(jobId), captor.capture());
+        verify(jobStateService).upsertByIdOrThrow(eq(jobId), captor.capture());
         assertEquals(JobStateService.STATUS_INTERRUPTED, captor.getValue().get("status"));
     }
 

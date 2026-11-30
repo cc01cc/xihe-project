@@ -4,8 +4,12 @@ import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJobHistory;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceJobRepository;
+import com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
+import com.cc01cc.p.xihe.cp.trigger.TriggerTypes;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -90,17 +94,20 @@ public class JobStateService {
     private final DbLockTimeout dbLockTimeout;
     private final ObjectMapper objectMapper;
     private final ApplicationContext applicationContext;
+    private final TriggerEventPublisher triggerEvents;
 
     public JobStateService(WorkspaceJobRepository jobs,
                            WorkspaceJobHistoryWriter historyWriter,
                            DbLockTimeout dbLockTimeout,
                            ObjectMapper objectMapper,
-                           ApplicationContext applicationContext) {
+                           ApplicationContext applicationContext,
+                           TriggerEventPublisher triggerEvents) {
         this.jobs = jobs;
         this.historyWriter = historyWriter;
         this.dbLockTimeout = dbLockTimeout;
         this.objectMapper = objectMapper;
         this.applicationContext = applicationContext;
+        this.triggerEvents = triggerEvents;
     }
 
     private JobStateService self() {
@@ -211,6 +218,12 @@ public class JobStateService {
         }
     }
 
+    private static void putIfPresent(ObjectNode target, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            target.put(key, value);
+        }
+    }
+
     private Map<String, Object> mapJobInfo(JsonNode job, String workspaceId) {
         Map<String, Object> incoming = new LinkedHashMap<>();
         String runtimeStatus = job.path("status").asText("");
@@ -299,9 +312,17 @@ public class JobStateService {
         applyIncoming(row, incoming);
     }
 
-    /** 同一状态机，按 domain jobId 写入（start 派发回填 / 新路由取消分支）。 */
+    /**
+     * 同一状态机，按 domain jobId 写入（start 派发回填 / 新路由取消分支）。
+     * 终态写入自动走严格路径，避免 best-effort 掩盖 job.terminal 发布失败。
+     */
     public void upsertById(UUID workspaceJobId, Map<String, Object> incoming) {
         if (workspaceJobId == null || incoming == null || incoming.isEmpty()) {
+            return;
+        }
+        Object incomingStatus = incoming.get("status");
+        if (incomingStatus != null && TERMINAL.contains(str(incomingStatus))) {
+            upsertByIdOrThrow(workspaceJobId, incoming);
             return;
         }
         try {
@@ -408,11 +429,62 @@ public class JobStateService {
         syncColumns(row, merged);
         jobs.saveAndFlush(row);
         String after = row.getStatus();
+        boolean terminalTransition = before != null
+                && !TERMINAL.contains(before)
+                && TERMINAL.contains(after)
+                && !Objects.equals(before, after);
         if (!Objects.equals(before, after)) {
             appendHistory(row, before, after, historyEvent(after));
         }
+        if (terminalTransition) {
+            publishJobTerminal(row, merged, after);
+        }
         logger.info("[LIFECYCLE] service=cp event=job_state_updated jobId={} runtimeJobId={} status={}",
                 row.getId(), row.getRuntimeJobId(), after);
+    }
+
+    private void publishJobTerminal(WorkspaceJob row, Map<String, Object> state, String status) {
+        Instant endedAt = row.getEndedAt();
+        if (endedAt == null) {
+            endedAt = instantOrNull(str(state.get("endedAt")));
+        }
+        if (endedAt == null) {
+            endedAt = Instant.now();
+        }
+        String jobId = row.getId().toString();
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("jobId", jobId);
+        payload.put("status", status);
+        payload.put("scope", row.getScope());
+        putIfPresent(payload, "sessionId", row.getSessionId() == null
+                ? str(state.get("sessionId")) : row.getSessionId().toString());
+        putIfPresent(payload, "runId", row.getRunId() == null
+                ? str(state.get("runId")) : row.getRunId().toString());
+        payload.put("endedAt", endedAt.toString());
+        if (state.get("exitCode") instanceof Number exitCode) {
+            payload.put("exitCode", exitCode.intValue());
+        }
+        putIfPresent(payload, "cancelReason", row.getCancelReason());
+        putIfPresent(payload, "errorCode", row.getErrorCode());
+
+        triggerEvents.publish(new TriggerRecords.EventDraft(
+                "job.terminal:" + jobId,
+                TriggerTypes.EventType.JOB_TERMINAL,
+                row.getWorkspaceId(),
+                TriggerTypes.SourceKind.WORKSPACE_JOB,
+                jobId,
+                TriggerTypes.ActorKind.SYSTEM,
+                "system",
+                "workspace_job",
+                jobId,
+                null,
+                TriggerTypes.Visibility.WORKSPACE,
+                endedAt,
+                payload,
+                null,
+                null,
+                null,
+                0));
     }
 
     private void appendHistory(WorkspaceJob row, String fromStatus, String toStatus, String eventType) {
@@ -550,7 +622,7 @@ public class JobStateService {
             Map<String, Object> incoming = new LinkedHashMap<>();
             incoming.put("status", "orphaned");
             incoming.put("cancelReason", "destroy_orphan");
-            upsertById(row.getId(), incoming);
+            upsertByIdOrThrow(row.getId(), incoming);
             marked++;
         }
         if (marked > 0) {
@@ -675,7 +747,7 @@ public class JobStateService {
                 continue;
             }
             // The Workspace Job domain ID is the durable write key.
-            upsertById(job.workspaceJobId(), incoming);
+            upsertByIdOrThrow(job.workspaceJobId(), incoming);
             marked++;
         }
         if (marked > 0) {

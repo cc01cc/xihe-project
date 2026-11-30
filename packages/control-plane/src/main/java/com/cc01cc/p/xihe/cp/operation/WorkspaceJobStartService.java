@@ -232,7 +232,7 @@ public class WorkspaceJobStartService {
         incoming.put("errorCode", errorCode);
         incoming.put("cleanupStatus", cleanupStatus);
         incoming.put("endedAt", java.time.Instant.now().toString());
-        jobStateService.upsertById(jobId, incoming);
+        jobStateService.upsertByIdOrThrow(jobId, incoming);
     }
 
     private static String normalizeScope(String scope) {
