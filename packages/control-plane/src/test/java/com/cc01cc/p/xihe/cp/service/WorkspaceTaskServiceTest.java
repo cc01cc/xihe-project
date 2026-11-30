@@ -10,6 +10,8 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.TaskExecutionLinkRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
+import com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.trigger.TriggerSubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -47,10 +49,13 @@ class WorkspaceTaskServiceTest {
     private final RequesterAuthority authority = Mockito.mock(RequesterAuthority.class);
     private final SessionReadAccess sessionReadAccess = Mockito.mock(SessionReadAccess.class);
     private final AuditLogger audit = Mockito.mock(AuditLogger.class);
+    private final TriggerEventPublisher triggerEvents = Mockito.mock(TriggerEventPublisher.class);
+    private final TriggerSubscriptionService triggerSubscriptions =
+            Mockito.mock(TriggerSubscriptionService.class);
 
     private final WorkspaceTaskService service = new WorkspaceTaskService(
             tasks, links, sessions, runs, workspaceAgents, workspaces, authority,
-            sessionReadAccess, audit);
+            sessionReadAccess, audit, triggerEvents, triggerSubscriptions);
 
     @BeforeEach
     void setUp() {

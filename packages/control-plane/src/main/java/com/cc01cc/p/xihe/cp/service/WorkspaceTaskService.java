@@ -13,6 +13,14 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.TaskExecutionLinkRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
+import com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
+import com.cc01cc.p.xihe.cp.trigger.TriggerSubscriptionService;
+import com.cc01cc.p.xihe.cp.trigger.TriggerTypes;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -108,6 +116,8 @@ public class WorkspaceTaskService {
     private final RequesterAuthority requesterAuthority;
     private final SessionReadAccess sessionReadAccess;
     private final AuditLogger audit;
+    private final TriggerEventPublisher triggerEvents;
+    private final TriggerSubscriptionService triggerSubscriptions;
 
     public WorkspaceTaskService(WorkspaceTaskRepository tasks,
                                 TaskExecutionLinkRepository links,
@@ -117,7 +127,9 @@ public class WorkspaceTaskService {
                                 WorkspaceService workspaces,
                                 RequesterAuthority requesterAuthority,
                                 SessionReadAccess sessionReadAccess,
-                                AuditLogger audit) {
+                                AuditLogger audit,
+                                TriggerEventPublisher triggerEvents,
+                                TriggerSubscriptionService triggerSubscriptions) {
         this.tasks = tasks;
         this.links = links;
         this.sessions = sessions;
@@ -127,6 +139,8 @@ public class WorkspaceTaskService {
         this.requesterAuthority = requesterAuthority;
         this.sessionReadAccess = sessionReadAccess;
         this.audit = audit;
+        this.triggerEvents = triggerEvents;
+        this.triggerSubscriptions = triggerSubscriptions;
     }
 
     @Transactional(readOnly = true)
@@ -207,6 +221,7 @@ public class WorkspaceTaskService {
         WorkspaceTask row = load(workspaceId, taskId);
         WorkspaceTaskSupport.requireRevision(row, expectedRevision);
         WorkspaceTaskSupport.requireStatus(row, WorkspaceTask.STATUS_IN_PROGRESS, "complete");
+        configureCompletionRoute(userId, workspaceId, row);
         Instant completedAt = Instant.now();
         int changed = tasks.casTransition(taskId, workspaceId, expectedRevision,
                 WorkspaceTask.STATUS_IN_PROGRESS, WorkspaceTask.STATUS_COMPLETED,
@@ -217,6 +232,7 @@ public class WorkspaceTaskService {
         audit.recordDurableChange(userId, workspaceId.toString(), "workspace_task_complete",
                 "workspace_task", taskId.toString(), "taskNo=" + row.getTaskNo());
         WorkspaceTask fresh = load(workspaceId, taskId);
+        publishCompletion(userId, workspaceId, fresh);
         return new TransitionResult(viewAfterWrite(fresh, workspaceId),
                 WorkspaceTaskSupport.completionFact(fresh));
     }
@@ -369,7 +385,78 @@ public class WorkspaceTaskService {
                 tasks.findByWorkspaceIdOrderByTaskNoAsc(workspaceId),
                 links.findByTaskIdOrderByCreatedAtAsc(task.getId()));
     }
-
+    private void configureCompletionRoute(String userId, UUID workspaceId, WorkspaceTask row) {
+        if (row.getOwnerKind() == null || row.getOwnerPrincipalId() == null) {
+            return;
+        }
+        if (WorkspaceTask.OWNER_KIND_HUMAN.equals(row.getOwnerKind())) {
+            ObjectNode spec = JsonNodeFactory.instance.objectNode()
+                    .put("selector", TriggerTypes.RecipientSelector.TASK_LEADER.wireName())
+                    .put("title", truncate("Task task-" + row.getTaskNo() + " completed: "
+                            + row.getSubject(), 200));
+            createRoute(userId, workspaceId, "user", row.getOwnerPrincipalId(), TriggerTypes.ActionKind.NOTIFY_HUMAN, spec, row.getId());
+            return;
+        }
+        if (!WorkspaceTask.OWNER_KIND_AGENT.equals(row.getOwnerKind())) {
+            return;
+        }
+        TaskExecutionLink target = links.findByTaskIdOrderByCreatedAtAsc(row.getId()).stream()
+                .filter(link -> link.getRetiredAt() == null && link.getSessionId() != null
+                        && row.getOwnerPrincipalId().equals(link.getAgentPrincipalId()))
+                .reduce((first, second) -> second)
+                .orElse(null);
+        if (target == null) {
+            return;
+        }
+        Session session = sessions.findById(target.getSessionId()).orElse(null);
+        if (session == null || session.isArchived()
+                || !workspaceId.toString().equals(session.getWorkspaceId())) {
+            return;
+        }
+        ObjectNode spec = JsonNodeFactory.instance.objectNode()
+                .put("sessionId", session.getId().toString())
+                .put("prompt", truncate("Continue task task-" + row.getTaskNo() + ": "
+                        + row.getSubject() + ". Review the completed work and decide the next step.",
+                        20_000));
+        createRoute(userId, workspaceId, "agent", row.getOwnerPrincipalId(), TriggerTypes.ActionKind.START_AGENT_RUN, spec, row.getId());
+    }
+    private void createRoute(String userId, UUID workspaceId, String ownerKind, UUID ownerId, TriggerTypes.ActionKind action, ObjectNode spec, UUID taskId) {
+        triggerSubscriptions.create(workspaceId, ownerKind, ownerId,
+                TriggerTypes.EventType.WORKSPACE_TASK_COMPLETED, completionFilter(taskId),
+                TriggerTypes.HandlerKind.AUTOMATION, action, spec, "system", UUID.fromString(userId));
+    }
+    private void publishCompletion(String userId, UUID workspaceId, WorkspaceTask row) {
+        CompletionFact fact = WorkspaceTaskSupport.completionFact(row);
+        UUID eventOwner = row.getOwnerPrincipalId() == null ? row.getCreatedByUserId() : row.getOwnerPrincipalId();
+        ObjectNode payload = JsonNodeFactory.instance.objectNode()
+                .put("taskId", fact.taskId())
+                .put("revision", fact.revision())
+                .put("completedAt", fact.completedAt())
+                .put("completedBy", fact.completedBy())
+                .put("ownerPrincipalId", eventOwner.toString())
+                .put("leaderAssigned", row.getOwnerPrincipalId() != null);
+        if (row.getOwnerPrincipalId() != null) {
+            payload.put("taskLeaderPrincipalId", row.getOwnerPrincipalId().toString());
+        }
+        ArrayNode refs = payload.putArray("refs"); JsonNode taskRefs = row.getRefs();
+        if (taskRefs != null && taskRefs.isArray()) {
+            taskRefs.forEach(ref -> refs.add(ref.deepCopy()));
+        }
+        refs.add(taskScopeRef(row.getId()));
+        triggerEvents.publish(new TriggerRecords.EventDraft(
+                fact.eventKey(), TriggerTypes.EventType.WORKSPACE_TASK_COMPLETED, workspaceId,
+                TriggerTypes.SourceKind.WORKSPACE_TASK, fact.taskId(), TriggerTypes.ActorKind.USER,
+                userId, "workspace_task", fact.taskId(), fact.revision(),
+                TriggerTypes.Visibility.WORKSPACE, row.getCompletedAt(), payload, null, null, null, 0));
+    }
+    private static ObjectNode completionFilter(UUID taskId) {
+        ObjectNode filter = JsonNodeFactory.instance.objectNode().put("excludeActor", true);
+        filter.putArray("actorKinds").add("user").add("agent");
+        filter.putArray("refs").add(taskScopeRef(taskId));
+        return filter;
+    }
+    private static String taskScopeRef(UUID taskId) { return "workspace_task:" + taskId; }
+    private static String truncate(String value, int max) { return value.length() <= max ? value : value.substring(0, max); }
     private List<TaskExecutionLink> linksFor(List<WorkspaceTask> rows) {
         if (rows.isEmpty()) {
             return List.of();
@@ -388,7 +475,6 @@ public class WorkspaceTaskService {
         requireUser(userId);
         workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId);
     }
-
     private UUID requireManager(String userId, UUID workspaceId) {
         UUID actor = requireUser(userId);
         workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId);
