@@ -355,6 +355,16 @@ describe("AuditView audit read surface (PLAN-0466)", () => {
 
         expect(api.getAuditEntry).toHaveBeenCalledWith("mcp_invocation", "inv-1");
         expect(wrapper.find('[data-testid="settings-audit-items"]').text()).toContain("write_file");
+        const selected = wrapper.get('[data-testid="settings-audit-entry-inv-1"]');
+        expect(selected.attributes("data-active")).toBe("true");
+        expect(selected.classes()).toEqual(
+            expect.arrayContaining(["bg-selected-bg", "text-selected-fg"]),
+        );
+        expect(
+            wrapper
+                .get('[data-testid="settings-audit-entry-inv-active"]')
+                .attributes("data-active"),
+        ).toBeUndefined();
     });
 
     it("keeps the attempts and timeline sections fed by the domain history", async () => {

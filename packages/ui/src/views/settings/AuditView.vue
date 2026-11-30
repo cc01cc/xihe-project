@@ -385,7 +385,12 @@ onMounted(() => {
                         <button
                             type="button"
                             class="w-full px-4 py-3 text-left transition-colors hover:bg-muted/50"
-                            :class="selectedEntryId === auditEntry.id ? 'bg-muted/60' : ''"
+                            :class="
+                                selectedEntryId === auditEntry.id
+                                    ? 'bg-selected-bg text-selected-fg'
+                                    : ''
+                            "
+                            :data-active="selectedEntryId === auditEntry.id ? 'true' : undefined"
                             :data-testid="`settings-audit-entry-${auditEntry.id}`"
                             @click="selectEntry(auditEntry)"
                         >

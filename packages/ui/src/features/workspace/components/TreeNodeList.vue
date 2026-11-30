@@ -245,7 +245,7 @@ function highlightName(name: string, query?: string): string {
                             :aria-current="isActive(node) ? 'true' : undefined"
                             :aria-expanded="node.type === 'directory' ? isExpanded : undefined"
                             :class="{
-                                'bg-accent text-accent-foreground': isActive(node),
+                                'bg-selected-bg text-selected-fg': isActive(node),
                                 'opacity-60': isEmptyDir(node),
                             }"
                             :style="{ paddingLeft: `${level * 16 + 8}px` }"

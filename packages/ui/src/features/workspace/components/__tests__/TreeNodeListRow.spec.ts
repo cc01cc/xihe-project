@@ -75,6 +75,22 @@ beforeEach(() => {
 });
 
 describe("task-939 ①：展开控件必须是 aria-expanded，不得把箭头念出来", () => {
+    it("当前打开的目录行消费统一选中态 token（task-1647）", () => {
+        useWorkspaceStore().activeDirPath = "repo-a";
+        const wrapper = mountTree();
+        const active = wrapper
+            .findAll("button")
+            .find((button) => button.attributes("data-active") === "true");
+
+        expect(active, "必须找到当前打开的目录行").toBeDefined();
+        expect(active!.attributes("aria-current")).toBe("true");
+        expect(active!.classes()).toEqual(
+            expect.arrayContaining(["bg-selected-bg", "text-selected-fg"]),
+        );
+        expect(active!.classes()).not.toContain("bg-accent");
+        expect(active!.classes()).not.toContain("text-accent-foreground");
+    });
+
     it("目录行带 aria-expanded，文件行不带（文件永远没有子项）", () => {
         const wrapper = mountTree();
         const buttons = wrapper.findAll("button");

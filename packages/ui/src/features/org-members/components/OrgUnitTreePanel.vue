@@ -455,7 +455,7 @@ function retryChildren(item: OrgTreeItem) {
                         v-slot="{ isExpanded, handleToggle, handleSelect }"
                         v-bind="fi.bind"
                         :data-testid="'org-tree-node-' + fi.value.key"
-                        class="group relative flex min-h-8 w-full items-center gap-1 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[selected]:bg-accent data-[selected]:font-semibold"
+                        class="group relative flex min-h-8 w-full items-center gap-1 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[selected]:bg-selected-bg data-[selected]:font-semibold data-[selected]:text-selected-fg"
                         :style="{ paddingLeft: indentOf(fi.level) + 'px' }"
                     >
                         <!--
@@ -469,7 +469,7 @@ function retryChildren(item: OrgTreeItem) {
                             v-if="fi.value.key === selectedItem?.key"
                             aria-hidden="true"
                             data-selected-indicator
-                            class="pointer-events-none absolute inset-y-0 start-0 w-0.5 rounded-full bg-primary"
+                            class="pointer-events-none absolute inset-y-0 start-0 w-0.5 rounded-full bg-selected-indicator"
                         />
                         <!--
                             task-922 B（用户截图：`默认组织` / `负责人组` / `执行组` 的箭头左缘同一 x）：

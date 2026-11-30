@@ -193,12 +193,17 @@ describe("task-76 高亮不只靠颜色（ui-review 六维 D）", () => {
         ).toBe("true");
         // 颜色必须与 data-active **同源**（同一个 isActive 判据）：否则「视觉高亮」和
         // 「语义标记」可以各说各的 —— 那就是典型的形式达标、语义不符。
-        expect(active[0].classes(), "高亮背景必须跟着 isActive 走").toContain("bg-accent");
+        expect(active[0].classes(), "高亮背景必须跟着 isActive 走").toEqual(
+            expect.arrayContaining(["bg-selected-bg", "text-selected-fg"]),
+        );
+        expect(active[0].classes()).not.toContain("bg-accent");
+        expect(active[0].classes()).not.toContain("text-accent-foreground");
         const otherRow = wrapper
             .findAll("button")
             .filter((b) => !b.element.hasAttribute("data-active"));
         expect(otherRow.length, "必须有非选中行做对照").toBeGreaterThan(0);
-        expect(otherRow[0].classes(), "非选中行不得带高亮背景").not.toContain("bg-accent");
+        expect(otherRow[0].classes(), "非选中行不得带高亮背景").not.toContain("bg-selected-bg");
+        expect(otherRow[0].classes()).not.toContain("text-selected-fg");
     });
 
     it("⑥b 打开目录 ⇒ 目录行带 data-active（文件与目录各一例）", () => {
@@ -217,7 +222,10 @@ describe("task-76 高亮不只靠颜色（ui-review 六维 D）", () => {
         // 这一条是 M6 唯一能红的入口：文件场景下 `isActive(file)` 与
         // `activeFilePath === path` **数学等价**（文件分支就是那个表达式），所以只有
         // **目录行**能区分「高亮条件有没有跟着 isActive 一起走」。
-        expect(active[0].classes(), "目录的高亮背景也必须跟着 isActive").toContain("bg-accent");
+        expect(active[0].classes(), "目录的高亮背景也必须跟着 isActive").toEqual(
+            expect.arrayContaining(["bg-selected-bg", "text-selected-fg"]),
+        );
+        expect(active[0].classes()).not.toContain("bg-accent");
     });
 
     it("⑥c 文件与目录互斥：同一时刻 data-active 只有一个为 true", async () => {

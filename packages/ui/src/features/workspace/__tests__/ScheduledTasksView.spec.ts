@@ -355,12 +355,21 @@ describe("ScheduledTasksView list rendering", () => {
         expect(chips().length, "四颗筛选 chip 都要在树里").toBe(4);
         let asserted = 0;
         for (const chip of chips()) {
-            expect(chip.attributes("aria-pressed"), "每颗 chip 都要有 aria-pressed").toMatch(
-                /^(true|false)$/,
-            );
+            const isPressed = chip.attributes("aria-pressed");
+            expect(isPressed, "每颗 chip 都要有 aria-pressed").toMatch(/^(true|false)$/);
             // 不混用第二套语义。
             expect(chip.attributes("role")).toBeUndefined();
             expect(chip.attributes("aria-selected")).toBeUndefined();
+            if (isPressed === "true") {
+                expect(chip.classes(), "按下态消费统一选中 token").toEqual(
+                    expect.arrayContaining(["bg-selected-bg", "text-selected-fg"]),
+                );
+                expect(chip.classes()).not.toContain("bg-accent");
+                expect(chip.classes()).not.toContain("text-accent-foreground");
+            } else {
+                expect(chip.classes()).not.toContain("bg-selected-bg");
+                expect(chip.classes()).not.toContain("text-selected-fg");
+            }
             asserted += 1;
         }
         expect(asserted, "确实断言到了 aria-pressed（防选择器空跑假绿）").toBe(4);
@@ -372,6 +381,13 @@ describe("ScheduledTasksView list rendering", () => {
         await wrapper.get('[data-testid="scheduled-tasks-filter-pending"]').trigger("click");
         await nextTick();
         expect(pressed()).toEqual([expect.stringContaining("待处理")]);
+        expect(
+            wrapper.get('[data-testid="scheduled-tasks-filter-pending"]').classes(),
+            "选中态随 aria-pressed 移动",
+        ).toEqual(expect.arrayContaining(["bg-selected-bg", "text-selected-fg"]));
+        expect(wrapper.get('[data-testid="scheduled-tasks-filter-all"]').classes()).not.toContain(
+            "bg-selected-bg",
+        );
 
         // 点回「全部」⇒ 回到初始态（证明是**移动**而不是累积）。
         await wrapper.get('[data-testid="scheduled-tasks-filter-all"]').trigger("click");

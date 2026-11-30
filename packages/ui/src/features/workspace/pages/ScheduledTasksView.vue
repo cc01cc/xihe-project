@@ -351,7 +351,7 @@ function openCreate() {
                     class="rounded-full border px-3 py-1 text-sm transition-colors"
                     :class="
                         filter === option.key
-                            ? 'border-ring bg-accent text-accent-foreground'
+                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
                             : 'text-muted-foreground hover:bg-accent/50'
                     "
                     :data-testid="`scheduled-tasks-filter-${option.key}`"
