@@ -4,6 +4,10 @@ import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import GlobalRail from "../sidebar/GlobalRail.vue";
+import {
+    GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
+    useGlobalRailState,
+} from "../sidebar/globalRailState";
 import { useAuthStore } from "../../stores/auth";
 import { defaultLayerPath, defaultResourcePath } from "../../lib/settingsIa";
 
@@ -20,6 +24,8 @@ const messages = {
             // task-214：footer 顺序断言要读 `global-rail-toggle` 的 aria-label（随态变化）。
             collapse: "收起导航面板",
             expand: "展开导航面板",
+            logoutConfirmTitle: "退出登录？",
+            logoutConfirmBody: "未保存的草稿会丢失。",
             // 夹具补齐（本条与本卡改动无关的存量缺口）：`GlobalRailModule` 用到
             // `sidebar.moduleMenu`，而本夹具的 messages 没这条 ⇒ 该文件在 HEAD 上就红
             // （"渲染结果里出现裸 i18n 键"）。补键不改判据、不放宽断言。
@@ -41,6 +47,7 @@ const messages = {
         common: {
             globalNav: "全局导航",
             skipToMain: "跳到主内容",
+            messages: "消息",
         },
     },
 };
@@ -167,6 +174,10 @@ function footerActionOrder(wrapper: ReturnType<typeof mount>): string[] {
 beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();
+    useGlobalRailState().value = {
+        open: false,
+        width: GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
+    };
     pushSpy.mockClear();
     routeState.name = "workspace";
     routeState.path = "/workspace/ws-1";
@@ -188,6 +199,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
                 .map((n) => n.attributes("data-testid")),
         ).toEqual([
             "global-rail-module-workbench",
+            "global-rail-module-notifications",
             "global-rail-module-org-members",
             "global-rail-module-resources",
             // task-11（D-1220 ③ 回退）：自动化任务从工作区面板项回退成实例级模块，落 content 区末位。
@@ -314,6 +326,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         // 同 task-189 口径：新键是 `{ open, width }`。种子必须写新键 —— 写旧布尔键时
         // `useStorage` 会先落默认值、迁移逻辑随即因「新键已存在」放弃迁移 ⇒ 永远读不到。
         localStorage.setItem("xihe-global-rail", JSON.stringify({ open: true, width: 288 }));
+        useGlobalRailState().value = { open: true, width: 288 };
         const wrapper = await mountRail();
         expect(railState(wrapper)).toBe("expanded");
     });
@@ -326,6 +339,9 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
 
         await wrapper.get('[data-testid="global-rail-module-workbench"]').trigger("click");
         expect(pushSpy).toHaveBeenLastCalledWith("/workbench");
+
+        await wrapper.get('[data-testid="global-rail-module-notifications"]').trigger("click");
+        expect(pushSpy).toHaveBeenLastCalledWith("/notifications");
 
         // PLAN-0772 M2：第三入口点下去要落到**默认资源子页**。
         // 组件侧落地 = `resourcePath(RESOURCE_DEFS[0].id)`（`globalModules.ts:100`，**不带层**）；
@@ -363,6 +379,9 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         const auth = patchAuth();
         const wrapper = await mountRail();
         await wrapper.get('[data-testid="global-rail-logout"]').trigger("click");
+        await flushPromises();
+        await wrapper.get('[data-testid="global-rail-logout-confirm-action"]').trigger("click");
+        await flushPromises();
         expect(auth.token).toBeFalsy();
         expect(pushSpy).toHaveBeenLastCalledWith("/login");
     });
@@ -405,13 +424,14 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
      * 而展开态若写成别的值就会和可见文本打架（读屏念两遍/念错）。`tooltip` 不算名字 ——
      * 退出登录按钮在改前一直带 `tooltip`，`ariaSnapshot` 仍是 `- button`，这就是反例。</p>
      */
-    it("折叠态五个 icon-only 按钮都有可访问名，展开态不变（task-30 / WCAG 4.1.2）", async () => {
+    it("折叠态 icon-only 按钮都有可访问名，展开态不变（task-30 / WCAG 4.1.2）", async () => {
         patchAuth();
         const wrapper = await mountRail();
         expect(railState(wrapper)).toBe("collapsed");
         // 名字与可见标签同源（`module.labelKey` / `sidebar.logout`），不新增 i18n 裸键。
         const expected: Record<string, string> = {
             "global-rail-module-workbench": "工作台",
+            "global-rail-module-notifications": "消息",
             "global-rail-module-org-members": "组织成员",
             "global-rail-module-resources": "资源",
             "global-rail-module-scheduled-tasks": "自动化任务",
@@ -442,7 +462,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
  * `SidebarGroup` 的 `p-3` 保证，任何把左右内距改小的"修间距"都会先在这里红。
  */
 describe("GlobalRail — 图标列纵向间距（task-1400 M4）", () => {
-    it("每个 SidebarMenu 有 gap-1（不再是 gap-0），SidebarGroup 仍保留 p-3", async () => {
+    it("每个顶层 SidebarMenu 有 gap-2（不再是 gap-0），SidebarGroup 仍保留 p-3", async () => {
         const wrapper = await mountRail();
         const menus = wrapper.findAll('[data-slot="sidebar-menu"]');
         // 只钉图标列的两组菜单（内容组 + footer）：模块子菜单是另一层，不在这条判据里。
@@ -451,7 +471,7 @@ describe("GlobalRail — 图标列纵向间距（task-1400 M4）", () => {
         );
         expect(topLevel.length).toBeGreaterThanOrEqual(2);
         for (const menu of topLevel) {
-            expect(menu.classes()).toContain("gap-1");
+            expect(menu.classes()).toContain("gap-2");
             expect(menu.classes()).not.toContain("gap-0");
         }
         const groups = wrapper.findAll('[data-slot="sidebar-group"]');
@@ -481,6 +501,7 @@ describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => 
     /** 模块行的带名基线：testid → 收起态 aria-label（名来自 i18n，不是硬编码中文）。 */
     const MODULE_ROW_BASELINE: ReadonlyArray<readonly [string, string]> = [
         ["global-rail-module-workbench", "工作台"],
+        ["global-rail-module-notifications", "消息"],
         ["global-rail-module-org-members", "组织成员"],
         ["global-rail-module-resources", "资源"],
         // task-11：第五个模块的标签复用 `workspaceNav.scheduledTasks`（值「自动化任务」未动）。
