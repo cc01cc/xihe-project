@@ -38,8 +38,8 @@ class PluginBindingAuthorizationTest {
     // is recorded separately from any regression this card could introduce.
     // task-188 MVP⑤ (V172): TEAM_TASK_MANAGE joined the vocabulary (40 -> 41), followed by
     // SESSION_PERMISSION_CONFIGURE, ACTION_APPROVE and ACTION_CLONE (44), then the five
-    // task-1695 collaboration faces (50).
-    private static final int ACTION_ATOM_COUNT = 50;
+    // task-1695 collaboration faces (50), plus task-1708 automation faces (52).
+    private static final int ACTION_ATOM_COUNT = 52;
 
     @Test
     void pluginAtomsJoinTheCatalogWithTheSpecifiedScopes() {

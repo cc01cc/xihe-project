@@ -136,6 +136,16 @@ public class ToolFaceRegistry {
     /** task-1695: may create or change calendar occurrences for the caller/workspace. */
     public static final String ACTION_CALENDAR_WRITE = "CALENDAR_WRITE";
     /**
+     * task-1708: manage the caller's own automation subscriptions. Default-granted to every human
+     * account and to the default agent principal; it never authorizes another owner's rows.
+     */
+    public static final String ACTION_AUTOMATION_SELF_MANAGE = "AUTOMATION_SELF_MANAGE";
+    /**
+     * task-1708: manage workspace-level automation subscriptions or another owner's rows.
+     * Workspace-scoped, human-only by default, and never bindable to an agent principal.
+     */
+    public static final String ACTION_AUTOMATION_MANAGE = "AUTOMATION_MANAGE";
+    /**
      * task-835: the approval-gate atom. The authorization criterion is
      * {@code (action:approve, the resource of THIS approval request)} — never a hard-coded
      * "is the run owner" branch. Its canonical resource is the request-scoped sentinel
@@ -488,6 +498,10 @@ public class ToolFaceRegistry {
                 ACTION_ANNOUNCEMENT_PUBLISH, ACTION_DECISION_PROPOSE,
                 ACTION_DECISION_EFFECTIVE, ACTION_WORKSPACE_TASK_MANAGE,
                 ACTION_CALENDAR_WRITE,
+                // task-1708 (V227): the automation management faces. They are action atoms like
+                // every other control-plane permission; the evaluator validates grants against
+                // this set.
+                ACTION_AUTOMATION_SELF_MANAGE, ACTION_AUTOMATION_MANAGE,
                 // task-835 (approval contract §2.3): approval authority is an atom, so the
                 // vocabulary must know it before any evaluator can ask (action:approve, resource).
                 ACTION_APPROVE,

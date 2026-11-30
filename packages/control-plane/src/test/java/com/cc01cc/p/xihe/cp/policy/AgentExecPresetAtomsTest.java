@@ -47,7 +47,9 @@ class AgentExecPresetAtomsTest {
                 ToolFaceRegistry.ACTION_DECISION_PROPOSE,
                 ToolFaceRegistry.ACTION_CALENDAR_WRITE,
                 // task-935 / D-1935 (V187): clone joins the agent default stack.
-                ToolFaceRegistry.ACTION_CLONE));
+                ToolFaceRegistry.ACTION_CLONE,
+                // task-1708 (V227): an agent owns and manages its own automation subscriptions.
+                ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE));
         // R2: the default workspace role — same removal, so the intersection cannot re-admit exec.
         table.put(SystemGrantPresetCatalog.WS_EDITOR, Set.of(
                 ToolFaceRegistry.ACTION_READ,

@@ -121,6 +121,24 @@
 
 Action 只能调用领域命令服务；不得直接写领域表，也不得形成第二套执行路径。
 
+task-1708 已落地后三个执行器；actionSpec 是封闭强类型对象：
+
+| Action | actionSpec | 领域入口 |
+| --- | --- | --- |
+| `advise` | `{}` | approval advice 通道 |
+| `notify_human` | `{selector,title,body?}` | `HumanNotificationStore` |
+| `wake_agent` | `{participantId}` | `WakeDispatchService.fire` |
+| `start_agent_run` | `{sessionId,prompt}` | `SessionWakeupService.wakeup` |
+| `start_workspace_job` | `{command,args?,cwd?,timeoutSecs?,scope?}` | `WorkspaceJobStartService` |
+
+执行前按订阅 owner 的当前原子重新鉴权：`wake_agent` 需 `SPAWN_AGENT`；
+`start_agent_run` 需 `SPAWN_AGENT` 与会话准入；`start_workspace_job` 需 `EXEC` +
+`USE_WORKSPACE_RUNTIME` 与 ResourceGovernor。下游幂等键统一为 `automation:<deliveryId>`。
+
+task-1708 同时提供订阅 HTTP CRUD：`GET/POST /api/v1/workspaces/{workspaceId}/automation/subscriptions`
+与 `PATCH/DELETE /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}`。
+写面按 owner 使用 `AUTOMATION_SELF_MANAGE` 或 `AUTOMATION_MANAGE`；`advise` 不进 automation worker。
+
 ### 5.4 与命令的边界
 
 - `POST /chat`、`spawn_agent`、job start 与工具调用是命令，保留现有同步或异步入口。

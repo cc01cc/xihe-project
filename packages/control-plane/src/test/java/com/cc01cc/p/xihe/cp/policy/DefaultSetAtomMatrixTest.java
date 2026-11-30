@@ -204,7 +204,9 @@ class DefaultSetAtomMatrixTest {
                 ToolFaceRegistry.ACTION_PLUGIN_BIND,
                 ToolFaceRegistry.ACTION_PLUGIN_DATA,
                 // task-1695: an agent may propose a decision but never make one effective.
-                ToolFaceRegistry.ACTION_DECISION_EFFECTIVE);
+                ToolFaceRegistry.ACTION_DECISION_EFFECTIVE,
+                // task-1708: an agent owns its own subscriptions but cannot administer others'.
+                ToolFaceRegistry.ACTION_AUTOMATION_MANAGE);
         Set<String> bindableByRuling = Set.of(
                 ToolFaceRegistry.ACTION_MANAGE_SKILL_LIBRARY,
                 ToolFaceRegistry.ACTION_MANAGE_PROVIDER_CONNECTIONS,
@@ -216,7 +218,9 @@ class DefaultSetAtomMatrixTest {
                 ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH,
                 ToolFaceRegistry.ACTION_DECISION_PROPOSE,
                 ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE,
-                ToolFaceRegistry.ACTION_CALENDAR_WRITE);
+                ToolFaceRegistry.ACTION_CALENDAR_WRITE,
+                // task-1708: SELF_MANAGE is the one automation atom an agent may hold.
+                ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE);
 
         for (String atom : forbiddenByRuling) {
             assertFalse(PermissionAtomCatalog.canBindToAgentPrincipal(List.of(atom)),
@@ -227,7 +231,7 @@ class DefaultSetAtomMatrixTest {
                     "must be grantable to agent principals (workspace capability): " + atom);
         }
         // The aggregate is the single source of truth 0667 derives from.
-        assertEquals(26, PermissionAtomCatalog.agentPrincipalForbiddenAtoms().size(),
+        assertEquals(27, PermissionAtomCatalog.agentPrincipalForbiddenAtoms().size(),
                 "17 up to BL-345 (2026-11-06; BL-312 removed CREATE_OWN_AGENT from the 18)"
                         + " + PLUGIN_MANAGE/PLUGIN_BIND/PLUGIN_DATA (PLAN-0691 T1.3, 2026-11-08)"
                         + " = 20, + the PLAN-0750 M1 (G1) own-agent atom = 21"
@@ -236,7 +240,8 @@ class DefaultSetAtomMatrixTest {
                         + " + three org-unit governance atoms (MANAGE_ORG_UNITS /"
                         + " MANAGE_ORG_UNIT_MEMBERS / READ_ORG_UNIT_MEMBERS; PLAN-0773 M2-2,"
                         + " D-1118, e949fdbfa) = 26, + task-1695 DECISION_EFFECTIVE = 27,"
-                        + " - task-1659 credential_use (exact-resource agent binding) = 26;"
+                        + " - task-1659 credential_use (exact-resource agent binding) = 26,"
+                        + " + task-1708 AUTOMATION_MANAGE = 27;"
                         + " PLUGIN_INVOKE stays bindable (the arrow above stopped at 21 because V153"
                         + " was never added to this sentence — fixed here, not a new atom)");
 

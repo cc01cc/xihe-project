@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**442** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 336 · 服务间 106
+- 规模：**446** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 340 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（438 / 442 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（442 / 446 个操作带 tag）。
 
-## public（330 operations · 公开 · 17 tags）
+## public（334 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -65,7 +65,7 @@
 | `POST /api/v1/users/{userId}/password-reset` | `resetUserPassword` | `bearerAuth` | Admin password reset (PLAN-0581) | 公开 |
 | `PATCH /api/v1/users/{userId}/status` | `changeUserStatus` | `bearerAuth` | Enable or disable an account (PLAN-0581) | 公开 |
 
-### workspace（65）
+### workspace（69）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -92,6 +92,10 @@
 | `PATCH /api/v1/workspaces/{workspaceId}` | `updateWorkspace` | `bearerAuth` | Update workspace settings | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}` | `deleteWorkspace` | `bearerAuth` | Delete a workspace | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/announcements` | `publishWorkspaceAnnouncement` | `bearerAuth` | Publish a private or workspace announcement | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/automation/subscriptions` | `listAutomationSubscriptions` | `bearerAuth` | List caller-visible automation subscriptions | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/automation/subscriptions` | `createAutomationSubscription` | `bearerAuth` | Create an automation subscription | 公开 |
+| `PATCH /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}` | `updateAutomationSubscription` | `bearerAuth` | Update an automation subscription with optimistic concurrency | 公开 |
+| `DELETE /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}` | `disableAutomationSubscription` | `bearerAuth` | Disable an automation subscription | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/checkpoints` | `listWorkspaceCheckpoints` | `bearerAuth` | List the workspace checkpoint slices | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/checkpoints/blob` | `getWorkspaceCheckpointBlob` | `bearerAuth` | Read one plain-text file from a slice | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/checkpoints/cleanup` | `cleanupWorkspaceCheckpoints` | `bearerAuth` | Physically clear all workspace checkpoint history | 公开 |

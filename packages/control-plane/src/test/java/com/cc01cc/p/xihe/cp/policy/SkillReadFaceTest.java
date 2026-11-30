@@ -40,8 +40,8 @@ class SkillReadFaceTest {
     // the tripwire, not the authority — the authority is ToolFaceRegistry itself.
     // 41 through V172 (TEAM_TASK_MANAGE) + V178 (task-108: SESSION_PERMISSION_CONFIGURE) = 42,
     // + task-835 approval atom (V183) = 43, + task-935 clone (V187) = 44,
-    // + the five task-1695 collaboration faces = 50.
-    private static final int BUILTIN_ACTION_CLASS_COUNT = 50;
+    // + the five task-1695 collaboration faces = 50, plus the two task-1708 automation faces = 52.
+    private static final int BUILTIN_ACTION_CLASS_COUNT = 52;
 
     @Test
     void skillReadResolvesToTheExistingReadFace() {

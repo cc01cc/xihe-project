@@ -49,7 +49,8 @@ public class WorkspaceJobStartService {
             Set.of(JobStateService.SCOPE_RUN, JobStateService.SCOPE_SESSION, JobStateService.SCOPE_WORKSPACE);
     // PLAN-0489 T1.3（0486 §4）：定时任务分派来源 'scheduled' 同批入枚举；
     // openapi.yaml 两处 source enum 与 DEV-019 枚举由后续波次同步。
-    private static final Set<String> SOURCES = Set.of("ui", "agent", "runtime", "system", "mcp", "scheduled");
+    private static final Set<String> SOURCES = Set.of("ui", "agent", "runtime", "system", "mcp",
+            "scheduled", "automation");
 
     private final JobStateService jobStateService;
     private final RuntimeJobClient runtimeJobClient;

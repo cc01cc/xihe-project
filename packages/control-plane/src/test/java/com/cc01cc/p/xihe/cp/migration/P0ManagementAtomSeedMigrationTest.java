@@ -51,6 +51,8 @@ class P0ManagementAtomSeedMigrationTest {
     private static final UUID ADMIN_ID = UUID.fromString("00000000-0000-4000-8000-000000000002");
     private static final UUID USER_ROLE_ID = UUID.fromString("00000000-0000-4000-8000-000000000003");
     private static final UUID WS_OWNER_ID = UUID.fromString("00000000-0000-4000-8000-000000000004");
+    private static final UUID AGENT_USER_ID =
+            UUID.fromString("00000000-0000-4000-8000-000000000008");
 
     private static TestDatabaseProvider.DatabaseRef postgres;
     private static Connection connection;
@@ -197,7 +199,8 @@ class P0ManagementAtomSeedMigrationTest {
         // task-935 (V187) added ACTION_CLONE (43 -> 44), the agent self-derivation atom.
         // task-1695 added the five collaboration faces (44 -> 50): ANNOUNCEMENT_PUBLISH,
         // DECISION_PROPOSE, DECISION_EFFECTIVE, WORKSPACE_TASK_MANAGE and CALENDAR_WRITE.
-        assertEquals(50, PermissionAtomCatalog.actionAtoms().size(),
+        // task-1708 (V227) added AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE (50 -> 52).
+        assertEquals(52, PermissionAtomCatalog.actionAtoms().size(),
                 "17 original + N1/N10 (M1) + N2-N9 (M2 T2.1) + GRANT_ANY_ATOM (PLAN-0673 M2, D-166)"
                         + " = 29, plus the four PLAN-0691 plugin atoms (V137) = 33, minus the BL-312"
                         + " removal = 32, plus the PLAN-0750 M1 restore = 33, plus PLAN-0766"
@@ -207,6 +210,7 @@ class P0ManagementAtomSeedMigrationTest {
                         + " plus V172 TEAM_TASK_MANAGE = 41; plus V178"
                         + " SESSION_PERMISSION_CONFIGURE = 42; plus V183 ACTION_APPROVE = 43;"
                         + " plus V187 ACTION_CLONE = 44; plus task-1695 collaboration faces = 50;"
+                        + " plus task-1708 automation faces = 52;"
                         + " the same arithmetic is frozen in"
                         + " SkillReadFaceTest.BUILTIN_ACTION_CLASS_COUNT");
         assertEquals(3, PermissionAtomCatalog.capabilityAtoms().size());
@@ -217,6 +221,34 @@ class P0ManagementAtomSeedMigrationTest {
                         .containsAll(java.util.List.of(ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
                                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS)),
                 "the new atoms are part of the action vocabulary");
+    }
+
+    @Test
+    void automationAtomsFollowTheV227RulingAndBackfillLegacyBindings() throws SQLException {
+        String self = ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE;
+        String manage = ToolFaceRegistry.ACTION_AUTOMATION_MANAGE;
+
+        assertEquals(1, atomCount(SUPER_ADMIN_ID, self));
+        assertEquals(1, atomCount(SUPER_ADMIN_ID, manage));
+        assertEquals(1, atomCount(ADMIN_ID, self));
+        assertEquals(1, atomCount(ADMIN_ID, manage));
+        assertEquals(1, atomCount(USER_ROLE_ID, self));
+        assertEquals(0, atomCount(USER_ROLE_ID, manage));
+        assertEquals(1, atomCount(WS_OWNER_ID, self));
+        assertEquals(1, atomCount(WS_OWNER_ID, manage));
+        assertEquals(1, atomCount(AGENT_USER_ID, self));
+        assertEquals(0, atomCount(AGENT_USER_ID, manage));
+
+        assertEquals(1, grantCount("AUTOMATION_SELF_MANAGE"),
+                "the legacy USER+ADMIN subject receives exactly one SELF row");
+        assertEquals(1, grantCount("AUTOMATION_MANAGE"),
+                "the legacy subject receives MANAGE from the ADMIN binding");
+
+        var forbidden = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
+        assertTrue(forbidden.contains(canonicalAtom(manage)),
+                "an agent principal must never hold AUTOMATION_MANAGE");
+        assertFalse(forbidden.contains(canonicalAtom(self)),
+                "AUTOMATION_SELF_MANAGE is intentionally bindable to an agent principal");
     }
 
     private static int atomCount(UUID roleId, String actionClass) throws SQLException {

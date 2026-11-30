@@ -79,7 +79,9 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             // every base atom — so the registration default set now holds it too (9 -> 10).
             "TEAM_TASK_MANAGE",
             // task-1695: every member may propose a decision and write their own calendar.
-            "DECISION_PROPOSE", "CALENDAR_WRITE"));
+            "DECISION_PROPOSE", "CALENDAR_WRITE",
+            // task-1708: every human owns their automation subscriptions.
+            "AUTOMATION_SELF_MANAGE"));
 
     /**
      * spec §4.1 ADMIN row / evidence matrix full-allow column: five rows plus the
@@ -142,7 +144,9 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             "ANNOUNCEMENT_PUBLISH", "WORKSPACE_TASK_MANAGE", "DECISION_EFFECTIVE",
             // task-835 (approval contract §2.3, V183): ADMIN decides approvals. The grant carries
             // the request-scoped sentinel, so it covers exactly the resource of the request.
-            "approve"));
+            "approve",
+            // task-1708: ADMIN inherits SELF from USER and adds the workspace-wide manage atom.
+            "AUTOMATION_SELF_MANAGE", "AUTOMATION_MANAGE"));
 
     /** spec §2.1: vocabulary members that never enter a built-in default set. */
     private static final List<String> OUT_OF_DEFAULT_VOCABULARY = List.of(

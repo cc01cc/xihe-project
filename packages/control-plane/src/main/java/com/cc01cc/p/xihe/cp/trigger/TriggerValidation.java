@@ -135,15 +135,16 @@ public final class TriggerValidation {
     }
 
     private static void validateActionSpec(TriggerTypes.ActionKind actionKind, ObjectNode actionSpec) {
-        if (actionKind == TriggerTypes.ActionKind.NOTIFY_HUMAN) {
-            notifyHumanSpec(actionSpec);
-            return;
-        }
-        if (actionKind == TriggerTypes.ActionKind.ADVISE) {
-            return;
-        }
-        if (actionSpec != null && !actionSpec.isEmpty()) {
-            throw invalid(actionKind.wireName() + " is not executable in the P0 foundation");
+        switch (actionKind) {
+            case NOTIFY_HUMAN -> notifyHumanSpec(actionSpec);
+            case ADVISE -> {
+                if (actionSpec != null && !actionSpec.isEmpty()) {
+                    throw invalid("advise actionSpec must be empty");
+                }
+            }
+            case WAKE_AGENT -> TriggerActionSpec.wakeAgent(actionSpec);
+            case START_AGENT_RUN -> TriggerActionSpec.startAgentRun(actionSpec);
+            case START_WORKSPACE_JOB -> TriggerActionSpec.startWorkspaceJob(actionSpec);
         }
     }
 
