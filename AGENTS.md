@@ -22,37 +22,35 @@
 ## 上手与命令（Setup & Commands）
 
 - 安装/前置 → `DEV-002 §2`（`mise install` / `mise run setup`）。
-- **起服务两种模式**：日常 `mise run dev:host`（前台跑 cp/agent/runtime/ui，推荐）；并行/需脱机常驻才 `mise run dev:stack --stack <n>`（`dev-stack.mjs` 受管、写租约、活过终端）。
-- 别用一次性管道/后台 job 直调 `stack-run.mjs` 期望服务活下来（不开日志、随调用方退出回收）；租约/`--stack` 两义/`orphan`+`lease-pid-dead` 见 `DEV-002 §3–§4.10`。（D-1715）
-- **docker 冻结（产品/测试/默认值三面）**：默认 `direct_attach`，`managed_import`⇒409、docker 工作区⇒503 且 fail-closed 不回退宿主；
-  **禁启** `dev:full`/`dev:backend`/`test:e2e:compose`/`test:e2e`/`image:workspace:build`；依据 `DEV-018`。
-- Runtime target：`XH_CARGO_TARGET_ROOT` 定家族位置、worktree 独立、本机值在 gitignored `mise.local.toml` → `DEV-002 §6`。
-- 重置/清理：`dev:reset` 默认 dry-run、`reset-admin` 临时密码不入库、**`mise run clean` 永久删除（不进回收站）** → `DEV-002 §4`。
-- 收尾跑 `mise run validate`，按改动边界加 profile（`DEV-020/021/022/023`）；契约面必过 `check:openapi`；`check:types` 每 verify 窗必跑（validate 的 typecheck 只覆盖 UI）。
-- 两套 lint：包级 `pnpm run lint`（cwd `packages/ui`）只覆盖 UI；仓根 `scripts/**` 走 `mise run lint:scripts`，收尾跑 `mise run lint`。
-- `oxlint` 按 cwd 发现配置：在 `packages/ui` 跑仓根脚本会报 `options.typeAware`，别读成「没门」。
-- 本段只列跨包易错点（UI 双 lint、根 `scripts/`）；CP / agent / runtime 的 build/test/lint（mvn / cargo+clippy / ruff+pytest）在各自 package `AGENTS.md` 与 DEV 里。
-- UI 单测增量 `test:ui:changed`（收尾默认），全量留里程碑。
+- 日常起服务用 `mise run dev:host`；脱机常驻才用 `dev:stack`。
+- 不直调 `stack-run.mjs` 期望服务常驻；租约细节见 `DEV-002 §3–§4.10`。
+- docker 冻结：默认 `direct_attach`；`managed_import` 与 docker 工作区均 fail-closed。
+- 禁启 `dev:full`、`dev:backend`、Compose E2E 与 `image:workspace:build`。
+- Runtime target 见 `DEV-002 §6`；worktree 使用独立 target。
+- 重置/清理见 `DEV-002 §4`；`mise run clean` 永久删除。
+- 收尾跑 `mise run validate`；契约面必过 `check:openapi`。
+- UI 包级 lint 与根 `scripts/**` lint 分开执行。
+- UI 单测增量 `test:ui:changed`；全量留里程碑。
 
 ## 门（Gates）
 
-- **门清单唯一来源 `gates.registry.json`**，门数以 `node scripts/lint-run.mjs --list` 为准，不在文档抄数。
-- **阻断 vs 报告-only**：`validate` 是 keep-going 聚合器（门段并行、test 串行、逐门报退出，存量红按基线归卡不阻塞）。
-- `check:openapi:lint` 在 validate 门段（errors-only、基线 0）；`test:cp:baseline`/`test:runtime:lib:gate`/`ignored` 三档不接 validate。
-- `config-schema`/`migration-immutability` 默认阻断且在 `lint`；后者无 env 开关，只能 `--allow-published-edit <V号> --reason` 成对关门。
-- 三个 report-only：`check:e2e-bypass`/`check:ui-copy`/`check:i18n-fixture-copies`（+`check:dev-i18n-drift`）恒 exit 0，`--enforce` 才阻断；连续两窗 findings=0 再议转阻断。
-- 其余阻断门与运维判据（既定四门、`check:gate-executors`、`check:length-gates`、`test:cp:migration`、`test:cp:baseline`、栈运维）见 `DEV-002 §5`；XH 治理面细则仅内部可见。
-- **新增门必须同批接线**：mise task + `LINT_GATES` 成员 + UI `pnpm run lint --gate`；只交本体不接线即假绿。
+- 门清单唯一源 `gates.registry.json`；门数以 `lint-run --list` 为准。
+- `validate` 是 keep-going 聚合器；门段并行、test 串行。
+- `check:openapi:lint` 在 validate 门段，errors-only、基线 0。
+- `config-schema` 与 `migration-immutability` 默认阻断；后者只能成对关门。
+- 三个 report-only 门恒 exit 0，`--enforce` 才阻断。
+- 其余阻断门与运维判据见 `DEV-002 §5`。
+- 新增门必须同批接线；只交本体不接线即假绿。
 
 ## 测试与验证（Testing）
 
-- **验证分级**：L0 受影响子集（默认）/ L1 波次（里程碑）/ L2 全量（三触发点：TASK 验收、跨层契约合并前、归档发布前）；host E2E 与浏览器全套恒归 L2。
-- **测试冻结**：开发期可临时冻结 UI 文案/快照/选择器类用例、解冻后统一回填；**编译/类型/lint 永不冻结**。
-- UI/浏览器消费者必须真实 Playwright；Sandbox/direct-attach/WorkspaceStorage 用隔离 DB/root 的 host profile，每次 teardown，不可达依赖必须失败不静默。
-- **默认不跑 ≠ 已覆盖**：docker `@Tag("docker-frozen")`、LiveChain 两类、Agent `integration` marker 默认排除；计数以 `DEV-018/020/021` 为准。
-- 改 `packages/ui/e2e/fixtures/` 模式机必先跑 `test:e2e:fixtures`（并入 validate、不起栈、秒级）；夹具坏了真栈表现为「工具不出现」（`DEV-020 §3.7`）。
-- Compose E2E 不证明 Runtime-created Sandbox；Mock/Compose/Host profile 串行防 OOM（`DEV-020/021/022/023`）。
-- Route/SSE/Flyway/tool-surface 变更同批更新 OpenAPI/inventory 与受影响包文档。
+- 验证分级：L0 默认；L1 里程碑；L2 三触发点。
+- 测试冻结仅限 UI 文案、快照与选择器；编译、类型、lint 永不冻结。
+- UI/浏览器消费者必须真实 Playwright；host profile 隔离并 teardown。
+- 默认不跑不等于已覆盖；计数以 `DEV-018/020/021` 为准。
+- 改 `packages/ui/e2e/fixtures/` 前先跑 `test:e2e:fixtures`。
+- Compose E2E 不证明 Sandbox；Mock/Compose/Host 串行防 OOM。
+- Route/SSE/Flyway/tool-surface 变更同批同步契约文档。
 
 ## 架构与模块（Architecture）
 
@@ -96,16 +94,16 @@
 
 ## 已知问题与发布（Known Issues & Release）
 
-- `DEV-018` 是 Known Issues/技术债入口；未关闭项按模块 DEV 核对，不按旧快照推断。
-- Vue `t()` 占位不得含 `{...}`；UI 测试/封装见 `packages/ui/AGENTS.md`。
-- MCP 逻辑入口无协议会话：CP 不签发/不接受 `mcp-session-id`，入站 403 `MCP_SESSION_INVALID`（`DEV-016/024`）。
-- Chat 仅显式要 workspace tools 才初始化 MCP；纯 Chat 不因 workspaceId 自动发现；MCP context 不跨 Workspace 复用（`DEV-013`）。
-- 工作区运行资源释放的锁内 active-Job 门仅 host/MXC；docker 模式 Runtime 不感知容器 job、`cleanupFailed` 恒 false；服务容器化与工作区 Docker 后端均冻结（`DEV-018`）。
-- 变更治理遵循 workspace 项目规则；Spec Impact 与 DEV/OpenAPI/测试同批同步按 `spec/README.md`、`DEV-030`。
-- 本仓默认单 checkout（`develop`）实施，不新建 `git worktree`。
-- 本指南不授权 package 发布、版本 bump 或 push；本地 commit 按 one 工作区规则执行。
-- **开发期无迁移包袱**（D-215）：XH 未上线，本地/隔离开发数据可弃 ⇒ schema 直接清库重建，不写回填/双读双写/灰度/新旧快照兼容；不以存量行数对照作验收；边界与清库前声明见 `DEV-002 §8.3`。
-- **MVP 前禁兼容层**（D-1953）：旧 apiType id/枚举/字段名/路径直接替换删除，不做 deprecated 别名/双活分支/迁移；出现「别名/双活/deprecated 保留/迁移存量」即停手报 LEAD。
+- `DEV-018` 是 Known Issues 与技术债入口；按模块 DEV 核对。
+- Vue `t()` 占位不得含 `{...}`；UI 测试见 `packages/ui/AGENTS.md`。
+- MCP 逻辑入口无协议会话；入站 403 `MCP_SESSION_INVALID`（`DEV-016/024`）。
+- Chat 仅在显式要 workspace tools 时初始化 MCP（`DEV-013`）。
+- 工作区资源释放门仅覆盖 host/MXC；docker Runtime 不感知容器 job。
+- 变更治理遵循 workspace 规则；Spec Impact 与 DEV/OpenAPI/测试同批同步。
+- 本仓默认单 checkout（`develop`），不新建 worktree。
+- 本指南不授权发布、版本 bump 或 push；本地 commit 按 one 规则执行。
+- 开发期无迁移包袱（D-215）：直接清库重建，不写兼容层。
+- MVP 前禁兼容层（D-1953）：出现别名、双活或迁移存量即停手报 LEAD。
 
 ## Skills
 
