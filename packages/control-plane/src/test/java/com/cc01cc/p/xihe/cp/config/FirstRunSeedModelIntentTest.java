@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStream;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,13 +15,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * task-18 J4 (gap B): the first-run subjects' model intent is resolved from what the provider catalog
  * declares, and an entry that declares nothing yields the "待绑定" intent instead of a literal name.
  *
- * <p>The shipped catalog is the negative case (no provider entry carries model ids — {@code ollama} is
- * {@code modelDiscovery=remote-models}), so the positive cases below use synthetic entries to pin the
- * reader itself: a future catalog that does declare ids must bind them without code changes.</p>
+ * <p>The synthetic entries below pin the reader itself: a catalog entry that declares a
+ * {@code defaultModel} must bind it without code changes, and an entry that declares nothing must
+ * still answer "待绑定" instead of inventing a name.</p>
  */
 class FirstRunSeedModelIntentTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test
+    void shippedDeepseekEntryResolvesToFlashByDefault() throws Exception {
+        JsonNode deepseek;
+        try (InputStream catalog = getClass().getResourceAsStream("/provider-catalog/providers.json")) {
+            assertTrue(catalog != null, "the shipped provider catalog must be on the test classpath");
+            deepseek = java.util.stream.StreamSupport
+                    .stream(mapper.readTree(catalog).spliterator(), false)
+                    .filter(entry -> "deepseek".equals(entry.path("id").asText()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("deepseek must be in the shipped catalog"));
+        }
+
+        assertEquals("deepseek-flash", deepseek.path("defaultModel").asText());
+        assertEquals("deepseek-flash",
+                FirstRunSeedModelIntent.resolve("deepseek", deepseek).model(),
+                "first-run seeding must use the catalog's machine-readable default");
+    }
 
     @Test
     void theShippedCatalogDeclaresNoModelIdsForOllama() throws Exception {
@@ -46,20 +65,31 @@ class FirstRunSeedModelIntentTest {
                  "supportedApiTypes":[{"apiTypeId":"x","version":1,"models":["f-model"]}]}
                 """);
 
-        assertEquals(List.of("a-model", "b-model", "c-model", "d-model", "e-model", "f-model"),
+        assertEquals(List.of("e-model", "b-model", "a-model", "c-model", "d-model", "f-model"),
                 List.copyOf(FirstRunSeedModelIntent.modelIds(entry)),
-                "ids are collected from models[]/defaultModel/supportedApiTypes[].models and sorted");
+                "defaultModel wins first, then models[] keeps declaration order");
     }
 
     @Test
-    void picksTheFirstDeclaredIdDeterministicallyAndKeepsTheProvider() throws Exception {
+    void picksTheFirstDeclaredIdWhenNoDefaultModelExists() throws Exception {
         JsonNode entry = mapper.readTree("{\"models\":[\"zeta:7b\",\"alpha:1b\"]}");
 
         FirstRunSeedModelIntent.Intent intent = FirstRunSeedModelIntent.resolve("vendor", entry);
 
         assertTrue(!intent.pendingBinding());
         assertEquals("vendor", intent.provider());
-        assertEquals("alpha:1b", intent.model(), "sorted pick: same catalog always resolves the same id");
+        assertEquals("zeta:7b", intent.model(), "declaration order wins; no alphabetical re-ordering");
+    }
+
+    @Test
+    void defaultModelWinsOverTheModelsArrayAndKeepsTheProvider() throws Exception {
+        JsonNode entry = mapper.readTree(
+                "{\"models\":[\"zeta:7b\",\"alpha:1b\"],\"defaultModel\":\"flash\"}");
+
+        FirstRunSeedModelIntent.Intent intent = FirstRunSeedModelIntent.resolve("vendor", entry);
+
+        assertEquals("vendor", intent.provider());
+        assertEquals("flash", intent.model(), "the catalog's explicit default is the first choice");
     }
 
     @Test

@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { useConfigStore } from "../../../../stores/config";
 import { useSessionStore } from "../../../../stores/session";
+import { useAuthStore } from "../../../../stores/auth";
 import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 import { settingsDomainPath } from "../../../../lib/settingsIa";
@@ -38,6 +39,7 @@ export function useChatProviderBinding(opts: {
     const router = useRouter();
     const sessionStore = useSessionStore();
     const configStore = useConfigStore();
+    const authStore = useAuthStore();
     const input = opts.inputComponent as Ref<{ setDraft?: (text: string) => void } | null>;
 
     /** C1：守卫拦下时暂存这次发送，「自动绑定」成功后原样重发、关闭弹窗时把草稿还给输入框。 */
@@ -50,6 +52,25 @@ export function useChatProviderBinding(opts: {
         reason: ProviderBindingGuideReason;
         detail: string | null;
     } | null>(null);
+
+    function modelSourceHint(id: string): string {
+        const source = configStore.getChatModelSource(id, authStore.currentWorkspaceId ?? null);
+        if (source.status === "loading") return t("chat.modelSourceResolving");
+        if (source.status === "unavailable") return t("chat.modelSourceUnknown");
+        if (!source.provider || !source.model) return t("chat.modelSourceNone");
+        const sourceKey =
+            source.source === "session"
+                ? "chat.modelSourceSession"
+                : source.source === "agent-principal"
+                  ? "chat.modelSourcePrincipal"
+                  : source.source === "llm-profile"
+                    ? "chat.modelSourceProfile"
+                    : "chat.modelSourceNone";
+        return t("chat.modelSourceHint", {
+            source: t(sourceKey),
+            model: `${source.provider} · ${source.model}`,
+        });
+    }
 
     async function guardProviderBinding(id: string): Promise<boolean> {
         const session = sessionStore.sessions.find((item) => item.id === id);
@@ -83,7 +104,11 @@ export function useChatProviderBinding(opts: {
                 );
             },
             onGuide: (reason, detail) => {
-                providerBindingGuide.value = { reason, detail: detail ?? null };
+                const sourceHint = modelSourceHint(id);
+                providerBindingGuide.value = {
+                    reason,
+                    detail: [sourceHint, detail].filter(Boolean).join(" · "),
+                };
             },
             onBlocked: (code, detail) => {
                 // PLAN-0750 V10 (A1-lite): the principal codes carry an i18n key so this toast follows

@@ -232,7 +232,7 @@ public class ChatSubmissionService {
     }
 
     /**
-     * task-1365（用户裁定 2026-11-27）：没有 TO 的发送只落消息，不建 run。
+     * task-1365/task-1673（用户裁定 2026-11-27 / 2026-11-30）：没有 TO/CC 的发送只落消息，不建 run。
      *
      * <p>复用失败重试同一条 {@link SubmissionTrace#persistUserMessage} 路径：消息单独提交，
      * {@code run_id} 保持 NULL；admission 的拒绝门槛（会话归属、删除中、待处理队列、并发槽、

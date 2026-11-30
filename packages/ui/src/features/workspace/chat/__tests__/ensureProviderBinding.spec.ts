@@ -80,7 +80,7 @@ describe("ensureProviderBinding", () => {
 
         await expect(ensureProviderBinding(d)).resolves.toBe(false);
         expect(d.onGuide).toHaveBeenCalledWith(
-            "provider_required",
+            "provider_ambiguous",
             "PROVIDER_CONNECTION_AMBIGUOUS detail",
         );
     });

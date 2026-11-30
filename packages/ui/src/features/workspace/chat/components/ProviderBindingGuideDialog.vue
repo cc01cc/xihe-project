@@ -32,6 +32,10 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const retryDisabled = computed(() => props.reason === "provider_ambiguous");
+const title = computed(() =>
+    props.reason === "profile_conflict" ? t("chat.modelNoConnection") : t("chat.modelAgentUnbound"),
+);
 
 const body = computed(() =>
     props.reason === "profile_conflict"
@@ -41,12 +45,7 @@ const body = computed(() =>
 </script>
 
 <template>
-    <BaseModal
-        width="form"
-        :show="show"
-        :title="t('chat.providerBindingGuideTitle')"
-        @close="emit('close')"
-    >
+    <BaseModal width="form" :show="show" :title="title" @close="emit('close')">
         <p
             data-testid="provider-binding-guide-body"
             class="text-sm leading-relaxed text-muted-foreground"
@@ -69,7 +68,11 @@ const body = computed(() =>
             >
                 {{ t("chat.providerBindingGuideSettings") }}
             </Button>
-            <Button data-testid="provider-binding-guide-retry" @click="emit('retry')">
+            <Button
+                data-testid="provider-binding-guide-retry"
+                :disabled="retryDisabled"
+                @click="emit('retry')"
+            >
                 {{ t("chat.providerBindingGuideRetry") }}
             </Button>
         </div>

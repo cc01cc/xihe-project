@@ -73,6 +73,14 @@ final class ChatToTargets {
         return raw instanceof List<?> list && list.isEmpty();
     }
 
+    /**
+     * True only when the wire field is absent. This is the branch task-1673 turns into an ordinary
+     * conversation message; an explicit empty array keeps its D-1273 suppression meaning.
+     */
+    static boolean isAbsent(Object raw) {
+        return raw == null;
+    }
+
     /** Sorted, de-duplicated, blank-filtered string form — the hash input (order-insensitive). */
     static List<String> canonical(List<UUID> participantIds) {
         if (participantIds == null || participantIds.isEmpty()) {

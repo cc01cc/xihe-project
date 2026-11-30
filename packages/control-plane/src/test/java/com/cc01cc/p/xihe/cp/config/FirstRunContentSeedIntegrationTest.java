@@ -39,6 +39,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -235,23 +236,21 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         Map<String, AgentPrincipal> byName = subjects.stream()
                 .collect(Collectors.toMap(AgentPrincipal::getName, subject -> subject));
         for (AgentPrincipal subject : subjects) {
-            // task-18 J4 / task-963: the shipped catalog declares no model ids for the seeded providers
-            // (they are modelDiscovery=remote-models), so the intent stays empty and is reported as
-            // 待绑定 instead of a literal model name nothing can resolve.
-            assertNull(subject.getDefaultModelProvider(),
-                    "no catalog-resolvable model id => the provider is left empty too");
-            assertNull(subject.getDefaultModelName(),
-                    "the seed must never write a model name nothing in the catalog declares");
+            // task-1670: the DeepSeek catalog entry now declares its machine-readable default, so the
+            // first-run subjects must land with that provider/model pair instead of staying 待绑定.
+            assertEquals("deepseek", subject.getDefaultModelProvider(),
+                    "the first seeded provider is DeepSeek");
+            assertEquals("deepseek-flash", subject.getDefaultModelName(),
+                    "the catalog defaultModel is the first-run model id");
         }
-        // The 待绑定 expectation above is only honest while the catalog declares no model id for the
-        // provider the intent is taken from (the first entry of the seed set). Asserting it from the
-        // catalog keeps the premise visible instead of hiding it in a comment.
+        // Keep the expectation tied to the catalog rather than to a literal provider list: the first
+        // connection is the provider whose defaultModel the three subjects inherit.
         String intentProvider = FirstRunContentSeeder.SEED_CONNECTIONS.get(0).providerId();
-        assertTrue(FirstRunSeedModelIntent.modelIds(providerCatalog.require(intentProvider)).isEmpty(),
-                "the 待绑定 reading presumes the catalog declares no model id for " + intentProvider
-                        + "; update this class's model-intent expectation when that changes");
-        assertTrue(first.lastModelIntentPending(),
-                "the run must report the 待绑定 state instead of silently claiming a model");
+        assertEquals("deepseek-flash",
+                FirstRunSeedModelIntent.resolve(intentProvider, providerCatalog.require(intentProvider)).model(),
+                "the seed resolves the catalog-declared default model for " + intentProvider);
+        assertFalse(first.lastModelIntentPending(),
+                "a catalog default must clear the 待绑定 state");
         assertEquals(FirstRunContentSeeder.LEADERS_UNIT_ID,
                 orgUnitMembers.findUnitOf(FirstRunContentSeeder.AGENT_MEMBER_KIND, byName.get("Lead").getId())
                         .orElseThrow(() -> new AssertionError("Lead must sit in the leaders unit")));
@@ -285,6 +284,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertTrue(seededDefaultSet.indexOf(byName.get("Lead").getId().toString())
                         < seededDefaultSet.indexOf(byName.get("WorkerA").getId().toString()),
                 "Lead is listed first, matching the order seedSubjects creates them in");
+        assertEquals(byName.get("Lead").getId().toString(),
+                configService.instanceValue("agent-config", "defaultAgentPrincipalId"),
+                "the seeded default Agent points at Lead, independently of defaultParticipants");
         dumpReadings("after-first-start");
 
         // Second start: every write is keyed, so the reading must be identical row-for-row.
@@ -366,7 +368,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 instanceIdentity, instanceOwnership, environment,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate", mode,
                 workspaceRoot.toString(), providerCatalog, configService,
-                presetBindings, presets, grantMaterializer, audit);
+                presetBindings, presets, grantMaterializer, audit, null);
     }
 
     private int count(String table) {

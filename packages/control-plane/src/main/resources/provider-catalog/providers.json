@@ -36,6 +36,8 @@
     "litellmProvider": "deepseek",
     "defaultBaseUrl": "https://api.deepseek.com/v1",
     "modelDiscovery": "remote-models",
+    "models": ["deepseek-flash", "deepseek-v4-pro"],
+    "defaultModel": "deepseek-flash",
     "supportedApiTypes": [{ "apiTypeId": "openai-chat-completions", "version": 1, "capability": { "tools": true, "vision": false } }],
     "defaultApiType": { "apiTypeId": "openai-chat-completions", "version": 1 },
     "credential": { "type": "api-key", "required": true, "placeholder": "sk-..." },

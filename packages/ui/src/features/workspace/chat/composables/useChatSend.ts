@@ -4,6 +4,7 @@ import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../../stores/auth";
 import { useChatStore } from "../stores/chat.ts";
 import { useSessionStore } from "../../../../stores/session";
+import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 import { presentCauseError } from "../../../../lib/errorMessages";
@@ -36,12 +37,13 @@ export function useChatSend(opts: {
     const chatStore = useChatStore();
     const authStore = useAuthStore();
     const sessionStore = useSessionStore();
+    const participantsStore = useSessionParticipantsStore();
     const inputRef = opts.inputComponent as Ref<{ clearDraft?: () => void } | null>;
     const stream = opts.streamComponent as Ref<{
         sendMessage?: (
             content: string,
             options: Record<string, unknown>,
-        ) => Promise<{ runId: string; messageId?: string; status: Message["runStatus"] } | null>;
+        ) => Promise<{ runId?: string; messageId?: string; status: Message["runStatus"] } | null>;
         stopStreaming?: () => void;
     } | null>;
 
@@ -58,6 +60,30 @@ export function useChatSend(opts: {
      * <p>失败只留痕、不弹错：标题在 durable 侧已经改好，一次 cosmetic 重读失败不值得打断用户。</p>
      */
     const sessionRereadsAfterFirstMessage = new Set<string>();
+
+    /**
+     * task-1673: only an explicit Agent recipient (or the legacy speak-as Agent path) can create a
+     * Run. TO/CC absent means a plain conversation message, and a human-only TO is notification
+     * only, so neither may be blocked by the provider-binding guard.
+     */
+    function targetsAgentRun(
+        sessionId: string,
+        toParticipantIds?: string[],
+        speakAsParticipantId?: string,
+    ): boolean {
+        const roster =
+            participantsStore.sessionId === sessionId ? participantsStore.participants : null;
+        const isActiveAgent = (participantId: string) =>
+            roster?.some(
+                (participant) =>
+                    participant.participantId === participantId &&
+                    participant.principalKind === "AGENT" &&
+                    !participant.disabledAt,
+            ) ?? true;
+        if (toParticipantIds?.length) return toParticipantIds.some(isActiveAgent);
+        if (!speakAsParticipantId) return false;
+        return isActiveAgent(speakAsParticipantId);
+    }
 
     function rereadSessionAfterFirstMessage(sessionId: string, hadNoMessages: boolean): void {
         if (!hadNoMessages || sessionRereadsAfterFirstMessage.has(sessionId)) return;
@@ -81,8 +107,12 @@ export function useChatSend(opts: {
         const id = opts.sessionId();
         if (!id) return;
         if (opts.isStreaming()) return;
-        // C1：未绑定的会话先补绑/引导，绝不把消息发出去撞 409 PROVIDER_REQUIRED。
-        if (!(await opts.guardProviderBinding(id))) {
+        // C1/task-1673：provider guard belongs to the Agent-Run path only. A message with no TO/CC
+        // (or a human-only TO) must land as a message and never open a model-binding dialog.
+        if (
+            targetsAgentRun(id, toParticipantIds, speakAsParticipantId) &&
+            !(await opts.guardProviderBinding(id))
+        ) {
             opts.pendingProviderBindingSend.value = [
                 content,
                 attachments,
@@ -164,8 +194,13 @@ export function useChatSend(opts: {
         });
         if (!result) return;
 
-        // Keep this run's client-side transcript through the post-terminal history refresh.
-        chatStore.adoptRunId(id, result.runId);
+        // `runId` absent is CP's message-only response (202 { status:"message_only", runId:null }).
+        // Keep that message durable-looking without inventing a run or a streaming bubble.
+        const messageOnly = !result.runId;
+        if (!messageOnly) {
+            // Keep this run's client-side transcript through the post-terminal history refresh.
+            chatStore.adoptRunId(id, result.runId);
+        }
 
         const userMessageId = result.messageId ?? crypto.randomUUID();
         const existingUserMessage = chatStore
@@ -174,7 +209,7 @@ export function useChatSend(opts: {
         if (existingUserMessage) {
             // task-931: a retry reuses the durable failed Message row.
             existingUserMessage.runId = result.runId;
-            existingUserMessage.runStatus = result.status;
+            existingUserMessage.runStatus = messageOnly ? undefined : result.status;
         } else {
             chatStore.markClientOwned(id, userMessageId);
             chatStore.addMessage(id, {
@@ -186,7 +221,7 @@ export function useChatSend(opts: {
                 branchId,
                 attachments,
                 runId: result.runId,
-                runStatus: result.status,
+                runStatus: messageOnly ? undefined : result.status,
                 // PLAN-0631 D31-08: a `speakAs` message is attributed to the chosen identity.
                 ...(asParticipantId ? { participantId: asParticipantId } : {}),
                 // PLAN-0665 M2 / V120：乐观消息直接写 **durable 形状**（`{to[], cc[]}`）。
@@ -195,9 +230,37 @@ export function useChatSend(opts: {
                     : {}),
             });
         }
+        if (messageOnly) {
+            await refreshMessageOnly(id, branchId, userMessageId);
+        }
         inputRef.value?.clearDraft?.();
         // task-29：首条消息落库即命名（D-1866）⇒ 这一次重读把新标题带回侧栏。
         rereadSessionAfterFirstMessage(id, hadNoMessages);
+    }
+
+    /**
+     * task-1673: message-only returns before any Run exists, so no terminal SSE event will refresh
+     * the transcript. Re-read this one durable message and merge the server projection; failure is
+     * cosmetic because the 202 already proved the row committed.
+     */
+    async function refreshMessageOnly(sessionId: string, branchId: string, messageId: string) {
+        try {
+            const page = await api.getMessages(sessionId, branchId, { limit: 50 });
+            const rows = Array.isArray(page) ? page : (page.messages ?? page.items ?? []);
+            const persisted = rows.find((message) => message.id === messageId);
+            const current = chatStore
+                .getMessages(sessionId)
+                .find((message) => message.id === messageId);
+            if (!persisted || !current) return;
+            current.content = persisted.content;
+            current.timestamp = persisted.createdAt;
+            current.runId = persisted.runId;
+            current.runStatus = persisted.runStatus as Message["runStatus"];
+            current.delivery = persisted.delivery ?? undefined;
+            current.participantId = persisted.participantId ?? undefined;
+        } catch (cause) {
+            logger.warn("Re-reading the message-only send failed", { sessionId, messageId, cause });
+        }
     }
 
     async function handleRetry(messageId: string) {

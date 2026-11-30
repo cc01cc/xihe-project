@@ -63,8 +63,8 @@ class ChatRunSupport {
      * 语义不变）；没有 {@code as} 时按每个成员自己的 {@code respond_policy} 求值：
      * ALWAYS 全响应，WHEN_MENTIONED/JUDGE 仅在本消息 @ 到时响应，MUTED 永不响应。
      *
-     * <p>空列表 = 这条消息没有 TO：调用方只落消息、不建 run（{@code chat_runs} 0 行）。
-     * 一个成员都没有、或成员策略字段为空时回落到旧的 PRIMARY 解析，零成员的会话因此得到空列表。</p>
+     * <p>空列表表示没有按策略命中的回答者；task-1673 之后“TO 字段省略”由调用方直接走
+     * message-only，不依赖本方法。显式 TO=[] 仍保留 D-1273 的 suppress 路径。</p>
      */
     List<SessionParticipantService.Responder> respondersFor(String userId, String workspaceId,
                                                            String sessionId, String content,
