@@ -17,6 +17,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
+import {
+    Empty,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyTitle,
+} from "../../../components/ui/empty";
 
 /**
  * PLAN-0626 M2: the dock's `context` panel — the session-level settings that used to be
@@ -122,13 +129,16 @@ watch(
         :aria-label="t('sessionSettings.title')"
         class="flex min-h-0 flex-1 flex-col overflow-y-auto text-xs"
     >
-        <p
+        <Empty
             v-if="!sessionId"
             data-testid="session-context-panel-empty"
-            class="p-4 text-muted-foreground"
+            class="p-4"
         >
-            {{ t("workspace.noSession") }}
-        </p>
+            <EmptyHeader>
+                <EmptyTitle>{{ t("workspace.noSession") }}</EmptyTitle>
+                <EmptyDescription>{{ t("sessionSettings.openInPanel") }}</EmptyDescription>
+            </EmptyHeader>
+        </Empty>
 
         <div
             v-else
@@ -136,71 +146,42 @@ watch(
             data-testid="session-settings-expanded"
             class="divide-y divide-border"
         >
-            <!--
-                D-1908（DSD id=1448）二：这一段现在是**权限档位**段，不再是「审批模式」下拉。
-                独立审批下拉已由三档选择器取代（approval_mode 降级为派生值）。
-                testid 保留历史名 `session-settings-section-approval`：既有 spec 与 e2e 用它定位
-                「档位所在的那一行」，改名只会扩大破坏面（D26-09 testid 稳定纪律）。
-            -->
-            <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-approval">
-                <!-- task-1410 N2：标签在控件**之上**（其它表单字段同形），不再读成「值下面跟说明」。 -->
-                <span class="mb-1 block truncate text-muted-foreground">{{
-                    t("sessionSettings.tierLabel")
-                }}</span>
-                <div class="min-w-0">
-                    <SessionTierSelect :session-id="sessionId" />
-                </div>
-            </div>
-
-            <SessionModelBindingSection :session-id="sessionId" />
-
-            <div
-                class="flex min-w-0 items-center gap-2 px-3 py-2"
-                data-testid="session-settings-section-template"
+            <SettingsSectionCard
+                :title="t('sessionSettings.configSnapshotTitle')"
+                variant="nested"
+                :padded="false"
+                data-testid="session-settings-section-config-snapshot"
             >
-                <span class="w-16 shrink-0 truncate text-muted-foreground">{{
-                    t("chat.contextTemplateLabel")
-                }}</span>
-                <div class="min-w-0 flex-1">
-                    <SessionContextTemplate :session-id="sessionId" />
-                </div>
-            </div>
-
-            <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-context">
-                <ContextSourcesU1 :session-id="sessionId" />
-            </div>
-
-            <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-config-snapshot">
-                <span class="mb-1 block truncate text-muted-foreground">{{
-                    t("sessionSettings.configSnapshotTitle")
-                }}</span>
                 <p
                     v-if="snapshotLoading"
-                    class="text-muted-foreground"
+                    class="px-3 py-2 text-muted-foreground"
                     data-testid="session-config-snapshot-loading"
                 >
                     {{ t("sessionSettings.configSnapshotLoading") }}
                 </p>
                 <p
                     v-else-if="snapshotError"
-                    class="text-destructive"
+                    class="px-3 py-2 text-destructive"
                     data-testid="session-config-snapshot-error"
                 >
                     {{ snapshotError }}
                 </p>
-                <p
+                <Empty
                     v-else-if="snapshotEntries.length === 0"
-                    class="text-muted-foreground"
+                    class="py-4"
                     data-testid="session-config-snapshot-empty"
                 >
-                    {{ t("sessionSettings.configSnapshotEmpty") }}
-                </p>
-                <ul v-else class="space-y-1">
+                    <EmptyHeader>
+                        <EmptyTitle>{{ t("sessionSettings.configSnapshotEmpty") }}</EmptyTitle>
+                    </EmptyHeader>
+                </Empty>
+                <ul v-else class="divide-y divide-border/60">
                     <li
                         v-for="entry in snapshotEntries"
                         :key="entry.key"
-                        class="flex min-w-0 items-start gap-2"
+                        class="flex min-w-0 items-start gap-2 px-3 py-2"
                         :data-testid="`session-config-snapshot-${entry.key}`"
+                        :data-source="entry.value.src"
                     >
                         <span class="min-w-0 flex-1 truncate font-mono" :title="entry.key">{{
                             entry.key
@@ -228,15 +209,37 @@ watch(
                         >
                     </li>
                 </ul>
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
+                :title="t('sessionSettings.tierLabel')"
+                variant="nested"
+                data-testid="session-settings-section-approval"
+            >
+                <SessionTierSelect :session-id="sessionId" />
+            </SettingsSectionCard>
+
+            <SettingsSectionCard :title="t('sessionSettings.modelLabel')" variant="nested">
+                <SessionModelBindingSection :session-id="sessionId" />
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
+                :title="t('chat.contextTemplateLabel')"
+                variant="nested"
+                data-testid="session-settings-section-template"
+            >
+                <SessionContextTemplate :session-id="sessionId" />
+            </SettingsSectionCard>
+
+            <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-context">
+                <ContextSourcesU1 :session-id="sessionId" />
             </div>
 
-            <div
-                class="flex min-w-0 items-center gap-2 px-3 py-2"
+            <SettingsSectionCard
+                :title="t('chat.branchSelectorLabel')"
+                variant="nested"
                 data-testid="session-settings-section-branch"
             >
-                <span class="w-16 shrink-0 truncate text-muted-foreground">{{
-                    t("chat.branchSelectorLabel")
-                }}</span>
                 <Select
                     :model-value="selectedBranchId"
                     :disabled="branchSelectionDisabled"
@@ -264,7 +267,7 @@ watch(
                         </SelectItem>
                     </SelectContent>
                 </Select>
-            </div>
+            </SettingsSectionCard>
         </div>
     </section>
 </template>

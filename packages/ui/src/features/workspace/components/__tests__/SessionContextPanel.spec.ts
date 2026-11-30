@@ -105,6 +105,23 @@ const i18n = createI18n({
                 tierReasonViewer: "the workspace is read-only",
                 tierReasonNotOwner: "only the session creator can change it",
                 tierReasonNoAtom: "missing session:permission:configure",
+                openInPanel: "Open session config",
+                configSnapshotTitle: "Config snapshot sources",
+                configSnapshotLoading: "Reading the config snapshot…",
+                configSnapshotReadFailed: "Could not read the config snapshot.",
+                configSnapshotEmpty: "No readable config items in this session.",
+                configSnapshotEmptyValue: "(empty)",
+                configSnapshotClampedFrom: "Before narrowing: {value}",
+                configSnapshotSourceInstance: "Instance",
+                configSnapshotSourceUser: "User",
+                configSnapshotSourceWorkspaceDefault: "Workspace default",
+                configSnapshotSourceWorkspace: "Workspace",
+                configSnapshotSourceDefault: "Default",
+                configSnapshotSourceEnv: "Env",
+                configSnapshotSourceInherited: "Inherited",
+                configSnapshotSourceSession: "Session",
+                modelLabel: "Model",
+                modelStateUnavailable: "Session projection is not loaded.",
             },
         },
     },
@@ -196,6 +213,22 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
                 SESSION_ID,
             );
         }
+    });
+
+    it("puts the final config snapshot first and uses the shared nested section shell", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const ids = wrapper
+            .findAll('[data-testid^="session-settings-section-"]')
+            .map((section) => section.attributes("data-testid"));
+        expect(ids.indexOf("session-settings-section-config-snapshot")).toBeGreaterThanOrEqual(0);
+        expect(ids.indexOf("session-settings-section-config-snapshot")).toBeLessThan(
+            ids.indexOf("session-settings-section-approval"),
+        );
+        expect(
+            wrapper.get('[data-testid="session-settings-section-config-snapshot"]').classes(),
+        ).toContain("rounded-md");
     });
 
     it("shows the empty state (and no controls) without a session", async () => {
