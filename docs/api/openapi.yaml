@@ -816,7 +816,7 @@ paths:
     get:
       tags: [workspace]
       operationId: getWorkspaceMemberPermissionDefault
-      summary: Read one member's new-session permission default (task-1689)
+      summary: Read permission default
       description: |
         task-1689: returns the member's live base, the stored workspaceDefault (null when no
         default is configured), the resulting new-session sessionPermission, and whether a
@@ -836,7 +836,7 @@ paths:
     put:
       tags: [workspace]
       operationId: updateWorkspaceMemberPermissionDefault
-      summary: Replace one member's new-session permission default (task-1689)
+      summary: Set permission default
       description: |
         task-1689: workspace OWNER only. Every atom must be covered by the member's live base;
         an over-reaching value is rejected with
@@ -861,7 +861,7 @@ paths:
     delete:
       tags: [workspace]
       operationId: clearWorkspaceMemberPermissionDefault
-      summary: Clear one member's new-session permission default (task-1689)
+      summary: Clear permission default
       description: |
         task-1689: workspace OWNER only. Deleting the row returns the member to "no default";
         future sessions then inherit the member's live base. Existing sessions are untouched.
