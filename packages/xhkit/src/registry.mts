@@ -15,6 +15,7 @@ export interface GateExecutor {
 export interface Gate {
     id: string;
     mode: GateMode;
+    aggregate?: boolean;
     category?: string;
     miseFile?: string;
     dir?: string;
@@ -109,6 +110,9 @@ export function validateRegistry(value: unknown): string[] {
         }
         if (gate.mode !== "enforce" && gate.mode !== "report-only") {
             problems.push(`${at}.mode 非法：${JSON.stringify(gate.mode)}`);
+        }
+        if (gate.aggregate !== undefined && typeof gate.aggregate !== "boolean") {
+            problems.push(`${at}.aggregate 必须是布尔值`);
         }
         if (gate.command !== undefined && typeof gate.command !== "string") {
             problems.push(`${at}.command 必须是字符串`);

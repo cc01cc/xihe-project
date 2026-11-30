@@ -283,6 +283,36 @@
   },
   "gates": [
     {
+      "id": "check:openapi",
+      "category": "infra",
+      "since": "task-313",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/scripts/validate-openapi.mjs",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node scripts/validate-openapi.mjs",
+      "aggregate": false
+    },
+    {
+      "id": "lint:links",
+      "category": "docs",
+      "since": "task-313",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/scripts/check-doc-links-entry.sh",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node scripts/mise/run-posix.mjs scripts/check-doc-links-entry.sh .",
+      "aggregate": false
+    },
+    {
       "id": "lint:ui",
       "category": "language",
       "since": "task-1181",

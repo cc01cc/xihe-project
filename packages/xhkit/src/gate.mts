@@ -12,7 +12,7 @@ export interface GateRunOptions extends RunOptions {
 }
 
 export function selectGates(registry: GateRegistry, ids: string[], all = false): Gate[] {
-    if (all || ids.length === 0) return registry.gates;
+    if (all || ids.length === 0) return registry.gates.filter((gate) => gate.aggregate !== false);
     const byId = new Map(registry.gates.map((gate) => [gate.id, gate]));
     const missing = ids.filter((id) => !byId.has(id));
     if (missing.length > 0) {
@@ -31,6 +31,7 @@ export function listGates(context: XhkitContext, options: GateListOptions = {}):
                     gates: registry.gates.map((gate) => ({
                         id: gate.id,
                         mode: gate.mode,
+                        aggregate: gate.aggregate,
                         category: gate.category,
                         command: gate.command,
                         commands: gate.commands,

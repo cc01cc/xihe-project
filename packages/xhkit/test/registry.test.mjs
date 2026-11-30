@@ -4,6 +4,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { loadRegistry, commandsOf, validateExecutorFiles } from "../src/registry.mts";
+import { selectGates } from "../src/gate.mts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workspaceRoot = path.resolve(root, "..", "..", "..");
@@ -14,6 +15,9 @@ test("real gate registry loads and has unique gate ids", () => {
     assert.ok(registry.gates.length > 0);
     assert.equal(new Set(registry.gates.map((gate) => gate.id)).size, registry.gates.length);
     assert.ok(registry.gates.every((gate) => commandsOf(gate).length > 0));
+    const aggregate = selectGates(registry, [], true);
+    assert.ok(aggregate.length < registry.gates.length);
+    assert.ok(aggregate.every((gate) => gate.aggregate !== false));
 });
 
 test("missing executor files are rejected", () => {
