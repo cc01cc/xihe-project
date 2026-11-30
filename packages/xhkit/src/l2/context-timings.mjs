@@ -13,7 +13,7 @@
 //     -Dlogging.level.org.springframework.test.context.cache=DEBUG > shard.log 2>&1
 //
 // USAGE
-//   node scripts/l2/context-timings.mjs --log shard.log [--report-dir <surefire dir>] [--json]
+//   xhkit l2 context-timings --log shard.log [--report-dir <surefire dir>] [--json]
 
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

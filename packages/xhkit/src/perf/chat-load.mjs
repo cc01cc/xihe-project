@@ -4,12 +4,12 @@
  *
  * Two modes, deliberately separate:
  *
- *   node scripts/perf/chat-load.mjs seed --tier 20k [--apply]
+ *   xhkit perf chat-load seed --tier 20k [--apply]
  *       Seeds one session with N messages **straight into PostgreSQL** (never through the API:
  *       otherwise the measurement describes write throughput, not the read path we are auditing).
  *       Default is a dry run that prints the SQL it would execute.
  *
- *   node scripts/perf/chat-load.mjs run --tier 20k [--base http://127.0.0.1:12631] [--token …]
+ *   xhkit perf chat-load run --tier 20k [--base http://127.0.0.1:12631] [--token …]
  *       Reads `GET /api/v1/sessions/{id}/messages` n times and reports p50/p95/p99, response bytes
  *       and the CP process RSS delta. Requires an **isolated** stack (PLAN-0670 constraint 3:
  *       never stack-1/stack-2 — they carry real-stack acceptance work).
@@ -84,7 +84,7 @@ END $$;
         return;
     }
     execFileSync("docker", ["exec", container, "psql", "-U", "xihe", "-d", db, "-v", "ON_ERROR_STOP=1",
-        "-c", sql], { stdio: "inherit" });
+        "-c", sql], { stdio: "inherit", windowsHide: true });
     console.log(JSON.stringify({ seeded: total, sessionId, tier }));
 }
 

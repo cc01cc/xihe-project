@@ -2,15 +2,15 @@
 /**
  * PLAN-0670 M4 / T4.3 — perf gate evaluator (pure, no stack, no product code).
  *
- * Reads metrics produced by `scripts/perf/run-baseline.mjs` (NDJSON phase lines or one aggregated
+ * Reads metrics produced by `xhkit perf run-baseline` (NDJSON phase lines or one aggregated
  * JSON) and prints PASS/FAIL per check; exit code 0 = PASS, 1 = FAIL, 2 = usage.
  *
- *   node scripts/perf/gate.mjs --metrics <file> [--thresholds <file>] [--json]
- *   node scripts/perf/gate.mjs --metrics <file> --with-ui --ui-metrics <m2d-webui-memory.json>
- *   node scripts/perf/gate.mjs --metrics <file> --self-check        # proves the gate can go red
- *   node scripts/perf/gate.mjs --metrics <file> --write-thresholds   # backfill = measured × 1.5
+ *   xhkit perf gate --metrics <file> [--thresholds <file>] [--json]
+ *   xhkit perf gate --metrics <file> --with-ui --ui-metrics <m2d-webui-memory.json>
+ *   xhkit perf gate --metrics <file> --self-check        # proves the gate can go red
+ *   xhkit perf gate --metrics <file> --write-thresholds   # backfill = measured × 1.5
  *
- * Thresholds live in `scripts/perf/perf-thresholds.json` (provisional until the first full run;
+ * Thresholds live in `packages/xhkit/src/perf/perf-thresholds.json` (provisional until the first full run;
  * see its `source` block). The UI stage is optional because it needs Playwright + an isolated stack.
  */
 import { readFileSync, writeFileSync } from "node:fs";

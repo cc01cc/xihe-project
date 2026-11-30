@@ -28,7 +28,7 @@
 //      build and source have drifted apart.
 //
 // USAGE
-//   node scripts/l2/run-shards-sequential.mjs [--root <worktree>] [--out <dir>] [--run-tag <tag>]
+//   xhkit l2 run-shards [--root <worktree>] [--out <dir>] [--run-tag <tag>]
 //                                            [--target-root <dir>] [--guard-literal <s>]...
 //                                            [--allow-dirty] [--compile-only]
 //   --root 默认取当前 checkout 的 `git rev-parse --show-toplevel`（BL-362：不再硬编码某个 worktree，
@@ -61,7 +61,7 @@ const flags = (name) => {
 // `git rev-parse --show-toplevel`。实际使用的 ROOT 一律打印（见下方 preflight）：量错树比跑不起来更危险。
 function readToplevel() {
   try {
-    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8' }).trim();
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8', windowsHide: true }).trim();
   } catch {
     return null;
   }
@@ -97,7 +97,7 @@ if (!existsSync(ROOT)) {
     'root    = ' + ROOT,
     'rootArg = ' + (ROOT_ARG ?? '(未传，取自 git rev-parse --show-toplevel)'),
     'cwd     = ' + process.cwd(),
-    'usage   = node scripts/l2/run-shards-sequential.mjs --root <存在的 checkout> ...',
+    'usage   = xhkit l2 run-shards --root <存在的 checkout> ...',
   ]);
 }
 if (!existsSync(MODULE)) {
@@ -114,7 +114,7 @@ console.log('[preflight] root=' + ROOT + ' head=' + HEAD_PROBE + ' module=' + MO
 
 function git(...args) {
   try {
-    return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' }).trim();
+    return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', windowsHide: true }).trim();
   } catch (error) {
     return `GIT-FAILED: ${error.message}`;
   }
@@ -153,7 +153,7 @@ function assertClean(snapshot) {
 function run(command, logPath) {
   const startedAt = Date.now();
   return new Promise((done) => {
-    const child = spawn(command, { cwd: MODULE, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, { cwd: MODULE, shell: true, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const chunks = [];
     let settled = false;
     const elapsed = () => Number(((Date.now() - startedAt) / 1000).toFixed(1));

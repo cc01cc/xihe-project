@@ -17,8 +17,8 @@
  *      read-only); the container carries no volume, so teardown is `docker rm -f <own-name>`.
  *
  * Usage:
- *   node --test scripts/perf/run-baseline.seed.test.mjs                       # pure tests
- *   XIHE_SEED_LIVE_PG=1 node --test scripts/perf/run-baseline.seed.test.mjs   # + real PG
+ *   node --test packages/xhkit/test/perf/run-baseline.seed.test.mjs                       # pure tests
+ *   XIHE_SEED_LIVE_PG=1 node --test packages/xhkit/test/perf/run-baseline.seed.test.mjs   # + real PG
  *   optional: XIHE_SEED_SOURCE_CONTAINER (default a03-xihe-postgres-1),
  *             XIHE_SEED_SOURCE_DB (default xihe_1), XIHE_SEED_TEST_IMAGE (default pgvector/pgvector:pg17)
  */
@@ -30,10 +30,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 
-import { TIERS, tierPlan, seedRunsSql } from "./run-baseline.mjs";
+import { TIERS, tierPlan, seedRunsSql } from "../../src/perf/run-baseline.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SCRIPT = join(HERE, "run-baseline.mjs");
+const SCRIPT = join(HERE, "..", "..", "src", "perf", "run-baseline.mjs");
 const TIER_NAMES = ["1k", "5k", "20k"];
 
 function runCli(args) {

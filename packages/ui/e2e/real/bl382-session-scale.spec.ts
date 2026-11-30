@@ -7,7 +7,7 @@
  *   （bl329 方法学教训）。唯一例外是结构门（元素可见 / 计数稳定）。
  * - 数据只用真链路：隔离 e2e-host 栈 + `run-baseline.mjs seed-runs --apply` 直灌 PG
  *   （决策 #1 否决 mock 灌数——mock 绕过真实分页，store 驻留失真；禁用于 store 驻留类指标）。
- * - CDP 协议自带实现（`scripts/l2/heap-sample.mjs` 不在 develop），对齐
+ * - CDP 协议自带实现（采样探针不在 develop），对齐
  *   `e2e/mock/bl348-heap-sample.spec.ts` 的 PROTOCOL：`HeapProfiler.collectGarbage` ×2 →
  *   等 rAF → 连采 5 次（间隔 100ms）→ 取中位 + min/max。bl348 的 `settleBeforeSampleMs`
  *   在这里升级为「消息条数连续稳定」轮询（readiness-by-polling，禁固定 sleep 等就绪）。
@@ -86,14 +86,14 @@ const PROTOCOL = (() => {
  * outside the reviewable package.
  *
  * The one-root marker mirrors `findOneRoot()` in measure-session-scale.mjs:
- * only the workspace root contains A03-xihe/scripts/perf/run-baseline.mjs.
+ * only the workspace root contains A03-xihe/packages/xhkit/package.json.
  */
 function resolveOneRoot(): string {
     const hostRoot = process.env.XIHE_WORKSPACE_HOST_ROOT;
     const start = hostRoot ? path.resolve(hostRoot, "../../..") : process.cwd();
     let dir = path.resolve(start);
     for (;;) {
-        if (existsSync(path.join(dir, "A03-xihe", "scripts", "perf", "run-baseline.mjs"))) {
+        if (existsSync(path.join(dir, "A03-xihe", "packages", "xhkit", "package.json"))) {
             return dir;
         }
         const parent = path.dirname(dir);
@@ -102,7 +102,7 @@ function resolveOneRoot(): string {
     }
     throw new Error(
         `[BL-382] cannot find the one workspace from ${start}; expected ` +
-            "A03-xihe/scripts/perf/run-baseline.mjs (one root marker)",
+            "A03-xihe/packages/xhkit/package.json (one root marker)",
     );
 }
 

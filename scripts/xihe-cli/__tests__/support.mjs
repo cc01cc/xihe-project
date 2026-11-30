@@ -1810,7 +1810,7 @@ const runReadOnly = (argv, env) => runCommand([...argv], {
 // 卡面判据：一条命令给回「会话 id / 事件数 / 终态 / 耗时 / 是否报错」的**机读**结果，
 // 且是 receipt 形态（task-93 同一份契约）。三条硬要求由用例钉着：
 //   ① 白名单只减「未知门」这一类，且只在 gate === 'drive-chat' 时减（别的未注册 gate 必须仍报错）；
-//   ② receipt 落盘目录与 gate 批次分离（否则 gate-receipt-read 读到未知门 ⇒ 整批判 ERROR）；
+//   ② receipt 落盘目录与 gate 批次分离（否则汇总器读到未知门 ⇒ 整批判 ERROR）；
 //   ③ 0 事件 / 超时 / 未受理 ⇒ error，不许 pass（假绿判据）。
 
 // 用真 createReceipt 造（不手写对象）：字段集与 schemaVersion 跟着契约走，

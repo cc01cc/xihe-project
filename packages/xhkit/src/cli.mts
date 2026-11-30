@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { createContext, type ContextOverrides } from "./context.mts";
 import { listGates, runGateCommand } from "./gate.mts";
+import { runL2Command } from "./l2.mts";
+import { runPerfCommand } from "./perf.mts";
 
 const HELP = `xhkit — A03 developer CLI
 
@@ -11,6 +13,8 @@ Usage:
   xhkit gate list [--json]
   xhkit gate run <id>... [--json] [--concurrency <n>] [--fail-fast]
   xhkit gate run --all [--json] [--concurrency <n>] [--fail-fast]
+  xhkit perf <command> [args...]
+  xhkit l2 <command> [args...]
   xhkit --help
 
 The gate list is read from packages/devkit-core/gates.registry.json.
@@ -111,6 +115,8 @@ async function main(argv: string[]): Promise<number> {
         return 0;
     }
     if (argv[0] === "gate") return gateMain(argv.slice(1));
+    if (argv[0] === "perf") return runPerfCommand(createContext(), argv.slice(1));
+    if (argv[0] === "l2") return runL2Command(createContext(), argv.slice(1));
     process.stderr.write(`xhkit: 未知命令 ${argv[0]}\n`);
     return 4;
 }

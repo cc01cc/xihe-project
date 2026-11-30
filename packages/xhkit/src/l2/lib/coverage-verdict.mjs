@@ -1,5 +1,5 @@
 /**
- * 「覆盖判据」的判定与退出码 —— 单点实现，供 `scripts/l2/shard-report.mjs` 消费。
+ * 「覆盖判据」的判定与退出码 —— 单点实现，供 `xhkit l2 shard-report` 消费。
  *
  * <p>为什么单独抽出来：这个判定此前写在脚本里、而且是**错的**（BL-572）。缺陷不是算术，
  * 而是**没有分母的概念**：`ok = missing==0 && unexpected==0 && duplicates==0` 在

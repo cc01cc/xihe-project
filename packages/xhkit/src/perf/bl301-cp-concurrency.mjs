@@ -3,7 +3,7 @@
  * BL-301 — CP 侧并发大会话读：10 个会话 × 1000 条，10 并发 GET /messages（旧全量契约，≤2000 走兼容路径）。
  *
  * 前提：e2e-host `--persistent` 已启动（`.tmp/e2e-host/persistent-stack.json`）。
- * 用法：node scripts/perf/bl301-cp-concurrency.mjs [--out <json>]
+ * 用法：xhkit perf bl301-cp-concurrency [--out <json>]
  *
  * 指标：jcmd GC.heap_info 的 used 基线 / 采样峰值 / 收尾 GC 后 retained；
  *      每请求状态/字节/耗时（p50/p95）；错误数。
@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const A03 = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const A03 = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const state = JSON.parse(readFileSync(`${A03}/.tmp/e2e-host/persistent-stack.json`, 'utf8'));
 const CP = `http://127.0.0.1:${state.ports.cp}`;
 const ADMIN_EMAIL = 'admin@xihe.local';
@@ -34,18 +34,18 @@ mkdirSync(dirname(OUT), { recursive: true });
 
 function psql(sql) {
     return execFileSync('docker', ['exec', pgContainer, 'psql', '-U', 'xihe', '-d', pgDb, '-tAc', sql],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true }).trim();
 }
 function heapUsedKb() {
     try {
-        const text = execFileSync('jcmd', [String(CP_PID), 'GC.heap_info'], { encoding: 'utf8' });
+        const text = execFileSync('jcmd', [String(CP_PID), 'GC.heap_info'], { encoding: 'utf8', windowsHide: true });
         const matches = [...text.matchAll(/used\s+(\d+)K/g)];
         if (matches.length === 0) return null;
         return matches.reduce((sum, match) => sum + Number(match[1]), 0);
     } catch { return null; }
 }
 function forceGc() {
-    try { execFileSync('jcmd', [String(CP_PID), 'GC.run'], { encoding: 'utf8' }); } catch { /* ignore */ }
+    try { execFileSync('jcmd', [String(CP_PID), 'GC.run'], { encoding: 'utf8', windowsHide: true }); } catch { /* ignore */ }
 }
 
 async function api(method, path, { token, workspaceId, body } = {}) {

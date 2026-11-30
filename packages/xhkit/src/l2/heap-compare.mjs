@@ -9,7 +9,7 @@
  * 但"减出来一个数"太容易了，所以把拒绝写进工具，而不是写在文档里靠人守。
  *
  * 用法：
- *   node scripts/l2/heap-compare.mjs --a=run1.json --b=run2.json [--max-diff=5]
+ *   xhkit l2 heap-compare --a=run1.json --b=run2.json [--max-diff=5]
  *   退出码：0 = 可比且全部指标在阈值内；1 = 口径不可比 / 指标超阈值 / 参数或文件错误。
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

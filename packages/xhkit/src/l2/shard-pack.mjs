@@ -17,8 +17,8 @@
 //   shard-split.json                            per-class seconds, bin sums, delta, balance verdict
 //
 // USAGE
-//   node scripts/l2/shard-pack.mjs --profile one/.tmp/plan-eff-l2/surefire-profile.json
-//   node scripts/l2/shard-pack.mjs --report-dir <target/surefire-reports-shard-a> --json
+//   xhkit l2 shard-pack --profile one/.tmp/plan-eff-l2/surefire-profile.json
+//   xhkit l2 shard-pack --report-dir <target/surefire-reports-shard-a> --json
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

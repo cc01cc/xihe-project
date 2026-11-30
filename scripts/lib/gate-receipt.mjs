@@ -66,7 +66,7 @@ export const CODES = Object.freeze({
     E_SCHEMA: "E_SCHEMA",
     /* ── task-2（拍图前置门 gate-screenshot-preflight）专用码；**additive，不改既有语义** ──
      * 为什么不给本门自造一套 verdict 词表：这三类都是「判不了 / 判不满足」，
-     * 必须落进同一份 receipt 契约才能被 gate-receipt-read 采信（自造第二套词表就是 task-94 拆掉的那种病）。 */
+     * 必须落进同一份 receipt 契约才能被聚合读取（自造第二套词表就是 task-94 拆掉的那种病）。 */
     /** CP 子树与 HEAD 不一致（treeVerdict!=equal）⇒ 跑的不是 HEAD 的 CP 代码。 */
     E_CP_NOT_AT_HEAD: "E_CP_NOT_AT_HEAD",
     /** 4 服务未全部「端口在听 + http 200」⇒ 没有栈可拍图。 */
@@ -292,7 +292,7 @@ export function parseScreenshotPreflight(stdout) {
  * <p>`counter` 是「这条门要证明自己真的干活了」的那个数。**pass 时它必须 > 0，否则判假绿。**</p>
  *
  * <p>`manual: true` = 该门必须带显式参数跑（`--all` 里**排除**它，否则只会产出一条 `E_USAGE` 错误行，
- * 把整批结论拖成 ERROR）。task-2 起由 `gate-receipt-run.mjs` 读这个字段，不再硬编码 `g !== "mutate"`。</p>
+ * 把整批结论拖成 ERROR）；该字段不再硬编码 `g !== "mutate"`。</p>
  */
 export const GATES = Object.freeze({
     typecheck: { parse: parseTypecheck, counter: "files" },

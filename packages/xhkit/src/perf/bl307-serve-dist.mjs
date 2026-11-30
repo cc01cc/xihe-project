@@ -6,7 +6,7 @@
  * 所以这里用零依赖 Node http 服务：静态 dist + `/api` 透明反代（含 SSE 流式 pipe）。
  *
  * 用法：
- *   node scripts/perf/bl307-serve-dist.mjs --dist packages/ui/dist --cp http://127.0.0.1:27412 --port 27511
+ *   xhkit perf bl307-serve-dist --dist packages/ui/dist --cp http://127.0.0.1:27412 --port 27511
  */
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
@@ -20,7 +20,7 @@ const argValue = (name, fallback = null) => {
     return inline === undefined ? fallback : inline.slice(name.length + 3);
 };
 
-const A03 = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const A03 = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const DIST = resolve(argValue('dist', join(A03, 'packages/ui/dist')));
 const CP = argValue('cp');
 const PORT = Number(argValue('port', '27511'));

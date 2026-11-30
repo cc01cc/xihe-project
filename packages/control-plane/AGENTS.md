@@ -98,10 +98,10 @@ mvn -o "-Dxihe.target.dir=H:\zeotmp\cp-build-a" test -Dtest=ApprovalServiceTest
 ```powershell
 git -C <worktree> merge --ff-only develop                                       # 1. 钉住 HEAD
 $env:JAVA_TOOL_OPTIONS = "-Xmx4g"                                              # 2. runner 不设堆上限
-node scripts/l2/run-shards-sequential.mjs --root <worktree> --out <产物目录>   # 3. 两 shard 顺序跑
+node packages/xhkit/src/cli.mts l2 run-shards --root <worktree> --out <产物目录>   # 3. 两 shard 顺序跑
 ```
 
-`scripts/l2/run-shards-sequential.mjs` 是本仓现存的唯一 L2 shard runner：**顺序**执行， 逐 shard 用 `mvn -o -q -Dxihe.target.dir=<target-root>/<runTag>-<shard> clean test-compile`
+`xhkit l2 run-shards` 是本仓现存的唯一 L2 shard runner：**顺序**执行， 逐 shard 用 `mvn -o -q -Dxihe.target.dir=<target-root>/<runTag>-<shard> clean test-compile`
 编译进隔离目录，再 `mvn -o surefire:test -Pl2-shard-{a,b} -Dxihe.target.dir=…` 跑（互不共享 `target/`）。并行墙钟不是顺序版可相加的读数。
 
 判据（缺一不可，全部在 `--out` 目录的 `clean-sequential-result.json` 里）：
@@ -114,7 +114,7 @@ node scripts/l2/run-shards-sequential.mjs --root <worktree> --out <产物目录>
 5. **分区自检**：`ShardPartitionTest` 用 pom 的两个 profile 复算 A/B 并断言 `(A∪B)==全量`、`A∩B==∅`，不等时点名缺席 / 重叠的类。它自己落在 shard B ⇒ **只跑 shard A 不算「分区已验证」**。
    它记录的既有不对称：A 的 include 只覆盖 `*Test.java` 一种后缀，`Test*.java` 等只能落 B。
 
-`shards[].reportDir` 指向各 shard 的原始 surefire XML 目录，可绕过汇总直接复核； `node scripts/l2/shard-report.mjs --root <worktree> --log-dir <产物目录>` 打印逐 shard
+`shards[].reportDir` 指向各 shard 的原始 surefire XML 目录，可绕过汇总直接复核； `xhkit l2 shard-report --root <worktree> --log-dir <产物目录>` 打印逐 shard
 tests / failures、失败类清单与覆盖并集。
 
 ### Native 与静态检查

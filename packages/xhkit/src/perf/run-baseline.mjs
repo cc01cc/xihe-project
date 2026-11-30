@@ -10,15 +10,15 @@
  * Phases (each one is a separate invocation so an operator can report ports/PIDs between steps —
  * the Lead requires "先报后跑"):
  *
- *   node scripts/perf/run-baseline.mjs boot   [--log <path>]
+ *   xhkit perf run-baseline boot   [--log <path>]
  *       Spawns `e2e-host.mjs --persistent`, tees its log, and prints the log path. Ports are
  *       reserved at run time by that runner; pass them back in the later phases.
  *
- *   node scripts/perf/run-baseline.mjs seed   --container <pg> --db <name> --tier 1k|5k|20k [--apply]
+ *   xhkit perf run-baseline seed   --container <pg> --db <name> --tier 1k|5k|20k [--apply]
  *       Seeds one session **straight into PostgreSQL** (never through the API: otherwise the numbers
  *       describe write throughput instead of the read path under audit).
  *
- *   node scripts/perf/run-baseline.mjs seed-runs --container <pg> --db <name> --tier 1k|5k|20k [--apply]
+ *   xhkit perf run-baseline seed-runs --container <pg> --db <name> --tier 1k|5k|20k [--apply]
  *       PLAN-0682 T0.1 (BL-382): run-linked messages. One `chat_runs` row per round
  *       (`origin='user_submission'`, deterministic `idempotency_key='bl382-<session>-<round>'`,
  *       `ON CONFLICT (user_id, session_id, idempotency_key) DO NOTHING`), then two messages per run
@@ -26,20 +26,20 @@
  *       deterministic (md5-cast), so a re-run conflicts on every row and counts stay put. Requires
  *       `seed-fixtures` first (chat_runs.branch_id / messages.branch_id NOT NULL, V43).
  *
- *   node scripts/perf/run-baseline.mjs seed-attachment --container <pg> --db <name> [--apply]
+ *   xhkit perf run-baseline seed-attachment --container <pg> --db <name> [--apply]
  *       Seeds the 500 MB single-attachment scenario (M3b). Files are written to the storage root
  *       directly because attachments do not go through a JSON API — noted in the report.
  *
- *   node scripts/perf/run-baseline.mjs run --tier 1k|5k|20k [--base … --token … --session …]
+ *   xhkit perf run-baseline run --tier 1k|5k|20k [--base … --token … --session …]
  *       Reads the message list n times (n>=200, 20 warm-up) and reports p50/p95/p99/max, response
  *       bytes, **JVM heap peak** (jcmd, when --cp-pid is given) and **OS RSS** (WorkingSet64).
  *
- *   node scripts/perf/run-baseline.mjs dispatch --tier 20k [--base … --token … --session …]
+ *   xhkit perf run-baseline dispatch --tier 20k [--base … --token … --session …]
  *       M2b.1 baseline: sends ONE message into a 20k-message session and samples the same memory
  *       numbers around the dispatch, so the context-projection / roster-aggregation cost is
  *       measured where it actually happens.
  *
- *   node scripts/perf/run-baseline.mjs teardown
+ *   xhkit perf run-baseline teardown
  *       Delegates to `e2e-host.mjs --teardown` and reminds the operator to re-check ports/containers.
  *
  * Every phase prints a single JSON line so the evidence table can be built mechanically.
@@ -92,7 +92,7 @@ function rssMb(pid) {
     try {
         const out = execFileSync("powershell", ["-NoProfile", "-Command",
             `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).WorkingSet64`],
-        { encoding: "utf8" }).trim();
+        { encoding: "utf8", windowsHide: true }).trim();
         return out ? Math.round(Number(out) / (1024 * 1024)) : null;
     } catch {
         return null;
@@ -103,7 +103,7 @@ function rssMb(pid) {
 function heapUsedMb(pid) {
     if (!pid) return null;
     try {
-        const out = execFileSync("jcmd", [String(pid), "GC.heap_info"], { encoding: "utf8" });
+        const out = execFileSync("jcmd", [String(pid), "GC.heap_info"], { encoding: "utf8", windowsHide: true });
         const match = out.match(/used\s+(\d+)K/);
         return match ? Math.round(Number(match[1]) / 1024) : null;
     } catch {
@@ -132,6 +132,7 @@ function boot() {
     const child = spawn(process.execPath, [E2E_HOST, "--persistent", "--skip-preflight", "--jar-mode=rebuild"], {
         stdio: ["ignore", "pipe", "pipe"],
         env: process.env,
+        windowsHide: true,
     });
     writeFileSync(`${logPath}.pid`, String(child.pid));
     child.stdout.pipe(stream);
@@ -182,7 +183,7 @@ END $$;
         return;
     }
     execFileSync("docker", ["exec", container, "psql", "-U", "xihe", "-d", db, "-v",
-        "ON_ERROR_STOP=1", "-c", sql], { stdio: "inherit" });
+        "ON_ERROR_STOP=1", "-c", sql], { stdio: "inherit", windowsHide: true });
     say({ phase: "seed", tier, seeded: total, sessionId });
 }
 
@@ -211,7 +212,7 @@ function seedRuns() {
         return;
     }
     execFileSync("docker", ["exec", container, "psql", "-U", "xihe", "-d", db, "-v",
-        "ON_ERROR_STOP=1", "-c", sql], { stdio: "inherit" });
+        "ON_ERROR_STOP=1", "-c", sql], { stdio: "inherit", windowsHide: true });
     say({ phase: "seed-runs", tier, seeded: total, runs, sessionId });
 }
 
@@ -299,7 +300,7 @@ function seedAttachment() {
         "const fs=require('node:fs');const p=process.argv[1];const fd=fs.openSync(p,'r+');",
         "const buf=Buffer.alloc(1024*1024,7);for(let i=0;i<" + (chunks - 1) + ";i++){",
         "fs.writeSync(fd,buf,0,buf.length,i*1024*1024);}fs.closeSync(fd);",
-    ].join(""), file], { stdio: "inherit" });
+    ].join(""), file], { stdio: "inherit", windowsHide: true });
     say({ phase: "seed-attachment", sizeMb, file, container, db,
         note: "row insertion is left to the caller: attachments do not go through a JSON API, so the"
             + " storage file is the load-bearing artefact for the memory measurement" });
@@ -412,7 +413,7 @@ async function readLoop({ mode }) {
 }
 
 function teardown() {
-    execFileSync(process.execPath, [E2E_HOST, "--teardown"], { stdio: "inherit" });
+    execFileSync(process.execPath, [E2E_HOST, "--teardown"], { stdio: "inherit", windowsHide: true });
     say({ phase: "teardown", note: "re-check: reserved ports FREE, containers 0, host root removed" });
 }
 
@@ -474,7 +475,7 @@ SELECT 'workspace=${workspaceId} principal=${principalId} session=${sessionId} b
         return;
     }
     execFileSync("docker", ["exec", container, "psql", "-U", "xihe", "-d", db, "-v",
-        "ON_ERROR_STOP=1", "-c", sql], { stdio: "inherit" });
+        "ON_ERROR_STOP=1", "-c", sql], { stdio: "inherit", windowsHide: true });
     say({ phase: "seed-fixtures", workspaceId, principalId, sessionId, branchId });
 }
 

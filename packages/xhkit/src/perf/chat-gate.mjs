@@ -2,13 +2,13 @@
 /**
  * PLAN-0670 M4 / T4.1+T4.3+T4.4 — one-command perf gate.
  *
- *   mise run perf:chat                 # full: boot isolated stack → seed → measure 1k/5k/20k
+ *   xhkit perf chat-gate                # full: boot isolated stack → seed → measure 1k/5k/20k
  *                                      #       → evaluate thresholds → teardown → PASS/FAIL
- *   mise run perf:chat -- --dry-run    # no stack: evaluate the recorded fixture + print the plan
- *   mise run perf:chat -- --self-check # no stack: prove the gate can go red (impossible thresholds)
- *   mise run perf:chat -- --metrics <file>            # evaluate an existing metrics file
- *   mise run perf:chat -- --with-ui [--ui-metrics f]  # also run the WebUI stage (Playwright)
- *   mise run perf:chat -- --write-thresholds          # backfill thresholds = measured × 1.5
+ *   xhkit perf chat-gate --dry-run      # no stack: evaluate the recorded fixture + print the plan
+ *   xhkit perf chat-gate --self-check   # no stack: prove the gate can go red (impossible thresholds)
+ *   xhkit perf chat-gate --metrics <file>            # evaluate an existing metrics file
+ *   xhkit perf chat-gate --with-ui [--ui-metrics f]  # also run the WebUI stage (Playwright)
+ *   xhkit perf chat-gate --write-thresholds          # backfill thresholds = measured × 1.5
  *
  * Exit code: 0 PASS, 1 FAIL, 2 usage/setup error. Full mode **always** tears the isolated stack down
  * (even on failure) and re-checks ports/containers. Never touches stack-1/stack-2.
@@ -19,7 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const A03 = resolve(HERE, "..", "..");
+const A03 = resolve(HERE, "..", "..", "..", "..");
 const ONE = resolve(A03, "..");
 const STATE_FILE = join(A03, ".tmp", "e2e-host", "persistent-stack.json");
 const FIXTURE = join(HERE, "fixtures", "perf-metrics-sample.json");
@@ -37,7 +37,7 @@ const node = process.execPath;
 const TIERS = (arg("tiers", "1k,5k,20k")).split(",").map((tier) => tier.trim()).filter(Boolean);
 
 function run(command, args, { quiet = false } = {}) {
-    const result = spawnSync(command, args, { encoding: "utf8", cwd: A03 });
+    const result = spawnSync(command, args, { encoding: "utf8", cwd: A03, windowsHide: true });
     if (!quiet && result.stdout) process.stdout.write(result.stdout);
     if (result.stderr) process.stderr.write(result.stderr);
     return result;
@@ -81,9 +81,9 @@ function verifyResidue(state) {
     const ports = Object.values(state.ports ?? {}).map(Number);
     const listeners = execFileSync("powershell", ["-NoProfile", "-Command",
         `(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { ${ports.map((p) => `$_.LocalPort -eq ${p}`).join(" -or ")} } | Measure-Object).Count`,
-    ], { encoding: "utf8" }).trim();
+    ], { encoding: "utf8", windowsHide: true }).trim();
     checks.push({ check: "reserved ports free", value: listeners, ok: Number(listeners) === 0 });
-    const containers = execFileSync("docker", ["ps", "-a", "--format", "{{.Names}}"], { encoding: "utf8" })
+    const containers = execFileSync("docker", ["ps", "-a", "--format", "{{.Names}}"], { encoding: "utf8", windowsHide: true })
         .split(/\r?\n/).filter((name) => name.includes("xihe-e2e")).length;
     checks.push({ check: "no xihe-e2e containers", value: containers, ok: containers === 0 });
     checks.push({ check: "persistent state removed", value: existsSync(STATE_FILE), ok: !existsSync(STATE_FILE) });
@@ -133,7 +133,7 @@ async function full() {
     // never exits, which would dead-lock a spawnSync here (observed 2026-11-05 first full run).
     const bootLog = createWriteStream(logPath, { flags: "a" });
     const bootChild = spawn(node, [E2E_HOST, "--persistent", "--skip-preflight", "--jar-mode=rebuild"], {
-        cwd: A03, stdio: ["ignore", "pipe", "pipe"], env: process.env,
+        cwd: A03, stdio: ["ignore", "pipe", "pipe"], env: process.env, windowsHide: true,
     });
     bootChild.stdout.pipe(bootLog);
     bootChild.stderr.pipe(bootLog);

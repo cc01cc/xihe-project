@@ -968,7 +968,7 @@ export function runWriteBaseline({ options, report, summary, baseline }) {
  * 只加 timeout 而不看 result.error/signal，会把「响亮挂起」变成「exit=null 恰好撞断言」的
  * 静默假绿族（D-1644②）——这里把失败原因写成明确错误码，selftest 逐例强制红。
  * 返回 null = 子进程正常跑完（退出码可能非 0，那由用例断言判，不属于基础设施失败）。
- * 与 scripts/run-with-timeout.mjs 的分类口径一致（ETIMEDOUT / error / status===null）。
+ * timeout 分类口径：ETIMEDOUT / error / status===null。
  */
 export function classifyChildFailure(result, timeoutMs) {
     if (result?.error) {
@@ -1034,7 +1034,7 @@ function runSelftest() {
         fs.writeFileSync(baselineFile, JSON.stringify(baseline));
         if (history) fs.writeFileSync(historyFile, JSON.stringify(history));
         // task-272：显式 timeout（§1.2 默认 10s，实测单 child ~450ms）。Windows 注意：
-        // spawnSync 的 timeout 杀的是子进程本身而非整棵子树（run-with-timeout.mjs 同款限制）——
+        // spawnSync 的 timeout 杀的是子进程本身而非整棵子树——
         // 子门自己的 git/pwsh 调用也都有 timeout，故孤儿进程有界；挂住夹具本身不起孙进程。
         const result = spawnSync(
             process.execPath,

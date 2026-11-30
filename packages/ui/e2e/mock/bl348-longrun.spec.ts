@@ -9,7 +9,7 @@
  * ⇒ 这里如实描述，不再自称临时物：
  *  - **因成本默认 skip**（90s 会拖慢 mock 全量；它是全量 8 条 skip 之一），`BL348_LONGRUN=1` 才跑；
  *  - **长期口径回归不看本文件**：生产口径的 heap 采样与"拒绝对比"硬门由
- *    `scripts/l2/heap-sample.mjs`（采样）+ `scripts/l2/heap-compare.mjs`（口径不一致即拒绝算 delta）
+ *    采样探针 + `xhkit l2 heap-compare`（口径不一致即拒绝算 delta）
  *    承担；本探针只做一次性/周期性观测，不参与 gate。
  */
 import { expect, test } from "./helpers/mock-test";
@@ -70,10 +70,10 @@ test.describe("BL-348 长跑探针", () => {
     test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
 
     // 90s 长跑会拖慢常规 e2e：默认 skip，需要时 `BL348_LONGRUN=1 pnpm exec playwright test …`。
-    // 长期 heap 回归判定不在本文件：见 scripts/l2/heap-sample.mjs + scripts/l2/heap-compare.mjs。
+    // 长期 heap 回归判定不在本文件：见采样探针 + xhkit l2 heap-compare。
     test.skip(
         !process.env.BL348_LONGRUN,
-        "90s 长跑探针默认跳过（BL348_LONGRUN=1 启用；长期 heap 硬门见 scripts/l2/heap-compare.mjs）",
+        "90s 长跑探针默认跳过（BL348_LONGRUN=1 启用；长期 heap 硬门见 xhkit l2 heap-compare）",
     );
     test("90s 连续滚动：每 15s 采 heap", async ({ page }) => {
         await setupMockAuth(page);

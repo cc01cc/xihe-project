@@ -6,7 +6,7 @@
 // 一个类**。本脚本把 2026-11-05 手工做的 17 类矩阵固化成命令，round3 若再有红，直接跑它。
 //
 // USAGE
-//   node scripts/l2/solo-rerun.mjs --root <repo> [--target-root <dir>] [--out <tsv>]
+//   xhkit l2 solo-rerun --root <repo> [--target-root <dir>] [--out <tsv>]
 //                                  [--whole-run-json <clean-sequential-result.json>]
 //                                  [--class <SimpleOrFqcn>]... [--classes-file <file>]
 // 默认类表 = 2026-11-05 的 17 类（含基线 3 类与 flaky 1 类），可用 --class 覆盖。
@@ -40,7 +40,7 @@ const flags = (name) => {
 
 function readToplevel() {
   try {
-    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8' }).trim();
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8', windowsHide: true }).trim();
   } catch {
     return null;
   }
@@ -93,7 +93,7 @@ function runOne(className) {
   const startedAt = Date.now();
   return new Promise((done) => {
     const shell = process.platform === 'win32' ? (process.env.ComSpec || 'cmd.exe') : 'sh';
-    const child = spawn(shell, ['/c', command], { cwd: MODULE, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(shell, ['/c', command], { cwd: MODULE, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const chunks = [];
     child.stdout.on('data', (buffer) => chunks.push(buffer));
     child.stderr.on('data', (buffer) => chunks.push(buffer));

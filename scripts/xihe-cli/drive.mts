@@ -17,7 +17,7 @@
  *   <li><b>逐字复用</b> `SCHEMA_VERSION` / `VERDICTS` / `CODES` / `createReceipt`；</li>
  *   <li><b>复用「假绿」语义</b>：`verdict=pass` 但 `executed.events` 不是正数 ⇒ 判 error；
  *       超时同样判 error，不许 pass；</li>
- *   <li><b>不往 `GATES` 加第 8 条</b>，也不让 `gate-receipt-read` 认识 drive 门。</li>
+ *   <li><b>不往 `GATES` 加第 8 条</b>，也不让旧的 receipt 汇总器认识 drive 门。</li>
  * </ul>
  *
  * <h3>为什么 `validateDriveReceipt` 不直接调 `validateReceipt` 就完事（必须说清）</h3>
@@ -32,7 +32,7 @@
  * 用例会红（而不是静默放行）。</p>
  *
  * <h3>落盘目录**必须**与 gate receipts 分开</h3>
- * <p>drive receipt 的 `gate` 不在 `GATES` 里。若与门批次同目录，`gate-receipt-read.mjs <dir>`
+ * <p>drive receipt 的 `gate` 不在 `GATES` 里。若与门批次同目录，旧的 receipt 汇总器
  * 会读到一条「未知门」⇒ 整批判 ERROR（一行坏数据拖垮一批真门的结论）。故默认写
  * `<repo>/.tmp/xh/receipts/drive/`；**不要把这个目录挪到门批次目录下**（用例钉着）。
  * `.tmp` 已被 `.gitignore` 的 `*.tmp` 覆盖（`git check-ignore` 实测），不会污染工作树。</p>

@@ -9,7 +9,7 @@
 //    现在 expected==0 ⇒ NOT_EVALUATED + exit 2。判据矩阵在 `lib/coverage-verdict.test.mjs`，
 //    这里只测**真进程**的行为（argv → stdout → 退出码）。
 //
-// 跑法：`node --test scripts/l2/shard-report.test.mjs`（已挂进 `mise run test:cli`）。
+// 跑法：`node --test packages/xhkit/test/l2/shard-report.test.mjs`（已挂进 `mise run test:xhkit`）。
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -19,9 +19,9 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SCRIPT = fileURLToPath(new URL('./shard-report.mjs', import.meta.url));
-/** 仓库根：本文件在 `scripts/l2/` 下，不依赖 cwd。 */
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const SCRIPT = fileURLToPath(new URL('../../src/l2/shard-report.mjs', import.meta.url));
+/** 仓库根：本文件在 `packages/xhkit/test/l2/` 下，不依赖 cwd。 */
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** 任意子目录都行；这里选一个有 git 上下文但不是 toplevel 的真实目录。 */
 const SUBDIR = join(REPO_ROOT, 'packages', 'control-plane');
 

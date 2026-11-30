@@ -20,7 +20,7 @@
 //                                        class with the same key pays a fresh startup again.
 // Hence: distinct keys = floor(context count); dirties add re-creations on top.
 //
-// USAGE node scripts/l2/context-census.mjs [--root <dir>] [--json]
+// USAGE xhkit l2 context-census [--root <dir>] [--json]
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';

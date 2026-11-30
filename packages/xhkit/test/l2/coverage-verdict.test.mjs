@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // BL-572 / D-816：覆盖判据的三种结论必须都被钉住 —— 尤其是「没有分母」不许算绿。
-// 跑法：`node --test scripts/l2/lib/coverage-verdict.test.mjs`（已挂进 `mise run test:cli`）。
+// 跑法：`node --test packages/xhkit/test/l2/coverage-verdict.test.mjs`（已挂进 `mise run test:xhkit`）。
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { EXIT_CODES, coverageVerdict, coverageVerdictNote } from './coverage-verdict.mjs';
+import { EXIT_CODES, coverageVerdict, coverageVerdictNote } from '../../src/l2/lib/coverage-verdict.mjs';
 
 const names = (...items) => items;
 

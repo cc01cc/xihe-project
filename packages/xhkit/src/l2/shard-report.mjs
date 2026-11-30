@@ -3,7 +3,7 @@
 // per-shard tests / failures / errors / skipped, the failing class list, the union coverage check, and
 // whether the framework's context cache summary is present (creations) in a non-instrumented run.
 //
-// USAGE node scripts/l2/shard-report.mjs [--root <worktree>] [--log-dir <dir>] [--json <file>]
+// USAGE xhkit l2 shard-report [--root <worktree>] [--log-dir <dir>] [--json <file>]
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ const flag = (name, fallback) => {
  */
 function readToplevel() {
   try {
-    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8' }).trim();
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8', windowsHide: true }).trim();
   } catch (error) {
     console.error(`[shard-report] git rev-parse --show-toplevel failed; falling back to cwd (${process.cwd()}): ${error instanceof Error ? error.message : String(error)}`);
     return null;

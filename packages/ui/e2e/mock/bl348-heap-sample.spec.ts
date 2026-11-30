@@ -1,13 +1,13 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
 /**
- * BL-348 heap 口径通道的**采样夹具**（由 `scripts/l2/heap-sample.mjs` 驱动，也可单独跑）。
+ * BL-348 heap 口径通道的**采样夹具**（由采样探针驱动，也可单独跑）。
  *
  * 与 `bl329-long-session-budget.spec.ts` 的分工：
  * - 那个用例是**预算门**（断言预算，跑在 dev server 上，heap 只做量级 sanity）；
  * - 本夹具是**通道**（不做断言，只**如实采样**并写 JSON）：用 **CDP** 取堆/DOM 计数，
  *   因为 `performance.memory.usedJSHeapSize` 在 dev 构建下含运行时与 sourcemap，不可比。
  *
- * 采样协议（与 `scripts/l2/heap-sample.mjs` 的 PROTOCOL 一致，改一处必须改另一处）：
+ * 采样协议（与采样探针的 PROTOCOL 一致，改一处必须改另一处）：
  *   `HeapProfiler.collectGarbage` ×2 → 等 rAF → 连采 5 次（间隔 100ms）→ 取中位 + min/max。
  */
 import { expect, test } from "./helpers/mock-test";

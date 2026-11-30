@@ -6,7 +6,7 @@
     "note": "M4 门禁阈值（Lead 2026-11-05 批准，一条不改）。数值来源：全量首跑（host-1793823817017-e13c，HEAD f599acce，flyway=122，单机/隔离栈/空载）。p95 保持 500/1000/2000 不按 226ms 收紧（空载≠生产）；responseBytes.mean / heapPeakMb / rssGrowthMb 按实测×1.5 回填。provisional 保持 true（首跑不足以定案）。",
     "seedProfileWarning": "responseBytes 阈值绑定本门禁自己的 seed profile（短消息 + 10% tool JSON + 5% 长文本）——与 M2d 的 1KB filler profile（20k≈23.3MB）不可混用，也不要把 M2d 的响应体积拿来对本门禁阈值。",
     "backfillRule": "阈值 = 实测值 × 1.5（responseBytes.mean / heapPeakMb / rssGrowthMb）；p95 在拿到 ≥2 次稳定数据前保持 500/1000/2000；连续 2 次跑稳定后收紧到 ×1.3。",
-    "backfillCommand": "node scripts/perf/chat-gate.mjs --full --write-thresholds",
+    "backfillCommand": "xhkit perf chat-gate --full --write-thresholds",
     "measuredAt": "2026-11-05T04:23+08:00",
     "measuredStack": "e2e-host host-1793823817017-e13c (cp=27630, pg=27633, flyway=122, HEAD f599acce, boot 30.78s)",
     "measuredNumbers": {

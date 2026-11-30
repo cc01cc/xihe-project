@@ -13,7 +13,7 @@
  *
  * Why not a markdown-generator dependency: `@redocly/cli` / `widdershins` / `js-yaml` / `yaml`
  * are all absent and this session cannot install packages. The repo already ships a mature YAML
- * parser — PyYAML in the agent venv (the same interpreter `scripts/l2/run-shards-sequential.mjs`
+ * parser — PyYAML in the agent venv (the same interpreter `xhkit l2 run-shards`
  * drives). Workspace rules forbid hand-writing a YAML parser, so parsing is delegated to PyYAML
  * while every formatting/policy decision stays here in Node.
  *

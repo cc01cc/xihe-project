@@ -222,13 +222,13 @@ let journeyCtx: JourneyContext | null = null;
 // 小工具：证据落点 / caliber / psql
 // ---------------------------------------------------------------------------
 
-/** one 工作区根标记（同 PLAN-0682 bl382 spec 与 scripts/perf/run-baseline.mjs 口径）。 */
+/** one 工作区根标记（同 PLAN-0682 bl382 spec 与 xhkit perf 口径）。 */
 function resolveOneRoot(): string {
     const hostRoot = process.env.XIHE_WORKSPACE_HOST_ROOT;
     const start = hostRoot ? path.resolve(hostRoot, "../../..") : process.cwd();
     let dir = path.resolve(start);
     for (;;) {
-        if (existsSync(path.join(dir, "A03-xihe", "scripts", "perf", "run-baseline.mjs"))) {
+        if (existsSync(path.join(dir, "A03-xihe", "packages", "xhkit", "package.json"))) {
             return dir;
         }
         const parent = path.dirname(dir);
@@ -237,7 +237,7 @@ function resolveOneRoot(): string {
     }
     throw new Error(
         `[PLAN-0683] cannot find the one workspace from ${start}; expected ` +
-            "A03-xihe/scripts/perf/run-baseline.mjs (one root marker)",
+            "A03-xihe/packages/xhkit/package.json (one root marker)",
     );
 }
 

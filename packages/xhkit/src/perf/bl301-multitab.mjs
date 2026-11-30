@@ -3,7 +3,7 @@
  * BL-301 — 多会话/多标签叠加下的 WebUI 进程内存与主线程表现（测量工具，不改 UI 代码）。
  *
  * 前提：e2e-host `--persistent` 已启动（`.tmp/e2e-host/persistent-stack.json`）。
- * 用法：node scripts/perf/bl301-multitab.mjs [--out <json>]
+ * 用法：xhkit perf bl301-multitab [--out <json>]
  *
  * 档位（每档独立 browser context，避免互相污染）：
  *   1 tab  : [5k]
@@ -21,7 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const A03 = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const A03 = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const requireUi = createRequire(`${A03}/packages/ui/package.json`);
 const { chromium } = requireUi('@playwright/test');
 
@@ -50,7 +50,7 @@ mkdirSync(dirname(OUT), { recursive: true });
 
 function psql(sql) {
     return execFileSync('docker', ['exec', pgContainer, 'psql', '-U', 'xihe', '-d', pgDb, '-tAc', sql],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true }).trim();
 }
 
 async function api(method, path, { token, workspaceId, body } = {}) {
@@ -75,7 +75,7 @@ function processRssBytes(pids) {
     if (pids.length === 0) return null;
     const command = `$ids=@(${pids.join(',')}); (Get-Process -Id $ids -ErrorAction SilentlyContinue | Measure-Object -Property WorkingSet64 -Sum).Sum`;
     const output = execFileSync('powershell', ['-NoProfile', '-Command', command],
-        { encoding: 'utf8' }).trim();
+        { encoding: 'utf8', windowsHide: true }).trim();
     return output ? Number(output) : null;
 }
 
@@ -83,14 +83,14 @@ function processRssBytes(pids) {
 const CP_PID = state.pids['control-plane'];
 function cpHeapUsedKb() {
     try {
-        const text = execFileSync('jcmd', [String(CP_PID), 'GC.heap_info'], { encoding: 'utf8' });
+        const text = execFileSync('jcmd', [String(CP_PID), 'GC.heap_info'], { encoding: 'utf8', windowsHide: true });
         const matches = [...text.matchAll(/used\s+(\d+)K/g)];
         if (matches.length === 0) return null;
         return matches.reduce((sum, match) => sum + Number(match[1]), 0);
     } catch { return null; }
 }
 function cpForceGc() {
-    try { execFileSync('jcmd', [String(CP_PID), 'GC.run'], { encoding: 'utf8' }); } catch { /* ignore */ }
+    try { execFileSync('jcmd', [String(CP_PID), 'GC.run'], { encoding: 'utf8', windowsHide: true }); } catch { /* ignore */ }
 }
 
 // ---- fixture：workspace / principal / provider connection ----

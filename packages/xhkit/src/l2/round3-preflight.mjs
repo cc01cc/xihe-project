@@ -12,7 +12,7 @@
  *   - `--json` 输出结构化结果（给 CI / 自动派活用）；失败退出码 1，用法错误 2。
  *
  * USAGE
- *   node scripts/l2/round3-preflight.mjs --expect-sha <sha> [--root <repo>] [--target-root <dir>] [--json]
+ *   xhkit l2 round3-preflight --expect-sha <sha> [--root <repo>] [--target-root <dir>] [--json]
  *
  *   --expect-sha <sha>   必填。期望的靶 SHA（接受完整 40 位或短前缀，如 9726ef82）。
  *   --root <repo>        仓库根，默认取当前目录的 `git rev-parse --show-toplevel`。
@@ -87,7 +87,7 @@ const E2E_PORT_MIN = 27000;
 const E2E_PORT_MAX = 28511;
 
 if (!EXPECT_SHA) {
-  console.error('usage: node scripts/l2/round3-preflight.mjs --expect-sha <sha> [--root <repo>] [--target-root <dir>] [--json]');
+  console.error('usage: xhkit l2 round3-preflight --expect-sha <sha> [--root <repo>] [--target-root <dir>] [--json]');
   process.exit(2);
 }
 
@@ -98,7 +98,7 @@ if (!existsSync(join(ROOT, '.git')) && !existsSync(join(ROOT, 'packages'))) {
 }
 
 function gitToplevel() {
-  const res = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  const res = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true });
   if (res.status === 0) return res.stdout.trim();
   return process.cwd();
 }
@@ -108,6 +108,7 @@ function run(command, { cwd = ROOT, timeout = 120_000 } = {}) {
   const res = spawnSync(shell, ['/c', command], {
     cwd,
     encoding: 'utf8',
+    windowsHide: true,
     timeout,
     windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
