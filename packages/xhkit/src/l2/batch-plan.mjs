@@ -11,9 +11,9 @@
 // commands.
 //
 // Usage:
-//   node scripts/e2e-batch-plan.mjs --list [--json]
-//   node scripts/e2e-batch-plan.mjs --batch=<name> [--sha=<12位>] [--json]
-//   node scripts/e2e-batch-plan.mjs --help
+//   xhkit l2 batch-plan --list [--json]
+//   xhkit l2 batch-plan --batch=<name> [--sha=<12位>] [--json]
+//   xhkit l2 batch-plan --help
 //
 //   --list          list every batch with member count and the exclusive marker
 //   --batch=<name>  print the plan for one batch
@@ -37,11 +37,11 @@
 //     XIHE_CP_TARGET_DIR (scripts/e2e-host.mjs:59-63).
 
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
-const projectDir = dirname(import.meta.dirname)
+const projectDir = join(import.meta.dirname, '../../../..')
 const uiDir = join(projectDir, 'packages', 'ui')
-const batchesFile = join(projectDir, 'scripts', 'e2e-batches.jsonc')
+const batchesFile = join(projectDir, 'config', 'e2e-batches.jsonc')
 const defaultBuildRoot = 'C:/xihe-build/e2e'
 const perRunBuildRoot = 'C:/xihe-build/e2e-runs/<runId>'
 
@@ -79,7 +79,7 @@ function stripJsonComments(text) {
 }
 
 function failUsage(message) {
-  console.error(`[e2e-batch-plan] ${message}`)
+  console.error(`[xhkit l2 batch-plan] ${message}`)
   process.exit(2)
 }
 
@@ -236,7 +236,7 @@ function printPlan(plan) {
 
 function main(argv) {
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log('node scripts/e2e-batch-plan.mjs --list [--json] | --batch=<name> [--sha=<12位>] [--json]')
+    console.log('xhkit l2 batch-plan --list [--json] | --batch=<name> [--sha=<12位>] [--json]')
     console.log('退出码：0 可打印 / 2 用法或未知批次 / 3 阻塞前置')
     return
   }
@@ -275,7 +275,7 @@ function main(argv) {
     for (const row of rows) {
       console.log(`${row.batch}\t${row.exclusive ? 'EXCLUSIVE' : 'shareable'}\t${row.stack}\t${row.specs} spec(s)\t${row.description}`)
     }
-    console.log(`\n${rows.length} batch(es) in scripts/e2e-batches.jsonc; 详细计划：node scripts/e2e-batch-plan.mjs --batch=<name> --sha=<12位>`)
+    console.log(`\n${rows.length} batch(es) in config/e2e-batches.jsonc; 详细计划：xhkit l2 batch-plan --batch=<name> --sha=<12位>`)
     return
   }
 
@@ -284,7 +284,7 @@ function main(argv) {
   if (!name) failUsage('--batch= needs a batch name')
   const batch = batches[name]
   if (!batch) {
-    console.error(`[e2e-batch-plan] unknown --batch=${name}; available: ${Object.keys(batches).join(', ')}`)
+    console.error(`[xhkit l2 batch-plan] unknown --batch=${name}; available: ${Object.keys(batches).join(', ')}`)
     process.exit(2)
   }
 

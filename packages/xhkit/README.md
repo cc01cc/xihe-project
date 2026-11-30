@@ -8,7 +8,7 @@ xhkit gate run <id>... [--json] [--concurrency <n>] [--fail-fast]
 xhkit gate run --all [--json] [--concurrency <n>] [--fail-fast]
 xhkit e2e <command> [args...]
 xhkit perf <command> [args...]
-xhkit l2 <command> [args...]
+xhkit l2 <command> [args...]    # 含 batch-plan（只读规划，不启动栈）
 xhkit log [--run <id> | --request <id> | --session <id>] [options]
 ```
 

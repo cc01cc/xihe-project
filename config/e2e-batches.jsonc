@@ -2,7 +2,7 @@
   // XH host E2E batch manifest (PLAN-0375 R4, BL-40).
   //
   // One batch = one isolated run with a single llm-mode. `--batch=<name>` on
-  // scripts/e2e-host.mjs expands `specs`; the batch `llmMode` applies unless
+  // xhkit l2 batch-plan and scripts/e2e-host.mjs expand `specs`; the batch `llmMode` applies unless
   // --llm-mode= (or XIHE_E2E_LLM_MODE) is given explicitly. Spec mode gates
   // live in the specs themselves: a run executes the cases whose gate matches
   // the selected mode and skips the rest (that is expected, not a failure).
@@ -186,7 +186,7 @@
     // 窗口维度是 run（一套隔离栈 + 一个钉靶 SHA），一个 run 可承接多个 PLAN 的验收项。
     // 下面这些字段里只有 description / llmMode / specs 被 e2e-host.mjs 直接读取
     // （:195 / :277 / :279）；exclusive / stack / env / requiredEnv / expectTests /
-    // reportNames / evidence 是给 scripts/e2e-batch-plan.mjs 与操作员的批次契约，
+    // reportNames / evidence 是给 `xhkit l2 batch-plan` 与操作员的批次契约，
     // runner 不会自动应用 env —— 必须按 planner 打印的 $env: 行手动设置。
     // 追加成员的前置：带 @host 车道标签（packages/ui/e2e/playwright.config.ts:42 的
     // grep /@host/ 会过滤掉没有标签的 spec，表现为 No tests found）、self-seed、无顺序依赖。

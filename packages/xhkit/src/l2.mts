@@ -7,6 +7,10 @@ const HELP: ToolHelp = {
 };
 
 export const L2_COMMANDS: ToolCommands = {
+    "batch-plan": {
+        script: "l2/batch-plan.mjs",
+        summary: "plan one host E2E batch without running it",
+    },
     "run-shards": {
         script: "l2/run-shards-sequential.mjs",
         summary: "run control-plane tests as sequential shards",

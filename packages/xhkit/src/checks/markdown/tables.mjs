@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * check-md-tables.mjs — 检查 Markdown 表格结构（GFM）
+ * tables.mjs — 检查 Markdown 表格结构（GFM）
  *
  * 背景（2026-11-06 事故）：XH 台账曾在表头为 2 列的 `## 变更记录` 表里被追加了 3–4 列的 BL 行，
  * 且多处单元格内联代码里含未转义的 `|`（如 `` `(?:-|_)` ``、`` `following | detached` ``），
  * GFM 会把它们当列分隔符 ⇒ 整表错位、后续行退化成普通段落，页面渲染全乱。
  *
  * 用法：
- *   node scripts/check-md-tables.mjs             # 默认只扫 **git 跟踪**的 AGENTS.md / internal/**\/*.md / docs/**\/*.md / tools/**\/*.md / plans/**\/*.md（`plans/archive/` 除外）
- *   node scripts/check-md-tables.mjs <paths...>  # 指定文件或目录（**含 gitignored，一律照扫**；**不受排除面影响**）
- *   node scripts/check-md-tables.mjs --quiet     # 只压掉末尾汇总行
- *   node scripts/check-md-tables.mjs --json      # 结构化输出（{scope,enforce,scanned,problems,issues[]}）
- *   node scripts/check-md-tables.mjs --fix       # **机械转义**表格行 code span 内的裸 `|` ⇒ `\|`（幂等；**不改排除面**）
- *   node scripts/check-md-tables.mjs --enforce   # 显式阻断语义标记（判据不变：problems>0 ⇒ exit 1；SUGGEST 不阻断）
- *   node scripts/check-md-tables.mjs --selftest  # 检查器自测（正例 + 负例）
+ *   node packages/xhkit/src/checks/markdown/tables.mjs             # 默认只扫 **git 跟踪**的 AGENTS.md / internal/**\/*.md / docs/**\/*.md / tools/**\/*.md / plans/**\/*.md（`plans/archive/` 除外）
+ *   node packages/xhkit/src/checks/markdown/tables.mjs <paths...>  # 指定文件或目录（**含 gitignored，一律照扫**；**不受排除面影响**）
+ *   node packages/xhkit/src/checks/markdown/tables.mjs --quiet     # 只压掉末尾汇总行
+ *   node packages/xhkit/src/checks/markdown/tables.mjs --json      # 结构化输出（{scope,enforce,scanned,problems,issues[]}）
+ *   node packages/xhkit/src/checks/markdown/tables.mjs --fix       # **机械转义**表格行 code span 内的裸 `|` ⇒ `\|`（幂等；**不改排除面**）
+ *   node packages/xhkit/src/checks/markdown/tables.mjs --enforce   # 显式阻断语义标记（判据不变：problems>0 ⇒ exit 1；SUGGEST 不阻断）
+ *   node packages/xhkit/src/checks/markdown/tables.mjs --selftest  # 检查器自测（正例 + 负例）
  * 退出码：0 无问题；1 有问题
  *
  * 2026-11-13（task-222）：默认面**加入 `tools/`**（此前只有 AGENTS.md/internal/docs ⇒ `tools/` 下的表格问题
@@ -26,7 +26,7 @@
  * 不是加白名单：排除面仍照扫、照报（汇总行 + `--json` 的 `excluded`），只是不计入 `problems` —— 因为
  * 那是历史归档（1021 处问题 / 327 文件，原文形态即证据，改写=篡改历史），纳入会让门**恒红**，恒红的
  * 信号等于没有信号（同 `D-1005 #4` 的救生包口径）。要审它请显式传路径：
- * `node scripts/check-md-tables.mjs plans/archive`（显式面不受排除影响）。
+ * `node packages/xhkit/src/checks/markdown/tables.mjs plans/archive`（显式面不受排除影响）。
  *
  * 判据（2026-11-10 合并 task-110：并入 md-table-signals 的「逐行列数」判据，不建第二套门禁）：
  *   ① 单元格内联代码含未转义 `|`（含「列数巧合一致、内容错位」的情形 —— 那类只有本条能抓）
@@ -56,7 +56,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { parse } from "../packages/devkit-core/src/kernel/index.mts";
+import { parse } from "../../../../devkit-core/src/kernel/index.mts";
 
 const CLI = parse(process.argv.slice(2), {
   strings: ["baseline", "baseline-inline", "write-baseline"],
@@ -136,7 +136,7 @@ const EXCLUDE_SCOPES = [
     // ③ 归档面的收敛路径不是修表格，而是「归档 = 只读」，要修只能先解冻。
     // 边界 1：**排除 ≠ 看不见** —— 仍照扫、照报，进 `excluded`（汇总行**每次**打印 文件数/未计入问题数，
     //        不许静默；Lead 2026-11-13 收卡裁定，原文「排除面每次输出都必须照报文件数与问题数」）；
-    // 边界 2：**显式传路径不受排除影响** —— 要审归档就 `node scripts/check-md-tables.mjs plans/archive`；
+    // 边界 2：**显式传路径不受排除影响** —— 要审归档就 `node packages/xhkit/src/checks/markdown/tables.mjs plans/archive`；
     //        `--fix` 同样拒改（存档副本不改写）；
     // 边界 3（Lead 2026-11-13 追加）：**将来若要纳面，必须先给出归档的收敛路径**，而且那不是
     //        「把 1021 处表格改绿」—— 那等于改历史证据。没有收敛路径之前，这里的判定不可被
@@ -329,7 +329,7 @@ const escapeCodePipes = (line) => {
 };
 
 // ── selftest：检查器自身的正例/负例（防「为了变绿把检查关掉」） ──────────────
-// 用法：node scripts/check-md-tables.mjs --selftest
+// 用法：node packages/xhkit/src/checks/markdown/tables.mjs --selftest
 // 每个用例写一个临时 .md 到 os.tmpdir()，用子进程跑本脚本（与本文件同版本），
 // 断言「该报的仍报、不该报的不报」。临时目录与既有 scripts/validate-handoff.selftest.mjs 同惯例。
 const hasGit = (() => {

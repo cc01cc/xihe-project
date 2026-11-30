@@ -219,7 +219,7 @@ if (expectTests !== null && (!Number.isInteger(expectTests) || expectTests < 0))
   console.error(`[e2e-host] invalid --expect-tests=${expectTestsRaw}; expected a non-negative integer`)
   process.exit(2)
 }
-const e2eBatchesFile = join(projectDir, 'scripts', 'e2e-batches.jsonc')
+const e2eBatchesFile = join(projectDir, 'config', 'e2e-batches.jsonc')
 
 // PLAN-0375 (R4): batch manifest. A batch pins one llm-mode and a spec list, so
 // `--batch=<name>` replaces hand-listing specs for a lane/mode combination.
@@ -812,7 +812,7 @@ usage: node scripts/e2e-host.mjs [runner flags] [playwright args...]
 runner flags:
   --include-docker-frozen  collect the docker-frozen specs/cases too (default: skipped as "DOCKER_FROZEN")
 --llm-mode=<mode>     spec gate mode (mock default; also real / write_file / approval / spawn_agent / history-marker / job / job-cancel / exec_command / overflow / reasoning / success)
-  --batch=<name>        expand a batch from scripts/e2e-batches.jsonc; the batch llm-mode applies unless --llm-mode is explicit
+  --batch=<name>        expand a batch from config/e2e-batches.jsonc; the batch llm-mode applies unless --llm-mode is explicit
                         (positional spec paths are ADDED to the batch, not a narrowing — use --only; a differing
                         --llm-mode/XIHE_E2E_LLM_MODE is refused unless --allow-llm-mode-override)
   --only=<path|base|fragment>  narrow an expanded --batch to one target: exact path or basename first, then a substring
@@ -2600,7 +2600,7 @@ async function runPlaywright() {
 }
 
 /**
- * BL-421: not every self-skip is a hole. `scripts/e2e-batches.jsonc` is explicit that a
+ * BL-421: not every self-skip is a hole. `config/e2e-batches.jsonc` is explicit that a
  * batch selects one llm-mode and the specs gated for the other modes skip by design. Two
  * classes are therefore acceptable, and they are proven from the report annotation rather
  * than from the skip count:

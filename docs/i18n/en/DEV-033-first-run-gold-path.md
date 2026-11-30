@@ -137,7 +137,7 @@ Also covered, outside C1–C8: C9 a connection verifies `READY` and the fake mod
 ### 5.4 Replaying the matrix (E2E lane)
 
 ```powershell
-# Fresh isolated stack per round; PG container + random ports, torn down afterwards (batch list in scripts/e2e-batches.jsonc)
+# Fresh isolated stack per round; PG container + random ports, torn down afterwards (batch list in config/e2e-batches.jsonc)
 node scripts/e2e-host.mjs --batch=<batch> --retries=0
 # Equivalent mise entry (single spec / manual flags)
 mise run test:e2e:host -- e2e/real/<spec>.ts   # PLAN-0612 host lane

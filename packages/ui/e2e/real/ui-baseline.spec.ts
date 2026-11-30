@@ -1980,7 +1980,7 @@ async function runMatrix(
                     )
                     .toBe(true);
                 // task-150 / DSD-1515：工作区配置入口从导航面板区头删除后不得再常驻。
-                // 追溯门（check-decision-test-map）D-1907/C-1 的断言锚点就是下一句的开头。
+                // 旧决策追溯检查 D-1907/C-1 的断言锚点就是下一句的开头。
                 const configEntryCount = await page
                     .locator('[data-testid^="sidebar-workspace-config"]')
                     .count();

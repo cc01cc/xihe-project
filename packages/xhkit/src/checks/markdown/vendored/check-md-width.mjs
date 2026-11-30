@@ -5,7 +5,7 @@
 // check-md-width.mjs — Markdown 行宽 + 段落级判据（单算法：显示列，CJK/全角记 2）
 //
 // 上游唯一实现（task-1313）：one 侧 scripts/check-md-width.mjs 与 A03 侧
-// scripts/vendored/check-md-width.mjs 都从这里派生/委派，不再各写一份算法。
+// packages/xhkit/src/checks/markdown/vendored/check-md-width.mjs 都从这里派生/委派。
 //
 // 两条判据轴：
 //   1. 行宽：逐行显示列 > 阈值（默认 200）计入「超宽行」，按文件基线只减不增；

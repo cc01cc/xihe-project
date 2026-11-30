@@ -183,7 +183,7 @@ pnpm exec playwright test e2e/mock/ --config e2e/playwright.config.ts --workers=
 pnpm exec playwright test e2e/mock/chat.spec.ts --config e2e/playwright.config.ts
 
 # Compose-compatible real E2E (runner manages isolated Compose lifecycle; XH root)
-node scripts/e2e-compose.mjs e2e/real --workers=1 --retries=0
+xhkit e2e compose e2e/real --workers=1 --retries=0
 
 # Update one reviewed visual baseline on Linux only (cwd=packages/ui)
 pnpm exec playwright test e2e/mock/<reviewed-spec>.spec.ts --config e2e/playwright.config.ts --update-snapshots
@@ -191,7 +191,7 @@ pnpm exec playwright test e2e/mock/<reviewed-spec>.spec.ts --config e2e/playwrig
 
 > **Host runner CLI semantics (PLAN-0664 / BL-267, 2026-11-04)**:
 > ① `--batch=<name>` and positional spec paths are a **union** — every batch spec still runs and a positional path only appends; narrow with `--only=<full path|basename|unique substring>` (an ambiguous substring is refused with candidates instead of guessing);
-> ② a `--llm-mode` (or `XIHE_E2E_LLM_MODE`) that differs from the batch `llmMode` in `scripts/e2e-batches.jsonc` **refuses to start** (the declared lane must not be silently overridden); cross-lane debugging needs the explicit `--allow-llm-mode-override`;
+> ② a `--llm-mode` (or `XIHE_E2E_LLM_MODE`) that differs from the batch `llmMode` in `config/e2e-batches.jsonc` **refuses to start** (the declared lane must not be silently overridden); cross-lane debugging needs the explicit `--allow-llm-mode-override`;
 > ③ `--retries` is Playwright's per-test retry, `XIHE_E2E_RETRY_ROUNDS` is a whole-run replay (with a DB reset between rounds); when both are set the total attempts = rounds × (1 + retries); evidence runs should use `--retries=0` plus `XIHE_E2E_RETRY_ROUNDS=1` so a retry cannot mask a real failure;
 > ④ pre-flight your arguments without booting anything: `node scripts/e2e-host.mjs --batch=<name> [--only=…] --check-cli`.
 > ⑤ phase-order self-check (no rebuild, no window, no stack): `node scripts/e2e-host.mjs --plan-only` — it runs the real `enter()` statements in `main()` and prints `declared` (plan) vs `executed` (actual order); a mismatch exits 1, and combining it with `XIHE_E2E_EXTERNAL_SERVER=1` is refused (see §3.1c).
@@ -203,7 +203,7 @@ If Linux validation is authorized in future work, the local candidate workflow u
 pnpm exec playwright test e2e/mock/screenshots.spec.ts --config e2e/playwright.config.ts --workers=1 --retries=0
 
 # XH root; the existing runner manages the Compose lifecycle
-node scripts/e2e-compose.mjs e2e/real/screenshots.spec.ts --workers=1 --retries=0
+xhkit e2e compose e2e/real/screenshots.spec.ts --workers=1 --retries=0
 ```
 
 ### 3.1 PLAN-247 Fake LLM Host Matrix

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * scripts/check-md-emphasis.mjs — Markdown 强调符（裸 `*` / `_`）检查器（零依赖）
+ * packages/xhkit/src/checks/markdown/emphasis.mjs — Markdown 强调符（裸 `*` / `_`）检查器（零依赖）
  *
  * 背景（2026-11-09 台账渲染事故）：`internal/A03-xihe/docs/lead-decisions-ledger.md` 里两处
  * 裸星号（`xh-*.mjs`、`team_task_*`）没包反引号，被 Markdown 当强调起始符，渲染出跨段意外
@@ -32,7 +32,7 @@
  *   `--update-baseline` 仅在显式 `--yes` 时重写基线（先打印新增/减少条数），其余情况 exit 2。
  *
  * 用法：
- *   node scripts/check-md-emphasis.mjs [--path <file|dir>]... [--no-default]
+ *   node packages/xhkit/src/checks/markdown/emphasis.mjs [--path <file|dir>]... [--no-default]
  *        [--baseline <file>] [--update-baseline [--yes]] [--fix [--yes]] [--json]
  *   默认范围：docs/、internal/<项目>/docs/、.agents/skills/**（SKILL.md）、plans/<PLAN>/README.md；
  *   `--path` 可追加文件/目录（目录递归）；`--no-default` 只扫 --path 指定范围。
@@ -50,10 +50,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { parse } from '../packages/devkit-core/src/kernel/index.mts'
+import { parse } from '../../../../devkit-core/src/kernel/index.mts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-export const REPO_ROOT = resolve(HERE, '..')
+export const REPO_ROOT = resolve(HERE, '../../../../..')
 /** 基线随仓库提交（不是 CI 缓存）：既有命中记录在案，清理时才有据可查 */
 export const BASELINE_FILE = join(REPO_ROOT, '.md-emphasis-baseline.json')
 
@@ -106,7 +106,7 @@ export function excludeGlobOf(relPath) {
   return null
 }
 
-const HELP = `用法：node scripts/check-md-emphasis.mjs [--path <file|dir>]... [--no-default]
+const HELP = `用法：node packages/xhkit/src/checks/markdown/emphasis.mjs [--path <file|dir>]... [--no-default]
        [--baseline <file>] [--update-baseline [--yes]] [--fix [--yes]] [--json]
 
 检查 Markdown 里会意外产生斜体/粗体的强调符（代码块与行内反引号之外；按块边界配对）：

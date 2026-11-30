@@ -37,6 +37,14 @@ test("tool help is discoverable without running a probe", () => {
     }
 });
 
+test("l2 batch-plan reads the shared config without starting a stack", () => {
+    const result = run(["l2", "batch-plan", "--list", "--json"]);
+    assert.equal(result.status, 0, result.stderr);
+    const rows = JSON.parse(result.stdout);
+    assert.ok(Array.isArray(rows));
+    assert.ok(rows.some((row) => row.batch === "smoke"));
+});
+
 test("log help is forwarded to the package-owned implementation", () => {
     const result = run(["log", "--help"]);
     assert.equal(result.status, 0, result.stderr);

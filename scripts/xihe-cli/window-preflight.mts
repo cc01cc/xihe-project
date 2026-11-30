@@ -11,7 +11,7 @@
  * <h3>S0 三判据（T-2329 卡面原文口径）</h3>
  * <ol>
  *   <li><b>G-S0-1</b> `dev-stack status` 的 `verdict === 'healthy'`（lease cold ≠ 掉线，
- *       healthy 已含服务事实——与 e2e-window-preflight G10 同口径）；</li>
+ *       healthy 已含服务事实）；</li>
  *   <li><b>G-S0-2</b> `cpBuild.runningCommit === HEAD`（跑的是 HEAD 的 CP；任一读不出 ⇒ fail-closed，
  *       判不了不猜——gate-screenshot-preflight T-2327 同款纪律）；</li>
  *   <li><b>G-S0-3</b> 脏树条数 === EXPECT_DIRTY（**默认 0**）。期望非 0（实验需变脏）时必须显式
@@ -110,7 +110,7 @@ export function evaluateS0({ facts, options }: any) {
     // G-S0-1 栈 healthy
     const verdict = facts.stackVerdict ?? null;
     push('G-S0-1', 'stack.verdict', String(verdict ?? 'unreadable'), 'healthy', verdict === 'healthy',
-        'lease cold ≠ 掉线；healthy 已含服务事实（同 e2e-window-preflight G10）');
+        'lease cold ≠ 掉线；healthy 已含服务事实');
 
     // G-S0-2 跑的是 HEAD 的 CP（fail-closed：任一读不出即 FAIL）
     const head = typeof facts.head === 'string' && facts.head !== '' ? facts.head : null;
