@@ -20,7 +20,6 @@ import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -30,11 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -86,7 +83,6 @@ public class AgentPrincipalPresetBindingService {
     private final WorkspaceRepository workspaces;
     private final PresetGrantMaterializer materializer;
     private final AuditLogger audit;
-    private final AgentPrincipalService agentPrincipalService;
     private final GrantabilityGuard grantability;
     private final AgentBindingAtomPolicy atomPolicy;
     private final InstanceOwnerRepository owners;
@@ -98,7 +94,6 @@ public class AgentPrincipalPresetBindingService {
                                             WorkspaceRepository workspaces,
                                             PresetGrantMaterializer materializer,
                                             AuditLogger audit,
-                                            AgentPrincipalService agentPrincipalService,
                                             GrantabilityGuard grantability,
                                             AgentBindingAtomPolicy atomPolicy,
                                             InstanceOwnerRepository owners) {
@@ -109,7 +104,6 @@ public class AgentPrincipalPresetBindingService {
         this.workspaces = workspaces;
         this.materializer = materializer;
         this.audit = audit;
-        this.agentPrincipalService = agentPrincipalService;
         this.grantability = grantability;
         this.atomPolicy = atomPolicy;
         this.owners = owners;
@@ -157,14 +151,14 @@ public class AgentPrincipalPresetBindingService {
         owners.lockSingleton().orElseGet(() -> owners.save(new InstanceOwner()));
         GrantPreset role = roles.findByIdForUpdate(roleId).orElseThrow(() -> new CpApiException(
                 HttpStatus.NOT_FOUND, "ROLE_NOT_FOUND", "Role not found"));
-        // Forbidden atoms first: 409 must not depend on which scope the caller can authorize.
-        requireBindableAtoms(roleId);
+        // Forbidden atoms and the exact credential resource rule first: 409 must not depend on
+        // which scope the caller can authorize.
+        atomPolicy.assertAgentBindable(roleId);
         AccessScope scope = deriveScope(authWorkspaceId, instanceTier, canManageWorkspace);
         String auditWorkspaceId = scope.id() == null ? null : scope.id().toString();
         AgentPrincipal principal = principals.findByIdForUpdate(principalId)
                 .filter(found -> found.getDisabledAt() == null)
                 .orElseThrow(AgentPrincipalPresetBindingService::principalNotFound);
-        atomPolicy.assertAgentBindable(roleId);
         atomPolicy.assertWithinCap(principal.getId(), roleId, scope.id());
         // task-971: binding a role to an agent principal is agent-template materialization, not a
         // human grant — the judge is "may an agent hold these atoms + may the caller administer this
@@ -268,65 +262,6 @@ public class AgentPrincipalPresetBindingService {
         if (workspaces.findById(workspaceId).isEmpty()) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found");
         }
-    }
-
-    /**
-     * BL-287 (Lead ruling 2026-11-05): the agent's workspace <b>cap is a hard ceiling</b>.
-     * A binding whose role atoms exceed that cap would pass this API and then be silently denied at
-     * authorization time ({@code GrantAuthorizationService.allows} intersects the session snapshot),
-     * so it is refused here instead with the offending atom names.
-     *
-     * <p>Only workspace-scoped bindings are checked: the cap is a per-workspace value and an
-     * instance-scoped binding has no single cap to compare against (it would need the intersection of
-     * every bound workspace). Seeds/default grants never pass through this method.</p>
-     */
-    private void requireWithinCap(UUID principalId, UUID roleId, AccessScope scope) {
-        if (scope.id() == null) {
-            return;
-        }
-        Set<String> capAtoms = new LinkedHashSet<>();
-        JsonNode cap = agentPrincipalService.resolveCapFor(principalId, scope.id());
-        if (cap != null && cap.isArray()) {
-            for (JsonNode atom : cap) {
-                JsonNode actionClass = atom.get("actionClass");
-                if (actionClass != null && actionClass.isTextual()) {
-                    capAtoms.add(actionClass.asText());
-                }
-            }
-        }
-        Set<String> exceeding = new LinkedHashSet<>();
-        for (GrantPresetAtom permission : permissions.findByIdRoleId(roleId)) {
-            String atom = permission.actionClass();
-            if (atom != null && !capAtoms.contains(atom)) {
-                exceeding.add(atom);
-            }
-        }
-        if (!exceeding.isEmpty()) {
-            throw new CpApiException(HttpStatus.CONFLICT, "ROLE_BINDING_EXCEEDS_CAP",
-                    "role atoms exceed the agent's workspace cap: "
-                            + String.join(",", exceeding));
-        }
-    }
-
-    private void requireBindableAtoms(UUID roleId) {        List<String> forbidden = forbiddenAtomsOf(roleId);
-        if (!forbidden.isEmpty()) {
-            // Contract: atom NAMES only, never the resources they would open.
-            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_FORBIDDEN_ATOMS",
-                    "role carries atoms an agent principal may never hold: " + String.join(",", forbidden));
-        }
-    }
-
-    /** The forbidden atoms of one role, in catalog order (empty when the role is bindable). */
-    public List<String> forbiddenAtomsOf(UUID roleId) {
-        java.util.Set<String> catalog = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
-        List<String> forbidden = new ArrayList<>();
-        for (GrantPresetAtom permission : permissions.findByIdRoleId(roleId)) {
-            String atom = permission.actionClass();
-            if (atom != null && catalog.contains(atom)) {
-                forbidden.add(atom);
-            }
-        }
-        return forbidden;
     }
 
     /**

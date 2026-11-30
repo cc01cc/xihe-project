@@ -176,8 +176,8 @@ public class GrantPresetAdminService {
             bindingCounts.put(role.getId(), bindings.countByRoleId(role.getId()));
         }
         return all.stream()
-                .filter(role -> PermissionAtomCatalog.canBindToAgentPrincipal(actionClasses(
-                        specsOf(permissionsByRole.getOrDefault(role.getId(), List.of())))))
+                .filter(role -> agentAtomPolicy.canBindToAgentPrincipal(
+                        permissionsByRole.getOrDefault(role.getId(), List.of())))
                 .sorted(Comparator.comparing(GrantPreset::isSystem).reversed()
                         .thenComparing(GrantPreset::getName))
                 .map(role -> toView(role,

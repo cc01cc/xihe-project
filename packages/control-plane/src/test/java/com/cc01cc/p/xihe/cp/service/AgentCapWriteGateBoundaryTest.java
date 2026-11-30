@@ -128,6 +128,77 @@ class AgentCapWriteGateBoundaryTest extends AbstractReusableIntegrationTest {
                 "the agent's effective cap keeps clipping write");
     }
 
+    @Test
+    void roleWithWildcardCredentialUseIsRefusedWhenBoundToAnAgent() {
+        User owner = fixture();
+        UUID roleId = createRoleWithResource("credential_use", "credential:*");
+        long bindingsBefore = bindingsOfRole(roleId);
+
+        CpApiException denied = assertThrows(CpApiException.class,
+                () -> bindRoleToPrincipal(roleId, owner.getId(), workspace.getId()));
+
+        assertEquals(HttpStatus.CONFLICT, denied.getStatus(), denied.getMessage());
+        assertEquals("AGENT_PRINCIPAL_FORBIDDEN_ATOMS", denied.getCode());
+        assertEquals(bindingsBefore, bindingsOfRole(roleId), "no binding row was written");
+    }
+
+    @Test
+    void roleWithPartialCredentialUseIsRefusedWhenBoundToAnAgent() {
+        User owner = fixture();
+        UUID roleId = createRoleWithResource("credential_use", "credential:ab*");
+
+        CpApiException denied = assertThrows(CpApiException.class,
+                () -> bindRoleToPrincipal(roleId, owner.getId(), workspace.getId()));
+
+        assertEquals(HttpStatus.CONFLICT, denied.getStatus(), denied.getMessage());
+        assertEquals("AGENT_PRINCIPAL_FORBIDDEN_ATOMS", denied.getCode());
+        assertEquals(0, bindingsOfRole(roleId), "no binding row was written");
+    }
+
+    @Test
+    void updatingAnAgentBoundRoleToWildcardCredentialUseIsRefusedBeforeWrite() {
+        User owner = fixture();
+        UUID roleId = createRole(READ);
+        bindRoleToPrincipal(roleId, owner.getId(), workspace.getId());
+        User superAdmin = newUser("wildcard-root");
+        bindInstanceSystemRole(superAdmin.getId(), SystemGrantPresetCatalog.SUPER_ADMIN);
+        long permissionsBefore = permissionsOf(roleId);
+
+        actAs(superAdmin);
+        CpApiException denied = assertThrows(CpApiException.class, () -> roleAdmin.update(roleId,
+                new GrantPresetAdminViews.PresetUpdate(null, null, null, List.of(
+                        new GrantPresetAdminViews.AtomInput(READ, "*"),
+                        new GrantPresetAdminViews.AtomInput("credential_use", "credential:*")))));
+
+        assertEquals(HttpStatus.CONFLICT, denied.getStatus(), denied.getMessage());
+        assertEquals("AGENT_PRINCIPAL_FORBIDDEN_ATOMS", denied.getCode());
+        assertEquals(permissionsBefore, permissionsOf(roleId), "grant_preset_atoms untouched");
+        assertEquals(List.of(READ), atomsOf(roleId));
+    }
+
+    @Test
+    void capComparesTheRoleResourceNotOnlyTheActionName() {
+        User owner = fixture();
+        String source = "fs:" + workspace.getId() + "/src";
+        String docs = "fs:" + workspace.getId() + "/docs";
+        agentPrincipalService.setWorkspaceCap(owner.getId().toString(), workspace.getId(),
+                principal.getId(), json("[{\"actionClass\":\"read\",\"resource\":\""
+                        + source + "\"}]"));
+        UUID roleId = createRoleWithResource(READ, source);
+        bindRoleToPrincipal(roleId, owner.getId(), workspace.getId());
+
+        actAs(owner);
+        CpApiException denied = assertThrows(CpApiException.class, () -> roleAdmin.update(roleId,
+                new GrantPresetAdminViews.PresetUpdate(null, null, null, List.of(
+                        new GrantPresetAdminViews.AtomInput("read", docs)))));
+
+        assertEquals(HttpStatus.CONFLICT, denied.getStatus(), denied.getMessage());
+        assertEquals("ROLE_BINDING_EXCEEDS_CAP", denied.getCode());
+        assertTrue(denied.getMessage().contains("fs:" + workspace.getId() + "/docs"),
+                "the refusal names the resource outside the cap: " + denied.getMessage());
+        assertEquals(List.of(READ), atomsOf(roleId));
+    }
+
     /**
      * Being bound at <b>instance</b> scope has no workspace cap by construction (the cap is a
      * per-workspace value), so the gate must not fire there — the positive control that keeps the
@@ -282,6 +353,15 @@ class AgentCapWriteGateBoundaryTest extends AbstractReusableIntegrationTest {
             permissionRepository.saveAndFlush(new GrantPresetAtom(
                     role.getId(), atom, PermissionAtomCatalog.atom(atom).canonicalResource()));
         }
+        return role.getId();
+    }
+
+    private UUID createRoleWithResource(String action, String resource) {
+        String name = "CAPGATE_" + UUID.randomUUID().toString().replace("-", "")
+                .substring(0, 8).toUpperCase();
+        GrantPreset role = accessRoleRepository.saveAndFlush(new GrantPreset(
+                UUID.randomUUID(), name, name, null, false));
+        permissionRepository.saveAndFlush(new GrantPresetAtom(role.getId(), action, resource));
         return role.getId();
     }
 

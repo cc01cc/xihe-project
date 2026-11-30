@@ -17,7 +17,6 @@ import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalPresetBindingService;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -228,7 +227,6 @@ class FirstRunExecGrantTest {
     }
 
     private AgentPrincipalPresetBindingService bindingService(GrantPresetBinding row) {
-        AgentPrincipalService agentPrincipalService = mock(AgentPrincipalService.class);
         InstanceOwnerRepository owners = mock(InstanceOwnerRepository.class);
         GrantPresetAtomRepository atoms = mock(GrantPresetAtomRepository.class);
         when(owners.lockSingleton()).thenReturn(Optional.empty());
@@ -239,7 +237,7 @@ class FirstRunExecGrantTest {
         when(atoms.findByIdRoleId(row.getRoleId())).thenReturn(List.of());
         when(agentPrincipals.findByIdForUpdate(LEAD_ID)).thenReturn(Optional.of(principal(LEAD_ID, "Lead", ADMIN_ID)));
         return new AgentPrincipalPresetBindingService(presetBindings, presets, atoms, agentPrincipals,
-                mock(WorkspaceRepository.class), grantMaterializer, audit, agentPrincipalService,
+                mock(WorkspaceRepository.class), grantMaterializer, audit,
                 mock(GrantabilityGuard.class), mock(AgentBindingAtomPolicy.class), owners);
     }
 

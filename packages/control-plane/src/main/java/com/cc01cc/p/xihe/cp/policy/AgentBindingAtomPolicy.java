@@ -53,32 +53,55 @@ public class AgentBindingAtomPolicy {
         this.caps = caps;
     }
 
-    /**
-     * The atoms of one role, in catalog order (empty when the role carries none).
-     *
-     * @param roleId role
-     * @return atom names
-     */
-    public List<String> atomsOf(UUID roleId) {
-        List<String> atoms = new ArrayList<>();
-        for (GrantPresetAtom permission : permissions.findByIdRoleId(roleId)) {
-            if (permission.actionClass() != null) {
-                atoms.add(permission.actionClass());
-            }
-        }
-        return atoms;
-    }
-
     /** Validate the prospective permission rows (before they have replaced the persisted role). */
     public void assertAgentBindable(Collection<GrantPresetAtom> prospective) {
-        List<String> forbidden = prospective.stream().map(GrantPresetAtom::actionClass)
-                .filter(PermissionAtomCatalog.agentPrincipalForbiddenAtoms()::contains)
-                .distinct().sorted().toList();
-        if (!forbidden.isEmpty()) {
+        List<String> violations = agentBindingViolations(prospective);
+        if (!violations.isEmpty()) {
             throw new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_FORBIDDEN_ATOMS",
                     "role carries atoms an agent principal may never hold: "
-                            + String.join(",", forbidden));
+                            + String.join(",", violations));
         }
+    }
+
+    /**
+     * Read-side twin of {@link #assertAgentBindable(Collection)}, used to keep role pickers from
+     * offering a candidate that the bind write will reject. It deliberately uses the same rows and
+     * the same resource-aware vocabulary as the hard gate.
+     */
+    public boolean canBindToAgentPrincipal(Collection<GrantPresetAtom> prospective) {
+        return agentBindingViolations(prospective).isEmpty();
+    }
+
+    /**
+     * The authoritative agent-credential rule: `credential_use` is the one credential atom an agent
+     * may hold, but only with an exact `credential:<uuid>` resource. A broad credential ceiling is
+     * valid for a human/admin role; it is not a valid agent holding, even if the lease layer would
+     * fail closed later.
+     */
+    private static List<String> agentBindingViolations(Collection<GrantPresetAtom> prospective) {
+        if (prospective == null || prospective.isEmpty()) {
+            return List.of();
+        }
+        Set<String> forbidden = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
+        Set<String> violations = new LinkedHashSet<>();
+        for (GrantPresetAtom row : prospective) {
+            if (row == null) {
+                continue;
+            }
+            String action = canonicalAction(row.actionClass());
+            if (action == null) {
+                continue;
+            }
+            if (forbidden.contains(action)) {
+                violations.add(action);
+                continue;
+            }
+            if (ToolFaceRegistry.ACTION_CREDENTIAL_USE.equals(AtomNames.bare(action))
+                    && !ToolFaceRegistry.isConcreteCredentialResource(row.resourcePattern())) {
+                violations.add(action + " (resource must be exact credential:<uuid>)");
+            }
+        }
+        return violations.stream().sorted().toList();
     }
 
     /** Validate a prospective permission set against a workspace cap. */
@@ -87,41 +110,11 @@ public class AgentBindingAtomPolicy {
         if (workspaceId == null) {
             return;
         }
-        Set<String> capAtoms = new LinkedHashSet<>();
-        JsonNode cap = caps.resolveCapFor(principalId, workspaceId);
-        if (cap != null && cap.isArray()) {
-            for (JsonNode atom : cap) {
-                JsonNode action = atom.get("actionClass");
-                if (action != null && action.isTextual()) {
-                    capAtoms.add(action.asText());
-                }
-            }
-        }
-        Set<String> exceeding = new LinkedHashSet<>();
-        prospective.stream().map(GrantPresetAtom::actionClass).filter(java.util.Objects::nonNull)
-                .filter(atom -> !capAtoms.contains(atom)).forEach(exceeding::add);
+        Set<String> exceeding = exceeding(prospective, caps.resolveCapFor(principalId, workspaceId));
         if (!exceeding.isEmpty()) {
             throw new CpApiException(HttpStatus.CONFLICT, "ROLE_BINDING_EXCEEDS_CAP",
                     "role atoms exceed the agent's workspace cap: " + String.join(",", exceeding));
         }
-    }
-
-    /**
-     * The forbidden atoms of one role, derived from {@link PermissionAtomCatalog} (never a literal
-     * list — a catalog change must move this gate by itself).
-     *
-     * @param roleId role
-     * @return forbidden atom names the role currently carries, in catalog order
-     */
-    public List<String> forbiddenAtomsOf(UUID roleId) {
-        Set<String> catalog = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
-        List<String> forbidden = new ArrayList<>();
-        for (String atom : atomsOf(roleId)) {
-            if (catalog.contains(atom)) {
-                forbidden.add(atom);
-            }
-        }
-        return forbidden;
     }
 
     /**
@@ -130,12 +123,7 @@ public class AgentBindingAtomPolicy {
      * @param roleId role being written or bound
      */
     public void assertAgentBindable(UUID roleId) {
-        List<String> forbidden = forbiddenAtomsOf(roleId);
-        if (!forbidden.isEmpty()) {
-            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_FORBIDDEN_ATOMS",
-                    "role carries atoms an agent principal may never hold: "
-                            + String.join(",", forbidden));
-        }
+        assertAgentBindable(permissions.findByIdRoleId(roleId));
     }
 
     /**
@@ -151,28 +139,78 @@ public class AgentBindingAtomPolicy {
         if (workspaceId == null) {
             return;
         }
-        Set<String> capAtoms = new LinkedHashSet<>();
-        JsonNode cap = caps.resolveCapFor(principalId, workspaceId);
-        if (cap != null && cap.isArray()) {
-            for (JsonNode atom : cap) {
-                JsonNode actionClass = atom.get("actionClass");
-                if (actionClass != null && actionClass.isTextual()) {
-                    capAtoms.add(actionClass.asText());
-                }
-            }
-        }
-        Set<String> exceeding = new LinkedHashSet<>();
-        for (String atom : atomsOf(roleId)) {
-            if (!capAtoms.contains(atom)) {
-                exceeding.add(atom);
-            }
-        }
+        Set<String> exceeding = exceeding(permissions.findByIdRoleId(roleId),
+                caps.resolveCapFor(principalId, workspaceId));
         if (!exceeding.isEmpty()) {
             logger.warn("[POLICY] event=workspace_role_atom_cap_rejected principal={} role={} atoms={}",
                     principalId, roleId, exceeding);
             throw new CpApiException(HttpStatus.CONFLICT, "ROLE_BINDING_EXCEEDS_CAP",
                     "role atoms exceed the agent's workspace cap: " + String.join(",", exceeding));
         }
+    }
+
+    /**
+     * Compares the full `(action, resource)` pair, not only the action name. A cap of `read@*`
+     * covers `read@fs:<workspace>/src`; the reverse does not. Credential resources use the same
+     * coverage rule (`credential:*` covers an exact id, exact covers only itself).
+     */
+    private static Set<String> exceeding(Collection<GrantPresetAtom> prospective, JsonNode cap) {
+        List<CapAtom> ceilings = new ArrayList<>();
+        if (cap != null && cap.isArray()) {
+            for (JsonNode atom : cap) {
+                if (atom == null || !atom.isObject()) {
+                    continue;
+                }
+                String action = canonicalAction(atom.path("actionClass").asText(null));
+                if (action == null) {
+                    continue;
+                }
+                String resource = atom.hasNonNull("resource")
+                        ? atom.path("resource").asText()
+                        : PermissionAtomCatalog.WILDCARD;
+                ceilings.add(new CapAtom(action, resource));
+            }
+        }
+        Set<String> exceeding = new LinkedHashSet<>();
+        if (prospective == null || prospective.isEmpty()) {
+            return exceeding;
+        }
+        for (GrantPresetAtom row : prospective) {
+            if (row == null) {
+                continue;
+            }
+            String action = canonicalAction(row.actionClass());
+            if (action == null) {
+                continue;
+            }
+            String resource = row.resourcePattern() == null || row.resourcePattern().isBlank()
+                    ? PermissionAtomCatalog.WILDCARD
+                    : row.resourcePattern();
+            boolean covered = ceilings.stream().anyMatch(ceiling ->
+                    ceiling.actionClass().equals(action)
+                            && ToolFaceRegistry.resourceCovers(action, ceiling.resource(), resource));
+            if (!covered) {
+                exceeding.add(action + "@" + resource);
+            }
+        }
+        return exceeding;
+    }
+
+    private static String canonicalAction(String actionClass) {
+        if (actionClass == null || actionClass.isBlank()) {
+            return null;
+        }
+        String value = actionClass.trim();
+        String bare = AtomNames.bare(value);
+        if (bare == null || bare.isBlank()) {
+            return null;
+        }
+        return PermissionAtomCatalog.capabilityAtoms().contains(AtomNames.capability(bare))
+                ? AtomNames.capability(bare)
+                : AtomNames.action(bare);
+    }
+
+    private record CapAtom(String actionClass, String resource) {
     }
 
     /**
