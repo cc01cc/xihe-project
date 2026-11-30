@@ -9,7 +9,11 @@ import {
 } from "../../../../components/ui/collapsible";
 import { formatDate } from "../../../../lib/dateFormat";
 import { shortId } from "../../../../lib/shortId";
-import type { TeamBoardDisplayStatus, TeamBoardTaskView } from "../teamTasks";
+import {
+    TEAM_BOARD_STATUS_DOT_CLASS,
+    teamBoardStatusLabelKey,
+    type TeamBoardTaskView,
+} from "../teamTasks";
 
 /**
  * task-188 S2（MVP⑤）：任务板单行。**只读** —— 行内唯一可点的是「展开详情」与
@@ -47,22 +51,8 @@ watch(
     },
 );
 
-const DOT_CLASS: Record<TeamBoardDisplayStatus, string> = {
-    pending: "bg-muted-foreground/50",
-    blocked: "bg-amber-500",
-    in_progress: "bg-blue-500",
-    completed: "bg-green-600",
-};
-
-const STATUS_LABEL_KEY: Record<TeamBoardDisplayStatus, string> = {
-    pending: K + "legendPending",
-    blocked: K + "legendBlocked",
-    in_progress: K + "legendInProgress",
-    completed: K + "legendCompleted",
-};
-
-const dotClass = computed(() => DOT_CLASS[props.task.displayStatus]);
-const statusLabel = computed(() => t(STATUS_LABEL_KEY[props.task.displayStatus]));
+const dotClass = computed(() => TEAM_BOARD_STATUS_DOT_CLASS[props.task.displayStatus]);
+const statusLabel = computed(() => t(teamBoardStatusLabelKey(props.task.displayStatus)));
 
 /** blockedBy 的展示 label：已知 → task-<n>；指向已被挡/异常的任务 → 短 id 兜底（不静默丢）。 */
 function blockedByLabel(taskId: string): string {

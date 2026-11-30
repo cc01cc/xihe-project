@@ -19,6 +19,36 @@ export type TeamTaskStatus = (typeof TEAM_TASK_STATUSES)[number];
 /** 行展示态：pending + !ready = blocked（琥珀），与方案 §2.2 映射表一一对应。 */
 export type TeamBoardDisplayStatus = "pending" | "blocked" | "in_progress" | "completed";
 
+/** 状态点色只在 teamTasks.ts 定义；任务面板与会话板共用这一份。 */
+export const TEAM_BOARD_STATUS_DOT_CLASS: Record<TeamBoardDisplayStatus, string> = {
+    pending: "bg-muted-foreground/50",
+    blocked: "bg-amber-500",
+    in_progress: "bg-blue-500",
+    completed: "bg-green-600",
+};
+
+const TEAM_BOARD_STATUS_LABEL_KEYS: Record<TeamBoardDisplayStatus, string> = {
+    pending: "teamBoard.legendPending",
+    blocked: "teamBoard.legendBlocked",
+    in_progress: "teamBoard.legendInProgress",
+    completed: "teamBoard.legendCompleted",
+};
+
+/** 任务面板与会话板共用状态文案键，避免第二套映射。 */
+export function teamBoardStatusLabelKey(status: TeamBoardDisplayStatus): string {
+    return TEAM_BOARD_STATUS_LABEL_KEYS[status];
+}
+
+/** team 板与工作区任务的唯一状态→展示态映射。 */
+export function teamTaskDisplayStatus(
+    status: TeamTaskStatus,
+    ready: boolean,
+): TeamBoardDisplayStatus {
+    if (status === "completed") return "completed";
+    if (status === "in_progress") return "in_progress";
+    return ready ? "pending" : "blocked";
+}
+
 export interface TeamBoardTaskView {
     taskId: string;
     taskNo: number;
@@ -107,14 +137,7 @@ export function normalizeTeamTaskProjection(
             label: "task-" + wire.taskNo,
             subject: wire.subject,
             description: typeof wire.description === "string" ? wire.description : null,
-            displayStatus:
-                wire.status === "completed"
-                    ? "completed"
-                    : wire.status === "in_progress"
-                      ? "in_progress"
-                      : wire.ready
-                        ? "pending"
-                        : "blocked",
+            displayStatus: teamTaskDisplayStatus(wire.status as TeamTaskStatus, wire.ready),
             ready: wire.ready,
             ownerName: typeof wire.ownerName === "string" ? wire.ownerName : null,
             blockedBy: wire.blockedBy,
@@ -129,7 +152,7 @@ export function normalizeTeamTaskProjection(
 }
 
 /** 计数带（纯派生）：completed / in_progress / pending（blocked 计入 pending）。 */
-export function countBoardTasks(rows: TeamBoardTaskView[]): {
+export function countBoardTasks(rows: ReadonlyArray<Pick<TeamBoardTaskView, "displayStatus">>): {
     completed: number;
     inProgress: number;
     pending: number;

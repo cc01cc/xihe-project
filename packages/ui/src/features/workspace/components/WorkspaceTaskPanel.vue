@@ -1,0 +1,611 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { Check, ClipboardList, Link2, Pencil, Play, Plus, Trash2, Unlink } from "@lucide/vue";
+import { logger } from "../../../lib/logger";
+import { presentCauseError } from "../../../lib/errorMessages";
+import { formatDate } from "../../../lib/dateFormat";
+import { shortId } from "../../../lib/shortId";
+import { Badge } from "../../../components/ui/badge";
+import { Button } from "../../../components/ui/button";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "../../../components/ui/alert-dialog";
+import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
+import {
+    Empty,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from "../../../components/ui/empty";
+import { Input } from "../../../components/ui/input";
+import { Label } from "../../../components/ui/label";
+import { ScrollArea } from "../../../components/ui/scroll-area";
+import { Skeleton } from "../../../components/ui/skeleton";
+import { Textarea } from "../../../components/ui/textarea";
+import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
+import TeamBoardPanel from "../chat/components/TeamBoardPanel.vue";
+import {
+    normalizeTeamTaskProjection,
+    teamBoardStatusLabelKey,
+    TEAM_BOARD_STATUS_DOT_CLASS,
+} from "../chat/teamTasks";
+import {
+    countWorkspaceTasks,
+    normalizeWorkspaceTaskProjection,
+    workspaceTasksApi,
+    type WorkspaceTaskView,
+} from "../workspaceTasks";
+
+type Mode = "workspace" | "session" | "detail";
+
+const props = withDefaults(
+    defineProps<{
+        workspaceId: string;
+        mode?: Mode;
+        sessionId?: string | null;
+        taskId?: string | null;
+    }>(),
+    { mode: "workspace", sessionId: null, taskId: null },
+);
+
+const emit = defineEmits<{
+    select: [taskId: string];
+}>();
+
+const { t } = useI18n();
+const K = "workspaceTask.";
+const rows = ref<WorkspaceTaskView[]>([]);
+const detail = ref<WorkspaceTaskView | null>(null);
+const loading = ref(false);
+const error = ref<string | null>(null);
+const saving = ref(false);
+const selectedId = ref<string | null>(props.taskId);
+const composerOpen = ref(false);
+const editing = ref(false);
+const form = reactive({
+    subject: "",
+    description: "",
+    acceptanceCriteria: "",
+    ownerName: "",
+});
+const teamRows = ref<ReturnType<typeof normalizeTeamTaskProjection> | null>(null);
+const teamLoading = ref(false);
+const teamError = ref<string | null>(null);
+
+const isSession = computed(() => props.mode === "session");
+const isWorkspace = computed(() => props.mode === "workspace");
+const counts = computed(() => countWorkspaceTasks(rows.value));
+const selected = computed(
+    () => detail.value ?? rows.value.find((row) => row.taskId === selectedId.value) ?? null,
+);
+
+function copyError(cause: unknown): string {
+    return presentCauseError(t, cause, t("common.error")).copy;
+}
+
+function resetForm() {
+    form.subject = "";
+    form.description = "";
+    form.acceptanceCriteria = "";
+    form.ownerName = "";
+    editing.value = false;
+}
+
+function openCreate() {
+    resetForm();
+    composerOpen.value = true;
+}
+
+function openEdit(task: WorkspaceTaskView) {
+    form.subject = task.subject;
+    form.description = task.description ?? "";
+    form.acceptanceCriteria = task.acceptanceCriteria ?? "";
+    form.ownerName = task.ownerName ?? "";
+    editing.value = true;
+    composerOpen.value = true;
+}
+
+function closeComposer() {
+    composerOpen.value = false;
+    resetForm();
+}
+
+function selectTask(task: WorkspaceTaskView) {
+    selectedId.value = task.taskId;
+    detail.value = task;
+    emit("select", task.taskId);
+}
+
+function dependencyLabel(taskId: string): string {
+    const task = rows.value.find((row) => row.taskId === taskId);
+    return task === undefined ? shortId(taskId) : task.label;
+}
+
+function sessionLinked(task: WorkspaceTaskView): boolean {
+    return task.executions.some(
+        (execution) => execution.sessionId === props.sessionId && !execution.retired,
+    );
+}
+
+function applyRows(raw: unknown[]): WorkspaceTaskView[] {
+    const projection = normalizeWorkspaceTaskProjection(raw);
+    if (projection.droppedMalformed > 0) {
+        logger.warn("workspace_task_rows_dropped", {
+            malformed: projection.droppedMalformed,
+        });
+    }
+    return projection.rows;
+}
+
+async function reload() {
+    loading.value = true;
+    error.value = null;
+    try {
+        if (props.mode === "detail" && props.taskId !== null) {
+            const task = await workspaceTasksApi.get(props.workspaceId, props.taskId);
+            rows.value = applyRows([task]);
+            detail.value = rows.value[0] ?? null;
+        } else if (props.mode === "session") {
+            if (props.sessionId === null) {
+                rows.value = [];
+                detail.value = null;
+            } else {
+                const raw = await workspaceTasksApi.listSession(props.sessionId);
+                rows.value = applyRows(raw);
+                detail.value = rows.value.find((row) => row.taskId === selectedId.value) ?? null;
+            }
+        } else {
+            const raw = await workspaceTasksApi.listWorkspace(props.workspaceId);
+            rows.value = applyRows(raw);
+            detail.value = rows.value.find((row) => row.taskId === selectedId.value) ?? null;
+        }
+    } catch (cause) {
+        error.value = copyError(cause);
+        logger.warn("workspace_tasks_load_failed", cause);
+    } finally {
+        loading.value = false;
+    }
+    if (isSession.value && props.sessionId !== null) {
+        await loadTeamBoard();
+    }
+}
+
+async function loadTeamBoard() {
+    teamLoading.value = true;
+    teamError.value = null;
+    try {
+        const board = await workspaceTasksApi.getSessionTeamBoard(props.sessionId as string);
+        teamRows.value = normalizeTeamTaskProjection(board.tasks, board.teamRootSessionId);
+    } catch (cause) {
+        teamError.value = copyError(cause);
+        logger.warn("workspace_task_team_board_load_failed", cause);
+    } finally {
+        teamLoading.value = false;
+    }
+}
+
+async function mutate(action: () => Promise<unknown>) {
+    saving.value = true;
+    error.value = null;
+    try {
+        await action();
+        await reload();
+    } catch (cause) {
+        error.value = copyError(cause);
+        logger.warn("workspace_task_mutation_failed", cause);
+    } finally {
+        saving.value = false;
+    }
+}
+
+async function saveComposer() {
+    if (form.subject.trim().length === 0) return;
+    const input = {
+        subject: form.subject.trim(),
+        description: form.description.trim() || null,
+        acceptanceCriteria: form.acceptanceCriteria.trim() || null,
+        ownerName: form.ownerName.trim() || null,
+        ownerKind: editing.value ? (selected.value?.ownerKind ?? null) : null,
+        ownerPrincipalId: editing.value ? (selected.value?.ownerPrincipalId ?? null) : null,
+        blockedBy: editing.value ? (selected.value?.blockedBy ?? []) : [],
+        refs: editing.value ? (selected.value?.refs ?? []) : [],
+    };
+    await mutate(async () => {
+        if (editing.value && selected.value !== null) {
+            await workspaceTasksApi.updateDetails({
+                workspaceId: props.workspaceId,
+                taskId: selected.value.taskId,
+                expectedRevision: selected.value.revision,
+                task: input,
+            });
+        } else {
+            await workspaceTasksApi.createTask(props.workspaceId, input);
+        }
+        closeComposer();
+    });
+}
+
+async function startTask(task: WorkspaceTaskView) {
+    await mutate(() => workspaceTasksApi.start(props.workspaceId, task.taskId, task.revision));
+}
+
+async function completeTask(task: WorkspaceTaskView) {
+    await mutate(() => workspaceTasksApi.complete(props.workspaceId, task.taskId, task.revision));
+}
+
+async function deleteTask(task: WorkspaceTaskView) {
+    await mutate(async () => {
+        await workspaceTasksApi.delete(props.workspaceId, task.taskId, task.revision);
+        if (selectedId.value === task.taskId) selectedId.value = null;
+    });
+}
+
+async function linkSession(task: WorkspaceTaskView) {
+    await mutate(() =>
+        workspaceTasksApi.addExecution(props.workspaceId, task.taskId, {
+            sessionId: props.sessionId,
+        }),
+    );
+}
+
+async function retireExecution(task: WorkspaceTaskView, linkId: string) {
+    await mutate(() => workspaceTasksApi.retireExecution(props.workspaceId, task.taskId, linkId));
+}
+
+watch(
+    () => [props.workspaceId, props.mode, props.sessionId, props.taskId] as const,
+    () => {
+        selectedId.value = props.taskId;
+        void reload();
+    },
+    { immediate: true },
+);
+</script>
+
+<template>
+    <div class="space-y-3" data-testid="workspace-task-panel">
+        <Alert v-if="error" variant="destructive" data-testid="workspace-task-error">
+            <AlertTitle>{{ t("teamBoard.errorTitle") }}</AlertTitle>
+            <AlertDescription>{{ error }}</AlertDescription>
+        </Alert>
+
+        <SettingsSectionCard
+            v-if="isWorkspace || isSession"
+            :title="isSession ? t(K + 'sessionTitle') : t(K + 'workspaceTitle')"
+            :description="isSession ? t(K + 'sessionDescription') : t(K + 'workspaceDescription')"
+            data-testid="workspace-task-list-section"
+        >
+            <template v-if="isWorkspace" #actions>
+                <Button
+                    size="sm"
+                    type="button"
+                    data-testid="workspace-task-create"
+                    @click="openCreate"
+                >
+                    <Plus class="size-4" aria-hidden="true" />
+                    {{ t(K + "create") }}
+                </Button>
+            </template>
+
+            <div
+                v-if="!loading"
+                class="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
+                data-testid="workspace-task-counts"
+            >
+                <span>{{ t(K + "counts", counts) }}</span>
+                <span class="inline-flex items-center gap-1">
+                    <span class="size-1.5 rounded-full bg-amber-500" />
+                    {{ t(K + "blockedCount", { count: rows.filter((row) => row.blocked).length }) }}
+                </span>
+            </div>
+
+            <div v-if="loading" class="space-y-2" data-testid="workspace-task-loading">
+                <Skeleton class="h-8 w-full" />
+                <Skeleton class="h-8 w-5/6" />
+            </div>
+
+            <Empty v-else-if="rows.length === 0" data-testid="workspace-task-empty">
+                <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                        <ClipboardList class="size-4" aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle>{{ t(K + "emptyTitle") }}</EmptyTitle>
+                    <EmptyDescription>{{ t(K + "emptyDescription") }}</EmptyDescription>
+                </EmptyHeader>
+            </Empty>
+
+            <ScrollArea v-else class="max-h-96">
+                <ul class="divide-y divide-border rounded-md border">
+                    <li v-for="task in rows" :key="task.taskId">
+                        <div
+                            class="flex items-center gap-2 px-3 py-2"
+                            :class="task.taskId === selectedId ? 'bg-muted/50' : ''"
+                        >
+                            <span
+                                class="size-2 shrink-0 rounded-full"
+                                :class="TEAM_BOARD_STATUS_DOT_CLASS[task.displayStatus]"
+                                :title="t(teamBoardStatusLabelKey(task.displayStatus))"
+                                data-testid="workspace-task-status"
+                            />
+                            <button
+                                type="button"
+                                class="min-w-0 flex-1 truncate rounded text-left text-sm"
+                                :aria-label="t(K + 'selectTask', { label: task.label })"
+                                data-testid="workspace-task-select"
+                                @click="selectTask(task)"
+                            >
+                                <span class="mr-2 font-mono text-xs text-muted-foreground">
+                                    {{ task.label }}
+                                </span>
+                                <span>{{ task.subject }}</span>
+                            </button>
+                            <Badge v-if="task.blocked" variant="outline" class="shrink-0">
+                                {{ t(K + "blocked") }}
+                            </Badge>
+                            <Badge v-if="task.ownerName" variant="secondary" class="shrink-0">
+                                {{ task.ownerName }}
+                            </Badge>
+                        </div>
+                    </li>
+                </ul>
+            </ScrollArea>
+        </SettingsSectionCard>
+
+        <SettingsSectionCard
+            v-if="composerOpen"
+            :title="editing ? t(K + 'editTitle') : t(K + 'createTitle')"
+            variant="nested"
+            data-testid="workspace-task-composer"
+        >
+            <form class="grid gap-3" @submit.prevent="saveComposer">
+                <div class="grid gap-1.5">
+                    <Label for="workspace-task-subject">{{ t(K + "subject") }}</Label>
+                    <Input
+                        id="workspace-task-subject"
+                        v-model="form.subject"
+                        maxlength="200"
+                        required
+                        data-testid="workspace-task-subject"
+                    />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="workspace-task-acceptance">{{ t(K + "acceptanceCriteria") }}</Label>
+                    <Textarea
+                        id="workspace-task-acceptance"
+                        v-model="form.acceptanceCriteria"
+                        rows="3"
+                        data-testid="workspace-task-acceptance"
+                    />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="workspace-task-description">{{ t(K + "description") }}</Label>
+                    <Textarea
+                        id="workspace-task-description"
+                        v-model="form.description"
+                        rows="3"
+                        data-testid="workspace-task-description"
+                    />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="workspace-task-owner">{{ t(K + "owner") }}</Label>
+                    <Input
+                        id="workspace-task-owner"
+                        v-model="form.ownerName"
+                        maxlength="128"
+                        :placeholder="t(K + 'ownerPlaceholder')"
+                        data-testid="workspace-task-owner"
+                    />
+                </div>
+                <div class="flex justify-end gap-2">
+                    <Button type="button" variant="outline" size="sm" @click="closeComposer">
+                        {{ t("common.cancel") }}
+                    </Button>
+                    <Button
+                        type="submit"
+                        size="sm"
+                        :disabled="saving"
+                        data-testid="workspace-task-save"
+                    >
+                        {{ t("common.save") }}
+                    </Button>
+                </div>
+            </form>
+        </SettingsSectionCard>
+
+        <SettingsSectionCard
+            v-if="selected"
+            :title="selected.label"
+            :description="selected.subject"
+            data-testid="workspace-task-detail"
+        >
+            <template #actions>
+                <div class="flex flex-wrap gap-1.5">
+                    <Button
+                        v-if="selected.status === 'pending' && !selected.blocked"
+                        size="sm"
+                        :disabled="saving"
+                        data-testid="workspace-task-start"
+                        @click="startTask(selected)"
+                    >
+                        <Play class="size-4" aria-hidden="true" />
+                        {{ t(K + "start") }}
+                    </Button>
+                    <Button
+                        v-if="selected.status === 'in_progress'"
+                        size="sm"
+                        :disabled="saving"
+                        data-testid="workspace-task-complete"
+                        @click="completeTask(selected)"
+                    >
+                        <Check class="size-4" aria-hidden="true" />
+                        {{ t(K + "complete") }}
+                    </Button>
+                    <Button
+                        v-if="selected.status === 'pending' || selected.status === 'in_progress'"
+                        size="sm"
+                        variant="outline"
+                        :disabled="saving"
+                        data-testid="workspace-task-edit"
+                        @click="openEdit(selected)"
+                    >
+                        <Pencil class="size-4" aria-hidden="true" />
+                        {{ t(K + "edit") }}
+                    </Button>
+                    <Button
+                        v-if="isSession && !sessionLinked(selected)"
+                        size="sm"
+                        variant="outline"
+                        :disabled="saving"
+                        data-testid="workspace-task-link-session"
+                        @click="linkSession(selected)"
+                    >
+                        <Link2 class="size-4" aria-hidden="true" />
+                        {{ t(K + "linkSession") }}
+                    </Button>
+                    <AlertDialog v-if="selected.status !== 'deleted'">
+                        <AlertDialogTrigger as-child>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                :disabled="saving"
+                                data-testid="workspace-task-delete"
+                            >
+                                <Trash2 class="size-4" aria-hidden="true" />
+                                {{ t("common.delete") }}
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>{{ t(K + "deleteTitle") }}</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    {{ t(K + "deleteDescription", { label: selected.label }) }}
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>{{ t("common.cancel") }}</AlertDialogCancel>
+                                <AlertDialogAction @click="deleteTask(selected)">
+                                    {{ t("common.delete") }}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </div>
+            </template>
+
+            <dl class="grid gap-2 text-sm">
+                <div class="flex flex-wrap items-center gap-2">
+                    <dt class="text-xs text-muted-foreground">{{ t(K + "status") }}</dt>
+                    <dd>{{ t(teamBoardStatusLabelKey(selected.displayStatus)) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-muted-foreground">{{ t(K + "acceptanceCriteria") }}</dt>
+                    <dd class="whitespace-pre-wrap break-words">
+                        {{ selected.acceptanceCriteria ?? t(K + "notSet") }}
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-muted-foreground">{{ t(K + "description") }}</dt>
+                    <dd class="whitespace-pre-wrap break-words">
+                        {{ selected.description ?? t(K + "notSet") }}
+                    </dd>
+                </div>
+                <div v-if="selected.blockedBy.length > 0">
+                    <dt class="text-xs text-muted-foreground">{{ t(K + "blockedBy") }}</dt>
+                    <dd class="mt-1 flex flex-wrap gap-1.5">
+                        <Badge
+                            v-for="dependency in selected.blockedBy"
+                            :key="dependency"
+                            variant="outline"
+                            class="font-mono"
+                        >
+                            {{ dependencyLabel(dependency) }}
+                        </Badge>
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-muted-foreground">{{ t(K + "refs") }}</dt>
+                    <dd v-if="selected.refs.length === 0" class="text-muted-foreground">
+                        {{ t(K + "notSet") }}
+                    </dd>
+                    <dd v-else class="mt-1 flex flex-wrap gap-1.5">
+                        <Badge
+                            v-for="ref in selected.refs"
+                            :key="ref.kind + ':' + ref.id"
+                            variant="secondary"
+                            class="font-mono"
+                        >
+                            {{ ref.kind }}:{{ shortId(ref.id) }}
+                        </Badge>
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-muted-foreground">{{ t(K + "executions") }}</dt>
+                    <dd v-if="selected.executions.length === 0" class="text-muted-foreground">
+                        {{ t(K + "noExecutions") }}
+                    </dd>
+                    <ul v-else class="mt-1 divide-y rounded-md border">
+                        <li
+                            v-for="execution in selected.executions"
+                            :key="execution.linkId"
+                            class="flex flex-wrap items-center gap-2 px-2 py-1.5 text-xs"
+                        >
+                            <Badge v-if="execution.sessionId" variant="outline" class="font-mono">
+                                {{ t(K + "session") }}:{{ shortId(execution.sessionId) }}
+                            </Badge>
+                            <Badge v-if="execution.runId" variant="outline" class="font-mono">
+                                {{ t(K + "run") }}:{{ shortId(execution.runId) }}
+                            </Badge>
+                            <Badge
+                                v-if="execution.agentPrincipalId"
+                                variant="outline"
+                                class="font-mono"
+                            >
+                                {{ t(K + "agent") }}:{{ shortId(execution.agentPrincipalId) }}
+                            </Badge>
+                            <span class="text-muted-foreground">{{
+                                formatDate(execution.createdAt)
+                            }}</span>
+                            <Badge v-if="execution.retired" variant="secondary">
+                                {{ t(K + "retired") }}
+                            </Badge>
+                            <Button
+                                v-else
+                                size="sm"
+                                variant="ghost"
+                                :disabled="saving"
+                                :aria-label="t(K + 'retireExecution')"
+                                @click="retireExecution(selected, execution.linkId)"
+                            >
+                                <Unlink class="size-3.5" aria-hidden="true" />
+                            </Button>
+                        </li>
+                    </ul>
+                </div>
+            </dl>
+        </SettingsSectionCard>
+
+        <TeamBoardPanel
+            v-if="isSession"
+            :tasks="teamRows?.rows ?? []"
+            :task-no-by-id="teamRows?.taskNoById ?? {}"
+            :dropped="{
+                malformed: teamRows?.droppedMalformed ?? 0,
+                foreign: teamRows?.droppedForeign ?? 0,
+                deleted: teamRows?.droppedDeleted ?? 0,
+            }"
+            :loading="teamLoading"
+            :error="teamError"
+            @retry="loadTeamBoard"
+        />
+    </div>
+</template>
