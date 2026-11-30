@@ -96,7 +96,7 @@ The identity portion of a capability snapshot includes at least:
 
 ## 5. Cross-Backend Semantic Constraints
 
-> Five constraints the upper layers must know when replacing Docker with another backend (microVM / remote execution). Terms are explained at first occurrence.
+> Seven constraints the upper layers must know when replacing Docker with another backend (microVM / remote execution). Terms are explained at first occurrence.
 
 1. **Separate workspace data from the execution entity**: workspace data (code and files) lives in a WorkspaceStorage root (an XH-managed directory or an explicitly selected and validated `host_directory`); the sandbox is a replaceable execution entity. Deleting or rebuilding a container, MXC instance, or host execution entity does not affect workspace data — `destroy` only removes the execution entity and never the workspace directory.
 2. **Connections will drop; reconnection is required**: snapshot, pause/resume, and rebuild invalidate existing connections by backend design, not as failures: E2B interrupts all WebSocket/PTY/command streams on snapshot; Firecracker resets vsock (a virtual socket) on restore; gVisor peers receive `ECONNRESET` (the connection-reset error code) after restore. Long-lived channels (MCP bridges, event streams) must therefore reconnect and resume sessions; `session` treats `reconnect` as part of its definition and assumes no persistent connection.
@@ -116,6 +116,22 @@ The identity portion of a capability snapshot includes at least:
     - copy: one transfer in and out; simplest, slowest.
 When the sandbox files and workspace storage diverge, workspace storage wins. `windows-host/unrestricted` is an explicit host execution mode, not a constrained sandbox; it uses the same WorkspaceStorage root but does not provide workspace-outside write protection.
 6. **No implementation fields on the wire**: Runtime implementation fields (`pid`, `wrapperPid`, `policyPath`, `mxcTier`, ...) stay inside the runtime and local logs and **must not be passed through to the API**; CP/API views must filter internal and sensitive fields explicitly (through an allowlist, not by "remembering to delete").
+7. **Runtime env is resolved above the execution layer; the backend receives explicit keys and values**:
+   CP resolves the Job's effective env from the instance allowlist, the workspace declaration
+   and the Job overrides, then sends it explicitly. An execution backend must never read the
+   host environment to fill gaps.
+   - The host path keeps `env_clear` + `INHERITED_ENV_KEYS` + allowlist; unauthorized keys fail
+     before spawn.
+   - MXC's `process.env` is replacement semantics; it must include the `SANDBOX_ENV_ALLOWLIST`
+     startup keys and must not receive the whole host environment.
+   - The Docker backend is frozen and currently ignores Job `env`; this contract does not treat
+     it as supported.
+   - `secretRefs` never enter Runtime; CP resolves them only immediately before Job start.
+   - In v1 only the host path can resolve secretRefs while keeping values in process memory.
+   - MXC's `policy.json` is a JSON file on disk; non-empty `secretRefs` fail closed on that path
+     until a safe delivery and cleanup path exists.
+   - No backend may write secret plaintext into `sandboxSpec`, `policy.json`, logs, API responses
+     or audit records.
 
 ## 6. Long-Running stdio MCP: Three Tiers
 
@@ -139,6 +155,7 @@ Status: the `session` tier is live on the docker backend (since PLAN-0347 the ho
 | `endpoint(port)` | no published port (the former 39001 publish scheme is retired) | "Vestigial" |
 | `network(policy)` | `network_mode` none/bridge + proxy env | Below-seam implementation |
 | Snapshot/rollback | Not in the sandbox layer (belongs to the workspace file-change layer, owned by PLAN-0328) | Kept separate from the execution entity |
+| Runtime env | Contract fixed (task-1663); host declaration/injection lands in task-1664; MXC in task-1665 | The frozen Docker path ignores env |
 
 Current backend direction: PLAN-0379 owns `windows-mxc`, reported with `maturity: "experimental"`; `windows-host/unrestricted` is an explicitly user-selected host-execution fallback and does not claim workspace-outside write protection; `docker` remains the stable backend identity, while the Docker volume/guard line is deferred by PLAN-0377/0380. All three share `contractVersion: "v1"`; consumers branch on `available/reason` and execution mode, while platform/provider versions remain diagnostics, not on backend-specific transport names.
 

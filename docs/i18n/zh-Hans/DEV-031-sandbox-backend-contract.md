@@ -6,7 +6,7 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-09-15
-updated: 2026-11-30
+updated: 2026-12-01
 doc_type: standard
 ---
 
@@ -99,7 +99,7 @@ capabilities() -> { available, reason, diagnostics? }
 
 ## 5. 跨后端语义约束
 
-> 本节列出从 Docker 换到其他后端（microVM / 远程执行）时上层必须知道的五条语义约束；术语在首次出现处解释。
+> 本节列出从 Docker 换到其他后端（microVM / 远程执行）时上层必须知道的七条语义约束；术语在首次出现处解释。
 
 1. **工作区数据与执行实体分离**：工作区数据（代码、文件）存放在 WorkspaceStorage 根目录（XH 管理目录或用户明确挂接且校验通过的 `host_directory`）；沙盒只是可替换的执行实体。容器、MXC 或宿主执行实体被删除或重建不影响工作区数据——`destroy` 只销毁执行实体，不得删除工作区目录。
 2. **连接会失效，必须支持重连**：快照、暂停恢复、实体重建都会使既有连接失效，且由后端机制决定，不是故障：E2B 快照会中断所有 WebSocket/PTY/命令流；Firecracker 恢复快照后重置 vsock（虚拟 socket）；gVisor 恢复后对端收到 `ECONNRESET`（连接被重置的错误码）。因此长连接（MCP 通道、事件流）必须实现断线重连与会话恢复；`session` 能力把 `reconnect` 作为定义的一部分，不假设连接持久。
@@ -119,6 +119,15 @@ capabilities() -> { available, reason, diagnostics? }
     - 复制（copy）：进出各一次，最简单、最慢。
 沙盒内文件与工作区存储不一致时，一律以工作区存储为准。`windows-host/unrestricted` 是显式宿主执行模式，不得伪装成受限 sandbox；它仍使用同一 WorkspaceStorage 根目录，但不提供 workspace 外写范围保护。
 6. **实现字段不外泄**：Runtime 实现字段（`pid`、`wrapperPid`、`policyPath`、`mxcTier` 等）只在 runtime 内部与本地日志可见，**不得透传到 API**；CP/API view 必须显式过滤内部与敏感字段（走白名单，不靠「记得删」）。
+7. **运行时 env 由上层解析，执行面只接收显式键值**：Job 的有效 env 由 CP 按实例允许键、
+   工作区声明和 Job 覆盖解析后显式下发；执行后端不得读取宿主环境来补全。
+   - host 路径延续 `env_clear` + `INHERITED_ENV_KEYS` + allowlist；未授权键在 spawn 前失败。
+   - MXC 的 `process.env` 是替换语义；必须补齐 `SANDBOX_ENV_ALLOWLIST` 的启动键，不能倒入整个宿主环境。
+   - Docker 后端已冻结，当前路径忽略 Job `env`；本契约不把它当作已支持。
+   - `secretRefs` 不进入 Runtime；CP 只在 Job 启动前解析。
+   - v1 只有能把值保持在进程内存的 host 路径可解析 secretRefs。
+   - MXC 的 `policy.json` 是落盘 JSON，非空 `secretRefs` 在该路径 fail-closed，直到有安全的传递与清理路径。
+   - 任何 backend 都不得把 secret 明文写入 `sandboxSpec`、`policy.json`、日志、API 响应或审计。
 
 ## 6. 长驻 stdio MCP 三档映射
 
@@ -142,6 +151,7 @@ capabilities() -> { available, reason, diagnostics? }
 | `endpoint(port)` | 无端口发布（原 39001 发布方案已退役） | 「vestigial（残留、已无消费者）」 |
 | `network(policy)` | `network_mode` none/bridge + 代理 env | 接缝下实现 |
 | 快照/回滚 | 不在沙盒层（属工作区文件变更层，归 PLAN-0328 范围） | 与执行实体解耦 |
+| 运行时 env | 契约已定（task-1663）；host 声明/注入由 task-1664 接；MXC 由 task-1665 接 | Docker 冻结路径忽略 env |
 
 | 后端 | 当前状态 | 能力边界 |
 |---|---|---|

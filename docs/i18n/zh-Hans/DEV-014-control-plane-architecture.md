@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 14
 status: active
 created: 2026-09-03
-updated: 2026-11-30
+updated: 2026-12-01
 doc_type: architecture
 ---
 
@@ -141,6 +141,26 @@ direct-attach 落库前必须先经 Runtime probe；probe 失败不落库。创�
 成员事实唯一来源是 `role_bindings`；`workspace_users` 已删除。workspace ownerId 从最早授予的 WS_OWNER 绑定派生，不再存列。
 
 工作区角色变更只做同事务物化与缓存失效，不 bump `token_version`。`PUT /bindings` 不得移除最后一枚可用 WS_OWNER，否则返回 409 `LAST_OWNER`。agent 主体禁授集合以 `PermissionAtomCatalog` 的标记为唯一真相。
+
+### 5.4 运行时 env 注入
+
+工作区运行时 env 不是 `ConfigService` 的 env overlay。CP 是唯一解析者：
+工作区声明只落在 `sandboxSpec.env`，Runtime 不读声明、不读 credential vault。
+
+- 写面：`POST /api/v1/workspaces` 与 `PATCH /api/v1/workspaces/{id}` 接收 `runtimeEnv`。
+- `vars` 必须落在实例允许键内；`secretRefs` 只允许本工作区 `WORKSPACE` 或 `INSTANCE` 凭证。
+- 读面：`GET /api/v1/workspaces/{id}` 默认只回键名、来源与凭证引用标识。
+- 只有 owner/admin 显式传 `includeRuntimeEnvValues=true`，才回非敏感 `vars` 值；secret 永不回显。
+- Job start：有效 env = 实例默认值 + 工作区 `vars` + 允许的请求覆盖。
+- 请求只能覆盖已声明的非敏感键；未声明键返回 400，不能放大实例 allowlist。
+- `secretRefs` 在 spawn 前解析；授权缺失或凭证不可用则 fail-closed，不回退宿主环境。
+- 幂等：Job 输入摘要覆盖 env 键名与值指纹；同键不同 env 返回 409，不得重放旧 Job。
+- 审计与日志只记键名、来源层、值指纹或长度；异常文本也不带值。
+
+会话 v1 不新增独立 env map，执行 Job 时按引用继承工作区声明。
+未来覆盖只能取允许键子集，并冻结进会话配置快照。
+stdio MCP、plugin 与 HTTP/SSE MCP 的边界见 DEV-016；沙盒执行面见 DEV-031。
+五概念对照见 DEV-003 §2.1。
 
 ## 6. 用户通知与问答
 

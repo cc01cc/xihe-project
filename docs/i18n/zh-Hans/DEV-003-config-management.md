@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 3
 status: active
 created: 2026-05-28
-updated: 2026-11-30
+updated: 2026-12-01
 doc_type: architecture
 ---
 
@@ -47,6 +47,58 @@ doc_type: architecture
 | `XIHE_WORKSPACE_DOCKER_BACKEND` | 工作区 Docker 后端开关 |
 
 密钥只从环境变量或 TTY 读取；不硬编码，不进 argv，不进日志。
+
+### 2.1 运行时 env 注入不是配置来源
+
+“环境变量”在羲和有五个互不相通的入口。把任意一个当成另一个，都会出现越权注入或“明明配了却不生效”。
+
+| 概念 | 谁写 | 作用对象 | 关键约束 |
+|---|---|---|---|
+| 启动环境变量 | 部署者 | CP / Agent / Runtime 进程 | `.env` 链；OS 变量优先；与工作区无关 |
+| 配置 env overlay | 部署者 | 配置键的解析值 | `source=env` 仅是配置来源 |
+| 工作区运行时 env | 工作区 owner/admin | Job 与子进程 | `vars` 非敏感；`secretRefs` 只存引用 |
+| Job env | Job 调用方 | 单次 Job | 只覆盖已声明的非敏感键 |
+| stdio MCP / plugin env | MCP 配置 / 插件 spec | MCP server / 插件进程 | 独立生命周期；stdio MCP v1 拒绝 env |
+
+`ConfigService` 的 `source=env` 永远不是“子进程会继承这个变量”的证据。
+排查子进程缺变量时，先看工作区运行时 env 声明和 Job 覆盖，不要看 `.env`。
+stdio MCP 与 plugin 的边界见 DEV-016 与 DEV-031。
+
+### 2.2 运行时 env 的三层模型
+
+| 层 | 能写什么 | 不能写什么 |
+|---|---|---|
+| instance | 允许键、默认值、保留键、上限 | 任何工作区值 |
+| workspace | `vars` 非敏感键值、`secretRefs` | 实例未允许的键、secret 明文 |
+| session（v1） | 只继承工作区声明 | 独立 env map |
+
+工作区声明只有一个落点：`sandboxSpec.env`，结构为 `{vars, secretRefs}`。
+声明变化必须同批更新 `sandboxSpecHash`；不允许再建第二套“运行时环境”字段。
+
+#### 2.2.1 唯一结果
+
+- 实例未允许或列为保留键 → 工作区写入返回 400 `RUNTIME_ENV_KEY_NOT_ALLOWED`，不存在会话层回退。
+- 工作区声明了允许键 → 工作区值覆盖实例默认值。
+- 只有实例默认值 → 注入该默认值，来源记为 `instance-default`。
+- Job 请求覆盖 → 只接受已声明的非敏感键；未声明键返回 400 `RUNTIME_ENV_KEY_NOT_DECLARED`。
+- secret 键不可被请求覆盖；请求 env 不能放大实例 allowlist。
+- 键名按 Windows 规则大小写不敏感；仅大小写不同的重复键返回 400 `RUNTIME_ENV_DUPLICATE_KEY`。
+- 会话 v1 不新增 env map；执行 Job 时按引用继承工作区声明。
+- 未来若允许会话覆盖，只能取实例允许键的子集，并冻结进会话配置快照。
+
+#### 2.2.2 读面与 secretRefs
+
+`GET /api/v1/workspaces/{id}` 默认只回键名、来源与凭证引用标识。
+只有 workspace owner/admin 显式传 `includeRuntimeEnvValues=true`，才返回非敏感 `vars` 值。
+secret 值在任何角色、任何参数下都不回显。
+
+`secretRefs` 只保存 `credentialId` 与 `field`，不保存值。解析在 Job 启动前由 CP 完成：
+
+- 只允许引用本工作区的 `WORKSPACE` 凭证或 `INSTANCE` 凭证；`USER` 凭证返回 400 `RUNTIME_ENV_CREDENTIAL_OWNER_UNSUPPORTED`。
+- 调用主体必须通过既有 `credential_use@credential:<id>` 判定；凭证必须为 `active`。
+- 任一引用不可解析时，Job 在 spawn 前 fail-closed，不回退宿主环境，也不部分注入。
+- 明文值不得进入数据库、`sandboxSpec`、API JSON、日志、异常文本或卡面。
+- 审计只记键名、来源层与值指纹或长度。
 
 ## 3. ConfigService
 
