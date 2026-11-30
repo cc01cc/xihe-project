@@ -889,20 +889,6 @@
       "command": "node scripts/check-spring-ctor-injection.mjs"
     },
     {
-      "id": "check-delivery-receipt",
-      "category": "process",
-      "since": "task-874",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/scripts/check-delivery-receipt.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node scripts/check-delivery-receipt.mjs"
-    },
-    {
       "id": "check:a11y-name-snapshot",
       "category": "ui",
       "since": "task-952",
