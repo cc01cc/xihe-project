@@ -314,6 +314,10 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(3, count("agent_principals"), "auto must not touch a non-empty instance");
         assertEquals(4, count("org_unit_members"), "auto must not touch a non-empty instance");
 
+        // task-1702: losing the placement half must be repairable without re-creating a subject,
+        // re-granting a preset, or appending a second persona revision.
+        assertPlacementRecovery(admin, byName, roleBindingsAfterFirst);
+
         // DSD-1520 Q3: place() is an upsert, so an unconditional call would silently undo an operator's
         // move. Move Lead to the execution group behind the seeder's back, force the seed again, and the
         // row must still be where the operator put it.
@@ -345,6 +349,52 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
+     * task-1702: drop the three seeded org-unit memberships, then re-run the seed with a fresh status
+     * root (so {@code MODE_TRUE} re-runs every group). The repair must restore only the missing
+     * memberships and leave every create-keyed row exactly as it was.
+     */
+    private void assertPlacementRecovery(User admin, Map<String, AgentPrincipal> byName,
+                                         int roleBindingsAfterFirst) {
+        jdbc.update("DELETE FROM org_unit_members WHERE member_kind = ?"
+                        + " AND member_id IN (?::uuid, ?::uuid, ?::uuid)",
+                FirstRunContentSeeder.AGENT_MEMBER_KIND,
+                byName.get("Lead").getId().toString(),
+                byName.get("WorkerA").getId().toString(),
+                byName.get("WorkerB").getId().toString());
+        assertEquals(1, count("org_unit_members"),
+                "only the admin is left after the placement rows are dropped");
+        int personaRevisionsBeforeRecovery = jdbc.queryForObject(
+                "SELECT coalesce(sum(jsonb_array_length(template_snapshot->'personaRevisions')), 0)"
+                        + " FROM agent_principals", Integer.class);
+        assertEquals(3, personaRevisionsBeforeRecovery,
+                "each seeded subject starts with exactly one persona revision");
+
+        FirstRunContentSeeder recovery = seeder(FirstRunContentSeeder.MODE_TRUE,
+                workspaceRoot.resolve("recovery"));
+        recovery.seed(admin);
+        assertEquals(List.of(), recovery.lastRunWarnings(), "the placement repair warns about nothing");
+        assertEquals(4, count("org_unit_members"), "the three missing placements are restored");
+        assertEquals(FirstRunContentSeeder.LEADERS_UNIT_ID,
+                orgUnitMembers.findUnitOf(FirstRunContentSeeder.AGENT_MEMBER_KIND, byName.get("Lead").getId())
+                        .orElseThrow(() -> new AssertionError("Lead must be re-placed in the leaders unit")));
+        for (String worker : List.of("WorkerA", "WorkerB")) {
+            assertEquals(FirstRunContentSeeder.EXECUTION_UNIT_ID,
+                    orgUnitMembers.findUnitOf(FirstRunContentSeeder.AGENT_MEMBER_KIND,
+                                    byName.get(worker).getId())
+                            .orElseThrow(() -> new AssertionError(
+                                    worker + " must be re-placed in the execution unit")));
+        }
+        assertEquals(3, count("agent_principals"), "placement repair must not re-create a subject");
+        assertEquals(3, count("workspace_agents"), "placement repair must not duplicate workspace bindings");
+        assertEquals(roleBindingsAfterFirst, count("grant_preset_bindings"),
+                "placement repair must not duplicate the seeded exec grant");
+        assertEquals(personaRevisionsBeforeRecovery,
+                jdbc.queryForObject("SELECT coalesce(sum(jsonb_array_length(template_snapshot->'personaRevisions')), 0)"
+                        + " FROM agent_principals", Integer.class),
+                "placement repair must not append a persona revision");
+    }
+
+    /**
      * Prints the five table counts and the applied migration head, so the evidence file can quote a
      * reading that came from the run instead of restating the assertions. {@code version} in
      * {@code flyway_schema_history} is TEXT, hence the {@code ::int} cast: a textual maximum would
@@ -363,11 +413,15 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
 
     /** Hand-built seeder: the gate and the root are constructor arguments, so the test owns them. */
     private FirstRunContentSeeder seeder(String mode) {
+        return seeder(mode, workspaceRoot);
+    }
+
+    private FirstRunContentSeeder seeder(String mode, Path root) {
         return new FirstRunContentSeeder(workspaceService, workspaces, providerConnectionService,
                 providerConnections, agentPrincipalService, agentPrincipals, orgUnits, orgUnitMembers,
                 instanceIdentity, instanceOwnership, environment,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate", mode,
-                workspaceRoot.toString(), providerCatalog, configService,
+                root.toString(), providerCatalog, configService,
                 presetBindings, presets, grantMaterializer, audit, null);
     }
 

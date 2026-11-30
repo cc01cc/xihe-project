@@ -89,8 +89,8 @@ import java.util.UUID;
  *       rewrites a row (task-944: dropping the old Ollama default is a fresh-install fact only).</li>
  *   <li><b>Agent subjects</b> — the subject name is not unique in the schema, so the key is
  *       "created by the seed admin and carries one of the three seed names"; the lookup is
- *       {@code findByCreatedByUserId(admin)} plus a name compare, and an existing row is left alone
- *       (never renamed, never re-placed).</li>
+ *       {@code findByCreatedByUserId(admin)} plus a name compare. A found row is reused for
+ *       placement repair, but it is never renamed and a present membership is never moved.</li>
  * </ul>
  * <p>The emptiness gate ({@code cp.bootstrap.seed-content=auto}) short-circuits before any write on
  * an instance that already has content, so the keys above are the second line of defence rather than
@@ -709,9 +709,10 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * Three subjects owned by the seed admin, plus their org-unit placement. Placement is limited to
-     * the subjects created by <em>this</em> run: {@link OrgUnitMemberRepository#place} is an upsert, so
-     * re-placing on every boot would silently undo an operator's move.
+     * Three subjects owned by the seed admin, plus their org-unit placement. A subject that already
+     * exists is returned by {@link #seedSubject} so this pass can repair a missing placement; a
+     * present membership is left untouched because {@link OrgUnitMemberRepository#place} is an
+     * upsert and an operator may have moved the subject deliberately.
      */
     private void seedSubjects(User admin, ProviderConnection connection) {
         boolean treeReady = orgUnits.findUnit(LEADERS_UNIT_ID).isPresent()
@@ -727,15 +728,15 @@ public class FirstRunContentSeeder {
             lastModelIntentPending = true;
             logger.warn(MODEL_INTENT_PENDING);
         }
-        List<AgentPrincipal> created = new ArrayList<>();
-        created.add(seedSubject(admin, LEAD_NAME, intent));
+        List<AgentPrincipal> seeded = new ArrayList<>();
+        seeded.add(seedSubject(admin, LEAD_NAME, intent));
         for (String workerName : WORKER_NAMES) {
-            created.add(seedSubject(admin, workerName, intent));
+            seeded.add(seedSubject(admin, workerName, intent));
         }
         if (!treeReady) {
             return;
         }
-        for (AgentPrincipal subject : created) {
+        for (AgentPrincipal subject : seeded) {
             if (subject == null) {
                 continue;
             }
@@ -918,12 +919,16 @@ public class FirstRunContentSeeder {
         return List.copyOf(names);
     }
 
-    /** @return the new subject, or {@code null} when a subject of that name already exists. */
+    /**
+     * @return the existing subject owned by the seed admin when the name is already present, otherwise
+     *         the newly created subject. Returning the existing row lets placement repair run without
+     *         creating a second principal, a second grant, or a second persona revision.
+     */
     private AgentPrincipal seedSubject(User admin, String name, FirstRunSeedModelIntent.Intent intent) {
         String adminId = admin.getId().toString();
         for (AgentPrincipal existing : agentPrincipals.findByCreatedByUserId(adminId)) {
             if (name.equals(existing.getName())) {
-                return null;
+                return existing;
             }
         }
         String provider = intent.provider();

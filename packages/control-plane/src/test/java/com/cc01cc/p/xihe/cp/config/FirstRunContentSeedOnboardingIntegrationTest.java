@@ -54,8 +54,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and is never claimed as a verified provider (task-963).</p>
  *
  * <p>The three readings J5 asks for are in one method, in the card's order: the full first install,
- * the second login/registration inserting nothing, and the catalog-empty model intent staying
- * "待绑定" ({@code provider}/{@code model} both null instead of a literal {@code llama3.2}).</p>
+ * the second login/registration inserting nothing, and the three subjects landing on the catalog
+ * default {@code deepseek/deepseek-flash} instead of the retired "待绑定" reading.</p>
  */
 @TestPropertySource(properties = {
         "cp.bootstrap.seed-admin=false",
@@ -187,15 +187,18 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 "the three first-run subjects are created by the onboarding account");
         for (AgentPrincipal subject : subjects) {
             assertEquals(first.getId().toString(), subject.getCreatedByUserId());
-            // J4 / J5 reading 3: the shipped catalog declares no model ids for the seeded providers
-            // (they are remote-models), so the intent must stay empty and be labelled 待绑定.
-            assertNull(subject.getDefaultModelProvider(), "no catalog-resolvable model => provider empty");
-            assertNull(subject.getDefaultModelName(), "no catalog-resolvable model => model empty");
+            // task-1670 / task-1702: the shipped catalog declares DeepSeek's defaultModel, so the
+            // onboarding lane must land on the same truth as the seeded-admin lane.
+            assertEquals("deepseek", subject.getDefaultModelProvider(),
+                    "the first seeded provider is DeepSeek");
+            assertEquals("deepseek-flash", subject.getDefaultModelName(),
+                    "the catalog defaultModel is the first-run model id");
         }
-        assertTrue(seeder.lastModelIntentPending(),
-                "the 待绑定 state must be reported by the run, not claimed as a bound model");
+        assertFalse(seeder.lastModelIntentPending(),
+                "a catalog default must clear the 待绑定 state on the onboarding path");
         assertEquals(3, count("org_units"), "the seed adds no org unit of its own");
-        assertEquals(3, count("org_unit_members"), "the three subjects are placed in the V181 tree");
+        assertEquals(4, count("org_unit_members"),
+                "the onboarding owner plus the three subjects are placed in the V181 tree");
         dumpReadings("after-onboarding-register");
 
         // ── reading 2: a second product call inserts nothing ─────────────────────────────────────
@@ -223,7 +226,11 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 jdbc.queryForObject("SELECT count(DISTINCT provider_id) FROM provider_connections"
                         + " WHERE owner_type = 'INSTANCE' AND connection_key = 'default'", Integer.class),
                 "a provider may be seeded at most once under the default key");
-        assertEquals(3, count("org_unit_members"), "nobody was moved by the repeat");
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM org_unit_members WHERE member_kind = ?",
+                        Integer.class, FirstRunContentSeeder.AGENT_MEMBER_KIND),
+                "the repeat adds and moves no seeded subject");
+        assertEquals(5, count("org_unit_members"),
+                "the second account adds only its own root membership");
         assertFalse(trigger.retryPending(), "the first attempt succeeded, so no retry is owed");
         dumpReadings("after-second-account");
     }
