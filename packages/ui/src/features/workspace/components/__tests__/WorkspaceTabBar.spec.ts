@@ -248,6 +248,31 @@ describe("WorkspaceTabBar storage hygiene (PLAN-0582 S3a audit P1-1)", () => {
 });
 
 describe("WorkspaceTabBar tab semantics (BL-476 L1 reka Tabs pilot)", () => {
+    it("task-1645：工作台页签声明作用域，选中态由 TabsTrigger 消费 selected token", async () => {
+        const wrapper = mountBar();
+        await flushPromises();
+
+        const row = wrapper.get('[data-testid="workspace-tab-bar"]');
+        expect(row.attributes("data-scope")).toBe("workbench");
+        expect(row.attributes("data-scope-id")).toBe("session-1");
+
+        const trigger = wrapper.get('[data-testid="workspace-tab-session-session-1"]');
+        expect(trigger.attributes("aria-selected")).toBe("true");
+        expect(trigger.classes()).toEqual(
+            expect.arrayContaining([
+                "data-active:bg-selected-bg!",
+                "data-active:text-selected-fg!",
+                "after:bg-selected-indicator!",
+            ]),
+        );
+        const triggerClass = trigger.attributes("class") ?? "";
+        expect(triggerClass).not.toContain("data-active:text-inherit");
+
+        const item = trigger.element.parentElement;
+        expect(item?.className ?? "").not.toMatch(/bg-(primary\/10|muted\/60)/);
+        wrapper.unmount();
+    });
+
     it("renders the vendored Tabs list with roving focus instead of a hand-rolled tablist", async () => {
         const wrapper = mountBar();
         await flushPromises();

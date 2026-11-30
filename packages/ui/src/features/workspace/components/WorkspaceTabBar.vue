@@ -26,6 +26,11 @@ import {
 import { useSessionStore } from "../../../stores/session";
 import { workspaceSessionPath, workspaceSessionsPath } from "../../../lib/routes";
 import { isWorkbenchRoute } from "../../../router/workbenchRoute";
+import {
+    workspaceTabCloseClass,
+    workspaceTabItemClass,
+    workspaceTabTriggerClass,
+} from "../lib/workTabs";
 
 /**
  * C3 (task-217) + task-365 D（D-1220 ①）：行1 页签栏**只显示钉住的会话页签** ——
@@ -280,6 +285,8 @@ function onTabKeydown(event: KeyboardEvent, tab: RouteTab): void {
     <nav
         v-if="onWorkbenchRoute && tabs.length > 0 && tabRowClaims === 0"
         data-testid="workspace-tab-bar"
+        data-scope="workbench"
+        :data-scope-id="sessionId ?? undefined"
         :aria-label="t('workspace.tabBarAriaLabel')"
         class="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b bg-card px-2"
     >
@@ -300,20 +307,14 @@ function onTabKeydown(event: KeyboardEvent, tab: RouteTab): void {
                     <div
                         v-for="tab in tabs"
                         :key="tab.id"
-                        class="group inline-flex shrink-0 items-center rounded-md"
-                        :class="
-                            tab.id === activeId
-                                ? 'bg-primary/10 text-primary'
-                                : 'text-muted-foreground hover:bg-accent'
-                        "
+                        :class="workspaceTabItemClass('shrink-0')"
                     >
                         <TabsTrigger
                             :value="tab.id"
                             :data-testid="tab.testid"
                             :data-tab-id="tab.id"
                             :title="tab.label"
-                            class="h-auto max-w-52 flex-none rounded-md px-2 py-1 text-xs after:hidden data-active:bg-transparent data-active:text-inherit dark:data-active:border-transparent dark:data-active:bg-transparent"
-                            :class="tab.id === activeId ? 'font-medium' : ''"
+                            :class="workspaceTabTriggerClass('workbench', 'flex-none')"
                             @click="selectTab(tab)"
                             @keydown="onTabKeydown($event, tab)"
                         >
@@ -345,7 +346,7 @@ function onTabKeydown(event: KeyboardEvent, tab: RouteTab): void {
                             :data-testid="`workspace-tab-close-${tab.id}`"
                             :aria-label="t('workspace.tabClose')"
                             :title="t('workspace.tabClose')"
-                            class="mr-1 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            :class="workspaceTabCloseClass()"
                             @click.stop="closeTab(tab)"
                         >
                             <X class="size-3" aria-hidden="true" />

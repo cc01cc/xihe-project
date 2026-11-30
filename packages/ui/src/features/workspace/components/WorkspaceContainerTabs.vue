@@ -11,6 +11,11 @@ import {
     endDockTabDrag,
     useDockTabDrag,
 } from "../composables/useDockTabDrag";
+import {
+    workspaceTabCloseClass,
+    workspaceTabItemClass,
+    workspaceTabTriggerClass,
+} from "../lib/workTabs";
 
 /**
  * task-174（S2b）容器内页签行 —— **同一组件两实例**（左树容器 / 中内容容器）。
@@ -389,6 +394,7 @@ function chooseMenuTransfer(): void {
         :class="{ 'bg-primary/5 ring-2 ring-inset ring-primary/60': isForeignDrag && rowHover }"
         data-testid="workspace-container-tabs"
         :data-container="containerId"
+        :data-scope="containerId === 'right' ? 'session' : 'workbench'"
         :data-dock-drop-target="isForeignDrag && rowHover ? 'true' : 'false'"
         :aria-label="containerTabsLabel"
         @keydown="onRowKeydown"
@@ -428,15 +434,13 @@ function chooseMenuTransfer(): void {
                     <div
                         v-for="tab in visibleTabs"
                         :key="tab.id"
-                        class="group relative inline-flex min-w-0 items-center rounded-md"
                         :data-dock-tab-id="tab.id"
                         :data-dock-tab-movable="tab.movable === true ? 'true' : 'false'"
-                        :class="[
-                            tab.id === activeId
-                                ? 'bg-muted/60 text-foreground'
-                                : 'text-muted-foreground hover:bg-muted/40',
-                            equalWidth ? 'min-w-[72px] max-w-52 flex-1 basis-0' : '',
-                        ]"
+                        :class="
+                            workspaceTabItemClass(
+                                equalWidth ? 'min-w-[72px] max-w-52 flex-1 basis-0' : '',
+                            )
+                        "
                     >
                         <span
                             v-if="dropHint?.id === tab.id"
@@ -457,11 +461,12 @@ function chooseMenuTransfer(): void {
                             :data-dock-tab-movable="tab.movable === true ? 'true' : 'false'"
                             :title="tab.label"
                             :aria-keyshortcuts="tab.movable === true ? tabShortcuts : undefined"
-                            class="h-auto max-w-52 min-w-0 flex-1 justify-start rounded-md px-2 py-1 text-left text-xs after:hidden data-active:bg-transparent data-active:text-inherit dark:data-active:border-transparent dark:data-active:bg-transparent"
-                            :class="[
-                                tab.id === activeId ? 'font-medium' : '',
-                                equalWidth ? 'w-full max-w-none' : '',
-                            ]"
+                            :class="
+                                workspaceTabTriggerClass(
+                                    containerId === 'right' ? 'session' : 'workbench',
+                                    equalWidth ? 'w-full max-w-none' : '',
+                                )
+                            "
                             @click="emit('select', tab.id)"
                         >
                             <!--
@@ -493,11 +498,12 @@ function chooseMenuTransfer(): void {
                             type="button"
                             :data-testid="closeTestid(tab.id)"
                             :aria-label="closeAriaLabel(tab.label)"
-                            class="mr-1 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             :class="
-                                reserveClose && tab.id !== activeId
-                                    ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
-                                    : ''
+                                workspaceTabCloseClass(
+                                    reserveClose && tab.id !== activeId
+                                        ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
+                                        : '',
+                                )
                             "
                             @click.stop="emit('close', tab.id)"
                         >
@@ -549,7 +555,7 @@ function chooseMenuTransfer(): void {
                         type="button"
                         :data-testid="overflowTestid('-close-' + tab.id)"
                         :aria-label="closeAriaLabel(tab.label)"
-                        class="mr-1 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :class="workspaceTabCloseClass()"
                         @click.stop="emit('close', tab.id)"
                     >
                         <X class="size-3" aria-hidden="true" />

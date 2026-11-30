@@ -13,6 +13,9 @@ import {
     migrateLegacyOpenTabs,
     normalizeWorkTabs,
     parseWorkTab,
+    parseSessionRightTabId,
+    sessionRightLayoutKey,
+    sessionRightTabId,
     sessionIdOfWorkTab,
     viewOfWorkTab,
     workTabIdForPanel,
@@ -177,5 +180,37 @@ describe("task-69 · normalizeWorkTabs / migrateLegacyOpenTabs", () => {
 
     it("空集合是合法结果（全部关闭后仍是空数组，不是 undefined）", () => {
         expect(normalizeWorkTabs([])).toEqual([]);
+    });
+});
+
+describe("task-1645 · 右栏会话作用域", () => {
+    it("同一面板在两个会话里得到不同的持久 id，且 id 与存储键都含 sessionId", () => {
+        const first = sessionRightTabId("session-a", "pane:right:code");
+        const second = sessionRightTabId("session-b", "pane:right:code");
+
+        expect(first).not.toBe(second);
+        expect(first).toContain("session-a");
+        expect(parseSessionRightTabId(first)).toEqual({
+            sessionId: "session-a",
+            tabId: "pane:right:code",
+        });
+        expect(sessionRightLayoutKey("workspace-1", "session-a")).toContain("session-a");
+        expect(sessionRightLayoutKey("workspace-1", "session-a")).not.toBe(
+            sessionRightLayoutKey("workspace-1", "session-b"),
+        );
+    });
+
+    it("会话配置页签保留自己的 sid，解析后不串到另一个会话", () => {
+        const stored = sessionRightTabId("session-a", "pane:right:session-config:session-b");
+        expect(parseSessionRightTabId(stored)).toEqual({
+            sessionId: "session-a",
+            tabId: "pane:right:session-config:session-b",
+        });
+    });
+
+    it("损坏或越界的 scoped id 返回 null", () => {
+        expect(parseSessionRightTabId("pane:right:code")).toBeNull();
+        expect(parseSessionRightTabId("session-right:")).toBeNull();
+        expect(parseSessionRightTabId("session-right:%E0%A4%A:x")).toBeNull();
     });
 });

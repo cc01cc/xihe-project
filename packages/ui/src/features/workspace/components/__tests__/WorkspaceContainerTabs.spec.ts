@@ -35,6 +35,32 @@ const TABS = [
 ];
 
 describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => {
+    it("task-1645：右栏声明会话作用域，选中态由 TabsTrigger 消费 selected token", () => {
+        const wrapper = mountRow({
+            containerId: "right",
+            tabs: [{ id: "pane:right:session-config:s1", label: "配置", closable: true }],
+            activeId: "pane:right:session-config:s1",
+        });
+        const row = wrapper.get('[data-testid="workspace-container-tabs"]');
+        expect(row.attributes("data-scope")).toBe("session");
+
+        const trigger = wrapper.get('[role="tab"]');
+        expect(trigger.attributes("aria-selected")).toBe("true");
+        expect(trigger.classes()).toEqual(
+            expect.arrayContaining([
+                "data-active:bg-selected-bg/60!",
+                "data-active:text-selected-fg!",
+                "after:bg-selected-indicator!",
+                "after:h-px!",
+            ]),
+        );
+        const triggerClass = trigger.attributes("class") ?? "";
+        expect(triggerClass).not.toContain("data-active:text-inherit");
+
+        const item = wrapper.get('[data-dock-tab-id="pane:right:session-config:s1"]');
+        expect(item.attributes("class") ?? "").not.toMatch(/bg-(primary\/10|muted\/60)/);
+    });
+
     it("渲染一行页签，且带上容器锚点（判据①的 DOM 读数靠 data-container）", () => {
         const wrapper = mountRow({ containerId: "main", tabs: TABS, activeId: "session:s1" });
         const row = wrapper.get('[data-testid="workspace-container-tabs"]');

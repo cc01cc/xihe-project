@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref, type Ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import {
     DOCK_TAB_IDS,
@@ -15,6 +15,7 @@ import {
     isPaneView,
     paneTabContainer,
     paneTabId,
+    paneTabSessionId,
     paneTabView,
 } from "../../lib/panelTabs";
 import {
@@ -37,6 +38,11 @@ import {
     workspaceTabBarState,
 } from "../workspaceTabBarContext";
 import type { BlankDockTab } from "./useWorkbenchLayoutState";
+import {
+    parseSessionRightTabId,
+    sessionRightLayoutKey,
+    sessionRightTabId,
+} from "../../lib/workTabs";
 
 interface WorkbenchTabOptions {
     workspaceId: () => string;
@@ -66,6 +72,74 @@ export function containerOfDockTab(id: DockTabId): ContainerId {
     return paneTabContainer(id) ?? "right";
 }
 
+interface StoredSessionRightTabs {
+    tabs: DockTabId[];
+    activeId: DockTabId | null;
+}
+
+function sameTabs(left: readonly string[], right: readonly string[]): boolean {
+    return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+function readStoredSessionRightTabs(
+    workspaceId: string,
+    sessionId: string,
+): StoredSessionRightTabs | null {
+    if (typeof localStorage === "undefined") return null;
+    try {
+        const raw = localStorage.getItem(sessionRightLayoutKey(workspaceId, sessionId));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as { tabs?: unknown; activeId?: unknown } | null;
+        if (!parsed || !Array.isArray(parsed.tabs)) return null;
+        const tabs: DockTabId[] = [];
+        for (const value of parsed.tabs) {
+            const scoped = parseSessionRightTabId(value);
+            if (
+                !scoped ||
+                scoped.sessionId !== sessionId ||
+                !isDockTabId(scoped.tabId) ||
+                containerOfDockTab(scoped.tabId) !== "right" ||
+                (paneTabView(scoped.tabId) === SESSION_CONFIG_VIEW &&
+                    paneTabSessionId(scoped.tabId) !== sessionId) ||
+                tabs.includes(scoped.tabId)
+            ) {
+                continue;
+            }
+            tabs.push(scoped.tabId);
+        }
+        const active = parseSessionRightTabId(parsed.activeId);
+        const activeId =
+            active?.sessionId === sessionId &&
+            isDockTabId(active.tabId) &&
+            tabs.includes(active.tabId)
+                ? active.tabId
+                : (tabs[0] ?? null);
+        return { tabs, activeId };
+    } catch {
+        return null;
+    }
+}
+
+function writeStoredSessionRightTabs(
+    workspaceId: string,
+    sessionId: string,
+    state: StoredSessionRightTabs,
+): void {
+    if (typeof localStorage === "undefined") return;
+    try {
+        localStorage.setItem(
+            sessionRightLayoutKey(workspaceId, sessionId),
+            JSON.stringify({
+                tabs: state.tabs.map((id) => sessionRightTabId(sessionId, id)),
+                activeId:
+                    state.activeId === null ? null : sessionRightTabId(sessionId, state.activeId),
+            }),
+        );
+    } catch {
+        // Layout persistence is best-effort; the current in-memory scope stays usable.
+    }
+}
+
 export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     /**
      * task-174（S2b）：容器内页签行。**数据来自 `WorkspaceTabBar` 的上下文**（路由仍是唯一
@@ -82,10 +156,143 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         releaseTabRowClaim = null;
     });
 
-    /** 文件树容器只承载文件树本身（A2 预设两组：左树 / 中内容）。 */
-    const treeContainerTabs = computed(() => [
-        { id: "tree", label: options.t("workspace.containerTree"), closable: false },
-    ]);
+    const scopedRightTabs = ref<DockTabId[]>([]);
+    const scopedActiveRightTab = ref<DockTabId | null>(null);
+    let scopeWorkspaceId = "";
+    let scopeSessionId: string | null = null;
+
+    function rightTabsFromLayout(sessionId: string): DockTabId[] {
+        return options.layout.value.dockTabs.filter(
+            (id) =>
+                containerOfDockTab(id) === "right" &&
+                (paneTabView(id) !== SESSION_CONFIG_VIEW || paneTabSessionId(id) === sessionId),
+        );
+    }
+
+    function applyRightScopeToLayout(): void {
+        const mainTabs = options.layout.value.dockTabs.filter(
+            (id) => containerOfDockTab(id) === "main",
+        );
+        options.layout.value.dockTabs = [...mainTabs, ...scopedRightTabs.value];
+        const active = options.layout.value.activeDockTabs ?? {
+            main: null,
+            right: null,
+        };
+        options.layout.value.activeDockTabs = {
+            ...active,
+            right: scopedActiveRightTab.value,
+        };
+        options.layout.value.activeDockTab = scopedActiveRightTab.value;
+    }
+
+    function persistRightScope(
+        workspaceId: string,
+        sessionId: string,
+        state: StoredSessionRightTabs,
+    ): void {
+        writeStoredSessionRightTabs(workspaceId, sessionId, state);
+    }
+
+    /**
+     * D-1978：右栏不是工作区的固定第二列，而是当前会话的辅助面板。
+     * 切换会话时整套右栏页签与活动项一起切换；主区页签（含其 sessionId）不动。
+     */
+    watch(
+        () => [options.workspaceId(), options.sessionId()] as const,
+        ([workspaceId, sessionId]) => {
+            const previousWorkspaceId = scopeWorkspaceId;
+            const previousSessionId = scopeSessionId;
+            if (previousWorkspaceId && previousSessionId) {
+                persistRightScope(previousWorkspaceId, previousSessionId, {
+                    tabs: scopedRightTabs.value,
+                    activeId: scopedActiveRightTab.value,
+                });
+            }
+
+            scopeWorkspaceId = workspaceId;
+            scopeSessionId = sessionId;
+            if (previousSessionId !== sessionId || previousWorkspaceId !== workspaceId) {
+                options.clearBlankTab("right");
+            }
+
+            if (!sessionId) {
+                scopedRightTabs.value = [];
+                scopedActiveRightTab.value = null;
+                applyRightScopeToLayout();
+                return;
+            }
+
+            const stored = readStoredSessionRightTabs(workspaceId, sessionId);
+            scopedRightTabs.value = stored?.tabs ?? rightTabsFromLayout(sessionId);
+            scopedActiveRightTab.value = stored?.activeId ?? scopedRightTabs.value[0] ?? null;
+            applyRightScopeToLayout();
+            if (!stored) {
+                persistRightScope(workspaceId, sessionId, {
+                    tabs: scopedRightTabs.value,
+                    activeId: scopedActiveRightTab.value,
+                });
+            }
+        },
+        { immediate: true, flush: "sync" },
+    );
+
+    watch(
+        () => options.layout.value.dockTabs,
+        (tabs) => {
+            if (!scopeSessionId) return;
+            const next = tabs.filter(
+                (id) =>
+                    containerOfDockTab(id) === "right" &&
+                    (paneTabView(id) !== SESSION_CONFIG_VIEW ||
+                        paneTabSessionId(id) === scopeSessionId),
+            );
+            if (!sameTabs(scopedRightTabs.value, next)) scopedRightTabs.value = next;
+            const activeId =
+                options.layout.value.activeDockTabs?.right ?? options.layout.value.activeDockTab;
+            if (isDockTabId(activeId) && next.includes(activeId)) {
+                scopedActiveRightTab.value = activeId;
+            } else if (
+                scopedActiveRightTab.value === null ||
+                !next.includes(scopedActiveRightTab.value)
+            ) {
+                scopedActiveRightTab.value = next[0] ?? null;
+            }
+        },
+        { deep: true },
+    );
+
+    watch(
+        () => options.layout.value.activeDockTabs?.right ?? options.layout.value.activeDockTab,
+        (activeId) => {
+            if (
+                scopeSessionId &&
+                isDockTabId(activeId) &&
+                scopedRightTabs.value.includes(activeId)
+            ) {
+                scopedActiveRightTab.value = activeId;
+            } else if (scopedRightTabs.value.length === 0) {
+                scopedActiveRightTab.value = null;
+            }
+        },
+    );
+
+    watch(
+        [scopedRightTabs, scopedActiveRightTab],
+        ([tabs, activeId]) => {
+            if (!scopeWorkspaceId || !scopeSessionId) return;
+            persistRightScope(scopeWorkspaceId, scopeSessionId, { tabs, activeId });
+        },
+        { deep: true },
+    );
+
+    onBeforeUnmount(() => {
+        if (scopeWorkspaceId && scopeSessionId) {
+            persistRightScope(scopeWorkspaceId, scopeSessionId, {
+                tabs: scopedRightTabs.value,
+                activeId: scopedActiveRightTab.value,
+            });
+        }
+    });
 
     const mainContainerTabs = computed(() =>
         tabBarContext.tabs.value
@@ -152,13 +359,11 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
      * 在右栏行里多画一遍（同一 id 两处渲染）。
      */
     const dockTabs = computed<DockTab[]>(() =>
-        options.layout.value.dockTabs
-            .filter((id) => containerOfDockTab(id) === "right")
-            .map((id) => ({
-                id,
-                label: dockTabLabelWithObject(id, options.t, options.activeFileName()),
-                movable: true,
-            })),
+        scopedRightTabs.value.map((id) => ({
+            id,
+            label: dockTabLabelWithObject(id, options.t, options.activeFileName()),
+            movable: true,
+        })),
     );
 
     /** 右栏里的 pane 形态页签（今天只有 session-config）：面板体由 `WorkspaceDockPanelContent` 渲染。 */
@@ -198,7 +403,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     );
 
     /** files（目录树）面板开没开：树是右栏的一个 dock 页签（D-1777/D-1778 第 10 行 (a)）。 */
-    const filesPanelOpen = computed(() => options.layout.value.dockTabs.includes("files"));
+    const filesPanelOpen = computed(() => scopedRightTabs.value.includes("files"));
 
     /**
      * 右栏行渲染与否（F6 的可遍历行必须真的渲染了，containerTabNav 的约定）。
@@ -280,6 +485,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             container === "main" ? { ...current, main: id } : { ...current, right: id };
         options.layout.value.activeDockTabs = next;
         if (container === "right") {
+            scopedActiveRightTab.value = id;
             options.layout.value.activeDockTab = id;
             options.layout.value.dockCollapsed = false;
             options.revealRightColumn();
@@ -299,8 +505,13 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         // task-6（DSD-1453）：静态 context 页签退役后，任何按旧 id 的调用（旧载荷回放、exposed
         // 手写调用）都不许把页签塞回页签行 —— 值域校验是这条红线的唯一落点。
         if (!isDockTabId(id)) return false;
-        const tabs = options.layout.value.dockTabs;
         const container = containerOfDockTab(id);
+        if (container === "right") {
+            const boundSessionId = paneTabSessionId(id);
+            if (!options.sessionId()) return false;
+            if (boundSessionId !== null && boundSessionId !== options.sessionId()) return false;
+        }
+        const tabs = container === "right" ? scopedRightTabs.value : options.layout.value.dockTabs;
         if (!tabs.includes(id)) {
             // PLAN-0626 D26-06: the cap is a visible refusal, never a silent no-op.
             // task-129：额度**按容器**记（138 的 `capFor`：main 8 / right 6）—— 右栏开满不该吃掉
@@ -310,7 +521,12 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                 toast.warning(options.t("workspace.dockTabsFull"));
                 return false;
             }
-            options.layout.value.dockTabs = [...tabs, id];
+            if (container === "right") {
+                scopedRightTabs.value = [...tabs, id];
+                applyRightScopeToLayout();
+            } else {
+                options.layout.value.dockTabs = [...tabs, id];
+            }
         }
         activateDockTab(id, container);
         return true;
@@ -343,6 +559,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
 
     function panelTabIdFor(container: ContainerId, view: string): DockTabId | null {
         if (!isPaneView(view)) return null;
+        if (container === "right" && !options.sessionId()) return null;
         if (view === SESSION_CONFIG_VIEW) {
             if (!options.sessionId()) return null;
             const configId = paneTabId(container, SESSION_CONFIG_VIEW, options.sessionId());
@@ -409,10 +626,13 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             options.activeBlankId.value = id;
             return;
         }
-        if (!isDockTabId(id) || !options.layout.value.dockTabs.includes(id)) return;
+        if (!isDockTabId(id)) return;
+        const container = containerOfDockTab(id);
+        const tabs = container === "right" ? scopedRightTabs.value : options.layout.value.dockTabs;
+        if (!tabs.includes(id)) return;
         options.activeBlankId.value = null;
         // task-129：与 open 走同一条激活路径 —— 激活态的容器槽位与分片落盘只有那一处实现。
-        activateDockTab(id, containerOfDockTab(id));
+        activateDockTab(id, container);
     }
 
     /**
@@ -425,7 +645,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     function closeDockTab(id: string): void {
         if (options.blankTabs.value.right?.id === id) {
             options.clearBlankTab("right");
-            if (options.layout.value.dockTabs.length === 0) {
+            if (scopedRightTabs.value.length === 0) {
                 options.layout.value.dockCollapsed = true;
                 options.layout.value.dockFocus = false;
             }
@@ -435,14 +655,17 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             options.clearBlankTab("main");
             return;
         }
-        const tabs = options.layout.value.dockTabs,
+        const container = isDockTabId(id) ? containerOfDockTab(id) : "right",
+            tabs = container === "right" ? scopedRightTabs.value : options.layout.value.dockTabs,
             // An unknown id stays a no-op (the dock renders string-generic ids).
             closingIndex = isDockTabId(id) ? tabs.indexOf(id) : -1,
             remaining = tabs.filter((tab) => tab !== id);
         if (closingIndex < 0) return;
-        const closed = tabs[closingIndex],
-            container = containerOfDockTab(closed);
-        options.layout.value.dockTabs = remaining;
+        if (container === "right") {
+            scopedRightTabs.value = remaining;
+        } else {
+            options.layout.value.dockTabs = remaining;
+        }
         // task-129：只清**被关那一栏**的激活态，另一栏的活动页签不受影响（138 的两槽模型）。
         const current: ActiveDockTabs = options.layout.value.activeDockTabs ?? {
             main: null,
@@ -462,12 +685,16 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                     ? { ...current, main: neighbor }
                     : { ...current, right: neighbor };
             options.layout.value.activeDockTabs = nextActive;
-            if (container === "right") options.layout.value.activeDockTab = neighbor;
+            if (container === "right") {
+                scopedActiveRightTab.value = neighbor;
+                options.layout.value.activeDockTab = neighbor;
+            }
         }
+        if (container === "right") applyRightScopeToLayout();
         if (nextActive && options.workspaceId() && !options.isMobile()) {
             writeWorkspaceActiveDockTabs(options.workspaceId(), nextActive);
         }
-        if (remaining.length === 0 && options.blankTabs.value.right === null) {
+        if (scopedRightTabs.value.length === 0 && options.blankTabs.value.right === null) {
             options.layout.value.dockCollapsed = true;
             options.layout.value.dockFocus = false;
         }
@@ -499,27 +726,8 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         uninstallPanelShortcuts = null;
     });
 
-    /** 面板 id → 已本地化标题，喂给 dockview 壳（壳本身不新增 i18n 键）。 */
-    const dockPanelLabels = computed(() =>
-        Object.fromEntries(dockTabs.value.map((tab) => [tab.id, tab.label])),
-    );
-
-    const treeOpen = ref(true);
-    function closeTreePanel(): void {
-        treeOpen.value = false;
-    }
-
-    /** 「+」菜单重开：target 由**被点击的组头**决定（中栏组 / dock 组），见壳组件判据③。 */
-    function reopenPanel(payload: { id: string; target: "center" | "dock" }): void {
-        if (payload.id === "tree") {
-            treeOpen.value = true;
-            return;
-        }
-        if (isDockTabId(payload.id)) openDockTab(payload.id);
-    }
-
     function openSessionConfigTab(sessionId: string | null): void {
-        if (options.isMobile()) return;
+        if (options.isMobile() || sessionId === null || sessionId !== options.sessionId()) return;
         const id = paneTabId("right", SESSION_CONFIG_VIEW, sessionId);
         if (!isDockTabId(id)) return;
         openDockTab(id);
@@ -528,6 +736,8 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     function persistActiveDockTabs(next: ActiveDockTabs): void {
         options.layout.value.activeDockTabs = next;
         options.layout.value.activeDockTab = next.right;
+        scopedActiveRightTab.value =
+            next.right !== null && scopedRightTabs.value.includes(next.right) ? next.right : null;
         if (options.workspaceId() && !options.isMobile()) {
             writeWorkspaceActiveDockTabs(options.workspaceId(), next);
         }
@@ -535,7 +745,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
 
     return {
         tabBarContext,
-        treeContainerTabs,
         mainContainerTabs,
         mainDockTabs,
         mainBlankTab,
@@ -562,10 +771,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         setActiveDockTab,
         closeDockTab,
         openPanelByView,
-        dockPanelLabels,
-        treeOpen,
-        closeTreePanel,
-        reopenPanel,
         openSessionConfigTab,
         persistActiveDockTabs,
     };

@@ -20,7 +20,7 @@ export type SessionView = (typeof SESSION_VIEWS)[number];
  * 工作区视图：与具体会话无关。**必须是 `DOCK_TAB_IDS` 的子集**（本文件不复制面板 IA 清单，
  * 单测 `workTabs.spec.ts` 有一条集合包含断言把两者钉在一起）。
  */
-export const PANEL_VIEWS = ["files", "code", "agents"] as const;
+export const PANEL_VIEWS = ["files", "code"] as const;
 export type PanelView = (typeof PANEL_VIEWS)[number];
 
 /** main 行可见上限（工作台 `max-visible-tabs`）；right 行沿用 `DOCK_MAX_TABS`。 */
@@ -146,4 +146,69 @@ export function normalizeWorkTabs(value: unknown): WorkTabId[] {
  */
 export function migrateLegacyOpenTabs(value: unknown): WorkTabId[] {
     return normalizeWorkTabs(value);
+}
+
+/**
+ * task-1645 / D-1978：主区页签是工作台级窗口，右栏页签是当前会话的辅助面板。
+ *
+ * 两个页签组件只共享这一份视觉契约：外层只负责布局，选中底色、正文色与指示条都落在
+ * `TabsTrigger[data-active]` 上，并且只消费 task-1642 定义的 `--selected-*` token。
+ * 右栏选中的底色更轻、指示条更细，避免两套作用域看起来是同一层容器。
+ */
+export type WorkspaceTabScope = "workbench" | "session";
+
+const TAB_TRIGGER_BASE =
+    "h-auto max-w-52 min-w-0 flex-1 justify-start rounded-md px-2 py-1 text-left text-xs after:hidden hover:bg-accent/60";
+
+const TAB_SCOPE_CLASS: Record<WorkspaceTabScope, string> = {
+    workbench:
+        "data-active:bg-selected-bg! data-active:text-selected-fg! data-active:font-semibold! after:bg-selected-indicator!",
+    session:
+        "data-active:bg-selected-bg/60! data-active:text-selected-fg! data-active:font-semibold! after:bg-selected-indicator! after:h-px!",
+};
+
+export function workspaceTabItemClass(extra = ""): string {
+    return `group relative inline-flex min-w-0 items-center rounded-md ${extra}`.trim();
+}
+
+export function workspaceTabTriggerClass(scope: WorkspaceTabScope, extra = ""): string {
+    return `${TAB_TRIGGER_BASE} ${TAB_SCOPE_CLASS[scope]} ${extra}`.trim();
+}
+
+export function workspaceTabCloseClass(extra = ""): string {
+    return `mr-1 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${extra}`.trim();
+}
+
+/**
+ * task-1645 / D-1978：右栏的持久作用域必须带 sessionId。
+ *
+ * 存储键按 workspace + session 分开；值里的每个页签 id 也包裹 sessionId，防止同一份 JSON
+ * 被错误回放到另一个会话。外层 `pane:right:*` 仍是运行期 dock id，解析时再还原。
+ */
+const SESSION_RIGHT_LAYOUT_PREFIX = "xihe-layout-session-right:";
+const SESSION_RIGHT_TAB_PREFIX = "session-right:";
+
+export function sessionRightLayoutKey(workspaceId: string, sessionId: string): string {
+    return `${SESSION_RIGHT_LAYOUT_PREFIX}${encodeURIComponent(workspaceId)}:${encodeURIComponent(sessionId)}`;
+}
+
+export function sessionRightTabId(sessionId: string, tabId: string): string {
+    return `${SESSION_RIGHT_TAB_PREFIX}${encodeURIComponent(sessionId)}:${encodeURIComponent(tabId)}`;
+}
+
+export function parseSessionRightTabId(
+    value: unknown,
+): { sessionId: string; tabId: string } | null {
+    if (typeof value !== "string" || !value.startsWith(SESSION_RIGHT_TAB_PREFIX)) return null;
+    const rest = value.slice(SESSION_RIGHT_TAB_PREFIX.length);
+    const cut = rest.indexOf(":");
+    if (cut <= 0 || cut === rest.length - 1) return null;
+    try {
+        return {
+            sessionId: decodeURIComponent(rest.slice(0, cut)),
+            tabId: decodeURIComponent(rest.slice(cut + 1)),
+        };
+    } catch {
+        return null;
+    }
 }

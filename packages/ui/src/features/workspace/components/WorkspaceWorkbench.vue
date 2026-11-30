@@ -12,8 +12,6 @@ import WorkspaceContainerTabs from "./WorkspaceContainerTabs.vue";
 import WorkspaceContainerSwitcher from "./WorkspaceContainerSwitcher.vue";
 import { paneTabView } from "../lib/panelTabs";
 import WorkspaceDockPanelContent from "./WorkspaceDockPanelContent.vue";
-import WorkspaceShellDockview from "./WorkspaceShellDockview.vue";
-import FileTreePanel from "./FileTreePanel.vue";
 import FileEditor from "./FileEditor.vue";
 import { useWorkbenchLayoutState } from "./workbench/useWorkbenchLayoutState";
 import { useWorkbenchTabModel } from "./workbench/useWorkbenchTabModel";
@@ -44,7 +42,9 @@ const ws = useWorkspaceStore();
 const layoutState = useWorkbenchLayoutState({
     workspaceId: () => props.workspaceId,
     isMobile: () => props.isMobile,
-    useDockview: () => props.useDockview,
+    // task-1645 / D-1978：dockview 实验路径没有会话作用域模型；与 legacy dock 并行会成为
+    // 第二套页签语义。保留依赖与组件源码供后续重做，但产品入口在此冻结，不再读 flag。
+    useDockview: () => false,
     ws,
     t,
 });
@@ -142,8 +142,6 @@ const {
     effectiveActiveColumn,
     setActiveColumn,
     effectiveTreeCollapsed,
-    treeWidth,
-    setTreeWidth,
     toggleTree,
     dockFocus,
     dockWidthMax,
@@ -151,20 +149,17 @@ const {
     collapseDock,
     toggleDockFocus,
     setDockWidth,
-    dockviewEnabled,
     mainVisible,
     rightVisible,
 } = layoutState;
 
 const {
-    treeContainerTabs,
     mainRowTabs,
     mainContainerActiveId,
     activeMainBlank,
     activeMainDockTab,
     containerNavStatus,
     onContainerRowKey,
-    dockTabs,
     paneDockTabs,
     rightTabsForDock,
     filesPanelOpen,
@@ -175,10 +170,6 @@ const {
     toggleDockTab,
     setActiveDockTab,
     closeDockTab,
-    dockPanelLabels,
-    treeOpen,
-    closeTreePanel,
-    reopenPanel,
     openDockTab,
     openSessionConfigTab,
 } = tabModel;
@@ -274,95 +265,6 @@ defineExpose({
             data-testid="workspace-workbench"
         >
             <!--
-                task-369 S1（D-1222）：dockview 壳 —— **一个实例横跨中栏+右栏**，树是它的面板，
-                可关（面板与 rail 一起消失）、可从容器组头的「+」重开、投哪个容器由点哪个组头决定。
-                只在 `dockviewEnabled` 时渲染；默认路径仍是下面的 reka SplitterGroup + 手写 dock，
-                因此 `bl576` / `task353` 两条判据的指称物不受影响。
-                树 rail 标记与 legacy 分支同形（testid 不变）；S1 无拖拽 ⇒ 不需要宽度气泡。
-                S2 应把这段 rail 与 legacy 抽成共用件（现在两处同形，改一处必须改两处）。
-            -->
-            <div
-                v-if="dockviewEnabled"
-                data-testid="workspace-center"
-                class="flex min-h-0 min-w-0 flex-1"
-            >
-                <!-- task-162 ③：单栏投影（D-1545 同构）—— 只接这两个派生 prop，单一 writer 不变。 -->
-                <WorkspaceShellDockview
-                    :dock-tabs="layout.dockTabs"
-                    :active-dock-tab="activeDockTab"
-                    :tree-open="treeOpen"
-                    :tree-collapsed="effectiveTreeCollapsed"
-                    :tree-width="treeWidth"
-                    :dock-width="effectiveDockWidth"
-                    :labels="dockPanelLabels"
-                    :tree-label="t('workspace.expandFiles')"
-                    :sash-label="t('workspace.treeResize')"
-                    :container-mode="containerMode"
-                    :active-column="effectiveActiveColumn"
-                    @update:active-dock-tab="setActiveDockTab"
-                    @close-tab="closeDockTab"
-                    @close-tree="closeTreePanel"
-                    @reopen-panel="reopenPanel"
-                    @resize-tree="setTreeWidth"
-                >
-                    <template #tree>
-                        <div
-                            data-testid="workspace-file-rail"
-                            class="relative flex h-full flex-col border-r border-border bg-surface-canvas"
-                        >
-                            <!-- task-174（S2b）：树容器自己的页签行（容器子件，不再全局）。 -->
-                            <WorkspaceContainerTabs
-                                container-id="right"
-                                :tabs="treeContainerTabs"
-                                :active-id="'tree'"
-                                @row-key="onContainerRowKey"
-                            />
-                            <div
-                                v-if="effectiveTreeCollapsed"
-                                class="flex flex-col items-center gap-1 py-2"
-                            >
-                                <button
-                                    type="button"
-                                    data-testid="workspace-tree-expand"
-                                    class="rounded p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    :title="t('workspace.expandFiles')"
-                                    :aria-label="t('workspace.expandFiles')"
-                                    :aria-pressed="false"
-                                    @click="toggleTree"
-                                >
-                                    <FolderTree class="size-4" aria-hidden="true" />
-                                </button>
-                            </div>
-                            <div
-                                v-else
-                                class="flex h-full min-h-0 flex-1 flex-col"
-                                data-testid="workspace-file-tree"
-                            >
-                                <FileTreePanel @collapse="toggleTree" />
-                            </div>
-                        </div>
-                    </template>
-                    <template #center>
-                        <div
-                            data-testid="workspace-main"
-                            class="flex min-w-0 flex-1 flex-col bg-card"
-                        >
-                            <slot name="center" />
-                        </div>
-                    </template>
-                    <template v-for="tab in dockTabs" :key="tab.id" #[tab.id]>
-                        <WorkspaceDockPanelContent
-                            :id="tab.id"
-                            :session-id="sessionId"
-                            :workspace-id="workspaceId"
-                            @collapse-tree="toggleTree"
-                            @close="collapseDock"
-                            @mention="emit('mention', $event)"
-                        />
-                    </template>
-                </WorkspaceShellDockview>
-            </div>
-            <!--
                 task-81（D-1796 同族）：focus 时**中栏整列退场**，不只是把里面那一列藏起来。
 
                 原来的写法只给 `workspace-main` 加了 `v-show="!dockFocus"`，而
@@ -377,7 +279,6 @@ defineExpose({
                 `workspace-main` 自己那条 `v-show` 保留：单测与 e2e 断的就是它的 `style.display`。
             -->
             <div
-                v-else
                 v-show="!dockFocus"
                 data-testid="workspace-center"
                 class="flex min-h-0 min-w-0 flex-1 flex-col"
@@ -530,14 +431,12 @@ defineExpose({
                 task-144 ③：**rail 不再与整个右栏二选一** —— 那一版把「折叠树」变成「右栏消失」，
                 monitor/code/changes 一并不可达（实测读数见 `rightRowRendered` 上方注释）。
 
-                task-144 ②（P1）：**右栏归属 dockview 壳时不许再画手写右栏**。
-                本块是手写路径的右栏（`WorkspaceDock`），而 `dockviewEnabled` 时右栏由
-                `WorkspaceShellDockview` 里那个跨栏实例承载 ⇒ 两块同时渲染就是两套右栏：
-                实测（1920×1080，`__xhUseDockview=true`）展开态 `dock-active-panel` 仍在、
-                折叠态 `workspace-file-rail` 解析到 **2 个**（DOM 序：壳内 rail + 旧的本块 rail）。
+                task-1645 / D-1978：dockview 实验路径已冻结。它没有会话级右栏模型，
+                与下面这条手写 dock 并行就会形成两套页签语义；产品入口只保留手写路径，
+                组件源码留待单独立卡重做。
             -->
             <WorkspaceDock
-                v-if="!dockviewEnabled && dockOpen && rightVisible"
+                v-if="dockOpen && rightVisible"
                 :tabs="rightTabsForDock"
                 :active-tab="activeDockTab ?? ''"
                 :width="effectiveDockWidth"
