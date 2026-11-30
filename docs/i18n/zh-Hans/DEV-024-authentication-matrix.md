@@ -18,23 +18,30 @@ doc_type: reference
 > 前置阅读：[DEV-014 CP 架构](DEV-014-control-plane-architecture.md)、[DEV-016 MCP 架构](DEV-016-mcp-architecture.md)。
 > 目标态契约见 `spec/security/authentication.md`；本文是其面向开发者的展开。
 
-## 1. 一句话结论
+## 1. 两套认证，不要混用
 
-XH 有**两套**认证，不要混用：
+XH 有两条互相独立的认证面。对外面认“是谁在操作”，对内的服务面认“这个进程是否有权调用另一个进程”：
 
-- **对外**：用户 JWT（`XIHE_CP_JWT_SECRET` 签发），由浏览器携带 `Authorization: Bearer`。
-- **对内**：一把**共享静态 token**（`XIHE_AGENT_API_TOKEN`，回退 `XIHE_CP_API_TOKEN`），四个服务方向全部用它。
+- **对外**：用户 JWT，由 `XIHE_CP_JWT_SECRET` 签发，浏览器携带 `Authorization: Bearer`。
+- **对内**：一把共享静态 token，优先读取 `XIHE_AGENT_API_TOKEN`，缺失时回退 `XIHE_CP_API_TOKEN`，四个服务方向全部使用它。
 
-此外 MCP 逻辑入口**没有协议会话**：CP 不签发也不接受 `mcp-session-id`。
+用户 JWT 不能调用服务间接口，服务 token 也不能代表用户。把两者混用，通常会在排障时表现为“认证过了但权限全错”。
 
-### 1.1 工作区上下文（PLAN-0559）
+此外，MCP 逻辑入口没有协议会话：CP 既不签发也不接受 `mcp-session-id`。
 
-- access token 是**用户级**的：新 token 不含 `workspace_id`；工作区由逐请求 `X-Workspace-Id` 决定。
-- 解析优先级：`X-Workspace-Id` → 旧 token claim（过渡）→ 该账号**第一个活跃工作区**（0614 起不再自动创建工作区，没有则为空）；header 存在时绝不回落 claim。
-- 逐请求校验 active + membership；角色矩阵 OWNER（读写+管理）/ EDITOR（读写）/ VIEWER（只读）。legacy `ADMIN`/`MEMBER` 映射为 EDITOR。
-- 失败：非法 header `400 INVALID_WORKSPACE_ID`；非成员/已删 `403 WORKSPACE_FORBIDDEN`；VIEWER 写 `403 WORKSPACE_READ_ONLY`。
-- refresh 不重绑工作区；可选 `X-Workspace-Id` 只回填响应 `workspaceId`。
-- v1 无文件/目录锁；共享工作区以 fork/branch、先声明再改、checkpoint、避免 workspace 级 revert 协作。
+### 1.1 工作区上下文
+
+access token 是用户级的，新 token 不含 `workspace_id`。工作区由逐请求的 `X-Workspace-Id` 决定。
+
+解析优先级是：`X-Workspace-Id` → 旧 token claim（过渡）→ 该账号第一个活跃工作区。0614 起不再自动创建工作区，没有工作区时为空。header 存在时绝不回落 claim。
+
+每个请求都校验 active 和 membership。角色矩阵是 OWNER（读写加管理）、EDITOR（读写）、VIEWER（只读）；legacy `ADMIN` 和 `MEMBER` 映射为 EDITOR。
+
+失败语义是：非法 header 返回 `400 INVALID_WORKSPACE_ID`；非成员或已删返回 `403 WORKSPACE_FORBIDDEN`；VIEWER 写返回 `403 WORKSPACE_READ_ONLY`。
+
+refresh 不重绑工作区；可选 `X-Workspace-Id` 只回填响应里的 `workspaceId`。
+
+v1 没有文件或目录锁。共享工作区靠 fork/branch、先声明再改、checkpoint 协作，并避免 workspace 级 revert。
 
 ## 2. 认证链路
 
@@ -48,7 +55,7 @@ XH 有**两套**认证，不要混用：
 | L6 | Runtime → 上游远程 MCP server | Runtime → 外部 | 该 server 自己的 OAuth / 资源凭据 | `runtime/src/remote_mcp.rs` | 由上游决定 |
 | L7 | 用户 → 第三方 OAuth provider | 浏览器 → 外部 | Authorization Code + PKCE | `OAuthController` / `OAuthTokenBroker` | 回调错误页 |
 
-L1 与 L2–L5 是两套独立机制；L6/L7 是外部边界，不属平台认证。
+L1 与 L2 到 L5 是两套独立机制；L6 和 L7 是外部边界，不属于平台认证。排障时先判断请求处在哪条链路，再决定查 JWT 还是查共享 token。
 
 ## 3. 密钥与调用方
 

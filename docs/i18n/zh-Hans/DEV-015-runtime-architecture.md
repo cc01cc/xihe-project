@@ -17,7 +17,7 @@ doc_type: architecture
 
 ## 1. 职责
 
-Runtime 是 Rust 1.97.1 服务，负责 workspace 执行面：
+Runtime 是 Rust 1.97.1 服务，负责 workspace 的执行面。它把“Agent 想操作文件或命令”变成宿主上的真实副作用：
 
 - 懒物化 workspace；
 - 执行文件读写与目录浏览；
@@ -25,7 +25,7 @@ Runtime 是 Rust 1.97.1 服务，负责 workspace 执行面：
 - 提供 checkpoint 影子 Git；
 - 上报 workspace 文件事件。
 
-Runtime 不持有 Provider 凭据，不调用模型。
+Runtime 不持有 Provider 凭据，也不调用模型。它不判断模型该怎么回答，只负责在明确授权后执行。
 
 ## 2. 接口边界
 
@@ -37,8 +37,7 @@ Runtime 不持有 Provider 凭据，不调用模型。
 | 事件 | `/internal/v1/runtime/workspaces/{id}/events` | Runtime → CP |
 | 能力 | `/internal/v1/runtime/{jobs,checkpoints}/capabilities` | CP 探测 |
 
-`/health` 是 liveness；`/ready` 是 readiness。
-workspace 首次操作时懒物化，不在 ready 阶段全量建。
+`/health` 是 liveness；`/ready` 是 readiness。workspace 首次操作时才懒物化，不在 ready 阶段全量建，否则启动成本会随 workspace 数量线性增长。
 
 ## 3. 沙箱后端
 
@@ -48,8 +47,7 @@ workspace 首次操作时懒物化，不在 ready 阶段全量建。
 | `windows-mxc` | 可用 | MXC 隔离进程 |
 | `docker` | 冻结 | 产品面、测试面、默认值一起冻 |
 
-后端能力由 Runtime 探测，CP 只透传 `available/unavailableReason`。
-CP 不维护「哪些执行模式有启动器」的常量表。
+后端能力由 Runtime 探测，CP 只透传 `available/unavailableReason`。CP 不维护“哪些执行模式有启动器”的常量表，避免两处各写一份能力清单。
 
 ### 3.1 能力探测
 
@@ -59,9 +57,11 @@ CP 不维护「哪些执行模式有启动器」的常量表。
 - 501 → `available=false + CONTAINER_JOBS_SERVED_BY_DOCKER`；
 - 不可达 → `available=false + RUNTIME_UNREACHABLE`。
 
-能力探测失败只降级本块，不阻断 environment 其余字段。
+能力探测失败只降级本块，不阻断 environment 其余字段。这样 Runtime 的一项能力缺失，不会让整个环境页面变成不可用。
 
 ## 4. 文件与工作区
+
+文件操作的边界是“先确认路径确实属于当前 workspace，再执行”：
 
 - 文件路径按 workspace 作用域校验；拒绝路径逃逸、符号链接穿越与绝对路径注入。
 - 上传单文件上限 64 MiB；附件上传由 CP 管，单文件 500 MiB。
@@ -70,7 +70,7 @@ CP 不维护「哪些执行模式有启动器」的常量表。
 
 ## 5. Job
 
-Job 是 Runtime 起的后台进程，CP 侧 canonical 身份是 domain `jobId`。
+Job 是 Runtime 起的后台进程，CP 侧 canonical 身份是 domain `jobId`。Runtime 的进程句柄只用于执行，不替代 CP 的 durable 状态。
 
 | 阶段 | 说明 |
 |---|---|
@@ -79,15 +79,17 @@ Job 是 Runtime 起的后台进程，CP 侧 canonical 身份是 domain `jobId`�
 | cancel | 四阶段终止；未确认返回 502 |
 | settle | 终态一次性；终态不可回退 |
 
-Runtime bootId 变化时，CP 把跨重启 Job 落 `interrupted`，不自动重放。
+Runtime bootId 变化时，CP 把跨重启 Job 落 `interrupted`，不自动重放，避免同一个副作用被执行两次。
+
 Job output 分页按字节，UTF-8 rune 边界由 Runtime 保证。
 
 ## 6. Checkpoint
 
-- Runtime 负责影子 Git，CP 存切片记录。
-- capture 结果带 sliceRef、changedFiles、state；嵌套仓另带 `nestedRepos[]`。
-- 嵌套仓发现读面有 30s TTL；声明/改/删根即 evict。
-- execute-revert 的三道 409 门：脏仓、未确认、跨根 legacy。
+Checkpoint 的事实分成两层：Runtime 负责影子 Git，CP 保存切片记录。
+
+- capture 结果带 `sliceRef`、`changedFiles`、`state`；嵌套仓另带 `nestedRepos[]`。
+- 嵌套仓发现读面有 30 秒 TTL；声明、修改或删除根时立即 evict。
+- execute-revert 有三道 409 门：脏仓、未确认、跨根 legacy。
 
 ## 7. 已知边界
 

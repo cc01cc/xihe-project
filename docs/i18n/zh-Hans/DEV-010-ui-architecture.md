@@ -45,9 +45,8 @@ Chat 是 Workspace feature 内的 Session 视图，没有独立 `/chat` 路由�
 | `FileNodeMenu` | 文件与目录操作；文本走 MCP，二进制走上传 |
 | `Sidebar` | 工作区行 + 新建对话 + 搜索 + 会话树 |
 
-工作区创建统一为 `WorkspaceCreateDialog`：
-存储方式 → （仅 direct-attach）目录选择 → capability 预检 → 执行模式 → 确认 → 创建。
-改名/删除走设置页；移动端为独立 IA。
+工作区创建统一由 `WorkspaceCreateDialog` 承载，顺序是：存储方式 → 仅 direct-attach 时的目录选择 →
+capability 预检 → 执行模式 → 确认 → 创建。改名与删除走设置页；移动端使用独立 IA。
 
 ## 3. 组件族
 
@@ -83,8 +82,7 @@ flowchart LR
 
 ### 4.1 Run 分流
 
-会话 SSE 是持久的，同一连接可同时承载多条 run（默认 2）。
-传输层到视图层全部按 `runId` 分流：
+会话 SSE 是持久的，同一连接可以同时承载多条 run，默认上限是 2。传输层到视图层都按 `runId` 分流：
 
 - `onStart` 每个 run 只触发一次；done/error 只收敛自己那个 run。
 - `chatStore` live 气泡以 `(sessionId, runId)` 复合键寻址。
@@ -93,16 +91,17 @@ flowchart LR
 
 ### 4.2 Workspace 事件
 
-`useWorkspaceSSE` 按 workspace 建独立订阅；无 Session 时也启用。
-事件只带相对路径、变更类型、来源与 sequence；文件内容不进 SSE。
-`file_changed` 触发刷新；`snapshot_required` 走 HTTP/MCP 补偿。
+`useWorkspaceSSE` 按 workspace 建独立订阅，没有 Session 时也会启用。事件只带相对路径、变更类型、来源与 sequence；文件内容不进 SSE。
+
+`file_changed` 触发刷新；`snapshot_required` 走 HTTP 或 MCP 补偿。
 
 ### 4.3 多主体线程
 
-- run 分组：相邻 runId 分段；单 run 不分组；失败/取消默认折叠。
-- actor 徽标：只从服务端归因派生；无归因不猜 PRIMARY。
-- 投递语义：TO / CC / @ 三态；重载后 TO/CC 丢失，@ 仍在。
-- 委派 DAG：父→子图；截断、孤儿、环三种脏数据显式化。
+多主体线程先按 run 分段：相邻 runId 归入同一段，单 run 不分组，失败或取消默认折叠。
+
+actor 徽标只从服务端归因派生；没有归因时不要猜 PRIMARY。投递语义分 TO、CC、@ 三态；重载后 TO 和 CC 会丢失，@ 仍在。
+
+委派关系画成父到子图；截断、孤儿、环三种脏数据都要显式化，不能静默修图。
 
 ## 5. 附件、i18n 与主题
 
@@ -150,6 +149,8 @@ Run 状态由 CP 权威；UI 只投影。终态错误显示在消息内，不把
 
 ### 9.2 唯一正名
 
+命名先定“它是什么”，再定“它叫什么”。下表是界面与代码共用的正名表：
+
 | 正名 | 英文/代码 | 禁用说法 |
 |---|---|---|
 | 全局导航 | `GlobalRail` | 左栏、rail 栏、全局条 |
@@ -173,8 +174,7 @@ Run 状态由 CP 权威；UI 只投影。终态错误显示在消息内，不把
 
 ### 9.3 容器只在会话页面
 
-工作区内容页不 import 容器或 `WorkspaceWorkbench`。
-会话页面通过 `WorkspaceWorkbench` 有 main/right 两栏；
+工作区内容页不 import 容器或 `WorkspaceWorkbench`。只有会话页面通过 `WorkspaceWorkbench` 拥有 main 与 right 两栏；
 右栏仅在 `dockOpen = !layout.dockCollapsed` 时渲染。
 
 ### 9.4 折叠与拖拽

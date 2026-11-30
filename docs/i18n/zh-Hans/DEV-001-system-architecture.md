@@ -84,9 +84,25 @@ uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
 
 ### 1.3. Runtime 模块 — Rust
 
-职责：Agent 的本地执行面——文件系统、Shell、命令、后台 Job、stdio MCP 会话、checkpoint 与远程 MCP 出网。Rust + cargo。
+职责：Agent 的本地执行面，包括文件系统、Shell、命令、后台 Job、stdio MCP 会话、
+checkpoint 与远程 MCP 出网。Rust 加 cargo。
 
-**执行后端（现实现）**：Workspace 操作按 `ExecutionSpec.executionMode` 分三种后端——`docker`（容器内 `xihe-container-runtime --oneshot` 的 per-request exec）、`windows-mxc`（宿主侧 MXC 受限沙盒，`wxc-exec` + policy 的 `readwritePaths`/`readonlyPaths`）、`windows-host`（宿主直连，仅路径守卫、`canIsolateFilesystem=false`）。三者共用 `WorkspaceExecutionRouter` 与 `SandboxBackend` 接缝，消费方按能力声明分支，缺失能力显式 `UNSUPPORTED`、不静默回退（见 DEV-031）。**`docker` 已冻结**（PLAN-0612 M4 自 2026-10-31 起门禁、PLAN-0618 于 2026-11-01 裁定完全冻结：CP 侧 `XIHE_WORKSPACE_DOCKER_BACKEND` 默认 disabled，以 `409/503 BACKEND_DISABLED` fail-closed，见 DEV-014 §8b）。历史沿革：PLAN-235 时执行模型是「Strict / Coding / Isolated 三 profile 的 Workspace 文件、命令、PDF、后台操作全部经 `WorkspaceExecutionRouter` 以 per-request Docker exec 在 Sandbox 内执行」；此后 MXC / host 两条后端路径承接执行面，三 profile 现只作用于 docker 路径（`sandbox.rs` 的 `SecurityProfile` 仍由 docker 容器创建消费）。详见 DEV-015。
+**执行后端（现实现）**：Workspace 操作按 `ExecutionSpec.executionMode` 分三种后端。
+
+- `docker`：容器内 `xihe-container-runtime --oneshot` 的 per-request exec。
+- `windows-mxc`：宿主侧 MXC 受限沙盒，`wxc-exec` 加 policy 的 `readwritePaths` 和 `readonlyPaths`。
+- `windows-host`：宿主直连，仅路径守卫，`canIsolateFilesystem=false`。
+
+三者共用 `WorkspaceExecutionRouter` 与 `SandboxBackend` 接缝，消费方按能力声明分支。
+缺失能力显式 `UNSUPPORTED`，不静默回退，见 DEV-031。
+
+**`docker` 已冻结**：PLAN-0612 M4 自 2026-10-31 起门禁，PLAN-0618 于 2026-11-01 裁定完全冻结。
+CP 侧 `XIHE_WORKSPACE_DOCKER_BACKEND` 默认 disabled，以 `409/503 BACKEND_DISABLED` fail-closed，见 DEV-014 §8b。
+
+历史沿革：PLAN-235 时执行模型是 Strict、Coding、Isolated 三 profile 的 Workspace 文件、命令、PDF、
+后台操作全部经 `WorkspaceExecutionRouter` 以 per-request Docker exec 在 Sandbox 内执行。
+此后 MXC 与 host 两条后端路径承接执行面，三 profile 现在只作用于 docker 路径；
+`sandbox.rs` 的 `SecurityProfile` 仍由 docker 容器创建消费。详见 DEV-015。
 
 | 约束 | 说明 |
 |------|------|
@@ -144,7 +160,7 @@ CP 三通道：
 
 | 通道 | 契约 |
 |------|------|
-| 聊天 | `POST /api/v1/chat` + 持久 `GET /api/v1/events?sessionId=`（PLAN-230：单会话单活 emitter + generation、`done` 只结束 run、`heartbeat` 15s、409 准入门；PLAN-0645 M0/M1 起同会话可并发 `maxConcurrentRunsPerSession`（默认 2）条 run，cap 满才 `409 CHAT_IN_PROGRESS`） |
+| 聊天 | `POST /api/v1/chat` 加持久 `GET /api/v1/events?sessionId=`；单会话单活 emitter 加 generation；`done` 只结束 run；`heartbeat` 15 秒；cap 满才 `409 CHAT_IN_PROGRESS` |
 | MCP 反向代理 | `POST /api/v1/mcp`（认证 + tool-name 路由 + 三层转发） |
 | 状态分发 | Runtime notification → UI SSE / Agent 透传 |
 
@@ -206,7 +222,12 @@ sequenceDiagram
   CP->>UI: REST 响应
 ```
 
-状态流：Runtime/Workspace storage watcher → CP `POST /internal/v1/runtime/workspaces/{workspaceId}/events` → UI Workspace SSE（`GET /api/v1/workspaces/{workspaceId}/events`）；ChatRun 仍独立走 Session SSE（`GET /api/v1/events?sessionId=`）。文件正文与目录树继续走 HTTP/MCP，不进入事件流。
+状态流的链路是：Runtime 或 Workspace storage watcher → CP 的
+`POST /internal/v1/runtime/workspaces/{workspaceId}/events` → UI 的 Workspace SSE
+`GET /api/v1/workspaces/{workspaceId}/events`。
+
+ChatRun 仍独立走 Session SSE `GET /api/v1/events?sessionId=`。文件正文与目录树继续走
+HTTP 或 MCP，不进入事件流。
 
 ## 3. 统一 Session 与附件（摘要，详见 DEV-017）
 

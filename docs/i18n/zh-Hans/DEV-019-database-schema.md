@@ -12,24 +12,22 @@ doc_type: architecture
 
 # DEV-019: 数据库设计与迁移
 
-> 定位：PostgreSQL 的当前结构、域边界、迁移规则与排障入口。
-> 权威顺序：Flyway SQL > JPA Entity > 本文档。
-> 逐字段 DDL 以迁移文件为准；本文只保留跨表结论、关键约束与查询入口。
+CP 的所有持久事实都落在 PostgreSQL。表很多，但读法只有一条：先按域理解关系，再看单表约束，最后按迁移规则改 schema。逐字段 DDL 以 Flyway SQL 为准，JPA Entity 次之，本文字典只记跨表结论与查询入口。
 
-## 1. 结论
+## 1. 一眼看全
 
 | 项 | 当前做法 |
 |---|---|
-| 数据库 | PostgreSQL 17 + pgvector；镜像 `pgvector/pgvector:pg17` |
-| 连接 | dev 端口 12634；库/用户 `xihe`；密码走 `.env.dev`，默认 trust |
+| 数据库 | PostgreSQL 17 加 pgvector；镜像 `pgvector/pgvector:pg17` |
+| 连接 | dev 端口 12634；库和用户都是 `xihe`；密码走 `.env.dev`，默认 trust |
 | schema 管理 | Flyway 是唯一 manager；`ddl-auto=validate` |
-| 主键 | PostgreSQL 原生 `UUID`；Java 侧 FK 用 `String` + 转换器 |
+| 主键 | PostgreSQL 原生 `UUID`；Java 侧外键用 `String` 加转换器 |
 | 时间 | 一律 `TIMESTAMPTZ`；不存在裸 `TIMESTAMP` |
-| 删除 | workspace 软删；session 级联删 message/context；file 的 message 引用置空 |
-| 扩展 | V1 内 `CREATE EXTENSION IF NOT EXISTS vector`；Agent 自建 `document_chunks` |
-| 表数 | 53 张 Flyway 业务表 + `flyway_schema_history` + 1 个 audit view |
+| 删除 | workspace 软删；session 级联删 message 和 context；file 的 message 引用置空 |
+| 扩展 | V1 内执行 `CREATE EXTENSION IF NOT EXISTS vector`；Agent 自建 `document_chunks` |
+| 表数 | 53 张 Flyway 业务表，加 `flyway_schema_history` 和 1 个 audit view |
 
-关键入口：
+关键入口是：
 
 | 入口 | 位置 |
 |---|---|
@@ -39,22 +37,22 @@ doc_type: architecture
 | pgvector 初始化 | `postgres-init/01-enable-pgvector.sql` |
 | Seed | `DataSeeder`；默认不建号，见 DEV-002 §2.1 |
 
-## 2. 域与关系
+## 2. 按域理解关系
 
-数据库按域拆开读，避免一张总图把所有表挤在一起：
+五十多张表不能一张总图塞完。先按域建立心智模型，再进入该域的表细节：
 
 | 域 | 关键表 | 关系 |
 |---|---|---|
 | 身份 | `users`、`instance_owner` | 用户是唯一登录主体；instance owner 是单例指针 |
 | 协作 | `workspaces`、`role_bindings`、`sessions`、`messages`、`chat_runs` | workspace 归属由成员绑定派生；session 下挂 message 与 run |
-| 执行 | `workspace_execution_specs`、`workspace_lifecycle_operations`、`run_checkpoints` | workspace 当前执行代数与生命周期操作 |
+| 执行 | `workspace_execution_specs`、`workspace_lifecycle_operations`、`run_checkpoints` | workspace 的当前执行代数与生命周期操作 |
 | 工具与 Provider | `mcp_remote_servers`、`mcp_stdio_servers`、`provider_connections`、`credentials` | 外部工具与模型连接分域存储 |
 | 上下文与 RAG | `config`、`context_events`、`context_projections`、`document_chunks` | 配置三层化；事件与投影按 session/branch 分键 |
 | 审计与文件 | `files`、`audit_logs`、`v_audit_entries` | 文件与审计事实分离；view 只读 |
 | 任务 | `task_plans`、`task_items`、`workspace_jobs`、`scheduled_tasks` | 长任务、定时唤醒与 Job 历史 |
 | 账本 | `mcp_invocations`、`mcp_attempts`、`mcp_dispatch_history`、`chat_run_history` | append-only 执行事实 |
 
-关系总览：
+跨域关系只在所属域显示。完整基数和字段以各迁移文件为准。下面的总览图只画主链路：
 
 ```mermaid
 erDiagram
@@ -69,15 +67,13 @@ erDiagram
     credentials ||--o{ credential_events : audits
 ```
 
-跨域关系只在所属域显示；完整基数与字段见各迁移文件。
-
 ## 3. 域表速查
 
 ### 3.1 身份
 
-`users`：`id`、`email`、`password_hash`、`role`、`name`、`avatar`、`created_at`、`updated_at`。
-`email` 与 `username` 各有唯一约束；`role` 只允许 `USER/ADMIN`。
-`instance_owner` 是单行表，`CHECK (id = 1)`；指向的用户必须仍是 `ADMIN`。
+`users` 存 `id`、`email`、`password_hash`、`role`、`name`、`avatar`、`created_at`、`updated_at`。`email` 与 `username` 各有唯一约束，`role` 只允许 `USER` 和 `ADMIN`。
+
+`instance_owner` 是单行表，带 `CHECK (id = 1)`；它指向的用户必须仍是 ADMIN。
 
 ### 3.2 协作与运行
 
@@ -87,10 +83,10 @@ erDiagram
 | `sessions` | 单父 provenance；`kind` 为 `root/spawn/fork`；context template 三元组全空或全非空 |
 | `messages` | `session_id` 级联删；`run_id` 可空 |
 | `chat_runs` | 幂等键 `(user_id, session_id, idempotency_key)`；终态含 `terminal_outcome`、`terminal_at` |
-| `grants` | `permissions` 为 atom array；default/direct 每主体一份；spawn/template 可多条 |
+| `grants` | `permissions` 是 atom array；default/direct 每主体一份；spawn/template 可多条 |
 | `run_checkpoints` | workspace 时间线切片；公共列表排除 `expired` |
 | `approval_requests` | 人审工具动作；`origin` 区分 CP gate 与 Agent relay |
-| `session_follow_up_items` | 每 Session durable FIFO；未结束项硬上限 5 |
+| `session_follow_up_items` | 每 Session durable FIFO；未结束项硬上限为 5 |
 
 ### 3.3 执行、工具与 Provider
 
@@ -101,35 +97,33 @@ erDiagram
 | `mcp_remote_servers` / `mcp_stdio_servers` | 远程与本地工具分载体 |
 | `mcp_tool_aliases` | sticky 别名；冲突只给新者加前缀 |
 | `provider_connections` | 一个连接持一个 API Type；`connectionKey` 在 owner+provider 内唯一 |
-| `credentials` | 两级 owner；token/key_pair；租赁与 reveal 是不同通道 |
+| `credentials` | 两级 owner；token 或 key_pair；租赁与 reveal 是不同通道 |
 
 ### 3.4 上下文、审计与任务
 
-- `config` 三层化：`instance` / `workspace` / `user`；`config_audit` 记录变更。
-- `context_events` 按 `session_id + sequence` 追加；`context_projections` 按 `session + branch + type` 唯一。
-- `files` 记附件与 workspace 文件；orphan 附件按 24h 定时清理。
-- `audit_logs` 是 durable 审计；`v_audit_entries` 是只读合并视图。
-- `task_plans` / `task_items` 保留任务连续性；`workspace_jobs` 是 Job 的 canonical state。
-- `scheduled_tasks` 支持 delay_once 与 cron；firing 用 CAS 认领。
+`config` 分 `instance`、`workspace`、`user` 三层；`config_audit` 记录变更。
+
+`context_events` 按 `session_id + sequence` 追加；`context_projections` 按 `session + branch + type` 唯一。
+
+`files` 记录附件和 workspace 文件；orphan 附件按 24 小时定时清理。`audit_logs` 是 durable 审计；`v_audit_entries` 是只读合并视图。
+
+`task_plans` 和 `task_items` 保留任务连续性；`workspace_jobs` 是 Job 的 canonical state。`scheduled_tasks` 支持 delay_once 与 cron；firing 用 CAS 认领。
 
 ### 3.5 已退役
 
-V56 删除 Operation Ledger 六表；旧 `workspace_snapshots` 与 `approval_requests.snapshot_id` 在 V28 删除。
-不要在代码或文档里新增基于旧 Ledger 的读写路径。
+V56 删除了 Operation Ledger 的六张表；旧 `workspace_snapshots` 与 `approval_requests.snapshot_id` 在 V28 删除。不要在代码或文档里新增基于旧 Ledger 的读写路径。
 
 ## 4. 迁移规则
 
-### 4.1 不可变
+### 4.1 已合入的迁移不可变
 
-已合入 develop 的 `V*.sql` 逐字节只读。注释、格式、重命名、删除都算破坏；
-Flyway checksum 会让所有已迁移库在启动时拒绝起来。
+已合入 develop 的 `V*.sql` 逐字节只读。注释、格式、重命名和删除都算破坏；Flyway checksum 会让所有已迁移库在启动时拒绝起来。
 
 ```powershell
 mise run check:migration-immutability
 ```
 
-默认阻断；逃生口只有成对的 `--allow-published-edit <V> --reason <text>` 与 `--report-only`，
-命令行与输出双留痕。没有任何环境变量能关掉本门。
+本门默认阻断。逃生口只有成对的 `--allow-published-edit <V> --reason <text>` 与 `--report-only`，命令行和输出双留痕。没有任何环境变量能关掉本门。
 
 ### 4.2 编号登记
 
@@ -137,25 +131,21 @@ mise run check:migration-immutability
 mise run check:migrations
 ```
 
-核对迁移号与工作区登记册，检重号、登记册落后、新号未登记。
-退出码 1 是有 finding，2 是判不了；2 不是绿。
+这条命令核对迁移号与工作区登记册，检查重号、登记册落后、新号未登记。退出码 1 表示有 finding，2 表示判不了；2 不是绿。
 
-### 4.3 覆盖
+### 4.3 迁移覆盖
 
 ```powershell
 mise run test:cp:migration
 ```
 
-只跑「登记迁移 ↔ 测试类」映射覆盖到的 CP 测试；漏映射时脚本先 exit 1 并点名文件。
+只跑“登记迁移与测试类映射”覆盖到的 CP 测试。漏映射时脚本先 exit 1 并点名文件。
 
-### 4.4 当前链备注
+### 4.4 当前链的阅读方式
 
-- V1 是 rebaseline 基线；V2–V75 用于既有库升级。
-- V56 退役 Ledger；V57–V75 增量包含 Provider API Type、定时任务、credential 域、transport attempts、LangGraph checkpoint。
-- V70/V71 未使用；V133/V134 是近期增量。
-- schema 变更允许直接清 dev 库重建（见 DEV-002 §8.3）；不写回填脚本。
+V1 是 rebaseline 基线；V2 到 V75 用于既有库升级。V56 退役 Ledger；V57 到 V75 的增量包含 Provider API Type、定时任务、credential 域、transport attempts 和 LangGraph checkpoint。V70、V71 未使用；V133、V134 是近期增量。
 
-迁移历史的逐版本说明不重复抄在正文；需要时看迁移 SQL 与本目录 `evidence/`。
+schema 变更允许直接清 dev 库重建，见 DEV-002 §8.3；不写回填脚本。逐版本说明不重复抄在正文；需要时看迁移 SQL 与证据目录。
 
 ## 5. 本地查看与排障
 
@@ -171,13 +161,13 @@ mise run test:cp:migration
 | 重置 admin | `mise run reset-admin` |
 | 重建 dev 库 | `mise run dev:reset` |
 
-排障顺序：
+排障按三步走：
 
-1. 先查 `flyway_schema_history`：失败迁移的 `success=false` 会直接阻断启动。
-2. 再查目标表的约束与索引：唯一冲突看部分唯一索引，不只是主键。
+1. 先查 `flyway_schema_history`。失败迁移的 `success=false` 会直接阻断启动。
+2. 再查目标表的约束与索引。唯一冲突要看部分唯一索引，不能只看主键。
 3. 最后查域服务日志：`chat_runs` 状态、`mcp_invocations` 是否 active、`workspace_jobs` 是否 orphaned。
 
 删除与脱敏约定：
 
-- 软删保留行与时间戳；硬删只在 session、附件或明确清理路径。
+- 软删保留行与时间戳；硬删只发生在 session、附件或明确清理路径。
 - 审计正文只放脱敏摘要；不把凭据、正文或原始参数写进 `audit_logs`。

@@ -17,17 +17,13 @@ doc_type: architecture
 
 ## 1. 职责
 
-Agent 是 Python 3.12 + LangChain/LangGraph 服务：
+Agent 是 Python 3.12 加 LangChain/LangGraph 服务。它负责“怎么思考”：接收 CP 发来的 chat 请求，装配上下文，按 apiType 渲染 LLM 请求，执行工具调用循环，再把 token、工具事件与终态回传 CP。
 
-- 接收 CP 发来的 chat 请求；
-- 装配上下文并按 apiType 渲染 LLM 请求；
-- 执行工具调用循环；
-- 把 token、工具事件与终态回传给 CP。
-
-Agent 不直接持 Provider 凭据。LLM 出网由 CP 代发：
-Agent 只把渲染好的 body 发到 `/internal/v1/llm/dispatch`。
+它不负责“怎么出网”。Agent 不直接持有 Provider 凭据；LLM 出网由 CP 代发，Agent 只把渲染好的 body 发到 `/internal/v1/llm/dispatch`。这条边界保证凭据、endpoint 和审计都留在 CP 一侧。
 
 ## 2. 接口
+
+Agent 只暴露服务间接口，不直接面向 UI：
 
 | 接口 | 调用者 | 用途 |
 |---|---|---|
@@ -36,7 +32,7 @@ Agent 只把渲染好的 body 发到 `/internal/v1/llm/dispatch`。
 | `GET /internal/v1/agent/health` | CP | readiness 与版本 |
 | `POST /internal/v1/agent/user-question/respond` | CP | 回送用户问答 |
 
-所有服务间调用使用 Bearer；自有 JSON 用 camelCase + Problem Details。
+所有服务间调用使用 Bearer。自有 JSON 用 camelCase，错误统一用 Problem Details。
 
 ## 3. 上下文
 
@@ -56,24 +52,22 @@ Agent 只把渲染好的 body 发到 `/internal/v1/llm/dispatch`。
 
 ### 3.2 上下文事件
 
-Agent 把上下文变化写成事件，CP 读模型投影成快照。
+Agent 把上下文变化写成事件，CP 读模型再投影成快照。这样恢复上下文时不依赖进程内内存，而是从 durable 事件重建。
 
-- 事件按 session + sequence 追加。
+- 事件按 session 加 sequence 追加。
 - projection 按 `session + branch + type` 唯一。
 - 压缩只写 SUM；prune 用 placeholder 替换正文。
 - keep-recent 窗口首条不得是 tool 消息；同 call id 重投 first-wins。
 
 ### 3.3 Source 刷新
 
-`RuntimeContextSourceClient.readAgents` 返回三态：
-`CONTENT` / `ABSENT` / `ERROR`。
+上下文不是每次都从零抓取。`RuntimeContextSourceClient.readAgents` 返回三态：`CONTENT`、`ABSENT`、`ERROR`，分别表示有内容、合法空和读失败。
 
-- 传输失败或 5xx 记 `unavailable`；
-- 4xx 或畸形 200 记 `failed`；
-- 重试最多一次，仅传输失败与 5xx。
+- 传输失败或 5xx 记 `unavailable`。
+- 4xx 或畸形 200 记 `failed`。
+- 重试最多一次，且只对传输失败与 5xx 重试。
 
-`unavailable/failed` 本轮不注入旧 L1；`missing` 是合法空。
-L1 没有 last-known-good。
+`unavailable` 或 `failed` 时，本轮不注入旧 L1；`missing` 是合法空。L1 没有 last-known-good。
 
 env 事实每 run 刷新；`unavailable` 保留 last-known-good 但翻状态。
 
@@ -81,27 +75,28 @@ env 事实每 run 刷新；`unavailable` 保留 last-known-good 但翻状态。
 
 ### 4.1 工具面
 
-- 工具到 actionClass 的映射由 CP 的 ToolFaceRegistry 决定，Agent 不自造词表。
-- 插件目录在 run admission 时冻结；run 中 attach/detach 不影响本轮。
-- 外部 MCP server 作为通道资源追加 `mcp:<serverId>`，与对象资源同时求值。
+工具调用不是“Agent 想调就调”。工具到 actionClass 的映射由 CP 的 `ToolFaceRegistry` 决定，Agent 不自造词表。
+
+插件目录在 run admission 时冻结；run 中 attach 或 detach 不影响本轮。外部 MCP server 作为通道资源追加 `mcp:<serverId>`，与对象资源同时求值。
 
 ### 4.2 主体与派发
 
-- Agent 不信任请求自带主体；主体链从 durable session/run/invocation 派生。
-- `spawn_agent` 的逻辑工具在 CP；Agent 不直调 internal spawn route。
-- 会话权限快照在建会话时冻结；之后改 workspace cap 只影响新会话。
+Agent 不信任请求自带的主体。主体链从 durable session、run、invocation 派生；缺环或成环都 fail-closed。
+
+`spawn_agent` 的逻辑工具在 CP，Agent 不直调 internal spawn route。会话权限快照在建会话时冻结；之后改 workspace cap 只影响新会话。
 
 ### 4.3 审批与拒绝
 
-- 授权拒绝在派发前发生；不建 invocation、不起 attempt。
-- pre-dispatch 拒绝走工具结果信封：HTTP 200、`isError:true`、`structuredContent.code`。
-- 码表是已知码集合，不是白名单；形状合规的未知码必须原样显示。
+授权拒绝发生在派发前：不建 invocation，不起 attempt，也不建 approval。
+
+pre-dispatch 拒绝走工具结果信封：HTTP 200、`isError:true`、`structuredContent.code`。码表是已知码集合，不是白名单；形状合规的未知码必须原样显示。
 
 ## 5. 恢复与诊断
 
-- Run 终态由 CP 收敛；Agent 不持有最终裁判权。
+Run 的最终裁判权在 CP，不在 Agent。这样多个组件都能报状态，但只有一个地方写终态。
+
 - 崩溃恢复把遗留非终态收敛为 cancelled 或 ambiguous。
-- Runtime 不可达时 dispatch attempt 落 unknown，保留追偿。
+- Runtime 不可达时，dispatch attempt 落 unknown，保留追偿。
 - 诊断只输出白名单状态字段，不打印原始日志或凭据。
 
 ## 6. 文件地图

@@ -12,10 +12,9 @@ doc_type: standard
 
 # DEV-004: 日志系统
 
-> 定位：日志分级、输出面、字段规范、脱敏与审计边界。
-> 排障先看 §1 定位文件，再按 §4 查脱敏与扫描门禁。
+日志同时服务三个目的：排障、安全审计和运行观测。三种用途对字段、保留和脱敏的要求不同，因此羲和把运行日志、AUDIT JSONL 和数据库审计分开存放。排障时先定位文件，再按字段追链路，最后检查脱敏与扫描门。
 
-## 1. 架构
+## 1. 各模块写到哪里
 
 ```text
 XIHE_LOG_LEVEL
@@ -27,14 +26,14 @@ XIHE_LOG_LEVEL
 
 | 模块 | 默认输出 | 位置 |
 |---|---|---|
-| CP | 控制台 + 文件 | `logs/cp.log` |
-| Agent | 控制台 + 文件 | `logs/agent.log` |
-| Runtime | 控制台 + 文件 | `logs/runtime.log` |
-| UI | console + IndexedDB | 浏览器本地 |
+| CP | 控制台加文件 | `logs/cp.log` |
+| Agent | 控制台加文件 | `logs/agent.log` |
+| Runtime | 控制台加文件 | `logs/runtime.log` |
+| UI | console 加 IndexedDB | 浏览器本地 |
 
-日志目录按栈隔离；`.xihe-stacks/<n>/logs/` 是 detached 栈的位置。
+日志目录按栈隔离。`.xihe-stacks/<n>/logs/` 是 detached 栈的位置；前台 `dev:host` 的日志位置以启动输出为准。
 
-## 2. 配置
+## 2. 级别配置
 
 | 变量 | 作用 |
 |---|---|
@@ -44,12 +43,11 @@ XIHE_LOG_LEVEL
 | `XIHE_LOG_LEVEL_AGENT` | Agent 级别 |
 | `XIHE_LOG_LEVEL_RUNTIME` | Runtime 级别 |
 
-生产默认 INFO；排障可临时调 DEBUG，但不得把 TRACE 常开。
-日志级别变更不需要重启 UI；CP/Agent/Runtime 按各自实现决定。
+生产默认 INFO。排障可以临时调 DEBUG，但不得把 TRACE 常开。日志级别变更不需要重启 UI；CP、Agent、Runtime 是否支持热更新，按各自实现决定。
 
 ## 3. 字段规范
 
-结构化日志至少包含：
+结构化日志至少带这些字段：
 
 | 字段 | 说明 |
 |---|---|
@@ -61,51 +59,43 @@ XIHE_LOG_LEVEL
 | `sessionId` / `runId` | 会话与轮次 |
 | `errorCode` | 稳定错误码 |
 
-自由文本只作补充，不替代 `event` 与 `errorCode`。
+自由文本只作补充，不能替代 `event` 与 `errorCode`。排障时先按稳定字段检索，再读补充描述。
 
-## 4. 安全
+## 4. 安全红线
 
 - token、密码、API key、Authorization 头、cookie 一律不进日志。
-- 用户正文只在必要面记录，且默认截断与脱敏；审计不存原文。
-- 日志泄露扫描：`node scripts/scan-log-secrets.mjs`。
+- 用户正文只在必要面记录，并且默认截断与脱敏；审计不存原文。
+- 日志泄露扫描用 `node scripts/scan-log-secrets.mjs`。
 - 读取失败即失败；不得把扫描器崩溃当通过。
 - 关联 ID 必须显式透传，不依赖跨线程 MDC 继承。
 
-## 5. 审计
+## 5. 运行日志与审计
 
-审计日志与运行日志分开：
+审计日志和运行日志是两个不同产品面：
 
 | 面 | 存储 | 用途 |
 |---|---|---|
-| 运行日志 | 文件 / stdout | 排障 |
+| 运行日志 | 文件或 stdout | 排障 |
 | AUDIT JSONL | 文件 | 安全事件 |
 | `audit_logs` | PostgreSQL | durable 审计与查询 |
 
-审计只记谁在何时对什么做了什么，不记凭据值、不记正文。
+审计只记谁在何时对什么做了什么，不记凭据值，也不记正文。
 
 ## 6. Telemetry
 
-UI telemetry 中继默认关闭。启用时必须：
+UI telemetry 中继默认关闭。启用时必须满足四条：有明确的 sink 与保留策略；不采集正文与凭据；有采样与关闭开关；关闭时行为与未接入一致。
 
-- 有明确的 sink 与保留策略；
-- 不采集正文与凭据；
-- 有采样与关闭开关；
-- 关闭时行为与未接入一致。
-
-## 7. 日志编写
+## 7. 写日志的规则
 
 1. 先定 `event` 名，再写消息。
 2. 一条日志只表达一件事。
-3. 错误日志必须带 `errorCode` 与可操作下一步。
+3. 错误日志必须带 `errorCode` 和可操作的下一步。
 4. 高频路径用采样或降级，不在循环里打 INFO。
-5. 不把异常堆栈当唯一信息；加一行人能读的结论。
+5. 不把异常堆栈当唯一信息；补一行能让人读懂结论的说明。
 
 ## 8. 采集与指标
 
-- 外部采集器只读文件或 stdout，不改应用行为。
-- Prometheus 指标只暴露聚合值，不用用户可控字符串做 label。
-- 高基数 label 必须审查；必要时改用固定桶。
-- `/actuator/prometheus` 与 `/metrics` 的归属以各模块配置为准。
+外部采集器只读文件或 stdout，不改应用行为。Prometheus 指标只暴露聚合值，不用用户可控字符串做 label。高基数 label 必须审查，必要时改用固定桶。`/actuator/prometheus` 与 `/metrics` 的归属以各模块配置为准。
 
 ## 9. 排障入口
 
