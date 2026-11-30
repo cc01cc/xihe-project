@@ -2,13 +2,13 @@
 title: xihe Documentation
 category: dev-guide
 lang: en
-sidebar_group: "项目概览"
+sidebar_group: "Project Overview"
 skip_doc_render: true
 ---
 
 # xihe Documentation
 
-General-purpose Agent tool platform.
+General-purpose multi-agent collaboration platform.
 
 ## Developer Guides
 
@@ -17,6 +17,7 @@ General-purpose Agent tool platform.
 - [DEV-001: System Architecture](DEV-001-system-architecture.md)
 - [DEV-002: Developer Guide](DEV-002-developer-guide.md)
 - [DEV-004: Logging](DEV-004-logging.md)
+- [DEV-028: Project Overview](DEV-028-project-overview.md)
 
 ### Modules
 
@@ -24,6 +25,7 @@ General-purpose Agent tool platform.
 - [DEV-011: UI Visual Checklist](DEV-011-ui-checklist.md)
 - [DEV-016: MCP Architecture](DEV-016-mcp-architecture.md)
 - [DEV-017: Session Architecture](DEV-017-session-architecture.md)
+- [DEV-018: Known Issues](DEV-018-known-issues.md)
 - [DEV-024: Module Authentication and Key Matrix](DEV-024-authentication-matrix.md)
 - [RFC-001: Session Domain Model](RFC-001-session-domain-model.md)
 - [ADR-001: Session Store Boundary](ADR-001-session-store-boundary.md)
@@ -42,6 +44,9 @@ General-purpose Agent tool platform.
 - [DEV-033: First Run (Gold Path)](DEV-033-first-run-gold-path.md)
 - [DEV-034: Contract Map for the Four Spec Surfaces](DEV-034-spec-contract-map.md)
 - [DEV-035: API Design Standard](DEV-035-api-design.md)
+- [DEV-037: Authorization Model](DEV-037-authorization-model.md)
+- [DEV-038: Authorization Vocabulary](DEV-038-authorization-vocabulary.md)
+- [DEV-039: Principal Orchestration](DEV-039-principal-orchestration.md)
 - [DEV-040: Agent Identity (principal model, credential chain, gap list)](DEV-040-agent-identity.md)
 
 ## Project SPEC (Agent/GitHub-only)
@@ -58,11 +63,8 @@ These guides exist only as Chinese originals in [`zh-Hans`](../zh-Hans/) today. 
 - [DEV-013: Agent Architecture](../zh-Hans/DEV-013-agent-architecture.md)
 - [DEV-014: CP Architecture](../zh-Hans/DEV-014-control-plane-architecture.md)
 - [DEV-015: Runtime Architecture](../zh-Hans/DEV-015-runtime-architecture.md)
-- [DEV-018: Known Issues](../zh-Hans/DEV-018-known-issues.md)
 - [DEV-019: Database Schema](../zh-Hans/DEV-019-database-schema.md)
 - [DEV-025: Agent Evaluation](../zh-Hans/DEV-025-agent-evaluation.md)
-- [DEV-037: Authorization Model](../zh-Hans/DEV-037-authorization-model.md) (zh)
-- [DEV-028: Project Overview (docs-site entry)](../zh-Hans/DEV-028-project-overview.md) (zh, 待翻译)
 - [DEV-041: UI Engineering Gates](../zh-Hans/DEV-041-ui-engineering-gates.md) (zh, 待翻译)
 - [DEV-042: UI Implementation Notes](../zh-Hans/DEV-042-ui-implementation-notes.md) (zh, 待翻译)
 

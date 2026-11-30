@@ -70,9 +70,9 @@ tags:
 | CP 中继 / 发射 | `.../cp/chat/SseEmitterManager.java`、`.../cp/event/WorkspaceEventManager.java`、`.../cp/event/UserChannelSseManager.java` | 三条通道各自的派发点 |
 | UI 消费 | `packages/ui/src/features/workspace/chat/composables/useStreamParser.ts` | 前端把这些信封解析成消息部件 |
 
-**⚠️ 同名不同物（最容易踩）**：`packages/agent/src/xihe_agent/interfaces/event.py` **不是** SSE 事件类型，而是 **context 事件溯源**的 domain events（`EventType = session.created / prompt.admitted / llm.token / ...`），持久化进 CP Event Store 再投影成 `AgentContext`。两个「event」互不替代。
+**注意：同名不同物（最容易踩）**：`packages/agent/src/xihe_agent/interfaces/event.py` **不是** SSE 事件类型，而是 **context 事件溯源**的 domain events（`EventType = session.created / prompt.admitted / llm.token / ...`），持久化进 CP Event Store 再投影成 `AgentContext`。两个「event」互不替代。
 
-**⚠️ 两个已知反直觉点**（引自 `spec/protocol/event-stream.md`，省一次现场排障）：
+**注意：两个已知反直觉点**（引自 `spec/protocol/event-stream.md`，省一次现场排障）：
 
 1. `session_question_asked` **不是**会话 SSE 事件（`:17`）：它只出现在 CP ↔ Agent 内部流，CP 消费后转成 durable 行 + 用户通道 hint，**不转发**给 `GET /api/v1/events`。在会话流里找它必然找不到。
 2. `heartbeat` 是 transport event，**不得**进入 UI MessagePart（`:13`）。
