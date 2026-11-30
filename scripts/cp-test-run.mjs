@@ -22,7 +22,7 @@
  * surefire JVM 拿到半成品目录。`target/surefire-reports/2026-11-21T13-04-37_523.dumpstream` 留证：
  * `Boot Manifest-JAR contains absolute paths in classpath '…\target\test-classes'` +
  * `'other' has different root`；而 `ApprovalHistoryIntegrationTest.class` 就在盘上（不是真缺类）。
- * 对策（Lead 裁定，见 `internal/A03-xihe/evidence/2026-11-21-cp-test-race/DESIGN.md`）：
+ * 对策（Lead 裁定，2026-11-21；历史设计已归档，现行判据见本文件与 `scripts/cp-test-run.test.mjs`）：
  *   ① **A 前置互斥（fail-fast）**：`<targetDir>/.cp-test.lock`（`wx` 独占，元数据带 targetDir/pid/
  *      startedAt/argv0）+ **外来 mvn 探测**（只锁走包装器的自己人不够，事故另一路就是裸 mvn）。
  *      目标目录由 `-Dxihe.target.dir` > `-Dxihe.build.suffix` > `<pkg>/target` 决定；

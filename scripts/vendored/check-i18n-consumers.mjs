@@ -58,8 +58,8 @@ export const I18N_INDEX_FILE = "packages/ui/src/i18n/index.ts";
  * 默认清单落点。**为什么不放在 scripts/**：本卡写域只有门脚本、脚本自测与证据目录
  * （`cards/active/task-1047.md` frontmatter `write_scopes`），新增 `scripts/i18n-consumers.json`
  * 就是越界写。清单是「消费方事实的快照」，与同目录 `consumers.md` 同源，落证据目录 ——
- * 沿用既有先例（`check-i18n-fixture-copies.mjs` 的基线就读
- * `internal/A03-xihe/evidence/2026-11-13-i18n-fixture-copies/baseline-len6.json`）。
+ * 沿用既有先例（`check-i18n-fixture-copies.mjs` 的基线读
+ * `A03-xihe/config/i18n-fixture-copies-baseline-len6.json`）。
  */
 // task-1333：清单随副本落在 HERE/evidence（上游为 HERE/../evidence，下沉一层后会指到 scripts/evidence）。
 export const DEFAULT_MANIFEST = join(

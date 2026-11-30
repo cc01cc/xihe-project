@@ -60,7 +60,7 @@
 - 沙盒后端/生命周期 `DEV-031`：未知 Workspace、后端不可用或超时显式失败，MXC/Docker 故障不回退宿主；`windows-host/unrestricted` 仅用户显式选择；Runtime 实现字段不透传 API。
 - Workspace/Session/ChatRun/Workspace Job/MCP invocation 不变量 → `DEV-017`、`DEV-014` 与对应 SPEC；跨协议按门禁同步。
 - **CP 包结构**：两套并存，新代码「能力切片优先」；新类型落能力包，技术层只收跨能力 `entity`/`repository`，控制器不强进 `controller/`；
-  正确性由 `CpArchitectureRules` + `CpModuleAssignment` 兜住；包数快照以 `packages/control-plane/AGENTS.md` 与 `evidence/` 为准；`spec/architecture/module-boundaries.md` 只冻四模块顶层。
+  正确性由 `CpArchitectureRules` + `CpModuleAssignment` 兜住；包数快照以 `packages/control-plane/AGENTS.md` 当前清单为准；`spec/architecture/module-boundaries.md` 只冻四模块顶层。
 - **`architectureprobe` 单文件包必须在 `CpApplication` 扫描面之外**（否则负向探针成 runtime bean）；见 `CpArchitectureProbeFixtures` / `CpArchitectureRuleProbeTest`。
 
 ## 契约与 API（SPEC & API）

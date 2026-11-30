@@ -51,15 +51,14 @@ import { execFileSync } from "node:child_process";
 const SELF_DIR = dirname(fileURLToPath(import.meta.url));
 /** A03-xihe 仓库根（本脚本所在仓） */
 const REPO_ROOT = resolve(SELF_DIR, "..");
-/** one 工作区根 —— 证据包落在 one 的 internal/ 下，不在 A03-xihe 仓里（两个独立 git 仓） */
-const ONE_ROOT = resolve(REPO_ROOT, "..");
 const DEFAULT_UI_ROOT = join(REPO_ROOT, "packages", "ui");
-const EVIDENCE_DIR = join(ONE_ROOT, "internal", "A03-xihe", "evidence", "2026-11-13-i18n-fixture-copies");
-/** 现行尺（cjk4）基线；旧尺（len6, a=22）留档在 baseline-len6.json，永不删除 */
-const BASELINE_PATH = join(EVIDENCE_DIR, "baseline.json");
+/** 基线属于 A03 活配置，不再读 one/internal evidence。 */
+const BASELINE_DIR = join(REPO_ROOT, "config");
+/** 现行尺（cjk4）基线；旧尺（len6, a=22）留档在 i18n-fixture-copies-baseline-len6.json，永不删除 */
+const BASELINE_PATH = join(BASELINE_DIR, "i18n-fixture-copies-baseline.json");
 const LEGACY_BASELINE_PATHS = {
-    len6: join(EVIDENCE_DIR, "baseline-len6.json"),
-    cjk4: join(EVIDENCE_DIR, "baseline.json"),
+    len6: join(BASELINE_DIR, "i18n-fixture-copies-baseline-len6.json"),
+    cjk4: BASELINE_PATH,
 };
 
 /**
