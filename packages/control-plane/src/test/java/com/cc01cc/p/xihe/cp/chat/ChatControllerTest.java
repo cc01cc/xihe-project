@@ -3497,31 +3497,27 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void chat_absentTo_keepsLegacySingleResponderPath() {
+    void chat_absentTo_persistsMessageWithoutCreatingARun() {
         seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_PRIMARY,
                 SessionParticipant.RESPOND_ALWAYS, 0);
-        stubAgentSuccessReply();
 
-        // Field omitted (null) ⇒ legacy single-responder path, NOT the explicit-empty suppression.
+        // task-1673: an omitted TO field is an ordinary conversation message, not an implicit
+        // request for the PRIMARY/ALWAYS agent to answer.
         ResponseEntity<Map> response = postChatWithTo("普通消息谁答", null);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
         java.util.Objects.requireNonNull(body);
-        assertNull(body.get("terminalOutcome"),
-                "an absent TO field keeps the legacy single-responder lifecycle (not suppressed)");
-        String runId = (String) body.get("runId");
-        assertNull(jdbcTemplate.queryForObject(
-                        "SELECT terminal_outcome FROM chat_runs WHERE CAST(id AS VARCHAR) = ?",
-                        String.class, runId),
-                "the Run must keep its normal, non-suppressed lifecycle");
+        assertEquals("message_only", body.get("status"));
+        assertNotNull(body.get("messageId"));
+        assertNull(body.get("runId"), "message-only carries no Run id");
+        assertEquals(0, sessionRunCount(), "an absent TO field must not create a Run");
+        assertEquals(1, sessionMessageCount(), "the ordinary message is still persisted");
     }
 
     @Test
-    void chat_pureChatWithoutTo_dispatchesPrimaryNotSuppressed() {
-        // probe ② (task-443): a workspace-less (pure-chat) Session has no roster/cc/TO surface; the
-        // ChatController:920 comment claimed this but it was never exercised. Build a null-workspace
-        // Session and submit with no TO field ⇒ the primary must answer, never be suppressed.
+    void chat_pureChatWithoutTo_persistsMessageOnly() {
+        // task-1673 also applies to a workspace-less Session: no TO/CC means no Run.
         String pureSessionId = UUID.randomUUID().toString();
         Session pure = new Session(null, userId, "Pure Chat");
         pure.setId(UUID.fromString(pureSessionId));
@@ -3529,7 +3525,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
         sessionRepository.save(pure);
         bindPrimaryParticipant(pureSessionId, sessionPrincipal.getId().toString());
         String pureBranchId = branchPathService.ensureRootBranchId(pureSessionId);
-        stubAgentSuccessReply();
 
         Map<String, Object> request = new java.util.LinkedHashMap<>();
         request.put("sessionId", pureSessionId);
@@ -3545,8 +3540,17 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
         java.util.Objects.requireNonNull(body);
-        assertNull(body.get("terminalOutcome"),
-                "pure-chat with no TO surface must dispatch the primary, not suppress it");
+        assertEquals("message_only", body.get("status"));
+        assertNotNull(body.get("messageId"));
+        assertNull(body.get("runId"), "message-only carries no Run id");
+        assertEquals(0, jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM chat_runs WHERE CAST(session_id AS VARCHAR) = ?",
+                        Integer.class, pureSessionId),
+                "pure-chat with no TO must not create a Run");
+        assertEquals(1, jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM messages WHERE CAST(session_id AS VARCHAR) = ?",
+                        Integer.class, pureSessionId),
+                "the ordinary message is still persisted");
         Mockito.verify(wakeFanOutService, Mockito.never()).fanOut(Mockito.any(), Mockito.anyString(),
                 Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(), Mockito.any());
     }

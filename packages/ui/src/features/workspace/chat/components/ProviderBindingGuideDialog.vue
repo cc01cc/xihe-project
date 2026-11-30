@@ -8,10 +8,10 @@ import type { ProviderBindingGuideReason } from "../composables/ensureProviderBi
 /**
  * C1（2026-11-04 用户裁定）：裸会话发送前的引导弹窗。
  *
- * 不静默失败：守卫（`ensureProviderBinding`）在发送前拦下，这里给两条出路 ——
- * 「自动绑定」重试 CP 的 `bind-defaults`（方案 A：只覆盖有模型身份的情形），
- * 「去设置」跳配置页手动绑定。`profile_conflict` 时自动绑必然再失败，按钮仍可点
- * （重试一次给出同样引导），但正文说明原因，避免用户以为按钮坏了。
+ * 不静默失败：守卫（`ensureProviderBinding`）在 Agent Run 发送前拦下，这里给两条出路 ——
+ * 「按默认配置补齐」重试 CP 的 `bind-defaults`（方案 A：只覆盖有模型身份的情形），
+ * 「去设置」跳配置页手动绑定。`provider_ambiguous` 时按钮禁用并说明；
+ * `profile_conflict` 仍可重试一次以给出同样引导。
  */
 const props = withDefaults(
     defineProps<{
@@ -33,9 +33,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const retryDisabled = computed(() => props.reason === "provider_ambiguous");
-const title = computed(() =>
-    props.reason === "profile_conflict" ? t("chat.modelNoConnection") : t("chat.modelAgentUnbound"),
-);
 
 const body = computed(() =>
     props.reason === "profile_conflict"
@@ -45,7 +42,12 @@ const body = computed(() =>
 </script>
 
 <template>
-    <BaseModal width="form" :show="show" :title="title" @close="emit('close')">
+    <BaseModal
+        width="form"
+        :show="show"
+        :title="t('chat.providerBindingGuideTitle')"
+        @close="emit('close')"
+    >
         <p
             data-testid="provider-binding-guide-body"
             class="text-sm leading-relaxed text-muted-foreground"

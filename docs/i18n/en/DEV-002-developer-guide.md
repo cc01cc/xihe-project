@@ -304,7 +304,7 @@ CP ConfigService is the unified configuration management entry point, using a tw
 curl -X PUT http://localhost:8080/config/admin/llm-provider \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $TOKEN" \
-  -d '{"profile": {"providerId": "deepseek", "connectionKey": "default", "model": "deepseek-chat"}}'
+  -d '{"profile": {"providerId": "deepseek", "connectionKey": "default", "model": "deepseek-flash"}}'
 
 # Read current effective configuration
 curl http://localhost:8080/config/llm-provider \

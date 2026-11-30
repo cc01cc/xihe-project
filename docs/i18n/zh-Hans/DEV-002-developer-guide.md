@@ -76,6 +76,17 @@ mise run dev:host
 
 `reset-admin` 只执行 UPDATE；目标账号不存在时退出码为 3，因此它不能替代首次建号。`dev:host` 车道在操作者没有显式设置 `XIHE_SEED_ADMIN` 时会补成 `true`；要模拟全新安装，必须显式设成 `false`。
 
+### 2.2 模型默认口径
+
+DeepSeek 的离线默认与首装 catalog 默认统一为 `deepseek-flash`。显式配置 profile 时使用同一个模型 id：
+
+```bash
+curl -X PUT http://localhost:8080/config/admin/llm-provider \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"profile": {"providerId": "deepseek", "connectionKey": "default", "model": "deepseek-flash"}}'
+```
+
 ## 3. 选择运行方式
 
 ### 3.1 日常开发：前台 `dev:host`

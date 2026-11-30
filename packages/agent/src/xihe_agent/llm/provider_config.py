@@ -154,7 +154,7 @@ def fallback_provider_configs() -> dict[str, dict[str, Any]]:
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
     "deepseek": {
         "api_base": "https://api.deepseek.com/v1",
-        "model": "deepseek-chat",
+        "model": "deepseek-flash",
     },
     "openai": {
         "api_base": "https://api.openai.com/v1",

@@ -18,12 +18,12 @@ export const shardMessages = {
         approvalExpiredNotice: "这条审批已过期，已自动关闭；如需继续请重新发起。",
         providerAutoBound: "已自动绑定",
         failedSendTarget: "连接：{connection} · 模型：{model}",
-        providerBindingGuideTitle: "会话还没有绑定模型连接",
+        providerBindingGuideTitle: "智能体未绑定模型",
         providerBindingGuideProviderRequired:
-            "这个会话还没有可用的默认智能体模型连接。点「自动绑定」按工作区→用户→实例的默认配置补齐，或去设置手动选择。",
+            "点「按默认配置补齐」按工作区→用户→实例的默认配置补齐智能体模型，或去设置手动选择。",
         providerBindingGuideProfileConflict:
-            "生效的 LLM Provider 配置没有可用连接，无法自动绑定。请前往设置检查 Provider 与连接状态。",
-        providerBindingGuideRetry: "自动绑定",
+            "生效的 LLM Provider 配置没有可用连接，无法按默认配置补齐。请前往设置检查 Provider 与连接状态。",
+        providerBindingGuideRetry: "按默认配置补齐",
         providerBindingGuideSettings: "去设置",
         thinking: "思考中...",
         error: "发送失败",
@@ -43,12 +43,12 @@ export const shardMessages = {
             "This approval request expired and was closed automatically; start it again if you still need it.",
         providerAutoBound: "Auto-bound",
         failedSendTarget: "Connection: {connection} · Model: {model}",
-        providerBindingGuideTitle: "This session has no model connection yet",
+        providerBindingGuideTitle: "Agent model not bound",
         providerBindingGuideProviderRequired:
-            "This session has no usable default-agent model connection yet. Auto-bind from the workspace → user → instance defaults, or pick one in Settings.",
+            "Choose “Fill from defaults” to complete the agent model from the workspace → user → instance defaults, or pick one in Settings.",
         providerBindingGuideProfileConflict:
-            "The effective LLM Provider profile has no usable connection, so auto-binding is impossible. Check the provider and its connections in Settings.",
-        providerBindingGuideRetry: "Auto-bind",
+            "The effective LLM Provider profile has no usable connection, so the defaults cannot complete it. Check the provider and its connections in Settings.",
+        providerBindingGuideRetry: "Fill from defaults",
         providerBindingGuideSettings: "Open Settings",
         thinking: "Thinking...",
         error: "Failed to send",
