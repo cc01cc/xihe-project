@@ -1,6 +1,6 @@
 // vendored — 禁止手改
 // upstream: .agents/skills/doc/scripts/check-md-width.mjs
-// sha256: 92813dee2222c1647b99cb428cb7fce755cdbd0a655c557d194ba34cb30b1e6d  synced: 2026-11-30
+// sha256: 8bdf5110727406639b346734a2136949725d8893cfe18f21a1e77f979f55649d  synced: 2026-11-30
 // 改上游后跑: node scripts/sync-vendored.mjs --repo <repo> --skill doc --file check-md-width.mjs
 // check-md-width.mjs — Markdown 行宽 + 段落级判据（单算法：显示列，CJK/全角记 2）
 //
@@ -38,8 +38,29 @@ export const DEFAULT_MAX_COLUMNS = 200;
 export const PARAGRAPH_WARN_COLUMNS = 400;
 export const PARAGRAPH_ERROR_COLUMNS = 600;
 export const BASELINE_SCHEMA = "xh-baseline/v1";
+export const VENDOR_EXCLUDE_GLOB = "vendor/**";
+export const VENDOR_SNAPSHOT_FILES = [
+  ".agents/skills/html-visual-production/references/diagrams.md",
+  ".agents/skills/html-visual-production/references/extras.md",
+  ".agents/skills/html-visual-production/references/kit.md",
+  ".agents/skills/html-visual-production/references/machines.md",
+  ".agents/skills/html-visual-production/references/motion.md",
+  ".agents/skills/html-visual-production/references/plans.md",
+  ".agents/skills/html-visual-production/references/slides.md",
+  ".agents/skills/html-visual-production/references/style-guide.md",
+  ".agents/skills/html-visual-production/references/themes.md",
+  ".agents/skills/html-visual-production/references/video.md",
+];
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+/** A file under any third-party `vendor/` subtree is a verbatim snapshot, not one-authored prose. */
+export function isVendorSnapshot(relativePath) {
+  const normalized = relativePath.replace(/\\/g, "/");
+  if (VENDOR_SNAPSHOT_FILES.includes(normalized)) return true;
+  const parts = normalized.split("/");
+  return parts.some((part) => part === "vendor");
+}
 
 /** 显示列宽：CJK / 全角 / 制表等宽字符记 2，其余记 1。 */
 export function displayWidth(text) {
@@ -303,12 +324,13 @@ export function runGate(options) {
     const text = fs.readFileSync(abs, "utf8");
     const line = scanLines(text, maxColumns);
     const allowed = lineBaseline[rel] ?? (targeted ? headLineBaseline(scanRoot, rel, maxColumns) : 0);
-    return { file: rel, abs, ...line, allowed };
+    return { file: rel, abs, ...line, allowed, vendor: isVendorSnapshot(rel) };
   });
   rows.sort((a, b) => b.over - a.over || a.file.localeCompare(b.file));
 
-  const lineViolations = rows.filter((row) => row.over > row.allowed);
+  const lineViolations = rows.filter((row) => row.over > row.allowed && !row.vendor);
   const lineTighten = rows.filter((row) => row.over < row.allowed);
+  const vendorRows = rows.filter((row) => row.vendor);
   const totalOver = rows.reduce((sum, row) => sum + row.over, 0);
   const totalAllowed = rows.reduce((sum, row) => sum + row.allowed, 0);
 
@@ -396,10 +418,13 @@ export function runGate(options) {
   if (json) {
     stdout.write(`${JSON.stringify({
       files: rows.map((row) => ({
-        file: row.file, over: row.over, allowed: row.allowed, max: row.max, maxLine: row.maxLine,
+        file: row.file, over: row.over, allowed: row.allowed, max: row.max, maxLine: row.maxLine, vendor: row.vendor,
       })),
       paragraphs: groups,
-      totals: { over: totalOver, allowed: totalAllowed, warnBlocks, errorBlocks, hardBreaks: hardBreakTotal },
+      totals: {
+        over: totalOver, allowed: totalAllowed, warnBlocks, errorBlocks, hardBreaks: hardBreakTotal,
+        vendorFiles: vendorRows.length, vendorOver: vendorRows.reduce((sum, row) => sum + row.over, 0),
+      },
     }, null, 2)}\n`);
   } else {
     stdout.write(`=== Markdown 行宽（显示列；${rows.length} 文件；阈值 ${maxColumns}；代码块不计）===\n`);
@@ -410,6 +435,10 @@ export function runGate(options) {
       }
     } else {
       stdout.write("  无超基线文件\n");
+    }
+    if (vendorRows.length) {
+      stdout.write(`  排除面: ${VENDOR_EXCLUDE_GLOB} + ${VENDOR_SNAPSHOT_FILES.length} 份 references 快照 ×${vendorRows.length} 文件`
+        + `（${vendorRows.reduce((sum, row) => sum + row.over, 0)} 条超宽未计入）\n`);
     }
     for (const row of lineTighten.slice(0, 20)) {
       stdout.write(`  可收紧 ${row.file}: 基线 ${row.allowed} → 现 ${row.over}\n`);
