@@ -1,0 +1,16 @@
+# baseline-schema legacy freeze — <sha256>  <repo-relative-path>; list only shrinks
+# frozen=16
+c17d4f9570924d78dfb741d0a98139cd2fb7a54555e5808293ddfa3f151ae4fc  config/agent-llm-code-literals-baseline.json
+0285b98d6800da8834c60d7cc278514ec1fdfd3caf52f1af9ef05b1fe11989e6  config/e2e-fixed-wait-baseline.json
+86ae5d7a9cfb868a37f2be976fc3310d7ce2d288546199022acb838322baeed7  config/e2e-inpage-bypass-baseline.json
+5d1bdac5fe662fdd2fab7ecf5e1315f83af4e754f253f8e7afb6c14313f9504d  config/event-keys-baseline.json
+103b4dcd8f28441804341cbf9e6223112a7824daefc6c4cf5ae6032411b45f8a  config/spring-ctor-baseline.json
+e4ad66d82b5eeab6e8d47b9fbb84c3ff5de4bd56065e8d2ccca2a1e008db41d6  config/swallowed-error-baseline.json
+8aac93370643fa7a15ff8408f4c5968df1c75de751792ac0caa8def6bc1a15d9  packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json
+c2908bb7e813ec87e61a0710674e9a48e540bf024d9d6f3fb11b48b5c5763082  packages/ui/e2e-typecheck-baseline.json
+e960741b63271dfc857ea7aed2a9d3a41cbb490c08e46cafd7ade655d0704e79  packages/ui/e2e/mock-baseline.json
+ee4f2ba801671343b261b26668c02033b47f57b37351b6d4b44d588da1a0ce3d  packages/ui/file-size-baseline.json
+6ff88f20b813669c148bdc9ace9c4c1a8e3d4614ade68b41ce655d160bd60dc5  packages/ui/oxlint-warning-baseline.json
+c665a0f6a72551977397addd0efa85aa835a969568634fcbbf6501fea24eb9c6  packages/ui/scripts/i18n-key-baseline.json
+60a2e60516f41bcd234f748b3a0e87880aad000addadf45f31e9d035924fe461  packages/ui/scripts/typecheck-spec-baseline.json
+237777e1c339be1b0fcd9844e1c7f2fe5ea975814f227bcc8a451dc897677bd9  packages/xhkit/src/gates/cp-known-baseline.json

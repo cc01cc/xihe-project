@@ -144,7 +144,7 @@ function buildPlan(name, batch, shaToken, shaProvided) {
   for (const key of requiredEnv) envLines.push(`$env:${key} = '<由操作员按窗口目标填写>'`)
 
   const mainCommand = [
-    'node scripts/e2e-host.mjs',
+    'node packages/xhkit/src/e2e-host.mts',
     `--batch=${name}`,
     `--report-name=${batchReport}`,
     ...(expectTests === null ? [] : [`--expect-tests=${expectTests}`]),
@@ -153,7 +153,7 @@ function buildPlan(name, batch, shaToken, shaProvided) {
   const rerunCommands = specs.map((specPath) => ({
     spec: specPath,
     command: [
-      'node scripts/e2e-host.mjs',
+      'node packages/xhkit/src/e2e-host.mts',
       `--batch=${name}`,
       `--only=${specPath}`,
       `--report-name=${substituteSha(reportNames[specPath] ?? `${name}-rerun-{sha}.json`, shaToken)}`,
@@ -162,7 +162,7 @@ function buildPlan(name, batch, shaToken, shaProvided) {
 
   const preconditions = [
     `钉靶 SHA：${shaProvided ? shaToken : '<未提供 --sha>'} 必须等于本 checkout 的 git rev-parse HEAD（窗口期间 develop 禁合入）`,
-    'preflight：node scripts/e2e-preflight.mjs 必须 exit 0（阻塞项：e2e 残留资源 / e2e 段被占 / 12633 被占 / CP jar 过期 / docker 不可达 / 有在跑的 run）',
+    'preflight：node packages/xhkit/src/e2e-preflight.mts 必须 exit 0（阻塞项：e2e 残留资源 / e2e 段被占 / 12633 被占 / CP jar 过期 / docker 不可达 / 有在跑的 run）',
     `构建根：${exclusive ? `独占 ${defaultBuildRoot}（或独占 ${perRunBuildRoot}）—— 本 run 不得与任何 run 共用构建根` : `默认共用 ${defaultBuildRoot}，前提是该构建根此刻只有一个 run；要并行则改为 ${perRunBuildRoot}`}`,
     `报告与证据：报告落 .local/dev/${batchReport}；证据落 ${evidence || '.local/evidence/<batch>-<sha>/'}`,
   ]

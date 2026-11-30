@@ -46,10 +46,11 @@ let activeCleanup
 let shuttingDown = false
 
 function spawnCommand(program, args, options) {
+  const hiddenOptions = { ...options, windowsHide: true }
   if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(program)) {
-    return spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', program, ...args], options)
+    return spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', program, ...args], hiddenOptions)
   }
-  return spawn(program, args, options)
+  return spawn(program, args, hiddenOptions)
 }
 
 function run(program, args, options = {}) {

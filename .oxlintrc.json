@@ -8,10 +8,16 @@
   "rules": {
     "no-undef": "error"
   },
+  "ignorePatterns": [
+    "packages/xhkit/src/gates/vendored/**",
+    "packages/xhkit/src/**/*.test.mts",
+    "packages/xihe-cli/__tests__/**",
+    "packages/pkg/**/*.test.mjs"
+  ],
   "overrides": [
     {
       "files": [
-        "scripts/perf/bl301-multitab.mjs"
+        "packages/xhkit/src/perf/bl301-multitab.mts"
       ],
       "env": {
         "browser": true

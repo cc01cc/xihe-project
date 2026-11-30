@@ -37,9 +37,9 @@ import {
     runCli,
     scanRoot as sharedScanRoot,
     thresholdsFor as sharedThresholdsFor,
-} from "../../../scripts/file-size-shared.mjs";
+} from "../../xhkit/src/gates/file-size-shared.mts";
 
-export { countLines, mergeScans, toPosix } from "../../../scripts/file-size-shared.mjs";
+export { countLines, mergeScans, toPosix } from "../../xhkit/src/gates/file-size-shared.mts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DEFAULT_BASELINE = join(ROOT, "file-size-baseline.json");

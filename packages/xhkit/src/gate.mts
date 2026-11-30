@@ -92,7 +92,14 @@ export async function runGateCommand(
     }
 
     for (const result of results) {
-        const status = result.code === 0 ? "PASS" : "FAIL";
+        const status =
+            result.gate.mode === "report-only"
+                ? result.code === 0
+                    ? "PASS"
+                    : "WARN"
+                : result.code === 0
+                  ? "PASS"
+                  : "FAIL";
         process.stdout.write(`${status}  ${result.gate.id}  exit=${result.code}  ${result.elapsedMs}ms\n`);
         if (result.stdout !== "") process.stdout.write(result.stdout);
         if (result.stderr !== "") process.stderr.write(result.stderr);

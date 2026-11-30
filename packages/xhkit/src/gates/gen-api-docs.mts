@@ -149,6 +149,7 @@ function parseContract(python) {
     input: PY_SOURCE,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
   })
   if (result.error) fail(2, 'cannot run ' + python + ': ' + result.error.message)
   if (result.status !== 0) {

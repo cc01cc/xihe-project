@@ -32,7 +32,7 @@ xhkit log [--run <id> | --request <id> | --session <id>] [options]
 ## 开发
 
 ```powershell
-node --test "packages/xhkit/test/**/*.test.mts"
+node --test "packages/xhkit/src/**/*.test.mts" "packages/xhkit/test/**/*.test.mts"
 node packages/xhkit/src/cli.mts gate list --json
 ```
 

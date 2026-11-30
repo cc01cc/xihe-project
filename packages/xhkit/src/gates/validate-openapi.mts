@@ -78,6 +78,7 @@ function checkYamlSyntax(buffer) {
     const result = spawnSync(process.execPath, [fileURLToPath(OXFMT_BIN), '--write', file], {
       encoding: 'utf8',
       timeout: 30_000,
+      windowsHide: true,
     })
     if (result.error) {
       fail(

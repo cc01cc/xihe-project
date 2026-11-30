@@ -153,7 +153,7 @@ export async function runGate(gate: Gate, context: XhkitContext, options: RunOpt
 
 export async function runGates(gates: Gate[], context: XhkitContext, options: RunOptions = {}): Promise<GateResult[]> {
     const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, 32));
-    const results: Array<GateResult | undefined> = new Array(gates.length);
+    const results: Array<GateResult | undefined> = Array.from({ length: gates.length });
     let next = 0;
     let stopped = false;
 
@@ -174,7 +174,8 @@ export async function runGates(gates: Gate[], context: XhkitContext, options: Ru
 }
 
 export function aggregateExit(results: GateResult[]): number {
-    if (results.some((result) => result.code === 2)) return 2;
-    if (results.some((result) => result.code === 1)) return 1;
+    const blocking = results.filter((result) => result.gate.mode !== "report-only");
+    if (blocking.some((result) => result.code === 2)) return 2;
+    if (blocking.some((result) => result.code === 1)) return 1;
     return 0;
 }

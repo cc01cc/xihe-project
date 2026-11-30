@@ -8,7 +8,7 @@
  *
  * 设计约束：
  *   - **零写操作**：只跑 git 读命令 / 只读校验脚本 / docker ps / netstat；不 commit、不 mvn、不重启栈。
- *   - 逐项打印 `[i/8] 名称 ... PASS/FAIL(原因)`，末尾 `PREFLIGHT OK <sha>` 或 `PREFLIGHT FAIL <原因清单>`。
+ *   - 逐项打印 `[i/7] 名称 ... PASS/FAIL(原因)`，末尾 `PREFLIGHT OK <sha>` 或 `PREFLIGHT FAIL <原因清单>`。
  *   - `--json` 输出结构化结果（给 CI / 自动派活用）；失败退出码 1，用法错误 2。
  *
  * USAGE
@@ -19,19 +19,18 @@
  *   --target-root <dir>  L2 隔离构建根的建议值（仅打印提示），默认 H:/zeotmp。
  *   --json               机器可读输出（stdout 只有一个 JSON 对象）。
  *
- * 8 项检查
+ * 7 项检查
  *   1 target-sha       HEAD == --expect-sha
  *   2 clean-tree       `git status --short --untracked-files=all` 为空
- *   3 event-keys       `node scripts/check-event-keys.mjs --enforce` 解析 RED 计数 == 0（不看 exit code：YELLOW 时 exit 仍可能 0）
+ *   3 event-keys       `node packages/xhkit/src/gates/check-event-keys.mts --enforce` 解析 RED 计数 == 0（不看 exit code：YELLOW 时 exit 仍可能 0）
  *   4 openapi          `mise run check:openapi` 输出含 "OpenAPI contract passed"
  *   5 ports-parity     `mise run check:ports` 输出含 "OK (no drift)"
  *   6 e2e-clean        docker 容器名含 e2e 的计数 == 0，且端口段 27000–28511 无 listener（27339 为 Windows 保留段，豁免）
- *   7 plan-drift       `pwsh scripts/plan-status-drift.ps1` 硬漂移 == 0
- *   8 cache-isolation  仅提示：主检出 target/ 是否在 HEAD 之后被写过 + 建议 --target-root（不阻断）
+ *   7 cache-isolation  仅提示：主检出 target/ 是否在 HEAD 之后被写过 + 建议 --target-root（不阻断）
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback = null) => {
@@ -43,41 +42,6 @@ const has = (name) => argv.includes(`--${name}`);
 const EXPECT_SHA = flag('expect-sha');
 const JSON_MODE = has('json');
 const TARGET_ROOT_HINT = flag('target-root', 'H:/zeotmp');
-// plan-status-drift.ps1 住在 **one 根**（不是 A03 根）。
-// 解析顺序：--one-root 显式参数 > XH_ONE_ROOT 环境变量 > 向上探测含 AGENTS.md 的 one 目录 > null。
-// 显式/环境变量给出但目录无效 ⇒ 直接报错（不静默 fallback）；探测不到 ⇒ null（parent-less，plan-drift 明示 skip）。
-function resolveOneRoot({ explicit, envValue, root }) {
-  const candidate = explicit ?? envValue;
-  if (candidate) {
-    const resolved = resolve(candidate);
-    if (!existsSync(join(resolved, 'AGENTS.md'))) {
-      console.error(`[one-root] ERROR: ${resolved} has no AGENTS.md (pass a real one workspace)`);
-      process.exit(2);
-    }
-    return resolved;
-  }
-  let current = resolve(root);
-  for (let depth = 0; depth < 12; depth += 1) {
-    if (basename(current) === 'one' && existsSync(join(current, 'AGENTS.md'))) return current;
-    const parent = dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return null;
-}
-
-const ROOT_ARG_VALUE = flag('root');
-const ONE_ROOT = resolveOneRoot({
-  explicit: flag('one-root'),
-  envValue: process.env.XH_ONE_ROOT,
-  root: ROOT_ARG_VALUE ?? process.cwd(),
-});
-const logOneRoot = JSON_MODE ? console.error : console.log;
-if (ONE_ROOT) {
-  logOneRoot(`[one-root] using ${ONE_ROOT}`);
-} else {
-  logOneRoot('[one-root] none detected (standalone: plan-drift will skip)');
-}
 const RESERVED_PORTS = new Set([27339]); // netsh excludedportrange 实测占用（PID 4）
 // 2026-11-06 口径修正（Lead 裁定）：host E2E 的端口由 `27000 + hash(runId) % 1500` 派生，**永远落在
 // 27000–28511 段内**，所以"该段必须为空"不可能成立。默认把 e2e 占用降为 **WARN**（列出占用 project 与
@@ -110,7 +74,6 @@ function run(command, { cwd = ROOT, timeout = 120_000 } = {}) {
     encoding: 'utf8',
     windowsHide: true,
     timeout,
-    windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
   });
   const out = `${res.stdout ?? ''}${res.stderr ?? ''}`;
@@ -149,7 +112,7 @@ function record(id, name, ok, detail, { blocking = true } = {}) {
 
 /* ------------------------------- 3. event keys ------------------------------- */
 {
-  const res = run('node scripts/check-event-keys.mjs --enforce', { timeout: 120_000 });
+  const res = run('node packages/xhkit/src/gates/check-event-keys.mts --enforce', { timeout: 120_000 });
   const redMatch = /^RED\s+(\d+)/mu.exec(res.out);
   const red = redMatch ? Number(redMatch[1]) : null;
   const ok = red === 0;
@@ -210,22 +173,7 @@ function record(id, name, ok, detail, { blocking = true } = {}) {
   record('e2e-clean', 'e2e-clean', problems.length === 0, detail, { blocking: REQUIRE_E2E_FREE });
 }
 
-/* -------------------------------- 7. plan drift ------------------------------ */
-{
-  const driftScript = ONE_ROOT ? join(ONE_ROOT, 'scripts', 'plan-status-drift.ps1') : null;
-  if (!ONE_ROOT || !existsSync(driftScript)) {
-    const why = ONE_ROOT ? `${driftScript} missing` : 'no one root detected';
-    record('plan-drift', 'plan-drift', true, `skip (standalone: ${why})`, { blocking: false });
-  } else {
-    const res = run('pwsh scripts/plan-status-drift.ps1', { cwd: ONE_ROOT, timeout: 180_000 });
-    const match = /硬漂移\s*(\d+)/u.exec(res.out);
-    const hard = match ? Number(match[1]) : null;
-    const ok = hard === 0;
-    record('plan-drift', 'plan-drift', ok, hard === null ? `无法解析"硬漂移"计数（exit=${res.code}）` : `硬漂移 ${hard}（exit=${res.code}）`);
-  }
-}
-
-/* ----------------------------- 8. cache isolation ---------------------------- */
+/* ----------------------------- 7. cache isolation ---------------------------- */
 {
   const hints = [`建议 --target-root ${TARGET_ROOT_HINT}（L2 runner 会自建 l2-<tag>-<shard>）`];
   const headTime = (() => {

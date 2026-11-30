@@ -2,10 +2,8 @@
   "schema": "devkit-gates/2",
   "meta": {
     "task": "task-1146",
-    "source": "A03-xihe/mise.toml 与 mise.toml 的 [tasks.\"<id>\"] run/dir（task-1146 迁移时一次性抽取）",
+    "source": "A03-xihe/mise.toml 与 A03-xihe/packages/xhkit/src/gates（迁移后一次性抽取）",
     "singleSource": "xhkit gate 的门清单=本文件 gates[] 派生；新增门只改本文件（外加 xhkit 注册）",
-    "preGates": "[tasks.lint].depends 的前置门，不在 gates[]（避免聚合器重复执行）；由 xhkit 与 mise.toml 互校",
-    "localGates": "进程内直跑通道（不经 mise），不进 --list 的 mise 集合",
     "executorKinds": {
       "script": "node <file> <args>；file 相对 one 工作区根（与 owner 同口径），必须存在",
       "package-script": "由 pnpm 执行 packages 里的脚本；file 为 package.json（one 相对），args 为必须存在的脚本名",
@@ -16,270 +14,7 @@
       "report-only"
     ],
     "since": "引入该门的卡号；无卡号时为提交短 sha；无法判定为 unknown",
-    "scan": "反向孤儿：dirs 下 check*.mjs 必须登记为 executor 或列在 exempt",
-    "pathBase": "executor.file 与 scan.dirs/scan.exempt 一律相对 one 工作区根，与 owner 字段同口径"
-  },
-  "preGates": [],
-  "localGates": [],
-  "scan": {
-    "dirs": [
-      "A03-xihe/packages/ui/scripts",
-      "A03-xihe/scripts"
-    ],
-    "exempt": [
-      {
-        "file": "check-agents-md-budget.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-copy-leak.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-dialog-shape.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-e2e-time-named-dirs.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-file-size.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
-      },
-      {
-        "file": "check-gate-docs-sync.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
-      },
-      {
-        "file": "check-gate-health.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
-      },
-      {
-        "file": "check-i18n-hardcoded.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
-      },
-      {
-        "file": "check-i18n-key-invariant.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
-      },
-      {
-        "file": "check-locale-normalized.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json；task-1440）"
-      },
-      {
-        "file": "check-lint-rule-registry.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-mock-domains.mjs",
-        "reason": "unwired：gate-owner-registry bucket=D（owner task-193，按需 instrument）"
-      },
-      {
-        "file": "check-reka-select-tab-patch.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
-      },
-      {
-        "file": "check-value-namespace.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-cp-baseline.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-doc-line-refs.mjs",
-        "reason": "invoked by internal/A03-xihe/scripts/trace-check.mjs"
-      },
-      {
-        "file": "check-e2e-block-comments.mjs",
-        "reason": "invoked by A03-xihe/scripts/run-e2e-static-gates.mjs"
-      },
-      {
-        "file": "check-e2e-fixture-diagnostics.mjs",
-        "reason": "invoked by A03-xihe/scripts/run-e2e-static-gates.mjs"
-      },
-      {
-        "file": "check-e2e-inpage-bypass.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-e2e-spec-lane.mjs",
-        "reason": "invoked by A03-xihe/scripts/run-e2e-static-gates.mjs"
-      },
-      {
-        "file": "check-e2e-timeouts.mjs",
-        "reason": "invoked by A03-xihe/scripts/run-e2e-static-gates.mjs"
-      },
-      {
-        "file": "check-fixture-schema.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-gate-registry.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-ignored-registry.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-md-tables.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-migration-test-coverage.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-mise-env.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-mock-baseline.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-ports-parity.selftest.mjs",
-        "reason": "selftest helper：check-ports-parity.mjs 的自测，不是独立门"
-      },
-      {
-        "file": "check-provider-catalog.mjs",
-        "reason": "unwired：gate-owner-registry bucket=D（owner task-193，按需 instrument）"
-      },
-      {
-        "file": "check-runtime-target.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-stale-build-dirs.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-standalone.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-surefire-skips.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-swallowed-error.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-test-executed.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-test-global-state.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-ui-entry-color-scheme.mjs",
-        "reason": "unwired：gate-owner-registry bucket=D（owner task-193，按需 instrument）"
-      },
-      {
-        "file": "check-ui-inplace-mutation.mjs",
-        "reason": "unwired：gate-owner-registry bucket=D（owner task-193，按需 instrument）"
-      },
-      {
-        "file": "check-versions.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "checkpoint-budget.mjs",
-        "reason": "invoked by A03-xihe/scripts/e2e-host.mjs"
-      },
-      {
-        "file": "check-a11y-label-refs.mjs",
-        "reason": "invoked by A03-xihe/scripts/check-a11y-refs.mjs"
-      },
-      {
-        "file": "check-agent-import-boundary.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-danger-entry.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-decision-hygiene.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-env-file-hygiene.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-fact-single-source.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-form-contract.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-hardcoded-aria.mjs",
-        "reason": "package.json scripts（A03-xihe/packages/ui/package.json）"
-      },
-      {
-        "file": "check-locale-entry.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-motion-arbitrary-values.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-naming-terms.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-port-defaults.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-retired-surfaces.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-script-tests.mjs",
-        "reason": "invoked by internal/A03-xihe/scripts/check-motion-arbitrary-values.mjs"
-      },
-      {
-        "file": "check-select-contract.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-testid-contract.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-ui-four-dimensions.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-ui-overflow.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-ui-route-scroll.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-ui-rulings.mjs",
-        "reason": "mise task（mise.toml）"
-      },
-      {
-        "file": "check-vite-warmup.mjs",
-        "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-window-residue.mjs",
-        "reason": "mise task（mise.toml）"
-      }
-    ]
+    "pathBase": "executor.file 相对 one 工作区根，与 owner 字段同口径"
   },
   "gates": [
     {
@@ -305,11 +40,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-doc-links-entry.sh",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-doc-links-entry.sh",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/mise/run-posix.mjs scripts/check-doc-links-entry.sh .",
+      "command": "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/gates/check-doc-links-entry.sh .",
       "aggregate": false
     },
     {
@@ -343,11 +78,11 @@
         ]
       },
       "mode": "enforce",
-      "command": "uv run ruff check && uv run mypy src/ && node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile agent",
+      "command": "uv run ruff check && uv run mypy src/ && node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile agent",
       "commands": [
         "uv run ruff check",
         "uv run mypy src/",
-        "node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile agent"
+        "node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile agent"
       ]
     },
     {
@@ -375,18 +110,18 @@
       "dir": "packages/runtime",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/cargo-run.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/cargo-run.mts",
         "args": [
           "fmt",
           "--check"
         ]
       },
       "mode": "enforce",
-      "command": "node ../../scripts/cargo-run.mjs fmt --check && node ../../scripts/cargo-run.mjs clippy --all-targets -- -D warnings && node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile runtime",
+      "command": "node ../../packages/xhkit/src/gates/cargo-run.mts fmt --check && node ../../packages/xhkit/src/gates/cargo-run.mts clippy --all-targets -- -D warnings && node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile runtime",
       "commands": [
-        "node ../../scripts/cargo-run.mjs fmt --check",
-        "node ../../scripts/cargo-run.mjs clippy --all-targets -- -D warnings",
-        "node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile runtime"
+        "node ../../packages/xhkit/src/gates/cargo-run.mts fmt --check",
+        "node ../../packages/xhkit/src/gates/cargo-run.mts clippy --all-targets -- -D warnings",
+        "node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile runtime"
       ]
     },
     {
@@ -411,11 +146,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/i18n-scan.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/i18n-scan.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/i18n-scan.mjs"
+      "command": "node packages/xhkit/src/gates/i18n-scan.mts"
     },
     {
       "id": "lint:scripts",
@@ -427,11 +162,13 @@
         "kind": "tool",
         "file": "A03-xihe/.oxlintrc.json",
         "args": [
-          "scripts"
+          "packages/xhkit/src",
+          "packages/xihe-cli",
+          "packages/pkg"
         ]
       },
       "mode": "enforce",
-      "command": "node packages/ui/node_modules/oxlint/bin/oxlint scripts"
+      "command": "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg"
     },
     {
       "id": "check:config-schema",
@@ -461,11 +198,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/run-e2e-static-gates.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/run-e2e-static-gates.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/run-e2e-static-gates.mjs"
+      "command": "node packages/xhkit/src/gates/run-e2e-static-gates.mts"
     },
     {
       "id": "check:lint-warnings",
@@ -491,11 +228,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-ui-copy.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-ui-copy.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-ui-copy.mjs"
+      "command": "node packages/xhkit/src/gates/check-ui-copy.mts"
     },
     {
       "id": "check:i18n-fixture-copies",
@@ -505,13 +242,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-i18n-fixture-copies.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-i18n-fixture-copies.mts",
         "args": [
           "--report-only"
         ]
       },
       "mode": "report-only",
-      "command": "node scripts/check-i18n-fixture-copies.mjs --report-only"
+      "command": "node packages/xhkit/src/gates/check-i18n-fixture-copies.mts --report-only"
     },
     {
       "id": "check:dev-i18n-drift",
@@ -521,11 +258,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-dev-i18n-drift.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-dev-i18n-drift.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-dev-i18n-drift.mjs"
+      "command": "node packages/xhkit/src/gates/check-dev-i18n-drift.mts"
     },
     {
       "id": "check:form-validation",
@@ -591,13 +328,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-ports-parity.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-ports-parity.mts",
         "args": [
           "--require-mirror"
         ]
       },
       "mode": "enforce",
-      "command": "node scripts/check-ports-parity.mjs --require-mirror"
+      "command": "node packages/xhkit/src/gates/check-ports-parity.mts --require-mirror"
     },
     {
       "id": "check:migrations",
@@ -607,11 +344,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-migration-numbers.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-migration-numbers.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-migration-numbers.mjs"
+      "command": "node packages/xhkit/src/gates/check-migration-numbers.mts"
     },
     {
       "id": "check:migration-immutability",
@@ -621,11 +358,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-migration-immutability.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-migration-immutability.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-migration-immutability.mjs"
+      "command": "node packages/xhkit/src/gates/check-migration-immutability.mts"
     },
     {
       "id": "check:md-emphasis",
@@ -655,11 +392,11 @@
       "dir": "{{config_root}}",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-terminology-identifiers.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-terminology-identifiers.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-terminology-identifiers.mjs"
+      "command": "node packages/xhkit/src/gates/check-terminology-identifiers.mts"
     },
     {
       "id": "check:types",
@@ -690,7 +427,7 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-commit-msg.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-commit-msg.mts",
         "args": [
           "--range",
           "a632de77..HEAD",
@@ -698,7 +435,7 @@
         ]
       },
       "mode": "enforce",
-      "command": "node scripts/check-commit-msg.mjs --range a632de77..HEAD --enforce"
+      "command": "node packages/xhkit/src/gates/check-commit-msg.mts --range a632de77..HEAD --enforce"
     },
     {
       "id": "check:event-keys",
@@ -708,13 +445,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-event-keys.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-event-keys.mts",
         "args": [
           "--report-only"
         ]
       },
       "mode": "report-only",
-      "command": "node scripts/check-event-keys.mjs --report-only"
+      "command": "node packages/xhkit/src/gates/check-event-keys.mts --report-only"
     },
     {
       "id": "check:a11y-refs",
@@ -724,13 +461,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-a11y-refs.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-a11y-refs.mts",
         "args": [
           "--report-only"
         ]
       },
       "mode": "report-only",
-      "command": "node scripts/check-a11y-refs.mjs --report-only"
+      "command": "node packages/xhkit/src/gates/check-a11y-refs.mts --report-only"
     },
     {
       "id": "check:spawn-hide",
@@ -740,11 +477,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/spawn-hide-lint.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/spawn-hide-lint.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/vendored/spawn-hide-lint.mjs"
+      "command": "node packages/xhkit/src/gates/vendored/spawn-hide-lint.mts"
     },
     {
       "id": "check:e2e-evidence-path",
@@ -754,11 +491,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/e2e-evidence-path-lint.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/vendored/e2e-evidence-path-lint.mjs"
+      "command": "node packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts"
     },
     {
       "id": "check:doc-count-claims",
@@ -768,11 +505,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-doc-count-claims.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-doc-count-claims.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/vendored/check-doc-count-claims.mjs"
+      "command": "node packages/xhkit/src/gates/vendored/check-doc-count-claims.mts"
     },
     {
       "id": "check:route-registry",
@@ -838,11 +575,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-spring-ctor-injection.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-spring-ctor-injection.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-spring-ctor-injection.mjs"
+      "command": "node packages/xhkit/src/gates/check-spring-ctor-injection.mts"
     },
     {
       "id": "check:a11y-name-snapshot",
@@ -852,13 +589,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-a11y-name-snapshot.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-a11y-name-snapshot.mts",
         "args": [
           "--check"
         ]
       },
       "mode": "enforce",
-      "command": "node scripts/vendored/check-a11y-name-snapshot.mjs --check"
+      "command": "node packages/xhkit/src/gates/vendored/check-a11y-name-snapshot.mts --check"
     },
     {
       "id": "check:e2e-agent-names",
@@ -868,11 +605,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-e2e-agent-names.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/vendored/check-e2e-agent-names.mjs"
+      "command": "node packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts"
     },
     {
       "id": "check:visual-await",
@@ -882,11 +619,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-visual-await.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-visual-await.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/vendored/check-visual-await.mjs"
+      "command": "node packages/xhkit/src/gates/vendored/check-visual-await.mts"
     },
     {
       "id": "check:atom-evaluated",
@@ -896,11 +633,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-atom-evaluated.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-atom-evaluated.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/vendored/check-atom-evaluated.mjs"
+      "command": "node packages/xhkit/src/gates/vendored/check-atom-evaluated.mts"
     },
     {
       "id": "check:length-gates",
@@ -910,11 +647,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-length-gates.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-length-gates.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-length-gates.mjs"
+      "command": "node packages/xhkit/src/gates/check-length-gates.mts"
     },
     {
       "id": "check:api-types-drift",
@@ -924,13 +661,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-api-types-drift.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-api-types-drift.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-api-types-drift.mjs",
+      "command": "node packages/xhkit/src/gates/check-api-types-drift.mts",
       "commands": [
-        "node scripts/check-api-types-drift.mjs"
+        "node packages/xhkit/src/gates/check-api-types-drift.mts"
       ]
     },
     {
@@ -941,11 +678,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-baseline-schema.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-baseline-schema.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-baseline-schema.mjs"
+      "command": "node packages/xhkit/src/gates/check-baseline-schema.mts"
     },
     {
       "id": "lint:devkit",
@@ -994,11 +731,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-authz-snapshot-sync.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-authz-snapshot-sync.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/check-authz-snapshot-sync.mjs",
+      "command": "node packages/xhkit/src/gates/check-authz-snapshot-sync.mts",
       "addedBy": "task-1236 (card B: 三源快照强制同批 + 结构门)"
     },
     {
@@ -1009,13 +746,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-context-cache-key-annotations.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-context-cache-key-annotations.mts",
         "args": [
           "--check"
         ]
       },
       "mode": "enforce",
-      "command": "node scripts/check-context-cache-key-annotations.mjs --check",
+      "command": "node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --check",
       "addedBy": "task-1303 (基线补 1 行 + 从零执行者接进 lint 聚合；生成器同脚本 --write，聚合只跑 --check)"
     },
     {
@@ -1026,11 +763,11 @@
       "dir": "{{config_root}}",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-deps-cooldown.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-deps-cooldown.mts",
         "args": []
       },
       "mode": "report-only",
-      "command": "node scripts/vendored/check-deps-cooldown.mjs",
+      "command": "node packages/xhkit/src/gates/vendored/check-deps-cooldown.mts",
       "addedBy": "task-1344 (四生态 48h 冷却：pnpm/uv 走原生配置，cargo/maven 走本门；默认不触网，--live 才查 crates.io / Maven Central)"
     },
     {
@@ -1041,11 +778,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/check-swallowed-error.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-swallowed-error.mts",
         "args": []
       },
       "mode": "report-only",
-      "command": "node scripts/check-swallowed-error.mjs",
+      "command": "node packages/xhkit/src/gates/check-swallowed-error.mts",
       "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 2 OVER+1 STALE 后转 enforce)"
     },
     {
@@ -1056,11 +793,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-agent-import-boundary.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts",
         "args": []
       },
       "mode": "report-only",
-      "command": "node scripts/vendored/check-agent-import-boundary.mjs",
+      "command": "node packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts",
       "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 findings=3 后转 enforce)"
     }
   ]

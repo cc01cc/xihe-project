@@ -90,10 +90,10 @@ const walk = (p, acc = []) => {
 
 // task-112（2026-11-20，接 task-104 / D-1843 的语料面注册制）：原先只覆盖 workspace 五根，
 // 于是 research/（25 个 tracked .md）与各仓 spec/（A03-xihe / A08-xingshu / A11-telemetry /
-// FB02-ember-works）天然出界、无任何结构门。登记面（A03-xihe/scripts/gate-registry.json）
+// FB02-ember-works）天然出界、无任何结构门。登记面（A03-xihe/packages/devkit-core/gates.registry.json）
 // 把这两类面点名之后按 LEAD 裁定「修门而非长期记账」补进来。新增根实测新增命中 2 处
 // （research/blog-theme-study/argon-theme.md 两行列数不齐），已同批修复 ⇒ 问题 0 处。
-// 缺任何一类都会让本门的分母假小 —— 加根时同步 gate-registry.json 的 gates 字段。
+// 缺任何一类都会让本门的分母假小 —— 加根时同步 devkit 的 gates 字段。
 const DEFAULT_ROOTS = [
   "AGENTS.md",
   "internal",

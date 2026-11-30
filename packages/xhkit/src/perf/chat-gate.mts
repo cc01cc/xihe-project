@@ -26,7 +26,7 @@ const FIXTURE = join(HERE, "fixtures", "perf-metrics-sample.json");
 const GATE = join(HERE, "gate.mts");
 const RUN_BASELINE = join(HERE, "run-baseline.mts");
 const WEBUI = join(ONE, "plans", "PLAN-0670-xh-long-session-capacity", "scripts", "webui-memory-measure.mjs");
-const E2E_HOST = join(A03, "scripts", "e2e-host.mjs");
+const E2E_HOST = join(A03, "packages", "xhkit", "src", "e2e-host.mts");
 
 function arg(name, fallback = null) {
     const index = process.argv.indexOf(`--${name}`);

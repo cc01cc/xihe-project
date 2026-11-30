@@ -3,6 +3,7 @@
 import path from "node:path";
 
 import { createContext, type ContextOverrides } from "./context.mts";
+import { runDevCommand } from "./dev.mts";
 import { runE2ECommand } from "./e2e.mts";
 import { listGates, runGateCommand } from "./gate.mts";
 import { runL2Command } from "./l2.mts";
@@ -15,6 +16,7 @@ Usage:
   xhkit gate list [--json]
   xhkit gate run <id>... [--json] [--concurrency <n>] [--fail-fast]
   xhkit gate run --all [--json] [--concurrency <n>] [--fail-fast]
+  xhkit dev <command> [args...]
   xhkit e2e <command> [args...]
   xhkit perf <command> [args...]
   xhkit l2 <command> [args...]
@@ -119,6 +121,7 @@ async function main(argv: string[]): Promise<number> {
         return 0;
     }
     if (argv[0] === "gate") return gateMain(argv.slice(1));
+    if (argv[0] === "dev") return runDevCommand(createContext(), argv.slice(1));
     if (argv[0] === "e2e") return runE2ECommand(createContext(), argv.slice(1));
     if (argv[0] === "perf") return runPerfCommand(createContext(), argv.slice(1));
     if (argv[0] === "l2") return runL2Command(createContext(), argv.slice(1));

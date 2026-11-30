@@ -629,7 +629,7 @@ async function main() {
     }
 
     const mod = await import(
-        pathToFileURL(resolve(A03_ROOT, "scripts/lib/dev-admin-password.mjs")).href
+        pathToFileURL(resolve(A03_ROOT, "packages/xhkit/src/lib/dev-admin-password.mts")).href
     );
     const resolved = mod.resolveDevAdminPassword({ projectRoot: A03_ROOT, persist: false });
     const lr = await fetch(args.api + "/api/v1/auth/login", {

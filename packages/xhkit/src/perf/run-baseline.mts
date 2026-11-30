@@ -64,7 +64,7 @@ export function tierPlan(tier) {
     }
     return { tier, messages, runs: messages / 2 };
 }
-const E2E_HOST = join("scripts", "e2e-host.mjs");
+const E2E_HOST = resolve(dirname(fileURLToPath(import.meta.url)), "..", "e2e-host.mts");
 
 function arg(name, fallback = null) {
     const index = process.argv.indexOf(`--${name}`);

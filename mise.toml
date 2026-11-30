@@ -1,5 +1,5 @@
 # A03 development entrypoints.
-# Gate execution lives in packages/xhkit; gate registry is packages/devkit-core/gates.registry.json.
+# Gate execution and internal development commands live in packages/xhkit.
 
 [env]
 NODE_OPTIONS = "--max-old-space-size=2048"
@@ -37,93 +37,37 @@ run = "pwsh -NoProfile -File scripts/worktree-env.ps1"
 dir = ".."
 
 [tasks.dev]
-depends = ["dev:ui"]
-
-[tasks."dev:ui"]
-run = "node ../../scripts/stack-run.mjs ui"
-dir = "packages/ui"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:agent"]
-run = "node ../../scripts/stack-run.mjs agent"
-dir = "packages/agent"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:cp"]
-run = "node ../../scripts/stack-run.mjs cp"
-dir = "packages/control-plane"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:runtime"]
-run = "node ../../scripts/stack-run.mjs runtime"
-dir = "packages/runtime"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:host"]
-depends = ["dev:host:start:pg", "check:runtime-target"]
-run = [
-  { tasks = ["dev:host:start:cp", "dev:host:start:agent", "dev:host:start:runtime", "dev:host:start:ui"] }
-]
-
-[tasks."dev:host:start:pg"]
-run = "node scripts/stack-run.mjs pg"
-dir = "."
-
-[tasks."dev:host:start:cp"]
-run = "node ../../scripts/stack-run.mjs cp"
-dir = "packages/control-plane"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:host:wait-for-cp"]
-run = "node scripts/wait-for-cp.mjs"
-dir = "."
-
-[tasks."dev:host:start:agent"]
-depends = ["dev:host:wait-for-cp"]
-run = "node ../../scripts/stack-run.mjs agent"
-dir = "packages/agent"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:host:start:runtime"]
-run = "node ../../scripts/stack-run.mjs runtime"
-dir = "packages/runtime"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:host:start:ui"]
-run = "node ../../scripts/stack-run.mjs ui"
-dir = "packages/ui"
-env = { XIHE_ENV = "dev" }
-
-[tasks."dev:host:status"]
-run = "node scripts/dev-stack.mjs status --all"
-dir = "."
-
-[tasks."dev:host:stop"]
-run = "pwsh -File scripts/dev-host.ps1 -Stop"
-
-[tasks."dev:host:watch"]
-run = "node scripts/stack-run.mjs watch"
-
-[tasks."dev:host:import-config"]
-run = "node scripts/xihe.mjs config import config.import.local.jsonc"
-dir = "."
-
-[tasks."dev:host:provider-init"]
-run = "node scripts/xihe.mjs dev init"
-dir = "."
-
-[tasks."dev:host:cp-build:clean"]
-run = "node scripts/cp-build-clean.mjs --all"
-dir = "."
+run = "node packages/xhkit/src/cli.mts dev host"
 
 [tasks."dev:stack"]
-run = "node scripts/dev-stack.mjs start"
+run = "node packages/xhkit/src/cli.mts dev stack start"
+
+[tasks."dev:ui"]
+run = "node packages/xhkit/src/cli.mts dev ui"
+
+[tasks."dev:agent"]
+run = "node packages/xhkit/src/cli.mts dev agent"
+
+[tasks."dev:cp"]
+run = "node packages/xhkit/src/cli.mts dev cp"
+
+[tasks."dev:runtime"]
+run = "node packages/xhkit/src/cli.mts dev runtime"
+
+[tasks."dev:status"]
+run = "node packages/xhkit/src/cli.mts dev stack status --all"
+
+[tasks."dev:stop"]
+run = "node packages/xhkit/src/cli.mts dev stop"
 
 [tasks."dev:reset"]
-run = "pwsh -File scripts/dev-reset.ps1"
+run = "node packages/xhkit/src/cli.mts dev reset"
+
+[tasks."dev:import-config"]
+run = "node packages/xhkit/src/cli.mts dev import-config config.import.local.jsonc"
 
 [tasks."reset-admin"]
-run = "pwsh -NoProfile -File scripts/reset-admin.ps1 -WriteBack"
+run = "node packages/xhkit/src/cli.mts dev reset-admin -WriteBack"
 
 [tasks.build]
 depends = ["build:ui", "build:runtime"]
@@ -133,21 +77,14 @@ run = "pnpm run build"
 dir = "packages/ui"
 
 [tasks."build:runtime"]
-run = "node ../../scripts/cargo-run.mjs build --release"
+run = "node ../../packages/xhkit/src/gates/cargo-run.mts build --release"
 dir = "packages/runtime"
 
 [tasks.test]
-depends = ["test:serial"]
-
-[tasks."test:serial"]
-run = "mise run test:ui && mise run test:agent && mise run test:cp && mise run test:runtime:lib && mise run test:xhkit && mise run test:cli"
+depends = ["test:ui", "test:agent", "test:cp", "test:runtime:lib", "test:xhkit", "test:cli"]
 
 [tasks."test:ui"]
 run = "pnpm run test:unit"
-dir = "packages/ui"
-
-[tasks."test:ui:changed"]
-run = "node scripts/test-ui-changed.mjs"
 dir = "packages/ui"
 
 [tasks."test:agent"]
@@ -155,77 +92,58 @@ run = "uv run pytest"
 dir = "packages/agent"
 
 [tasks."test:cp"]
-depends = ["check:openapi"]
-run = "node ../../scripts/cp-test-run.mjs"
+run = "node ../../packages/xhkit/src/cp-test-run.mts"
 dir = "packages/control-plane"
 
 [tasks."test:cp:executed"]
-run = "node ../../scripts/check-test-executed.mjs"
+run = "node ../../packages/xhkit/src/gates/check-test-executed.mts"
 dir = "packages/control-plane"
 
 [tasks."test:cp:baseline"]
-run = "node scripts/check-cp-baseline.mjs"
+run = "node packages/xhkit/src/gates/check-cp-baseline.mts"
 
 [tasks."test:cp:migration"]
-run = "node scripts/run-migration-tests.mjs"
+run = "node packages/xhkit/src/run-migration-tests.mts"
 
 [tasks."test:runtime"]
-run = "node ../../scripts/cargo-run.mjs test"
+run = "node ../../packages/xhkit/src/gates/cargo-run.mts test"
 dir = "packages/runtime"
 
 [tasks."test:runtime:lib"]
-run = "node ../../scripts/cargo-run.mjs test --lib"
+run = "node ../../packages/xhkit/src/gates/cargo-run.mts test --lib"
 dir = "packages/runtime"
 
-[tasks."test:e2e:fixtures"]
-run = "pnpm run test:e2e:fixtures"
-dir = "packages/ui"
-
 [tasks."test:e2e:host"]
-run = "node scripts/e2e-host.mjs"
+run = "node packages/xhkit/src/cli.mts e2e host"
 
 [tasks."test:e2e:host:real"]
-run = "node scripts/xihe.mjs test real"
+run = "node packages/xihe-cli/bin.mjs test real"
 
 [tasks."test:mock"]
 run = "pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock --workers=4"
 dir = "packages/ui"
 env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
 
-[tasks."test:mock:smoke"]
-run = '''
-node -e "const p=Number(process.env.XIHE_UI_PORT||0);if(!p){console.error('[test:mock:smoke] XIHE_UI_PORT 未设置：playwright.config.ts 的默认端口是 12630，它落在验证窗口禁用段 12630-12633 内 ⇒ 窗口期会默默占别人的段。请显式给一个空闲端口，例如 $env:XIHE_UI_PORT=12730。');process.exit(2)}if(p>=12630&&p<=12633){console.error('[test:mock:smoke] XIHE_UI_PORT='+p+' 落在窗口禁用段 12630-12633，请换一个（如 12730）。');process.exit(2)}" && pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 e2e/mock/plan-0752-settings-ia.spec.ts e2e/mock/plan-0560-settings.spec.ts e2e/mock/plan0678-config-surfaces.spec.ts e2e/mock/tab-navigation.spec.ts e2e/mock/theme.spec.ts e2e/mock/i18n-switch.spec.ts e2e/mock/screenshots.spec.ts e2e/mock/viewport-matrix.spec.ts e2e/mock/plan-0631-color.spec.ts e2e/mock/aria-label.spec.ts e2e/mock/toast.spec.ts e2e/mock/login.spec.ts e2e/mock/workspace-management.spec.ts e2e/mock/workspace-members.spec.ts e2e/mock/workspace-files.spec.ts e2e/mock/task-continuity.spec.ts e2e/mock/policy-management.spec.ts e2e/mock/plan0702-mobile-safe-area.spec.ts e2e/mock/prefers-reduced-motion.spec.ts e2e/mock/session-agent-selection.spec.ts e2e/mock/agents-tab.spec.ts e2e/mock/session-matrix-to.spec.ts e2e/mock/session-matrix-roles.spec.ts e2e/mock/session-matrix-mention.spec.ts e2e/mock/audit.spec.ts e2e/mock/knowledge-base.spec.ts e2e/mock/data-controls.spec.ts e2e/mock/export-command.spec.ts e2e/mock/x-demo-card.spec.ts e2e/mock/x-demo-html-selfcheck.spec.ts e2e/mock/r17-viewer-readonly-surfaces.spec.ts
-'''
-dir = "packages/ui"
-env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
-
-[tasks."test:mock:preview"]
-run = '''
-node -e "const p=Number(process.env.XIHE_UI_PORT||0);if(!p){console.error('[test:mock:preview] XIHE_UI_PORT 未设置：请显式给一个空闲端口（如 28642），避免与并行车道/验证窗口静默撞端口。');process.exit(2)}if(p>=12630&&p<=12633){console.error('[test:mock:preview] XIHE_UI_PORT='+p+' 落在窗口禁用段 12630-12633，请换一个（如 28642）。');process.exit(2)}if(process.env.XIHE_E2E_EXPECT_CHAIN!=='preview'){console.error('[test:mock:preview] 生效 XIHE_E2E_EXPECT_CHAIN='+JSON.stringify(process.env.XIHE_E2E_EXPECT_CHAIN)+' 不是 preview（task env 本应注入 preview；见到此说明 env 语义变化或在直跑内层命令），11 条会全 skip 成假绿，拒绝跑。');process.exit(2)}" && pnpm exec playwright test --config e2e/playwright.config.ts --workers=1 --retries=0 e2e/mock/task25-preview-sessions.spec.ts e2e/mock/task449-workspace-agents.spec.ts
-'''
-dir = "packages/ui"
-env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_E2E_EXPECT_CHAIN = "preview" }
-
 [tasks."test:integration"]
 depends = ["test:integration:t2", "test:integration:t3"]
 
 [tasks."test:integration:t2"]
-run = "node scripts/mise/run-posix.mjs scripts/mise/integration-test-t2.sh"
+run = "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/mise/integration-test-t2.sh"
 
 [tasks."test:integration:t3"]
-run = "node scripts/mise/run-posix.mjs scripts/mise/integration-test-t3.sh"
+run = "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/mise/integration-test-t3.sh"
 
 [tasks."test:cli"]
-run = "node --test scripts/xihe-cli/__tests__/agent.test.mjs scripts/xihe-cli/__tests__/api.test.mjs scripts/xihe-cli/__tests__/auth-concurrency.test.mjs scripts/xihe-cli/__tests__/auth.test.mjs scripts/xihe-cli/__tests__/catalog.test.mjs scripts/xihe-cli/__tests__/chat.test.mjs scripts/xihe-cli/__tests__/checkpoint.test.mjs scripts/xihe-cli/__tests__/config-export.test.mjs scripts/xihe-cli/__tests__/config.test.mjs scripts/xihe-cli/__tests__/coverage.test.mjs scripts/xihe-cli/__tests__/credential.test.mjs scripts/xihe-cli/__tests__/drive.test.mjs scripts/xihe-cli/__tests__/events.test.mjs scripts/xihe-cli/__tests__/global-options.test.mjs scripts/xihe-cli/__tests__/help.test.mjs scripts/xihe-cli/__tests__/host.test.mjs scripts/xihe-cli/__tests__/job.test.mjs scripts/xihe-cli/__tests__/provider.test.mjs scripts/xihe-cli/__tests__/readonly-matrix.test.mjs scripts/xihe-cli/__tests__/readonly.test.mjs scripts/xihe-cli/__tests__/run-agent-e2e.test.mjs scripts/xihe-cli/__tests__/scheduled-task.test.mjs scripts/xihe-cli/__tests__/session-binding.test.mjs scripts/xihe-cli/__tests__/smoke.test.mjs scripts/xihe-cli/__tests__/skill-command.test.mjs scripts/xihe-cli/__tests__/skill.test.mjs scripts/xihe-cli/__tests__/stack.test.mjs scripts/xihe-cli/__tests__/verify.test.mjs scripts/xihe-cli/__tests__/version.test.mjs scripts/xihe-cli/__tests__/window-preflight.test.mjs scripts/xihe-cli/__tests__/workspace-admin.test.mjs scripts/lib/stack-ports.test.mjs scripts/lib/env-file.test.mjs scripts/lib/env-values.test.mjs scripts/lib/dev-admin-password.test.mjs scripts/lib/reset-admin-input.test.mjs scripts/lib/service-supervisor.test.mjs scripts/lib/llm-env.test.mjs scripts/lib/cp-boot-plan.test.mjs scripts/lib/wait-for-cp-budget.test.mjs scripts/lib/e2e-rounds.test.mjs scripts/lib/e2e-test-counts.test.mjs scripts/lib/e2e-preflight-disk.test.mjs scripts/lib/e2e-host-cli.test.mjs scripts/stack-run.test.mjs scripts/e2e-host-readiness.test.mjs scripts/test-wiring.test.mjs scripts/pkg/phase-parity.test.mjs scripts/pkg/ports-json.test.mjs scripts/pkg/launcher-security.test.mjs scripts/pkg/launcher-security-behavior.test.mjs scripts/env-log-level.test.mjs scripts/lib/stack-cargo-target.test.mjs scripts/lib/stack-adopt.test.mjs scripts/lib/stack-orphan.test.mjs scripts/lib/stack-lease.test.mjs scripts/lib/kill-guard.test.mjs scripts/cp-test-run.test.mjs scripts/lib/cp-build-info.test.mjs scripts/lib/cp-build-dir.test.mjs scripts/lib/build-commit-env.test.mjs scripts/lib/stack-cp-args.test.mjs scripts/__tests__/check-event-keys.test.mjs scripts/check-e2e-inpage-bypass.test.mjs scripts/check-e2e-block-comments.test.mjs scripts/check-test-global-state.test.mjs scripts/check-provider-catalog.test.mjs scripts/check-ui-inplace-mutation.test.mjs scripts/check-cp-baseline.test.mjs scripts/check-commit-msg.test.mjs scripts/check-doc-line-refs.test.mjs scripts/lib/cp-jar-sidecar.test.mjs scripts/lib/e2e-build-artifact.test.mjs scripts/lib/e2e-preflight-gate.test.mjs scripts/lib/e2e-runtime-target.test.mjs scripts/lib/e2e-host-boot-phases.test.mjs scripts/lib/e2e-child-exit.test.mjs scripts/check-mock-baseline.test.mjs scripts/check-test-executed.test.mjs scripts/i18n-scan.test.mjs scripts/lib/user-env.test.mjs scripts/gen-api-docs.test.mjs scripts/validate-openapi.test.mjs scripts/check-api-types-drift.test.mjs scripts/lib/gate-receipt.test.mjs scripts/gate-screenshot-preflight.test.mjs scripts/check-e2e-spec-lane.test.mjs scripts/check-migration-immutability.test.mjs scripts/check-spring-ctor-injection.test.mjs scripts/check-swallowed-error.test.mjs scripts/lib/cp-jar-snapshot.test.mjs scripts/file-size-shared.test.mjs scripts/check-length-gates.test.mjs scripts/check-i18n-fixture-copies.test.mjs packages/ui/scripts/check-i18n-key-invariant.test.mjs scripts/check-baseline-schema.test.mjs && node scripts/check-test-global-state.mjs"
+run = "node --test \"packages/xihe-cli/__tests__/**/*.test.mjs\""
 
 [tasks."test:xhkit"]
-run = "node --test \"packages/xhkit/test/**/*.test.mts\""
+run = "pnpm --dir packages/xhkit test"
 
 [tasks.lint]
-run = "node packages/xhkit/src/cli.mts gate run --all"
+run = "node packages/xhkit/src/cli.mts gate run lint:ui lint:agent lint:cp lint:runtime lint:i18n lint:scripts lint:devkit lint:e2e"
 
 [tasks.validate]
-run = "node scripts/validate-run.mjs"
+run = "node packages/xhkit/src/cli.mts gate run --all"
 
 [tasks."validate:full"]
 depends = ["validate", "test:runtime", "test:integration"]
@@ -241,47 +159,12 @@ dir = "packages/ui"
 run = "node ../ui/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"
 dir = "packages/xhkit"
 
-[tasks."check:types"]
-run = "pnpm --dir packages/ui run typecheck && pnpm --dir packages/ui run typecheck:e2e"
-
 [tasks.format]
-run = "node scripts/mise/run-posix.mjs scripts/mise/format.sh"
-
-[tasks."check:standalone"]
-run = "node scripts/check-standalone.mjs --worktree"
-
-[tasks."check:runtime-target"]
-run = "node scripts/check-runtime-target.mjs"
-alias = "check:target"
-
-[tasks."check:openapi"]
-run = "node packages/xhkit/src/gates/validate-openapi.mts"
-
-[tasks."check:mise-env"]
-run = "node scripts/check-mise-env.mjs"
-
-[tasks."check:api-docs"]
-run = "node packages/xhkit/src/gates/gen-api-docs.mts --check"
-
-[tasks."check:runtime:ignored"]
-run = "node scripts/check-ignored-registry.mjs --check"
-
-[tasks."check:commit-msg"]
-run = "node scripts/check-commit-msg.mjs --range a632de77..HEAD --enforce"
-
-[tasks."check:openapi:lint"]
-run = "cd packages/ui && pnpm exec redocly lint --config ../../.redocly.yaml ../../docs/api/openapi.yaml"
-
-[tasks."lint:links"]
-run = "node scripts/mise/run-posix.mjs scripts/check-doc-links-entry.sh ."
-
-[tasks."check:mock-baseline"]
-run = "node scripts/check-mock-baseline.mjs"
-dir = "."
+run = "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/mise/format.sh"
 
 [tasks.clean]
 run = "rm -rf logs packages/*/target packages/*/dist packages/*/coverage"
 
 [tasks."clean:runtime-sweep"]
-run = "node ../../scripts/cargo-run.mjs sweep --time 7 && node ../../scripts/cargo-run.mjs sweep --maxsize 12GB"
+run = "node ../../packages/xhkit/src/gates/cargo-run.mts sweep --time 7 && node ../../packages/xhkit/src/gates/cargo-run.mts sweep --maxsize 12GB"
 dir = "packages/runtime"

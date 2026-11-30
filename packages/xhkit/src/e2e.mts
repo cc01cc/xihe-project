@@ -11,6 +11,26 @@ export const E2E_COMMANDS: ToolCommands = {
         script: "e2e/compose.mts",
         summary: "run the frozen docker-compose E2E lane",
     },
+    host: {
+        script: "e2e-host.mts",
+        summary: "run the isolated host E2E lane",
+    },
+    preflight: {
+        script: "e2e-preflight.mts",
+        summary: "check host E2E preconditions without booting",
+    },
+    "real-stack": {
+        script: "e2e-real-stack.mts",
+        summary: "run real specs against a named dev stack",
+    },
+    detached: {
+        script: "e2e-host-detached.mts",
+        summary: "run the host E2E lane in a detached watchdog process",
+    },
+    "screenshot-preflight": {
+        script: "gate-screenshot-preflight.mts",
+        summary: "check the screenshot gate preconditions",
+    },
 };
 
 export function runE2ECommand(context: XhkitContext, argv: string[]): number {

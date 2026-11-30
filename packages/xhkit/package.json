@@ -8,7 +8,7 @@
     "xhkit": "./src/cli.mts"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.mts\"",
+    "test": "cd ../.. && node --test \"packages/xhkit/src/**/*.test.mts\" \"packages/xhkit/test/**/*.test.mts\"",
     "typecheck": "node ../ui/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"
   },
   "engines": {
