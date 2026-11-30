@@ -173,6 +173,9 @@ export type {
     ApiNestedReposView,
     ApiWorkspaceMember,
     MemberAssignableRole,
+    WorkspaceMemberPrincipalKind,
+    ApiWorkspaceMemberPermissionAtom,
+    ApiWorkspaceMemberPermissionView,
     MxcInstallSnapshot,
 } from "./api/workspace";
 export {

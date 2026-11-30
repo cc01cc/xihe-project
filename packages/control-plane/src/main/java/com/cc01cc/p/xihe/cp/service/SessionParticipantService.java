@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
@@ -88,8 +89,10 @@ public class SessionParticipantService {
      * this service never recreates role/preset-to-atom mapping.
      */
     private final ParticipantCapabilityService participantCapabilityService;
-    /** task-1689 seam: absent today ⇒ sessionPermission inherits base. */
+    /** task-1689: absent means sessionPermission inherits the member's live base. */
     private final WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource;
+    /** task-1689: permission edits and the explicit workspace-default reset are audited. */
+    private final AuditLogger auditLogger;
     private final com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeScheduleProjectionService;
     /** PLAN-0660 T5.1/T5.2: session max sequence (clamp) + the derived unread aggregate. */
     private final EventStoreRepository eventStoreRepository;
@@ -125,13 +128,15 @@ public class SessionParticipantService {
             RequesterAuthority requesterAuthority,
             ParticipantCapabilityService participantCapabilityService,
             org.springframework.beans.factory.ObjectProvider<WorkspaceDefaultPermissionSource>
-                    workspaceDefaultPermissionSource) {
+                    workspaceDefaultPermissionSource,
+            AuditLogger auditLogger) {
         this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
                 userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
                 eventStoreRepository, isPostgres(dataSource), sessionReadAccess, requesterAuthority,
                 participantCapabilityService,
                 workspaceDefaultPermissionSource == null
-                        ? null : workspaceDefaultPermissionSource.getIfAvailable());
+                        ? null : workspaceDefaultPermissionSource.getIfAvailable(),
+                auditLogger);
     }
 
     /** Legacy/H2 constructor: no {@code DataSource} ⇒ the Java aggregation path (see BL-273). */
@@ -148,7 +153,7 @@ public class SessionParticipantService {
             RequesterAuthority requesterAuthority) {
         this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
                 userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
-                eventStoreRepository, false, sessionReadAccess, requesterAuthority, null, null);
+                eventStoreRepository, false, sessionReadAccess, requesterAuthority, null, null, null);
     }
 
     /** Package-private seam for focused policy tests; production uses the Spring constructor. */
@@ -166,9 +171,31 @@ public class SessionParticipantService {
                               ParticipantCapabilityService participantCapabilityService,
                               WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource) {
         this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
+                userRepository, workspaceService, grantAuthorizationService,
+                wakeScheduleProjectionService, eventStoreRepository, sessionReadAccess,
+                requesterAuthority, participantCapabilityService, workspaceDefaultPermissionSource,
+                null);
+    }
+
+    /** Package-private seam with audit wiring for task-1689 focused tests. */
+    SessionParticipantService(SessionParticipantRepository participantRepository,
+                              SessionParticipantCursorRepository cursorRepository,
+                              SessionRepository sessionRepository,
+                              AgentPrincipalRepository agentPrincipalRepository,
+                              UserRepository userRepository,
+                              WorkspaceService workspaceService,
+                              GrantAuthorizationService grantAuthorizationService,
+                              com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeScheduleProjectionService,
+                              EventStoreRepository eventStoreRepository,
+                              SessionReadAccess sessionReadAccess,
+                              RequesterAuthority requesterAuthority,
+                              ParticipantCapabilityService participantCapabilityService,
+                              WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource,
+                              AuditLogger auditLogger) {
+        this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
                 userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
                 eventStoreRepository, false, sessionReadAccess, requesterAuthority,
-                participantCapabilityService, workspaceDefaultPermissionSource);
+                participantCapabilityService, workspaceDefaultPermissionSource, auditLogger);
     }
 
     private SessionParticipantService(SessionParticipantRepository participantRepository,
@@ -182,7 +209,8 @@ public class SessionParticipantService {
             EventStoreRepository eventStoreRepository, boolean sqlUnreadAggregation,
             SessionReadAccess sessionReadAccess, RequesterAuthority requesterAuthority,
             ParticipantCapabilityService participantCapabilityService,
-            WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource) {
+            WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource,
+            AuditLogger auditLogger) {
         this.wakeScheduleProjectionService = wakeScheduleProjectionService;
         this.eventStoreRepository = eventStoreRepository;
         this.participantRepository = participantRepository;
@@ -197,6 +225,7 @@ public class SessionParticipantService {
         this.requesterAuthority = requesterAuthority;
         this.participantCapabilityService = participantCapabilityService;
         this.workspaceDefaultPermissionSource = workspaceDefaultPermissionSource;
+        this.auditLogger = auditLogger;
     }
 
     private static boolean isPostgres(javax.sql.DataSource dataSource) {
@@ -347,7 +376,8 @@ public class SessionParticipantService {
             toSave.setSessionPermission(encodePermissions(
                     validateSessionPermission(request.sessionPermission(), base)));
         } else {
-            toSave.setSessionPermission(defaultSessionPermission(session, base));
+            toSave.setSessionPermission(defaultSessionPermission(
+                    session, kind, principalId, base));
         }
         SessionParticipant saved = participantRepository.save(toSave);
         // R7: every participant gets a cursor; history counts as read (same rule as the V92 backfill).
@@ -384,10 +414,15 @@ public class SessionParticipantService {
                         sessionId, SessionParticipant.KIND_HUMAN, owner)) {
             return;
         }
-        SessionParticipant saved = participantRepository.save(new SessionParticipant(
+        Session session = sessionRepository.findById(sessionId).orElse(null);
+        SessionParticipant row = new SessionParticipant(
                 sessionId, SessionParticipant.KIND_HUMAN, owner,
                 SessionParticipant.ROLE_OWNER, OWNER_ORDER_INDEX,
-                SessionParticipant.WAKE_MENTION, SessionParticipant.RESPOND_WHEN_MENTIONED));
+                SessionParticipant.WAKE_MENTION, SessionParticipant.RESPOND_WHEN_MENTIONED);
+        row.setSessionPermission(defaultSessionPermission(session, SessionParticipant.KIND_HUMAN,
+                owner, resolveBasePermissions(SessionParticipant.KIND_HUMAN, owner,
+                        session == null ? null : session.getWorkspaceId())));
+        SessionParticipant saved = participantRepository.save(row);
         cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
     }
 
@@ -411,11 +446,17 @@ public class SessionParticipantService {
         if (participantRepository.existsBySessionIdAndRole(sessionId, SessionParticipant.ROLE_PRIMARY)) {
             return;
         }
-        SessionParticipant saved = participantRepository.save(new SessionParticipant(
+        UUID principalId = parseUuid(agentPrincipalId, "INVALID_AGENT_PRINCIPAL");
+        Session session = sessionRepository.findById(sessionId).orElse(null);
+        SessionParticipant row = new SessionParticipant(
                 sessionId, SessionParticipant.KIND_AGENT,
-                parseUuid(agentPrincipalId, "INVALID_AGENT_PRINCIPAL"),
+                principalId,
                 SessionParticipant.ROLE_PRIMARY, PRIMARY_ORDER_INDEX,
-                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS));
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        row.setSessionPermission(defaultSessionPermission(session, SessionParticipant.KIND_AGENT,
+                principalId, resolveBasePermissions(SessionParticipant.KIND_AGENT, principalId,
+                        session == null ? null : session.getWorkspaceId())));
+        SessionParticipant saved = participantRepository.save(row);
         // R7: the PRIMARY reads from the beginning — the same rule the V92 backfill applies.
         cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
     }
@@ -457,7 +498,8 @@ public class SessionParticipantService {
             row.setDeliveryDefaults(
                     SessionParticipantDeliveryDefaults.normalize(request.deliveryDefaults()));
         }
-        if (request.sessionPermissionProvided()) {
+        boolean permissionChanged = request.sessionPermissionProvided();
+        if (permissionChanged) {
             Set<GrantIntersectionEvaluator.PermissionAtom> base =
                     resolveBasePermissions(row.getPrincipalKind(), row.getPrincipalId(), workspaceId);
             row.setSessionPermission(request.sessionPermission() == null
@@ -486,6 +528,12 @@ public class SessionParticipantService {
             row.setDisabledAt(Boolean.TRUE.equals(request.disabled()) ? Instant.now() : null);
         }
         SessionParticipant saved = participantRepository.save(row);
+        if (permissionChanged && auditLogger != null) {
+            auditLogger.recordDurableChange(actorId, workspaceId,
+                    "session_participant_permission_changed", "session_participant",
+                    saved.getId().toString(),
+                    "mode=" + (saved.getSessionPermission() == null ? "inherit" : "explicit"));
+        }
         // BL-448: 策略/配置/禁用或角色变更后同步投影；syncParticipant 自身幂等（非 SCHEDULE 即取消）。
         wakeScheduleProjectionService.syncParticipant(saved, session);
         SessionParticipantCursor savedCursor = cursorRepository.findById(saved.getId()).orElse(null);
@@ -730,12 +778,6 @@ public class SessionParticipantService {
         }
         AgentPrincipal principal = agentPrincipalRepository.findById(row.getPrincipalId())
                 .orElseThrow(SessionParticipantService::principalNotFound);
-        // D-174 (scope-tier removal): an owned principal may only be spoken for by its owner; an
-        // owner-less (workspace-shared) principal follows the conversation owner — derived from the
-        // owner column, never from a legacy tier value.
-        if (principal.getOwnerUserId() != null && !actorUuid.equals(principal.getOwnerUserId())) {
-            throw capDenied();
-        }
         if (principal.getDisabledAt() != null) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_DISABLED",
                     "The agent principal of this participant is disabled");
@@ -843,9 +885,8 @@ public class SessionParticipantService {
      *
      * <p>Mirrors {@link #authorizeAsParticipant} exactly; that method stays the authority and this one
      * only predicts it: speaking is the conversation owner's right (a workspace administrator is
-     * never allowed), a HUMAN may speak as themselves, an owned agent only by its owner, and an
-     * owner-less (workspace-shared) agent by the conversation owner (D-174: derived from the owner
-     * column, never from a legacy tier value).</p>
+     * never allowed), a HUMAN may speak as themselves, and an AGENT may be spoken for by the
+     * conversation owner when that agent is an active organization member.</p>
      */
     private boolean isSelfOwned(SessionParticipant row, String actorId, Session session,
                                 Map<UUID, AgentPrincipal> agents) {
@@ -861,7 +902,7 @@ public class SessionParticipantService {
         if (agent == null || agent.getDisabledAt() != null) {
             return false;
         }
-        return agent.getOwnerUserId() == null || actor.equals(agent.getOwnerUserId());
+        return true;
     }
 
     private boolean canManage(String actorId, String workspaceId, Session session) {
@@ -1071,12 +1112,9 @@ public class SessionParticipantService {
         return username != null && !username.isBlank() ? username : null;
     }
 
-    /**
-     * D-174 (scope-tier removal): the participant `source` badge is now derived from the owner
-     * column (owned ⇒ personal, owner-less ⇒ workspace) instead of reading the dropped tier.
-     */
+    /** An agent participant is an organization member, not a personal resource. */
     private static String sourceOf(AgentPrincipal principal) {
-        return principal.getOwnerUserId() == null ? "workspace" : "personal";
+        return "organization";
     }
 
     private static String requireKind(String value) {
@@ -1176,14 +1214,17 @@ public class SessionParticipantService {
         }
     }
 
-    /** A workspace default is optional until task-1689 lands; absence means "inherit base". */
-    private String[] defaultSessionPermission(Session session,
+    /** A missing workspace default means the new row inherits the member's live base. */
+    private String[] defaultSessionPermission(Session session, String principalKind,
+                                              UUID principalId,
                                               Set<GrantIntersectionEvaluator.PermissionAtom> base) {
-        if (workspaceDefaultPermissionSource == null || session.getWorkspaceId() == null
+        if (workspaceDefaultPermissionSource == null || session == null
+                || session.getWorkspaceId() == null
                 || session.getWorkspaceId().isBlank()) {
             return null;
         }
-        JsonNode requested = workspaceDefaultPermissionSource.permissionsFor(session.getWorkspaceId());
+        JsonNode requested = workspaceDefaultPermissionSource.permissionsFor(
+                session.getWorkspaceId(), principalKind, principalId);
         if (requested == null || !requested.isArray()) {
             return null;
         }
@@ -1430,6 +1471,6 @@ public class SessionParticipantService {
      */
     @FunctionalInterface
     public interface WorkspaceDefaultPermissionSource {
-        JsonNode permissionsFor(String workspaceId);
+        JsonNode permissionsFor(String workspaceId, String principalKind, UUID principalId);
     }
 }

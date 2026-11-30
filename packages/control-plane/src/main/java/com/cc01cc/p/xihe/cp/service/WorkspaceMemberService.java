@@ -173,6 +173,12 @@ public class WorkspaceMemberService {
         }
     }
 
+    /** task-1689: the owner-only gate used by the member permission-default write face. */
+    @Transactional(readOnly = true)
+    public void requireMemberAdmin(String workspaceId, String callerUserId) {
+        requireOwner(authorize(workspaceId, callerUserId));
+    }
+
     /** spec §3: POST — OWNER only (instance ADMIN cannot add, ruling #3). */
     @Transactional
     public MemberView addMember(String workspaceId, String username, String role,

@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionParticipantCursorRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.SessionPermissionResolver;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantDeliveryDefaults;
 import com.cc01cc.p.xihe.cp.service.WorkspacelessDefaultRoster;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -57,19 +58,22 @@ public class WorkspaceSessionDefaultRoster {
     private final UserRepository userRepository;
     private final WorkspaceMembershipService workspaceMemberships;
     private final AgentPrincipalService agentPrincipalService;
+    private final SessionPermissionResolver sessionPermissionResolver;
 
     public WorkspaceSessionDefaultRoster(ConfigService configService,
                                          SessionParticipantRepository participantRepository,
                                          SessionParticipantCursorRepository cursorRepository,
                                          UserRepository userRepository,
                                          WorkspaceMembershipService workspaceMemberships,
-                                         AgentPrincipalService agentPrincipalService) {
+                                         AgentPrincipalService agentPrincipalService,
+                                         SessionPermissionResolver sessionPermissionResolver) {
         this.configService = configService;
         this.participantRepository = participantRepository;
         this.cursorRepository = cursorRepository;
         this.userRepository = userRepository;
         this.workspaceMemberships = workspaceMemberships;
         this.agentPrincipalService = agentPrincipalService;
+        this.sessionPermissionResolver = sessionPermissionResolver;
     }
 
     /**
@@ -171,6 +175,8 @@ public class WorkspaceSessionDefaultRoster {
         SessionParticipant row = new SessionParticipant(sessionId, kind, principalId, role, orderIndex,
                 wake, respond);
         row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(deliveryDefaults(entry)));
+        row.setSessionPermission(sessionPermissionResolver.newSessionPermission(
+                workspaceId.toString(), kind, principalId));
         return row;
     }
 

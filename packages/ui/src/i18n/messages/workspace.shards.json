@@ -826,7 +826,30 @@
                 "mcpWorkspaceEmptyAction",
                 "mcpWorkspaceLoadFailed",
                 "mcpWorkspaceToggleFailed",
-                "mcpWorkspaceSettingsFailed"
+                "mcpWorkspaceSettingsFailed",
+                "memberPermissionDefaultAction",
+                "memberPermissionDefaultTitle",
+                "memberPermissionDefaultDesc",
+                "memberPermissionDefaultUnknownMember",
+                "memberPermissionDefaultLoading",
+                "memberPermissionDefaultRetry",
+                "memberPermissionDefaultTechnicalDetails",
+                "memberPermissionDefaultBase",
+                "memberPermissionDefaultWorkspaceDefault",
+                "memberPermissionDefaultSessionPermission",
+                "memberPermissionDefaultCount",
+                "memberPermissionDefaultNotConfigured",
+                "memberPermissionDefaultEnable",
+                "memberPermissionDefaultEnableHint",
+                "memberPermissionDefaultNoBase",
+                "memberPermissionDefaultNotUpperBound",
+                "memberPermissionDefaultSave",
+                "memberPermissionDefaultSaved",
+                "memberPermissionDefaultCleared",
+                "memberPermissionDefaultLoadFailed",
+                "memberPermissionDefaultSaveFailed",
+                "memberPermissionDefaultExceedsBase",
+                "memberPermissionDefaultInvalid"
             ]
         }
     ]

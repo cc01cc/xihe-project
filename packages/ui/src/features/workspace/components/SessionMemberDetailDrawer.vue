@@ -3,8 +3,9 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { LoaderCircle, Settings2 } from "@lucide/vue";
-import { ApiError, api } from "../../../composables/api";
+import { ApiError, api, type ApiWorkspaceMemberPermissionView } from "../../../composables/api";
 import { readTabWorkspaceId } from "../../../lib/workspaceContext";
+import { logger } from "../../../lib/logger";
 import { useAuthStore } from "../../../stores/auth";
 import { Button } from "../../../components/ui/button";
 import Sheet from "../../../components/ui/sheet/Sheet.vue";
@@ -49,7 +50,10 @@ const authStore = useAuthStore();
 const DELIVERY_TOKENS = ["to", "cc", "mention_only"] as const;
 
 const saving = ref(false);
+const resetting = ref(false);
 const error = ref("");
+const workspaceDefault = ref<ApiWorkspaceMemberPermissionView | null>(null);
+const workspaceDefaultState = ref<"idle" | "loading" | "ready" | "failed">("idle");
 const permissionMode = ref<"inherit" | "custom">("inherit");
 const selectedKeys = ref<string[]>([]);
 const wakePolicy = ref<ParticipantWakePolicy>("MENTION");
@@ -94,18 +98,45 @@ function resetDraft(): void {
     const baseKeys = (participant.basePermission ?? []).map(atomKey);
     const stored = participant.sessionPermission;
     permissionMode.value = stored == null ? "inherit" : "custom";
-    selectedKeys.value = stored == null
-        ? [...baseKeys]
-        : stored.map(atomKey).filter((key) => baseKeys.includes(key));
+    selectedKeys.value =
+        stored == null
+            ? [...baseKeys]
+            : stored.map(atomKey).filter((key) => baseKeys.includes(key));
     wakePolicy.value = participant.wakePolicy;
     respondPolicy.value = participant.respondPolicy;
     deliveryDefaults.value = [...(participant.deliveryDefaults ?? [])];
 }
 
+async function loadWorkspaceDefault(): Promise<void> {
+    const participant = props.participant;
+    if (!participant || !workspaceId.value) {
+        workspaceDefault.value = null;
+        workspaceDefaultState.value = "idle";
+        return;
+    }
+    workspaceDefaultState.value = "loading";
+    try {
+        workspaceDefault.value = await api.getWorkspaceMemberPermissionDefault(
+            workspaceId.value,
+            participant.principalKind,
+            participant.principalId,
+        );
+        workspaceDefaultState.value = "ready";
+    } catch (cause) {
+        // The session permission editor remains usable; the reset action reports its own error.
+        logger.warn("Failed to load workspace member permission default", cause);
+        workspaceDefault.value = null;
+        workspaceDefaultState.value = "failed";
+    }
+}
+
 watch(
     () => [props.open, props.participant?.participantId, props.participant] as const,
     ([open]) => {
-        if (open) resetDraft();
+        if (open) {
+            resetDraft();
+            void loadWorkspaceDefault();
+        }
     },
     { immediate: true },
 );
@@ -160,6 +191,30 @@ async function save(): Promise<void> {
         saving.value = false;
     }
 }
+
+async function resetToWorkspaceDefault(): Promise<void> {
+    const participant = props.participant;
+    if (!props.sessionId || !participant || !props.canManage || resetting.value) return;
+    resetting.value = true;
+    error.value = "";
+    try {
+        const defaults = await api.getWorkspaceMemberPermissionDefault(
+            workspaceId.value,
+            participant.principalKind,
+            participant.principalId,
+        );
+        await api.updateSessionParticipant(props.sessionId, participant.participantId, {
+            sessionPermission: defaults.defaultConfigured ? defaults.sessionPermission : null,
+        });
+        toast.success(t("sessionSettings.memberPermissionResetSaved"));
+        emit("changed", participant.participantId);
+        emit("update:open", false);
+    } catch (cause) {
+        error.value = permissionErrorMessage(cause);
+    } finally {
+        resetting.value = false;
+    }
+}
 </script>
 
 <template>
@@ -189,11 +244,13 @@ async function save(): Promise<void> {
                         <span class="text-muted-foreground">{{
                             t("sessionSettings.memberDetailKind")
                         }}</span>
-                        {{ t(
-                            participant.principalKind === "AGENT"
-                                ? "workspace.participantKindAgent"
-                                : "workspace.participantKindHuman",
-                        ) }}
+                        {{
+                            t(
+                                participant.principalKind === "AGENT"
+                                    ? "workspace.participantKindAgent"
+                                    : "workspace.participantKindHuman",
+                            )
+                        }}
                     </p>
                     <p>
                         <span class="text-muted-foreground">{{
@@ -299,7 +356,11 @@ async function save(): Promise<void> {
                                 {{ t("sessionSettings.memberPermissionTitle") }}
                             </h3>
                             <p class="mt-1 text-muted-foreground">
-                                {{ t("sessionSettings.memberPermissionSource", { source: sourceLabel }) }}
+                                {{
+                                    t("sessionSettings.memberPermissionSource", {
+                                        source: sourceLabel,
+                                    })
+                                }}
                             </p>
                         </div>
                         <router-link
@@ -334,7 +395,38 @@ async function save(): Promise<void> {
                         >
                             {{ t("sessionSettings.memberPermissionCustom") }}
                         </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="!canManage || saving || resetting"
+                            data-testid="session-member-permission-reset-default"
+                            @click="() => void resetToWorkspaceDefault()"
+                        >
+                            {{ t("sessionSettings.memberPermissionResetWorkspaceDefault") }}
+                        </Button>
                     </div>
+
+                    <p
+                        class="text-muted-foreground"
+                        data-testid="session-member-permission-workspace-default"
+                    >
+                        <template v-if="workspaceDefaultState === 'loading'">
+                            {{ t("sessionSettings.memberPermissionWorkspaceDefaultLoading") }}
+                        </template>
+                        <template v-else-if="workspaceDefaultState === 'failed'">
+                            {{ t("sessionSettings.memberPermissionWorkspaceDefaultLoadFailed") }}
+                        </template>
+                        <template v-else-if="workspaceDefault?.defaultConfigured">
+                            {{
+                                t("sessionSettings.memberPermissionWorkspaceDefault", {
+                                    count: workspaceDefault.workspaceDefault?.length ?? 0,
+                                })
+                            }}
+                        </template>
+                        <template v-else>
+                            {{ t("sessionSettings.memberPermissionWorkspaceDefaultUnset") }}
+                        </template>
+                    </p>
 
                     <p
                         v-if="basePermission.length === 0"
@@ -358,10 +450,7 @@ async function save(): Promise<void> {
                                 :disabled="!canManage || saving || permissionMode === 'inherit'"
                                 :data-testid="`session-member-permission-${atom.actionClass}-${atom.resource}`"
                                 @change="
-                                    toggleAtom(
-                                        atom,
-                                        ($event.target as HTMLInputElement).checked,
-                                    )
+                                    toggleAtom(atom, ($event.target as HTMLInputElement).checked)
                                 "
                             />
                             <span class="min-w-0 flex-1 truncate font-mono">
@@ -387,11 +476,7 @@ async function save(): Promise<void> {
             </div>
 
             <SheetFooter class="border-t px-4 py-3">
-                <Button
-                    variant="outline"
-                    :disabled="saving"
-                    @click="emit('update:open', false)"
-                >
+                <Button variant="outline" :disabled="saving" @click="emit('update:open', false)">
                     {{ t("common.cancel") }}
                 </Button>
                 <Button

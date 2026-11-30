@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
@@ -64,6 +65,7 @@ class SessionParticipantServiceTest {
     private WorkspaceService workspaces;
     private GrantAuthorizationService grants;
     private ParticipantCapabilityService capability;
+    private AuditLogger audit;
     private SessionParticipantService service;
     private Session session;
 
@@ -77,6 +79,7 @@ class SessionParticipantServiceTest {
         workspaces = mock(WorkspaceService.class);
         grants = mock(GrantAuthorizationService.class);
         capability = mock(ParticipantCapabilityService.class);
+        audit = mock(AuditLogger.class);
         SessionReadAccess access = new SessionReadAccess(sessions, participants, workspaces, grants);
         service = new SessionParticipantService(participants, cursors, sessions, agents, users,
                 workspaces, grants,
@@ -86,7 +89,7 @@ class SessionParticipantServiceTest {
                 new RequesterAuthority(mock(AuthorizationGrantRepository.class),
                         mock(GrantIntersectionEvaluator.class), mock(AuthzContext.class),
                         com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows()),
-                capability, null);
+                capability, null, audit);
 
         session = mock(Session.class);
         when(session.getId()).thenReturn(SESSION_ID);
@@ -245,6 +248,9 @@ class SessionParticipantServiceTest {
         assertEquals(2, narrowed.basePermission().size(), "HUMAN base comes from the live cap");
         assertEquals(1, narrowed.sessionPermission().size(), "the stored subset is explicit");
         assertEquals(1, narrowed.effectivePermission().size(), "effective starts as the subset");
+        verify(audit).recordDurableChange(OWNER, WORKSPACE,
+                "session_participant_permission_changed", "session_participant",
+                member.getId().toString(), "mode=explicit");
 
         when(capability.resolveParticipantCap(any(), any()))
                 .thenReturn(atoms("action:read@*"));
@@ -457,24 +463,23 @@ class SessionParticipantServiceTest {
     }
 
     @Test
-    void theOwnerMaySpeakAsAPersonalAgentOnlyWhenItIsTheirs() {
+    void theConversationOwnerMaySpeakForAnyActiveAgentMember() {
         SessionParticipant agentRow = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
                 "PRIMARY", 10, "ALL_MESSAGES", "ALWAYS");
         when(participants.findByIdAndSessionId(agentRow.getId(), SESSION_ID))
                 .thenReturn(Optional.of(agentRow));
-        AgentPrincipal personal = mock(AgentPrincipal.class);
-        when(personal.getOwnerUserId()).thenReturn(UUID.fromString(OWNER));
-        when(agents.findById(AGENT_ID)).thenReturn(Optional.of(personal));
+        AgentPrincipal member = mock(AgentPrincipal.class);
+        when(agents.findById(AGENT_ID)).thenReturn(Optional.of(member));
 
         assertEquals(agentRow, service.authorizeAsParticipant(OWNER, WORKSPACE,
                 SESSION_ID.toString(), agentRow.getId().toString()));
 
-        when(personal.getOwnerUserId()).thenReturn(UUID.fromString(STRANGER));
+        when(member.getDisabledAt()).thenReturn(java.time.Instant.now());
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> service.authorizeAsParticipant(OWNER, WORKSPACE, SESSION_ID.toString(),
                         agentRow.getId().toString()));
-        assertEquals("PARTICIPANT_CAP_DENIED", refused.getCode(),
-                "a PERSONAL agent owned by someone else is not yours to speak for");
+        assertEquals("PARTICIPANT_DISABLED", refused.getCode(),
+                "a disabled organization member cannot be spoken for");
     }
 
     // ------------------------------------------------------------ view projection
@@ -489,7 +494,6 @@ class SessionParticipantServiceTest {
                 .thenReturn(List.of(agentRow, humanRow));
         AgentPrincipal principal = mock(AgentPrincipal.class);
         when(principal.getName()).thenReturn("ResearchAgent");
-        when(principal.getOwnerUserId()).thenReturn(null);
         when(principal.getDefaultModelProvider()).thenReturn("openai");
         when(principal.getDefaultModelName()).thenReturn("gpt-5");
         when(agents.findById(AGENT_ID)).thenReturn(Optional.of(principal));
@@ -501,7 +505,8 @@ class SessionParticipantServiceTest {
         assertEquals("ResearchAgent", agent.displayName(), "AGENT rows carry the principal name");
         assertEquals("openai", agent.defaultModelProvider());
         assertEquals("gpt-5", agent.defaultModelName());
-        assertEquals("workspace", agent.source(), "source reuses the 0622 scope vocabulary");
+        assertEquals("organization", agent.source(),
+                "agents are organization members, not personal/workspace resources");
         assertNull(human.displayName(), "HUMAN rows must not fake agent fields");
         assertNull(human.defaultModelProvider());
         assertNull(human.defaultModelName());

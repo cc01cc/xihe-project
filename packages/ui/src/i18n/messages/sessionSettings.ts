@@ -29,6 +29,14 @@ export const messages = {
             memberPermissionSourceAgentPersonal: "个人智能体的现有能力",
             memberPermissionSourceAgentWorkspace: "工作区智能体绑定的现有能力",
             memberPermissionEffectiveCount: "生效 {count} 项",
+            memberPermissionWorkspaceDefault: "工作区为这位成员配置的默认值：{count} 项",
+            memberPermissionWorkspaceDefaultUnset:
+                "未配置工作区默认值，新会话直接继承成员自身权限。",
+            memberPermissionWorkspaceDefaultLoading: "正在读取工作区默认值…",
+            memberPermissionWorkspaceDefaultLoadFailed:
+                "工作区默认值读取失败；仍可重置，点击时会重新读取。",
+            memberPermissionResetWorkspaceDefault: "重置为工作区默认",
+            memberPermissionResetSaved: "已重置为工作区默认",
             modelLabel: "模型",
             modelInherited: "继承中 · 未设会话覆盖",
             modelOverride: "会话覆盖：{provider} · {model}",
@@ -103,6 +111,15 @@ export const messages = {
             memberPermissionSourceAgentPersonal: "personal agent's effective capability",
             memberPermissionSourceAgentWorkspace: "workspace agent binding capability",
             memberPermissionEffectiveCount: "{count} effective",
+            memberPermissionWorkspaceDefault:
+                "Workspace default configured for this member: {count}",
+            memberPermissionWorkspaceDefaultUnset:
+                "No workspace default is configured; new sessions inherit the member's own permission.",
+            memberPermissionWorkspaceDefaultLoading: "Reading the workspace default…",
+            memberPermissionWorkspaceDefaultLoadFailed:
+                "Could not read the workspace default; reset is still available and reads it again.",
+            memberPermissionResetWorkspaceDefault: "Reset to workspace default",
+            memberPermissionResetSaved: "Reset to the workspace default",
             modelLabel: "Model",
             modelInherited: "Inherited · no session override",
             modelOverride: "Session override: {provider} · {model}",

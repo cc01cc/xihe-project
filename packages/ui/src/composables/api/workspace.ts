@@ -38,6 +38,20 @@ export interface ApiWorkspaceMember {
 /** task-1562: the CP candidate face returns no role or membership facts. */
 export type ApiWorkspaceMemberCandidate = components["schemas"]["MemberCandidateView"];
 export type MemberAssignableRole = "EDITOR" | "VIEWER";
+export type WorkspaceMemberPrincipalKind = "HUMAN" | "AGENT";
+export interface ApiWorkspaceMemberPermissionAtom {
+    actionClass: string;
+    resource: string;
+}
+export interface ApiWorkspaceMemberPermissionView {
+    workspaceId: string;
+    principalKind: WorkspaceMemberPrincipalKind;
+    principalId: string;
+    basePermission: ApiWorkspaceMemberPermissionAtom[];
+    workspaceDefault: ApiWorkspaceMemberPermissionAtom[] | null;
+    sessionPermission: ApiWorkspaceMemberPermissionAtom[];
+    defaultConfigured: boolean;
+}
 export interface MxcInstallSnapshot {
     state: "managed" | "system" | "missing";
     source: string;
@@ -382,6 +396,49 @@ export const workspaceApi = {
                 headers: workspaceHeaders(wsId),
                 body: JSON.stringify({ role }),
             },
+        );
+    },
+    async getWorkspaceMemberPermissionDefault(
+        wsId: string,
+        principalKind: WorkspaceMemberPrincipalKind,
+        principalId: string,
+    ): Promise<ApiWorkspaceMemberPermissionView> {
+        return await request<ApiWorkspaceMemberPermissionView>(
+            `/workspaces/${encodeURIComponent(wsId)}/members/${encodeURIComponent(
+                principalKind,
+            )}/${encodeURIComponent(principalId)}/permission-default`,
+            { headers: workspaceHeaders(wsId) },
+        );
+    },
+    async updateWorkspaceMemberPermissionDefault(
+        wsId: string,
+        input: {
+            principalKind: WorkspaceMemberPrincipalKind;
+            principalId: string;
+            atoms: ApiWorkspaceMemberPermissionAtom[];
+        },
+    ): Promise<ApiWorkspaceMemberPermissionView> {
+        return await request<ApiWorkspaceMemberPermissionView>(
+            `/workspaces/${encodeURIComponent(wsId)}/members/${encodeURIComponent(
+                input.principalKind,
+            )}/${encodeURIComponent(input.principalId)}/permission-default`,
+            {
+                method: "PUT",
+                headers: workspaceHeaders(wsId),
+                body: JSON.stringify({ atoms: input.atoms }),
+            },
+        );
+    },
+    async clearWorkspaceMemberPermissionDefault(
+        wsId: string,
+        principalKind: WorkspaceMemberPrincipalKind,
+        principalId: string,
+    ): Promise<void> {
+        await request<void>(
+            `/workspaces/${encodeURIComponent(wsId)}/members/${encodeURIComponent(
+                principalKind,
+            )}/${encodeURIComponent(principalId)}/permission-default`,
+            { method: "DELETE", headers: workspaceHeaders(wsId) },
         );
     },
     removeWorkspaceMember(wsId: string, userId: string) {

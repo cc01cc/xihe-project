@@ -40,6 +40,7 @@ import AgentCapSnapshotSection from "../components/agents/AgentCapSnapshotSectio
 import AgentCapEditorSection from "../components/agents/AgentCapEditorSection.vue";
 import AgentMemorySection from "../components/agents/AgentMemorySection.vue";
 import AgentDelegatedSection from "../components/agents/AgentDelegatedSection.vue";
+import MemberPermissionDefaultsDialog from "../components/MemberPermissionDefaultsDialog.vue";
 
 /**
  * PLAN-0773 M4-3（task-236）：成员从设置页 tab 提升为**工作区一级页**（order 45）。
@@ -395,6 +396,31 @@ function rowExpandedTestId(row: MemberRow): string {
         ? `workspace-agent-expanded-${row.agent.principalId}`
         : `member-expanded-${row.key}`;
 }
+
+const permissionDefaultsTarget = ref<{
+    principalKind: "HUMAN" | "AGENT";
+    principalId: string;
+    name: string;
+} | null>(null);
+
+function openPermissionDefaults(row: MemberRow): void {
+    if (panelReadonly.value !== false) return;
+    if (row.human) {
+        permissionDefaultsTarget.value = {
+            principalKind: "HUMAN",
+            principalId: row.human.userId,
+            name: row.name,
+        };
+        return;
+    }
+    if (row.agent) {
+        permissionDefaultsTarget.value = {
+            principalKind: "AGENT",
+            principalId: row.agent.principalId,
+            name: row.name,
+        };
+    }
+}
 </script>
 
 <template>
@@ -573,6 +599,18 @@ function rowExpandedTestId(row: MemberRow): string {
 
                     <template #cell-actions="{ row }">
                         <div class="flex flex-wrap items-center justify-end gap-2">
+                            <Button
+                                v-if="panelReadonly !== true"
+                                variant="outline"
+                                size="sm"
+                                :disabled="panelReadonly !== false"
+                                :data-testid="`ws-members-permission-defaults-${
+                                    row.human?.userId ?? row.agent?.principalId
+                                }`"
+                                @click="openPermissionDefaults(row)"
+                            >
+                                {{ t("workspace.memberPermissionDefaultAction") }}
+                            </Button>
                             <template v-if="row.human">
                                 <Button
                                     v-if="!panelReadonly"
@@ -740,6 +778,21 @@ function rowExpandedTestId(row: MemberRow): string {
                 />
             </div>
         </div>
+
+        <MemberPermissionDefaultsDialog
+            :open="permissionDefaultsTarget !== null"
+            :workspace-id="workspaceId"
+            :principal-kind="permissionDefaultsTarget?.principalKind ?? 'HUMAN'"
+            :principal-id="permissionDefaultsTarget?.principalId ?? ''"
+            :member-name="permissionDefaultsTarget?.name ?? ''"
+            :can-manage="panelReadonly === false"
+            @update:open="
+                (open: boolean) => {
+                    if (!open) permissionDefaultsTarget = null;
+                }
+            "
+            @saved="loadMembers()"
+        />
 
         <AlertDialog
             :open="removeTarget !== null"
