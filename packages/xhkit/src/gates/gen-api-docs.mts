@@ -5,7 +5,8 @@
  *
  * Why this exists (user question, 2026-11-10): 「openapi 应该有直接从它生成 md 的工具吧?」
  * `docs/api/inventory.md` is hand-maintained and nothing ties it to the contract:
- * `scripts/validate-openapi.mjs` states in its own header that it does NOT parse YAML and only
+ * `packages/xhkit/src/gates/validate-openapi.mts` states in its own header that it does NOT parse
+ * YAML and only
  * checks text-level structure plus a few frozen slices — so a route can be added or removed with
  * no trace in the docs. This script closes that specific gap. It does NOT replace the manual file:
  * that one carries route-migration mappings, caller lists and error contracts which the contract
@@ -31,7 +32,7 @@ const LF = String.fromCharCode(10)
 /** Markdown code-span delimiter, kept in a constant so the render code stays template-free. */
 const TICK = String.fromCharCode(96)
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const REPO = path.resolve(HERE, '..')
+const REPO = path.resolve(HERE, '../../../..')
 
 // Test seams, same shape as validate-openapi.mjs#XH_OPENAPI_CONTRACT: tests point both paths at
 // throwaway fixtures; production always uses the two files under docs/api/.
@@ -350,7 +351,7 @@ function render(model) {
   lines.push('')
   lines.push(
     '> **生成文件，请勿手改。** 由 ' +
-      codeCell('scripts/gen-api-docs.mjs') +
+      codeCell('packages/xhkit/src/gates/gen-api-docs.mts') +
       ' 从 ' +
       codeCell('docs/api/openapi.yaml') +
       ' 生成。',

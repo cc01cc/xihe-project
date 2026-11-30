@@ -1,7 +1,7 @@
 """双侧轨迹对账（task-50）—— 契约车道：从 openapi.yaml 推「这一侧应该是什么形状」。
 
 为什么用 Python：workspace 明令「解析成熟文件格式必须用成熟库或原生机制，禁止手写 parser」，
-本仓解析 openapi 的唯一先例就是 PyYAML（`A03-xihe/scripts/gen-api-docs.mjs:14-18` 写明理由）。
+本仓解析 openapi 的唯一先例就是 PyYAML（`A03-xihe/packages/xhkit/src/gates/gen-api-docs.mts` 写明理由）。
 
 输入：argv[1] = openapi.yaml 路径，argv[2] = JSON 数组 `[{method, path}]`（path 已归一化，id 段为 {id}）。
 输出：JSON 数组，逐条给 `status` / `keys`（响应顶层键，排序）/ `itemKeys`（数组元素键，仅供人看）。

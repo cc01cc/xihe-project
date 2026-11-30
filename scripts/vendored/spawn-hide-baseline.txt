@@ -154,7 +154,6 @@ scripts/gate-screenshot-preflight.mjs:147 spawnSync
 scripts/gate-screenshot-preflight.mjs:184 execFileSync
 scripts/gate-screenshot-preflight.test.mjs:89 spawnSync
 scripts/gate-screenshot-preflight.test.mjs:300 spawnSync
-scripts/gen-api-docs.mjs:147 spawnSync
 scripts/gen-api-docs.test.mjs:121 spawnSync
 scripts/gen-api-docs.test.mjs:275 spawnSync
 scripts/lane-sync-hot.test.mjs:24 execFileSync
@@ -187,6 +186,5 @@ scripts/stack-run.test.mjs:35 spawnSync
 scripts/stack-run.test.mjs:49 spawnSync
 scripts/stack-run.test.mjs:72 spawnSync
 scripts/stack-run.test.mjs:82 spawnSync
-scripts/validate-openapi.mjs:78 spawnSync
 scripts/validate-openapi.test.mjs:26 spawnSync
 scripts/validate-run.mjs:54 spawnSync

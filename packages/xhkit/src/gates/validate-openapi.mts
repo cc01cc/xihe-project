@@ -23,7 +23,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const CONTRACT = 'docs/api/openapi.yaml'
-const DEFAULT_CONTRACT_FILE = new URL('../docs/api/openapi.yaml', import.meta.url)
+const DEFAULT_CONTRACT_FILE = new URL('../../../../docs/api/openapi.yaml', import.meta.url)
 // Test seam: tests point at a temporary copy; production always uses docs/api/openapi.yaml.
 const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
   ? path.resolve(process.env.XH_OPENAPI_CONTRACT)
@@ -31,7 +31,7 @@ const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
 
 // BL-451: reuse the repo's existing mature YAML parser (oxfmt / oxc) instead of adding a
 // dependency or hand-writing a parser. oxfmt parses YAML and reports source line:column.
-const OXFMT_BIN = new URL('../packages/ui/node_modules/oxfmt/bin/oxfmt', import.meta.url)
+const OXFMT_BIN = new URL('../../../../packages/ui/node_modules/oxfmt/bin/oxfmt', import.meta.url)
 const FIX_COMMAND = '`mise run check:openapi` (test:cp runs it automatically too)'
 
 /** A gate failure a reader can act on: what broke, where the first break is, and how to fix it. */

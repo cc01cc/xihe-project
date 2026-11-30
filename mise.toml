@@ -255,13 +255,13 @@ run = "node scripts/check-runtime-target.mjs"
 alias = "check:target"
 
 [tasks."check:openapi"]
-run = "node scripts/validate-openapi.mjs"
+run = "node packages/xhkit/src/gates/validate-openapi.mts"
 
 [tasks."check:mise-env"]
 run = "node scripts/check-mise-env.mjs"
 
 [tasks."check:api-docs"]
-run = "node scripts/gen-api-docs.mjs --check"
+run = "node packages/xhkit/src/gates/gen-api-docs.mts --check"
 
 [tasks."check:runtime:ignored"]
 run = "node scripts/check-ignored-registry.mjs --check"

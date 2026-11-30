@@ -47,7 +47,7 @@ cd packages/ui && pnpm exec redocly lint --config ../../.redocly.yaml ../../docs
 | \`openapi.yaml:7728\`（TeamTaskRow.revision） | \`advisory CAS identity — visible to readers\` 后截断 | \`never gated on\` |
 | \`openapi.yaml:7736\`（TeamTaskRow.writeScopeWarnings） | \`server-derived advisory overlap warnings — derived at read time\` 后截断 | \`never stored\` |
 
-修法：给描述加引号（含撇号的用双引号），**类型、required、$ref 一律未动** ⇒ 零声明语义变化。证据：redocly errors **9 → 4**，warnings 126 不变；\`node scripts/validate-openapi.mjs\` 仍绿（paths 297）。
+修法：给描述加引号（含撇号的用双引号），**类型、required、$ref 一律未动** ⇒ 零声明语义变化。证据：redocly errors **9 → 4**，warnings 126 不变；`mise run check:openapi` 仍绿（paths 297）。
 
 **顺带一条门盲区**：\`validate-openapi.mjs\`（check:openapi，语法 + 冻结切片）对这 5 处**全绿放行**，只有 redocly 的 struct 规则抓到 ⇒ 「四道门各管一轴」不是套话，这条门的存在价值就在这。
 

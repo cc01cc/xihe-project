@@ -14,8 +14,8 @@
  * .log/.jsonl/.txt file must still be caught (reverse control, --selftest).
  *
  * Usage:
- *   node scripts/scan-log-secrets.mjs [path ...]   # default root: logs/
- *   node scripts/scan-log-secrets.mjs --selftest   # built-in fixtures (6 cases)
+ *   node packages/xhkit/src/gates/scan-log-secrets.mts [path ...]   # default root: logs/
+ *   node packages/xhkit/src/gates/scan-log-secrets.mts --selftest   # built-in fixtures (6 cases)
  *
  * Exit codes:
  *   0  clean (all scanned files are tracked and pattern-free; untracked files

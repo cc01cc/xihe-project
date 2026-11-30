@@ -248,7 +248,7 @@
    "kind": "gate-scripts",
    "gates": [],
    "owner": "A03-xihe",
-   "discoveredCount": 47,
+   "discoveredCount": 45,
     "note": "A03 主门集合（数量见 discoveredCount，不在此复写；含 xhkit gate 与 validate-run，以及 task-710 check-swallowed-error.mjs、task-720 check-spring-ctor-injection.mjs）。Lead 2026-11-22 用本仓 check-gate-registry.mjs 的 discoverGateScriptDirs 实数复核；本字段是手写数，漂移由门发现。"
   },
   {

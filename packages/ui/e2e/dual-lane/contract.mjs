@@ -5,7 +5,7 @@
  * 「另一侧读数」**，且它比 mock 侧权威 —— mock 桩是人写的，契约是产品承诺。
  *
  * YAML 解析交给 `openapi-shape.py`（PyYAML）：workspace 明令禁止手写 parser，本仓唯一先例就是
- * `A03-xihe/scripts/gen-api-docs.mjs:14-18` 的做法。解释器发现顺序与它的 `PYTHON_CANDIDATES`
+ * `A03-xihe/packages/xhkit/src/gates/gen-api-docs.mts` 的做法。解释器发现顺序与它的 `PYTHON_CANDIDATES`
  * （`gen-api-docs.mjs:57-61`）保持一致，改一处要同批改另一处。
  */
 

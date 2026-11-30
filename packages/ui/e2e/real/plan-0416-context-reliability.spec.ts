@@ -641,7 +641,7 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
             expect(cpLog).toContain(`sessionId=${firstSession}`);
             const scanner = execFileSync(
                 process.execPath,
-                [path.resolve(process.cwd(), "../../scripts/scan-log-secrets.mjs"), runLogsDir()],
+                [path.resolve(process.cwd(), "../../packages/xhkit/src/gates/scan-log-secrets.mts"), runLogsDir()],
                 { encoding: "utf8", timeout: LONG_TIMEOUT_MS, windowsHide: true },
             );
             expect(scanner).toContain("clean");

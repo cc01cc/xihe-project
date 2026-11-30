@@ -290,11 +290,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/validate-openapi.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/validate-openapi.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/validate-openapi.mjs",
+      "command": "node packages/xhkit/src/gates/validate-openapi.mts",
       "aggregate": false
     },
     {
@@ -397,11 +397,11 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/scripts/scan-log-secrets.mjs",
+        "file": "A03-xihe/packages/xhkit/src/gates/scan-log-secrets.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node scripts/scan-log-secrets.mjs"
+      "command": "node packages/xhkit/src/gates/scan-log-secrets.mts"
     },
     {
       "id": "lint:i18n",

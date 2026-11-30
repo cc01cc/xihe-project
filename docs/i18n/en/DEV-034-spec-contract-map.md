@@ -128,7 +128,7 @@ Exemptions are **literal entries only; regex scanning is forbidden** (regex woul
 
 | Axis | Gatekeeper | What it covers / what it does not |
 | --- | --- | --- |
-| Syntax + frozen slice | `check:openapi` (BL-162, `scripts/validate-openapi.mjs`) | Syntax and the frozen slice; **it uses oxfmt as the YAML parser, so it does not report duplicate keys** |
+| Syntax + frozen slice | `check:openapi` (`xhkit gate run check:openapi`) | Syntax and frozen slice; oxfmt parses YAML, so duplicate keys are not reported |
 | contract ↔ code | `RouteContractParityTest` (BL-320) | the five reading classes between live `RequestMappingHandlerMapping` and the contract; exemption rules are in §8 |
 | Spec-level self-consistency (`$ref` resolvable / `operationId` unique / no unused) | `check:openapi:lint` (redocly, dev-only) | **starts as report-only**: it always exits 0 by default and blocks only with an explicit `--enforce` |
 | doc ↔ contract | `check:api-docs` (generator `--check`) | PLAN-0763 M4; it only proves the generated artefact matches the contract, never that the semantics are right |

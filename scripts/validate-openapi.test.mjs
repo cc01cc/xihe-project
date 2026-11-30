@@ -8,7 +8,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const SCRIPT = fileURLToPath(new URL('./validate-openapi.mjs', import.meta.url))
+const SCRIPT = fileURLToPath(new URL('../packages/xhkit/src/gates/validate-openapi.mts', import.meta.url))
 const DOC = fileURLToPath(new URL('../docs/api/openapi.yaml', import.meta.url))
 
 function fixture(name, transform) {

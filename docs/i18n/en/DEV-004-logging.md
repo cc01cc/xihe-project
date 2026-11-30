@@ -248,8 +248,8 @@ Chat SSE and streaming logs follow PLAN-197 Appendix C canonical fields plus the
 ### 6.4 Leak Scan Gate
 
 ```bash
-node scripts/scan-log-secrets.mjs [path ...]   # default roots=logs/, but only git-TRACKED files within
-node scripts/scan-log-secrets.mjs --selftest   # built-in fixtures (6 cases, incl. reverse control)
+node packages/xhkit/src/gates/scan-log-secrets.mts [path ...]   # default roots=logs/, only git-TRACKED files
+node packages/xhkit/src/gates/scan-log-secrets.mts --selftest   # built-in fixtures (6 cases)
 ```
 
 Scans for `Bearer`/JWT/PEM/`Authorization:`/JSON sensitive fields. **Scan face (task-174)**: only **git-tracked** `.log/.jsonl/.txt` files (via `git ls-files`); untracked files are skipped with a printed skip count. It previously scanned `logs/` unconditionally and fired on gitignored runtime logs (`logs/cp.out.log:125`), keeping `mise run lint` permanently red — a standing false signal drowning real ones (D-1005 family). **Runtime logs are not the secrets surface**: a secret printed into a runtime log is a defect of the printer (redaction discipline, `RedactingWriter` etc.), never something this gate should patch. A hit in a tracked file exits 1; an unreadable file or permission failure itself fails the gate (throws instead of silent `continue`). **git cannot answer ⇒ exit 2** (git unavailable / cwd not a repository): a gate that cannot run must never look green. Reverse control + fixtures: `--selftest`. This command is the gate for PLAN-195 M6 and PLAN-230 M4.
@@ -352,7 +352,7 @@ CP is not a log hub: no CP log-aggregation endpoint is added; `/api/v1/logs` and
 
 ### 9.3 Double Redaction
 
-Application-side redaction (the existing RedactingWriter / RedactingLogstashEncoder / log_redact patcher) is the first boundary; the collector should add drop/rewrite rules as a second one. `node scripts/scan-log-secrets.mjs` is the final gate and covers channel and LogRecord JSON fields.
+Application-side redaction (the existing RedactingWriter / RedactingLogstashEncoder / log_redact patcher) is the first boundary; the collector should add drop/rewrite rules as a second one. `node packages/xhkit/src/gates/scan-log-secrets.mts` is the final gate and covers channel and LogRecord JSON fields.
 
 ## 10. Metrics Surface (Prometheus)
 

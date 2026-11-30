@@ -13,7 +13,7 @@
 //   ③ 认不出的形状（辅助函数包一层、多命中路径、无法解析的 spread）⇒ `undecidable`（缺省不猜）。
 //
 // 解析分层（两处都不手写 parser，与 `gen-api-docs.mjs` 的既有分工一致）：
-//   · YAML → PyYAML（agent venv）。仓库 Node 侧没有 YAML 解析器：`scripts/validate-openapi.mjs`
+//   · YAML → PyYAML（agent venv）。仓库 Node 侧没有 YAML 解析器：`packages/xhkit/src/gates/validate-openapi.mts`
 //     头注释原文「the repo declares no YAML parser for Node」；
 //   · TypeScript → `packages/ui/node_modules/typescript` 的真编译器 API。
 //

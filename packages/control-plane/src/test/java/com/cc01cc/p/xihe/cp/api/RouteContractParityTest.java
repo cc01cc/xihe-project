@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * BL-320: the <b>reverse</b> half of the OpenAPI gate — {@code docs/api/openapi.yaml} must describe
  * exactly the routes the Control Plane actually registers, and nothing else.
  *
- * <p>BL-162 wired {@code scripts/validate-openapi.mjs} into {@code test:cp}, but that gate is purely
+ * <p>BL-162 wired {@code packages/xhkit/src/gates/validate-openapi.mts} into {@code test:cp}, but that gate is purely
  * structural: it never looks at Spring, so "implemented route missing from the contract" and
  * "contracted path that no controller serves" were both invisible. This test closes that hole using
  * the authoritative source — the live {@code RequestMappingHandlerMapping} — compared against the
