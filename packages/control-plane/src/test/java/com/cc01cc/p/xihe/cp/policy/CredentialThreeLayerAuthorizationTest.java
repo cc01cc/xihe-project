@@ -101,7 +101,7 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         Session session = registerWorkspacePrincipalAndSession(credentialAtom);
         PolicyRequest request = new PolicyRequest("probe", List.of("credential_use"),
                 List.of(resource), ToolShape.STRUCTURED, userId, workspaceId.toString(),
-                session.getId().toString());
+                session.getId().toString(), null, null);
 
         assertFalse(grantAuthorizationService.allows(request),
                 "the Workspace binding cap layer must reject while the cap lacks the atom");

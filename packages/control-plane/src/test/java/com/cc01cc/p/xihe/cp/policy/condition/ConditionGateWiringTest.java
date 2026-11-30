@@ -126,7 +126,7 @@ class ConditionGateWiringTest {
 
     private static PolicyRequest request() {
         return new PolicyRequest("tool-867", List.of("read"), List.of("*"), ToolShape.OPAQUE,
-                "user-867", WORKSPACE_ID, SESSION_ID);
+                "user-867", WORKSPACE_ID, SESSION_ID, null, null);
     }
 
     /** Real grant rows, attributed exactly as the production read does. */

@@ -179,6 +179,9 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         Session rootSession = saveAgentSession(workspaceId, userId, "Root agent", atoms("read", "write"));
         Session unboundSession = new Session(workspaceId.toString(), userId, "Unbound agent session");
         unboundSession.setId(UUID.randomUUID());
+        ObjectNode unboundSnapshot = objectMapper.createObjectNode();
+        unboundSnapshot.putObject("values");
+        unboundSession.setConfigSnapshot(unboundSnapshot);
         sessionRepository.saveAndFlush(unboundSession);
         sessionIds.add(unboundSession.getId());
         assertFalse(grantAuthorizationService.allows(request(workspaceId, userId,
@@ -202,7 +205,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 "the Workspace binding cap constrains the stable principal grant set");
         assertFalse(policyEngine.allowsByGrant(PolicyContext.EMPTY, "write_file", writeBody,
                 rootSession.getId().toString(), userId, workspaceId.toString(), false),
-                "Agent actions use the stable principal and per-Session cap");
+                "Agent actions use the stable principal and its live Workspace binding cap");
         assertFalse(policyEngine.allowsByGrant(PolicyContext.EMPTY, "write_file",
                 "{\"params\":{\"arguments\":{\"path\":\"C:\\\\outside\\\\secret\"}}}",
                 rootSession.getId().toString(), userId, workspaceId.toString(), true),
@@ -220,11 +223,10 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertTrue(grantAuthorizationService.allows(request(workspaceId, userId, rootSession,
                         "write", "src/main.java")),
                 "principal grant, Workspace binding cap, and Session cap jointly permit the action");
-        sessionRepository.saveAndFlush(rootSession);
+        setBindingCap(workspaceId, atoms("read"));
         assertFalse(grantAuthorizationService.allows(request(workspaceId, userId, rootSession,
                         "write", "src/main.java")),
-                "the Session instance cap further narrows the Workspace binding cap");
-        sessionRepository.saveAndFlush(rootSession);
+                "task-1373: a live Workspace binding cap narrows the next evaluation");
         AgentPrincipal activePrincipal = agentPrincipalRepository.findById(principalId).orElseThrow();
         activePrincipal.setDisabledAt(Instant.now());
         agentPrincipalRepository.saveAndFlush(activePrincipal);
@@ -278,7 +280,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 "narrowing Workspace A's cap must not narrow Workspace B's independent cap");
         assertFalse(grantAuthorizationService.allowsUserOnly(new PolicyRequest(
                 "write_file", List.of("write"), List.of("src/main.java"), ToolShape.STRUCTURED,
-                userId, unjoinedWorkspaceId.toString(), null)),
+                userId, unjoinedWorkspaceId.toString(), null, null, null)),
                 "wildcard grants cannot cross into a workspace where the user has no membership");
         workspaceAgentRepository.deleteById(new WorkspaceAgentId(principalId, unjoinedWorkspaceId));
         workspaceAgentIds.remove(new WorkspaceAgentId(principalId, unjoinedWorkspaceId));
@@ -293,14 +295,14 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 "a malformed or out-of-vocabulary grant fails closed");
         grantRepository.deleteById(malformedGrantId);
 
-        setBindingCap(workspaceId, atoms("read", "write"));
-        sessionRepository.saveAndFlush(rootSession);
+        setBindingCap(workspaceId, atoms("read"));
         Session spawnSession = saveDerivedSession(workspaceId, userId, rootSession, parentRun,
                 Session.KIND_SPAWN, atoms("write"));
         PolicyRequest spawnWrite = request(workspaceId, userId, spawnSession, "write", "src/main.java");
 
         boolean inFlightDecision = grantAuthorizationService.allows(spawnWrite);
-        assertFalse(inFlightDecision, "the parent agent's narrower set constrains its spawned child");
+        assertFalse(inFlightDecision, "the live ancestor binding cap constrains its spawned child");
+        setBindingCap(workspaceId, atoms("read", "write"));
 
         Session forkSession = saveDerivedSession(workspaceId, userId, rootSession, parentRun,
                 Session.KIND_FORK, atoms("write"));
@@ -308,10 +310,9 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 request(workspaceId, userId, forkSession, "write", "src/main.java")),
                 "a fork points to its source but does not inherit the source agent grant path");
 
-        sessionRepository.saveAndFlush(rootSession);
         assertFalse(inFlightDecision, "a committed capability change does not revise an already returned decision");
         assertTrue(grantAuthorizationService.allows(spawnWrite),
-                "the next tool-boundary evaluation must re-read the spawn ancestor Session cap");
+                "the next tool-boundary evaluation must re-read the live ancestor binding cap");
 
         rootSession.setKind(Session.KIND_SPAWN);
         rootSession.setSpawnedFromSessionId(rootSession.getId());
@@ -379,14 +380,15 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertTrue(grantAuthorizationService.allows(
                         request(workspaceId, userId, grandChild, "write", "src/main.java")),
                 "every ancestor Session cap permits the action through the full spawn chain");
+        setBindingCap(workspaceId, atoms("write"));
         assertFalse(grantAuthorizationService.allows(
                         request(workspaceId, userId, grandChild, "read", "src/main.java")),
-                "an intermediate spawn cap denies an action the root Session would allow");
+                "task-1373: a narrowed ancestor binding cap denies an action the root would allow");
 
-        sessionRepository.saveAndFlush(memberSession);
+        setBindingCap(workspaceId, atoms("read"));
         assertFalse(grantAuthorizationService.allows(
                         request(workspaceId, userId, grandChild, "write", "src/main.java")),
-                "narrowing the root Session cap re-denies the next tool-boundary evaluation");
+                "a live ancestor binding cap re-denies the next tool-boundary evaluation");
     }
 
     @Test
@@ -804,6 +806,9 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     private Session saveAgentSession(UUID wsId, String ownerId, String title, ArrayNode cap) {
         Session session = new Session(wsId.toString(), ownerId, title);
         session.setId(UUID.randomUUID());
+        ObjectNode snapshot = objectMapper.createObjectNode();
+        snapshot.putObject("values");
+        session.setConfigSnapshot(snapshot);
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionIds.add(saved.getId());
@@ -814,6 +819,9 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                                        String kind, ArrayNode cap) {
         Session session = new Session(wsId.toString(), ownerId, kind + " agent");
         session.setId(UUID.randomUUID());
+        ObjectNode snapshot = objectMapper.createObjectNode();
+        snapshot.putObject("values");
+        session.setConfigSnapshot(snapshot);
         session.setSpawnedFromSessionId(parent.getId());
         session.setSpawnedFromRunId(parentRun.getId());
         session.setSpawnedAt(Instant.now());
@@ -964,6 +972,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     private static PolicyRequest request(UUID wsId, String ownerId, Session session,
                                          String actionClass, String resource) {
         return new PolicyRequest("write_file", List.of(actionClass), List.of(resource), ToolShape.STRUCTURED,
-                ownerId, wsId.toString(), session.getId().toString());
+                ownerId, wsId.toString(), session.getId().toString(), null, null);
     }
 }

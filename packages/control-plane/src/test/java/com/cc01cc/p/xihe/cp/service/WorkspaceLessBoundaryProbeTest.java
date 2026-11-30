@@ -117,11 +117,13 @@ class WorkspaceLessBoundaryProbeTest {
                 new GrantIntersectionEvaluator(),
                 mock(WorkspaceRepository.class),
                 mock(WorkspaceMembershipService.class),
-                mock(com.cc01cc.p.xihe.cp.policy.SessionTemporaryGrantStore.class));
+                mock(com.cc01cc.p.xihe.cp.policy.SessionTemporaryGrantStore.class),
+                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
 
         PolicyRequest request = new PolicyRequest("manage_session_participants_instance",
                 List.of(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS), List.of("*"),
-                ToolShape.OPAQUE, OWNER, null, "session-1");
+                ToolShape.OPAQUE, OWNER, null, "session-1", null, null);
         // Layer 1 says "instance-scope evaluation"; layer 2 must still refuse the workspace face.
         assertFalse(service.allowsUserOnly(request));
         assertTrue(AccessScope.instance().isInstance());

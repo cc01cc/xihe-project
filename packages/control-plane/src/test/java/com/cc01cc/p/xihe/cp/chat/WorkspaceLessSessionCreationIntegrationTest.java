@@ -173,8 +173,9 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         Reply joinedSelf = send(null, "POST", "/api/v1/sessions/" + sessionId + "/participants",
                 """
                 {"principalKind":"HUMAN","principalId":"%s"}""".formatted(userId));
-        assertEquals(201, joinedSelf.status(), joinedSelf.body().toString());
-        String selfParticipantId = joinedSelf.body().path("participantId").asText();
+        assertEquals(409, joinedSelf.status(),
+                "the owner is already a participant; a duplicate row is refused: " + joinedSelf.body());
+        String selfParticipantId = participantIdForPrincipal(sessionId, userId);
         try (java.io.InputStream stream = subscribe(sessionId, "").body()) {
             Reply fanout = send(null, "POST", "/api/v1/chat",
                     """
@@ -285,8 +286,26 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     private String primaryParticipantId(String sessionId) {
         JsonNode participants = send(null, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants");
-        assertEquals(1, participants.size(), participants.toString());
-        return participants.get(0).path("participantId").asText();
+        String primaryId = null;
+        int primaries = 0;
+        for (JsonNode participant : participants) {
+            if ("PRIMARY".equals(participant.path("role").asText())) {
+                primaries++;
+                primaryId = participant.path("participantId").asText();
+            }
+        }
+        assertEquals(1, primaries, participants.toString());
+        return primaryId;
+    }
+
+    private String participantIdForPrincipal(String sessionId, String principalId) {
+        for (JsonNode participant : send(null, "GET",
+                "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants")) {
+            if (principalId.equals(participant.path("principalId").asText())) {
+                return participant.path("participantId").asText();
+            }
+        }
+        throw new AssertionError("participant not found for principal " + principalId);
     }
     private String body(String workspaceIdValue) {
         String workspaceField = workspaceIdValue == null ? "" : ",\"workspaceId\":\"" + workspaceIdValue + "\"";
@@ -315,7 +334,8 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     @Test
     void workspaceLessLeaseCapIsAnExplicitEmptyArray() {
         com.fasterxml.jackson.databind.JsonNode cap = chatController.leaseCapFor(
-                new SessionParticipantService.Responder(UUID.randomUUID(), "AGENT", UUID.randomUUID()), null);
+                new SessionParticipantService.Responder(UUID.randomUUID(), "AGENT", UUID.randomUUID()), null,
+                UUID.randomUUID().toString());
         assertTrue(cap.isArray(), "D-697: the cap is an array, not null");
         assertEquals(0, cap.size(), "D-697: explicit zero capability (never uncapped)");
     }

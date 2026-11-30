@@ -165,7 +165,7 @@ class AuthzGoldenBaselineTest {
                 ToolShape.valueOf(row.path("shape").asText("STRUCTURED")),
                 "user-1",
                 "workspace-1",
-                "session-1");
+                "session-1", null, null);
         List<GrantIntersectionEvaluator.GrantAtom> tokens =
                 liveTokenAtoms(row, java.time.Instant.now());
         return evaluator.allows(policyRequest, principalPath, tokens) ? "allow" : "deny";

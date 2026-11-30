@@ -71,12 +71,12 @@ class ApproveAtomContractTest {
                         ResourceNamespaces.REQUEST_RESOURCE));
         PolicyRequest request = new PolicyRequest("approve", List.of(APPROVE),
                 List.of("fs:" + WORKSPACE_ID + "/runs/42"),
-                ToolShape.STRUCTURED, "user", "ws", "session");
+                ToolShape.STRUCTURED, "user", "ws", "session", null, null);
         assertTrue(evaluator.allows(request, List.of(level)),
                 "the request's own resource is covered by the approve sentinel");
 
         PolicyRequest wildcardRequest = new PolicyRequest("approve", List.of(APPROVE),
-                List.of("*"), ToolShape.STRUCTURED, "user", "ws", "session");
+                List.of("*"), ToolShape.STRUCTURED, "user", "ws", "session", null, null);
         assertFalse(evaluator.allows(wildcardRequest, List.of(level)),
                 "a wildcard approve request names no object and must fail closed");
 
@@ -85,7 +85,7 @@ class ApproveAtomContractTest {
                         ResourceNamespaces.REQUEST_RESOURCE));
         PolicyRequest read = new PolicyRequest("read", List.of("action:read"),
                 List.of("fs:" + WORKSPACE_ID + "/runs/42"),
-                ToolShape.STRUCTURED, "user", "ws", "session");
+                ToolShape.STRUCTURED, "user", "ws", "session", null, null);
         assertFalse(evaluator.allows(read, List.of(readLevel)),
                 "the sentinel must never widen a non-approve atom");
     }

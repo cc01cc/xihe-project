@@ -86,6 +86,6 @@ class CapabilityAtomGrantRowTest {
 
     private static PolicyRequest request(String actionClass) {
         return new PolicyRequest("task-895", List.of(actionClass), List.of("*"), ToolShape.OPAQUE,
-                null, null, null);
+                null, null, null, null, null);
     }
 }

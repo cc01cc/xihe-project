@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
@@ -63,9 +64,15 @@ class CrossPrincipalCapIntersectionTest {
         when(principals.findById(LEAF)).thenReturn(Optional.of(leaf));
 
         WorkspaceAgentRepository bindings = mock(WorkspaceAgentRepository.class);
-        when(bindings.findById(any())).thenReturn(
-                Optional.of(new WorkspaceAgent(LEAF.toString(), WORKSPACE_ID.toString(),
-                        atoms(READ, WRITE, NETWORK))));
+        when(bindings.findById(any())).thenAnswer(invocation -> {
+            WorkspaceAgentId id = invocation.getArgument(0);
+            if (ANCESTOR.equals(id.getPrincipalId())) {
+                return Optional.of(new WorkspaceAgent(ANCESTOR.toString(), WORKSPACE_ID.toString(),
+                        ancestorCap));
+            }
+            return Optional.of(new WorkspaceAgent(LEAF.toString(), WORKSPACE_ID.toString(),
+                    atoms(READ, WRITE, NETWORK)));
+        });
 
         WorkspaceRepository workspaces = mock(WorkspaceRepository.class);
         Workspace workspace = new Workspace();
@@ -78,12 +85,15 @@ class CrossPrincipalCapIntersectionTest {
         }
         path.add(session(UUID.randomUUID(), LEAF, atoms(READ, WRITE, NETWORK)));
         GrantPrincipalPathResolver resolver = mock(GrantPrincipalPathResolver.class);
-        when(resolver.resolveAgent(USER_ID.toString(), WORKSPACE_ID.toString(), "session-leaf"))
+        when(resolver.resolveAgent(USER_ID.toString(), WORKSPACE_ID.toString(), "session-leaf",
+                null, null))
                 .thenReturn(new GrantPrincipalPathResolver.AgentPath(LEAF, List.copyOf(path)));
 
         return new GrantAuthorizationService(grants, principals, bindings, resolver,
                 new GrantIntersectionEvaluator(), workspaces, mock(WorkspaceMembershipService.class),
-                mock(SessionTemporaryGrantStore.class));
+                mock(SessionTemporaryGrantStore.class),
+                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
     }
 
     @Test
@@ -110,13 +120,15 @@ class CrossPrincipalCapIntersectionTest {
     @Test
     void aRejectedCrossPrincipalPathStillFailsClosedToDeny() {
         GrantPrincipalPathResolver resolver = mock(GrantPrincipalPathResolver.class);
-        when(resolver.resolveAgent(any(), any(), any()))
+        when(resolver.resolveAgent(any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalArgumentException("Session principal path is invalid"));
         AuthorizationGrantRepository grants = mock(AuthorizationGrantRepository.class);
         GrantAuthorizationService service = new GrantAuthorizationService(grants,
                 mock(AgentPrincipalRepository.class), mock(WorkspaceAgentRepository.class), resolver,
                 new GrantIntersectionEvaluator(), mock(WorkspaceRepository.class),
-                mock(WorkspaceMembershipService.class), mock(SessionTemporaryGrantStore.class));
+                mock(WorkspaceMembershipService.class), mock(SessionTemporaryGrantStore.class),
+                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
 
         assertFalse(service.allows(request(NETWORK)),
                 "cross-user / cross-workspace / broken-lineage chains keep denying after the fix");
@@ -124,7 +136,7 @@ class CrossPrincipalCapIntersectionTest {
 
     private static PolicyRequest request(String actionClass) {
         return new PolicyRequest("write_file", List.of(actionClass), List.of("src/main.java"),
-                ToolShape.STRUCTURED, USER_ID.toString(), WORKSPACE_ID.toString(), "session-leaf");
+                ToolShape.STRUCTURED, USER_ID.toString(), WORKSPACE_ID.toString(), "session-leaf", null, null);
     }
 
     /**

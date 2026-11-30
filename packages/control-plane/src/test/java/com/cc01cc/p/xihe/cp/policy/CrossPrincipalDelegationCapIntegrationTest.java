@@ -215,7 +215,7 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
     private boolean allows(Session session, String actionClass) {
         return grantAuthorizationService.allows(new PolicyRequest("write_file",
                 List.of(actionClass), List.of(TARGET), ToolShape.STRUCTURED,
-                userId, workspaceId.toString(), session.getId().toString()));
+                userId, workspaceId.toString(), session.getId().toString(), null, null));
     }
 
     private static List<UUID> idsOf(GrantPrincipalPathResolver.AgentPath path) {

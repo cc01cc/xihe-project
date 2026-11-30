@@ -50,7 +50,7 @@ class DeleteAtomRewireTest {
     private PolicyRequest request(String tool, String path) {
         ToolFaceRegistry.Face face = registry.faceOf(tool);
         return new PolicyRequest(tool, registry.actionClassesOf(tool), List.of(path),
-                face.shape(), USER, WORKSPACE, SESSION);
+                face.shape(), USER, WORKSPACE, SESSION, null, null);
     }
 
     // ---- face table ---------------------------------------------------------------------

@@ -347,7 +347,7 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
         foreignWorkspaceId = foreignWorkspace.getId();
         assertFalse(grantAuthorizationService.allowsUserOnly(new PolicyRequest(
                         "read_file", List.of("read"), List.of("src/main.java"), ToolShape.STRUCTURED,
-                        userId, foreignWorkspace.getId().toString(), null)),
+                        userId, foreignWorkspace.getId().toString(), null, null, null)),
                 "the materialized rows stay confined to workspaces where the registrant is a member");
 
         assertTrue(policyEngine.allowsByGrant(PolicyContext.EMPTY, "read_file",
@@ -527,6 +527,6 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
 
     private PolicyRequest request(String actionClass, String resource) {
         return new PolicyRequest("probe_tool", List.of(actionClass), List.of(resource),
-                ToolShape.STRUCTURED, userId, workspaceId, null);
+                ToolShape.STRUCTURED, userId, workspaceId, null, null, null);
     }
 }

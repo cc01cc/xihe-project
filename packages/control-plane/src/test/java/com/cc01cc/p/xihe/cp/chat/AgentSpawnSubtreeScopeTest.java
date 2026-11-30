@@ -143,7 +143,7 @@ class AgentSpawnSubtreeScopeTest {
         // covers the caller's sibling still adds nothing to the request and the pair is missing.
         PolicyRequest request = new PolicyRequest(ChatSubmissionService.SPAWN_TOOL_NAME,
                 List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT), List.of("agent-unit:" + ROOT_TEAM),
-                ToolShape.STRUCTURED, "agent-1", WS, "session");
+                ToolShape.STRUCTURED, "agent-1", WS, "session", null, null);
         assertFalse(evaluator.allows(request, List.of(Set.of(
                 atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + SIBLING)))),
                 "a sibling-scoped grant cannot satisfy the caller's own subtree resource");
@@ -155,7 +155,7 @@ class AgentSpawnSubtreeScopeTest {
         // holding only `spawn` (i.e. the agent preset with `action:clone` removed) is denied.
         PolicyRequest request = new PolicyRequest(ChatSubmissionService.SPAWN_TOOL_NAME,
                 List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT, ToolFaceRegistry.ACTION_CLONE),
-                List.of("agent-unit:" + ROOT_TEAM), ToolShape.STRUCTURED, "agent-1", WS, "session");
+                List.of("agent-unit:" + ROOT_TEAM), ToolShape.STRUCTURED, "agent-1", WS, "session", null, null);
         assertTrue(evaluator.allows(request, List.of(Set.of(
                 atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + ROOT_TEAM),
                 atom(ToolFaceRegistry.ACTION_CLONE, "agent-unit:" + ROOT_TEAM)))));
@@ -207,7 +207,7 @@ class AgentSpawnSubtreeScopeTest {
     private boolean allowsSpawn(String grantResource, String requestResource) {
         PolicyRequest request = new PolicyRequest(ChatSubmissionService.SPAWN_TOOL_NAME,
                 List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT), List.of(requestResource),
-                ToolShape.STRUCTURED, "agent-1", WS, "session");
+                ToolShape.STRUCTURED, "agent-1", WS, "session", null, null);
         return evaluator.allows(request, List.of(Set.of(
                 atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, grantResource))));
     }

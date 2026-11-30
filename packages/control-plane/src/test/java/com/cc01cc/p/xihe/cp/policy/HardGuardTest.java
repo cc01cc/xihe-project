@@ -13,7 +13,7 @@ class HardGuardTest {
 
     private static PolicyRequest request(String actionClass, String resource) {
         return new PolicyRequest("tool_" + actionClass, List.of(actionClass), List.of(resource),
-                ToolShape.STRUCTURED, "u1", "ws1", "s1");
+                ToolShape.STRUCTURED, "u1", "ws1", "s1", null, null);
     }
 
     @Test

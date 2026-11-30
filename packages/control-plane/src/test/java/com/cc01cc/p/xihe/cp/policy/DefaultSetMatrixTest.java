@@ -274,12 +274,12 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
         workspaceFixture.bindWorkspaceRole(workspaceId, adminUserId, WorkspaceRole.MEMBER);
         assertTrue(grantAuthorizationService.allowsUserOnly(new PolicyRequest(
                         "probe_tool", List.of("credential_use"), List.of("credential:" + UUID.randomUUID()),
-                        ToolShape.STRUCTURED, adminUserId, workspaceId, null)),
+                        ToolShape.STRUCTURED, adminUserId, workspaceId, null, null, null)),
                 "behavioral: the ADMIN set (credential_use@credential:*) covers a concrete "
                         + "credential id (evidence matrix ADMIN column, PLAN-0496 #2)");
         assertFalse(grantAuthorizationService.allowsUserOnly(new PolicyRequest(
                         "probe_tool", List.of("SPAWN_AGENT"), List.of("*"),
-                        ToolShape.STRUCTURED, adminUserId, workspaceId, null)),
+                        ToolShape.STRUCTURED, adminUserId, workspaceId, null, null, null)),
                 "spec §2.1: even the full-allow ADMIN set denies SPAWN_AGENT (无 grant 在 approval 之前拒绝)");
     }
 
@@ -484,7 +484,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
 
     private PolicyRequest request(String actionClass, String resource, String probeWorkspaceId) {
         return new PolicyRequest("probe_tool", List.of(actionClass), List.of(resource),
-                ToolShape.STRUCTURED, userId, probeWorkspaceId, null);
+                ToolShape.STRUCTURED, userId, probeWorkspaceId, null, null, null);
     }
 
     /** A workspace owned by someone else (the subject is not a member). */

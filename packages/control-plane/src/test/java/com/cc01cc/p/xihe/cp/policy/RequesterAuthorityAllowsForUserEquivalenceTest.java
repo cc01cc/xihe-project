@@ -66,7 +66,7 @@ class RequesterAuthorityAllowsForUserEquivalenceTest {
 
     private static PolicyRequest request(String actionClass, String resource, ToolShape shape) {
         return new PolicyRequest(actionClass.toLowerCase(), List.of(actionClass), List.of(resource),
-                shape, USER_ID, null, null);
+                shape, USER_ID, null, null, null, null);
     }
 
     private void assertSameAsLegacy(String why, PolicyRequest request, List<AuthorizationGrant> rows) {

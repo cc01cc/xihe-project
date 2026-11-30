@@ -70,7 +70,7 @@ class RequesterAuthorityOrgUnitGrantsTest {
 
     private static PolicyRequest request(String atom, String resource) {
         return new PolicyRequest(atom.toLowerCase(), List.of(atom), List.of(resource),
-                ToolShape.OPAQUE, USER.toString(), null, null);
+                ToolShape.OPAQUE, USER.toString(), null, null, null, null);
     }
 
     /**

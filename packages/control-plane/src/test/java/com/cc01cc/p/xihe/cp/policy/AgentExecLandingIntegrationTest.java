@@ -283,13 +283,13 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
 
     private static PolicyRequest execRequest(UUID workspaceId, String ownerId, Session session) {
         return new PolicyRequest("run_command", List.of(EXEC), List.of("*"), ToolShape.OPAQUE,
-                ownerId, workspaceId.toString(), session.getId().toString());
+                ownerId, workspaceId.toString(), session.getId().toString(), null, null);
     }
 
     private static PolicyRequest request(UUID workspaceId, String ownerId, Session session,
                                         String actionClass, String resource) {
         return new PolicyRequest("write_file", List.of(actionClass), List.of(resource),
-                ToolShape.STRUCTURED, ownerId, workspaceId.toString(), session.getId().toString());
+                ToolShape.STRUCTURED, ownerId, workspaceId.toString(), session.getId().toString(), null, null);
     }
 
     private static Set<String> seedActionClasses(String roleName) {

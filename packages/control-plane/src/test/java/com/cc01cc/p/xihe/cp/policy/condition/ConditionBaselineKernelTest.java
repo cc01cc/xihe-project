@@ -174,7 +174,7 @@ class ConditionBaselineKernelTest {
 
     private static PolicyRequest request(String workspaceId) {
         return new PolicyRequest("tool-863", List.of("read"), List.of("*"), ToolShape.OPAQUE,
-                "user-863", workspaceId, SESSION_ID);
+                "user-863", workspaceId, SESSION_ID, null, null);
     }
 
     private static List<PrincipalLevel> levels(GrantAtom... atoms) {

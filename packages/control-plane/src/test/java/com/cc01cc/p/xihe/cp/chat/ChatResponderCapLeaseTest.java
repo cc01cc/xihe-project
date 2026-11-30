@@ -91,6 +91,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         session.setWorkspaceId(workspaceId);
         session.setUserId(ownerId);
         session.setTitle("P623 cap session");
+        session.setConfigSnapshot(json.createObjectNode());
         sessionRow = sessions.saveAndFlush(session);
         sessionId = sessionRow.getId();
 
@@ -122,8 +123,8 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         SessionParticipantService.Responder humanResponder =
                 sessionParticipantService.responderFor(sessionId, humanParticipantId());
 
-        JsonNode primaryCap = controller.leaseCapFor(primaryResponder, workspaceId);
-        JsonNode humanCap = controller.leaseCapFor(humanResponder, workspaceId);
+        JsonNode primaryCap = controller.leaseCapFor(primaryResponder, workspaceId, sessionId.toString());
+        JsonNode humanCap = controller.leaseCapFor(humanResponder, workspaceId, sessionId.toString());
 
         assertNotNull(primaryCap);
         assertNotNull(humanCap);
@@ -135,9 +136,9 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         SessionParticipantService.Responder humanResponder =
                 sessionParticipantService.responderFor(sessionId, humanParticipantId());
 
-        JsonNode humanCap = controller.leaseCapFor(humanResponder, workspaceId);
+        JsonNode humanCap = controller.leaseCapFor(humanResponder, workspaceId, sessionId.toString());
         JsonNode primaryCap = controller.leaseCapFor(
-                sessionParticipantService.responderFor(sessionId, null), workspaceId);
+                sessionParticipantService.responderFor(sessionId, null), workspaceId, sessionId.toString());
 
         assertNotNull(humanCap);
         assertTrue(humanCap.isArray(), "HUMAN projection is the workspace atom array");
@@ -154,9 +155,9 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         SessionParticipantService.Responder guardResponder =
                 sessionParticipantService.responderFor(sessionId, guardParticipantId);
 
-        JsonNode guardCap = controller.leaseCapFor(guardResponder, workspaceId);
+        JsonNode guardCap = controller.leaseCapFor(guardResponder, workspaceId, sessionId.toString());
         JsonNode primaryCap = controller.leaseCapFor(
-                sessionParticipantService.responderFor(sessionId, null), workspaceId);
+                sessionParticipantService.responderFor(sessionId, null), workspaceId, sessionId.toString());
 
         assertNotNull(guardCap);
         assertNotEquals(primaryCap, guardCap);
@@ -171,7 +172,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         // lease would be a permission regression.
         com.cc01cc.p.xihe.cp.config.CpApiException refused = assertThrows(
                 com.cc01cc.p.xihe.cp.config.CpApiException.class,
-                () -> controller.leaseCapFor(null, workspaceId));
+                () -> controller.leaseCapFor(null, workspaceId, sessionId.toString()));
 
         assertEquals("AGENT_PRINCIPAL_MISSING", refused.getCode());
         assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, refused.getStatus());
@@ -179,7 +180,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         SessionParticipantService.Responder missingPrincipal =
                 new SessionParticipantService.Responder(UUID.randomUUID(), "AGENT", null);
         assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
-                () -> controller.leaseCapFor(missingPrincipal, workspaceId));
+                () -> controller.leaseCapFor(missingPrincipal, workspaceId, sessionId.toString()));
     }
 
     @Test
@@ -192,6 +193,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         unbound.setWorkspaceId(workspaceId);
         unbound.setUserId(ownerId);
         unbound.setTitle("P623 derived dispatch without PRIMARY");
+        unbound.setConfigSnapshot(json.createObjectNode());
         Session saved = sessions.saveAndFlush(unbound);
 
         SessionParticipantService.Responder derivedPath =
@@ -200,7 +202,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         assertNull(derivedPath, "a Session without a PRIMARY participant has no derived Responder");
         com.cc01cc.p.xihe.cp.config.CpApiException refused = assertThrows(
                 com.cc01cc.p.xihe.cp.config.CpApiException.class,
-                () -> controller.leaseCapFor(derivedPath, workspaceId));
+                () -> controller.leaseCapFor(derivedPath, workspaceId, sessionId.toString()));
         assertEquals("AGENT_PRINCIPAL_MISSING", refused.getCode());
         assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, refused.getStatus());
     }
@@ -221,8 +223,8 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         SessionParticipantService.Responder derivedPath =
                 sessionParticipantService.responderFor(sessionId, null);
 
-        assertEquals(controller.leaseCapFor(explicitPrimary, workspaceId),
-                controller.leaseCapFor(derivedPath, workspaceId),
+        assertEquals(controller.leaseCapFor(explicitPrimary, workspaceId, sessionId.toString()),
+                controller.leaseCapFor(derivedPath, workspaceId, sessionId.toString()),
                 "derived dispatch must use the same resolveParticipantCap call as an explicit PRIMARY");
     }
 

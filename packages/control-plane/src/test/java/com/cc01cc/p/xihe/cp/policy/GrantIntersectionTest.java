@@ -93,7 +93,7 @@ class GrantIntersectionTest {
         assertFalse(evaluator.allows(request("read", "file.txt"), List.of()));
         assertFalse(evaluator.allows(request("read", "file.txt"), List.of(read, Set.of())));
         assertFalse(evaluator.allows(new PolicyRequest("test_tool", List.of("read"), List.of(),
-                ToolShape.STRUCTURED, "user-1", "workspace-1", "session-1"), List.of(read)));
+                ToolShape.STRUCTURED, "user-1", "workspace-1", "session-1", null, null), List.of(read)));
     }
 
     @Test
@@ -126,6 +126,6 @@ class GrantIntersectionTest {
 
     private static PolicyRequest request(List<String> actionClasses, List<String> resources) {
         return new PolicyRequest("test_tool", actionClasses, resources, ToolShape.STRUCTURED,
-                "user-1", "workspace-1", "session-1");
+                "user-1", "workspace-1", "session-1", null, null);
     }
 }

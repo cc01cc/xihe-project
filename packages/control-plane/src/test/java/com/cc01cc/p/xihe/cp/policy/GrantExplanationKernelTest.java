@@ -255,6 +255,6 @@ class GrantExplanationKernelTest {
     }
 
     private static PolicyRequest request(List<String> actionClasses, List<String> resources, ToolShape shape) {
-        return new PolicyRequest("test_tool", actionClasses, resources, shape, "user-1", "workspace-1", "session-1");
+        return new PolicyRequest("test_tool", actionClasses, resources, shape, "user-1", "workspace-1", "session-1", null, null);
     }
 }

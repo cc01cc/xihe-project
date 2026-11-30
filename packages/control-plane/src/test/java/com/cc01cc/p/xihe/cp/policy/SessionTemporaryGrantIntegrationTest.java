@@ -370,7 +370,7 @@ class SessionTemporaryGrantIntegrationTest extends AbstractReusableIntegrationTe
     private boolean allows(Session session, String actionClass) {
         return grantAuthorizationService.allows(new PolicyRequest("run_command",
                 List.of(actionClass), List.of("*"), ToolShape.OPAQUE, userId, workspaceId.toString(),
-                session.getId().toString()));
+                session.getId().toString(), null, null));
     }
 
     private ArrayNode atoms(String... actionClasses) {

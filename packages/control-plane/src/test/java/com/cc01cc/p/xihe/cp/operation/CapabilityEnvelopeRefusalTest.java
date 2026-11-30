@@ -102,7 +102,7 @@ class CapabilityEnvelopeRefusalTest extends AbstractIntegrationTest {
 
         assertTrue(grantAuthorizationService.allowsUserOnly(new PolicyRequest(
                         "execute_command", List.of("exec"), List.of("run.sh"), ToolShape.STRUCTURED,
-                        userId, workspaceId, null)),
+                        userId, workspaceId, null, null, null)),
                 "big role: the actor's permission set authorizes exec — authorization passes");
         when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, false, true, null,

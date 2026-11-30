@@ -152,9 +152,9 @@ class ResourceNamespaceRegistryTest {
         // refused before evaluation. Pinned so a refactor cannot quietly widen credential_use.
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> new PolicyRequest("acquire_credential", List.of("credential_use"),
-                        List.of("credential:*"), ToolShape.STRUCTURED, "user", null, null));
+                        List.of("credential:*"), ToolShape.STRUCTURED, "user", null, null, null, null));
         assertTrue(refusal.getMessage().contains("concrete credential:<uuid>"), refusal.getMessage());
         assertNotNull(new PolicyRequest("acquire_credential", List.of("credential_use"),
-                List.of("credential:" + WS), ToolShape.STRUCTURED, "user", null, null));
+                List.of("credential:" + WS), ToolShape.STRUCTURED, "user", null, null, null, null));
     }
 }

@@ -222,7 +222,7 @@ class GrantScopeIsolationIntegrationTest extends AbstractH2Test {
     private static PolicyRequest request(String actionClass, String resource, UUID userId,
                                          UUID workspaceId) {
         return new PolicyRequest("probe_tool", List.of(actionClass), List.of(resource),
-                ToolShape.STRUCTURED, userId.toString(), workspaceId.toString(), null);
+                ToolShape.STRUCTURED, userId.toString(), workspaceId.toString(), null, null, null);
     }
 }
 

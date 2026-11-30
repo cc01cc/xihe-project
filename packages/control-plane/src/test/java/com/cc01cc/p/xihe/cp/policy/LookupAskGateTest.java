@@ -130,7 +130,7 @@ class LookupAskGateTest extends AbstractReusableIntegrationTest {
 
         assertFalse(grantAuthorizationService.allowsUserOnly(new PolicyRequest(
                         "mcp__custom_tool", List.of("db-migration"), List.of("orders"),
-                        ToolShape.OPAQUE, userId, workspaceId, null)),
+                        ToolShape.OPAQUE, userId, workspaceId, null, null, null)),
                 "an action class outside the permission vocabulary fails closed (V14)");
         assertTrue(grantGate("write_file", writeBody()),
                 "the same grants still authorize in-vocabulary classes");

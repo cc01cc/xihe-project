@@ -38,13 +38,15 @@ class GrantAuthorizationServiceNullWorkspaceTest {
                 new GrantIntersectionEvaluator(),
                 mock(WorkspaceRepository.class),
                 mock(com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService.class),
-                mock(SessionTemporaryGrantStore.class));
+                mock(SessionTemporaryGrantStore.class),
+                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
     }
 
     private PolicyRequest instanceScopeRequest() {
         return new PolicyRequest("manage_session_participants_instance",
                 List.of(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS), List.of("*"),
-                ToolShape.OPAQUE, USER_ID, null, "session-1");
+                ToolShape.OPAQUE, USER_ID, null, "session-1", null, null);
     }
 
     @Test
@@ -67,7 +69,7 @@ class GrantAuthorizationServiceNullWorkspaceTest {
 
         PolicyRequest malformed = new PolicyRequest("manage_session_participants_instance",
                 List.of(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS), List.of("*"),
-                ToolShape.OPAQUE, USER_ID, "not-a-uuid", "session-1");
+                ToolShape.OPAQUE, USER_ID, "not-a-uuid", "session-1", null, null);
         assertFalse(assertDoesNotThrow(() -> service.allowsUserOnly(malformed)));
     }
 
@@ -91,11 +93,13 @@ class GrantAuthorizationServiceNullWorkspaceTest {
                 new GrantIntersectionEvaluator(),
                 workspaces,
                 memberships,
-                mock(SessionTemporaryGrantStore.class));
+                mock(SessionTemporaryGrantStore.class),
+                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
 
         PolicyRequest workspaceScoped = new PolicyRequest("manage_session_participants",
                 List.of(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS), List.of("*"),
-                ToolShape.OPAQUE, USER_ID, UUID.randomUUID().toString(), "session-1");
+                ToolShape.OPAQUE, USER_ID, UUID.randomUUID().toString(), "session-1", null, null);
         assertFalse(assertDoesNotThrow(() -> service.allowsUserOnly(workspaceScoped)));
     }
 }

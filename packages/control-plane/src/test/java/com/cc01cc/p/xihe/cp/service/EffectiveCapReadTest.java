@@ -419,7 +419,7 @@ class EffectiveCapReadTest extends AbstractReusableIntegrationTest {
 
     private PolicyRequest request(Session session, String actionClass, String resource) {
         return new PolicyRequest("write_file", List.of(actionClass), List.of(resource), ToolShape.STRUCTURED,
-                userId.toString(), workspaceId.toString(), session.getId().toString());
+                userId.toString(), workspaceId.toString(), session.getId().toString(), null, null);
     }
 
     private void fixture() throws Exception {

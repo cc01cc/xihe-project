@@ -63,7 +63,7 @@ class McpGrantIntersectionTest {
     private boolean allows(boolean withServer, GrantIntersectionEvaluator.PermissionAtom... atoms) {
         List<String> resources = withServer ? List.of(OBJECT) : List.of(OBJECT, SERVER);
         PolicyRequest request = new PolicyRequest("write_file", List.of("write"), resources,
-                ToolShape.STRUCTURED, "user", WS, "session");
+                ToolShape.STRUCTURED, "user", WS, "session", null, null);
         return evaluator.allows(request, List.of(Set.of(atoms)));
     }
 

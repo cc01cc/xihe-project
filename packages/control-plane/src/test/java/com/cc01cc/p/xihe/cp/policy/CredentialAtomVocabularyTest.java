@@ -78,23 +78,23 @@ class CredentialAtomVocabularyTest {
     void credentialRequestsMustCarryAConcreteId() {
         String concrete = "credential:" + UUID.randomUUID();
         PolicyRequest ok = new PolicyRequest("probe", List.of("credential_use"), List.of(concrete),
-                ToolShape.STRUCTURED, "u", "w", null);
+                ToolShape.STRUCTURED, "u", "w", null, null, null);
         assertEquals(List.of(concrete), ok.resources());
 
         assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(
                 "probe", List.of("credential_use"), List.of("credential:*"),
-                ToolShape.STRUCTURED, "u", "w", null),
+                ToolShape.STRUCTURED, "u", "w", null, null, null),
                 "the wildcard must be rejected on the request side (I2)");
         assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(
                 "probe", List.of("credential_manage"), List.of("*"),
-                ToolShape.STRUCTURED, "u", "w", null),
+                ToolShape.STRUCTURED, "u", "w", null, null, null),
                 "a bare wildcard is never a concrete credential id");
         assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(
                 "probe", List.of("credential_use"), List.of("credential:not-a-uuid"),
-                ToolShape.STRUCTURED, "u", "w", null));
+                ToolShape.STRUCTURED, "u", "w", null, null, null));
 
         PolicyRequest legacy = new PolicyRequest("probe", List.of("read"), List.of("notes/today.md"),
-                ToolShape.STRUCTURED, "u", "w", null);
+                ToolShape.STRUCTURED, "u", "w", null, null, null);
         assertEquals(List.of("notes/today.md"), legacy.resources(),
                 "non-credential requests keep the existing shape");
     }

@@ -162,7 +162,7 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
     private boolean allows(Session session, String actionClass) {
         return grantAuthorizationService.allows(new PolicyRequest("write_file",
                 List.of(actionClass), List.of("src/main.java"), ToolShape.STRUCTURED,
-                userId, workspaceId.toString(), session.getId().toString()));
+                userId, workspaceId.toString(), session.getId().toString(), null, null));
     }
 
     // ── layer readers (the same tables the decision reads) ──────────────────

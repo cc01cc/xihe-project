@@ -185,7 +185,7 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
 
         UnitFixture brokenPath = unitFixture();
         doThrow(new IllegalArgumentException("Session principal path is invalid"))
-                .when(brokenPath.resolver()).resolveAgent(any(), any(), any());
+                .when(brokenPath.resolver()).resolveAgent(any(), any(), any(), any(), any());
         assertFalse(brokenPath.service().allows(brokenPath.request()),
                 "I4（评估异常 = fail-closed 拒绝）：主体路径解析异常必须 fail-closed 拒绝");
     }
@@ -229,7 +229,8 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
                 .findScopedGrants(eq(GrantPrincipalPathResolver.AGENT_PRINCIPAL), eq(unit.principalId()),
                         any(), any());
         verify(unit.bindingRepository(), times(1)).findById(any(WorkspaceAgentId.class));
-        verify(unit.resolver(), times(1)).resolveAgent(anyString(), anyString(), anyString());
+        verify(unit.resolver(), times(1))
+                .resolveAgent(anyString(), anyString(), anyString(), any(), any());
     }
 
     private record UnitFixture(AuthorizationGrantRepository grantRepository,
@@ -270,14 +271,16 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
                         session.getId(), session.getUserId(), session.getWorkspaceId(),
                         principalId.toString(), session.getSpawnedFromSessionId(),
                         session.getSpawnedFromRunId(), session.getSpawnedAt(), session.getKind());
-        when(resolver.resolveAgent(userId, workspaceId.toString(), sessionId))
+        when(resolver.resolveAgent(userId, workspaceId.toString(), sessionId, null, null))
                 .thenReturn(new GrantPrincipalPathResolver.AgentPath(principalId, List.of(sessionPathView)));
 
         GrantAuthorizationService service = new GrantAuthorizationService(grantRepository,
                 principalRepository, bindingRepository, resolver, new GrantIntersectionEvaluator(),
-                workspaceRepository, memberships, mock(SessionTemporaryGrantStore.class));
+                workspaceRepository, memberships, mock(SessionTemporaryGrantStore.class),
+                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
         PolicyRequest request = new PolicyRequest("spawn_agent", List.of("SPAWN_AGENT"), List.of("*"),
-                ToolShape.STRUCTURED, userId, workspaceId.toString(), sessionId);
+                ToolShape.STRUCTURED, userId, workspaceId.toString(), sessionId, null, null);
         return new UnitFixture(grantRepository, bindingRepository, resolver, service, principalId, request);
     }
 
@@ -306,6 +309,7 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
     private Session saveAgentSession(UUID wsId, String ownerId, String title, ArrayNode cap) {
         Session session = new Session(wsId.toString(), ownerId, title);
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionIds.add(saved.getId());

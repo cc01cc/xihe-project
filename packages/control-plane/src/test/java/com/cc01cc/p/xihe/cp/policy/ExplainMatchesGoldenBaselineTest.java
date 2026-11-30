@@ -167,7 +167,7 @@ class ExplainMatchesGoldenBaselineTest {
                 continue;
             }
             PolicyRequest request = new PolicyRequest("test_tool", List.of(atom), List.of("*"),
-                    ToolShape.OPAQUE, "user-1", null, null);
+                    ToolShape.OPAQUE, "user-1", null, null, null, null);
             GrantIntersectionEvaluator.GrantExplanation explanation = evaluator.explain(request, List.of(
                     new GrantIntersectionEvaluator.PrincipalLevel("user-grants", List.of(
                             // task-933: a non-import source carries no origin template
@@ -272,7 +272,7 @@ class ExplainMatchesGoldenBaselineTest {
                 ToolShape.valueOf(row.path("shape").asText("STRUCTURED")),
                 "user-1",
                 "workspace-1",
-                "session-1");
+                "session-1", null, null);
     }
 
     private GrantIntersectionEvaluator evaluatorWithScopes(JsonNode root) {

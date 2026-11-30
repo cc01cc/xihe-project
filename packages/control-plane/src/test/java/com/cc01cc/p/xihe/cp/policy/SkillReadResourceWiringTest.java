@@ -61,7 +61,7 @@ class SkillReadResourceWiringTest {
                 + skillId + "\"}}}";
         return new PolicyRequest("skill_read", List.of(ToolFaceRegistry.ACTION_READ),
                 PolicyResourceExtractor.extract(body), ToolShape.STRUCTURED,
-                "user-1", "workspace-1", "session-1");
+                "user-1", "workspace-1", "session-1", null, null);
     }
 
     private Set<GrantIntersectionEvaluator.PermissionAtom> grantFor(UUID skillId) throws Exception {
