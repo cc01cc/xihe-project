@@ -20,9 +20,9 @@ const requestMock = vi.hoisted(() =>
     vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
 );
 const routeState = vi.hoisted(() => ({
-    name: "workspace-session" as string,
+    name: "workbench-session" as string,
     params: { workspaceId: "workspace-1" } as Record<string, string | undefined>,
-    path: "/workspace/workspace-1",
+    path: "/workbench/workspace-1",
     query: {} as Record<string, string>,
 }));
 
@@ -47,9 +47,9 @@ vi.mock("vue-router", () => ({
                     : typeof target.path === "string"
                       ? target.path
                       : "";
-            const sessionMatch = /\/workspace\/([^/]+)\/session\/([^/?#]+)/.exec(path);
+            const sessionMatch = /\/workbench\/([^/]+)\/session\/([^/?#]+)/.exec(path);
             if (sessionMatch) {
-                routeState.name = "workspace-session";
+                routeState.name = "workbench-session";
                 routeState.params = {
                     workspaceId: sessionMatch[1],
                     sessionId: sessionMatch[2],
@@ -290,17 +290,17 @@ const mountedWrappers: VueWrapper[] = [];
 function mountView(options: { routeName?: string; sessionId?: string | null } = {}): VueWrapper {
     const routedSessionId =
         options.sessionId !== undefined ? options.sessionId : useSessionStore().currentSessionId;
-    routeState.name = options.routeName ?? "workspace-session";
+    routeState.name = options.routeName ?? "workbench-session";
     routeState.params = {
         workspaceId: "workspace-1",
         ...(routedSessionId ? { sessionId: routedSessionId } : {}),
     };
     routeState.path =
-        routeState.name === "workspace-sessions"
-            ? "/workspace/workspace-1/sessions"
+        routeState.name === "workbench-workspace"
+            ? "/workbench/workspace-1"
             : routedSessionId
-              ? `/workspace/workspace-1/session/${routedSessionId}`
-              : "/workspace/workspace-1";
+              ? `/workbench/workspace-1/session/${routedSessionId}`
+              : "/workbench/workspace-1";
     const wrapper = mount(WorkspaceView, { global: { plugins: [i18n], stubs } });
     mountedWrappers.push(wrapper);
     return wrapper;
@@ -427,9 +427,9 @@ afterEach(() => {
 });
 
 describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
-    it("/workspace/:id/sessions never adopts currentSession as page identity", async () => {
+    it("/workbench/:id never adopts currentSession as page identity", async () => {
         useSessionStore().currentSessionId = SESSION_A;
-        const wrapper = mountView({ routeName: "workspace-sessions", sessionId: null });
+        const wrapper = mountView({ routeName: "workbench-workspace", sessionId: null });
         await settle();
         await flushPromises();
 
@@ -998,6 +998,20 @@ it("creates the session directly with the default agent and never opens the pick
     expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
 });
 
+it("opens the picker without submitting an empty principal when the list has no default", async () => {
+    mockedApi.createSession.mockClear();
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-other", false)]);
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    expect(mockedApi.createSession).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(true);
+});
+
 it("falls back to the agent picker only when the default agent is rejected with 400", async () => {
     mockedApi.createSession.mockClear();
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
@@ -1039,7 +1053,9 @@ it("falls back to the agent picker only when the default agent is rejected with 
 it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 detail 只在技术详情展开后渲染", async () => {
     mockedApi.createSession.mockClear();
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", false)]);
+    // task-1669：默认标记以服务端列表为准。这里模拟“列表曾给出默认，但创建时已失效”，
+    // 仍要验证 CP 400 的错误呈现与手动选择回退；列表本身没有默认则不应发起空 principal 请求。
+    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
     const rawDetail =
         "agentPrincipalId is required: no usable default agent was resolved. " +
         "Set one with PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}/default.";

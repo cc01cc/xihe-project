@@ -40,12 +40,12 @@ vi.mock("vue-router", () => ({
     RouterLink: { template: "<a><slot /></a>" },
     useRoute: () => ({
         name: routeState.routeName,
-        path: `/workspace/${WORKSPACE_ID}/environment`,
+        path: `/workbench/${WORKSPACE_ID}/environment`,
         params: { workspaceId: WORKSPACE_ID },
         query: {},
     }),
     useRouter: () => ({
-        resolve: () => ({ href: "/", name: "workspace" }),
+        resolve: () => ({ href: "/", name: "workbench-workspace" }),
         getRoutes: () => [],
     }),
 }));
@@ -53,7 +53,7 @@ vi.mock("vue-router", () => ({
 vi.mock("../../../../composables/useWorkspaceNav", () => ({
     useWorkspaceNav: () => ({
         trail: {
-            rootPath: `/workspace/${WORKSPACE_ID}`,
+            rootPath: `/workbench/${WORKSPACE_ID}`,
             container: { label: "演示工作区" },
         },
     }),

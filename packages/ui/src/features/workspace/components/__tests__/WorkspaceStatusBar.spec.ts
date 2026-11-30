@@ -36,25 +36,25 @@ vi.mock("vue-router", () => ({
     useRoute: () =>
         ({
             name: routeState.routeName,
-            path: `/workspace/${WORKSPACE_ID}/environment`,
+            path: `/workbench/${WORKSPACE_ID}/environment`,
             params: { workspaceId: WORKSPACE_ID },
             query: {},
         }) as unknown as RouteLocationNormalizedLoaded,
     useRouter: () => ({
         resolve: (to: { name?: string; params?: Record<string, string> }) => ({
             href:
-                to.name === "workspace"
-                    ? `/workspace/${String(to.params?.workspaceId ?? "")}`
-                    : `/workspace/${String(to.params?.workspaceId ?? "")}/${String(to.name)}`,
+                to.name === "workbench-workspace"
+                    ? `/workbench/${String(to.params?.workspaceId ?? "")}`
+                    : `/workbench/${String(to.params?.workspaceId ?? "")}/${String(to.name)}`,
             name: to.name,
         }),
         getRoutes: () => [
             {
-                name: "workspace",
+                name: "workbench-workspace",
                 meta: {
                     workspacePage: {
-                        id: "sessions",
-                        labelKey: "workspaceNav.sessions",
+                        id: "workbench",
+                        labelKey: "workspaceNav.workbench",
                         order: 10,
                     },
                 },
@@ -204,7 +204,7 @@ describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => 
      */
     it("chat 页（无独立页名）只有两段且没有 aria-current —— 设计如此，判据只对多级页面成立", async () => {
         await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
-        routeState.routeName = "workspace-session";
+        routeState.routeName = "workbench-session";
         const wrapper = await mountBar();
 
         // 数 `breadcrumb-item`（vendor 的 `li` 会同时承载条目与分隔符 ⇒ 直接数 `li` 会多一个）。

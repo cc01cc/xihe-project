@@ -189,14 +189,16 @@ describe("globalModules：模块路径判定", () => {
 
     it("moduleForPath 按 basePath 归属模块（设置的用户层也归「设置」）", () => {
         expect(moduleForPath("/settings/user/model-config")?.id).toBe("settings");
-        // task-34：模块入口 /workbench 与容器页 /workspace/:id/** 都归「工作台」。
+        // task-1655：模块入口 /workbench 与容器页 /workbench/:id/** 都归「工作台」。
         expect(moduleForPath("/workbench")?.id).toBe("workbench");
-        expect(moduleForPath("/workspace/ws-1")?.id).toBe("workbench");
+        expect(moduleForPath("/workbench/ws-1")?.id).toBe("workbench");
+        // 旧容器前缀已退役，不应再归任何模块。
+        expect(moduleForPath("/workspace/ws-1")?.id).toBeUndefined();
         expect(moduleForPath("/resources/credentials")?.id).toBe("resources");
-        // task-11：实例级自动化任务总览归自己的模块，**不**被 /workspace 容器前缀吞成工作台。
+        // task-11：实例级自动化任务总览归自己的模块，**不**被 /workbench 容器前缀吞成工作台。
         expect(moduleForPath("/scheduled-tasks")?.id).toBe("scheduled-tasks");
         // 容器内的同名子页仍归工作台 —— 两个面不互相挂载（判据写在 SCHEDULED_TASKS_PATH 注释里）。
-        expect(moduleForPath("/workspace/ws-1/scheduled-tasks")?.id).toBe("workbench");
+        expect(moduleForPath("/workbench/ws-1/scheduled-tasks")?.id).toBe("workbench");
         expect(moduleForPath("/chat/abc")?.id).toBeUndefined();
     });
 

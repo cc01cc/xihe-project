@@ -6,6 +6,7 @@ import { useAuthStore } from "../../../stores/auth";
 import { MoreHorizontal, PanelLeft, Plus } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import {
+    workspaceEnvironmentPath,
     workspaceScheduledTasksPath,
     workspaceSessionsPath,
     workspaceSettingsPath,
@@ -64,7 +65,7 @@ const membersBadgeCount = computed(() => {
 
 function openEnvironment() {
     const id = props.workspaceId || auth.currentWorkspaceId;
-    if (id) router.push(`/workspace/${id}/environment`);
+    if (id) router.push(workspaceEnvironmentPath(id));
 }
 
 function openScheduledTasks() {

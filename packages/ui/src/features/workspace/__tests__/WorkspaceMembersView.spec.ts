@@ -32,7 +32,7 @@ vi.mock("vue-router", () => ({
     useRoute: () =>
         ({
             name: "workspace-members",
-            path: `/workspace/${routeState.workspaceId}/members`,
+            path: `/workbench/${routeState.workspaceId}/members`,
             params: { workspaceId: routeState.workspaceId },
             query: routeState.query,
         }) as unknown as RouteLocationNormalizedLoaded,

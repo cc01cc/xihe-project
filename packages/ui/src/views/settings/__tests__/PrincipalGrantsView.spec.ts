@@ -61,7 +61,7 @@ function makeMountRouter(): Router {
             { path: "/settings/presets", component: { template: "<div />" } },
             { path: "/workspace", component: { template: "<div />" } },
             {
-                path: "/workspace/:workspaceId/session/:sessionId",
+                path: "/workbench/:workspaceId/session/:sessionId",
                 component: { template: "<div />" },
             },
             { path: "/:pathMatch(.*)*", component: { template: "<div />" } },

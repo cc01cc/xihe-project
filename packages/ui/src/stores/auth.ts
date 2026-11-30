@@ -832,7 +832,7 @@ export const useAuthStore = defineStore("auth", () => {
     registerWorkspaceContextRequired(() => {
         clearTabWorkspace();
         if (window.location.pathname !== "/workbench" && window.location.pathname !== "/login") {
-            void router.push({ name: "workspace-home" });
+            void router.push({ name: "workbench-home" });
         }
     });
 

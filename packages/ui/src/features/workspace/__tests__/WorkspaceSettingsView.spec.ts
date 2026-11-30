@@ -33,11 +33,11 @@ vi.mock("vue-router", () => ({
     useRoute: () =>
         ({
             name: "workspace-settings",
-            path: `/workspace/${routeState.workspaceId}/settings`,
+            path: `/workbench/${routeState.workspaceId}/settings`,
             params: { workspaceId: routeState.workspaceId, domain: routeState.domain },
             query: routeState.query,
             hash: "",
-            fullPath: `/workspace/${routeState.workspaceId}/settings`,
+            fullPath: `/workbench/${routeState.workspaceId}/settings`,
             matched: [],
             redirectedFrom: undefined,
             meta: {},
@@ -413,7 +413,7 @@ describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁�
         await flushPromises();
 
         expect(deleteCalls().length).toBe(1);
-        expect(routerSpies.replace).toHaveBeenCalledWith({ name: "workspace-home" });
+        expect(routerSpies.replace).toHaveBeenCalledWith({ name: "workbench-home" });
         wrapper.unmount();
     });
 
@@ -490,7 +490,7 @@ describe("WorkspaceSettingsView 权限一致性 (PLAN-0560 T3.6)", () => {
 });
 
 describe("WorkspaceSettingsView 错误回退 (PLAN-0560 T4.1)", () => {
-    it("redirects to workspace-home on WORKSPACE_FORBIDDEN", async () => {
+    it("redirects to workbench-home on WORKSPACE_FORBIDDEN", async () => {
         // fixture 缓存短路会让 selectWorkspace 直接命中；清空后强制走真实请求。
         localStorage.removeItem("xihe-workspace");
         sessionStorage.clear();
@@ -512,7 +512,7 @@ describe("WorkspaceSettingsView 错误回退 (PLAN-0560 T4.1)", () => {
         });
         await mountView();
 
-        expect(routerSpies.replace).toHaveBeenCalledWith({ name: "workspace-home" });
+        expect(routerSpies.replace).toHaveBeenCalledWith({ name: "workbench-home" });
     });
 });
 

@@ -45,10 +45,10 @@ export function useWorkbenchDeepLinks(options: WorkbenchDeepLinkOptions) {
     );
 
     /**
-     * task-1409（用户 2026-11-28 裁 (a)）：深链 `/workspace/{id}?agent=<principalId>` 的落地端。
+     * task-1409（用户 2026-11-28 裁 (a)）：深链 `/workbench/{id}?agent=<principalId>` 的落地端。
      *
      * <p>旧形态把它接到 dock 的 `agents` 页签，而那个页签是迁页残留 —— 成员页早已承载同一个
-     * `WorkspaceAgentsPanel`。现在深链**改指成员页**：`/workspace/{id}/members?agent=<pid>`，
+     * `WorkspaceAgentsPanel`。现在深链**改指成员页**：`/workbench/{id}/members?agent=<pid>`，
      * 由成员页把该主体展开在合并后的成员列表里（`WorkspaceAgentsPanel#expandPrincipalId`）。
      * 不再碰布局，也就不会把用户的页签集合写坏。</p>
      */
@@ -59,7 +59,7 @@ export function useWorkbenchDeepLinks(options: WorkbenchDeepLinkOptions) {
      * 这里按**路由 name** 让位（不匹配 sessionId 段），保证同一屏只有一颗开关。
      * 其它工作区页（无会话头）仍由本行的开合图标承担。
      */
-    const onSessionRoute = computed(() => route.name === "workspace-session");
+    const onSessionRoute = computed(() => route.name === "workbench-session");
     const deepLinkAgentId = computed<string | null>(() => {
         const value = route.query.agent;
         return typeof value === "string" && value.length > 0 ? value : null;

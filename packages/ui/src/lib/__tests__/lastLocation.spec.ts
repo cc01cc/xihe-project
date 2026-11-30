@@ -79,7 +79,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
             kind: "workspace",
             workspaceId: WS,
             sessionId: null,
-            page: "sessions",
+            page: "workbench",
         });
         expect(readLastLocation()?.sessionId).toBeNull();
         writeLastLocation({ kind: "standalone", workspaceId: WS, sessionId: SESS, page: null });
@@ -107,7 +107,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
     });
 
     it("失效判据：at 超龄（21d）读时丢弃并清键；新鲜记录保留", () => {
-        seed(pageEntry("sessions", "2026-10-20T08:00:00.000Z"));
+        seed(pageEntry("workbench", "2026-10-20T08:00:00.000Z"));
         expect(readLastLocation(NOW)).toBeNull();
         expect(localStorage.getItem(LAST_LOCATION_KEY)).toBeNull();
         seed(pageEntry("environment", "2026-11-16T08:00:00.000Z"));
@@ -152,14 +152,14 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
     });
 
     it("task-34：未知 page id / page 类型错 一律丢弃并清键", () => {
-        for (const page of ["workspace-home", "context", 42, { id: "settings" }]) {
-            seed({ ...pageEntry("sessions", new Date(NOW).toISOString()), page });
+        for (const page of ["workbench-home", "context", 42, { id: "settings" }]) {
+            seed({ ...pageEntry("workbench", new Date(NOW).toISOString()), page });
             expect(readLastLocation(NOW), "page=" + JSON.stringify(page)).toBeNull();
             expect(localStorage.getItem(LAST_LOCATION_KEY)).toBeNull();
         }
     });
 
-    it("task-34（DSD-1476 ①）：6 个内容页 + 会话页逐一写读回环（页维度不丢、不串页）", () => {
+    it("task-1655：7 个内容页 + 会话页逐一写读回环（页维度不丢、不串页）", () => {
         // 每个内容页：写入 ⇒ 读回 ⇒ 解析成地址，三处必须指向同一页。
         for (const page of WORKSPACE_PAGE_IDS) {
             const written = writeLastLocation({
@@ -182,7 +182,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
         writeLastLocation({ kind: "workspace", workspaceId: WS, sessionId: SESS, page: null });
         expect(readLastLocation()).toMatchObject({ sessionId: SESS, page: null });
         expect(resolveLastLocationTarget(readLastLocation()!)).toBe(
-            `/workspace/${WS}/session/${SESS}`,
+            `/workbench/${WS}/session/${SESS}`,
         );
     });
 
@@ -198,17 +198,17 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
 describe("resolveLastLocationTarget（守卫恢复的唯一读法）", () => {
     it("会话页 / 独立会话 / 裸工作区 → 对应路径", () => {
         expect(resolveLastLocationTarget(sessionEntry(WS, SESS))).toBe(
-            `/workspace/${WS}/session/${SESS}`,
+            `/workbench/${WS}/session/${SESS}`,
         );
         expect(
             resolveLastLocationTarget({
                 kind: "workspace",
                 workspaceId: WS,
                 sessionId: null,
-                page: "sessions",
+                page: "workbench",
                 at: "",
             }),
-        ).toBe(`/workspace/${WS}`);
+        ).toBe(`/workbench/${WS}`);
         expect(
             resolveLastLocationTarget({
                 kind: "standalone",
@@ -220,16 +220,17 @@ describe("resolveLastLocationTarget（守卫恢复的唯一读法）", () => {
         ).toBe(`/chat/${SESS}`);
     });
 
-    it("task-34：6 个工作区二级页各自还原成自己的地址（sessions 是裸工作区路径）", () => {
+    it("task-1655：7 个工作区二级页各自还原成自己的地址（workbench 是工作区根地址）", () => {
         const expected: Record<string, string> = {
-            sessions: `/workspace/${WS}`,
-            environment: `/workspace/${WS}/environment`,
-            "scheduled-tasks": `/workspace/${WS}/scheduled-tasks`,
-            resources: `/workspace/${WS}/resources`,
-            members: `/workspace/${WS}/members`,
-            settings: `/workspace/${WS}/settings`,
+            overview: `/workbench/${WS}/overview`,
+            workbench: `/workbench/${WS}`,
+            environment: `/workbench/${WS}/environment`,
+            "scheduled-tasks": `/workbench/${WS}/scheduled-tasks`,
+            resources: `/workbench/${WS}/resources`,
+            members: `/workbench/${WS}/members`,
+            settings: `/workbench/${WS}/settings`,
         };
-        // 判据与清单同源：页清单只允许这 6 条（多一条就必须在这里与路由表各出现一次）。
+        // 判据与清单同源：页清单只允许这 7 条（多一条就必须在这里与路由表各出现一次）。
         expect(Object.keys(expected).sort()).toEqual([...WORKSPACE_PAGE_IDS].sort());
         for (const [page, path] of Object.entries(expected)) {
             expect(
@@ -261,12 +262,12 @@ describe("resolveLastLocationTarget（守卫恢复的唯一读法）", () => {
     });
 
     it("sessionId 非 UUID 退一格回会话列表页（不编造、不进死路）", () => {
-        expect(resolveLastLocationTarget(sessionEntry(WS, "not-a-uuid"))).toBe(`/workspace/${WS}`);
+        expect(resolveLastLocationTarget(sessionEntry(WS, "not-a-uuid"))).toBe(`/workbench/${WS}`);
     });
 
     it("其它 tab 的落点不影响本 tab 判定（WS_OTHER 只是另一个值）", () => {
         expect(resolveLastLocationTarget(pageEntry("members", "", WS_OTHER))).toBe(
-            `/workspace/${WS_OTHER}/members`,
+            `/workbench/${WS_OTHER}/members`,
         );
     });
 });
@@ -298,7 +299,7 @@ describe("isExplicitPickerEntry（H4-c 判据：显式进 picker 不是恢复入
         expect(isExplicitPickerEntry({ redirectedFrom: { path: "/workbench" } })).toBe(false);
         expect(
             isExplicitPickerEntry({
-                redirectedFrom: { path: `/workspace/${WS}/session/${SESS}` },
+                redirectedFrom: { path: `/workbench/${WS}/session/${SESS}` },
             }),
         ).toBe(false);
         expect(isExplicitPickerEntry({ redirectedFrom: { path: "/workspaces" } })).toBe(false);
@@ -317,7 +318,7 @@ describe("isColdEntryNavigation（task-145 ① 判据：只有冷启恢复）", 
         expect(isColdEntryNavigation({ matched: [{ path: "/workbench" }] })).toBe(false);
         expect(
             isColdEntryNavigation({
-                matched: [{ path: "/workspace/:workspaceId" }, { path: "" }],
+                matched: [{ path: "/workbench/:workspaceId" }, { path: "" }],
             }),
         ).toBe(false);
     });
@@ -369,15 +370,17 @@ describe("lastLocationForRoute（H2 写点的取值来源）", () => {
     it("会话页 / 会话列表页 / 独立会话映射到条目", () => {
         expect(
             lastLocationForRoute({
-                name: "workspace-session",
+                name: "workbench-session",
                 params: { workspaceId: WS, sessionId: SESS },
             }),
         ).toEqual({ kind: "workspace", workspaceId: WS, sessionId: SESS, page: null });
-        expect(lastLocationForRoute({ name: "workspace", params: { workspaceId: WS } })).toEqual({
+        expect(
+            lastLocationForRoute({ name: "workbench-workspace", params: { workspaceId: WS } }),
+        ).toEqual({
             kind: "workspace",
             workspaceId: WS,
             sessionId: null,
-            page: "sessions",
+            page: "workbench",
         });
         expect(
             lastLocationForRoute({ name: "standalone-chat", params: { sessionId: SESS } }),
@@ -392,7 +395,7 @@ describe("lastLocationForRoute（H2 写点的取值来源）", () => {
     it("task-34：带 meta.workspacePage 的工作区二级页逐页入账（页 id 从 meta 取，不靠路由名猜）", () => {
         for (const page of WORKSPACE_PAGE_IDS) {
             const entry = lastLocationForRoute({
-                name: "workspace-" + page,
+                name: "page-" + page,
                 params: { workspaceId: WS },
                 meta: { workspacePage: { id: page, labelKey: "workspaceNav.x", order: 1 } },
             });
@@ -412,7 +415,7 @@ describe("lastLocationForRoute（H2 写点的取值来源）", () => {
     });
 
     it("picker / 登录 / 设置区 / 无工作区 id 一律不记（null，不覆盖已有上一跳）", () => {
-        for (const name of ["workspace-home", "login", "register", "settings-user-domain-config"]) {
+        for (const name of ["workbench-home", "login", "register", "settings-user-domain-config"]) {
             expect(lastLocationForRoute({ name, params: {} }), name).toBeNull();
         }
         // 带 meta 但路由里没有 workspaceId 段（不属于工作区容器）⇒ 不记。

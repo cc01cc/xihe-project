@@ -1,8 +1,8 @@
 import type { WorkspacePageMeta } from "./workspacePages";
 
 /**
- * 工作台模块的 **picker 入口**（旧模块 URL `/workspace`）：路由表把它声明成 redirect 记录
- * （⇒ `/workbench` 的 `workspace-home`，无 tab 上下文时渲染 `WorkspacePicker`）。
+ * 工作台模块的**旧模块入口** `/workspace`：路由表把它声明成 redirect 记录
+ * （⇒ `/workbench` 的 `workbench-home`，无 tab 上下文时渲染 `WorkspacePicker`）。
  *
  * <p><b>为什么是一处定义</b>：这个路径有两个互不相邻的消费者 —— ① 路由表的 redirect 记录；
  * ② `lib/lastLocation.ts#isExplicitPickerEntry`（task-111 / H4-c：**冷启显式进 picker 不是
@@ -13,23 +13,28 @@ import type { WorkspacePageMeta } from "./workspacePages";
 export const WORKSPACE_PICKER_PATH = "/workspace";
 
 /**
- * 工作区**根地址**（task-1564 / D-1963）：现在渲染只读「概览」页，不再是工作台。
+ * 工作区**根地址**（task-1655）：Workbench > Workspace 后，根地址就是工作台页。
  *
  * <p>凡是「进入工作区」而不指定页的地方（建工作区成功后、返回工作区、面包屑根段）都用它，
- * 语义是「带我到这个工作区的概览」——不是「带我到工作台」。</p>
+ * 语义是「带我到这个工作区的工作台」。概览是二级页 `/overview`，不再占根地址。</p>
  */
 export function workspacePath(workspaceId: string): string {
-    return `/workspace/${encodeURIComponent(workspaceId)}`;
+    return `/workbench/${encodeURIComponent(workspaceId)}`;
 }
 
 /**
- * 工作区**工作台**地址（task-1564 / D-1963）：左会话列表 + 中栏 + 右容器页签。
+ * 工作区**工作台**地址（task-1655）：与工作区根地址同址。
  *
  * <p>高频动作（新建会话、导入源、关闭末页签回落）一律落这里；落根地址只会让概览页原地
  * 消费不到它们的 query（task-147 / DSD-1514「点了没反应」的回归形态）。</p>
  */
 export function workspaceSessionsPath(workspaceId: string): string {
-    return `${workspacePath(workspaceId)}/sessions`;
+    return workspacePath(workspaceId);
+}
+
+/** 工作区**概览**地址（task-1655）：工作台内的只读概览，不再是工作区根地址。 */
+export function workspaceOverviewPath(workspaceId: string): string {
+    return `${workspacePath(workspaceId)}/overview`;
 }
 
 export function workspaceSessionPath(workspaceId: string, sessionId: string): string {
@@ -69,7 +74,7 @@ export function workspaceMembersPath(workspaceId: string): string {
  */
 export const WORKSPACE_PAGE_IDS = [
     "overview",
-    "sessions",
+    "workbench",
     "environment",
     "scheduled-tasks",
     "resources",
@@ -83,12 +88,12 @@ export function isWorkspacePageId(value: unknown): value is WorkspacePageId {
     return typeof value === "string" && (WORKSPACE_PAGE_IDS as readonly string[]).includes(value);
 }
 
-/** 页 id → 地址（`overview` 是裸工作区路径；`sessions` 是 `/sessions`，task-1564 起两者分开）。 */
+/** 页 id → 地址（`workbench` 是工作区根地址；`overview` 是其下的二级页）。 */
 export function workspacePagePath(workspaceId: string, page: WorkspacePageId): string {
     switch (page) {
         case "overview":
-            return workspacePath(workspaceId);
-        case "sessions":
+            return workspaceOverviewPath(workspaceId);
+        case "workbench":
             return workspaceSessionsPath(workspaceId);
         case "environment":
             return workspaceEnvironmentPath(workspaceId);

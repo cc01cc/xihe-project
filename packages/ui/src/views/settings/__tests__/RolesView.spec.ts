@@ -156,7 +156,7 @@ function makeRouter(): Router {
             ...SETTINGS_ROUTE_PATHS.map((path) => ({ path, component: { template: "<div />" } })),
             { path: "/workspace", component: { template: "<div />" } },
             {
-                path: "/workspace/:workspaceId/session/:sessionId",
+                path: "/workbench/:workspaceId/session/:sessionId",
                 component: { template: "<div />" },
             },
             { path: "/:pathMatch(.*)*", component: { template: "<div />" } },

@@ -51,7 +51,7 @@ vi.mock("vue-router", () => ({
         currentRoute: { value: {} },
     }),
     createWebHistory: () => ({}),
-    useRoute: () => ({ params: {}, path: "/workspace/workspace-1", query: routeQuery.value }),
+    useRoute: () => ({ params: {}, path: "/workbench/workspace-1", query: routeQuery.value }),
     useRouter: () => ({
         push: routerPush as unknown as Router["push"],
         replace: routerReplace as unknown as Router["replace"],

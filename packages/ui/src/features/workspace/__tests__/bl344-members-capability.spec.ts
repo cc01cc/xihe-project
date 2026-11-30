@@ -40,11 +40,11 @@ vi.mock("vue-router", () => ({
     useRoute: () =>
         ({
             name: "workspace-members",
-            path: `/workspace/${routeState.workspaceId}/members`,
+            path: `/workbench/${routeState.workspaceId}/members`,
             params: { workspaceId: routeState.workspaceId },
             query: routeState.query,
             hash: "",
-            fullPath: `/workspace/${routeState.workspaceId}/members`,
+            fullPath: `/workbench/${routeState.workspaceId}/members`,
             matched: [],
             redirectedFrom: undefined,
             meta: {},

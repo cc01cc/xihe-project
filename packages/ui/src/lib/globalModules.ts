@@ -69,16 +69,6 @@ export const WORKBENCH_PATH = "/workbench";
 export const NOTIFICATIONS_PATH = "/notifications";
 
 /**
- * 工作台的**容器前缀**（`/workspace/:id/**`）：模块入口搬到 `/workbench` 后，落在容器页时
- * rail 仍应点亮「工作台」—— 容器是工作台模块的**内容面**（task-34 前单一 basePath 同时覆盖两者）。
- *
- * <p>为什么不从 `lib/workspacePages.ts` 的 `WORKSPACE_ROOT_PREFIX` 导入：那两个文件**互不 import**
- * 是既有约定（`workspacePages.ts:10-14`：全局模块清单与容器内页清单是两份清单，硬并会让「工作台」
- * 在两处各出现一次而语义不同）。所以这里只持有**容器根**这一个字面量，不持有任何页面段。</p>
- */
-const WORKBENCH_CONTAINER_PREFIX = "/workspace";
-
-/**
  * 组织成员模块的落地路径（PLAN-0773 M3 / task-240，Lead 裁 (a)：实例级面进全局模块）。
  * 与工作台同构：模块只有一条全局路由，二级菜单只有「回到本页」一项，也不是手写路径字面量
  * —— 路由表里的 `/members` 与本常量同源（判据同 WORKBENCH_PATH 注释）。
@@ -92,9 +82,9 @@ export const ORG_MEMBERS_PATH = "/members";
  * 也不是资源，是**实例级的读面**（列表跨工作区聚合，数据面在 CP 的 `GET /api/v1/scheduled-tasks`，
  * 来源 task-10）。所以它和工作台 / 组织成员同一类：一条全局路由、二级菜单只有「回到本页」一项。</p>
  *
- * <p><b>与 `WORKBENCH_CONTAINER_PREFIX` 同一口径</b>：本文件只持有**这一个**字面量，不持有页面段；
- * 容器内的 `/workspace/:id/scheduled-tasks` 是**另一个面**（工作区作用域，本来就有），两者
- * 不互相挂载 —— 与「组织成员 `/members` vs 容器 `/workspace/:id/members`」是同一条既有裁定。</p>
+ * <p><b>与 `WORKSPACE_ROOT_PREFIX` 同一口径</b>：本文件只持有**这一个**字面量，不持有页面段；
+ * 容器内的 `/workbench/:id/scheduled-tasks` 是**另一个面**（工作区作用域，本来就有），两者
+ * 不互相挂载 —— 与「组织成员 `/members` vs 容器 `/workbench/:id/members`」是同一条既有裁定。</p>
  *
  * <p><b>「路由真的存在」这件事不由本注释保证</b>（task-934 的真实事故）：注释曾声称
  * 「路由表里的 `/scheduled-tasks` 与该常量同源」，而路由表当时根本没有这条记录 ⇒ 全局导航的
@@ -215,9 +205,7 @@ export function isModulePathMatch(modulePath: string, routePath: string): boolea
 export function moduleForPath(routePath: string): GlobalModuleDef | undefined {
     const byBasePath = GLOBAL_MODULES.find((def) => isModulePathMatch(def.basePath, routePath));
     if (byBasePath) return byBasePath;
-    // task-34：容器页（`/workspace/:id/**`）归「工作台」模块 —— 该模块的入口是 `/workbench`，
-    // 但内容面仍是工作区容器；不补这条，进工作区后 rail 一个模块都不亮（回归）。
-    return isModulePathMatch(WORKBENCH_CONTAINER_PREFIX, routePath)
-        ? globalModule("workbench")
-        : undefined;
+    // task-1655：工作区容器已迁到 `/workbench/:id/**`，模块 basePath 自身覆盖容器页；
+    // 不再保留 `/workspace/**` 这个已退役的容器前缀。
+    return undefined;
 }

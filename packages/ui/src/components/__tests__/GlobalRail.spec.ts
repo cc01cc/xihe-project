@@ -4,10 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import GlobalRail from "../sidebar/GlobalRail.vue";
-import {
-    GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
-    useGlobalRailState,
-} from "../sidebar/globalRailState";
+import { GLOBAL_RAIL_OPEN_WIDTH_DEFAULT, useGlobalRailState } from "../sidebar/globalRailState";
 import { useAuthStore } from "../../stores/auth";
 import { defaultLayerPath, defaultResourcePath } from "../../lib/settingsIa";
 
@@ -78,8 +75,8 @@ const { pushSpy, routeState, mockRouteRecords } = vi.hoisted(() => ({
     pushSpy: vi.fn<Router["push"]>(),
     routeState: {
         params: {} as Record<string, string>,
-        name: "workspace",
-        path: "/workspace/ws-1",
+        name: "workbench-workspace",
+        path: "/workbench/ws-1",
     },
 }));
 
@@ -101,7 +98,7 @@ vi.mock("vue-router", () => ({
         getRoutes: () => mockRouteRecords,
         resolve: (target: { name: string; params: Record<string, string> }) => ({
             href:
-                "/workspace/" +
+                "/workbench/" +
                 (target.params.workspaceId ?? "") +
                 (target.name === "workspace-scheduled-tasks"
                     ? "/scheduled-tasks"
@@ -179,8 +176,8 @@ beforeEach(() => {
         width: GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
     };
     pushSpy.mockClear();
-    routeState.name = "workspace";
-    routeState.path = "/workspace/ws-1";
+    routeState.name = "workbench-workspace";
+    routeState.path = "/workbench/ws-1";
 });
 
 describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
@@ -403,7 +400,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         ).toBe("true");
         expect(wrapperLocks.find('[data-testid="global-rail-admin"]').exists()).toBe(false);
 
-        routeState.path = "/workspace/ws-1";
+        routeState.path = "/workbench/ws-1";
         const wrapper2 = await mountRail();
         expect(
             wrapper2.get('[data-testid="global-rail-module-workbench"]').attributes("data-active"),
@@ -530,8 +527,8 @@ describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => 
         const auth = patchAuth();
         auth.$patch({ workspace: { id: "ws-1", name: "WS One" } });
         routeState.params = {};
-        routeState.name = "workspace";
-        routeState.path = "/workspace/ws-1";
+        routeState.name = "workbench-workspace";
+        routeState.path = "/workbench/ws-1";
         const wrapper = await mountRail();
         // ③ 带上下文时模块基线不变，且面板族仍然一个都没有。
         expect(moduleRows(wrapper)).toEqual(MODULE_ROW_BASELINE);

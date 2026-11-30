@@ -206,7 +206,7 @@ function goBackToWorkspace() {
 
 async function loadWorkspace() {
     if (!workspaceId.value) {
-        await router.replace({ name: "workspace-home" });
+        await router.replace({ name: "workbench-home" });
         return;
     }
     loading.value = true;
@@ -222,7 +222,7 @@ async function loadWorkspace() {
     } catch (cause) {
         const code = cause instanceof ApiError ? cause.problem.code : "";
         if (code === "WORKSPACE_FORBIDDEN" || code === "WORKSPACE_NOT_FOUND") {
-            await router.replace({ name: "workspace-home" });
+            await router.replace({ name: "workbench-home" });
             return;
         }
         const message = cause instanceof Error ? cause.message : t("workspace.settingsLoadFailed");
@@ -275,7 +275,7 @@ async function handleSave() {
     }
 }
 
-// T2.6 删除（OWNER）：逻辑删除 + 名称确认，成功后回 workspace-home。
+// T2.6 删除（OWNER）：逻辑删除 + 名称确认，成功后回 workbench-home。
 const confirmDeleteOpen = ref(false),
     deleteConfirmName = ref(""),
     deleting = ref(false),
@@ -313,7 +313,7 @@ async function handleDelete() {
         confirmDeleteOpen.value = false;
         toast.success(t("workspace.settingsDeleted", { name: ws.name }));
         sessionStore.resetForUserSwitch();
-        await router.replace({ name: "workspace-home" });
+        await router.replace({ name: "workbench-home" });
     } catch (cause) {
         const message =
             cause instanceof ApiError ? cause.message : t("workspace.settingsDeleteFailed");

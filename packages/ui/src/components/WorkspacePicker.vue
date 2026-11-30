@@ -124,7 +124,7 @@ async function openWorkspace(workspace: ApiWorkspace): Promise<void> {
     selecting.value = workspace.id;
     try {
         writeTabWorkspace(workspace);
-        await router.push({ name: "workspace", params: { workspaceId: workspace.id } });
+        await router.push({ name: "workbench-workspace", params: { workspaceId: workspace.id } });
     } catch (cause) {
         const message = cause instanceof Error ? cause.message : "Failed to open workspace";
         logger.error("Open workspace failed: " + message);
@@ -212,7 +212,10 @@ onMounted(async () => {
     if (existing) {
         clearTabWorkspace();
         try {
-            await router.replace({ name: "workspace", params: { workspaceId: existing } });
+            await router.replace({
+                name: "workbench-workspace",
+                params: { workspaceId: existing },
+            });
             return;
         } catch (cause) {
             logger.error(

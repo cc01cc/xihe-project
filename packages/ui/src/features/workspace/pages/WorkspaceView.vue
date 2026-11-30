@@ -27,7 +27,7 @@ import MobileChangesSheet from "../components/MobileChangesSheet.vue";
 import FileImportDialog from "../components/FileImportDialog.vue";
 import WorkspaceSourceImportDialog from "../components/WorkspaceSourceImportDialog.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
-import { workspaceSessionPath } from "../../../lib/routes";
+import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
 import BaseModal from "../../../components/shared/BaseModal.vue";
 import {
     Collapsible,
@@ -71,7 +71,7 @@ const routeSessionId = computed(() => (route.params.sessionId as string | undefi
  * `WorkspaceWorkbench` 的容器页签行承担 —— 同一屏恒为 1 颗（两边互斥的 `v-if`）。
  */
 const onSessionRoute = computed(() =>
-    props.mode ? props.mode === "session" : route.name === "workspace-session",
+    props.mode ? props.mode === "session" : route.name === "workbench-session",
 );
 
 // PLAN-0343: run-terminal usage line in the workspace conversation header.
@@ -152,7 +152,7 @@ function handleToggleMembers() {
 }
 
 function handleWorkspaceCreated(id: string) {
-    router.push(`/workspace/${id}`);
+    router.push(workspacePath(id));
 }
 
 /**
@@ -217,7 +217,7 @@ function handleOpenMembersPanel(): void {
 
 /**
  * task-1409（用户 2026-11-28 裁 (a)）：工作区 Agent 管理的唯一宿主是
- * `/workspace/{id}/members` 的合并成员列表（`WorkspaceAgentsPanel`），dock 的 `agents`
+ * `/workbench/{id}/members` 的合并成员列表（`WorkspaceAgentsPanel`），dock 的 `agents`
  * 页签已退役。桌面入口一律落到成员页；手机本来就由成员页承载，不再走对话框。
  */
 function handleOpenAgentsPanel(): void {
@@ -278,8 +278,7 @@ async function selectSessionForWorkspace() {
         }
         let existing = sessionStore.sessions.find(
             (session) =>
-                session.workspaceId === targetWorkspaceId &&
-                session.id === routeSessionId.value,
+                session.workspaceId === targetWorkspaceId && session.id === routeSessionId.value,
         );
         if (!existing && routeSessionId.value) {
             const loaded = await sessionStore.loadSession(routeSessionId.value);
@@ -303,7 +302,7 @@ async function selectSessionForWorkspace() {
         ) {
             // Stale/deleted tab workspace: clear it so the home route can
             // bootstrap the default workspace without a redirect loop.
-            await router.replace({ name: "workspace-home" });
+            await router.replace({ name: "workbench-home" });
             return null;
         }
         // task-846：不再把 CP 英文 detail 当 toast 主文案；本地化文案 + 稳定错误码。
@@ -366,11 +365,11 @@ async function submitAgentSession(
         if (code === "WORKSPACE_CONTEXT_REQUIRED" || code === "WORKSPACE_CONTEXT_CONFLICT") {
             showAgentSelection.value = false;
             // BL-172: clear the tab context before going back to the picker. The router
-            // guard's workspace-home branch re-redirects to `/workspace/<tabId>` whenever a
+            // guard's workbench-home branch re-redirects to `/workbench/<tabId>` whenever a
             // tab context exists, so leaving it set turned this recovery into a bounce loop
             // (and the picker's early-return branch then never cleared its loading state).
             clearTabWorkspace();
-            await router.push({ name: "workspace-home" });
+            await router.push({ name: "workbench-home" });
         }
         return { id: null, missingDefault: false };
     } finally {
@@ -438,8 +437,8 @@ watch(
  * 页内工具栏不再放这个按钮。消费后抹掉参数，与 `?newChat=1` 同形。
  */
 /**
- * `?create=1` 在**两个宿主**都要消费：无 tab 上下文时 `/workspace` 渲染 `WorkspacePicker`，
- * 有上下文时路由守卫把它重定向到 `/workspace/{id}`（query 原样带过来，`router/index.ts:486`）
+ * `?create=1` 在**两个宿主**都要消费：无 tab 上下文时 `/workbench` 渲染 `WorkspacePicker`，
+ * 有上下文时路由守卫把它重定向到 `/workbench/{id}`（query 原样带过来）
  * ⇒ 只在 Picker 里消费的话，「已经在工作区里点区头 +」会**点了没反应**（对话框根本不挂载）。
  */
 watch(
@@ -708,7 +707,9 @@ watch(isMobileViewport, (mobile) => {
                         <Empty
                             v-else
                             :data-testid="
-                                onSessionRoute ? 'workspace-session-empty' : 'workspace-sessions-empty'
+                                onSessionRoute
+                                    ? 'workspace-session-empty'
+                                    : 'workspace-sessions-empty'
                             "
                             class="min-h-0 flex-1"
                         >

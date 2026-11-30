@@ -39,8 +39,8 @@ const { pushSpy, routeState } = vi.hoisted(() => ({
     pushSpy: vi.fn<Router["push"]>(),
     routeState: {
         params: {} as Record<string, string>,
-        name: "workspace-session",
-        path: "/workspace/ws-test/session/session-1",
+        name: "workbench-session",
+        path: "/workbench/ws-test/session/session-1",
     },
 }));
 
@@ -89,8 +89,8 @@ beforeEach(() => {
     sessionStorage.clear();
     pushSpy.mockClear();
     vi.restoreAllMocks();
-    routeState.name = "workspace-session";
-    routeState.path = "/workspace/ws-test/session/session-1";
+    routeState.name = "workbench-session";
+    routeState.path = "/workbench/ws-test/session/session-1";
     routeState.params = {};
     //
     // task-352 / `D-1206`：左栏现在是「工作区分组 + 会话项」，它自己要两个取数面 ——
@@ -191,7 +191,7 @@ describe("Sidebar", () => {
             expect.objectContaining({ method: "POST" }),
         );
         expect(pushSpy).toHaveBeenCalledWith({
-            path: "/workspace/ws-test/sessions",
+            path: "/workbench/ws-test",
             query: { newChat: "1" },
         });
     });
@@ -321,7 +321,7 @@ describe("Sidebar", () => {
     it("panel header is a section header, not a second copy of the workspace name (D-1229)", async () => {
         mockAuth();
         routeState.name = "workspace";
-        routeState.path = "/workspace/ws-test";
+        routeState.path = "/workbench/ws-test";
         const wrapper = await mountSidebar();
 
         const header = wrapper.get('[data-testid="sidebar-workspaces-header"]');
@@ -473,7 +473,7 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
      * task-147 / `DSD-1514`：「添加工作区」**不再**借 `?create=1` 把动作托付给路由落点。
      *
      * 旧实现 `router.push({path:'/workbench', query:{create:'1'}})` 的消费者只有选择面与工作区
-     * 会话页；守卫把 `workspace-home` 重定向回工作区后，落点若是环境/设置/成员等**二级页**，
+     * 会话页；守卫把 `workbench-home` 重定向回工作区后，落点若是环境/设置/成员等**二级页**，
      * 那一跳没人消费 ⇒ 点上去就是「点了没反应」（真栈读数：
      * internal/A03-xihe/evidence/2026-11-21-add-workspace-entry/README.md）。现在左栏自己挂
      * 全局对话框 ⇒ **与路由无关**，且 URL 不动。

@@ -63,7 +63,7 @@ function goBack() {
     const previous = historyState?.back ?? null;
     const cameFromChat =
         typeof previous === "string" &&
-        (previous === "/workbench" || previous.startsWith("/workspace/"));
+        (previous === "/workbench" || previous.startsWith("/workbench/"));
     if (cameFromChat) {
         router.back();
         return;

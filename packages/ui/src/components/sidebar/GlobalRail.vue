@@ -119,7 +119,7 @@ const railWidthCss = computed(() => {
  * 当前路由归哪个模块 —— **问 `moduleForPath`，不在组件里再比一遍前缀**（task-34）。
  *
  * <p>为什么不能比 `module.basePath`：工作台模块的入口搬到 `/workbench` 后，容器页
- * （`/workspace/:id/**`）的归属由 `moduleForPath` 的容器前缀兜底；组件自己比 basePath 会
+ * （`/workbench/:id/**`）的归属由 `moduleForPath` 的 basePath 兜底；组件自己比 basePath 会
  * 让"进了工作区 rail 一个都不亮"。归属判据只许有一处。</p>
  */
 function isModuleActive(moduleId: GlobalModuleId) {

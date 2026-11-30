@@ -215,7 +215,7 @@ watch(
 
 /**
  * S3a: the route tab bar is part of the workspace shell. It renders for the four
- * sibling workspace routes only (`/workspace/:ws`, `/session/:sid`, `/environment`,
+ * sibling workspace routes only (`/workbench/:ws`, `/session/:sid`, `/environment`,
  * `/scheduled-tasks`, `/settings`), never for the global `/settings/config` pages
  * or on mobile (the mobile flow keeps its sheets).
  */
@@ -232,14 +232,14 @@ const workspaceTabBarSessionId = computed(() => {
 const workspaceTabBarVisible = computed(
     () =>
         !isMobile.value &&
-        route.path.startsWith("/workspace") &&
+        route.path.startsWith("/workbench/") &&
         Boolean(workspaceTabBarWorkspaceId.value),
 );
 
 const currentRouteSessionId = computed(() => {
     const sessionId = route.params.sessionId;
     if (typeof sessionId === "string" && sessionId !== "default") return sessionId;
-    if (route.path === "/workbench" || route.path.startsWith("/workspace/")) {
+    if (route.path === "/workbench" || route.path.startsWith("/workbench/")) {
         return sessionStore.currentSessionId;
     }
     return null;

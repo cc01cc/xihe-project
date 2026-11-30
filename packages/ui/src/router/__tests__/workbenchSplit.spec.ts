@@ -25,9 +25,9 @@ describe("workbench page split", () => {
         );
     });
 
-    it("maps /sessions and /session/:id to different route components", async () => {
-        const workbench = router.getRoutes().find((route) => route.name === "workspace-sessions");
-        const session = router.getRoutes().find((route) => route.name === "workspace-session");
+    it("maps the workbench root and /session/:id to different route components", async () => {
+        const workbench = router.getRoutes().find((route) => route.name === "workbench-workspace");
+        const session = router.getRoutes().find((route) => route.name === "workbench-session");
 
         const loadWorkbench = workbench?.components?.default as
             | (() => Promise<{ default: { __name?: string } }>)

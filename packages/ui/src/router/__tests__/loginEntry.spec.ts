@@ -12,7 +12,7 @@ describe("loginEntry（task-224 档 3）", () => {
         expect(isEntryRouteName("login")).toBe(true);
         expect(isEntryRouteName("register")).toBe(true);
         expect(isEntryRouteName("onboarding")).toBe(true);
-        expect(isEntryRouteName("workspace-home")).toBe(false);
+        expect(isEntryRouteName("workbench-home")).toBe(false);
         expect(isEntryRouteName("settings-user")).toBe(false);
         expect(isEntryRouteName(undefined)).toBe(false);
         expect(isEntryRouteName(null)).toBe(false);

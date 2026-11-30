@@ -10,7 +10,7 @@
  * 工作区**。守卫里的合成判据：tab 上下文存在且与上一跳同工作区 ⇒ 按上一跳恢复页级；属于
  * 别的工作区 ⇒ 上下文优先（落本工作区会话页，不把用户拖进别的工作区）。</p>
  *
- * **恢复只有一个入口：冷启**（task-145 ①）。站内到达 `workspace-home` 的任何导航都是
+ * **恢复只有一个入口：冷启**（task-145 ①）。站内到达 `workbench-home` 的任何导航都是
  * 显式意图（删工作区/无权/上下文冲突的回弹也在此列）—— 判据点见
  * `isColdEntryNavigation`。冷启**直接打开 `/workspace`**（旧模块入口 → redirect）不算，
  * 那时用户要的就是选择面（H4-c，`isExplicitPickerEntry`）。
@@ -211,12 +211,12 @@ export function clearLastLocation(): void {
  * 路由名 → 上一跳条目（H2 写点的取值来源）。
  *
  * <p><b>task-34 / DSD-1472 ②：记到页级。</b>可恢复面 = 会话页 + 独立会话 + **全部带
- * `meta.workspacePage` 的工作区二级页**（sessions / environment / scheduled-tasks /
- * resources / members / settings）。页 id **从 meta 取**（路由表是唯一来源），只有裸工作区那条
- * （`name === "workspace"`）额外保留一个按名字的显式分支 —— 它既是会话列表页、又是
+ * `meta.workspacePage` 的工作区二级页**（workbench / overview / environment / scheduled-tasks /
+ * resources / members / settings）。页 id **从 meta 取**（路由表是唯一来源），只有工作区根地址那条
+ * （`name === "workbench-workspace"`）额外保留一个按名字的显式分支 —— 它既是工作台页、又是
  * 「进工作区」的落地路由，靠名字直读比依赖 meta 更稳（meta 缺失时也照样记得住）。</p>
  *
- * <p>picker（`workspace-home`）/登录/设置区/独立会话之外的一切**不记**：上一跳回答的是
+ * <p>picker（`workbench-home`）/登录/设置区/独立会话之外的一切**不记**：上一跳回答的是
  * 「上次停在哪个工作区的哪一页」，一个非工作区页面不该覆盖这份记忆。</p>
  */
 export function lastLocationForRoute(
@@ -227,13 +227,11 @@ export function lastLocationForRoute(
     const workspaceId = typeof to.params.workspaceId === "string" ? to.params.workspaceId : null;
     const sessionId = typeof to.params.sessionId === "string" ? to.params.sessionId : null;
     switch (to.name) {
-        case "workspace-session":
+        case "workbench-session":
             return { kind: "workspace", workspaceId, sessionId, page: null };
-        case "workspace":
-            // task-1564（D-1963）：裸工作区现在 =「概览」页（`meta.workspacePage.id === "overview"`）。
-            // 旧记录里的 `sessions` 仍被 `isWorkspacePageId` 接受（id 保留），恢复成 `/sessions`
-            // —— fail-closed 的方向正确（不回退成不存在的地址），不是迁移。
-            return { kind: "workspace", workspaceId, sessionId: null, page: "overview" };
+        case "workbench-workspace":
+            // task-1655：工作区根地址 = 工作台页（`meta.workspacePage.id === "workbench"`）。
+            return { kind: "workspace", workspaceId, sessionId: null, page: "workbench" };
         case "standalone-chat":
             return { kind: "standalone", workspaceId: null, sessionId, page: null };
         default: {
@@ -260,21 +258,21 @@ export function resolveLastLocationTarget(last: LastLocation | null): string | n
     if (last.sessionId) {
         return isUuid(last.sessionId)
             ? workspaceSessionPath(last.workspaceId, last.sessionId)
-            : workspacePagePath(last.workspaceId, "sessions");
+            : workspacePagePath(last.workspaceId, "workbench");
     }
-    // 裸工作区：页 id 必填（`normalizeEntry` 已保证）。手搓的坏对象退一格回**概览**
-    // （task-1564：根地址是概览；退一格回它不编造新页，也不把用户直接送去工作台）。
-    return workspacePagePath(last.workspaceId, last.page ?? "overview");
+    // 裸工作区：页 id 必填（`normalizeEntry` 已保证）。手搓的坏对象退一格回**工作台**
+    // （task-1655：工作区根地址是工作台；退一格回它不编造新页）。
+    return workspacePagePath(last.workspaceId, last.page ?? "workbench");
 }
 
 /**
  * **H4-c（Lead 2026-11-17 裁定）：显式导航到 picker 路由不是一个恢复入口。**
  *
  * <p>恢复的用途只有一条：**冷启进 `/workbench` 且本 tab 没有上下文 ⇒ 回到上次停下的地方**。
- * 用户显式去 picker（`/workspace` 这个旧模块入口 → 路由表 redirect → `workspace-home`）时，
+ * 用户显式去 picker（`/workspace` 这个旧模块入口 → 路由表 redirect → `workbench-home`）时，
  * 他要的就是选择面；这时恢复等于**劫持他的显式意图**（上一跳随手把他拖回某个会话，picker 不出现）。</p>
  *
- * <p><b>与 `isColdEntryNavigation` 的分工（task-145 ①补全全集）</b>：站内到达 `workspace-home`
+ * <p><b>与 `isColdEntryNavigation` 的分工（task-145 ①补全全集）</b>：站内到达 `workbench-home`
  * 已经由冷启判据整体挡掉，本函数只剩**冷启那一次**要判 —— 冷启直接打开 `/workspace` 是站外的、
  * 带 `redirectedFrom` 的显式 picker 意图。两者不是替代关系：删了本函数，冷启打开 `/workspace`
  * 就会被恢复劫持（H4-c）；删了冷启判据，删工作区的回弹就会被劫持（task-145 ①）。</p>
@@ -310,7 +308,7 @@ export function isExplicitPickerEntry(to: { redirectedFrom?: { path: string } | 
  * `START_LOCATION_NORMALIZED`）；此后任何一次导航的 `from` 都有匹配记录。</p>
  *
  * <p><b>为什么不能只认 `/workspace` redirect</b>：那是**一种**显式入口，被当成了全集
- * （D-1785 同族：拿能识别的那一种冒充应有的全集）。站内主动去 `workspace-home` 的真实路径
+ * （D-1785 同族：拿能识别的那一种冒充应有的全集）。站内主动去 `workbench-home` 的真实路径
  * 有三处 —— 删工作区（`WorkspaceSettingsView.vue:322-326`）、工作区不可访问
  * （`:231`）、上下文冲突回弹（`WorkspaceView.vue:368`）—— 它们在回弹前都会清掉 tab 上下文
  * （前两处显式 `clearTabWorkspace()`；`WorkspaceView.vue:310` 那条由 `auth.selectWorkspace`

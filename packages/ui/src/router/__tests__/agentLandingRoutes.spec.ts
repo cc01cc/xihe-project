@@ -93,7 +93,7 @@ describe("资源区智能体页摘除后的 302 分流（task-96 / D-1456）", (
         const target = targetOf(
             redirectOf("/resources/agents")({ query: { layer: "WORKSPACE", workspaceId: "ws-1" } }),
         );
-        expect(target).toEqual({ path: "/workspace/ws-1/members", query: {} });
+        expect(target).toEqual({ path: "/workbench/ws-1/members", query: {} });
         assertResolvable(target, "?layer=WORKSPACE&workspaceId=ws-1");
     });
 

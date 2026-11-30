@@ -14,7 +14,7 @@ import {
  * <p><b>地址由谁生成</b>：`router.resolve({ name, params })` —— 这样导航路径与路由表**同源**，
  * 改路由段只改路由表一处；手拼字符串是「清单分叉」的第一步，这里不做。</p>
  *
- * <p><b>激活态判什么</b>：判 `route.name`（不判路径前缀）。判路径前缀会让 `/workspace/:id`
+ * <p><b>激活态判什么</b>：判 `route.name`（不判路径前缀）。判路径前缀会让 `/workbench/:id`
  * 把 `settings` 也点亮成「工作台」（前缀包含），而 name 是路由表自己的稳定标识。</p>
  */
 export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
@@ -86,7 +86,7 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
      */
     const trail = computed(() => {
         const rootPath = router.resolve({
-            name: "workspace",
+            name: "workbench-workspace",
             params: { workspaceId: workspaceId.value },
         }).href;
         const container = { label: workspaceName.value, path: rootPath, clickable: true };

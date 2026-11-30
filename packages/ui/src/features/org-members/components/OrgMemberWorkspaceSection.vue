@@ -12,6 +12,7 @@ import {
 } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
 import { logger } from "../../../lib/logger";
+import { workspacePath } from "../../../lib/routes";
 import OrgMemberWorkspaceRow from "./OrgMemberWorkspaceRow.vue";
 import OrgMemberWorkspacePicker from "./OrgMemberWorkspacePicker.vue";
 
@@ -313,8 +314,8 @@ function openWorkspace(workspaceId: string): void {
     if (!member) return;
     const location =
         member.memberKind === "agent_principal"
-            ? { path: "/workspace/" + workspaceId, query: { agent: member.memberId } }
-            : { path: "/workspace/" + workspaceId };
+            ? { path: workspacePath(workspaceId), query: { agent: member.memberId } }
+            : { path: workspacePath(workspaceId) };
     void router.push(location);
     emit("close");
 }

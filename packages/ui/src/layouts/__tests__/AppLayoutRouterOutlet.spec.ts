@@ -36,12 +36,12 @@ async function mountLayout(matches: boolean) {
         history: createMemoryHistory(),
         routes: [
             {
-                path: "/workspace/:workspaceId",
+                path: "/workbench/:workspaceId",
                 component: { template: '<div data-testid="route-page" />' },
             },
         ],
     });
-    await router.push("/workspace/workspace-1");
+    await router.push("/workbench/workspace-1");
     await router.isReady();
     const wrapper = mount(AppLayout, {
         global: {

@@ -149,7 +149,7 @@ describe("WorkspacePicker", () => {
 
         expect(mocks.clearTabWorkspace).toHaveBeenCalled();
         expect(mocks.replace).toHaveBeenCalledWith({
-            name: "workspace",
+            name: "workbench-workspace",
             params: { workspaceId: "11111111-1111-1111-1111-111111111111" },
         });
     });
@@ -236,7 +236,7 @@ describe("WorkspacePicker", () => {
             expect.objectContaining({ id: NEW_ID, name: "My First Workspace" }),
         );
         expect(mocks.push).toHaveBeenCalledWith({
-            name: "workspace",
+            name: "workbench-workspace",
             params: { workspaceId: NEW_ID },
         });
     });

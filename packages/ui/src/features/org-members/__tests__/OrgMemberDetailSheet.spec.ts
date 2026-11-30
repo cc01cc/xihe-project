@@ -403,7 +403,7 @@ describe("task-43 身份 / 所属单元 / 动作（三成员对照）", () => {
 describe("task-44 agent → 工作区深链", () => {
     const PICKER = '[data-testid="org-member-detail-agent-open-picker"]';
 
-    it("选择工作区后跳到 /workspace/{id}?agent=<pid> 并关闭抽屉", async () => {
+    it("选择工作区后跳到 /workbench/{id}?agent=<pid> 并关闭抽屉", async () => {
         const wrapper = mountSheet(BOT);
         await flushPromises();
 
@@ -418,7 +418,7 @@ describe("task-44 agent → 工作区深链", () => {
         await flushPromises();
 
         expect(routerPush).toHaveBeenCalledWith({
-            path: "/workspace/w-2",
+            path: "/workbench/w-2",
             query: { agent: "m-bot" },
         });
         expect(wrapper.emitted("update:open")?.slice(-1)[0]).toEqual([false]);
@@ -528,14 +528,15 @@ describe("task-182 顶级语义组 ≤6（§17.8）", () => {
                 '[data-testid="org-member-detail-identity"] [data-testid="org-member-detail-unit"]',
             ),
         ).toBeTruthy();
-        // 原 actions（旧第 7 组）：降为 SheetFooter（div），标题 + 两个入口 + 两条原因一条不少
+        // task-1682：动作区回到普通纵向 section（标题 → 按钮行 → 原因），不再冒充 DialogFooter。
         const actions = q("org-member-detail-actions");
-        expect(actions?.getAttribute("data-slot")).toBe("sheet-footer");
+        expect(actions?.tagName).toBe("SECTION");
+        expect(actions?.getAttribute("data-slot")).toBeNull();
         expect(
             document.querySelector(
                 '[data-testid="org-member-detail"] > section[data-testid="org-member-detail-actions"]',
             ),
-        ).toBeNull();
+        ).toBeTruthy();
         expect(actions?.textContent).toContain(i18n.global.t("orgMembers.detailActionsTitle"));
         expect(q("org-member-detail-change-role")).toBeTruthy();
         expect(q("org-member-detail-remove")).toBeTruthy();

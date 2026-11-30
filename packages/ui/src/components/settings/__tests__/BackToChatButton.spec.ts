@@ -49,8 +49,8 @@ vi.mock("../../../stores/auth", () => ({
     useAuthStore: () => ({ currentWorkspaceId: sessionState.workspaceId }),
 }));
 
-const CHAT_PATH = "/workspace/ws-1/session/s-1";
-const WORKSPACE_PATH = "/workspace/ws-1";
+const CHAT_PATH = "/workbench/ws-1/session/s-1";
+const WORKSPACE_PATH = "/workbench/ws-1";
 
 /**
  * `router-link` 替身：渲染真实 `<a href>` 并把 `$attrs`（含 `data-testid` 与我们的 click 监听）
@@ -78,7 +78,7 @@ beforeEach(() => {
 
 describe("BackToChatButton history handling (task-36 ②)", () => {
     it("uses router.back() when the previous entry is the chat page (no history pile-up)", async () => {
-        routerState.back = "/workspace/ws-1/session/s-1";
+        routerState.back = "/workbench/ws-1/session/s-1";
         const wrapper = mountButton();
 
         await wrapper.get('[data-testid="settings-back-to-chat"]').trigger("click");
@@ -161,7 +161,7 @@ describe("BackToChatButton 是链接不是按钮（task-40 / H-07）", () => {
     });
 
     it("普通左键仍走 SPA 历史语义（preventDefault + 既有 task-36 ② 判定不变）", async () => {
-        routerState.back = "/workspace/ws-1";
+        routerState.back = "/workbench/ws-1";
         const wrapper = mountButton();
 
         const plain = new MouseEvent("click", { button: 0, bubbles: true, cancelable: true });

@@ -45,7 +45,7 @@ vi.mock("vue-router", () => ({
     RouterLink: { template: "<a><slot /></a>" },
     useRoute: () => ({
         name: routeState.name,
-        path: "/workspace/" + routeState.params.workspaceId,
+        path: "/workbench/" + routeState.params.workspaceId,
         params: routeState.params,
         query: {},
         meta: {},
@@ -286,7 +286,7 @@ function registerProbeTabs(): () => void {
 
 describe("G3 会话页有容器（反分支）", () => {
     it("WorkspaceWorkbench 渲染出容器页签行与页签，容器判据不是自说自话", async () => {
-        routeState.name = "workspace-session";
+        routeState.name = "workbench-session";
         const releaseTabs = registerProbeTabs();
         const stubs = {
             FileTreePanel: { template: '<div data-testid="file-tree-stub" />' },

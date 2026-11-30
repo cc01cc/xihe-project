@@ -54,12 +54,12 @@ function createTestRouter() {
         history: createMemoryHistory(),
         routes: [
             {
-                path: "/workspace/:workspaceId/session/:sessionId",
+                path: "/workbench/:workspaceId/session/:sessionId",
                 component: { template: '<div data-testid="route-view" />' },
             },
             { path: "/workspace", component: { template: '<div data-testid="route-view" />' } },
             {
-                path: "/workspace/:workspaceId",
+                path: "/workbench/:workspaceId",
                 component: { template: '<div data-testid="route-view" />' },
             },
         ],
@@ -115,7 +115,7 @@ let pinia: Pinia;
 
 async function mountLayout() {
     const router = createTestRouter();
-    await router.push("/workspace/workspace-1/session/current");
+    await router.push("/workbench/workspace-1/session/current");
     await router.isReady();
     const wrapper = mount(AppLayout, {
         global: {

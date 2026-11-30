@@ -40,24 +40,24 @@ vi.mock("vue-router", () => ({
     useRoute: () =>
         ({
             name: routeState.routeName,
-            path: `/workspace/${WORKSPACE_ID}`,
+            path: `/workbench/${WORKSPACE_ID}`,
             params: { workspaceId: WORKSPACE_ID },
             query: {},
         }) as unknown as RouteLocationNormalizedLoaded,
     useRouter: () => ({
         resolve: (to: { name?: string; params?: Record<string, string> }) => ({
             href:
-                to.name === "workspace"
-                    ? `/workspace/${String(to.params?.workspaceId ?? "")}`
-                    : `/workspace/${String(to.params?.workspaceId ?? "")}/${String(to.name)}`,
+                to.name === "workbench-workspace"
+                    ? `/workbench/${String(to.params?.workspaceId ?? "")}`
+                    : `/workbench/${String(to.params?.workspaceId ?? "")}/${String(to.name)}`,
             name: to.name,
         }),
         getRoutes: () => [
             {
-                name: "workspace",
+                name: "workbench-workspace",
                 meta: {
                     workspacePage: {
-                        id: "sessions",
+                        id: "workbench",
                         labelKey: "workspaceNav.workbench",
                         order: 10,
                     },
@@ -93,7 +93,7 @@ beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     vi.clearAllMocks();
-    routeState.routeName = "workspace";
+    routeState.routeName = "workbench-workspace";
     localStorage.setItem("xihe-token", "test-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1" }));
 });
@@ -120,7 +120,7 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
 
     it("导航项仍在：role=tab + aria-selected 标记激活项，且全页不再有 aria-current", async () => {
         const wrapper = await mountNav();
-        const sessions = wrapper.find('[data-testid="workspace-nav-sessions"]');
+        const sessions = wrapper.find('[data-testid="workspace-nav-workbench"]');
         expect(sessions.exists()).toBe(true);
         expect(sessions.attributes("role")).toBe("tab");
         expect(sessions.attributes("aria-selected")).toBe("true");
@@ -135,7 +135,7 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
 
     it("导航项文案来自 i18n（不是裸 key）", async () => {
         const wrapper = await mountNav();
-        const sessions = wrapper.find('[data-testid="workspace-nav-sessions"]');
+        const sessions = wrapper.find('[data-testid="workspace-nav-workbench"]');
         expect(sessions.text()).toBe(i18n.global.t("workspaceNav.workbench"));
         expect(sessions.text()).not.toContain("workspaceNav.");
         wrapper.unmount();

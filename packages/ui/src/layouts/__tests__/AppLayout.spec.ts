@@ -45,13 +45,13 @@ function createTestRouter() {
         history: createMemoryHistory(),
         routes: [
             {
-                path: "/workspace/:workspaceId/session/:sessionId",
+                path: "/workbench/:workspaceId/session/:sessionId",
                 component: { template: '<div data-testid="route-view" />' },
             },
             { path: "/workspace", component: { template: '<div data-testid="route-view" />' } },
             { path: "/workbench", component: { template: '<div data-testid="route-view" />' } },
             {
-                path: "/workspace/:workspaceId",
+                path: "/workbench/:workspaceId",
                 component: { template: '<div data-testid="route-view" />' },
             },
         ],
@@ -60,7 +60,7 @@ function createTestRouter() {
 
 async function mountLayout(
     router: ReturnType<typeof createTestRouter>,
-    path = "/workspace/workspace-1/session/current",
+    path = "/workbench/workspace-1/session/current",
 ) {
     await router.push(path);
     await router.isReady();
@@ -146,7 +146,7 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
 
     it("exposes the stored width as px aria range values on the first frame (fallthrough)", async () => {
         const router = createTestRouter();
-        await router.push("/workspace/workspace-1/session/current");
+        await router.push("/workbench/workspace-1/session/current");
         await router.isReady();
         const wrapper = mount(AppLayout, {
             global: {
@@ -225,7 +225,7 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         const { default: FreshAppLayout } = await import("../AppLayout.vue");
         const { default: FreshSidebar } = await import("../../components/sidebar/Sidebar.vue");
         const router = createTestRouter();
-        await router.push("/workspace/workspace-1/session/current");
+        await router.push("/workbench/workspace-1/session/current");
         await router.isReady();
         const wrapper = mount(FreshAppLayout, {
             global: {
@@ -332,7 +332,7 @@ describe("AppLayout pending approval indicators", () => {
         await flushPromises();
 
         expect(router.currentRoute.value.fullPath).toBe(
-            "/workspace/workspace-1/session/other-session",
+            "/workbench/workspace-1/session/other-session",
         );
         expect(api.decideChatApproval).not.toHaveBeenCalled();
     });
@@ -377,7 +377,7 @@ describe("AppLayout pending approval indicators", () => {
                 oldestRequestedAt: "2026-09-14T12:00:00Z",
             },
         ]);
-        const wrapper = await mountLayout(createTestRouter(), "/workspace/workspace-1");
+        const wrapper = await mountLayout(createTestRouter(), "/workbench/workspace-1");
 
         expect(wrapper.find('[data-testid="global-pending-approval-banner"]').exists()).toBe(false);
     });

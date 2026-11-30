@@ -16,7 +16,7 @@ import {
     writeTabWorkspaceId,
 } from "../lib/workspaceContext";
 import { isUuid } from "../lib/uuid";
-import { WORKSPACE_PICKER_PATH } from "../lib/routes";
+import { WORKSPACE_PICKER_PATH, workspaceMembersPath } from "../lib/routes";
 import {
     forgetLastLocationForWorkspace,
     isColdEntryNavigation,
@@ -67,14 +67,14 @@ function agentResourceLocation(to: { query: Record<string, unknown> }): RouteLoc
     // 旧 query **必须显式清空**（task-97 裁定 A，2026-11-15）：vue-router 4 的
     // `handleRedirectRecord` 是 `assign({ query: to.query, hash: to.hash }, newTargetLocation)`
     // （`node_modules/vue-router/dist/vue-router.js`，`[源码]`）⇒ 返回值**不带 query 键时旧 query 会被继承**。
-    // 不带的结果是 `/members?layer=USER`、`/workspace/<id>/members?workspaceId=<id>` 这类过期参数：
+    // 不带的结果是 `/members?layer=USER`、`/workbench/<id>/members?workspaceId=<id>` 这类过期参数：
     // 既误导读者，落地页也可能自行解读 `?layer`（那就是另一条路径了）。所以三条出口都带 `query: {}`。
     if (raw === "INSTANCE") return { name: "org-members", query: {} };
     if (raw === "WORKSPACE") {
         const fromQuery = typeof to.query.workspaceId === "string" ? to.query.workspaceId : null;
         const workspaceId = fromQuery ?? readTabWorkspaceId();
         return workspaceId
-            ? { path: "/workspace/" + workspaceId + "/members", query: {} }
+            ? { path: workspaceMembersPath(workspaceId), query: {} }
             : { name: "org-members", query: {} };
     }
     return { name: "org-members", query: {} };
@@ -88,9 +88,9 @@ const router = createRouter({
             redirect: "/workbench",
         },
         {
-            // task-34（原 task-228）：模块入口 /workspace → /workbench。**容器路由
-            // `/workspace/:workspaceId/**` 不动**（工作区=容器层、工作台=模块层，两层标识符
-            // 不再混用）。旧 URL 走 redirect 保留书签/文档深链，query/hash 原样透传（card ②(a)）。
+            // task-34 / task-1655：旧模块入口 /workspace → /workbench。工作区容器已迁到
+            // `/workbench/:workspaceId/**`；这里只保留旧模块入口这一个 redirect，
+            // query/hash 原样透传。
             // 路径取 `WORKSPACE_PICKER_PATH`（task-111 / H4-c）：它是「显式进 picker」的唯一锚点，
             // 与 `isExplicitPickerEntry` 的判据同源 —— 两处各写字面量时改名不会红，只会让判据静默失效。
             path: WORKSPACE_PICKER_PATH,
@@ -103,34 +103,47 @@ const router = createRouter({
             children: [
                 {
                     path: "",
-                    // 路由 name 保持 `workspace-home`：名字不是 URL，全仓 10+ 处
-                    // `{ name: "workspace-home" }` 导航依赖它；改名的收益只是措辞。
-                    name: "workspace-home",
+                    // task-1655：工作台详情页（含工作区选择器）。
+                    name: "workbench-home",
                     // PLAN-0608 (T1.5 / P0-2): with no tab context this is the
                     // explicit workspace picker; the guard below redirects to
-                    // /workspace/{id} whenever a context already exists.
+                    // /workbench/{id} whenever a context already exists.
                     component: () => import("../components/WorkspacePicker.vue"),
                 },
             ],
         },
         {
-            path: "/workspace/:workspaceId",
+            path: "/workbench/:workspaceId",
             component: () => import("../layouts/AppLayout.vue"),
             meta: { requiresAuth: true },
             children: [
                 {
                     // PLAN-0773 M4-4（task-190）：工作区内部二级导航的外壳。
-                    // 子路由保持原有 name 与相对段，导航项由 `meta.workspacePage` 派生
+                    // 子路由由 `meta.workspacePage` 派生
                     // （`lib/workspacePages.ts` + `features/workspace/composables/useWorkspaceNav.ts`），
                     // 本文件是**页面清单的唯一来源**：加一页 = 加一条带 meta 的记录，导航自动跟上。
                     path: "",
                     component: () => import("../features/workspace/pages/WorkspaceShell.vue"),
                     children: [
                         {
-                            // task-1564 / D-1963：根页 = 只读「概览」。name 仍叫 `workspace`：
-                            // 10+ 处 `{ name: "workspace" }` 依赖它，保留即让它们自动落概览，不造兼容层。
+                            // task-1655：工作区根地址 = 工作台页（Workbench > Workspace > Session）。
                             path: "",
-                            name: "workspace",
+                            name: "workbench-workspace",
+                            component: () =>
+                                import("../features/workspace/pages/WorkbenchView.vue"),
+                            meta: {
+                                workspacePage: {
+                                    id: "workbench",
+                                    labelKey: "workspaceNav.workbench",
+                                    order: 20,
+                                    icon: LayoutGrid,
+                                },
+                            },
+                        },
+                        {
+                            // task-1655：概览从工作区根降为工作台内的二级页。
+                            path: "overview",
+                            name: "workspace-overview",
                             component: () =>
                                 import("../features/workspace/pages/WorkspaceOverviewView.vue"),
                             meta: {
@@ -143,22 +156,6 @@ const router = createRouter({
                             },
                         },
                         {
-                            // task-1564 / D-1963 ②：工作台移到 `/sessions`（「会话」留给 session/:sessionId）。
-                            // id 仍 `sessions`：上一跳与 workspacePagePath 的稳定键。
-                            path: "sessions",
-                            name: "workspace-sessions",
-                            component: () =>
-                                import("../features/workspace/pages/WorkbenchView.vue"),
-                            meta: {
-                                workspacePage: {
-                                    id: "sessions",
-                                    labelKey: "workspaceNav.workbench",
-                                    order: 20,
-                                    icon: LayoutGrid,
-                                },
-                            },
-                        },
-                        {
                             // 会话页属于工作台容器内部（不进二级导航：它没有独立入口，
                             // 入口是会话列表），所以**不带** `meta.workspacePage`。
                             // task-33（DSD-1472）：name 与路径段一并用 `session`（与页名「会话」同心），
@@ -167,7 +164,7 @@ const router = createRouter({
                             // （`workspace-nav-*` 计数必须为 0）。用 meta 表达页面语义、由壳层读，
                             // 而不是在壳里按 name 判死——这样以后加「容器内页」只加一行 meta。
                             path: "session/:sessionId",
-                            name: "workspace-session",
+                            name: "workbench-session",
                             component: () =>
                                 import("../features/workspace/pages/SessionWorkspaceView.vue"),
                             meta: { workspaceSecondaryNav: false },
@@ -412,7 +409,7 @@ const router = createRouter({
             /**
              * PLAN-0773 M3（task-240，Lead 2026-11-13 裁 (a) 全局模块落点）：组织成员页。
              * 实例级面（org-units 契约明写 org 与 workspace 平行、不过滤工作区），进全局
-             * rail 第 4 项；与工作区容器页 /workspace/:id/members（成员资格面，task-236）
+             * rail 第 4 项；与工作区容器页 /workbench/:id/members（成员资格面，task-236）
              * 是两个面、两条入口，不互相挂载。GlobalRail 在 App.vue 全局渲染，本页不带工作区
              * 上下文。当前只读：写面（M3-3）按钮禁用 + 说明。
              */
@@ -434,13 +431,13 @@ const router = createRouter({
              *
              * <p>为什么此前点不动：`lib/globalModules.ts` 的 `SCHEDULED_TASKS_PATH` 一直是
              * `/scheduled-tasks`，但本文件只注册了工作区子路由 `workspace-scheduled-tasks`
-             * （`/workspace/:id/scheduled-tasks`）⇒ `/scheduled-tasks` 落到文件末尾的
+             * （`/workbench/:id/scheduled-tasks`）⇒ `/scheduled-tasks` 落到文件末尾的
              * `/:pathMatch(.*)* → /workbench`，再被 tab 上下文守卫恢复回原会话页
              * （**URL 逐字不变、无报错**，入口是死的）。</p>
              *
              * <p>与 `/members` 同形（实例级面、无工作区上下文、直挂 `ModuleStage`）；
              * 页面根自己声明滚动（`check-ui-route-scroll.mjs` 的判据）。**不**复用
-             * `/workspace/:id/scheduled-tasks`：那是另一个面（工作区作用域），需要 workspaceId，
+             * `/workbench/:id/scheduled-tasks`：那是另一个面（工作区作用域），需要 workspaceId，
              * 两个面不互相挂载（`globalModules.spec.ts` 的存在性断言）。</p>
              *
              * <p><b>为什么这里写路径字面量、不 import `SCHEDULED_TASKS_PATH`</b>：
@@ -713,13 +710,13 @@ router.beforeEach(async (to, from) => {
             // 由列表页给出明确文案（
             // `?invalidWorkspace=1`），所以既不发明知会失败的请求，也不进死路。
             clearTabWorkspace();
-            return { name: "workspace-home", query: { invalidWorkspace: "1" } };
+            return { name: "workbench-home", query: { invalidWorkspace: "1" } };
         }
         if (routeWorkspaceId) {
             // Set the tab workspace before child components issue their first
             // request; WorkspaceView then validates access with CP.
             writeTabWorkspaceId(routeWorkspaceId);
-        } else if (to.name === "workspace-home") {
+        } else if (to.name === "workbench-home") {
             const tabWorkspaceId = readTabWorkspaceId();
             // task-34 ④（DSD-1472 ②）：tab 上下文负责「本 tab 属于哪个工作区」，上一跳负责
             // 「停在哪一页」。两条同时成立才合成页级落点：
@@ -732,9 +729,9 @@ router.beforeEach(async (to, from) => {
                     const restored = resolveLastLocationTarget(last);
                     if (restored) return { path: restored, query: to.query };
                 }
-                return { path: `/workspace/${tabWorkspaceId}`, query: to.query };
+                return { path: `/workbench/${tabWorkspaceId}`, query: to.query };
             }
-            // task-145 ①（Lead 2026-11-17 裁定）：**站内到达 `workspace-home` 一律不恢复**。
+            // task-145 ①（Lead 2026-11-17 裁定）：**站内到达 `workbench-home` 一律不恢复**。
             // 上一跳的用途只有「冷启回到停下的地方」；站内主动去 picker 的都是显式意图 —— 删工作区
             // （`WorkspaceSettingsView.vue:322-326`）、工作区不可访问（`:231`）、上下文冲突回弹
             // （`WorkspaceView.vue:368`）。判据 = `from.matched.length > 0`（非 START_LOCATION），

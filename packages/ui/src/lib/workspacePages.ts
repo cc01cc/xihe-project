@@ -3,9 +3,9 @@ import type { Component } from "vue";
 /**
  * 工作区内部二级页清单（PLAN-0773 `M4-4` / `task-190`）。
  *
- * <p><b>唯一来源是路由表</b>，不是本文件：每页在 `router/index.ts` 的 `/workspace/:workspaceId`
+ * <p><b>唯一来源是路由表</b>，不是本文件：每页在 `router/index.ts` 的 `/workbench/:workspaceId`
  * 子路由上带 `meta.workspacePage = { id, labelKey, order, icon }`；本文件只提供**类型与纯函数**，
- * 不持有任何页面清单、不持有路径段。判据（可复算）：本文件里除 `/workspace` 根前缀外**不得出现
+ * 不持有任何页面清单、不持有路径段。判据（可复算）：本文件里除 `/workbench` 根前缀外**不得出现
  * 第 2 个路径字面量**，也不得出现页面名字符串 —— 一旦出现，说明清单被手写回来了（同
  * `lib/globalModules.ts` 立的同一条判据，那边管全局模块，这边管工作区内页，互不 import）。</p>
  *
@@ -17,20 +17,19 @@ import type { Component } from "vue";
 export const WORKSPACE_PAGE_META_KEY = "workspacePage";
 
 /** 工作区根前缀（唯一的路径字面量，供拼带 id 的地址用；页面段一律由路由生成本身）。 */
-export const WORKSPACE_ROOT_PREFIX = "/workspace";
+export const WORKSPACE_ROOT_PREFIX = "/workbench";
 
 /** 路由 `meta.workspacePage` 的形状（挂在路由记录上，由本文件的守卫函数校验）。 */
 export interface WorkspacePageMeta {
     /**
      * 稳定 id：导航锚点、图标映射与测试都用它，不用页面名。
      *
-     * <p>task-1564 / D-1963：`overview`（根页，只读概览）与 `sessions`（`/sessions`，工作台）
-     * 是**两页**。`sessions` 的 id 串保留不动——它是 `lib/routes.ts` 的 `workspacePagePath`
-     * 与上一跳的稳定键；换 id 会让「工作台」与「会话页」两个概念再次粘在一起。</p>
+     * <p>task-1655：`workbench`（工作区根地址，工作台页）与 `overview`（`/overview`，只读概览）
+     * 是**两页**。`workbench` 取代旧 `sessions` 稳定键；旧键不保留双读。</p>
      */
     id:
         | "overview"
-        | "sessions"
+        | "workbench"
         | "environment"
         | "scheduled-tasks"
         | "settings"

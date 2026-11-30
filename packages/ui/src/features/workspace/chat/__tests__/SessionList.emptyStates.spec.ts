@@ -47,8 +47,8 @@ vi.mock("vue-router", async (importOriginal) => {
         useRouter: () => ({ push: pushSpy }),
         useRoute: () => ({
             params: {},
-            name: "workspace-session",
-            path: "/workspace/ws/session/s",
+            name: "workbench-session",
+            path: "/workbench/ws/session/s",
         }),
     };
 });
