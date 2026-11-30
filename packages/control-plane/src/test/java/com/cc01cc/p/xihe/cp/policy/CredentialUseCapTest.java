@@ -13,9 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * PLAN-0622 M1.4 (K2): the pure agent-principal credential decision.
  *
- * <p>Coverage follows the credential namespace: {@code credential:*} covers any id, an exact id
- * covers only itself, and anything else (missing atom, other action class, malformed cap) answers
- * false so the caller fails closed.</p>
+ * <p>task-1659: an agent cap authorizes only an exact {@code credential:<uuid>} atom. A wildcard,
+ * a bare {@code *}, a malformed resource or a missing atom answers false so the caller fails
+ * closed; the wildcard remains valid only as a human/admin ceiling.</p>
  */
 class CredentialUseCapTest {
 
@@ -33,11 +33,23 @@ class CredentialUseCapTest {
     }
 
     @Test
-    void wildcardCredentialUseAtomCoversAnyId() {
+    void canonicalActionPrefixIsAccepted() {
+        UUID granted = UUID.randomUUID();
+        ArrayNode cap = cap();
+        cap.add(atom("action:credential_use", "credential:" + granted));
+
+        // resolveCapFor returns canonical atoms; the live lease path must not miss them.
+        assertTrue(CredentialUseCap.grants(cap, granted.toString()));
+    }
+
+    @Test
+    void wildcardCredentialUseAtomFailsClosedForAnAgent() {
         ArrayNode cap = cap();
         cap.add(atom("credential_use", "credential:*"));
 
-        assertTrue(CredentialUseCap.grants(cap, UUID.randomUUID().toString()));
+        assertFalse(CredentialUseCap.grants(cap, UUID.randomUUID().toString()),
+                "credential:* is a human ceiling, never an agent use grant");
+        assertFalse(CredentialUseCap.grants(cap, "credential:*"));
     }
 
     @Test

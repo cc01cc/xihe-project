@@ -1,6 +1,6 @@
 # XH 授权模型
 
-> 契约状态：`proposed`；实现状态：`implemented`（PLAN-0610，2026-11-01）；Profile：`security`；Owner：Security/CP；来源：PLAN-0386；PLAN-0407 T2.8 / PLAN-0610 写回；更新：2026-11-22（拆分 grant scope / visibility scope 术语，补资源命名空间、fs/phys 双轨与 `credential:*` 契约；同批新增 §2.2 条件、§2.3 审批、§2.4 上下文、§2.5 MVP 目标态十步链，判据本体见 `../docs/i18n/zh-Hans/DEV-037-authorization-model.md`）。
+> 契约状态：`proposed`；实现状态：`implemented`（PLAN-0610，2026-11-01）；Profile：`security`；Owner：Security/CP；来源：PLAN-0386；PLAN-0407 T2.8 / PLAN-0610 写回；更新：2026-12-01（task-1659：agent 的 `credential_use` 只按精确资源生效；此前的资源命名空间与 §2.2–§2.5 见 2026-11-22 记录）。
 > 消费者：CP 授权/policy、Workspace API、MCP 工具调用门、UI 授权结果
 >
 > **supersede**：本文取代 PLAN-0580 §4「实例角色只有两种、MUST NOT 引入第三角色」与 PLAN-0585「grant 写入只有唯一受审计管理面 `/api/v1/principal-grants`」。二者均随 PLAN-0610 退役。
@@ -34,6 +34,8 @@
 - 命名空间 **MUST NOT** 使用 `workspace:` 或 `session:`：二者是 context（workspace 由 grant scope 表达，session 是会话容器），不是对象身份。注意能力原子 `workspace:admin` 与 action atom `session:permission:configure` 是原子名，不是资源命名空间。
 - **`fs:` / `phys:` 双轨**：授权 **MUST** 只书写 `fs:<声明键>`；`phys:` 只在求值期由声明键展开，**MUST NOT 落入 grants 表、MUST NOT 接受 API 提交**。提交 `phys:` grant **MUST** 返回 `400 INVALID_GRANT_RESOURCE`。理由是物理键是宿主绝对路径，换机器 / 容器 / 恢复备份都会变，写进长期授权会把权限绑死在某台机器上。求值期两侧都是 `fs:` 时 **MUST** 展开成 `phys:` 比物理身份，**MUST NOT** 回退成字符串比较。
 - **`credential:*` 语义**：`credential:*` 只用于凭证**管理面**（`credential_manage` 等原子的 canonical resource），**MUST NOT** 被解释成「可使用全部凭证」的授权。使用请求 **MUST** 携带具体 `credential:<uuid>`；**判定请求的 resource** 为 `credential:*` 且 actionClass 为 `credential_use` 时 **MUST** 拒绝（`policy/ToolFaceRegistry.java:423-445`、`policy/PolicyRequest.java:28-37`）；grant 侧的宽行只是 ceiling 写法，**MUST NOT** 让请求跳过具体 uuid。
+- **agent 的 `credential_use` 只按精确资源生效**：agent 的有效 cap 中 **MUST** 是 `credential:<uuid>`；`credential:*` 在 agent cap **MUST** fail-closed，**MUST NOT** 被解释为可使用全部凭据。
+  `credential_reveal` / `credential_manage` **MUST NOT** 授予 agent。非 owner 的 agent 使用资格只能来自显式绑定或同一 workspace 共享；无绑定时跨 owner / 跨 workspace **MUST** 拒绝（task-1659）。
 - **组织树**：`OrgUnitAccess.Scope`（ltree 路径）永久留在 conditions / visibility scope 面，**MUST NOT** 进入资源轴。资源注册表 **MAY** 预留 `tree` matcher 类型，但当前 **MUST NOT** 注册 `org:` 命名空间。理由：组织树回答「能看见哪些数据」，不是「能对哪个对象做哪个动作」；进资源轴会同时破坏 404 语义与「读取面按 ltree `<@` 过滤」的查询范围语义。将来确实要把某个单元当授权对象时，只加一行注册（`org:` + `tree` matcher + canonicalizer），不改表、不改解析器、不改求值器。
 
 - **`agent-unit:` 是求值期派生的层级键，不是 `org:`**：委派层级判据需要「这次 spawn 的目标是否落在调用方自己的单元子树内」，它注册为**独立命名空间** `agent-unit:`（`Matcher.TREE` + `Grantability.EVALUATION_ONLY`），值形如 `agent-unit:root/team`，由 `org_unit_members` 在求值时派生，**MUST NOT** 写入 `grants` 表、**MUST NOT** 接受 API 提交（与 `phys:` 同型）。`org:` 仍按上一条 **MUST NOT** 注册：两者并列不是笔误 —— `org:` 回答「能看见哪些单元」（visibility scope），`agent-unit:` 回答「能在哪个单元内派生」（action × resource）。层级判据 **MUST** 只经 `PolicyRequest.resources` 追加（`PolicyEngine.allowsByGrant` 的 `additionalResources` 形参，只追加不替换）进入求值，**MUST NOT** 另写 `if (isDescendant)` 之类旁路判断。`tree` matcher 按 `/` 分段覆盖后代，故 `agent-unit:root/team` 覆盖 `agent-unit:root/team/child`、不覆盖 `agent-unit:root/other`。

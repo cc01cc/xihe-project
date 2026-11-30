@@ -18,8 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The rule is therefore restated from the atom metadata — something the implementation and the test
  * read through different doors:</p>
  * <ul>
- *   <li>every atom whose {@code scope_class} is {@code instance} (an instance-only atom must never be
- *       grantable to an agent principal);</li>
+ *   <li>every atom whose {@code scope_class} is {@code instance}, except {@code credential_use}
+ *       (task-1659: an agent may hold that one exact credential resource);</li>
  *   <li>every capability atom (an agent is a grantee, never an administrator);</li>
  *   <li>the two workspace-administration atoms an agent may be managed <em>by</em>, never
  *       <em>with</em>.</li>
@@ -70,8 +70,42 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
                     "a capability atom must never be grantable to an agent principal: " + capability);
         }
         for (String instanceOnly : PermissionAtomCatalog.instanceOnlyAtoms()) {
+            if (AtomNames.action(ToolFaceRegistry.ACTION_CREDENTIAL_USE).equals(instanceOnly)) {
+                assertTrue(!forbidden.contains(instanceOnly),
+                        "credential_use is the one instance-only atom an agent may hold, "
+                                + "but only with an exact credential resource");
+                continue;
+            }
             assertTrue(forbidden.contains(instanceOnly),
                     "an instance-only atom must never be grantable to an agent principal: " + instanceOnly);
+        }
+    }
+
+    /**
+     * task-1659: the capability is deliberately narrowed, not removed. An agent may hold
+     * {@code credential_use}; it must still be refused {@code credential_reveal} and
+     * {@code credential_manage}, and the wildcard confinement is enforced by
+     * {@link CredentialUseCap}.
+     */
+    @Test
+    void credentialUseIsBindableButRevealAndManageStayForbidden() {
+        String use = AtomNames.action(ToolFaceRegistry.ACTION_CREDENTIAL_USE);
+        assertTrue(PermissionAtomCatalog.instanceOnlyAtoms().contains(use),
+                "credential_use keeps its instance-only bind scope");
+        assertTrue(!PermissionAtomCatalog.agentPrincipalForbiddenAtoms().contains(use),
+                "task-1659 removes credential_use from the blanket agent ban");
+        assertTrue(PermissionAtomCatalog.canBindToAgentPrincipal(
+                        java.util.List.of(ToolFaceRegistry.ACTION_CREDENTIAL_USE)),
+                "a role carrying credential_use is bindable; the exact-resource rule is separate");
+
+        for (String forbiddenAtom : java.util.List.of(
+                ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL,
+                ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE)) {
+            assertTrue(PermissionAtomCatalog.agentPrincipalForbiddenAtoms()
+                            .contains(AtomNames.action(forbiddenAtom)),
+                    forbiddenAtom + " must stay forbidden to agent principals");
+            assertTrue(!PermissionAtomCatalog.canBindToAgentPrincipal(java.util.List.of(forbiddenAtom)),
+                    "a role carrying " + forbiddenAtom + " must not be bindable to an agent");
         }
     }
 

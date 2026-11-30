@@ -73,6 +73,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
     private UUID creatorId;
     private String workspaceId;
     private final List<UUID> principalIds = new ArrayList<>();
+    private final List<UUID> otherUserIds = new ArrayList<>();
     private final List<UUID> credentialIds = new ArrayList<>();
     private final List<UUID> sessionIds = new ArrayList<>();
 
@@ -98,6 +99,14 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
             }
             userRepository.deleteById(creatorId);
         }
+        for (UUID otherUserId : otherUserIds) {
+            grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
+                    GrantPrincipalPathResolver.USER, otherUserId));
+            auditLogRepository.deleteAll(
+                    auditLogRepository.findByUserIdOrderByCreatedAtDesc(otherUserId.toString()));
+            userRepository.deleteById(otherUserId);
+        }
+        otherUserIds.clear();
     }
 
     @Test
@@ -113,6 +122,47 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
                 "the Workspace cap must be synchronized in the same transaction");
         assertTrue(auditContains("credential_binding_added"),
                 "the binding must be audited as credential_binding_added");
+        String credentialId = fixture.credentialResource.substring("credential:".length());
+        assertTrue(CredentialUseCap.grants(liveCap(fixture), credentialId),
+                "the exact binding must produce an agent cap that authorizes that credential");
+    }
+
+    @Test
+    void bindRejectsWildcardCredentialResource() {
+        Fixture fixture = fixture("credential:*", "credential:*", true);
+
+        CpApiException error = assertThrows(CpApiException.class, () ->
+                credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
+                        fixture.principalId, List.of("credential:*")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("INVALID_CREDENTIAL_RESOURCE", error.getCode());
+        assertFalse(principalCredentialBindingContains(fixture.principalId, "credential:*"),
+                "a refused wildcard must not be written to the principal grant");
+    }
+
+    @Test
+    void bindRejectsAnotherUsersCredential() {
+        Fixture fixture = fixture("credential:*", "credential:*", true);
+        User other = authService.registerUser(new RegisterRequest(
+                "cred-other-" + UUID.randomUUID() + "@test.com",
+                "other-test-password", "Other User"));
+        otherUserIds.add(other.getId());
+        Credential foreign = credentialService.create(new CredentialService.CreateRequest(
+                "USER", other.getId().toString(), "foreign", "token", "lease",
+                CredentialService.SecretPayload.ofToken("foreign-secret-" + UUID.randomUUID())),
+                other.getId().toString());
+        credentialIds.add(foreign.getId());
+        String foreignResource = "credential:" + foreign.getId();
+
+        CpApiException error = assertThrows(CpApiException.class, () ->
+                credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
+                        fixture.principalId, List.of(foreignResource)));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("FORBIDDEN", error.getCode());
+        assertFalse(principalCredentialBindingContains(fixture.principalId, foreignResource),
+                "a cross-owner binding must not write anything");
     }
 
     @Test

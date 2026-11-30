@@ -34,9 +34,14 @@ import java.util.UUID;
  * the operator ceiling (only the newly added atoms must be covered by the actor)
  * and the reference-existence check (0496 I4). Unbinding removes the same atoms.
  *
- * <p>Scope (0494 #13): bindings apply to new sessions only — existing session
- * permission snapshots stay frozen because they were derived at creation time
- * via {@code AgentPrincipalService.resolveSessionCap}.</p>
+ * <p>Scope (0494 #13, updated by task-1373): the binding updates the live principal grant and
+ * Workspace cap; with the session permission snapshot column retired, existing sessions follow the
+ * live cap as well.</p>
+ *
+ * <p>task-1659: this write path accepts only exact {@code credential:<uuid>} resources; a
+ * wildcard, a partial glob or a non-credential resource is refused with
+ * {@code 400 INVALID_CREDENTIAL_RESOURCE}. The exact atom is what an agent principal may hold;
+ * {@code credential:*} remains a human/admin ceiling and never authorizes an agent use.</p>
  */
 @Service
 public class CredentialBindingService {

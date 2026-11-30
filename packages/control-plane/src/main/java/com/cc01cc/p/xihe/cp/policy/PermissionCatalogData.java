@@ -15,14 +15,20 @@ final class PermissionCatalogData {
 
     /**
      * The single "agent principal may never hold this atom" set: instance administration,
-     * credentials, account/template/role/principal management, capabilities and workspace
-     * management. Workspace-domain atoms such as runtime use and policy management stay outside it.
+     * credential reveal/manage, account/template/role/principal management, capabilities and
+     * workspace management. Workspace-domain atoms such as runtime use and policy management stay
+     * outside it.
+     *
+     * <p>{@code credential_use} is deliberately absent: task-1659 allows an agent principal to
+     * hold it, but only as an exact {@code credential:<uuid>} atom. The exact-resource rule is
+     * enforced where the cap is consumed ({@link CredentialUseCap}) and where the binding is
+     * written ({@link CredentialBindingService#normalizeResources}); a wildcard grant remains a
+     * human ceiling and never authorizes an agent use.</p>
      */
     static final Set<String> AGENT_FORBIDDEN_ATOMS = Set.of(
             ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT,
             ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT,
             ToolFaceRegistry.ACTION_VIEW_SECRET_CONTENT,
-            ToolFaceRegistry.ACTION_CREDENTIAL_USE,
             ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL,
             ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE,
             ToolFaceRegistry.ACTION_CREATE_ACCOUNT,

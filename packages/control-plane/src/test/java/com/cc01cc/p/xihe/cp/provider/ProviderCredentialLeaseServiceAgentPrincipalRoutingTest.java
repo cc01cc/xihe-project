@@ -122,4 +122,17 @@ class ProviderCredentialLeaseServiceAgentPrincipalRoutingTest {
                 PRINCIPAL, true);
         verify(credentialAccess, never()).requireUsable(eq(connection.getCredentialId()), anyString(), anyString());
     }
+
+    @Test
+    void aWildcardCapRoutesAsDeniedToTheAgentArm() {
+        ArrayNode cap = new ObjectMapper().createArrayNode();
+        ObjectNode atom = cap.addObject();
+        atom.put("actionClass", "credential_use");
+        atom.put("resource", "credential:*");
+
+        leases.issue(USER, WORKSPACE, SESSION, RUN, CONNECTION, "openai", MODEL, 7L, null, PRINCIPAL, cap);
+
+        verify(credentialAccess).requireUsableForAgentPrincipal(connection.getCredentialId(), USER, WORKSPACE,
+                PRINCIPAL, false);
+    }
 }

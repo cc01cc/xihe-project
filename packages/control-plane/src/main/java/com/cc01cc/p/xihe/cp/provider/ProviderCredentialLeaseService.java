@@ -128,8 +128,9 @@ public class ProviderCredentialLeaseService {
      *
      * <p>{@code agentCap} is the principal's frozen permission cap (the Session snapshot resolved
      * through {@code AgentPrincipalService.resolveCapFor}); it only answers whether the principal
-     * carries {@code credential_use} for this credential. The visibility conjunction is enforced
-     * in {@code ProviderCredentialAccess} (K4), not here.</p>
+     * carries an exact {@code credential_use@credential:<id>} for this credential (task-1659: a
+     * wildcard is fail-closed). The visibility conjunction is enforced in
+     * {@code ProviderCredentialAccess} (K4), not here.</p>
      */
     @Transactional
     public IssuedLease issue(

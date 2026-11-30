@@ -32,27 +32,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-1585: "an agent principal may never hold a credential atom" is a load-bearing invariant with
- * no runtime voice of its own — {@code CredentialUseCap} would silently become a live gate if the
- * forbidden set or the cap intersection changed. This test makes it speak.
+ * task-1659: the agent credential boundary after the blanket ban is narrowed.
  *
- * <p>Two halves, both asserted positively ({@code D-1574}):</p>
- * <ol>
- *   <li>the atom catalogue refuses {@code credential_use}/{@code credential_reveal}/
- *       {@code credential_manage} for agent principals, and</li>
- *   <li>a {@code credential_use@credential:<uuid>} atom written straight into a Workspace binding
- *       snapshot is gone from the cap {@code AgentPrincipalService#resolveCapFor} resolves, while a
- *       covered {@code read@*} atom from the same snapshot survives.</li>
- * </ol>
+ * <p>{@code credential_use} is now bindable to an agent principal, but only as an exact
+ * {@code credential:<uuid>} atom; {@code credential_reveal} and {@code credential_manage} stay
+ * forbidden. The cap intersection must keep an exact atom it is allowed to carry, and
+ * {@link CredentialUseCap} must fail closed on a wildcard even when the ceiling carries one.</p>
  *
- * <p>{@code D-1490} mutation control: deleting {@code credential_use} from
- * {@code PermissionAtomCatalog.AGENT_FORBIDDEN_ATOMS} reddens
- * {@link #agentPrincipalsMayNeverHoldACredentialAtom()}.</p>
+ * <p>Mutation control: the old D-1585 invariant reddened when {@code credential_use} was removed
+ * from {@code PermissionAtomCatalog.AGENT_FORBIDDEN_ATOMS}; that is exactly the task-1659 change.
+ * This test now pins the replacement contract in both directions.</p>
  */
 class AgentCredentialAtomForbiddenTest extends AbstractReusableIntegrationTest {
 
-    private static final List<String> CREDENTIAL_ATOMS = List.of(
-            ToolFaceRegistry.ACTION_CREDENTIAL_USE,
+    private static final List<String> FORBIDDEN_CREDENTIAL_ATOMS = List.of(
             ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL,
             ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE).stream()
             // task-835: the catalog's forbidden set is canonical (`action:…`); compare canonical.
@@ -108,9 +101,15 @@ class AgentCredentialAtomForbiddenTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void agentPrincipalsMayNeverHoldACredentialAtom() {
+    void credentialUseIsBindableButRevealAndManageStayForbidden() {
         Set<String> forbidden = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
-        for (String atom : CREDENTIAL_ATOMS) {
+        assertTrue(!forbidden.contains(AtomNames.action(ToolFaceRegistry.ACTION_CREDENTIAL_USE)),
+                "task-1659 removes credential_use from the blanket agent ban");
+        assertTrue(PermissionAtomCatalog.canBindToAgentPrincipal(
+                        List.of(ToolFaceRegistry.ACTION_CREDENTIAL_USE)),
+                "a role carrying credential_use is bindable; the exact-resource rule is separate");
+
+        for (String atom : FORBIDDEN_CREDENTIAL_ATOMS) {
             assertTrue(forbidden.contains(atom),
                     "the agent-forbidden set must list " + atom);
             assertFalse(PermissionAtomCatalog.canBindToAgentPrincipal(List.of(atom)),
@@ -121,26 +120,43 @@ class AgentCredentialAtomForbiddenTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void injectedCredentialUseAtomIsDroppedByTheCapIntersection() throws Exception {
-        User owner = newUser("credential-atom");
-        Workspace workspace = workspace("Credential atom", owner);
-        AgentPrincipal principal = principal(owner, "CredentialAtomAgent");
+    void exactCredentialUseAtomSurvivesTheCapIntersectionAndAuthorizesUse() throws Exception {
+        User owner = newUser("exact-use");
+        Workspace workspace = workspace("Exact use", owner);
+        AgentPrincipal principal = principal(owner, "ExactUseAgent");
         String credentialId = UUID.randomUUID().toString();
         String credentialResource = ToolFaceRegistry.CREDENTIAL_RESOURCE_PREFIX + credentialId;
+        grant(principal, owner, ToolFaceRegistry.ACTION_CREDENTIAL_USE, credentialResource);
         String snapshot = "[{\"actionClass\":\"credential_use\",\"resource\":\""
                 + credentialResource + "\"},{\"actionClass\":\"read\",\"resource\":\"*\"}]";
         bind(principal, workspace, snapshot);
 
-        // Control (keeps the test honest): the snapshot on its own does grant credential use.
-        JsonNode rawSnapshot = objectMapper.readTree(snapshot);
-        assertTrue(CredentialUseCap.grants(rawSnapshot, credentialId),
-                "the fixture must grant credential_use before the intersection runs");
+        JsonNode cap = agentPrincipalService.resolveCapFor(principal.getId(), workspace.getId());
+        assertEquals(Set.of("action:credential_use@" + credentialResource, "action:read@*"),
+                atomSet(cap),
+                "the exact credential_use atom is kept when the principal grant covers it");
+        assertTrue(CredentialUseCap.grants(cap, credentialId),
+                "an exact agent cap authorizes that one credential");
+    }
+
+    @Test
+    void wildcardCredentialUseAtomFailsClosedEvenWhenTheCeilingCarriesIt() throws Exception {
+        User owner = newUser("wildcard-use");
+        Workspace workspace = workspace("Wildcard use", owner);
+        AgentPrincipal principal = principal(owner, "WildcardUseAgent");
+        grant(principal, owner, ToolFaceRegistry.ACTION_CREDENTIAL_USE,
+                ToolFaceRegistry.CREDENTIAL_RESOURCE_WILDCARD);
+        String snapshot = "[{\"actionClass\":\"credential_use\",\"resource\":\""
+                + ToolFaceRegistry.CREDENTIAL_RESOURCE_WILDCARD
+                + "\"},{\"actionClass\":\"read\",\"resource\":\"*\"}]";
+        bind(principal, workspace, snapshot);
 
         JsonNode cap = agentPrincipalService.resolveCapFor(principal.getId(), workspace.getId());
-        assertEquals(Set.of("action:read@*"), atomSet(cap),
-                "the cap must keep exactly the atom the principal's grants cover");
-        assertFalse(CredentialUseCap.grants(cap, credentialId),
-                "the cap intersection must drop the injected credential_use atom");
+        assertTrue(atomSet(cap).contains(
+                        "action:credential_use@" + ToolFaceRegistry.CREDENTIAL_RESOURCE_WILDCARD),
+                "the fixture must keep the wildcard in the cap, otherwise this test proves nothing");
+        assertFalse(CredentialUseCap.grants(cap, UUID.randomUUID().toString()),
+                "a wildcard cap must never authorize an agent use");
     }
 
     private static Set<String> atomSet(JsonNode cap) {
@@ -188,6 +204,20 @@ class AgentCredentialAtomForbiddenTest extends AbstractReusableIntegrationTest {
             grantRepository.saveAndFlush(grant);
         }
         return saved;
+    }
+
+    private void grant(AgentPrincipal principal, User creator, String actionClass, String resource)
+            throws Exception {
+        AuthorizationGrant grant = new AuthorizationGrant();
+        grant.setGranterType("user");
+        grant.setGranterId(creator.getId());
+        grant.setSubjectType("agent_principal");
+        grant.setSubjectId(principal.getId());
+        grant.setSource("assigned");
+        grant.setReadState("read");
+        grant.setPermissions(objectMapper.readTree(
+                "[{\"actionClass\":\"" + actionClass + "\",\"resource\":\"" + resource + "\"}]"));
+        grantRepository.saveAndFlush(grant);
     }
 
     private WorkspaceAgent bind(AgentPrincipal principal, Workspace workspace, String snapshot)

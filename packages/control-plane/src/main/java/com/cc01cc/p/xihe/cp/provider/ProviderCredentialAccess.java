@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.provider;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialEnvelope;
 import com.cc01cc.p.xihe.cp.credentials.CredentialNotFoundException;
@@ -33,16 +34,19 @@ public class ProviderCredentialAccess {
     private final CredentialEnvelope credentialEnvelope;
     private final GrantAuthorizationService grants;
     private final ObjectMapper objectMapper;
+    private final AuditLogger audit;
 
     public ProviderCredentialAccess(
             CredentialRepository credentials,
             CredentialEnvelope credentialEnvelope,
             GrantAuthorizationService grants,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            AuditLogger audit) {
         this.credentials = credentials;
         this.credentialEnvelope = credentialEnvelope;
         this.grants = grants;
         this.objectMapper = objectMapper;
+        this.audit = audit;
     }
 
     /** Link/verify/use gate: active token credential, lease tier, owner or credential_use. */
@@ -50,6 +54,7 @@ public class ProviderCredentialAccess {
     public Credential requireUsable(UUID credentialId, String userId, String workspaceId) {
         Credential credential = requireUsableShape(credentialId);
         if (!canUse(credential, userId, workspaceId)) {
+            auditDenied(null, credential, userId, workspaceId, "no_use_grant");
             throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_USE_DENIED",
                     "The current principal cannot use this credential");
         }
@@ -88,9 +93,29 @@ public class ProviderCredentialAccess {
             logger.warn("[POLICY] event=credential_use_via_agent_principal_denied principal={} credential={}"
                             + " workspace={} reason=not_borrowable",
                     agentPrincipalId, credential.getId(), workspaceId);
+            auditDenied(agentPrincipalId, credential, userId, workspaceId, "not_borrowable");
+        } else {
+            auditDenied(agentPrincipalId, credential, userId, workspaceId, "no_use_grant");
         }
         throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_USE_DENIED",
                 "The current principal cannot use this credential");
+    }
+
+    /**
+     * task-1659: denial-to-JSONL audit. The durable audit rule (security/audit.md §3) keeps 403
+     * denials out of audit_logs, so this goes to the AUDIT stream only; ids and a closed reason
+     * vocabulary are recorded, never plaintext.
+     */
+    private void auditDenied(String agentPrincipalId, Credential credential, String userId,
+                             String workspaceId, String reason) {
+        String actor = agentPrincipalId == null || agentPrincipalId.isBlank()
+                ? (userId == null || userId.isBlank() ? "unknown" : "user:" + userId)
+                : "agent:" + agentPrincipalId;
+        audit.record(null, "credential_use", "credential_use_denied",
+                "credential=" + credential.getId()
+                        + " workspace=" + (workspaceId == null || workspaceId.isBlank() ? "-" : workspaceId)
+                        + " reason=" + reason,
+                workspaceId, actor);
     }
 
     /** K4: never borrow another account's personal key, nor another workspace's shared key. */

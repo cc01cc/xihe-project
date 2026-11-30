@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.provider;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialEnvelope;
 import com.cc01cc.p.xihe.cp.entity.Credential;
@@ -8,15 +9,22 @@ import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
 
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -33,17 +41,20 @@ class ProviderCredentialAccessAgentPrincipalTest {
     private static final String OTHER_USER = "22222222-2222-4222-8222-222222222222";
     private static final String WORKSPACE = "33333333-3333-4333-8333-333333333333";
     private static final String OTHER_WORKSPACE = "44444444-4444-4444-8444-444444444444";
+    private static final String PRINCIPAL = "55555555-5555-4555-8555-555555555555";
 
     private CredentialRepository credentials;
     private GrantAuthorizationService grants;
+    private AuditLogger audit;
     private ProviderCredentialAccess access;
 
     @BeforeEach
     void setUp() {
         credentials = mock(CredentialRepository.class);
         grants = mock(GrantAuthorizationService.class);
+        audit = mock(AuditLogger.class);
         access = new ProviderCredentialAccess(credentials, mock(CredentialEnvelope.class), grants,
-                new ObjectMapper());
+                new ObjectMapper(), audit);
     }
 
     @Test
@@ -65,7 +76,7 @@ class ProviderCredentialAccessAgentPrincipalTest {
         when(credentials.findByIdAndDeletedAtIsNull(own.getId())).thenReturn(Optional.of(own));
 
         assertSame(own, access.requireUsableForAgentPrincipal(own.getId(), CALLER, WORKSPACE,
-                        "55555555-5555-4555-8555-555555555555", true),
+                        PRINCIPAL, true),
                 "a granted principal does not break arm ①");
     }
 
@@ -75,7 +86,7 @@ class ProviderCredentialAccessAgentPrincipalTest {
         when(credentials.findByIdAndDeletedAtIsNull(foreign.getId())).thenReturn(Optional.of(foreign));
 
         assertDenied(() -> access.requireUsableForAgentPrincipal(foreign.getId(), CALLER, WORKSPACE,
-                        "55555555-5555-4555-8555-555555555555", true),
+                        PRINCIPAL, true),
                 "K4: a principal grant is not a license to spend someone else's key");
     }
 
@@ -85,7 +96,7 @@ class ProviderCredentialAccessAgentPrincipalTest {
         when(credentials.findByIdAndDeletedAtIsNull(foreign.getId())).thenReturn(Optional.of(foreign));
 
         assertDenied(() -> access.requireUsableForAgentPrincipal(foreign.getId(), CALLER, WORKSPACE,
-                        "55555555-5555-4555-8555-555555555555", true),
+                        PRINCIPAL, true),
                 "K4: workspace-shared means this workspace, not any workspace");
     }
 
@@ -98,7 +109,7 @@ class ProviderCredentialAccessAgentPrincipalTest {
         // Arm ② authorizes the shared credential for the caller (legacy behaviour, untouched),
         // which is exactly why the principal arm must not be the thing that decides it.
         assertSame(shared, access.requireUsableForAgentPrincipal(shared.getId(), CALLER, WORKSPACE,
-                "55555555-5555-4555-8555-555555555555", false));
+                PRINCIPAL, false));
     }
 
     @Test
@@ -108,7 +119,47 @@ class ProviderCredentialAccessAgentPrincipalTest {
         when(grants.allowsUserOnly(any())).thenReturn(false);
 
         assertDenied(() -> access.requireUsableForAgentPrincipal(foreign.getId(), CALLER, WORKSPACE,
-                "55555555-5555-4555-8555-555555555555", false));
+                PRINCIPAL, false));
+    }
+
+    @Test
+    void aGrantedPrincipalMayUseAnInstanceCredentialViaExplicitBinding() {
+        Credential shared = credential(Credential.OWNER_INSTANCE, null);
+        when(credentials.findByIdAndDeletedAtIsNull(shared.getId())).thenReturn(Optional.of(shared));
+        when(grants.allowsUserOnly(any())).thenReturn(false);
+
+        assertSame(shared, access.requireUsableForAgentPrincipal(shared.getId(), CALLER, WORKSPACE,
+                        PRINCIPAL, true),
+                "instance credentials are the explicit-binding positive case");
+    }
+
+    @Test
+    void anInstanceCredentialWithoutTheAgentGrantIsDenied() {
+        Credential shared = credential(Credential.OWNER_INSTANCE, null);
+        when(credentials.findByIdAndDeletedAtIsNull(shared.getId())).thenReturn(Optional.of(shared));
+        when(grants.allowsUserOnly(any())).thenReturn(false);
+
+        assertDenied(() -> access.requireUsableForAgentPrincipal(shared.getId(), CALLER, WORKSPACE,
+                PRINCIPAL, false));
+    }
+
+    @Test
+    void denialIsAuditedWithoutSecretMaterial() {
+        Credential foreign = credential(Credential.OWNER_USER, OTHER_USER);
+        foreign.setSecretCiphertext("cipher-secret-material");
+        when(credentials.findByIdAndDeletedAtIsNull(foreign.getId())).thenReturn(Optional.of(foreign));
+        when(grants.allowsUserOnly(any())).thenReturn(false);
+
+        assertDenied(() -> access.requireUsableForAgentPrincipal(foreign.getId(), CALLER, WORKSPACE,
+                PRINCIPAL, false));
+
+        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
+        verify(audit).record(isNull(), eq("credential_use"), eq("credential_use_denied"),
+                detail.capture(), eq(WORKSPACE), eq("agent:" + PRINCIPAL));
+        assertTrue(detail.getValue().contains(foreign.getId().toString()),
+                "the audit line carries the credential id");
+        assertFalse(detail.getValue().contains("cipher-secret-material"),
+                "the audit line never carries ciphertext or plaintext");
     }
 
     private static void assertDenied(Runnable call) {
@@ -118,6 +169,7 @@ class ProviderCredentialAccessAgentPrincipalTest {
     private static void assertDenied(Runnable call, String message) {
         CpApiException refused = assertThrows(CpApiException.class, call::run);
         assertEquals("CREDENTIAL_USE_DENIED", refused.getCode(), message);
+        assertEquals(HttpStatus.FORBIDDEN, refused.getStatus(), message);
     }
 
     private static Credential credential(String ownerType, String ownerId) {

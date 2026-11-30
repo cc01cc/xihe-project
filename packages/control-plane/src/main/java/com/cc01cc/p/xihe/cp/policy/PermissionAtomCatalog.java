@@ -43,9 +43,10 @@ import java.util.Set;
  *       path resolves the <b>session's agent principal</b> grants, not the human's. Keeping it in
  *       {@code INSTANCE_ONLY_ATOMS} blocked both the workspace binding
  *       ({@code 400 ROLE_SCOPE_MISMATCH}) and every agent principal
- *       ({@link #agentPrincipalForbiddenAtoms()} includes the instance-only set) — i.e. it made
- *       agent delegation impossible regardless of role. Instance-only stays for actions that act on
- *       the whole instance (accounts, roles, templates, credentials).</li>
+     *       ({@link #agentPrincipalForbiddenAtoms()} includes the instance-only set except
+     *       {@code credential_use} since task-1659) — i.e. it made agent delegation impossible
+     *       regardless of role. Instance-only stays for actions that act on the whole instance
+     *       (accounts, roles, templates, credentials).</li>
  * </ul>
  *
  * <p>The remaining risk — an instance-level capability leaking down to one workspace — is guarded
@@ -171,9 +172,10 @@ public final class PermissionAtomCatalog {
      * role-name based, so it keeps holding when a new role is invented from those atoms.
      *
      * <p>Derived from the vocabulary, never from a role list: every capability atom (they answer
-     * "is this subject an administrator"), every instance-only atom (the instance management set),
-     * plus the workspace-administration atoms — an agent may be managed by a workspace owner, it
-     * must not manage the workspace or other subjects.</p>
+     * "is this subject an administrator"), every instance-only atom except {@code credential_use}
+     * (task-1659: an agent may hold that one with an exact credential resource), plus the
+     * workspace-administration atoms — an agent may be managed by a workspace owner, it must not
+     * manage the workspace or other subjects.</p>
      */
     public static Set<String> agentPrincipalForbiddenAtoms() {
         // Derived from the per-atom metadata below (single source of truth): an atom joins the set

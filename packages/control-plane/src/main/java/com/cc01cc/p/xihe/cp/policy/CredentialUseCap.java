@@ -5,37 +5,26 @@ import com.fasterxml.jackson.databind.JsonNode;
 /**
  * PLAN-0622 M1.4 (design §2, K2): the agent-principal credential arm as a pure decision.
  *
- * <p>An agent principal carries its own {@code credential_use} atoms (the PLAN-0496 binding path
- * merges them onto the {@code agent_principal} subject, and the M1.3 cap intersects them with the
- * Workspace binding cap). This class answers one question only — "does this cap cover this
- * credential?" — so the answer can be unit-tested without a database and reused by any caller that
- * already holds a cap snapshot.</p>
+ * <p>task-1659: an agent principal may hold {@code credential_use}, but only as an exact
+ * {@code credential:<uuid>} atom. This class answers one question — "does this cap cover this
+ * credential?" — and it deliberately refuses to interpret {@code credential:*}, a bare
+ * {@code *}, a malformed resource or a missing resource as an agent authorization. Those forms
+ * stay valid as human/admin ceilings, but an agent cap must name the one credential it may use;
+ * anything wider fails closed here.</p>
  *
- * <p>Coverage follows the credential namespace rule of {@link ToolFaceRegistry#resourceCovers}:
- * {@code credential:*} covers any id, an exact {@code credential:<uuid>} covers only itself. A cap
- * that is {@code null}, not an array, or that has no {@code credential_use} atom answers
- * {@code false} (fail closed).</p>
- *
- * <p><b>Defence in depth, not a reachable production gate (D-1585).</b> The only caller that can
- * turn a {@code true} answer into an allow is
- * {@code ProviderCredentialAccess#requireUsableForAgentPrincipal} (the
- * {@code agentPrincipalGrantedUse && !borrowingRefused(...)} arm). That arm cannot fire today:
- * {@link PermissionAtomCatalog#agentPrincipalForbiddenAtoms()} lists {@code credential_use},
- * {@code credential_reveal} and {@code credential_manage}, so an agent principal may never hold a
- * credential atom, and the role/template routes that could inject one refuse an instance-owned
- * credential outright. On top of that the cap consumed by the lease is
- * {@code AgentPrincipalService#evaluateCap}'s intersection of the binding snapshot with the
- * principal's own grants, so a credential atom written straight into a snapshot is dropped before
- * any caller sees it. Keep this class total and fail-closed anyway: the day the forbidden set or
- * the intersection changes, this is the layer that must already be correct. The invariant is
- * pinned by {@code policy/AgentCredentialAtomForbiddenTest}.</p>
+ * <p>A cap that is {@code null}, not an array, or that has no exact {@code credential_use} atom
+ * for the requested id answers {@code false}. The caller
+ * ({@code ProviderCredentialAccess#requireUsableForAgentPrincipal}) still applies the ownership /
+ * borrowing veto, so an exact binding never becomes a license to spend another account's or
+ * another workspace's key. The invariant is pinned by {@code policy/CredentialUseCapTest} and
+ * {@code policy/AgentCredentialAtomForbiddenTest}.</p>
  */
 public final class CredentialUseCap {
 
     private CredentialUseCap() {
     }
 
-    /** True when {@code cap} grants {@code credential_use} on {@code credentialId}. */
+    /** True when {@code cap} carries an exact {@code credential_use@credential:<id>} atom. */
     public static boolean grants(JsonNode cap, String credentialId) {
         if (cap == null || credentialId == null || credentialId.isBlank() || !cap.isArray()) {
             return false;
@@ -45,13 +34,17 @@ public final class CredentialUseCap {
             if (atom == null || !atom.isObject()) {
                 continue;
             }
-            if (!ToolFaceRegistry.ACTION_CREDENTIAL_USE.equals(atom.path("actionClass").asText(null))) {
+            String actionClass = atom.path("actionClass").asText(null);
+            if (!ToolFaceRegistry.ACTION_CREDENTIAL_USE.equals(AtomNames.bare(actionClass))) {
                 continue;
             }
             String ceiling = atom.hasNonNull("resource")
                     ? atom.get("resource").asText()
-                    : PermissionAtomCatalog.WILDCARD;
-            if (ToolFaceRegistry.resourceCovers(ToolFaceRegistry.ACTION_CREDENTIAL_USE, ceiling, resource)) {
+                    : null;
+            // task-1659: only an exact credential resource authorizes an agent. A wildcard is a
+            // human-facing ceiling and must not be reinterpreted here.
+            if (ToolFaceRegistry.isConcreteCredentialResource(ceiling)
+                    && ceiling.equals(resource)) {
                 return true;
             }
         }

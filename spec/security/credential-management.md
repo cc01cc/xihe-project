@@ -1,6 +1,6 @@
 # XH 凭据管理
 
-> 契约状态：`proposed`；实现状态：`partial`；Profile：`security`；Owner：Security（授权/审计）+ CP ConfigService（存储/密钥）；来源：PLAN-0495（承接 PLAN-0494 决策基线 22 条）、PLAN-0576（AAD v2 / HMAC 指纹 / 迁移）；更新：2026-10-28。
+> 契约状态：`proposed`；实现状态：`partial`；Profile：`security`；Owner：Security（授权/审计）+ CP ConfigService（存储/密钥）；来源：PLAN-0495（承接 PLAN-0494 决策基线 22 条）、PLAN-0576（AAD v2 / HMAC 指纹 / 迁移）；更新：2026-12-01（task-1659：agent 的 `credential_use` 只按精确资源生效）。
 > 消费者：CP 凭据域（存储/生命周期/轮换）、PLAN-0496（授权接入与 API）、PLAN-0497（交付通道）、PLAN-0498（UI）、运维轮换（internal rotation runs）。
 > 实现状态说明：存储、生命周期与轮换（PLAN-0495 M1–M3）、授权接入与管理 API（PLAN-0496 M1–M3）、交付通道（PLAN-0497 M1–M3：租约交付、工具获取、reveal、事件读面）已实现并验证；PLAN-0576 的 V84 schema、AAD v2、HMAC 指纹与迁移作业已实现并测试，**真实环境迁移（T3.5）待停写窗口另行执行**；UI（0498）未实现——本节所有 `MUST` 均为目标契约，不得当作当前运行事实。
 
@@ -63,6 +63,9 @@
 
 - 密文只经受控交付通道离开存储：`lease` 档仅一次性租约；`reveal` 档仅 step-up reveal（`no-store`）；两通道均以 grant 求交，缺 grant fail-closed；细节归 0497 交付契约。
 - Agent 获取通道：CP-owned 工具 `acquire_credential`（tool-call 边界完成 `credential_use` 求交与既有 ask 审批）；CP handler 内一步完成租约签发 + 单次兑换 + 解密交付；明文只进 Agent 进程内存，durable `tool.result` preview 与 SSE `tool_result` 以占位替换，模型本轮 ToolMessage 保留。
+- agent principal 的 `credential_use` 有效 cap **MUST** 为具体 `credential:<uuid>`；`credential:*` 在 agent cap **MUST** fail-closed，绑定写入 **MUST** 拒绝通配。
+  `credential_reveal` / `credential_manage` 继续 **MUST NOT** 授予 agent。非 owner 的 agent 使用资格只来自显式绑定或同 workspace 共享；跨 owner / 跨 workspace 且无绑定 **MUST** 拒绝。
+  显式绑定只写入 exact id，明文仍只走原有租约/兑换边界（task-1659）。
 - `reveal` 为例外通道：仅限 reveal 档凭据、必须经 step-up（重输登录密码）与失败限流（进程内 5 次/15 分钟）、响应 `no-store` 且仅本次明文；审计 `credential_revealed` 可区分且不含值；v1 不接 ask（不建 pending approval）；不得扩展为通用读。
 - `broker` 预留：档位语义为服务端注入、消费方只持引用（不经第三方注入代理、不把明文交给消费方内存）；出现「凭据必须不经任何消费方内存」的真实场景时再评估。
 
