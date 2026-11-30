@@ -36,8 +36,10 @@ class PluginBindingAuthorizationTest {
     // NOTE (task-229 evidence): this literal was ALREADY stale at 34 vs the catalog's 35 before this
     // card touched anything — V156 added its atom and did not update this one. The pre-existing red
     // is recorded separately from any regression this card could introduce.
-    // task-188 MVP⑤ (V172): TEAM_TASK_MANAGE joined the vocabulary (40 -> 41).
-    private static final int ACTION_ATOM_COUNT = 44;
+    // task-188 MVP⑤ (V172): TEAM_TASK_MANAGE joined the vocabulary (40 -> 41), followed by
+    // SESSION_PERMISSION_CONFIGURE, ACTION_APPROVE and ACTION_CLONE (44), then the five
+    // task-1695 collaboration faces (50).
+    private static final int ACTION_ATOM_COUNT = 50;
 
     @Test
     void pluginAtomsJoinTheCatalogWithTheSpecifiedScopes() {

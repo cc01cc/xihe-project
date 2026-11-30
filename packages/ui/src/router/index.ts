@@ -7,8 +7,10 @@ import {
 import {
     Boxes,
     CalendarClock,
+    Gavel,
     LayoutDashboard,
     LayoutGrid,
+    ListChecks,
     Server,
     Settings,
     Users,
@@ -170,6 +172,36 @@ const router = createRouter({
                                     labelKey: "workspaceNav.overview",
                                     order: 10,
                                     icon: LayoutDashboard,
+                                },
+                            },
+                        },
+                        {
+                            // task-1695：工作区级任务账本。
+                            path: "tasks",
+                            name: "workspace-tasks",
+                            component: () =>
+                                import("../features/workspace/pages/WorkspaceTasksView.vue"),
+                            meta: {
+                                workspacePage: {
+                                    id: "tasks",
+                                    labelKey: "workspaceNav.tasks",
+                                    order: 25,
+                                    icon: ListChecks,
+                                },
+                            },
+                        },
+                        {
+                            // task-1695：决策记录三屏视图。
+                            path: "decisions",
+                            name: "workspace-decisions",
+                            component: () =>
+                                import("../features/workspace/pages/DecisionsView.vue"),
+                            meta: {
+                                workspacePage: {
+                                    id: "decisions",
+                                    labelKey: "workspaceNav.decisions",
+                                    order: 27,
+                                    icon: Gavel,
                                 },
                             },
                         },
@@ -441,6 +473,13 @@ const router = createRouter({
             path: "/notifications",
             name: "notifications",
             component: () => import("../features/notifications/pages/NotificationsView.vue"),
+            meta: { requiresAuth: true },
+        },
+        {
+            // task-1695：日历是实例级、跨工作区的全局一级模块。
+            path: "/calendar",
+            name: "calendar",
+            component: () => import("../features/calendar/pages/CalendarView.vue"),
             meta: { requiresAuth: true },
         },
         {

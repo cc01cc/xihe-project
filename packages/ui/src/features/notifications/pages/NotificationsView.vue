@@ -38,6 +38,7 @@ import { request, workspaceHeaders } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
+import DecisionGapAlert from "../components/DecisionGapAlert.vue";
 import { questionErrorKey } from "../../workspace/composables/userQuestionError";
 import type { UserQuestionView } from "../../../types/userQuestion";
 
@@ -282,6 +283,22 @@ async function openAnnouncementComposer(): Promise<void> {
     }
 }
 
+const decisionWorkspaceId = computed(
+    () => publishForm.value.workspaceId || workspaceOptions.value[0]?.id || "",
+);
+
+async function loadWorkspaceOptions(): Promise<void> {
+    if (workspaceOptions.value.length > 0) return;
+    try {
+        workspaceOptions.value = await request<WorkspaceOption[]>("/workspaces");
+        if (!publishForm.value.workspaceId && workspaceOptions.value[0]) {
+            publishForm.value.workspaceId = workspaceOptions.value[0].id;
+        }
+    } catch {
+        workspaceOptions.value = [];
+    }
+}
+
 function announcementPayload(): Record<string, unknown> {
     return {
         channel: publishForm.value.channel,
@@ -413,6 +430,7 @@ onMounted(() => {
     }
     void loadSubscriptions();
     void reloadAnnouncements();
+    void loadWorkspaceOptions();
 });
 </script>
 
@@ -698,6 +716,12 @@ onMounted(() => {
                 </article>
             </div>
         </div>
+
+        <DecisionGapAlert
+            v-if="decisionWorkspaceId"
+            :workspace-id="decisionWorkspaceId"
+            data-testid="notifications-decision-gaps"
+        />
 
         <div
             v-if="questionsForbidden"

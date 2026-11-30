@@ -10,7 +10,9 @@ import SessionModelBindingSection from "../chat/components/SessionModelBindingSe
 import ContextSourcesU1 from "../chat/components/ContextSourcesU1.vue";
 import { useSessionBranches } from "../chat/composables/useSessionBranches";
 import { useSessionParticipantsStore } from "../stores/sessionParticipants";
+import { useSessionStore } from "@/stores/session";
 import SessionMemberDetailDrawer from "./SessionMemberDetailDrawer.vue";
+import DecisionContextCard from "../chat/components/DecisionContextCard.vue";
 import {
     Select,
     SelectContent,
@@ -55,6 +57,7 @@ const props = defineProps<{ sessionId: string | null }>();
 
 const { t } = useI18n();
 const participantStore = useSessionParticipantsStore();
+const sessionStore = useSessionStore();
 const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch } =
     useSessionBranches(() => props.sessionId ?? "");
 const selectedMemberId = ref<string | null>(null);
@@ -63,6 +66,9 @@ const selectedMember = computed(
     () => members.value.find((member) => member.participantId === selectedMemberId.value) ?? null,
 );
 const canManageMembers = computed(() => participantStore.capabilities.manage);
+const workspaceId = computed(
+    () => sessionStore.sessions.find((session) => session.id === props.sessionId)?.workspaceId ?? "",
+);
 
 type SessionConfigSnapshot = components["schemas"]["SessionConfigSnapshot"];
 
@@ -288,6 +294,15 @@ async function reloadParticipants(): Promise<void> {
             <div class="min-w-0 px-3 py-2" data-testid="session-settings-section-context">
                 <ContextSourcesU1 :session-id="sessionId" />
             </div>
+
+            <SettingsSectionCard
+                v-if="workspaceId"
+                :title="t('sessionSettings.relatedDecisionsTitle')"
+                variant="nested"
+                data-testid="session-settings-section-decisions"
+            >
+                <DecisionContextCard :workspace-id="workspaceId" />
+            </SettingsSectionCard>
 
             <SettingsSectionCard
                 :title="t('chat.branchSelectorLabel')"

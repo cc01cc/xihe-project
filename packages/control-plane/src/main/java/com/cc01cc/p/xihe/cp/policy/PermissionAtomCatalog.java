@@ -15,7 +15,7 @@ import java.util.Set;
  * <p>Two kinds of atom exist and they are <b>not</b> interchangeable:</p>
  *
  * <ul>
- *   <li><b>Action atoms (45)</b> — the {@link ToolFaceRegistry#builtinActionClasses() built-in
+ *   <li><b>Action atoms (50)</b> — the {@link ToolFaceRegistry#builtinActionClasses() built-in
  *       action classes}. They are the only atoms that may be materialized into
  *       {@code grants.permissions}; {@code GrantIntersectionEvaluator.PermissionAtom} throws for
  *       anything else, so a non-action atom inside a grant would fail every evaluation closed.</li>
@@ -137,6 +137,8 @@ public final class PermissionAtomCatalog {
             // V156 / D-1019: a personal library belongs to one human account; an agent principal has
             // no personal library of its own, so this atom stays outside the agent face.
             ToolFaceRegistry.ACTION_MANAGE_PERSONAL_SKILLS,
+            // task-1695: an agent may propose decisions but may never make one effective.
+            ToolFaceRegistry.ACTION_DECISION_EFFECTIVE,
             // PLAN-0773 M2-2 (tasks.md:57 判据「进」): org-unit governance is human administration —
             // an agent principal is a grantee, never an org-unit administrator, so all three atoms
             // stay outside the agent face. This also keeps OrgUnitGovernancePolicy honest: an agent
@@ -248,7 +250,14 @@ public final class PermissionAtomCatalog {
             // atoms. Scope class stays `both` (absent from INSTANCE_ONLY_ATOMS): the grant names the
             // workspace whose sessions it covers. Not agent-forbidden — a workspace editor principal
             // may configure sessions in that workspace (the WRITE_WORKSPACE_CONTENT precedent).
-            ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG);
+            ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG,
+            // task-1695: the collaboration faces. 45 + 5 = 50 action atoms; scope stays `both`
+            // because each grant names the workspace or the caller's own global calendar.
+            ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH,
+            ToolFaceRegistry.ACTION_DECISION_PROPOSE,
+            ToolFaceRegistry.ACTION_DECISION_EFFECTIVE,
+            ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE,
+            ToolFaceRegistry.ACTION_CALENDAR_WRITE);
 
     private static final List<String> CAPABILITY_ATOM_NAMES = List.of(
             CAP_INSTANCE_SUPER, CAP_INSTANCE_ADMIN, CAP_WORKSPACE_ADMIN);
@@ -354,7 +363,7 @@ public final class PermissionAtomCatalog {
     }
 
     /**
-     * The action atoms, in canonical order (44). The count in this sentence is prose, not the gate:
+     * The action atoms, in canonical order (50). The count in this sentence is prose, not the gate:
      * {@link PolicyVocabularyCountProseTest} derives it from this collection at test time, while
      * {@code P0ManagementAtomSeedMigrationTest} and {@code SkillReadFaceTest} pin the vocabulary itself.
      */

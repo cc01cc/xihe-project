@@ -32,6 +32,8 @@ export interface WorkspacePageMeta {
         | "workbench"
         | "environment"
         | "scheduled-tasks"
+        | "tasks"
+        | "decisions"
         | "settings"
         | "resources"
         | "members";

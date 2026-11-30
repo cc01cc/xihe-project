@@ -125,6 +125,16 @@ public class ToolFaceRegistry {
      * not introduced.</p>
      */
     public static final String ACTION_MANAGE_SESSION_CONFIG = "MANAGE_SESSION_CONFIG";
+    /** task-1695: may publish a workspace or instance announcement. */
+    public static final String ACTION_ANNOUNCEMENT_PUBLISH = "ANNOUNCEMENT_PUBLISH";
+    /** task-1695: may propose a collaboration decision (agent proposals stay proposed). */
+    public static final String ACTION_DECISION_PROPOSE = "DECISION_PROPOSE";
+    /** task-1695: may make a proposed decision effective or void it; human-only by default. */
+    public static final String ACTION_DECISION_EFFECTIVE = "DECISION_EFFECTIVE";
+    /** task-1695: may create and transition workspace-level collaboration tasks. */
+    public static final String ACTION_WORKSPACE_TASK_MANAGE = "WORKSPACE_TASK_MANAGE";
+    /** task-1695: may create or change calendar occurrences for the caller/workspace. */
+    public static final String ACTION_CALENDAR_WRITE = "CALENDAR_WRITE";
     /**
      * task-835: the approval-gate atom. The authorization criterion is
      * {@code (action:approve, the resource of THIS approval request)} — never a hard-coded
@@ -475,6 +485,9 @@ public class ToolFaceRegistry {
                 // entry, label and seed rows — GrantIntersectionEvaluator validates against this
                 // vocabulary, and MemoryWriteAtomTest asserts actionAtoms() == this set.
                 ACTION_MANAGE_SESSION_CONFIG,
+                ACTION_ANNOUNCEMENT_PUBLISH, ACTION_DECISION_PROPOSE,
+                ACTION_DECISION_EFFECTIVE, ACTION_WORKSPACE_TASK_MANAGE,
+                ACTION_CALENDAR_WRITE,
                 // task-835 (approval contract §2.3): approval authority is an atom, so the
                 // vocabulary must know it before any evaluator can ask (action:approve, resource).
                 ACTION_APPROVE,

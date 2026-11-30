@@ -3,6 +3,7 @@ import { i18n } from "../../i18n";
 import router from "../../router";
 import {
     GLOBAL_MODULES,
+    CALENDAR_PATH,
     globalModule,
     isModulePathMatch,
     moduleForPath,
@@ -45,7 +46,7 @@ import {
  * **对撞**，任何一侧手写了一份新清单（改动了域/资源但没改投影、或反过来），这里会红。</p>
  */
 describe("globalModules：菜单内容由 SSOT 派生", () => {
-    it("六个模块，顺序与 id 固定", () => {
+    it("七个模块，顺序与 id 固定", () => {
         // task-240（PLAN-0773 M3，Lead 裁 (a) 全局模块落点）：组织成员是实例级面，进全局 rail
         // 第 2 位（工作台之后）——入口按作用域归位：实例级面进全局模块，工作区作用域面进容器页。
         // task-11（D-1220 ③ 回退）：自动化任务从「工作区面板项」回退成实例级模块，落**末位**
@@ -53,11 +54,25 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         // 不再随工作区上下文出现/消失。
         expect(GLOBAL_MODULES.map((module) => module.id)).toEqual([
             "workbench",
+            "calendar",
             "notifications",
             "org-members",
             "resources",
             "settings",
             "scheduled-tasks",
+        ]);
+    });
+
+    it("日历模块：单一路由 + 单一项 + 指向 CALENDAR_PATH", () => {
+        const calendar = globalModule("calendar");
+        expect(calendar.path).toBe(CALENDAR_PATH);
+        expect(calendar.basePath).toBe(CALENDAR_PATH);
+        expect(calendar.items).toEqual([
+            {
+                id: "calendar",
+                labelKey: "workspaceNav.calendar",
+                path: CALENDAR_PATH,
+            },
         ]);
     });
 
@@ -130,7 +145,7 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
             ...module.items.map((item) => item.labelKey),
         ]);
         for (const key of keys) {
-            for (const locale of ["zh-CN", "en-US"]) {
+            for (const locale of ["zh-Hans", "en"]) {
                 const translated = i18n.global.t(key, {}, { locale });
                 expect(translated, `${locale} 缺 ${key}`).not.toBe(key);
             }

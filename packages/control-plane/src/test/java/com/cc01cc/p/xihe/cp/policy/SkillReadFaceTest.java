@@ -39,8 +39,9 @@ class SkillReadFaceTest {
     // task-188 MVP⑤ (V172): TEAM_TASK_MANAGE joined the vocabulary (40 -> 41). The frozen count is
     // the tripwire, not the authority — the authority is ToolFaceRegistry itself.
     // 41 through V172 (TEAM_TASK_MANAGE) + V178 (task-108: SESSION_PERMISSION_CONFIGURE) = 42,
-    // + task-835 approval atom (V183) = 43.
-    private static final int BUILTIN_ACTION_CLASS_COUNT = 44;
+    // + task-835 approval atom (V183) = 43, + task-935 clone (V187) = 44,
+    // + the five task-1695 collaboration faces = 50.
+    private static final int BUILTIN_ACTION_CLASS_COUNT = 50;
 
     @Test
     void skillReadResolvesToTheExistingReadFace() {

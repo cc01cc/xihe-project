@@ -185,6 +185,10 @@ public class SystemGrantPresetCatalog {
             // WS_VIEWER stays out on purpose: invocation executes a tool face, and a read-only role
             // must not be able to run one.
             AtomRef.wildcard(ToolFaceRegistry.ACTION_PLUGIN_INVOKE),
+            // task-1695: every member may propose a decision and manage their own calendar. Publishing
+            // announcements and transitioning a decision to effective remain narrower grants.
+            AtomRef.wildcard(ToolFaceRegistry.ACTION_DECISION_PROPOSE),
+            AtomRef.wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
             // task-188 MVP⑤ S2 (V172, D-1821 默认④⑤): the shared team-task board atom is part of
             // the base set every non-viewer account/agent carries — a teammate (agent principal)
             // must be able to claim/complete board tasks, and the session human owner must be able
@@ -218,6 +222,8 @@ public class SystemGrantPresetCatalog {
             AtomRef.wildcard(ToolFaceRegistry.ACTION_NETWORK),
             AtomRef.wildcard(ToolFaceRegistry.ACTION_PLUGIN_INVOKE),
             AtomRef.wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
+            AtomRef.wildcard(ToolFaceRegistry.ACTION_DECISION_PROPOSE),
+            AtomRef.wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
             // task-935 / D-1935: an agent may derive a second instance of itself by default;
             // human presets deliberately do not carry this atom.
             AtomRef.wildcard(ToolFaceRegistry.ACTION_CLONE));
@@ -328,6 +334,12 @@ public class SystemGrantPresetCatalog {
                                         // resource), never "is the run owner". The seed row carries the
                                         // request-scoped sentinel, not `*`.
                                         AtomRef.wildcard(ToolFaceRegistry.ACTION_APPROVE)),
+                                List.of(AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH),
+                                        AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE),
+                                        AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_DECISION_EFFECTIVE)),
                                 // task-108 (V178) + task-1541 (V207): the session write faces, seeded
                                 // as one family (see SESSION_WRITE_ATOMS); ADMIN keeps parity with the
                                 // fixed instance-administrator set.
@@ -387,6 +399,16 @@ public class SystemGrantPresetCatalog {
                                         // sits inside this workspace).
                                         AtomRef.wildcard(
                                                 ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
+                                        AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH),
+                                        AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE),
+                                        AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_DECISION_PROPOSE),
+                                        AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_CALENDAR_WRITE),
+                                        AtomRef.wildcard(
+                                                ToolFaceRegistry.ACTION_DECISION_EFFECTIVE),
                                         // task-835 (approval contract §2.3): a workspace owner decides
                                         // approvals for this workspace. Same request-scoped resource rule
                                         // as ADMIN; grant scope already limits the candidate set.
@@ -429,7 +451,15 @@ public class SystemGrantPresetCatalog {
                                 // task-188 MVP⑤ S2 (V172): an editor may claim/drive board tasks in
                                 // this workspace, same workspace-domain reasoning as the owner.
                                 AtomRef.wildcard(
-                                        ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE)),
+                                        ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
+                                AtomRef.wildcard(
+                                        ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH),
+                                AtomRef.wildcard(
+                                        ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE),
+                                AtomRef.wildcard(
+                                        ToolFaceRegistry.ACTION_DECISION_PROPOSE),
+                                AtomRef.wildcard(
+                                        ToolFaceRegistry.ACTION_CALENDAR_WRITE)),
                         // task-108 (V178) + task-1541 (V207): the session write faces as one family
                         // (see SESSION_WRITE_ATOMS); WS_VIEWER stays out of both.
                         SESSION_WRITE_ATOMS)),

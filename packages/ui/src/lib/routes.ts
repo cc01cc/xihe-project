@@ -61,6 +61,14 @@ export function workspaceMembersPath(workspaceId: string): string {
     return `${workspacePath(workspaceId)}/members`;
 }
 
+export function workspaceTasksPath(workspaceId: string): string {
+    return `${workspacePath(workspaceId)}/tasks`;
+}
+
+export function workspaceDecisionsPath(workspaceId: string): string {
+    return `${workspacePath(workspaceId)}/decisions`;
+}
+
 /**
  * task-34 / DSD-1472 ②：工作区**页级**地址（页 id 取自路由 `meta.workspacePage.id`）。
  *
@@ -77,6 +85,8 @@ export const WORKSPACE_PAGE_IDS = [
     "workbench",
     "environment",
     "scheduled-tasks",
+    "tasks",
+    "decisions",
     "resources",
     "members",
     "settings",
@@ -99,6 +109,10 @@ export function workspacePagePath(workspaceId: string, page: WorkspacePageId): s
             return workspaceEnvironmentPath(workspaceId);
         case "scheduled-tasks":
             return workspaceScheduledTasksPath(workspaceId);
+        case "tasks":
+            return workspaceTasksPath(workspaceId);
+        case "decisions":
+            return workspaceDecisionsPath(workspaceId);
         case "resources":
             return workspaceResourcesPath(workspaceId);
         case "members":

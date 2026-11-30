@@ -8,7 +8,7 @@ import java.util.Locale;
  * <p>Two prefixes, one per atom family (DEV-037 / DEV-038):</p>
  *
  * <ul>
- *   <li>{@code action:} — the 42 action atoms, e.g. {@code action:read},
+ *   <li>{@code action:} — the 50 action atoms, e.g. {@code action:read},
  *       {@code action:MANAGE_WORKSPACE_MEMBERS}, {@code action:session:permission:configure}.</li>
  *   <li>{@code cap:} — the 3 capability atoms, e.g. {@code cap:instance:admin}. The authority
  *       string of a capability is the atom name itself; there is no second {@code cap:} layer.</li>

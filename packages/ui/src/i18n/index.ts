@@ -12,6 +12,7 @@ import { messages as tabsMessages } from "./messages/tabs";
 import { messages as filesMessages } from "./messages/files";
 import { messages as orgMembersMessages } from "./messages/orgMembers";
 import { messages as workspaceNavMessages } from "./messages/workspaceNav";
+import { messages as workspaceTaskMessages } from "./messages/workspaceTask";
 import { messages as standaloneChatMessages } from "./messages/standaloneChat";
 import { messages as standaloneDialogMessages } from "./messages/standaloneDialog";
 import { messages as sidebarMessages } from "./messages/sidebar";
@@ -87,6 +88,7 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: filesMessages },
     { bundle: orgMembersMessages },
     { bundle: workspaceNavMessages },
+    { bundle: workspaceTaskMessages },
     { bundle: standaloneChatMessages },
     { bundle: standaloneDialogMessages },
     { bundle: sidebarMessages },

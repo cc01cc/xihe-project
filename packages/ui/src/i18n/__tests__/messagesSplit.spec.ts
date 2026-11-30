@@ -17,6 +17,7 @@ const DOMAINS = [
     "files",
     "orgMembers",
     "workspaceNav",
+    "workspaceTask",
     "standaloneChat",
     "standaloneDialog",
     "sidebar",
@@ -58,16 +59,16 @@ function keyPaths(node: unknown, prefix = "", out: string[] = []): string[] {
 }
 
 describe("i18n messages split", () => {
-    it("聚合入口按原顺序暴露 32 个顶层域，两个 locale 域集合一致", () => {
-        const zh = messages["zh-CN"] as Tree;
-        const en = messages["en-US"] as Tree;
+    it("聚合入口按原顺序暴露 33 个顶层域，两个 locale 域集合一致", () => {
+        const zh = messages["zh-Hans"] as Tree;
+        const en = messages.en as Tree;
         expect(Object.keys(zh)).toEqual(DOMAINS);
         expect(Object.keys(en)).toEqual(DOMAINS);
     });
 
     it("zh-CN 与 en-US 的键路径集合逐条一致（不漏翻）", () => {
-        const zh = keyPaths(messages["zh-CN"]).sort();
-        const en = keyPaths(messages["en-US"]).sort();
+        const zh = keyPaths(messages["zh-Hans"]).sort();
+        const en = keyPaths(messages.en).sort();
         expect(zh).toEqual(en);
         expect(zh.length).toBeGreaterThan(0);
     });

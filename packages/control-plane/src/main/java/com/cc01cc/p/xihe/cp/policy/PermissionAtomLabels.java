@@ -109,6 +109,16 @@ public final class PermissionAtomLabels {
         // task-1541 (DEV-017 第五步): the session-configuration write face.
         put(labels, ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG,
                 "修改会话配置", "Manage session config");
+        put(labels, ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH,
+                "发布公告", "Publish announcements");
+        put(labels, ToolFaceRegistry.ACTION_DECISION_PROPOSE,
+                "提出决策", "Propose decisions");
+        put(labels, ToolFaceRegistry.ACTION_DECISION_EFFECTIVE,
+                "决策生效/作废", "Make or void decisions");
+        put(labels, ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE,
+                "管理工作区任务", "Manage workspace tasks");
+        put(labels, ToolFaceRegistry.ACTION_CALENDAR_WRITE,
+                "管理日历", "Manage calendar");
         // PLAN-0673 M2 (D-166, 2026-11-05): the subset-bypass atom — SUPER_ADMIN-only by default.
         put(labels, ToolFaceRegistry.ACTION_GRANT_ANY_ATOM,
                 "授予任意原子（旁路）", "Grant any atom (bypass)");

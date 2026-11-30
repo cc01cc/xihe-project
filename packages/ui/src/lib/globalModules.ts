@@ -1,5 +1,13 @@
 import type { Component } from "vue";
-import { Boxes, Briefcase, Inbox, ListChecks, Network, Settings } from "@lucide/vue";
+import {
+    Boxes,
+    Briefcase,
+    CalendarDays,
+    Inbox,
+    ListChecks,
+    Network,
+    Settings,
+} from "@lucide/vue";
 import {
     defaultLayerPath,
     DOMAIN_LABEL_KEY,
@@ -26,6 +34,7 @@ import {
  */
 export type GlobalModuleId =
     | "workbench"
+    | "calendar"
     | "notifications"
     | "org-members"
     | "resources"
@@ -59,6 +68,9 @@ export interface GlobalModuleDef {
  * 而是与 `GlobalRail` 的落地跳转同源（见 `WORKBENCH_PATH`）。
  */
 export const WORKBENCH_PATH = "/workbench";
+
+/** 日历是实例级、跨工作区的全局一级模块。 */
+export const CALENDAR_PATH = "/calendar";
 
 /**
  * 全局「消息」页的落地路径。
@@ -122,6 +134,20 @@ export const GLOBAL_MODULES: readonly GlobalModuleDef[] = [
         basePath: WORKBENCH_PATH,
         path: WORKBENCH_PATH,
         items: workbenchItems(),
+    },
+    {
+        id: "calendar",
+        labelKey: "workspaceNav.calendar",
+        icon: CalendarDays,
+        basePath: CALENDAR_PATH,
+        path: CALENDAR_PATH,
+        items: [
+            {
+                id: "calendar",
+                labelKey: "workspaceNav.calendar",
+                path: CALENDAR_PATH,
+            },
+        ],
     },
     {
         id: "notifications",

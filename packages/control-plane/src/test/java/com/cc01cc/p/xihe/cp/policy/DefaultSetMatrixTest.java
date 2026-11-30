@@ -77,7 +77,9 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             // task-188 MVP⑤ (V172, 2026-11-18): the shared base set gained TEAM_TASK_MANAGE (the
             // session human owner directs the board by default), and the USER derivation carries
             // every base atom — so the registration default set now holds it too (9 -> 10).
-            "TEAM_TASK_MANAGE"));
+            "TEAM_TASK_MANAGE",
+            // task-1695: every member may propose a decision and write their own calendar.
+            "DECISION_PROPOSE", "CALENDAR_WRITE"));
 
     /**
      * spec §4.1 ADMIN row / evidence matrix full-allow column: five rows plus the
@@ -133,6 +135,11 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             // above: the seed is what the role holds, and dropping it here would assert a set the
             // code no longer builds (V178:44-55 also backfills it onto existing ADMIN bindings).
             "session:permission:configure",
+            "MANAGE_SESSION_CONFIG",
+            // task-1695 (V223): ADMIN inherits DECISION_PROPOSE and CALENDAR_WRITE from USER and
+            // adds the three administration faces below.
+            "DECISION_PROPOSE", "CALENDAR_WRITE",
+            "ANNOUNCEMENT_PUBLISH", "WORKSPACE_TASK_MANAGE", "DECISION_EFFECTIVE",
             // task-835 (approval contract §2.3, V183): ADMIN decides approvals. The grant carries
             // the request-scoped sentinel, so it covers exactly the resource of the request.
             "approve"));

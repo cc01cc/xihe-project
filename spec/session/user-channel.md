@@ -34,13 +34,14 @@
 ## 4 用户通道 SSE（事件与路由）
 
 - 路由：`GET /api/v1/user-events`（用户 Bearer，SSE；`Accept: text/event-stream`）。
-- **事件名集合封闭为三个**，不得再扩：
+- **事件名集合封闭为四个**，不得再扩：
 
 | 事件 | data 载荷 | 语义 |
 |---|---|---|
 | `connected` | `{serverTime}` | 连接建立握手；**不** replay、**不**承诺定序、**不**代表 DB 一致 |
 | `participant_notified` | `{sessionId, participantId}` | 「有人 @ 了你 / cc 了你」的 **refresh hint**；接收端据此重读名册投影 |
 | `user_question` | `{questionId, sessionId, state}` | **仅在提问落库后推一次**（`state=pending`）的 refresh hint；正文走投影拉取。结算（`answered`/`expired`/`cancelled`）**不重推**，见 §6a.4 |
+| `announcement_changed` | `{announcementId, channelId, state}` | 公告发布后的 refresh hint；正文、订阅偏好与已读状态走公告投影拉取 |
 
 - hint **只做失效提示**：不得携带计数、正文、答案或任何业务数据（同 `derived_state_changed` 的冻结口径）。
 - **通道无 replay**：订阅晚于发送就**永久丢掉那条 hint**（不是延迟送达，也没有补发）；UI 必须以 `GET /api/v1/user-questions` 等投影读面收敛，不得把 hint 当事实源。
@@ -74,7 +75,7 @@
 | `expires_at` | TIMESTAMPTZ NULL | NULL = `ask`（阻塞等，deadline 归 Agent）；非空 = `askTimed` |
 | `answer` | TEXT NULL | 仅 `pending → answered` 写；不建索引；出 wire 前按不可信文本处理 |
 | `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() | 提问时间 |
-| `first_delivered_at` | TIMESTAMPTZ NULL | hint 首次交给用户通道；NULL = 尚未投递。**实现现状：CP 的 relay 路径尚无写入点，恒 NULL**（T5.25 对账发现的漂移，见表后说明） |
+| `first_delivered_at` | TIMESTAMPTZ NULL | hint 首次成功交给至少一个 live 用户连接时写入；NULL = 尚未成功投递。后续重试只补投递，不覆盖首次值 |
 | `settled_at` | TIMESTAMPTZ NULL | 到达终态的时间 |
 
 索引（3 条，全部在 V128 内建）：
@@ -124,7 +125,8 @@
 1. **relay 门**（`UserQuestionService.recordPending`，被拒一律**不破流、不推 hint**）：未知 run / 所有权不符 → `502 AGENT_EVENT_ID_MISMATCH`；**子 run → `409 SUBAGENT_QUESTION_REFUSED`**（只有 root run 可问）；同 run 已有 live approval → `409 QUESTION_APPROVAL_PENDING`；同 run 已有未决问句 → `409 QUESTION_ALREADY_PENDING`。CP 日志事件：`run_question_asked` / `run_question_refused` / `run_question_relay_refused` / `run_question_answered` / `run_question_expired` / `run_question_cancelled`（只带 questionId/runId 与长度）。
 2. **Agent 前置门（T5.16）**：CP 派发子 run 时在 Chat 请求体带 `parentRunId`（root run **不带该键**）；`ask_user` 在发给 CP **之前**看到非空 `parentRunId` 就直接返回 `code=SUBAGENT_QUESTION_REFUSED` 的 error 结果——不产生 `session_question_asked` 事件、不进入等待。CP 侧的同码拒绝仍是兜底。
 3. **结算不推送**：`user_question` hint 只在提问落库后推一次（`state=pending`）；`answered`/`expired`/`cancelled` 不改推 hint——作答方从 `POST answer` 的响应收敛，其他标签页/其他设备靠重读投影收敛。
-4. **`first_delivered_at` 无写点**：relay 推 hint 时没有回写该列，当前恒 NULL（重试投递也没有落点）。这是实现与 §6 列语义的**已知缺口**，不在本轮文档批次里改代码。
+4. **`first_delivered_at` 写点**：`pending` hint 只在成功投递给至少一个 live 用户连接后写首次值；
+   无连接时保持 NULL，后续重试成功再写，且永不覆盖已存在值。推送失败不回滚 durable 问句。
 5. **重复 hint 不保证去重**：同一行可能因重投递被再推一次（幂等靠读面，不靠 hint 计数）。
 
 ### 6a.5 读面惰性 settle（PLAN-0660 V13 P1-4 修复；2026-11-07）

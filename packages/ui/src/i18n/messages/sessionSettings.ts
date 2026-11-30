@@ -77,6 +77,7 @@ export const messages = {
             configSnapshotSourceEnv: "环境变量",
             configSnapshotSourceInherited: "继承",
             configSnapshotSourceSession: "会话",
+            relatedDecisionsTitle: "相关生效决策",
         },
     },
     en: {
@@ -165,6 +166,7 @@ export const messages = {
             configSnapshotSourceEnv: "Env",
             configSnapshotSourceInherited: "Inherited",
             configSnapshotSourceSession: "Session",
+            relatedDecisionsTitle: "Related effective decisions",
         },
     },
 };

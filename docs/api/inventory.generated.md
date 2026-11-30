@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**438** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 332 · 服务间 106
+- 规模：**443** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 337 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（434 / 438 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（439 / 443 个操作带 tag）。
 
-## public（328 operations · 公开 · 17 tags）
+## public（333 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -65,7 +65,7 @@
 | `POST /api/v1/users/{userId}/password-reset` | `resetUserPassword` | `bearerAuth` | Admin password reset (PLAN-0581) | 公开 |
 | `PATCH /api/v1/users/{userId}/status` | `changeUserStatus` | `bearerAuth` | Enable or disable an account (PLAN-0581) | 公开 |
 
-### workspace（60）
+### workspace（62）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -118,6 +118,8 @@
 | `PATCH /api/v1/workspaces/{workspaceId}/members/{userId}` | `updateWorkspaceMemberRole` | `bearerAuth` | Change one member's role (PLAN-0565) | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/members/{userId}` | `removeWorkspaceMember` | `bearerAuth` | Remove one member (PLAN-0565) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/nested-repos` | `listWorkspaceNestedRepos` | `bearerAuth` | Nested git repositories discovered in a workspace (PLAN-0641 T2.3, TTL-cached) | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/refs/decision-context` | `readDecisionContext` | `bearerAuth` | Read effective decisions relevant to one workspace project line | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/refs/resolve` | `resolveWorkspaceRefs` | `bearerAuth` | Resolve task, calendar, announcement, and decision references | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/roots` | `addWorkspaceRoot` | `bearerAuth` | Add a root to a multi-root workspace (PLAN-0639 D39-3) | 公开 |
 | `PATCH /api/v1/workspaces/{workspaceId}/roots/{rootId}` | `updateWorkspaceRoot` | `bearerAuth` | Update root alias or position (PLAN-0639 D39-3) | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId}` | `deleteWorkspaceRoot` | `bearerAuth` | Soft-delete a root (PLAN-0639 D39-3) | 公开 |
@@ -313,7 +315,7 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（26）
+### mcp（29）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -329,6 +331,9 @@
 | `DELETE /api/v1/instance/mcp/packages/{packageId}` | `uninstallInstanceMcpPackage` | `bearerAuth` | Uninstall an MCP package (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/packages/{packageId}/bind` | `bindInstanceMcpPackage` | `bearerAuth` | Bind an installed MCP package to the instance registry (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/packages/{packageId}/rollback` | `rollbackInstanceMcpPackage` | `bearerAuth` | Roll an MCP package back to its previous version (instance admin only) | 公开 |
+| `GET /api/v1/instance/mcp/runtimes/node` | `getInstanceMcpNodeRuntime` | `bearerAuth` | Read the managed Node runtime status (instance admin only) | 公开 |
+| `DELETE /api/v1/instance/mcp/runtimes/node` | `uninstallInstanceMcpNodeRuntime` | `bearerAuth` | Uninstall the managed Node runtime (instance admin only) | 公开 |
+| `POST /api/v1/instance/mcp/runtimes/node/install` | `installInstanceMcpNodeRuntime` | `bearerAuth` | Install the pinned Node runtime after explicit confirmation (instance admin only) | 公开 |
 | `PATCH /api/v1/instance/mcp/{name}` | `updateInstanceMcpServer` | `bearerAuth` | Update one instance MCP server (instance admin only) | 公开 |
 | `DELETE /api/v1/instance/mcp/{name}` | `deleteInstanceMcpServer` | `bearerAuth` | Remove one instance MCP server from the registry (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/{name}/probe` | `probeInstanceMcpServer` | `bearerAuth` | Probe one instance MCP server's connectivity (instance admin only) | 公开 |

@@ -81,7 +81,7 @@
    UI 不会出现“卡片没有对应行”；子 run 上也不会发出该事件（T5.16）。
 5. **通道无 replay**：用户通道没有 `Last-Event-ID` 语义，订阅晚于发送就丢 hint。
    重连是全新订阅；hint 只是 refresh 提示，事实源是用户问答读面与派生 `pendingCount`。
-6. 事件名集合封闭：用户通道只有 `connected` / `participant_notified` / `user_question` 三个（`spec/session/user-channel.md` §4），内部 `wake_*` 名永不过该通道。
+6. 事件名集合封闭：用户通道只有 `connected` / `participant_notified` / `user_question` / `announcement_changed` 四个（`spec/session/user-channel.md` §4），内部 `wake_*` 名永不过该通道。
 
 ## 5. Automation event stream
 
