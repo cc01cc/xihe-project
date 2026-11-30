@@ -34,6 +34,7 @@
 
 ## 门（Gates）
 
+- 卡账、窗口、lane、lock、queue、gate、ledger 用 one 根 `onekit a03 <domain>`；旧 `internal/A03-xihe/scripts/*.mjs` 已退役，需要时从 git 历史找回。
 - 门清单唯一源 `gates.registry.json`；门数以 `lint-run --list` 为准。
 - `validate` 是 keep-going 聚合器；门段并行、test 串行。
 - `check:openapi:lint` 在 validate 门段，errors-only、基线 0。
@@ -119,4 +120,4 @@
 - **Require Approval**：架构级变更（新增模块/通信协议）、破坏式 API、生产部署。
 - **提交首行** 用简短的 `<type>(<scope>): <摘要>`；正文只写必要背景。
 - XH 提交使用 one 根 `packages/onekit` 的 `onekit commit`。
-- 修改该 CLI 时运行包内 `build` 与 `test`。
+- 修改该 CLI 时按改动面跑包内 `build`、`typecheck` 与相关测试；全量门只在任务验收时跑。

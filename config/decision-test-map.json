@@ -342,23 +342,6 @@
       "dsd": 1474
     },
     {
-      "id": "DSD-1475",
-      "rev": 1,
-      "title": "台账投影快照不入 git：.gitignore + 索引移除，由 ledger:export / 门内 auto-regen 就地重建",
-      "clauses": [
-        {
-          "id": "DSD-1475/1",
-          "text": "三处运行时门（check-commit-msg / validate-handoff / trace-check）在投影文件缺失时按既有 auto-regen 路径重生成，不得因缺文件直接红；重生成失败仍须红并给出原命令",
-          "status": "covered",
-          "file": "internal/A03-xihe/scripts/trace-check.test.mjs",
-          "title": "task-44: missing projection + working exporter => auto-regenerate once, then exit clean",
-          "assert": "投影缺失，已自动重生成",
-          "note": "task-44 落地该行为并写了这条用例（缺失 + 导出器可用 ⇒ 重生成恰好一次后 exit clean）；三处门的一致性另由实跑取证（evidence/2026-11-20-projection-autoregen/README.md）。.gitignore 与索引移除部分由 task-45 落地"
-        }
-      ],
-      "dsd": 1475
-    },
-    {
       "id": "DSD-1463",
       "rev": 1,
       "dsd": 1463,

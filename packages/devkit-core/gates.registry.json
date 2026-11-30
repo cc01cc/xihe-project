@@ -24,8 +24,7 @@
   "scan": {
     "dirs": [
       "A03-xihe/packages/ui/scripts",
-      "A03-xihe/scripts",
-      "internal/A03-xihe/scripts"
+      "A03-xihe/scripts"
     ],
     "exempt": [
       {
@@ -199,10 +198,6 @@
       {
         "file": "check-agent-import-boundary.mjs",
         "reason": "mise task（A03-xihe/mise.toml）"
-      },
-      {
-        "file": "check-branch-scope.mjs",
-        "reason": "invoked by A03-xihe/scripts/run-branch-scope.mjs"
       },
       {
         "file": "check-danger-entry.mjs",
@@ -617,36 +612,6 @@
       "command": "node scripts/check-migration-immutability.mjs"
     },
     {
-      "id": "check:bl-count",
-      "category": "docs",
-      "since": "task-273",
-      "miseFile": "mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "internal/A03-xihe/scripts/bl-count.mjs",
-        "args": [
-          "--enforce"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node internal/A03-xihe/scripts/bl-count.mjs --enforce"
-    },
-    {
-      "id": "check:bl-decision-ref",
-      "category": "docs",
-      "since": "task-303",
-      "miseFile": "mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "internal/A03-xihe/scripts/check-backlog-decision-ref.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node internal/A03-xihe/scripts/check-backlog-decision-ref.mjs"
-    },
-    {
       "id": "check:md-emphasis",
       "category": "docs",
       "since": "task-1190",
@@ -810,20 +775,6 @@
       },
       "mode": "report-only",
       "command": "node scripts/check-a11y-refs.mjs --report-only"
-    },
-    {
-      "id": "check:trace",
-      "category": "process",
-      "since": "task-30",
-      "miseFile": "mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "internal/A03-xihe/scripts/trace-check.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node internal/A03-xihe/scripts/trace-check.mjs"
     },
     {
       "id": "check:decision-test-map",
