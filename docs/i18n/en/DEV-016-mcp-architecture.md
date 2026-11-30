@@ -174,6 +174,15 @@ The cross-service correlation headers of one `tools/call` (full contract in
 
 `mcp_session.rs` maintains one long-lived `exec attach` session per `(workspace, serverId)`, running the MCP server process directly.
 
+The v1 stdio configuration rejects `env`: both `stdio-servers` and legacy `mcp-config` return
+`400 STDIO_ENV_UNSUPPORTED`. The Runtime does not inject configured env into the session process,
+so silently storing it would create a false "configured but ineffective" state. Any future support
+must allow only instance-approved keys and `secretRefs`, and must include env in the spec hash.
+
+Plugin-runner env is a separate lifecycle: only `PluginRunnerSpec.env` is accepted after
+`env_clear`; host secrets are never inherited and workspace Job env is not copied in. HTTP/SSE MCP
+has endpoint, header and credential fields only, with no process-environment injection surface.
+
 - State machine: `starting / ready / restarting(n) / failed / stopped`; every transition writes the structured log `mcp_session_transition`.
 - Retry: a budget of 3 per failure cycle, backoff 1/5/15s; past the budget ⇒ `failed` + a 5-minute cooldown (half-open).
 - Concurrency: FIFO single-flight per key; queueing past the cap ⇒ `MCP_SESSION_BUSY`; cancelling one call only affects that call and never kills the session (decision #20).
