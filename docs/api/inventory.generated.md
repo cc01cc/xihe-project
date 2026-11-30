@@ -5,13 +5,13 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**446** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 340 · 服务间 106
+- 规模：**451** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 345 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（442 / 446 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（447 / 451 个操作带 tag）。
 
-## public（334 operations · 公开 · 17 tags）
+## public（339 operations · 公开 · 17 tags）
 
-### auth（14）
+### auth（17）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -20,8 +20,11 @@
 | `GET /api/v1/auth/me` | `currentUser` | `bearerAuth` | Get the current authenticated user | 公开 |
 | `POST /api/v1/auth/refresh` | `refresh` | `public` | Refresh an expired access token | 公开 |
 | `POST /api/v1/auth/register` | `register` | `public` | Register a new user account | 公开 |
+| `GET /api/v1/auth/seed-status` | `authSeedStatus` | `public` | Read first-run content seed progress | 公开 |
 | `POST /api/v1/bootstrap/first-run-account` | `discloseFirstRunAccount` | `public` | Disclose the first-run administrator credential exactly once | 公开 |
+| `POST /api/v1/bootstrap/first-run-account/acknowledge` | `acknowledgeFirstRunAccount` | `public` | End the first-run disclosure window without changing the credential | 公开 |
 | `POST /api/v1/bootstrap/first-run-account/rewrite` | `rewriteFirstRunAccount` | `public` | Rewrite the first-run administrator username and password in place | 公开 |
+| `GET /api/v1/bootstrap/first-run-account/status` | `firstRunAccountStatus` | `public` | Probe whether the first-run account is still pending acknowledgement | 公开 |
 | `GET /api/v1/instance/owner` | `getInstanceOwner` | `bearerAuth` | Read the instance owner pointer (PLAN-0580) | 公开 |
 | `PUT /api/v1/instance/owner` | `transferInstanceOwner` | `bearerAuth` | Transfer instance ownership (PLAN-0580) | 公开 |
 | `GET /api/v1/me/permissions` | `myPermissions` | `bearerAuth` | Effective capabilities of the caller (PLAN-0610 W3-2b) | 公开 |
@@ -30,11 +33,13 @@
 | `POST /api/v1/oauth/sessions` | `startOAuthSession` | `bearerAuth` | Start an OAuth session for a provider | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions` | `workspaceMemberEffectivePermissions` | `bearerAuth` | Effective capabilities of one workspace member (task-52) | 公开 |
 
-### admin（30）
+### admin（32）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
 | `GET /api/v1/audit/entries` | `listAuditEntries` | `bearerAuth` | List audit entries | 公开 |
+| `GET /api/v1/audit/entries/principals` | `listAuditPrincipals` | `bearerAuth` | List per-Agent-principal audit aggregates | 公开 |
+| `GET /api/v1/audit/entries/principals/{principalId}` | `getAuditPrincipalSummary` | `bearerAuth` | Get one Agent principal's audit aggregate | 公开 |
 | `GET /api/v1/audit/entries/{type}/{id}` | `getAuditEntryDetail` | `bearerAuth` | Get one audit entry by type and id | 公开 |
 | `GET /api/v1/bindings` | `listRoleBindings` | `bearerAuth` | Read the binding set of one scope (PLAN-0610 W3-2a) | 公开 |
 | `PUT /api/v1/bindings` | `replaceRoleBindings` | `bearerAuth` | Replace the binding set of one scope (PLAN-0610 W3-2a) | 公开 |

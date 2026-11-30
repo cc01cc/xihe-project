@@ -639,10 +639,9 @@ class OpenApiYamlContractTest {
 
     /**
      * task-16: the derived-run tool surface became writable on the subject document, so the contract has
-     * to say so on both faces and on the two schemas a client reads. Before task-16 the key existed only
-     * in the code ({@code DerivedRunToolSurfaceResolver}) and in a direct SQL UPDATE — the API contract
-     * said nothing, which is exactly why "the product face cannot set it" was a documented gap and not a
-     * bug report.
+     * to say so on the active subject route and on the two schemas a client reads. The old instance
+     * principal face is retired; {@code AgentPrincipalOrganizationMemberIntegrationTest} owns its 404
+     * proof, and this contract test asserts that the retired route family is not reintroduced.
      *
      * <p>The assertion is on prose, not on a schema field: the document is unconstrained
      * ({@code contextPolicy} is a free-form object validated by one Java seam), so the only place a
@@ -655,18 +654,22 @@ class OpenApiYamlContractTest {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
 
-            for (String route : List.of("/api/v1/agent-principals/{principalId}",
-                    "/api/v1/instance/agent-principals/{principalId}")) {
-                Map<?, ?> patch = (Map<?, ?>) ((Map<?, ?>) paths.get(route)).get("patch");
-                assertInstanceOf(Map.class, patch, route + " PATCH is contracted");
-                String description = String.valueOf(patch.get("description"));
-                assertTrue(description.contains("derivedRunToolMode"),
-                        route + " PATCH must document the derived-run tool surface: " + description);
-                String badRequest = String.valueOf(
-                        ((Map<?, ?>) ((Map<?, ?>) patch.get("responses")).get("400")).get("description"));
-                assertTrue(badRequest.contains("derivedRunToolMode"),
-                        route + " 400 must name the key whose shape is refused: " + badRequest);
-            }
+            String route = "/api/v1/agent-principals/{principalId}";
+            Map<?, ?> patch = (Map<?, ?>) ((Map<?, ?>) paths.get(route)).get("patch");
+            assertInstanceOf(Map.class, patch, route + " PATCH is contracted");
+            String description = String.valueOf(patch.get("description"));
+            assertTrue(description.contains("derivedRunToolMode"),
+                    route + " PATCH must document the derived-run tool surface: " + description);
+            String badRequest = String.valueOf(
+                    ((Map<?, ?>) ((Map<?, ?>) patch.get("responses")).get("400")).get("description"));
+            assertTrue(badRequest.contains("derivedRunToolMode"),
+                    route + " 400 must name the key whose shape is refused: " + badRequest);
+
+            assertTrue(paths.keySet().stream()
+                            .noneMatch(path -> String.valueOf(path)
+                                    .startsWith("/api/v1/instance/agent-principals")),
+                    "the retired instance principal route family must stay uncontracted; "
+                            + "no controller serves it, so its runtime answer is 404");
 
             Map<?, ?> schemas = (Map<?, ?>) ((Map<?, ?>) document.get("components")).get("schemas");
             for (String schema : List.of("AgentPrincipalUpdateRequest", "WorkspaceAgentView")) {
@@ -780,16 +783,19 @@ class OpenApiYamlContractTest {
             assertFalse(createProps.containsKey("scope"),
                     "D-174: the create request no longer carries a scope field");
 
-            // 3: both principal views carry owner/model intent, plus the PLAN-0629 memory policy
-            // (a create answers it too, so the caller sees "memory off" at once). D-174: NO scope.
+            // 3: both principal views carry model intent, plus the PLAN-0629 memory policy
+            // (a create answers it too, so the caller sees "memory off" at once). Organization
+            // membership removed ownership: neither view may reintroduce ownerUserId or scope.
             for (String schemaName : List.of("AgentPrincipalCreateView", "AgentPrincipalView")) {
                 Map<?, ?> view = (Map<?, ?>) schemas.get(schemaName);
                 assertInstanceOf(Map.class, view, schemaName + " is contracted");
                 Map<?, ?> properties = (Map<?, ?>) view.get("properties");
-                for (String field : List.of("principalId", "ownerUserId", "defaultModelProvider",
+                for (String field : List.of("principalId", "defaultModelProvider",
                         "defaultModelName", "allowedModels", "contextPolicy")) {
                     assertTrue(properties.containsKey(field), schemaName + " must carry " + field);
                 }
+                assertFalse(properties.containsKey("ownerUserId"),
+                        schemaName + " must not carry the retired ownerUserId field");
                 assertFalse(properties.containsKey("scope"),
                         schemaName + " no longer carries a scope field (D-174)");
             }

@@ -134,6 +134,20 @@ paths:
       summary: Check whether the instance still needs bootstrap
       security: []
       responses: { '200': { description: 'Onboarding status {initialized} (always 200, ungated)' } }
+  /api/v1/auth/seed-status:
+    get:
+      tags: [auth]
+      operationId: authSeedStatus
+      summary: Read first-run content seed progress
+      description: >-
+        Read-only diagnostics for the grouped first-run content seed. The groups are independently
+        retryable and a pending group can be completed without restarting Control Plane. This route
+        is ungated by authentication for the same reason as bootstrap-status: it belongs to the
+        first-run window before any usable account exists. It returns status and bounded warning text
+        only; no account credential or provider secret is exposed.
+      security: []
+      responses:
+        '200': { description: Current seed state, retry flag, per-group status and bounded warnings, content: { application/json: { schema: { $ref: '#/components/schemas/SeedStatusResponse' } } } }
   /api/v1/bootstrap/first-run-account:
     post:
       tags: [auth]
@@ -162,6 +176,36 @@ paths:
         '403': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_ACCOUNT_NOT_AVAILABLE — not this boot, cp.bootstrap.seed-admin off, the instance has another account, a non-loopback peer/Host/Origin, or XIHE_ENV=prod' }
         '405': { description: 'Only POST is served; GET and every other method are refused' }
         '410': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_ACCOUNT_ALREADY_DISCLOSED — the plaintext was already handed out (or the account was rewritten) in this boot; no secret is repeated' }
+  /api/v1/bootstrap/first-run-account/status:
+    get:
+      tags: [auth]
+      operationId: firstRunAccountStatus
+      summary: Probe whether the first-run account is still pending acknowledgement
+      description: >-
+        Non-consuming probe used by the entry guard and onboarding shell. This does not disclose or
+        consume the credential; it reports only whether a first-run acknowledgement is still pending.
+        The same local gate as the disclosure face applies (loopback peer, loopback Host, loopback
+        Origin when present, and either a pending first-run marker or a non-prod environment).
+      security: []
+      responses:
+        '200': { description: Pending acknowledgement flag, content: { application/json: { schema: { $ref: '#/components/schemas/FirstRunAccountStatus' } } } }
+        '403': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_ACCOUNT_NOT_AVAILABLE — local-gate failure, or the endpoint is closed in prod without a pending first-run marker' }
+        '405': { description: 'Only GET is served; every other method is refused' }
+  /api/v1/bootstrap/first-run-account/acknowledge:
+    post:
+      tags: [auth]
+      operationId: acknowledgeFirstRunAccount
+      summary: End the first-run disclosure window without changing the credential
+      description: >-
+        Marks the first-run credential as acknowledged while keeping the credential file for local
+        automation. The password and account identity are unchanged. Repeating the call is
+        idempotent and still answers 200; a local caller with nothing pending receives
+        `acknowledged: false`. The same local gate as the disclosure face applies.
+      security: []
+      responses:
+        '200': { description: Acknowledgement result, content: { application/json: { schema: { $ref: '#/components/schemas/FirstRunAccountAcknowledgeResponse' } } } }
+        '403': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_ACCOUNT_NOT_AVAILABLE — local-gate failure, or the endpoint is closed in prod without a pending first-run marker' }
+        '405': { description: 'Only POST is served; every other method is refused' }
   /api/v1/bootstrap/first-run-account/rewrite:
     post:
       tags: [auth]
@@ -1182,10 +1226,13 @@ paths:
       operationId: createAgentPrincipal
       summary: Create an Agent principal from a readable template snapshot
       description: >-
-        The single Agent-principal creation face. Ordinary members are created through this route;
-        the builtin guard template is selected by templateId and is identified by origin=SYSTEM_PRESET.
-        Creating that builtin preset additionally requires MANAGE_AGENT_PRINCIPALS. created_by_user_id
-        is provenance; no ownership field exists in the request or response.
+        The single Agent-principal creation face with two authorization doors. A user-level create
+        sends no workspace context and requires CREATE_OWN_AGENT. A workspace-tier create carries an
+        explicit X-Workspace-Id header and requires MANAGE_WORKSPACE_AGENTS. Ordinary members are
+        created through this route; the builtin guard template is selected by templateId and is
+        identified by origin=SYSTEM_PRESET. Creating that builtin preset additionally requires
+        MANAGE_AGENT_PRINCIPALS. created_by_user_id is provenance; no ownership field exists in the
+        request or response.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -1233,6 +1280,9 @@ paths:
       summary: Replace an Agent principal's hook subscriptions and/or memory policy
       description: >-
         Updates the subject documents (hooks/contextPolicy/delegationPolicy/model intent/systemPrompt).
+        The contextPolicy document also owns `derivedRunToolMode`: it accepts only the string
+        `none` or `workspace`; any other value is refused 400 INVALID_REQUEST and is never stored.
+        The memory policy's `judge` is reserved for M2 and is not implemented in v1.
         Authority is the creator channel, MANAGE_AGENT_PRINCIPALS, or MANAGE_WORKSPACE_AGENTS in a
         workspace that binds the principal. No workspace-context precondition is applied.
       security: [{ bearerAuth: [] }]
@@ -6142,6 +6192,48 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { description: AUDIT_ENTRY_NOT_FOUND (unknown or foreign id), content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/audit/entries/principals:
+    get:
+      tags: [admin]
+      operationId: listAuditPrincipals
+      summary: List per-Agent-principal audit aggregates
+      security: [{ bearerAuth: [] }]
+      description: >-
+        task-1238: read-only aggregates over the caller's own runs and tool calls, grouped by
+        Agent principal. `from` is inclusive and `to` is exclusive. A present pair with
+        `from >= to` is 400 INVALID_REQUEST; `limit` is clamped to 1..200. The projection never
+        includes a user id, prompt, tool argument or per-run detail. The route requires the
+        `action:read` atom, not a role name.
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date-time } }
+        - { in: query, name: to, schema: { type: string, format: date-time } }
+        - { in: query, name: limit, schema: { type: integer, default: 50 }, description: 'Clamped to 1..200.' }
+      responses:
+        '200': { description: Per-principal aggregates and the effective window, content: { application/json: { schema: { $ref: '#/components/schemas/AuditPrincipalSummaryResponse' } } } }
+        '400': { description: INVALID_REQUEST (malformed instant, or from is not before to), content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/audit/entries/principals/{principalId}:
+    get:
+      tags: [admin]
+      operationId: getAuditPrincipalSummary
+      summary: Get one Agent principal's audit aggregate
+      security: [{ bearerAuth: [] }]
+      description: >-
+        task-1238: the single-principal form of the aggregate list. Only activity that the caller
+        can attribute through the caller-owned run scope is counted. A principal with no
+        attributable activity in the window answers 403 PRINCIPAL_NOT_VISIBLE; the refusal is
+        indistinguishable from an unknown principal and is written to the audit sink. `from` is
+        inclusive and `to` is exclusive; `from >= to` is 400 INVALID_REQUEST.
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: from, schema: { type: string, format: date-time } }
+        - { in: query, name: to, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: The principal aggregate and the effective window, content: { application/json: { schema: { $ref: '#/components/schemas/AuditPrincipalSummaryResponse' } } } }
+        '400': { description: INVALID_REQUEST (malformed UUID or instant, or from is not before to), content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN (missing action:read) or PRINCIPAL_NOT_VISIBLE (no activity attributable to the caller; same answer for an unknown principal)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /internal/v1/audit/entries/{type}/{id}:
     get:
       tags: [service-misc]
@@ -9541,7 +9633,7 @@ components:
         effective: { type: array, items: { $ref: '#/components/schemas/WorkspaceRuntimeEnvEffectiveKey' }, description: 'Keys the next job receives after workspace declaration + instance defaults; keys and provenance only, never values.' }
         policy: { $ref: '#/components/schemas/WorkspaceRuntimeEnvPolicy' }
     WorkspaceAgentPermission: { type: object, additionalProperties: false, required: [actionClass], properties: { actionClass: { type: string }, resource: { type: string, default: '*' } } }
-    WorkspaceAgentView: { type: object, required: [principalId, name, createdAt, permissionsSnapshot, bound, disabled, presetIds], properties: { presetIds: { type: array, items: { type: string, format: uuid }, description: 'PLAN-0629 (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.' }, principalId: { type: string, format: uuid }, name: { type: string }, templateId: { type: [string, 'null'] }, templateName: { type: [string, 'null'] }, createdAt: { type: string, format: date-time }, bound: { type: boolean, description: 'D26 + D-174: whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false = no cap binding yet (the caller''s own owned rows merge in as discoverable) — a seeded workspace preset binding still provides reach, and effective rights are always preset ∩ cap.' }, disabled: { type: boolean, description: 'D27: the principal is disabled (disabledAt set); the UI must block selection and show the disabled badge.' }, hooks: { type: [object, 'null'], description: 'PLAN-0625 V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).' }, contextPolicy: { type: [object, 'null'], description: 'PLAN-0629 M1 (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since task-16, the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.' }, permissionsSnapshot: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'Frozen cap stored on the Workspace binding (D-174: always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.' }, capSource: { type: [string, 'null'], description: 'D-1109: how the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).' }, isDefault: { type: boolean, description: 'task-106 (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.' } } }
+    WorkspaceAgentView: { type: object, required: [principalId, name, createdAt, origin, permissionsSnapshot, bound, disabled, presetIds], properties: { presetIds: { type: array, items: { type: string, format: uuid }, description: 'PLAN-0629 (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.' }, principalId: { type: string, format: uuid }, name: { type: string }, templateId: { type: [string, 'null'] }, templateName: { type: [string, 'null'] }, createdAt: { type: string, format: date-time }, origin: { type: string, enum: [USER, SYSTEM_PRESET], description: 'Required principal provenance. USER = an ordinary organization member; SYSTEM_PRESET = the builtin guard preset. The UI must fail closed on any other value rather than infer identity from templateId.' }, bound: { type: boolean, description: 'D26 + D-174: whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false = no cap binding yet (the caller''s own owned rows merge in as discoverable) — a seeded workspace preset binding still provides reach, and effective rights are always preset ∩ cap.' }, disabled: { type: boolean, description: 'D27: the principal is disabled (disabledAt set); the UI must block selection and show the disabled badge.' }, hooks: { type: [object, 'null'], description: 'PLAN-0625 V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).' }, contextPolicy: { type: [object, 'null'], description: 'PLAN-0629 M1 (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since task-16, the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.' }, permissionsSnapshot: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'Frozen cap stored on the Workspace binding (D-174: always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.' }, capSource: { type: [string, 'null'], description: 'D-1109: how the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).' }, isDefault: { type: boolean, description: 'task-106 (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.' } } }
     WorkspaceAgentListResponse: { type: object, required: [agents], properties: { agents: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentView' } }, bindableCandidates: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentBindableCandidateView' }, description: 'task-930: present ONLY when the request sets includeBindable=true; omitted otherwise, so the default envelope stays exactly {agents}.' } } }
     WorkspaceAgentBindableCandidateView:
       type: object
@@ -12464,6 +12556,75 @@ components:
           type: [string, 'null']
           description: Run recovery route (`/api/v1/chat/runs/{runId}`) for the originating run; present only when the call carried a run context. Informational for the Agent (user auth required).
         policy: { $ref: '#/components/schemas/ApprovalPolicySummary' }
+    AuditPrincipalRow:
+      type: object
+      additionalProperties: false
+      required: [principalId, principalName, origin, runCount, toolCallCount, runOutcomes, toolOutcomes, firstEventAt, lastEventAt]
+      description: >-
+        One Agent-principal aggregate built from the caller's own chat_runs and, through each run,
+        mcp_invocations. Counts are non-negative; outcome maps use the native status/outcome
+        vocabulary and an in-flight run is named `in_flight`. No prompt, argument or per-run detail
+        is projected.
+      properties:
+        principalId: { type: string, format: uuid }
+        principalName: { type: [string, 'null'], description: 'Null when the principal row no longer resolves.' }
+        origin: { type: [string, 'null'], description: 'Native Agent principal origin; null when the principal row no longer resolves.' }
+        runCount: { type: integer, format: int64, minimum: 0 }
+        toolCallCount: { type: integer, format: int64, minimum: 0 }
+        runOutcomes: { type: object, additionalProperties: { type: integer, format: int64, minimum: 0 }, description: 'Run terminal outcome or in_flight to count.' }
+        toolOutcomes: { type: object, additionalProperties: { type: integer, format: int64, minimum: 0 }, description: 'MCP invocation status to count.' }
+        firstEventAt: { type: [string, 'null'], format: date-time }
+        lastEventAt: { type: [string, 'null'], format: date-time }
+    AuditPrincipalSummaryResponse:
+      type: object
+      additionalProperties: false
+      required: [principalId, from, to, principals]
+      description: 'task-1238 aggregate envelope. The list form echoes principalId=null; the single form echoes the requested UUID. from/to echo the effective window and are null when that bound was omitted.'
+      properties:
+        principalId: { type: [string, 'null'], format: uuid }
+        from: { type: [string, 'null'], format: date-time }
+        to: { type: [string, 'null'], format: date-time }
+        principals: { type: array, items: { $ref: '#/components/schemas/AuditPrincipalRow' } }
+    SeedGroupStatus:
+      type: object
+      additionalProperties: false
+      required: [status, lastError, finishedAt]
+      properties:
+        status: { type: string, enum: [pending, complete, skipped, failed] }
+        lastError: { type: [string, 'null'] }
+        finishedAt: { type: [string, 'null'], format: date-time }
+    SeedStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [initialized, pending, groups, warnings]
+      description: 'Read-only first-run content seed diagnostics. `initialized` means the seed journal reached its initialized state; `pending` means at least one group can still be retried.'
+      properties:
+        initialized: { type: boolean }
+        pending: { type: boolean }
+        groups:
+          type: object
+          additionalProperties: false
+          required: [connections, subjects, grants, defaultAgentSet, workspace, skills]
+          properties:
+            connections: { $ref: '#/components/schemas/SeedGroupStatus' }
+            subjects: { $ref: '#/components/schemas/SeedGroupStatus' }
+            grants: { $ref: '#/components/schemas/SeedGroupStatus' }
+            defaultAgentSet: { $ref: '#/components/schemas/SeedGroupStatus' }
+            workspace: { $ref: '#/components/schemas/SeedGroupStatus' }
+            skills: { $ref: '#/components/schemas/SeedGroupStatus' }
+        warnings: { type: array, items: { type: string } }
+    FirstRunAccountStatus:
+      type: object
+      additionalProperties: false
+      required: [pending]
+      properties:
+        pending: { type: boolean, description: 'True while the packaged first-run page still waits for the user to acknowledge the credential.' }
+    FirstRunAccountAcknowledgeResponse:
+      type: object
+      additionalProperties: false
+      required: [acknowledged]
+      properties:
+        acknowledged: { type: boolean, description: 'True when the acknowledgement marker exists or was written by this call; false when there was no pending first-run credential.' }
     AuditEntry:
       type: object
       required: [type, id, status, createdAt]
