@@ -33,8 +33,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <ul>
  *   <li>keyed by <b>userId</b> (not session, not workspace) — the channel survives workspace switching;</li>
  *   <li>event names are a closed set of <b>public wire</b> names: {@code connected},
- *       {@code participant_notified}, {@code user_question} — deliberately <b>not</b> the internal
- *       {@code wake_*} names (renaming an internal event must never break the UI);</li>
+ *       {@code participant_notified}, {@code user_question}, {@code announcement_changed} —
+ *       deliberately <b>not</b> the internal {@code wake_*} names (renaming an internal event must
+ *       never break the UI);</li>
  *   <li><b>multiple tabs are all kept</b> (no single-connection replacement, unlike Chat SSE);</li>
  *   <li>cap <b>8</b> subscribers per user — the 9th is refused explicitly, never silently dropped;</li>
  *   <li>heartbeat every 15s; no replay, no ordering promise, no DB atomicity.</li>
@@ -54,6 +55,7 @@ public class UserChannelSseManager implements UserChannelPort {
     static final String EVENT_CONNECTED = "connected";
     static final String EVENT_PARTICIPANT_NOTIFIED = "participant_notified";
     static final String EVENT_USER_QUESTION = "user_question";
+    static final String EVENT_ANNOUNCEMENT_CHANGED = "announcement_changed";
 
     private final Map<String, Set<Subscriber>> subscribers = new ConcurrentHashMap<>();
     private final JdbcTemplate jdbc;
@@ -161,6 +163,19 @@ public class UserChannelSseManager implements UserChannelPort {
         payload.put("sessionId", sessionId);
         payload.put("state", state);
         broadcast(userId, EVENT_USER_QUESTION, payload);
+    }
+
+    /**
+     * task-1651: an announcement changed. The hint carries identifiers only — the body and read
+     * counts stay behind {@code GET /api/v1/announcements}; no replay is promised.
+     */
+    public void announcementChanged(String userId, String announcementId, String channelId,
+                                    String state) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("announcementId", announcementId);
+        payload.put("channelId", channelId);
+        payload.put("state", state);
+        broadcast(userId, EVENT_ANNOUNCEMENT_CHANGED, payload);
     }
 
     /** Visible for tests: how many live connections this user currently has. */

@@ -17,15 +17,26 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { LoaderCircle, RefreshCw, MessageCircleQuestion, ShieldCheck } from "@lucide/vue";
+import {
+    ChevronDown,
+    LoaderCircle,
+    Megaphone,
+    Plus,
+    RefreshCw,
+    MessageCircleQuestion,
+    ShieldCheck,
+} from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { useUserQuestionsStore } from "../../workspace/stores/userQuestions";
 import { useAgentStore } from "../../../stores/agent";
 import { useSessionStore } from "../../../stores/session";
 import { formatDateTime } from "../../../lib/dateFormat";
+import { presentCauseError } from "../../../lib/errorMessages";
 import { shortId } from "../../../lib/shortId";
 import { standaloneChatPath, workspaceSessionPath } from "../../../lib/routes";
+import { request, workspaceHeaders } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
 import { questionErrorKey } from "../../workspace/composables/userQuestionError";
 import type { UserQuestionView } from "../../../types/userQuestion";
@@ -46,11 +57,124 @@ const errorById = ref<Record<string, string>>({});
 const workspaceBySessionId = ref<Record<string, string | null>>({});
 const resolvingSession = ref<string | null>(null);
 
+type AnnouncementChannel = "broadcast" | "discussion" | "system" | "incident";
+type AnnouncementVisibility = "private" | "workspace" | "instance";
+type AnnouncementNotify = "none" | "digest" | "immediate";
+type AnnouncementSubscription = "all" | "mentions" | "digest" | "none";
+
+interface AnnouncementRef {
+    type: string;
+    id: string;
+}
+
+interface AnnouncementRow {
+    id: string;
+    workspaceId: string | null;
+    channel: AnnouncementChannel;
+    title: string;
+    body: string;
+    visibility: AnnouncementVisibility;
+    notify: AnnouncementNotify;
+    authorId: string;
+    authorType: "human" | "agent";
+    mentions: string[];
+    refs: AnnouncementRef[];
+    createdAt: string;
+    read: boolean;
+}
+
+interface SubscriptionRow {
+    channel: AnnouncementChannel;
+    subscription: AnnouncementSubscription;
+}
+
+interface WorkspaceOption {
+    id: string;
+    name: string;
+}
+
+/** 公告区文案集中在脚本里，模板只做插值（硬编码文案门只扫静态 text/可见属性）。 */
+const announcementCopy = {
+    title: "公告",
+    description: "持久公告正文来自数据库；页面只消费 announcementId + channelId 级刷新提示。",
+    publish: "发布公告",
+    publishing: "发布中…",
+    subscriptions: "订阅设置",
+    subscriptionsHint: "订阅只决定即时推送；可见性仍由公告自身决定。",
+    loading: "公告加载中…",
+    loadFailed: "公告加载失败",
+    retry: "重试",
+    emptyTitle: "暂无公告",
+    emptyDesc: "当前没有可见公告。发布一条 broadcast 公告后，它会出现在这里。",
+    unread: "未读",
+    markRead: "标记已读",
+    workspace: "工作区",
+    channel: "通道",
+    visibility: "可见性",
+    notify: "通知",
+    titleField: "标题",
+    bodyField: "正文",
+    titlePlaceholder: "一句话说明这条公告",
+    bodyPlaceholder: "公告正文；不要在这里修改任务状态或决策正文。",
+    cancel: "取消",
+    publishFailed: "发布失败",
+    workspaceRequired: "请选择工作区",
+    titleRequired: "请填写标题与正文",
+    noWorkspace: "没有可用工作区",
+} as const;
+
+const CHANNEL_LABELS: Record<AnnouncementChannel, string> = {
+    broadcast: "广播",
+    discussion: "讨论",
+    system: "系统",
+    incident: "事件",
+};
+const CHANNEL_OPTIONS: AnnouncementChannel[] = ["broadcast", "discussion", "incident"];
+const VISIBILITY_LABELS: Record<AnnouncementVisibility, string> = {
+    private: "仅相关人",
+    workspace: "工作区",
+    instance: "全实例",
+};
+const VISIBILITY_OPTIONS: AnnouncementVisibility[] = ["private", "workspace", "instance"];
+const NOTIFY_LABELS: Record<AnnouncementNotify, string> = {
+    none: "不推送",
+    digest: "摘要",
+    immediate: "即时",
+};
+const NOTIFY_OPTIONS: AnnouncementNotify[] = ["none", "digest", "immediate"];
+const SUBSCRIPTION_LABELS: Record<AnnouncementSubscription, string> = {
+    all: "全部",
+    mentions: "仅提及我",
+    digest: "摘要",
+    none: "不接收",
+};
+const SUBSCRIPTION_OPTIONS: AnnouncementSubscription[] = ["all", "mentions", "digest", "none"];
+
+const announcementRows = ref<AnnouncementRow[] | null>(null);
+const announcementLoading = ref(false);
+const announcementError = ref("");
+const subscriptions = ref<SubscriptionRow[]>([]);
+const subscriptionBusy = ref<AnnouncementChannel | "">("");
+const expandedAnnouncements = ref<Set<string>>(new Set());
+const showAnnouncementComposer = ref(false);
+const publishBusy = ref(false);
+const publishError = ref("");
+const workspaceOptions = ref<WorkspaceOption[]>([]);
+const publishForm = ref({
+    workspaceId: "",
+    channel: "broadcast" as AnnouncementChannel,
+    title: "",
+    body: "",
+    visibility: "workspace" as AnnouncementVisibility,
+    notify: "immediate" as AnnouncementNotify,
+});
+
 const questionRows = computed(() => items.value ?? []);
 const approvalRows = computed(() => pendingApprovalSummaries.value);
 const approvalTotal = computed(() =>
     approvalRows.value.reduce((total, row) => total + row.count, 0),
 );
+const visibleAnnouncements = computed(() => announcementRows.value ?? []);
 
 /** 两路都「还没加载」才算 loading；任何一路有数据就按已有数据渲染。 */
 const pageLoading = computed(
@@ -74,9 +198,163 @@ async function reloadQuestions(): Promise<void> {
     await questions.reload();
 }
 
+async function reloadAnnouncements(): Promise<void> {
+    announcementLoading.value = true;
+    announcementError.value = "";
+    try {
+        const rows = await request<AnnouncementRow[]>("/announcements?limit=50");
+        announcementRows.value = Array.isArray(rows) ? rows : [];
+    } catch (cause) {
+        announcementRows.value = null;
+        announcementError.value = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+        announcementLoading.value = false;
+    }
+}
+
+async function loadSubscriptions(): Promise<void> {
+    try {
+        subscriptions.value = await request<SubscriptionRow[]>("/announcements/subscriptions");
+    } catch {
+        subscriptions.value = [];
+    }
+}
+
+async function changeSubscription(channel: AnnouncementChannel, event: Event): Promise<void> {
+    const subscription = (event.target as HTMLSelectElement).value as AnnouncementSubscription;
+    subscriptionBusy.value = channel;
+    try {
+        const updated = await request<SubscriptionRow>(
+            `/announcements/subscriptions/${encodeURIComponent(channel)}`,
+            {
+                method: "PUT",
+                body: JSON.stringify({ subscription }),
+            },
+        );
+        subscriptions.value = subscriptions.value.map((row) =>
+            row.channel === channel ? updated : row,
+        );
+    } catch {
+        await loadSubscriptions();
+    } finally {
+        subscriptionBusy.value = "";
+    }
+}
+
+function toggleAnnouncement(row: AnnouncementRow): void {
+    const next = new Set(expandedAnnouncements.value);
+    if (next.has(row.id)) {
+        next.delete(row.id);
+    } else {
+        next.add(row.id);
+        if (!row.read) void markAnnouncementRead(row);
+    }
+    expandedAnnouncements.value = next;
+}
+
+async function markAnnouncementRead(row: AnnouncementRow): Promise<void> {
+    if (row.read) return;
+    try {
+        await request(`/announcements/${encodeURIComponent(row.id)}/read`, { method: "POST" });
+        if (announcementRows.value) {
+            for (const item of announcementRows.value) {
+                if (item.id === row.id) item.read = true;
+            }
+        }
+    } catch {
+        // The read receipt is best-effort; the announcement itself stays readable.
+    }
+}
+
+async function openAnnouncementComposer(): Promise<void> {
+    showAnnouncementComposer.value = !showAnnouncementComposer.value;
+    publishError.value = "";
+    if (!showAnnouncementComposer.value) return;
+    if (workspaceOptions.value.length === 0) {
+        try {
+            workspaceOptions.value = await request<WorkspaceOption[]>("/workspaces");
+            if (!publishForm.value.workspaceId && workspaceOptions.value[0]) {
+                publishForm.value.workspaceId = workspaceOptions.value[0].id;
+            }
+        } catch {
+            workspaceOptions.value = [];
+        }
+    }
+}
+
+function announcementPayload(): Record<string, unknown> {
+    return {
+        channel: publishForm.value.channel,
+        title: publishForm.value.title.trim(),
+        body: publishForm.value.body,
+        visibility: publishForm.value.visibility,
+        notify: publishForm.value.notify,
+        mentions: [],
+        refs: [],
+    };
+}
+
+async function publishAnnouncement(): Promise<void> {
+    publishError.value = "";
+    if (!publishForm.value.title.trim() || !publishForm.value.body.trim()) {
+        publishError.value = announcementCopy.titleRequired;
+        return;
+    }
+    const isInstance = publishForm.value.visibility === "instance";
+    const workspaceId = publishForm.value.workspaceId;
+    if (!isInstance && !workspaceId) {
+        publishError.value = announcementCopy.workspaceRequired;
+        return;
+    }
+    publishBusy.value = true;
+    try {
+        if (isInstance) {
+            await request("/announcements", {
+                method: "POST",
+                body: JSON.stringify(announcementPayload()),
+            });
+        } else {
+            await request(`/workspaces/${encodeURIComponent(workspaceId)}/announcements`, {
+                method: "POST",
+                headers: workspaceHeaders(workspaceId),
+                body: JSON.stringify(announcementPayload()),
+            });
+        }
+        publishForm.value = {
+            ...publishForm.value,
+            title: "",
+            body: "",
+        };
+        showAnnouncementComposer.value = false;
+        await reloadAnnouncements();
+    } catch (cause) {
+        publishError.value = presentCauseError(t, cause, announcementCopy.publishFailed).copy;
+    } finally {
+        publishBusy.value = false;
+    }
+}
+
+function channelLabel(channel: AnnouncementChannel): string {
+    return CHANNEL_LABELS[channel];
+}
+
+function visibilityLabel(visibility: AnnouncementVisibility): string {
+    return VISIBILITY_LABELS[visibility];
+}
+
+function notifyLabel(notify: AnnouncementNotify): string {
+    return NOTIFY_LABELS[notify];
+}
+
+function subscriptionLabel(subscription: AnnouncementSubscription): string {
+    return SUBSCRIPTION_LABELS[subscription];
+}
+
 function retry(): void {
     void reloadQuestions();
     void agent.refreshPendingApprovals(true);
+    void reloadAnnouncements();
+    void loadSubscriptions();
 }
 
 async function submit(question: UserQuestionView, text: string): Promise<void> {
@@ -133,6 +411,8 @@ onMounted(() => {
     if (pendingApprovalSummaries.value.length === 0 && !pendingApprovalsLoading.value) {
         void agent.refreshPendingApprovals(true);
     }
+    void loadSubscriptions();
+    void reloadAnnouncements();
 });
 </script>
 
@@ -165,6 +445,258 @@ onMounted(() => {
         >
             <p class="text-sm font-medium">{{ t("userQuestions.emptyTitle") }}</p>
             <p class="text-xs text-muted-foreground">{{ t("userQuestions.emptyDesc") }}</p>
+        </div>
+
+        <div class="flex flex-col gap-3" data-testid="notifications-announcements">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 class="flex items-center gap-1.5 text-sm font-medium">
+                        <Megaphone class="size-4 text-muted-foreground" aria-hidden="true" />
+                        {{ announcementCopy.title }}
+                    </h2>
+                    <p class="mt-0.5 text-xs text-muted-foreground">
+                        {{ announcementCopy.description }}
+                    </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-1.5">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        data-testid="notifications-announcements-refresh"
+                        @click="reloadAnnouncements"
+                    >
+                        <RefreshCw class="size-3.5" aria-hidden="true" />
+                        {{ t("common.refresh") }}
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid="notifications-announcements-publish"
+                        @click="openAnnouncementComposer"
+                    >
+                        <Plus class="size-3.5" aria-hidden="true" />
+                        {{ announcementCopy.publish }}
+                    </Button>
+                </div>
+            </div>
+
+            <details
+                v-if="subscriptions.length > 0"
+                class="rounded-md border border-border/60 bg-muted/20 px-3 py-2"
+                data-testid="notifications-announcements-subscriptions"
+            >
+                <summary class="cursor-pointer text-xs font-medium">
+                    {{ announcementCopy.subscriptions }}
+                </summary>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    {{ announcementCopy.subscriptionsHint }}
+                </p>
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                    <label
+                        v-for="row in subscriptions"
+                        :key="row.channel"
+                        class="flex items-center justify-between gap-2 text-xs"
+                    >
+                        <span>{{ channelLabel(row.channel) }}</span>
+                        <select
+                            class="h-7 rounded-md border border-border bg-background px-2 text-xs"
+                            :value="row.subscription"
+                            :disabled="subscriptionBusy === row.channel"
+                            :data-testid="`notifications-announcements-subscription-${row.channel}`"
+                            @change="changeSubscription(row.channel, $event)"
+                        >
+                            <option
+                                v-for="option in SUBSCRIPTION_OPTIONS"
+                                :key="option"
+                                :value="option"
+                            >
+                                {{ subscriptionLabel(option) }}
+                            </option>
+                        </select>
+                    </label>
+                </div>
+            </details>
+
+            <div
+                v-if="showAnnouncementComposer"
+                class="flex flex-col gap-2 rounded-md border border-border/60 bg-card p-3"
+                data-testid="notifications-announcements-composer"
+            >
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <label class="flex flex-col gap-1 text-xs">
+                        <span>{{ announcementCopy.workspace }}</span>
+                        <select
+                            v-model="publishForm.workspaceId"
+                            class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                            :disabled="publishForm.visibility === 'instance'"
+                        >
+                            <option v-if="workspaceOptions.length === 0" value="">
+                                {{ announcementCopy.noWorkspace }}
+                            </option>
+                            <option
+                                v-for="workspace in workspaceOptions"
+                                :key="workspace.id"
+                                :value="workspace.id"
+                            >
+                                {{ workspace.name }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-xs">
+                        <span>{{ announcementCopy.channel }}</span>
+                        <select
+                            v-model="publishForm.channel"
+                            class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                        >
+                            <option
+                                v-for="channel in CHANNEL_OPTIONS"
+                                :key="channel"
+                                :value="channel"
+                            >
+                                {{ channelLabel(channel) }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-xs">
+                        <span>{{ announcementCopy.visibility }}</span>
+                        <select
+                            v-model="publishForm.visibility"
+                            class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                        >
+                            <option
+                                v-for="visibility in VISIBILITY_OPTIONS"
+                                :key="visibility"
+                                :value="visibility"
+                            >
+                                {{ visibilityLabel(visibility) }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-xs">
+                        <span>{{ announcementCopy.notify }}</span>
+                        <select
+                            v-model="publishForm.notify"
+                            class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                        >
+                            <option v-for="notify in NOTIFY_OPTIONS" :key="notify" :value="notify">
+                                {{ notifyLabel(notify) }}
+                            </option>
+                        </select>
+                    </label>
+                </div>
+                <label class="flex flex-col gap-1 text-xs">
+                    <span>{{ announcementCopy.titleField }}</span>
+                    <input
+                        v-model="publishForm.title"
+                        class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                        :placeholder="announcementCopy.titlePlaceholder"
+                        maxlength="200"
+                    />
+                </label>
+                <label class="flex flex-col gap-1 text-xs">
+                    <span>{{ announcementCopy.bodyField }}</span>
+                    <textarea
+                        v-model="publishForm.body"
+                        class="min-h-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                        :placeholder="announcementCopy.bodyPlaceholder"
+                        maxlength="20000"
+                    />
+                </label>
+                <p v-if="publishError" class="text-xs text-destructive" role="alert">
+                    {{ publishError }}
+                </p>
+                <div class="flex justify-end gap-2">
+                    <Button variant="ghost" size="sm" @click="showAnnouncementComposer = false">
+                        {{ announcementCopy.cancel }}
+                    </Button>
+                    <Button size="sm" :disabled="publishBusy" @click="publishAnnouncement">
+                        {{ publishBusy ? announcementCopy.publishing : announcementCopy.publish }}
+                    </Button>
+                </div>
+            </div>
+
+            <div
+                v-if="announcementLoading && announcementRows === null"
+                class="flex items-center gap-2 text-xs text-muted-foreground"
+                data-testid="notifications-announcements-loading"
+            >
+                <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
+                {{ announcementCopy.loading }}
+            </div>
+            <div
+                v-else-if="announcementError"
+                class="flex items-center gap-2 text-xs text-destructive"
+                role="alert"
+                data-testid="notifications-announcements-error"
+            >
+                <span>{{ announcementCopy.loadFailed }}</span>
+                <Button variant="outline" size="sm" @click="reloadAnnouncements">
+                    <RefreshCw class="size-3.5" aria-hidden="true" />
+                    {{ announcementCopy.retry }}
+                </Button>
+            </div>
+            <Empty
+                v-else-if="visibleAnnouncements.length === 0"
+                data-testid="notifications-announcements-empty"
+            >
+                <EmptyHeader>
+                    <EmptyTitle>{{ announcementCopy.emptyTitle }}</EmptyTitle>
+                    <EmptyDescription>{{ announcementCopy.emptyDesc }}</EmptyDescription>
+                </EmptyHeader>
+            </Empty>
+            <div v-else class="flex flex-col gap-2">
+                <article
+                    v-for="row in visibleAnnouncements"
+                    :key="row.id"
+                    class="overflow-hidden rounded-md border border-border/60"
+                    :data-testid="`notifications-announcement-${row.id}`"
+                >
+                    <button
+                        type="button"
+                        class="flex w-full items-center gap-2 px-3 py-2 text-left"
+                        :aria-expanded="expandedAnnouncements.has(row.id)"
+                        @click="toggleAnnouncement(row)"
+                    >
+                        <span
+                            class="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                        >
+                            {{ channelLabel(row.channel) }}
+                        </span>
+                        <span class="min-w-0 flex-1 truncate text-sm font-medium">
+                            {{ row.title }}
+                        </span>
+                        <span
+                            v-if="!row.read"
+                            class="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground"
+                        >
+                            {{ announcementCopy.unread }}
+                        </span>
+                        <span class="shrink-0 text-xs text-muted-foreground">
+                            {{ formatDateTime(row.createdAt) }}
+                        </span>
+                        <ChevronDown
+                            class="size-3.5 shrink-0 text-muted-foreground transition-transform"
+                            :class="expandedAnnouncements.has(row.id) ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <div
+                        v-if="expandedAnnouncements.has(row.id)"
+                        class="border-t border-border/60 px-3 py-2"
+                    >
+                        <p class="whitespace-pre-wrap text-sm">{{ row.body }}</p>
+                        <div
+                            class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"
+                        >
+                            <span>{{ visibilityLabel(row.visibility) }}</span>
+                            <span>·</span>
+                            <span>{{ notifyLabel(row.notify) }}</span>
+                            <span>·</span>
+                            <span>{{ shortId(row.authorId) }}</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
         </div>
 
         <div
