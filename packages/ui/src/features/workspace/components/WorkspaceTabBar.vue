@@ -28,6 +28,7 @@ import { workspaceSessionPath, workspaceSessionsPath } from "../../../lib/routes
 import { isWorkbenchRoute } from "../../../router/workbenchRoute";
 import {
     workspaceTabCloseClass,
+    disambiguateSessionTabLabels,
     workspaceTabItemClass,
     workspaceTabTriggerClass,
 } from "../lib/workTabs";
@@ -67,7 +68,7 @@ const chatPath = computed(() =>
           workspaceSessionsPath(props.workspaceId),
 );
 
-function sessionTabLabel(tab: WorkTabId): string {
+function sessionTabBaseLabel(tab: WorkTabId): string {
     const id = sessionIdFromWorkTab(tab);
     const session = sessionStore.sessions.find((item) => item.id === id);
     // A pinned tab whose session is not loaded yet keeps the generic label
@@ -80,21 +81,32 @@ const openTabs = ref<WorkTabId[]>(
 );
 
 const tabs = computed<RouteTab[]>(() => {
-    const list: RouteTab[] = [];
+    const entries: Array<RouteTab & { sessionId: string }> = [];
     // task-365 D：固定页签删除后，`tabs` 就是**纯 open set 投影**（PLAN-0753 T5 的
     // 持久顺序语义不变）。越界 id 仍然丢弃：损坏 payload（或历史遗留页签 id）
     // 不得渲染出死页签。
     for (const id of openTabs.value) {
         if (!isWorkTabId(id)) continue;
-        list.push({
+        const sessionId = sessionIdFromWorkTab(id);
+        entries.push({
             id,
-            label: sessionTabLabel(id),
-            path: workspaceSessionPath(props.workspaceId, sessionIdFromWorkTab(id)),
-            testid: `workspace-tab-session-${sessionIdFromWorkTab(id)}`,
+            label: sessionTabBaseLabel(id),
+            path: workspaceSessionPath(props.workspaceId, sessionId),
+            testid: `workspace-tab-session-${sessionId}`,
             closable: true,
+            sessionId,
         });
     }
-    return list;
+    // task-1687: two "未命名会话" rows must stay distinguishable without changing
+    // the tab id or the persisted layout order.
+    const labels = disambiguateSessionTabLabels(entries);
+    return entries.map((entry) => ({
+        id: entry.id,
+        label: labels.get(entry.id) ?? entry.label,
+        path: entry.path,
+        testid: entry.testid,
+        closable: entry.closable,
+    }));
 });
 
 function currentTabId(): WorkTabId | null {

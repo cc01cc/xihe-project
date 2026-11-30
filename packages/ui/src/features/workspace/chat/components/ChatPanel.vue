@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { routeLocationKey } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAgentStore } from "../../../../stores/agent";
@@ -73,6 +73,31 @@ const hasDefaultToAgent = computed(() =>
     participantsStore.sessionId === props.sessionId && participantsStore.participants !== null
         ? participantsStore.hasDefaultToAgent
         : true,
+);
+
+/**
+ * task-1687: a zero-agent session has exactly one useful first stop — the members panel.
+ * Focus it once per session, after the roster has actually loaded (so the normal welcome
+ * frame never flashes "no agent" while the request is still in flight). A config tab the
+ * user already opened is left untouched; this signal only asks for `members`.
+ */
+const zeroAgentFocusHandled = new Set<string>();
+watch(
+    [
+        () => props.sessionId,
+        () => participantsStore.sessionId,
+        () => participantsStore.participants,
+        hasDefaultToAgent,
+    ],
+    ([sessionId, rosterSessionId, participants, hasDefault]) => {
+        if (!sessionId || rosterSessionId !== sessionId || participants === null) return;
+        if (hasDefault || zeroAgentFocusHandled.has(sessionId)) return;
+        zeroAgentFocusHandled.add(sessionId);
+        // The parent workbench ref is only populated after mount; defer the signal so
+        // the first-frame path can actually focus `members` instead of dropping it.
+        void nextTick(() => emit("open-members-panel"));
+    },
+    { immediate: true, flush: "post" },
 );
 
 const suggestions = computed(() =>

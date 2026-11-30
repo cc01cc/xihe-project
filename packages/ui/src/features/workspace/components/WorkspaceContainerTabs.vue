@@ -13,6 +13,7 @@ import {
 } from "../composables/useDockTabDrag";
 import {
     workspaceTabCloseClass,
+    workspaceTabInlineCloseClass,
     workspaceTabItemClass,
     workspaceTabTriggerClass,
 } from "../lib/workTabs";
@@ -555,7 +556,7 @@ function chooseMenuTransfer(): void {
                         type="button"
                         :data-testid="overflowTestid('-close-' + tab.id)"
                         :aria-label="closeAriaLabel(tab.label)"
-                        :class="workspaceTabCloseClass()"
+                        :class="workspaceTabInlineCloseClass()"
                         @click.stop="emit('close', tab.id)"
                     >
                         <X class="size-3" aria-hidden="true" />

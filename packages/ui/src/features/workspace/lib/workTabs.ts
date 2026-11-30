@@ -10,6 +10,7 @@
  * 现在没有任何 writer 消费它 —— 本文件零副作用，纯派生。
  */
 import { DOCK_MAX_TABS } from "../../../composables/useWorkspaceLayout";
+import { shortId } from "../../../lib/shortId";
 import type { ContainerId } from "./containers";
 
 /** 会话视图：必须绑定一个会话。`chat` 落 main，其余落 right。 */
@@ -172,11 +173,42 @@ export function workspaceTabItemClass(extra = ""): string {
 }
 
 export function workspaceTabTriggerClass(scope: WorkspaceTabScope, extra = ""): string {
-    return `${TAB_TRIGGER_BASE} ${TAB_SCOPE_CLASS[scope]} ${extra}`.trim();
+    // The close button is a sibling absolutely positioned inside the tab item (task-1687),
+    // so the trigger reserves its hit box on the right instead of shrinking underneath it.
+    return `${TAB_TRIGGER_BASE} pr-8 ${TAB_SCOPE_CLASS[scope]} ${extra}`.trim();
 }
 
+/** In-tab close button: anchored to the tab item, never a sibling in the flex flow. */
 export function workspaceTabCloseClass(extra = ""): string {
-    return `mr-1 inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${extra}`.trim();
+    return `absolute right-0.5 top-1/2 z-10 inline-flex min-h-7 min-w-7 -translate-y-1/2 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${extra}`.trim();
+}
+
+/** Overflow-menu / non-tab close button: stays in the row flow. */
+export function workspaceTabInlineCloseClass(extra = ""): string {
+    return `inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${extra}`.trim();
+}
+
+/**
+ * Append the session short id only to titles that collide. Keeping the operation pure
+ * lets the tab bar and any future container projection share one disambiguation rule.
+ */
+export function disambiguateSessionTabLabels(
+    entries: ReadonlyArray<{ id: string; label: string; sessionId: string }>,
+): Map<string, string> {
+    const counts = new Map<string, number>();
+    for (const entry of entries) {
+        counts.set(entry.label, (counts.get(entry.label) ?? 0) + 1);
+    }
+    const labels = new Map<string, string>();
+    for (const entry of entries) {
+        labels.set(
+            entry.id,
+            (counts.get(entry.label) ?? 0) > 1
+                ? `${entry.label} · ${shortId(entry.sessionId)}`
+                : entry.label,
+        );
+    }
+    return labels;
 }
 
 /**
