@@ -149,7 +149,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
     if data.get("error"):
         raise ApiRequestError(LLM_PROVIDER_ERROR, 502)
     result = NativeResponse()
-    if api_type.shape == "chat-completions":
+    if api_type.parser == "chat-completions":
         choices = _array(data.get("choices"))
         if len(choices) != 1:
             raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
@@ -181,7 +181,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             if cached is not None:
                 result.provider_usage["cache_read_input_tokens"] = cached
         result.usage = _langchain_usage(result.provider_usage)
-    elif api_type.shape == "anthropic-messages":
+    elif api_type.parser == "anthropic-messages":
         blocks = _array(data.get("content"))
         if data.get("role") != "assistant" or not data.get("stop_reason"):
             raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
@@ -209,7 +209,7 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             ),
         )
         result.usage = _langchain_usage(result.provider_usage)
-    else:
+    elif api_type.parser == "responses":
         if data.get("status") != "completed":
             raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         # Non-"completed" statuses are rejected above, so this is informational only:
@@ -241,4 +241,6 @@ def parse_response(data: Any, api_type: ChatApiType) -> NativeResponse:
             if cached is not None:
                 result.provider_usage["cache_read_input_tokens"] = cached
         result.usage = _langchain_usage(result.provider_usage)
+    else:
+        raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
     return result

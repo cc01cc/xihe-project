@@ -7,6 +7,7 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from xihe_agent.llm.error_classification import LLM_PROVIDER_UNREACHABLE
@@ -16,9 +17,7 @@ from xihe_agent.log_redact import redact_text
 class ApiRequestError(RuntimeError):
     """Safe, classified failure; never includes provider body or credentials."""
 
-    def __init__(
-        self, code: str, status: int = 400, detail: str | None = None, retryable: bool = False
-    ):
+    def __init__(self, code: str, status: int = 400, detail: str | None = None, retryable: bool = False):
         self.code = {
             "LLM_PROVIDER_INVALID_RESPONSE": "AGENT_STREAM_FAILED",
             "LLM_PROVIDER_STREAM_TRUNCATED": "AGENT_STREAM_FAILED",
@@ -53,28 +52,243 @@ class ApiRequestError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class StreamEvents:
+    done: tuple[str, ...] = ()
+    start: tuple[str, ...] = ()
+    block_start: tuple[str, ...] = ()
+    block_delta: tuple[str, ...] = ()
+    block_stop: tuple[str, ...] = ()
+    message_delta: tuple[str, ...] = ()
+    text_delta: tuple[str, ...] = ()
+    reasoning_delta: tuple[str, ...] = ()
+    complete: tuple[str, ...] = ()
+    error: tuple[str, ...] = ()
+    ping: tuple[str, ...] = ()
+    event_prefix: str = ""
+
+    @classmethod
+    def from_mapping(cls, value: Any) -> StreamEvents:
+        if not isinstance(value, dict):
+            raise ValueError("wire.streamEvents must be an object")
+
+        def names(key: str) -> tuple[str, ...]:
+            raw = value.get(key, [])
+            if not isinstance(raw, list) or any(not isinstance(item, str) or not item for item in raw):
+                raise ValueError(f"wire.streamEvents.{key} must be a string array")
+            return tuple(raw)
+
+        prefix = value.get("eventPrefix", "")
+        if not isinstance(prefix, str):
+            raise ValueError("wire.streamEvents.eventPrefix must be a string")
+        return cls(
+            done=names("done"),
+            start=names("start"),
+            block_start=names("blockStart"),
+            block_delta=names("blockDelta"),
+            block_stop=names("blockStop"),
+            message_delta=names("messageDelta"),
+            text_delta=names("textDelta"),
+            reasoning_delta=names("reasoningDelta"),
+            complete=names("complete"),
+            error=names("error"),
+            ping=names("ping"),
+            event_prefix=prefix,
+        )
+
+    def has(self, names: tuple[str, ...], value: str | None) -> bool:
+        return value is not None and value in names
+
+
+@dataclass(frozen=True)
+class WireProfile:
+    renderer: str
+    parser: str
+    history: str
+    vision_renderer: str | None
+    events: StreamEvents
+
+
+_SHAPE_PROFILES: dict[str, WireProfile] = {}
+_SHAPE_AUTH_SCHEMES: dict[str, str] = {}
+
+
+def _registry_entries(registry_path: str | Path | None = None) -> list[Any]:
+    registry = Path(registry_path) if registry_path is not None else Path(__file__).with_name("api-input-types.json")
+    try:
+        definitions = json.loads(registry.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"API Type registry is unavailable: {registry}") from exc
+    if not isinstance(definitions, list):
+        raise RuntimeError("API Type registry must be an array")
+    return definitions
+
+
+def _wire_profile(wire: Any) -> WireProfile:
+    if not isinstance(wire, dict):
+        raise ValueError("wire profile must be an object")
+    renderer = wire.get("renderer")
+    parser = wire.get("parser")
+    history = wire.get("history")
+    vision_renderer = wire.get("visionRenderer")
+    if (
+        not isinstance(renderer, str)
+        or not renderer
+        or not isinstance(parser, str)
+        or not parser
+        or not isinstance(history, str)
+        or not history
+        or (vision_renderer is not None and (not isinstance(vision_renderer, str) or not vision_renderer))
+    ):
+        raise ValueError("wire profile renderer/parser/history must be non-blank strings")
+    return WireProfile(
+        renderer=renderer,
+        parser=parser,
+        history=history,
+        vision_renderer=vision_renderer,
+        events=StreamEvents.from_mapping(wire.get("streamEvents")),
+    )
+
+
+def _shape_profile(shape: str) -> WireProfile:
+    if not _SHAPE_PROFILES:
+        for definition in _registry_entries():
+            if not isinstance(definition, dict) or not isinstance(definition.get("shape"), str):
+                continue
+            wire = definition.get("wire")
+            if not isinstance(wire, dict):
+                continue
+            profile = _wire_profile(wire)
+            _SHAPE_PROFILES[definition["shape"]] = profile
+            auth_scheme = definition.get("authScheme")
+            if isinstance(auth_scheme, str):
+                _SHAPE_AUTH_SCHEMES[definition["shape"]] = auth_scheme
+    return _SHAPE_PROFILES.get(shape, WireProfile(shape, shape, shape, None, StreamEvents()))
+
+
+def _auth_scheme_for_shape(shape: str) -> str:
+    _shape_profile(shape)
+    return _SHAPE_AUTH_SCHEMES.get(shape, "bearer")
+
+
+@dataclass(frozen=True)
 class ChatApiType:
     id: str
     path: str
     input_field: str
     shape: str
     version: int = 1
+    auth_scheme: str = ""
+    wire: WireProfile | None = None
+
+    def __post_init__(self) -> None:
+        if not self.auth_scheme:
+            object.__setattr__(self, "auth_scheme", _auth_scheme_for_shape(self.shape))
+        if self.wire is None:
+            object.__setattr__(self, "wire", _shape_profile(self.shape))
+
+    @property
+    def _profile(self) -> WireProfile:
+        if self.wire is None:
+            raise RuntimeError("Chat API Type wire profile is missing")
+        return self.wire
+
+    @property
+    def renderer(self) -> str:
+        return self._profile.renderer
+
+    @property
+    def parser(self) -> str:
+        return self._profile.parser
+
+    @property
+    def history(self) -> str:
+        return self._profile.history
+
+    @property
+    def stream_events(self) -> StreamEvents:
+        return self._profile.events
 
 
-# Wire-shape families. Branch logic keys off SHAPE, never off the registry id:
-# ids are names that may be renamed by the catalog, shapes are the protocol
-# contracts that request rendering / response parsing / history masking follow.
+def _conversation_container(request_shape: Any) -> str:
+    if not isinstance(request_shape, str):
+        raise ValueError("requestShape must be a string")
+    input_fallback = ""
+    for raw in request_shape.split(","):
+        path = raw.strip()
+        if not path:
+            continue
+        leaf = path.rsplit(".", 1)[-1]
+        if leaf in {"messages", "contents"}:
+            return path
+        if path == "input":
+            input_fallback = path
+    return input_fallback
+
+
+def load_chat_types(registry_path: str | Path | None = None) -> dict[str, ChatApiType]:
+    definitions = _registry_entries(registry_path)
+    result: dict[str, ChatApiType] = {}
+    for definition in definitions:
+        if not isinstance(definition, dict) or definition.get("operation") != "chat":
+            continue
+        api_type_id = definition.get("apiTypeId")
+        version = definition.get("version")
+        path = definition.get("path")
+        shape = definition.get("shape")
+        auth_scheme = definition.get("authScheme")
+        wire = definition.get("wire")
+        if (
+            not isinstance(api_type_id, str)
+            or not api_type_id
+            or not isinstance(version, int)
+            or version < 1
+            or not isinstance(path, str)
+            or not path.startswith("/")
+            or not isinstance(shape, str)
+            or not shape
+            or not isinstance(auth_scheme, str)
+            or not auth_scheme
+            or not isinstance(wire, dict)
+        ):
+            raise RuntimeError(f"Invalid chat API Type definition: {api_type_id!r}")
+        input_field = _conversation_container(definition.get("requestShape"))
+        if not input_field:
+            raise RuntimeError(f"Chat API Type has no conversation container: {api_type_id}")
+        renderer = wire.get("renderer")
+        parser = wire.get("parser")
+        history = wire.get("history")
+        vision_renderer = wire.get("visionRenderer")
+        if (
+            not isinstance(renderer, str)
+            or not renderer
+            or not isinstance(parser, str)
+            or not parser
+            or not isinstance(history, str)
+            or not history
+            or (vision_renderer is not None and (not isinstance(vision_renderer, str) or not vision_renderer))
+        ):
+            raise RuntimeError(f"Chat API Type wire profile is invalid: {api_type_id}")
+        result[api_type_id] = ChatApiType(
+            id=api_type_id,
+            path=path,
+            input_field=input_field,
+            shape=renderer,
+            version=version,
+            auth_scheme=auth_scheme,
+            wire=_wire_profile(wire),
+        )
+    if not result:
+        raise RuntimeError("API Type registry contains no chat entries")
+    return result
+
+
+CHAT_TYPES = load_chat_types()
+
+# Wire-shape families. These are profile identifiers returned by registry data; no
+# registry id or request field is inferred from a literal in this module.
 SHAPE_CHAT_COMPLETIONS = "chat-completions"
 SHAPE_ANTHROPIC_MESSAGES = "anthropic-messages"
 SHAPE_RESPONSES = "responses"
-
-CHAT_TYPES = {
-    "openai-chat-completions": ChatApiType(
-        "openai-chat-completions", "/chat/completions", "messages", SHAPE_CHAT_COMPLETIONS
-    ),
-    "anthropic-messages": ChatApiType("anthropic-messages", "/messages", "messages", SHAPE_ANTHROPIC_MESSAGES),
-    "openai-responses": ChatApiType("openai-responses", "/responses", "input", SHAPE_RESPONSES),
-}
 # PLAN-0632 Gate G-0: the model-visible surface of a chat run is exactly the slots in this
 # registry. Adding a context component elsewhere (builder.py) does NOT reach the model; a new
 # piece of context needs a slot here, the mirror entry in CP (ApiRequestValidator.SCALARS) and
@@ -117,13 +331,13 @@ def _rag_location(parsed: dict[str, Any], api_type: ChatApiType, path: tuple[Any
     record = parsed[api_type.input_field][path[1]]
     if not isinstance(record, dict):
         return False
-    if api_type.shape == SHAPE_RESPONSES:
+    if api_type.renderer == SHAPE_RESPONSES:
         return len(path) == 3 and path[2] == "content" and record.get("role") in {"user", "assistant", "tool"}
     if record.get("role") not in (
-        {"user", "assistant"} if api_type.shape == SHAPE_ANTHROPIC_MESSAGES else {"user", "assistant", "tool"}
+        {"user", "assistant"} if api_type.renderer == SHAPE_ANTHROPIC_MESSAGES else {"user", "assistant", "tool"}
     ):
         return False
-    if api_type.shape == SHAPE_CHAT_COMPLETIONS:
+    if api_type.renderer == SHAPE_CHAT_COMPLETIONS:
         return len(path) == 3 and path[2] == "content"
     if len(path) != 5 or path[2] != "content" or type(path[3]) is not int:
         return False
@@ -145,12 +359,12 @@ def chat_type(type_id: Any, version: Any, operation: Any = "chat") -> ChatApiTyp
 
 
 def shape_for_type(type_id: Any) -> str | None:
-    """Registry lookup from an apiType id (a durable record's name) to its shape.
+    """Registry lookup from an apiType id to its native-history profile.
 
     Unknown or non-string ids yield None so callers stay fail-closed.
     """
     api_type = CHAT_TYPES.get(type_id) if isinstance(type_id, str) else None
-    return api_type.shape if api_type is not None else None
+    return api_type.history if api_type is not None else None
 
 
 def strict_json(source: str) -> Any:
@@ -300,7 +514,7 @@ def validate_body(body: dict[str, Any], api_type: ChatApiType) -> None:
     for record in body[api_type.input_field]:
         if not isinstance(record, dict):
             raise ApiRequestError("INVALID_REQUEST_SHAPE")
-        if api_type.shape == SHAPE_RESPONSES and record.get("type") in {
+        if api_type.renderer == SHAPE_RESPONSES and record.get("type") in {
             "function_call",
             "function_call_output",
             "reasoning",
@@ -310,7 +524,7 @@ def validate_body(body: dict[str, Any], api_type: ChatApiType) -> None:
             continue
         roles = (
             {"user", "assistant"}
-            if api_type.shape == SHAPE_ANTHROPIC_MESSAGES
+            if api_type.renderer == SHAPE_ANTHROPIC_MESSAGES
             else {"user", "assistant", "system", "developer", "tool"}
         )
         if record.get("role") not in roles:
@@ -322,11 +536,11 @@ def validate_body(body: dict[str, Any], api_type: ChatApiType) -> None:
             raise ApiRequestError("INVALID_REQUEST_SHAPE")
         if record.get("role") == "tool" and not isinstance(record.get("tool_call_id"), str):
             raise ApiRequestError("INVALID_REQUEST_SHAPE")
-    if api_type.shape == SHAPE_ANTHROPIC_MESSAGES and (
+    if api_type.renderer == SHAPE_ANTHROPIC_MESSAGES and (
         type(body.get("max_tokens")) is not int or body["max_tokens"] < 1
     ):
         raise ApiRequestError("INVALID_REQUEST_SHAPE")
-    if api_type.shape == SHAPE_RESPONSES and any(
+    if api_type.renderer == SHAPE_RESPONSES and any(
         key in body for key in ("previous_response_id", "background", "context_management")
     ):
         raise ApiRequestError("INVALID_REQUEST_SHAPE")

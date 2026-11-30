@@ -10,7 +10,26 @@
     "requiredBaseSuffix": "/v1",
     "requestShape": "messages, model, stream, tools, temperature, max_tokens",
     "responseShape": "choices, usage",
-    "streamShape": "chat.completion.chunk"
+    "streamShape": "chat.completion.chunk",
+    "wire": {
+      "renderer": "chat-completions",
+      "parser": "chat-completions",
+      "history": "chat-completions",
+      "visionRenderer": "openai-chat-messages",
+      "streamEvents": {
+        "done": ["[DONE]"],
+        "start": [],
+        "blockStart": [],
+        "blockDelta": [],
+        "blockStop": [],
+        "messageDelta": [],
+        "textDelta": [],
+        "reasoningDelta": [],
+        "complete": [],
+        "error": ["error"],
+        "ping": []
+      }
+    }
   },
   {
     "apiTypeId": "anthropic-messages",
@@ -23,7 +42,25 @@
     "requiredBaseSuffix": "/v1",
     "requestShape": "messages, model, stream, tools, max_tokens",
     "responseShape": "content, usage",
-    "streamShape": "message.delta"
+    "streamShape": "message.delta",
+    "wire": {
+      "renderer": "anthropic-messages",
+      "parser": "anthropic-messages",
+      "history": "anthropic-messages",
+      "streamEvents": {
+        "done": [],
+        "start": ["message_start"],
+        "blockStart": ["content_block_start"],
+        "blockDelta": ["content_block_delta"],
+        "blockStop": ["content_block_stop"],
+        "messageDelta": ["message_delta"],
+        "textDelta": [],
+        "reasoningDelta": [],
+        "complete": ["message_stop"],
+        "error": ["error"],
+        "ping": ["ping"]
+      }
+    }
   },
   {
     "apiTypeId": "openai-responses",
@@ -36,7 +73,29 @@
     "requiredBaseSuffix": "/v1",
     "requestShape": "input, model, stream, tools",
     "responseShape": "output, usage",
-    "streamShape": "response.output_text.delta"
+    "streamShape": "response.output_text.delta",
+    "wire": {
+      "renderer": "responses",
+      "parser": "responses",
+      "history": "responses",
+      "streamEvents": {
+        "done": [],
+        "start": [],
+        "blockStart": [],
+        "blockDelta": [],
+        "blockStop": [],
+        "messageDelta": [],
+        "textDelta": ["response.output_text.delta"],
+        "reasoningDelta": [
+          "response.reasoning_text.delta",
+          "response.reasoning_summary_text.delta"
+        ],
+        "complete": ["response.completed"],
+        "error": ["error", "response.failed", "response.incomplete"],
+        "ping": [],
+        "eventPrefix": "response."
+      }
+    }
   },
   {
     "apiTypeId": "dashscope-multimodal-embedding",

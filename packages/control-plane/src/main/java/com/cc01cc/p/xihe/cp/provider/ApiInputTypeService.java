@@ -9,6 +9,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,7 +33,7 @@ public class ApiInputTypeService {
             List<Map<String, Object>> loaded = objectMapper.convertValue(
                     root, new TypeReference<List<Map<String, Object>>>() {});
             validate(loaded);
-            definitions = loaded.stream().map(Map::copyOf).toList();
+            definitions = loaded.stream().map(ApiInputTypeService::immutableDefinition).toList();
         } catch (IOException | RuntimeException e) {
             logger.error("API Type registry initialization failed", e);
             throw new IllegalStateException("API Type registry initialization failed", e);
@@ -47,8 +49,8 @@ public class ApiInputTypeService {
             if (id.isBlank() || version < 1 || !OPERATIONS.contains(operation)) {
                 throw new IllegalStateException("Invalid API Type definition");
             }
-            for (String field : List.of("shape", "method", "path", "requestShape", "responseShape",
-                    "streamShape", "requiredBaseSuffix")) {
+            for (String field : List.of("shape", "authScheme", "method", "path", "requestShape",
+                    "responseShape", "streamShape", "requiredBaseSuffix")) {
                 if (!(definition.get(field) instanceof String value) || value.isBlank()) {
                     throw new IllegalStateException("API Type missing contract field: " + field);
                 }
@@ -58,14 +60,67 @@ public class ApiInputTypeService {
                     || !Objects.toString(definition.get("requiredBaseSuffix"), "").startsWith("/")) {
                 throw new IllegalStateException("Invalid API Type method/path/base suffix");
             }
-            if (definition.values().stream().anyMatch(value -> !(value instanceof String)
-                    && !(value instanceof Integer))) {
-                throw new IllegalStateException("API Type contract fields must be immutable scalar values");
+            if ("chat".equals(operation)) {
+                validateChatWire(definition.get("wire"));
             }
             if (!keys.add(id + "@" + version)) {
                 throw new IllegalStateException("Duplicate API Type id/version: " + id + "@" + version);
             }
         }
+    }
+
+    private void validateChatWire(Object rawWire) {
+        if (!(rawWire instanceof Map<?, ?> wire)) {
+            throw new IllegalStateException("Chat API Type is missing wire profile");
+        }
+        for (String field : List.of("renderer", "parser", "history")) {
+            if (!(wire.get(field) instanceof String value) || value.isBlank()) {
+                throw new IllegalStateException("API Type wire profile missing field: " + field);
+            }
+        }
+        if (wire.containsKey("visionRenderer")
+                && (!(wire.get("visionRenderer") instanceof String value) || value.isBlank())) {
+            throw new IllegalStateException("API Type wire visionRenderer must be a non-blank string");
+        }
+        if (!(wire.get("streamEvents") instanceof Map<?, ?> events)) {
+            throw new IllegalStateException("API Type wire profile is missing streamEvents");
+        }
+        for (String field : List.of("done", "start", "blockStart", "blockDelta", "blockStop",
+                "messageDelta", "textDelta", "reasoningDelta", "complete", "error", "ping")) {
+            if (!(events.get(field) instanceof List<?> names)
+                    || names.stream().anyMatch(name -> !(name instanceof String value) || value.isBlank())) {
+                throw new IllegalStateException("API Type streamEvents." + field + " must be a string array");
+            }
+        }
+        if (events.containsKey("eventPrefix")
+                && (!(events.get("eventPrefix") instanceof String value) || value.isBlank())) {
+            throw new IllegalStateException("API Type streamEvents.eventPrefix must be a non-blank string");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> immutableDefinition(Map<String, Object> definition) {
+        return (Map<String, Object>) immutableValue(definition);
+    }
+
+    private static Object immutableValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (!(entry.getKey() instanceof String key)) {
+                    throw new IllegalStateException("API Type contract keys must be strings");
+                }
+                copy.put(key, immutableValue(entry.getValue()));
+            }
+            return Collections.unmodifiableMap(copy);
+        }
+        if (value instanceof List<?> list) {
+            return Collections.unmodifiableList(list.stream().map(ApiInputTypeService::immutableValue).toList());
+        }
+        if (value instanceof String || value instanceof Integer || value instanceof Boolean) {
+            return value;
+        }
+        throw new IllegalStateException("API Type contract fields must be immutable JSON scalars, arrays or objects");
     }
 
     public List<Map<String, Object>> list() {
@@ -93,9 +148,17 @@ public class ApiInputTypeService {
         return Objects.toString(require(apiTypeId, version).get("operation"), "");
     }
 
-    /** Wire-shape family declared by this API Type ({@code chat-completions}, {@code responses}, ...). */
+    /** Behaviour profile for this API Type; for chat this is the registry wire renderer/parser family. */
     public String shape(String apiTypeId, int version) {
-        return Objects.toString(require(apiTypeId, version).get("shape"), "");
+        Map<String, Object> definition = require(apiTypeId, version);
+        if (!"chat".equals(definition.get("operation"))) {
+            return Objects.toString(definition.get("shape"), "");
+        }
+        Object wire = definition.get("wire");
+        if (!(wire instanceof Map<?, ?> profile)) {
+            throw new IllegalStateException("Chat API Type is missing wire profile: " + apiTypeId);
+        }
+        return Objects.toString(profile.get("renderer"), "");
     }
 
     /** Static base-URL path prefix required by this API Type (e.g. `/v1`). */

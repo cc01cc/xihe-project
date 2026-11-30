@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 from loguru import logger
 
-from xihe_agent.llm.api_request import ApiRequestError, ChatApiType, strict_json, validate_body
+from xihe_agent.llm.api_request import CHAT_TYPES, ApiRequestError, ChatApiType, strict_json, validate_body
 from xihe_agent.llm.error_classification import (
     LLM_PROVIDER_UNREACHABLE,
     LLM_TOOL_ROUTE_UNSUPPORTED,
@@ -92,17 +92,17 @@ class CpDispatch:
     service_token: str | None = None
 
 
-
 def tools_non_empty(body: dict[str, Any]) -> bool:
     """PLAN-0591 I1: rendered `tools` length > 0 (built-in tools included)."""
     tools = body.get("tools")
     return isinstance(tools, list) and len(tools) > 0
 
 
-# PLAN-0605: apiTypes whose renderer can emit image content parts. Anything else
-# must fail closed even when the capability data claims vision support, so a
-# missing renderer can never degrade into "silently drops the image".
-VISION_RENDERERS: frozenset[str] = frozenset({"openai-chat-completions"})
+# PLAN-0605: apiTypes whose registry wire profile declares an image renderer. The
+# profile name is data; the actual transform stays in `vision_render`.
+VISION_RENDERERS: frozenset[str] = frozenset(
+    type_id for type_id, api_type in CHAT_TYPES.items() if api_type.wire is not None and api_type.wire.vision_renderer
+)
 
 
 def images_non_empty(body: dict[str, Any]) -> bool:

@@ -40,7 +40,7 @@ class StreamParser:
     def feed(self, event: str, raw: str) -> tuple[str, str]:
         if self.complete:
             raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
-        if raw == "[DONE]" and self.api_type.shape == "chat-completions":
+        if raw in self.api_type.stream_events.done:
             self.finish = self.finish or "stop"
             self.complete = True
             return "", ""
@@ -55,13 +55,10 @@ class StreamParser:
             raise
 
     def _feed(self, event: str, data: dict[str, Any]) -> tuple[str, str]:
-        if (
-            data.get("error")
-            or event == "error"
-            or data.get("type") in {"error", "response.failed", "response.incomplete"}
-        ):
+        events = self.api_type.stream_events
+        if data.get("error") or events.has(events.error, event) or events.has(events.error, data.get("type")):
             raise ApiRequestError(LLM_PROVIDER_ERROR, 502)
-        if self.api_type.shape == "chat-completions":
+        if self.api_type.parser == "chat-completions":
             # openai-compat providers emit explicit JSON nulls where the spec
             # omits optional fields (`choices`, `role`, `content`, `tool_calls`,
             # `function`, per-fragment `name`/`arguments`); a present null means
@@ -107,22 +104,22 @@ class StreamParser:
             if choice.get("finish_reason"):
                 self.finish = _text(choice["finish_reason"])
             return text, reasoning
-        if self.api_type.shape == "anthropic-messages":
+        if self.api_type.parser == "anthropic-messages":
             kind = data.get("type")
             if event and event != kind:
                 raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
-            if kind == "message_start":
+            if events.has(events.start, kind):
                 if self.started:
                     raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
                 self.started = True
                 self.usage = _object(data["message"].get("usage", {})).copy()
-            elif kind == "content_block_start":
+            elif events.has(events.block_start, kind):
                 index = data["index"]
                 if not self.started or type(index) is not int or index in self.blocks:
                     raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
                 self.blocks[index] = copy.deepcopy(_object(data["content_block"]))
                 self.open_blocks.add(index)
-            elif kind == "content_block_delta":
+            elif events.has(events.block_delta, kind):
                 index = data["index"]
                 if index not in self.open_blocks:
                     raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
@@ -143,7 +140,7 @@ class StreamParser:
                     block["signature"] = block.get("signature", "") + _text(delta["signature"])
                 else:
                     raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
-            elif kind == "content_block_stop":
+            elif events.has(events.block_stop, kind):
                 index = data["index"]
                 if index not in self.open_blocks:
                     raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
@@ -151,41 +148,43 @@ class StreamParser:
                 block = self.blocks[index]
                 if "_partial_json" in block:
                     block["input"] = strict_json(block.pop("_partial_json"))
-            elif kind == "message_delta":
+            elif events.has(events.message_delta, kind):
                 self.finish = data.get("delta", {}).get("stop_reason")
                 self.usage.update(_object(data.get("usage", {})))
-            elif kind == "message_stop":
+            elif events.has(events.complete, kind):
                 if not self.started or self.open_blocks or not self.finish:
                     raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
                 self.complete = True
-            elif kind != "ping":
+            elif not events.has(events.ping, kind):
                 raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
             return "", ""
+        if self.api_type.parser != "responses":
+            raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         kind = data.get("type")
         if event and event != kind:
             raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
-        if kind == "response.output_text.delta":
+        if events.has(events.text_delta, kind):
             return _text(data.get("delta")), ""
-        if kind in {"response.reasoning_text.delta", "response.reasoning_summary_text.delta"}:
+        if events.has(events.reasoning_delta, kind):
             return "", _text(data.get("delta"))
-        if kind == "response.completed":
+        if events.has(events.complete, kind):
             self.response = _object(data.get("response"))
             self.complete = True
-        elif not isinstance(kind, str) or not kind.startswith("response."):
+        elif not isinstance(kind, str) or not events.event_prefix or not kind.startswith(events.event_prefix):
             raise ApiRequestError(LLM_PROVIDER_INVALID_RESPONSE, 502)
         return "", ""
 
     def result(self) -> NativeResponse:
         if not self.complete:
             raise ApiRequestError(LLM_PROVIDER_STREAM_TRUNCATED, 502)
-        if self.api_type.shape == "chat-completions":
+        if self.api_type.parser == "chat-completions":
             if self.calls:
                 self.message["tool_calls"] = [self.calls[i] for i in sorted(self.calls)]
             return parse_response(
                 {"choices": [{"message": self.message, "finish_reason": self.finish}], "usage": self.usage},
                 self.api_type,
             )
-        if self.api_type.shape == "anthropic-messages":
+        if self.api_type.parser == "anthropic-messages":
             return parse_response(
                 {
                     "role": "assistant",
@@ -196,5 +195,3 @@ class StreamParser:
                 self.api_type,
             )
         return parse_response(self.response, self.api_type)
-
-
