@@ -122,7 +122,7 @@ async function main(argv: string[]): Promise<number> {
     if (argv[0] === "e2e") return runE2ECommand(createContext(), argv.slice(1));
     if (argv[0] === "perf") return runPerfCommand(createContext(), argv.slice(1));
     if (argv[0] === "l2") return runL2Command(createContext(), argv.slice(1));
-    if (argv[0] === "log") return runBundledScript(createContext(), "log.mjs", argv.slice(1), "log");
+    if (argv[0] === "log") return runBundledScript(createContext(), "log.mts", argv.slice(1), "log");
     process.stderr.write(`xhkit: 未知命令 ${argv[0]}\n`);
     return 4;
 }

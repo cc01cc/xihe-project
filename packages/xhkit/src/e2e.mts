@@ -8,7 +8,7 @@ const HELP: ToolHelp = {
 
 export const E2E_COMMANDS: ToolCommands = {
     compose: {
-        script: "e2e/compose.mjs",
+        script: "e2e/compose.mts",
         summary: "run the frozen docker-compose E2E lane",
     },
 };

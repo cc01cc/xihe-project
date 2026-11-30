@@ -8,39 +8,39 @@ const HELP: ToolHelp = {
 
 export const L2_COMMANDS: ToolCommands = {
     "batch-plan": {
-        script: "l2/batch-plan.mjs",
+        script: "l2/batch-plan.mts",
         summary: "plan one host E2E batch without running it",
     },
     "run-shards": {
-        script: "l2/run-shards-sequential.mjs",
+        script: "l2/run-shards-sequential.mts",
         summary: "run control-plane tests as sequential shards",
     },
     "shard-report": {
-        script: "l2/shard-report.mjs",
+        script: "l2/shard-report.mts",
         summary: "summarize shard reports and coverage",
     },
     "shard-pack": {
-        script: "l2/shard-pack.mjs",
+        script: "l2/shard-pack.mts",
         summary: "build shard profiles or packs",
     },
     "solo-rerun": {
-        script: "l2/solo-rerun.mjs",
+        script: "l2/solo-rerun.mts",
         summary: "rerun isolated test classes",
     },
     "round3-preflight": {
-        script: "l2/round3-preflight.mjs",
+        script: "l2/round3-preflight.mts",
         summary: "check the L2 acceptance preconditions",
     },
     "context-census": {
-        script: "l2/context-census.mjs",
+        script: "l2/context-census.mts",
         summary: "audit context-related test sources",
     },
     "context-timings": {
-        script: "l2/context-timings.mjs",
+        script: "l2/context-timings.mts",
         summary: "summarize context test timings",
     },
     "heap-compare": {
-        script: "l2/heap-compare.mjs",
+        script: "l2/heap-compare.mts",
         summary: "compare long-run heap samples",
     },
 };
