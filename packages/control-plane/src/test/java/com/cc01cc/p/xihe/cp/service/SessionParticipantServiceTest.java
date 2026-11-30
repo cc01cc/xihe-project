@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -62,6 +63,7 @@ class SessionParticipantServiceTest {
     private UserRepository users;
     private WorkspaceService workspaces;
     private GrantAuthorizationService grants;
+    private ParticipantCapabilityService capability;
     private SessionParticipantService service;
     private Session session;
 
@@ -74,14 +76,17 @@ class SessionParticipantServiceTest {
         users = mock(UserRepository.class);
         workspaces = mock(WorkspaceService.class);
         grants = mock(GrantAuthorizationService.class);
+        capability = mock(ParticipantCapabilityService.class);
         SessionReadAccess access = new SessionReadAccess(sessions, participants, workspaces, grants);
         service = new SessionParticipantService(participants, cursors, sessions, agents, users,
                 workspaces, grants,
                 mock(com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService.class),
-                mock(com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository.class), access,
+                mock(com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository.class),
+                access,
                 new RequesterAuthority(mock(AuthorizationGrantRepository.class),
                         mock(GrantIntersectionEvaluator.class), mock(AuthzContext.class),
-                        com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows()));
+                        com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows()),
+                capability, null);
 
         session = mock(Session.class);
         when(session.getId()).thenReturn(SESSION_ID);
@@ -93,6 +98,23 @@ class SessionParticipantServiceTest {
         when(participants.save(any(SessionParticipant.class))).thenAnswer(call -> call.getArgument(0));
         when(cursors.save(any(SessionParticipantCursor.class))).thenAnswer(call -> call.getArgument(0));
         when(participants.findBySessionIdOrderByOrderIndexAsc(SESSION_ID)).thenReturn(List.of());
+        when(capability.resolveParticipantCap(any(), any())).thenReturn(emptyAtoms());
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode emptyAtoms() {
+        return new com.fasterxml.jackson.databind.ObjectMapper().createArrayNode();
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode atoms(String... actionResources) {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var array = mapper.createArrayNode();
+        for (String value : actionResources) {
+            int split = value.indexOf('@');
+            var atom = array.addObject();
+            atom.put("actionClass", value.substring(0, split));
+            atom.put("resource", value.substring(split + 1));
+        }
+        return array;
     }
 
     // ------------------------------------------------------------ R4 ordering
@@ -201,6 +223,75 @@ class SessionParticipantServiceTest {
                 WORKSPACE, SESSION_ID.toString(), humanRequest()));
         assertEquals("PARTICIPANT_ALREADY_EXISTS", refused.getCode());
         assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+    }
+
+    @Test
+    void sessionPermissionIsAValidatedSubsetAndEffectiveTracksLiveBaseRevocation() {
+        when(capability.resolveParticipantCap(any(), any()))
+                .thenReturn(atoms("action:read@*", "action:write@workspace:one"));
+        SessionParticipant member = new SessionParticipant(SESSION_ID, "HUMAN", HUMAN_ID, "MEMBER",
+                20, "MENTION", "WHEN_MENTIONED");
+        when(participants.findByIdAndSessionId(member.getId(), SESSION_ID))
+                .thenReturn(Optional.of(member));
+        when(participants.findBySessionIdOrderByOrderIndexAsc(SESSION_ID))
+                .thenReturn(List.of(member));
+
+        SessionParticipantService.ParticipantView narrowed = service.update(OWNER, WORKSPACE,
+                SESSION_ID.toString(), member.getId().toString(),
+                new SessionParticipantService.UpdateRequest(null, null, null, null, null, null,
+                        true, List.of(new SessionParticipantService.PermissionAtomInput(
+                                "action:read", "*"))));
+
+        assertEquals(2, narrowed.basePermission().size(), "HUMAN base comes from the live cap");
+        assertEquals(1, narrowed.sessionPermission().size(), "the stored subset is explicit");
+        assertEquals(1, narrowed.effectivePermission().size(), "effective starts as the subset");
+
+        when(capability.resolveParticipantCap(any(), any()))
+                .thenReturn(atoms("action:read@*"));
+        SessionParticipantService.ListView afterRevoke = service.list(
+                OWNER, WORKSPACE, SESSION_ID.toString());
+        assertEquals(1, afterRevoke.participants().getFirst().basePermission().size());
+        assertEquals(1, afterRevoke.participants().getFirst().effectivePermission().size(),
+                "revoking base immediately tightens the live effective permission");
+    }
+
+    @Test
+    void sessionPermissionExceedingBaseIsRejectedWithTheExactAtoms() {
+        when(capability.resolveParticipantCap(any(), any()))
+                .thenReturn(atoms("action:read@*"));
+        SessionParticipant member = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID, "MEMBER",
+                20, "MENTION", "WHEN_MENTIONED");
+        when(participants.findByIdAndSessionId(member.getId(), SESSION_ID))
+                .thenReturn(Optional.of(member));
+
+        CpApiException refused = assertThrows(CpApiException.class, () -> service.update(
+                OWNER, WORKSPACE, SESSION_ID.toString(), member.getId().toString(),
+                new SessionParticipantService.UpdateRequest(null, null, null, null, null, null,
+                        true, List.of(new SessionParticipantService.PermissionAtomInput(
+                                "action:write", "workspace:one")))));
+
+        assertEquals("PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE", refused.getCode());
+        assertEquals(List.of("action:write@workspace:one"),
+                refused.getExtra().get("exceedingAtoms"));
+    }
+
+    @Test
+    void nullSessionPermissionInheritsWhileExplicitEmptyDeniesEverything() {
+        SessionParticipant member = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID, "MEMBER",
+                20, "MENTION", "WHEN_MENTIONED");
+        when(participants.findByIdAndSessionId(member.getId(), SESSION_ID))
+                .thenReturn(Optional.of(member));
+
+        assertNull(service.sessionPermissionCeiling(
+                SESSION_ID.toString(), member.getId().toString()));
+
+        service.update(OWNER, WORKSPACE, SESSION_ID.toString(), member.getId().toString(),
+                new SessionParticipantService.UpdateRequest(null, null, null, null, null, null,
+                        true, List.of()));
+
+        assertTrue(service.sessionPermissionCeiling(
+                SESSION_ID.toString(), member.getId().toString()).isEmpty(),
+                "[] is an explicit deny-all, not inheritance");
     }
 
     // ------------------------------------------------------------ authorization

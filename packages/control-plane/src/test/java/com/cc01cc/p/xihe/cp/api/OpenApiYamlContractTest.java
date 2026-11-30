@@ -991,52 +991,37 @@ class OpenApiYamlContractTest {
         }
     }
 
-    /**
-     * task-83 / D-1488: the session tier face the UI has called since task-107. The point of this
-     * gate is the KEY SET, not the route: the UI normalizer
-     * ({@code normalizeSessionTierState}, packages/ui/src/composables/api.ts) validates the six
-     * values but ignores extra keys, so a seventh key would pass the UI silently — only
-     * {@code additionalProperties: false} plus this exact required[] catches it.
-     */
+    /** task-1688: the whole-session tier face is gone; member permission is the replacement. */
     @Test
-    void openApiContractsTheSessionTierFaceWithItsExactlySixKeys() throws Exception {
+    void openApiRetiresSessionTierAndContractsMemberSessionPermission() throws Exception {
         Map<?, ?> document = parseContract();
         Map<?, ?> paths = (Map<?, ?>) document.get("paths");
-        Map<?, ?> tier = (Map<?, ?>) paths.get("/api/v1/sessions/{sessionId}/tier");
-        assertInstanceOf(Map.class, tier, "the session tier route is contracted");
-        assertInstanceOf(Map.class, tier.get("get"), "the read face is contracted");
-        assertInstanceOf(Map.class, tier.get("patch"), "the write face is contracted");
+        assertFalse(paths.containsKey("/api/v1/sessions/{sessionId}/tier"),
+                "the retired whole-session tier route must not remain in the contract");
 
         Map<?, ?> schemas = (Map<?, ?>) ((Map<?, ?>) document.get("components")).get("schemas");
-        Map<?, ?> state = (Map<?, ?>) schemas.get("SessionTierState");
-        assertInstanceOf(Map.class, state, "SessionTierState is contracted");
-        assertEquals(Set.of("tier", "source", "workspaceTier", "canConfigure", "denyReason", "available"),
-                requiredOf(state), "the state carries exactly the six keys the UI normalizer reads");
-        assertEquals(false, ((Map<?, ?>) state).get("additionalProperties"),
-                "additionalProperties: false is what stops a seventh key from passing silently");
+        assertFalse(schemas.containsKey("SessionTierState"), "SessionTierState is retired");
+        assertFalse(schemas.containsKey("SessionTierUpdateRequest"),
+                "SessionTierUpdateRequest is retired");
 
-        Map<?, ?> properties = (Map<?, ?>) state.get("properties");
-        assertEquals(Set.of("tier", "source", "workspaceTier", "canConfigure", "denyReason", "available"),
-                new HashSet<>(properties.keySet().stream().map(String::valueOf).collect(Collectors.toSet())),
-                "no property outside required[] may exist");
+        Map<?, ?> atom = (Map<?, ?>) schemas.get("SessionPermissionAtom");
+        assertInstanceOf(Map.class, atom, "SessionPermissionAtom is contracted");
+        assertEquals(Set.of("actionClass", "resource"), requiredOf(atom));
 
-        assertEquals(Set.of("view", "workspace", "full"),
-                enumValuesOf(resolved(document, ((Map<?, ?>) properties).get("tier"))),
-                "tier reuses the PermissionTier vocabulary");
-        assertEquals(Set.of("view", "workspace", "full"),
-                enumValuesOf(resolved(document,
-                        ((Map<?, ?>) ((Map<?, ?>) properties).get("available")).get("items"))),
-                "available carries the same vocabulary item by item");
-        assertEquals(Set.of("session", "workspace", "none"),
-                enumValuesOf(resolved(document, ((Map<?, ?>) properties).get("source"))),
-                "source ∈ session | workspace | none");
-        assertEquals(Set.of("viewer", "not-owner", "no-atom"),
-                enumValuesOf(resolved(document, ((Map<?, ?>) properties).get("denyReason"))),
-                "denyReason is the UI vocabulary, never the guard's raw code");
+        Map<?, ?> view = (Map<?, ?>) schemas.get("SessionParticipantView");
+        assertInstanceOf(Map.class, view, "SessionParticipantView is contracted");
+        assertTrue(requiredOf(view).containsAll(
+                        Set.of("basePermission", "sessionPermission", "effectivePermission")),
+                "the participant view carries base/session/effective permission");
+        Map<?, ?> viewProperties = (Map<?, ?>) view.get("properties");
+        for (String key : Set.of("basePermission", "sessionPermission", "effectivePermission")) {
+            assertTrue(viewProperties.containsKey(key), key + " is projected");
+        }
 
-        Map<?, ?> update = (Map<?, ?>) schemas.get("SessionTierUpdateRequest");
-        assertInstanceOf(Map.class, update, "SessionTierUpdateRequest is contracted");
-        assertEquals(Set.of("tier"), requiredOf(update), "the patch body carries tier and nothing else");
+        Map<?, ?> update = (Map<?, ?>) schemas.get("SessionParticipantUpdateRequest");
+        assertInstanceOf(Map.class, update, "SessionParticipantUpdateRequest is contracted");
+        assertTrue(((Map<?, ?>) update.get("properties")).containsKey("sessionPermission"),
+                "the update face accepts sessionPermission");
     }
 
     /** The producer source is the only acceptable source of truth (D-1409). */

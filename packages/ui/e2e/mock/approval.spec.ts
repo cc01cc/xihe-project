@@ -113,7 +113,7 @@ async function installPolicyModeRoute(page: Page) {
 }
 
 /**
- * 语言包文案（task-134 / DSD-1507 ③）：摘要行改钉档位徽标后，断言文案一律从 i18n 取**当前语言副本**
+ * 语言包文案：断言文案一律从 i18n 取**当前语言副本**
  * （copyForKey），不再抄中文常量 —— 语言包改词时这里跟着变；副本缺失直接抛，不退化成空串匹配。
  */
 function copyOf(key: string): string {
@@ -525,19 +525,12 @@ test.describe("Chat approval flow", () => {
         });
         await openApprovalChat(page);
 
-        // PLAN-0582 S4 的原始判据是「摘要行显示当前模式」；task-134（DSD-1507 ③）把审批模式
-        // 文案撤出摘要行（模式降级为档位的派生值，D-1908 二）⇒ 替代判据三件，缺一不可：
+        // PLAN-0582 S4 的原始判据是「摘要行显示当前模式」；task-1688 退役整会话权限档位后，
+        // 摘要行不再承载该档位，替代判据只剩：
         //  1) 摘要行**不再**出现审批模式标签（反向钉住删除生效）；
-        //  2) 摘要行的状态读数（档位徽标）按**内容**钉：title 是具体档位名；
-        //  3) 模式本身走 API 读回具体值（不是「非空」）。
+        //  2) 模式本身走 API 读回具体值（不是「非空」）。
         const settingsSummary = page.getByTestId("session-settings-summary");
         await expect(settingsSummary).not.toContainText(copyOf("chat.approvalModeLabel"));
-        const summaryBadge = page.getByTestId("session-tier-badge");
-        await expect(summaryBadge).toBeVisible();
-        await expect(summaryBadge).toHaveAttribute(
-            "title",
-            copyOf("sessionSettings.tierWorkspace"),
-        );
         expect(await readModeFromApi(page), "mode read back from the API must be auto").toBe(
             "auto",
         );
@@ -557,11 +550,7 @@ test.describe("Chat approval flow", () => {
         // 模式写入口」，而不是去读一个不存在的 trigger。
         await expect(page.getByTestId("session-policy-mode")).toHaveCount(0);
         await expect(page.getByTestId("session-policy-mode-readonly")).toHaveCount(0);
-        // 面板打开后摘要行的读数不变（档位徽标仍是具体档位名），模式 API 真值仍是 manual。
-        await expect(summaryBadge).toHaveAttribute(
-            "title",
-            copyOf("sessionSettings.tierWorkspace"),
-        );
+        // 面板打开后模式 API 真值仍是 manual。
         expect(await readModeFromApi(page), "mode stays manual after opening the panel").toBe(
             "manual",
         );

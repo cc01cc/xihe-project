@@ -18,6 +18,12 @@ export type ParticipantWakePolicy = "ALL_MESSAGES" | "MENTION";
 
 export type ParticipantRespondPolicy = "ALWAYS" | "WHEN_MENTIONED" | "JUDGE" | "MUTED";
 
+/** task-1688: one canonical permission atom returned by CP. */
+export interface ParticipantPermissionAtom {
+    actionClass: string;
+    resource: string;
+}
+
 /** R7：只读游标，由服务端在事件流上推进；客户端不得累计、不得伪造。 */
 export interface ParticipantReadCursor {
     lastReadEventSeq: number;
@@ -46,6 +52,16 @@ export interface SessionParticipantView {
     /** PLAN-0623 M1a：仅 AGENT 非空；HUMAN 为 null（CP 联表 agent_principals 提供）。 */
     defaultModelProvider?: string | null;
     defaultModelName?: string | null;
+    /** task-1688: live principal cap; never copied into session_permission. */
+    basePermission?: ParticipantPermissionAtom[];
+    /** Null means inherit base; [] means an explicit no-permission value. */
+    sessionPermission?: ParticipantPermissionAtom[] | null;
+    /** CP-computed base ∩ sessionPermission. */
+    effectivePermission?: ParticipantPermissionAtom[];
+    deliveryDefaults?: string[] | null;
+    source?: "workspace" | "personal" | "instance" | null;
+    createdAt?: string;
+    wakeConfig?: Record<string, unknown> | null;
 }
 
 /**

@@ -24,7 +24,7 @@ export const shardMessages = {
         noRecipientHint: "请先在参与者面板添加智能体后再发送。",
         noRecipientToast: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
         noAgentGreeting: "会话需要至少一个智能体才能收发消息。",
-        noAgentHint: "一个会话可接入多个智能体，各自带权限档位与上下文源。",
+        noAgentHint: "一个会话可接入多个智能体，各自带会话内权限与上下文源。",
         addAgentAction: "添加智能体",
         rebindRequired: "这条消息没有发送成功：会话的模型连接或请求模板还不完整。",
         rebindRequiredHint: "请打开会话设置重新选择连接，保存后再发送。",
@@ -103,7 +103,7 @@ export const shardMessages = {
             "This session has no agent: add one in the participants panel before sending",
         noAgentGreeting: "A session needs at least one agent to send and receive messages.",
         noAgentHint:
-            "A session can hold multiple agents, each with its own permission tier and context sources.",
+            "A session can hold multiple agents, each with its own session permission and context sources.",
         addAgentAction: "Add agent",
         rebindRequired:
             "This message was not sent: the session's model connection or request template is incomplete.",

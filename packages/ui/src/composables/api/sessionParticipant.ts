@@ -1,6 +1,7 @@
 /* task-1032：自 composables/api.ts 拆出的 sessionParticipant 段（逐字节搬运）。 */
 import type {
     ParticipantReadCursor,
+    ParticipantPermissionAtom,
     ParticipantRespondPolicy as RespondPolicy,
     ParticipantWakePolicy as WakePolicy,
     SessionParticipantCapabilities,
@@ -116,7 +117,12 @@ export const sessionParticipantApi = {
     async updateSessionParticipant(
         sessionId: string,
         participantId: string,
-        body: { wakePolicy?: WakePolicy; respondPolicy?: RespondPolicy },
+        body: {
+            wakePolicy?: WakePolicy;
+            respondPolicy?: RespondPolicy;
+            deliveryDefaults?: string[] | null;
+            sessionPermission?: ParticipantPermissionAtom[] | null;
+        },
     ): Promise<void> {
         await request<void>(
             `/sessions/${encodeURIComponent(sessionId)}/participants/${encodeURIComponent(participantId)}`,

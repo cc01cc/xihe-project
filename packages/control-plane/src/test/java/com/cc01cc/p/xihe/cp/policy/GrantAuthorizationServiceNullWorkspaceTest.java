@@ -32,6 +32,7 @@ class GrantAuthorizationServiceNullWorkspaceTest {
 
     private GrantAuthorizationService service(AuthorizationGrantRepository grants) {
         return new GrantAuthorizationService(grants,
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
                 mock(AgentPrincipalRepository.class),
                 mock(WorkspaceAgentRepository.class),
                 mock(GrantPrincipalPathResolver.class),
@@ -87,6 +88,7 @@ class GrantAuthorizationServiceNullWorkspaceTest {
         when(workspaces.findByIdAndDeletedAtIsNull(any())).thenReturn(Optional.empty());
         WorkspaceMembershipService memberships = mock(WorkspaceMembershipService.class);
         GrantAuthorizationService service = new GrantAuthorizationService(grants,
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
                 mock(AgentPrincipalRepository.class),
                 mock(WorkspaceAgentRepository.class),
                 mock(GrantPrincipalPathResolver.class),

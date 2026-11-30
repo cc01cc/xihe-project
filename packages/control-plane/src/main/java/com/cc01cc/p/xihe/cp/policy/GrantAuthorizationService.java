@@ -2,13 +2,16 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,7 @@ public class GrantAuthorizationService {
     private static final Logger logger = LoggerFactory.getLogger(GrantAuthorizationService.class);
 
     private final AuthorizationGrantRepository grantRepository;
+    private final ChatRunRepository runRepository;
     private final AgentPrincipalRepository agentPrincipalRepository;
     private final WorkspaceAgentRepository workspaceAgentRepository;
     private final GrantPrincipalPathResolver principalPathResolver;
@@ -42,6 +46,7 @@ public class GrantAuthorizationService {
     private final com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection;
 
     public GrantAuthorizationService(AuthorizationGrantRepository grantRepository,
+                                     ChatRunRepository runRepository,
                                      AgentPrincipalRepository agentPrincipalRepository,
                                      WorkspaceAgentRepository workspaceAgentRepository,
                                      GrantPrincipalPathResolver principalPathResolver,
@@ -53,6 +58,7 @@ public class GrantAuthorizationService {
                                      com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants,
                                      com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection) {
         this.grantRepository = grantRepository;
+        this.runRepository = runRepository;
         this.agentPrincipalRepository = agentPrincipalRepository;
         this.workspaceAgentRepository = workspaceAgentRepository;
         this.principalPathResolver = principalPathResolver;
@@ -90,6 +96,20 @@ public class GrantAuthorizationService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public boolean allows(PolicyRequest request) {
+        return allows(request, null);
+    }
+
+    /**
+     * task-1688: a Run-bound decision reads the member's {@code sessionPermission} from the Run's
+     * admission snapshot, not the live row. A permission change that lands while the Run is in
+     * flight therefore cannot widen (or narrow) that Run; the next Run freezes the new value.
+     *
+     * <p>The base levels above stay live on purpose: revoking a role/binding tightens immediately,
+     * while the frozen member permission can only subtract from that live base. Legacy Run
+     * snapshots without a {@code members} array fall back to the live participant row.</p>
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
+    public boolean allows(PolicyRequest request, String runId) {
         if (request == null) {
             return false;
         }
@@ -169,6 +189,15 @@ public class GrantAuthorizationService {
                 }
                 permissionPath.add(evaluator.parse(hopBinding.getPermissionsSnapshot()));
             }
+            // task-1688: the member may narrow the principal's live base for this Session.
+            // NULL = inherit (no extra level); [] = explicit deny-all. The base itself stays live
+            // in the levels above, so revoking a role/binding tightens on the next decision while
+            // sessionPermission can only subtract.
+            Set<GrantIntersectionEvaluator.PermissionAtom> sessionCeiling =
+                    sessionCeiling(request, runId);
+            if (sessionCeiling != null) {
+                permissionPath.add(sessionCeiling);
+            }
             // DSD-1509 ②: a live session temporary grant is the one explicit exception to "every
             // level holds the atom". Leaf-only by construction (G3): we read the request's own
             // session and the principal the resolver just walked to, never an ancestor's row.
@@ -179,6 +208,78 @@ public class GrantAuthorizationService {
                     e.getClass().getSimpleName());
             return false;
         }
+    }
+
+    /**
+     * task-1688: resolve the member-scoped ceiling for this decision.
+     *
+     * <ul>
+     *   <li>Run-bound + new-format snapshot: the frozen member entry is authoritative.
+     *       {@code null} means inherit base; an empty array denies everything.</li>
+     *   <li>Run-bound + legacy snapshot (no {@code members}): fall back to the live row.</li>
+     *   <li>No Run: fall back to the live row, as before.</li>
+     * </ul>
+     *
+     * <p>A missing Run, an unreadable snapshot or an unmatched member fails closed: silently
+     * dropping the ceiling would let an in-flight Run regain permissions it was not admitted with.
+     */
+    private Set<GrantIntersectionEvaluator.PermissionAtom> sessionCeiling(
+            PolicyRequest request, String runId) {
+        if (runId != null && !runId.isBlank()) {
+            UUID runUuid;
+            try {
+                runUuid = UUID.fromString(runId);
+            } catch (IllegalArgumentException invalidRunId) {
+                throw new IllegalArgumentException("Run id is not a UUID", invalidRunId);
+            }
+            ChatRun run = runRepository.findById(runUuid).orElse(null);
+            if (run == null) {
+                throw new IllegalArgumentException("Run not found for authorization");
+            }
+            JsonNode snapshot = run.getPermissionSnapshot();
+            JsonNode members = snapshot == null ? null : snapshot.get("members");
+            if (members != null && members.isArray()) {
+                return frozenSessionCeiling(members, request);
+            }
+        }
+        if (request.responderParticipantId() != null
+                && !request.responderParticipantId().isBlank()) {
+            return sessionParticipants.sessionPermissionCeiling(
+                    request.sessionId(), request.responderParticipantId());
+        }
+        return null;
+    }
+
+    private Set<GrantIntersectionEvaluator.PermissionAtom> frozenSessionCeiling(
+            JsonNode members, PolicyRequest request) {
+        String principalId = request.responderPrincipalId();
+        if (principalId == null || principalId.isBlank()) {
+            throw new IllegalArgumentException("Run-bound authorization lacks a responder principal");
+        }
+        JsonNode match = null;
+        for (JsonNode member : members) {
+            if (!principalId.equals(member.path("principalId").asText(""))) {
+                continue;
+            }
+            String participantId = member.path("participantId").asText("");
+            if (request.responderParticipantId() != null
+                    && !request.responderParticipantId().isBlank()
+                    && !request.responderParticipantId().equals(participantId)) {
+                continue;
+            }
+            if (match != null) {
+                throw new IllegalArgumentException("Run snapshot has an ambiguous responder member");
+            }
+            match = member;
+        }
+        if (match == null) {
+            throw new IllegalArgumentException("Run snapshot has no responder member");
+        }
+        JsonNode permission = match.get("sessionPermission");
+        if (permission == null || permission.isNull()) {
+            return null;
+        }
+        return evaluator.parse(permission);
     }
 
     /**

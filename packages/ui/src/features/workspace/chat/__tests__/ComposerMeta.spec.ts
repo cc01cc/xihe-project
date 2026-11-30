@@ -4,12 +4,6 @@ import { i18n as sourceI18n } from "../../../../i18n";
 import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
 import type * as ConfigModule from "../../../../stores/config";
-import {
-    openSelect,
-    selectItemTextsFor,
-    selectItemValuesFor,
-    setSelectValue,
-} from "../../../../test-utils/select";
 import { useChatStore } from "../stores/chat.ts";
 import InputArea from "../components/InputArea.vue";
 import ComposerModelChip from "../components/ComposerModelChip.vue";
@@ -23,8 +17,6 @@ import ComposerModelChip from "../components/ComposerModelChip.vue";
  *       tok·s / 缓存命中四条<b>代码路径与文案键仍在</b>，接上数据源即显示。</li>
  *   <li><b>模型 chip</b>：未绑定 = 警示态（虚线 + amber，aria 写明「发送前需绑定」）；已绑定 =
  *       中性态 provider · model；两态都可点，点开交给宿主页去 model-config 域。</li>
- *   <li><b>权限档位 chip</b>：复用 SessionTierSelect 的行内紧凑形态挂进工具行，不新增行高
- *       （h-7 + 说明压成 sr-only），点开仍能选三档并走既有 store 写路径。</li>
  * </ol>
  *
  * <p>高度与「token 变化时 composer 高度差 0」是排版判据，jsdom 没有布局引擎，由真机读数验
@@ -51,24 +43,6 @@ const modelSource = vi.hoisted(() => ({
     },
 }));
 
-/** 档位 store 的最小替身：真 store 的 load 会打 /api/v1/sessions/:id/tier，jsdom 里没有 origin。 */
-const tierMock = vi.hoisted(() => ({
-    state: {
-        tier: "workspace",
-        source: "workspace",
-        workspaceTier: "workspace",
-        canConfigure: true,
-        denyReason: null,
-        available: ["view", "workspace", "full"],
-        loading: false,
-        changing: false,
-        loaded: true,
-        error: null,
-    } as Record<string, unknown>,
-    loads: [] as string[],
-    changes: [] as [string, string][],
-}));
-
 vi.mock("../../../../stores/config", async (importOriginal) => {
     const actual = await importOriginal<typeof ConfigModule>();
     return {
@@ -80,19 +54,6 @@ vi.mock("../../../../stores/config", async (importOriginal) => {
         }),
     };
 });
-
-vi.mock("../../../../stores/sessionTier", () => ({
-    useSessionTierStore: () => ({
-        getState: () => tierMock.state,
-        load: async (sessionId: string) => {
-            tierMock.loads.push(sessionId);
-        },
-        change: async (sessionId: string, tier: string) => {
-            tierMock.changes.push([sessionId, tier]);
-            return tierMock.state;
-        },
-    }),
-}));
 
 vi.mock("../../../../stores/auth", () => ({
     useAuthStore: () => ({
@@ -135,7 +96,6 @@ const stubs = {
 };
 
 const CHIP = '[data-testid="composer-model-chip"]';
-const TIER_CHIP = '[data-testid="composer-tier-chip"]';
 
 // task-1366：多 TO 时 chip 只说「本次将作答 N 个模型」并在 title 列全，不再暗示「主智能体」。
 it("reports the answering set size when multiple TO targets are selected", async () => {
@@ -195,8 +155,6 @@ beforeEach(() => {
         source: "none",
         inDiscoveredList: null,
     };
-    tierMock.loads.length = 0;
-    tierMock.changes.length = 0;
 });
 
 /** task-1161：VTU 默认 stub Teleport，弹窗内容仍挂在 wrapper 里（不查 document.body）。 */
@@ -425,37 +383,3 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
     });
 });
 
-describe("task-133 权限档位 chip：进工具行、不新增行高、可切三档", () => {
-    it("工具行里有一个紧凑形态的档位 chip，说明压成 sr-only（不占行高）", () => {
-        const wrapper = mountInputArea();
-        const chips = wrapper.findAll(TIER_CHIP);
-        expect(chips).toHaveLength(1);
-        const chip = chips[0]!;
-        // jsdom 里 SelectValue 取不到 item 文案（弹层未真正挂载），标签走 title 这条真实路径。
-        expect(chip.attributes("title")).toBe("工作区内修改");
-        expect(chip.attributes("aria-label")).toBe("权限档位");
-        expect(chip.classes()).toContain("h-7");
-        const hint = wrapper.find('[data-testid="composer-tier-chip-hint"]');
-        expect(hint.exists()).toBe(true);
-        expect(hint.classes()).toContain("sr-only");
-        expect(wrapper.find('[data-testid="session-tier-select"]').exists()).toBe(false);
-        expect(tierMock.loads).toContain("meta-session");
-    });
-
-    it("点开就是三档，且文案取自 sessionSettings 三档键（与面板选择器同源）", async () => {
-        const wrapper = mountInputArea();
-        await openSelect(wrapper, TIER_CHIP);
-        expect(selectItemValuesFor(wrapper, TIER_CHIP)).toEqual(["view", "workspace", "full"]);
-        expect(selectItemTextsFor(wrapper, TIER_CHIP)).toEqual([
-            "仅可查看",
-            "工作区内修改",
-            "完全权限",
-        ]);
-    });
-
-    it("切档走既有 store 写路径（composer 不自己发请求）", async () => {
-        const wrapper = mountInputArea();
-        await setSelectValue(wrapper, TIER_CHIP, "full");
-        expect(tierMock.changes).toEqual([["meta-session", "full"]]);
-    });
-});

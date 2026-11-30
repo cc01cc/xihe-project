@@ -8,7 +8,6 @@ import ImageUpload from "../../../../../components/multimodal/ImageUpload.vue";
 import FileUpload from "../../../../../components/multimodal/FileUpload.vue";
 import ScreenshotCapture from "../../../../../components/multimodal/ScreenshotCapture.vue";
 import VoiceInput from "../../../../../components/multimodal/VoiceInput.vue";
-import SessionTierSelect from "../SessionTierSelect.vue";
 import ComposerModelChip from "../ComposerModelChip.vue";
 import type { ToolbarAction } from "../InputToolbar.vue";
 
@@ -80,13 +79,6 @@ export function useToolbarActions(deps: {
             // task-936（R71）：委派是能力入口，缺 `SPAWN_AGENT` 时禁用会让人以为「坏了」；
             // composer 发送区不再承载它。保留动作定义与对话框供右侧面板复用，但入口不渲染。
             visible: false,
-        },
-        {
-            // task-133（DSD-1508 ②）：权限三档 chip 进工具条；紧凑形态由 SessionTierSelect 自己处理。
-            key: "tier",
-            position: "left",
-            component: markRaw(SessionTierSelect),
-            props: { sessionId: deps.sessionId, compact: true },
         },
         {
             // task-1161（F23）：chip 与会话级来源说明封装在 `ComposerModelChip.vue`；

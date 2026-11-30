@@ -88,6 +88,16 @@ public class SessionParticipant {
     @jakarta.persistence.Column(name = "delivery_defaults", columnDefinition = "text array")
     private String[] deliveryDefaults;
 
+    /**
+     * task-1688: the participant-scoped permission subset. Null deliberately means "inherit the
+     * principal's live base permission"; an explicit empty array means "no permission in this
+     * session". Atoms are persisted as compact JSON strings because the column is text[] and the
+     * resource component may contain characters that are awkward in a delimiter format.
+     */
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.ARRAY)
+    @jakarta.persistence.Column(name = "session_permission", columnDefinition = "text array")
+    private String[] sessionPermission;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -152,6 +162,10 @@ public class SessionParticipant {
     public void setWakeConfig(com.fasterxml.jackson.databind.JsonNode wakeConfig) { this.wakeConfig = wakeConfig; }
     public String[] getDeliveryDefaults() { return deliveryDefaults; }
     public void setDeliveryDefaults(String[] deliveryDefaults) { this.deliveryDefaults = deliveryDefaults; }
+    public String[] getSessionPermission() { return sessionPermission; }
+    public void setSessionPermission(String[] sessionPermission) {
+        this.sessionPermission = sessionPermission == null ? null : sessionPermission.clone();
+    }
     public void setRespondPolicy(String respondPolicy) { this.respondPolicy = respondPolicy; }
 
     public Instant getCreatedAt() { return createdAt; }

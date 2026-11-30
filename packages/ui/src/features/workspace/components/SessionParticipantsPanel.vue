@@ -38,6 +38,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import ParticipantRow from "./ParticipantRow.vue";
+import SessionMemberDetailDrawer from "./SessionMemberDetailDrawer.vue";
 import { useSessionParticipantsStore } from "../stores/sessionParticipants";
 import { useUserQuestionsStore } from "../stores/userQuestions";
 import { useAuthStore } from "../../../stores/auth";
@@ -120,6 +121,13 @@ const removingId = ref<string | null>(null);
 const savingId = ref<string | null>(null);
 /** PLAN-0660 T5.6：游标 PATCH 在途的行（避免重复提交）。 */
 const advancingId = ref<string | null>(null);
+const detailParticipantId = ref<string | null>(null);
+const detailParticipant = computed(
+    () =>
+        orderedParticipants.value.find(
+            (participant) => participant.participantId === detailParticipantId.value,
+        ) ?? null,
+);
 
 const emit = defineEmits<{
     /** `@` 提及：把 `@displayName` 插到输入框（发送路径由父级接线，面板不发消息）。 */
@@ -292,6 +300,14 @@ async function removeParticipant(participant: SessionParticipantView): Promise<v
         removingId.value = null;
     }
 }
+
+function openParticipantDetail(participant: SessionParticipantView): void {
+    detailParticipantId.value = participant.participantId;
+}
+
+async function reloadAfterDetailChange(): Promise<void> {
+    await store.reload();
+}
 </script>
 
 <template>
@@ -429,8 +445,21 @@ async function removeParticipant(participant: SessionParticipantView): Promise<v
                     @mention="emit('mention', $event)"
                     @policy="updatePolicy"
                     @advance-cursor="advanceCursor"
+                    @open-detail="openParticipantDetail"
                 />
             </ul>
         </template>
+        <SessionMemberDetailDrawer
+            :open="detailParticipant !== null"
+            :session-id="props.sessionId"
+            :participant="detailParticipant"
+            :can-manage="capabilities.manage"
+            @update:open="
+                (open) => {
+                    if (!open) detailParticipantId = null;
+                }
+            "
+            @changed="reloadAfterDetailChange"
+        />
     </div>
 </template>

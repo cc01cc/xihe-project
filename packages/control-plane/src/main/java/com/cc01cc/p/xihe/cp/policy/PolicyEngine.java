@@ -119,9 +119,9 @@ public class PolicyEngine {
     }
 
     /**
-     * task-1591: responder-aware grant check. {@code runId} is carried for callers that resolved the
-     * responder from a durable Run; {@link PolicyRequest} deliberately stores only the responder
-     * identity, so the correlation id never enters the authorization snapshot.
+     * task-1591: responder-aware grant check. {@code runId} selects the Run's admission snapshot for
+     * the member-scoped ceiling (task-1688); {@link PolicyRequest} deliberately stores only the
+     * responder identity, so the correlation id never enters the authorization snapshot.
      */
     public boolean allowsByGrant(PolicyContext context, String toolName, String body, String sessionId,
                                  String userId, String workspaceId, boolean userPrincipalOnly,
@@ -154,7 +154,7 @@ public class PolicyEngine {
         }
         return userPrincipalOnly
                 ? grantAuthorizationService.allowsUserOnly(request)
-                : grantAuthorizationService.allows(request);
+                : grantAuthorizationService.allows(request, runId);
     }
 
     /**

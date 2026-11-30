@@ -110,7 +110,6 @@ GET /api/v1/sessions/{sessionId}/scheduled-tasks | task-863 | 2026-12-15 | pendi
 GET /api/v1/sessions/{sessionId}/team-tasks | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/sessions/{sessionId}/team-tasks/{taskId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/sessions/{sessionId}/temporary-grants | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
-GET /api/v1/sessions/{sessionId}/tier | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/skills | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/skills/{skillId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/skills/{skillId}/bindings | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
@@ -171,7 +170,6 @@ PATCH /api/v1/sessions/{sessionId} | task-863 | 2026-12-15 | pending @PolicyChec
 PATCH /api/v1/sessions/{sessionId}/api-request-template | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PATCH /api/v1/sessions/{sessionId}/participants/{participantId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PATCH /api/v1/sessions/{sessionId}/participants/{participantId}/cursor | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
-PATCH /api/v1/sessions/{sessionId}/tier | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PATCH /api/v1/users/{userId}/status | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PATCH /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PATCH /api/v1/workspaces/{workspaceId}/members/{userId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed

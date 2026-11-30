@@ -11,9 +11,6 @@ import type {
     PolicyToolFaceView,
     SessionPolicyMode,
     SessionPolicyModeState,
-    SessionTier,
-    SessionTierDenyReason,
-    SessionTierState,
 } from "../../types";
 import { request, apiDelete } from "./_core";
 import {
@@ -78,34 +75,6 @@ export interface AuthorizationExplainView {
     missingLevels?: AuthorizationExplainAtomView[];
     matchedGrantRefs?: AuthorizationExplainGrantRefView[];
     evaluatedLevels?: AuthorizationExplainLevelView[];
-}
-export const sessionTiers = ["view", "workspace", "full"] as const,
-    sessionTierSources = ["session", "workspace", "none"] as const,
-    sessionTierDenyReasons = ["viewer", "not-owner", "no-atom"] as const;
-export function normalizeSessionTierState(value: unknown): SessionTierState {
-    const record = asRecord(value);
-    const workspaceTier = record?.workspaceTier ?? null;
-    const denyReason = record?.denyReason ?? null;
-    if (
-        !record ||
-        !isEnumValue(record.tier, sessionTiers) ||
-        !isEnumValue(record.source, sessionTierSources) ||
-        (workspaceTier !== null && !isEnumValue(workspaceTier, sessionTiers)) ||
-        typeof record.canConfigure !== "boolean" ||
-        (denyReason !== null && !isEnumValue(denyReason, sessionTierDenyReasons)) ||
-        !Array.isArray(record.available) ||
-        record.available.some((item: unknown) => !isEnumValue(item, sessionTiers))
-    ) {
-        throw new Error("Invalid session tier response");
-    }
-    return {
-        tier: record.tier,
-        source: record.source,
-        workspaceTier: workspaceTier as SessionTier | null,
-        canConfigure: record.canConfigure,
-        denyReason: denyReason as SessionTierDenyReason | null,
-        available: record.available as SessionTier[],
-    };
 }
 export function normalizePolicyModeState(
     value: unknown,
@@ -279,19 +248,6 @@ export const policyApi = {
                 body: JSON.stringify({ sessionId, mode }),
             }),
             sessionId,
-        );
-    },
-    async getSessionTier(sessionId: string): Promise<SessionTierState> {
-        return normalizeSessionTierState(
-            await request<unknown>(`/sessions/${encodeURIComponent(sessionId)}/tier`),
-        );
-    },
-    async setSessionTier(sessionId: string, tier: SessionTier): Promise<SessionTierState> {
-        return normalizeSessionTierState(
-            await request<unknown>(`/sessions/${encodeURIComponent(sessionId)}/tier`, {
-                method: "PATCH",
-                body: JSON.stringify({ tier }),
-            }),
         );
     },
     async listPolicyDomains(): Promise<PolicyDomainView[]> {

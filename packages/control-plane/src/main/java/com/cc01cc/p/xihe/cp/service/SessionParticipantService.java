@@ -9,8 +9,11 @@ import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipantCursor;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
+import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantCursorRepository;
@@ -30,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Comparator;
 
 /**
  * PLAN-0623 M1a: session participants — CRUD, invariants and the two authorization paths.
@@ -79,6 +83,13 @@ public class SessionParticipantService {
     private final SessionReadAccess sessionReadAccess;
     /** PLAN-0651 T1.5 (proposal B): emits the canonical {@code action_atom_denied} deny stream. */
     private final RequesterAuthority requesterAuthority;
+    /**
+     * task-1688: the existing HUMAN/AGENT cap resolver. It is the only source of {@code base};
+     * this service never recreates role/preset-to-atom mapping.
+     */
+    private final ParticipantCapabilityService participantCapabilityService;
+    /** task-1689 seam: absent today ⇒ sessionPermission inherits base. */
+    private final WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource;
     private final com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeScheduleProjectionService;
     /** PLAN-0660 T5.1/T5.2: session max sequence (clamp) + the derived unread aggregate. */
     private final EventStoreRepository eventStoreRepository;
@@ -88,6 +99,7 @@ public class SessionParticipantService {
     private static final String EVENT_WAKE_DISPATCH = "wake_dispatch";
     private static final com.fasterxml.jackson.databind.ObjectReader PAYLOAD_READER =
             new com.fasterxml.jackson.databind.ObjectMapper().reader();
+    private static final ObjectMapper PERMISSION_MAPPER = new ObjectMapper();
 
     /** True when the unread aggregate may run as native PostgreSQL JSONB SQL (PLAN-0670 M2b T2b.2). */
     private final boolean sqlUnreadAggregation;
@@ -110,10 +122,16 @@ public class SessionParticipantService {
             EventStoreRepository eventStoreRepository,
             SessionReadAccess sessionReadAccess,
             javax.sql.DataSource dataSource,
-            RequesterAuthority requesterAuthority) {
+            RequesterAuthority requesterAuthority,
+            ParticipantCapabilityService participantCapabilityService,
+            org.springframework.beans.factory.ObjectProvider<WorkspaceDefaultPermissionSource>
+                    workspaceDefaultPermissionSource) {
         this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
                 userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
-                eventStoreRepository, isPostgres(dataSource), sessionReadAccess, requesterAuthority);
+                eventStoreRepository, isPostgres(dataSource), sessionReadAccess, requesterAuthority,
+                participantCapabilityService,
+                workspaceDefaultPermissionSource == null
+                        ? null : workspaceDefaultPermissionSource.getIfAvailable());
     }
 
     /** Legacy/H2 constructor: no {@code DataSource} ⇒ the Java aggregation path (see BL-273). */
@@ -130,7 +148,27 @@ public class SessionParticipantService {
             RequesterAuthority requesterAuthority) {
         this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
                 userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
-                eventStoreRepository, false, sessionReadAccess, requesterAuthority);
+                eventStoreRepository, false, sessionReadAccess, requesterAuthority, null, null);
+    }
+
+    /** Package-private seam for focused policy tests; production uses the Spring constructor. */
+    SessionParticipantService(SessionParticipantRepository participantRepository,
+                              SessionParticipantCursorRepository cursorRepository,
+                              SessionRepository sessionRepository,
+                              AgentPrincipalRepository agentPrincipalRepository,
+                              UserRepository userRepository,
+                              WorkspaceService workspaceService,
+                              GrantAuthorizationService grantAuthorizationService,
+                              com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeScheduleProjectionService,
+                              EventStoreRepository eventStoreRepository,
+                              SessionReadAccess sessionReadAccess,
+                              RequesterAuthority requesterAuthority,
+                              ParticipantCapabilityService participantCapabilityService,
+                              WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource) {
+        this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
+                userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
+                eventStoreRepository, false, sessionReadAccess, requesterAuthority,
+                participantCapabilityService, workspaceDefaultPermissionSource);
     }
 
     private SessionParticipantService(SessionParticipantRepository participantRepository,
@@ -142,7 +180,9 @@ public class SessionParticipantService {
                                       GrantAuthorizationService grantAuthorizationService,
                 com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeScheduleProjectionService,
             EventStoreRepository eventStoreRepository, boolean sqlUnreadAggregation,
-            SessionReadAccess sessionReadAccess, RequesterAuthority requesterAuthority) {
+            SessionReadAccess sessionReadAccess, RequesterAuthority requesterAuthority,
+            ParticipantCapabilityService participantCapabilityService,
+            WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource) {
         this.wakeScheduleProjectionService = wakeScheduleProjectionService;
         this.eventStoreRepository = eventStoreRepository;
         this.participantRepository = participantRepository;
@@ -155,6 +195,8 @@ public class SessionParticipantService {
         this.sqlUnreadAggregation = sqlUnreadAggregation;
         this.sessionReadAccess = sessionReadAccess;
         this.requesterAuthority = requesterAuthority;
+        this.participantCapabilityService = participantCapabilityService;
+        this.workspaceDefaultPermissionSource = workspaceDefaultPermissionSource;
     }
 
     private static boolean isPostgres(javax.sql.DataSource dataSource) {
@@ -197,7 +239,7 @@ public class SessionParticipantService {
         for (SessionParticipant row : rows) {
             views.add(toView(row, cursors.get(row.getId()), humanNames.get(row.getPrincipalId()),
                     isSelfOwned(row, actorId, session, agents),
-                    unread.getOrDefault(row.getId(), 0)));
+                    unread.getOrDefault(row.getId(), 0), workspaceId));
         }
         // The three capability keys the UI gates its buttons on (never "click then 403").
         Map<String, Boolean> capabilities = new LinkedHashMap<>();
@@ -299,6 +341,14 @@ public class SessionParticipantService {
                 session.getId(), kind, principalId, role, orderIndex, wake, respond);
         toSave.setWakeConfig(wakeConfig);
         toSave.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(request.deliveryDefaults()));
+        Set<GrantIntersectionEvaluator.PermissionAtom> base =
+                resolveBasePermissions(kind, principalId, workspaceId);
+        if (request.sessionPermissionProvided()) {
+            toSave.setSessionPermission(encodePermissions(
+                    validateSessionPermission(request.sessionPermission(), base)));
+        } else {
+            toSave.setSessionPermission(defaultSessionPermission(session, base));
+        }
         SessionParticipant saved = participantRepository.save(toSave);
         // R7: every participant gets a cursor; history counts as read (same rule as the V92 backfill).
         cursorRepository.save(new SessionParticipantCursor(saved.getId(),
@@ -306,7 +356,8 @@ public class SessionParticipantService {
         // PLAN-0624 M2/BL-448: 参与者加入后立即同步 SCHEDULE 投影（同一事务；非 SCHEDULE 为 no-op）。
         wakeScheduleProjectionService.syncParticipant(saved, session);
         return toView(saved, null, humanDisplayName(saved),
-                isSelfOwned(saved, actorId, session, agentPrincipals(List.of(saved))), 0);
+                isSelfOwned(saved, actorId, session, agentPrincipals(List.of(saved))), 0,
+                workspaceId);
     }
 
     /** D23-13: the PRIMARY row's fixed position — the V92 backfill and every creation path agree. */
@@ -406,6 +457,13 @@ public class SessionParticipantService {
             row.setDeliveryDefaults(
                     SessionParticipantDeliveryDefaults.normalize(request.deliveryDefaults()));
         }
+        if (request.sessionPermissionProvided()) {
+            Set<GrantIntersectionEvaluator.PermissionAtom> base =
+                    resolveBasePermissions(row.getPrincipalKind(), row.getPrincipalId(), workspaceId);
+            row.setSessionPermission(request.sessionPermission() == null
+                    ? null
+                    : encodePermissions(validateSessionPermission(request.sessionPermission(), base)));
+        }
         if (request.wakePolicy() != null && !request.wakePolicy().isBlank()) {
             String wake = requireWake(request.wakePolicy());
             // D24/CLI 语义：非 SCHEDULE ⇒ config 显式清空，绝不残留旧调度参数。
@@ -436,7 +494,7 @@ public class SessionParticipantService {
         return toView(saved, savedCursor, humanDisplayName(saved),
                 isSelfOwned(saved, actorId, session, agentPrincipals(List.of(saved))),
                 derivedMentionCounts(saved.getSessionId(), Map.of(saved.getId(), savedThreshold))
-                        .getOrDefault(saved.getId(), 0));
+                        .getOrDefault(saved.getId(), 0), workspaceId);
     }
 
     @Transactional
@@ -936,10 +994,18 @@ public class SessionParticipantService {
     }
 
     private ParticipantView toView(SessionParticipant row, SessionParticipantCursor cursor,
-                                     String humanDisplayName, boolean selfOwned, int unreadMentions) {
+                                     String humanDisplayName, boolean selfOwned, int unreadMentions,
+                                     String workspaceId) {
         AgentPrincipal principal = SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())
                 ? agentPrincipalRepository.findById(row.getPrincipalId()).orElse(null)
                 : null;
+        Set<GrantIntersectionEvaluator.PermissionAtom> base =
+                resolveBasePermissions(row.getPrincipalKind(), row.getPrincipalId(),
+                        workspaceId);
+        Set<GrantIntersectionEvaluator.PermissionAtom> session = row.getSessionPermission() == null
+                ? null : decodePermissions(row.getSessionPermission());
+        Set<GrantIntersectionEvaluator.PermissionAtom> effective =
+                intersectWithBase(session == null ? base : session, base);
         CursorView cursorView = cursor == null
                 ? null
                 : new CursorView(cursor.getLastReadEventSeq(), unreadMentions,
@@ -954,7 +1020,9 @@ public class SessionParticipantService {
                 principal == null ? null : principal.getDefaultModelProvider(),
                 principal == null ? null : principal.getDefaultModelName(),
                 principal == null ? null : sourceOf(principal),
-                selfOwned, row.getWakeConfig(), cursorView);
+                selfOwned, row.getWakeConfig(), cursorView,
+                permissionViews(base), session == null ? null : permissionViews(session),
+                permissionViews(effective));
     }
 
     /**
@@ -1081,6 +1149,191 @@ public class SessionParticipantService {
         return value;
     }
 
+    // ------------------------------------------------------- task-1688 permissions
+
+    /**
+     * The live base cap of the participant's principal. This delegates to the existing
+     * HUMAN/AGENT resolver; it deliberately does not translate a role name into atoms here.
+     */
+    private Set<GrantIntersectionEvaluator.PermissionAtom> resolveBasePermissions(
+            String principalKind, UUID principalId, String workspaceId) {
+        if (participantCapabilityService == null || principalId == null
+                || workspaceId == null || workspaceId.isBlank()) {
+            return Set.of();
+        }
+        try {
+            UUID workspaceUuid = UUID.fromString(workspaceId);
+            JsonNode cap = participantCapabilityService.resolveParticipantCap(
+                    new Responder(null, principalKind, principalId), workspaceUuid);
+            return cap == null || !cap.isArray()
+                    ? Set.of() : new GrantIntersectionEvaluator().parse(cap);
+        } catch (RuntimeException unreadable) {
+            // Permission reads fail closed. The roster itself remains readable; the UI can say
+            // that the base is unavailable instead of rendering a guessed permission set.
+            logger.warn("[POLICY] event=session_participant_base_unavailable participantId={}"
+                            + " reason={}", principalId, unreadable.getClass().getSimpleName());
+            return Set.of();
+        }
+    }
+
+    /** A workspace default is optional until task-1689 lands; absence means "inherit base". */
+    private String[] defaultSessionPermission(Session session,
+                                              Set<GrantIntersectionEvaluator.PermissionAtom> base) {
+        if (workspaceDefaultPermissionSource == null || session.getWorkspaceId() == null
+                || session.getWorkspaceId().isBlank()) {
+            return null;
+        }
+        JsonNode requested = workspaceDefaultPermissionSource.permissionsFor(session.getWorkspaceId());
+        if (requested == null || !requested.isArray()) {
+            return null;
+        }
+        try {
+            Set<GrantIntersectionEvaluator.PermissionAtom> defaults =
+                    new GrantIntersectionEvaluator().parse(requested);
+            return encodePermissions(intersectWithBase(defaults, base));
+        } catch (RuntimeException invalidDefault) {
+            logger.warn("[POLICY] event=session_workspace_default_unavailable workspaceId={}"
+                            + " reason={}", session.getWorkspaceId(),
+                    invalidDefault.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private Set<GrantIntersectionEvaluator.PermissionAtom> validateSessionPermission(
+            List<PermissionAtomInput> requested,
+            Set<GrantIntersectionEvaluator.PermissionAtom> base) {
+        Set<GrantIntersectionEvaluator.PermissionAtom> atoms = new java.util.LinkedHashSet<>();
+        if (requested == null) {
+            return atoms;
+        }
+        for (PermissionAtomInput input : requested) {
+            if (input == null || input.actionClass() == null || input.actionClass().isBlank()) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST,
+                        "PARTICIPANT_INVALID_SESSION_PERMISSION",
+                        "sessionPermission atoms require actionClass");
+            }
+            try {
+                atoms.add(new GrantIntersectionEvaluator.PermissionAtom(
+                        input.actionClass().trim(), input.resource()));
+            } catch (IllegalArgumentException invalidAtom) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST,
+                        "PARTICIPANT_INVALID_SESSION_PERMISSION",
+                        "sessionPermission contains an invalid atom: " + input.actionClass(),
+                        invalidAtom);
+            }
+        }
+        List<String> exceeding = atoms.stream()
+                .filter(atom -> !isCoveredBy(atom, base))
+                .map(SessionParticipantService::atomLabel)
+                .distinct().sorted().toList();
+        if (!exceeding.isEmpty()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST,
+                    "PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE",
+                    "sessionPermission cannot exceed the participant's base permission")
+                    .withExtra(Map.of("exceedingAtoms", exceeding));
+        }
+        return atoms;
+    }
+
+    private static Set<GrantIntersectionEvaluator.PermissionAtom> intersectWithBase(
+            Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
+            Set<GrantIntersectionEvaluator.PermissionAtom> base) {
+        if (candidate == null || candidate.isEmpty() || base == null || base.isEmpty()) {
+            return Set.of();
+        }
+        Set<GrantIntersectionEvaluator.PermissionAtom> intersection =
+                new java.util.LinkedHashSet<>();
+        for (GrantIntersectionEvaluator.PermissionAtom atom : candidate) {
+            if (isCoveredBy(atom, base)) {
+                intersection.add(atom);
+            }
+        }
+        return Set.copyOf(intersection);
+    }
+
+    private static boolean isCoveredBy(GrantIntersectionEvaluator.PermissionAtom candidate,
+                                       Set<GrantIntersectionEvaluator.PermissionAtom> base) {
+        return base.stream().anyMatch(atom ->
+                atom.actionClass().equals(candidate.actionClass())
+                        && ToolFaceRegistry.resourceCovers(candidate.actionClass(),
+                        atom.resource(), candidate.resource()));
+    }
+
+    private static String[] encodePermissions(
+            Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
+        List<String> encoded = permissions.stream()
+                .sorted(Comparator.comparing(GrantIntersectionEvaluator.PermissionAtom::actionClass)
+                        .thenComparing(GrantIntersectionEvaluator.PermissionAtom::resource))
+                .map(atom -> {
+                    ObjectNode node = PERMISSION_MAPPER.createObjectNode();
+                    node.put("actionClass", atom.actionClass());
+                    node.put("resource", atom.resource());
+                    try {
+                        return PERMISSION_MAPPER.writeValueAsString(node);
+                    } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
+                        throw new IllegalStateException("Unable to encode session permission", failure);
+                    }
+                })
+                .toList();
+        return encoded.toArray(String[]::new);
+    }
+
+    private static Set<GrantIntersectionEvaluator.PermissionAtom> decodePermissions(
+            String[] encoded) {
+        if (encoded == null) {
+            return null;
+        }
+        Set<GrantIntersectionEvaluator.PermissionAtom> atoms = new java.util.LinkedHashSet<>();
+        for (String value : encoded) {
+            try {
+                JsonNode node = PERMISSION_MAPPER.readTree(value);
+                JsonNode action = node == null ? null : node.get("actionClass");
+                JsonNode resource = node == null ? null : node.get("resource");
+                if (action == null || !action.isTextual()
+                        || (resource != null && !resource.isTextual())) {
+                    throw new IllegalArgumentException("invalid stored permission atom");
+                }
+                atoms.add(new GrantIntersectionEvaluator.PermissionAtom(action.asText(),
+                        resource == null ? "*" : resource.asText()));
+            } catch (RuntimeException | java.io.IOException invalidAtom) {
+                // Stored data is untrusted. A malformed row grants nothing rather than widening.
+                logger.warn("[POLICY] event=session_participant_permission_unreadable reason={}",
+                        invalidAtom.getClass().getSimpleName());
+                return Set.of();
+            }
+        }
+        return Set.copyOf(atoms);
+    }
+
+    private static List<PermissionAtomView> permissionViews(
+            Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
+        return permissions.stream()
+                .sorted(Comparator.comparing(GrantIntersectionEvaluator.PermissionAtom::actionClass)
+                        .thenComparing(GrantIntersectionEvaluator.PermissionAtom::resource))
+                .map(atom -> new PermissionAtomView(atom.actionClass(), atom.resource()))
+                .toList();
+    }
+
+    private static String atomLabel(GrantIntersectionEvaluator.PermissionAtom atom) {
+        return atom.actionClass() + "@" + atom.resource();
+    }
+
+    /**
+     * Runtime ceiling for one responder. {@code null} means the row inherits base and therefore
+     * contributes no extra level; an explicit empty set denies every tool permission in the
+     * session. A missing/invalid participant is an authorization failure, not an inherit.
+     */
+    @Transactional(readOnly = true)
+    public Set<GrantIntersectionEvaluator.PermissionAtom> sessionPermissionCeiling(
+            String sessionId, String participantId) {
+        UUID sessionUuid = parseUuid(sessionId, "SESSION_NOT_FOUND");
+        UUID participantUuid = parseUuid(participantId, "PARTICIPANT_NOT_FOUND");
+        SessionParticipant row = participantRepository
+                .findByIdAndSessionId(participantUuid, sessionUuid)
+                .orElseThrow(() -> new IllegalArgumentException("Responder participant not found"));
+        return row.getSessionPermission() == null ? null : decodePermissions(row.getSessionPermission());
+    }
+
     private static UUID parseUuid(String value, String code) {
         try {
             return UUID.fromString(value);
@@ -1109,12 +1362,32 @@ public class SessionParticipantService {
     public record AddRequest(String principalKind, String principalId, String role,
                              String wakePolicy, String respondPolicy,
                              java.util.Map<String, Object> wakeConfig,
-                             List<String> deliveryDefaults) {}
+                             List<String> deliveryDefaults,
+                             boolean sessionPermissionProvided,
+                             List<PermissionAtomInput> sessionPermission) {
+        public AddRequest(String principalKind, String principalId, String role,
+                          String wakePolicy, String respondPolicy,
+                          java.util.Map<String, Object> wakeConfig,
+                          List<String> deliveryDefaults) {
+            this(principalKind, principalId, role, wakePolicy, respondPolicy, wakeConfig,
+                    deliveryDefaults, false, null);
+        }
+    }
 
     public record UpdateRequest(String role, String wakePolicy, String respondPolicy,
                                 Boolean disabled,
                                 java.util.Map<String, Object> wakeConfig,
-                                List<String> deliveryDefaults) {}
+                                List<String> deliveryDefaults,
+                                boolean sessionPermissionProvided,
+                                List<PermissionAtomInput> sessionPermission) {
+        public UpdateRequest(String role, String wakePolicy, String respondPolicy,
+                             Boolean disabled,
+                             java.util.Map<String, Object> wakeConfig,
+                             List<String> deliveryDefaults) {
+            this(role, wakePolicy, respondPolicy, disabled, wakeConfig, deliveryDefaults,
+                    false, null);
+        }
+    }
 
     public record CursorView(Long lastReadEventSeq, Integer mentionCount, Instant updatedAt) {}
 
@@ -1125,7 +1398,38 @@ public class SessionParticipantService {
                                   String displayName, String defaultModelProvider,
                                   String defaultModelName, String source, boolean selfOwned,
                                   com.fasterxml.jackson.databind.JsonNode wakeConfig,
-                                  CursorView readCursor) {}
+                                  CursorView readCursor,
+                                  List<PermissionAtomView> basePermission,
+                                  List<PermissionAtomView> sessionPermission,
+                                  List<PermissionAtomView> effectivePermission) {
+        /** Legacy test/host constructor: absent permission fields mean "not projected". */
+        public ParticipantView(UUID participantId, String principalKind, UUID principalId,
+                               String role, Integer orderIndex, String wakePolicy,
+                               String respondPolicy, List<String> deliveryDefaults,
+                               Instant createdAt, Instant disabledAt, String displayName,
+                               String defaultModelProvider, String defaultModelName,
+                               String source, boolean selfOwned,
+                               com.fasterxml.jackson.databind.JsonNode wakeConfig,
+                               CursorView readCursor) {
+            this(participantId, principalKind, principalId, role, orderIndex, wakePolicy,
+                    respondPolicy, deliveryDefaults, createdAt, disabledAt, displayName,
+                    defaultModelProvider, defaultModelName, source, selfOwned, wakeConfig,
+                    readCursor, List.of(), null, List.of());
+        }
+    }
 
     public record ListView(List<ParticipantView> participants, Map<String, Boolean> capabilities) {}
+
+    public record PermissionAtomInput(String actionClass, String resource) {}
+
+    public record PermissionAtomView(String actionClass, String resource) {}
+
+    /**
+     * task-1689 seam. Implementations return the workspace default atom array or null when the
+     * workspace has no configured default.
+     */
+    @FunctionalInterface
+    public interface WorkspaceDefaultPermissionSource {
+        JsonNode permissionsFor(String workspaceId);
+    }
 }

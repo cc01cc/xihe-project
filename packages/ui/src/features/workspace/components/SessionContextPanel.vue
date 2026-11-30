@@ -5,11 +5,12 @@ import { request } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
 import { isMaskedFieldKey } from "../../../components/settings/configDraft";
 import type { components } from "@/types/generated/openapi";
-import SessionTierSelect from "../chat/components/SessionTierSelect.vue";
 import SessionContextTemplate from "../chat/components/SessionContextTemplate.vue";
 import SessionModelBindingSection from "../chat/components/SessionModelBindingSection.vue";
 import ContextSourcesU1 from "../chat/components/ContextSourcesU1.vue";
 import { useSessionBranches } from "../chat/composables/useSessionBranches";
+import { useSessionParticipantsStore } from "../stores/sessionParticipants";
+import SessionMemberDetailDrawer from "./SessionMemberDetailDrawer.vue";
 import {
     Select,
     SelectContent,
@@ -53,8 +54,15 @@ import {
 const props = defineProps<{ sessionId: string | null }>();
 
 const { t } = useI18n();
+const participantStore = useSessionParticipantsStore();
 const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch } =
     useSessionBranches(() => props.sessionId ?? "");
+const selectedMemberId = ref<string | null>(null);
+const members = computed(() => participantStore.participants ?? []);
+const selectedMember = computed(
+    () => members.value.find((member) => member.participantId === selectedMemberId.value) ?? null,
+);
+const canManageMembers = computed(() => participantStore.capabilities.manage);
 
 type SessionConfigSnapshot = components["schemas"]["SessionConfigSnapshot"];
 
@@ -118,9 +126,14 @@ watch(
     () => props.sessionId,
     (sessionId) => {
         void loadSnapshot(sessionId);
+        void participantStore.ensureLoaded(sessionId);
     },
     { immediate: true },
 );
+
+async function reloadParticipants(): Promise<void> {
+    await participantStore.reload();
+}
 </script>
 
 <template>
@@ -212,11 +225,52 @@ watch(
             </SettingsSectionCard>
 
             <SettingsSectionCard
-                :title="t('sessionSettings.tierLabel')"
+                :title="t('sessionSettings.memberPermissionTitle')"
                 variant="nested"
-                data-testid="session-settings-section-approval"
+                data-testid="session-settings-section-member-permission"
             >
-                <SessionTierSelect :session-id="sessionId" />
+                <p
+                    v-if="participantStore.loading"
+                    class="text-muted-foreground"
+                    data-testid="session-member-permission-loading"
+                >
+                    {{ t("workspace.participantsLoading") }}
+                </p>
+                <p
+                    v-else-if="participantStore.error || participantStore.forbidden"
+                    class="text-destructive"
+                    data-testid="session-member-permission-error"
+                >
+                    {{ t("workspace.participantsLoadFailed") }}
+                </p>
+                <p
+                    v-else-if="members.length === 0"
+                    class="text-muted-foreground"
+                    data-testid="session-member-permission-empty"
+                >
+                    {{ t("workspace.participantsEmptyNone") }}
+                </p>
+                <ul v-else class="space-y-1">
+                    <li v-for="member in members" :key="member.participantId">
+                        <button
+                            type="button"
+                            class="flex w-full min-w-0 items-center justify-between gap-2 rounded border px-2 py-1 text-left hover:bg-accent/40"
+                            :data-testid="`session-member-permission-${member.participantId}`"
+                            @click="selectedMemberId = member.participantId"
+                        >
+                            <span class="min-w-0 truncate">
+                                {{ member.displayName || t("workspace.participantUnknownName") }}
+                            </span>
+                            <span class="shrink-0 text-muted-foreground">
+                                {{
+                                    t("sessionSettings.memberPermissionEffectiveCount", {
+                                        count: member.effectivePermission?.length ?? 0,
+                                    })
+                                }}
+                            </span>
+                        </button>
+                    </li>
+                </ul>
             </SettingsSectionCard>
 
             <SettingsSectionCard :title="t('sessionSettings.modelLabel')" variant="nested">
@@ -269,5 +323,17 @@ watch(
                 </Select>
             </SettingsSectionCard>
         </div>
+        <SessionMemberDetailDrawer
+            :open="selectedMember !== null"
+            :session-id="sessionId"
+            :participant="selectedMember"
+            :can-manage="canManageMembers"
+            @update:open="
+                (open) => {
+                    if (!open) selectedMemberId = null;
+                }
+            "
+            @changed="reloadParticipants"
+        />
     </section>
 </template>

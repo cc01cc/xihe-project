@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { defineComponent, h, ref, watchEffect } from "vue";
+import { defineComponent, h } from "vue";
 import SessionSettingsPanel from "../components/SessionSettingsPanel.vue";
 import { i18n } from "../../../../i18n";
 import { toast } from "vue-sonner";
 import { api } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
 import { usePolicyStore } from "../../../../stores/policy";
-import { useSessionStore } from "../../../../stores/session";
 import { useAuthStore } from "../../../../stores/auth";
 
 vi.mock("../../../../composables/api", async (importOriginal) => {
@@ -19,9 +18,6 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             ...actual.api,
             getPolicyMode: vi.fn<typeof apiModule.api.getPolicyMode>(),
             setPolicyMode: vi.fn<typeof apiModule.api.setPolicyMode>(),
-            // task-134（DSD-1507 ③）：摘要行的状态读数换成档位徽标后，徽标要读档位投影；
-            // 不桩这里就是真 fetch（jsdom 下必然失败），徽标不渲染，断言会退化成「什么都没测」。
-            getSessionTier: vi.fn<typeof apiModule.api.getSessionTier>(),
         },
     };
 });
@@ -42,21 +38,6 @@ const branchOptions = [
     { branchId: CHILD_BRANCH_ID, label: "- 分支 55555555" },
 ];
 
-const templateSummary = ref<{ label: string | null; loading: boolean; failed: boolean }>({
-    label: null,
-    loading: false,
-    failed: false,
-});
-
-const TemplateStub = defineComponent({
-    props: { sessionId: { type: String, default: "" } },
-    emits: ["update:summary"],
-    setup(_props, { emit }) {
-        watchEffect(() => emit("update:summary", { ...templateSummary.value }));
-        return () => h("div", { "data-testid": "stub-context-template" });
-    },
-});
-
 // PLAN-0626 M2: the four partitions live in the dock panel; mobile hosts the same
 // component in place, so this spec only needs to see that it was rendered.
 const SessionContextPanelStub = defineComponent({
@@ -74,21 +55,6 @@ function setPolicyMode(mode: "auto" | "manual" | null) {
     };
 }
 
-function setSessionBinding(template: { id: string; version: number } | null) {
-    useSessionStore().sessions = [
-        {
-            id: SESSION_ID,
-            title: "Session",
-            createdAt: "2026-10-31T00:00:00Z",
-            updatedAt: "2026-10-31T00:00:00Z",
-            workspaceId: "workspace-1",
-            contextTemplateLayer: template ? "user" : null,
-            contextTemplateId: template?.id ?? null,
-            contextTemplateVersion: template?.version ?? null,
-        },
-    ];
-}
-
 function mountPanel(overrides: { selectedBranchId?: string; isMobile?: boolean } = {}) {
     return mount(SessionSettingsPanel, {
         props: {
@@ -102,7 +68,6 @@ function mountPanel(overrides: { selectedBranchId?: string; isMobile?: boolean }
             plugins: [i18n],
             stubs: {
                 SessionContextPanel: SessionContextPanelStub,
-                SessionContextTemplate: TemplateStub,
             },
         },
     });
@@ -121,23 +86,11 @@ beforeEach(() => {
         mode: "manual",
         scope: "session",
     });
-    vi.mocked(api.getSessionTier).mockResolvedValue({
-        tier: "workspace",
-        source: "workspace",
-        workspaceTier: "workspace",
-        canConfigure: true,
-        denyReason: null,
-        available: ["view", "workspace", "full"],
-    });
-    templateSummary.value = { label: null, loading: false, failed: false };
     setPolicyMode("manual");
-    setSessionBinding({ id: "user-template", version: 2 });
 });
 
 describe("SessionSettingsPanel collapsed summary", () => {
-    // task-134（DSD-1507 ③）：摘要行的状态读数从「审批模式文案」换成「会话权限档位徽标」，
-    // 用例名同步 —— 旧名会让后来的人以为摘要行还在渲染模式（判据跟着改名，断言跟着改名）。
-    it("renders one read-only summary line with the current tier / template / branch values", async () => {
+    it("renders one read-only summary line with the current branch value", async () => {
         const wrapper = mountPanel();
         await flushPromises();
 
@@ -149,12 +102,10 @@ describe("SessionSettingsPanel collapsed summary", () => {
         expect(summary.attributes("aria-label")).toBe("打开会话配置");
         // task-1381：全继承时摘要行不出文字，只留一个「配置」图标；完整值进 title。
         expect(summary.find('[data-testid="session-settings-summary-icon"]').exists()).toBe(true);
-        expect(summary.find('[data-testid="session-tier-badge"]').exists()).toBe(false);
         expect(summary.attributes("title")).toContain("主路径");
         expect(summary.find('[data-testid="session-settings-summary-approval"]').exists()).toBe(
             false,
         );
-        expect(summary.attributes("title")).toContain("user-template v2");
         // Collapsed by default: the four legacy always-on rows are gone.
         // 2026-11-03: on desktop the panel is now NOT MOUNTED at all (the dock owns it);
         // asserting "exists but hidden" would have kept the duplicate-instance bug alive —
@@ -165,7 +116,6 @@ describe("SessionSettingsPanel collapsed summary", () => {
 
     it("keeps every risk state visible while collapsed", async () => {
         setPolicyMode("auto");
-        setSessionBinding(null);
         const wrapper = mountPanel({ selectedBranchId: CHILD_BRANCH_ID });
         await flushPromises();
 
@@ -175,25 +125,8 @@ describe("SessionSettingsPanel collapsed summary", () => {
         expect(autoBanner.isVisible()).toBe(true);
         expect(autoBanner.text()).toContain("自动放行已开启");
         expect(autoBanner.get('[data-testid="session-policy-auto-close"]').isVisible()).toBe(true);
-        // 2) unbound request template.
-        expect(wrapper.get('[data-testid="session-settings-risk-template"]').isVisible()).toBe(
-            true,
-        );
-        // 3) non-main-path branch.
+        // 2) non-main-path branch.
         expect(wrapper.get('[data-testid="session-settings-risk-branch"]').isVisible()).toBe(true);
-        wrapper.unmount();
-    });
-
-    it("does not repeat the same unbound sentence twice in the collapsed row", async () => {
-        setSessionBinding(null);
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        const summaryText = wrapper.get('[data-testid="session-settings-summary"]').text();
-        expect(summaryText.split("模板未绑定").length - 1).toBe(1);
-        expect(wrapper.get('[data-testid="session-context-template-current"]').text()).toContain(
-            "模板未绑定",
-        );
         wrapper.unmount();
     });
 
@@ -288,49 +221,6 @@ describe("SessionSettingsPanel expansion", () => {
         wrapper.unmount();
     });
 
-    it("reflects a bound template name coming from the template control", async () => {
-        setSessionBinding(null);
-        templateSummary.value = { label: "Workspace Template v3", loading: false, failed: false };
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        expect(
-            wrapper.get('[data-testid="session-settings-summary"]').attributes("title"),
-        ).toContain("Workspace Template v3");
-        expect(wrapper.find('[data-testid="session-settings-risk-template"]').exists()).toBe(false);
-        wrapper.unmount();
-    });
-
-    // PLAN-0582 S3b / S4 audit P1-1: the collapsed row must not leak projection state.
-    it("shows a placeholder while the template projection is still loading", async () => {
-        templateSummary.value = { label: null, loading: true, failed: false };
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        const title = wrapper.get('[data-testid="session-settings-summary"]').attributes("title");
-        // No raw template id flash on the first frame.
-        expect(title).not.toContain("user-template");
-        expect(title).toContain("—");
-        // Loading is not a risk: the chip must not flash either.
-        expect(wrapper.find('[data-testid="session-settings-risk-template"]').exists()).toBe(false);
-        wrapper.unmount();
-    });
-
-    it("reports a failed template projection as a risk instead of a clean row", async () => {
-        templateSummary.value = { label: null, loading: false, failed: true };
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        const current = wrapper.get('[data-testid="session-context-template-current"]');
-        // The raw id is unreadable, so failure shows localized copy instead.
-        expect(current.text()).not.toContain("user-template");
-        expect(current.text()).toContain("模板加载失败");
-        // A failed projection is itself a risk: the chip must stay visible.
-        const risk = wrapper.get('[data-testid="session-settings-risk-template"]');
-        expect(risk.isVisible()).toBe(true);
-        expect(risk.text()).toContain("模板加载失败");
-        wrapper.unmount();
-    });
 });
 
 /**

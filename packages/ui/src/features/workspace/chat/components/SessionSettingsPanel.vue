@@ -7,8 +7,6 @@ import { logger } from "../../../../lib/logger";
 import { usePolicyStore } from "../../../../stores/policy";
 import { useAuthStore } from "../../../../stores/auth";
 import type { SessionPolicyMode } from "../../../../types";
-import SessionTierBadge from "./SessionTierBadge.vue";
-import { useSessionTierStore } from "../../../../stores/sessionTier";
 import { useSessionStore } from "../../../../stores/session";
 import SessionContextPanel from "../../components/SessionContextPanel.vue";
 
@@ -56,10 +54,8 @@ const panelId = computed(() => `session-settings-panel-${props.sessionId}`);
 const policyState = computed(() => policyStore.getState(props.sessionId)),
     mode = computed<SessionPolicyMode | null>(() => policyState.value?.mode ?? null);
 /**
- * task-134（DSD-1507 ③）：摘要行不再渲染「审批模式 …」文案 —— 档位徽标（SessionTierBadge）
- * 是摘要行上唯一的状态读数，模式退化为档位的派生值（D-1908 二）。因此这里不再需要把 mode
- * 翻成文案；`mode` 本身仍驱动下面的「自动放行」安全横幅（autoApproval），该横幅是安全状态，
- * 不随摘要行文案移除而消失。
+ * task-1688：整会话 permission tier 已退役。审批模式只保留安全横幅，不再派生任何会话级
+ * 权限档位；成员权限入口归属名册/会话配置面板。
  */
 const autoApproval = computed(() => mode.value === "auto");
 
@@ -79,13 +75,6 @@ const branchDetached = computed(
  * task-1381：摘要行只显示**偏离默认**的项，全继承时只留一个「配置」图标。
  * 电话端/无 topbar 宿主时保持就地渲染（`SessionSettingsPanel.spec` 的独立挂载形态）。
  */
-const tierStore = useSessionTierStore();
-const tierInherited = computed(() => {
-    const state = props.sessionId ? tierStore.getState(props.sessionId) : null;
-    // task-1410 N2：`none`（工作区未设默认值）同样是默认态，不是偏离 —— 摘要行不再重复
-    // 「继承中 · 未设默认值」，这一句只在会话配置面板的档位控件旁出现一次。
-    return !state?.loaded || (state.source !== "session" && state.canConfigure);
-});
 /**
  * task-1646：工作台页与会话页现在是两个路由组件，会话页进入时宿主随页面一起挂载。
  * 这里只需等本轮挂载完成，不再观察整个 body。
@@ -105,7 +94,7 @@ const teleported = computed(() => !props.isMobile && teleportHost.value !== null
  * 移动端/无宿主回传 `null`：`disabled` 分支下 `prepareAnchor` 不会往宿主里插锚点文本节点。
  */
 const teleportTarget = computed(() => (teleported.value ? teleportHost.value : null));
-const hasDeviation = computed(() => !tierInherited.value || branchDetached.value);
+const hasDeviation = computed(() => branchDetached.value);
 /**
  * task-1580：模型覆盖是**会话行事实**，不是本地镜像。三列齐全即覆盖，与 CP 的
  * `isModelBindingComplete` 同口径；模板 pin 不单独算偏离（它只能在覆盖态存在）。
@@ -223,7 +212,6 @@ async function closeAutoApproval() {
                         data-testid="session-settings-summary-icon"
                         aria-hidden="true"
                     />
-                    <SessionTierBadge v-if="!tierInherited" :session-id="sessionId" />
                     <span
                         v-if="modelOverridden"
                         data-testid="session-settings-summary-model"

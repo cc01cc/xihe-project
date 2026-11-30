@@ -2,10 +2,12 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,13 +42,16 @@ public class RunConfigFreeze {
     private static final String FINGERPRINT_PREFIX = "sha256:";
 
     private final WorkspaceAgentRepository workspaceAgents;
+    private final SessionParticipantRepository sessionParticipants;
     private final GrantPrincipalPathResolver principalPaths;
     private final ObjectMapper objectMapper;
 
     public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
+                           SessionParticipantRepository sessionParticipants,
                            GrantPrincipalPathResolver principalPaths,
                            ObjectMapper objectMapper) {
         this.workspaceAgents = workspaceAgents;
+        this.sessionParticipants = sessionParticipants;
         this.principalPaths = principalPaths;
         this.objectMapper = objectMapper;
     }
@@ -157,6 +162,7 @@ public class RunConfigFreeze {
         root.put("capturedAt", java.time.Instant.now().toString());
         root.put("sessionId", session.getId() == null ? "" : session.getId().toString());
         root.put("modelBinding", unbound ? "unbound" : "bound");
+        freezeMembers(root, session);
         try {
             GrantPrincipalPathResolver.AgentPath path = principalPaths.resolveAgent(
                     session.getUserId(), session.getWorkspaceId(), session.getId().toString());
@@ -189,6 +195,43 @@ public class RunConfigFreeze {
             root.put("reason", unavailable.getClass().getSimpleName());
         }
         return root;
+    }
+
+    /**
+     * Freeze every member's explicit sessionPermission. A missing member section would make an
+     * in-flight Run look as if no narrowing had ever been configured, so this capture is outside
+     * the grant-path try/catch: a broken ancestor path must not erase the member snapshot.
+     */
+    private void freezeMembers(ObjectNode root, Session session) {
+        var members = objectMapper.createArrayNode();
+        for (SessionParticipant member : sessionParticipants
+                .findBySessionIdOrderByOrderIndexAsc(session.getId())) {
+            ObjectNode memberNode = objectMapper.createObjectNode();
+            memberNode.put("participantId", member.getId().toString());
+            memberNode.put("principalKind", member.getPrincipalKind());
+            memberNode.put("principalId", member.getPrincipalId().toString());
+            String[] permission = member.getSessionPermission();
+            if (permission == null) {
+                memberNode.putNull("sessionPermission");
+                memberNode.put("permissionSource", "base");
+            } else {
+                var atoms = objectMapper.createArrayNode();
+                for (String encoded : permission) {
+                    try {
+                        atoms.add(objectMapper.readTree(encoded));
+                    } catch (RuntimeException | java.io.IOException invalidAtom) {
+                        ObjectNode marker = objectMapper.createObjectNode();
+                        marker.put("status", "unreadable");
+                        marker.put("reason", invalidAtom.getClass().getSimpleName());
+                        atoms.add(marker);
+                    }
+                }
+                memberNode.set("sessionPermission", atoms);
+                memberNode.put("permissionSource", "session");
+            }
+            members.add(memberNode);
+        }
+        root.set("members", members);
     }
 
     private static String nullToEmpty(String value) {

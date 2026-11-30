@@ -88,6 +88,7 @@ const emit = defineEmits<{
     ];
     /** PLAN-0660 T5.6：把**本人**的已读游标推进到服务端允许的最新位置（PATCH 由父级发出）。 */
     advanceCursor: [participant: SessionParticipantView];
+    openDetail: [participant: SessionParticipantView];
 }>();
 
 /** 破坏性操作走两次点击确认（与 0622 的禁用 Agent 同一形状），不做 alertdialog。 */
@@ -212,9 +213,10 @@ function requestAdvance(): void {
 
 <template>
     <li
-        class="flex items-start gap-2 rounded-md border px-2 py-1 text-xs"
+        class="flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1 text-xs hover:bg-accent/40"
         :class="disabled ? 'opacity-60' : ''"
         :data-testid="`participant-row-${participant.participantId}`"
+        @click="emit('openDetail', participant)"
     >
         <span
             class="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs leading-none font-medium"
@@ -269,6 +271,7 @@ function requestAdvance(): void {
                         v-if="canManage && !roleImmutable"
                         :model-value="participant.wakePolicy"
                         :disabled="saving"
+                        @click.stop
                         @update:model-value="
                             (value) => emitWake(String(value) as ParticipantWakePolicy)
                         "
@@ -298,6 +301,7 @@ function requestAdvance(): void {
                         v-if="canManage && !roleImmutable"
                         :model-value="participant.respondPolicy"
                         :disabled="saving"
+                        @click.stop
                         @update:model-value="
                             (value) => emitRespond(String(value) as ParticipantRespondPolicy)
                         "
@@ -346,15 +350,23 @@ function requestAdvance(): void {
             :data-testid="`participant-expand-${participant.participantId}`"
             :aria-expanded="expanded"
             :aria-label="t('workspace.participantMoreAction')"
-            @click="expanded = true"
+            @click.stop="expanded = true"
         >
             {{ t("workspace.participantMoreAction") }}
         </button>
-        <div v-if="showDetails" class="flex shrink-0 flex-col items-end gap-1">
+        <div v-if="showDetails" class="flex shrink-0 flex-col items-end gap-1" @click.stop>
             <!--
                 PLAN-0660 T5.6：本人行的已读推进。上限由 CP 夹取（advance-only + session max），
                 这里不显示/不计算任何数字，成功后徽标直接由服务端返回的 mentionCount 派生。
             -->
+            <button
+                type="button"
+                class="rounded border px-1.5 py-0.5 text-xs"
+                :data-testid="`participant-detail-${participant.participantId}`"
+                @click="emit('openDetail', participant)"
+            >
+                {{ t("sessionSettings.memberDetailOpen") }}
+            </button>
             <button
                 v-if="canAdvanceOwnCursor"
                 type="button"

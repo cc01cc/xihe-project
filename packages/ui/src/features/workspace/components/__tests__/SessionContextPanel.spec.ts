@@ -8,13 +8,13 @@ import { setOnlySelectValue } from "../../../../test-utils/select";
 import { shortId } from "../../../../lib/shortId";
 import type * as apiModule from "../../../../composables/api";
 import type * as chatModule from "../../chat/stores/chat";
-import type { SessionTierState } from "../../../../types";
+import type { SessionParticipantListResponse } from "../../../../types/participant";
 
 // Ids live in the hoisted block: the module factory below runs during the import phase,
 // i.e. before the module body's `const` declarations are initialised.
 const {
     selectBranch,
-    getSessionTier,
+    getSessionParticipants,
     SESSION_ID,
     ROOT_BRANCH_ID,
     CHILD_BRANCH_ID,
@@ -34,7 +34,8 @@ const {
         });
     return {
         selectBranch: vi.fn<(sessionId: string, id: string) => boolean>(),
-        getSessionTier: vi.fn<(sessionId: string) => Promise<SessionTierState>>(),
+        getSessionParticipants:
+            vi.fn<(sessionId: string) => Promise<SessionParticipantListResponse>>(),
         SESSION_ID: SESSION,
         ROOT_BRANCH_ID: ROOT,
         CHILD_BRANCH_ID: CHILD,
@@ -67,13 +68,11 @@ vi.mock("../../chat/stores/chat", async (importOriginal) => {
     };
 });
 
-// D-1908: the panel now renders the three-tier control instead of the approval dropdown,
-// so the api module must be stubbed — otherwise the store's GET /tier escapes to fetch().
 vi.mock("../../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
     return {
         ...actual,
-        api: { ...actual.api, getSessionTier },
+        api: { ...actual.api, getSessionParticipants },
     };
 });
 
@@ -82,7 +81,14 @@ const i18n = createI18n({
     locale: "en",
     messages: {
         en: {
-            workspace: { noSession: "No active session", viewerReadOnly: "Read-only workspace" },
+            workspace: {
+                noSession: "No active session",
+                viewerReadOnly: "Read-only workspace",
+                participantsLoading: "Loading members…",
+                participantsLoadFailed: "Could not load members.",
+                participantsEmptyNone: "No members.",
+                participantUnknownName: "Unknown user",
+            },
             chat: {
                 approvalModeLabel: "Approval",
                 contextTemplateLabel: "Template",
@@ -92,19 +98,8 @@ const i18n = createI18n({
             },
             sessionSettings: {
                 title: "Session settings",
-                tierLabel: "Permission tier",
-                tierView: "View only",
-                tierWorkspace: "Workspace edits",
-                tierFull: "Full access",
-                tierNoPermission: "Cannot change: {reason}",
-                tierInherited: "Inherited · workspace default: {tier}",
-                tierOverride: "Session override: {tier}",
-                tierNoWorkspaceDefault: "Inherited · no workspace default",
-                tierUnsupported: "{tier} (not supported here)",
-                tierUnsupportedHint: "This workspace caps edits inside the workspace.",
-                tierReasonViewer: "the workspace is read-only",
-                tierReasonNotOwner: "only the session creator can change it",
-                tierReasonNoAtom: "missing session:permission:configure",
+                memberPermissionTitle: "Member permissions",
+                memberPermissionEffectiveCount: "{count} effective",
                 openInPanel: "Open session config",
                 configSnapshotTitle: "Config snapshot sources",
                 configSnapshotLoading: "Reading the config snapshot…",
@@ -127,11 +122,6 @@ const i18n = createI18n({
     },
 });
 
-const TierStub = defineComponent({
-    props: { sessionId: { type: String, default: "" } },
-    setup: (props) => () =>
-        h("div", { "data-testid": "stub-tier-controls", "data-session": props.sessionId }),
-});
 const TemplateStub = defineComponent({
     props: { sessionId: { type: String, default: "" } },
     setup: (props) => () =>
@@ -149,7 +139,7 @@ function mountPanel(sessionId: string | null = SESSION_ID) {
         global: {
             plugins: [i18n],
             stubs: {
-                SessionTierSelect: TierStub,
+                SessionMemberDetailDrawer: true,
                 SessionContextTemplate: TemplateStub,
                 ContextSourcesU1: ContextSourcesStub,
             },
@@ -178,14 +168,10 @@ beforeEach(() => {
     branchState.selectedId = ROOT_BRANCH_ID;
     selectBranch.mockReset();
     selectBranch.mockReturnValue(true);
-    getSessionTier.mockReset();
-    getSessionTier.mockResolvedValue({
-        tier: "workspace",
-        source: "workspace",
-        workspaceTier: "workspace",
-        canConfigure: true,
-        denyReason: null,
-        available: ["view", "workspace", "full"],
+    getSessionParticipants.mockReset();
+    getSessionParticipants.mockResolvedValue({
+        participants: [],
+        capabilities: { view: true, manage: true, mention: true, speakAs: true },
     });
 });
 
@@ -201,14 +187,14 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         expect(wrapper.get('[data-testid="session-settings-expanded"]').attributes("id")).toBe(
             `session-settings-body-${SESSION_ID}`,
         );
-        for (const section of ["approval", "template", "context", "branch"]) {
+        for (const section of ["member-permission", "template", "context", "branch"]) {
             expect(
                 wrapper.find(`[data-testid="session-settings-section-${section}"]`).exists(),
             ).toBe(true);
         }
         expect(wrapper.get('[data-testid="session-branch-select"]').element).toBeTruthy();
         // Every child control receives the panel's session, not a stale one.
-        for (const stub of ["tier-controls", "context-template", "context-sources"]) {
+        for (const stub of ["context-template", "context-sources"]) {
             expect(wrapper.get(`[data-testid="stub-${stub}"]`).attributes("data-session")).toBe(
                 SESSION_ID,
             );
@@ -224,7 +210,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             .map((section) => section.attributes("data-testid"));
         expect(ids.indexOf("session-settings-section-config-snapshot")).toBeGreaterThanOrEqual(0);
         expect(ids.indexOf("session-settings-section-config-snapshot")).toBeLessThan(
-            ids.indexOf("session-settings-section-approval"),
+            ids.indexOf("session-settings-section-member-permission"),
         );
         expect(
             wrapper.get('[data-testid="session-settings-section-config-snapshot"]').classes(),
@@ -239,7 +225,6 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             "No active session",
         );
         expect(wrapper.find('[data-testid="session-settings-expanded"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="stub-tier-controls"]').exists()).toBe(false);
         // The branch select must not be rendered with an empty session id.
         expect(wrapper.find('[data-testid="session-branch-select"]').exists()).toBe(false);
     });
@@ -262,7 +247,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         expect(wrapper.get('[data-testid="session-branch-select"]').attributes("id")).toBe(
             "session-branch-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
         );
-        expect(wrapper.get('[data-testid="stub-tier-controls"]').attributes("data-session")).toBe(
+        expect(getSessionParticipants).toHaveBeenLastCalledWith(
             "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
         );
     });

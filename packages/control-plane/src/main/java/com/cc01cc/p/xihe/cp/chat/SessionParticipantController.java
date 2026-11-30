@@ -75,7 +75,9 @@ public class SessionParticipantController {
                             text(body.get("principalKind")), text(body.get("principalId")),
                             text(body.get("role")), text(body.get("wakePolicy")),
                             text(body.get("respondPolicy")), configMap(body.get("wakeConfig")),
-                            stringList(body.get("deliveryDefaults"))));
+                            stringList(body.get("deliveryDefaults")),
+                            body.containsKey("sessionPermission"),
+                            permissionAtoms(body.get("sessionPermission"))));
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
@@ -132,7 +134,7 @@ public class SessionParticipantController {
         }
         if (body == null) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "Body must contain at least one of role, wakePolicy, respondPolicy, disabled");
+                    "Body must contain at least one participant field");
         }
         try {
             SessionParticipantService.ParticipantView updated = participantService.update(userId,
@@ -141,7 +143,9 @@ public class SessionParticipantController {
                             text(body.get("wakePolicy")), text(body.get("respondPolicy")),
                             body.get("disabled") instanceof Boolean disabled ? disabled : null,
                             configMap(body.get("wakeConfig")),
-                            stringList(body.get("deliveryDefaults"))));
+                            stringList(body.get("deliveryDefaults")),
+                            body.containsKey("sessionPermission"),
+                            permissionAtoms(body.get("sessionPermission"))));
             return ResponseEntity.ok(updated);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
@@ -185,6 +189,38 @@ public class SessionParticipantController {
     private static CpApiException invalidDeliveryDefaults() {
         return new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_DELIVERY_DEFAULTS_INVALID",
                 "deliveryDefaults must be an array of to/cc/mention_only values");
+    }
+
+    private static java.util.List<SessionParticipantService.PermissionAtomInput> permissionAtoms(
+            Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof java.util.List<?> list)) {
+            throw invalidPermissionAtoms();
+        }
+        java.util.List<SessionParticipantService.PermissionAtomInput> atoms =
+                new java.util.ArrayList<>();
+        for (Object item : list) {
+            if (!(item instanceof java.util.Map<?, ?> map)) {
+                throw invalidPermissionAtoms();
+            }
+            Object actionClass = map.get("actionClass");
+            Object resource = map.get("resource");
+            if (!(actionClass instanceof String action) || action.isBlank()
+                    || (resource != null && !(resource instanceof String))) {
+                throw invalidPermissionAtoms();
+            }
+            atoms.add(new SessionParticipantService.PermissionAtomInput(
+                    action, resource == null ? null : (String) resource));
+        }
+        return atoms;
+    }
+
+    private static CpApiException invalidPermissionAtoms() {
+        return new CpApiException(HttpStatus.BAD_REQUEST,
+                "PARTICIPANT_INVALID_SESSION_PERMISSION",
+                "sessionPermission must be null or an array of {actionClass, resource} atoms");
     }
 
     @SuppressWarnings("unchecked")

@@ -70,28 +70,12 @@ async function setupFixtures(page: Page) {
             }),
         }),
     );
-    // task-188 S2 / task-107：聊天列的两个只读端点（team_tasks 投影、权限档位）在 mock 夹具里一直没桩，
-    // 会话页因此固定两条 404，被 page-failures 门当「夹具缺陷」抓住（task-118 同期补齐）。
-    // 形状必须过 `api.ts` 的 normalize：team-tasks 少了 `tasks[]` 会抛错；tier 的枚举/布尔缺一个也抛。
+    // team_tasks 是聊天列仍保留的只读投影；形状必须过 `api.ts` 的 normalize。
     await page.route("**/api/v1/sessions/*/team-tasks", (route) =>
         route.fulfill({
             status: 200,
             contentType: "application/json",
             body: JSON.stringify({ tasks: [] }),
-        }),
-    );
-    await page.route("**/api/v1/sessions/*/tier", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                tier: "workspace",
-                source: "workspace",
-                workspaceTier: "workspace",
-                canConfigure: false,
-                denyReason: null,
-                available: ["view", "workspace", "full"],
-            }),
         }),
     );
 }
