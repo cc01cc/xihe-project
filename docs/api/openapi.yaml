@@ -13092,7 +13092,8 @@ components:
         task-1493 / task-1676 create/update body. `name` is required on create and immutable on
         update; every other key is optional and, on update, absent keeps the stored value.
         transport=stdio requires `command` and accepts `args`/`cwd`; a non-blank `url` is refused
-        with 400 STDIO_COMMAND_LINE_UNSUPPORTED. transport=http/sse requires `url` and refuses
+        with 400 STDIO_COMMAND_LINE_UNSUPPORTED. An `env` key is refused with 400
+        STDIO_ENV_UNSUPPORTED because v1 Runtime does not inject stdio env. transport=http/sse requires `url` and refuses
         command/args/cwd. A blank `credentialId` clears the binding; an empty `toolAllowlist`
         clears the allowlist. `package*` fields are installer-owned but accepted here so the
         installer and one-click catalog share the same write face.
