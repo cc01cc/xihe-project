@@ -37,7 +37,7 @@ class PrincipalReadSupport {
                 .map(binding -> s.agentPrincipalRepository.findById(binding.getId().getPrincipalId())
                         .map(principal -> new AgentPrincipalService.WorkspaceAgentView(principal.getId(), principal.getName(),
                                 principal.getTemplateId(), s.lifecycle.optionalText(principal.getTemplateSnapshot(), "templateName"),
-                                principal.getCreatedAt(), binding.getPermissionsSnapshot().deepCopy(),
+                                principal.getCreatedAt(), principal.getOrigin(), binding.getPermissionsSnapshot().deepCopy(),
                                 true, principal.getDisabledAt() != null,
                                 principal.getHooks() == null ? null : principal.getHooks().deepCopy(),
                                 principal.getContextPolicy() == null
@@ -49,23 +49,11 @@ class PrincipalReadSupport {
                 .forEach(view -> merged.put(view.principalId(), view));
         // PLAN-0629 (user ruling 2026-11-04): reach is a role binding, not the `scope` field. The
         // list is "bound here" ∪ "bound to a workspace role here"; the legacy scope queries are gone,
-        // so a PERSONAL/INSTANCE principal shows up only in workspaces it actually holds access to.
+        // so a principal shows up only in workspaces it actually holds access to.
         rolesByPrincipal.keySet().stream()
                 .filter(principalId -> !merged.containsKey(principalId))
                 .map(s.agentPrincipalRepository::findById)
                 .flatMap(java.util.Optional::stream)
-                .forEach(principal -> merged.put(principal.getId(),
-                        unboundView(principal, s.cap.toJson(s.cap.principalEffectiveAtoms(principal.getId(), workspaceId)),
-                                rolesByPrincipal.getOrDefault(principal.getId(), List.of()))));
-        // PLAN-0629 frozen semantics (kept under PLAN-0750 M2): the workspace union is
-        // REACH-GATED — bindings ∪ workspace-role reach ∪ the caller's own legacy owner rows.
-        // G13=(a) deliberately does NOT relax this arm to created_by: (1) instance principals
-        // created by the caller would appear without any reach, and (2) unbind must keep
-        // removing the row (RoleBindingIntegrationTest#unbindRevokesImmediately). A user-level
-        // row carries no owner, so it is discovered through the personal view
-        // (listPrincipals, G13=(a)) and enters a workspace only through the bind surface.
-        s.agentPrincipalRepository.findByOwnerUserId(actorId).stream()
-                .filter(principal -> !merged.containsKey(principal.getId()))
                 .forEach(principal -> merged.put(principal.getId(),
                         unboundView(principal, s.cap.toJson(s.cap.principalEffectiveAtoms(principal.getId(), workspaceId)),
                                 rolesByPrincipal.getOrDefault(principal.getId(), List.of()))));
@@ -89,29 +77,24 @@ class PrincipalReadSupport {
                         .toList());
         return pool.stream()
                 .filter(principal -> !reachable.contains(principal.getId()))
-                .map(principal -> bindableCandidate(actorId, principal))
+                .map(this::bindableCandidate)
                 .sorted(AgentPrincipalService.BINDABLE_CANDIDATE_ORDER)
                 .toList();
     }
 
-    AgentPrincipalService.BindableCandidate bindableCandidate(UUID actorId, AgentPrincipal principal) {
+    AgentPrincipalService.BindableCandidate bindableCandidate(AgentPrincipal principal) {
         boolean disabled = principal.getDisabledAt() != null;
-        // Only these two refusals are reachable: the pool can only hold USER-owned rows (INSTANCE rows
-        // are dropped by listPrincipals), and V170's cross-axis CHECK forbids a SYSTEM_PRESET origin on
-        // a USER-owned row — so requireMutableCap's GUARD_CAP_IMMUTABLE can never apply to a candidate.
-        String unbindableReason = disabled
-                ? "AGENT_PRINCIPAL_DISABLED"
-                : principal.getOwnerUserId() != null && !actorId.equals(principal.getOwnerUserId())
-                        ? "AGENT_PRINCIPAL_OWNER_MISMATCH"
-                        : null;
-        return new AgentPrincipalService.BindableCandidate(principal.getId(), principal.getName(), principal.getOwnership(),
+        String unbindableReason = disabled ? "AGENT_PRINCIPAL_DISABLED" : null;
+        return new AgentPrincipalService.BindableCandidate(principal.getId(), principal.getName(),
+                principal.getOrigin(),
                 disabled, unbindableReason == null, unbindableReason);
     }
 
     AgentPrincipalService.WorkspaceAgentView unboundView(AgentPrincipal principal, JsonNode cap,
                                            List<UUID> roleIds) {
         return new AgentPrincipalService.WorkspaceAgentView(principal.getId(), principal.getName(), principal.getTemplateId(),
-                s.lifecycle.optionalText(principal.getTemplateSnapshot(), "templateName"), principal.getCreatedAt(), cap,
+                s.lifecycle.optionalText(principal.getTemplateSnapshot(), "templateName"), principal.getCreatedAt(),
+                principal.getOrigin(), cap,
                 false, principal.getDisabledAt() != null,
                 principal.getHooks() == null ? null : principal.getHooks().deepCopy(),
                 principal.getContextPolicy() == null ? null : principal.getContextPolicy().deepCopy(),
@@ -135,26 +118,18 @@ class PrincipalReadSupport {
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
         s.lifecycle.requireUser(actorId);
         if (workspaceIdValue == null || workspaceIdValue.isBlank()) {
-            // PLAN-0750 M2 (G13=(a)): the personal view filters on created_by_user_id = self —
-            // user-level principals carry no owner_user_id (G2=(b)), so the creator's visibility
-            // rides on the audit creator column. Visibility only: the management atom still sees
-            // everything, and the authorization surface (atoms + bindings) is unchanged.
+            // The default view is creator-scoped. Visibility only: the management atom still sees
+            // everything, and the authorization surface (atoms + memberships + bindings) is unchanged.
             List<AgentPrincipal> visible = s.lifecycle.holdsAgentPrincipalManagementAtom(actorId)
                     ? s.agentPrincipalRepository.findAll()
                     : s.agentPrincipalRepository.findByCreatedByUserId(actorId.toString());
-            // task-173 / D-1540 ①: the user prefix never lists an INSTANCE-owned row. "You can see it
-            // but the buttons do nothing" is worse than not seeing it — the instance prefix is the
-            // surface for those rows.
             return visible.stream()
-                    .filter(principal -> !principal.isInstanceOwned())
                     .map(this::toPrincipalView).toList();
         }
         UUID workspaceId = s.lifecycle.parseUuid(workspaceIdValue, "INVALID_WORKSPACE_CONTEXT");
         return listWorkspaceAgents(actorUserId, workspaceId).stream()
                 .map(view -> s.agentPrincipalRepository.findById(view.principalId()))
                 .flatMap(java.util.Optional::stream)
-                // task-173 / D-1540 ①: same exclusion on the workspace branch.
-                .filter(principal -> !principal.isInstanceOwned())
                 .map(this::toPrincipalView)
                 .toList();
     }
@@ -164,12 +139,7 @@ class PrincipalReadSupport {
         s.lifecycle.requireUser(actorId);
         AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId)
                 .orElseThrow(PrincipalReadSupport::principalNotFound);
-        // task-173 / D-1540 ①: the user prefix never answers an INSTANCE-owned row.
-        if (principal.isInstanceOwned()) {
-            throw principalNotFound();
-        }
-        // PLAN-0750 M2 (G13=(a)): user-level rows carry no owner_user_id, so the creator column is the
-        // visibility fact — the same branch listPrincipals takes (findByCreatedByUserId).
+        // The creator column is the default visibility fact — the same branch listPrincipals takes.
         boolean readable = s.lifecycle.holdsAgentPrincipalManagementAtom(actorId)
                 || actorId.toString().equals(principal.getCreatedByUserId());
         if (!readable) {
@@ -183,18 +153,10 @@ class PrincipalReadSupport {
                 "Agent principal not found");
     }
 
-    public List<AgentPrincipalService.AgentPrincipalView> listInstancePrincipals() {
-        // task-173 (V170): the filter #40 was waiting for. Only platform agents answer here; a
-        // user-created principal is not part of "what this deployment installed".
-        return s.agentPrincipalRepository.findAll().stream()
-                .filter(AgentPrincipal::isInstanceOwned)
-                .map(this::toPrincipalView).toList();
-    }
-
     AgentPrincipalService.AgentPrincipalView toPrincipalView(AgentPrincipal principal) {
         return new AgentPrincipalService.AgentPrincipalView(principal.getId(), principal.getName(), principal.getTemplateId(),
                 s.lifecycle.optionalText(principal.getTemplateSnapshot(), "templateName"), principal.getCreatedAt(),
-                principal.getOwnerUserId(), principal.getOwnership(),
+                principal.getOrigin(),
                 principal.getDefaultModelProvider(),
                 principal.getDefaultModelName(),
                 principal.getAllowedModels() == null ? null : principal.getAllowedModels().deepCopy(),
@@ -204,16 +166,13 @@ class PrincipalReadSupport {
                 s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"));
     }
 
-    public boolean isOwnedBy(UUID principalId, UUID userId) {
+    public boolean isCreatedBy(UUID principalId, UUID userId) {
         if (principalId == null || userId == null) {
             return false;
         }
         AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId).orElse(null);
         if (principal == null) {
             return false;
-        }
-        if (userId.equals(principal.getOwnerUserId())) {
-            return true;
         }
         return principal.getCreatedByUserId() != null
                 && principal.getCreatedByUserId().equalsIgnoreCase(userId.toString());

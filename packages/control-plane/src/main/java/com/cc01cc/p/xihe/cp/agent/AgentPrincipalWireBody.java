@@ -13,17 +13,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0771 M3 (task-179, contract {@code d533613c}): the <b>one</b> wire-body gate for both
- * principal write surfaces — {@code POST/PATCH /api/v1/agent-principals} and
- * {@code POST/PATCH /api/v1/instance/agent-principals}.
- *
- * <p>Why one class and not one parser per controller: the instance surface's body is
- * "AgentPrincipalCreateRequest unchanged" and the document body is
- * "AgentPrincipalUpdateRequest unchanged" (D-932). Two copies of an
- * {@code additionalProperties:false} gate drift in exactly the dangerous direction — one surface
- * starts accepting a key the other refuses, and nothing on the wire says so. The validation
- * messages are kept verbatim from the pre-task-179 controller so existing callers/tests see no
- * change.</p>
+ * The wire-body gate for the ordinary principal write face. There is one create surface; a builtin
+ * system preset is selected by template and authorized by the manager atom, not by a second route or
+ * a request-side management field.
  */
 public final class AgentPrincipalWireBody {
 
@@ -35,10 +27,7 @@ public final class AgentPrincipalWireBody {
     /**
      * {@code AgentPrincipalUpdateRequest.additionalProperties:false} key set.
      *
-     * <p>task-413 (G1 edit half): the model-intent triple joins the documents here, on <b>both</b>
-     * faces. This class exists precisely so the two surfaces cannot drift (see the class javadoc),
-     * so an instance-only key set was rejected: it would recreate the drift this gate prevents.
-     * The authority is unchanged — each face keeps its own gate.</p>
+     * <p>task-413 (G1 edit half): the model-intent triple joins the documents here.</p>
      */
     private static final Set<String> DOCUMENT_KEYS = Set.of("hooks", "contextPolicy", "delegationPolicy",
             "defaultModelProvider", "defaultModelName", "allowedModels",

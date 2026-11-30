@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
@@ -29,35 +28,19 @@ class PrincipalLifecycleSupport {
     }
 
     public boolean disablePrincipal(String actorUserId, UUID principalId) {
-        return setLifecycle(actorUserId, principalId, true, false);
-    }
-
-    public boolean disableInstancePrincipal(String actorUserId, UUID principalId) {
-        return setLifecycle(actorUserId, principalId, false, false);
+        return setLifecycle(actorUserId, principalId, false);
     }
 
     public boolean enablePrincipal(String actorUserId, UUID principalId) {
-        return setLifecycle(actorUserId, principalId, true, true);
+        return setLifecycle(actorUserId, principalId, true);
     }
 
-    public boolean enableInstancePrincipal(String actorUserId, UUID principalId) {
-        return setLifecycle(actorUserId, principalId, false, true);
-    }
-
-    boolean setLifecycle(String actorUserId, UUID principalId, boolean ctx, boolean enable) {
+    boolean setLifecycle(String actorUserId, UUID principalId, boolean enable) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
         requireUser(actorId);
         AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
-        if (!ctx && !principal.isInstanceOwned()) {
-            throw new CpApiException(HttpStatus.NOT_FOUND,
-                    "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found");
-        }
-        if (ctx) {
-            requireWorkspaceContextFor(principal);
-            requireUserPrefixRefusesInstanceOwned(principal);
-        }
         requireLifecycleAuthority(actorId, principal);
         if ((principal.getDisabledAt() == null) == enable) {
             return false;
@@ -74,52 +57,18 @@ class PrincipalLifecycleSupport {
         return true;
     }
 
-    static void requireUserPrefixRefusesInstanceOwned(AgentPrincipal principal) {
-        if (!principal.isInstanceOwned()) {
-            return;
-        }
-        throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRINCIPAL_INSTANCE_OWNED",
-                "An instance-owned agent principal is managed only through"
-                        + " /api/v1/instance/agent-principals");
-    }
-
-    static void requireWorkspaceContextFor(AgentPrincipal principal) {
-        if (!isWorkspaceScoped(principal)) {
-            return;
-        }
-        String workspaceId = TenantContext.getWorkspaceId();
-        if (workspaceId == null || workspaceId.isBlank()) {
-            throw new CpApiException(HttpStatus.CONFLICT, "WORKSPACE_CONTEXT_REQUIRED",
-                    "Changing a workspace-scoped agent principal requires a workspace context");
-        }
-    }
-
-    static boolean isWorkspaceScoped(AgentPrincipal principal) {
-        // task-173 (V170) does NOT change this predicate: an INSTANCE-owned row stays workspace-scoped
-        // for the context gate (Lead ruling on the implementation: one row has exactly ONE writer, so
-        // the user prefix must keep answering 409 before its ownership guard runs — see
-        // requireUserPrefixRefusesInstanceOwned).
-        return principal.getOwnerUserId() == null
-                && !AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin());
-    }
-
     void requireLifecycleAuthority(UUID actorId, AgentPrincipal principal) {
         if (holdsAgentPrincipalManagementAtom(actorId)) {
             // (1) instance override channel
             return;
         }
-        if (actorId.equals(principal.getOwnerUserId())) {
-            // (2) legacy owned row
-            return;
-        }
         if (principal.getCreatedByUserId() != null
                 && principal.getCreatedByUserId().equalsIgnoreCase(actorId.toString())) {
-            // (3) creator channel (D-1816): completes the documented "its creator ... manage it"
-            // semantics for owner-less PLAN-0750 rows — see the class-level javadoc of this method.
+            // (2) audit creator channel for the ordinary organization-member rows.
             return;
         }
         for (UUID workspaceId : boundWorkspaceIds(principal.getId())) {
-            // (4) the workspace that binds this principal manages it through its own atom
+            // (3) the workspace that binds this principal manages it through its own atom
             if (s.requesterAuthority.holdsActionAtom(actorId,
                     ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS, workspaceId)) {
                 return;
@@ -130,8 +79,8 @@ class PrincipalLifecycleSupport {
         // per binding above, and none of the three channels matched — B4: atom layer only).
         s.requesterAuthority.logActionAtomDenied(
                 ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS, actorId, null);
-        throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRINCIPAL_OWNER_MISMATCH",
-                "Only its creator, the owner, a holder of MANAGE_AGENT_PRINCIPALS, or an "
+        throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
+                "Only its creator, a holder of MANAGE_AGENT_PRINCIPALS, or an "
                         + "administrator of a workspace that binds this agent principal may "
                         + "change it");
     }
@@ -162,15 +111,9 @@ class PrincipalLifecycleSupport {
                 workspaceId.toString(), workspaceId);
     }
 
-    void requireBindingAuthority(UUID actorId, AgentPrincipal principal) {
-        if (principal.getOwnerUserId() != null && !actorId.equals(principal.getOwnerUserId())) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRINCIPAL_OWNER_MISMATCH",
-                    "An owned agent principal may only be bound by its owner");
-        }
-    }
-
-    boolean isVisibleToCreator(UUID actorId, AgentPrincipal principal) {
-        return principal.getOwnerUserId() == null || actorId.equals(principal.getOwnerUserId());
+    boolean isCreatedBy(UUID actorId, AgentPrincipal principal) {
+        return principal.getCreatedByUserId() != null
+                && principal.getCreatedByUserId().equalsIgnoreCase(actorId.toString());
     }
 
     boolean holdsAgentPrincipalManagementAtom(UUID actorId) {

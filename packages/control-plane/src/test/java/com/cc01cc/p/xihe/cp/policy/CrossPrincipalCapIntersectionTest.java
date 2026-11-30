@@ -89,7 +89,9 @@ class CrossPrincipalCapIntersectionTest {
                 null, null))
                 .thenReturn(new GrantPrincipalPathResolver.AgentPath(LEAF, List.copyOf(path)));
 
-        return new GrantAuthorizationService(grants, principals, bindings, resolver,
+        return new GrantAuthorizationService(grants,
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                principals, bindings, resolver,
                 new GrantIntersectionEvaluator(), workspaces, mock(WorkspaceMembershipService.class),
                 mock(SessionTemporaryGrantStore.class),
                 mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
@@ -124,6 +126,7 @@ class CrossPrincipalCapIntersectionTest {
                 .thenThrow(new IllegalArgumentException("Session principal path is invalid"));
         AuthorizationGrantRepository grants = mock(AuthorizationGrantRepository.class);
         GrantAuthorizationService service = new GrantAuthorizationService(grants,
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
                 mock(AgentPrincipalRepository.class), mock(WorkspaceAgentRepository.class), resolver,
                 new GrantIntersectionEvaluator(), mock(WorkspaceRepository.class),
                 mock(WorkspaceMembershipService.class), mock(SessionTemporaryGrantStore.class),

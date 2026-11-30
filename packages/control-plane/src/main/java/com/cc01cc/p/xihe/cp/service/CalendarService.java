@@ -117,8 +117,7 @@ public class CalendarService {
                 .orElseThrow(() -> forbidden("Agent principal is unavailable"));
         UUID owner;
         try {
-            owner = principal.getOwnerUserId() != null ? principal.getOwnerUserId()
-                    : UUID.fromString(principal.getCreatedByUserId());
+            owner = UUID.fromString(principal.getCreatedByUserId());
         } catch (RuntimeException invalid) {
             throw forbidden("Agent principal has no resolvable human owner");
         }

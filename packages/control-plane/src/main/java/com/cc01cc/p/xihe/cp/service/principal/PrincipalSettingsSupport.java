@@ -33,16 +33,11 @@ class PrincipalSettingsSupport {
 
     public AgentPrincipalService.PrincipalSettings applyPrincipalSettings(String actorUserId, UUID principalId,
                                                     AgentPrincipalService.PrincipalSettingsPatch patch) {
-        return applySettings(actorUserId, principalId, patch, true);
-    }
-
-    public AgentPrincipalService.PrincipalSettings applyInstancePrincipalSettings(String actorUserId, UUID principalId,
-                                                            AgentPrincipalService.PrincipalSettingsPatch patch) {
-        return applySettings(actorUserId, principalId, patch, false);
+        return applySettings(actorUserId, principalId, patch);
     }
 
     AgentPrincipalService.PrincipalSettings applySettings(String actorUserId, UUID principalId,
-                                            AgentPrincipalService.PrincipalSettingsPatch patch, boolean requireWorkspaceContext) {
+                                            AgentPrincipalService.PrincipalSettingsPatch patch) {
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
         s.lifecycle.requireUser(actorId);
         // Validate before the lookup: a malformed document must never need a row to be rejected
@@ -68,26 +63,6 @@ class PrincipalSettingsSupport {
         AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
-        // task-173 (V170 / D-1540 ①): same rule as disable — the instance prefix only addresses
-        // INSTANCE-owned rows, everything else is the identical 404 an unknown id answers.
-        if (!requireWorkspaceContext && !principal.isInstanceOwned()) {
-            throw new CpApiException(HttpStatus.NOT_FOUND,
-                    "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found");
-        }
-        // D-196/BL-336: same scope-aware gate as disable — a personal (instance-scope) principal stays
-        // writable without a workspace context; a workspace-scoped one needs the explicit context.
-        if (requireWorkspaceContext) {
-            s.lifecycle.requireWorkspaceContextFor(principal);
-            // task-173 (V170): the user prefix stops here for a platform agent, whatever atoms the
-            // caller holds; the instance prefix is the single writer (Lead ruling). Preset guards are
-            // excluded on purpose: their documents are immutable for EVERYONE, and that refusal
-            // (GUARD_HOOKS_IMMUTABLE / GUARD_CONTEXT_POLICY_IMMUTABLE / GUARD_MODEL_INTENT_IMMUTABLE)
-            // says more than "wrong door", so it must keep answering from the document side. The door
-            // rule below would answer first and mask those codes.
-            if (!AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
-                s.lifecycle.requireUserPrefixRefusesInstanceOwned(principal);
-            }
-        }
         if (patch.hooksPresent()) {
             requireMutableHooks(principal);
         }

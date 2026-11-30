@@ -49,7 +49,7 @@ class GuardPresetMigrationTest {
         // task-173 (V170 / D-1533): this upgrade-path fixture is bounded at V169. V170 refuses rows
         // written before it (their ownership is undeterminable and the ruling forbids guessing), so
         // "migrate a pre-V170 database to head" is no longer a supported path; the refusal itself is
-        // pinned by AgentPrincipalOwnershipMigrationTest. Only V170 is excluded here.
+        // V170's historical fail-closed rule needs its own pre-V170 fixture. Only V170 is excluded here.
         migrate(url, "169");
     }
 

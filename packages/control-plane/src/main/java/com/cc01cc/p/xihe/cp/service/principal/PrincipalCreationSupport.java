@@ -36,10 +36,6 @@ class PrincipalCreationSupport {
                                                       List<UUID> roleIds) {
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
         s.lifecycle.requireUser(actorId);
-        UUID workspaceContext = currentWorkspaceContext();
-        // PLAN-0750 M1 (G1/G2): the gate reports the atom it authorized with, so the durable audit
-        // names the real source instead of a hard-coded workspace-administration action.
-        String authorizationAction = requireCreationAction(actorId, workspaceContext);
         AgentTemplateService.ResolvedTemplate resolved = s.agentTemplateService.resolveForCreation(
                 actorUserId, null, templateId);
         String resolvedTemplateId = s.lifecycle.optionalText(resolved.snapshot(), "templateId");
@@ -47,50 +43,28 @@ class PrincipalCreationSupport {
         // (origin + preset_id), and the template's own hooks document is the DEFAULT subscription.
         boolean builtinPreset = "instance".equals(resolved.sourceLayer())
                 && AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID.equals(resolvedTemplateId);
-        // task-173 (V170, user ruling 40C; Lead ruling on the contradictory case): the USER door
-        // refuses the builtin preset outright. V170 pins "origin = SYSTEM_PRESET => ownership =
-        // INSTANCE" as a one-way CHECK, so a user-door row built from that template is necessarily an
-        // INSTANCE asset — i.e. a row its own creator could never edit again. Writing it and then
-        // answering 409/403 on the next edit would be the "200 now, forbidden later" shape the ruling
-        // forbids, so the refusal happens BEFORE any write, with its own code and no row created. The
-        // instance door (createInstancePrincipal) builds preset guards, as it always has.
+        String authorizationAction;
         if (builtinPreset) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRESET_INSTANCE_ONLY",
-                    "The builtin guard preset can only be instantiated through"
-                            + " /api/v1/instance/agent-principals (its rows are instance-owned)");
+            // A system preset is an organization member like any other agent, but creating this
+            // builtin guard remains an instance-management operation. The ordinary create face is
+            // the only face; the action atom decides whether this caller may install the preset.
+            s.lifecycle.requireUserAction(actorId, ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
+                    "*", null);
+            authorizationAction = ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS;
+        } else {
+            UUID workspaceContext = currentWorkspaceContext();
+            // PLAN-0750 M1 (G1/G2): the gate reports the atom it authorized with, so the durable audit
+            // names the real source instead of a hard-coded workspace-administration action.
+            authorizationAction = requireCreationAction(actorId, workspaceContext);
         }
         JsonNode templateHooks = resolved.snapshot().path("hooks");
         JsonNode effectiveHooks = hooks != null ? hooks
                 : (templateHooks.isMissingNode() || templateHooks.isNull()) ? null : templateHooks.deepCopy();
         return createPrincipal(actorUserId, name, resolvedTemplateId, resolved.snapshot(),
                 defaultModelProvider, defaultModelName, allowedModels, effectiveHooks,
-                origin == null || origin.isBlank() ? AgentPrincipal.ORIGIN_USER : origin,
-                presetId, roleIds, authorizationAction, AgentPrincipal.OWNERSHIP_USER);
-    }
-
-    public AgentPrincipal createInstancePrincipal(String actorUserId, String name, String templateId,
-                                                  String defaultModelProvider, String defaultModelName,
-                                                  JsonNode allowedModels, JsonNode hooks, List<UUID> roleIds) {
-        UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
-        s.lifecycle.requireUser(actorId);
-        // N1 at instance scope (null workspace selects exactly the instance-scope grant rows).
-        s.lifecycle.requireUserAction(actorId, ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS, "*", null);
-        AgentTemplateService.ResolvedTemplate resolved = s.agentTemplateService.resolveForCreation(
-                actorUserId, null, templateId);
-        String resolvedTemplateId = s.lifecycle.optionalText(resolved.snapshot(), "templateId");
-        boolean builtinPreset = "instance".equals(resolved.sourceLayer())
-                && AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID.equals(resolvedTemplateId);
-        JsonNode templateHooks = resolved.snapshot().path("hooks");
-        JsonNode effectiveHooks = hooks != null ? hooks
-                : (templateHooks.isMissingNode() || templateHooks.isNull()) ? null : templateHooks.deepCopy();
-        return createPrincipal(actorUserId, name, resolvedTemplateId, resolved.snapshot(),
-                defaultModelProvider, defaultModelName, allowedModels, effectiveHooks,
-                builtinPreset ? AgentPrincipal.ORIGIN_SYSTEM_PRESET : AgentPrincipal.ORIGIN_USER,
-                builtinPreset ? resolvedTemplateId : null, roleIds,
-                ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
-                // task-173 (V170): THIS door is what makes a platform agent. Without this argument the
-                // row would be indistinguishable from a user's own agent again (D-1540 ②).
-                AgentPrincipal.OWNERSHIP_INSTANCE);
+                builtinPreset ? AgentPrincipal.ORIGIN_SYSTEM_PRESET
+                        : origin == null || origin.isBlank() ? AgentPrincipal.ORIGIN_USER : origin,
+                builtinPreset ? resolvedTemplateId : presetId, roleIds, authorizationAction);
     }
 
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
@@ -115,21 +89,6 @@ class PrincipalCreationSupport {
                                           JsonNode allowedModels, JsonNode hooks,
                                           String origin, String presetId, List<UUID> roleIds,
                                           String authorizationAction) {
-        // task-173 (V170): every pre-existing caller is the user door (or a server-internal create), so
-        // the legacy signature keeps meaning "USER-owned". The instance door has to name INSTANCE
-        // explicitly — that is the point of D-1540 ②: a forgotten assignment must be a compile-time
-        // decision, never a silent default (V170's column has no DEFAULT for the same reason).
-        return createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider,
-                defaultModelName, allowedModels, hooks, origin, presetId, roleIds, authorizationAction,
-                AgentPrincipal.OWNERSHIP_USER);
-    }
-
-    public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
-                                          JsonNode templateSnapshot,
-                                          String defaultModelProvider, String defaultModelName,
-                                          JsonNode allowedModels, JsonNode hooks,
-                                          String origin, String presetId, List<UUID> roleIds,
-                                          String authorizationAction, String ownership) {
         // D-180 锁序：instance mutex 是第一把锁（GrantPresetAdmin/BindingAdmin 同协议），之后才
         // ①锁角色行（validateGrantableRoles，稳定序）②写主体/绑定/用户。
         s.binding.lockInstanceMutex();
@@ -192,30 +151,16 @@ class PrincipalCreationSupport {
         // preset guard (SYSTEM_PRESET + preset_id); everything else stays a USER principal.
         principal.setOrigin(origin == null || origin.isBlank() ? AgentPrincipal.ORIGIN_USER : origin);
         principal.setPresetId(presetId);
-        // task-173 (V170 / D-1540 ②): the ownership is passed in, never defaulted. A preset principal is
-        // always an instance asset (V170's ck_agent_principals_ownership_preset CHECK enforces the same
-        // rule in the database); everything else follows the door that created it.
-        if (!AgentPrincipal.OWNERSHIP_USER.equals(ownership)
-                && !AgentPrincipal.OWNERSHIP_INSTANCE.equals(ownership)) {
+        boolean systemPreset = AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin());
+        if (systemPreset != (presetId != null && !presetId.isBlank())) {
             throw new IllegalStateException(
-                    "ownership must be USER or INSTANCE, got: " + ownership);
+                    "origin=SYSTEM_PRESET and preset_id must be set together");
         }
-        // Fail closed on the cross axis before the database has to: V170's
-        // ck_agent_principals_ownership_preset refuses SYSTEM_PRESET on a USER-owned row, and a raw
-        // constraint violation would surface as a 500. No caller can legitimately reach this (the user
-        // door refuses the builtin preset outright; the instance door passes INSTANCE), so it is a
-        // programming error, not a wire error.
-        if (AgentPrincipal.OWNERSHIP_USER.equals(ownership)
-                && AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
-            throw new IllegalStateException(
-                    "a preset guard (origin=SYSTEM_PRESET) must be INSTANCE-owned");
-        }
-        principal.setOwnership(ownership);
         AgentPrincipal savedPrincipal = s.agentPrincipalRepository.saveAndFlush(principal);
 
         // PLAN-0629 (user ruling 2026-11-04, option A): the frozen ceiling is retired. Permissions of
         // an agent principal come from bound roles only — "the creator's rights at creation time" is
-        // exactly the ownership coupling the ruling removed. The old `createAgentPrincipalGrant`
+        // exactly the creator coupling the ruling removed. The old `createAgentPrincipalGrant`
         // snapshot write is intentionally gone; rows already in the database are left untouched
         // (deprecated, kept for rollback) and evaluation falls back to them only while a subject has
         // no `source='assigned'` rows yet.
@@ -223,7 +168,7 @@ class PrincipalCreationSupport {
         // Accepted risk, on purpose: if the creator is demoted later, roles they granted keep working.
         // That is the point of the ruling — a role is an independent object; to revoke, edit the role
         // or unbind it. Do not "fix" this by re-checking the creator later: that would reintroduce
-        // the ownership coupling. The one-time authority check happened above (the action atom that
+        // the creator coupling. The one-time authority check happened above (the action atom that
         // authorized this create), and it is the only creator-scoped check.
         s.binding.bindInstanceRoles(savedPrincipal.getId(), actorId, roleIds);
 

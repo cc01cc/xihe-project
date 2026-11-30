@@ -59,7 +59,6 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("ParityAgent");
         principal.setCreatedByUserId(userId);
-        principal.setOwnerUserId(UUID.fromString(userId));
         principalId = principals.save(principal).getId().toString();
         workspaceAgents.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgent(
                 principalId, workspaceId, com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode()));

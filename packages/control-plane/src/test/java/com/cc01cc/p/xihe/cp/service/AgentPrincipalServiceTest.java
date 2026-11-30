@@ -114,7 +114,7 @@ class AgentPrincipalServiceTest {
     @Test
     @DisplayName("disable writes exactly one durable audit row and a second disable adds none")
     void disableIsAuditedAndIdempotent() {
-        AgentPrincipal principal = ownedPrincipal("to-disable");
+        AgentPrincipal principal = createdPrincipal("to-disable");
         when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
 
         assertTrue(service.disablePrincipal(actor.toString(), principal.getId()),
@@ -135,7 +135,7 @@ class AgentPrincipalServiceTest {
     @Test
     @DisplayName("enable clears disabled_at, writes agent_principal_enabled, and is idempotent")
     void enableClearsStateAndIsAuditedSymmetricToDisable() {
-        AgentPrincipal principal = ownedPrincipal("to-enable");
+        AgentPrincipal principal = createdPrincipal("to-enable");
         principal.setDisabledAt(Instant.now().minusSeconds(60));
         when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
 
@@ -161,7 +161,7 @@ class AgentPrincipalServiceTest {
     @Test
     @DisplayName("the run-admission entry refuses a disabled principal and admits it again after enable")
     void admissionRefusesWhenDisabledAndPassesAfterEnable() {
-        AgentPrincipal principal = ownedPrincipal("admission");
+        AgentPrincipal principal = createdPrincipal("admission");
         when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
         when(bindings.findById(any())).thenReturn(Optional.of(new WorkspaceAgent(
                 principal.getId().toString(), workspaceId.toString(), new ObjectMapper().createArrayNode())));
@@ -187,8 +187,8 @@ class AgentPrincipalServiceTest {
     @Test
     @DisplayName("disabling principal A leaves sibling B in the same workspace admitted and unchanged")
     void disablingOnePrincipalDoesNotAffectItsSibling() {
-        AgentPrincipal agentA = ownedPrincipal("agent-a");
-        AgentPrincipal agentB = ownedPrincipal("agent-b");
+        AgentPrincipal agentA = createdPrincipal("agent-a");
+        AgentPrincipal agentB = createdPrincipal("agent-b");
         when(principals.findById(agentA.getId())).thenReturn(Optional.of(agentA));
         when(principals.findById(agentB.getId())).thenReturn(Optional.of(agentB));
         when(bindings.findById(any())).thenReturn(Optional.of(new WorkspaceAgent(
@@ -215,10 +215,8 @@ class AgentPrincipalServiceTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setId(UUID.randomUUID());
         principal.setName("someone-elses-agent");
-        // A legacy owned row belonging to <b>another</b> user: ownerUserId is non-null so the row is not
-        // workspace-scoped, which is what lets the request reach the authority union instead of stopping
-        // at the 409 context gate (see the sibling test below for that ordering).
-        principal.setOwnerUserId(UUID.randomUUID());
+        // A row created by another user: created_by is not an ownership channel, so the outsider
+        // has to pass the management/workspace arms and is refused by the authority union.
         principal.setCreatedByUserId(UUID.randomUUID().toString());
         principal.setDisabledAt(Instant.now().minusSeconds(30));
         when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
@@ -226,30 +224,8 @@ class AgentPrincipalServiceTest {
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> service.enablePrincipal(actor.toString(), principal.getId()));
         assertEquals(HttpStatus.FORBIDDEN, refused.getStatus());
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", refused.getCode());
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", refused.getCode());
         assertNotNull(principal.getDisabledAt(), "a refused enable must not change the row");
-    }
-
-    /**
-     * Pins the ratified guard order on the enable path too: context (409) is evaluated <b>before</b>
-     * authority (403), so an owner-less workspace-scoped row with no workspace context answers 409 and
-     * never reaches the union. Measured first as 409 for a row this test had wrongly assumed was
-     * authority-reachable — the ordering is the behaviour, so it is asserted rather than worked around.
-     */
-    @Test
-    @DisplayName("enable answers 409 WORKSPACE_CONTEXT_REQUIRED before the authority union")
-    void enableAnswersContextGateBeforeAuthority() {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
-        principal.setId(UUID.randomUUID());
-        principal.setOwnerUserId(null); // owner-less => workspace-scoped (D-174 rule)
-        principal.setDisabledAt(Instant.now().minusSeconds(30));
-        when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
-
-        CpApiException conflict = assertThrows(CpApiException.class,
-                () -> service.enablePrincipal(actor.toString(), principal.getId()));
-        assertEquals(HttpStatus.CONFLICT, conflict.getStatus());
-        assertEquals("WORKSPACE_CONTEXT_REQUIRED", conflict.getCode());
-        assertNotNull(principal.getDisabledAt(), "the 409 branch must not change the row either");
     }
 
     @Test
@@ -266,12 +242,11 @@ class AgentPrincipalServiceTest {
 
     // ------------------------------------------------------------------ helpers
 
-    /** A legacy owned row: the actor owns it, so authority channel (2) passes without grants. */
-    private AgentPrincipal ownedPrincipal(String name) {
+    /** A row created by the actor, so the creator channel passes without grants. */
+    private AgentPrincipal createdPrincipal(String name) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setId(UUID.randomUUID());
         principal.setName(name);
-        principal.setOwnerUserId(actor);
         principal.setCreatedByUserId(actor.toString());
         return principal;
     }

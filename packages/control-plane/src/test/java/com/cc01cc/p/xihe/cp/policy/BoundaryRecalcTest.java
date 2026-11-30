@@ -275,6 +275,7 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
                 .thenReturn(new GrantPrincipalPathResolver.AgentPath(principalId, List.of(sessionPathView)));
 
         GrantAuthorizationService service = new GrantAuthorizationService(grantRepository,
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
                 principalRepository, bindingRepository, resolver, new GrantIntersectionEvaluator(),
                 workspaceRepository, memberships, mock(SessionTemporaryGrantStore.class),
                 mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),

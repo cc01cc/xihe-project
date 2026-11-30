@@ -118,8 +118,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         User bob = newUser("list-bob");
         grantDefaultService.ensureUserDefault(alice);
         grantDefaultService.ensureUserDefault(bob);
-        UUID aliceOwned = createOwnedRow(alice, "AlicePrivate");
-        UUID bobOwned = createOwnedRow(bob, "BobPrivate");
+        UUID aliceOwned = createCreatorRow(alice, "AlicePrivate");
+        UUID bobOwned = createCreatorRow(bob, "BobPrivate");
 
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/agent-principals", globalToken(alice), null);
@@ -148,8 +148,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         workspaces.add(workspace.getId());
 
         UUID workspaceScoped = createWorkspaceAuthorized(owner, workspace, "WorkspaceScoped");
-        UUID ownedRow = createOwnedRow(owner, "OwnerPersonal");
-        UUID ownerless = createInstancePrincipal(owner);
+        UUID ownedRow = createCreatorRow(owner, "OwnerPersonal");
+        UUID ownerless = createOrdinaryAgent(owner);
         bindViaApi(owner, workspace.getId(), workspaceScoped);
         bindViaApi(owner, workspace.getId(), ownedRow);
         bindViaApi(owner, workspace.getId(), ownerless);
@@ -177,7 +177,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     void disableAnswersNoContentAndWritesAudit() {
         User owner = newUser("disable-owner");
         grantDefaultService.ensureUserDefault(owner);
-        UUID owned = createOwnedRow(owner, "DisableMe");
+        UUID owned = createCreatorRow(owner, "DisableMe");
 
         ResponseEntity<Map> response = exchange(HttpMethod.POST,
                 "/api/v1/agent-principals/" + owned + "/disable", globalToken(owner), null);
@@ -198,8 +198,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         grantDefaultService.ensureUserDefault(owner);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("D27 ws", owner.getId().toString());
         workspaces.add(workspace.getId());
-        UUID disabled = createOwnedRow(owner, "D27Disabled");
-        UUID active = createOwnedRow(owner, "D27Active");
+        UUID disabled = createCreatorRow(owner, "D27Disabled");
+        UUID active = createCreatorRow(owner, "D27Active");
         // 2026-11-04 裁定：列表只含「绑定了这里 ∪ 在这里持有角色绑定」的主体。
         bindViaApi(owner, workspace.getId(), disabled);
         bindViaApi(owner, workspace.getId(), active);
@@ -215,16 +215,17 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // O6: disable needs the tier's authority — a stranger cannot disable somebody else's agent.
+    // O6: lifecycle writes need the creator/management/workspace authority — a stranger cannot
+    // disable somebody else's agent.
     // -----------------------------------------------------------------------------------------
 
     @Test
-    void disableRequiresTheTierAuthority() {
+    void disableRequiresCreatorOrManagementAuthority() {
         User owner = newUser("disable-authority-owner");
         User stranger = newUser("disable-authority-stranger");
         grantDefaultService.ensureUserDefault(owner);
         grantDefaultService.ensureUserDefault(stranger);
-        UUID owned = createOwnedRow(owner, "OwnerOnly");
+        UUID owned = createCreatorRow(owner, "OwnerOnly");
 
         ResponseEntity<Map> denied = exchange(HttpMethod.POST,
                 "/api/v1/agent-principals/" + owned + "/disable", globalToken(stranger), null);
@@ -232,28 +233,23 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         assertNull(principalRepository.findById(owned).orElseThrow().getDisabledAt(),
                 "a denied disable must not touch the row");
 
-        // D-174: the authority is owner-or-N1; a workspace administrator is NOT enough (recorded
-        // tightening: one workspace's manage right never reaches other workspaces' shared rows).
-        //
-        // D-196 / BL-336 (2026-11-06): a row with no owning user is *workspace-scoped*, so this call
-        // now needs an explicit workspace context to get past the scope-aware 409 gate — otherwise the
-        // assertion below would be satisfied by the context check instead of by the authority check.
-        // The actor is a plain MEMBER of that workspace and holds no MANAGE_WORKSPACE_AGENTS, so the
-        // D-206 workspace channel is not satisfied either: 403 is still the correct answer.
+        // The authority is creator-or-management-or-a-workspace-that-binds-it. The actor below is
+        // a plain MEMBER of that workspace and holds no MANAGE_WORKSPACE_AGENTS, so 403 is the
+        // correct answer.
         User wsAdmin = newUser("disable-authority-wsadmin");
         grantDefaultService.ensureUserDefault(wsAdmin);
         Workspace shared = workspaceFixture.createOwnedWorkspace(
                 "disable-authority shared ws", owner.getId().toString());
         workspaceFixture.bindWorkspaceRole(shared.getId(), wsAdmin.getId(), WorkspaceRole.MEMBER);
-        UUID ownerless = createInstancePrincipal(owner);
-        assertFalse(ownerless.toString().isEmpty());
+        UUID ordinary = createOrdinaryAgent(owner);
+        assertFalse(ordinary.toString().isEmpty());
         ResponseEntity<Map> wsAdminDenied = exchange(HttpMethod.POST,
-                "/api/v1/agent-principals/" + ownerless + "/disable", globalToken(wsAdmin), null,
+                "/api/v1/agent-principals/" + ordinary + "/disable", globalToken(wsAdmin), null,
                 shared.getId());
         assertEquals(HttpStatus.FORBIDDEN, wsAdminDenied.getStatusCode(),
                 String.valueOf(wsAdminDenied.getBody()));
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", wsAdminDenied.getBody().get("code"));
-        assertNull(principalRepository.findById(ownerless).orElseThrow().getDisabledAt());
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", wsAdminDenied.getBody().get("code"));
+        assertNull(principalRepository.findById(ordinary).orElseThrow().getDisabledAt());
     }
 
     // -----------------------------------------------------------------------------------------
@@ -269,7 +265,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         grantDefaultService.ensureUserDefault(owner);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("V15 ws", owner.getId().toString());
         workspaces.add(workspace.getId());
-        UUID owned = createOwnedRow(owner, "V15Agent");
+        UUID owned = createCreatorRow(owner, "V15Agent");
         bindViaApi(owner, workspace.getId(), owned);
 
         // Before disabling the binding resolves (this is what the first submission already used).
@@ -298,19 +294,20 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     // -----------------------------------------------------------------------------------------
 
     @Test
-    void anUnboundPersonalPrincipalIsNotListedAndABoundOneIs() {
+    void anUnboundCreatorRowIsNotInTheWorkspaceListButIsInThePersonalView() {
         User owner = newUser("unbound-owner");
         grantDefaultService.ensureUserDefault(owner);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Unbound ws", owner.getId().toString());
         workspaces.add(workspace.getId());
-        UUID owned = createOwnedRow(owner, "UnboundPersonal");
+        UUID owned = createCreatorRow(owner, "UnboundPersonal");
 
-        // D-174 + Lead decision: the workspace list is real bindings ∪ the caller's OWN owner rows;
-        // the owner's unbound row stays discoverable as bound=false (no silent break after create).
+        // Workspace visibility is membership/role/explicit binding; an unbound row stays out of the
+        // workspace list and remains discoverable through the creator-scoped personal view.
         List<Map<String, Object>> unbound = listAgents(owner, workspace);
-        assertTrue(listed(unbound, owned),
-                "the owner's own unbound row must stay discoverable: " + unbound);
-        assertFalse(boundOf(unbound, owned), "before binding it reports bound=false");
+        assertFalse(listed(unbound, owned),
+                "an unbound row has no workspace reach: " + unbound);
+        assertTrue(personalIds(personalList(owner)).contains(owned.toString()),
+                "the creator still sees the member in the personal view");
 
         bindViaApi(owner, workspace.getId(), owned);
         List<Map<String, Object>> agents = listAgents(owner, workspace);
@@ -320,12 +317,12 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void anUnboundInstancePrincipalIsNotListedAndABoundOneIs() {
+    void anUnboundOrdinaryAgentIsNotListedAndABoundOneIs() {
         User owner = newUser("unbound-instance-owner");
         grantDefaultService.ensureUserDefault(owner);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Unbound inst ws", owner.getId().toString());
         workspaces.add(workspace.getId());
-        UUID ownerless = createInstancePrincipal(owner);
+        UUID ownerless = createOrdinaryAgent(owner);
 
         assertFalse(listed(listAgents(owner, workspace), ownerless),
                 "an owner-less principal that holds no reach here must not be listed "
@@ -347,7 +344,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         grantDefaultService.ensureUserDefault(bob);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("O5 ws", alice.getId().toString());
         workspaces.add(workspace.getId());
-        UUID bobOwned = createOwnedRow(bob, "BobPrivate");
+        UUID bobOwned = createCreatorRow(bob, "BobPrivate");
 
         List<Map<String, Object>> agents = listAgents(alice, workspace);
 
@@ -362,7 +359,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         grantDefaultService.ensureUserDefault(owner);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Both ws", owner.getId().toString());
         workspaces.add(workspace.getId());
-        UUID owned = createOwnedRow(owner, "BoundPersonal");
+        UUID owned = createCreatorRow(owner, "BoundPersonal");
         bindViaApi(owner, workspace.getId(), owned);
 
         List<Map<String, Object>> agents = listAgents(owner, workspace);
@@ -396,8 +393,9 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         UUID principalId = UUID.fromString((String) created.getBody().get("principalId"));
         principals.add(principalId);
-        assertNull(principalRepository.findById(principalId).orElseThrow().getOwnerUserId(),
-                "G2=(b): the user-level door never writes owner_user_id");
+        assertEquals("USER",
+                principalRepository.findById(principalId).orElseThrow().getOrigin(),
+                "the user-level door creates an ordinary organization member");
 
         List<Map<String, Object>> aliceList = personalList(alice);
         assertTrue(personalIds(aliceList).contains(principalId.toString()),
@@ -439,8 +437,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         workspaces.add(workspace.getId());
         UUID workspaceScoped = createWorkspaceAuthorized(owner, workspace, "ZWorkspace");
         bindViaApi(owner, workspace.getId(), workspaceScoped);
-        bindViaApi(owner, workspace.getId(), createOwnedRow(owner, "APersonal"));
-        UUID ownerless = createInstancePrincipal(owner);
+        bindViaApi(owner, workspace.getId(), createCreatorRow(owner, "APersonal"));
+        UUID ownerless = createOrdinaryAgent(owner);
         bindViaWorkspaceRole(owner, workspace.getId(), ownerless);
 
         List<String> names = listAgents(owner, workspace).stream()
@@ -481,8 +479,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         // task-1002 (follow-up of task-974 / R35): the persona key joined the projection, so the
         // field set is pinned BY NAME (a bare `size() == 14` would let any key swap pass unnoticed).
         java.util.Set<String> expectedKeys = java.util.Set.of(
-                "principalId", "name", "templateId", "templateName", "createdAt", "ownerUserId",
-                "ownership", "defaultModelProvider", "defaultModelName", "allowedModels",
+                "principalId", "name", "templateId", "templateName", "createdAt", "origin",
+                "defaultModelProvider", "defaultModelName", "allowedModels",
                 "disabledAt", "hooks", "contextPolicy", "systemPrompt");
         assertEquals(expectedKeys, new java.util.LinkedHashSet<>(read.getBody().keySet()),
                 "the list/single projection field set: " + read.getBody());
@@ -516,24 +514,21 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void anInstanceOwnedRowIsA404OnTheUserPrefixEvenForItsCreator() {
+    void aFormerInstanceDoorRowIsAnOrdinaryOrganizationMember() {
         User alice = newUser("single-instance-alice");
         grantDefaultService.ensureUserDefault(alice);
-        AgentPrincipal instanceOwned = TestAgentPrincipals.newUserAgentPrincipal();
-        instanceOwned.setName("PlatformAgentSingle");
-        instanceOwned.setTemplateSnapshot(objectMapper.createObjectNode());
-        instanceOwned.setCreatedByUserId(alice.getId().toString());
-        instanceOwned.setOwnership(AgentPrincipal.OWNERSHIP_INSTANCE);
-        UUID principalId = principalRepository.saveAndFlush(instanceOwned).getId();
+        AgentPrincipal ordinary = TestAgentPrincipals.newUserAgentPrincipal();
+        ordinary.setName("PlatformAgentSingle");
+        ordinary.setTemplateSnapshot(objectMapper.createObjectNode());
+        ordinary.setCreatedByUserId(alice.getId().toString());
+        UUID principalId = principalRepository.saveAndFlush(ordinary).getId();
         principals.add(principalId);
 
         ResponseEntity<Map> read = single(alice, principalId);
 
-        // task-173 / D-1540 ①: the user prefix answers these rows exactly like an unknown id — the
-        // instance prefix is their surface. (Deliberately NOT the write faces' 403
-        // AGENT_PRINCIPAL_INSTANCE_OWNED: on a read that code would itself confirm the row exists.)
-        assertEquals(HttpStatus.NOT_FOUND, read.getStatusCode(), String.valueOf(read.getBody()));
-        assertEquals("AGENT_PRINCIPAL_NOT_FOUND", read.getBody().get("code"));
+        assertEquals(HttpStatus.OK, read.getStatusCode(), String.valueOf(read.getBody()));
+        assertEquals("USER", read.getBody().get("origin"),
+                "a former instance-door row is an ordinary organization member");
     }
 
     @Test
@@ -579,7 +574,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     void anAnonymousSingleReadIs401ForBothARealAndAnUnknownId() {
         User alice = newUser("single-anon");
         grantDefaultService.ensureUserDefault(alice);
-        UUID real = createOwnedRow(alice, "AnonProbe");
+        UUID real = createCreatorRow(alice, "AnonProbe");
 
         for (String id : List.of(real.toString(), UUID.randomUUID().toString())) {
             ResponseEntity<Map> response = restTemplate.exchange(
@@ -647,25 +642,16 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
                 .orElseThrow(() -> new AssertionError("principal not listed: " + principalId));
     }
 
-    private String sourceOf(List<Map<String, Object>> agents, UUID principalId) {
-        return agents.stream()
-                .filter(item -> principalId.toString().equals(String.valueOf(item.get("principalId"))))
-                .map(item -> String.valueOf(item.get("source")))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("principal not listed: " + principalId));
-    }
-
     private UUID createPersonal(User user, String name) {
-        return createOwnedRow(user, name);
+        return createCreatorRow(user, name);
     }
 
-    /** D-174: the create wire never carries a tier or an owner; owned rows are legacy fixtures. */
-    private UUID createOwnedRow(User owner, String name) {
+    /** An ordinary organization-member row; created_by is visibility, never ownership. */
+    private UUID createCreatorRow(User creator, String name) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
-        principal.setCreatedByUserId(owner.getId().toString());
-        principal.setOwnerUserId(owner.getId());
+        principal.setCreatedByUserId(creator.getId().toString());
         UUID principalId = principalRepository.saveAndFlush(principal).getId();
         principals.add(principalId);
         return principalId;
@@ -681,9 +667,9 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         return principalId;
     }
 
-    private UUID createInstancePrincipal(User creator) {
+    private UUID createOrdinaryAgent(User creator) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
-        principal.setName("InstanceSharedAgent");
+        principal.setName("OrdinarySharedAgent");
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());
         UUID principalId = principalRepository.saveAndFlush(principal).getId();

@@ -30,11 +30,9 @@ public class OrgUnitMemberRepository {
      * carried so a caller can merge the two subject tables into one picker without having to know
      * which table a row came from.
      *
-     * <p>task-1577: {@code ownership} is read off the candidate's own subject table — the stored
-     * {@code agent_principals.ownership} for an agent candidate, {@code NULL} for a human candidate
-     * (humans have no ownership axis; see {@link com.cc01cc.p.xihe.cp.instance.OrgUnitWireView.Member}).</p>
+     * <p>{@code origin} is read off the agent candidate; humans have no origin axis.</p>
      */
-    public record CandidateRow(String memberKind, UUID memberId, String displayName, String ownership) {}
+    public record CandidateRow(String memberKind, UUID memberId, String displayName, String origin) {}
 
     private final JdbcTemplate jdbc;
 
@@ -95,7 +93,7 @@ public class OrgUnitMemberRepository {
                 : "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         if (KIND_HUMAN.equals(memberKind)) {
             return jdbc.query(
-                    "SELECT 'human' AS member_kind, u.id AS member_id, NULL::varchar AS ownership,"
+                    "SELECT 'human' AS member_kind, u.id AS member_id, NULL::varchar AS origin,"
                             + " COALESCE(NULLIF(TRIM(u.username), ''), u.email, u.name) AS display_name"
                             + " FROM users u"
                             + " WHERE u.status = 'ACTIVE' AND u.deleted_at IS NULL"
@@ -106,13 +104,13 @@ public class OrgUnitMemberRepository {
                             + " ORDER BY display_name, u.id",
                     (rs, i) -> new CandidateRow(rs.getString("member_kind"),
                             rs.getObject("member_id", UUID.class), rs.getString("display_name"),
-                            rs.getString("ownership")),
+                            rs.getString("origin")),
                     like, like);
         }
         if (KIND_AGENT_PRINCIPAL.equals(memberKind)) {
             return jdbc.query(
                     "SELECT 'agent_principal' AS member_kind, p.id AS member_id,"
-                            + " p.ownership AS ownership, p.name AS display_name"
+                            + " p.origin AS origin, p.name AS display_name"
                             + " FROM agent_principals p"
                             + " WHERE p.disabled_at IS NULL"
                             + " AND NOT EXISTS (SELECT 1 FROM org_unit_members m"
@@ -121,7 +119,7 @@ public class OrgUnitMemberRepository {
                             + " ORDER BY p.name, p.id",
                     (rs, i) -> new CandidateRow(rs.getString("member_kind"),
                             rs.getObject("member_id", UUID.class), rs.getString("display_name"),
-                            rs.getString("ownership")),
+                            rs.getString("origin")),
                     like, like);
         }
         throw new IllegalArgumentException("unknown org_unit_members.member_kind: '" + memberKind + "'");

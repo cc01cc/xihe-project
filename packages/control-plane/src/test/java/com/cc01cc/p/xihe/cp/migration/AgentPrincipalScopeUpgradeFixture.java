@@ -9,6 +9,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -54,6 +56,13 @@ public final class AgentPrincipalScopeUpgradeFixture {
      */
     private static final UUID LEGACY_WORKSPACE_ROLE_ID = UUID.randomUUID();
 
+    /** The V125-era workspace snapshot; the head-side fixture derives the current editor set. */
+    private static final List<String> LEGACY_WORKSPACE_ATOMS = List.of(
+            "read", "write", "delete", "exec", "MANAGE_PROVIDER_CONNECTIONS",
+            "MANAGE_WORKSPACE_POLICY", "USE_WORKSPACE_RUNTIME", "PLUGIN_INVOKE",
+            "WRITE_WORKSPACE_CONTENT", "MANAGE_WORKSPACE_MCP", "TEAM_TASK_MANAGE",
+            "session:permission:configure");
+
     private static final Object LOCK = new Object();
     private static TestDatabaseProvider.DatabaseRef database;
 
@@ -91,6 +100,7 @@ public final class AgentPrincipalScopeUpgradeFixture {
         }
         migrate(target, null);
         try (Connection connection = open(target)) {
+            syncLegacyWorkspaceRoleAtHead(connection);
             seedLegacyTierFixtureAtHead(connection);
         } catch (SQLException failure) {
             throw new IllegalStateException("V19 upgrade fixture failed to re-seed the head shape", failure);
@@ -129,54 +139,25 @@ public final class AgentPrincipalScopeUpgradeFixture {
     }
 
     /**
-     * task-173 (V170): the same subjects re-created at head, after the documented clean-then-migrate
-     * route. Only the ownership column is new; every behaviour those tests exercise (owner-less rows,
-     * legacy bindings, the frozen cap snapshot) is identical — the app cannot tell the rows were
-     * re-created, which is exactly why the fixture may do it (D-1533 only forbids *guessing* the
-     * ownership of old rows, not re-establishing a test fixture).
+     * The same subjects re-created at head after the documented clean-then-migrate route. V218
+     * removes the historical ownership columns, so the head shape is just an ordinary organization
+     * member with its creator, origin and bindings.
      */
     private static void seedLegacyTierFixtureAtHead(Connection connection) throws SQLException {
-        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id, ownership)"
+        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id)"
                 + " VALUES ('" + LEGACY_PRINCIPAL_ID + "', 'v19 legacy principal', '"
-                + LEGACY_USER_ID + "', 'USER')");
-        insertTierPrincipalAtHead(connection, PERSONAL_PRINCIPAL_ID, "v19 personal-tier-agent", LEGACY_USER_ID);
-        insertTierPrincipalAtHead(connection, WORKSPACE_PRINCIPAL_ID, "v19 workspace-tier-agent", null);
-        insertTierPrincipalAtHead(connection, INSTANCE_PRINCIPAL_ID, "v19 instance-tier-agent", null);
+                + LEGACY_USER_ID + "')");
+        insertTierPrincipalAtHead(connection, PERSONAL_PRINCIPAL_ID, "v19 personal-tier-agent");
+        insertTierPrincipalAtHead(connection, WORKSPACE_PRINCIPAL_ID, "v19 workspace-tier-agent");
+        insertTierPrincipalAtHead(connection, INSTANCE_PRINCIPAL_ID, "v19 instance-tier-agent");
         insertTierBindingsAndGrants(connection, Stage.HEAD);
     }
 
     private static void insertTierBindingsAndGrants(Connection connection, Stage stage)
             throws SQLException {
+        List<String> workspaceAtoms = workspaceAtoms(connection, stage);
         insertWorkspaceBinding(connection, PERSONAL_PRINCIPAL_ID, "[]");
-        // PLAN-0691 T1.3 (V137) added PLUGIN_INVOKE to the base set of every non-viewer role and
-        // deliberately did NOT backfill existing grants ("existing bindings keep the atoms they were
-        // materialized with until they are re-bound"). The fixture therefore seeds the workspace
-        // agent's cap snapshot and role set from the *current* base set: the upgrade-behaviour tests
-        // assert what a re-bound agent may do, and an agent still holding the pre-V137 snapshot is
-        // (correctly) refused by the cap gate — that refusal has its own coverage elsewhere.
-        // task-229 / PLAN-0773 (V157) added the two workspace write faces to WS_OWNER + WS_EDITOR,
-        // so the "current set" this cap mirrors grew by exactly those two atoms. Without them the
-        // WS_EDITOR binding below would answer 409 ROLE_BINDING_EXCEEDS_CAP and the behaviour tests
-        // would be asserting the upgrade path through a cap nobody could satisfy.
-        // task-188 MVP⑤ (V172, 2026-11-18) is the same shape one more time: TEAM_TASK_MANAGE joined
-        // WS_OWNER + WS_EDITOR (the teammate claim path), so the fixture's "current set" grows by
-        // one more atom — same reasoning as V157 above, verbatim.
-        // task-108 / D-1908 rev3 (V178) is the fourth round: session:permission:configure joined
-        // ADMIN + WS_OWNER + WS_EDITOR (V178:31-34) and V178:44-55 backfilled it onto every
-        // existing binding of those four roles, so the fixture's "current set" grows by that atom
-        // too. A cap snapshot without it would answer 409 ROLE_BINDING_EXCEEDS_CAP for the
-        // WS_EDITOR binding the behaviour tests exercise.
-        insertWorkspaceBinding(connection, WORKSPACE_PRINCIPAL_ID,
-                "[{\"actionClass\": \"read\"}, {\"actionClass\": \"write\"},"
-                        + " {\"actionClass\": \"delete\"}, {\"actionClass\": \"exec\"},"
-                        + " {\"actionClass\": \"MANAGE_PROVIDER_CONNECTIONS\"},"
-                        + " {\"actionClass\": \"MANAGE_WORKSPACE_POLICY\"},"
-                        + " {\"actionClass\": \"USE_WORKSPACE_RUNTIME\"},"
-                        + " {\"actionClass\": \"PLUGIN_INVOKE\"},"
-                        + " {\"actionClass\": \"WRITE_WORKSPACE_CONTENT\"},"
-                        + " {\"actionClass\": \"MANAGE_WORKSPACE_MCP\"},"
-                        + " {\"actionClass\": \"TEAM_TASK_MANAGE\"},"
-                        + " {\"actionClass\": \"session:permission:configure\"}]");
+        insertWorkspaceBinding(connection, WORKSPACE_PRINCIPAL_ID, permissionsJson(workspaceAtoms));
         insertWorkspaceBinding(connection, INSTANCE_PRINCIPAL_ID, "[{\"actionClass\": \"write\"}]");
 
         insertRoleBinding(connection, stage, PERSONAL_PRINCIPAL_ID,
@@ -188,20 +169,9 @@ public final class AgentPrincipalScopeUpgradeFixture {
                 "instance", null);
 
         insertGrant(connection, stage, PERSONAL_PRINCIPAL_ID, "read", "instance", null, "template");
-        // The two task-229 atoms are part of this set as well, and that is not the cap snapshot
-        // leaking into the grants: resolveCapFor() returns retainCovered(snapshot, principal atoms)
-        // (AgentPrincipalService.java:739), so an atom the principal does not hold is dropped
-        // from its own cap — a snapshot alone would still answer 409. On a real upgrade database
-        // V157 backfilled exactly these rows onto every existing WS_OWNER/WS_EDITOR binding, which
-        // is the state this loop mirrors; V172 backfilled TEAM_TASK_MANAGE onto the same bindings
-        // for exactly the same reason, so it is in this loop too.
-        for (String atom : new String[]{"read", "write", "delete", "exec", "MANAGE_PROVIDER_CONNECTIONS",
-                "MANAGE_WORKSPACE_POLICY", "USE_WORKSPACE_RUNTIME", "PLUGIN_INVOKE",
-                "WRITE_WORKSPACE_CONTENT", "MANAGE_WORKSPACE_MCP", "TEAM_TASK_MANAGE",
-                "session:permission:configure"}) {
-            // `role` is the authoritative source (2026-11-04 ruling). Seeding it keeps the fixture
-            // deterministic even after another test triggers the role materializer: a principal with
-            // role rows no longer falls back to its legacy template snapshot.
+        // Materialize the same set the role carries, so the cap gate sees one consistent current
+        // role instead of a hand-maintained copy that drifts when a later migration adds an atom.
+        for (String atom : workspaceAtoms) {
             insertGrant(connection, stage, WORKSPACE_PRINCIPAL_ID, atom, "workspace", WORKSPACE_ID,
                     "role");
         }
@@ -214,25 +184,59 @@ public final class AgentPrincipalScopeUpgradeFixture {
      * unrelated role (e.g. AGENT_DELEGATOR's SPAWN_AGENT) the materializer would delete them and
      * leave the cap empty. This role keeps the fixture order-independent.
      *
-     * <p>Its set must stay equal to the snapshot above, which is why it carries the two task-229
-     * atoms too: the role is a stand-in for "the workspace role the agent currently holds", and
-     * V157 backfilled both atoms onto existing WS_OWNER/WS_EDITOR bindings (V157:62-80). A role
-     * without them would make a cap write silently shrink the cap by two atoms. V172's
-     * TEAM_TASK_MANAGE is in the set for the identical reason.</p>
+     * <p>The pre-rename row only needs the V125 shape. At head the fixture replaces its atoms from
+     * the live {@code WS_EDITOR} seed, so later role additions cannot make the cap drift.</p>
      */
     private static void seedLegacyWorkspaceRole(Connection connection, Stage stage) throws SQLException {
         execute(connection, "INSERT INTO " + stage.presetsTable()
                 + " (id, name, display_name, description, is_system)"
                 + " VALUES ('" + LEGACY_WORKSPACE_ROLE_ID + "', 'V19_LEGACY_WORKSPACE',"
                 + " 'V19 legacy workspace', 'fixture-only pre-upgrade workspace role', FALSE)");
-        for (String atom : new String[]{"read", "write", "delete", "exec", "MANAGE_PROVIDER_CONNECTIONS",
-                "MANAGE_WORKSPACE_POLICY", "USE_WORKSPACE_RUNTIME", "PLUGIN_INVOKE",
-                "WRITE_WORKSPACE_CONTENT", "MANAGE_WORKSPACE_MCP", "TEAM_TASK_MANAGE",
-                "session:permission:configure"}) {
+        for (String atom : LEGACY_WORKSPACE_ATOMS) {
             execute(connection, "INSERT INTO " + stage.presetAtomsTable()
                     + " (role_id, action_class, resource_pattern)"
                     + " VALUES ('" + LEGACY_WORKSPACE_ROLE_ID + "', '" + atom + "', '*')");
         }
+    }
+
+    /** Replace the fixture-only role with the head seed, including atoms introduced after V125. */
+    private static void syncLegacyWorkspaceRoleAtHead(Connection connection) throws SQLException {
+        execute(connection, "DELETE FROM grant_preset_atoms WHERE role_id = '"
+                + LEGACY_WORKSPACE_ROLE_ID + "'");
+        execute(connection, "INSERT INTO grant_preset_atoms (role_id, action_class, resource_pattern)"
+                + " SELECT '" + LEGACY_WORKSPACE_ROLE_ID + "', action_class, resource_pattern"
+                + " FROM grant_preset_atoms WHERE role_id = '" + SystemGrantPresetCatalog.WS_EDITOR_ID
+                + "'");
+    }
+
+    private static List<String> workspaceAtoms(Connection connection, Stage stage) throws SQLException {
+        if (stage == Stage.PRE_RENAME) {
+            return LEGACY_WORKSPACE_ATOMS;
+        }
+        List<String> atoms = new ArrayList<>();
+        try (Statement statement = connection.createStatement();
+             var rows = statement.executeQuery("SELECT action_class FROM grant_preset_atoms"
+                     + " WHERE role_id = '" + SystemGrantPresetCatalog.WS_EDITOR_ID
+                     + "' ORDER BY action_class")) {
+            while (rows.next()) {
+                atoms.add(rows.getString("action_class"));
+            }
+        }
+        if (atoms.isEmpty()) {
+            throw new IllegalStateException("WS_EDITOR seed is missing at head");
+        }
+        return atoms;
+    }
+
+    private static String permissionsJson(List<String> atoms) {
+        StringBuilder json = new StringBuilder("[");
+        for (int index = 0; index < atoms.size(); index++) {
+            if (index > 0) {
+                json.append(',');
+            }
+            json.append("{\"actionClass\":\"").append(atoms.get(index)).append("\"}");
+        }
+        return json.append(']').toString();
     }
 
     /**
@@ -261,15 +265,11 @@ public final class AgentPrincipalScopeUpgradeFixture {
                 + scope + "', " + literal(owner) + ")");
     }
 
-    /**
-     * The head-shaped row: no {@code scope} (V126 dropped it) but the V170 ownership column, which has
-     * no default precisely so a forgotten write fails instead of silently picking a side.
-     */
-    private static void insertTierPrincipalAtHead(Connection connection, UUID id, String name, UUID owner)
+    /** The head-shaped ordinary member: creator, default origin, no ownership columns. */
+    private static void insertTierPrincipalAtHead(Connection connection, UUID id, String name)
             throws SQLException {
-        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id, owner_user_id,"
-                + " ownership) VALUES ('" + id + "', '" + name + "', '" + LEGACY_USER_ID + "', "
-                + literal(owner) + ", 'USER')");
+        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id)"
+                + " VALUES ('" + id + "', '" + name + "', '" + LEGACY_USER_ID + "')");
     }
 
     /**

@@ -51,8 +51,7 @@ class GuardTemplatePropagationTest {
 
     @BeforeEach
     void setUp() {
-        // D-174: the single create path is the workspace-authorized one; a unit test must declare
-        // the request context it simulates (409 WORKSPACE_CONTEXT_REQUIRED without it).
+        // The single create path is still context-aware; declare the context this unit test simulates.
         com.cc01cc.p.xihe.cp.config.TenantContext.setUserId(UUID.randomUUID().toString());
         com.cc01cc.p.xihe.cp.config.TenantContext.setWorkspaceId(UUID.randomUUID().toString());
         com.cc01cc.p.xihe.cp.config.TenantContext.setWorkspaceSource("test");
@@ -87,7 +86,7 @@ class GuardTemplatePropagationTest {
                 // MANAGE_WORKSPACE_AGENTS；BL-312（2026-11-09）移除 CREATE_OWN_AGENT 后声明集
                 // 收缩为单原子。真实 atom 路径仍由四个真上下文契约测试覆盖。
                 new com.cc01cc.p.xihe.cp.policy.DeclaredAtomAuthority(
-                        "MANAGE_WORKSPACE_AGENTS"),
+                        "MANAGE_WORKSPACE_AGENTS", "MANAGE_AGENT_PRINCIPALS"),
                 // D-180: the subset guard is a Spring bean; unit envs pass a permissive mock (the
                 // guard's own decisions are covered by Spring/integration tests).
                 mock(com.cc01cc.p.xihe.cp.policy.GrantabilityGuard.class),
@@ -138,44 +137,30 @@ class GuardTemplatePropagationTest {
     }
 
     @Test
-    void theUserDoorRefusesTheBuiltinPresetInsteadOfCreatingAnUneditableRow() {
-        // task-173 (V170 / user ruling 40C, Lead ruling on the contradictory case): V170 pins
-        // "origin=SYSTEM_PRESET => ownership=INSTANCE" one-way, so a user-door row built from the
-        // builtin preset is an instance asset the creator can never edit again. The door therefore
-        // refuses BEFORE the write, with its own code — not "201 now, 403 later".
+    void theOrdinaryFaceCreatesTheBuiltinPresetWithSystemProvenance() {
         when(templates.resolveForCreation(any(), any(), any()))
                 .thenReturn(new AgentTemplateService.ResolvedTemplate("instance", guardSnapshot(true)));
         String actor = UUID.randomUUID().toString();
 
-        com.cc01cc.p.xihe.cp.config.CpApiException refused = org.junit.jupiter.api.Assertions.assertThrows(
-                com.cc01cc.p.xihe.cp.config.CpApiException.class,
-                () -> service.createPrincipalFromTemplate(actor, "Guard", GUARD_TEMPLATE_ID,
-                        null, null, null, null, null, null, null));
+        AgentPrincipal principal = service.createPrincipalFromTemplate(actor, "Guard", GUARD_TEMPLATE_ID,
+                null, null, null, null, null, null, null);
 
-        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, refused.getStatus());
-        assertEquals("AGENT_PRESET_INSTANCE_ONLY", refused.getCode());
-        org.mockito.Mockito.verify(principals, org.mockito.Mockito.never()).saveAndFlush(any());
+        assertEquals(AgentPrincipal.ORIGIN_SYSTEM_PRESET, principal.getOrigin());
+        assertEquals(GUARD_TEMPLATE_ID, principal.getPresetId());
     }
 
     @Test
-    void theCreateKernelStoresPresetProvenanceWithInstanceOwnership() {
-        // The preset guard itself is built by the INSTANCE door (createInstancePrincipal), which needs
-        // N1 at instance scope; that gate is covered by InstanceAgentPrincipalControllerIntegrationTest.
-        // Here the subject is the create kernel: a preset guard row pairs its provenance
-        // (SYSTEM_PRESET + preset_id) with INSTANCE ownership — V170's cross-axis CHECK in the database
-        // states the same rule, and the kernel fails closed on the pair before the insert.
+    void theCreateKernelStoresPresetProvenance() {
         String actor = UUID.randomUUID().toString();
 
         AgentPrincipal principal = service.createPrincipal(actor, "Guard", GUARD_TEMPLATE_ID,
                 guardSnapshot(true), null, null, null, guardSnapshot(true).path("hooks"),
                 AgentPrincipal.ORIGIN_SYSTEM_PRESET, GUARD_TEMPLATE_ID, null,
-                com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
-                AgentPrincipal.OWNERSHIP_INSTANCE);
+                com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS);
 
         assertEquals(AgentPrincipal.ORIGIN_SYSTEM_PRESET, principal.getOrigin(),
                 "the builtin preset template marks the row as a preset guard");
         assertEquals(GUARD_TEMPLATE_ID, principal.getPresetId());
-        assertEquals(AgentPrincipal.OWNERSHIP_INSTANCE, principal.getOwnership());
         assertEquals("guard", principal.getHooks().path("advisors").get(0).path("kind").asText(),
                 "D25-09: the template is the declaration source of the subscription");
         assertEquals(HookAdvisorRegistry.ACTION_APPROVAL_ASK,
@@ -184,7 +169,7 @@ class GuardTemplatePropagationTest {
 
     @Test
     void givenAResolvedSnapshotTheCallersHooksOverrideTheTemplateSubscription() throws Exception {
-        // The builtin preset is instance-only since task-173, so the default/override branch is
+        // The override branch is exercised on a USER-layer template; preset provenance is separate.
         // exercised on a USER-layer template (same create path, same precedence rule).
         when(templates.resolveForCreation(any(), any(), any()))
                 .thenReturn(new AgentTemplateService.ResolvedTemplate("user", guardSnapshot(true)));
@@ -233,7 +218,6 @@ class GuardTemplatePropagationTest {
                         workspaceId.toString(), new ObjectMapper().createArrayNode());
         when(bindings.findByIdWorkspaceId(workspaceId)).thenReturn(java.util.List.of(binding));
         when(principals.findById(principal.getId())).thenReturn(java.util.Optional.of(principal));
-        when(principals.findByOwnerUserId(any())).thenReturn(java.util.List.of());
 
         java.util.List<AgentPrincipalService.WorkspaceAgentView> views =
                 service.listWorkspaceAgents(UUID.randomUUID().toString(), workspaceId);

@@ -183,7 +183,7 @@ public class AgentPrincipalMemoryController {
      * face has always used (404 for a principal outside the authorizing workspace).
      */
     private void requireMemoryWrite(UUID workspace, UUID principal) {
-        // BL-345: MEMORY_WRITE (any subject) first, then MEMORY_WRITE_SELF + ownership; both in the
+        // BL-345: MEMORY_WRITE (any subject) first, then MEMORY_WRITE_SELF + creator; both in the
         // shared authorizer so this route and the deprecated forwarder cannot drift apart.
         memoryWriteAuthorizer.require(workspace, principal);
     }

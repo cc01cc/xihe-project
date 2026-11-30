@@ -382,7 +382,7 @@ public class WorkspaceAgentController {
      */
     private void requireMemoryWrite(UUID workspace, UUID principal) {
         // BL-345: same shared gate as the canonical subject route (MEMORY_WRITE first, then
-        // MEMORY_WRITE_SELF + ownership); this deprecated alias must not keep the old semantics.
+        // MEMORY_WRITE_SELF + creator); this deprecated alias must not keep the old semantics.
         memoryWriteAuthorizer.require(workspace, principal);
     }
 
@@ -506,6 +506,7 @@ public class WorkspaceAgentController {
         result.put("templateId", view.templateId());
         result.put("templateName", view.templateName());
         result.put("createdAt", view.createdAt().toString());
+        result.put("origin", view.origin());
         // PLAN-0622 M1.2: `permissions` -> `permissionsSnapshot`, plus the mandatory `source`.
         result.put("permissionsSnapshot", toValue(view.permissions()));
         // D-1109: null = no cap binding row (bound=false); the UI reads "baseline" as the
@@ -547,8 +548,7 @@ public class WorkspaceAgentController {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("principalId", candidate.principalId());
         result.put("name", candidate.name());
-        // `ownership` = stored USER/INSTANCE, the vocabulary AgentPrincipalView already publishes.
-        result.put("ownership", candidate.ownership());
+        result.put("origin", candidate.origin());
         result.put("disabled", candidate.disabled());
         result.put("bindable", candidate.bindable());
         // null when bindable — the field is always present so a caller can switch on it.

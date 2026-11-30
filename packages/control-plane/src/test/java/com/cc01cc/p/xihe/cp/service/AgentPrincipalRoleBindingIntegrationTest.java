@@ -451,7 +451,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         assertEquals("ROLE_BINDING_EXCEEDS_CAP", afterPut.getBody().get("code"));
     }
 
-    /** 给一个已注册用户绑 instance 级 ADMIN 角色并立即物化（范本：AgentPrincipalOwnershipIntegrationTest:271-286）。 */
+    /** 给一个已注册用户绑 instance 级 ADMIN 角色并立即物化。 */
     private void grantInstanceAdminRole(String instanceAdminUserId) {
         UUID adminId = UUID.fromString(instanceAdminUserId);
         GrantPreset adminRole = roleRepository.findByName(SystemGrantPresetCatalog.ADMIN).orElseThrow();

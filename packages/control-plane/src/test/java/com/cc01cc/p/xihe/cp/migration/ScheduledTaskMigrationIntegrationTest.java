@@ -52,8 +52,9 @@ class ScheduledTaskMigrationIntegrationTest {
                 + " SELECT gen_random_uuid(), r.id, 'user', '" + userId
                 + "'::uuid, 'workspace', '" + workspaceId
                 + "'::uuid FROM grant_presets r WHERE r.name = 'WS_OWNER'");
-        execute("INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'sched-session')");
+        execute("INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot)"
+                + " VALUES ('" + sessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                + "'::uuid, 'sched-session', '{}'::jsonb)");
     }
 
     @Test
@@ -218,10 +219,8 @@ class ScheduledTaskMigrationIntegrationTest {
     @Test
     void v60_deleting_agent_principal_sets_creator_column_null_and_keeps_task() throws SQLException {
         UUID principalId = UUID.randomUUID();
-        // task-173 (V170): head has a NOT NULL ownership column with no default; these fixtures write
-        // head-shaped rows directly, so they name the side explicitly (USER = the user door).
-        execute("INSERT INTO agent_principals (id, name, created_by_user_id, ownership) VALUES ('" + principalId
-                + "'::uuid, 'v60-agent', '" + userId + "'::uuid, 'USER')");
+        execute("INSERT INTO agent_principals (id, name, created_by_user_id) VALUES ('" + principalId
+                + "'::uuid, 'v60-agent', '" + userId + "'::uuid)");
         UUID taskId = UUID.randomUUID();
         execute("INSERT INTO scheduled_tasks (id, workspace_id, user_id, agent_principal_id, "
                 + "trigger_kind, cron_expr, timezone, target_kind, target_session_id, prompt, status, "

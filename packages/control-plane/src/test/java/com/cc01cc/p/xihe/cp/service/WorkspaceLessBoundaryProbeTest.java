@@ -111,6 +111,7 @@ class WorkspaceLessBoundaryProbeTest {
         AuthorizationGrantRepository grants = mock(AuthorizationGrantRepository.class);
         when(grants.findScopedGrants(any(), any(), any(), any())).thenReturn(List.of());
         GrantAuthorizationService service = new GrantAuthorizationService(grants,
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
                 mock(AgentPrincipalRepository.class),
                 mock(WorkspaceAgentRepository.class),
                 mock(GrantPrincipalPathResolver.class),

@@ -44,40 +44,23 @@ class AgentPrincipalHooksServiceTest {
         TenantContext.clear();
     }
 
-    /**
-     * D-196 / BL-336: the workspace-context gate is <b>scope-aware</b>. Only a workspace-scoped row
-     * (D-174: no owning user) needs an explicit context; a personal row must stay writable without one.
-     */
-    private static AgentPrincipal workspaceScopedPrincipal() {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
-        principal.setId(UUID.randomUUID());
-        principal.setOwnerUserId(null);
-        principal.setOrigin(AgentPrincipal.ORIGIN_USER);
-        return principal;
-    }
-
-    private static void legalWorkspaceContext() {
-        TenantContext.setWorkspaceId(UUID.randomUUID().toString());
-    }
-
     private static JsonNode hooksJson(String json) throws Exception {
         return MAPPER.readTree(json);
     }
 
-    private static AgentPrincipal personalPrincipal(UUID ownerId) {
+    private static AgentPrincipal principalCreatedBy(UUID creatorId) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setId(UUID.randomUUID());
-        principal.setOwnerUserId(ownerId);
+        principal.setCreatedByUserId(creatorId.toString());
         principal.setOrigin(AgentPrincipal.ORIGIN_USER);
         return principal;
     }
 
     @Test
-    void ownerResubscribesPersonalPrincipalHooks() throws Exception {
-        // Deliberately NO TenantContext: a personal (instance-scope) principal must stay writable
-        // without a workspace context — D22's unconditional gate made this unreachable (BL-336).
+    void creatorResubscribesPrincipalHooksWithoutAWorkspaceContext() throws Exception {
+        // An agent principal is an organization member; editing its documents is not a workspace write.
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal principal = personalPrincipal(ACTOR);
+        AgentPrincipal principal = principalCreatedBy(ACTOR);
         when(env.principals().findById(principal.getId())).thenReturn(Optional.of(principal));
 
         env.service().updatePrincipalHooks(ACTOR.toString(), principal.getId(),
@@ -90,10 +73,9 @@ class AgentPrincipalHooksServiceTest {
 
     @Test
     void clearingHooksStoresNull() throws Exception {
-        // Same as above: no context, personal row (clearing is a subject-level edit, not a
-        // workspace operation).
+        // Same as above: no context, a subject-level edit.
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal principal = personalPrincipal(ACTOR);
+        AgentPrincipal principal = principalCreatedBy(ACTOR);
         principal.setHooks(hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}"));
         when(env.principals().findById(principal.getId())).thenReturn(Optional.of(principal));
 
@@ -105,12 +87,9 @@ class AgentPrincipalHooksServiceTest {
     }
 
     @Test
-    void strangerCannotResubscribeAnotherOwnersPersonalPrincipal() throws Exception {
-        // D-196: a legal context is supplied so the 403 below is the *authority* refusal, not an
-        // early 409 — the assertion is about who may write, and must not be satisfied by "no context".
-        legalWorkspaceContext();
+    void strangerCannotResubscribeAnotherCreatorsPrincipal() throws Exception {
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal principal = personalPrincipal(UUID.randomUUID());
+        AgentPrincipal principal = principalCreatedBy(UUID.randomUUID());
         when(env.principals().findById(principal.getId())).thenReturn(Optional.of(principal));
 
         CpApiException error = assertThrows(CpApiException.class, () -> env.service()
@@ -122,9 +101,6 @@ class AgentPrincipalHooksServiceTest {
 
     @Test
     void presetGuardHooksAreImmutable() throws Exception {
-        // D-196: preset guards are instance-level assets, so no context is required — one is supplied
-        // anyway to prove the GUARD_HOOKS_IMMUTABLE branch is reached with a legal context in place.
-        legalWorkspaceContext();
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
         AgentPrincipal preset = TestAgentPrincipals.newUserAgentPrincipal();
         preset.setId(UUID.randomUUID());
@@ -143,9 +119,7 @@ class AgentPrincipalHooksServiceTest {
 
     @Test
     void malformedHooksAreRejectedBeforeAnyLookup() {
-        // D-196 keeps body validation ahead of the scope-aware context gate: a malformed document is
-        // a 400 with or without a context, never a 409 (that would lose "shape before authority").
-        legalWorkspaceContext();
+        // Shape validation stays ahead of the row lookup.
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
 
         CpApiException error = assertThrows(CpApiException.class, () -> env.service()
@@ -192,44 +166,4 @@ class AgentPrincipalHooksServiceTest {
         verify(env.principals(), never()).saveAndFlush(any());
     }
 
-    /**
-     * D-196 / BL-336: the 409 is reserved for <b>workspace-scoped</b> rows with no explicit context.
-     * Pinning it explicitly means nobody can "helpfully" move the gate behind the authority check again
-     * (that would reopen the oracle this whole discussion was about) or in front of it for everyone
-     * (that is the regression D22 shipped).
-     */
-    @Test
-    void workspaceScopedPrincipalNeedsAContextBeforeAnyAuthorityCheck() throws Exception {
-        AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal principal = workspaceScopedPrincipal();
-        when(env.principals().findById(principal.getId())).thenReturn(Optional.of(principal));
-
-        CpApiException error = assertThrows(CpApiException.class, () -> env.service()
-                .updatePrincipalHooks(ACTOR.toString(), principal.getId(),
-                        hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}")));
-
-        assertEquals(HttpStatus.CONFLICT, error.getStatus(),
-                "D-196: a workspace-scoped row without a context is a 409");
-        assertEquals("WORKSPACE_CONTEXT_REQUIRED", error.getCode());
-        verify(env.principals(), never()).saveAndFlush(any());
-    }
-
-    /** With a context the same call reaches the authority gate — the 409 was only about the context. */
-    @Test
-    void workspaceScopedPrincipalReachesTheAuthorityGateOnceAContextExists() throws Exception {
-        legalWorkspaceContext();
-        AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal principal = workspaceScopedPrincipal();
-        when(env.principals().findById(principal.getId())).thenReturn(Optional.of(principal));
-
-        CpApiException error = assertThrows(CpApiException.class, () -> env.service()
-                .updatePrincipalHooks(ACTOR.toString(), principal.getId(),
-                        hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}")));
-
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatus(),
-                "context present ⇒ no 409; authorisation decides (actor holds neither the owner column "
-                        + "nor a workspace binding for this row)");
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", error.getCode());
-        verify(env.principals(), never()).saveAndFlush(any());
-    }
 }

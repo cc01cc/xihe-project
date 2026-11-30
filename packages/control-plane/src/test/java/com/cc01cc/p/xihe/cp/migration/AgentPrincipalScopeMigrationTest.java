@@ -101,7 +101,7 @@ class AgentPrincipalScopeMigrationTest {
         // task-173 (V170, user ruling 40C / D-1533): the upgrade side stops at V169 on purpose. V170
         // adds the ownership column and REFUSES rows written before it (their ownership is
         // undeterminable and the ruling forbids guessing), so "migrate a pre-V170 database to head" is
-        // no longer a supported path — see AgentPrincipalOwnershipMigrationTest for that refusal.
+        // no longer a supported path; V218 later removes the historical ownership columns at head.
         // Everything this class asserts about V126 happens at or below V169 and is unchanged.
         migrate(postgres, "169");
         // ---- fresh side ----
@@ -242,15 +242,19 @@ class AgentPrincipalScopeMigrationTest {
     }
 
     @Test
-    void v170IsTheBoundaryThisUpgradePathStopsAt() throws SQLException {
+    void v218RemovesTheOwnershipColumnsFromHead() throws SQLException {
         assertEquals(0, scalarInt(connection, "SELECT count(*) FROM flyway_schema_history"
                 + " WHERE version = '170'"),
                 "a database carrying pre-V170 principals cannot reach V170 (D-1533 fail-closed)");
         assertEquals(1, scalarInt(freshConnection, "SELECT count(*) FROM flyway_schema_history"
                 + " WHERE version = '170' AND success"),
                 "an empty database migrates straight through V170");
-        assertTrue(columnExists(freshConnection, "agent_principals", "ownership"),
-                "a fresh head really has the ownership column");
+        assertEquals(1, scalarInt(freshConnection, "SELECT count(*) FROM flyway_schema_history"
+                + " WHERE version = '218' AND success"), "V218 applied on the fresh side");
+        assertFalse(columnExists(freshConnection, "agent_principals", "ownership"),
+                "V218 removes the ownership column");
+        assertFalse(columnExists(freshConnection, "agent_principals", "owner_user_id"),
+                "V218 removes the second owner column");
         assertFalse(columnExists(connection, "agent_principals", "ownership"),
                 "the pre-V170 fixture database never got it");
     }
@@ -258,7 +262,7 @@ class AgentPrincipalScopeMigrationTest {
     // ------------------------------------------------------------------ fresh side
 
     @Test
-    void freshHeadHasNoTierColumnAndNoTierCheck() throws SQLException {
+    void freshHeadHasNoTierOrOwnershipColumns() throws SQLException {
         assertFalse(columnExists(freshConnection, "agent_principals", "scope"),
                 "a fresh head schema has no scope column");
         assertFalse(constraintExists(freshConnection, "agent_principals", "ck_agent_principals_scope"),
@@ -267,14 +271,18 @@ class AgentPrincipalScopeMigrationTest {
                 "a fresh head schema has no (scope, owner) CHECK");
         assertFalse(indexExists(freshConnection, "agent_principals", "idx_agent_principals_scope_owner"),
                 "a fresh head schema has no (scope, owner) index");
-        assertTrue(indexExists(freshConnection, "agent_principals", "idx_agent_principals_owner"),
-                "the owner-only index exists on the fresh side");
-
-        assertTrue(columnExists(freshConnection, "agent_principals", "owner_user_id"),
-                "the owner column is not part of the removal");
-        assertTrue(isNullable(freshConnection, "agent_principals", "owner_user_id"));
-        assertTrue(constraintExists(freshConnection, "agent_principals", "fk_agent_principals_owner_user"),
-                "the owner FK exists on the fresh side");
+        assertFalse(columnExists(freshConnection, "agent_principals", "owner_user_id"),
+                "V218 removes owner_user_id");
+        assertFalse(columnExists(freshConnection, "agent_principals", "ownership"),
+                "V218 removes ownership");
+        assertFalse(indexExists(freshConnection, "agent_principals", "idx_agent_principals_owner"),
+                "V218 removes the owner index");
+        assertFalse(indexExists(freshConnection, "agent_principals", "idx_agent_principals_ownership_instance"),
+                "V218 removes the instance-ownership index");
+        assertFalse(constraintExists(freshConnection, "agent_principals", "fk_agent_principals_owner_user"),
+                "V218 removes the owner foreign key");
+        assertFalse(constraintExists(freshConnection, "agent_principals", "ck_agent_principals_ownership_preset"),
+                "V218 removes the ownership/preset CHECK");
 
         // The absence above is a real end state: V90 (adds the column) and V126 (drops it) both ran.
         assertEquals(1, scalarInt(freshConnection, "SELECT count(*) FROM flyway_schema_history"

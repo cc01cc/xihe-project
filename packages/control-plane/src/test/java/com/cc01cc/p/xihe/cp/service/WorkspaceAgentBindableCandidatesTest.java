@@ -36,7 +36,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,16 +47,15 @@ import static org.mockito.Mockito.when;
 /**
  * task-930（用户裁定 2026-11-24：工作区只能**绑定**成员、不能**创建**成员）。
  *
- * <p>缺陷现场：{@code GET /api/v1/workspaces/{ws}/agents} 只回答「本工作区已绑定 ∪ 工作区预设可达 ∪
- * 调用者自己的 legacy owner 行」，而 {@code owner_user_id} 为空的用户级主体（D-174 之后的全部新行）
- * 永不进列表（{@code AgentPrincipalService:listWorkspaceAgents} 的自陈注释）⇒ UI 上没有任何「未绑定行」
- * 可点，唯一入口退化成「创建智能体」。本类钉住新的候选读面
+ * <p>缺陷现场：{@code GET /api/v1/workspaces/{ws}/agents} 只回答「本工作区已绑定 ∪ 工作区角色可达」，
+ * 未绑定的组织成员不会出现在工作区列表里 ⇒ UI 上没有任何「未绑定行」可点，唯一入口退化成
+ * 「创建智能体」。本类钉住候选读面
  * （{@code listBindableCandidates} + {@code GET …/agents?includeBindable=true}）。</p>
  *
  * <p>四条判据（卡面要求）：① 7 主体 / 1 已绑定 ⇒ 候选恰好 6；② 已绑定项不出现在候选；
  * ③ 无 {@code MANAGE_WORKSPACE_AGENTS} ⇒ 403 且错误信息不含主体名（不得变成存在性探针）；
- * ④ {@code disabled} 主体仍列出但标注不可绑。另加一条边界：INSTANCE-owned 行不进工作区候选
- * （task-173 / D-1540 ①）。</p>
+ * ④ {@code disabled} 主体仍列出但标注不可绑。系统预置与普通成员走同一候选池，只由
+ * {@code origin} 暴露来源，不再有第二种 ownership。</p>
  *
  * <p>为什么是 service 级纯 Mockito：HTTP 面的「冻结单键信封（默认调用仍是 {@code {agents}}）」与
  * 「403 只有 code/message 无主体名」由既有 {@code WorkspaceAgentControllerContractTest} 与
@@ -96,7 +94,6 @@ class WorkspaceAgentBindableCandidatesTest {
             AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
             principal.setId(UUID.randomUUID());
             principal.setName("bindable-target-" + (char) ('a' + index));
-            // D-174 真实形状：用户级行没有 owner，因此只能经个人视图发现、只能经绑定点进入工作区。
             principal.setCreatedByUserId(actor.toString());
             seeded.add(principal);
         }
@@ -105,7 +102,6 @@ class WorkspaceAgentBindableCandidatesTest {
                 new ObjectMapper().createArrayNode());
         when(bindings.findByIdWorkspaceId(workspaceId)).thenReturn(List.of(bindingRow));
         when(principals.findById(bound.getId())).thenReturn(Optional.of(bound));
-        when(principals.findByOwnerUserId(any())).thenReturn(List.of());
         when(principals.findByCreatedByUserId(anyString())).thenReturn(seeded);
         when(principals.findAllById(any())).thenReturn(seeded);
     }
@@ -164,33 +160,35 @@ class WorkspaceAgentBindableCandidatesTest {
     }
 
     @Test
-    @DisplayName("INSTANCE-owned principals never enter the workspace candidate list")
-    void instanceOwnedPrincipalIsNotAWorkspaceCandidate() {
-        AgentPrincipal instanceOwned = TestAgentPrincipals.newInstanceAgentPrincipal();
-        instanceOwned.setId(UUID.randomUUID());
-        instanceOwned.setName("instance-only-principal");
-        instanceOwned.setCreatedByUserId(actor.toString());
-        // listPrincipals answers this row too, then drops it (task-173 / D-1540 ①) — so the exclusion
-        // must happen above this service, not inside the candidate mapping.
+    @DisplayName("a system preset is an ordinary bind candidate and keeps its origin")
+    void systemPresetPrincipalIsAnOrdinaryWorkspaceCandidate() {
+        AgentPrincipal systemPreset = TestAgentPrincipals.newPresetGuardPrincipal(
+                AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID);
+        systemPreset.setId(UUID.randomUUID());
+        systemPreset.setName("system-preset-principal");
+        systemPreset.setCreatedByUserId(actor.toString());
         when(principals.findByCreatedByUserId(anyString())).thenReturn(
                 List.of(seeded.get(0), seeded.get(1), seeded.get(2), seeded.get(3), seeded.get(4),
-                        seeded.get(5), seeded.get(6), instanceOwned));
+                        seeded.get(5), seeded.get(6), systemPreset));
         when(principals.findAllById(any())).thenReturn(
                 List.of(seeded.get(0), seeded.get(1), seeded.get(2), seeded.get(3), seeded.get(4),
-                        seeded.get(5), seeded.get(6)));
+                        seeded.get(5), seeded.get(6), systemPreset));
         AgentPrincipalService service = service(new DeclaredAtomAuthority(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS));
 
         List<AgentPrincipalService.BindableCandidate> candidates =
                 service.listBindableCandidates(actor.toString(), workspaceId);
 
-        assertFalse(candidates.stream().anyMatch(c -> c.principalId().equals(instanceOwned.getId())),
-                "INSTANCE-owned rows belong to /api/v1/instance/agent-principals");
-        assertEquals(SEEDED_PRINCIPALS - 1, candidates.size());
+        AgentPrincipalService.BindableCandidate preset = candidates.stream()
+                .filter(c -> c.principalId().equals(systemPreset.getId()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(AgentPrincipal.ORIGIN_SYSTEM_PRESET, preset.origin());
+        assertEquals(SEEDED_PRINCIPALS, candidates.size());
     }
 
     @Test
-    @DisplayName("ownership is the stored USER/INSTANCE fact, not the retired workspace-agent scope")
-    void candidateOwnershipIsTheStoredAgentPrincipalFact() {
+    @DisplayName("an ordinary candidate exposes its provenance as origin")
+    void candidateOriginIsTheStoredAgentPrincipalFact() {
         AgentPrincipalService service = service(new DeclaredAtomAuthority(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS));
 
         AgentPrincipalService.BindableCandidate row = service
@@ -199,8 +197,7 @@ class WorkspaceAgentBindableCandidatesTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertNotNull(row.ownership());
-        assertEquals(AgentPrincipal.OWNERSHIP_USER, row.ownership());
+        assertEquals(AgentPrincipal.ORIGIN_USER, row.origin());
         assertTrue(row.bindable());
         assertNull(row.unbindableReason());
     }

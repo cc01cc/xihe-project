@@ -141,14 +141,16 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         assertNotNull(body);
         assertNull(body.get("scope"), "the tier no longer exists on the wire");
         // Lead ruling: creation never auto-owns (no new tier, no guessed owner).
-        assertNull(body.get("ownerUserId"));
+        assertNull(body.get("ownerUserId"), "ownership left the wire");
+        assertNull(body.get("ownership"), "the old ownership projection is gone");
+        assertEquals(AgentPrincipal.ORIGIN_USER, body.get("origin"));
         assertNull(body.get("defaultModelProvider"));
         assertNull(body.get("allowedModels"));
 
         UUID principalId = UUID.fromString((String) body.get("principalId"));
         principals.add(principalId);
         AgentPrincipal stored = principalRepository.findById(principalId).orElseThrow();
-        assertNull(stored.getOwnerUserId());
+        assertEquals(AgentPrincipal.ORIGIN_USER, stored.getOrigin());
         // Audit carries the authorizing action, not a tier (checklist risk #7).
         assertEquals("MANAGE_WORKSPACE_AGENTS",
                 objectMapper.readTree(auditDetail(principalId)).path("authorizationAction").asText());
@@ -169,8 +171,9 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         assertEquals("CREATE_OWN_AGENT",
                 objectMapper.readTree(auditDetail(userLevelId)).path("authorizationAction").asText(),
                 "the audit names the atom that actually authorized the create");
-        assertNull(principalRepository.findById(userLevelId).orElseThrow().getOwnerUserId(),
-                "G2=(b): even the user-level door leaves owner_user_id NULL");
+        assertEquals(AgentPrincipal.ORIGIN_USER,
+                principalRepository.findById(userLevelId).orElseThrow().getOrigin(),
+                "the user-level door creates an ordinary organization member");
         assertTrue(bindingRepository.findByIdPrincipalId(userLevelId).isEmpty(),
                 "G2 explicit binding: a user-level create adds no Workspace binding");
 
@@ -185,8 +188,8 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // PLAN-0750 M1: G2=(b) — the create path never writes owner_user_id; the user-level door is an
-    // atom check, not a context check and never a role-name special case (G1).
+    // PLAN-0750 M1: the user-level door is an atom check, not a context check and never a
+    // role-name special case (G1). The row is an ordinary organization member with no owner.
     // ---------------------------------------------------------------------------------------------
 
     @Test
@@ -200,13 +203,12 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         principals.add(principalId);
 
         AgentPrincipal stored = principalRepository.findById(principalId).orElseThrow();
-        // G2=(b) lock (D-84 style): if a future change starts writing owner_user_id on create,
-        // this assertion — and nothing else in the suite — goes red.
-        assertNull(stored.getOwnerUserId(),
-                "G2=(b) / D-174: the create path must leave owner_user_id NULL");
-        assertNull(created.getBody().get("ownerUserId"), "and the create view must not mint one");
+        assertEquals(AgentPrincipal.ORIGIN_USER, stored.getOrigin(),
+                "the user-level door creates an ordinary organization member");
+        assertNull(created.getBody().get("ownerUserId"), "the create view has no ownership field");
+        assertNull(created.getBody().get("ownership"), "the create view has no ownership field");
         assertEquals(owner.getId(), UUID.fromString(stored.getCreatedByUserId()),
-                "created_by_user_id records the actor; ownership is never inferred from it");
+                "created_by_user_id records the actor; it is not an ownership column");
         assertTrue(bindingRepository.findByIdPrincipalId(principalId).isEmpty(),
                 "G2 explicit binding: reach to a Workspace comes from the bind surface, not from create");
         assertEquals("CREATE_OWN_AGENT",
@@ -260,7 +262,8 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         UUID principalId = UUID.fromString((String) created.getBody().get("principalId"));
         principals.add(principalId);
         AgentPrincipal stored = principalRepository.findById(principalId).orElseThrow();
-        assertNull(stored.getOwnerUserId(), "a create-by-owner principal still carries no caller-chosen owner");
+        assertEquals(AgentPrincipal.ORIGIN_USER, stored.getOrigin(),
+                "a workspace create is still an ordinary organization member");
         assertNull(created.getBody().get("scope"), "D-174: no tier on the wire");
 
         int rowsBeforeTierBodies = principalRepository.findAll().size();
@@ -282,7 +285,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void ownerInjectionIsRejectedAndAdminOnlyEverOwnsItsOwnPersonalPrincipal() throws Exception {
+    void ownershipInjectionIsRejectedByTheCreateShape() throws Exception {
         User admin = newUser("instance-admin");
         grantDefaultService.ensureUserDefault(admin);
         addInstanceActionGrant(admin.getId(), "CREATE_ACCOUNT", "*");
@@ -290,7 +293,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
 
         int principalCount = principalRepository.findAll().size();
 
-        // D-174: neither ownerUserId nor a tier field exists on the create body any more.
+        // Neither ownership nor a tier field exists on the create body any more.
         ResponseEntity<Map> injected = create(globalToken(admin), Map.of(
                 "name", "ForgedOwner",
                 "scope", "PERSONAL",
@@ -307,18 +310,20 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         UUID principalId = UUID.fromString((String) created.getBody().get("principalId"));
         principals.add(principalId);
-        // Lead ruling: creation never auto-owns (no new tier, no guessed owner).
-        assertNull(principalRepository.findById(principalId).orElseThrow().getOwnerUserId());
+        assertEquals(AgentPrincipal.ORIGIN_USER,
+                principalRepository.findById(principalId).orElseThrow().getOrigin());
         assertNull(created.getBody().get("ownerUserId"));
+        assertNull(created.getBody().get("ownership"));
     }
 
     // ---------------------------------------------------------------------------------------------
-    // O4: binding is still gated by MANAGE_WORKSPACE_AGENTS, and on top of it a PERSONAL principal
-    // may only be bound by its own owner (A must not drag B's private agent into a Workspace).
+    // O4: binding is still gated by MANAGE_WORKSPACE_AGENTS. Ownership no longer narrows it:
+    // an explicit workspace binding is how an organization member becomes reachable in that
+    // workspace, even when another human created the member.
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void anotherUsersPersonalPrincipalCannotBeBoundEvenWithWorkspaceManagement() throws Exception {
+    void workspaceManagerCanBindAnotherCreatorsOrganizationMember() throws Exception {
         User alice = newUser("alice");
         User bob = newUser("bob");
         grantDefaultService.ensureUserDefault(alice);
@@ -327,16 +332,14 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         workspaces.add(aliceWs.getId());
         workspaceFixture.bindWorkspaceRole(aliceWs.getId(), bob.getId(), WorkspaceRole.EDITOR);
 
-        // D-174: creation no longer auto-owns; the owner column survives only on legacy/fixture rows,
-        // and those rows keep their owner-only protection (data preserved ⇒ protection preserved).
         UUID bobOwned = createOwnedPrincipal(bob, "BobOwned");
         UUID alicePrincipal = createPersonal(alice, "AliceMade");
 
-        ResponseEntity<Map> stolen = putCap(alice, aliceWs.getId(), bobOwned, List.of());
-        assertEquals(HttpStatus.FORBIDDEN, stolen.getStatusCode(),
-                "A must not bind Bob's owned principal: " + String.valueOf(stolen.getBody()));
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", stolen.getBody().get("code"));
-        assertEquals(false, bindingRepository.existsById(
+        ResponseEntity<Map> aliceBindsBob = putCap(alice, aliceWs.getId(), bobOwned, List.of());
+        assertEquals(HttpStatus.OK, aliceBindsBob.getStatusCode(),
+                "the workspace manager binds the member explicitly: "
+                        + String.valueOf(aliceBindsBob.getBody()));
+        assertEquals(true, bindingRepository.existsById(
                 new WorkspaceAgentId(bobOwned, aliceWs.getId())));
 
         ResponseEntity<Map> editorOwn = putCap(bob, aliceWs.getId(), bobOwned, List.of());
@@ -356,25 +359,24 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
                 String.valueOf(aliceOwnBinding.getBody()));
     }
 
-    /** A direct row with a legacy owner column value (creation no longer writes owners). */
+    /** A direct organization-member row; creator is visibility, not ownership. */
     private UUID createOwnedPrincipal(User owner, String name) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(owner.getId().toString());
-        principal.setOwnerUserId(owner.getId());
         UUID principalId = principalRepository.saveAndFlush(principal).getId();
         principals.add(principalId);
         return principalId;
     }
 
     // ---------------------------------------------------------------------------------------------
-    // D-174: the tier rule is gone. An owner-less principal binds through the workspace gate alone
-    // (no instance administration); a member without MANAGE_WORKSPACE_AGENTS still cannot.
+    // The tier rule is gone. An ordinary member binds through the workspace gate alone; a member
+    // without MANAGE_WORKSPACE_AGENTS still cannot bind it.
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void instanceScopedPrincipalBindingRequiresInstanceAdmin() throws Exception {
+    void ordinaryMemberBindingStillNeedsWorkspaceManagement() throws Exception {
         User owner = newUser("ws-owner2");
         User viewer = newUser("ws-viewer2");
         grantDefaultService.ensureUserDefault(owner);
@@ -384,21 +386,21 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         workspaces.add(workspace.getId());
         workspaceFixture.bindWorkspaceRole(workspace.getId(), viewer.getId(), WorkspaceRole.EDITOR);
 
-        UUID ownerlessPrincipal = createInstancePrincipal(owner);
+        UUID ordinaryPrincipal = createOrdinaryPrincipal(owner);
 
         // A ws member without MANAGE_WORKSPACE_AGENTS (WS_EDITOR) still fails the action gate.
-        ResponseEntity<Map> denied = putCap(viewer, workspace.getId(), ownerlessPrincipal, List.of());
+        ResponseEntity<Map> denied = putCap(viewer, workspace.getId(), ordinaryPrincipal, List.of());
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(),
                 "the workspace action gate is unchanged: " + String.valueOf(denied.getBody()));
         assertEquals(false, bindingRepository.existsById(
-                new WorkspaceAgentId(ownerlessPrincipal, workspace.getId())));
+                new WorkspaceAgentId(ordinaryPrincipal, workspace.getId())));
 
-        // The principal carries no owner and no tier any more — the workspace owner binds it
-        // without needing instance administration (tier removal, decision D-174).
-        ResponseEntity<Map> allowed = putCap(owner, workspace.getId(), ownerlessPrincipal, List.of());
+        // The principal carries no owner and no tier — the workspace owner binds it without
+        // needing instance administration.
+        ResponseEntity<Map> allowed = putCap(owner, workspace.getId(), ordinaryPrincipal, List.of());
         assertEquals(HttpStatus.OK, allowed.getStatusCode(), String.valueOf(allowed.getBody()));
         assertEquals(true, bindingRepository.existsById(
-                new WorkspaceAgentId(ownerlessPrincipal, workspace.getId())));
+                new WorkspaceAgentId(ordinaryPrincipal, workspace.getId())));
     }
 
 
@@ -445,8 +447,10 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         UUID principalId = UUID.fromString((String) created.getBody().get("principalId"));
         principals.add(principalId);
         assertNull(created.getBody().get("scope"), "D-174: no tier on the wire");
-        assertNull(principalRepository.findById(principalId).orElseThrow().getOwnerUserId());
+        assertEquals(AgentPrincipal.ORIGIN_USER,
+                principalRepository.findById(principalId).orElseThrow().getOrigin());
         assertNull(created.getBody().get("ownerUserId"));
+        assertNull(created.getBody().get("ownership"));
     }
     // ---------------------------------------------------------------------------------------------
     // helpers
@@ -460,8 +464,8 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
     }
 
     private UUID createPersonal(User user, String name) {
-        // D-174: creation is workspace-authorized for everyone; the helper gives the user their own
-        // workspace context (no tier, no auto-owner beyond the created row's owner column).
+        // Creation is workspace-authorized for everyone; the helper gives the user their own
+        // workspace context. The created row is an ordinary organization member.
         Workspace workspace = workspaceFor(user);
         ResponseEntity<Map> response = create(
                 workspaceToken(user, workspace.getId(), WorkspaceRole.OWNER), Map.of("name", name));
@@ -471,9 +475,9 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         return principalId;
     }
 
-    private UUID createInstancePrincipal(User creator) {
+    private UUID createOrdinaryPrincipal(User creator) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
-        principal.setName("InstanceSharedAgent");
+        principal.setName("OrdinarySharedAgent");
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         // Fixture hygiene: created_by_user_id has a FK to users; a random UUID violates it.
         principal.setCreatedByUserId(creator.getId().toString());

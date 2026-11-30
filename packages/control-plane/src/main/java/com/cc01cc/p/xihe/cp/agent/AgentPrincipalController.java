@@ -27,8 +27,8 @@ public class AgentPrincipalController {
 
     // PLAN-0625 Gap J / PLAN-0633 C1: Jackson-2 nodes leave through JacksonNodeExit only — the rule
     // and its rationale live there (single source), and two mechanical gates enforce it.
-    // task-179: the wire body/response projections moved to AgentPrincipalWireBody /
-    // AgentPrincipalWireView so the instance surface shares them instead of growing a second copy.
+    // task-179: the wire body/response projections live in AgentPrincipalWireBody /
+    // AgentPrincipalWireView, so every operation emits one shared shape.
 
     private static UUID parseUuid(String value) {
         try {
@@ -70,7 +70,7 @@ public class AgentPrincipalController {
     }
 
     /**
-     * task-195: `GET /api/v1/agent-principals/{principalId}` — one row of the personal view.
+     * task-195: `GET /api/v1/agent-principals/{principalId}` — one organization-member row.
      *
      * <p>The body is the <b>same flat projection the list emits per row</b>
      * ({@link AgentPrincipalWireView#principalView}): there is no second wire shape for a single row,
@@ -151,7 +151,7 @@ public class AgentPrincipalController {
     public ResponseEntity<?> create(@RequestBody(required = false) Map<String, Object> body) {
         try {
             // PLAN-0625 M2: shape validation lives in the service (single write-side gate);
-            // here we only tree-ify the wire value (task-179: shared with the instance surface).
+            // here we only tree-ify the wire value.
             AgentPrincipalWireBody.CreateBody parsed = AgentPrincipalWireBody.parseCreate(body, objectMapper);
             String actorUserId = TenantContext.getUserId();
             if (actorUserId == null || actorUserId.isBlank()) {

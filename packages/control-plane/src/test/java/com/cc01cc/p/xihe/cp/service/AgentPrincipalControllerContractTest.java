@@ -116,7 +116,9 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertFalse(body.containsKey("permissions"));
         assertFalse(body.containsKey("scope"),
                 "D-174 removed the principal tier from the wire (no `scope` in AgentPrincipalView)");
-        assertEquals(null, body.get("ownerUserId"));
+        assertEquals("USER", body.get("origin"));
+        assertFalse(body.containsKey("ownerUserId"));
+        assertFalse(body.containsKey("ownership"));
         // task-1002 (follow-up of task-974 / R35): the persona key is part of the create echo.
         // Fixture appends no persona, so the value must be the *built-in default template* persona
         // (non-null, non-blank) — the wire may not omit the key, and may not synthesize a different
@@ -184,27 +186,12 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertEquals(0, auditCount());
     }
 
-    /**
-     * BL-326 / D22 → <b>revised by D-196 / BL-336 (2026-11-06 Lead ruling)</b>: the context gate is
-     * <b>scope-aware</b>, so the ratified order is now
-     * <b>existence (404) → scope-aware context (409) → authority (403)</b> for a subject that turns out
-     * to be workspace-scoped, and <b>existence → authority</b> for a personal (instance-scope) one.
-     *
-     * <p>Two consequences this test pins deliberately:</p>
-     * <ol>
-     *   <li>an <b>unknown</b> id without a context now answers <b>404</b> — the residual oracle Lead
-     *       accepted and asked to be stated rather than denied (the id must be read to learn its scope;
-     *       UUIDv4 is unguessable, and pre-D22 the same caller got 403-vs-404 anyway, which leaked more);</li>
-     *   <li>a <b>workspace-scoped</b> row without a context answers <b>409</b>, which is the property that
-     *       actually matters: a context-less caller never learns anything about a workspace row.</li>
-     * </ol>
-     */
+    /** Existence is resolved first; an unknown id is a 404 even without a workspace context. */
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"disable", "update"})
     void mutationWithoutWorkspaceContextOnAnUnknownIdAnswersNotFound(String operation) {
         fixture();
-        // 关键：这个调用者**没有任何 workspace membership**。否则 TenantContextInterceptor 会走
-        // "first active membership" 兜底造出上下文，下面的 409 分支就测不到了。
+        // 这个调用者没有任何 workspace membership；存在性判定不依赖上下文。
         String contextlessToken = contextlessToken();
         UUID unknown = UUID.randomUUID();
         ResponseEntity<Map> response = operation.equals("disable")
@@ -220,11 +207,11 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"disable", "update"})
-    void mutationWithoutWorkspaceContextOnAWorkspaceScopedRowAnswers409(String operation) {
+    void mutationWithoutWorkspaceContextOnAnotherCreatorsRowAnswers403(String operation) {
         fixture();
         String contextlessToken = contextlessToken();
-        // D-174 shape: no owning user ⇒ workspace-scoped ⇒ the 409 gate applies.
-        // task-173 (V170): ownership is NOT NULL with no database default; this is a user-door row.
+        // An ordinary organization member created by the fixture user; the contextless caller is
+        // a different account with no management channel.
         com.cc01cc.p.xihe.cp.entity.AgentPrincipal principal =
                 com.cc01cc.p.xihe.cp.support.TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("ws-scoped-" + UUID.randomUUID());
@@ -239,11 +226,10 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
                 : mutate(HttpMethod.PATCH, "/api/v1/agent-principals/" + principalId,
                         Map.of("contextPolicy", Map.of("memory", Map.of("enabled", true))), contextlessToken);
 
-        assertEquals(HttpStatus.CONFLICT, response.getStatusCode(),
-                "D-196: a workspace-scoped subject without a context is a 409 (" + operation + "): "
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(),
+                "a non-creator without management authority is refused (" + operation + "): "
                         + response.getBody());
-        assertEquals("WORKSPACE_CONTEXT_REQUIRED", response.getBody().get("code"),
-                "the body must not reveal any field of the row it only read to learn the scope");
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", response.getBody().get("code"));
     }
 
     /** A caller with no workspace membership at all — no interceptor fallback can invent a context. */
@@ -278,9 +264,9 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         // B 类根因（BL-326）：create 会给新 agent 默认 AGENT_USER 原子，GrantabilityGuard 要求调用者
         // 自己持有 ⇒ 走生产注册路径申领 instance USER 默认集（与 AuthService 同一句），不手写原子名。
         grantDefaultService.ensureUserDefault(user);
-        // BL-326（2026-11-05 Lead 裁定）：agent-principal 创建有两层门，两层都要能测到 ——
-        // (1) 前置层：无 workspace 上下文 ⇒ 409 WORKSPACE_CONTEXT_REQUIRED；
-        // (2) 原子层：有上下文但主体缺 MANAGE_WORKSPACE_AGENTS ⇒ 403。
+        // agent-principal 创建有两层门，两层都要能测到 ——
+        // (1) 无上下文时走 CREATE_OWN_AGENT，无默认授权 ⇒ 403；
+        // (2) 有上下文但主体缺 MANAGE_WORKSPACE_AGENTS ⇒ 403。
         // 这个 Workspace 只为第 (2) 层提供合法上下文，且**不能由被测算用户自己拥有**：
         // WS_OWNER 会物化 MANAGE_WORKSPACE_AGENTS（workspace:admin），那样第 (2) 层就永远绿。
         // 所以让一个独立账号当 owner，被测用户只做 MEMBER。

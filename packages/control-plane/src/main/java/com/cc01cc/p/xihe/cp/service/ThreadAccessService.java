@@ -23,7 +23,7 @@ import java.util.UUID;
  * <p>MVP decisions are deliberate and narrow:</p>
  * <ul>
  *   <li>{@code user} scope is readable by its creator and nobody else (no workspace-wide widening);</li>
- *   <li>{@code agent} scope is readable by the agent principal's owner; the agent runtime identity itself
+ *   <li>{@code agent} scope is readable by the agent principal's creator; the agent runtime identity itself
  *       remains on the internal face (full thread semantics deferred with V4/V5);</li>
  *   <li>{@code workspace} scope is accepted by the DB CHECK but every read/write fails closed with
  *       {@code THREAD_SCOPE_UNRESOLVED} — capability-driven audience is V4, deferred.</li>
@@ -69,7 +69,7 @@ public class ThreadAccessService {
                 throw forbidden("Only the current user can scope a thread to themselves");
             }
         } else {
-            requireOwnedAgent(actor, scopeId);
+            requireCreatedAgent(actor, scopeId);
         }
         ConversationThread thread = new ConversationThread();
         thread.setScopeType(scopeType);
@@ -91,7 +91,7 @@ public class ThreadAccessService {
                 }
             }
             case ConversationThread.SCOPE_AGENT -> {
-                if (!ownsAgent(actor, thread.getScopeId())) {
+                if (!createdAgent(actor, thread.getScopeId())) {
                     throw notFound();
                 }
             }
@@ -165,24 +165,21 @@ public class ThreadAccessService {
         return body;
     }
 
-    private void requireOwnedAgent(UUID actor, UUID agentPrincipalId) {
+    private void requireCreatedAgent(UUID actor, UUID agentPrincipalId) {
         AgentPrincipal principal = principals.findById(agentPrincipalId)
                 .orElseThrow(() -> invalid("scopeId does not name an agent principal"));
-        if (principal.getDisabledAt() != null || !owns(actor, principal)) {
-            throw forbidden("Only the owner of the agent principal can scope a thread to it");
+        if (principal.getDisabledAt() != null || !createdBy(actor, principal)) {
+            throw forbidden("Only the creator of the agent principal can scope a thread to it");
         }
     }
 
-    private boolean ownsAgent(UUID actor, UUID agentPrincipalId) {
+    private boolean createdAgent(UUID actor, UUID agentPrincipalId) {
         return principals.findById(agentPrincipalId)
-                .map(principal -> principal.getDisabledAt() == null && owns(actor, principal))
+                .map(principal -> principal.getDisabledAt() == null && createdBy(actor, principal))
                 .orElse(false);
     }
 
-    private static boolean owns(UUID actor, AgentPrincipal principal) {
-        if (principal.getOwnerUserId() != null) {
-            return principal.getOwnerUserId().equals(actor);
-        }
+    private static boolean createdBy(UUID actor, AgentPrincipal principal) {
         return actor.toString().equals(principal.getCreatedByUserId());
     }
 

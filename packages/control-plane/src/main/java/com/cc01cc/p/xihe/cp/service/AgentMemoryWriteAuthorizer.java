@@ -17,12 +17,12 @@ import java.util.UUID;
  * <p>Two atoms, with a fixed <b>negative priority</b>:</p>
  * <ol>
  *   <li>{@code MEMORY_WRITE} = "write <b>any</b> subject" (SUPER_ADMIN + workspace administrators).
- *       It is checked <b>first</b> and needs no ownership lookup — a subject that may write anything
+ *       It is checked <b>first</b> and needs no creator lookup — a subject that may write anything
  *       does not need the self atom.</li>
- *   <li>{@code MEMORY_WRITE_SELF} = "write a principal the actor <b>owns</b>" (default for
- *       USER/ADMIN/WS_*). The atom answers "may this actor write its own subjects"; the ownership
+ *   <li>{@code MEMORY_WRITE_SELF} = "write a principal the actor created" (default for
+ *       USER/ADMIN/WS_*). The atom answers "may this actor write its own subjects"; the creator
  *       relation itself comes from persisted principal rows
- *       ({@link AgentPrincipalService#isOwnedBy(UUID, UUID)}), never from a role name.</li>
+ *       ({@link AgentPrincipalService#isCreatedBy(UUID, UUID)}), never from a role name.</li>
  * </ol>
  *
  * <p>The workspace visibility gate (the read face's 404) still runs after the atom decision, so a
@@ -61,10 +61,10 @@ public class AgentMemoryWriteAuthorizer {
             boolean self = subject != null
                     && requesterAuthority.holdsActionAtom(subject,
                             ToolFaceRegistry.ACTION_MEMORY_WRITE_SELF, workspace)
-                    && agentPrincipalService.isOwnedBy(principal, subject);
+                    && agentPrincipalService.isCreatedBy(principal, subject);
             if (!self) {
                 throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                        "MEMORY_WRITE or MEMORY_WRITE_SELF (for a principal you own) is required "
+                        "MEMORY_WRITE or MEMORY_WRITE_SELF (for a principal you created) is required "
                                 + "to write agent memory in this workspace");
             }
             auditSelfHit(workspace, principal, subject);
@@ -84,6 +84,6 @@ public class AgentMemoryWriteAuthorizer {
         auditLogger.recordDurableChange(subject.toString(), workspace.toString(),
                 "authorization_atom_hit", "agent_principal", principal.toString(),
                 "atom=MEMORY_WRITE_SELF grantSource=" + (sources.isEmpty() ? "unknown" : sources)
-                        + " ownedBy=" + subject);
+                        + " createdBy=" + subject);
     }
 }

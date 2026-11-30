@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +53,7 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private AuditReadService auditReadService;
     @Autowired private AuditLogger auditLogger;
+    @Autowired private ObjectMapper objectMapper;
 
     private String userId;
     private String otherUserId;
@@ -85,6 +87,7 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
 
         Session session = new Session(workspaceId, userId, "Principal audit session");
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         String sessionId = sessionRepository.save(session).getId().toString();
 
         runAlpha = saveRun(sessionId, userId, workspaceId, "principal-audit-key-1",
@@ -100,6 +103,7 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
         /* other user's run answered by the foreign principal — must never appear in the owner view */
         Session otherSession = new Session(otherWorkspaceId, otherUserId, "Foreign principal session");
         otherSession.setId(UUID.randomUUID());
+        otherSession.setConfigSnapshot(objectMapper.createObjectNode());
         String otherSessionId = sessionRepository.save(otherSession).getId().toString();
         saveRun(otherSessionId, otherUserId, otherWorkspaceId, "principal-audit-key-3",
                 foreignPrincipal, "succeeded", "success");
@@ -209,7 +213,7 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
 
     private UUID insertPrincipal(String name, String createdBy) {
         UUID id = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO agent_principals (id, name, created_by_user_id, ownership)"
+        jdbcTemplate.update("INSERT INTO agent_principals (id, name, created_by_user_id, origin)"
                         + " VALUES (?, ?, ?, 'USER')",
                 id, name, UUID.fromString(createdBy));
         return id;

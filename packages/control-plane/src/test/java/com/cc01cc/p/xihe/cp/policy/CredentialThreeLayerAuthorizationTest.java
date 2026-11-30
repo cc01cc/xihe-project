@@ -18,6 +18,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -71,8 +72,7 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         if (userId != null) {
             UUID userUuid = UUID.fromString(userId);
             for (AgentPrincipal principal : agentPrincipalRepository.findAll()) {
-                boolean mine = userId.equals(principal.getCreatedByUserId())
-                        || userUuid.equals(principal.getOwnerUserId());
+                boolean mine = userId.equals(principal.getCreatedByUserId());
                 if (!mine) {
                     continue;
                 }
@@ -99,9 +99,12 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         String resource = "credential:" + UUID.randomUUID();
         ArrayNode credentialAtom = credentialAtom("credential_use", resource);
         Session session = registerWorkspacePrincipalAndSession(credentialAtom);
+        SessionParticipantService.Responder responder =
+                sessionParticipantService.responderFor(session.getId(), null);
         PolicyRequest request = new PolicyRequest("probe", List.of("credential_use"),
                 List.of(resource), ToolShape.STRUCTURED, userId, workspaceId.toString(),
-                session.getId().toString(), null, null);
+                session.getId().toString(), responder.principalId().toString(),
+                responder.participantId().toString());
 
         assertFalse(grantAuthorizationService.allows(request),
                 "the Workspace binding cap layer must reject while the cap lacks the atom");
@@ -110,11 +113,14 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         assertTrue(grantAuthorizationService.allows(request),
                 "principal grant ∩ binding cap ∩ Session snapshot all carry the atom");
 
-        sessionRepository.saveAndFlush(session);
+        setSessionPermission(session, responder, objectMapper.createArrayNode());
         assertFalse(grantAuthorizationService.allows(request),
                 "the Session snapshot layer must reject while it lacks the atom");
 
-        sessionRepository.saveAndFlush(session);
+        setSessionPermission(session, responder, credentialAtom);
+        assertTrue(grantAuthorizationService.allows(request),
+                "all three layers carry the atom after the Session snapshot is widened");
+
         grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId));
         assertFalse(grantAuthorizationService.allows(request),
@@ -183,6 +189,7 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
 
         Session session = new Session(workspaceId.toString(), userId, "cred-layer-session");
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         sessionRepository.saveAndFlush(session);
         // PLAN-0689 A7: grant evaluation resolves the Session's agent path through the
         // PRIMARY participant row; the dropped sessions.agent_principal_id column cannot
@@ -190,6 +197,23 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         bindPrimaryParticipant(session.getId().toString(), principalId.toString());
         sessionIds.add(session.getId());
         return session;
+    }
+
+    private void setSessionPermission(Session session, SessionParticipantService.Responder responder,
+                                      ArrayNode permission) {
+        sessionParticipantService.update(userId, workspaceId.toString(), session.getId().toString(),
+                responder.participantId().toString(),
+                new SessionParticipantService.UpdateRequest(null, null, null, null, null, null,
+                        true, toPermissionInputs(permission)));
+    }
+
+    private List<SessionParticipantService.PermissionAtomInput> toPermissionInputs(ArrayNode atoms) {
+        List<SessionParticipantService.PermissionAtomInput> inputs = new ArrayList<>();
+        for (JsonNode atom : atoms) {
+            inputs.add(new SessionParticipantService.PermissionAtomInput(
+                    atom.path("actionClass").asText(), atom.path("resource").asText(null)));
+        }
+        return inputs;
     }
 
     private ArrayNode credentialAtom(String actionClass, String resource) {

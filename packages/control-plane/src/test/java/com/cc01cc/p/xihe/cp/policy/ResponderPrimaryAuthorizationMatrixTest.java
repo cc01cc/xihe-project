@@ -174,9 +174,12 @@ class ResponderPrimaryAuthorizationMatrixTest {
         SessionParticipantService participants = mock(SessionParticipantService.class);
         when(participants.responderFor(SESSION_ID, null)).thenReturn(
                 new SessionParticipantService.Responder(PRIMARY_PARTICIPANT, "AGENT", PRIMARY));
+        when(participants.sessionPermissionCeiling(SESSION_ID.toString(),
+                responderParticipant.toString())).thenReturn(null);
 
         GrantAuthorizationService authorization = new GrantAuthorizationService(
-                grants, principals, bindings, paths, new GrantIntersectionEvaluator(), workspaces,
+                grants, mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                principals, bindings, paths, new GrantIntersectionEvaluator(), workspaces,
                 mock(WorkspaceMembershipService.class), mock(SessionTemporaryGrantStore.class),
                 participants, mock(CapabilityProjectionService.class));
 

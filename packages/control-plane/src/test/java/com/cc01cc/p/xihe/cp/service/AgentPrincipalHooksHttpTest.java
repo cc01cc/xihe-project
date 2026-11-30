@@ -354,8 +354,8 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 tokenOf(strangerUserId));
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), String.valueOf(response.getBody()));
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", response.getBody().get("code"),
-                "the tier authority reuses the disable-path code for a foreign PERSONAL principal");
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", response.getBody().get("code"),
+                "a stranger cannot manage another creator's organization member");
         assertEquals(readJson(HOOKS_JSON),
                 principalRepository.findById(principalId).orElseThrow().getHooks(),
                 "a stranger must not rewrite somebody else's subscriptions");
@@ -406,7 +406,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 "hooks-http-stranger-" + UUID.randomUUID() + "@test.com", "hash", "Hooks HTTP stranger"));
         strangerUserId = stranger.getId();
         grantDefaultService.ensureUserDefault(stranger);
-        // D22：stranger 必须是本 workspace 成员，才能"上下文合法但不是 owner" ⇒ 403 OWNER_MISMATCH。
+        // D22：stranger 必须是本 workspace 成员，才能"上下文合法但无管理权" ⇒ 403。
         workspaceFixture.bindWorkspaceRole(workspaceId, strangerUserId,
                 com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER);
     }
@@ -425,12 +425,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 adminUserId.toString(), name, null, snapshot,
                 null, null, null, null,
                 AgentPrincipal.ORIGIN_SYSTEM_PRESET, "00000000-0000-4000-8000-0000000000a2", null,
-                ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
-                // task-173 (V170): a builtin preset principal is INSTANCE-owned by definition, and the
-                // cross-axis CHECK refuses the contradictory shape instead of letting the fixture drift.
-                AgentPrincipal.OWNERSHIP_INSTANCE);
-        // D-174: tiers are gone; the seed keeps its legacy owner column (data preserved).
-        guard.setOwnerUserId(adminUserId);
+                ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS);
         guard = principalRepository.saveAndFlush(guard);
         principalIds.add(guard.getId());
         return guard.getId();
@@ -449,8 +444,8 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         // PATCH needs an HTTP client that supports the method; the shared RestTemplate uses
         // HttpURLConnection, which does not.
-        // D22（2026-11-05 Lead 裁定）：agent-principal 写面改为"上下文最先" ⇒ 必须带显式上下文，
-        // 否则会被 409 WORKSPACE_CONTEXT_REQUIRED 拦在授权判定之前。
+        // Keep an explicit workspace context; authority is still evaluated against the workspaces
+        // that bind the principal, not against this header alone.
         headers.set("X-Workspace-Id", workspaceId.toString());
         return patchClient.exchange(url("/api/v1/agent-principals/" + principalId),
                 HttpMethod.PATCH, new HttpEntity<>(body, headers), Map.class);

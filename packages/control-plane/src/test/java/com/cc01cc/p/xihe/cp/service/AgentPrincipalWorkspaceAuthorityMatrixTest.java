@@ -48,10 +48,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * BL-331 / D-206 (方案 A, 2026-11-05 user ruling): who may change a <b>workspace-bound</b> agent
  * principal — the 2×3 authority matrix, plus the two refutations that prove each cell rides a real gate.
  *
- * <p>Ratified semantics (D-1816 revised): the instance atom ({@code MANAGE_AGENT_PRINCIPALS})
- * is an <b>override channel</b>, the legacy {@code owner_user_id} still authorizes its own row, the
- * <b>creator</b> ({@code created_by_user_id}) authorizes its own creation — completing the documented
- * {@code ownership} javadoc for owner-less PLAN-0750 rows — and an actor holding
+ * <p>Ratified semantics: the instance atom ({@code MANAGE_AGENT_PRINCIPALS}) is an <b>override
+ * channel</b>, the <b>creator</b> ({@code created_by_user_id}) authorizes its own creation, and an
+ * actor holding
  * {@code MANAGE_WORKSPACE_AGENTS} <b>in a workspace that binds the principal</b> may manage it,
  * exactly like {@code setWorkspaceCap} / {@code unbindWorkspace}. A stranger with none of the four
  * channels is still refused (the paired negative is row ④ of the matrix).</p>
@@ -136,7 +135,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
     void matrixCreatorOwnsCreatedPrincipalAlongsideWorkspaceAndInstanceAdmins() {
         fixture();
 
-        // ① creator: created_by = creator, owner column null (D-174 semantics), bound to the workspace.
+        // ① creator: created_by = creator, bound to the workspace.
         assertCell(identity(creatorUserId), Operation.DISABLE, HttpStatus.NO_CONTENT, null,
                 "① creator may disable its own creation (D-1816 creator channel)");
         assertCell(identity(creatorUserId), Operation.PATCH, HttpStatus.OK, null,
@@ -156,10 +155,10 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
 
         // ④ stranger: holds none of the four channels and is not the creator.
         assertCell(identity(strangerUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_OWNER_MISMATCH",
+                "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
                 "④ a stranger must stay refused (D-1816 pairs the creator channel with no relaxation)");
         assertCell(identity(strangerUserId), Operation.PATCH, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_OWNER_MISMATCH",
+                "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
                 "④ stranger PATCH must stay refused too");
     }
 
@@ -175,7 +174,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
 
         revoke(seeded.bindingId(), seeded.roleId(), workspaceAdminUserId);
         assertCell(identity(workspaceAdminUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_OWNER_MISMATCH",
+                "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
                 "refutation: without MANAGE_WORKSPACE_AGENTS the workspace cell must go red — "
                         + "otherwise the gate is 'anyone may pass', not a real door");
     }
@@ -190,7 +189,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
 
         revoke(seeded.bindingId(), seeded.roleId(), instanceAdminUserId);
         assertCell(identity(instanceAdminUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_OWNER_MISMATCH",
+                "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
                 "refutation: without MANAGE_AGENT_PRINCIPALS the override channel must close");
     }
 
@@ -233,7 +232,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         return patchClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 
-    /** A principal created by ①, unowned (`owner_user_id` null, D-174 semantics), bound to the ws. */
+    /** A principal created by ① and bound to the workspace. */
     private UUID seedWorkspaceBoundPrincipal() {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("matrixAgent" + UUID.randomUUID().toString().substring(0, 8));

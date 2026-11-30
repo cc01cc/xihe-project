@@ -69,13 +69,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * model-config document and the interplay of the two on the shared PATCH.</p>
  */
 class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTest {
-
     private static final String HOOKS_JSON =
             "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}";
     private static final String POLICY_JSON =
             "{\"memory\":{\"enabled\":true,\"writeMode\":\"tool\",\"passive\":\"summary\","
                     + "\"types\":[\"profile\",\"fact\"]}}";
-
     @Autowired private UserRepository userRepository;
     @Autowired private AgentPrincipalRepository principalRepository;
     @Autowired private WorkspaceAgentRepository bindingRepository;
@@ -90,14 +88,12 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private DerivedRunToolSurfaceResolver derivedRunToolSurfaceResolver;
-
     private RestTemplate patchClient;
     private UUID adminUserId;
     private UUID strangerUserId;
     private UUID workspaceId;
     private final List<UUID> seededRoleBindingIds = new ArrayList<>();
     private final List<UUID> principalIds = new ArrayList<>();
-
     @BeforeEach
     void initPatchClient() {
         // PATCH is not supported by HttpURLConnection (the shared RestTemplate's default factory).
@@ -218,8 +214,13 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "the persona lives in template_snapshot.systemPrompt");
         ObjectNode expected = before.deepCopy();
         expected.put("systemPrompt", prompt);
-        assertEquals(expected, snapshot,
-                "only the persona key may change; every other snapshot key is preserved verbatim");
+        expected.remove("personaRevision");
+        expected.remove("personaRevisions");
+        ObjectNode actual = snapshot.deepCopy();
+        actual.remove("personaRevision");
+        actual.remove("personaRevisions");
+        assertEquals(expected, actual,
+                "only the persona key and its history may change; every other snapshot key is preserved verbatim");
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM agent_principals WHERE id = CAST(? AS UUID) "
                         + "AND template_snapshot::jsonb ->> 'systemPrompt' = ?",
@@ -287,6 +288,51 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 .getStatusCode());
         assertEquals("第二版", agentPrincipalService.resolveSystemInstructionsForRun(
                 principalId.toString()), "each dispatch re-reads the snapshot (no caching)");
+    }
+
+    @Test
+    void personaHistoryKeepsEveryRevisionAndRestoreAppendsANewCurrentOne() {
+        fixture();
+        UUID principalId = createPrincipal("PersonaHistoryAgent");
+        JsonNode initialNode = principalRepository.findById(principalId).orElseThrow()
+                .getTemplateSnapshot().path("systemPrompt");
+        String initialPrompt = initialNode.isTextual() ? initialNode.asText() : null;
+        assertEquals(HttpStatus.OK, patch(principalId, body("systemPrompt", "第一版"), globalToken())
+                .getStatusCode());
+        assertEquals(HttpStatus.OK, patch(principalId, body("systemPrompt", "第二版"), globalToken())
+                .getStatusCode());
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(globalToken());
+        ResponseEntity<List> listed = restTemplate.exchange(
+                url("/api/v1/agent-principals/" + principalId + "/persona/revisions"),
+                HttpMethod.GET, new HttpEntity<>(headers), List.class);
+        assertEquals(HttpStatus.OK, listed.getStatusCode(), String.valueOf(listed.getBody()));
+        List<Map<String, Object>> revisions = (List<Map<String, Object>>) listed.getBody();
+        assertEquals(3, revisions.size(),
+                "the initial revision plus two writes; a write never overwrites: " + revisions);
+        assertEquals(3, revisions.get(0).get("revision"));
+        assertEquals("第二版", revisions.get(0).get("systemPrompt"));
+        assertEquals(2, revisions.get(1).get("revision"));
+        assertEquals("第一版", revisions.get(1).get("systemPrompt"));
+        assertEquals(1, revisions.get(2).get("revision"));
+        assertEquals(initialPrompt, revisions.get(2).get("systemPrompt"));
+
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<Void> restored = patchClient.exchange(
+                url("/api/v1/agent-principals/" + principalId + "/persona/revisions/1/restore"),
+                HttpMethod.POST, new HttpEntity<>(null, headers), Void.class);
+        assertEquals(HttpStatus.NO_CONTENT, restored.getStatusCode());
+
+        ResponseEntity<List> after = restTemplate.exchange(
+                url("/api/v1/agent-principals/" + principalId + "/persona/revisions"),
+                HttpMethod.GET, new HttpEntity<>(headers), List.class);
+        List<Map<String, Object>> appended = (List<Map<String, Object>>) after.getBody();
+        assertEquals(4, appended.size(), "restore is an append: " + appended);
+        assertEquals(4, appended.get(0).get("revision"));
+        assertEquals(initialPrompt, appended.get(0).get("systemPrompt"));
+        assertEquals(initialPrompt, agentPrincipalService.resolveSystemInstructionsForRun(
+                principalId.toString()), "the next dispatch reads the restored current revision");
     }
 
     @Test
@@ -549,7 +595,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
     }
 
     @Test
-    void patchRequiresTheTierAuthority() {
+    void patchRequiresCreatorOrManagementAuthority() {
         fixture();
         UUID principalId = createPrincipal("OwnerOnlyMemoryAgent");
 
@@ -557,7 +603,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 tokenOf(strangerUserId));
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), String.valueOf(response.getBody()));
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", response.getBody().get("code"));
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", response.getBody().get("code"));
         assertNull(principalRepository.findById(principalId).orElseThrow().getContextPolicy(),
                 "a stranger must not write somebody else's memory policy");
     }
@@ -647,7 +693,6 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
     private UUID createPrincipal(String name) {
         return UUID.fromString(String.valueOf(createPrincipalResponse(name).get("principalId")));
     }
-
     private Map<String, Object> createPrincipalResponse(String name) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
@@ -658,8 +703,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         principalIds.add(UUID.fromString(String.valueOf(response.getBody().get("principalId"))));
         return response.getBody();
     }
-
-    /** Seeds the exact provenance a builtin-template create writes (V95 CHECK + V170 cross-axis CHECK). */
+    /** Seeds the exact provenance a builtin-template create writes (origin + preset_id). */
     private UUID seedPresetGuard(String name) {
         var snapshot = objectMapper.createObjectNode();
         snapshot.putNull("templateId");
@@ -669,25 +713,18 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 adminUserId.toString(), name, null, snapshot,
                 null, null, null, null,
                 AgentPrincipal.ORIGIN_SYSTEM_PRESET, "00000000-0000-4000-8000-0000000000a2", null,
-                ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
-                // task-173 (V170): a builtin preset principal is INSTANCE-owned by definition, and the
-                // cross-axis CHECK refuses the contradictory shape instead of letting the fixture drift.
-                AgentPrincipal.OWNERSHIP_INSTANCE);
-        // D-174: tiers are gone; the seed keeps its legacy owner column (data preserved).
-        guard.setOwnerUserId(adminUserId);
+                ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS);
         guard = principalRepository.saveAndFlush(guard);
         principalIds.add(guard.getId());
         return guard.getId();
     }
-
-    /** 2026-11-04 裁定（PLAN-0629）：列表只含「绑定了这里 ∪ 在这里持有角色绑定」的主体。 */
+    /** PLAN-0629: the list contains bound rows plus rows holding a role binding here. */
     private void bindToWorkspace(UUID principalId) {
         ResponseEntity<Map> response = exchange(HttpMethod.PUT,
                 "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,
                 workspaceToken(), Map.of("permissions", List.of()));
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
     }
-
     private List<Map<String, Object>> listAgents() {
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/workspaces/" + workspaceId + "/agents", workspaceToken(), null);
@@ -696,13 +733,9 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         assertNotNull(agents, "the frozen {agents:[...]} envelope: " + response.getBody());
         return agents;
     }
-
     private Map<String, Object> body(String key, Object value) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put(key, value);
-        return body;
+        Map<String, Object> body = new LinkedHashMap<>(); body.put(key, value); return body;
     }
-
     private Map<String, Object> personalPrincipalRow(UUID principalId) {
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/agent-principals", globalToken(), null);
@@ -715,47 +748,30 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("principal not listed: " + principals));
     }
-
     private ResponseEntity<Map> patch(UUID principalId, Map<String, Object> body, String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // D22：写面必须带显式 workspace 上下文（否则 409 WORKSPACE_CONTEXT_REQUIRED）。
+        // Keep an explicit workspace context; authority is evaluated against bound workspaces.
         headers.set("X-Workspace-Id", workspaceId.toString());
         return patchClient.exchange(url("/api/v1/agent-principals/" + principalId),
                 HttpMethod.PATCH, new HttpEntity<>(body, headers), Map.class);
     }
-
     private void assertBadRequest(UUID principalId, Map<String, Object> body, String why) {
         ResponseEntity<Map> response = patch(principalId, body, globalToken());
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), why + " — " + response.getBody());
         assertEquals("INVALID_REQUEST", response.getBody().get("code"), why);
     }
-
     private int auditCount(UUID principalId, String action) {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE action = ? "
                         + "AND CAST(resource_id AS VARCHAR) = ?",
                 Integer.class, action, principalId.toString());
     }
-
-    private String globalToken() {
-        return tokenOf(adminUserId);
-    }
-
-    private String workspaceToken() {
-        return TestDataFactory.createWorkspaceToken(adminUserId.toString(), emailOf(adminUserId), "USER",
-                workspaceId.toString(), 0);
-    }
-
-    private String tokenOf(UUID userId) {
-        return TestDataFactory.createGlobalToken(userId.toString(), emailOf(userId), "USER", 0);
-    }
-
-    private String emailOf(UUID userId) {
-        return userRepository.findById(userId).orElseThrow().getEmail();
-    }
-
+    private String globalToken() { return tokenOf(adminUserId); }
+    private String workspaceToken() { return TestDataFactory.createWorkspaceToken(adminUserId.toString(), emailOf(adminUserId), "USER", workspaceId.toString(), 0); }
+    private String tokenOf(UUID userId) { return TestDataFactory.createGlobalToken(userId.toString(), emailOf(userId), "USER", 0); }
+    private String emailOf(UUID userId) { return userRepository.findById(userId).orElseThrow().getEmail(); }
     private void deleteUser(UUID userId) {
         if (userId == null) {
             return;
@@ -766,7 +782,6 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 roleBindingRepository.findBySubjectTypeAndSubjectId("user", userId));
         userRepository.deleteById(userId);
     }
-
     private JsonNode readJson(String json) {
         try {
             return objectMapper.readTree(json);
@@ -774,12 +789,8 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
             throw new IllegalStateException("fixture JSON is invalid: " + json, e);
         }
     }
-
     /** Jackson-2 tree lowered to plain Java so the Jackson-3 wire converter sends the document. */
-    private Object plainJson(String json) {
-        return objectMapper.convertValue(readJson(json), Object.class);
-    }
-
+    private Object plainJson(String json) { return objectMapper.convertValue(readJson(json), Object.class); }
     private ResponseEntity<Map> exchange(HttpMethod method, String path, String token, Object body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

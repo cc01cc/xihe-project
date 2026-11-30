@@ -104,7 +104,7 @@ public class AuditReadService {
                               List<Map<String, Object>> attempts) {}
 
     /** task-1238: one principal's window aggregate — runs from chat_runs, tools via run_id. */
-    public record PrincipalAuditRow(UUID principalId, String principalName, String ownership,
+    public record PrincipalAuditRow(UUID principalId, String principalName, String origin,
                                     long runCount, long toolCallCount,
                                     Map<String, Long> runOutcomes,
                                     Map<String, Long> toolOutcomes,
@@ -213,10 +213,10 @@ public class AuditReadService {
 
         Clause runClause = clause(userId, principalId, "r.created_at", from, to);
         String runSql = "SELECT r.agent_principal_id AS principal_id, p.name AS principal_name,"
-                + " p.ownership AS ownership, COUNT(*) AS run_count, MIN(r.created_at) AS first_at,"
+                + " p.origin AS origin, COUNT(*) AS run_count, MIN(r.created_at) AS first_at,"
                 + " MAX(COALESCE(r.terminal_at, r.created_at)) AS last_at"
                 + " FROM chat_runs r LEFT JOIN agent_principals p ON p.id = r.agent_principal_id"
-                + runClause.where() + " GROUP BY r.agent_principal_id, p.name, p.ownership"
+                + runClause.where() + " GROUP BY r.agent_principal_id, p.name, p.origin"
                 + " ORDER BY MAX(COALESCE(r.terminal_at, r.created_at)) DESC, r.agent_principal_id";
         List<Object> runParams = new ArrayList<>(runClause.params());
         if (principalId == null) {
@@ -227,7 +227,7 @@ public class AuditReadService {
             RowBuilder row = rows.computeIfAbsent(rs.getObject("principal_id", UUID.class),
                     RowBuilder::new);
             row.principalName = rs.getString("principal_name");
-            row.ownership = rs.getString("ownership");
+            row.origin = rs.getString("origin");
             row.runCount = rs.getLong("run_count");
             row.firstEventAt = earlier(row.firstEventAt, instant(rs, "first_at"));
             row.lastEventAt = later(row.lastEventAt, instant(rs, "last_at"));
@@ -340,7 +340,7 @@ public class AuditReadService {
     private static final class RowBuilder {
         private final UUID principalId;
         private String principalName;
-        private String ownership;
+        private String origin;
         private long runCount;
         private long toolCallCount;
         private final Map<String, Long> runOutcomes = new LinkedHashMap<>();
@@ -353,7 +353,7 @@ public class AuditReadService {
         }
 
         private PrincipalAuditRow build() {
-            return new PrincipalAuditRow(principalId, principalName, ownership, runCount,
+            return new PrincipalAuditRow(principalId, principalName, origin, runCount,
                     toolCallCount,
                     Collections.unmodifiableMap(new LinkedHashMap<>(runOutcomes)),
                     Collections.unmodifiableMap(new LinkedHashMap<>(toolOutcomes)),

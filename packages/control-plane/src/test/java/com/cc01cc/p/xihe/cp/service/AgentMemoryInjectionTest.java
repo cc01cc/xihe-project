@@ -203,7 +203,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName(name);
         principal.setCreatedByUserId(owner.toString());
-        principal.setOwnerUserId(owner);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         return principalRepository.saveAndFlush(principal).getId();
     }

@@ -85,7 +85,7 @@ public final class AuditViews {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("principalId", uuid(row.principalId()));
         view.put("principalName", row.principalName());
-        view.put("ownership", row.ownership());
+        view.put("origin", row.origin());
         view.put("runCount", row.runCount());
         view.put("toolCallCount", row.toolCallCount());
         view.put("runOutcomes", row.runOutcomes());

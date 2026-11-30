@@ -144,11 +144,6 @@ public class AgentPrincipalService {
         return this.creation.createPrincipalFromTemplate(actorUserId, name, templateId, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds);
     }
     @Transactional
-    public AgentPrincipal createInstancePrincipal(String actorUserId, String name, String templateId, String defaultModelProvider, String defaultModelName, JsonNode allowedModels, JsonNode hooks,
-                List<UUID> roleIds) {
-        return this.creation.createInstancePrincipal(actorUserId, name, templateId, defaultModelProvider, defaultModelName, allowedModels, hooks, roleIds);
-    }
-    @Transactional
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId, JsonNode templateSnapshot) {
         return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot);
     }
@@ -162,12 +157,6 @@ public class AgentPrincipalService {
                 JsonNode hooks, String origin, String presetId, List<UUID> roleIds, String authorizationAction) {
         return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds,
                     authorizationAction);
-    }
-    @Transactional
-    public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId, JsonNode templateSnapshot, String defaultModelProvider, String defaultModelName, JsonNode allowedModels,
-                JsonNode hooks, String origin, String presetId, List<UUID> roleIds, String authorizationAction, String ownership) {
-        return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds,
-                    authorizationAction, ownership);
     }
     @Transactional(readOnly = true)
     public String resolveSystemInstructionsForRun(String principalId) { return this.creation.resolveSystemInstructionsForRun(principalId); }
@@ -204,20 +193,12 @@ public class AgentPrincipalService {
     @Transactional
     public boolean disablePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.disablePrincipal(actorUserId, principalId); }
     @Transactional
-    public boolean disableInstancePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.disableInstancePrincipal(actorUserId, principalId); }
-    @Transactional
     public boolean enablePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.enablePrincipal(actorUserId, principalId); }
-    @Transactional
-    public boolean enableInstancePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.enableInstancePrincipal(actorUserId, principalId); }
     @Transactional
     public JsonNode updatePrincipalHooks(String actorUserId, UUID principalId, JsonNode hooks) { return this.settings.updatePrincipalHooks(actorUserId, principalId, hooks); }
     @Transactional
     public PrincipalSettings applyPrincipalSettings(String actorUserId, UUID principalId, PrincipalSettingsPatch patch) {
-        return applySettingsWithPersonaHistory(actorUserId, principalId, patch, false);
-    }
-    @Transactional
-    public PrincipalSettings applyInstancePrincipalSettings(String actorUserId, UUID principalId, PrincipalSettingsPatch patch) {
-        return applySettingsWithPersonaHistory(actorUserId, principalId, patch, true);
+        return applySettingsWithPersonaHistory(actorUserId, principalId, patch);
     }
 
     /** Read face for the persona history; visibility is the same principal read gate. */
@@ -227,38 +208,10 @@ public class AgentPrincipalService {
         return readPersonaRevisions(principalId);
     }
 
-    /**
-     * task-1675 instance-prefix read face. The user-prefix read gate deliberately refuses
-     * INSTANCE-owned rows (task-173), so the platform detail panel needs its own door. The
-     * service still enforces the lifecycle authority; the controller adds the same
-     * {@code cap:instance:admin} + {@code MANAGE_AGENT_PRINCIPALS} gate as every other instance write.
-     */
-    @Transactional(readOnly = true)
-    public List<PersonaRevision> instancePersonaRevisions(String actorUserId, UUID principalId) {
-        UUID actorId = lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
-        lifecycle.requireUser(actorId);
-        AgentPrincipal principal = requireInstancePrincipal(principalId);
-        lifecycle.requireLifecycleAuthority(actorId, principal);
-        return readPersonaRevisions(principal);
-    }
-
     /** Restore appends a new revision; old revisions are never rewritten. */
     @Transactional
     public PrincipalSettings restorePersonaRevision(String actorUserId, UUID principalId, int revision) {
-        // The user prefix must keep refusing INSTANCE-owned rows; applyPrincipalSettings owns that
-        // door check. The instance prefix has its own method below.
-        return restorePersonaRevision(actorUserId, principalId, revision, false);
-    }
-
-    /** task-1675 instance-prefix restore: same append-only rule, instance write door. */
-    @Transactional
-    public PrincipalSettings restoreInstancePersonaRevision(String actorUserId, UUID principalId,
-                                                            int revision) {
-        UUID actorId = lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
-        lifecycle.requireUser(actorId);
-        AgentPrincipal principal = requireInstancePrincipal(principalId);
-        lifecycle.requireLifecycleAuthority(actorId, principal);
-        return restorePersonaRevision(actorUserId, principalId, revision, true);
+        return restorePersonaRevisionInternal(actorUserId, principalId, revision);
     }
 
     /**
@@ -294,9 +247,7 @@ public class AgentPrincipalService {
     @Transactional(readOnly = true)
     public AgentPrincipalView getPrincipal(String actorUserId, UUID principalId) { return this.reads.getPrincipal(actorUserId, principalId); }
     @Transactional(readOnly = true)
-    public List<AgentPrincipalView> listInstancePrincipals() { return this.reads.listInstancePrincipals(); }
-    @Transactional(readOnly = true)
-    public boolean isOwnedBy(UUID principalId, UUID userId) { return this.reads.isOwnedBy(principalId, userId); }
+    public boolean isCreatedBy(UUID principalId, UUID userId) { return this.reads.isCreatedBy(principalId, userId); }
     /** task-106: the durable-audit detail shape for default-flag changes (ids only, escaped). */
     static final java.util.Comparator<WorkspaceAgentView> WORKSPACE_AGENT_LIST_ORDER = java.util.Comparator
             .comparing((WorkspaceAgentView view) -> view.name() == null
@@ -392,8 +343,7 @@ public class AgentPrincipalService {
     public record PersonaRevision(int revision, String systemPrompt, String createdAt, String createdBy) {}
 
     private PrincipalSettings applySettingsWithPersonaHistory(String actorUserId, UUID principalId,
-                                                              PrincipalSettingsPatch patch,
-                                                              boolean instancePrefix) {
+                                                              PrincipalSettingsPatch patch) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(AgentPrincipalService::principalNotFound);
         ObjectNode snapshot = snapshot(principal);
@@ -407,9 +357,7 @@ public class AgentPrincipalService {
             ensureInitialPersonaRevision(snapshot, principal, current);
             principal.setTemplateSnapshot(snapshot);
         }
-        PrincipalSettings result = instancePrefix
-                ? this.settings.applyInstancePrincipalSettings(actorUserId, principalId, patch)
-                : this.settings.applyPrincipalSettings(actorUserId, principalId, patch);
+        PrincipalSettings result = this.settings.applyPrincipalSettings(actorUserId, principalId, patch);
         if (!changed) {
             return result;
         }
@@ -434,8 +382,8 @@ public class AgentPrincipalService {
         return result;
     }
 
-    private PrincipalSettings restorePersonaRevision(String actorUserId, UUID principalId,
-                                                     int revision, boolean instancePrefix) {
+    private PrincipalSettings restorePersonaRevisionInternal(String actorUserId, UUID principalId,
+                                                             int revision) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(AgentPrincipalService::principalNotFound);
         PersonaRevision target = readPersonaRevisions(principal).stream()
@@ -447,18 +395,7 @@ public class AgentPrincipalService {
                 null, false, null, false, null, false,
                 null, false, null, false, null, false,
                 target.systemPrompt(), true);
-        return instancePrefix
-                ? applyInstancePrincipalSettings(actorUserId, principalId, patch)
-                : applyPrincipalSettings(actorUserId, principalId, patch);
-    }
-
-    private AgentPrincipal requireInstancePrincipal(UUID principalId) {
-        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
-                .orElseThrow(AgentPrincipalService::principalNotFound);
-        if (!principal.isInstanceOwned()) {
-            throw principalNotFound();
-        }
-        return principal;
+        return applyPrincipalSettings(actorUserId, principalId, patch);
     }
 
     private List<PersonaRevision> readPersonaRevisions(UUID principalId) {
@@ -553,10 +490,7 @@ public class AgentPrincipalService {
     }
     /** PLAN-0622 M1.2 wire projection of a principal (list route, not the workspace binding). */
     public record AgentPrincipalView(UUID principalId, String name, String templateId, String templateName,
-                                     Instant createdAt, UUID ownerUserId,
-                                     // task-173 (V170): USER or INSTANCE — the read face finally answers
-                                     // "who owns this row" instead of leaving it to the request path.
-                                     String ownership,
+                                     Instant createdAt, String origin,
                                      String defaultModelProvider, String defaultModelName,
                                      // task-959 / R38 (user ruling 2026-11-24): Agent ↔ model is
                                      // many-to-one — one principal binds exactly one provider+model
@@ -571,7 +505,8 @@ public class AgentPrincipalService {
                                      // only that key, never the CP-owned snapshot keys beside it.
                                      String systemPrompt) {}
     public record WorkspaceAgentView(UUID principalId, String name, String templateId,
-                                     String templateName, Instant createdAt, JsonNode permissions,
+                                     String templateName, Instant createdAt, String origin,
+                                     JsonNode permissions,
                                      boolean bound, boolean disabled, JsonNode hooks,
                                      JsonNode contextPolicy,
                                      // PLAN-0629: the workspace-scoped roles that authorize this row.
@@ -579,21 +514,10 @@ public class AgentPrincipalService {
                                      // D-1109: provenance of the frozen cap (null = no cap row).
                                      String capSource) {}
     /**
-     * task-930: one bindable-candidate row ({@link #listBindableCandidates}).
-     *
-     * <p>{@code ownership} is the stored {@code agent_principals.ownership} value ({@code USER} /
-     * {@code INSTANCE}) — the same vocabulary {@code GET /api/v1/agent-principals} uses. It is
-     * deliberately <b>not</b> named {@code scope}: PLAN-0629 retired the workspace-agent {@code scope}
-     * field because reach is produced by a preset binding, not by that column, and DEV-037 forbids
-     * bare "scope" (it now means one of two different things). INSTANCE-owned rows cannot appear
-     * here (the pool excludes them), so the value is {@code USER} by construction — declared as a
-     * projection rather than a constant so a future pool change stays honest.</p>
-     *
-     * <p>{@code disabled}/{@code bindable}/{@code unbindableReason}: a disabled principal is still
-     * listed (the operator just created it and needs to understand why the bind action is off), but
-     * {@code bindable=false} with the write face's own refusal code.</p>
+     * One bindable-candidate row. {@code origin} distinguishes the builtin system preset from an
+     * ordinary organization member without reintroducing a second management axis.
      */
-    public record BindableCandidate(UUID principalId, String name, String ownership,
+    public record BindableCandidate(UUID principalId, String name, String origin,
                                     boolean disabled,
                                     boolean bindable, String unbindableReason) {}
     record ActiveWorkspaceBinding(AgentPrincipal principal, WorkspaceAgent workspaceAgent) {}
@@ -635,47 +559,4 @@ public class AgentPrincipalService {
         }
     }
 
-    /**
-     * task-1675 instance-prefix persona read/restore. Kept beside the user-prefix controller so a
-     * platform-owned row never needs the user-prefix read face, which by contract never answers an
-     * INSTANCE row. The gate is the instance write gate used by {@code InstanceAgentPrincipalController}.
-     */
-    @RestController
-    @RequestMapping("/api/v1/instance/agent-principals/{principalId}/persona")
-    public static class InstancePersonaRevisionController {
-
-        private static final String INSTANCE_PERSONA_GATE =
-                "@requesterAuthority.holdsCapabilityAtom('instance:admin')"
-                        + " and @requesterAuthority.holdsActionAtom('MANAGE_AGENT_PRINCIPALS')";
-
-        private final AgentPrincipalService service;
-
-        public InstancePersonaRevisionController(AgentPrincipalService service) {
-            this.service = service;
-        }
-
-        @GetMapping("/revisions")
-        @org.springframework.security.access.prepost.PreAuthorize(INSTANCE_PERSONA_GATE)
-        List<PersonaRevision> revisions(@PathVariable String principalId) {
-            return service.instancePersonaRevisions(TenantContext.getUserId(),
-                    parse(principalId));
-        }
-
-        @PostMapping("/revisions/{revision}/restore")
-        @org.springframework.security.access.prepost.PreAuthorize(INSTANCE_PERSONA_GATE)
-        ResponseEntity<Void> restore(@PathVariable String principalId,
-                                     @PathVariable int revision) {
-            service.restoreInstancePersonaRevision(TenantContext.getUserId(), parse(principalId), revision);
-            return ResponseEntity.noContent().build();
-        }
-
-        private static UUID parse(String value) {
-            try {
-                return UUID.fromString(value);
-            } catch (IllegalArgumentException failure) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                        "A valid principal id is required");
-            }
-        }
-    }
 }

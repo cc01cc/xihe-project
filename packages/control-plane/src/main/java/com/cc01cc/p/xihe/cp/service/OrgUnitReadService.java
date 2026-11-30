@@ -109,7 +109,7 @@ public class OrgUnitReadService {
         List<OrgUnitWireView.Member> members = units.findMembers(unit.id(), unit.path(), includeDescendants)
                 .stream()
                 .map(m -> new OrgUnitWireView.Member(
-                        m.memberKind(), m.memberId(), m.orgUnitId(), m.displayName(), m.ownership()))
+                        m.memberKind(), m.memberId(), m.orgUnitId(), m.displayName(), m.origin()))
                 .toList();
         return new OrgUnitWireView.MemberList(members);
     }

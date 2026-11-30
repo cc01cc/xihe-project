@@ -44,7 +44,7 @@ class PrincipalBindingSupport {
     }
 
     WorkspaceAgent upsertWorkspaceCap(String actorUserId, UUID workspaceId, UUID principalId,
-                                              JsonNode requestedPermissions, boolean ownerOnlyBinding) {
+                                              JsonNode requestedPermissions, boolean explicitBinding) {
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
         s.lifecycle.requireUser(actorId);
         // D-180 锁序：mutex 先于默认角色行锁与 binding/principal 写入（同 create）。
@@ -58,9 +58,7 @@ class PrincipalBindingSupport {
         // resolveCapFor stays the single entry, untouched.
         s.settings.requireMutableCap(principal);
         s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
-        if (ownerOnlyBinding) {
-            s.lifecycle.requireBindingAuthority(actorId, principal);
-        } else if (!s.lifecycle.isVisibleToCreator(actorId, principal)) {
+        if (!explicitBinding && !s.lifecycle.isCreatedBy(actorId, principal)) {
             return null;
         }
 
@@ -103,11 +101,11 @@ class PrincipalBindingSupport {
         //
         // task-1015: the default-materialize path is a SYSTEM write of the upper layer's roster, not
         // the creator granting someone atoms it holds. Keeping the D-160 caller-subset rule there made
-        // every non-owner creator lose its defaults to agent-only baseline atoms (observed:
-        // action:network@*), so only the principal ceiling is evaluated on that path. The manual face
-        // below still enforces both ceilings.
+        // every non-creator workspace owner lose its defaults to agent-only baseline atoms (observed:
+        // action:network@*), so only the principal ceiling is evaluated on that path. The explicit
+        // bind face below still enforces both ceilings.
         List<String> overActor = List.of();
-        if (ownerOnlyBinding) {
+        if (explicitBinding) {
             Set<GrantIntersectionEvaluator.PermissionAtom> actorComparable = new LinkedHashSet<>(cap);
             String cloneAtom = com.cc01cc.p.xihe.cp.policy.AtomNames.action(ToolFaceRegistry.ACTION_CLONE);
             actorComparable.removeIf(atom -> cloneAtom.equals(atom.actionClass()));
@@ -146,8 +144,8 @@ class PrincipalBindingSupport {
         ensureWorkspaceRoleBinding(principalId, workspaceId, actorId);
         ObjectNode detail = s.objectMapper.createObjectNode();
         detail.put("authorizationAction",
-                ownerOnlyBinding ? "MANAGE_WORKSPACE_AGENTS" : AgentPrincipalService.DEFAULT_MATERIALIZE_SOURCE);
-        if (!ownerOnlyBinding) {
+                explicitBinding ? "MANAGE_WORKSPACE_AGENTS" : AgentPrincipalService.DEFAULT_MATERIALIZE_SOURCE);
+        if (!explicitBinding) {
             detail.put("source", AgentPrincipalService.DEFAULT_MATERIALIZE_SOURCE);
         }
         detail.put("principalId", principalId.toString());
@@ -284,7 +282,8 @@ class PrincipalBindingSupport {
                 actorId, workspaceId.toString());
     }
 
-    void bindInstanceRoles(UUID principalId, UUID actorId, List<UUID> roleIds) {        List<UUID> effective = roleIds == null || roleIds.isEmpty()
+    void bindInstanceRoles(UUID principalId, UUID actorId, List<UUID> roleIds) {
+        List<UUID> effective = roleIds == null || roleIds.isEmpty()
                 ? List.of(requireRole(AgentPrincipalService.DEFAULT_AGENT_INSTANCE_ROLE).getId())
                 : roleIds;
         List<UUID> existing = s.roleBindingRepository

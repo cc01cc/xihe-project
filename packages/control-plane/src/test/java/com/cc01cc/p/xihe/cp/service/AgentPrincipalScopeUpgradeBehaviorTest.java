@@ -110,13 +110,13 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
         Response created = send(owner.token(), AgentPrincipalScopeUpgradeFixture.WORKSPACE_ID.toString(),
                 "POST", "/api/v1/agent-principals", Map.of("name", "v19tierless"));
         assertEquals(201, created.status(), created.body().toString());
-        assertTrue(created.body().path("ownerUserId").isNull(),
-                "D-174: create no longer derives an owner from a legacy tier");
+        assertEquals("USER", created.body().path("origin").asText(),
+                "the create produces an ordinary organization member");
         assertFalse(created.body().has("scope"), "the removed tier field must not reappear: "
                 + created.body());
         UUID principalId = UUID.fromString(created.body().path("principalId").asText());
-        assertEquals(0, count("SELECT count(*) FROM agent_principals AS p"
-                + " WHERE p.id = CAST(? AS UUID) AND p.owner_user_id IS NOT NULL", principalId.toString()));
+        assertEquals(1, count("SELECT count(*) FROM agent_principals AS p"
+                + " WHERE p.id = CAST(? AS UUID) AND p.origin = 'USER'", principalId.toString()));
         assertEquals(1, count("SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_created'"
                 + " AND resource_id::text = ? AND details::jsonb->>'authorizationAction' ="
                 + " 'MANAGE_WORKSPACE_AGENTS'", principalId.toString()),
@@ -143,7 +143,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
     }
 
     @Test
-    void listUsesBindingAndOwnerNotLegacyTier() throws Exception {
+    void listUsesBindingAndCreatorNotLegacyTier() throws Exception {
         Actor outsider = register("v19outsider");
         workspaceFixture.createOwnedWorkspace("v19 own workspace", outsider.userId());
 
@@ -220,7 +220,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
     }
 
     @Test
-    void globalDisableAndPatchAreOwnerScopedAndAudited() throws Exception {
+    void globalDisableAndPatchAreCreatorScopedAndAudited() throws Exception {
         UUID personal = AgentPrincipalScopeUpgradeFixture.PERSONAL_PRINCIPAL_ID;
         Actor outsider = register("v19notowner");
         workspaceFixture.createOwnedWorkspace("v19 outsider workspace", outsider.userId());
@@ -255,11 +255,11 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
         Response denyDisable = send(outsider.token(), null, "POST", "/api/v1/agent-principals/"
                 + personal + "/disable", null);
         assertEquals(403, denyDisable.status(), denyDisable.body().toString());
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", denyDisable.body().path("code").asText());
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", denyDisable.body().path("code").asText());
         Response denyPatch = send(outsider.token(), null, "PATCH", "/api/v1/agent-principals/"
                 + personal, Map.of("contextPolicy", plain("{\"memory\":{\"enabled\":false}}")));
         assertEquals(403, denyPatch.status(), denyPatch.body().toString());
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", denyPatch.body().path("code").asText());
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", denyPatch.body().path("code").asText());
         assertEquals("true", string("SELECT context_policy->'memory'->>'enabled'"
                 + " FROM agent_principals WHERE id = CAST(? AS UUID)", personal.toString()),
                 "the denied patch must not change the stored policy");
@@ -339,7 +339,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
     }
 
     @Test
-    void instancePrincipalVisibilityFollowsWorkspaceBinding() throws Exception {
+    void formerInstanceRowVisibilityFollowsWorkspaceBinding() throws Exception {
         UUID wsB = workspaceFixture.createOwnedWorkspace("v19 instance visibility",
                 owner.userId()).getId();
         String principalId = AgentPrincipalScopeUpgradeFixture.INSTANCE_PRINCIPAL_ID.toString();
@@ -348,7 +348,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
                 null);
         assertEquals(200, before.status(), before.body().toString());
         assertFalse(before.body().path("principals").toString().contains(principalId),
-                "wsB must not expose the INSTANCE-tier principal before an explicit wsB binding");
+                "wsB must not expose the former instance-door member before an explicit binding");
 
         Response bound = send(owner.token(), wsB.toString(), "PUT",
                 "/api/v1/workspaces/" + wsB + "/agents/" + principalId, Map.of("permissions", List.of()));
@@ -368,7 +368,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
                 scopeLeaked |= row.has("scope");
             }
         }
-        assertTrue(visible, "the explicit wsB binding must make the INSTANCE principal visible");
+        assertTrue(visible, "the explicit wsB binding must make the ordinary member visible");
         assertFalse(scopeLeaked, listed.body().toString());
 
         Session session = new Session();
@@ -376,6 +376,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
         session.setWorkspaceId(wsB.toString());
         session.setUserId(owner.userId());
         session.setTitle("v19 instance visibility session");
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         UUID sessionId = sessionRepository.saveAndFlush(session).getId();
 
         Response participant = send(owner.token(), wsB.toString(), "POST",
@@ -447,6 +448,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
         session.setWorkspaceId(AgentPrincipalScopeUpgradeFixture.WORKSPACE_ID.toString());
         session.setUserId(owner.userId());
         session.setTitle("v19 scope upgrade session");
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         return sessionRepository.saveAndFlush(session).getId();
     }
 

@@ -109,11 +109,9 @@ public class AgentPrincipalBindingAuthority {
         }
         boolean visible = agentPrincipalService.listWorkspaceAgents(actor, workspace).stream()
                 .anyMatch(view -> principal.equals(view.principalId()))
-                // 创建者首绑权（BL-352）：放宽的是**可见性**，不是**管理权**；原子门在前，见 require() :61-68。
-                // 起因：创建出来的主体既没有 ownerUserId（D-174：create 不自动归属）也没有任何工作区绑定，
-                // 于是"绑定要求可见、可见由绑定产生"形成死锁 —— workspace OWNER 无法用纯 API 给自己的
-                // 新主体完成首次绑定（lab 实测 404 AGENT_PRINCIPAL_NOT_FOUND）。
-                // 只用 createdByUserId 比较：不写行、不授角色、不跨 scope 求值。
+                // 创建者首绑权（BL-352）：放宽的是**可见性**，不是**管理权**；原子门在前。
+                // 新建主体没有工作区绑定，若严格按绑定判可见会形成死锁。这里只用
+                // createdByUserId 比较：不写行、不授角色、不跨 scope 求值。
                 || isCreator(principal, actor);
         if (!visible) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",

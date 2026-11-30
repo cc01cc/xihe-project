@@ -1,16 +1,15 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -28,26 +27,15 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 
 /**
- * task-1015: workspace default materialization must not inherit the manual bind's owner-only rule.
- *
- * <p>Three visibility states on one real PostgreSQL database and the real creation path:</p>
- * <ul>
- *   <li>A-owned principal — visible to the creator A ⇒ materialized;</li>
- *   <li>owner-less principal (shared) — visible to any authorized creator ⇒ materialized;</li>
- *   <li>B-owned principal — invisible to A ⇒ skipped, and creation still succeeds.</li>
- * </ul>
- *
- * <p>The second half is the negative assertion: the SAME A calling the manual
- * {@link AgentPrincipalService#setWorkspaceCap} for B's principal still gets
- * {@code 403 AGENT_PRINCIPAL_OWNER_MISMATCH}. The default path must not widen the human face.</p>
+ * task-1015 / task-1658: default materialization reads creator visibility; it does not inherit a
+ * second ownership axis. A workspace creator materializes only the organization members they
+ * created, while an explicit bind by a workspace manager can bind any active member.
  */
 class DefaultAgentOwnerBoundaryIntegrationTest extends AbstractIntegrationTest {
 
@@ -88,8 +76,6 @@ class DefaultAgentOwnerBoundaryIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private AgentPrincipalService agentPrincipalService;
     @Autowired
-    private AgentPrincipalRepository agentPrincipals;
-    @Autowired
     private WorkspaceService workspaceService;
     @Autowired
     private WorkspaceAgentRepository workspaceAgents;
@@ -97,36 +83,37 @@ class DefaultAgentOwnerBoundaryIntegrationTest extends AbstractIntegrationTest {
     private ConfigService configService;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @TempDir
     Path workspaceRoot;
 
     @Test
-    void aNonOwnerCreatorStillInheritsOnlyThePrincipalsItCanSee() {
+    void workspaceDefaultMaterializesOnlyPrincipalsCreatedByItsCreator() {
         User creator = newUser("task1015-creator");
         User foreign = newUser("task1015-foreign");
 
         AgentPrincipal visible = newAgent("Task1015Visible");
-        AgentPrincipal shared = newAgent("Task1015Shared");
+        AgentPrincipal secondVisible = newAgent("Task1015SecondVisible");
         AgentPrincipal invisible = newAgent("Task1015Invisible");
 
-        // The entity has no owner setter on the create path (D-174 keeps owner NULL), so the fixture
-        // writes the exact column the visibility predicate reads.
-        assertEquals(1, jdbc.update("UPDATE agent_principals SET owner_user_id = ?::uuid WHERE id = ?::uuid",
+        // created_by is the visibility fact for the personal view; there is no owner column.
+        assertEquals(1, jdbc.update("UPDATE agent_principals SET created_by_user_id = ?::uuid WHERE id = ?::uuid",
                 creator.getId().toString(), visible.getId().toString()));
-        assertEquals(1, jdbc.update("UPDATE agent_principals SET owner_user_id = ?::uuid WHERE id = ?::uuid",
+        assertEquals(1, jdbc.update("UPDATE agent_principals SET created_by_user_id = ?::uuid WHERE id = ?::uuid",
+                creator.getId().toString(), secondVisible.getId().toString()));
+        assertEquals(1, jdbc.update("UPDATE agent_principals SET created_by_user_id = ?::uuid WHERE id = ?::uuid",
                 foreign.getId().toString(), invisible.getId().toString()));
-        assertNull(agentPrincipals.findById(shared.getId()).orElseThrow().getOwnerUserId(),
-                "the third principal stays owner-less, i.e. shared");
 
-        setInstanceDefault(List.of(visible.getId(), shared.getId(), invisible.getId()));
+        setInstanceDefault(List.of(visible.getId(), secondVisible.getId(), invisible.getId()));
 
         Workspace workspace = createWorkspace("task1015 non-owner create", creator.getId().toString());
         assertNotNull(workspace.getId(), "a skipped default must never block workspace creation");
 
         List<WorkspaceAgent> bindings = workspaceAgents.findByIdWorkspaceId(workspace.getId());
-        assertEquals(2, bindings.size(), "visible + shared land; the foreign-owned one is skipped");
-        assertEquals(sortedIds(visible.getId(), shared.getId()), principalIds(bindings));
+        assertEquals(2, bindings.size(), "the creator's two rows land; the foreign-created one is skipped");
+        assertEquals(sortedIds(visible.getId(), secondVisible.getId()), principalIds(bindings));
         for (WorkspaceAgent binding : bindings) {
             assertEquals(WorkspaceAgent.CAP_SOURCE_BASELINE, binding.getCapSource(),
                     "the default path keeps inheriting the role baseline");
@@ -145,25 +132,22 @@ class DefaultAgentOwnerBoundaryIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void manualBindingStillRefusesAForeignOwnedPrincipal() {
+    void anExplicitBindCanBindAnotherCreatorsOrganizationMember() {
         User creator = newUser("task1015-manual-creator");
         User foreign = newUser("task1015-manual-foreign");
 
         AgentPrincipal foreignAgent = newAgent("Task1015ManualForeign");
-        assertEquals(1, jdbc.update("UPDATE agent_principals SET owner_user_id = ?::uuid WHERE id = ?::uuid",
+        assertEquals(1, jdbc.update("UPDATE agent_principals SET created_by_user_id = ?::uuid WHERE id = ?::uuid",
                 foreign.getId().toString(), foreignAgent.getId().toString()));
 
         Workspace workspace = createWorkspace("task1015 manual", creator.getId().toString());
 
-        CpApiException refused = assertThrows(CpApiException.class,
-                () -> agentPrincipalService.setWorkspaceCap(creator.getId().toString(),
-                        workspace.getId(), foreignAgent.getId(), null),
-                "the human bind face keeps the owner-only rule");
-        assertEquals("AGENT_PRINCIPAL_OWNER_MISMATCH", refused.getCode());
-        assertEquals(0, jdbc.queryForObject(
+        agentPrincipalService.setWorkspaceCap(creator.getId().toString(), workspace.getId(),
+                foreignAgent.getId(), objectMapper.createArrayNode());
+        assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM workspace_agents WHERE workspace_id = ?::uuid AND principal_id = ?::uuid",
                 Integer.class, workspace.getId().toString(), foreignAgent.getId().toString()),
-                "a refused manual bind writes no row");
+                "an explicit workspace binding is the reach mechanism for any active member");
     }
 
     private User newUser(String prefix) {

@@ -241,20 +241,16 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
     }
 
     @Test
-    void workspaceScopedPrincipalStillRequiresTheContextToBeChanged() {
+    void creatorCanChangeAPrincipalWithoutAWorkspaceContext() {
         fixture();
-        // The 409 did not disappear — it moved (D-196/BL-336): it now guards the write paths of an
-        // existing principal the workspace owns (owner_user_id null, origin USER), never creation.
-        // Keeping this negative case is what stops the scope-aware gate from being dropped unnoticed
-        // while every creation test stays green. The subject row is seeded directly (the D-174 shape,
-        // same as AgentPrincipalVisibilityContractTest.createInstancePrincipal) so the case depends on
-        // the principal scope only, not on which tier may run the workspace create door.
+        // The ownership columns are gone; created_by is the creator channel and it does not depend
+        // on a workspace context. Seeding the row directly keeps this case about the lifecycle gate.
         AgentPrincipal workspaceOwned = TestAgentPrincipals.newUserAgentPrincipal();
         workspaceOwned.setName("workspaceScopedProbe");
         workspaceOwned.setCreatedByUserId(adminUserId.toString());
         String principalId = agentPrincipalRepository.saveAndFlush(workspaceOwned).getId().toString();
 
-        // Same actor, NO workspace context on the write path:
+        // Same actor (the creator), NO workspace context on the write path:
         HttpHeaders noContext = new HttpHeaders();
         noContext.setBearerAuth(adminToken);
         noContext.setContentType(MediaType.APPLICATION_JSON);
@@ -262,9 +258,10 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
                 url("/api/v1/agent-principals/" + principalId + "/disable"), HttpMethod.POST,
                 new HttpEntity<>(Map.of(), noContext), Map.class);
 
-        assertEquals(HttpStatus.CONFLICT, disabled.getStatusCode(),
-                "a workspace-scoped principal cannot be changed without a workspace context (D-196)");
-        assertEquals("WORKSPACE_CONTEXT_REQUIRED", disabled.getBody().get("code"));
+        assertEquals(HttpStatus.NO_CONTENT, disabled.getStatusCode(),
+                "the creator may change its own organization member without a workspace context");
+        assertNotNull(agentPrincipalRepository.findById(UUID.fromString(principalId))
+                .orElseThrow().getDisabledAt());
     }
 
     /**
