@@ -20,23 +20,7 @@
     "pathBase": "executor.file 与 scan.dirs/scan.exempt 一律相对 one 工作区根，与 owner 字段同口径"
   },
   "preGates": [],
-  "localGates": [
-    {
-      "id": "check:task-board",
-      "category": "process",
-      "since": "task-1114",
-      "cwd": ".",
-      "executor": {
-        "kind": "script",
-        "file": "internal/A03-xihe/scripts/task-board-gen.mjs",
-        "args": [
-          "--check"
-        ]
-      },
-      "mode": "enforce",
-      "why": "任务板投影漂移（index-drift / 段级实测表缺失 / 板龄 >= 24h）⇒ 红并点名 task-board.json"
-    }
-  ],
+  "localGates": [],
   "scan": {
     "dirs": [
       "A03-xihe/packages/ui/scripts",

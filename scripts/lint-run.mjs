@@ -569,13 +569,12 @@ function runSelftest() {
 
         // 红门必须进聚合：本地红 + mise 全绿 ⇒ overall 仍非 0
         check(aggregateExit([1, 0]) === 1, "本地门红必须压过 mise 全绿（聚合口径与 mise 同源）");
-        // 真门必须存在且指向 task-board-gen --check（防「接线写成空数组」这种假接线）
+        // task-1625：check:task-board 已随 D-1976 退役；本地门通道执行/透传/失败/聚合判据仍保留，
+        // 只把「必须存在某道真实门」的反向锁删除，否则删门时 selftest 会阻止退役。
         check(
-            LOCAL_GATES.some(
-                (g) => g.name === "check:task-board" && g.argv.some((a) => a.endsWith("task-board-gen.mjs")) && g.argv.includes("--check"),
-            ),
-            "LOCAL_GATES 必须真的含 task-board-gen --check（task-1114 要求 3）",
-            LOCAL_GATES.map((g) => `${g.name}:${g.argv.join(" ")}`).join(" | "),
+            LOCAL_GATES.every((g) => g.name !== "check:task-board" && !g.argv.some((a) => a.endsWith("task-board-gen.mjs"))),
+            "LOCAL_GATES 不得复活已退役的 check:task-board（task-1625 / D-1976）",
+            LOCAL_GATES.map((g) => `${g.name}:${g.argv.join(" ")}`).join(" | ") || "(empty)",
         );
     }
 
@@ -687,8 +686,10 @@ function runSelftest() {
             for (const d of [t1, t2, t3, t4, t5]) fs.rmSync(d, { recursive: true, force: true });
         }
 
+        // 负例必须真的与现行 `[tasks.lint].depends` 不同；现行 depends 为空时，把 preGates
+        // 也置空就不再是漂移夹具（task-1625 复核时发现该断言已退化为恒 FAIL）。
         const preMiss = clone();
-        preMiss.preGates = [];
+        preMiss.preGates = ["__selftest_pre_gate_probe__"];
         check(miseDependsProblems(preMiss).some((p) => p.includes("不一致")), "preGates 与 mise depends 漂移 ⇒ 点名");
         check(miseDependsProblems(REGISTRY).every((p) => !p.includes("两次")), "preGates 与 gates 无重叠（不被执行两次）");
     }
