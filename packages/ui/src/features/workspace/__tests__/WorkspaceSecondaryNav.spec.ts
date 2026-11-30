@@ -58,7 +58,7 @@ vi.mock("vue-router", () => ({
                 meta: {
                     workspacePage: {
                         id: "sessions",
-                        labelKey: "workspaceNav.sessions",
+                        labelKey: "workspaceNav.workbench",
                         order: 10,
                     },
                 },
@@ -136,7 +136,7 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
     it("导航项文案来自 i18n（不是裸 key）", async () => {
         const wrapper = await mountNav();
         const sessions = wrapper.find('[data-testid="workspace-nav-sessions"]');
-        expect(sessions.text()).toBe(i18n.global.t("workspaceNav.sessions"));
+        expect(sessions.text()).toBe(i18n.global.t("workspaceNav.workbench"));
         expect(sessions.text()).not.toContain("workspaceNav.");
         wrapper.unmount();
     });

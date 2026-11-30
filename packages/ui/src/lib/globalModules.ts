@@ -1,5 +1,5 @@
 import type { Component } from "vue";
-import { Boxes, Briefcase, ListChecks, Network, Settings } from "@lucide/vue";
+import { Boxes, Briefcase, Inbox, ListChecks, Network, Settings } from "@lucide/vue";
 import {
     defaultLayerPath,
     DOMAIN_LABEL_KEY,
@@ -26,6 +26,7 @@ import {
  */
 export type GlobalModuleId =
     | "workbench"
+    | "notifications"
     | "org-members"
     | "resources"
     | "scheduled-tasks"
@@ -58,6 +59,14 @@ export interface GlobalModuleDef {
  * 而是与 `GlobalRail` 的落地跳转同源（见 `WORKBENCH_PATH`）。
  */
 export const WORKBENCH_PATH = "/workbench";
+
+/**
+ * 全局「消息」页的落地路径。
+ *
+ * <p>消息是跨工作区、跨会话的实例级读面，不能挂在某个工作区的左栏里；
+ * 入口由本文件投影到 GlobalRail，与工作台/资源/设置同属全局层。</p>
+ */
+export const NOTIFICATIONS_PATH = "/notifications";
 
 /**
  * 工作台的**容器前缀**（`/workspace/:id/**`）：模块入口搬到 `/workbench` 后，落在容器页时
@@ -123,6 +132,20 @@ export const GLOBAL_MODULES: readonly GlobalModuleDef[] = [
         basePath: WORKBENCH_PATH,
         path: WORKBENCH_PATH,
         items: workbenchItems(),
+    },
+    {
+        id: "notifications",
+        labelKey: "common.messages",
+        icon: Inbox,
+        basePath: NOTIFICATIONS_PATH,
+        path: NOTIFICATIONS_PATH,
+        items: [
+            {
+                id: "notifications",
+                labelKey: "common.messages",
+                path: NOTIFICATIONS_PATH,
+            },
+        ],
     },
     {
         id: "org-members",

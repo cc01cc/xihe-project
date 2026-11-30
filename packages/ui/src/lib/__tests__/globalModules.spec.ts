@@ -6,6 +6,7 @@ import {
     globalModule,
     isModulePathMatch,
     moduleForPath,
+    NOTIFICATIONS_PATH,
     ORG_MEMBERS_PATH,
     SCHEDULED_TASKS_PATH,
     WORKBENCH_PATH,
@@ -44,7 +45,7 @@ import {
  * **对撞**，任何一侧手写了一份新清单（改动了域/资源但没改投影、或反过来），这里会红。</p>
  */
 describe("globalModules：菜单内容由 SSOT 派生", () => {
-    it("五个模块，顺序与 id 固定", () => {
+    it("六个模块，顺序与 id 固定", () => {
         // task-240（PLAN-0773 M3，Lead 裁 (a) 全局模块落点）：组织成员是实例级面，进全局 rail
         // 第 2 位（工作台之后）——入口按作用域归位：实例级面进全局模块，工作区作用域面进容器页。
         // task-11（D-1220 ③ 回退）：自动化任务从「工作区面板项」回退成实例级模块，落**末位**
@@ -52,10 +53,25 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         // 不再随工作区上下文出现/消失。
         expect(GLOBAL_MODULES.map((module) => module.id)).toEqual([
             "workbench",
+            "notifications",
             "org-members",
             "resources",
             "settings",
             "scheduled-tasks",
+        ]);
+    });
+
+    it("消息模块：单一路由 + 单一项 + 指向 NOTIFICATIONS_PATH", () => {
+        const notifications = globalModule("notifications");
+        expect(notifications.path).toBe(NOTIFICATIONS_PATH);
+        expect(notifications.basePath).toBe(NOTIFICATIONS_PATH);
+        expect(notifications.labelKey).toBe("common.messages");
+        expect(notifications.items).toEqual([
+            {
+                id: "notifications",
+                labelKey: "common.messages",
+                path: NOTIFICATIONS_PATH,
+            },
         ]);
     });
 

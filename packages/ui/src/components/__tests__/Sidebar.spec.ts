@@ -25,10 +25,10 @@ type LocaleBranch = {
     settings: Record<string, string>;
     workspace: Record<string, string>;
 };
-const zhSource = appI18n.global.getLocaleMessage("zh-CN") as unknown as LocaleBranch;
+const zhSource = appI18n.global.getLocaleMessage("zh-Hans") as unknown as LocaleBranch;
 
 const messages = {
-    "zh-CN": {
+    "zh-Hans": {
         sidebar: zhSource.sidebar,
         settings: zhSource.settings,
         workspace: zhSource.workspace,
@@ -115,8 +115,8 @@ beforeEach(() => {
 
 const i18n = createI18n({
     legacy: false,
-    locale: "zh-CN",
-    fallbackLocale: "zh-CN",
+    locale: "zh-Hans",
+    fallbackLocale: "zh-Hans",
     messages,
 });
 
@@ -165,58 +165,43 @@ async function mountSidebar(
 }
 
 describe("Sidebar", () => {
-    it("renders the new-chat entry as an icon-only control (task-365 A / D-1220 ①)", async () => {
+    it("renders the workspace-group new-session entry as an icon-only control", async () => {
         mockAuth();
         const wrapper = await mountSidebar();
-        const btn = wrapper.get('[data-testid="sidebar-new-chat"]');
+        const btn = wrapper.get('[data-testid="sidebar-workspace-group-new-ws-test"]');
         // 降级后**没有可见文字**（文字进 aria-label/title）⇒ 断言从「文字存在」换成「无文字 + 有可访问名」。
         expect(btn.text()).toBe("");
-        expect(btn.attributes("aria-label")).toBe("新建会话");
-        expect(btn.attributes("title")).toBe("新建会话");
-        // token 读数：size-7 = 7 × --spacing(4px) = 28px（3.5px 栅格时代是 24.5px）；
-        // 填充色从 bg-primary 变透明。
-        expect(btn.classes()).toContain("size-7");
+        expect(btn.attributes("aria-label")).toContain("Default Workspace");
+        expect(btn.attributes("title")).toContain("Default Workspace");
+        expect(btn.classes()).toContain("min-h-7");
         expect(btn.classes()).not.toContain("bg-primary");
         expect(btn.classes()).not.toContain("w-full");
     });
 
-    it("new-chat menu: the workspace item routes through the explicit Workspace Agent selector", async () => {
+    it("workspace-group new session navigates to that workspace's session list", async () => {
         mockAuth();
-        const store = useSessionStore();
-        expect(store.sessions.length).toBe(0);
         const spy = vi.spyOn(globalThis, "fetch");
 
-        const wrapper = await mountSidebar(),
-            newChatBtn = wrapper.find('[data-testid="sidebar-new-chat"]');
-        expect(newChatBtn.exists()).toBe(true);
-        await newChatBtn!.trigger("click");
-        await flushPromises();
-
-        // task-373 / `D-1236`：触发器现在**只开菜单**，自己不再导航（判据未削弱：
-        // 导航仍必须发生，只是改由菜单项承担；真指针交互由 mock e2e 覆盖）。
-        expect(pushSpy).not.toHaveBeenCalled();
-        const workspaceItem = wrapper.find('[data-testid="sidebar-new-chat-workspace"]');
-        expect(workspaceItem.exists()).toBe(true);
-        await workspaceItem.trigger("click");
+        const wrapper = await mountSidebar();
+        await wrapper.get('[data-testid="sidebar-workspace-group-new-ws-test"]').trigger("click");
         await flushPromises();
 
         expect(spy).not.toHaveBeenCalledWith(
             "/api/v1/sessions",
             expect.objectContaining({ method: "POST" }),
         );
-        expect(store.sessions).toHaveLength(0);
         expect(pushSpy).toHaveBeenCalledWith({
-            path: "/workspace/ws-test",
+            path: "/workspace/ws-test/sessions",
             query: { newChat: "1" },
         });
     });
 
-    it("new-chat menu: the standalone item opens the create dialog instead of navigating", async () => {
+    it("standalone session entry opens the create dialog instead of navigating", async () => {
         mockAuth();
         // 弹窗会取个人智能体候选；不桩就在 jsdom 里打真 fetch（相对 URL 噪声）。
         vi.spyOn(api, "listMyAgentPrincipals").mockResolvedValue([]);
         const wrapper = await mountSidebar();
-        await wrapper.get('[data-testid="sidebar-new-chat"]').trigger("click");
+        await wrapper.get('[data-testid="sidebar-workspace-actions"]').trigger("click");
         await flushPromises();
 
         const standaloneItem = wrapper.find('[data-testid="sidebar-new-chat-standalone"]');
@@ -229,69 +214,15 @@ describe("Sidebar", () => {
         expect(wrapper.find('[data-testid="standalone-dialog"]').exists()).toBe(true);
     });
 
-    it("new-chat menu: the workspace item still refuses without workspace context", async () => {
+    it("does not render a workspace-group new-session entry without workspace context", async () => {
+        vi.spyOn(api, "listWorkspaces").mockResolvedValue([]);
         const auth = useAuthStore();
         auth.$patch({ token: "mock", user: { id: "u-1", email: "x@xihe.local" } });
-        const store = useSessionStore(),
-            spy = vi.spyOn(globalThis, "fetch"),
-            wrapper = await mountSidebar();
-        await wrapper.get('[data-testid="sidebar-new-chat"]').trigger("click");
-        await flushPromises();
-        // task-373：判据未削弱 —— 菜单项承担导航后，「无工作区不许建会话」仍必须成立。
-        await wrapper.get('[data-testid="sidebar-new-chat-workspace"]').trigger("click");
-        await flushPromises();
-
-        // The click first tries to resolve the workspace (hydrate), then refuses;
-        // a Session must never be created without workspace context.
-        expect(spy).not.toHaveBeenCalledWith(
-            "/api/v1/sessions",
-            expect.objectContaining({ method: "POST" }),
+        const wrapper = await mountSidebar();
+        expect(wrapper.find('[data-testid="sidebar-workspace-group-new-ws-test"]').exists()).toBe(
+            false,
         );
-        expect(store.sessions.length).toBe(0);
         expect(pushSpy).not.toHaveBeenCalled();
-    });
-
-    // PLAN-0608 I6（预期变更，判据未削弱）：登录不再把回退值写进 tab 上下文，
-    // 因此「点击新建会话前已有 workspace」这件事必须由 **tab 上下文**（用户的显式
-    // 选择）提供，而不是靠 `hydrateWorkspace` 去 `/workspaces/current` 猜一个回退值。
-    // 本用例原本依赖后者；现改为显式播种 tab 上下文，断言（hydrate → 导航到该 ws
-    // 且不建会话）完全不变。
-    it("new-chat menu: the workspace item hydrates the workspace before opening the selector", async () => {
-        const { writeTabWorkspaceId } = await import("../../lib/workspaceContext");
-        writeTabWorkspaceId("ws-late");
-        const auth = useAuthStore();
-        auth.$patch({ token: "mock", user: { id: "u-1", email: "x@xihe.local" } });
-        const spy = vi.spyOn(globalThis, "fetch");
-        // task-373：按 URL 应答，不用 `mockResolvedValueOnce` —— 左栏现在多一条独立会话
-        // 取数，顺序配额会被它吃掉（hydrate 拿到 undefined ⇒ 红在与本用例无关的地方）。
-        spy.mockImplementation(async (input: RequestInfo | URL) => {
-            const url = String(input);
-            if (url.includes("/workspaces/ws-late")) {
-                return {
-                    ok: true,
-                    status: 200,
-                    json: () =>
-                        Promise.resolve({ id: "ws-late", name: "Late Workspace", ownerId: "u-1" }),
-                } as Response;
-            }
-            return {
-                ok: true,
-                status: 200,
-                json: () => Promise.resolve({ sessions: [] }),
-            } as Response;
-        });
-        const store = useSessionStore(),
-            wrapper = await mountSidebar();
-        await wrapper.get('[data-testid="sidebar-new-chat"]').trigger("click");
-        await flushPromises();
-        await wrapper.get('[data-testid="sidebar-new-chat-workspace"]').trigger("click");
-        await flushPromises();
-
-        expect(store.sessions.length).toBe(0);
-        expect(pushSpy).toHaveBeenCalledWith({
-            path: "/workspace/ws-late",
-            query: { newChat: "1" },
-        });
     });
 
     it("renders empty state when no sessions exist", async () => {
@@ -300,7 +231,7 @@ describe("Sidebar", () => {
         expect(wrapper.text()).toContain("暂无会话");
     });
 
-    it("renders session time group headers when sessions exist", async () => {
+    it("renders created sessions without legacy time buckets", async () => {
         mockAuth();
         const store = useSessionStore(),
             spy = vi.spyOn(globalThis, "fetch");
@@ -317,7 +248,8 @@ describe("Sidebar", () => {
         } as Response);
         await store.createSession("principal-test");
         const wrapper = await mountSidebar();
-        expect(wrapper.text()).toContain("今天");
+        expect(wrapper.text()).toContain("New Chat");
+        expect(wrapper.text()).not.toContain("今天");
     });
 
     it("no longer owns module entries: settings/logout moved to the global rail", async () => {
@@ -408,7 +340,7 @@ describe("Sidebar", () => {
         // task-1023：「新建工作区」是**一步直达**的常驻 32px 按钮；导入源在紧邻的 chevron
         // 菜单里（菜单 Content 未展开时不渲染，故这里只钉触发器；菜单项由 task-89 用例钉）。
         expect(header.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
-        expect(header.find('[data-testid="sidebar-collapse"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-collapse"]').exists()).toBe(true);
 
         // 顺序意图不变：栏头在分组列表之前（锚点必须真的存在，否则双 -1 会假绿）。
         const html = wrapper.html();
@@ -485,10 +417,9 @@ describe("Sidebar nav yield (PLAN-0582 S5-W2)", () => {
         const wrapper = await mountSidebar({ open: true, forceCollapsed: true });
         // PLAN-0753 T3: 收起由壳层的 collapse() 驱动（panelSizeBeforeCollapseRef 记住
         // 原宽），Sidebar 不再写 aside 宽度 —— 宽度归 splitter panel。
-        // PLAN-0762 T2.1：让位不是用户选择 ⇒ 不渲染"折叠条"的重新打开入口，面板保持渲染但 inert。
-        expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(false);
-        // 让位：面板仍渲染（不是用户折叠），但没有"折叠条"的重新打开入口。
-        expect(wrapper.find('[data-testid="sidebar-panel"]').exists()).toBe(true);
+        // 让位时改渲染折叠条，避免在 56px 内继续排版。
+        expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-panel"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="sidebar"]').attributes("style")).toBeUndefined();
         // Render-only: no state write happens on its own.
         expect(wrapper.emitted("update:open")).toBeUndefined();
@@ -517,11 +448,10 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
         mockAuth();
         const wrapper = await mountSidebar();
         const trigger = wrapper.get('[data-testid="sidebar-new-workspace"]');
-        expect(trigger.attributes("aria-label")).toBe(zhSource.workspace.addWorkspace);
+        expect(trigger.attributes("aria-label")).toBe(zhSource.sidebar.newWorkspace);
         // task-57（SC 2.5.8 24×24 AA）判据未放宽：命中区从当时的 24.5 涨到 32（h-8 w-8 = 32px，
         // 4px 栅格同值）。
         expect(trigger.classes()).toContain("h-8");
-        expect(trigger.classes()).toContain("w-8");
 
         await trigger.trigger("click");
         await flushPromises();
@@ -614,10 +544,14 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
         const wrapper = await mountSidebar();
         // task-89 ①：区头新增/导入现在的载体是常驻触发器（菜单里才是两个具体动作）。
         const header = wrapper.get('[data-testid="sidebar-new-workspace"]');
-        expect(header.attributes("aria-label")).toBe(zhSource.workspace.addWorkspace);
+        expect(header.attributes("aria-label")).toBe(zhSource.sidebar.newWorkspace);
         const rowNew = wrapper
             .findAll("button")
-            .filter((b) => b.attributes("aria-label") === zhSource.sidebar.groupNewSession);
+            .filter(
+                (b) =>
+                    b.attributes("aria-label") ===
+                    zhSource.sidebar.groupNewSessionNamed.replace("{name}", "Default Workspace"),
+            );
         expect(rowNew.length).toBeGreaterThan(0);
         for (const btn of rowNew) {
             expect(btn.attributes("data-testid")).not.toBe("sidebar-new-workspace");
@@ -652,14 +586,12 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
 });
 
 /**
- * task-172 / `DSD-1464`：会话区头 + 会话计数。
+ * task-1432 / task-1643：左栏是「会话」面板。
  *
- * 判据与 e2e ⑥E4① 同源（`ui-baseline.spec.ts:1465-1473` 断言 `sidebar-sessions-header`
- * count === 1），这里再加三条产品口径：① 计数是**独立节点**（数字不拼进 `t()` 译文）；
- * ② 计数 = 左栏**当前渲染**的会话行数（独立会话区 + 已展开的工作区分组）；
- * ③ 随搜索与折叠同步 —— 折叠组与过滤掉的行**不计入**（不是「store 里存了多少条」）。
+ * 旧的合成区头与计数已随 task-1432 退役；层级改由结构表达：
+ * 面板标题 → 工作区分组 → 会话行。这里钉住新结构，避免旧 testid 回潮。
  */
-describe("Sidebar sessions section header (task-172 / DSD-1464)", () => {
+describe("Sidebar sessions panel header (task-1432 / task-1643)", () => {
     function seedRow(id: string, title: string) {
         return {
             id,
@@ -682,55 +614,33 @@ describe("Sidebar sessions section header (task-172 / DSD-1464)", () => {
         } as unknown as Awaited<ReturnType<typeof api.getWorkspacelessSessions>>);
     });
 
-    it("renders exactly one header and puts the count in its own node", async () => {
+    it("uses 会话 as the panel header and keeps workspace groups", async () => {
         mockAuth();
         const wrapper = await mountSidebar();
-        const headers = wrapper.findAll('[data-testid="sidebar-sessions-header"]');
-        expect(headers).toHaveLength(1);
-        expect(headers[0].text()).toContain(zhSource.sidebar.sessionsSection);
-        // task-1399：区头所辖列表的第一层是工作区，标签必须同时点名「工作区」这一级，
-        // 否则又回到「标签说会话、底下第一行却是工作区」的层级错位。
-        expect(headers[0].text()).toContain(zhSource.sidebar.workspacesSection);
-        // 计数单独渲染（数字不进译文）：区头文本 = 区名 + 数字两块。
-        expect(wrapper.get('[data-testid="sidebar-sessions-count"]').text()).toBe("3");
-    });
-
-    it("counts standalone + expanded workspace rows, following search and collapse", async () => {
-        mockAuth();
-        const wrapper = await mountSidebar();
-        const count = () => wrapper.get('[data-testid="sidebar-sessions-count"]').text();
-        // 1 条独立会话 + 当前工作区分组已展开的 2 条。
-        expect(count()).toBe("3");
-
-        // ② 搜索：只数过滤后仍然渲染的行（"alpha" 命中工作区 1 行 + 独立会话 1 行）。
-        useSessionStore().searchQuery = "alpha";
-        await flushPromises();
-        expect(count()).toBe("2");
-
-        useSessionStore().searchQuery = "";
-        await flushPromises();
-        expect(count()).toBe("3");
-
-        // ③ 折叠当前工作区分组：行不再渲染 ⇒ 计数跟着掉（不是「store 里有多少」）。
-        await wrapper
-            .get('[data-testid="sidebar-workspace-group-toggle-ws-test"]')
-            .trigger("click");
-        await flushPromises();
-        expect(count()).toBe("1");
-    });
-    it("rail（折叠）态不挂载会话区头，展开后恰好一个", async () => {
-        mockAuth();
-        const wrapper = await mountSidebar({ open: false });
-        // rail 只渲染 56px 折叠条（panel 是 v-else）⇒ 区头根本不挂载：⑥E4① 在折叠态读 0 是**预期**，
-        // 不是缺陷 —— e2e 的 count===1 只在展开态断言，折叠步骤（⑥E2）之后才发生。
-        expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(true);
+        const header = wrapper.get('[data-testid="sidebar-workspaces-header"]');
+        expect(header.text()).toContain(zhSource.sidebar.workspacesSection);
         expect(wrapper.find('[data-testid="sidebar-sessions-header"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="sidebar-sessions-count"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(true);
+    });
+
+    it("renders sessions from the active workspace group", async () => {
+        mockAuth();
+        const wrapper = await mountSidebar();
+        expect(wrapper.text()).toContain("Alpha planning");
+        expect(wrapper.text()).toContain("Standalone alpha");
+    });
+
+    it("rail（折叠）态不挂载面板区头，展开后出现", async () => {
+        mockAuth();
+        const wrapper = await mountSidebar({ open: false });
+        expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-workspaces-header"]').exists()).toBe(false);
 
         await wrapper.setProps({ open: true });
         await flushPromises();
         expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(false);
-        expect(wrapper.findAll('[data-testid="sidebar-sessions-header"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="sidebar-workspaces-header"]')).toHaveLength(1);
     });
 });
 

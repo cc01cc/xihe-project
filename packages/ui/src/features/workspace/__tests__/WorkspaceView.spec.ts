@@ -19,6 +19,12 @@ import { i18n as globalI18n } from "../../../i18n";
 const requestMock = vi.hoisted(() =>
     vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
 );
+const routeState = vi.hoisted(() => ({
+    name: "workspace-session" as string,
+    params: { workspaceId: "workspace-1" } as Record<string, string | undefined>,
+    path: "/workspace/workspace-1",
+    query: {} as Record<string, string>,
+}));
 
 vi.mock("vue-router", () => ({
     createRouter: () => ({
@@ -30,17 +36,36 @@ vi.mock("vue-router", () => ({
         currentRoute: { value: {} },
     }),
     createWebHistory: () => ({}),
-    useRoute: () => ({
-        // task-1372：会话页顶栏只在 `workspace-session` 路由渲染；夹具必须是会话路由，
-        // 否则页签行那颗 toggle 会顶上来，测到的是另一个挂载点。
-        name: "workspace-session",
-        params: { workspaceId: "workspace-1" },
-        path: "/workspace/workspace-1",
-        query: {},
-    }),
+    // task-1643：页面身份只由路由参数决定。`mountView` 会把测试当前的 currentSession
+    // 显式写进 `sessionId` 参数，模拟真实会话 URL；`/sessions` 用例则显式不写该参数。
+    useRoute: () => routeState,
     useRouter: () => ({
-        push: vi.fn<Router["push"]>(),
-        replace: vi.fn<Router["replace"]>(),
+        push: async (target: Parameters<Router["push"]>[0]) => {
+            const path =
+                typeof target === "string"
+                    ? target
+                    : typeof target.path === "string"
+                      ? target.path
+                      : "";
+            const sessionMatch = /\/workspace\/([^/]+)\/session\/([^/?#]+)/.exec(path);
+            if (sessionMatch) {
+                routeState.name = "workspace-session";
+                routeState.params = {
+                    workspaceId: sessionMatch[1],
+                    sessionId: sessionMatch[2],
+                };
+                routeState.path = path;
+            }
+        },
+        replace: async (target: Parameters<Router["replace"]>[0]) => {
+            const path =
+                typeof target === "string"
+                    ? target
+                    : typeof target.path === "string"
+                      ? target.path
+                      : "";
+            if (path) routeState.path = path;
+        },
     }),
     // 整模块 mock 必须补齐 useDraftLeaveGuard 注册的两条守卫钩子
     // （AgentPrincipalDetailDrawer → useDraftLeaveGuard.ts:71/77 读它们），
@@ -81,6 +106,10 @@ const i18n = createI18n({
         en: {
             common: {
                 files: globalCopy("common.files"),
+                openChat: globalCopy("common.openChat"),
+            },
+            chat: {
+                titleChat: globalCopy("chat.titleChat"),
             },
             errors: {
                 technicalDetail: globalCopy("errors.technicalDetail"),
@@ -213,6 +242,12 @@ const i18n = createI18n({
                 agentAllowedModelsHint: globalCopy("workspace.agentAllowedModelsHint"),
                 agentCapSnapshotHint: globalCopy("workspace.agentCapSnapshotHint"),
             },
+            workspaceNav: {
+                workbench: globalCopy("workspaceNav.workbench"),
+            },
+            workspacePicker: {
+                workbenchSubtitle: globalCopy("workspacePicker.workbenchSubtitle"),
+            },
         },
     },
 });
@@ -252,7 +287,20 @@ const stubs = {
  */
 const mountedWrappers: VueWrapper[] = [];
 
-function mountView(): VueWrapper {
+function mountView(options: { routeName?: string; sessionId?: string | null } = {}): VueWrapper {
+    const routedSessionId =
+        options.sessionId !== undefined ? options.sessionId : useSessionStore().currentSessionId;
+    routeState.name = options.routeName ?? "workspace-session";
+    routeState.params = {
+        workspaceId: "workspace-1",
+        ...(routedSessionId ? { sessionId: routedSessionId } : {}),
+    };
+    routeState.path =
+        routeState.name === "workspace-sessions"
+            ? "/workspace/workspace-1/sessions"
+            : routedSessionId
+              ? `/workspace/workspace-1/session/${routedSessionId}`
+              : "/workspace/workspace-1";
     const wrapper = mount(WorkspaceView, { global: { plugins: [i18n], stubs } });
     mountedWrappers.push(wrapper);
     return wrapper;
@@ -272,7 +320,7 @@ async function openPanel(wrapper: VueWrapper, id: string): Promise<void> {
         await tab.trigger("click");
     } else {
         await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
-        await wrapper.get(`[data-testid="dock-reopen-item-${id}"]`).trigger("click");
+        await wrapper.get(`[data-testid="dock-panel-picker-tile-${id}"]`).trigger("click");
     }
     await settle();
     await flushPromises();
@@ -379,6 +427,18 @@ afterEach(() => {
 });
 
 describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
+    it("/workspace/:id/sessions never adopts currentSession as page identity", async () => {
+        useSessionStore().currentSessionId = SESSION_A;
+        const wrapper = mountView({ routeName: "workspace-sessions", sessionId: null });
+        await settle();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="session-topbar"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="workspace-sessions-empty"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-create-session"]').exists()).toBe(true);
+    });
+
     /**
      * task-65 A 段（D-1777/D-1778）翻转本判据：树**不再**是中栏里的一列，而是右栏容器的一个
      * 面板（面板 id = files）。因此「树可见」与「dock 关闭」不再能并存 ——

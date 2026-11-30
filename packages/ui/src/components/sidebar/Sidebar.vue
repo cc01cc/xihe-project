@@ -41,7 +41,6 @@ import WorkspaceCreateDialog from "../../features/workspace/components/Workspace
 import WorkspaceSourceImportDialog from "../../features/workspace/components/WorkspaceSourceImportDialog.vue";
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { useGlobalRailState } from "./globalRailState";
-import NotificationsEntry from "../../features/notifications/components/NotificationsEntry.vue";
 // PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
 import { standaloneChatPath, workspacePath, workspaceSessionsPath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
@@ -345,10 +344,9 @@ function handleLogout() {
                 </DropdownMenu>
             </div>
 
-            <!-- PLAN-0660 T5.21：有欠答才占位；1579 恒在。 -->
+            <!-- PLAN-0660 T5.21：有欠答才占位；全局「消息」入口已归 GlobalRail。 -->
             <div class="px-3 pb-2">
                 <UserQuestionsEntry />
-                <NotificationsEntry />
             </div>
 
             <!--

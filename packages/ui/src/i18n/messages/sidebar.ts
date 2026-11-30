@@ -2,7 +2,7 @@ export const messages = {
     "zh-Hans": {
         sidebar: {
             // task-89：工作区侧栏面板是无名 complementary ⇒ 补可访问名（描述内容，不描述位置）。
-            panelLabel: "工作区与会话面板",
+            panelLabel: "会话面板",
             newChat: "新建会话",
             noWorkspace: "当前没有可用工作区",
             search: "搜索会话...",
@@ -62,7 +62,8 @@ export const messages = {
             groupSnapshotHint: "展开时加载；该工作区在别处有变动时，刷新页面后才会显示最新列表",
             // D-1220 ②（task-365 B）：左栏「工作区」区头 —— 一级列表自己的动作（新建工作区 /
             // 导入源）放在区头，不放在页内右上角、也不混进工作区行上的 `+`（那是新建会话）。
-            workspacesSection: "工作区",
+            // 左栏是会话列表；工作区只是列表的一级分组，不再把面板名写成「工作区」。
+            workspacesSection: "会话",
             // task-1432 B：顶部「新建工作区」改为带文字按钮（图标 `+` 与工作区行的 `+` 同形，
             // 靠文字区分「一级列表动作」与「该组新建会话」）。
             newWorkspace: "新建工作区",
@@ -101,7 +102,7 @@ export const messages = {
     en: {
         sidebar: {
             // task-89: the workspace sidebar panel was an unnamed complementary landmark.
-            panelLabel: "Workspace and session panel",
+            panelLabel: "Sessions panel",
             newChat: "New session",
             noWorkspace: "No workspace available yet",
             search: "Search sessions...",
@@ -155,7 +156,7 @@ export const messages = {
             standaloneFailed: "Failed to load standalone sessions",
             groupSnapshotHint:
                 "Loaded on expand; if this workspace changes elsewhere, reload the page to see the latest list",
-            workspacesSection: "Workspaces",
+            workspacesSection: "Sessions",
             newWorkspace: "New workspace",
             // task-172 / `DSD-1464` composite header removed (task-1432 B); key kept until the
             // spec freeze lifts and the assertion is updated in the same batch.

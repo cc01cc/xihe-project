@@ -68,12 +68,8 @@ const { items, active } = useWorkspaceNav();
 
 <style scoped>
 .workspace-secondary-nav {
-    --workspace-secondary-nav-active-background: color-mix(
-        in oklab,
-        var(--primary) 10%,
-        transparent
-    );
-    --workspace-secondary-nav-active-indicator: var(--primary);
+    --workspace-secondary-nav-active-background: var(--selected-bg);
+    --workspace-secondary-nav-active-indicator: var(--selected-indicator);
 }
 
 .workspace-secondary-nav__link {
@@ -98,7 +94,7 @@ const { items, active } = useWorkspaceNav();
 
 .workspace-secondary-nav__link.is-active {
     background-color: var(--workspace-secondary-nav-active-background);
-    color: var(--foreground);
+    color: var(--selected-fg);
 }
 
 .workspace-secondary-nav__link.is-active::before {

@@ -17,7 +17,7 @@ import {
 } from "../../../lib/errorMessages";
 import { clearTabWorkspace } from "../../../lib/workspaceContext";
 import { toast } from "vue-sonner";
-import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
+import { FolderTree, LayoutGrid, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import WorkspaceCreateDialog from "../components/WorkspaceCreateDialog.vue";
@@ -41,6 +41,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import {
+    Empty,
+    EmptyContent,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from "@/components/ui/empty";
 
 const route = useRoute(),
     router = useRouter(),
@@ -51,10 +60,20 @@ const auth = useAuthStore(),
 const { t } = useI18n();
 const isMobileViewport = useMediaQuery("(max-width: 767px)");
 
+const routeWorkspaceId = computed(() => {
+    const value = route.params.workspaceId as string | undefined;
+    return value && value !== "new" ? value : "";
+});
+const routeSessionId = computed(() => (route.params.sessionId as string | undefined) ?? "");
+/**
+ * task-1372（用户裁定）：只有会话路由由页级 topbar 承载右栏开关；工作区首页仍由
+ * `WorkspaceWorkbench` 的容器页签行承担 —— 同一屏恒为 1 颗（两边互斥的 `v-if`）。
+ */
+const onSessionRoute = computed(() => route.name === "workspace-session");
+
 // PLAN-0343: run-terminal usage line in the workspace conversation header.
-const usageLineSessionId = computed(() =>
-    route.params.workspaceId ? sessionStore.currentSessionId : "",
-);
+// Page identity comes only from the route; /sessions is the workbench home and has no usage line.
+const usageLineSessionId = computed(() => (onSessionRoute.value ? routeSessionId.value : ""));
 const lastUsage = computed(() =>
     usageLineSessionId.value ? chatStore.getSessionLastUsage(usageLineSessionId.value) : null,
 );
@@ -73,16 +92,6 @@ watch(
     },
     { immediate: true },
 );
-
-const routeWorkspaceId = computed(() => {
-    const value = route.params.workspaceId as string | undefined;
-    return value && value !== "new" ? value : "";
-});
-/**
- * task-1372（用户裁定）：只有会话路由由页级 topbar 承载右栏开关；工作区首页仍由
- * `WorkspaceWorkbench` 的容器页签行承担 —— 同一屏恒为 1 颗（两边互斥的 `v-if`）。
- */
-const onSessionRoute = computed(() => route.name === "workspace-session");
 
 const showCreateDialog = ref(false);
 const showSourceImportDialog = ref(false),
@@ -142,8 +151,6 @@ function handleToggleMembers() {
 function handleWorkspaceCreated(id: string) {
     router.push(`/workspace/${id}`);
 }
-
-const routeSessionId = computed(() => (route.params.sessionId as string | undefined) ?? "");
 
 /**
  * D26/D27：只有**已绑定且未禁用**的 agent 才能建会话 ——
@@ -233,14 +240,10 @@ function openAgentSessionRecovery(): void {
 }
 
 const sessionId = computed(() => {
-    const current = sessionStore.currentSession;
-    if (routeSessionId.value) {
-        return current?.id === routeSessionId.value && current.workspaceId === workspaceId.value
-            ? current.id
-            : null;
-    }
-    if (current?.workspaceId === workspaceId.value) return current.id;
-    return null;
+    if (!onSessionRoute.value) return null;
+    // A session route should always carry the route id; the store id is only a
+    // post-create hydration fallback and is never consulted by the /sessions home.
+    return routeSessionId.value || sessionStore.currentSessionId || null;
 });
 
 /** P1-2: the center header shows the session, never the workspace name again. */
@@ -266,10 +269,14 @@ async function selectSessionForWorkspace() {
         if (sequence !== workspaceLoadSequence) return null;
         await sessionStore.loadSessions();
         if (sequence !== workspaceLoadSequence) return null;
+        if (!routeSessionId.value) {
+            sessionStore.clearCurrentSession();
+            return null;
+        }
         let existing = sessionStore.sessions.find(
             (session) =>
                 session.workspaceId === targetWorkspaceId &&
-                (routeSessionId.value ? session.id === routeSessionId.value : true),
+                session.id === routeSessionId.value,
         );
         if (!existing && routeSessionId.value) {
             const loaded = await sessionStore.loadSession(routeSessionId.value);
@@ -696,18 +703,40 @@ watch(isMobileViewport, (mobile) => {
                             @open-context-panel="handleOpenContextPanel"
                             @open-members-panel="handleOpenMembersPanel"
                         />
-                        <div v-else class="flex flex-1 flex-col items-center justify-center gap-2">
-                            <p class="text-sm text-muted-foreground">
-                                {{ t("workspace.noSession") }}
-                            </p>
-                            <button
-                                class="px-3 py-1.5 text-xs rounded bg-primary text-primary-foreground hover:opacity-90"
-                                data-testid="workspace-create-session"
-                                @click="createSessionForWorkspace()"
-                            >
-                                {{ t("workspace.createSession") }}
-                            </button>
-                        </div>
+                        <Empty
+                            v-else
+                            :data-testid="
+                                onSessionRoute ? 'workspace-session-empty' : 'workspace-sessions-empty'
+                            "
+                            class="min-h-0 flex-1"
+                        >
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    <LayoutGrid class="size-4" aria-hidden="true" />
+                                </EmptyMedia>
+                                <EmptyTitle>
+                                    {{
+                                        t(
+                                            onSessionRoute
+                                                ? "workspace.noSession"
+                                                : "workspaceNav.workbench",
+                                        )
+                                    }}
+                                </EmptyTitle>
+                                <EmptyDescription v-if="!onSessionRoute">
+                                    {{ t("workspacePicker.workbenchSubtitle") }}
+                                </EmptyDescription>
+                            </EmptyHeader>
+                            <EmptyContent>
+                                <Button
+                                    type="button"
+                                    data-testid="workspace-create-session"
+                                    @click="createSessionForWorkspace()"
+                                >
+                                    {{ t("workspace.createSession") }}
+                                </Button>
+                            </EmptyContent>
+                        </Empty>
                     </div>
                 </template>
             </WorkspaceWorkbench>
