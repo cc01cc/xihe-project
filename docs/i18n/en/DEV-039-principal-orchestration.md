@@ -6,8 +6,8 @@ lang: en
 sidebar_group: "Developer Guide"
 status: active
 created: 2026-11-27
-updated: 2026-11-27
-description: How XH orchestrates agents at the principal level today: the unit is the ChatRun, not a graph node; objects, edges, the awaiting_child gap, authorization, idempotency and scope.
+updated: 2026-12-01
+description: How XH orchestrates agents at the principal level today: the unit is the ChatRun, not a graph node; objects, edges, awaiting_child boundaries, authorization, idempotency and scope.
 tags:
   - agent
   - orchestration
@@ -41,16 +41,17 @@ tags:
 | Session | container and identity scope for runs | carries `kind`/`spawned_from_*` provenance (`Session.java:21`) |
 | ChatRun | smallest unit of execution and metering | state machine and terminal ownership, see section 3 |
 
-- `[source]` The active status set of a ChatRun is fixed at six values in the repository layer:
-  `accepted` / `queued` / `running` / `streaming` / `awaiting_approval` / `dispatching`
+- `[source]` The active status set of a ChatRun is fixed at seven values in the repository layer:
+  `accepted` / `queued` / `running` / `streaming` / `awaiting_approval` / `awaiting_child` / `dispatching`
   (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/repository/ChatRunRepository.java:40`).
-- `[source]` The cancellation path adds `cancelling` to the same set, for seven non-terminal values
+- `[source]` The cancellation path adds `cancelling` to the same set, for eight non-terminal values
   (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunCancellationService.java:52-53`).
 
 ### 2.2 Two edges: spawn and wake
 
-- `[source]` The spawn edge is `chat_runs.waiting_on_run_id` plus `waiting_tool_call_id`; it is written
-  when the child run is created and read at
+- `[source]` The spawn edge is the child run's `waiting_on_run_id` plus `waiting_tool_call_id`;
+  V191 mirrors it on the parent through `awaiting_child_run_id` and `awaiting_child_tool_call_id`.
+  It is written when the child run is created and read at
   `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunReadService.java:251`.
 - `[source]` The wake edge is `chat_runs.parent_run_id`, introduced by V105. The migration comment says
   explicitly that spawn runs keep their parent on `waiting_on_run_id` and that the same fact is never
@@ -60,7 +61,7 @@ tags:
   the edge on every derivation
   (`packages/control-plane/src/main/resources/db/migration/V105__chat_run_parent_run.sql:17-18`).
 
-## 3. State machine and the `awaiting_child` gap
+## 3. State machine and `awaiting_child` join
 
 ### 3.1 The state machine today
 
@@ -72,34 +73,33 @@ tags:
   lands in the inbox inside the same transaction
   (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java:571-576`).
 
-### 3.2 `awaiting_child` is not implemented
+### 3.2 `awaiting_child` is implemented
 
-- `[measured]` Searching the CP main sources for `awaiting_child` and `AWAITING_CHILD`:
-
-  ```text
-  rg -n 'awaiting_child|AWAITING_CHILD' packages/control-plane/src --glob '*.java'
-  => exit 1, 0 matching lines
-  ```
-
-- `[source]` Conclusion: a parent run has **no** dedicated "waiting for a child run" state;
-  `NON_TERMINAL_STATUSES` does not contain that value
-  (`ChatRunCancellationService.java:52-53`).
-- `[source]` The substitute today is the terminal notice plus inbox: a child terminal state is written
-  into the parent Session inbox, and the payload only has `sessionId` / `runId` / `state`
-  (`ChatRunTerminalService.java:574-575`).
-- `[source]` That payload carries **no result body**, so the parent cannot read a child summary from it
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java:574-575`).
-- `[source]` Waiter state lives in memory: `WakeFanOutService` keeps `terminalAwaiters` in a
-  `ConcurrentHashMap`, so a process restart loses it
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeFanOutService.java:51`).
+- `[source]` V191 adds the parent-side mirror columns `awaiting_child_run_id` and
+  `awaiting_child_tool_call_id`, plus a partial index on the first
+  (`packages/control-plane/src/main/resources/db/migration/V191__spawn_join_awaiting_child.sql:10-18`).
+- `[source]` The spawn transaction sets the parent to `awaiting_child` and records the child run id and
+  tool call id in that same transaction
+  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/spawn/SpawnSubmissionCoordinator.java:356-361`).
+- `[source]` On `ChatRunTerminalizedEvent`, `RunWakeupService` finds the parent through the mirror,
+  rechecks the state, clears both columns and moves the parent back to `queued`
+  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/run/RunWakeupService.java:72-86`).
+- `[source]` Requeuing the parent republishes the existing terminal event for queue drain and wake fan-out
+  (`RunWakeupService.java:134-151`).
+- `[source]` On process restart, `ChatRunRecoveryService` scans `awaiting_child` first:
+  a terminal child wakes the parent immediately; a running child keeps it suspended
+  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunRecoveryService.java:188-211`).
+- `[source]` This is single-child waiting: the parent has one scalar pair, not a multi-child set.
 
 ### 3.3 Consequences (facts only, no priority ruling)
 
-- A parent run cannot block in a "wait for child" state; it can only return after submission and be
-  woken on the child terminal event.
-- Because waiters are in memory, **durable waiting** across a process restart does not hold today.
-- Because the notice has no result body, cross-run join requires the parent to read the child run
-  again, and there is no single entry point for that.
+- The child terminal notice still writes into the parent Session inbox with only
+  `sessionId` / `runId` / `state` (`ChatRunTerminalService.java:571-576`).
+- That payload has no result body; reading a child summary still requires the parent to read the
+  child run again.
+- Lifecycle waiting is durable; a unified result-body injection surface is still absent.
+- `WakeFanOutService` still keeps generic `terminalAwaiters` in memory; that is distinct from the
+  durable `awaiting_child` parent mirror (`WakeFanOutService.java:51`).
 
 ## 4. Where the authorization decision lives
 
@@ -198,7 +198,7 @@ tags:
   `activeChildren` and `terminalNotices`
   (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionDerivedStateService.java:60`,
   `SessionDerivedStateService.java:74-90`).
-- `[source]` `terminalNotices` entries come from the inbox payload, with the same fields as 3.2, so they
+- `[source]` `terminalNotices` entries come from the inbox payload, with the same fields as 3.3, so they
   also carry no result body (`SessionDerivedStateService.java:86`).
 
 ## 7. Division of labour with LangGraph
@@ -217,8 +217,8 @@ tags:
 
 ## 8. What this document does not cover
 
-- **Cross-run join**: `awaiting_child`, durable waiting and child-result injection are not implemented
-  (3.2, appendix A1).
+- **Cross-run join**: `awaiting_child`, durable waiting and wake-up are implemented; child-result body
+  injection is still not implemented (3.2, appendix A1).
 - **Multi-agent inside one graph**: blocked by the two source constraints in section 7 (appendix A3).
 - **Explicit Deny**: this document only describes the allow side of intersection grants; denial
   semantics are owned by DEV-037.
@@ -238,7 +238,7 @@ tags:
 
 ## Appendix A: Gap list (no priority ruling)
 
-- **A1** Join trio: `awaiting_child` state + wake wiring + child-result injection + durable waiting.
+- **A1** Remaining join work: unified child-result body injection; multi-child waiting.
 - **A2** Runtime spawn de-duplication: promote "one child per run" from an evaluation assertion to a
   runtime constraint.
 - **A3** Multi-agent inside one graph: settle multi-node checkpoint semantics first, then wiring.
@@ -252,7 +252,7 @@ tags:
 
 ```text
 rg -n 'awaiting_child|AWAITING_CHILD' packages/control-plane/src --glob '*.java'
-=> exit 1, 0 matching lines (a parent run has no waiting-for-child state)
+=> non-empty hits (V191, spawn writer, RunWakeupService, recovery scan)
 
 rg -n 'SPAWN_ALREADY|already spawned' packages/control-plane/src --glob '*.java'
 => exit 1, 0 matching lines (no runtime spawn de-duplication)

@@ -6,8 +6,8 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-11-27
-updated: 2026-11-27
-description: 以当前实现说明 XH 的主体级 Agent 编排：编排单位是 ChatRun 而非图节点；含三类对象与两条边、awaiting_child 缺口、授权层、幂等与取消恢复、LangGraph 分工与不覆盖范围。
+updated: 2026-12-01
+description: 以当前实现说明 XH 的主体级 Agent 编排：编排单位是 ChatRun 而非图节点；含三类对象与两条边、awaiting_child 汇合边界、授权层、幂等与取消恢复、LangGraph 分工与不覆盖范围。
 tags:
   - agent
   - orchestration
@@ -38,15 +38,16 @@ doc_type: reference
 | Session | run 的容器与身份作用域 | 承载 `kind`/`spawned_from_*` 溯源（`Session.java:21`） |
 | ChatRun | 执行与计量的最小单位 | 状态机与终态所有权见第 3 节 |
 
-- `[源码]` ChatRun 的活跃状态集合由仓储层固定为 6 个：
-  `accepted` / `queued` / `running` / `streaming` / `awaiting_approval` / `dispatching`
+- `[源码]` ChatRun 的活跃状态集合由仓储层固定为 7 个：
+  `accepted` / `queued` / `running` / `streaming` / `awaiting_approval` / `awaiting_child` / `dispatching`
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/repository/ChatRunRepository.java:40`）。
-- `[源码]` 取消面把同一集合再加 `cancelling`，合计 7 个非终态
+- `[源码]` 取消面把同一集合再加 `cancelling`，合计 8 个非终态
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunCancellationService.java:52-53`）。
 
 ### 2.2 两条边：spawn 边与 wake 边
 
-- `[源码]` spawn 边是 `chat_runs.waiting_on_run_id` 与 `waiting_on_run_id` 侧的 `waiting_tool_call_id`，
+- `[源码]` spawn 边是子 run 的 `waiting_on_run_id` 与 `waiting_tool_call_id`，
+  父 run 侧由 V191 的 `awaiting_child_run_id` 与 `awaiting_child_tool_call_id` 做镜像；
   写入点在子 run 创建时，读取点见
   `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunReadService.java:251`。
 - `[源码]` wake 边是 `chat_runs.parent_run_id`，由 V105 引入；该迁移的注释明确写了
@@ -55,7 +56,7 @@ doc_type: reference
 - `[源码]` 深度与链根都不落库：V105 注释写明「不设 depth / chain-root 列，两种读法每次沿边现算」
   （`packages/control-plane/src/main/resources/db/migration/V105__chat_run_parent_run.sql:17-18`）。
 
-## 3. 状态机与 `awaiting_child` 缺口
+## 3. 状态机与 `awaiting_child` 汇合
 
 ### 3.1 现有状态机
 
@@ -66,31 +67,31 @@ doc_type: reference
 - `[源码]` 终态写入集中在 `ChatRunTerminalService`：子 run 的终态通知在同一事务内落 inbox
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java:571-576`）。
 
-### 3.2 `awaiting_child` 未实现
+### 3.2 `awaiting_child` 已实现
 
-- `[实测]` 在 CP 主源码里检索 `awaiting_child` 与 `AWAITING_CHILD`：
-
-  ```text
-  rg -n 'awaiting_child|AWAITING_CHILD' packages/control-plane/src --glob '*.java'
-  ⇒ exit 1，0 行命中
-  ```
-
-- `[源码]` 结论：父 run **没有**「等待子 run」的独立状态；`NON_TERMINAL_STATUSES` 里没有该值
-  （`ChatRunCancellationService.java:52-53`）。
-- `[源码]` 当前替代路径是终态通知 + inbox：子 run 终态写入父 Session 的 inbox，payload 只有
-  `sessionId` / `runId` / `state`
-  （`ChatRunTerminalService.java:574-575`）。
-- `[源码]` 该 payload **不含子 run 的结论正文**，父侧无法直接拿到子结果摘要
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java:574-575`）。
-- `[源码]` 等待者状态在内存里：`WakeFanOutService` 用 `ConcurrentHashMap` 保存
-  `terminalAwaiters`，进程重启即丢
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeFanOutService.java:51`）。
+- `[源码]` V191 给 `chat_runs` 增加父侧镜像列 `awaiting_child_run_id` 与
+  `awaiting_child_tool_call_id`，并为前者建部分索引
+  （`packages/control-plane/src/main/resources/db/migration/V191__spawn_join_awaiting_child.sql:10-18`）。
+- `[源码]` spawn 创建子 run 的同一事务把父 run 置为 `awaiting_child`，并写入子 run id 与 tool call id
+  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/spawn/SpawnSubmissionCoordinator.java:356-361`）。
+- `[源码]` `ChatRunTerminalizedEvent` 到达后，`RunWakeupService` 以父侧列反查父 run，
+  复核状态后清空镜像列并回到 `queued`
+  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/run/RunWakeupService.java:72-86`）。
+- `[源码]` 父 run 回到 `queued` 时复用既有终态事件通知 queue drain 与 wake fan-out
+  （`RunWakeupService.java:134-151`）。
+- `[源码]` 进程重启时 `ChatRunRecoveryService` 先扫描 `awaiting_child`：
+  子 run 已终态则立即唤醒，仍在运行则保持等待
+  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunRecoveryService.java:188-211`）。
+- `[源码]` 当前是单子等待：父侧只有一对 scalar 列，不支持一行等待多个子 run。
 
 ### 3.3 缺口后果（事实描述，不做优先级裁决）
 
-- 父 run 不能阻塞在「等子 run 结束」这一状态上，只能用「提交后返回 + 终态后唤醒」表达。
-- 因为等待者在内存，跨越进程重启的**持久等待**当前不成立。
-- 因为通知不带结论正文，跨 run 汇合需要父侧自行再读子 run，当前没有统一入口。
+- 子 run 终态通知仍写入父 Session 的 inbox，payload 只有 `sessionId` / `runId` / `state`
+  （`ChatRunTerminalService.java:571-576`）。
+- 该 payload 不含子 run 的结论正文；父侧要拿摘要仍需自行再读子 run。
+- 生命周期等待已经持久化；结论正文的统一注入面仍不存在。
+- `WakeFanOutService` 的通用 `terminalAwaiters` 仍是进程内等待，不与 `awaiting_child` 的父侧镜像混用
+  （`WakeFanOutService.java:51`）。
 
 ## 4. 授权判据在哪一层
 
@@ -181,7 +182,7 @@ doc_type: reference
   与 `terminalNotices` 两个列表
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionDerivedStateService.java:60`、
   `SessionDerivedStateService.java:74-90`）。
-- `[源码]` `terminalNotices` 的条目来自 inbox payload，字段与 3.2 相同，因此也不含结论正文
+- `[源码]` `terminalNotices` 的条目来自 inbox payload，字段与 3.3 相同，因此也不含结论正文
   （`SessionDerivedStateService.java:86`）。
 
 ## 7. 与 LangGraph 的分工
@@ -199,7 +200,7 @@ doc_type: reference
 
 ## 8. 不覆盖什么
 
-- **跨 run 汇合**：`awaiting_child` 状态、持久等待、子结论注入都未实现（3.2、附录 A1）。
+- **跨 run 汇合**：`awaiting_child` 状态、持久等待与唤醒已实现；子结论正文注入仍未实现（3.2、附录 A1）。
 - **图内多 agent**：受第 7 节两条源码约束，当前不可达（附录 A3）。
 - **显式 Deny**：本面只描述 allow 侧的交集授权；拒绝语义以 DEV-037 为准。
 - **形式化证明**：本文给实现事实与机械可查的读数，不给形式化模型或证明。
@@ -215,7 +216,7 @@ doc_type: reference
 
 ## 附录 A：缺口清单（不裁决优先级）
 
-- **A1** 汇合三件套：`awaiting_child` 状态 + 唤醒接线 + 子结论注入 + 持久等待。
+- **A1** 汇合剩余项：子结论正文统一注入；父侧多子等待未实现。
 - **A2** spawn 运行时去重：把「一 run 一子」从评估断言升级为运行时约束。
 - **A3** 图内多 agent：先定多节点图 checkpoint 语义，再谈接线。
 - **A4** 文档总纲（本文）。
@@ -228,7 +229,7 @@ doc_type: reference
 
 ```text
 rg -n 'awaiting_child|AWAITING_CHILD' packages/control-plane/src --glob '*.java'
-⇒ exit 1，0 行命中（父 run 无等待子 run 的状态）
+⇒ 非空命中（V191、spawn 写点、RunWakeupService、恢复扫描）
 
 rg -n 'SPAWN_ALREADY|already spawned' packages/control-plane/src --glob '*.java'
 ⇒ exit 1，0 行命中（运行时无 spawn 去重拦截）
@@ -236,5 +237,3 @@ rg -n 'SPAWN_ALREADY|already spawned' packages/control-plane/src --glob '*.java'
 rg -c 'NON_TERMINAL_STATUSES' packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunCancellationService.java
 ⇒ 3（定义 + 两处引用）
 ```
-
-

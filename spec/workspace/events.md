@@ -5,13 +5,32 @@
 > Owner：Runtime watcher（hint）+ CP sequence/SSE 事件映射  
 > 消费者：UI Workspace store、CP refresh、Runtime file tools  
 > 来源：PLAN-0389、PLAN-0350、DEV-015  
-> 更新日期：2026-09-21
+> 更新日期：2026-12-01
 
 ## 事件语义
 
-Runtime watcher 只发送 Workspace-relative POSIX path、`created/modified/deleted` hint；CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE。文件正文/目录树通过 HTTP/MCP 查询，事件不是正文 source。
+Runtime watcher 只发送 Workspace-relative POSIX path 与 `created/modified/deleted` hint。
+CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE。
+文件正文/目录树通过 HTTP/MCP 查询，事件不是正文 source。
 
 事件队列有界且非阻塞；overflow、watcher error、canonicalization failure 转 `snapshot_required` 或显式 watcher failure。不得发送 host absolute path、secret、完整文件内容或 checkpoint ref。
+
+## 持久事件身份
+
+- Runtime 必须在首次发送前生成 opaque `sourceEventId`。
+- 同一事件的所有 HTTP 重传必须沿用同一 `sourceEventId`。
+- Runtime 必须把未确认事件写入有界持久 spool，收到 CP 2xx 后才能淘汰。
+- CP 以 `workspace.file.changed:<sourceEventId>` 做事件级去重。
+- CP SSE 的 Workspace-local `sequence` 只作 UI 顺序提示，不是自动化事件身份。
+- spool 溢出或无法持久化时只能报告 `snapshot_required`/watcher failure，不得伪造事件。
+
+## 自动化订阅边界
+
+- watcher 与 Runtime ingress 只能登记事实，不得直接启动 Session、Agent run 或 Workspace Job。
+- 文件事件只有登记成功并完成订阅 fan-out 后，才允许由固定 Action 执行器消费。
+- Action 必须是 `notify_human`、`start_agent_run` 或 `start_workspace_job` 之一。
+- 订阅必须按 Workspace、owner、path 范围、change type、权限与速率同时判定。
+- 文件事件本身不得隐式生成 checkpoint capture 或 import job。
 
 ## 订阅与 owner
 
@@ -21,7 +40,9 @@ Runtime watcher 只发送 Workspace-relative POSIX path、`created/modified/dele
 
 ## 负向约束
 
-- 文件事件不得生成 checkpoint capture、import job 或 Session。
+- watcher/ingress 不得直接生成 checkpoint capture、import job 或 Session。
+- 显式订阅 Action 只能通过领域命令服务生成 run/job，不得绕过权限、配额与幂等。
+- 没有持久 `sourceEventId` 的文件事件不得进入自动化事件总线。
 - checkpoint capture/restore 不生成 file event replay；restore 后以显式 snapshot/refresh 重新读取。
 - sequence gap 只能触发 `snapshot_required`，不能伪造中间事件。
 - watcher stop 随 Workspace destroy/eviction 清理；失败路径不得遗留进程、队列或端口。
@@ -30,4 +51,5 @@ Runtime watcher 只发送 Workspace-relative POSIX path、`created/modified/dele
 
 - 当前实现：Runtime `workspace_events.rs`、PLAN-0350。
 - CP route/SSE/OpenAPI：CP Workspace Event controller/inventory。
+- 自动化事件登记、订阅与 delivery：task-1693 实施卡。
 - queue overflow、断线、snapshot refresh：PLAN-0389 T3.3/V7，尚未完成。
