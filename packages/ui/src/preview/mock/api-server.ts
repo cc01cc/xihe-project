@@ -1114,13 +1114,12 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(200, mockMcpServerStatus());
                 }
 
-                // task-165：实例层三资源（D-1008：`/api/v1/instance/<资源>`）。
+                // task-165：实例层凭据与 MCP 资源（D-1008：`/api/v1/instance/<资源>`）。
                 // 判定与内存集合在 data/instanceResources.ts —— 这里只做一次 dispatch，
-                // 免得 1000+ 行的 if 链再长 13 条。只接这三段，**不接** `/instance/` 全部：
+                // 免得 1000+ 行的 if 链继续变长。只接这两段，**不接** `/instance/` 全部：
                 // `/instance/identity`、`/instance/owner` 等既有端点不能被这层抢走。
-                // task-38（R1）：智能体段是 `/instance/agent-principals`（契约 openapi.yaml:4876）。
-                // 旧串 `agents` 已从允许集里**删掉**而不是并存 —— 并存会让 mock 继续掩盖真栈 404。
-                if (/^\/instance\/(credentials|agent-principals|mcp)(\/|$)/.test(path)) {
+                // 实例智能体读面已退役；组织成员统一走 `/agent-principals`。
+                if (/^\/instance\/(credentials|mcp)(\/|$)/.test(path)) {
                     const instanceMethod = req.method ?? "GET";
                     const readJsonBody = (): Promise<Record<string, unknown>> =>
                         new Promise((resolveBody) => {

@@ -1,10 +1,6 @@
 /**
- * task-165 · mock lane 的实例层三资源（`/api/v1/instance/{credentials,agent-principals,mcp}`）。
- *
- * <p><b>task-38 修正</b>：智能体段原本写成 `/instance/agents`，而契约与 CP 都是
- * `/instance/agent-principals`（`openapi.yaml:4876`）。夹具当时也有那份错路径 ⇒ mock 绿、真栈 404。
- * 现在夹具与 `services/instanceResources.ts` 用同一条契约路径，且用
- * `__tests__/instanceResources.contract.spec.ts` 对着 yaml 断言。</p>
+ * task-165 · mock lane 的实例层凭据与 MCP 资源
+ * （`/api/v1/instance/{credentials,mcp}`）。
  *
  * <p><b>为什么把状态与判定放在这里而不是塞进 `api-server.ts`</b>：`api-server.ts` 已经 1000+ 行
  * 的 if 链，再往里加 13 条端点的分支只会让「mock 到底支持哪些路径」更难读。这里收成一张
@@ -31,19 +27,6 @@ export interface MockInstanceCredential {
     referenceCount: number;
 }
 
-export interface MockInstanceAgent {
-    principalId: string;
-    name: string;
-    templateId: string | null;
-    templateName: string | null;
-    defaultModelProvider: string | null;
-    defaultModelName: string | null;
-    /** task-401：契约 `AgentPrincipalCreateRequest.allowedModels`；null = 不限制。 */
-    allowedModels: Array<{ provider: string; model: string }> | null;
-    createdAt: string;
-    disabled: boolean;
-}
-
 export interface MockInstanceMcpServer {
     id: string;
     name: string;
@@ -53,22 +36,6 @@ export interface MockInstanceMcpServer {
     credentialId: string | null;
     createdAt: string;
 }
-
-/**
- * task-430：创建面白名单与名字格式**照契约**（openapi `AgentPrincipalCreateRequest`）。
- * 真 HTTP 实测（stack-1，2026-11-14 02:35）：多带 description ⇒ 400 INVALID_REQUEST；
- * 名字带连字符 ⇒ 400 INVALID_NAME_FORMAT。夹具此前照单全收 ⇒ mock 绿掩盖真栈 400。
- */
-const CREATE_KEYS = new Set([
-    "name",
-    "templateId",
-    "roleIds",
-    "defaultModelProvider",
-    "defaultModelName",
-    "allowedModels",
-    "hooks",
-]);
-const NAME_PATTERN = /^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$/;
 
 const credentials: MockInstanceCredential[] = [
     {
@@ -94,31 +61,6 @@ const credentials: MockInstanceCredential[] = [
         createdAt: "2026-11-02T09:05:00Z",
         replacedAt: null,
         referenceCount: 0,
-    },
-];
-
-const agents: MockInstanceAgent[] = [
-    {
-        principalId: "a1f0c4d2-7b3e-4c55-8f10-5d2c9b000001",
-        name: "代码评审助手",
-        templateId: "tpl-code-review",
-        templateName: "代码评审",
-        defaultModelProvider: "anthropic",
-        defaultModelName: "claude-sonnet-4.5",
-        allowedModels: null,
-        createdAt: "2026-10-21T03:22:00Z",
-        disabled: false,
-    },
-    {
-        principalId: "a1f0c4d2-7b3e-4c55-8f10-5d2c9b000002",
-        name: "需求拆解助手",
-        templateId: null,
-        templateName: null,
-        defaultModelProvider: "openai",
-        defaultModelName: "gpt-5.1",
-        allowedModels: null,
-        createdAt: "2026-11-05T06:40:00Z",
-        disabled: false,
     },
 ];
 
@@ -272,135 +214,6 @@ export async function handleInstanceResource(
                           token: "mock-token-value-not-a-real-token",
                       },
         };
-    }
-
-    // task-38（R1）：路径以契约为准（openapi.yaml:4876）；响应信封按 `AgentPrincipalListResponse`
-    // 给 `principals`（CP `InstanceAgentPrincipalController.list` 实测也是 `{principals}`）。
-    // 夹具若继续用 `/instance/agents` + `{agents}`，就会一边掩盖 404、一边掩盖信封漂移。
-    if (path === "/instance/agent-principals") {
-        if (upper === "GET")
-            return { status: 200, body: { principals: agents, count: agents.length } };
-        if (upper === "POST") {
-            const body = await readBody();
-            // task-430：白名单照契约（多一键就 400，与真 CP 同口径）。
-            const foreign = Object.keys(body).filter((key) => !CREATE_KEYS.has(key));
-            if (foreign.length > 0) {
-                return badRequest(
-                    "INVALID_REQUEST",
-                    "Body must contain name plus optional templateId, defaultModelProvider, " +
-                        "defaultModelName, allowedModels, hooks and roleIds only",
-                );
-            }
-            const name = str(body.name).trim();
-            if (!name) return badRequest("NAME_REQUIRED", "name");
-            if (!NAME_PATTERN.test(name)) return badRequest("INVALID_NAME_FORMAT", "name");
-            const created: MockInstanceAgent = {
-                principalId: nextId("agent", agents.length + 1),
-                name,
-                templateId: str(body.templateId) || null,
-                templateName: null,
-                // task-401 / `D-1248`：创建面**已收**模型意图三字段（契约 6950 行，CP
-                // `InstanceAgentPrincipalService#create` 透传）。夹具此前硬写 null ⇒ 选了模型
-                // 也看不到，等于用 mock 掩盖「UI 没接线」这件事。现按 body 原样承载。
-                defaultModelProvider: str(body.defaultModelProvider).trim() || null,
-                defaultModelName: str(body.defaultModelName).trim() || null,
-                allowedModels: Array.isArray(body.allowedModels)
-                    ? body.allowedModels
-                          .filter(
-                              (item): item is Record<string, unknown> =>
-                                  typeof item === "object" && item !== null,
-                          )
-                          .map((item) => ({
-                              provider: str(item.provider).trim(),
-                              model: str(item.model).trim(),
-                          }))
-                          .filter((item) => item.provider && item.model)
-                    : null,
-                createdAt: new Date().toISOString(),
-                disabled: false,
-            };
-            agents.push(created);
-            return { status: 201, body: created };
-        }
-        return null;
-    }
-
-    const agentId = path.match(/^\/instance\/agent-principals\/([^/]+)$/);
-    if (agentId) {
-        const id = decodeURIComponent(agentId[1] ?? "");
-        const index = agents.findIndex((item) => item.principalId === id);
-        if (index < 0) return notFound("AGENT_NOT_FOUND");
-        if (upper === "PATCH") {
-            const body = await readBody();
-            // task-401 / `D-1248`：契约 `AgentPrincipalUpdateRequest` **只收 documents 三键**
-            // （hooks / contextPolicy / delegationPolicy，`additionalProperties: false`、
-            // `minProperties: 1`；CP 控制器走 `parseDocuments`）。夹具此前照单全收 name /
-            // description / disabled ⇒ 一边掩盖真栈 400，一边让人以为实例层能改名改模型。
-            // 现按契约拒绝；实例层的改名/改模型写面是 CP 缺口（task-413），不是 UI 缺口。
-            // documents 本身不在本 lane 建模（无消费方），故合法请求回当前行。
-            // task-401 编辑半：cp-1 `task-413`（dedd832a5）把模型意图三字段接进了同一个 PATCH。
-            const documentKeys = new Set([
-                "hooks",
-                "contextPolicy",
-                "delegationPolicy",
-                "defaultModelProvider",
-                "defaultModelName",
-                "allowedModels",
-            ]);
-            const keys = Object.keys(body);
-            const foreign = keys.find((key) => !documentKeys.has(key));
-            if (keys.length === 0 || foreign !== undefined)
-                return badRequest("INVALID_REQUEST", foreign);
-            const current = agents[index] as MockInstanceAgent;
-            // 模型三字段：present 替换 / absent 保留 / 显式 null 清除（契约语义）。
-            const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
-            const updated: MockInstanceAgent = {
-                ...current,
-                ...(has("defaultModelProvider")
-                    ? {
-                          defaultModelProvider: str(body.defaultModelProvider).trim() || null,
-                      }
-                    : {}),
-                ...(has("defaultModelName")
-                    ? { defaultModelName: str(body.defaultModelName).trim() || null }
-                    : {}),
-                ...(has("allowedModels")
-                    ? {
-                          allowedModels: Array.isArray(body.allowedModels)
-                              ? body.allowedModels
-                                    .filter(
-                                        (item): item is Record<string, unknown> =>
-                                            typeof item === "object" && item !== null,
-                                    )
-                                    .map((item) => ({
-                                        provider: str(item.provider).trim(),
-                                        model: str(item.model).trim(),
-                                    }))
-                                    .filter((item) => item.provider && item.model)
-                              : null,
-                      }
-                    : {}),
-            };
-            agents.splice(index, 1, updated);
-            // 回的是 `AgentPrincipalUpdateView`（回读存量），不是整行。
-            return {
-                status: 200,
-                body: {
-                    principalId: updated.principalId,
-                    defaultModelProvider: updated.defaultModelProvider,
-                    defaultModelName: updated.defaultModelName,
-                    allowedModels: updated.allowedModels,
-                    hooks: null,
-                    contextPolicy: null,
-                    delegationPolicy: null,
-                },
-            };
-        }
-        if (upper === "DELETE") {
-            agents.splice(index, 1);
-            return { status: 204, body: null };
-        }
-        return null;
     }
 
     if (path === "/instance/mcp") {
