@@ -41,6 +41,7 @@ export const messages = {
             providerWizardMcpTitle: "推荐工具（可选）",
             providerWizardMcpHint:
                 "需要时可直接添加推荐 MCP；不添加也能完成首装，之后可在资源页继续配置。",
+            providerWizardMcpManage: "前往 MCP 资源页管理",
             providerWizardMcpRuntimeChecking: "正在检查 Node.js 运行时…",
             providerWizardMcpRuntimeLoadFailed: "无法读取 Node.js 运行时状态。",
             providerWizardMcpRuntimeReady: "Node.js {version} 已就绪。",
@@ -119,6 +120,7 @@ export const messages = {
             providerWizardMcpTitle: "Recommended tools (optional)",
             providerWizardMcpHint:
                 "Add recommended MCP servers now, or skip and continue later from Resources.",
+            providerWizardMcpManage: "Manage MCP resources",
             providerWizardMcpRuntimeChecking: "Checking the Node.js runtime…",
             providerWizardMcpRuntimeLoadFailed: "Unable to read the Node.js runtime status.",
             providerWizardMcpRuntimeReady: "Node.js {version} is ready.",

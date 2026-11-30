@@ -404,6 +404,13 @@ async function installMcpRuntime(): Promise<void> {
                                 :runtime-install-action="mcpRuntimeLoaded"
                                 @install-runtime="openMcpRuntimeConfirm"
                             />
+                            <a
+                                href="/resources/mcp"
+                                data-testid="onboarding-mcp-manage-link"
+                                class="inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                                {{ t("onboarding.providerWizardMcpManage") }}
+                            </a>
                         </template>
                     </div>
                     <button

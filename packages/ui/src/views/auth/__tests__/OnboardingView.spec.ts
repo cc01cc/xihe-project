@@ -286,6 +286,9 @@ describe("OnboardingView managed MCP runtime", () => {
 
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-confirm"]').exists()).toBe(true);
         expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(0);
+        expect(wrapper.find('[data-testid="onboarding-mcp-manage-link"]').attributes("href")).toBe(
+            "/resources/mcp",
+        );
         wrapper.unmount();
     });
 
