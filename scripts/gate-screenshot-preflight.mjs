@@ -60,7 +60,7 @@ const GATE_ID = "screenshot-preflight";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");                                  // A03-xihe
 const ONE = resolve(ROOT, "..");                                   // one
-const CP_VERDICT_MODULE = resolve(ONE, "internal", "A03-xihe", "scripts", "cp-verdict.mjs");
+const CP_VERDICT_MODULE = resolve(HERE, "cp-verdict.mjs");
 const REQUIRED_SERVICES = Object.freeze(["cp", "runtime", "agent", "ui"]);
 const DEFAULT_STACK = "stack-2";
 const DEFAULT_OUT = resolve(ROOT, ".local", "receipts", GATE_ID + ".json");
@@ -160,7 +160,7 @@ function gitHeadNow() {
   }
 }
 
-/** 判据本体在 internal/A03-xihe/scripts/cp-verdict.mjs（唯一一份，此处不复刻）。 */
+/** 判据本体在 scripts/cp-verdict.mjs（唯一一份，此处不复刻）。 */
 async function loadCpVerdictModule() {
   try {
     return await import(pathToFileURL(CP_VERDICT_MODULE).href);

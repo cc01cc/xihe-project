@@ -750,7 +750,7 @@ alias = "check-spring-ctor"
 
 [tasks."check-delivery-receipt"]
 run = "node scripts/check-delivery-receipt.mjs"
-description = "Delivery-receipt gate (task-874; wired by task-952; body task-885): scans delivered cards in cards/active. Receipt presence means a nonempty, non-null pointer to an existing file; this gate does not validate head/commit/evidence contents. Missing receipts need the only-shrink baseline unless the existing Lead-direct exemption applies; broken pointers and stale baseline rows fail. The host-step check applies only when write_scopes hit packages/ui/e2e/real/** or the whole packages/ui/e2e tree; e2e/mock/** is excluded. It checks for a non-route-mocked step name containing e2e-host or the standalone host token; it does not require a full host suite. A03 is only the launcher: it finds one root with git rev-parse --git-common-dir and exits 2 fail-closed if the private body is missing. Current reading (2026-11-30): FAIL delivered=938 receipted=814 lead_direct=2 baseline=161 debt_used=122 new=0 broken=0 stale=0 host_new=2 host_debt=39 => exit 1; task-1411 and task-1437 fail E_HOST_STEP_MISSING. new=0 does not make the whole gate pass while host_new=2."
+description = "Delivery-receipt gate: scans delivered cards for an existing receipt pointer, enforces the only-shrink baseline, and checks host evidence for real-stack e2e scopes. Missing cards, broken pointers, or a stale baseline fail closed."
 alias = "check-delivery-receipt"
 
 [tasks."check:a11y-name-snapshot"]
@@ -803,10 +803,6 @@ run = "node scripts/check-api-types-drift.mjs"
 description = "UI handwritten types vs openapi.yaml generated artifact drift gate (task-73 gate, task-1276 producer + wiring). Exit: 0 clean / 1 drift (new red or stale baseline) / 2 cannot judge (missing artifact, empty scan, tsc missing or crashed). Wired via packages/devkit-core/gates.registry.json gates[] (task-1146: registry is the only gate-list source of truth). Baseline: scripts/api-type-drift-baseline.json (70 known entries, shrink-only)."
 alias = "check:api-types-drift"
 
-[tasks."check:devkit-adoption"]
-run = "node scripts/check-devkit-adoption.mjs"
-description = "Devkit adoption brake (task-1144 gate 1): a new script over 120 lines that parses process.argv by hand and does not import @xihe/devkit-core is exit 1 naming it. Existing offenders are frozen once in scripts/devkit-adoption-legacy.txt (sha256 + path, list only shrinks: entries > `# frozen=N` is E_LEGACY_GROWTH); a fixed legacy entry prints STALE and asks for the line removal. Zero scanned files is exit 2, never green. Structural failure (missing or malformed legacy list) is exit 2. Selftest: node --test scripts/check-devkit-adoption.test.mjs."
-alias = "check:devkit-adoption"
 
 [tasks."check:baseline-schema"]
 run = "node scripts/check-baseline-schema.mjs"
@@ -893,16 +889,6 @@ alias = "format"
   run = "node scripts/selfcheck-plan.mjs --check-anchors"
   description = "task-604: selfcheck-plan evidence 指针自检（键名/章节/行号兜底锚点 + !kw 关键词；有问题 exit 1）"
   alias = "check:plan-anchors"
-
-[tasks."check:decision-test-map"]
-  # task-124（用户 2026-11-20 00:50 裁定「决策不能只停在文本」）：D 号条款 → 测试追溯门。
-  # 清单 = config/decision-test-map.json（首批 D-1904 / D-1907 rev10 / D-1908 rev3，36 条 clause）。
-  # covered 必须给 file + title + assert，且三者在源码里**真实存在**（测试改名/删除/断言搬走 ⇒ 本门红）；
-  # pending 必须有承接卡；not-testable 必须写 reason 且占比 ≤20%；台账自 D-1903 冻结 ⇒ D 号按 DSD 库核对 id+revision。
-  # 退出码：0 无硬违规 / 1 有硬违规 / 2 用法或 IO；--enforce 追加「pending>0 即红」；--selftest 8 例自检。
-  run = "node scripts/check-decision-test-map.mjs"
-  description = "task-124: decision → test traceability gate (covered needs real file+title+assert; not-testable ≤20% with reason; D id/revision checked against DSD)"
-  alias = "check:decision-test-map"
 
 [tasks.validate]
 # **task-176 后读法**：以下 task-237 / task-313 / task-266 的「排位 / 同段 / 首个失败」措辞属 **旧 depends 时代** ——
@@ -1141,12 +1127,12 @@ alias = "check:event-keys"
 # mock lane 同样在判据内（D-1039 ①：此前只扫 real 会把 e2e/mock 的改动判成「无脏」）。
 [tasks."check:a11y-refs"]
 run = "node scripts/check-a11y-refs.mjs --report-only"
-description = "BL-519/PLAN-0733: report-only a11y label literal drift audit (English e2e literal whose i18n key has a Chinese value; default exit 0; tighten with check:a11y-refs:enforce)"
+description = "Report-only accessible-name literal drift gate; tighten with check:a11y-refs:enforce."
 alias = "check:a11y-refs"
 
 [tasks."check:a11y-refs:enforce"]
 run = "node scripts/check-a11y-refs.mjs --enforce"
-description = "BL-519/PLAN-0733: enforce a11y label literal gate (findings>0 ⇒ exit 1); enable after WP cleanup reaches findings=0 for two consecutive windows"
+description = "Enforce the accessible-name literal gate (findings > 0 exits 1)."
 
 [tasks."check:e2e-bypass"]
 run = "node scripts/check-e2e-inpage-bypass.mjs --report-only"

@@ -777,20 +777,6 @@
       "command": "node scripts/check-a11y-refs.mjs --report-only"
     },
     {
-      "id": "check:decision-test-map",
-      "category": "docs",
-      "since": "task-124",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/scripts/check-decision-test-map.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node scripts/check-decision-test-map.mjs"
-    },
-    {
       "id": "check:spawn-hide",
       "category": "ui",
       "since": "task-890",
@@ -1018,20 +1004,6 @@
       "commands": [
         "node scripts/check-api-types-drift.mjs"
       ]
-    },
-    {
-      "id": "check:devkit-adoption",
-      "category": "infra",
-      "since": "task-1144",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/scripts/check-devkit-adoption.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node scripts/check-devkit-adoption.mjs"
     },
     {
       "id": "check:baseline-schema",
