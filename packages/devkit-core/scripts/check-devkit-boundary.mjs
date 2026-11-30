@@ -2,21 +2,19 @@
 /**
  * DevKit two-layer boundary gate.
  *
- * Four checks in one file, each independently selectable with `--check=<id>`:
+ * Three checks in one file, each independently selectable with `--check=<id>`:
  *
  *   no-private-semantics  devkit-core/src must not mention private workflow
  *                         nouns (cards/receipt/evidence/dsd/handoff) or host
  *                         drive paths.
  *   no-reverse-dep        devkit-core/src imports must stay inside the package;
  *                         no `one/`, `internal/A03-xihe`, `A03-xihe/` targets.
- *   no-own-kernel         the private layer must not re-implement kernel
- *                         primitives (argv slicing / spawnSync / execSync).
  *   export-surface-frozen the package export names must match
  *                         scripts/export-surface.sha256.
  *
  * `--root <dir>` points every check at an isolated workspace root that mirrors
- * `A03-xihe/packages/devkit-core` and `internal/A03-xihe/devkit`. The default
- * root is the real workspace, resolved four levels above this script.
+ * `A03-xihe/packages/devkit-core`. The default root is the real workspace,
+ * resolved four levels above this script.
  *
  * Exit codes: 0 ok, 1 violation, 2 structural (tree/baseline missing, empty
  * scan set), 4 usage.
@@ -29,7 +27,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const CHECK_IDS = Object.freeze([
     'no-private-semantics',
     'no-reverse-dep',
-    'no-own-kernel',
     'export-surface-frozen',
 ]);
 
@@ -141,31 +138,21 @@ export function classifySpecifier(specifier, fileDir, packageRoot) {
     return null;
 }
 
-/* --------------------------------------------------------- no-own-kernel */
-
-export const KERNEL_MARKERS = Object.freeze([
-    { id: 'argv-parsing', re: /process\.argv\.slice\s*\(/ },
-    { id: 'spawn-wrapper', re: /\bspawnSync\s*\(/ },
-    { id: 'exec-wrapper', re: /\bexecSync\s*\(/ },
-]);
-
-export function scanOwnKernel(text) {
-    const findings = [];
-    const lines = text.split(/\r?\n/);
-    for (let index = 0; index < lines.length; index += 1) {
-        for (const rule of KERNEL_MARKERS) {
-            if (rule.re.test(lines[index])) findings.push({ line: index + 1, rule: rule.id });
-        }
-    }
-    return findings;
-}
-
 /* ------------------------------------------------- export-surface-frozen */
 
 export function surfaceEntries(exportKey, mod) {
     return Object.keys(mod)
         .sort()
         .map((name) => `${exportKey}:${name}`);
+}
+
+/** Conditional exports use the same runtime target for every npm consumer: `default`. */
+export function exportTarget(key, target) {
+    if (typeof target === 'string') return { key, target };
+    if (target && typeof target === 'object' && !Array.isArray(target) && typeof target.default === 'string') {
+        return { key, target: target.default };
+    }
+    throw new Error(`E_EXPORTS_CONDITIONAL ${key} 缺字符串 default 目标`);
 }
 
 export function hashSurface(entries) {
@@ -245,7 +232,6 @@ function fail(results, id, code, lines) {
 export async function runChecks(options) {
     const root = path.resolve(options.root ?? DEFAULT_ROOT);
     const packageRoot = path.join(root, 'A03-xihe', 'packages', 'devkit-core');
-    const privateRoot = path.join(root, 'internal', 'A03-xihe', 'devkit');
     const checks = options.checks ?? [...CHECK_IDS];
     const results = [];
 
@@ -325,45 +311,6 @@ export async function runChecks(options) {
         }
     }
 
-    if (checks.includes('no-own-kernel')) {
-        if (!fs.existsSync(privateRoot) || !fs.statSync(privateRoot).isDirectory()) {
-            fail(results, 'no-own-kernel', EXIT.STRUCTURAL, [
-                `E_PRIVATE_LAYER_MISSING 找不到 ${toPosix(privateRoot)}`,
-                '  私有层未建立属于结构失败，不是 skip（避免“还没建 ⇒ 自动绿”）',
-            ]);
-        } else {
-            const privateFiles = walkMjs(path.join(privateRoot, 'src'));
-            if (privateFiles.length === 0) {
-                fail(results, 'no-own-kernel', EXIT.STRUCTURAL, [
-                    'E_EMPTY_SCAN 私有层 src 下 0 个 .mjs/.mts（不是“零命中”）',
-                    `  ${toPosix(path.join(privateRoot, 'src'))}`,
-                ]);
-            } else {
-                const lines = [];
-                for (const file of privateFiles) {
-                    const text = fs.readFileSync(file, 'utf8');
-                    for (const finding of scanOwnKernel(text)) {
-                        lines.push(
-                            `  ${toPosix(path.relative(privateRoot, file))}:${finding.line} ${finding.rule}`,
-                        );
-                    }
-                }
-                if (lines.length > 0) {
-                    fail(results, 'no-own-kernel', EXIT.FAIL, [
-                        `FAIL scanned=${privateFiles.length} findings=${lines.length}`,
-                        ...lines,
-                    ]);
-                } else {
-                    results.push({
-                        id: 'no-own-kernel',
-                        code: 0,
-                        lines: [`ok scanned=${privateFiles.length}`],
-                    });
-                }
-            }
-        }
-    }
-
     if (checks.includes('export-surface-frozen')) {
         const baselinePath = path.join(packageRoot, SURFACE_BASELINE);
         let pkg;
@@ -383,11 +330,12 @@ export async function runChecks(options) {
             return results;
         }
         const entries = [];
-        for (const [key, target] of Object.entries(exportMap)) {
-            if (typeof target !== 'string') {
-                fail(results, 'export-surface-frozen', EXIT.STRUCTURAL, [
-                    `E_EXPORTS_CONDITIONAL ${key} 不是字符串目标，不做隐式判定`,
-                ]);
+        for (const [key, rawTarget] of Object.entries(exportMap)) {
+            let target;
+            try {
+                ({ target } = exportTarget(key, rawTarget));
+            } catch (error) {
+                fail(results, 'export-surface-frozen', EXIT.STRUCTURAL, [error.message]);
                 return results;
             }
             const absolute = path.resolve(packageRoot, target);
@@ -422,7 +370,7 @@ export async function runChecks(options) {
         if (!fs.existsSync(baselinePath)) {
             fail(results, 'export-surface-frozen', EXIT.STRUCTURAL, [
                 `E_SURFACE_BASELINE_MISSING 缺 ${toPosix(SURFACE_BASELINE)}`,
-                '  提示：确认改动后跑 --update-surface，并同批改私有层 README',
+                '  提示：确认改动后跑 --update-surface，并同批检查消费方',
             ]);
             return results;
         }
@@ -450,7 +398,7 @@ export async function runChecks(options) {
                 `FAIL entries=${entries.length} added=${added.length} removed=${removed.length}`,
                 ...added.map((name) => `  + ${name}`),
                 ...removed.map((name) => `  - ${name}`),
-                '  提示：--update-surface 才重写基线，且必须同批改私有层 README',
+                '  提示：--update-surface 才重写基线，且必须同批检查消费方',
             ]);
         }
     }

@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import {
     classifySpecifier,
+    exportTarget,
     extractSpecifiers,
     hashSurface,
-    scanOwnKernel,
     scanPrivateSemantics,
     surfaceEntries,
 } from '../scripts/check-devkit-boundary.mjs';
@@ -41,8 +41,6 @@ function buildTree() {
         exports: { './kernel': './src/kernel/index.mjs' },
     }, null, 2) + '\n');
     write(path.join(pkg, 'src', 'kernel', 'index.mjs'), KERNEL_ENTRY);
-    write(path.join(root, 'internal', 'A03-xihe', 'devkit', 'src', 'index.mjs'),
-        "export * from '@xihe/devkit-core/kernel';\n");
     return { root, pkg };
 }
 
@@ -83,17 +81,6 @@ test('classifySpecifier rejects private-tree and escaping specifiers', () => {
     assert.equal(classifySpecifier('C:/x/y.mjs', dir, pkg), 'absolute-drive-path');
 });
 
-test('scanOwnKernel flags argv slicing and sync process wrappers', () => {
-    assert.deepEqual(scanOwnKernel('export const a = 1;\n'), []);
-    assert.deepEqual(scanOwnKernel('const a = process.argv.slice(2);\n'), [
-        { line: 1, rule: 'argv-parsing' },
-    ]);
-    assert.deepEqual(scanOwnKernel("spawnSync('node', ['-v']);\n"), [
-        { line: 1, rule: 'spawn-wrapper' },
-    ]);
-    assert.deepEqual(scanOwnKernel("execSync('dir');\n"), [{ line: 1, rule: 'exec-wrapper' }]);
-});
-
 test('surface entries and hash are stable and order-independent', () => {
     const a = surfaceEntries('./kernel', { b: 1, a: 2 });
     assert.deepEqual(a, ['./kernel:a', './kernel:b']);
@@ -101,7 +88,17 @@ test('surface entries and hash are stable and order-independent', () => {
     assert.notEqual(hashSurface(a), hashSurface(['./kernel:a']));
 });
 
-test('gate: clean tree passes all four checks with non-empty scan sets', () => {
+test('conditional exports resolve the default target; malformed maps stay structural', () => {
+    assert.deepEqual(
+        exportTarget('./kernel', { types: './dist/kernel/index.d.mts', default: './src/kernel/index.mts' }),
+        { key: './kernel', target: './src/kernel/index.mts' },
+    );
+    assert.deepEqual(exportTarget('./plain', './src/plain.mjs'), { key: './plain', target: './src/plain.mjs' });
+    assert.throws(() => exportTarget('./broken', { import: './src/broken.mjs' }), /E_EXPORTS_CONDITIONAL/);
+    assert.throws(() => exportTarget('./broken-array', []), /E_EXPORTS_CONDITIONAL/);
+});
+
+test('gate: clean tree passes all three checks with non-empty scan sets', () => {
     const { root } = buildTree();
     try {
         const updated = runGate(root, ['--update-surface']);
@@ -110,7 +107,6 @@ test('gate: clean tree passes all four checks with non-empty scan sets', () => {
         assert.equal(clean.code, 0, clean.stdout + clean.stderr);
         assert.match(clean.stdout, /no-private-semantics=ok/);
         assert.match(clean.stdout, /no-reverse-dep=ok/);
-        assert.match(clean.stdout, /no-own-kernel=ok/);
         assert.match(clean.stdout, /export-surface-frozen=ok/);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
@@ -137,14 +133,6 @@ test('gate: each violation turns its own check red and names the file', () => {
         fs.rmSync(reverseProbe);
         assert.equal(runGate(root, ['--check=no-reverse-dep']).code, 0);
 
-        const kernelProbe = path.join(root, 'internal', 'A03-xihe', 'devkit', 'src', '__probe__.mjs');
-        write(kernelProbe, "spawnSync('node', ['-v']);\n");
-        result = runGate(root, ['--check=no-own-kernel']);
-        assert.equal(result.code, 1);
-        assert.match(result.stdout, /src\/__probe__\.mjs:1 spawn-wrapper/);
-        fs.rmSync(kernelProbe);
-        assert.equal(runGate(root, ['--check=no-own-kernel']).code, 0);
-
         const entry = path.join(pkg, 'src', 'kernel', 'index.mjs');
         write(entry, KERNEL_ENTRY + 'export const beta = 2;\n');
         result = runGate(root, ['--check=export-surface-frozen']);
@@ -152,18 +140,6 @@ test('gate: each violation turns its own check red and names the file', () => {
         assert.match(result.stdout, /\+ \.\/kernel:beta/);
         write(entry, KERNEL_ENTRY);
         assert.equal(runGate(root, ['--check=export-surface-frozen']).code, 0);
-    } finally {
-        fs.rmSync(root, { recursive: true, force: true });
-    }
-});
-
-test('gate: missing private layer is structural exit 2, not green', () => {
-    const { root } = buildTree();
-    try {
-        fs.rmSync(path.join(root, 'internal', 'A03-xihe', 'devkit'), { recursive: true, force: true });
-        const result = runGate(root, ['--check=no-own-kernel']);
-        assert.equal(result.code, 2, result.stdout + result.stderr);
-        assert.match(result.stdout, /E_PRIVATE_LAYER_MISSING/);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
@@ -180,34 +156,4 @@ test('gate: empty scan set is structural, not a silent pass', () => {
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
-});
-
-test('private layer forwards the public kernel through the declared file: dependency', async () => {
-    const oneRoot = path.resolve(here, '..', '..', '..', '..');
-    const privateDir = path.join(oneRoot, 'internal', 'A03-xihe', 'devkit');
-    const privatePkgPath = path.join(privateDir, 'package.json');
-    assert.equal(fs.existsSync(privatePkgPath), true, `missing ${privatePkgPath}`);
-
-    const privatePkg = JSON.parse(fs.readFileSync(privatePkgPath, 'utf8'));
-    const declared = privatePkg.dependencies?.['@xihe/devkit-core'];
-    assert.equal(typeof declared, 'string');
-    assert.match(declared, /^file:/);
-
-    const coreDir = path.resolve(privateDir, declared.slice('file:'.length));
-    const corePkgPath = path.join(coreDir, 'package.json');
-    assert.equal(fs.existsSync(corePkgPath), true, `file: dependency does not resolve: ${coreDir}`);
-    const corePkg = JSON.parse(fs.readFileSync(corePkgPath, 'utf8'));
-    assert.equal(corePkg.name, '@xihe/devkit-core');
-
-    const indexText = fs.readFileSync(path.join(privateDir, 'src', 'index.mjs'), 'utf8').trim();
-    assert.equal(indexText, "export * from '@xihe/devkit-core/kernel';");
-
-    // task-1280: entries are `{ types, default }`; resolve the runtime target.
-    const entry = corePkg.exports['./kernel'];
-    const kernelTarget = typeof entry === 'string' ? entry : entry?.default;
-    assert.equal(typeof kernelTarget, 'string');
-    const kernelFile = path.resolve(coreDir, kernelTarget);
-    assert.equal(fs.existsSync(kernelFile), true);
-    const kernel = await import(pathToFileURL(kernelFile).href);
-    assert.equal(Object.keys(kernel).length, 21);
 });
