@@ -1,5 +1,5 @@
 # devkit-adoption legacy freeze — <sha256>  <workspace-relative-path>; list only shrinks
-# frozen=215
+# frozen=175
 0fabb6d8781a5c4dc46f5491b1b8f73278b2660212c5567db62e6b6bba1d3890  A03-xihe/packages/ui/scripts/check-dialog-shape.mjs
 4d1337f09f8f1d70ebae51362fc10c74e5ae7d0df207eff5ecf206f5581d49c9  A03-xihe/packages/ui/scripts/check-e2e-time-named-dirs.mjs
 8e5cadd11ac1aa71c63691cb2424199b58b832e731fc6a77258fffbeb18f3d58  A03-xihe/packages/ui/scripts/check-filetree-ia.mjs
@@ -157,8 +157,6 @@ f04b061adc4f9e74e61e68c4eefbacf1a055c9c921e49832dc14327c3e7bbd96  internal/A03-x
 fb4a9951df46da20dcb9c54c6a34b142291152ce688986768c3c3556ced61daf  internal/A03-xihe/scripts/xh-board-refresh.mjs
 a8839653efb87b97e091e35cfe49bff14aea96ba68e3b424425034a7654fab49  internal/A03-xihe/scripts/xh-board-writer.mjs
 17fe769ece99595b23210ccf44e60dbd41631444b9ec469f309ed27e07bd250b  internal/A03-xihe/scripts/xh-cards.mjs
-1ff500f41f2c062191deb8bf3640172ee8e4673aad297f9de547a3ca17e70051  internal/A03-xihe/scripts/xh-commit-class.mjs
-f9e64bf5111644ab12414f469fc2ad983785cf6ad974a6258a1b6612f486b764  internal/A03-xihe/scripts/xh-commit.mjs
 b31c80799eda7e47fa875e85c442590d170b4701466648a49a8aedac3164112f  internal/A03-xihe/scripts/xh-disk-reclaim.mjs
 2a929a6d66b1d4783a15f5f83c690b0c575ebeb644ffd8c10e9bce3880c98fb2  internal/A03-xihe/scripts/xh-dsd-reconcile.mjs
 04b48998c7cbe1ff2927b44b65482439d7d01e167b79e0bfaaa09b9618688697  internal/A03-xihe/scripts/xh-handoff-receipt.mjs
