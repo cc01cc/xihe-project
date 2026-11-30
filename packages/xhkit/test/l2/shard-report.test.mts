@@ -6,10 +6,10 @@
 //    读错根，而且一声不响。
 // ② **结论与退出码**：`coverage.ok` 曾经只看 missing/unexpected/duplicates 为空 ⇒ `expected==0`
 //    时恒 true、整个脚本没有 exit ⇒ 空输入印 `coverage ok=true` 并 exit 0（假绿门）。
-//    现在 expected==0 ⇒ NOT_EVALUATED + exit 2。判据矩阵在 `lib/coverage-verdict.test.mjs`，
+//    现在 expected==0 ⇒ NOT_EVALUATED + exit 2。判据矩阵在 `lib/coverage-verdict.test.mts`，
 //    这里只测**真进程**的行为（argv → stdout → 退出码）。
 //
-// 跑法：`node --test packages/xhkit/test/l2/shard-report.test.mjs`（已挂进 `mise run test:xhkit`）。
+// 跑法：`node --test packages/xhkit/test/l2/shard-report.test.mts`（已挂进 `mise run test:xhkit`）。
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -19,7 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SCRIPT = fileURLToPath(new URL('../../src/l2/shard-report.mjs', import.meta.url));
+const SCRIPT = fileURLToPath(new URL('../../src/l2/shard-report.mts', import.meta.url));
 /** 仓库根：本文件在 `packages/xhkit/test/l2/` 下，不依赖 cwd。 */
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** 任意子目录都行；这里选一个有 git 上下文但不是 toplevel 的真实目录。 */

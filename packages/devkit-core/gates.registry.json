@@ -581,7 +581,7 @@
         "args": []
       },
       "mode": "enforce",
-      "command": "'node packages/xhkit/src/checks/markdown/tables.mjs --enforce docs spec'"
+      "command": "'node packages/xhkit/src/checks/markdown/tables.mts --enforce docs spec'"
     },
     {
       "id": "check:ports",
@@ -635,7 +635,7 @@
       "dir": "{{config_root}}",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/checks/markdown/emphasis.mjs",
+        "file": "A03-xihe/packages/xhkit/src/checks/markdown/emphasis.mts",
         "args": [
           "--no-default",
           "--path",
@@ -645,7 +645,7 @@
         ]
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/checks/markdown/emphasis.mjs --no-default --path docs --path spec"
+      "command": "node packages/xhkit/src/checks/markdown/emphasis.mts --no-default --path docs --path spec"
     },
     {
       "id": "check:terms",
@@ -977,13 +977,13 @@
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/checks/markdown/width.mjs",
+        "file": "A03-xihe/packages/xhkit/src/checks/markdown/width.mts",
         "args": [
           "--enforce"
         ]
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/checks/markdown/width.mjs --enforce",
+      "command": "node packages/xhkit/src/checks/markdown/width.mts --enforce",
       "addedBy": "task-1146 要求 5（吸收 task-1226：让 task-1208 的行宽门从孤儿变有执行者）"
     },
     {

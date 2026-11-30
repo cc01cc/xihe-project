@@ -312,7 +312,7 @@ if (afterDirty.length > 0) {
   for (const line of afterDirty.slice(0, 10)) console.error(`  ${line}`);
 }
 
-const { computeExpectedTestClasses } = await import('./lib/test-class-set.mjs');
+const { computeExpectedTestClasses } = await import('./lib/test-class-set.mts');
 const expected = computeExpectedTestClasses({ repoRoot: ROOT });
 // `computeExpectedTestClasses` 的返回形状随 helper 演进而变：现在是
 // `{ repoRoot, sourceFileCount, expected: [...classNames], excludedAbstract, ... }`，

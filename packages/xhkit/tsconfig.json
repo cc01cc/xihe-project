@@ -12,5 +12,15 @@
     "types": ["node"],
     "typeRoots": ["../ui/node_modules/@types"]
   },
-  "include": ["src/**/*.mts"]
+  "include": [
+    "src/cli.mts",
+    "src/context.mts",
+    "src/e2e.mts",
+    "src/gate.mts",
+    "src/l2.mts",
+    "src/perf.mts",
+    "src/registry.mts",
+    "src/runner.mts",
+    "src/tool.mts"
+  ]
 }

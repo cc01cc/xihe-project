@@ -798,6 +798,6 @@ export const HELP = `xhkit log — 跨模块日志关联查询（只读）
 
 退出码 0 ok / 3 no-match / 4 unknown（有模块缺日志）/ 2 什么都没扫到`;
 
-if (process.argv[1] && basename(process.argv[1]) === "log.mjs") {
+if (process.argv[1] && basename(process.argv[1]) === "log.mts") {
   process.exit(run(process.argv.slice(2)));
 }

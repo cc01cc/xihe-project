@@ -32,8 +32,13 @@ xhkit log [--run <id> | --request <id> | --session <id>] [options]
 ## 开发
 
 ```powershell
-node --test "packages/xhkit/test/**/*.test.mjs"
+node --test "packages/xhkit/test/**/*.test.mts"
 node packages/xhkit/src/cli.mts gate list --json
 ```
 
 Node 24 直接运行 `.mts`，不生成构建产物；类型检查脚本使用 A03 UI 已安装的 TypeScript。
+
+## 类型迁移
+
+- `src/` 与 `test/` 统一使用 `.mts`，不再新增 `.mjs`。
+- 迁移期 `tsconfig.json` 只检查已收口的 CLI 壳层；`checks/`、`l2/`、`perf/`、`log.mts` 等历史实现先完成扩展名迁移，再按域补类型。

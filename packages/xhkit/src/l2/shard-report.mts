@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { coverageVerdict, coverageVerdictNote, EXIT_CODES } from './lib/coverage-verdict.mjs';
+import { coverageVerdict, coverageVerdictNote, EXIT_CODES } from './lib/coverage-verdict.mts';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -96,7 +96,7 @@ const shards = ['a', 'b'].map((shard) => {
   };
 });
 
-const { computeExpectedTestClasses } = await import('./lib/test-class-set.mjs');
+const { computeExpectedTestClasses } = await import('./lib/test-class-set.mts');
 const expectedRaw = computeExpectedTestClasses({ repoRoot: ROOT });
 // BL-572 的第二层缺陷（本门改完才暴露）：helper 的契约字段是 `expected`，而这里读的是
 // `classes` / `classNames` —— 两个都不存在 ⇒ **分母恒为 0**，覆盖判据从构造上就是空转。

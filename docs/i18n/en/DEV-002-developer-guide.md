@@ -788,7 +788,7 @@ Channel discipline is unchanged: the value travels only through env (`XIHE_RESET
 
 ## 5. Test entry points
 
-- **Repo-root script unit tests (`mise run test:cli`)**: `scripts/**/*.test.mjs` are listed **explicitly** (not globbed) in the `run` line of `mise.toml`'s `[tasks."test:cli"]`. `scripts/test-wiring.test.mjs` pins the list against the disk in the other direction: adding a `*.test.mjs` without wiring it makes that meta-test fail and name the file, so "has a test file" cannot decay into "nothing runs it". The line ends with `scripts/check-test-global-state.mjs` (this backlog item static guard). **Correct order when adding a test**: drop the file, append one entry to the same `run` line, then `node --test scripts/test-wiring.test.mjs` must go green. Cross-module log correlation now lives in `xhkit log`; its suite under `packages/xhkit/test/xh-log.test.mjs` runs in `mise run test:xhkit`. <!-- task-1176 BL-262 -->
+- **Repo-root script unit tests (`mise run test:cli`)**: `scripts/**/*.test.mjs` are listed **explicitly** (not globbed) in the `run` line of `mise.toml`'s `[tasks."test:cli"]`. `scripts/test-wiring.test.mjs` pins the list against the disk in the other direction: adding a `*.test.mjs` without wiring it makes that meta-test fail and name the file, so "has a test file" cannot decay into "nothing runs it". The line ends with `scripts/check-test-global-state.mjs` (this backlog item static guard). **Correct order when adding a test**: drop the file, append one entry to the same `run` line, then `node --test scripts/test-wiring.test.mjs` must go green. Cross-module log correlation now lives in `xhkit log`; its suite under `packages/xhkit/test/xh-log.test.mts` runs in `mise run test:xhkit`. <!-- task-1176 BL-262 -->
 
 **Test landscape**
 
