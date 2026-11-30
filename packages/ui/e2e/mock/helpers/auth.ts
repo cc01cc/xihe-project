@@ -1857,6 +1857,20 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
+    // GET /api/v1/health → `{ status }`（task-1516 起 `src/stores/cpConnection.ts` 每页启动探一次；
+    // openapi 的契约只要求 200 + `{status}`）。mock 车道没有真实 CP，未桩时请求会漏到 Vite proxy
+    // 变成 502/404，被 `mock-test.ts` 的 page-failures fixture 记成 console-error ⇒ 与断言无关的连带红。
+    // 这里只回最小可达性形状；**不放宽兜底**：`page-failures.ts` 的「未桩端点必须报错」原样保留，
+    // 业务 spec 后注册的 page.route 仍按 LIFO 覆盖本桩。
+    await page.route(/\/api\/v1\/health$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ status: "UP" }),
+        });
+    });
+
     // GET /api/v1/status → `{ status, timestamp, services[] }`（StatusController#getStatus，:32-82）。
     // mock 车道没有真实 CP/PG，回「全 up」的中性快照；只用于状态指示，不承担后端探测语义。
     await page.route(/\/api\/v1\/status$/, async (route) => {

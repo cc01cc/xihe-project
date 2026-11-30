@@ -24,7 +24,7 @@ export const CHAIN_PROBE_PATH = "/settings/user/user-preference";
 export const PREVIEW_CHAIN_MARKERS = ["mock-lane-token", "真实 UI · mock 数据预览"] as const;
 
 /** `index.html` 独有：产品标题 + 应用挂载点。 */
-export const INDEX_CHAIN_MARKERS = ["xihe - AI Agent Platform", 'id="app"'] as const;
+export const INDEX_CHAIN_MARKERS = ["羲和 XIHE", 'id="app"'] as const;
 
 export interface ChainDetection {
     chain: E2eChain | "unknown";

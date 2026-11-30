@@ -18,7 +18,7 @@ import { i18n } from "../../src/i18n";
  * <p>跑法（单 spec = L0）：`cd packages/ui && XIHE_E2E_PROFILE=mock XIHE_UI_PORT=12750 pnpm test:e2e
  * e2e/mock/provider-hub-drift-empty.spec.ts --workers=1`</p>
  */
-const zh = i18n.global.getLocaleMessage("zh-CN") as Record<string, unknown>;
+const zh = i18n.global.getLocaleMessage("zh-Hans") as Record<string, unknown>;
 
 function copy(path: string): string {
     const value = path.split(".").reduce<unknown>((node, key) => {

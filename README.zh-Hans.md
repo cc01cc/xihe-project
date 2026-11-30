@@ -55,52 +55,10 @@ exit code 契约：`0` 成功、`1` 业务或运行失败（含 `partial`）、`
 UI 与 Agent 是两个独立操作主体。Control Plane（CP）统一承担路由、权限、审计与 LLM 出网；
 Runtime 提供工作区的进程与文件执行能力，隔离程度取决于具体执行后端。
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-flowchart TB
-    subgraph Actors["操作主体"]
-        direction LR
-        UI["UI<br/>Vue 3 · TypeScript"]
-        AG["Agent<br/>Python · LangChain"]
-    end
-    subgraph Management["控制面 · Control Plane<br/>Java · Spring Boot 4"]
-        CP["认证 · 权限 · 审计 · MCP 反向代理"]
-    end
-    subgraph Lower["运行依赖"]
-        direction LR
-        subgraph Platform["平台基础设施"]
-            direction LR
-            RT["Runtime<br/>Rust · 执行后端"]
-            PG[("PostgreSQL<br/>17 + pgvector")]
-        end
-        subgraph External["外部服务"]
-            direction LR
-            LLM["LLM Providers"]
-        end
-    end
-    UI -->|"HTTP / 聊天"| CP
-    CP -->|"SSE"| UI
-    CP -->|"chat 请求"| AG
-    AG -->|"SSE / MCP"| CP
-    CP -->|"MCP 反代"| RT
-    CP -->|"REST"| RT
-    CP -->|"读写"| PG
-    CP -->|"LLM 代发"| LLM
-    classDef ui fill:#dbeafe,stroke:#2563eb,color:#172554,stroke-width:2px
-    classDef agent fill:#f3e8ff,stroke:#9333ea,color:#3b0764,stroke-width:2px
-    classDef control fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:2px
-    classDef runtime fill:#dcfce7,stroke:#16a34a,color:#052e16,stroke-width:2px
-    classDef data fill:#e2e8f0,stroke:#475569,color:#0f172a,stroke-width:2px
-    classDef external fill:#ffe4e6,stroke:#e11d48,color:#4c0519,stroke-width:2px
-    class UI ui
-    class AG agent
-    class CP control
-    class RT runtime
-    class PG data
-    class LLM external
-```
+![羲和架构：操作主体、控制面、平台基础设施与外部服务](docs/i18n/zh-Hans/assets/architecture.svg)
 
-图中从上到下依次是操作主体、控制面、运行依赖；平台基础设施与外部服务并列在底层。
+图中从上到下依次是操作主体、控制面、平台基础设施与外部服务；
+平台基础设施与外部服务并列在底层，不互相依赖。
 聊天请求与 SSE 事件是两个方向的独立 HTTP 通道；工具调用经 CP 的 MCP 反向代理。
 
 **LLM 出口已收敛为 CP 代发**：Agent 负责按 apiType 渲染请求体，经 CP 的 `/internal/v1/llm/dispatch`

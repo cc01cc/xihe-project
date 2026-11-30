@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="840" viewBox="0 0 960 840" role="img" aria-labelledby="title desc">
+  <title id="title">羲和系统架构</title>
+  <desc id="desc">自上而下三层：操作主体（UI 与 Agent）、控制面（Control Plane）、平台基础设施（Runtime 与 PostgreSQL）和外部服务（LLM Providers）。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .layer{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+      .layer-title{fill:#334155;font:600 15px "Segoe UI","Microsoft YaHei",sans-serif;text-anchor:middle}
+      .box{stroke-width:2}
+      .title{fill:#0f172a;font:600 16px "Segoe UI","Microsoft YaHei",sans-serif;text-anchor:middle}
+      .sub{fill:#334155;font:13px "Segoe UI","Microsoft YaHei",sans-serif;text-anchor:middle}
+      .edge{fill:none;stroke:#64748b;stroke-width:1.8;marker-end:url(#arrow)}
+      .edge-text{fill:#475569;font:12px "Segoe UI","Microsoft YaHei",sans-serif;text-anchor:middle}
+      .group-title{fill:#475569;font:600 13px "Segoe UI","Microsoft YaHei",sans-serif;text-anchor:middle}
+    </style>
+  </defs>
+
+  <rect class="layer" x="24" y="24" width="912" height="196" rx="10"/>
+  <text class="layer-title" x="480" y="52">操作主体</text>
+  <rect class="box" x="210" y="76" width="230" height="112" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+  <text class="title" x="325" y="118">UI</text>
+  <text class="sub" x="325" y="144">Vue 3 · TypeScript</text>
+  <text class="sub" x="325" y="164">人类交互入口</text>
+  <rect class="box" x="520" y="76" width="230" height="112" rx="8" fill="#f3e8ff" stroke="#9333ea"/>
+  <text class="title" x="635" y="118">Agent</text>
+  <text class="sub" x="635" y="144">Python · LangChain</text>
+  <text class="sub" x="635" y="164">LLM 编排与工具选择</text>
+
+  <rect class="layer" x="24" y="260" width="912" height="184" rx="10"/>
+  <text class="layer-title" x="480" y="288">控制面</text>
+  <rect class="box" x="250" y="308" width="460" height="112" rx="8" fill="#fef3c7" stroke="#d97706"/>
+  <text class="title" x="480" y="338">Control Plane</text>
+  <text class="sub" x="480" y="362">Java · Spring Boot 4</text>
+  <text class="sub" x="480" y="386">认证 · 权限 · 审计 · MCP 反代 · LLM 代发</text>
+
+  <rect class="layer" x="24" y="484" width="912" height="328" rx="10"/>
+  <rect x="44" y="506" width="540" height="286" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+  <text class="group-title" x="314" y="532">平台基础设施</text>
+  <rect class="box" x="76" y="552" width="230" height="124" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+  <text class="title" x="191" y="596">Runtime</text>
+  <text class="sub" x="191" y="622">Rust · 执行后端</text>
+  <text class="sub" x="191" y="644">进程与文件执行</text>
+  <rect class="box" x="332" y="552" width="220" height="124" rx="8" fill="#e2e8f0" stroke="#475569"/>
+  <text class="title" x="442" y="596">PostgreSQL</text>
+  <text class="sub" x="442" y="622">17 + pgvector</text>
+  <text class="sub" x="442" y="644">持久化与向量检索</text>
+
+  <rect x="612" y="506" width="300" height="286" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+  <text class="group-title" x="762" y="532">外部服务</text>
+  <rect class="box" x="646" y="552" width="232" height="112" rx="8" fill="#ffe4e6" stroke="#e11d48"/>
+  <text class="title" x="762" y="594">LLM Providers</text>
+  <text class="sub" x="762" y="620">由 CP 统一代发</text>
+  <text class="sub" x="762" y="642">Agent 不持有凭据</text>
+
+  <path class="edge" d="M300,188 C300,220 350,238 410,258"/>
+  <text class="edge-text" x="292" y="224">HTTP / 聊天</text>
+  <path class="edge" d="M390,258 C370,230 368,214 368,188"/>
+  <text class="edge-text" x="422" y="224">SSE</text>
+
+  <path class="edge" d="M635,188 C635,214 600,238 550,258"/>
+  <text class="edge-text" x="638" y="224">chat 请求</text>
+  <path class="edge" d="M560,258 C600,230 612,212 612,188"/>
+  <text class="edge-text" x="540" y="244">SSE / MCP</text>
+
+  <path class="edge" d="M350,420 C322,464 292,496 270,542"/>
+  <text class="edge-text" x="300" y="480">REST</text>
+  <path class="edge" d="M420,420 C410,466 390,500 370,542"/>
+  <text class="edge-text" x="420" y="480">MCP 反代</text>
+  <path class="edge" d="M480,420 C480,460 465,496 450,542"/>
+  <text class="edge-text" x="515" y="480">读写</text>
+  <path class="edge" d="M600,420 C656,462 700,490 762,542"/>
+  <text class="edge-text" x="696" y="480">LLM 代发</text>
+</svg>

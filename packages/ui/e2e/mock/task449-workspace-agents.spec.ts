@@ -68,7 +68,7 @@ async function openAgentsPanel(page: Page): Promise<void> {
         timeout: EXPECT_TIMEOUT_MS,
     });
 }
-const zh = i18n.global.getLocaleMessage("zh-CN") as Record<string, unknown>;
+const zh = i18n.global.getLocaleMessage("zh-Hans") as Record<string, unknown>;
 function copy(path: string): string {
     const value = path.split(".").reduce<unknown>((node, key) => {
         return node && typeof node === "object"

@@ -26,7 +26,7 @@ import { i18n } from "../../src/i18n";
  */
 const INSTANCE_URL = "/settings/instance/model-config",
     USER_URL = "/settings/user/model-config",
-    zh = i18n.global.getLocaleMessage("zh-CN") as Record<string, unknown>;
+    zh = i18n.global.getLocaleMessage("zh-Hans") as Record<string, unknown>;
 
 function copy(path: string): string {
     const value = path.split(".").reduce<unknown>((node, key) => {
