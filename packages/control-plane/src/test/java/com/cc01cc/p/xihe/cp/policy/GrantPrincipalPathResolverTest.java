@@ -185,6 +185,42 @@ class GrantPrincipalPathResolverTest {
                 "every ancestor Session still joins the path, because each frozen cap narrows the leaf");
     }
 
+    @Test
+    void runResponderOverridesTheLeafPrimaryWithoutChangingThePermissionPath() {
+        UUID rootId = UUID.randomUUID();
+        UUID childId = UUID.randomUUID();
+        UUID primary = UUID.randomUUID();
+        UUID responder = UUID.randomUUID();
+        UUID parentRun = UUID.randomUUID();
+        UUID responderParticipant = UUID.randomUUID();
+        Map<UUID, SessionReadService.SessionPathView> sessions = Map.of(
+                rootId, node(rootId, OWNER, WS, primary, null, null, null),
+                childId, node(childId, OWNER, WS, primary, rootId, parentRun, Session.KIND_SPAWN));
+        Map<UUID, ChatRunStatusReadService.ChatRunStatusView> runs =
+                Map.of(parentRun, run(parentRun, rootId));
+
+        GrantPrincipalPathResolver.AgentPath path = resolverOf(sessions, runs).resolveAgent(
+                OWNER.toString(), WS.toString(), childId.toString(), responder.toString(),
+                responderParticipant.toString());
+
+        assertEquals(responder, path.principalId(),
+                "the run's responder is the effective identity, even when it differs from the PRIMARY");
+        assertEquals(List.of(rootId, childId), pathIds(path),
+                "the PRIMARY path still supplies every ceiling; only the leaf identity changes");
+    }
+
+    @Test
+    void malformedRunResponderFailsClosedInsteadOfFallingBackToTheLeafPrimary() {
+        UUID leafId = UUID.randomUUID();
+        UUID primary = UUID.randomUUID();
+        Map<UUID, SessionReadService.SessionPathView> sessions = Map.of(
+                leafId, node(leafId, OWNER, WS, primary, null, null, null));
+
+        assertThrows(IllegalArgumentException.class, () -> resolverOf(sessions, Map.of()).resolveAgent(
+                OWNER.toString(), WS.toString(), leafId.toString(), "not-a-uuid",
+                UUID.randomUUID().toString()));
+    }
+
     /** Production's exact shape: a same-principal prefix with one hop that changes subject. */
     @Test
     void crossPrincipalChildOfASinglePrincipalChainResolves() {
