@@ -12,7 +12,8 @@
  * 这里用**既有 by-label 过滤**（与 `scripts/e2e-host.mjs:1979/2384` 同一手法）把残留摆上台面：
  *   - 默认 report-only：打印清单，**exit code 不受影响**（门禁纪律：新增门必须参数化、默认不阻断）；
  *   - `--enforce-residue`：有残留 ⇒ exit 2（且参数**不再透传给 maven**，见下方过滤）。
- * **只报不删**：清理按 one/AGENTS.md「删除与清理分级」逐项授权后执行，本脚本不做任何删除动作。
+ * **归属安全清理**：默认只删除带本轮精确 run-id 标签的容器；删除后按同一标签复核。
+ *   `--no-clean-residue` 保留现场，`--enforce-residue` 把残留或不可判归为 exit 2。
  *
  * task-43（rule-1, 2026-11-21）：**单树互斥 + fork 假红分类**。
  * 背景（实测）：13:00 `mise run test:cp` exit 1，`Tests run: 317, Failures: 0, Errors: 20`，
@@ -66,6 +67,7 @@ export const LOCK_FILENAME = '.cp-test.lock';
 export const DEFAULT_LOCK_STALE_MS = 12 * 60 * 60 * 1000;
 /** 本开关属于包装器自身，必须从透传参数里剔除（D-893 同族：参数没到达它该到的地方）。 */
 const ENFORCE_RESIDUE = '--enforce-residue';
+const NO_CLEAN_RESIDUE = '--no-clean-residue';
 const NO_LOCK = '--no-lock';
 const DRY_RUN = '--dry-run';
 const SELFTEST = '--selftest';
@@ -448,15 +450,20 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
   /* 本脚本的 CLI = runner 自有 flag（devkit 解析）+ 透传给 maven 的原始参数。
    * 先把自有 flag 挑出来交给 kernel/argv.mts，其余**一个字节不改**地透传。 */
   const runnerFlags = argv.filter((arg) =>
-    arg === ENFORCE_RESIDUE || arg === NO_LOCK || arg === DRY_RUN || arg === SELFTEST);
+    arg === ENFORCE_RESIDUE ||
+    arg === NO_CLEAN_RESIDUE ||
+    arg === NO_LOCK ||
+    arg === DRY_RUN ||
+    arg === SELFTEST);
   const runner = parse(runnerFlags, {
     // `--no-lock` 由 devkit 的 `no-` 前缀归一到同名 Boolean（false），故声明正名 `lock`。
-    booleans: ['enforce-residue', 'lock', 'dry-run', 'selftest'],
+    booleans: ['enforce-residue', 'clean-residue', 'lock', 'dry-run', 'selftest'],
   }).values;
   if (runner.selftest === true) return runSelftest({ deps: { ...deps, log } });
 
   const startedAt = now();
   const enforceResidue = runner['enforce-residue'] === true;
+  const cleanResidue = runner['clean-residue'] !== false;
   const noLock = runner.lock === false;
   const dryRun = runner['dry-run'] === true;
   const args = argv.filter((arg) => !runnerFlags.includes(arg));
@@ -466,11 +473,28 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
     env.XIHE_E2E_RUN_ID ??
     `cp-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}`;
   log(`[cp-test-run] XIHE_E2E_RUN_ID=${runId}（容器标签来源；用于残留归属）`);
+  log(
+    `[cp-test-run] 残留模式：${cleanResidue ? '清理本轮标签容器' : '只报告（--no-clean-residue）'}` +
+      `，${enforceResidue ? 'enforce' : 'report-only'}`,
+  );
 
   const { targetDir, source } = resolveTargetDir(args, packageDir);
   log(`[cp-test-run] target 目录：${targetDir}（来源：${source}）`);
 
   let lock = null;
+  const finish = (baseExit) => {
+    const residue = reportResidue(runId, enforceResidue, {
+      clean: cleanResidue,
+      spawn,
+      env,
+      platform,
+      log,
+    });
+    const residueFails =
+      enforceResidue &&
+      (residue.count > 0 || residue.unverifiable !== null || residue.cleanupFailure !== null);
+    return residueFails ? 2 : baseExit;
+  };
   try {
     if (noLock) {
       log('[cp-test-run] --no-lock：跳过单树锁与外来 mvn 探测（仅当你确认只有自己在跑）');
@@ -555,12 +579,12 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
         // 「基线 / 新红」就永远不会被打出来——正是本卡要消灭的「红点被当存量长期放过」。
         log('[cp-baseline] 注：本轮已被判 exit 4（fork 期 target 漂移）——该判定与下面这行的用例账**分开记**');
         classifyBaseline({ root, targetDir, execPath, spawn, log });
-        return 4;
+        return finish(4);
       }
       if (verdict.note) log(`[cp-test-run] 分类：${verdict.note}`);
       // mvn 因**用例**红而失败：先出分类读数（打印在 mvn 输出之后），退出码仍按 mvn 定。
       classifyBaseline({ root, targetDir, execPath, spawn, log });
-      return maven.status ?? 1;
+      return finish(maven.status ?? 1);
     }
 
     const guard = spawn(
@@ -581,16 +605,10 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
     );
     const guardStatus = guard.status ?? 1;
 
-    // task-104 债①：残留报告放在「用例确实执行过」之后 —— 这一层要回答的正是
-    // 「用例全绿了，环境复原了吗」。执行守卫本身失败时优先保留它的退出码。
-    const residue = reportResidue(runId, enforceResidue, { spawn, env, platform, log });
-    // report-only 下这一项**永不**改变退出码；enforce 下「有残留」和「查不到」都算不通过
-    // （把未知读成干净是典型的假绿）。
-    const residueFails = enforceResidue && (residue.count > 0 || residue.unverifiable !== null);
     // 成功路径同样分类一次：全绿时应读出「0 条失败中 基线 0 / 新红 0」，
     // 这也是「基线没被悄悄扩容」的正面证据（entries 仍为空 ⇒ 任何红都会判新红）。
     classifyBaseline({ root, targetDir, execPath, spawn, log });
-    return guardStatus !== 0 ? guardStatus : residueFails ? 2 : 0;
+    return finish(guardStatus !== 0 ? guardStatus : 0);
   } finally {
     if (lock) lock.release();
   }
@@ -632,22 +650,40 @@ function probeForeignMaven({ targetDir, packageDir, table, log, fsImpl }) {
  *
  * 语义边界（别把它读成「残留检测」）：查询是 `label=<key>=<value>` 的**精确匹配** ⇒ 标签值必须与被查
  * run id 相等；所以本门只保证「**本轮没漏**」，**跨轮残留不归它**（归窗口收尾，如 task-95 那一类）。
+ * 默认清理同一条精确查询返回的容器；任何无法解析或无法删除的名字都 fail-closed 报告，不做模糊匹配。
  */
 export function reportResidue(
   runId,
   enforce,
-  { spawn = spawnSync, env = process.env, platform = process.platform, log = defaultLog } = {},
+  {
+    clean = false,
+    spawn = spawnSync,
+    env = process.env,
+    platform = process.platform,
+    log = defaultLog,
+  } = {},
 ) {
   const families = [
     { label: 'xihe.cp.test.run-id', what: 'CP 测试容器(Testcontainers)' },
     { label: 'xihe.e2e.run-id', what: 'workspace 沙箱容器' },
   ];
   log(
-    `[cp-test-run] 残留检查（只报不删，run-id=${runId}，模式=${enforce ? 'enforce' : 'report-only'}）`,
+    `[cp-test-run] 残留检查（${clean ? '清理' : '只报'}，run-id=${runId}，模式=${enforce ? 'enforce' : 'report-only'}）`,
   );
   let total = 0;
   let unverifiable = null;
+  let cleanupFailure = null;
+  let cleaned = 0;
   const docker = platform === 'win32' ? 'docker.exe' : 'docker';
+  if (!runId || !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(runId)) {
+    log('[cp-test-run] 残留检查：run id 缺失或非法 ⇒ 不查询、不删除（未知≠干净）');
+    return {
+      count: 0,
+      unverifiable: 'run id 缺失或非法',
+      cleanupFailure: null,
+      cleaned: 0,
+    };
+  }
   for (const family of families) {
     const listed = listByLabel(`${family.label}=${runId}`, { spawn, env, docker });
     if (!listed.ok) {
@@ -659,30 +695,79 @@ export function reportResidue(
     log(
       `  ${listed.rows.length === 0 ? 'OK   ' : 'FOUND'} ${family.label}（${family.what}）：${listed.rows.length} 个`,
     );
-    for (const row of listed.rows) log(`          ${row}`);
+    for (const row of listed.rows) log(`          ${row.raw}`);
+    if (!clean || listed.rows.length === 0) continue;
+
+    for (const row of listed.rows) {
+      const conflict = labelConflict(row, family.label, runId);
+      if (conflict) {
+        cleanupFailure = conflict;
+        log(`  WARN  ${conflict}`);
+        continue;
+      }
+      if (!isSafeContainerName(row.name)) {
+        cleanupFailure = `拒绝清理非法容器名：${JSON.stringify(row.name)}`;
+        log(`  WARN  ${cleanupFailure}`);
+        continue;
+      }
+      const removed = spawn(docker, ['rm', '-f', row.name], { encoding: 'utf8', env });
+      if (removed.error) {
+        cleanupFailure = removed.error.message;
+        log(`  WARN  docker rm -f ${row.name} 启动失败：${cleanupFailure}`);
+        continue;
+      }
+      if (removed.status !== 0) {
+        cleanupFailure =
+          (removed.stderr ?? '').trim().split('\n')[0] || `docker rm -f ${row.name} exit ${removed.status}`;
+        log(`  WARN  清理 ${row.name} 失败：${cleanupFailure}`);
+        continue;
+      }
+      cleaned += 1;
+      log(`  CLEAN ${family.label} ${row.name}`);
+    }
+
+    const after = listByLabel(`${family.label}=${runId}`, { spawn, env, docker });
+    if (!after.ok) {
+      cleanupFailure = after.error;
+      log(`  WARN  清理后无法复核 ${family.label}：${after.error}`);
+      continue;
+    }
+    total += after.rows.length - listed.rows.length;
+    if (after.rows.length > 0) {
+      const remaining = `清理后仍有 ${after.rows.length} 个 ${family.label} 容器`;
+      cleanupFailure = cleanupFailure ? `${cleanupFailure}；${remaining}` : remaining;
+      log(`  WARN  ${cleanupFailure}`);
+      for (const row of after.rows) log(`          ${row.raw}`);
+    }
   }
   if (total > 0) {
-    log(
-      '[cp-test-run] 上面这些容器**本轮没有自行消失**。清理不由本脚本执行：' +
-        '按 one/AGENTS.md「删除与清理分级」列出清单、确认归属与可重建性后逐项授权再删。',
-    );
+    log(`[cp-test-run] 本轮标签容器：清理后仍剩 ${total} 个（已清 ${cleaned} 个）`);
   }
-  if (unverifiable) {
+  if (unverifiable || cleanupFailure) {
     // fail-closed 只在 enforce 模式生效：report-only 下「查不到」不改变退出码，
     // enforce 下「查不到」不能当「干净」用（那是把未知读成通过）。
-    if (enforce) log('[cp-test-run] --enforce-residue：残留**无法验证** ⇒ exit 2（未知≠干净）');
-    return { count: total, unverifiable };
+    if (enforce) {
+      log('[cp-test-run] --enforce-residue：残留**无法验证或清理失败** ⇒ exit 2（未知≠干净）');
+    }
+    return { count: total, unverifiable, cleanupFailure, cleaned };
   }
   if (enforce && total > 0) {
     log('[cp-test-run] --enforce-residue：本轮残留 ⇒ exit 2（默认 report-only 时不阻断）');
   }
-  return { count: total, unverifiable: null };
+  return { count: total, unverifiable: null, cleanupFailure: null, cleaned };
 }
 
 function listByLabel(filter, { spawn, env, docker }) {
   const result = spawn(
     docker,
-    ['ps', '-a', '--filter', `label=${filter}`, '--format', '{{.Names}}\t{{.Image}}\t{{.Status}}'],
+    [
+      'ps',
+      '-a',
+      '--filter',
+      `label=${filter}`,
+      '--format',
+      '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Labels}}',
+    ],
     { encoding: 'utf8', env },
   );
   if (result.error) return { ok: false, error: result.error.message };
@@ -695,8 +780,30 @@ function listByLabel(filter, { spawn, env, docker }) {
   const rows = (result.stdout ?? '')
     .split('\n')
     .map((line) => line.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((raw) => {
+      const [name = '', image = '', status = '', labelsText = ''] = raw.split('\t');
+      const labels = {};
+      for (const pair of labelsText.split(',')) {
+        const split = pair.indexOf('=');
+        if (split > 0) labels[pair.slice(0, split)] = pair.slice(split + 1);
+      }
+      return { raw, name, image, status, labels };
+    });
   return { ok: true, rows };
+}
+
+function labelConflict(row, familyLabel, runId) {
+  const otherLabel = familyLabel === 'xihe.cp.test.run-id' ? 'xihe.e2e.run-id' : 'xihe.cp.test.run-id';
+  const otherValue = row.labels?.[otherLabel];
+  if (otherValue && otherValue !== runId) {
+    return `标签冲突：${row.name} 的 ${otherLabel}=${otherValue} 与本轮 run-id=${runId} 不同`;
+  }
+  return null;
+}
+
+function isSafeContainerName(name) {
+  return typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name);
 }
 
 /* ------------------------------------------------------------ 自检（不起真 mvn） */

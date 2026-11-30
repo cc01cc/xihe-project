@@ -10,6 +10,8 @@ import {
   classifyForkConflict,
   findForeignMaven,
   lockPathFor,
+  main,
+  reportResidue,
   resolveTargetDir,
   runSelftest,
 } from './cp-test-run.mjs';
@@ -152,6 +154,177 @@ test('classifyForkConflict: 本轮（mtime >= since）的 dumpstream 才是并�
     packageDir: pkg,
   });
   assert.equal(stale.conflict, false);
+});
+
+test('残留清理只按本轮精确 label 查询，并在删除后用同一 label 复核', () => {
+  const calls = [];
+  const removed = new Set();
+  const fakeSpawn = (command, args) => {
+    calls.push([command, ...args]);
+    if (args[0] === 'ps') {
+      const filter = args[3];
+      if (filter === 'label=xihe.cp.test.run-id=run-1' && !removed.has('cp-owned')) {
+        return {
+          status: 0,
+          stdout: 'cp-owned\tpostgres:17\tUp 1 minute\txihe.cp.test.run-id=run-1\n',
+          stderr: '',
+        };
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    }
+    if (args[0] === 'rm') {
+      removed.add(args[2]);
+      return { status: 0, stdout: args[2] + '\n', stderr: '' };
+    }
+    return { status: 2, stdout: '', stderr: 'unexpected' };
+  };
+
+  const got = reportResidue('run-1', false, {
+    clean: true,
+    spawn: fakeSpawn,
+    platform: 'linux',
+    env: {},
+    log: () => {},
+  });
+
+  assert.equal(got.count, 0);
+  assert.equal(got.cleaned, 1);
+  assert.equal(got.cleanupFailure, null);
+  assert.ok(
+    calls.some((call) => call.join(' ') === 'docker rm -f cp-owned'),
+    JSON.stringify(calls),
+  );
+  assert.equal(
+    calls.filter((call) => call.join(' ') === 'docker ps -a --filter label=xihe.cp.test.run-id=run-1 --format {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Labels}}')
+      .length,
+    2,
+    '删除前后各查一次，证明没有按名字模糊清理',
+  );
+  assert.ok(
+    calls.every((call) => !call.join(' ').includes('name=')),
+    '只允许 label 精确查询，不允许 name 过滤',
+  );
+});
+
+test('Docker 不可读时报告 unverifiable，enforce 不把未知读成干净', () => {
+  const got = reportResidue('run-2', true, {
+    clean: true,
+    spawn: () => ({ status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon' }),
+    platform: 'linux',
+    env: {},
+    log: () => {},
+  });
+
+  assert.equal(got.count, 0);
+  assert.match(got.unverifiable, /Cannot connect/);
+  assert.equal(got.cleaned, 0);
+});
+
+test('--no-clean-residue 只报告，不执行 docker rm', () => {
+  const calls = [];
+  const got = reportResidue('run-3', false, {
+    clean: false,
+    spawn: (command, args) => {
+      calls.push([command, ...args]);
+      if (args[0] === 'ps') {
+        return {
+          status: 0,
+          stdout: 'still-here\tpostgres:17\tUp\n',
+          stderr: '',
+        };
+      }
+      throw new Error('docker rm must not run in report-only mode');
+    },
+    platform: 'linux',
+    env: {},
+    log: () => {},
+  });
+
+  assert.equal(got.count, 2, '两个标签族各报一个');
+  assert.equal(got.cleaned, 0);
+  assert.ok(calls.every((call) => call[1] !== 'rm'), JSON.stringify(calls));
+});
+
+test('主流程成功与失败退出都清理本轮自有容器', () => {
+  for (const mvnStatus of [0, 1]) {
+    const tree = tmpTree(`main-clean-${mvnStatus}`);
+    const removed = new Set();
+    const calls = [];
+    const deps = {
+      fsImpl: fs,
+      spawn: (command, args) => {
+        calls.push([command, ...(args ?? [])]);
+        if (/mvn(\.cmd)?$/i.test(command)) return { status: mvnStatus, stdout: '', stderr: '' };
+        if (args?.[0] === 'ps') {
+          const filter = args[3];
+          if (filter === 'label=xihe.cp.test.run-id=run-main' && !removed.has('main-owned')) {
+            return {
+              status: 0,
+              stdout: 'main-owned\tbusybox\tUp\txihe.cp.test.run-id=run-main\n',
+              stderr: '',
+            };
+          }
+          return { status: 0, stdout: '', stderr: '' };
+        }
+        if (args?.[0] === 'rm') {
+          removed.add(args[2]);
+          return { status: 0, stdout: '', stderr: '' };
+        }
+        if (args?.includes('--json')) {
+          return { status: 0, stdout: '{"failures":[],"newFailures":[]}', stderr: '' };
+        }
+        return { status: 0, stdout: '', stderr: '' };
+      },
+      table: () => [],
+      log: () => {},
+      now: () => Date.now(),
+      packageDir: tree,
+      env: { XIHE_E2E_RUN_ID: 'run-main' },
+      execPath: process.execPath,
+      root: path.resolve('.'),
+      platform: 'linux',
+    };
+    const code = main({
+      argv: ['--no-lock', `-Dxihe.target.dir=${tree}`, '--enforce-residue'],
+      deps,
+    });
+    assert.equal(code, mvnStatus, JSON.stringify(calls));
+    assert.equal(removed.has('main-owned'), true, JSON.stringify(calls));
+    assert.ok(
+      calls.some((call) => call.join(' ') === 'docker ps -a --filter label=xihe.cp.test.run-id=run-main --format {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Labels}}'),
+      JSON.stringify(calls),
+    );
+  }
+});
+
+test('同一容器出现两个不同 run 标签时拒绝清理', () => {
+  const calls = [];
+  const got = reportResidue('run-conflict', true, {
+    clean: true,
+    spawn: (command, args) => {
+      calls.push([command, ...args]);
+      if (args[0] === 'ps') {
+        const filter = args[3];
+        if (filter !== 'label=xihe.cp.test.run-id=run-conflict') {
+          return { status: 0, stdout: '', stderr: '' };
+        }
+        return {
+          status: 0,
+          stdout:
+            'conflict-owned\tbusybox\tUp\txihe.cp.test.run-id=run-conflict,xihe.e2e.run-id=other-run\n',
+          stderr: '',
+        };
+      }
+      throw new Error('conflicting container must not be removed');
+    },
+    platform: 'linux',
+    env: {},
+    log: () => {},
+  });
+
+  assert.match(got.cleanupFailure, /标签冲突/);
+  assert.equal(got.cleaned, 0);
+  assert.ok(calls.every((call) => call[1] !== 'rm'), JSON.stringify(calls));
 });
 
 test('runSelftest（注入替身，不起真 mvn）全绿', () => {
