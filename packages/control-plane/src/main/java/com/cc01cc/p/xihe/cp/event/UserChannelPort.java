@@ -18,4 +18,12 @@ public interface UserChannelPort {
 
     /** Hint: {@code user_question} — {@code {questionId, sessionId, state}} only. */
     void questionChanged(String userId, String questionId, String sessionId, String state);
+
+    /**
+     * Hint: {@code announcement_changed} — {@code {announcementId, channelId, state}} only.
+     *
+     * <p>Announcement bodies, mention lists and read state stay behind the announcement projection;
+     * this method is only the invalidation signal for the message center.</p>
+     */
+    void announcementChanged(String userId, String announcementId, String channelId, String state);
 }
