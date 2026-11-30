@@ -11,6 +11,8 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,6 +46,8 @@ class UserChannelSseManagerTest {
     private static final String USER_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     private static final Set<String> NOTIFIED_HINT_KEYS = Set.of("sessionId", "participantId");
     private static final Set<String> QUESTION_HINT_KEYS = Set.of("questionId", "sessionId", "state");
+    private static final Set<String> ANNOUNCEMENT_HINT_KEYS =
+            Set.of("announcementId", "channelId", "state");
 
     private JdbcTemplate jdbc;
     private UserChannelSseManager manager;
@@ -53,6 +59,8 @@ class UserChannelSseManagerTest {
         jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("CREATE TABLE users (id UUID PRIMARY KEY, token_version INT NOT NULL, "
                 + "session_version INT NOT NULL, status VARCHAR(16) NOT NULL, deleted_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE user_questions (id UUID PRIMARY KEY, addressee_user_id UUID NOT NULL, "
+                + "state VARCHAR(16) NOT NULL, first_delivered_at TIMESTAMP)");
         jdbc.update("INSERT INTO users VALUES (?, 0, 0, 'ACTIVE', NULL)", UUID.fromString(USER_A));
         jdbc.update("INSERT INTO users VALUES (?, 0, 0, 'ACTIVE', NULL)", UUID.fromString(USER_B));
         manager = new UserChannelSseManager(jdbc);
@@ -139,9 +147,11 @@ class UserChannelSseManagerTest {
         assertEquals("connected", UserChannelSseManager.EVENT_CONNECTED);
         assertEquals("participant_notified", UserChannelSseManager.EVENT_PARTICIPANT_NOTIFIED);
         assertEquals("user_question", UserChannelSseManager.EVENT_USER_QUESTION);
+        assertEquals("announcement_changed", UserChannelSseManager.EVENT_ANNOUNCEMENT_CHANGED);
         for (String name : new String[] {UserChannelSseManager.EVENT_CONNECTED,
                 UserChannelSseManager.EVENT_PARTICIPANT_NOTIFIED,
-                UserChannelSseManager.EVENT_USER_QUESTION}) {
+                UserChannelSseManager.EVENT_USER_QUESTION,
+                UserChannelSseManager.EVENT_ANNOUNCEMENT_CHANGED}) {
             assertTrue(!name.startsWith("wake_"),
                     "public wire names are intentionally NOT the internal wake_* names (D-102)");
         }
@@ -177,6 +187,79 @@ class UserChannelSseManagerTest {
         assertTrue(QUESTION_HINT_KEYS.containsAll(hint.keySet()),
                 "hint keys must be a SUBSET of {questionId, sessionId, state}; got " + hint.keySet());
         assertEquals(QUESTION_HINT_KEYS, hint.keySet());
+    }
+
+    @Test
+    void theAnnouncementHintCarriesOnlyInvalidationIdentifiers() {
+        CountingEmitter tab = new CountingEmitter();
+        manager.registerForTest(USER_A, 0, tab);
+
+        manager.announcementChanged(USER_A, "announcement-1", "broadcast", "published");
+
+        Map<?, ?> hint = tab.payloads().stream()
+                .filter(payload -> payload.containsKey("announcementId"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the announcement_changed hint was not pushed"));
+        assertEquals(ANNOUNCEMENT_HINT_KEYS, hint.keySet(),
+                "the announcement body and read counts stay behind the durable projection");
+    }
+
+    @Test
+    void questionDeliveryStampsFirstDeliveredAtOnlyAfterALiveTabReceivesTheHint() {
+        UUID questionId = UUID.randomUUID();
+        insertQuestion(questionId, USER_A);
+
+        manager.questionChanged(USER_A, questionId.toString(), "session-1", "pending");
+        assertNull(firstDeliveredAt(questionId),
+                "no subscriber means no delivery; the projection remains the source of truth");
+
+        manager.registerForTest(USER_A, 0, new CountingEmitter());
+        manager.questionChanged(USER_A, questionId.toString(), "session-1", "pending");
+
+        assertNotNull(firstDeliveredAt(questionId),
+                "the first successful live delivery must stamp the durable column");
+    }
+
+    @Test
+    void questionDeliveryRetryNeverOverwritesTheFirstDeliveredAt() {
+        UUID questionId = UUID.randomUUID();
+        insertQuestion(questionId, USER_A);
+        manager.registerForTest(USER_A, 0, new CountingEmitter());
+
+        manager.questionChanged(USER_A, questionId.toString(), "session-1", "pending");
+        Timestamp sentinel = Timestamp.valueOf(LocalDateTime.of(2026, 1, 2, 3, 4, 5));
+        jdbc.update("UPDATE user_questions SET first_delivered_at = ? WHERE id = ?", sentinel, questionId);
+
+        manager.questionChanged(USER_A, questionId.toString(), "session-1", "pending");
+
+        assertEquals(sentinel, firstDeliveredAt(questionId),
+                "a retry keeps the first delivery fact; it must not overwrite it with a later time");
+    }
+
+    @Test
+    void terminalQuestionStatesAreNotPushedAndDoNotStampDelivery() {
+        UUID questionId = UUID.randomUUID();
+        insertQuestion(questionId, USER_A);
+        CountingEmitter tab = new CountingEmitter();
+        manager.registerForTest(USER_A, 0, tab);
+
+        manager.questionChanged(USER_A, questionId.toString(), "session-1", "answered");
+
+        assertEquals(1, tab.frames(), "only the connected frame is allowed for a terminal state");
+        assertNull(firstDeliveredAt(questionId),
+                "only the pending hint is a delivery; settlement converges through reads");
+    }
+
+    @Test
+    void deliveryStampIsScopedToTheQuestionsAddressee() {
+        UUID questionId = UUID.randomUUID();
+        insertQuestion(questionId, USER_A);
+        manager.registerForTest(USER_B, 0, new CountingEmitter());
+
+        manager.questionChanged(USER_B, questionId.toString(), "session-1", "pending");
+
+        assertNull(firstDeliveredAt(questionId),
+                "a mismatched recipient must not stamp somebody else's question");
     }
 
     // ------------------------------------------------------------------
@@ -246,6 +329,14 @@ class UserChannelSseManagerTest {
 
         assertEquals(1, tab.frames(), "the heartbeat is the send that finds the revocation");
         assertEquals(0, manager.connectionCount(USER_A), "no leaked half-dead subscriber");
+    }
+
+    @Test
+    void heartbeatAndPerUserCapStayAtTheFrozenContractValues() {
+        assertEquals(15L, UserChannelSseManager.HEARTBEAT_SECONDS,
+                "the user channel heartbeat interval is part of the public contract");
+        assertEquals(8, UserChannelSseManager.MAX_SUBSCRIBERS_PER_USER,
+                "the ninth tab must be refused explicitly");
     }
 
     @Test
@@ -328,5 +419,15 @@ class UserChannelSseManagerTest {
         assertEquals(threads - UserChannelSseManager.MAX_SUBSCRIBERS_PER_USER, refused,
                 "every loser gets the explicit 429, never a silent drop or a lost connection");
         assertEquals(UserChannelSseManager.MAX_SUBSCRIBERS_PER_USER, manager.connectionCount(USER_A));
+    }
+
+    private void insertQuestion(UUID questionId, String addresseeUserId) {
+        jdbc.update("INSERT INTO user_questions (id, addressee_user_id, state) VALUES (?, ?, 'pending')",
+                questionId, UUID.fromString(addresseeUserId));
+    }
+
+    private Timestamp firstDeliveredAt(UUID questionId) {
+        return jdbc.queryForObject(
+                "SELECT first_delivered_at FROM user_questions WHERE id = ?", Timestamp.class, questionId);
     }
 }

@@ -6,8 +6,8 @@
  * is read with `fetch` + incremental `text/event-stream` parsing.
  *
  * Deliberate properties (frozen by the spec):
- * - the three public wire names are the ONLY ones we act on (`connected` / `participant_notified` /
- *   `user_question`); anything else is ignored, never guessed;
+ * - the four public wire names are the ONLY ones we act on (`connected` / `participant_notified` /
+ *   `user_question` / `announcement_changed`); anything else is ignored, never guessed;
  * - **no replay**: the server does not replay, so the client must not "catch up" either (no
  *   `Last-Event-ID`, no backfill request);
  * - reconnect uses exponential backoff 1s → 2s → 4s … capped at 30s;
@@ -72,6 +72,8 @@ export interface UserChannelSseOptions {
     onNotified: (sessionId: string, participantId: string) => void;
     /** `user_question` — projection hint (M5-B); optional until that lands. */
     onQuestion?: (questionId: string, sessionId: string, state: string) => void;
+    /** `announcement_changed` — message-center invalidation hint; identifiers only. */
+    onAnnouncement?: (announcementId: string, channelId: string, state: string) => void;
     /**
      * PLAN-0660 T5.18：`connected` —— 每次（含每次重连后）握手成功回调一次。
      *
@@ -91,6 +93,8 @@ export interface UserChannelSseOptions {
      * SSE 同源。401 是**终态**：清态之后不再重连，否则只是拿同一个坏 token 反复打服务端。
      */
     onUnauthorized?: () => void;
+    /** `403` — authenticated but not allowed to keep this user-level channel. Stop, do not retry. */
+    onForbidden?: (detail: string | null) => void;
     /** Test seams. */
     fetchImpl?: typeof fetch;
     schedule?: (callback: () => void, delayMs: number) => unknown;
@@ -168,6 +172,16 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             }
             return;
         }
+        if (frame.event === "announcement_changed" && options.onAnnouncement) {
+            const payload = safeJson(frame.data);
+            const announcementId = stringField(payload, "announcementId");
+            const channelId = stringField(payload, "channelId");
+            const state = stringField(payload, "state");
+            if (announcementId && channelId && state) {
+                options.onAnnouncement(announcementId, channelId, state);
+            }
+            return;
+        }
         if (frame.event === "connected") {
             if (announcedConnection !== connectionSeq) {
                 announcedConnection = connectionSeq;
@@ -205,6 +219,15 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                     controller = null;
                     logger.warn("user_channel_sse_unauthorized", {});
                     onUnauthorized();
+                    return;
+                }
+                if (response.status === 403) {
+                    disposed = true;
+                    controller?.abort();
+                    controller = null;
+                    const detail = await readProblemDetail(response);
+                    logger.warn("user_channel_sse_forbidden", { detail });
+                    options.onForbidden?.(detail);
                     return;
                 }
                 // BL-335：429 + 订阅者上限码 ⇒ 明确告诉用户"这条通道停了、要关标签页"，且不再重连。
@@ -266,6 +289,15 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             return attempts;
         },
     };
+}
+
+async function readProblemDetail(response: Response): Promise<string | null> {
+    try {
+        const problem = (await response.clone().json()) as Record<string, unknown>;
+        return typeof problem?.detail === "string" ? problem.detail : null;
+    } catch {
+        return null;
+    }
 }
 
 /**

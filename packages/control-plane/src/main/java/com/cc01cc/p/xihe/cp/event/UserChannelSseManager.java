@@ -41,7 +41,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>heartbeat every 15s; no replay, no ordering promise, no DB atomicity.</li>
  * </ul>
  *
- * <p>Hints only: {@link UserChannelPort} implementations must not carry counts or body text.</p>
+ * <p>Terminology: a durable <b>notification</b> is the parent; a user question, a pending approval
+ * aggregation, and a {@code participant_notified} roster change are notification subtypes. This
+ * class is only the user-level delivery pipe for hints from those subtypes. The pipe is not a
+ * second notification store: projections remain the source of truth, and hints carry no counts or
+ * body text.</p>
  */
 @Component
 public class UserChannelSseManager implements UserChannelPort {
@@ -158,11 +162,18 @@ public class UserChannelSseManager implements UserChannelPort {
 
     @Override
     public void questionChanged(String userId, String questionId, String sessionId, String state) {
+        // The frozen user_question hint is emitted only when a question becomes pending. Terminal
+        // settlement is never pushed; readers converge through the durable projection.
+        if (!"pending".equals(state)) {
+            return;
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("questionId", questionId);
         payload.put("sessionId", sessionId);
         payload.put("state", state);
-        broadcast(userId, EVENT_USER_QUESTION, payload);
+        if (broadcast(userId, EVENT_USER_QUESTION, payload) > 0) {
+            recordFirstDelivery(userId, questionId);
+        }
     }
 
     /**
@@ -184,37 +195,72 @@ public class UserChannelSseManager implements UserChannelPort {
         return perUser == null ? 0 : perUser.size();
     }
 
-    private void broadcast(String userId, String event, Object payload) {
+    private int broadcast(String userId, String event, Object payload) {
         if (userId == null || userId.isBlank()) {
-            return;
+            return 0;
         }
         Set<Subscriber> perUser = subscribers.get(userId);
         if (perUser == null || perUser.isEmpty()) {
-            return;
+            return 0;
         }
+        int delivered = 0;
         for (Subscriber subscriber : perUser) {
-            sendOne(userId, subscriber, event, payload);
+            if (sendOne(userId, subscriber, event, payload)) {
+                delivered += 1;
+            }
         }
+        return delivered;
     }
 
-    private void sendOne(String userId, Subscriber subscriber, String event, Object payload) {
+    private boolean sendOne(String userId, Subscriber subscriber, String event, Object payload) {
         synchronized (subscriber) {
             if (subscriber.closed.get()) {
-                return;
+                return false;
             }
             try {
                 UserState state = readUserState(subscriber.userId);
                 if (state == null || !state.usable() || state.tokenVersion() != subscriber.tokenVersion
                         || state.sessionVersion() != subscriber.sessionVersion) {
                     close(userId, subscriber);
-                    return;
+                    return false;
                 }
                 subscriber.emitter.send(SseEmitter.event().name(event).data(payload));
+                return true;
             } catch (IOException | RuntimeException failure) {
                 logger.info("[LIFECYCLE] service=cp event=user_channel_send_failed userId={} event={} "
                         + "reason={}", userId, event, failure.getClass().getSimpleName());
                 close(userId, subscriber);
+                return false;
             }
+        }
+    }
+
+    /**
+     * Stamp the durable first-delivery fact after at least one live tab accepted the hint.
+     *
+     * <p>The conditional update makes retries and concurrent sends idempotent: once a timestamp
+     * exists, later deliveries keep it. No subscriber means the question was not delivered yet, so
+     * an offline user's projection read remains the source of truth and this column stays null.</p>
+     */
+    private void recordFirstDelivery(String userId, String questionId) {
+        try {
+            UUID user = UUID.fromString(userId);
+            UUID question = UUID.fromString(questionId);
+            int updated = jdbc.update(
+                    "UPDATE user_questions SET first_delivered_at = CURRENT_TIMESTAMP "
+                            + "WHERE id = ? AND addressee_user_id = ? "
+                            + "AND first_delivered_at IS NULL",
+                    question, user);
+            if (updated > 0) {
+                logger.info("[LIFECYCLE] service=cp event=run_question_first_delivered "
+                        + "questionId={} userId={}", questionId, userId);
+            }
+        } catch (RuntimeException failure) {
+            // Delivery is the primary fact and already happened. Recording its first timestamp is
+            // best-effort telemetry and must not turn a successful push into a failed relay.
+            logger.info("[LIFECYCLE] service=cp event=run_question_first_delivery_write_failed "
+                            + "questionId={} userId={} reason={}", questionId, userId,
+                    failure.getClass().getSimpleName());
         }
     }
 

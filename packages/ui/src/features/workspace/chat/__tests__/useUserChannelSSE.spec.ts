@@ -37,10 +37,13 @@ describe("useUserChannelSSE", () => {
     it("dispatches participant_notified and user_question, ignores unknown events", async () => {
         const onNotified = vi.fn<(sessionId: string, participantId: string) => void>();
         const onQuestion = vi.fn<(questionId: string, sessionId: string, state: string) => void>();
+        const onAnnouncement =
+            vi.fn<(announcementId: string, channelId: string, state: string) => void>();
         const client = createUserChannelSse({
             getToken: () => "token-1",
             onNotified,
             onQuestion,
+            onAnnouncement,
             fetchImpl: async () =>
                 new Response(
                     streamOf([
@@ -48,6 +51,7 @@ describe("useUserChannelSSE", () => {
                         'event: some_future_event\ndata: {"x":1}\n\n',
                         'event: participant_notified\ndata: {"sessionId":"s-1","participantId":"p-1"}\n\n',
                         'event: user_question\ndata: {"questionId":"q-1","sessionId":"s-1","state":"pending"}\n\n',
+                        'event: announcement_changed\ndata: {"announcementId":"a-1","channelId":"broadcast","state":"published"}\n\n',
                     ]),
                     { status: 200 },
                 ),
@@ -58,6 +62,7 @@ describe("useUserChannelSSE", () => {
 
         expect(onNotified).toHaveBeenCalledWith("s-1", "p-1");
         expect(onQuestion).toHaveBeenCalledWith("q-1", "s-1", "pending");
+        expect(onAnnouncement).toHaveBeenCalledWith("a-1", "broadcast", "published");
         client.dispose();
     });
 
@@ -189,6 +194,44 @@ describe("useUserChannelSSE", () => {
 
         client.start();
         await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(delays).toEqual([]);
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops reconnecting on 403 without logging out", async () => {
+        const onForbidden = vi.fn<(detail: string | null) => void>();
+        const onUnauthorized = vi.fn<() => void>();
+        const delays: number[] = [];
+        const fetchImpl = vi.fn<typeof fetch>(
+            async () =>
+                new Response(
+                    JSON.stringify({
+                        status: 403,
+                        code: "FORBIDDEN",
+                        detail: "principal mismatch",
+                    }),
+                    { status: 403, headers: { "content-type": "application/problem+json" } },
+                ),
+        );
+        const client = createUserChannelSse({
+            getToken: () => "token-1",
+            onNotified: vi.fn<(sessionId: string, participantId: string) => void>(),
+            onForbidden,
+            onUnauthorized,
+            fetchImpl,
+            schedule: (callback, delayMs) => {
+                delays.push(delayMs);
+                void callback;
+                return delays.length;
+            },
+            cancel: () => undefined,
+        });
+
+        client.start();
+        await vi.waitFor(() => expect(onForbidden).toHaveBeenCalledTimes(1));
+
+        expect(onForbidden).toHaveBeenCalledWith("principal mismatch");
+        expect(onUnauthorized).not.toHaveBeenCalled();
         expect(delays).toEqual([]);
         expect(fetchImpl).toHaveBeenCalledTimes(1);
     });
