@@ -8437,6 +8437,89 @@ paths:
         '200': { description: Canonical JSON export, content: { application/json: { schema: { type: string } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/refs/resolve:
+    post:
+      tags: [workspace]
+      operationId: resolveWorkspaceRefs
+      summary: Resolve task, calendar, announcement, and decision references
+      description: Preserves private-decision masking and returns the canonical href for each visible target.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refs]
+              properties:
+                refs:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [type, id]
+                    properties:
+                      type: { type: string, enum: [task, calendar, announcement, decision] }
+                      id: { type: string, maxLength: 200 }
+                includeBacklinks: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Resolved visible references
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [type, id, title, subtitle, status, visibility, masked, href, backlinks]
+                  properties:
+                    type: { type: string }
+                    id: { type: string }
+                    title: { type: string }
+                    subtitle: { type: string }
+                    status: { type: string }
+                    visibility: { type: string }
+                    masked: { type: boolean }
+                    href: { type: string }
+                    backlinks: { type: array, items: { type: object, additionalProperties: true } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/refs/decision-context:
+    get:
+      tags: [workspace]
+      operationId: readDecisionContext
+      summary: Read effective decisions relevant to one workspace project line
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { name: projectKey, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Effective decisions and their visible links
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, title, summary, projectKey, status, visibility, decidedAt, href, links]
+                  properties:
+                    id: { type: string }
+                    title: { type: string }
+                    summary: { type: string }
+                    projectKey: { type: [string, 'null'] }
+                    status: { type: string }
+                    visibility: { type: string }
+                    decidedAt: { type: [string, 'null'], format: date-time }
+                    href: { type: string }
+                    links: { type: array, items: { type: object, additionalProperties: true } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
