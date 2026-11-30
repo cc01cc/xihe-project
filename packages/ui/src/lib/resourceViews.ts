@@ -21,4 +21,6 @@ export const RESOURCE_VIEWS = {
     mcp: () => import("../views/resources/McpResourceView.vue"),
     skills: () => import("../views/resources/SkillsResourceView.vue"),
     knowledge: () => import("../views/resources/KnowledgeResourceView.vue"),
+    // task-1686：内置工具配置面复用既有 ToolFacesView；仅资源区宿主，不是资源实体详情页。
+    "tool-faces": () => import("../views/settings/ToolFacesView.vue"),
 } satisfies Record<ResourceId, ResourceViewLoader>;

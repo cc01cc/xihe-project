@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
 import { Info } from "@lucide/vue";
 import { useAuthStore } from "../../stores/auth";
 import { useConfigStore, type ConfigLayer } from "../../stores/config";
 import ConfigLayerPanels from "../../components/settings/ConfigLayerPanels.vue";
 import ColorSchemePanel from "../../components/settings/ColorSchemePanel.vue";
+import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import SettingsForbiddenView from "./SettingsForbiddenView.vue";
 import InstanceReadonlyNotice from "./InstanceReadonlyNotice.vue";
 import SettingsNotFoundView from "./SettingsNotFoundView.vue";
-import ToolFacesView from "./ToolFacesView.vue";
 import {
     DOMAIN_LABEL_KEY,
     WORKSPACE_DEFAULT_CONFIG_ATOM,
@@ -19,9 +18,8 @@ import {
 } from "../../lib/settingsIa";
 import LayerPrecedenceBadges from "../../components/settings/LayerPrecedenceBadges.vue";
 import { Button } from "../../components/ui/button";
-// task-510：页签与加载态改用 vendor 件（reka TabsRoot / Skeleton）。
+// task-510：加载态改用 vendor 件（Skeleton）。
 import { Skeleton } from "../../components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
 // task-190 J1：离开确认复用 vendor AlertDialog（与抽屉关闭确认同一族，不自造 modal）。
 import {
@@ -177,9 +175,7 @@ const pending = computed(() => !layerSettled.value && !fetchError.value);
  * 保留而不删的理由 = 字段行只在域卡展开后存在（`ConfigDomainPanel.vue:462`），默认折叠 ⇒
  * 用户看不见也数不出，M 是唯一线索。
  */
-const showSummary = computed(
-    () => activeTab.value === "policy" && !pending.value && !fetchError.value && keyCount.value > 0,
-);
+const showSummary = computed(() => !pending.value && !fetchError.value && keyCount.value > 0);
 /** M>0 才显示；纯引导页/连接管理页没有可编辑字段 ⇒ 不显示徽标（task-78）。 */
 const editableCount = ref(0);
 /**
@@ -189,45 +185,18 @@ const editableCount = ref(0);
  */
 const editableCountNote = ref("");
 const showEditableCount = computed(
-    () =>
-        activeTab.value === "policy" &&
-        !pending.value &&
-        !fetchError.value &&
-        editableCount.value > 0,
+    () => !pending.value && !fetchError.value && editableCount.value > 0,
 );
 
 /**
- * PLAN-0752 T3.3 / design 决策 #7 + D2：工具分类归入 approval-policy 域，**不单独占顶级设置页**。
- * 形态是「域页内二级页签（一域两视图）」，不是独立子路由——所以 `?tab=` 只表达**域内视图**，
- * 不表达层（层仍然只在 URL 的 `/settings/{layer}/{domain}` 段里，V25 不变）。
- * 旧书签 `/settings/tool-faces` 由 router 重定向到这里并带上 `?tab=tool-faces`。
+ * task-1686：审批策略只保留工具分类的**只读摘要 + 去资源页链接**。
+ *
+ * <p>工具分类的编辑入口已归位到「资源 > 内置工具」；本页不再渲染 `ToolFacesView` 或页签，
+ * 否则同一张工具表会继续从实例审批策略进入，形成两个可写入口。</p>
  */
-const route = useRoute();
-const router = useRouter();
-const toolFacesTab = computed(
-    () =>
-        resolved.value.ok &&
-        resolved.value.layer === "instance" &&
-        resolved.value.domain === "approval-policy",
+const isApprovalPolicy = computed(
+    () => resolved.value.ok && resolved.value.domain === "approval-policy",
 );
-const activeTab = ref<"policy" | "tool-faces">("policy");
-
-function syncTabFromQuery(): void {
-    activeTab.value =
-        toolFacesTab.value && route.query.tab === "tool-faces" ? "tool-faces" : "policy";
-}
-
-function selectTab(tab: "policy" | "tool-faces"): void {
-    activeTab.value = tab;
-    void router.replace({
-        query:
-            tab === "tool-faces"
-                ? { ...route.query, tab: "tool-faces" }
-                : { ...route.query, tab: undefined },
-    });
-}
-
-watch(() => route.query.tab, syncTabFromQuery);
 
 const keyCount = computed(() => {
     if (!resolved.value.ok) return 0;
@@ -247,7 +216,6 @@ async function load() {
 }
 
 onMounted(() => {
-    syncTabFromQuery();
     // 原子投影按会话取一次；缺投影时 fail-closed（readonly 生效），CP 仍是权威。
     void auth.ensureSelfPermissions?.();
     void load();
@@ -442,43 +410,25 @@ const {
         </div>
 
         <!--
-            task-510（H-03）：页签换 vendor `ui/tabs`（reka TabsRoot）—— 手搓的 `<button role="tab">`
-            列表没有 roving focus、方向键无反应，键盘用户只能在第一个页签停住。
-
-            钉的是行为不是 import：`SettingsDomainView.spec.ts` 里 ArrowRight ⇒ 焦点与
-            `aria-selected` 一起移到下一个页签（reka 的 roving focus 让它绿的）。
-            `flex-none`: vendor `TabsTrigger` 基础串带 `flex-1`，会让两个页签拉满整行。
+            task-1686：工具分类的唯一编辑入口是「资源 > 内置工具」。审批策略页只保留
+            只读摘要与跳转链接；这里不再有页签，也不再挂第二张可编辑工具表。
         -->
-        <Tabs
-            v-if="toolFacesTab"
-            :model-value="activeTab"
+        <SettingsSectionCard
+            v-if="isApprovalPolicy"
+            data-testid="settings-builtin-tools-summary"
             class="mt-3"
-            @update:model-value="
-                (value: string | number) => selectTab(value as 'policy' | 'tool-faces')
-            "
+            :title="t('settings.builtInTools')"
+            :description="t('settings.ia.builtInToolsSummaryBody')"
+            :heading-level="3"
         >
-            <TabsList
-                data-testid="settings-domain-tabs"
-                :aria-label="domainLabel"
-                variant="line"
-                class="w-full justify-start border-b p-0"
+            <router-link
+                data-testid="settings-builtin-tools-link"
+                :to="{ name: 'resources-tool-faces' }"
+                class="inline-flex min-h-8 items-center rounded-md text-sm text-foreground underline underline-offset-4 hover:text-primary"
             >
-                <TabsTrigger
-                    data-testid="settings-domain-tab-policy"
-                    value="policy"
-                    class="min-h-8 flex-none px-2 text-xs"
-                >
-                    {{ t("settings.ia.approvalTabPolicy") }}
-                </TabsTrigger>
-                <TabsTrigger
-                    data-testid="settings-domain-tab-tool-faces"
-                    value="tool-faces"
-                    class="min-h-8 flex-none px-2 text-xs"
-                >
-                    {{ t("settings.ia.navToolFaces") }}
-                </TabsTrigger>
-            </TabsList>
-        </Tabs>
+                {{ t("settings.ia.builtInToolsSummaryLink") }}
+            </router-link>
+        </SettingsSectionCard>
 
         <!--
             task-510（H-06 + C-05）：加载态换 vendor `ui/skeleton`。
@@ -509,9 +459,6 @@ const {
             <Skeleton class="h-20 w-full rounded-lg" />
             <Skeleton class="h-20 w-full rounded-lg" />
         </div>
-        <div v-if="activeTab === 'tool-faces' && toolFacesTab" class="mt-4">
-            <ToolFacesView embedded />
-        </div>
         <!--
             task-121：面板树用 `v-show` 而不是 `v-if`/`v-else` —— 加载态**只切换可见性，不卸载面板**。
             `v-if` 会让「面板挂载 ⇒ 有组件回写 `layerLoading`（如旧 ProviderHub.vue:763）⇒ pending 真 ⇒
@@ -527,7 +474,7 @@ const {
         <ColorSchemePanel v-if="resolved.domain === 'user-preference'" />
 
         <div
-            v-show="!pending && !(activeTab === 'tool-faces' && toolFacesTab)"
+            v-show="!pending"
             class="mt-4"
             data-testid="settings-domain-panels"
             :aria-busy="pending"

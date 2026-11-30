@@ -96,6 +96,7 @@ const messages = {
             domainAgentRuntimeHint: "控制智能体运行时的轮次/预算",
             domainApprovalPolicy: "审批策略",
             saveFailed: "保存失败",
+            builtInTools: "内置工具",
             // task-5（D-1521 M-2=B）：实例层只读信息条用到的两条（标题点名原子，详情给中文名）。
             // task-69：403 卡片也点名原子 ⇒ 读面原子的中文名必须在夹具里（缺了 t() 会回显裸键，
             // 裸键守卫当场红 —— 这条不是顺手补，是本卡的判据之一）。
@@ -119,6 +120,9 @@ const messages = {
                 dismiss: "知道了",
                 approvalTabPolicy: "审批策略",
                 navToolFaces: "工具分类",
+                builtInToolsSummaryBody:
+                    "工具分类统一在资源 > 内置工具维护；本页不再提供编辑入口。",
+                builtInToolsSummaryLink: "去资源 > 内置工具",
                 // task-69：按**动作原子**口径（能力位口径是假陈述，见用例断言②）。
                 forbiddenTitle: "这一层需要「{atom}」权限",
                 layerInstance: "实例配置",
@@ -133,6 +137,7 @@ const messages = {
                 fourLayerUser: "个人",
                 fourLayerInstance: "实例",
                 fourLayerDetail: "工作区 → 工作区默认 → 个人 → 实例",
+                fourLayerHelp: "生效顺序说明",
                 // task-1044：task-1022 在 LayerPrecedenceBadges.vue:81 新增 <details> 折叠键；
                 // 本夹具只定义 zh-CN（createI18n 的 locale 也是 zh-CN），值逐字照 src/i18n/messages/settings.ts:173。
                 fourLayerDetailToggle: "查看详情",
@@ -176,7 +181,10 @@ function mountView(
                     template: '<div data-testid="panels-stub" />',
                 },
                 ToolFacesView: { template: '<div data-testid="tool-faces-stub" />' },
-                RouterLink: { template: "<a><slot /></a>" },
+                RouterLink: {
+                    props: { to: { type: [String, Object], required: false, default: "" } },
+                    template: "<a :data-to='JSON.stringify(to)'><slot /></a>",
+                },
             },
         },
     });
@@ -200,45 +208,30 @@ describe("SettingsDomainView", () => {
         state.replace.mockClear();
     });
 
-    // ---- T3.3：工具分类并入 approval-policy 域页签（design 决策 #7 / D2） ----
-    it("offers the domain-internal tabs only on instance/approval-policy", async () => {
-        const plain = mountView("instance", "rag");
+    // ---- task-1686：工具分类归位到资源区，审批策略只留只读摘要 + 链接 ----
+    it("keeps only a read-only pointer on approval-policy and no editable tool table", async () => {
+        const wrapper = mountView("instance", "approval-policy");
         await flushPromises();
-        expect(plain.find('[data-testid="settings-domain-tabs"]').exists()).toBe(false);
 
+        expect(wrapper.find('[data-testid="settings-domain-tabs"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="tool-faces-stub"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="tool-faces-view"]').exists()).toBe(false);
+
+        const summary = wrapper.get('[data-testid="settings-builtin-tools-summary"]');
+        expect(summary.text()).toContain("内置工具");
+        expect(summary.text()).toContain("本页不再提供编辑入口");
+        expect(wrapper.find('[data-testid="panels-stub"]').exists()).toBe(true);
+    });
+
+    it("links the approval-policy summary to the resource tool page and only there", async () => {
         const approval = mountView("instance", "approval-policy");
         await flushPromises();
-        expect(approval.find('[data-testid="settings-domain-tabs"]').exists()).toBe(true);
-        expect(approval.find('[data-testid="settings-domain-tab-policy"]').exists()).toBe(true);
-        expect(approval.find('[data-testid="settings-domain-tab-tool-faces"]').exists()).toBe(true);
-        // 默认落在策略页签：面板在、工具分类面不在
-        expect(approval.find('[data-testid="panels-stub"]').exists()).toBe(true);
-        expect(approval.find('[data-testid="tool-faces-stub"]').exists()).toBe(false);
-    });
+        const link = approval.get('[data-testid="settings-builtin-tools-link"]');
+        expect(link.attributes("data-to")).toContain("resources-tool-faces");
 
-    it("switches to the tool-faces view and mirrors it into ?tab=", async () => {
-        const wrapper = mountView("instance", "approval-policy");
+        const plain = mountView("instance", "rag");
         await flushPromises();
-        // task-510：换 vendor `ui/tabs` 后激活发生在 **mousedown**（reka TabsTrigger 的
-        // `onMousedown`，见 node_modules/reka-ui/dist/Tabs/TabsTrigger.js 的 `changeModelValue`）；
-        // 真实浏览器里 mousedown → click 连着来，这里按真实序列发，不是把判据放宽。
-        const trigger = wrapper.find('[data-testid="settings-domain-tab-tool-faces"]');
-        await trigger.trigger("mousedown");
-        await trigger.trigger("click");
-        expect(wrapper.find('[data-testid="tool-faces-stub"]').exists()).toBe(true);
-        // task-121：面板常挂（v-show），切到工具分类只是隐藏。
-        // task-1411：`isVisible()` 在 jsdom 下对子节点判祖先 display 不稳定；直接钉 v-show 宿主。
-        expect(
-            wrapper.get('[data-testid="settings-domain-panels"]').attributes("style") ?? "",
-        ).toContain("display: none");
-        expect(state.replace).toHaveBeenCalledWith({ query: { tab: "tool-faces" } });
-    });
-
-    it("opens the tool-faces tab directly when the URL carries ?tab=tool-faces (old bookmark)", async () => {
-        state.routeQuery = { tab: "tool-faces" };
-        const wrapper = mountView("instance", "approval-policy");
-        await flushPromises();
-        expect(wrapper.find('[data-testid="tool-faces-stub"]').exists()).toBe(true);
+        expect(plain.find('[data-testid="settings-builtin-tools-summary"]').exists()).toBe(false);
     });
 
     it("renders the domain panel for a valid combination", async () => {
@@ -702,20 +695,6 @@ describe("SettingsDomainView 加载态与页签键盘（task-510）", () => {
         ).toContain("正在加载配置");
         // 机械可读：容器要声明自己在忙（读屏与自动化都认这个）
         expect(loading.attributes("aria-busy")).toBe("true");
-    });
-
-    it("页签键盘：ArrowRight 把焦点与 aria-selected 移到下一个页签", async () => {
-        const wrapper = mountView("instance", "approval-policy", {}, { attach: true });
-        await flushPromises();
-
-        const policy = wrapper.get('[data-testid="settings-domain-tab-policy"]');
-        (policy.element as HTMLElement).focus();
-        await policy.trigger("keydown", { key: "ArrowRight" });
-        await flushPromises();
-
-        const toolFaces = wrapper.get('[data-testid="settings-domain-tab-tool-faces"]');
-        expect(document.activeElement).toBe(toolFaces.element);
-        expect(toolFaces.attributes("aria-selected")).toBe("true");
     });
 });
 

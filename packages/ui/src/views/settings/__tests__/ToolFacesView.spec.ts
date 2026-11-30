@@ -128,9 +128,17 @@ function seedIdentity(
     });
 }
 
-async function mountView() {
+async function mountView(
+    props: {
+        embedded?: boolean;
+        scopeLock?: "workspace" | "instance";
+        titleKey?: string;
+        descriptionKey?: string;
+        readOnlyKey?: string;
+    } = {},
+) {
     const { default: ToolFacesView } = await import("../ToolFacesView.vue"),
-        wrapper = mount(ToolFacesView, { global: { plugins: [i18n] } });
+        wrapper = mount(ToolFacesView, { props, global: { plugins: [i18n] } });
     await flushPromises();
     return wrapper;
 }
@@ -380,5 +388,52 @@ describe("ToolFacesView", () => {
         const wrapper = await mountView();
 
         expect(wrapper.find('[data-testid="settings-tool-faces-empty"]').exists()).toBe(true);
+    });
+
+    /**
+     * task-1686：资源 > 内置工具复用本视图，但钉死在 instance scope。
+     * 非管理员仍能读列表（CP 读面只要求已认证），编辑入口必须消失。
+     */
+    it("resource mode pins instance scope, hides the single-option picker, and stays read-only without the atom", async () => {
+        seedIdentity({ admin: false });
+        const wrapper = await mountView({
+            embedded: true,
+            scopeLock: "instance",
+            titleKey: "resources.builtInTools.title",
+            descriptionKey: "resources.builtInTools.description",
+            readOnlyKey: "resources.builtInTools.readOnly",
+        });
+
+        expect(api.listPolicyToolFaces).toHaveBeenCalledWith("instance");
+        expect(wrapper.find('[data-testid="settings-tool-faces-scope-instance"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.get('[data-testid="settings-tool-faces-heading"]').text()).toBe("内置工具");
+        expect(wrapper.get('[data-testid="settings-tool-faces-forbidden"]').text()).toContain(
+            "只读",
+        );
+        expect(wrapper.find('[data-testid="settings-tool-faces-list"]').exists()).toBe(true);
+        expect(
+            wrapper
+                .find('[data-testid="settings-tool-face-classify-mcp__third_party__do"]')
+                .exists(),
+        ).toBe(false);
+    });
+
+    it("resource mode offers classification when the instance policy atom is present", async () => {
+        seedIdentity({ admin: true });
+        const wrapper = await mountView({
+            embedded: true,
+            scopeLock: "instance",
+            titleKey: "resources.builtInTools.title",
+            readOnlyKey: "resources.builtInTools.readOnly",
+        });
+
+        expect(wrapper.find('[data-testid="settings-tool-faces-forbidden"]').exists()).toBe(false);
+        expect(
+            wrapper
+                .find('[data-testid="settings-tool-face-classify-mcp__third_party__do"]')
+                .exists(),
+        ).toBe(true);
     });
 });

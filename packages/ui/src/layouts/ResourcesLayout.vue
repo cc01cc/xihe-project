@@ -21,7 +21,7 @@ import {
     isResourceId,
     resolveResourceLayer,
     resourceDef,
-    resourceGroups,
+    resourceNavGroups,
     resourcePath,
     visibleLayersForResource,
     type ResourceId,
@@ -124,7 +124,7 @@ const disabledReason = computed<Partial<Record<ResourceLayer, string>>>(() => {
     return out;
 });
 
-const navItems = computed(() => resourceGroups());
+const navItems = computed(() => resourceNavGroups());
 
 function selectLayer(layer: ResourceLayer) {
     if (!resourceId.value) return;

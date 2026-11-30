@@ -8,6 +8,15 @@ export const messages = {
             // task-1494：MCP 归到「工具」组（设计 §1）。阶段二（task-1566）在同一组加入
             // 「内置工具」入口 —— 复用既有 tool-faces 配置面，文案键 `settings.builtInTools`。
             navGroupTools: "工具",
+            // task-1686：内置工具配置面（/resources/tool-faces）。复用既有 ToolFacesView，
+            // 但标题/说明/只读提示按资源区语境措辞；写权仍只认 MANAGE_WORKSPACE_POLICY。
+            builtInTools: {
+                title: "内置工具",
+                description:
+                    "全平台内置工具的动作类别与形态；未分类工具默认 ask 且不能复用，需实例管理员显式分类。",
+                readOnly:
+                    "只读：只有实例管理员可以修改工具分类。你可以查看当前分类，保存入口不显示。",
+            },
             // task-89：资源区两个无名地标（左侧栏 complementary、页头 banner）补可访问名。
             navScopeLabel: "资源导航面板",
             headerLabel: "资源区页头",
@@ -274,6 +283,13 @@ export const messages = {
         resources: {
             navGroup: "Resources",
             navGroupTools: "Tools",
+            builtInTools: {
+                title: "Built-in tools",
+                description:
+                    "Action class and shape for platform-wide built-in tools; unclassified tools default to ask with no reuse and require an instance admin to classify them.",
+                readOnly:
+                    "Read-only: only an instance admin can change tool classifications. You can view the current classifications, but the save entry is not shown.",
+            },
             // task-89: name the two unnamed landmarks in the resources area (sidebar complementary, header banner).
             navScopeLabel: "Resources navigation panel",
             headerLabel: "Resources header",

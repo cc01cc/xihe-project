@@ -220,7 +220,7 @@ export const RESOURCE_LAYERS: readonly ResourceLayer[] = ["USER", "WORKSPACE", "
  * —— 那个文件是「一次性删除、不留 redirect」语义）。
  * task-1471 起实例层管理也并入成员详情，设置区不再有独立页。</p>
  */
-export type ResourceId = "credentials" | "mcp" | "skills" | "knowledge";
+export type ResourceId = "credentials" | "mcp" | "skills" | "knowledge" | "tool-faces";
 
 /**
  * 资源左栏的分组（task-1494 / tool-and-mcp-design §1）。
@@ -337,10 +337,33 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
     },
 ];
 
+/**
+ * task-1686：内置工具不是资源实体，但它是资源区「工具」组里的一个**可编辑面**。
+ *
+ * <p>单独定义、不塞进 `RESOURCE_DEFS`：后者回答「有资源实体的资源」，被
+ * `resourceGroups()`、资源详情路由与工作区资源页共同消费；把工具分类塞进去会让
+ * 「四个资源 × 层」的实体矩阵凭空多出一格，也会给一个没有 `:pk` 详情面的 id 注册详情路由。
+ * 本定义只供资源模块的**导航与页面宿主**使用（`resourceNavGroups()` / `resourceDef()`）。</p>
+ *
+ * <p>`layerRules` 只有 INSTANCE 且不挂 `requires`：CP 的 `GET /policy/tool-faces` 对任何
+ * 已认证调用者开放（`PolicyController.java:59-67`），写面才检查
+ * `MANAGE_WORKSPACE_POLICY`。写成 `requires` 会让非管理员连只读页都看不到。</p>
+ */
+const BUILTIN_TOOLS_RESOURCE_DEF = {
+    id: "tool-faces",
+    labelKey: "settings.builtInTools",
+    navGroup: "tools",
+    layerRules: [{ layer: "INSTANCE" }],
+    defaultLayer: "INSTANCE",
+} satisfies ResourceDef;
+
+/** 资源面导航与页面宿主可解析的全部 id（实体资源 + 资源区工具面）。 */
+const RESOURCE_PAGE_DEFS: readonly ResourceDef[] = [...RESOURCE_DEFS, BUILTIN_TOOLS_RESOURCE_DEF];
+
 export function isResourceId(value: unknown): value is ResourceId {
     return (
         typeof value === "string" &&
-        (RESOURCE_DEFS as readonly ResourceDef[]).some((d) => d.id === value)
+        (RESOURCE_PAGE_DEFS as readonly ResourceDef[]).some((d) => d.id === value)
     );
 }
 
@@ -349,7 +372,7 @@ export function isResourceLayer(value: unknown): value is ResourceLayer {
 }
 
 export function resourceDef(id: ResourceId): ResourceDef {
-    const def = RESOURCE_DEFS.find((candidate) => candidate.id === id);
+    const def = RESOURCE_PAGE_DEFS.find((candidate) => candidate.id === id);
     if (!def) throw new Error(`unknown resource id: ${id}`);
     return def;
 }
@@ -517,15 +540,6 @@ export interface ResourceNavItem {
     layerRules?: readonly ResourceLayerRule[];
 }
 
-/** task-1566：非 `RESOURCE_DEFS` 条目（`ResourceId` 是穷举门）；落点复用 0752 #7 既有页，不新增路由。 */
-const BUILTIN_TOOLS_NAV_ITEM = {
-    id: "tool-faces",
-    labelKey: "settings.builtInTools",
-    navGroup: "tools",
-    path: "/settings/instance/approval-policy?tab=tool-faces",
-    layerRules: [{ layer: "INSTANCE", requires: { capability: "instance:admin" } }],
-} satisfies ResourceNavItem;
-
 /**
  * PLAN-0772 M2：资源模块的左栏条目（一资源一条目，层由页内 tab 表达）。
  *
@@ -537,7 +551,7 @@ const BUILTIN_TOOLS_NAV_ITEM = {
  * （D7：留位不隐藏，由 SettingsResourceNav 负责形态）。</p>
  */
 export function resourceGroups(): ResourceNavItem[] {
-    const resourceItems: ResourceNavItem[] = RESOURCE_DEFS.map((def) => ({
+    return RESOURCE_DEFS.map((def) => ({
         id: def.id,
         labelKey: def.labelKey,
         navGroup: def.navGroup ?? "resources",
@@ -545,7 +559,24 @@ export function resourceGroups(): ResourceNavItem[] {
         gaps: def.gaps,
         gapNoteKey: def.gapNoteKey,
     }));
-    return [...resourceItems, BUILTIN_TOOLS_NAV_ITEM];
+}
+
+/**
+ * task-1686：资源模块左栏的**完整**条目（实体资源 + 工具面）。
+ *
+ * <p>与 `resourceGroups()` 分开：`resourceGroups()` 是资源实体清单（预览稿、资源矩阵测试与
+ * 工作区资源页都按「四个资源」消费它）；内置工具没有资源实体，只应出现在资源模块左栏。
+ * 两个函数共用同一份 `ResourceDef` 解析，避免为工具面再手写一条路径。</p>
+ */
+export function resourceNavGroups(): ResourceNavItem[] {
+    return RESOURCE_PAGE_DEFS.map((def) => ({
+        id: def.id,
+        labelKey: def.labelKey,
+        navGroup: def.navGroup ?? "resources",
+        path: def.gaps?.length ? undefined : resourcePath(def.id),
+        gaps: def.gaps,
+        gapNoteKey: def.gapNoteKey,
+    }));
 }
 
 export interface SettingsNavGroup {

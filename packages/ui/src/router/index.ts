@@ -1,4 +1,9 @@
-import { createRouter, createWebHistory, type RouteLocationRaw } from "vue-router";
+import {
+    createRouter,
+    createWebHistory,
+    type RouteLocationNormalized,
+    type RouteLocationRaw,
+} from "vue-router";
 import {
     Boxes,
     CalendarClock,
@@ -38,6 +43,19 @@ import { LAYER_DOMAINS } from "../stores/config";
 // 资源页宿主映射（PLAN-0772 M2 引入；PLAN-0773 M4-2 / task-210 搬到 `lib/resourceViews.ts`
 // —— 工作区资源页要复用同一批视图组件，映射只能有一份，否则新增资源时两处必然漂）。
 import { RESOURCE_VIEWS } from "../lib/resourceViews";
+
+const RESOURCE_TOOL_FACES_ROUTE = "resources-tool-faces";
+
+/**
+ * task-1686：工具分类的唯一编辑入口搬到「资源 > 内置工具」。
+ *
+ * <p>旧书签有两种形态：顶级 `/settings/tool-faces`（下方 redirect）与
+ * `/settings/{instance,workspace-default}/approval-policy?tab=tool-faces`（本守卫）。
+ * 两者都 302 到资源页，**不保留双活页签**；否则同一张工具表仍会从审批策略进入。</p>
+ */
+function redirectLegacyToolFacesTab(to: RouteLocationNormalized): RouteLocationRaw | true {
+    return to.query.tab === "tool-faces" ? { name: RESOURCE_TOOL_FACES_ROUTE } : true;
+}
 
 /**
  * task-96（用户裁定「智能体是组织成员，不是资源」）：资源区不再有智能体页 ⇒ 旧 URL **302** 到新家。
@@ -285,6 +303,8 @@ const router = createRouter({
                     component: () => import("../views/settings/SettingsDomainView.vue"),
                     props: { layer: "instance" as const, domain },
                     meta: { settingsLayer: "instance" as const, settingsDomain: domain },
+                    beforeEnter:
+                        domain === "approval-policy" ? redirectLegacyToolFacesTab : undefined,
                 })),
                 ...LAYER_DOMAINS.user.map((domain) => ({
                     path: `user/${domain}`,
@@ -306,6 +326,8 @@ const router = createRouter({
                         settingsLayer: "workspace-default" as const,
                         settingsDomain: domain,
                     },
+                    beforeEnter:
+                        domain === "approval-policy" ? redirectLegacyToolFacesTab : undefined,
                 })),
                 // 旧路径 redirect（V2）：层不进 URL 时代的入口
                 {
@@ -318,7 +340,7 @@ const router = createRouter({
                  *
                  * <p>为什么必须 302：旧 URL 在文档、e2e 与用户书签里都在（`settingsIa.spec.ts` 曾断言
                  * 这条路径存在）；404 会变成「点了没反应/白屏」的支持成本。与既有先例同形
-                 * （`?tab=members` → 成员页、`tool-faces` → approval-policy 页签）。</p>
+                 * （`?tab=members` → 成员页、`tool-faces` → 资源 > 内置工具）。</p>
                  */
                 {
                     path: "instance/agent-profile",
@@ -337,14 +359,10 @@ const router = createRouter({
                     redirect: () => defaultLayerPath("instance"),
                 },
                 {
-                    // PLAN-0752 T3.3 / design 决策 #7 + D2：工具分类已并入 approval-policy 域页签，
-                    // 不再单独占顶级设置页；旧书签保留 302（防 bookmark 死掉），落地即该域的
-                    // 「工具分类」页签（?tab= 只表达域内视图，不表达层）。
+                    // task-1686：工具分类已归位到「资源 > 内置工具」；旧书签 302 到资源页，
+                    // 不再落到实例审批策略（审批策略只保留只读摘要 + 去资源页链接）。
                     path: "tool-faces",
-                    redirect: {
-                        name: "settings-instance-domain-approval-policy",
-                        query: { tab: "tool-faces" },
-                    },
+                    redirect: { name: RESOURCE_TOOL_FACES_ROUTE },
                 },
                 // 实例运维 / 安全与权限（不是配置域，路径不在层段下）
                 {
@@ -475,6 +493,26 @@ const router = createRouter({
             meta: { requiresAuth: true },
             children: [
                 { path: "", redirect: () => defaultResourcePath() },
+                {
+                    /**
+                     * task-1686：资源区「工具 > 内置工具」的唯一编辑入口。
+                     *
+                     * <p>复用既有 `ToolFacesView`（不造第二套配置页）：`scopeLock="instance"`
+                     * 把视图钉在全平台层，页面自身的 `MANAGE_WORKSPACE_POLICY` 判据决定
+                     * 是否显示分类按钮；读面仍对已认证调用者开放，非管理员只读。</p>
+                     */
+                    path: "tool-faces",
+                    name: RESOURCE_TOOL_FACES_ROUTE,
+                    component: RESOURCE_VIEWS["tool-faces"],
+                    props: {
+                        embedded: true,
+                        scopeLock: "instance" as const,
+                        titleKey: "resources.builtInTools.title",
+                        descriptionKey: "resources.builtInTools.description",
+                        readOnlyKey: "resources.builtInTools.readOnly",
+                    },
+                    meta: { resourceId: "tool-faces" },
+                },
                 ...RESOURCE_DEFS.filter((def) => (def.gaps ?? []).length === 0).map((def) => ({
                     path: def.id,
                     name: `resources-${def.id}`,

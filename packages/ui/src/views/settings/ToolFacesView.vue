@@ -46,8 +46,20 @@ const props = withDefaults(
          * `ToolFaceService.java:154-159`）。不传 = 保持原行为。</p>
          */
         scopeLock?: PolicyToolFaceQueryScope;
+        /** 资源区宿主可换标题；缺省仍是「工具分类」。 */
+        titleKey?: string;
+        /** 资源区宿主可换说明；缺省仍是设置页原文案。 */
+        descriptionKey?: string;
+        /** 非编辑者提示；资源区宿主用它说明「只有实例管理员可编辑」。 */
+        readOnlyKey?: string;
     }>(),
-    { embedded: false },
+    {
+        embedded: false,
+        scopeLock: undefined,
+        titleKey: undefined,
+        descriptionKey: undefined,
+        readOnlyKey: undefined,
+    },
 );
 
 const { t } = useI18n(),
@@ -166,8 +178,10 @@ async function submitClassify() {
     }
 }
 
-onMounted(() => {
-    void policyAdmin.loadToolFaces(activeScope.value);
+onMounted(async () => {
+    // 资源区直达时没有 SettingsDomainView 替本页取权限投影；先取一次再判编辑权。
+    await authStore.ensureSelfPermissions();
+    await policyAdmin.loadToolFaces(activeScope.value);
 });
 </script>
 
@@ -189,17 +203,18 @@ onMounted(() => {
                             : 'text-xl font-semibold tracking-tight'
                     "
                 >
-                    {{ t("settings.toolFacesTitle") }}
+                    {{ t(props.titleKey ?? "settings.toolFacesTitle") }}
                 </h1>
                 <p
                     class="mt-1 text-muted-foreground"
                     :class="props.embedded ? 'text-xs' : 'text-sm'"
                 >
-                    {{ t("settings.toolFacesDesc") }}
+                    {{ t(props.descriptionKey ?? "settings.toolFacesDesc") }}
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <div
+                    v-if="scopeOptions.length > 1"
                     class="flex flex-wrap gap-1"
                     role="group"
                     :aria-label="t('settings.toolFacesScope')"
@@ -251,7 +266,7 @@ onMounted(() => {
             class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
             role="status"
         >
-            {{ t("settings.toolFacesForbidden") }}
+            {{ t(props.readOnlyKey ?? "settings.toolFacesForbidden") }}
         </div>
         <!--
             task-78：本卡是**诊断面**（设置页里持久在屏的错误条）。改前只有 copy —— 而 copy 的兜底

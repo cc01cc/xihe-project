@@ -202,6 +202,10 @@ export const shardMessages = {
             resourceKnowledge: "知识库",
             resourceMyCredentials: "我的凭据",
             resourceKnowledgeMcp: "知识库 · MCP",
+            // task-1686：工具分类的唯一编辑入口归位到资源区；审批策略只留只读摘要 + 链接。
+            builtInToolsSummaryBody:
+                "审批策略按工具的动作类别决定如何处理调用。工具分类（动作类别与形态）统一在资源 > 内置工具维护；本页不再提供编辑入口。",
+            builtInToolsSummaryLink: "去资源 > 内置工具",
             // task-509（T-02）：徽标只说「暂不可用」——曾经直出「后端缺口 G4」，G 码是内部
             // 编号，用户读到的是实现进度而不是能力状态。编号仍留在渲染处的
             // `data-gap-codes` 属性上（调试与 e2e 用），不进任何用户可见文本。
@@ -497,6 +501,9 @@ export const shardMessages = {
             resourceKnowledge: "Knowledge bases",
             resourceMyCredentials: "My credentials",
             resourceKnowledgeMcp: "Knowledge base · MCP",
+            builtInToolsSummaryBody:
+                "Approval policy uses a tool's action class to decide how calls are handled. Tool classifications (action class and shape) are maintained under Resources > Built-in tools; this page no longer offers an editing entry.",
+            builtInToolsSummaryLink: "Go to Resources > Built-in tools",
             backendGapBadgeGeneric: "Unavailable",
             backendGapHint: "Dimmed entries are unavailable; hover for details.",
             noAtomTitle: "This page applies no extra permission filter:",
