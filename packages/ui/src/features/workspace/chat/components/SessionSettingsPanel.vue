@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronDown, CircleAlert, Settings2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -87,40 +87,14 @@ const tierInherited = computed(() => {
     return !state?.loaded || (state.source !== "session" && state.canConfigure);
 });
 /**
- * task-1563（用户 2026-11-29 走查「为什么这栏又出现了」）：摘要行的 teleport 目标由
- * `WorkspaceView.vue` 的 `v-if="onSessionRoute"` 控制，**可能晚于本面板挂载**。
- * 旧实现只在 `onMounted` 探一次，而 `workspace` 与 `workspace-session` 两条路由记录渲染
- * **同一个** `WorkspaceView` 组件（`router/index.ts:118-150`）⇒ SPA 内从工作区首页进会话页时
- * 实例被复用、`onMounted` 不再跑（实测：SPA 导航前后 `session-settings` 是同一个 DOM 节点），
- * `teleported` 就被永久钉在 false，独立横条永久可见。
- *
- * 修法是**持续判定**，不是再加一层 `v-if` 遮罩：观察 DOM 里宿主元素的真实存在性
- * （= `Teleport` 自己依赖的那份契约），而不是复制页面级的 `onSessionRoute` 判据 ——
- * 复制判据只会把耦合换成第二个真相源，宿主条件一改就重新漂移。
+ * task-1646：工作台页与会话页现在是两个路由组件，会话页进入时宿主随页面一起挂载。
+ * 这里只需等本轮挂载完成，不再观察整个 body。
  */
 const SESSION_TOPBAR_HOST_ID = "session-topbar-actions";
-// 外部 DOM 节点用手柄存：不需要深度响应（同 `useCodeMirror.ts:48` 的 EditorView 口径）。
-const teleportHost = shallowRef<HTMLElement | null>(null);
-let hostObserver: MutationObserver | null = null;
-/**
- * 探针只认「宿主元素在不在 DOM 里」这一个事实，写同一个元素不触发重渲染（ref 值未变），
- *  teleport 自身造成的 DOM 变更因此不会和观察器成环。
- */
-function probeTeleportHost(): void {
+const teleportHost = ref<HTMLElement | null>(null);
+onMounted(async () => {
+    await nextTick();
     teleportHost.value = document.getElementById(SESSION_TOPBAR_HOST_ID);
-}
-onMounted(() => {
-    probeTeleportHost();
-    if (typeof MutationObserver === "undefined") return;
-    // 观察 body 而不是本列子树：宿主由 `WorkspaceView` 的 `v-if` 决定，挂在本面板之外。
-    // MutationObserver 回调本身就是微任务合批，流式输出高频改 DOM 时不会逐次全表扫描。
-    hostObserver = new MutationObserver(probeTeleportHost);
-    hostObserver.observe(document.body, { childList: true, subtree: true });
-});
-onBeforeUnmount(() => {
-    // 卸载必须摘掉观察器：它挂着 body 与本组件的 ref，不摘会让已销毁面板随页面存活。
-    hostObserver?.disconnect();
-    hostObserver = null;
 });
 const teleported = computed(() => !props.isMobile && teleportHost.value !== null);
 /**

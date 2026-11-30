@@ -55,6 +55,7 @@ const route = useRoute(),
     router = useRouter(),
     ws = useWorkspaceStore(),
     sessionStore = useSessionStore();
+const props = defineProps<{ mode?: "workbench" | "session" }>();
 const auth = useAuthStore(),
     chatStore = useChatStore();
 const { t } = useI18n();
@@ -69,7 +70,9 @@ const routeSessionId = computed(() => (route.params.sessionId as string | undefi
  * task-1372（用户裁定）：只有会话路由由页级 topbar 承载右栏开关；工作区首页仍由
  * `WorkspaceWorkbench` 的容器页签行承担 —— 同一屏恒为 1 颗（两边互斥的 `v-if`）。
  */
-const onSessionRoute = computed(() => route.name === "workspace-session");
+const onSessionRoute = computed(() =>
+    props.mode ? props.mode === "session" : route.name === "workspace-session",
+);
 
 // PLAN-0343: run-terminal usage line in the workspace conversation header.
 // Page identity comes only from the route; /sessions is the workbench home and has no usage line.

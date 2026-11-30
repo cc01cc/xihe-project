@@ -148,7 +148,7 @@ const router = createRouter({
                             path: "sessions",
                             name: "workspace-sessions",
                             component: () =>
-                                import("../features/workspace/pages/WorkspaceView.vue"),
+                                import("../features/workspace/pages/WorkbenchView.vue"),
                             meta: {
                                 workspacePage: {
                                     id: "sessions",
@@ -169,7 +169,7 @@ const router = createRouter({
                             path: "session/:sessionId",
                             name: "workspace-session",
                             component: () =>
-                                import("../features/workspace/pages/WorkspaceView.vue"),
+                                import("../features/workspace/pages/SessionWorkspaceView.vue"),
                             meta: { workspaceSecondaryNav: false },
                         },
                         {
