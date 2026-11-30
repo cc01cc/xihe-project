@@ -317,15 +317,18 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 - `PATCH /api/v1/agent-principals/{principalId}`, `/hooks`
   - 来源：Agent principal hook subscriptions（**new**, PLAN-0625 M2 / D25-09/14）
   - 说明：同一条 （body 取 `{hooks?, contextPolicy?}`，记忆策略见下一行）写 hooks：`hooks = {advisors:[{kind, on:[actionClass]}]}`，`hooks:null` = 清空全部订阅。`kind` 是开放串（D25-10 只留接口缝，不
-做插件加载），`on` 必须命中冻结动作类白名单（D25-12，当前仅 `approval.ask`），否则 400 而不是存下一个永不触发的订阅。授权复用 principal 生命周期面（**owner 本人或 N1**；** <!-- D-174 BL-331 -->
+做插件加载），`on` 必须命中冻结动作类白名单（D25-12，当前仅 `approval.ask`），否则 400 而不是存下一个永不触发的订阅。授权复用 principal 生命周期面（**owner 本人或 N1**；<!-- D-174 BL-331 -->
 （2026-11-05 用户裁定方案 A）：再加上「绑定该 principal 的 workspace 里持 `MANAGE_WORKSPACE_AGENTS` 的管理员」——与 cap `PUT`/`DELETE` 同族，workspace 拥有 binding 即拥有其生命周期写权；
     实例级 <!-- D-206 -->
-`MANAGE_AGENT_PRINCIPALS` 保留为越级通道，两者是并集不是替换**，非授权者得 `403 AGENT_PRINCIPAL_OWNER_MISMATCH`；**该缺陷（2026-11-05）→ 由该裁定（2026-11-06）修正为「按主体 scope <!--
+`MANAGE_AGENT_PRINCIPALS` 保留为越级通道，两者是并集不是替换，非授权者得 `403 AGENT_PRINCIPAL_OWNER_MISMATCH`；**该缺陷（2026-11-05）→ 由该裁定（2026-11-06）修正为「按主体 scope <!--
     BL-326 D-196 BL-336 -->
     求值」**：门序 = 存在性 `404` → **仅当主体是 workspace 作用域**且无显式 workspace 上下文时 `409 WORKSPACE_CONTEXT_REQUIRED` → 授权 `403`。**个人主体（instance 作用域，含预设守卫）不需要 workspace
     上下文**——它天生没有 workspace，D22 的无条件前置会把个人 agent 的 disable/PATCH 变成 API 上不可达（产品回归，已修）。**残余 oracle 如实登记**：判 scope 必须先读行，所以无上下文的调用者仍能用 404（
-    不存在）vs 409（存在且 workspace 作用域）区分；可接受（UUIDv4 不可猜，且改前 403/404 的区分泄露更多）。同一门序同样适用于 `POST …/disable`；**预设守卫（`origin=SYSTEM_PRESET`）的订阅来自模板，API
-    拒改 → `403 GUARD_HOOKS_IMMUTABLE`**（与 `GUARD_CAP_IMMUTABLE` 分码，D25-14）；写成功 durable 审计 `agent_principal_hooks_updated`；响应 `{principalId, hooks, contextPolicy}` 回显**已落库**的两份
+    不存在）vs 409（存在且 workspace 作用域）区分；
+    可接受（UUIDv4 不可猜，且改前 403/404 的区分泄露更多）。
+    同一门序同样适用于 `POST …/disable`；
+    **预设守卫（`origin=SYSTEM_PRESET`）的订阅来自模板，API**
+    拒改 → `403 GUARD_HOOKS_IMMUTABLE`（与 `GUARD_CAP_IMMUTABLE` 分码，D25-14）；写成功 durable 审计 `agent_principal_hooks_updated`；响应 `{principalId, hooks, contextPolicy}` 回显**已落库**的两份
     文档（未出现的键保持原值，不会回显伪造的 null）。模板（config 域 `agent-templates` 的 `hooks`）只在创建时提供缺省订阅，之后由本面维护；无 子资源端点
   - 调用方：UI 只读订阅行（`WorkspaceAgentManagementDialog`）；编辑面待 M3 之后
 
