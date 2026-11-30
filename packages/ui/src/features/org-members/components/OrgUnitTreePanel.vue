@@ -425,16 +425,13 @@ function retryChildren(item: OrgTreeItem) {
             >
                 {{ nodeNotice }}
             </p>
-            <!--
-                task-1684：大组织首访只展开根。这里用既有的「展开下级」作为可执行提示；
-                专属说明文案需要新增 orgMembers i18n 键，不在本卡写域内（见卡末实施记录）。
-            -->
+            <!-- task-1684：大组织首访只展开根时，说明默认态与下一步入口。 -->
             <p
                 v-if="tree.firstVisitLimited.value"
                 data-testid="org-tree-first-visit-hint"
                 class="mt-2 text-xs text-muted-foreground"
             >
-                {{ t("orgMembers.expand") }}
+                {{ t("orgMembers.firstVisitLimited") }}
             </p>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto p-2">

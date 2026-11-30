@@ -113,6 +113,7 @@ export const messages = {
             selectUnit: "在左栏选择单元。",
             expand: "展开下级",
             collapse: "收起下级",
+            firstVisitLimited: "节点过多，本次只展开根节点；点击展开箭头可查看下级。",
             membersEmpty: "该单元没有成员。",
             membersLoading: "正在加载成员…",
             membersError: "成员列表加载失败",
@@ -422,6 +423,8 @@ export const messages = {
             selectUnit: "Select a unit on the left.",
             expand: "Expand sub-units",
             collapse: "Collapse sub-units",
+            firstVisitLimited:
+                "This organization has many nodes, so only the roots are expanded; use the expand arrows to reveal sub-units.",
             membersEmpty: "No members in this unit.",
             membersLoading: "Loading members…",
             membersError: "Failed to load members",

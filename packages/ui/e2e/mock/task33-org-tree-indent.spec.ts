@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { setupMockAuth } from "./helpers/auth";
 // 走 mock 车道的公共失败门禁（BL-318）：console error / pageerror / 非预期 >=400 自动断言。
 import { expect, test } from "./helpers/mock-test";
+import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
  * task-33（用户截图报障）：组织树层级缩进的**文字起点**判据。
@@ -20,16 +21,68 @@ import { expect, test } from "./helpers/mock-test";
  * 研发部(0) → 平台组(1) → 存储组(2)，数据部(0) → 分析组(1)。</p>
  */
 
-const BASE_LABEL = '[data-testid="org-tree-toggle-ou-rd"]';
+const ROOT_LABEL = '[data-testid^="org-tree-label-"]';
+const ORG_TREE_EXPANDED_KEY = "xihe-org-tree-expanded";
+const ANALYTICS_LABEL = '[data-testid="org-tree-label-ou-analytics"]';
+const STORAGE_LABEL = '[data-testid="org-tree-label-ou-storage"]';
 
-/** 展开三档深度所需的点击（按依赖顺序）。 */
+type OrgUnitStubNodes = Record<string, unknown[]>;
+
+const DEFAULT_ORG_UNITS: OrgUnitStubNodes = {
+    "": [
+        { id: "ou-rd", name: "研发部", parentId: null, depth: 0, hasChildren: true },
+        { id: "ou-data", name: "数据部", parentId: null, depth: 0, hasChildren: true },
+    ],
+    "ou-rd": [
+        { id: "ou-platform", name: "平台组", parentId: "ou-rd", depth: 1, hasChildren: true },
+        { id: "ou-fe", name: "前端组", parentId: "ou-rd", depth: 1, hasChildren: false },
+    ],
+    "ou-platform": [
+        {
+            id: "ou-storage",
+            name: "存储组",
+            parentId: "ou-platform",
+            depth: 2,
+            hasChildren: false,
+        },
+    ],
+    "ou-data": [
+        {
+            id: "ou-analytics",
+            name: "分析组",
+            parentId: "ou-data",
+            depth: 1,
+            hasChildren: false,
+        },
+    ],
+};
+
+/**
+ * 按行自身的 `aria-expanded` 判态后展开，不假设首访是折叠还是已展开。
+ * reka 的 TreeItem 把展开态写到行上；点击只发生在收起态，因此不会把默认展开的根点成收起。
+ */
+async function ensureExpanded(page: Page, parentKey: string, childKey: string): Promise<void> {
+    const row = page.locator(`[data-testid="org-tree-node-${parentKey}"]`);
+    await expect(row).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await expect(row).toHaveAttribute("aria-expanded", /^(true|false)$/, {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    if ((await row.getAttribute("aria-expanded")) !== "true") {
+        await page.locator(`[data-testid="org-tree-toggle-${parentKey}"]`).click();
+        await expect(row).toHaveAttribute("aria-expanded", "true", {
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+    }
+    await expect(page.locator(`[data-testid="org-tree-label-${childKey}"]`)).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+}
+
+/** 展开三档深度所需的节点；每一步都先判当前状态。 */
 async function expandThreeLevels(page: Page) {
-    await page.locator('[data-testid="org-tree-toggle-ou-data"]').click();
-    await page.waitForSelector('[data-testid="org-tree-label-ou-analytics"]');
-    await page.locator('[data-testid="org-tree-toggle-ou-rd"]').click();
-    await page.waitForSelector('[data-testid="org-tree-label-ou-platform"]');
-    await page.locator('[data-testid="org-tree-toggle-ou-platform"]').click();
-    await page.waitForSelector('[data-testid="org-tree-label-ou-storage"]');
+    await ensureExpanded(page, "ou-data", "ou-analytics");
+    await ensureExpanded(page, "ou-rd", "ou-platform");
+    await ensureExpanded(page, "ou-platform", "ou-storage");
 }
 
 /**
@@ -105,35 +158,7 @@ async function readRow(page: Page, key: string): Promise<RowReading> {
  * <p>形状对齐 composables/api.ts:253 的 ApiOrgUnitNode；hasChildren 是懒加载的唯一依据，
  * 所以子级必须真的按 parentId 请求才会出现 —— 这也是「展开才算真加载」的判据。</p>
  */
-async function stubOrgUnits(page: Page) {
-    const nodes: Record<string, unknown[]> = {
-        "": [
-            { id: "ou-rd", name: "研发部", parentId: null, depth: 0, hasChildren: true },
-            { id: "ou-data", name: "数据部", parentId: null, depth: 0, hasChildren: true },
-        ],
-        "ou-rd": [
-            { id: "ou-platform", name: "平台组", parentId: "ou-rd", depth: 1, hasChildren: true },
-            { id: "ou-fe", name: "前端组", parentId: "ou-rd", depth: 1, hasChildren: false },
-        ],
-        "ou-platform": [
-            {
-                id: "ou-storage",
-                name: "存储组",
-                parentId: "ou-platform",
-                depth: 2,
-                hasChildren: false,
-            },
-        ],
-        "ou-data": [
-            {
-                id: "ou-analytics",
-                name: "分析组",
-                parentId: "ou-data",
-                depth: 1,
-                hasChildren: false,
-            },
-        ],
-    };
+async function stubOrgUnits(page: Page, nodes: OrgUnitStubNodes = DEFAULT_ORG_UNITS) {
     await page.route(/\/api\/v1\/org-units(?:\?.*)?$/, async (route) => {
         const parentId = new URL(route.request().url()).searchParams.get("parentId") ?? "";
         await route.fulfill({
@@ -144,15 +169,44 @@ async function stubOrgUnits(page: Page) {
     });
 }
 
-test.describe("task-33 组织树层级缩进（真浏览器）", () => {
-    test.beforeEach(async ({ page }) => {
-        await setupMockAuth(page);
-        await stubOrgUnits(page); // 顺序不能反：LIFO，后注册的优先
-        await page.goto("/members");
-        await page.waitForSelector(BASE_LABEL);
-    });
+async function stubInstanceBindings(page: Page) {
+    await page.route(/\/api\/v1\/bindings\?scope=instance$/, (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ scopeType: "instance", scopeId: null, bindings: [] }),
+        }),
+    );
+}
 
+async function openOrgTree(
+    page: Page,
+    options: { nodes?: OrgUnitStubNodes; expandedPreference?: readonly string[] } = {},
+): Promise<void> {
+    await setupMockAuth(page);
+    await stubOrgUnits(page, options.nodes); // 顺序不能反：LIFO，后注册的优先
+    await stubInstanceBindings(page);
+    if (options.expandedPreference !== undefined) {
+        await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+            key: ORG_TREE_EXPANDED_KEY,
+            value: JSON.stringify(options.expandedPreference),
+        });
+    }
+    await page.goto("/members");
+    await page
+        .locator(ROOT_LABEL)
+        .first()
+        .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
+}
+
+async function openFirstVisitTree(page: Page, options: { nodes?: OrgUnitStubNodes } = {}) {
+    await openOrgTree(page, options);
+    await expect(page.locator(ANALYTICS_LABEL)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+}
+
+test.describe("task-33 组织树层级缩进（真浏览器）", () => {
     test("文字起点相邻差 = 24；盒左缘也随缩进步长 24 递进", async ({ page }) => {
+        await openFirstVisitTree(page);
         await expandThreeLevels(page);
 
         const depth0 = await readRow(page, "ou-rd");
@@ -185,6 +239,7 @@ test.describe("task-33 组织树层级缩进（真浏览器）", () => {
     });
 
     test("aria-level = 1 / 2 / 3（reka 由 level 派生，页面只钉不覆盖）", async ({ page }) => {
+        await openFirstVisitTree(page);
         await expandThreeLevels(page);
 
         for (const [key, expected] of [
@@ -199,11 +254,46 @@ test.describe("task-33 组织树层级缩进（真浏览器）", () => {
     });
 
     test("org-tree-node-* 真的进了 DOM（vendor TreeItem 的 $attrs 出口）", async ({ page }) => {
+        await openFirstVisitTree(page);
         // 旧账：模板里写了 `:data-testid="'org-tree-node-' + key"`，但 vendor `TreeItem`
         // 声明 `inheritAttrs: false` 且只传声明 props ⇒ `$attrs` 被静默丢弃，这个 testid
         // 从来没进过 DOM，也没人断言过。这条用例是它复活的**唯一**守护。
         for (const key of ["ou-rd", "ou-data"]) {
             await expect(page.locator(`[data-testid="org-tree-node-${key}"]`)).toHaveCount(1);
         }
+    });
+
+    test("显式空展开集（全折叠）仍能按需展开三档", async ({ page }) => {
+        await openOrgTree(page, { expandedPreference: [] });
+        await expect(page.locator('[data-testid="org-tree-node-ou-data"]')).toHaveAttribute(
+            "aria-expanded",
+            "false",
+        );
+        await expect(page.locator(ANALYTICS_LABEL)).toBeHidden();
+
+        await expandThreeLevels(page);
+
+        await expect(page.locator(ANALYTICS_LABEL)).toBeVisible();
+        await expect(page.locator(STORAGE_LABEL)).toBeVisible();
+    });
+
+    test("大组织首访只展开根并显示说明文案", async ({ page }) => {
+        const roots = Array.from({ length: 41 }, (_, index) => ({
+            id: `ou-root-${index + 1}`,
+            name: `组织 ${index + 1}`,
+            parentId: null,
+            depth: 0,
+            hasChildren: true,
+        }));
+        await openOrgTree(page, { nodes: { "": roots } });
+
+        await expect(page.locator('[data-testid="org-tree-first-visit-hint"]')).toHaveText(
+            "节点过多，本次只展开根节点；点击展开箭头可查看下级。",
+            { timeout: EXPECT_TIMEOUT_MS },
+        );
+        await expect(page.locator('[data-testid="org-tree-node-ou-root-1"]')).toHaveAttribute(
+            "aria-expanded",
+            "false",
+        );
     });
 });
