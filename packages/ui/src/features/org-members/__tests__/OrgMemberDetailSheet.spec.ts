@@ -45,6 +45,7 @@ const apiState = vi.hoisted(() => ({
     updateWorkspaceAgentCap: vi.fn<() => Promise<unknown>>(),
     getWorkspaceAgentEffectiveCap:
         vi.fn<(workspaceId: string, principalId: string) => Promise<unknown>>(),
+    getAgentPrincipal: vi.fn<(principalId: string) => Promise<unknown>>(),
 }));
 
 vi.mock("../../../composables/api", async (importOriginal) => {
@@ -61,6 +62,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             replaceBindings: apiState.replaceBindings,
             updateWorkspaceAgentCap: apiState.updateWorkspaceAgentCap,
             getWorkspaceAgentEffectiveCap: apiState.getWorkspaceAgentEffectiveCap,
+            getAgentPrincipal: apiState.getAgentPrincipal,
         },
     };
 });
@@ -89,6 +91,7 @@ const BOT = {
     memberId: "m-bot",
     orgUnitId: "u-child",
     displayName: "codebot",
+    origin: "USER",
 };
 
 function mountSheet(member: unknown, unitName = "研发部") {
@@ -180,6 +183,21 @@ beforeEach(() => {
         provenance: { principalGrantIds: [], bindingGrantIds: [], grantSources: {} },
         defaultGrants: { readFace: [] },
         bound: true,
+    });
+    apiState.getAgentPrincipal.mockResolvedValue({
+        principalId: "m-bot",
+        name: "codebot",
+        origin: "USER",
+        templateId: null,
+        templateName: null,
+        createdAt: "2026-11-30T00:00:00Z",
+        disabled: false,
+        defaultModelProvider: null,
+        defaultModelName: null,
+        allowedModels: null,
+        hooks: null,
+        contextPolicy: null,
+        delegationPolicy: null,
     });
 });
 
@@ -290,11 +308,12 @@ describe("task-43 段② 访问角色绑定：判据是 MANAGE_ROLES 原子", ()
         expect(apiState.getBindings).not.toHaveBeenCalled();
     });
 
-    it("agent_principal ⇒ 段② 给「实例级不适用」，不查绑定也不查工作区", async () => {
+    it("agent_principal ⇒ 账号权限段不适用，不查绑定也不查工作区", async () => {
         mountSheet(BOT);
         await flushPromises();
 
-        expect(q("org-member-detail-access-role-agent")).toBeTruthy();
+        expect(q("org-member-detail-permission-pack")).toBeNull();
+        expect(q("org-member-detail-instance-agent")).toBeTruthy();
         expect(apiState.getBindings).not.toHaveBeenCalled();
         expect(apiState.listWorkspaceMembers).not.toHaveBeenCalled();
     });
@@ -337,11 +356,11 @@ describe("task-43 段① 工作区成员角色：按需展开 + 上限 + 单行�
         expect(q("org-member-detail-workspace-role-error")).toBeNull();
     });
 
-    it("agent_principal ⇒ 说明「不是工作区成员」，不给查询按钮", async () => {
+    it("agent_principal ⇒ 人类工作区成员段不渲染，不给查询按钮", async () => {
         mountSheet(BOT);
         await flushPromises();
 
-        expect(q("org-member-detail-workspace-role-agent")).toBeTruthy();
+        expect(q("org-member-detail-workspace-role")).toBeNull();
         expect(q("org-member-detail-workspace-role-load")).toBeNull();
     });
 });

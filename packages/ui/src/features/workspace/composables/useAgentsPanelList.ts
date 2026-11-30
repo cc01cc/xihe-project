@@ -104,12 +104,21 @@ export function useAgentsPanelList(opts: {
             );
             candidates.value = (raw.bindableCandidates ?? []).flatMap((row) => {
                 const principalId = typeof row.principalId === "string" ? row.principalId : "";
-                if (!principalId || boundIds.has(principalId)) return [];
+                const origin =
+                    row.origin === "USER" || row.origin === "SYSTEM_PRESET" ? row.origin : null;
+                if (!principalId || origin === null || boundIds.has(principalId)) {
+                    if (principalId && origin === null) {
+                        logger.warn(
+                            "[agents] bindable candidate origin missing or invalid; skipped",
+                        );
+                    }
+                    return [];
+                }
                 return [
                     {
                         principalId,
                         name: typeof row.name === "string" && row.name ? row.name : principalId,
-                        ownership: typeof row.ownership === "string" ? row.ownership : "",
+                        origin,
                         disabled: row.disabled === true,
                         isDefault: row.isDefault === true,
                         bindable: row.bindable === true,

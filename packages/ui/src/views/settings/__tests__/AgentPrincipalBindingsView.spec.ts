@@ -4,8 +4,6 @@ import type * as apiModule from "../../../composables/api";
 import { api } from "../../../composables/api";
 import { i18n } from "../../../i18n";
 import { SETTINGS_TRAIL_KEY } from "../../../components/settings/settingsTrail";
-import { listInstanceAgents } from "../../../services/instanceResources";
-import type * as instanceResourcesModule from "../../../services/instanceResources";
 import AgentPrincipalBindingsView from "../AgentPrincipalBindingsView.vue";
 
 /**
@@ -35,16 +33,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
     };
 });
 
-vi.mock("../../../services/instanceResources", async (importOriginal) => {
-    const actual = await importOriginal<typeof instanceResourcesModule>();
-    return {
-        ...actual,
-        listInstanceAgents: vi.fn<typeof actual.listInstanceAgents>(),
-    };
-});
-
 const mockedApi = vi.mocked(api, true);
-const mockedInstanceAgents = vi.mocked(listInstanceAgents);
 
 function mountView(principalId = "p-1") {
     const setTrail = vi.fn<(trail: unknown) => void>();
@@ -69,7 +58,6 @@ beforeEach(() => {
     });
     mockedApi.listWorkspaces.mockResolvedValue([]);
     mockedApi.getWorkspaceAgents.mockResolvedValue([]);
-    mockedInstanceAgents.mockResolvedValue({ agents: [], count: 0 });
 });
 
 describe("AgentPrincipalBindingsView（task-153 S1）", () => {
@@ -81,7 +69,7 @@ describe("AgentPrincipalBindingsView（task-153 S1）", () => {
 
         const last = setTrail.mock.calls.at(-1)?.[0] as Array<{ label: string; to?: string }>;
         expect(last).toHaveLength(3);
-        expect(last[0]).toEqual({ label: "智能体主体", to: "/settings/instance/agent-principals" });
+        expect(last[0]).toEqual({ label: "智能体主体", to: "/members" });
         expect(last[1]!.label).toBe("Coder");
         expect(last[2]!.label).toBe("绑定");
         // 末段不可点（aria-current 由外框的 BreadcrumbPage 提供）。
@@ -136,45 +124,6 @@ describe("AgentPrincipalBindingsView（task-153 S1）", () => {
         expect(wrapper.find('[data-testid="agent-bindings-panel"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="settings-agent-principal-bindings"]').exists()).toBe(
             true,
-        );
-    });
-
-    /**
-     * task-1168（裁定 a，D-1540 ①）：实例层主体不参与工作区绑定。
-     *
-     * <p>反证形状：同一个 id 只要出现在实例层列表（`listInstancePrincipals()` 只回
-     * `isInstanceOwned()` 行），写面板就**必须**消失 —— 这条断言在改前是红的（深链能写）。</p>
-     */
-    it("实例层主体：只渲染只读说明，不挂写面板与委派会话表", async () => {
-        mockedInstanceAgents.mockResolvedValue({
-            agents: [
-                {
-                    id: "p-1",
-                    name: "Coder",
-                    templateName: null,
-                    modelProvider: null,
-                    modelName: null,
-                    allowedModels: null,
-                    createdAt: null,
-                    disabled: false,
-                    states: {},
-                    hooks: null,
-                    contextPolicy: null,
-                    delegationPolicy: null,
-                    systemPrompt: null,
-                },
-            ],
-            count: 1,
-        } as unknown as Awaited<ReturnType<typeof listInstanceAgents>>);
-
-        const { wrapper } = mountView();
-        await flushPromises();
-
-        const notice = wrapper.get('[data-testid="agent-bindings-instance-readonly"]');
-        expect(notice.text()).toContain("实例层主体不参与工作区绑定");
-        expect(wrapper.find('[data-testid="agent-bindings-panel"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="agent-bindings-principal-sessions"]').exists()).toBe(
-            false,
         );
     });
 });

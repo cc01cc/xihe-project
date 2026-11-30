@@ -52,6 +52,7 @@ function binding(
     return {
         principalId: "p-1",
         name: "Coder",
+        origin: "USER",
         templateId: null,
         templateName: null,
         createdAt: "2026-11-21T00:00:00Z",

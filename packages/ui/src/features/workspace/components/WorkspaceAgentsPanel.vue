@@ -147,13 +147,11 @@ task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体�
                         <p
                             class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
                         >
-                            <span
-                                :data-testid="`agent-candidate-ownership-${candidate.principalId}`"
-                            >
+                            <span :data-testid="`agent-candidate-origin-${candidate.principalId}`">
                                 {{
-                                    candidate.ownership === "INSTANCE"
-                                        ? t("agentPrincipalDetail.ownershipInstance")
-                                        : t("agentPrincipalDetail.ownershipUser")
+                                    candidate.origin === "SYSTEM_PRESET"
+                                        ? t("agentPrincipalDetail.originSystemPreset")
+                                        : t("agentPrincipalDetail.originUser")
                                 }}
                             </span>
                             <!-- disabled 行带 bindable=false + AGENT_PRINCIPAL_DISABLED：不可选并给原因。 -->

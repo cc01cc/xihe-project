@@ -81,12 +81,12 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     });
     expect(ownerMeResponse.ok(), await ownerMeResponse.text()).toBe(true);
     expect(secondMeResponse.ok(), await secondMeResponse.text()).toBe(true);
-    const ownerUserId = requireUuid(((await ownerMeResponse.json()) as { id: string }).id);
+    const actorUserId = requireUuid(((await ownerMeResponse.json()) as { id: string }).id);
     const secondUserId = requireUuid(((await secondMeResponse.json()) as { id: string }).id);
     const workspaceA = requireUuid(owner.workspaceId),
         workspaceB = requireUuid(secondOwner.workspaceId);
 
-    seedUserGrantPermissions(ownerUserId, [
+    seedUserGrantPermissions(actorUserId, [
         { actionClass: "CREATE_ACCOUNT", resource: "*" },
         { actionClass: "CREATE_TEMPLATE", resource: "*" },
         { actionClass: "read", resource: "*" },
@@ -216,7 +216,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     // `POST /api/v1/agent-principals` + **空** `X-Workspace-Id`（`AgentPrincipalController.java:149`
     // 只要求 `isAuthenticated()`；`AgentPrincipalService.requireCreationAction` 在无工作区上下文时
     // 走 `CREATE_OWN_AGENT`，`settingsIa.ts:627-631` 记该门 G4b 已关闭）。
-    // `[实测]` 本卡探针：该调用 = **201**，回包 `ownership=USER`、`ownerUserId=null`，
+    // `[实测]` 本卡探针：该调用 = **201**，回包 `origin=USER`，
     // 审计 `agent_principal_created.details.authorizationAction = CREATE_OWN_AGENT`。
     // 断言强度不降：模板快照（toolMode/provider/model/presetId）改由下方 **durable 行**逐字段核，
     // 比旧表单的「渲染出来的文本」更接近真源；旧表单渲染断言删掉的部分由 `agent-candidate-*` 行补回。
@@ -229,14 +229,12 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         principalId: string;
         templateId?: string;
         templateName?: string;
-        ownership?: string;
-        ownerUserId?: string | null;
+        origin?: string;
         systemPrompt?: string;
     };
     expect(createdPrincipal.templateId).toBe(templateId);
     expect(createdPrincipal.templateName).toBe("Browser Workspace Reader");
-    expect(createdPrincipal.ownership, "用户门建出来的必须是 USER 层").toBe("USER");
-    expect(createdPrincipal.ownerUserId ?? null, "G2=(b)：user 层行不写 owner").toBeNull();
+    expect(createdPrincipal.origin, "用户门建出来的普通成员 origin=USER").toBe("USER");
     // task-1165 契约读数（**不是放宽断言**）：`systemPrompt` 自 task-974 / R35
     // （用户裁定 2026-11-24）起是 `AgentPrincipalCreateView` 的 **required** 字段
     // （`docs/api/openapi.yaml:8485`，投影实现 `AgentPrincipalWireView.java:62`
@@ -258,14 +256,13 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     const principalId = requireUuid(createdPrincipal.principalId);
     // 现役候选面：新建主体必须先作为**可绑候选**出现在工作区面板（旧 `unbound-agent-principal`
     // 区块的等价物 = `agent-candidates-list` 里的 `agent-candidate-<pid>` 行）。
-    // `agent-candidate-ownership-<pid>` 断言的是「用户创建」而不是「平台」——
-    // 这条同时钉住 task-1168 的产品口径：INSTANCE 行按构造不进候选池。
+    // `agent-candidate-origin-<pid>` 断言来源是「用户创建」，不引入第二套归属轴。
     await refreshPanelCandidates(page, workspaceA);
     const candidateRow = page.getByTestId(`agent-candidate-${principalId}`);
     await expect(candidateRow).toContainText("T44PersistentAgent");
-    await expect(
-        candidateRow.getByTestId(`agent-candidate-ownership-${principalId}`),
-    ).toContainText("用户创建");
+    await expect(candidateRow.getByTestId(`agent-candidate-origin-${principalId}`)).toContainText(
+        "用户创建",
+    );
     await expect(candidateRow.getByTestId(`agent-candidate-bind-${principalId}`)).toBeEnabled();
     const principalSnapshotRaw = queryIsolatedPostgres(
         `SELECT template_snapshot::text FROM agent_principals WHERE id = '${principalId}'::uuid`,
@@ -492,13 +489,13 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     ).toBe(1);
     expect(
         scalarCount(
-            `SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_created' AND user_id = '${ownerUserId}'::uuid AND resource_id = '${principalId}'`,
+            `SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_created' AND user_id = '${actorUserId}'::uuid AND resource_id = '${principalId}'`,
         ),
     ).toBe(1);
     const principalAudit = JSON.parse(
         queryIsolatedPostgres(
             `SELECT details::text FROM audit_logs WHERE action = 'agent_principal_created' ` +
-                `AND user_id = '${ownerUserId}'::uuid AND resource_id = '${principalId}'`,
+                `AND user_id = '${actorUserId}'::uuid AND resource_id = '${principalId}'`,
         ),
     ) as Record<string, unknown>;
     // BL-343：D-174（`51d3fa95`）"create 单 workspace 授权路径"之后，创建主体命中的原子是
@@ -522,12 +519,12 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     expect(JSON.stringify(principalAudit)).not.toContain(PROVIDER_SECRET_SENTINEL);
     const templateAudit = queryIsolatedPostgres(
         `SELECT details::text FROM audit_logs WHERE action = 'agent_template_created' ` +
-            `AND user_id = '${ownerUserId}'::uuid AND resource_id = '${templateId}'`,
+            `AND user_id = '${actorUserId}'::uuid AND resource_id = '${templateId}'`,
     );
     expect(
         scalarCount(
             `SELECT count(*) FROM audit_logs WHERE action = 'agent_template_created' ` +
-                `AND user_id = '${ownerUserId}'::uuid AND resource_id = '${templateId}'`,
+                `AND user_id = '${actorUserId}'::uuid AND resource_id = '${templateId}'`,
         ),
     ).toBe(1);
     const templateAuditDetails = JSON.parse(templateAudit) as Record<string, unknown>;
@@ -551,23 +548,23 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     expect(templateConfigAudit).not.toContain(TEMPLATE_PROMPT);
     expect(
         scalarCount(
-            `SELECT count(*) FROM audit_logs WHERE action = 'workspace_agent_bound' AND user_id = '${ownerUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid AND resource_id = '${principalId}'`,
+            `SELECT count(*) FROM audit_logs WHERE action = 'workspace_agent_bound' AND user_id = '${actorUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid AND resource_id = '${principalId}'`,
         ),
     ).toBe(1);
     expect(
         scalarCount(
-            `SELECT count(*) FROM audit_logs WHERE action = 'workspace_agent_cap_updated' AND user_id = '${ownerUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid AND resource_id = '${principalId}'`,
+            `SELECT count(*) FROM audit_logs WHERE action = 'workspace_agent_cap_updated' AND user_id = '${actorUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid AND resource_id = '${principalId}'`,
         ),
     ).toBe(1);
     expect(
         scalarCount(
-            `SELECT count(*) FROM audit_logs WHERE action = 'workspace_agent_unbound' AND user_id = '${ownerUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid AND resource_id = '${principalId}'`,
+            `SELECT count(*) FROM audit_logs WHERE action = 'workspace_agent_unbound' AND user_id = '${actorUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid AND resource_id = '${principalId}'`,
         ),
     ).toBe(1);
     const bindAudit = JSON.parse(
         queryIsolatedPostgres(
             `SELECT details::text FROM audit_logs WHERE action = 'workspace_agent_bound' ` +
-                `AND user_id = '${ownerUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid ` +
+                `AND user_id = '${actorUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid ` +
                 `AND resource_id = '${principalId}'`,
         ),
     ) as Record<string, unknown>;
@@ -584,7 +581,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     const capUpdateAudit = JSON.parse(
         queryIsolatedPostgres(
             `SELECT details::text FROM audit_logs WHERE action = 'workspace_agent_cap_updated' ` +
-                `AND user_id = '${ownerUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid ` +
+                `AND user_id = '${actorUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid ` +
                 `AND resource_id = '${principalId}'`,
         ),
     ) as Record<string, unknown>;
@@ -602,7 +599,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     const unbindAudit = JSON.parse(
         queryIsolatedPostgres(
             `SELECT details::text FROM audit_logs WHERE action = 'workspace_agent_unbound' ` +
-                `AND user_id = '${ownerUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid ` +
+                `AND user_id = '${actorUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid ` +
                 `AND resource_id = '${principalId}'`,
         ),
     ) as Record<string, unknown>;
@@ -825,10 +822,10 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     //   ②  工作区恢复 WS_OWNER（携带 MANAGE_WORKSPACE_AGENTS@该 ws）⇒ 建 = **201**；
     //   ③  保留「能建 ≠ 能绑」整组断言：用 ② 建出的主体，降级回 WS_EDITOR 后再绑 ⇒ 403 + 未绑定行仍在。
     // 注意：工作区角色只有 WS_OWNER / WS_EDITOR / WS_VIEWER，没有 WS_ADMIN（SystemGrantPresetCatalog）。
-    replaceUserGrantPermissions(ownerUserId, [{ actionClass: "CREATE_ACCOUNT", resource: "*" }]);
+    replaceUserGrantPermissions(actorUserId, [{ actionClass: "CREATE_ACCOUNT", resource: "*" }]);
 
     // ①/④ 实例级 CREATE_ACCOUNT 不足以建工作区 agent：WS_EDITOR 无 MANAGE_WORKSPACE_AGENTS ⇒ 403
-    replaceWorkspaceRole(ownerUserId, workspaceA, "WS_EDITOR");
+    replaceWorkspaceRole(actorUserId, workspaceA, "WS_EDITOR");
     await openAgentsPanel(page, { timeout: LONG_TIMEOUT_MS });
     // task-1165：UI 侧的「创建被拦」读数改按**现役 fail-closed 面**断言。
     // 旧落点 `agent-create-forbidden-hint` / `agent-principal-create`（禁用态）随 task-928 消失；
@@ -859,7 +856,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     ).toBe(0);
 
     // ② 恢复工作区管理权（WS_OWNER 携带 MANAGE_WORKSPACE_AGENTS@workspaceA）⇒ 建 = 201
-    replaceWorkspaceRole(ownerUserId, workspaceA, "WS_OWNER");
+    replaceWorkspaceRole(actorUserId, workspaceA, "WS_OWNER");
     await openAgentsPanel(page, { workspaceId: workspaceA, timeout: LONG_TIMEOUT_MS });
     // task-779 正向对照保留，但换成现役两态：
     //   负态 = 403 时 `agent-candidates-forbidden` 在、列表不在（上面已钉）；
@@ -892,7 +889,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     expect(createOnlyResponse.status(), await createOnlyResponse.text()).toBe(201);
     const unboundOnly = (await createOnlyResponse.json()) as {
         principalId: string;
-        ownership?: string;
+        origin?: string;
         templateId?: string | null;
     };
     expect(
@@ -900,9 +897,8 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         "无模板引用 ⇒ 走 defaultSnapshot，templateId 必须为 null",
     ).toBeNull();
     const unboundOnlyId = requireUuid(unboundOnly.principalId);
-    // 工作区门建出来的行仍是 USER 层（`createPrincipalFromTemplate` 的 ownership 参数），
-    // 所以它必须进候选池 —— 这条同时是「forbidden 已消失」的正向读数。
-    expect(unboundOnly.ownership, "workspace-tier create 仍落 USER 层").toBe("USER");
+    // 工作区门建出来的行同样是普通组织成员（origin=USER），所以它必须进候选池。
+    expect(unboundOnly.origin, "workspace-tier create 仍落 USER 来源").toBe("USER");
     const panelAfterRestore = page.getByTestId("workspace-agent-management-dialog");
     await expect(panelAfterRestore.getByTestId("agent-candidates-forbidden")).toHaveCount(0);
     await refreshPanelCandidates(page, workspaceA);
@@ -910,7 +906,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         `[data-testid="agent-candidate-${unboundOnlyId}"]`,
     );
     await expect(createdRow).toContainText("CreatedButNotBindable");
-    await expect(createdRow.locator(`[data-testid^="agent-candidate-ownership-"]`)).toHaveText(
+    await expect(createdRow.locator(`[data-testid^="agent-candidate-origin-"]`)).toHaveText(
         /用户创建/,
     );
     await expect(
@@ -920,7 +916,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     // ③ 能建 ≠ 能绑：降级回 WS_EDITOR 后再绑同一主体 ⇒ 403（绑定需要一次独立的原子授权）
     // 注：WS_EDITOR 在 UI 上不渲染「未绑定主体」的操作面（能力位驱动的只读态），所以这一步走 API
     // 打绑定接口——断言的对象是**授权门**（403 + 指向 MANAGE_WORKSPACE_AGENTS），不是渲染细节。
-    replaceWorkspaceRole(ownerUserId, workspaceA, "WS_EDITOR");
+    replaceWorkspaceRole(actorUserId, workspaceA, "WS_EDITOR");
     const bindDeniedResponse = await request.put(
         `${CP_URL}/api/v1/workspaces/${workspaceA}/agents/${unboundOnlyId}`,
         {
@@ -937,18 +933,18 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     ).toBe(0);
     expect(
         scalarCount(
-            `SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_created' AND user_id = '${ownerUserId}'::uuid AND resource_id = '${unboundOnlyId}'`,
+            `SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_created' AND user_id = '${actorUserId}'::uuid AND resource_id = '${unboundOnlyId}'`,
         ),
     ).toBe(1);
     expect(
         scalarCount(
             `SELECT count(*) FROM audit_logs WHERE action LIKE 'workspace_agent\\_%' ESCAPE '\\' ` +
-                `AND user_id = '${ownerUserId}'::uuid AND resource_id = '${unboundOnlyId}'`,
+                `AND user_id = '${actorUserId}'::uuid AND resource_id = '${unboundOnlyId}'`,
         ),
     ).toBe(0);
 
     // Restore the owner binding; the page must still be usable afterwards.
-    replaceWorkspaceRole(ownerUserId, workspaceA, "WS_OWNER");
+    replaceWorkspaceRole(actorUserId, workspaceA, "WS_OWNER");
 
     expect(pageErrors).toEqual([]);
     expect(apiRequestFailures).toEqual([]);

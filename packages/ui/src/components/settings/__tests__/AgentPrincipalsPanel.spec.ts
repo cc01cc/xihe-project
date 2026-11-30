@@ -12,8 +12,7 @@ import AgentPrincipalsPanel from "../AgentPrincipalsPanel.vue";
  *
  * <p>锁四件事，全部对应冻结矩阵的判据：</p>
  * <ol>
- *   <li><b>U1</b>——创建表单**没有工作区选择器**，且创建走 `createOwnAgentPrincipal`
- *       （无 ws 上下文）；`createAgentPrincipal`（工作区门）一次都不许被调到。</li>
+ *   <li><b>单一创建入口</b>——创建只在组织成员页发生；本面板不能再发创建请求。</li>
  *   <li><b>R3</b>——列表只读 `listMyAgentPrincipals`（个人视图）。</li>
  *   <li><b>U2</b>——本面板不碰 `WorkspaceAgentPrincipalsPanel` 的单门；绑定只是工作区能力。</li>
  *   <li><b>task-153 S4</b>——行内绑定小窗与「没有可管理工作区」提示已删；本页只留创建 / 配置 / 停用，
@@ -28,7 +27,6 @@ vi.mock("../../../composables/api", async (importOriginal) => {
         api: {
             ...actual.api,
             listMyAgentPrincipals: vi.fn<typeof apiModule.api.listMyAgentPrincipals>(),
-            createOwnAgentPrincipal: vi.fn<typeof apiModule.api.createOwnAgentPrincipal>(),
             createAgentPrincipal: vi.fn<typeof apiModule.api.createAgentPrincipal>(),
             getSelfPermissions: vi.fn<typeof apiModule.api.getSelfPermissions>(),
             // task-153 S4：本页不再拉工作区清单 / 工作区智能体，也不写工作区绑定
@@ -56,6 +54,7 @@ function agentRow(principalId: string, name: string): apiModule.AgentPrincipalSu
         templateName: null,
         createdAt: "2026-11-10T00:00:00Z",
         disabled: false,
+        origin: "USER",
         defaultModelProvider: null,
         defaultModelName: null,
     };
@@ -84,20 +83,14 @@ function selfPermissions(options: {
     };
 }
 
-/**
- * task-153 S1：行内多了指向「绑定整页」的 `RouterLink` ⇒ 面板 spec 必须给一个真 router。
- *
- * <p>刻意**不 stub RouterLink**：stub 掉就只剩"调了这个组件"，链接目标写成什么都不会红；
- * 这里要的是**解析后的 href**（拼错名字/漏 params 立刻红）。路由只放本卡那一条，不用整份
- * `router/index.ts` —— 那份带守卫与懒加载，面板 spec 不需要为它承担噪声。</p>
- */
+/** 详情抽屉的离开守卫需要活动路由；面板本身不再提供绑定链接。 */
 function makeRouter(): Router {
     return createRouter({
         history: createMemoryHistory(),
         routes: [
             {
-                path: "/settings/instance/agent-principals/:id/bindings",
-                name: "settings-agent-principal-bindings",
+                path: "/",
+                name: "test-home",
                 component: { template: "<div />" },
             },
         ],
@@ -118,12 +111,6 @@ beforeEach(() => {
     mockedApi.listMyAgentPrincipals.mockResolvedValue([agentRow("p-1", "MyAgent")]);
     mockedApi.getSelfPermissions.mockResolvedValue(selfPermissions({}));
     mockedApi.getWorkspaceAgents.mockResolvedValue([]);
-    mockedApi.createOwnAgentPrincipal.mockResolvedValue({
-        principalId: "p-2",
-        templateId: null,
-        templateName: null,
-        createdAt: "2026-11-10T00:00:00Z",
-    });
 });
 
 describe("AgentPrincipalsPanel — 列表与个人视图 (R3)", () => {
@@ -152,43 +139,14 @@ describe("AgentPrincipalsPanel — 列表与个人视图 (R3)", () => {
     });
 });
 
-describe("AgentPrincipalsPanel — 创建走用户级门 (U1)", () => {
-    it("has no workspace selector in the create form", async () => {
-        const wrapper = mountPanel();
-        await flushPromises();
-        await wrapper.find('[data-testid="agent-principals-create-button"]').trigger("click");
-
-        const form = wrapper.find('[data-testid="agent-principals-create-form"]');
-        expect(form.exists()).toBe(true);
-        // 矩阵 U1：一旦带工作区，CP 会按 MANAGE_WORKSPACE_AGENTS 判权 ⇒ 普通账号 403。
-        expect(form.find('[data-testid="agent-principals-create-workspace"]').exists()).toBe(false);
-        expect(form.html()).not.toContain("workspaceId");
-        wrapper.unmount();
-    });
-
-    it("creates through createOwnAgentPrincipal with a name-only body", async () => {
-        const wrapper = mountPanel();
-        await flushPromises();
-        await wrapper.find('[data-testid="agent-principals-create-button"]').trigger("click");
-        await wrapper.find('[data-testid="agent-principals-create-name"]').setValue("MyAgent");
-        await wrapper.find('[data-testid="agent-principals-create-form"]').trigger("submit");
-        await flushPromises();
-
-        expect(mockedApi.createOwnAgentPrincipal).toHaveBeenCalledTimes(1);
-        expect(mockedApi.createOwnAgentPrincipal).toHaveBeenCalledWith({ name: "MyAgent" });
-        // 工作区门那条路一次都不能被调到（U1：两扇门不许串）。
-        expect(mockedApi.createAgentPrincipal).not.toHaveBeenCalled();
-        wrapper.unmount();
-    });
-
-    it("shows the atom-denied gate instead of the create button without CREATE_OWN_AGENT", async () => {
-        mockedApi.getSelfPermissions.mockResolvedValue(selfPermissions({ instanceAtoms: [] }));
+describe("AgentPrincipalsPanel — 单一创建入口", () => {
+    it("does not render a create form or send a create request", async () => {
         const wrapper = mountPanel();
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="agent-principals-create-denied"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="settings-atom-denied"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="agent-principals-create-button"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-principals-create-form"]').exists()).toBe(false);
+        expect(mockedApi.createAgentPrincipal).not.toHaveBeenCalled();
         wrapper.unmount();
     });
 });
@@ -234,9 +192,9 @@ describe("AgentPrincipalsPanel — 嵌入模式（task-135 J4 标题去重）", 
         expect(wrapper.find('[data-testid="agent-principals-heading"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain(i18n.global.t("settings.eyebrow.agentPrincipals"));
         expect(wrapper.find('[data-testid="host-heading"]').text()).toBe("宿主标题");
-        // 去重不是砍入口：刷新/创建仍可发现（面板右侧动作区不随标题一起去掉）。
+        // 去重不是砍入口：刷新仍可发现（创建只在组织成员页）。
         expect(wrapper.find('[data-testid="agent-principals-refresh"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="agent-principals-create-button"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-principals-create-button"]').exists()).toBe(false);
         wrapper.unmount();
     });
 

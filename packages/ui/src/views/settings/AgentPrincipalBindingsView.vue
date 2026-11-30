@@ -8,7 +8,6 @@ import AgentWorkspaceBindingsPanel from "../../components/settings/AgentWorkspac
 import { useSettingsTrail } from "../../components/settings/settingsTrail";
 import ShortIdText from "../../components/ShortIdText.vue";
 import { api } from "../../composables/api";
-import { listInstanceAgents } from "../../services/instanceResources";
 // task-92（缺口二）：绑定面板的勾选草稿是整页草稿，离开本页要确认；复用域页/组页/角色页同一套 composable。
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
 import {
@@ -103,19 +102,6 @@ const nameUnavailable = computed(() => resolvedName.value === null);
 const displayName = computed(() => resolvedName.value ?? principalId.value);
 
 /**
- * task-1168（裁定 a，D-1540 ①）：实例层主体**不参与工作区绑定**。
- *
- * <p>判定不能走用户前缀单条读面：`GET /agent-principals/{id}` 对 INSTANCE 行按既定语义一律
- * 404（`AgentPrincipalService.java:1081-1084`），拿不到 ownership。反过来，
- * `GET /instance/agent-principals`（`listInstancePrincipals()`，`AgentPrincipalService.java:1116-1121`）
- * 只回 `isInstanceOwned()` 行 ⇒ 命中 id 就是**正证据**。</p>
- *
- * <p>命中后本页只读：不挂写面板、不挂委派会话表。这样「手输深链就能绑实例主体」的隐藏能力消失，
- * 而不是靠调用方自觉。</p>
- */
-const instanceOwned = ref(false);
-
-/**
  * 面包屑四段（卡面 H7 ③）：设置 / 智能体主体（→ 组织成员页） / {主体名} / 绑定。
  *
  * <p>第二段的链接指向 `/members`：task-1471 起实例层智能体管理并入组织成员页，设置区
@@ -135,14 +121,6 @@ onMounted(async () => {
     } catch {
         // 读面失败 = 名字仍然拿不到；按卡面 H11 的默认回落（principalId），不额外解释成因。
         resolvedName.value = null;
-    }
-    try {
-        const { agents } = await listInstanceAgents();
-        instanceOwned.value = agents.some((row) => row.id === principalId.value);
-    } catch {
-        // 实例列表读取失败 ≠ 主体不是实例层：保持 false（不把「读不到」写成「不是」），
-        // 既有用户层写面行为不变。
-        instanceOwned.value = false;
     }
 });
 </script>
@@ -172,23 +150,7 @@ onMounted(async () => {
             </div>
         </header>
 
-        <!-- task-1168（裁定 a）：实例层主体只读说明，不挂写面。 -->
-        <div
-            v-if="instanceOwned"
-            class="mx-auto w-full max-w-6xl px-6 py-4"
-            data-testid="agent-bindings-instance-readonly"
-        >
-            <div class="rounded-md border border-border bg-muted/40 px-4 py-3">
-                <h3 class="text-sm font-medium">{{ t("agentBindings.instanceReadonlyTitle") }}</h3>
-                <p class="mt-1 text-xs leading-5 text-muted-foreground">
-                    {{ t("agentBindings.instanceReadonlyBody", { name: displayName }) }}
-                </p>
-                <!-- 返回路径由设置区面包屑给出（第二段指向 /members），
-                     本块不再造第二个同动作入口。 -->
-            </div>
-        </div>
-
-        <div v-else class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-4">
+        <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-4">
             <AgentWorkspaceBindingsPanel
                 :principal-id="principalId"
                 @bound-workspaces="onBoundWorkspaces"

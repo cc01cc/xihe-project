@@ -25,9 +25,9 @@ export interface MockPersonalPrincipal {
     createdAt: string;
     /** 契约 `AgentPrincipalView.disabledAt`：**时间戳或 null，没有布尔 disabled**（panel 解析器按它推导徽标）。 */
     disabledAt: string | null;
-    /** 契约字段；PLAN-0750 用户层行恒为 null（创建不写 owner_user_id），照实给。 */
-    ownerUserId: string | null;
-    ownership: "USER" | "INSTANCE";
+    /** 普通组织成员与内建系统预置的唯一来源判别。 */
+    origin: "USER" | "SYSTEM_PRESET";
+    systemPrompt: string | null;
     defaultModelProvider: string | null;
     defaultModelName: string | null;
     allowedModels: Array<{ provider: string; model: string }> | null;
@@ -44,8 +44,8 @@ const PRINCIPALS: MockPersonalPrincipal[] = [
         templateName: "Researcher",
         createdAt: "2026-11-02T02:10:00Z",
         disabledAt: null,
-        ownerUserId: null,
-        ownership: "USER",
+        origin: "USER",
+        systemPrompt: "你是研究助手，先给出证据再给结论。",
         defaultModelProvider: "anthropic",
         defaultModelName: "claude-sonnet-4-5",
         allowedModels: [
@@ -63,8 +63,8 @@ const PRINCIPALS: MockPersonalPrincipal[] = [
         templateName: null,
         createdAt: "2026-11-05T09:30:00Z",
         disabledAt: null,
-        ownerUserId: null,
-        ownership: "USER",
+        origin: "USER",
+        systemPrompt: null,
         defaultModelProvider: null,
         defaultModelName: null,
         allowedModels: null,
@@ -81,12 +81,28 @@ const PRINCIPALS: MockPersonalPrincipal[] = [
         // 已禁用行的唯一表达方式：disabledAt 有值（写布尔 disabled 是**线形错误**，
         // 契约里没有这个字段 —— 早先夹具写成 disabled:true 导致图 15 少了「已禁用」徽标）。
         disabledAt: "2026-11-10T00:00:00Z",
-        ownerUserId: null,
-        ownership: "USER",
+        origin: "USER",
+        systemPrompt: null,
         defaultModelProvider: null,
         defaultModelName: null,
         allowedModels: null,
         hooks: null,
+        contextPolicy: null,
+        delegationPolicy: null,
+    },
+    {
+        principalId: "9b1f5a10-0000-4000-8000-000000000104",
+        name: "GuardPreset",
+        templateId: "tpl-guard",
+        templateName: "Guard",
+        createdAt: "2026-10-01T00:00:00Z",
+        disabledAt: null,
+        origin: "SYSTEM_PRESET",
+        systemPrompt: "你是审批守门员；无法确认时返回 ask。",
+        defaultModelProvider: null,
+        defaultModelName: null,
+        allowedModels: null,
+        hooks: { advisors: [{ kind: "guard", on: ["approval.ask"] }] },
         contextPolicy: null,
         delegationPolicy: null,
     },

@@ -123,9 +123,9 @@ export const messages = {
             writeAddMember: "加成员",
             writeRemoveMember: "移成员",
             writeChangeRole: "改角色",
-            // task-1496：实例主体写面（原「智能体管理」设置页的唯一写能力）。
-            agentAbilityTitle: "实例主体",
-            agentAbilityDesc: "模型、技能与四段详情都在这里改。",
+            // 组织成员中的 Agent 配置面（原「实例主体」写能力）。
+            agentAbilityTitle: "智能体配置",
+            agentAbilityDesc: "模型、技能与文档配置都在这里改。",
             agentAbilityModelLabel: "模型意图",
             agentAbilityModelNone: "未设置",
             agentAbilityTemplateLabel: "模板",
@@ -136,14 +136,10 @@ export const messages = {
             agentAbilityDetail: "详情配置",
             agentAbilityRetire: "退役主体",
             agentAbilityRetireHint: "退役不可逆：主体与绑定一并删除。",
-            agentAbilityLoading: "正在读取实例主体…",
-            agentAbilityError: "实例主体读取失败。",
-            agentAbilityMissing: "没有找到该实例主体，可能已被删除。",
+            agentAbilityLoading: "正在读取智能体…",
+            agentAbilityError: "智能体读取失败。",
+            agentAbilityMissing: "没有找到该智能体，可能已被删除。",
             agentAbilityRetry: "重试",
-            // task-1570：两个权威读面都取不到归属时的状态。不能复用 agentAbilityMissing
-            // （说的是「不存在」）或 agentWriteAtomMissing（说的是「缺权限」）——那是 task-420
-            // 禁止的误导形态：把「取不到」说成别的原因。
-            agentAbilityOwnershipUndetermined: "暂时取不到该主体的归属，编辑已关闭。",
             agentWriteGateLoading: "正在读取实例权限…",
             agentWriteGateError: "实例权限读取失败，写操作暂不可用。",
             agentWriteGateRetry: "重试",
@@ -434,9 +430,9 @@ export const messages = {
             writeAddMember: "Add member",
             writeRemoveMember: "Remove member",
             writeChangeRole: "Change role",
-            // task-1496: the instance-agent write surface that used to live only in settings.
-            agentAbilityTitle: "Instance agent",
-            agentAbilityDesc: "Model, skills and the four detail sections all live here.",
+            // Agent configuration inside the organization-member detail.
+            agentAbilityTitle: "Agent configuration",
+            agentAbilityDesc: "Model, skills and document settings all live here.",
             agentAbilityModelLabel: "Model intent",
             agentAbilityModelNone: "Not set",
             agentAbilityTemplateLabel: "Template",
@@ -448,15 +444,10 @@ export const messages = {
             agentAbilityRetire: "Retire agent",
             agentAbilityRetireHint:
                 "Retiring is permanent: the agent and its bindings are deleted.",
-            agentAbilityLoading: "Reading the instance agent…",
-            agentAbilityError: "Could not read the instance agent.",
-            agentAbilityMissing: "This instance agent was not found; it may already be deleted.",
+            agentAbilityLoading: "Reading the agent…",
+            agentAbilityError: "Could not read the agent.",
+            agentAbilityMissing: "This agent was not found; it may already be deleted.",
             agentAbilityRetry: "Retry",
-            // task-1570: stated when neither authoritative read face yields the ownership.
-            // Distinct from agentAbilityMissing ("it does not exist") and agentWriteAtomMissing
-            // ("you lack the atom"); collapsing those three is the task-420 misleading-copy form.
-            agentAbilityOwnershipUndetermined:
-                "The ownership of this principal is unavailable; editing is disabled.",
             agentWriteGateLoading: "Reading instance permissions…",
             agentWriteGateError: "Could not read instance permissions; writes are unavailable.",
             agentWriteGateRetry: "Retry",

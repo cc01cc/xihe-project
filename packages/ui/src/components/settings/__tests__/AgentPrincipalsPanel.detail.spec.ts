@@ -37,7 +37,7 @@ function row(overrides: Partial<AgentPrincipalSummary> = {}): AgentPrincipalSumm
         templateName: "Researcher",
         createdAt: "2026-11-01T02:03:04Z",
         disabled: false,
-        ownership: "USER",
+        origin: "USER",
         hooks: null,
         contextPolicy: null,
         delegationPolicy: { maxCount: 8, maxDepth: 3 },
@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 describe("AgentPrincipalsPanel · 详情入口", () => {
-    it("每行都有「配置」入口；点击后抽屉带该行打开（ownership/delegation 随行进入）", async () => {
+    it("每行都有「配置」入口；点击后抽屉带该行打开（origin/delegation 随行进入）", async () => {
         vi.spyOn(api, "listMyAgentPrincipals").mockResolvedValue([
             row(),
             row({ principalId: "p-2", name: "SecondAgent" }),
@@ -101,7 +101,28 @@ describe("AgentPrincipalsPanel · 详情入口", () => {
         // 行字段贯通：user 层列表带 delegationPolicy ⇒ 抽屉委派区是真值而不是「未知分区」。
         expect(document.body.querySelector('[data-testid="apd-delegation-unknown"]')).toBeNull();
         expect(q<HTMLInputElement>('[data-testid="delegation-policy-max-count"]').value).toBe("8");
-        expect(q('[data-testid="apd-ownership"]').textContent?.trim().length).toBeGreaterThan(0);
+        expect(q('[data-testid="apd-origin"]').textContent).toContain("用户创建");
+    });
+
+    it("系统预置只显示 origin，不给禁用入口", async () => {
+        vi.spyOn(api, "listMyAgentPrincipals").mockResolvedValue([
+            row({ origin: "SYSTEM_PRESET" }),
+        ]);
+
+        mount(AgentPrincipalsPanel, {
+            global: {
+                plugins: [i18n, createPinia()],
+                stubs: { RouterLink: { template: "<a><slot /></a>" } },
+            },
+            attachTo: document.body,
+        });
+        await flushPromises();
+
+        q('[data-testid="agent-principals-configure-p-1"]').click();
+        await flushPromises();
+
+        expect(q('[data-testid="apd-origin"]').textContent).toContain("系统预置");
+        expect(document.body.querySelector('[data-testid="apd-danger"]')).toBeNull();
     });
 
     it("列表加载失败时不出「配置」入口（没有行就没有目标，不渲染空抽屉）", async () => {

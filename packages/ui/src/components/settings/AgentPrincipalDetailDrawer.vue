@@ -6,10 +6,8 @@ import { LoaderCircle, Plus, RotateCcw, X } from "@lucide/vue";
 import {
     api,
     ApiError,
-    request,
     type AgentModelRef,
     type AgentPrincipalUpdateBody,
-    type AgentPrincipalUpdateView,
     type AgentRoleBinding,
 } from "../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
@@ -61,22 +59,21 @@ import {
 } from "../../features/workspace/components/memoryPolicy";
 
 /**
- * task-191：三个层（user / workspace / instance）共用的 **agent 主体详情抽屉**。
+ * task-191：组织成员与工作区成员共用的 **agent 主体详情抽屉**。
  *
- * <p>宿主（AgentPrincipalsPanel / WorkspaceAgentsPanel / InstanceAgentsPanel）把各自列表行
- * 归一化成 {@link AgentPrincipalDetail} 传入；写分区（模型 / 委派预算 / 记忆 / 钩子）按
- * ownership 选门（{@link patchInstancePrincipalDocuments} 或用户前缀），
+ * <p>宿主（AgentPrincipalsPanel / OrgMemberInstanceAgentSection / 工作区成员表）把各自列表行
+ * 归一化成 {@link AgentPrincipalDetail} 传入；所有主体都是组织成员，写分区（模型 / 委派预算 /
+ * 记忆 / 钩子）统一走同一读写门，
  * **每个分区只带自己的键**（absent = 不触碰），响应 echo 持久化文档后以响应回填本地与宿主行。</p>
  *
  * <ul>
  *   <li>persona 自 task-974（R35，用户 2026-11-24 裁定）起可改：PATCH 只替换
  *       {@code template_snapshot.systemPrompt}，模板 id 与其余快照键不动；</li>
  *   <li><b>可写分区由宿主给（{@link editableSections}），`readonly` 只是宿主层的短路开关</b>。
- *       旧的「instance 层整体只读」（task-191 Q2）已由 <b>D-1941 作废</b>（task-955：用户
- *       2026-11-24 要求「智能体配置要能配」）⇒ 实例面板现在给 model/delegation/hooks；</li>
- *   <li>INSTANCE 所有者的行**只能**写 `/api/v1/instance/agent-principals/{id}`（见
- *       {@link patchInstancePrincipalDocuments}），user 前缀会被 CP 拒（`AGENT_PRINCIPAL_INSTANCE_OWNED`）；</li>
- *   <li>授权不做客户端判定 —— CP 403（GUARD_* / AGENT_PRINCIPAL_OWNER_MISMATCH）经错误面</li>
+ *       旧的「某一层整体只读」已由 <b>D-1941 作废</b>；写门始终是同一主体路由；</li>
+ *   <li>`origin=SYSTEM_PRESET` 只表示内建系统预置，不改变主体身份或写门；CP 的 GUARD_* 拒写
+ *       仍经错误面呈现；</li>
+ *   <li>授权不做客户端判定 —— CP 403 经错误面</li>
  *   <li>映射为可操作文案；S1 无新原子。</li>
  * </ul>
  */
@@ -84,11 +81,11 @@ import {
 /** 抽屉里可写/可见的分区标识。 */
 export type AgentPrincipalDetailSection = "persona" | "model" | "delegation" | "memory" | "hooks";
 
-/** 宿主行归一化形状：三个列表视图（AgentPrincipalView / WorkspaceAgentView / instance 投影）的交集。 */
+/** 宿主行归一化形状：AgentPrincipalView 与 WorkspaceAgentView 的交集。 */
 export interface AgentPrincipalDetail {
     principalId: string;
     name: string;
-    ownership: "USER" | "INSTANCE";
+    origin: "USER" | "SYSTEM_PRESET";
     templateName: string | null;
     createdAt: string;
     disabled: boolean;
@@ -110,19 +107,18 @@ export interface AgentPrincipalDetail {
 const props = withDefaults(
     defineProps<{
         open: boolean;
-        /** 目标主体；null = 未选中（宿主用同一 ref 表达「没选中」，与 InstanceAgentSkillsDialog 同形）。 */
+        /** 目标主体；null = 未选中（宿主用同一 ref 表达「没选中」）。 */
         principal: AgentPrincipalDetail | null;
-        /** 角色读面的授权上下文（workspace 层传当前工作区；user/instance 层传 null）。 */
+        /** 角色读面的授权上下文（工作区层传当前工作区；组织层传 null）。 */
         workspaceId?: string | null;
-        /** 宿主层整体只读短路（instance 层自 D-1941 起不再使用；写分区走 {@link editableSections}）。 */
+        /** 宿主层整体只读短路；写分区仍由 {@link editableSections} 决定。 */
         readonly?: boolean;
-        /** 宿主没有自己的 disable 入口时才渲染危险区（workspace/instance 面板已有，避免双入口）。 */
+        /** 宿主没有自己的 disable 入口时才渲染危险区；系统预置不渲染。 */
         showDanger?: boolean;
         /**
          * 本层可写分区。默认四区全可写（user 层：列表视图 = AgentPrincipalView 全字段）。
          * workspace 层只给 hooks：model/delegation 现值不在 WorkspaceAgentView 上（Java record
          * 实测无此字段），memory 开关已由宿主面板拥有 —— 不在抽屉里开第二个入口。
-         * instance 层给 model / delegation / hooks（D-1941；memory 同样由宿主面持有，不开第二入口）。
          */
         editableSections?: AgentPrincipalDetailSection[];
         /** 该层列表投影**不携带**现值的分区（显示为「到用户层配置」，而不是渲染假默认值）。 */
@@ -652,43 +648,6 @@ function principalGuard(principalId: string): boolean {
     return props.open && props.principal?.principalId === principalId;
 }
 
-/**
- * 实例层写门（task-955 / D-1941）：为什么不能一律用 {@code api.updateAgentPrincipal} ——
- * 它对 INSTANCE 所有者的行会先撞 CP 的 workspace-context 门，再被
- * `AGENT_PRINCIPAL_INSTANCE_OWNED` 403。实例主体的唯一写门是
- * `PATCH /api/v1/instance/agent-principals/{principalId}`（openapi `:1185`、
- * `InstanceAgentPrincipalController.java:113`）。两条门共用同一个 body 形状
- * （`AgentPrincipalUpdateRequest`：absent = 不触碰、显式 null = 清除）与同一个响应形状
- * （`AgentPrincipalUpdateView`），所以只切换路径，不复制第二套分区语义。
- *
- * <p>两个调用点保持分开（每个保存函数里各写一扇门），不用「选函数」的间接层：
- * `scripts/check-write-invalidate.mjs` 按 `api.<写动词>*` 的**字面调用点**对账，间接层会让
- * 既有基线读数静默消失。</p>
- */
-async function patchInstancePrincipalDocuments(
-    principalId: string,
-    body: AgentPrincipalUpdateBody,
-): Promise<AgentPrincipalUpdateView> {
-    // 与 api.updateAgentPrincipal 同一口径：`undefined` 键不进 payload（absent = 不触碰）。
-    const payload: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(body)) {
-        if (value !== undefined) payload[key] = value;
-    }
-    return request<AgentPrincipalUpdateView>(
-        `/instance/agent-principals/${encodeURIComponent(principalId)}`,
-        {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-        },
-    );
-}
-
-/** 该主体是否走实例写门（`ownership` 是 CP 的存储列，决定唯一写前缀）。 */
-function usesInstanceWriteDoor(): boolean {
-    return props.principal?.ownership === "INSTANCE";
-}
-
 /** task-1675: persona save lives in AgentPersonaSection; the drawer keeps the group entry. */
 function onPersonaChanged(systemPrompt: string | null): void {
     const principalId = props.principal?.principalId;
@@ -708,9 +667,7 @@ async function saveModel() {
             ...(provider !== baseline[0] ? { defaultModelProvider: provider || null } : {}),
             ...(model !== baseline[1] ? { defaultModelName: model || null } : {}),
         };
-        const view = usesInstanceWriteDoor()
-            ? await patchInstancePrincipalDocuments(principalId, body)
-            : await api.updateAgentPrincipal(principalId, body);
+        const view = await api.updateAgentPrincipal(principalId, body);
         // 守卫：等待期间可能已关闭抽屉/切换主体 —— 不回填就能把旧抽屉复活（vue skill 硬约束）。
         if (!principalGuard(principalId)) return;
         modelDraft.provider = view.defaultModelProvider ?? "";
@@ -749,9 +706,7 @@ async function saveDelegation() {
         const body: AgentPrincipalUpdateBody = {
             delegationPolicy: buildDelegationPolicy(delegationDraft.value),
         };
-        const view = usesInstanceWriteDoor()
-            ? await patchInstancePrincipalDocuments(principalId, body)
-            : await api.updateAgentPrincipal(principalId, body);
+        const view = await api.updateAgentPrincipal(principalId, body);
         if (!principalGuard(principalId)) return;
         delegationDraft.value = parseDelegationPolicy(view.delegationPolicy);
         delegationBaseline.value = { ...delegationDraft.value };
@@ -780,9 +735,7 @@ async function commitMemory() {
         // PATCH 是整对象替换 ⇒ 必须与现值合并后发送（memoryPolicy.mergeMemoryEnabled 是唯一口径）。
         const merged = mergeMemoryEnabled(props.principal?.contextPolicy ?? null, attempted);
         const body: AgentPrincipalUpdateBody = { contextPolicy: merged };
-        const view = usesInstanceWriteDoor()
-            ? await patchInstancePrincipalDocuments(principalId, body)
-            : await api.updateAgentPrincipal(principalId, body);
+        const view = await api.updateAgentPrincipal(principalId, body);
         if (!principalGuard(principalId)) return;
         memoryBaseline.value = attempted;
         memoryRetryTarget.value = null;
@@ -839,9 +792,7 @@ async function saveHooks() {
         const body: AgentPrincipalUpdateBody = {
             hooks: advisors.value.length ? { advisors: advisors.value } : null,
         };
-        const view = usesInstanceWriteDoor()
-            ? await patchInstancePrincipalDocuments(principalId, body)
-            : await api.updateAgentPrincipal(principalId, body);
+        const view = await api.updateAgentPrincipal(principalId, body);
         if (!principalGuard(principalId)) return;
         advisors.value = parseAdvisors(view.hooks);
         advisorsBaseline.value = JSON.stringify(advisors.value);
@@ -929,12 +880,12 @@ function discardAndClose() {
                                 >
                                     {{ t(K + "stateDisabled") }}
                                 </Badge>
-                                <Badge variant="outline" data-testid="apd-ownership">
+                                <Badge variant="outline" data-testid="apd-origin">
                                     {{
                                         t(
-                                            principal.ownership === "INSTANCE"
-                                                ? K + "ownershipInstance"
-                                                : K + "ownershipUser",
+                                            principal.origin === "SYSTEM_PRESET"
+                                                ? K + "originSystemPreset"
+                                                : K + "originUser",
                                         )
                                     }}
                                 </Badge>
@@ -951,7 +902,6 @@ function discardAndClose() {
                     <AgentPersonaSection
                         ref="personaSection"
                         :principal-id="principal.principalId"
-                        :ownership="principal.ownership"
                         :template-name="principal.templateName"
                         :system-prompt="principal.systemPrompt"
                         :editable="canEdit('persona')"

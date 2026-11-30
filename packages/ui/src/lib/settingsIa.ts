@@ -507,9 +507,8 @@ export interface SettingsNavItem {
  *       码位保留、不得复用</b>。用户级创建已落地：端点 `AgentPrincipalController.java:122`
  *       （`POST /api/v1/agent-principals`，只要求 `isAuthenticated()`），门是 `CREATE_OWN_AGENT`
  *       （`PermissionAtomCatalog.java:157-160` 明确写「user-level agent-principal creation with
- *       owner = actor and no Workspace binding」），UI 走 `composables/api.ts:3941` 的
- *       `createOwnAgentPrincipal`（显式空白 `X-Workspace-Id` 才落到用户门）+
- *       `AgentPrincipalsPanel.vue:59` 的原子判据。
+ *       owner = actor and no Workspace binding」），UI 的唯一创建入口在组织成员页，复用同一条
+ *       `POST /api/v1/agent-principals`，不再有第二个创建 helper 或设置页创建表单。
  *       ⇒ <b>今天再拿 `G4b` 标任何入口，等于说「后端缺」而后端已经有了</b>；它留在联合类型里
  *       只为「这个码曾经指什么、为什么关掉」可查，并防别人把 `G4b` 重新赋给新缺口。</li>
  * </ul>

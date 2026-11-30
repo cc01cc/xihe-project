@@ -7,6 +7,10 @@ import type { AgentModelRef, AgentPrincipalHooks } from "./_types";
 export interface WorkspaceAgentBinding {
     principalId: string;
     name: string;
+    /** 组织成员来源；`SYSTEM_PRESET` 仅标识内建预置，不是权限归属。 */
+    origin: "USER" | "SYSTEM_PRESET";
+    /** 当前人设文本；`null`/缺省 = 未设置。 */
+    systemPrompt?: string | null;
     templateId: string | null;
     templateName: string | null;
     createdAt: string;
@@ -98,22 +102,31 @@ export const agentWorkspaceApi = {
         // 整张列表失去更新：面板的能力列表读 `.length`，一旦是 undefined，渲染函数抛错 ⇒ Vue
         // 放弃本次更新，DOM 停在上一个「正在加载智能体…」帧，加载结束也永远看不出来。这里把
         // 缺字段降级为「没有冻结上限」并留 warn，让加载终态与失败原因都能被用户看到。
-        return raw.agents.map((agent) => {
+        //
+        // `origin` 不是可猜字段：`USER` / `SYSTEM_PRESET` 是 CP 的唯一来源判别。缺字段或未知值
+        // 必须丢行，不能默认成 `USER`，否则系统预置会被错误当成普通成员。
+        return raw.agents.flatMap((agent) => {
+            if (agent.origin !== "USER" && agent.origin !== "SYSTEM_PRESET") {
+                logger.warn("[agents] origin missing or invalid; skipped");
+                return [];
+            }
             const snapshot = agent.permissionsSnapshot;
             if (!Array.isArray(snapshot)) {
                 logger.warn("[agents] permissionsSnapshot missing; treated as empty");
             }
-            return {
-                ...(agent as unknown as WorkspaceAgentBinding),
-                permissionsSnapshot: Array.isArray(snapshot)
-                    ? (snapshot as WorkspaceAgentBinding["permissionsSnapshot"])
-                    : [],
-                // task-116：默认标记只认 wire 上的布尔（缺字段/畸形一律 false，不猜）。
-                isDefault: agent.isDefault === true,
-                hooks: normalizePrincipalHooks(agent.hooks),
-                // 「启用记忆」开关要读现值并整对象回写，故这里原样保留 CP 的 contextPolicy。
-                contextPolicy: asRecord(agent.contextPolicy) ?? null,
-            } as WorkspaceAgentBinding;
+            return [
+                {
+                    ...(agent as unknown as WorkspaceAgentBinding),
+                    permissionsSnapshot: Array.isArray(snapshot)
+                        ? (snapshot as WorkspaceAgentBinding["permissionsSnapshot"])
+                        : [],
+                    // task-116：默认标记只认 wire 上的布尔（缺字段/畸形一律 false，不猜）。
+                    isDefault: agent.isDefault === true,
+                    hooks: normalizePrincipalHooks(agent.hooks),
+                    // 「启用记忆」开关要读现值并整对象回写，故这里原样保留 CP 的 contextPolicy。
+                    contextPolicy: asRecord(agent.contextPolicy) ?? null,
+                } as WorkspaceAgentBinding,
+            ];
         });
     },
     async getAgentRoles(

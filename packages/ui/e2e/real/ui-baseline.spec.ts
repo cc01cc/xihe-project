@@ -2058,19 +2058,15 @@ test("设置页顶带（A4/F1）待 task-78 取证", async () => {
 //      设置页走 config-text 输入框且绝不点 config-save。六条都只开成员页/设置页，
 //      不触发会话或工作区资源创建（Lead 裁 1a）。
 //   4. 零数据一律 fail 不 skip，理由写在抛错文本里（Lead 裁 3，与 discoverSession 同口径）。
-// task-1010：`/members`（OrgMembersView）不再挂 `AgentPrincipalsPanel`，只留一个去实例设置
-// 「平台智能体」页的 RouterLink（OrgMembersView.spec.ts:128 断言面板不在本页）。
-// 17.4 要的是「principal 详情抽屉」本身，落点改到它的现役宿主
-// （`/settings/instance/agent-principals` → InstanceAgentsPanel →
-//  AgentPrincipalDetailDrawer，editable-sections 含 hooks）。
-const PRINCIPAL_DRAWER_PAGE_PATH = "/settings/instance/agent-principals";
+// 17.4 要的是「principal 详情抽屉」本身。现役宿主是组织成员详情：
+// `/members` → 智能体成员行 → `AgentPrincipalDetailDrawer`。
+const PRINCIPAL_DRAWER_PAGE_PATH = "/members";
 // task-37：落点必须是「有可编辑文本项」的实例域。/settings 会重定向到 /settings/instance/model-config
 // （ProviderHub，config-text-* 计数 0），辅助函数会抛 NO_CONFIG_TEXT_MSG、用例根本没进入用例体。
 // context-policy 是实测有 1 个 config-text-* 的域（判据 ConfigDomainPanel.vue:973-981 的 !readonly 分支）。
 const SETTINGS_PAGE_PATH = "/settings/instance/model-config";
-// InstanceAgentsPanel 的行级「详情」按钮（AgentPrincipalsPanel 的
-// `agent-principals-configure-*` 已随 task-1010 失去宿主，不再作为入口）。
-const PRINCIPAL_CONFIGURE_SEL = '[data-testid^="instance-agent-details-"]';
+const PRINCIPAL_KIND_SEL = '[data-testid^="org-member-kind-"]';
+const PRINCIPAL_DETAIL_SEL = '[data-testid="org-member-detail-instance-agent-detail"]';
 const APD_DRAWER_SEL = '[data-testid="agent-principal-detail-drawer"]';
 const APD_HOOKS_KIND_SEL = '[data-testid="apd-hooks-kind"]';
 const APD_HOOKS_ADD_SEL = '[data-testid="apd-hooks-add"]';
@@ -2081,7 +2077,7 @@ const APD_HOOKS_ROW_SEL = '[data-testid^="apd-hooks-remove-"]';
 const CONFIG_TEXT_SEL = '[data-testid^="config-text-"]';
 const ALERT_DIALOG_SEL = '[role="alertdialog"]';
 const NO_PRINCIPAL_MSG =
-    "实例「平台智能体」页没有可打开详情的 agent principal：需实例层 ≥1 个 principal（task-148 首启种子落地后具备）；判 fail 不判 skip，与 discoverSession 同口径";
+    "组织成员页没有可打开详情的智能体成员：需至少一个 agent principal；判 fail 不判 skip，与 discoverSession 同口径";
 const NO_CONFIG_TEXT_MSG =
     "设置页没有可编辑文本项：config-text-* 未出现（该层可能全为 env 锁定项），17.4 用例无脏化落点；判 fail 不判 skip";
 
@@ -2095,24 +2091,49 @@ async function openAgentDrawerWithDraft(page: Page, _draft: string | null): Prom
     await page.goto(PRINCIPAL_DRAWER_PAGE_PATH, { waitUntil: "load" });
     let ready = await waitReadyFor(
         page,
-        PRINCIPAL_CONFIGURE_SEL,
+        PRINCIPAL_KIND_SEL,
         "visible",
         SESSION_SURFACE_DEADLINE_MS,
     );
     if (!ready) {
-        // 隔离栈实测 `agent_principals` 全是 `ownership=USER`，实例页显示「0 个平台智能体」⇒
-        // task-148 的首启种子在 host e2e 车道不落实例层主体。用例自备前提（UI 建一个），
-        // 不 skip、不放宽断言 —— 要验的仍是抽屉的 17.4 行为。
-        await ensureInstancePrincipal(page);
+        await ensureOrgAgentPrincipal(page);
         ready = await waitReadyFor(
             page,
-            PRINCIPAL_CONFIGURE_SEL,
+            PRINCIPAL_KIND_SEL,
             "visible",
             SESSION_SURFACE_DEADLINE_MS,
         );
     }
     if (!ready) throw new Error(NO_PRINCIPAL_MSG);
-    await page.locator(PRINCIPAL_CONFIGURE_SEL).first().click({ timeout: 5_000 });
+
+    let agentKind = page
+        .locator(PRINCIPAL_KIND_SEL)
+        .filter({ hasText: /智能体|Agent/ })
+        .first();
+    if ((await agentKind.count()) === 0) {
+        await ensureOrgAgentPrincipal(page);
+        ready = await waitReadyFor(
+            page,
+            PRINCIPAL_KIND_SEL,
+            "visible",
+            SESSION_SURFACE_DEADLINE_MS,
+        );
+        if (!ready) throw new Error(NO_PRINCIPAL_MSG);
+        agentKind = page
+            .locator(PRINCIPAL_KIND_SEL)
+            .filter({ hasText: /智能体|Agent/ })
+            .first();
+    }
+    if ((await agentKind.count()) === 0) throw new Error(NO_PRINCIPAL_MSG);
+    const kindTestId = await agentKind.getAttribute("data-testid");
+    const principalId = kindTestId?.slice("org-member-kind-".length) ?? "";
+    if (!principalId) throw new Error(`${NO_PRINCIPAL_MSG}（成员行缺少 testid）`);
+    const memberRow = page.getByTestId(`org-member-row-${principalId}`);
+    await memberRow.getByTestId(`org-member-detail-${principalId}`).click({ timeout: 5_000 });
+    if (!(await waitReadyFor(page, PRINCIPAL_DETAIL_SEL, "visible", SESSION_SURFACE_DEADLINE_MS))) {
+        throw new Error("成员详情未显示智能体配置入口：组织成员详情未完成加载");
+    }
+    await page.locator(PRINCIPAL_DETAIL_SEL).click({ timeout: 5_000 });
     if (!(await waitReadyFor(page, APD_DRAWER_SEL, "visible", SESSION_SURFACE_DEADLINE_MS))) {
         throw new Error("抽屉未打开：agent-principal-detail-drawer 未在当前 20s 窗口内可见");
     }
@@ -2136,22 +2157,18 @@ async function openAgentDrawerWithDraft(page: Page, _draft: string | null): Prom
     expect(saveEnabled, "加草稿后统一提交点仍禁用：无法证明存在未保存状态").toBe(true);
 }
 
-/** 在实例「平台智能体」页用 UI 建一个主体（隔离栈无实例层种子时的自备前提）。 */
-async function ensureInstancePrincipal(page: Page): Promise<void> {
-    // 走 CP 契约面而不是弹窗表单：实例页的「新建」弹窗带 AgentModelBindingFields，
-    // 未选模型时提交按钮恒 disabled（InstanceAgentsPanel.vue:721），与 17.4 的判据无关。
-    // 契约：POST /api/v1/instance/agent-principals（InstanceAgentPrincipalController.java:93），
-    // name 必填、模型字段可选，权限 = instance:admin + MANAGE_AGENT_PRINCIPALS（种子管理员具备）。
-    // fixture-only: 仅为隔离栈自备「实例已有主体」这一前提，不是被测产品行为；建主体的产品路径
-    // 仍由本 spec 的 UI 断言覆盖，故此处走契约面并登记为夹具用法（判据见 check-e2e-inpage-bypass）。
+/** 在组织成员页自备一个智能体主体（隔离栈没有可配置成员时的夹具）。 */
+async function ensureOrgAgentPrincipal(page: Page): Promise<void> {
+    // fixture-only: 仅为隔离栈自备「组织里已有智能体成员」这一前提，不是被测产品行为。
     const created = await page.evaluate(
         async (name) => {
             const token = localStorage.getItem("xihe-token");
-            const response = await fetch("/api/v1/instance/agent-principals", {
+            const response = await fetch("/api/v1/agent-principals", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     Authorization: `Bearer ${token ?? ""}`,
+                    "X-Workspace-Id": "",
                 },
                 body: JSON.stringify({ name }),
             });
@@ -2160,7 +2177,7 @@ async function ensureInstancePrincipal(page: Page): Promise<void> {
         `e2e${Date.now().toString(36)}`,
     );
     if (created !== "ok") {
-        throw new Error(`建实例层平台智能体失败（隔离栈无实例层种子）：${created}`);
+        throw new Error(`建组织智能体成员失败：${created}`);
     }
     await page.reload({ waitUntil: "load" });
 }

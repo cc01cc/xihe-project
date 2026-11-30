@@ -14,11 +14,7 @@ import {
 } from "../../../composables/useTableState";
 import { orgUnitNames } from "./useOrgUnitTree";
 
-export type MemberOwnership = "USER" | "INSTANCE" | null;
-
-export interface OrgMemberRow extends ApiOrgUnitMember {
-    ownership: MemberOwnership;
-}
+export type OrgMemberRow = ApiOrgUnitMember;
 
 export type MemberKindFilter = "all" | ApiOrgUnitMember["memberKind"];
 export type MemberSortDir = TableSortDirection | null;

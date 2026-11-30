@@ -8,7 +8,7 @@ diff 非空 ⇒ 用例红。它把「两侧」放进同一个脚本、同一次�
 
 | # | 判据 | 报错前缀 | 例子 |
 |---|---|---|---|
-| ① | 请求集合一致 | `REQ-MISSING-IN-<SIDE>` | mock 打了 `/instance/agent-principals`、契约没有这条 |
+| ① | 请求集合一致 | `REQ-MISSING-IN-<SIDE>` | mock 打了已退役的实例主体列表、契约没有这条 |
 | ② | 同一请求 `status` 一致 | `STATUS` | `mock=200 contract=404` |
 | ③ | **响应顶层键集合**一致 | `KEYS` | `mock=[agents] contract=[principals]` |
 
@@ -41,17 +41,16 @@ node e2e/dual-lane/run.mjs --case resources-agents \
 
 ## 3. 反例（`D-1074`：没有反例的闸等于没门）
 
-把 mock 侧「用户层 / 实例层」两个响应的顶层键 `principals` 改名成 `agents` 跑一次，实测输出：
+把 mock 侧个人主体响应的顶层键 `principals` 改名成 `agents` 跑一次，实测输出：
 
 ```text
 # 双侧轨迹对账（task-50）
 - 用例: resources-agents
 - 左侧: .../.tmp/xh/dual-lane/mock-resources-agents.json (3 行)
-- 右侧: .../.tmp/xh/dual-lane/contract-resources-agents.json (3 行)
-- 结论: 不一致（2 条）
+- 右侧: .../.tmp/xh/dual-lane/contract-resources-agents.json (2 行)
+- 结论: 不一致（1 条）
 
 KEYS      GET /api/v1/agent-principals  mock=[agents] contract=[principals]
-KEYS      GET /api/v1/instance/agent-principals  mock=[agents] contract=[principals]
 ```
 
 ⇒ `exit 1`。改回（不带 `--mutate`）⇒ 「一致（diff 为空）」`exit 0`。两条读数都在
@@ -63,15 +62,15 @@ KEYS      GET /api/v1/instance/agent-principals  mock=[agents] contract=[princip
 ## 4. 本轮的边界（诚实清单）
 
 1. **真栈车道已跑过一次（2026-11-13，`stack-1`，CP `:12631`）**，读数见证据包 `real-lane/run.txt`：
-   绿 ⇒ 3 条 GET 全 200、`{principals}` / `{agents}` / `{principals}` 两侧一致、diff 空、exit 0；
-   红 ⇒ `--mutate principals=agents` 给出 2 条 `KEYS`（`mock=[agents] real=[principals]`）、exit 1。
+   绿 ⇒ 2 条 GET 全 200、`{principals}` / `{agents}` 两侧一致、diff 空、exit 0；
+   红 ⇒ `--mutate principals=agents` 给出 1 条 `KEYS`（`mock=[agents] real=[principals]`）、exit 1。
    **但它还不是常规门**：要登录态、要一栈、要真 uuid，所以按需跑，不进任何自动化流水线。
    仍未做的：把「取 token / 取 workspaceId」也脚本化（现在这两步在证据包 `real-lane/run.txt` 里是
    手工命令），以及把真栈读数接进日常（需要先定谁在什么时机跑）。
 2. **mock 车道是本地桩服务，不是浏览器**：判据是 HTTP 形状（method/path/status/键集），浏览器只
    多一层不确定性；桩体与 `e2e/mock/*.spec.ts` 的 `route.fulfill` 同源。要验「页面真的那样调」属于
    更上一层的 E2E，不在本闸口径内。
-3. **只落了 1 条用例**（`resources-agents`，覆盖用户/工作区/实例三层）。卡面建议 2–3 条，剩下面
+3. **只落了 1 条用例**（`resources-agents`，覆盖个人主体与工作区绑定两面）。卡面建议 2–3 条，剩下面
    建议：资源区凭据三层、设置域页「个人覆盖」徽标。加一条 = 在 `cases.mjs` 里加 `calls` + `stubs`。
 4. **没有接进门**：不进门是有意的 —— 接 `mise`/`validate` 属于门集分档裁定（`mise-gate-tier-proposal.md`），
    而且这条闸在拿到真栈读数之前只会证明「桩 ≈ 契约」，价值有限。建议：真栈车道跑通一轮绿+一轮红之后

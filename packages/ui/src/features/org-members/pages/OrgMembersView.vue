@@ -58,10 +58,7 @@ watch(
                 await nextTick();
                 if (sequence !== deepLinkSequence || selectedUnit.value?.id !== unit.id) return;
                 if (!memberList.value) break;
-                memberList.value.openDetail({
-                    ...member,
-                    ownership: member.memberKind === "human" ? "USER" : null,
-                });
+                memberList.value.openDetail(member);
                 return;
             }
         } catch {

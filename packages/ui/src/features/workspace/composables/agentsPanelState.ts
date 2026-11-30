@@ -20,7 +20,7 @@ import type { AgentSkillCandidate } from "../components/agentSkillCandidates";
 export interface WorkspaceAgentBindableCandidate {
     principalId: string;
     name: string;
-    ownership: string;
+    origin: "USER" | "SYSTEM_PRESET";
     disabled: boolean;
     isDefault: boolean;
     bindable: boolean;
@@ -107,7 +107,6 @@ export function createAgentsPanelState() {
 
         principalDetailTarget: ref<WorkspaceAgentBinding | null>(null),
         principalDetailOpen: ref(false),
-        instancePrincipalIds: ref<ReadonlySet<string>>(new Set()),
     };
 }
 

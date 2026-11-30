@@ -87,7 +87,7 @@ function principal(overrides: Partial<AgentPrincipalDetail> = {}): AgentPrincipa
     return {
         principalId: "p-1",
         name: "ResearchAgent",
-        ownership: "USER",
+        origin: "USER",
         templateName: "Researcher",
         createdAt: "2026-11-01T02:03:04Z",
         disabled: false,
@@ -200,7 +200,7 @@ beforeEach(() => {
 });
 
 describe("AgentPrincipalDetailDrawer", () => {
-    it("身份/人设只读呈现：persona 显示模板名并说明创建时钉住", async () => {
+    it("身份/人设只读呈现：persona 显示模板名与版本化说明", async () => {
         mountDrawer();
         await flushPromises();
 
@@ -209,8 +209,8 @@ describe("AgentPrincipalDetailDrawer", () => {
         );
         expect(q('[data-testid="apd-identity"]').textContent).toContain("ResearchAgent");
         expect(q('[data-testid="apd-persona"]').textContent).toContain("Researcher");
-        // Q1：模板不可换 —— 文案必须显式说「创建时钉住」，不能只给个灰字。
-        expect(q('[data-testid="apd-persona"]').textContent).toContain("钉住");
+        // task-1675：模板来源仍记录在创建时，但人设本身可改并按版本保存。
+        expect(q('[data-testid="apd-persona"]').textContent).toContain("按版本追加记录");
         // 人设区没有任何输入控件（只读不是靠 disabled 假装）。
         expect(q('[data-testid="apd-persona"]').querySelectorAll("input,button").length).toBe(0);
     });
@@ -439,13 +439,44 @@ describe("AgentPrincipalDetailDrawer", () => {
         grownWrapper.unmount();
     });
 
-    it("工作区角色：列表读到但为空 ⇒ apd-roles-none，且不是 404 的 apd-roles-empty（task-219）", async () => {
+    it("task-1685：Hook 中文标签 + 未知值回退；isSystem 显示默认绑定而不是系统角色", async () => {
+        vi.spyOn(api, "getAgentRoles").mockResolvedValue([
+            {
+                bindingId: "b-1",
+                roleId: "r-1",
+                name: "AGENT_WORKER",
+                displayName: "Agent Worker",
+                scopeType: "workspace",
+                isSystem: true,
+                atomSummary: ["read"],
+                atomCount: 1,
+                atomsTruncated: false,
+            },
+        ]);
+        mountDrawer({
+            workspaceId: "ws-1",
+            principal: principal({
+                hooks: { advisors: [{ kind: "future-guard", on: ["future.event"] }] },
+            }),
+        });
+        await flushPromises();
+
+        const hooks = q('[data-testid="apd-hooks"]').textContent ?? "";
+        expect(hooks).toContain("Hook 类型");
+        expect(hooks).toContain("future-guard");
+        expect(hooks).toContain("future.event");
+        const capabilities = q('[data-testid="apd-capabilities"]').textContent ?? "";
+        expect(capabilities).toContain("默认绑定");
+        expect(capabilities).not.toContain("系统角色");
+    });
+
+    it("授权预设：列表读到但为空 ⇒ apd-roles-none，且不是 404 的 apd-roles-empty（task-219）", async () => {
         mountDrawer({ workspaceId: "ws-1" });
         await flushPromises();
 
         // 默认桩（spec 顶部）：getAgentRoles resolves [] —— 「成功但空」。
         expect(maybe('[data-testid="apd-roles-none"]'), "空列表分支必须可定位").not.toBeNull();
-        expect(q('[data-testid="apd-roles-none"]').textContent).toContain("角色");
+        expect(q('[data-testid="apd-roles-none"]').textContent).toContain("授权预设");
         expect(
             maybe('[data-testid="apd-roles-empty"]'),
             "空列表不是「主体不存在」，不许复用 404 的 testid",
@@ -454,7 +485,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(maybe('[data-testid="apd-roles-bind"]'), "空列表不给去绑定入口").toBeNull();
     });
 
-    it("工作区角色 404：走区块空态 + 去绑定入口 + 可重试，不占错误卡位（task-151 ④）", async () => {
+    it("授权预设 404：走区块空态 + 去绑定入口 + 可重试，不占错误卡位（task-151 ④）", async () => {
         const roles = vi
             .spyOn(api, "getAgentRoles")
             .mockRejectedValueOnce(forbidden("AGENT_PRINCIPAL_NOT_FOUND"))
@@ -462,7 +493,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         mountDrawer({ workspaceId: "ws-1" });
         await flushPromises();
 
-        expect(q('[data-testid="apd-roles-empty"]').textContent).toContain("角色");
+        expect(q('[data-testid="apd-roles-empty"]').textContent).toContain("授权预设");
         expect(
             maybe('[data-testid="apd-roles-none"]'),
             "404 不是「成功但空」，两者不得同时出现",

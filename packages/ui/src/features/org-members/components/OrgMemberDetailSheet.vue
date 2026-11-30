@@ -23,8 +23,7 @@ import ShortIdText from "../../../components/ShortIdText.vue";
  * + `overflow-y-auto`（视口相对，合形态门 R2/R1）。权限只有一份服务端求值结果，本页不交集运算。
  */
 const props = defineProps<{
-    /** task-1570：两种归属都挂载。`ownership` 是可选权威透传；缺失时由段内探针取权威值，不按 `memberKind` 猜。 */
-    member: (ApiOrgUnitMember & { ownership?: "USER" | "INSTANCE" | null }) | null;
+    member: ApiOrgUnitMember | null;
     open: boolean;
     /** 成员直接挂载单元的名字：调用方从树节点注册表解析；解析不到由调用方回退传 id。 */
     unitName: string;
@@ -38,8 +37,6 @@ const emit = defineEmits<{
     /** task-136：写面已接真实契约 ⇒ 两个动作交给页面的写窗口（本抽屉不自己发请求）。 */
     "change-role": [member: ApiOrgUnitMember];
     remove: [member: ApiOrgUnitMember];
-    /** task-1496：实例主体已退役 ⇒ 宿主重拉列表（退役后主体不应再出现在成员表里）。 */
-    retired: [member: ApiOrgUnitMember];
 }>();
 
 const { t } = useI18n();
@@ -103,11 +100,10 @@ const kindLabel = computed(() =>
                     </div>
                 </section>
 
-                <!-- task-1496 拆出本组件；task-1570 删掉恒假的 ownership 门（真值由段内探针取）。 -->
+                <!-- 所有智能体都是组织成员；配置面只按 memberKind 挂载。 -->
                 <OrgMemberInstanceAgentSection
                     v-if="member.memberKind === 'agent_principal'"
                     :member="member"
-                    @retired="emit('retired', $event)"
                 />
 
                 <!-- 账号专属：实例级权限包（task-1517 词表，不再出现「角色」）。 -->

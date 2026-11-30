@@ -14,11 +14,15 @@ export interface ApiOrgUnitMember {
     memberId: string;
     orgUnitId: string;
     displayName: string | null;
+    /** Agent provenance; null for a human member. */
+    origin?: "USER" | "SYSTEM_PRESET" | null;
 }
 export interface ApiOrgUnitMemberCandidate {
     memberKind: "human" | "agent_principal";
     memberId: string;
     displayName: string;
+    /** Agent provenance; null for a human candidate. */
+    origin?: "USER" | "SYSTEM_PRESET" | null;
 }
 export interface ApiOrgUnitCreated {
     id: string;

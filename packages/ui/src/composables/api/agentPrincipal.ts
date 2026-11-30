@@ -18,6 +18,7 @@ export interface WorkspaceAgentMemory {
     origin?: WorkspaceAgentMemoryOrigin;
 }
 export type WorkspaceAgentMemoryOrigin = "manual" | "run";
+export type AgentPrincipalOrigin = "USER" | "SYSTEM_PRESET";
 export interface AgentPrincipalOption {
     principalId: string;
     name: string;
@@ -40,6 +41,7 @@ export interface AgentPrincipalCreateResponse {
     templateId: string | null;
     templateName: string | null;
     createdAt: string;
+    origin: AgentPrincipalOrigin;
     defaultModelProvider?: string | null;
     defaultModelName?: string | null;
     allowedModels?: AgentModelRef[] | null;
@@ -51,6 +53,8 @@ export interface AgentPrincipalSummary {
     templateName: string | null;
     createdAt: string;
     disabled: boolean;
+    /** 组织成员来源：普通成员或内建系统预置。与权限归属无关。 */
+    origin: AgentPrincipalOrigin;
     defaultModelProvider?: string | null;
     defaultModelName?: string | null;
     /**
@@ -64,15 +68,16 @@ export interface AgentPrincipalSummary {
     contextPolicy?: Record<string, unknown> | null;
     /** 同上：V100 委派预算 {maxCount,maxDepth}；`null` = 代码默认（8/3）。 */
     delegationPolicy?: Record<string, unknown> | null;
-    /** 同上：V170 归属门（本面恒 USER，实例档行不从此面到达）。 */
-    ownership?: "USER" | "INSTANCE";
+    /** 当前人设文本；`null` = 未设置。 */
+    systemPrompt?: string | null;
 }
 export function parseAgentPrincipalSummaryRow(
     row: Record<string, unknown>,
 ): AgentPrincipalSummary | null {
     const principalId = typeof row.principalId === "string" ? row.principalId : "";
     const name = typeof row.name === "string" ? row.name : "";
-    if (!principalId || !name) return null;
+    const origin = row.origin === "USER" || row.origin === "SYSTEM_PRESET" ? row.origin : null;
+    if (!principalId || !name || origin === null) return null;
     return {
         principalId,
         name,
@@ -89,7 +94,8 @@ export function parseAgentPrincipalSummaryRow(
         hooks: isPlainRecord(row.hooks) ? row.hooks : null,
         contextPolicy: isPlainRecord(row.contextPolicy) ? row.contextPolicy : null,
         delegationPolicy: isPlainRecord(row.delegationPolicy) ? row.delegationPolicy : null,
-        ownership: row.ownership === "INSTANCE" ? "INSTANCE" : "USER",
+        systemPrompt: typeof row.systemPrompt === "string" ? row.systemPrompt : null,
+        origin,
     };
 }
 export interface AgentPrincipalUpdateBody {
@@ -206,7 +212,7 @@ export const agentPrincipalApi = {
         const parsed = parseAgentPrincipalSummaryRow(row);
         if (parsed === null) {
             throw new Error(
-                "[agent-principals] single read returned a row without principalId/name",
+                "[agent-principals] single read returned a row without principalId/name/origin",
             );
         }
         return parsed;
@@ -272,6 +278,7 @@ export const agentPrincipalApi = {
         body: AgentPrincipalUpdateBody,
     ): Promise<AgentPrincipalUpdateView> {
         const payload: Record<string, unknown> = {};
+        if (body.systemPrompt !== undefined) payload.systemPrompt = body.systemPrompt;
         if (body.hooks !== undefined) payload.hooks = body.hooks;
         if (body.contextPolicy !== undefined) payload.contextPolicy = body.contextPolicy;
         if (body.delegationPolicy !== undefined) payload.delegationPolicy = body.delegationPolicy;
@@ -317,24 +324,6 @@ export const agentPrincipalApi = {
         }
         return request<AgentPrincipalCreateResponse>("/agent-principals", {
             method: "POST",
-            body: JSON.stringify(body),
-        });
-    },
-    createOwnAgentPrincipal(
-        input: AgentPrincipalCreateInput,
-    ): Promise<AgentPrincipalCreateResponse> {
-        const body: Record<string, unknown> = { name: input.name };
-        if (input.templateId) body.templateId = input.templateId;
-        if (input.defaultModelProvider) body.defaultModelProvider = input.defaultModelProvider;
-        if (input.defaultModelName) body.defaultModelName = input.defaultModelName;
-        if (input.allowedModels && input.allowedModels.length > 0) {
-            body.allowedModels = input.allowedModels;
-        }
-        return request<AgentPrincipalCreateResponse>("/agent-principals", {
-            method: "POST",
-            // Matrix U1 — see the method docs: a blank explicit header is the "no workspace
-            // context" marker; it is not a workspace id and must never become one.
-            headers: { "X-Workspace-Id": "" },
             body: JSON.stringify(body),
         });
     },

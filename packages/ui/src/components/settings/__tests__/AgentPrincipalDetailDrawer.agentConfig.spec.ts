@@ -127,7 +127,7 @@ function principal(overrides: Partial<AgentPrincipalDetail> = {}): AgentPrincipa
     return {
         principalId: PRINCIPAL_ID,
         name: "ResearchAgent",
-        ownership: "USER",
+        origin: "USER",
         templateName: "Researcher",
         createdAt: "2026-11-01T02:03:04Z",
         disabled: false,
@@ -154,6 +154,7 @@ function boundAgent(snapshot: Array<Record<string, unknown>> = []) {
     return {
         principalId: PRINCIPAL_ID,
         name: "ResearchAgent",
+        origin: "USER",
         templateId: null,
         templateName: "Researcher",
         createdAt: "2026-11-01T02:03:04Z",
@@ -262,6 +263,75 @@ describe("R38 · 允许模型白名单退役", () => {
         expect(wrapper.text()).not.toContain("允许模型白名单");
         // Agent ↔ 模型是多对一：唯一模型意图仍可编辑并保存。
         expect(testid("apd-model-binding-provider")).toBeTruthy();
+    });
+});
+
+describe("task-1675 · 人设版本", () => {
+    it("只开放人设时仍提供组保存条", async () => {
+        apiMock.request.mockResolvedValue([
+            {
+                revision: 1,
+                systemPrompt: "默认人设",
+                createdAt: "2026-11-30T10:00:00Z",
+                createdBy: "u-1",
+            },
+        ]);
+        mountDrawer({
+            editableSections: ["persona"],
+            principal: principal({ systemPrompt: "默认人设" }),
+        });
+        await flushPromises();
+
+        expect(testid("apd-persona-input")).toBeTruthy();
+        expect(testid("apd-save-bar")).toBeTruthy();
+    });
+
+    it("展示当前版本，并把历史恢复为新的当前草稿", async () => {
+        apiMock.request.mockImplementation(async (path: string, options?: RequestInit) => {
+            if (path.includes("/persona/revisions") && options?.method !== "POST") {
+                return [
+                    {
+                        revision: 2,
+                        systemPrompt: "新版人设",
+                        createdAt: "2026-12-01T10:00:00Z",
+                        createdBy: "u-1",
+                    },
+                    {
+                        revision: 1,
+                        systemPrompt: "旧版人设",
+                        createdAt: "2026-11-30T10:00:00Z",
+                        createdBy: "u-1",
+                    },
+                ];
+            }
+            if (path.includes("/persona/revisions/1/restore")) return undefined;
+            return { agents: [], bindableCandidates: [] };
+        });
+        mountDrawer({
+            principal: principal({ systemPrompt: "新版人设" }),
+        });
+        await flushPromises();
+
+        expect(testid("apd-persona-revision").textContent).toContain("第 2 版");
+        await click("apd-persona-restore-1");
+
+        expect(apiMock.request).toHaveBeenCalledWith(
+            expect.stringContaining("/persona/revisions/1/restore"),
+            expect.objectContaining({ method: "POST" }),
+        );
+        expect((testid("apd-persona-input") as HTMLTextAreaElement).value).toBe("旧版人设");
+    });
+});
+
+describe("task-1682 · 保存条几何", () => {
+    it("复用 DialogFooter、右对齐，且不再用 -mx-6 制造横向溢出", async () => {
+        mountDrawer();
+        await flushPromises();
+
+        const bar = testid("apd-save-bar");
+        expect(bar.getAttribute("data-slot")).toBe("dialog-footer");
+        expect(bar.className).toContain("sm:justify-end");
+        expect(bar.className).not.toContain("-mx-6");
     });
 });
 

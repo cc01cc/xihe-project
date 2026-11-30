@@ -240,6 +240,7 @@ export const mockAgents: WorkspaceAgentBinding[] = [
     {
         principalId: "7a10c3e0-0000-4000-8000-0000000000a1",
         name: "Atlas",
+        origin: "USER",
         templateId: "tpl-arch",
         templateName: "架构评审",
         createdAt: "2026-10-21T08:00:00Z",
@@ -257,6 +258,7 @@ export const mockAgents: WorkspaceAgentBinding[] = [
     {
         principalId: "7a10c3e0-0000-4000-8000-0000000000a2",
         name: "Nova",
+        origin: "USER",
         templateId: "tpl-impl",
         templateName: "实现",
         createdAt: "2026-10-25T11:30:00Z",
@@ -271,6 +273,7 @@ export const mockAgents: WorkspaceAgentBinding[] = [
     {
         principalId: "7a10c3e0-0000-4000-8000-0000000000a3",
         name: "Scribe",
+        origin: "USER",
         templateId: null,
         templateName: null,
         createdAt: "2026-09-02T02:10:00Z",

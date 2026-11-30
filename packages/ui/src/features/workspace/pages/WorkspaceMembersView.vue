@@ -275,7 +275,6 @@ function toggleExpanded(row: MemberRow): void {
         if (row.agent) {
             void ensureSkills(row.agent);
             void ensureRoles(row.agent);
-            void agentsPanel.value?.loadInstancePrincipalIds?.();
         }
     }
     expandedKeys.value = next;
@@ -346,11 +345,6 @@ async function ensureSkills(agent: WorkspaceAgentBinding): Promise<void> {
         panel.error = withErrorCode(t("workspace.agentRbacFailed"), errorCodeOf(cause));
         panel.state = "failed";
     }
-}
-
-/** 实例归属主体在 `/members` 有技能编辑面（InstanceAgentSkillsDialog）；用户归属没有。 */
-function isInstanceOwned(principalId: string): boolean {
-    return agentsPanel.value?.instancePrincipalIds?.has(principalId) === true;
 }
 
 const roles = ref<Record<string, AgentRoleBinding[]>>({});
@@ -742,23 +736,8 @@ function openPermissionDefaults(row: MemberRow): void {
                                         {{ t("workspace.agentSkillsEmpty") }}
                                     </li>
                                 </ul>
-                                <!-- 动作位：INSTANCE 主体去 /members 编辑；USER 主体如实说明短板（裁定丙）。 -->
-                                <p
-                                    v-if="isInstanceOwned(row.agent.principalId)"
-                                    :data-testid="`agent-skills-edit-link-${row.agent.principalId}`"
-                                >
-                                    <router-link to="/members" class="text-primary underline">
-                                        {{ t("workspace.agentCandidatesCreateLink") }}
-                                    </router-link>
-                                </p>
-                                <p
-                                    v-else
-                                    class="text-muted-foreground"
-                                    :data-testid="`agent-skills-user-gap-${row.agent.principalId}`"
-                                >
-                                    {{ t("workspace.agentRbacReadonlyHint") }}
-                                </p>
-                                <p class="text-muted-foreground">
+                                <!-- 技能绑定是主体级能力，统一在组织成员详情里编辑。 -->
+                                <p :data-testid="`agent-skills-edit-link-${row.agent.principalId}`">
                                     <router-link to="/members" class="text-primary underline">
                                         {{ t("workspace.agentCandidatesCreateLink") }}
                                     </router-link>

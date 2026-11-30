@@ -30,9 +30,11 @@ export interface MockAgentAtom {
 export interface MockWorkspaceAgentRow {
     principalId: string;
     name: string;
+    origin: "USER" | "SYSTEM_PRESET";
     templateId: string | null;
     templateName: string | null;
     createdAt: string;
+    systemPrompt: string | null;
     permissionsSnapshot: MockAgentAtom[];
     /** 缺省 = D-1109 之前的旧响应（该行没有 cap 绑定来源）；null 同义。 */
     capSource?: "baseline" | "explicit" | null;
@@ -104,9 +106,11 @@ function agent(
     return {
         principalId,
         name,
+        origin: "USER",
         templateId: null,
         templateName: null,
         createdAt: "2026-11-05T02:00:00.000Z",
+        systemPrompt: null,
         permissionsSnapshot,
         ...(capSource === undefined ? {} : { capSource }),
         bound: true,
@@ -676,6 +680,14 @@ export async function handleWorkspaceAgentResource(
                 templateId: null,
                 templateName: null,
                 createdAt: new Date().toISOString(),
+                origin: "USER",
+                defaultModelProvider: null,
+                defaultModelName: null,
+                allowedModels: null,
+                hooks: null,
+                contextPolicy: null,
+                systemPrompt: null,
+                presetIds: [],
             },
         };
     }

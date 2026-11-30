@@ -1,6 +1,4 @@
 import { computed } from "vue";
-import { logger } from "../../../lib/logger";
-import { listInstanceAgents } from "../../../services/instanceResources";
 import type { WorkspaceAgentBinding } from "../../../composables/api";
 import type { AgentPrincipalDetail } from "../../../components/settings/AgentPrincipalDetailDrawer.vue";
 import type { AgentsPanelState } from "./agentsPanelState";
@@ -8,32 +6,10 @@ import type { AgentsPanelState } from "./agentsPanelState";
 /**
  * 主体详情抽屉（task-191 / task-972）（task-1098 tranche2 外移）。
  *
- * <p>列表投影不带 `ownership`，而抽屉写门必须按主体所有权分流 ⇒ 用实例主体读面的 id 集合补齐。</p>
+ * <p>组织成员投影直接携带 `origin`；详情抽屉不再探测第二个列表，也不按来源切换写门。</p>
  */
 export function useAgentsPanelDetail(opts: { state: AgentsPanelState }) {
-    const { agents, principalDetailTarget, principalDetailOpen, instancePrincipalIds } = opts.state;
-    let instancePrincipalsPromise: Promise<void> | null = null;
-    let instancePrincipalsLoaded = false;
-
-    async function loadInstancePrincipalIds(): Promise<void> {
-        if (instancePrincipalsLoaded) return;
-        if (instancePrincipalsPromise) return instancePrincipalsPromise;
-        instancePrincipalsPromise = listInstanceAgents()
-            .then(({ agents: instanceAgents }) => {
-                instancePrincipalIds.value = new Set(
-                    instanceAgents.map((agent) => agent.id).filter((id) => id !== ""),
-                );
-                instancePrincipalsLoaded = true;
-            })
-            .catch((cause) => {
-                // 读面不可用时不把「未知」当成 USER；下一次打开抽屉会重试。
-                logger.warn("[agents] instance principal ownership probe failed", cause);
-            })
-            .finally(() => {
-                instancePrincipalsPromise = null;
-            });
-        return instancePrincipalsPromise;
-    }
+    const { agents, principalDetailTarget, principalDetailOpen } = opts.state;
 
     const principalDetail = computed<AgentPrincipalDetail | null>(() => {
         const agent = principalDetailTarget.value;
@@ -41,7 +17,7 @@ export function useAgentsPanelDetail(opts: { state: AgentsPanelState }) {
         return {
             principalId: agent.principalId,
             name: agent.name,
-            ownership: instancePrincipalIds.value.has(agent.principalId) ? "INSTANCE" : "USER",
+            origin: agent.origin,
             templateName: agent.templateName,
             createdAt: agent.createdAt,
             disabled: agent.disabled,
@@ -51,12 +27,11 @@ export function useAgentsPanelDetail(opts: { state: AgentsPanelState }) {
             hooks: agent.hooks ?? null,
             contextPolicy: agent.contextPolicy ?? null,
             delegationPolicy: null,
+            systemPrompt: agent.systemPrompt ?? null,
         };
     });
 
     async function openPrincipalDetail(agent: WorkspaceAgentBinding): Promise<void> {
-        // 所有权探针必须在打开前落地：抽屉的 saveHooks 在读 ownership 时就选门。
-        await loadInstancePrincipalIds();
         principalDetailTarget.value = agent;
         principalDetailOpen.value = true;
     }
@@ -86,7 +61,6 @@ export function useAgentsPanelDetail(opts: { state: AgentsPanelState }) {
     }
 
     return {
-        loadInstancePrincipalIds,
         principalDetail,
         openPrincipalDetail,
         onPrincipalDetailChanged,

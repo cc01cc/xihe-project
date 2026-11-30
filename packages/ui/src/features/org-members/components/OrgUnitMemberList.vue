@@ -86,7 +86,7 @@ async function load() {
             memberId: row.memberId,
             orgUnitId: row.orgUnitId,
             displayName: row.displayName,
-            ownership: row.memberKind === "human" ? "USER" : null,
+            origin: row.origin ?? null,
         }));
     } catch (cause) {
         if (seq !== loadSeq) return;
@@ -118,7 +118,7 @@ function memberUnitLabel(member: ApiOrgUnitMember): string {
     return member.orgUnitId ? unitDisplayName(member.orgUnitId) : "—";
 }
 
-/** 成员行只来自 `org_unit_members`；`ownership` 不再由目录并表补齐。 */
+/** 成员行只来自 `org_unit_members`；来源由服务端 `origin` 投影，不按 memberKind 推断。 */
 const detailMember = ref<OrgMemberRow | null>(null);
 const detailUnitName = ref("");
 const detailOpen = ref(false);
@@ -409,12 +409,6 @@ function onDetailChangeRole(member: ApiOrgUnitMember): void {
 function onDetailRemove(member: ApiOrgUnitMember): void {
     detailOpen.value = false;
     beginRemove(member);
-}
-
-/** task-1496：实例主体退役成功后关闭抽屉并重拉列表 —— 主体不该继续出现在成员表里。 */
-function onDetailRetired(): void {
-    detailOpen.value = false;
-    void load();
 }
 
 const errorTitle = computed(() =>
@@ -729,7 +723,6 @@ const errorDesc = computed(() =>
             @update:open="detailOpen = $event"
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
-            @retired="onDetailRetired"
         />
         <OrgMemberMoveDialog
             :open="movingMember !== null"

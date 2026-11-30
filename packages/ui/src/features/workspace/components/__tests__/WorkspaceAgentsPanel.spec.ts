@@ -50,7 +50,7 @@ const apiMock = vi.hoisted(() => ({
     listWorkspaceAgentSpawnSessions: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     // task-959 / R38：本工作区 MCP 可见集（成员可读；默认空）。
     getMcpConfig: vi.fn<() => Promise<unknown>>(),
-    // task-972：hooks 写门按 ownership 分流；本面只用于 USER 行。
+    // 所有 Agent 主体共用同一主体写门；origin 只表示普通成员或系统预置。
     updateAgentPrincipal: vi.fn<(principalId: string, body: unknown) => Promise<unknown>>(),
 }));
 
@@ -429,7 +429,7 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
     const CANDIDATE = {
         principalId: "dddddddd-4444-4444-8444-dddddddddddd",
         name: "候选主体",
-        ownership: "USER",
+        origin: "USER",
         disabled: false,
         isDefault: false,
         bindable: true,
@@ -453,12 +453,38 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
         );
         const row = wrapper.get(`[data-testid="agent-candidate-${CANDIDATE.principalId}"]`);
         expect(row.text()).toContain(CANDIDATE.name);
-        // `ownership` 是本面的字段名（不是 scope）；USER ⇒ 用户创建。
+        // origin 只表示来源；普通成员显示「用户创建」。
         expect(
-            row.get(`[data-testid="agent-candidate-ownership-${CANDIDATE.principalId}"]`).text(),
-        ).toContain(i18n.global.t("agentPrincipalDetail.ownershipUser"));
+            row.get(`[data-testid="agent-candidate-origin-${CANDIDATE.principalId}"]`).text(),
+        ).toContain(i18n.global.t("agentPrincipalDetail.originUser"));
         const bind = row.get(`[data-testid="agent-candidate-bind-${CANDIDATE.principalId}"]`);
         expect(bind.attributes("disabled")).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it("drops candidates without a valid origin instead of defaulting them to USER", async () => {
+        apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
+        apiMock.request.mockResolvedValue(
+            candidatesEnvelope([
+                {
+                    ...CANDIDATE,
+                    principalId: "ffffffff-6666-4666-8666-ffffffffffff",
+                    name: "缺来源",
+                    origin: undefined,
+                },
+                CANDIDATE,
+            ]),
+        );
+        const wrapper = await mountOpenedPanel();
+
+        expect(
+            wrapper
+                .find('[data-testid="agent-candidate-ffffffff-6666-4666-8666-ffffffffffff"]')
+                .exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find(`[data-testid="agent-candidate-${CANDIDATE.principalId}"]`).exists(),
+        ).toBe(true);
         wrapper.unmount();
     });
 
@@ -2634,101 +2660,6 @@ describe("WorkspaceAgentsPanel task-134 委派的子会话（workspace 级权威
                 )
                 .text(),
         ).toBe(i18n.global.t("workspace.agentDelegatedArchived"));
-    });
-});
-
-// task-901：CP 下发的模板只带 `presetId`（`roleId` 已是退役键），UI 再读 `roleId` 会恒为
-// undefined，让「预设」这一行永远显示默认模板文案。这里钉住 wire 真相与渲染值。
-describe("task-972 · hooks 写门按 ownership 分流", () => {
-    const USER_PRINCIPAL = "11111111-1111-4111-8111-111111111111";
-    const INSTANCE_PRINCIPAL = "22222222-2222-4222-8222-222222222222";
-
-    function hooksRow(principalId: string) {
-        return {
-            principalId,
-            name: "ResearchAgent",
-            templateId: null,
-            templateName: null,
-            createdAt: "2026-11-24T00:00:00Z",
-            permissionsSnapshot: [],
-            capSource: "baseline",
-            bound: true,
-            disabled: false,
-            isDefault: false,
-            hooks: { advisors: [{ kind: "guard", on: ["approval.ask"] }] },
-            contextPolicy: null,
-        };
-    }
-
-    function bodyTestid<T extends HTMLElement = HTMLElement>(id: string): T {
-        const node = document.body.querySelector<T>(`[data-testid="${id}"]`);
-        if (!node) throw new Error(`missing testid: ${id}`);
-        return node;
-    }
-
-    async function openAndSaveHooks(): Promise<void> {
-        await bodyTestid(`workspace-agent-details-${principalId}`).click();
-        await flushPromises();
-        await bodyTestid("apd-hooks-remove-0").click();
-        await flushPromises();
-        await bodyTestid("apd-save-all").click();
-        await flushPromises();
-    }
-
-    let principalId = USER_PRINCIPAL;
-
-    beforeEach(() => {
-        principalId = USER_PRINCIPAL;
-        apiMock.getWorkspaceAgents.mockResolvedValue([hooksRow(USER_PRINCIPAL)]);
-    });
-
-    it("INSTANCE 主体：hooks 保存打到 /instance/agent-principals/{id}，不走 user 写门", async () => {
-        principalId = INSTANCE_PRINCIPAL;
-        apiMock.getWorkspaceAgents.mockResolvedValue([hooksRow(INSTANCE_PRINCIPAL)]);
-        apiMock.request.mockImplementation((path: string, options?: RequestInit) => {
-            if (path === "/instance/agent-principals") {
-                return Promise.resolve({ principals: [{ principalId: INSTANCE_PRINCIPAL }] });
-            }
-            if (path === `/instance/agent-principals/${INSTANCE_PRINCIPAL}`) {
-                expect(options?.method).toBe("PATCH");
-                expect(JSON.parse(String(options?.body))).toEqual({ hooks: null });
-                return Promise.resolve({
-                    principalId: INSTANCE_PRINCIPAL,
-                    hooks: null,
-                    contextPolicy: null,
-                    delegationPolicy: null,
-                });
-            }
-            return Promise.resolve({ agents: [], bindableCandidates: [] });
-        });
-
-        await mountOpenedPanel();
-        await openAndSaveHooks();
-
-        expect(apiMock.request).toHaveBeenCalledWith(
-            `/instance/agent-principals/${INSTANCE_PRINCIPAL}`,
-            expect.objectContaining({ method: "PATCH" }),
-        );
-        expect(apiMock.updateAgentPrincipal).not.toHaveBeenCalled();
-    });
-
-    it("USER 主体：hooks 保存仍走 api.updateAgentPrincipal（user 前缀），不碰实例门", async () => {
-        apiMock.request.mockImplementation((path: string) =>
-            path === "/instance/agent-principals"
-                ? Promise.resolve({ principals: [] })
-                : Promise.resolve({ agents: [], bindableCandidates: [] }),
-        );
-
-        await mountOpenedPanel();
-        await openAndSaveHooks();
-
-        expect(apiMock.updateAgentPrincipal).toHaveBeenCalledWith(USER_PRINCIPAL, {
-            hooks: null,
-        });
-        expect(apiMock.request).not.toHaveBeenCalledWith(
-            `/instance/agent-principals/${USER_PRINCIPAL}`,
-            expect.anything(),
-        );
     });
 });
 

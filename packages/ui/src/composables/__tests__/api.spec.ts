@@ -466,6 +466,7 @@ describe("Workspace Agent management API", () => {
                         {
                             principalId: "principal-1",
                             name: "Personal agent",
+                            origin: "USER",
                             templateId: null,
                             templateName: null,
                             createdAt: "2026-11-02T00:00:00Z",
@@ -524,6 +525,7 @@ describe("Workspace Agent management API", () => {
                         {
                             principalId: "principal-bad",
                             name: "Legacy agent",
+                            origin: "USER",
                             templateId: null,
                             templateName: null,
                             createdAt: "2026-11-02T00:00:00Z",
@@ -2204,16 +2206,7 @@ describe("workspace header (PLAN-0559)", () => {
     });
 });
 
-/**
- * PLAN-0750 M3（矩阵 U1）：用户层创建必须**不带**工作区上下文。
- *
- * <p>自动注入的 `X-Workspace-Id` 会把请求推到 `MANAGE_WORKSPACE_AGENTS` 门，普通 USER 拿
- * 403 —— 所以 `createOwnAgentPrincipal` 显式发一个**空串** header 来抑制注入。空串不是
- * "漏填"：CP 的 `TenantContextInterceptor` 用 `!isBlank()` 跳过它，请求落到
- * `source="default"`，`currentWorkspaceContext()` 返回 null ⇒ `CREATE_OWN_AGENT` 门。
- * 这三条断言就是那个抑制信号的锁：谁把空 header 当脏数据清掉，这里立刻红。</p>
- */
-describe("agent principal create doors (PLAN-0750 M3)", () => {
+describe("agent principal creation", () => {
     function createdResponse(): Response {
         return {
             ok: true,
@@ -2223,6 +2216,7 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
                     templateId: null,
                     templateName: null,
                     createdAt: "2026-11-10T00:00:00Z",
+                    origin: "USER",
                 }),
         } as Response;
     }
@@ -2235,21 +2229,7 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
         return ((call[1] as RequestInit).headers ?? {}) as Record<string, string>;
     }
 
-    it("createOwnAgentPrincipal suppresses the auto-injected workspace header with an empty value", async () => {
-        sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID }));
-        fetchSpy.mockResolvedValueOnce(createdResponse());
-
-        await api.createOwnAgentPrincipal({ name: "MyAgent" });
-
-        const call = lastCall();
-        expect(call[0]).toBe("/api/v1/agent-principals");
-        const headers = headersOf(call);
-        // key 必须在（否则自动注入会把它填成工作区 id）；值必须是空串。
-        expect(Object.keys(headers)).toContain("X-Workspace-Id");
-        expect(headers["X-Workspace-Id"]).toBe("");
-    });
-
-    it("createAgentPrincipal keeps sending the tab workspace (U2: the workspace door is unchanged)", async () => {
+    it("createAgentPrincipal is the only creation helper and keeps the tab workspace", async () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID }));
         fetchSpy.mockResolvedValueOnce(createdResponse());
 
@@ -2263,7 +2243,7 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID }));
         fetchSpy.mockResolvedValueOnce(createdResponse());
 
-        await api.createOwnAgentPrincipal({ name: "MyAgent" });
+        await api.createAgentPrincipal({ name: "MyAgent" });
 
         const body = JSON.parse(String((lastCall()[1] as RequestInit).body)) as Record<
             string,
@@ -2286,6 +2266,7 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
                             templateName: "Research",
                             createdAt: "2026-11-10T00:00:00Z",
                             disabledAt: null,
+                            origin: "USER",
                             defaultModelProvider: "openai",
                             defaultModelName: "gpt-4o",
                         },
@@ -2298,7 +2279,7 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
         // R3：个人视图靠"没有 workspaceId 参数"选择，不是靠 header。
         expect(lastCall()[0]).toBe("/api/v1/agent-principals");
         // task-191：行解析不再丢文档字段（丢失的后果是详情抽屉把「有订阅/有预算」画成未设置）。
-        // wire 缺席 ⇒ 各字段解析为 null，ownership 缺省按 USER（本次唯一可能的来源是同名视图字段）。
+        // wire 缺席 ⇒ 各文档字段解析为 null；origin 是契约必填且只接受两个枚举值。
         expect(rows).toEqual([
             {
                 principalId: "principal-own",
@@ -2313,12 +2294,13 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
                 hooks: null,
                 contextPolicy: null,
                 delegationPolicy: null,
-                ownership: "USER",
+                systemPrompt: null,
+                origin: "USER",
             },
         ]);
     });
 
-    it("task-191: listMyAgentPrincipals 保留文档字段（hooks/contextPolicy/delegationPolicy/allowedModels/ownership），畸形值 fail-closed", async () => {
+    it("task-191: listMyAgentPrincipals 保留文档字段，origin 必填且畸形值 fail-closed", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
             json: () =>
@@ -2337,18 +2319,18 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
                             contextPolicy: { memory: { enabled: true, types: ["fact"] } },
                             delegationPolicy: { maxCount: 2, maxDepth: 1 },
                             allowedModels: [{ provider: "openai", model: "gpt-4o" }],
-                            ownership: "INSTANCE",
+                            origin: "SYSTEM_PRESET",
                         },
                         {
                             principalId: "p-bad",
                             name: "BadAgent",
                             createdAt: "2026-11-10T00:00:00Z",
-                            // 非对象/非数组的畸形文档与未知 ownership 一律降级，不抛。
+                            // 非对象/非数组的畸形文档降级；未知 origin 让整行 fail-closed。
                             hooks: ["nope"],
                             contextPolicy: "nope",
                             delegationPolicy: 3,
                             allowedModels: { provider: "x" },
-                            ownership: "WHATEVER",
+                            origin: "WHATEVER",
                         },
                     ],
                 }),
@@ -2363,15 +2345,10 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
             contextPolicy: { memory: { enabled: true, types: ["fact"] } },
             delegationPolicy: { maxCount: 2, maxDepth: 1 },
             allowedModels: [{ provider: "openai", model: "gpt-4o" }],
-            ownership: "INSTANCE",
+            systemPrompt: null,
+            origin: "SYSTEM_PRESET",
         });
-        expect(rows[1]).toMatchObject({
-            hooks: null,
-            contextPolicy: null,
-            delegationPolicy: null,
-            allowedModels: null,
-            ownership: "USER",
-        });
+        expect(rows).toHaveLength(1);
     });
 
     it("task-191: updateAgentPrincipal 只发传入的键（absent=不触碰、显式 null=清空）", async () => {
@@ -2386,12 +2363,14 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
                     hooks: null,
                     contextPolicy: null,
                     delegationPolicy: null,
+                    systemPrompt: null,
                 }),
         } as Response);
 
         await api.updateAgentPrincipal("p-1", {
             defaultModelName: "claude-x",
             allowedModels: null,
+            systemPrompt: "You are a reviewer.",
         });
 
         expect(lastCall()[0]).toBe("/api/v1/agent-principals/p-1");
@@ -2401,8 +2380,13 @@ describe("agent principal create doors (PLAN-0750 M3)", () => {
             unknown
         >;
         // 未传的键必须不出现：PATCH 是 absent=保留存量，多发一个键就会覆盖别的分区。
-        expect(Object.keys(body).sort()).toEqual(["allowedModels", "defaultModelName"]);
+        expect(Object.keys(body).sort()).toEqual([
+            "allowedModels",
+            "defaultModelName",
+            "systemPrompt",
+        ]);
         expect(body.allowedModels).toBeNull();
+        expect(body.systemPrompt).toBe("You are a reviewer.");
     });
 });
 
@@ -2653,6 +2637,7 @@ describe("getWorkspaceAgents principal hooks (PLAN-0625 M3, fail-closed)", () =>
                         {
                             principalId: "principal-1",
                             name: "guardian",
+                            origin: "USER",
                             templateId: null,
                             templateName: null,
                             createdAt: "2026-11-02T00:00:00Z",
@@ -2664,6 +2649,54 @@ describe("getWorkspaceAgents principal hooks (PLAN-0625 M3, fail-closed)", () =>
                 }),
         } as Response;
     }
+
+    it("drops a row whose origin is missing or outside USER/SYSTEM_PRESET", async () => {
+        const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+        try {
+            fetchSpy.mockResolvedValueOnce({
+                ok: true,
+                json: () =>
+                    Promise.resolve({
+                        agents: [
+                            {
+                                principalId: "p-user",
+                                name: "user",
+                                origin: "USER",
+                                permissionsSnapshot: [],
+                                bound: true,
+                            },
+                            {
+                                principalId: "p-system",
+                                name: "preset",
+                                origin: "SYSTEM_PRESET",
+                                permissionsSnapshot: [],
+                                bound: true,
+                            },
+                            {
+                                principalId: "p-missing",
+                                name: "missing",
+                                permissionsSnapshot: [],
+                                bound: true,
+                            },
+                            {
+                                principalId: "p-instance",
+                                name: "retired",
+                                origin: "INSTANCE",
+                                permissionsSnapshot: [],
+                                bound: true,
+                            },
+                        ],
+                    }),
+            } as Response);
+
+            const agents = await api.getWorkspaceAgents("workspace-1");
+
+            expect(agents.map((agent) => agent.origin)).toEqual(["USER", "SYSTEM_PRESET"]);
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining("origin missing or invalid"));
+        } finally {
+            warn.mockRestore();
+        }
+    });
 
     it("parses the wire `advisors[].on` into the normalized subscription document", async () => {
         fetchSpy.mockResolvedValueOnce(

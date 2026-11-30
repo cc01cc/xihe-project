@@ -47,7 +47,7 @@ type Probe = {
 const PROBE_STEP = 5;
 
 const props = defineProps<{
-    member: (ApiOrgUnitMember & { ownership?: "USER" | "INSTANCE" | null }) | null;
+    member: ApiOrgUnitMember | null;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();

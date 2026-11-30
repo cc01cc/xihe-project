@@ -67,7 +67,7 @@ function principal(overrides: Partial<AgentPrincipalDetail> = {}): AgentPrincipa
     return {
         principalId: "p-1",
         name: "Lead",
-        ownership: "INSTANCE",
+        origin: "SYSTEM_PRESET",
         templateName: null,
         createdAt: "2026-11-24T00:00:00Z",
         disabled: false,
