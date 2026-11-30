@@ -1,0 +1,298 @@
+// timeout-exempt: empty-packaged-install -> administrator -> DeepSeek verify -> first Agent reply is a real-provider L2 path
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS } from "../timeouts";
+import {
+    addressParticipant,
+    completeFirstRunProviderWizard,
+    createDefaultAgentSessionThroughUi,
+    expectUserMessageText,
+    FIRST_RUN_SEED_GROUPS,
+    FirstInstallTrace,
+    loginThroughFirstRunForm,
+    readFirstRunAdministrator,
+    sendChatMessage,
+    waitForFirstRunSeed,
+    waitForSseConnected,
+} from "./helpers/first-install";
+import {
+    enterPreparedWorkbench,
+    expectAssistantReply,
+    GOLDPATH_CP_URL,
+    GoldPathLedger,
+    goldPathHeaders,
+    waitForRunSucceeded,
+    type GoldPathAccount,
+} from "./helpers/goldpath";
+import { waitForControlPlaneAgentReady } from "./helpers/journey";
+
+interface WorkspaceRow {
+    id?: string;
+    name?: string;
+}
+
+interface WorkspaceAgentRow {
+    principalId?: string;
+    name?: string;
+    bound?: boolean;
+    disabled?: boolean;
+    isDefault?: boolean;
+}
+
+interface SkillBindingRow {
+    bindingId?: string;
+    skillId?: string;
+    name?: string;
+    scopeType?: string;
+}
+
+interface ProviderConnectionRow {
+    id?: string;
+    providerId?: string;
+    connectionKey?: string;
+    scope?: string;
+    status?: string;
+    hasKey?: boolean;
+}
+
+async function getJson<T>(
+    request: APIRequestContext,
+    trace: FirstInstallTrace,
+    label: string,
+    path: string,
+    account: GoldPathAccount,
+    workspaceId?: string,
+): Promise<T> {
+    const response = await request.get(`${GOLDPATH_CP_URL}${path}`, {
+        headers: goldPathHeaders(account, workspaceId),
+        timeout: LONG_TIMEOUT_MS,
+    });
+    trace.noteHttp(label, "GET", new URL(response.url()).pathname, response.status());
+    const text = await response.text();
+    expect(response.status(), `${label}: ${text}`).toBe(200);
+    return JSON.parse(text) as T;
+}
+
+test.describe.configure({ mode: "serial", retries: 0 });
+
+const FIRST_INSTALL_UI_ENABLED = process.env.XIHE_E2E_FIRST_INSTALL_UI === "1";
+
+test.describe("@first-install-ui task-1691 first install — blank stack to first Lead reply", () => {
+    test.skip(
+        !FIRST_INSTALL_UI_ENABLED,
+        "set XIHE_E2E_FIRST_INSTALL_UI=1 against an empty packaged stack with XIHE_E2E_DEEPSEEK_KEY",
+    );
+
+    test.setTimeout(REAL_PROVIDER_POLL_MS.terminalRun * 2);
+
+    test("discloses the admin credential, verifies DeepSeek, lands in one workspace, and splits ordinary from Lead-addressed chat", async ({
+        page,
+        request,
+    }) => {
+        const trace = new FirstInstallTrace();
+        trace.install(page);
+        const ledger = new GoldPathLedger();
+        const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+        const deepseekKey = (
+            process.env.XIHE_E2E_DEEPSEEK_KEY ??
+            process.env.XIHE_DEEPSEEK_API_KEY ??
+            ""
+        ).trim();
+        // The first-run page is a one-shot surface: failing later would already have consumed the
+        // launcher marker. Refuse before any navigation when the real provider key is absent.
+        expect(
+            deepseekKey.length,
+            "XIHE_E2E_DEEPSEEK_KEY (or XIHE_DEEPSEEK_API_KEY) must provide the real DeepSeek key",
+        ).toBeGreaterThan(0);
+
+        try {
+            trace.enter(1, "first-run administrator credential");
+            const credentials = await readFirstRunAdministrator(page, request, ledger, trace);
+
+            trace.enter(2, "login and enter the provider wizard");
+            const account = await loginThroughFirstRunForm(page, credentials, ledger);
+
+            trace.enter(3, "seed groups complete");
+            const seed = await waitForFirstRunSeed(request, account, trace);
+            expect(seed.initialized).toBe(true);
+            expect(seed.pending).toBe(false);
+            for (const group of FIRST_RUN_SEED_GROUPS) {
+                expect(
+                    seed.groups?.[group]?.status,
+                    `seed group ${group}: ${JSON.stringify(seed.groups?.[group])}`,
+                ).toBe("complete");
+            }
+
+            trace.enter(4, "default workspace");
+            const workspaces = await getJson<WorkspaceRow[]>(
+                request,
+                trace,
+                "workspaces",
+                "/api/v1/workspaces",
+                account,
+            );
+            expect(workspaces, "the first-run seed must create exactly one workspace").toHaveLength(
+                1,
+            );
+            expect(workspaces[0]?.name).toBe("Default workspace");
+            const workspaceId = workspaces[0]?.id ?? "";
+            expect(workspaceId).toMatch(/^[0-9a-f-]{36}$/i);
+
+            trace.enter(5, "default Agent and Skill");
+            const agentsBody = await getJson<{ agents?: WorkspaceAgentRow[] }>(
+                request,
+                trace,
+                "workspace-agents",
+                `/api/v1/workspaces/${workspaceId}/agents`,
+                account,
+                workspaceId,
+            );
+            const agents = agentsBody.agents ?? [];
+            expect(agents).toHaveLength(3);
+            const defaults = agents.filter((agent) => agent.isDefault === true);
+            expect(defaults, "exactly one server-projected default Agent").toHaveLength(1);
+            expect(defaults[0]?.name).toBe("Lead");
+            const lead = defaults[0]!;
+            const leadId = lead.principalId ?? "";
+            expect(leadId).toMatch(/^[0-9a-f-]{36}$/i);
+
+            const skillsBody = await getJson<{ items?: SkillBindingRow[] }>(
+                request,
+                trace,
+                "lead-skills",
+                `/api/v1/agent-principals/${leadId}/skills`,
+                account,
+            );
+            const leadSkills = skillsBody.items ?? [];
+            for (const expected of ["create-skill", "document-organizer", "code-review"]) {
+                const binding = leadSkills.find((item) => item.name === expected);
+                expect(binding, `Lead must receive starter Skill ${expected}`).toBeTruthy();
+                expect(
+                    binding?.scopeType,
+                    `starter Skill ${expected} must be an instance binding`,
+                ).toBe("instance");
+            }
+
+            trace.enter(6, "DeepSeek first-run provider wizard");
+            await completeFirstRunProviderWizard(page, deepseekKey, ledger);
+
+            trace.enter(7, "provider connection, profile, and workspace landing");
+            const connectionsBody = await getJson<{ connections?: ProviderConnectionRow[] }>(
+                request,
+                trace,
+                "provider-connections",
+                "/api/v1/provider-connections",
+                account,
+            );
+            const connections = connectionsBody.connections ?? [];
+            const deepseekDefaults = connections.filter(
+                (connection) =>
+                    connection.providerId === "deepseek" && connection.connectionKey === "default",
+            );
+            expect(deepseekDefaults, "exactly one deepseek/default connection").toHaveLength(1);
+            expect(deepseekDefaults[0]?.scope).toBe("INSTANCE");
+            expect(deepseekDefaults[0]?.status).toBe("READY");
+            expect(deepseekDefaults[0]?.hasKey).toBe(true);
+            expect(
+                connections.filter(
+                    (connection) =>
+                        connection.providerId === "deepseek" && connection.scope === "USER",
+                ),
+                "the instance administrator must not create a second USER DeepSeek connection",
+            ).toHaveLength(0);
+
+            const modelConfig = await getJson<Record<string, string>>(
+                request,
+                trace,
+                "instance-model-config",
+                "/api/v1/config/model-config?layer=instance",
+                account,
+            );
+            expect(modelConfig.profile, "instance model profile must be written").toBeTruthy();
+            expect(JSON.parse(modelConfig.profile!)).toEqual({
+                providerId: "deepseek",
+                connectionKey: "default",
+                model: "deepseek-flash",
+            });
+
+            // The wizard may land directly in the single default workspace, or on the picker when
+            // the login happened before the seed finished creating it. `enterPreparedWorkbench`
+            // covers both real user paths without synthesising navigation state.
+            await enterPreparedWorkbench(page, workspaceId);
+            await waitForControlPlaneAgentReady(
+                request,
+                goldPathHeaders(account, workspaceId),
+                REAL_PROVIDER_POLL_MS.terminalRun,
+            );
+
+            trace.enter(8, "create a session with the default Agent");
+            const sessionId = await createDefaultAgentSessionThroughUi(page, workspaceId, ledger);
+            const session = await getJson<{
+                agentPrincipalId?: string;
+                workspaceId?: string;
+            }>(
+                request,
+                trace,
+                "session-readback",
+                `/api/v1/sessions/${sessionId}`,
+                account,
+                workspaceId,
+            );
+            expect(session.agentPrincipalId).toBe(leadId);
+            expect(session.workspaceId).toBe(workspaceId);
+            // The composer must have an event stream before the first send; `message_only`
+            // disconnects and reconnects it, and the next send waits for that reconnection itself.
+            await waitForSseConnected(trace);
+
+            trace.enter(9, "ordinary message without To/CC");
+            const ordinaryText = `task-1691 ordinary ${nonce}`;
+            const ordinary = await sendChatMessage(page, ordinaryText, ledger, "ordinary-message");
+            expect(ordinary.response.status(), ledger.describe("ordinary-message")).toBe(202);
+            expect(ordinary.body.status).toBe("message_only");
+            expect(ordinary.body.messageId).toMatch(/^[0-9a-f-]{36}$/i);
+            expect(ordinary.body.runId).toBeNull();
+            await expectUserMessageText(page, ordinaryText);
+            await expect(page.getByTestId("provider-binding-guide-body")).toHaveCount(0);
+            await expect(page.getByTestId("chat-stop-button")).toHaveCount(0);
+
+            trace.enter(10, "message addressed to Lead");
+            await addressParticipant(page, leadId, "Lead");
+            const leadText = `task-1691 To Lead ${nonce}: reply with one short confirmation.`;
+            const targeted = await sendChatMessage(page, leadText, ledger, "lead-message");
+            expect([200, 202], ledger.describe("lead-message")).toContain(
+                targeted.response.status(),
+            );
+            expect(targeted.body.runId, "To Lead must create an Agent Run").toMatch(
+                /^[0-9a-f-]{36}$/i,
+            );
+            await expectUserMessageText(page, leadText);
+
+            trace.enter(11, "Lead assistant reply");
+            await waitForRunSucceeded(
+                request,
+                account,
+                workspaceId,
+                targeted.body.runId!,
+                REAL_PROVIDER_POLL_MS.terminalRun,
+            );
+            const reply = await expectAssistantReply(page, REAL_PROVIDER_POLL_MS.sseWindow);
+            expect(reply, "Lead reply must not be blank").toMatch(/\S/);
+            await expect(page.getByTestId("message-error")).toHaveCount(0);
+        } catch (cause) {
+            const failure = trace.failure(cause);
+            console.error(JSON.stringify(trace.snapshot()));
+            await test.info().attach("first-install-trace.json", {
+                body: JSON.stringify(
+                    {
+                        ...trace.snapshot(),
+                        failure: failure.message,
+                    },
+                    null,
+                    2,
+                ),
+                contentType: "application/json",
+            });
+            await ledger.attachOnFailure(test.info(), page, cause);
+            throw failure;
+        }
+    });
+});

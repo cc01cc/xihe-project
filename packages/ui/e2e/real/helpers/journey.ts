@@ -26,6 +26,7 @@ export interface JourneyContext {
 export async function waitForControlPlaneAgentReady(
     request: APIRequestContext,
     headers: Record<string, string>,
+    timeoutMs = 45_000,
 ): Promise<void> {
     let lastObserved = "unobserved";
     await expect
@@ -56,7 +57,7 @@ export async function waitForControlPlaneAgentReady(
                 }
             },
             {
-                timeout: 45_000, // timeout-exempt: boot（CP agent readiness 轮询）
+                timeout: timeoutMs, // timeout-exempt: boot（CP agent readiness 轮询）
                 intervals: [250, 500, 1000, 2000],
                 message: `CP Agent readiness did not reach up/up/ready; last observation: ${lastObserved}`,
             },

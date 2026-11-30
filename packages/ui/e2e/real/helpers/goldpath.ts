@@ -273,11 +273,14 @@ export async function sendFirstMessage(
     return body.runId!;
 }
 
-export async function expectAssistantReply(page: Page): Promise<string> {
+export async function expectAssistantReply(
+    page: Page,
+    timeoutMs: number = LONG_TIMEOUT_MS,
+): Promise<string> {
     const assistant = page.locator('[data-slot="message"][data-align="start"]').last();
     await expect
         .poll(async () => (await assistant.innerText().catch(() => "")).trim(), {
-            timeout: LONG_TIMEOUT_MS,
+            timeout: timeoutMs,
             intervals: [500, 1_000],
             message: "assistant first reply must render with non-empty text",
         })
@@ -314,6 +317,7 @@ export async function waitForRunSucceeded(
     account: GoldPathAccount,
     workspaceId: string,
     runId: string,
+    timeoutMs: number = LONG_TIMEOUT_MS,
 ): Promise<void> {
     await expect
         .poll(
@@ -326,7 +330,7 @@ export async function waitForRunSucceeded(
                 return body.status ?? "unknown";
             },
             {
-                timeout: LONG_TIMEOUT_MS,
+                timeout: timeoutMs,
                 intervals: [500, 1_000],
                 message: `run ${runId} must reach a successful terminal state`,
             },
