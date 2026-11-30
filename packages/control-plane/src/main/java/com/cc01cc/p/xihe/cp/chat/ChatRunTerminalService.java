@@ -13,6 +13,9 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.InboxRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.RunCheckpointService;
+import com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
+import com.cc01cc.p.xihe.cp.trigger.TriggerTypes;
 import jakarta.persistence.EntityManager;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -172,6 +175,7 @@ public class ChatRunTerminalService {
     private final ChatRunGuidanceService chatRunGuidanceService;
     private final ChatRunTransportService transportAttempts;
     private final com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor;
+    private final TriggerEventPublisher triggerEvents;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher; private final com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
 
     public ChatRunTerminalService(
@@ -193,6 +197,7 @@ public class ChatRunTerminalService {
     ChatRunGuidanceService chatRunGuidanceService,
             ChatRunTransportService transportAttempts,
             com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor,
+            TriggerEventPublisher triggerEvents,
             // PLAN-0648 task-34: the terminal choke point also signals run termination to the wake
             // fan-out (`ChatRunTerminalizedEvent`); until now nothing published it, so every awaiter
             // sat until its timeout and starved later rounds on the per-session executor.
@@ -216,6 +221,7 @@ public class ChatRunTerminalService {
         this.chatRunGuidanceService = chatRunGuidanceService;
         this.transportAttempts = transportAttempts;
         this.governor = governor;
+        this.triggerEvents = triggerEvents;
         this.eventPublisher = eventPublisher; this.agentRunTokens = agentRunTokens;
     }
 
@@ -278,6 +284,7 @@ public class ChatRunTerminalService {
             return new TerminalResult(Outcome.LOST, run.getStatus());
         }
         entityManager.refresh(run); agentRunTokens.revokeForRun(runId);
+        publishChatRunTerminal(run, session, terminalAt);
 
         // PLAN-0670 M2c / BL-293: persist the inbound truncation marker that CP already relayed to
         // the UI. It is the SAME parsed done payload, not a re-read/re-derivation (BL-293 hardening);
@@ -363,6 +370,69 @@ public class ChatRunTerminalService {
         } else {
             publish.run();
         }
+    }
+
+    /**
+     * D-1980 / task-1710: the durable {@code chat.run.terminal} fact shares the terminal CAS
+     * transaction, so a crash after commit leaves a recoverable event and a failed insert rolls the
+     * status back. The in-process {@link ChatRunTerminalizedEvent} remains a separate observer hint.
+     */
+    private void publishChatRunTerminal(ChatRun run, Session session, Instant terminalAt) {
+        String workspaceId = run.getWorkspaceId();
+        if (workspaceId == null || workspaceId.isBlank()) {
+            // trigger_events is workspace-scoped; a workspace-less (pure-chat) run has no tenant
+            // boundary to publish into, so it keeps today's terminal behaviour without an event.
+            logger.debug("[LIFECYCLE] service=cp event=chat_run_terminal_event_skipped runId={} "
+                    + "reason=workspace_missing", run.getId());
+            return;
+        }
+        Instant occurredAt = run.getTerminalAt() == null ? terminalAt : run.getTerminalAt();
+        ObjectNode payload = SHARED_OBJECT_MAPPER.createObjectNode();
+        payload.put("runId", run.getId().toString());
+        payload.put("sessionId", run.getSessionId());
+        payload.put("status", run.getStatus());
+        payload.put("terminalOutcome", run.getTerminalOutcome());
+        payload.put("terminalAt", occurredAt.toString());
+        String parentRunId = parentRunId(run, session);
+        if (parentRunId != null) {
+            payload.put("parentRunId", parentRunId);
+        }
+        triggerEvents.publish(new TriggerRecords.EventDraft(
+                "chat.run.terminal:" + run.getId(),
+                TriggerTypes.EventType.CHAT_RUN_TERMINAL,
+                UUID.fromString(workspaceId),
+                TriggerTypes.SourceKind.CHAT_RUN,
+                run.getId().toString(),
+                TriggerTypes.ActorKind.SYSTEM,
+                "system",
+                "chat_run",
+                run.getId().toString(),
+                null,
+                TriggerTypes.Visibility.SESSION,
+                occurredAt,
+                payload,
+                null,
+                null,
+                null,
+                0));
+    }
+
+    /**
+     * The event carries the structural parent when one exists: a wake run's durable wake edge
+     * ({@code chat_runs.parent_run_id}) or a spawn child's parent run
+     * ({@code sessions.spawned_from_run_id}). Spawn rows deliberately keep {@code parent_run_id}
+     * NULL, so the session lineage is the only source for them.
+     */
+    private static String parentRunId(ChatRun run, Session session) {
+        String direct = run.getParentRunId();
+        if (direct != null && !direct.isBlank()) {
+            return direct;
+        }
+        if (Session.KIND_SPAWN.equals(session.getKind())
+                && session.getSpawnedFromRunId() != null) {
+            return session.getSpawnedFromRunId().toString();
+        }
+        return null;
     }
 
     /**

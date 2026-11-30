@@ -21,6 +21,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.trigger.TriggerEventStore;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -28,6 +29,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -74,6 +77,8 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
 
     @MockitoSpyBean
     private ChatRunHistoryWriter historyWriter;
+    @MockitoSpyBean
+    private TriggerEventStore triggerEventStore;
 
     private String userId;
     private String workspaceId;
@@ -255,6 +260,23 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void triggerEventInsertFailureRollsBackTerminalAndHistory() {
+        RunFixture root = createRun(createSession("trigger-failure-root", null, null));
+        doThrow(new DataAccessResourceFailureException("forced trigger event failure"))
+                .when(triggerEventStore).insertOrGet(any());
+
+        assertThrows(DataAccessException.class, () -> terminalService.terminalize(
+                request(root, "succeeded", "success", null,
+                        ChatRunTerminalService.TerminalSource.STREAM)));
+
+        ChatRun run = chatRunRepository.findById(root.run().getId()).orElseThrow();
+        assertEquals("running", run.getStatus());
+        assertNull(run.getTerminalAt());
+        assertTrue(historyRepository.findByRunIdOrderBySequenceAsc(run.getId()).isEmpty());
+        assertEquals(0, terminalEventCount(root.run().getId().toString()));
+    }
+
+    @Test
     void concurrentTerminalRequestsHaveOneCasWinner() throws Exception {
         RunFixture root = createRun(createSession("cas-winner-root", null, null));
         CountDownLatch ready = new CountDownLatch(2);
@@ -285,6 +307,8 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
             assertNotNull(terminal.getTerminalAt());
             assertEquals(1, historyRepository.findByRunIdOrderBySequenceAsc(terminal.getId()).size(),
                     "exactly one history row — only the CAS winner writes one");
+            assertEquals(1, terminalEventCount(terminal.getId().toString()),
+                    "exactly one chat.run.terminal event — only the CAS winner writes one");
         } finally {
             start.countDown();
             executor.shutdownNow();
@@ -346,6 +370,7 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     private Session createSession(String title, String kind, RunFixture parent) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         if (kind != null) {
             session.setKind(kind);
             session.setSpawnedFromSessionId(parent.session().getId());
@@ -368,6 +393,12 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
 
     private Session createSession(String title) {
         return createSession(title, null, null);
+    }
+
+    private int terminalEventCount(String runId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM trigger_events WHERE event_key = ?",
+                Integer.class, "chat.run.terminal:" + runId);
     }
 
     private ArrayNode capabilitySnapshot() {

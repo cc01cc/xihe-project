@@ -102,6 +102,8 @@ class ChatRunTerminalCollisionTest extends AbstractIntegrationTest {
         sessionId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, userId, "Collision Test");
         session.setId(UUID.fromString(sessionId));
+        session.setConfigSnapshot(
+                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode());
         sessionRepository.save(session);
 
         requestQueue.clear();
@@ -138,6 +140,8 @@ class ChatRunTerminalCollisionTest extends AbstractIntegrationTest {
                 "the emitted frame must name the run: " + frames);
         assertEquals(1, terminalHistoryCount(winnerRunId),
                 "the winner writes exactly one terminal record");
+        assertEquals(1, terminalEventCount(winnerRunId),
+                "the winner writes exactly one durable terminal event");
     }
 
     @Test
@@ -165,6 +169,8 @@ class ChatRunTerminalCollisionTest extends AbstractIntegrationTest {
                         .filter(frame -> frame.startsWith("error:") || frame.startsWith("done:")).toList(),
                 "the loser must not emit a terminal frame: " + added);
         assertEquals(1, terminalHistoryCount(runId), "the run keeps exactly one terminal record");
+        assertEquals(1, terminalEventCount(runId),
+                "the reconciler's event must not be duplicated by the drain");
         assertEquals("QUEUE_EXPIRED", jdbcTemplate.queryForObject(
                 "SELECT error_code FROM chat_runs WHERE id = CAST(? AS UUID)", String.class, runId),
                 "the first writer's code must survive");
@@ -185,5 +191,11 @@ class ChatRunTerminalCollisionTest extends AbstractIntegrationTest {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_run_history WHERE run_id = CAST(? AS UUID)",
                 Integer.class, runId);
+    }
+
+    private int terminalEventCount(String runId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM trigger_events WHERE event_key = ?",
+                Integer.class, "chat.run.terminal:" + runId);
     }
 }
