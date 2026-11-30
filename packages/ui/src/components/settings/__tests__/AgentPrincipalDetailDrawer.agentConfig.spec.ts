@@ -8,7 +8,7 @@ import { setSelectValue } from "../../../test-utils/select";
 import AgentPrincipalDetailDrawer, {
     type AgentPrincipalDetail,
 } from "../AgentPrincipalDetailDrawer.vue";
-import WorkspaceAgentsPanel from "../../../features/workspace/components/WorkspaceAgentsPanel.vue";
+import WorkspaceMembersView from "../../../features/workspace/pages/WorkspaceMembersView.vue";
 
 /**
  * task-959 / R38：智能体配置信息架构。
@@ -28,6 +28,7 @@ const PRINCIPAL_ID = "77777777-7777-4777-8777-777777777777";
 
 const apiMock = vi.hoisted(() => ({
     getWorkspaceAgents: vi.fn<() => Promise<unknown[]>>(),
+    listWorkspaceMembers: vi.fn<() => Promise<unknown[]>>(),
     request: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
     getAgentRoles: vi.fn<(workspaceId: string | null, principalId: string) => Promise<unknown[]>>(),
     updateAgentPrincipal: vi.fn<(principalId: string, body: unknown) => Promise<unknown>>(),
@@ -43,18 +44,22 @@ const apiMock = vi.hoisted(() => ({
     listWorkspaceAgentSpawnSessions: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 
-vi.mock("../../../composables/api", () => ({
-    api: apiMock,
-    request: apiMock.request,
-    ApiError: class MockApiError extends Error {
-        problem: { code: string; detail?: string; status?: number };
-        constructor(code: string, detail = "mock error", status?: number) {
-            super(detail);
-            this.name = "MockApiError";
-            this.problem = { code, detail, status };
-        }
-    },
-}));
+vi.mock("../../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    return {
+        ...actual,
+        api: apiMock,
+        request: apiMock.request,
+        ApiError: class MockApiError extends Error {
+            problem: { code: string; detail?: string; status?: number };
+            constructor(code: string, detail = "mock error", status?: number) {
+                super(detail);
+                this.name = "MockApiError";
+                this.problem = { code, detail, status };
+            }
+        },
+    };
+});
 
 vi.mock("../../../stores/config", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -88,7 +93,7 @@ vi.mock("vue-router", async (importOriginal) => {
     const actual = await importOriginal<typeof import("vue-router")>();
     return {
         ...actual,
-        useRoute: () => ({ params: {}, query: {} }),
+        useRoute: () => ({ params: { workspaceId: WORKSPACE_ID }, query: {} }),
         useRouter: () => ({
             replace: vi.fn<() => Promise<void>>(() => Promise.resolve()),
             push: vi.fn<() => Promise<void>>(() => Promise.resolve()),
@@ -169,15 +174,19 @@ function boundAgent(snapshot: Array<Record<string, unknown>> = []) {
 }
 
 async function mountPanel() {
-    const wrapper = mount(WorkspaceAgentsPanel, {
+    const wrapper = mount(WorkspaceMembersView, {
         attachTo: document.body,
-        props: { workspaceId: WORKSPACE_ID },
         global: {
             plugins: [i18n, createPinia()],
             stubs: { RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } },
         },
     });
     await flushPromises();
+    const expand = wrapper.find(`[data-testid="workspace-agent-expand-${PRINCIPAL_ID}"]`);
+    if (expand.exists()) {
+        await expand.trigger("click");
+        await flushPromises();
+    }
     return wrapper;
 }
 
@@ -199,6 +208,7 @@ async function click(testidValue: string): Promise<void> {
 beforeEach(() => {
     document.body.innerHTML = "";
     apiMock.getWorkspaceAgents.mockReset();
+    apiMock.listWorkspaceMembers.mockReset();
     apiMock.request.mockReset();
     apiMock.getAgentRoles.mockReset();
     apiMock.updateAgentPrincipal.mockReset();
@@ -214,6 +224,7 @@ beforeEach(() => {
     apiMock.listWorkspaceAgentSpawnSessions.mockReset();
 
     apiMock.getWorkspaceAgents.mockResolvedValue([boundAgent([])]);
+    apiMock.listWorkspaceMembers.mockResolvedValue([]);
     apiMock.request.mockResolvedValue({ agents: [], bindableCandidates: [] });
     apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ACTOR);
     apiMock.getMcpConfig.mockResolvedValue({ mcpServers: {} });
