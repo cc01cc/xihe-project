@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { ref } from "vue";
 import ColorSchemePanel from "../ColorSchemePanel.vue";
 import { RadioGroup } from "../../ui/radio-group";
+import { SelectItem } from "../../ui/select";
 import {
     COLOR_SCHEMES,
     COLOR_SCHEME_ATTRIBUTE,
@@ -11,6 +12,14 @@ import {
     DEFAULT_COLOR_SCHEME,
 } from "../../../lib/colorScheme";
 import { __resetColorSchemeSingletonForTests } from "../../../composables/useColorScheme";
+import {
+    CODE_FONT_STORAGE_KEY,
+    CODE_THEME_STORAGE_KEY,
+    resolveCodeFont,
+    useCodeTheme,
+} from "../../../composables/useCodeTheme";
+import { NAMED_CODE_THEMES } from "../../../composables/codeThemes";
+import { findSelectRoot, openSelect } from "../../../test-utils/select";
 
 /**
  * task-48 M2：设置区 · 外观 · 配色方案面板。
@@ -48,6 +57,16 @@ const messages = {
                     stone: "暖石 Stone",
                     zinc: "锌 Zinc",
                 },
+                codeThemeLabel: "代码配色",
+                codeThemeFollow: "跟随主题",
+            },
+            codeFont: {
+                label: "代码字体",
+                hint: "立即应用到所有代码编辑器，并记住到本机。",
+                follow: "跟随默认",
+                cascadia: "Cascadia Code",
+                jetbrains: "JetBrains Mono",
+                consolas: "Consolas",
             },
         },
     },
@@ -59,8 +78,17 @@ function mountPanel() {
     return mount(ColorSchemePanel, { global: { plugins: [i18n] } });
 }
 
+function cssColor(value: string): string {
+    const probe = document.createElement("div");
+    probe.style.color = value;
+    return probe.style.color;
+}
+
 beforeEach(() => {
     setColorMode.mockClear();
+    const codeTheme = useCodeTheme();
+    codeTheme.setCodeTheme("follow");
+    codeTheme.setCodeFont("system");
     localStorage.clear();
     document.documentElement.removeAttribute(COLOR_SCHEME_ATTRIBUTE);
     __resetColorSchemeSingletonForTests();
@@ -116,13 +144,13 @@ describe("ColorSchemePanel", () => {
 
     it("DEFAULT 角标只在默认方案项上出现", () => {
         const wrapper = mountPanel();
-        const marker = '[data-testid="settings-color-scheme-neutral"]';
+        const marker = `[data-testid="settings-color-scheme-${DEFAULT_COLOR_SCHEME}"]`;
         expect(wrapper.find(marker).text()).toContain("DEFAULT");
+        const other = COLOR_SCHEMES.find((scheme) => scheme !== DEFAULT_COLOR_SCHEME)!;
         expect(
-            wrapper.find('[data-testid="settings-color-scheme-slate"]').text(),
+            wrapper.find(`[data-testid="settings-color-scheme-${other}"]`).text(),
             "非默认项不该带 DEFAULT 角标",
         ).not.toContain("DEFAULT");
-        expect(DEFAULT_COLOR_SCHEME).toBe("neutral");
     });
 
     /**
@@ -147,5 +175,84 @@ describe("ColorSchemePanel", () => {
         await wrapper.find('[data-testid="settings-color-mode-dark"]').trigger("click");
 
         expect(setColorMode).toHaveBeenCalledWith("dark");
+    });
+
+    it("主题 hover/focus 只预览，关闭列表恢复已提交值", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+        const sample = wrapper.get('[data-testid="settings-code-theme-sample"]')
+            .element as HTMLElement;
+        expect(sample.style.backgroundColor).toBe("var(--background)");
+
+        await openSelect(wrapper, '[data-testid="settings-code-theme"]');
+        const darkItem = wrapper
+            .findAllComponents(SelectItem)
+            .find((item) => item.text().includes("GitHub Dark"));
+        expect(darkItem, "GitHub Dark option must be mounted").toBeTruthy();
+        await darkItem!.trigger("focus");
+        await flushPromises();
+
+        expect(sample.style.backgroundColor).toBe(
+            cssColor(NAMED_CODE_THEMES.githubDark.preview.background),
+        );
+        expect(localStorage.getItem(CODE_THEME_STORAGE_KEY)).toBeNull();
+
+        await findSelectRoot(wrapper, '[data-testid="settings-code-theme"]')!.vm.$emit(
+            "update:open",
+            false,
+        );
+        await flushPromises();
+        expect(sample.style.backgroundColor).toBe("var(--background)");
+    });
+
+    it("主题点击才提交，预览值落库并保持", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+        await openSelect(wrapper, '[data-testid="settings-code-theme"]');
+        const darkItem = wrapper
+            .findAllComponents(SelectItem)
+            .find((item) => item.text().includes("GitHub Dark"));
+        await darkItem!.trigger("focus");
+        await darkItem!.trigger("pointerup");
+        await flushPromises();
+
+        expect(localStorage.getItem(CODE_THEME_STORAGE_KEY)).toBe("githubDark");
+        const sample = wrapper.get('[data-testid="settings-code-theme-sample"]')
+            .element as HTMLElement;
+        expect(sample.style.backgroundColor).toBe(
+            cssColor(NAMED_CODE_THEMES.githubDark.preview.background),
+        );
+    });
+
+    it("字体 hover 只改预览区，关闭后恢复已提交字体栈", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+        const sample = wrapper.get('[data-testid="settings-code-theme-sample"]')
+            .element as HTMLElement;
+        const committedFamily = sample.style.fontFamily;
+
+        await openSelect(wrapper, '[data-testid="settings-code-font"]');
+        const jetbrainsItem = wrapper
+            .findAllComponents(SelectItem)
+            .find((item) => item.text().includes("JetBrains Mono"));
+        await jetbrainsItem!.trigger("focus");
+        await flushPromises();
+
+        expect(sample.style.fontFamily).toContain("JetBrains Mono");
+        expect(localStorage.getItem(CODE_FONT_STORAGE_KEY)).toBeNull();
+
+        await findSelectRoot(wrapper, '[data-testid="settings-code-font"]')!.vm.$emit(
+            "update:open",
+            false,
+        );
+        await flushPromises();
+        expect(sample.style.fontFamily).toBe(committedFamily);
+    });
+
+    it("首选字体缺失时解析到第一个已安装回落字体", () => {
+        expect(resolveCodeFont("jetbrains", (family) => family === "Consolas")).toEqual({
+            installed: false,
+            resolvedFamily: "Consolas",
+        });
     });
 });

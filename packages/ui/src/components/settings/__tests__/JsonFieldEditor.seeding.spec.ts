@@ -31,7 +31,10 @@ function testI18n() {
                     jsonFieldInvalid: "非法",
                     jsonFieldInvalidDetail: "详情",
                     jsonFormat: "格式化",
+                    apiRequest: { variables: "变量" },
                 },
+                chat: { copy: "复制" },
+                common: { reset: "重置" },
             },
         },
     });
@@ -99,5 +102,26 @@ describe("JsonFieldEditor 格式化时机", () => {
         await flushPromises();
 
         expect(jsonDocText(wrapper, "json-field")).toBe(handcrafted);
+    });
+
+    it("frameless 只去掉宿主边框，默认变体仍保留边框", () => {
+        const framed = mountEditor("{}");
+        const frameless = mount(JsonFieldEditor, {
+            props: {
+                modelValue: "{}",
+                controlId: "json-host",
+                testId: "json-field",
+                frameless: true,
+            },
+            global: { plugins: [testI18n()] },
+        });
+
+        const framedHost = framed.get('[data-testid="json-field"]');
+        expect(framedHost.classes()).toContain("border");
+        expect(framedHost.classes()).toContain("border-input");
+
+        const framelessHost = frameless.get('[data-testid="json-field"]');
+        expect(framelessHost.classes()).not.toContain("border");
+        expect(framelessHost.classes()).not.toContain("border-input");
     });
 });

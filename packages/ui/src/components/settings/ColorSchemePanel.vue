@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Label } from "../ui/label";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
@@ -7,8 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { useColorScheme } from "../../composables/useColorScheme";
 import { useTheme } from "../../composables/useTheme";
 import {
+    CODE_FONT_STACKS,
+    resolveCodeFont,
     useCodeTheme,
     type CodeFontPreference,
+    type CodeFontResolution,
     type CodeThemePreference,
 } from "../../composables/useCodeTheme";
 import { NAMED_CODE_THEME_LIST, type CodeThemePreview } from "../../composables/codeThemes";
@@ -33,7 +36,26 @@ import SettingsSectionCard from "./SettingsSectionCard.vue";
 const { t } = useI18n();
 const { colorScheme, setColorScheme } = useColorScheme();
 const { colorMode, setColorMode } = useTheme();
-const { codeTheme, setCodeTheme, codeFont, setCodeFont } = useCodeTheme();
+const {
+    codeTheme,
+    setCodeTheme,
+    codeFont,
+    setCodeFont,
+    previewedCodeTheme,
+    previewedCodeFont,
+    previewCodeTheme,
+    previewCodeFont,
+    clearCodeThemePreview,
+    clearCodeFontPreview,
+} = useCodeTheme();
+const themeMenuOpen = ref(false);
+const fontMenuOpen = ref(false);
+watch(themeMenuOpen, (open) => {
+    if (!open) clearCodeThemePreview();
+});
+watch(fontMenuOpen, (open) => {
+    if (!open) clearCodeFontPreview();
+});
 
 const SCHEME_LABEL_KEYS: Record<ColorScheme, string> = {
     neutral: "settings.colorScheme.options.neutral",
@@ -81,19 +103,49 @@ const codeThemeOptions = computed<CodeThemeOption[]>(() => [
 ]);
 
 const activeCodeThemePreview = computed<CodeThemePreview>(() => {
-    return codeThemeOptions.value.find((option) => option.value === codeTheme.value)!.preview;
+    return (
+        codeThemeOptions.value.find((option) => option.value === previewedCodeTheme.value) ??
+        codeThemeOptions.value[0]!
+    ).preview;
 });
 const codeSampleNumberColor = computed(
     () =>
         `color-mix(in srgb, ${activeCodeThemePreview.value.accent} 65%, ${activeCodeThemePreview.value.foreground})`,
 );
-const codeFontOptions = computed<Array<{ value: CodeFontPreference; label: string }>>(() => [
-    { value: "system", label: t("settings.codeFont.follow") },
-    { value: "cascadia", label: t("settings.codeFont.cascadia") },
-    { value: "jetbrains", label: t("settings.codeFont.jetbrains") },
-    { value: "consolas", label: t("settings.codeFont.consolas") },
-]);
+interface CodeFontOption {
+    value: CodeFontPreference;
+    label: string;
+    resolution: CodeFontResolution;
+}
+const codeFontOptions = computed<CodeFontOption[]>(() => {
+    const values: CodeFontPreference[] = ["system", "cascadia", "jetbrains", "consolas"];
+    const labelKeys: Record<CodeFontPreference, string> = {
+        system: "settings.codeFont.follow",
+        cascadia: "settings.codeFont.cascadia",
+        jetbrains: "settings.codeFont.jetbrains",
+        consolas: "settings.codeFont.consolas",
+    };
+    return values.map((value) => ({
+        value,
+        label: t(labelKeys[value]),
+        resolution: resolveCodeFont(value),
+    }));
+});
+const activeCodeFontStack = computed(() => CODE_FONT_STACKS[previewedCodeFont.value]);
+const activeCodeFontOption = computed(
+    () =>
+        codeFontOptions.value.find((option) => option.value === previewedCodeFont.value) ??
+        codeFontOptions.value[0]!,
+);
 const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
+
+function commitCodeTheme(value: unknown): void {
+    setCodeTheme(value as CodeThemePreference);
+}
+
+function commitCodeFont(value: unknown): void {
+    setCodeFont(value as CodeFontPreference);
+}
 </script>
 
 <template>
@@ -191,8 +243,9 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                 {{ t("settings.colorScheme.codeThemeLabel") }}
             </label>
             <Select
+                v-model:open="themeMenuOpen"
                 :model-value="codeTheme"
-                @update:model-value="(value) => setCodeTheme(value as CodeThemePreference)"
+                @update:model-value="commitCodeTheme"
             >
                 <SelectTrigger
                     id="settings-code-theme"
@@ -206,6 +259,7 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                         v-for="option in codeThemeOptions"
                         :key="option.value"
                         :value="option.value"
+                        @focus="previewCodeTheme(option.value)"
                     >
                         <span class="flex min-w-0 items-center gap-2">
                             <span
@@ -238,7 +292,7 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                 :style="{
                     backgroundColor: activeCodeThemePreview.background,
                     color: activeCodeThemePreview.foreground,
-                    fontFamily: 'var(--xh-code-font, monospace)',
+                    fontFamily: activeCodeFontStack,
                 }"
             ><code><span :style="{ color: activeCodeThemePreview.foreground, fontWeight: 600 }">"model"</span><span>: </span><span :style="{ color: activeCodeThemePreview.accent }">"gpt-4o"</span>,
   <span :style="{ color: activeCodeThemePreview.foreground, fontWeight: 600 }">"temperature"</span><span>: </span><span :style="{ color: codeSampleNumberColor }">0.2</span>,
@@ -248,8 +302,9 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                     {{ t("settings.codeFont.label") }}
                 </label>
                 <Select
+                    v-model:open="fontMenuOpen"
                     :model-value="codeFont"
-                    @update:model-value="(value) => setCodeFont(value as CodeFontPreference)"
+                    @update:model-value="commitCodeFont"
                 >
                     <SelectTrigger
                         id="settings-code-font"
@@ -263,13 +318,32 @@ const isDefault = computed(() => colorScheme.value === DEFAULT_COLOR_SCHEME);
                             v-for="option in codeFontOptions"
                             :key="option.value"
                             :value="option.value"
+                            @focus="previewCodeFont(option.value)"
                         >
-                            {{ option.label }}
+                            <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+                            <span
+                                v-if="option.value !== 'system' && !option.resolution.installed"
+                                class="shrink-0 text-xs text-muted-foreground"
+                            >
+                                → {{ option.resolution.resolvedFamily }}
+                            </span>
                         </SelectItem>
                     </SelectContent>
                 </Select>
                 <p class="mt-1 text-xs text-muted-foreground">
                     {{ t("settings.codeFont.hint") }}
+                </p>
+                <p
+                    v-if="
+                        activeCodeFontOption.value !== 'system' &&
+                        !activeCodeFontOption.resolution.installed
+                    "
+                    data-testid="settings-code-font-fallback"
+                    class="mt-1 text-xs text-foreground/70"
+                    role="status"
+                >
+                    {{ activeCodeFontOption.label }} →
+                    {{ activeCodeFontOption.resolution.resolvedFamily }}
                 </p>
             </div>
         </div>

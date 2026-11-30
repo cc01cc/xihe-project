@@ -58,7 +58,6 @@ const selected = ref<ApiRequestTemplate | null>(null);
 const selectedBuiltin = ref(false);
 /** task-34：JSON 编辑区（CodeMirror 6）句柄 —— 变量插入要落在光标处。 */
 const editorRef = ref<InstanceType<typeof JsonFieldEditor> | null>(null);
-const selectedType = ref("");
 const diagnostics = ref<TemplateDiagnostic[]>([]);
 const validating = ref(false);
 const submitting = ref(false);
@@ -165,7 +164,6 @@ onMounted(async () => {
             (item) => item.status === "published",
         );
         if (selected.value) selectedBuiltin.value = isBuiltinRow(selected.value);
-        selectedType.value = types.value[0] ? typeKey(types.value[0]) : "";
     } catch (cause) {
         if (currentGeneration !== generation) return;
         logger.warn("API request editor metadata load failed", cause);
@@ -184,6 +182,25 @@ onMounted(async () => {
 function typeKey(item: ApiInputType) {
     return item.apiTypeId + "@" + item.version;
 }
+function builtinForType(item: ApiInputType): ApiRequestTemplate | undefined {
+    return builtins.value.find(
+        (candidate) =>
+            candidate.apiTypeId === item.apiTypeId &&
+            candidate.apiTypeVersion === item.version &&
+            candidate.status === "published",
+    );
+}
+const selectedIsPersisted = computed(() => {
+    const current = selected.value;
+    if (!current) return false;
+    return templates.value.some(
+        (item) => item.id === current.id && item.version === current.version,
+    );
+});
+const canSelectDraftType = computed(() =>
+    Boolean(selected.value && !selectedBuiltin.value && !selectedIsPersisted.value),
+);
+const hasAvailableType = computed(() => types.value.some((type) => Boolean(builtinForType(type))));
 function select(item: ApiRequestTemplate) {
     selected.value = { ...item };
     selectedBuiltin.value = isBuiltinRow(item);
@@ -197,26 +214,45 @@ function selectBuiltinRow(item: ApiRequestTemplate) {
     error.value = "";
 }
 function create() {
-    const type = types.value.find((item) => typeKey(item) === selectedType.value);
-    const builtin = builtins.value.find(
-        (item) => item.apiTypeId === type?.apiTypeId && item.apiTypeVersion === type.version,
-    );
-    if (!type || !builtin) {
-        error.value = t("settings.apiRequest.defaultUnavailable");
-        return;
-    }
     selected.value = {
         id: crypto.randomUUID(),
         version: 1,
         name: t("settings.apiRequest.untitled"),
         description: "",
-        apiTypeId: type.apiTypeId,
-        apiTypeVersion: type.version,
-        bodySource: builtin.bodySource,
+        apiTypeId: "",
+        apiTypeVersion: 0,
+        bodySource: "",
         status: "draft",
     };
     selectedBuiltin.value = false;
     diagnostics.value = [];
+    error.value = "";
+}
+function selectDraftType(value: unknown) {
+    if (!selected.value || !canSelectDraftType.value) return;
+    if (typeof value !== "string") return;
+    const type = types.value.find((item) => typeKey(item) === value);
+    const builtin = type ? builtinForType(type) : undefined;
+    if (!type || !builtin) {
+        error.value = t("settings.apiRequest.defaultUnavailable");
+        return;
+    }
+    selected.value = {
+        ...selected.value,
+        apiTypeId: type.apiTypeId,
+        apiTypeVersion: type.version,
+        bodySource: builtin.bodySource,
+    };
+    diagnostics.value = [];
+    error.value = "";
+}
+function cancelDraft() {
+    if (!canSelectDraftType.value) return;
+    const first = latest.value[0];
+    selected.value = first ? { ...first } : null;
+    selectedBuiltin.value = false;
+    diagnostics.value = [];
+    error.value = "";
 }
 /**
  * task-964 B2：内置行级「复制为我的模板」——复制 body 到一条**新 id 的草稿**，
@@ -367,6 +403,10 @@ async function save(publish: boolean) {
         error.value = t("settings.apiRequest.nameRequired");
         return;
     }
+    if (!next.apiTypeId) {
+        error.value = t("settings.apiRequest.defaultUnavailable");
+        return;
+    }
     if (publish) {
         validating.value = true;
         const identity = selected.value;
@@ -426,31 +466,12 @@ async function save(publish: boolean) {
                 class="border-b p-2 md:border-b-0 md:border-r"
                 :aria-label="t('settings.apiRequest.templates')"
             >
-                <Select v-if="!readonly" v-model="selectedType">
-                    <SelectTrigger
-                        data-testid="api-request-type"
-                        :aria-label="t('settings.apiRequest.newTemplateType')"
-                        class="mb-2 w-full rounded-md border bg-background px-2 py-1 text-sm"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <!-- task-152 裁定保留 Select（4 项，不属 >8 项站点）；下限 min-w-60 让最长选项完整显示。 -->
-                    <SelectContent class="min-w-60">
-                        <SelectItem
-                            v-for="type in types"
-                            :key="typeKey(type)"
-                            :value="typeKey(type)"
-                        >
-                            {{ formatApiType(type.apiTypeId, null, t) }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
                 <button
                     v-if="!readonly"
                     type="button"
                     data-testid="api-request-new"
                     class="mb-2 w-full rounded-md border px-3 py-2 text-left text-sm disabled:opacity-60"
-                    :disabled="saving || types.length === 0"
+                    :disabled="saving || !hasAvailableType"
                     @click="create"
                 >
                     + {{ t("settings.apiRequest.new") }}
@@ -542,8 +563,48 @@ async function save(publish: boolean) {
             </nav>
             <div v-if="selected" class="min-w-0 space-y-3 p-4">
                 <div class="flex flex-wrap items-center gap-2 text-sm">
-                    <span>{{ formatApiType(selected.apiTypeId, null, t) }}</span>
+                    <div v-if="canSelectDraftType" class="flex min-w-0 flex-1 items-center gap-2">
+                        <Select
+                            :model-value="
+                                selected.apiTypeId
+                                    ? selected.apiTypeId + '@' + selected.apiTypeVersion
+                                    : ''
+                            "
+                            @update:model-value="selectDraftType"
+                        >
+                            <SelectTrigger
+                                data-testid="api-request-draft-type"
+                                :aria-label="t('settings.apiRequest.newTemplateType')"
+                                class="w-full rounded border bg-background px-2 py-1"
+                            >
+                                <SelectValue
+                                    :placeholder="t('settings.apiRequest.newTemplateType')"
+                                />
+                            </SelectTrigger>
+                            <!-- task-152 裁定保留 Select（4 项，不属 >8 项站点）；下限 min-w-60 让最长选项完整显示。 -->
+                            <SelectContent class="min-w-60">
+                                <SelectItem
+                                    v-for="type in types"
+                                    :key="typeKey(type)"
+                                    :value="typeKey(type)"
+                                    :disabled="!builtinForType(type)"
+                                >
+                                    <span class="min-w-0 flex-1 truncate">
+                                        {{ formatApiType(type.apiTypeId, null, t) }}
+                                    </span>
+                                    <span
+                                        v-if="!builtinForType(type)"
+                                        class="shrink-0 text-xs text-muted-foreground"
+                                    >
+                                        {{ t("settings.apiRequest.defaultUnavailable") }}
+                                    </span>
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <span v-else>{{ formatApiType(selected.apiTypeId, null, t) }}</span>
                     <Select
+                        v-if="!canSelectDraftType"
                         :model-value="String(selected?.version ?? '')"
                         @update:model-value="
                             (value) => {
@@ -616,6 +677,7 @@ async function save(publish: boolean) {
                     control-id="api-request-body-source"
                     test-id="api-request-body-source"
                     host-class="min-h-[32rem] max-h-[60vh]"
+                    frameless
                     label-id="api-json-label"
                     :disabled="readonly || selectedBuiltin"
                 />
@@ -653,7 +715,7 @@ async function save(publish: boolean) {
                         type="button"
                         data-testid="api-request-save-draft"
                         class="rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-                        :disabled="busy"
+                        :disabled="busy || !selected?.apiTypeId"
                         @click="save(false)"
                     >
                         {{ t("settings.apiRequest.saveDraft") }}
@@ -662,10 +724,19 @@ async function save(publish: boolean) {
                         type="button"
                         data-testid="api-request-publish"
                         class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-60"
-                        :disabled="busy"
+                        :disabled="busy || !selected?.apiTypeId"
                         @click="save(true)"
                     >
                         {{ t("settings.apiRequest.publish") }}
+                    </button>
+                    <button
+                        v-if="canSelectDraftType"
+                        type="button"
+                        data-testid="api-request-cancel-draft"
+                        class="rounded-md border px-3 py-2 text-sm"
+                        @click="cancelDraft"
+                    >
+                        {{ t("common.cancel") }}
                     </button>
                     <span
                         v-if="busy"

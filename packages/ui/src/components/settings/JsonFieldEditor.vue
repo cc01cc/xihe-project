@@ -52,6 +52,11 @@ const props = defineProps<{
      * API 模板的 `max-h-[60vh]` 曾被 `max-h-64` 压回 256px，看起来像被折叠。</p>
      */
     hostClass?: string;
+    /**
+     * task-1683：卡片本身已经提供容器边界时，去掉宿主边框，避免 JSON 编辑器出现
+     * 内外两层边框。焦点环仍由 CodeMirror 的 `cmFocus` 提供，不随边框一起移除。
+     */
+    frameless?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -78,6 +83,9 @@ const errorMessage = computed(() =>
     errorKind.value === "single-quotes"
         ? t("settings.jsonFieldDoubleQuotes")
         : t("settings.jsonFieldInvalid"),
+);
+const frameClasses = computed(() =>
+    props.frameless ? [] : ["border", "border-input", "rounded-lg", "hover:border-ring"],
 );
 
 /**
@@ -294,7 +302,8 @@ async function copyAll(): Promise<void> {
             ref="host"
             :data-testid="testId"
             :class="[
-                'min-w-0 cursor-text overflow-x-hidden overflow-y-auto rounded-lg border border-input bg-background font-mono text-sm outline-none transition-colors hover:border-ring',
+                'min-w-0 cursor-text overflow-x-hidden overflow-y-auto bg-background font-mono text-sm outline-none transition-colors',
+                frameClasses,
                 hostClass ?? 'max-h-80',
             ]"
             :aria-invalid="error ? 'true' : undefined"

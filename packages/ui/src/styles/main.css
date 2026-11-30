@@ -145,6 +145,9 @@
        判据（可复算）：CDP CSS.getPlatformFontsForNode 取 zh/lat/混排三段，全部同族 = 通过。 */
     --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
     --font-heading: var(--font-sans);
+    /* task-1683：代码字体偏好也必须覆盖 Tailwind 的 `font-mono`，否则只有 CodeMirror
+       的 `.cm-scroller` 变化，标签/预览/代码片段仍停在旧字体栈。 */
+    --font-mono: var(--xh-code-font, "Cascadia Code", "JetBrains Mono", Consolas, monospace);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);

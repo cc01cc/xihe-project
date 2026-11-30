@@ -71,7 +71,7 @@ function mountUserPanel() {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    i18n.global.locale.value = "zh-CN";
+    i18n.global.locale.value = "zh-Hans";
     vi.mocked(listApiInputTypes).mockResolvedValue({
         types: [{ apiTypeId: builtin.apiTypeId, version: 1, operation: "chat" }],
     } as Awaited<ReturnType<typeof listApiInputTypes>>);
@@ -109,7 +109,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    i18n.global.locale.value = "zh-CN";
+    i18n.global.locale.value = "zh-Hans";
 });
 
 describe("API request built-ins · task-964", () => {
