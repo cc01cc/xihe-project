@@ -4751,6 +4751,97 @@ paths:
           description: RUNTIME_UNAVAILABLE (dispatch unconfirmed; durable Job state becomes interrupted)
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '503': { description: BACKEND_DISABLED (workspace runs on the frozen docker execution backend; no host fallback), content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/workspaces/{workspaceId}/automation/subscriptions:
+    get:
+      tags: [workspace]
+      operationId: listAutomationSubscriptions
+      summary: List caller-visible automation subscriptions
+      description: |
+        `AUTOMATION_SELF_MANAGE` lists the caller's own user subscriptions; `AUTOMATION_MANAGE`
+        lists every owner in the workspace. Advice subscriptions belong to the approval face and are
+        not exposed here.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Automation subscriptions visible to the caller
+          content: { application/json: { schema: { $ref: '#/components/schemas/AutomationSubscriptionList' } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [workspace]
+      operationId: createAutomationSubscription
+      summary: Create an automation subscription
+      description: |
+        The owner defaults to the caller. Creating for another owner or an agent requires
+        `AUTOMATION_MANAGE`; the owner's current domain atom is re-evaluated before every action.
+        `advise` is rejected on this automation face.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AutomationSubscriptionCreateRequest' }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/AutomationSubscription' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}:
+    patch:
+      tags: [workspace]
+      operationId: updateAutomationSubscription
+      summary: Update an automation subscription with optimistic concurrency
+      description: |
+        Omitted owner/event/filter/action fields keep their current values. The owner must still be
+        allowed to manage the subscription; changing the owner additionally requires
+        `AUTOMATION_MANAGE`. Disabling a subscription cancels its pending deliveries.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AutomationSubscriptionUpdateRequest' }
+      responses:
+        '200':
+          description: Updated
+          content: { application/json: { schema: { $ref: '#/components/schemas/AutomationSubscription' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: TRIGGER_SUBSCRIPTION_REVISION_CONFLICT (stale expectedRevision)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+    delete:
+      tags: [workspace]
+      operationId: disableAutomationSubscription
+      summary: Disable an automation subscription
+      description: Soft-disables the subscription and cancels its pending deliveries.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: expectedRevision, required: true, schema: { type: integer, minimum: 0 } }
+      responses:
+        '204': { description: Disabled }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: TRIGGER_SUBSCRIPTION_REVISION_CONFLICT (stale expectedRevision)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /api/v1/workspaces/{workspaceId}/execution-mode:
      patch: { tags: [workspace], operationId: updateWorkspaceExecutionMode, summary: Update the execution mode of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [executionMode], properties: { executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } } } } }, responses: { '200': { description: Updated execution mode }, '404': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' }, '503': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces/{workspaceId}/materialize:
@@ -6450,7 +6541,7 @@ paths:
       tags: [admin]
       operationId: getRoleCatalog
       summary: Access-role atom catalog (PLAN-0610 W3-2a; labels PLAN-0651 D51-37)
-      description: 'The permission vocabulary of the access-role model: 53 atoms = 50 action atoms + 3 capability atoms (PLAN-0651 adds N1–N10; PLAN-0673 M2 adds GRANT_ANY_ATOM, instance-only; task-935 adds action:clone; task-1695 adds the five collaboration faces). scope_class (instance|both) is the SSOT of PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never materialized into grants (decision #23). Each atom carries displayName resolved server-side from the explicit locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37). Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities (R2-5). Since migration V125 (PLAN-0673 D-168) the built-in ADMIN role holds MANAGE_ROLES as well.'
+      description: 'The permission vocabulary of the access-role model: 55 atoms = 52 action atoms + 3 capability atoms (PLAN-0651 adds N1–N10; PLAN-0673 M2 adds GRANT_ANY_ATOM, instance-only; task-935 adds action:clone; task-1695 adds the five collaboration faces; task-1708 adds AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE). scope_class (instance|both) is the SSOT of PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never materialized into grants (decision #23). Each atom carries displayName resolved server-side from the explicit locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37). Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities (R2-5). Since migration V125 (PLAN-0673 D-168) the built-in ADMIN role holds MANAGE_ROLES as well.'
       parameters:
         - name: locale
           in: query
@@ -11687,7 +11778,7 @@ components:
         workspaceId: { type: string }
         sessionId: { type: [string, 'null'] }
         runId: { type: [string, 'null'] }
-        source: { type: string, enum: [ui, agent, runtime, system, mcp, scheduled] }
+        source: { type: string, enum: [ui, agent, runtime, system, mcp, scheduled, automation] }
         scope: { type: string, enum: [run, session, workspace], default: session }
         status: { type: string, enum: [pending, running, succeeded, cancelled, timeout, orphaned, interrupted] }
         startedAt: { type: [string, 'null'], format: date-time }
@@ -11712,8 +11803,109 @@ components:
         scope: { type: string, enum: [run, session, workspace], default: session }
         sessionId: { type: [string, 'null'] }
         runId: { type: [string, 'null'] }
-        source: { type: string, enum: [ui, agent, runtime, system, mcp, scheduled], default: ui }
+        source: { type: string, enum: [ui, agent, runtime, system, mcp, scheduled, automation], default: ui }
         env: { type: object, additionalProperties: { type: string }, description: 'task-1663: per-request overrides for runtime env injection, not an injection source. Only keys already declared by the workspace runtimeEnv and allowed by the instance policy are accepted; undeclared keys answer 400 RUNTIME_ENV_KEY_NOT_DECLARED, secret keys cannot be overridden, and values are non-secret. The map never widens the instance allowlist.' }
+    AutomationSubscriptionFilter:
+      type: object
+      additionalProperties: false
+      description: 'Closed v1 filter vocabulary. No JSONPath, SQL, regex or script.'
+      properties:
+        sessionIds: { type: array, items: { type: string, format: uuid }, maxItems: 100 }
+        runStatuses: { type: array, items: { type: string, maxLength: 32 }, maxItems: 20 }
+        jobStatuses: { type: array, items: { type: string, maxLength: 32 }, maxItems: 20 }
+        pathPrefixes: { type: array, items: { type: string, maxLength: 512 }, maxItems: 32 }
+        changeTypes: { type: array, items: { type: string, maxLength: 32 }, maxItems: 20 }
+        actorKinds: { type: array, items: { type: string, enum: [user, agent, system] }, maxItems: 3 }
+        excludeActor: { type: boolean }
+        refs: { type: array, items: { type: string, maxLength: 200 }, maxItems: 32 }
+    AutomationNotifyHumanSpec:
+      type: object
+      additionalProperties: false
+      required: [selector, title]
+      properties:
+        selector: { type: string, enum: [self, taskOwner, taskLeader, participants, completedBy] }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 2000 }
+    AutomationWakeAgentSpec:
+      type: object
+      additionalProperties: false
+      required: [participantId]
+      properties:
+        participantId: { type: string, format: uuid }
+    AutomationStartAgentRunSpec:
+      type: object
+      additionalProperties: false
+      required: [sessionId, prompt]
+      properties:
+        sessionId: { type: string, format: uuid }
+        prompt: { type: string, maxLength: 20000 }
+    AutomationStartWorkspaceJobSpec:
+      type: object
+      additionalProperties: false
+      required: [command]
+      properties:
+        command: { type: string, maxLength: 4096 }
+        args: { type: array, items: { type: string, maxLength: 4096 }, maxItems: 128 }
+        cwd: { type: string, maxLength: 1024 }
+        timeoutSecs: { type: integer, format: int64, minimum: 1, maximum: 86400 }
+        scope: { type: string, enum: [run, session, workspace] }
+    AutomationActionSpec:
+      oneOf:
+        - { $ref: '#/components/schemas/AutomationNotifyHumanSpec' }
+        - { $ref: '#/components/schemas/AutomationWakeAgentSpec' }
+        - { $ref: '#/components/schemas/AutomationStartAgentRunSpec' }
+        - { $ref: '#/components/schemas/AutomationStartWorkspaceJobSpec' }
+    AutomationSubscriptionCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [eventType, actionKind, actionSpec]
+      properties:
+        ownerPrincipalKind: { type: string, enum: [user, agent], default: user }
+        ownerPrincipalId: { type: [string, 'null'], format: uuid, description: 'Defaults to the caller; another owner requires AUTOMATION_MANAGE.' }
+        eventType:
+          type: string
+          enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed]
+        filter: { $ref: '#/components/schemas/AutomationSubscriptionFilter' }
+        actionKind: { type: string, enum: [notify_human, wake_agent, start_agent_run, start_workspace_job] }
+        actionSpec: { $ref: '#/components/schemas/AutomationActionSpec' }
+    AutomationSubscriptionUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision]
+      properties:
+        ownerPrincipalKind: { type: [string, 'null'], enum: [user, agent, null] }
+        ownerPrincipalId: { type: [string, 'null'], format: uuid }
+        eventType:
+          type: [string, 'null']
+          enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed, null]
+        filter: { oneOf: [{ $ref: '#/components/schemas/AutomationSubscriptionFilter' }, { type: 'null' }] }
+        actionKind: { type: [string, 'null'], enum: [notify_human, wake_agent, start_agent_run, start_workspace_job, null] }
+        actionSpec: { oneOf: [{ $ref: '#/components/schemas/AutomationActionSpec' }, { type: 'null' }] }
+        enabled: { type: [boolean, 'null'] }
+        expectedRevision: { type: integer, minimum: 0 }
+    AutomationSubscription:
+      type: object
+      required: [id, workspaceId, ownerPrincipalKind, ownerPrincipalId, eventType, filter, handlerKind, actionKind, actionSpec, enabled, enabledSince, revision, createdByPrincipalKind, createdByPrincipalId]
+      properties:
+        id: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        ownerPrincipalKind: { type: string, enum: [user, agent] }
+        ownerPrincipalId: { type: string, format: uuid }
+        eventType: { type: string, enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed] }
+        filter: { $ref: '#/components/schemas/AutomationSubscriptionFilter' }
+        handlerKind: { type: string, enum: [automation] }
+        actionKind: { type: string, enum: [notify_human, wake_agent, start_agent_run, start_workspace_job] }
+        actionSpec: { $ref: '#/components/schemas/AutomationActionSpec' }
+        enabled: { type: boolean }
+        enabledSince: { type: string, format: date-time }
+        revision: { type: integer, minimum: 0 }
+        createdByPrincipalKind: { type: string, enum: [user, agent, system] }
+        createdByPrincipalId: { type: string, format: uuid }
+    AutomationSubscriptionList:
+      type: object
+      required: [subscriptions]
+      properties:
+        subscriptions: { type: array, items: { $ref: '#/components/schemas/AutomationSubscription' } }
     ScheduledTaskCreatedBy: { type: object, required: [name, type], properties: { name: { type: [string, 'null'], description: 'Principal display name (user name/email; agent principal name).' }, type: { type: string, enum: [human, agent] } } }
     ScheduledTask:
       type: object
