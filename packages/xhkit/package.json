@@ -1,0 +1,17 @@
+{
+  "name": "@xihe/xhkit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "XH developer CLI for A03 gate execution",
+  "bin": {
+    "xhkit": "./src/cli.mts"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "typecheck": "node ../ui/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

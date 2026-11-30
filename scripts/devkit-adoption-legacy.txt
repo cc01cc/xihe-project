@@ -1,5 +1,5 @@
 # devkit-adoption legacy freeze — <sha256>  <workspace-relative-path>; list only shrinks
-# frozen=175
+# frozen=170
 0fabb6d8781a5c4dc46f5491b1b8f73278b2660212c5567db62e6b6bba1d3890  A03-xihe/packages/ui/scripts/check-dialog-shape.mjs
 4d1337f09f8f1d70ebae51362fc10c74e5ae7d0df207eff5ecf206f5581d49c9  A03-xihe/packages/ui/scripts/check-e2e-time-named-dirs.mjs
 8e5cadd11ac1aa71c63691cb2424199b58b832e731fc6a77258fffbeb18f3d58  A03-xihe/packages/ui/scripts/check-filetree-ia.mjs
@@ -78,7 +78,6 @@ ae66cd9efe8fcb7de5253d7e33e77989ab8bd2132018bad4a018156aa9d6941e  A03-xihe/scrip
 498ff05e3394a78606785c7e244f232c6a402a56c4b272100c70aa681e4d840e  A03-xihe/scripts/l2/shard-report.mjs
 16ab055a3ecf22a24dd69a92fdce26761721570020f402f95742631a1036c571  A03-xihe/scripts/l2/solo-rerun.mjs
 1877766458c2b0ed4748f78d80dfc1c99a08a29dd7b77fd3a6a9547622d60de9  A03-xihe/scripts/lane-sync-hot.mjs
-d048e77947fb49ab248834464e1160d9a7dea20e29dde48c5cdef99b249b6b79  A03-xihe/scripts/lint-run.mjs
 7a280b7140bfc5de2f82039bcd396bf528d4cc972de1cf5e23b6446ffa5c613d  A03-xihe/scripts/migrate-host-root.mjs
 95d17275816b2bb7e79b2e268da5068fd76fbde0cf396edaa12615bcf4b4f5ad  A03-xihe/scripts/perf/bl301-cp-concurrency.mjs
 9490aee8c45b418f6278590b40872de32b79b259276e313e9ae3384eb29166a8  A03-xihe/scripts/perf/bl301-multitab.mjs
@@ -92,12 +91,9 @@ ac12ebeb8506112158fd7ad6a9e7e36401cb356de70ac2963731b286a3513839  A03-xihe/scrip
 82c719e8bf7596143f91ac950e2d83d9afad345678a533e42e5747b88066257e  A03-xihe/scripts/pngdiff.mjs
 4239335e095ad74a0dfff5902293073f09665f9970114f439f604e07156e442b  A03-xihe/scripts/run-l2-stages.mjs
 45040f662b05025014292f103a7bad7116548a639d5a6eb072cef5042995d119  A03-xihe/scripts/scan-log-secrets.mjs
-3a116300d4d98cf596afbbe75c887ff1fb227add254e66614c0c473243f2c602  A03-xihe/scripts/selfcheck-plan.mjs
 40db44967d2c482bc57b02e7ba971af9553f686130ebd672782fcff1e5d1b6f2  A03-xihe/scripts/stack-run.mjs
 ea98fed8503915db68559678a1e3d8f95d7dd7a30117f08a4f0c79e95556f96d  A03-xihe/scripts/ux/contrast-audit.mjs
 97d85c02d572a0579a7be0f691df288bde46e77fe0d94825cebc5b6f07ba0e05  A03-xihe/scripts/xh-log.mjs
-6f8cb063d7fc4e362780e001d6b25178dfa0bd5a91e7db5e7e4d7e80c733c1c7  A03-xihe/scripts/xh-mise-jobs-readings.mjs
-9846a71c08ce6e7a835cae31f7ea82b7b2b04e59cba17d056efa53928533dd53  A03-xihe/scripts/xh-verify-gates.mjs
 febdce55060e0466ba16a77746b1a7cd935fb8f5f82151e5b254298f45cded00  A03-xihe/scripts/xihe-cli/prepare-agent-e2e-connection.mjs
 a0e7de20b271c19d30c2b3c5913c3d0665b121d7f41570b3dc18ff60e3d4af5f  internal/A03-xihe/scripts/agent-liveness.mjs
 41583488dfdacf136638b7aed4a6dcca598e1283d3cb9fa60068d6795f5894fa  internal/A03-xihe/scripts/analyze-first-paint.mjs
@@ -115,7 +111,6 @@ f4a0f199bd607a662a6a718e3cd8c9b3139f3e9687b486c739028a691189615d  internal/A03-x
 7137dea5613680fded54f6b29bf5ae359cdbbd20f48d3ead9bb7ee84d3a42d05  internal/A03-xihe/scripts/check-env-file-hygiene.mjs
 22d59d99765428854c0565c1a0541fdf59a947a0938da15458e0df70bdd9b3d8  internal/A03-xihe/scripts/check-fact-single-source.mjs
 fb93234be154154a3681e49d01612f6872172e26802f44cdd3736a0dcbc1e07e  internal/A03-xihe/scripts/check-hardcoded-aria.mjs
-663438f6bc322a5653f7d76d7bed8bd079631fe4577f12204bf7b3b834861e7d  internal/A03-xihe/scripts/check-i18n-consumers.mjs
 593110375e8bf5d9e74c9af8ed1163f6d52c48f52bbd915f0988f58bafa84b2f  internal/A03-xihe/scripts/check-motion-arbitrary-values.mjs
 1aa2ecf2c6f50454f2576f9c2a165d67f92c4e16a6d3e2de6068484a07aac63f  internal/A03-xihe/scripts/check-naming-terms.mjs
 793f4cb6d3bcc7c5e861e3b182012b697a71fc7617c1354bb965bed889a16913  internal/A03-xihe/scripts/check-port-defaults.mjs

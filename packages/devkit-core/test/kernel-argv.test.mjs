@@ -58,6 +58,16 @@ test('parse supports aliases, --no-flag and the -- terminator', () => {
     assert.deepEqual(terminated.rest, ['--not-a-flag', 'x']);
 });
 
+test('parse treats a declared no-* flag literally before negation syntax', () => {
+    const parsed = parse(['--no-default', '--path', 'docs'], {
+        booleans: ['no-default'],
+        strings: ['path'],
+        repeat: ['path'],
+    });
+    assert.equal(parsed.values['no-default'], true);
+    assert.deepEqual(parsed.values.path, ['docs']);
+});
+
 test('parse collects positionals and applies defaults', () => {
     const { values, positionals } = parse(['a', '--root', 'b', 'c'], {
         strings: ['root'],

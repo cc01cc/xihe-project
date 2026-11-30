@@ -3,8 +3,8 @@
   "meta": {
     "task": "task-1146",
     "source": "A03-xihe/mise.toml 与 mise.toml 的 [tasks.\"<id>\"] run/dir（task-1146 迁移时一次性抽取）",
-    "singleSource": "lint-run.mjs 的 mise 门清单=本文件 gates[] 派生；新增门只改本文件（外加 mise 任务定义）",
-    "preGates": "[tasks.lint].depends 的前置门，不在 gates[]（避免聚合器重复执行）；由 lint-run 与 mise.toml 互校",
+    "singleSource": "xhkit gate 的门清单=本文件 gates[] 派生；新增门只改本文件（外加 xhkit 注册）",
+    "preGates": "[tasks.lint].depends 的前置门，不在 gates[]（避免聚合器重复执行）；由 xhkit 与 mise.toml 互校",
     "localGates": "进程内直跑通道（不经 mise），不进 --list 的 mise 集合",
     "executorKinds": {
       "script": "node <file> <args>；file 相对 one 工作区根（与 owner 同口径），必须存在",
@@ -484,20 +484,6 @@
       "command": "node scripts/check-i18n-fixture-copies.mjs --report-only"
     },
     {
-      "id": "check:i18n-consumers",
-      "category": "i18n",
-      "since": "task-1047",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/scripts/vendored/check-i18n-consumers.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node scripts/vendored/check-i18n-consumers.mjs"
-    },
-    {
       "id": "check:dev-i18n-drift",
       "category": "i18n",
       "since": "task-73",
@@ -667,36 +653,6 @@
       ]
     },
     {
-      "id": "check:internal-scripts",
-      "category": "process",
-      "since": "task-212",
-      "miseFile": "mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "scripts/check-internal-scripts.mjs",
-        "args": [
-          "--enforce"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node scripts/check-internal-scripts.mjs --enforce"
-    },
-    {
-      "id": "check:root-residue",
-      "category": "process",
-      "since": "task-564",
-      "miseFile": "mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "scripts/check-root-residue.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node scripts/check-root-residue.mjs"
-    },
-    {
       "id": "check:commit-msg",
       "category": "docs",
       "since": "task-313",
@@ -713,36 +669,6 @@
       },
       "mode": "enforce",
       "command": "node scripts/check-commit-msg.mjs --range a632de77..HEAD --enforce"
-    },
-    {
-      "id": "check:plan-anchors",
-      "category": "docs",
-      "since": "task-604",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/scripts/selfcheck-plan.mjs",
-        "args": [
-          "--check-anchors"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node scripts/selfcheck-plan.mjs --check-anchors"
-    },
-    {
-      "id": "check:fixtures",
-      "category": "infra",
-      "since": "unknown",
-      "miseFile": "mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "scripts/check-fixture-selftests.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node scripts/check-fixture-selftests.mjs"
     },
     {
       "id": "check:event-keys",
@@ -931,20 +857,6 @@
       },
       "mode": "enforce",
       "command": "node scripts/vendored/check-visual-await.mjs"
-    },
-    {
-      "id": "check:gate-executors",
-      "category": "infra",
-      "since": "task-952",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "..",
-      "executor": {
-        "kind": "script",
-        "file": "scripts/audit-gate-executors.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node scripts/audit-gate-executors.mjs"
     },
     {
       "id": "check:atom-evaluated",

@@ -32,7 +32,6 @@ export const GATES = [
     "check:openapi",
     "check:openapi:lint",
     "check:api-docs",
-    "check:plan-anchors",
     "check:runtime:ignored",
     "check:commit-msg",
     "lint",

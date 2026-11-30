@@ -1,45 +1,8 @@
-# ============================================================================
-# 冻结说明（2026-10-07 用户裁定；2026-10-09 强调并已注释任务）
-#
-# XH 的 Docker 构建与服务容器化全部暂缓、冻结：只有 PostgreSQL 保留为
-# Docker 容器，CP / Agent / Runtime / UI 一律以宿主进程运行。
-#   日常开发：mise run dev:host
-#   验收/隔离 E2E：mise run test:e2e:host（PG 容器 + 全 host 服务）
-#
-# 已注释冻结的 docker 相关任务（解冻必须经用户明确裁定，并同步
-# AGENTS.md / DEV-002 / DEV-020 后恢复）：
-#   dev:full、dev:backend、test:e2e:compose、test:e2e、image:workspace:build
-# 保留：dev:host:start:pg（仅 PostgreSQL 容器，属冻结口径允许项）。
-#
-# 误触记录（2026-10-09）：曾误启 test:e2e:compose 触发三镜像构建；
-# runtime 构建中止、agent 镜像已删除、无容器/卷/网络残留。
-# ============================================================================
+# A03 development entrypoints.
+# Gate execution lives in packages/xhkit; gate registry is packages/devkit-core/gates.registry.json.
 
 [env]
 NODE_OPTIONS = "--max-old-space-size=2048"
-# sccache 试点结论（2026-11-05，**未启用**）：sccache 0.19.0 已装入 mise 全局，
-# 但在本机（rustup shim + Windows）实测**每个编译都返回 `UnhandledCompile`**（`SCCACHE_LOG=debug` 实证），
-# 换 target 目录与直接调 rustc 均 0 命中 ⇒ **零收益**，故不写入 `RUSTC_WRAPPER`。
-# 另：无条件设置 RUSTC_WRAPPER 会让未安装 sccache 的机器直接构建失败，属可移植性回归。
-# 需要继续诊断时按 `scripts/worktree-env.ps1 -EnableSccache` 单次开启，不要改回本文件。
-# uv cache: 使用 uv 自身默认位置（不再写死盘符）。需要与其它项目共享缓存的人
-# 自行在外层 shell 设置 UV_CACHE_DIR；本仓库不替用户决定机器布局。
-#
-# Rust 构建产物根（PLAN-0656 的 task-80 收口）：语法侧只有这一个 knob
-#   `XH_CARGO_TARGET_ROOT`。显式设置后主检出落 `<root>/{main,stack-N,e2e}`，
-#   linked worktree 落 `<root>/<worktree 目录名>/{…}`（两个 lane 跑同一个 stack 不会
-#   互相覆盖 exe —— 那正是 BL-221 的失效模式，只是换了盘）。
-#   优先级：CARGO_TARGET_DIR（worktree-env.ps1 / 手工覆盖）> 本变量 > 旧推导
-#   `<one>/.tmp/cargo-target`。**未设本变量时行为与引入前逐字节相同**，这是回归断言。
-#   **本机真值不入库**：写进 gitignored 的 `mise.local.toml`，形如
-#     [env]
-#     XH_CARGO_TARGET_ROOT = '<本机绝对路径>'
-#   （优先级高于本文件）。本文件只写契约、不写机器绝对路径——换盘/换机只改
-#   `mise.local.toml`，不动仓库；本机示例见 DEV-002 §6。变量指向不存在的目录或
-#   相对路径时脚本 fail-fast，绝不静默回落到旧盘。
-#   覆盖范围：经 `scripts/cargo-run.mjs` 的 mise cargo 任务（build / test / lint / sweep）
-#   落 `<root>`；裸 `cargo` 与 IDE/rust-analyzer 读**生成物** `.cargo/config.toml`（task-1427
-#   起不入库，由 `setup:cargo` 调 `scripts/worktree-env.ps1` 写入 `<root>/main`，见 DEV-002 §6）。
 
 [tools]
 node = "24"
@@ -52,1438 +15,266 @@ rust = "1.97.1"
 
 [tasks.setup]
 depends = ["setup:cargo", "setup:ui", "setup:agent", "setup:cp", "setup:runtime"]
-description = "Install dependencies for all active modules"
-alias = "setup"
 
 [tasks."setup:ui"]
 run = "pnpm install"
-description = "Install UI dependencies"
 dir = "packages/ui"
-alias = "setup:ui"
 
 [tasks."setup:agent"]
 run = "uv sync --all-extras"
-description = "Sync Python dependencies for the agent"
 dir = "packages/agent"
-alias = "setup:agent"
 
 [tasks."setup:cp"]
 run = "mvn dependency:resolve"
-description = "Resolve Maven dependencies for the control plane"
 dir = "packages/control-plane"
-alias = "setup:cp"
 
 [tasks."setup:runtime"]
 run = "cargo fetch"
-description = "Fetch Rust dependencies for the runtime"
 dir = "packages/runtime"
-alias = "setup:runtime"
 
 [tasks."setup:cargo"]
 run = "pwsh -NoProfile -File scripts/worktree-env.ps1"
-description = "Generate .cargo/config.toml so the cargo target stays outside the repo (idempotent, fails fast)"
 dir = ".."
-alias = "setup:cargo"
 
 [tasks.dev]
 depends = ["dev:ui"]
-description = "Start the UI development server (backend must be running)"
-alias = "dev"
-
-# [FROZEN 2026-10-07] 服务容器化冻结，见文件头冻结说明
-# [tasks."dev:full"]
-# run = "bash scripts/dev-all.sh"
-# description = "Start all 4 modules via Docker + UI on host (Ctrl+C cleans up containers)"
-# alias = "dev:full"
-
-# [FROZEN 2026-10-07] 服务容器化冻结，见文件头冻结说明
-# [tasks."dev:backend"]
-# run = "bash -c 'trap \"docker compose down\" EXIT; docker compose up --build runtime control-plane agent postgres'"
-# description = "Start runtime, agent, control plane via Docker Compose"
-# alias = "dev:backend"
 
 [tasks."dev:ui"]
 run = "node ../../scripts/stack-run.mjs ui"
-description = "Start the UI development server (Windows native; port from XIHE_STACK_ID)"
 dir = "packages/ui"
 env = { XIHE_ENV = "dev" }
-alias = "dev:ui"
 
 [tasks."dev:agent"]
 run = "node ../../scripts/stack-run.mjs agent"
-description = "Start the agent service (Windows native; port from XIHE_STACK_ID)"
 dir = "packages/agent"
 env = { XIHE_ENV = "dev" }
-alias = "dev:agent"
 
 [tasks."dev:cp"]
 run = "node ../../scripts/stack-run.mjs cp"
-description = "Start the control plane (Windows native; port from XIHE_STACK_ID)"
 dir = "packages/control-plane"
 env = { XIHE_ENV = "dev" }
-alias = "dev:cp"
 
 [tasks."dev:runtime"]
 run = "node ../../scripts/stack-run.mjs runtime"
-description = "Start the runtime service (Windows native; port from XIHE_STACK_ID)"
 dir = "packages/runtime"
 env = { XIHE_ENV = "dev" }
-alias = "dev:runtime"
-
-[tasks.build]
-depends = ["build:ui", "build:runtime"]
-description = "Build all production artifacts"
-alias = "build"
-
-[tasks."build:ui"]
-run = "pnpm run build"
-description = "Build the UI bundle"
-dir = "packages/ui"
-alias = "build:ui"
-
-# task-80 (2026-11-08): cargo tasks below go through scripts/cargo-run.mjs, which
-# injects CARGO_TARGET_DIR=<XH_CARGO_TARGET_ROOT>/[<worktree>/]main ONLY when the
-# variable is set (unset => bare cargo, byte-identical to before). Cargo itself does
-# not read that variable, so without the wrapper these tasks rebuild a multi-GB cache
-# on H: even though the dev stacks already build on the configured root.
-# Intentionally still bare: `cargo fetch` (writes CARGO_HOME, not the target dir).
-[tasks."build:runtime"]
-run = "node ../../scripts/cargo-run.mjs build --release"
-description = "Build all runtime binaries (lib + 3 bin targets)"
-dir = "packages/runtime"
-alias = "build:runtime"
-
-[tasks.test]
-depends = ["test:serial"]
-description = "Run all tests (serial by default; see test:serial. test:parallel keeps the old 5-way behavior for probes only)"
-alias = "test"
-
-# 2026-11-26（task-1182 证据）：原 depends 是 mise 的**并行**语义 ⇒ `mise run test` 会同时跑
-# test:ui + test:agent + test:cp + test:runtime:lib + test:cli。实测在 31.2 GB 机器上把物理内存打到
-# 96%（页文件 current 20.2 GB），CP 的 surefire fork 因此出现「fork 期 target 被并发替换」的 exit 4，
-# 伴生 19 条假红；同一份代码**单跑** `mise run test:cp` = 5453 run / 0 fail / exit 0（599.69 s）。
-# 故验收路径改为串行；并行版保留为 `test:parallel`，只用于快速探测与对照，不作验收判据。
-[tasks."test:serial"]
-run = "mise run test:ui && mise run test:agent && mise run test:cp && mise run test:runtime:lib && mise run test:cli"
-description = "串行跑五套件（ui → agent → cp → runtime:lib → cli，失败即停）；验收路径。理由见上方注释与 task-1182 证据。"
-
-[tasks."test:parallel"]
-depends = ["test:ui", "test:agent", "test:cp", "test:runtime:lib", "test:cli"]
-description = "（保留）旧的 5 路并行聚合，只用于快速探测/对照；不作验收判据（会打满内存并让 CP 出现 exit 4 假红）"
-
-[tasks."test:cli"]
-run = "node --test scripts/xihe-cli/__tests__/agent.test.mjs scripts/xihe-cli/__tests__/api.test.mjs scripts/xihe-cli/__tests__/auth-concurrency.test.mjs scripts/xihe-cli/__tests__/auth.test.mjs scripts/xihe-cli/__tests__/catalog.test.mjs scripts/xihe-cli/__tests__/chat.test.mjs scripts/xihe-cli/__tests__/checkpoint.test.mjs scripts/xihe-cli/__tests__/config-export.test.mjs scripts/xihe-cli/__tests__/config.test.mjs scripts/xihe-cli/__tests__/coverage.test.mjs scripts/xihe-cli/__tests__/credential.test.mjs scripts/xihe-cli/__tests__/drive.test.mjs scripts/xihe-cli/__tests__/events.test.mjs scripts/xihe-cli/__tests__/global-options.test.mjs scripts/xihe-cli/__tests__/help.test.mjs scripts/xihe-cli/__tests__/host.test.mjs scripts/xihe-cli/__tests__/job.test.mjs scripts/xihe-cli/__tests__/provider.test.mjs scripts/xihe-cli/__tests__/readonly-matrix.test.mjs scripts/xihe-cli/__tests__/readonly.test.mjs scripts/xihe-cli/__tests__/run-agent-e2e.test.mjs scripts/xihe-cli/__tests__/scheduled-task.test.mjs scripts/xihe-cli/__tests__/session-binding.test.mjs scripts/xihe-cli/__tests__/smoke.test.mjs scripts/xihe-cli/__tests__/skill-command.test.mjs scripts/xihe-cli/__tests__/skill.test.mjs scripts/xihe-cli/__tests__/stack.test.mjs scripts/xihe-cli/__tests__/verify.test.mjs scripts/xihe-cli/__tests__/version.test.mjs scripts/xihe-cli/__tests__/window-preflight.test.mjs scripts/xihe-cli/__tests__/workspace-admin.test.mjs scripts/lib/stack-ports.test.mjs scripts/lib/env-file.test.mjs scripts/lib/env-values.test.mjs scripts/lib/dev-admin-password.test.mjs scripts/lib/reset-admin-input.test.mjs scripts/lib/service-supervisor.test.mjs scripts/lib/llm-env.test.mjs scripts/lib/cp-boot-plan.test.mjs scripts/lib/wait-for-cp-budget.test.mjs scripts/lib/e2e-rounds.test.mjs scripts/lib/e2e-test-counts.test.mjs scripts/lib/e2e-preflight-disk.test.mjs scripts/lib/e2e-host-cli.test.mjs scripts/stack-run.test.mjs scripts/e2e-host-readiness.test.mjs scripts/test-wiring.test.mjs scripts/pkg/phase-parity.test.mjs scripts/pkg/ports-json.test.mjs scripts/pkg/launcher-security.test.mjs scripts/pkg/launcher-security-behavior.test.mjs scripts/env-log-level.test.mjs scripts/lib/stack-cargo-target.test.mjs scripts/lib/stack-adopt.test.mjs scripts/lib/stack-orphan.test.mjs scripts/lib/stack-lease.test.mjs scripts/lib/kill-guard.test.mjs scripts/cp-test-run.test.mjs scripts/lib/cp-build-info.test.mjs scripts/lib/cp-build-dir.test.mjs scripts/lib/build-commit-env.test.mjs scripts/lib/stack-cp-args.test.mjs scripts/__tests__/check-event-keys.test.mjs scripts/check-e2e-inpage-bypass.test.mjs scripts/check-e2e-block-comments.test.mjs scripts/check-test-global-state.test.mjs scripts/run-with-timeout.test.mjs scripts/check-provider-catalog.test.mjs scripts/check-ui-inplace-mutation.test.mjs scripts/check-cp-baseline.test.mjs scripts/check-commit-msg.test.mjs scripts/check-doc-line-refs.test.mjs scripts/lib/cp-jar-sidecar.test.mjs scripts/lib/e2e-build-artifact.test.mjs scripts/lib/e2e-preflight-gate.test.mjs scripts/lib/e2e-runtime-target.test.mjs scripts/lib/e2e-host-boot-phases.test.mjs scripts/lib/e2e-child-exit.test.mjs scripts/xh-verify-gates.test.mjs scripts/check-mock-baseline.test.mjs scripts/check-test-executed.test.mjs scripts/i18n-scan.test.mjs scripts/lib/user-env.test.mjs scripts/perf/run-baseline.seed.test.mjs scripts/gen-api-docs.test.mjs scripts/validate-openapi.test.mjs scripts/check-api-types-drift.test.mjs scripts/l2/shard-report.test.mjs scripts/l2/lib/coverage-verdict.test.mjs scripts/e2e-window-preflight.test.mjs scripts/gate-receipt-read.test.mjs scripts/lib/gate-receipt.test.mjs scripts/gate-screenshot-preflight.test.mjs scripts/check-e2e-spec-lane.test.mjs scripts/check-migration-immutability.test.mjs scripts/check-spring-ctor-injection.test.mjs scripts/check-swallowed-error.test.mjs scripts/lib/cp-jar-snapshot.test.mjs scripts/file-size-shared.test.mjs scripts/check-length-gates.test.mjs scripts/check-i18n-fixture-copies.test.mjs packages/ui/scripts/check-i18n-key-invariant.test.mjs scripts/xh-log.test.mjs scripts/check-devkit-adoption.test.mjs scripts/check-baseline-schema.test.mjs && node scripts/check-test-global-state.mjs"
-description = "Run every scripts/**/*.test.mjs unit test (explicit file list pinned by scripts/test-wiring.test.mjs) + BL-262 static guard: no unguarded process-global mutation in Rust test code"
-alias = "test:cli"
-
-[tasks."test:mock"]
-run = "pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock --workers=4"
-description = "Mock-lane browser suite — no backend needed (Playwright starts its own Vite dev server). Gate semantics: real failures fail the task; known flaky cases are absorbed by Playwright retries. Proven able to go red (2026-11-03: 48 failures at baseline ⇒ 当日修复转绿，48 的出处 = 提交 `b96b1ed7b` 正文「141P/48F」；现行读数以 `packages/ui/e2e/mock-baseline.json` 的 `counts` 为准). Two env pins are load-bearing: XIHE_E2E_BROWSER_CHANNEL=chrome-beta (the bundled chromium revision expected by this Playwright version is not installed — without it every launch fails with 'Executable doesn't exist at ...chromium_headless_shell-1243'), and --workers=4 (at the default 16 workers on a loaded machine the lane produces rotating page.goto/visibility timeouts that are indistinguishable from real regressions)."
-dir = "packages/ui"
-env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
-alias = "test:mock"
-
-# task-47（PLAN-0752 后续）：S1 浏览器面**快车道**。全量 test:mock 实测 903 s / 317 用例 / 64 红
-# （2026-11-10，含并发负载放大），只能留 L2；这里钉 29 个文件 —— 实测全绿、203 s test-time、
-# 墙钟 60–90 s，覆盖设置区 IA / 导航 / 主题色阶 / i18n / 无障碍 / workspace 管理 / 轻量会话矩阵。
-#
-# 清单必须**留在这里**，不得只留 .tmp 指针：.tmp 是 gitignored，指针等于没留
-# （规则出处 internal/A03-xihe/docs/mock-baseline-provenance.md）。增删本清单时同批更新本节。
-#
-# 端口硬约束：playwright.config.ts 默认 XIHE_UI_PORT=12630，**落在验证窗口禁用段 12630-12633**，
-# 所以这里不设默认值、未设置即 exit 2（防止窗口期默默占用别人的端口段）。
-[tasks."test:mock:smoke"]
-run = '''
-node -e "const p=Number(process.env.XIHE_UI_PORT||0);if(!p){console.error('[test:mock:smoke] XIHE_UI_PORT 未设置：playwright.config.ts 的默认端口是 12630，它落在验证窗口禁用段 12630-12633 内 ⇒ 窗口期会默默占别人的段。请显式给一个空闲端口，例如 $env:XIHE_UI_PORT=12730。');process.exit(2)}if(p>=12630&&p<=12633){console.error('[test:mock:smoke] XIHE_UI_PORT='+p+' 落在窗口禁用段 12630-12633，请换一个（如 12730）。');process.exit(2)}" && pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 e2e/mock/plan-0752-settings-ia.spec.ts e2e/mock/plan-0560-settings.spec.ts e2e/mock/plan0678-config-surfaces.spec.ts e2e/mock/tab-navigation.spec.ts e2e/mock/theme.spec.ts e2e/mock/i18n-switch.spec.ts e2e/mock/screenshots.spec.ts e2e/mock/viewport-matrix.spec.ts e2e/mock/plan-0631-color.spec.ts e2e/mock/aria-label.spec.ts e2e/mock/toast.spec.ts e2e/mock/login.spec.ts e2e/mock/workspace-management.spec.ts e2e/mock/workspace-members.spec.ts e2e/mock/workspace-files.spec.ts e2e/mock/task-continuity.spec.ts e2e/mock/policy-management.spec.ts e2e/mock/plan0702-mobile-safe-area.spec.ts e2e/mock/prefers-reduced-motion.spec.ts e2e/mock/session-agent-selection.spec.ts e2e/mock/agents-tab.spec.ts e2e/mock/session-matrix-to.spec.ts e2e/mock/session-matrix-roles.spec.ts e2e/mock/session-matrix-mention.spec.ts e2e/mock/audit.spec.ts e2e/mock/knowledge-base.spec.ts e2e/mock/data-controls.spec.ts e2e/mock/export-command.spec.ts e2e/mock/x-demo-card.spec.ts e2e/mock/x-demo-html-selfcheck.spec.ts e2e/mock/r17-viewer-readonly-surfaces.spec.ts
-'''
-description = "Mock-lane S1 smoke (31 spec files, 实测 77 s〔2026-11-15 单次实测，端口 28640，workers=4，报告 duration 75.5 s〕) for verification windows — no backend needed (Playwright starts its own Vite dev server). 与全量 test:mock（L2）互补：全量留 L2，本任务进 verify 类。全量读数**以 `packages/ui/e2e/mock-baseline.json` 的 `counts` 为唯一 SSOT**（此处不复制数字：历史上确曾在本次任务描述里记过**时点绑定**的实跑读数，但那是**第三份副本**且已漂（曾写 expected 328 / skipped 20，而 baseline 现已 291 / 68）⇒ 现行口径是「读数只写在 baseline，据历史值请查 git 历史与 `mock-baseline.json`」，避免副本各自过期）。**XIHE_UI_PORT 必须显式设置**（未设置或落在 12630-12633 直接 exit 2），因为 playwright.config.ts 的默认端口在窗口禁用段内。"
-dir = "packages/ui"
-env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
-alias = "test:mock:smoke"
-
-# task-249 B（D-1649，2026-11-16）：preview 链路车道上线。A 段（方案 D，D-1625）已给两个 preview spec
-# 加了跑法守卫（XIHE_E2E_EXPECT_CHAIN !== "preview" ⇒ skip 带原因）；本任务把 preview 车道从一次性
-# 命令变成可复跑的 mise 入口，防 skip 腐烂成「报表上像通过」（D-1610 同族）。
-# 只钉这 2 个文件（11 用例）：EXPECT_CHAIN=preview 会把 /workspace/** 入口改写成 preview-real.html
-# （注入 mock 登录态），e2e/mock 的其他 spec 不按该链路设计，不得整目录跑。
-# 不写 JSON 报告（不设 XIHE_MOCK_REPORT）⇒ 不碰全量基线报告 .mock-report.json 与 smoke 的子集报告。
-# 端口与 smoke 同口径：显式 XIHE_UI_PORT 必填、禁段 12630-12633。
-# 链路守卫：实测 mise 2026.7.15 的 task env **覆盖**父进程同名变量（父进程带 EXPECT_CHAIN=index
-# 仍跑 preview，11 passed，2026-11-16 实测）。守卫是 fail-fast 断言：生效 env 若不是 preview
-# （未来 mise 语义变化 / 绕过 task 直跑内层命令），exit 2 —— 防 11 条全 skip 且 exit 0 的假绿。
-# stale-deps：vite deps 冷缓存首跑可能 env(stale-deps) 红，再跑一次即预热稳态（spec 头注释同口径）。
-[tasks."test:mock:preview"]
-run = '''
-node -e "const p=Number(process.env.XIHE_UI_PORT||0);if(!p){console.error('[test:mock:preview] XIHE_UI_PORT 未设置：请显式给一个空闲端口（如 28642），避免与并行车道/验证窗口静默撞端口。');process.exit(2)}if(p>=12630&&p<=12633){console.error('[test:mock:preview] XIHE_UI_PORT='+p+' 落在窗口禁用段 12630-12633，请换一个（如 28642）。');process.exit(2)}if(process.env.XIHE_E2E_EXPECT_CHAIN!=='preview'){console.error('[test:mock:preview] 生效 XIHE_E2E_EXPECT_CHAIN='+JSON.stringify(process.env.XIHE_E2E_EXPECT_CHAIN)+' 不是 preview（task env 本应注入 preview；见到此说明 env 语义变化或在直跑内层命令），11 条会全 skip 成假绿，拒绝跑。');process.exit(2)}" && pnpm exec playwright test --config e2e/playwright.config.ts --workers=1 --retries=0 e2e/mock/task25-preview-sessions.spec.ts e2e/mock/task449-workspace-agents.spec.ts
-'''
-description = "Preview-chain lane (task-249 B, D-1649): runs ONLY the 2 preview specs (task25-preview-sessions + task449-workspace-agents, 11 cases) with XIHE_E2E_EXPECT_CHAIN=preview — config injects XIHE_UI_MOCK_API=1 and rewrites /workspace/** entries to preview-real.html (mock login). In the default mock lane these 11 cases are skipped with a reason; this lane is what actually runs them (skip-rot prevention, D-1610 family). No backend needed (Playwright starts its own Vite dev server). XIHE_UI_PORT is REQUIRED (unset or in 12630-12633 exits 2); the effective XIHE_E2E_EXPECT_CHAIN is asserted to be preview before running (all-skip with exit 0 would be a false green; measured mise 2026.7.15 task env overrides parent env). --workers=1 --retries=0. A cold vite deps cache can fail the first run with env(stale-deps) — rerun once for the warm steady state. Writes no JSON report (never touches .mock-report.json / mock-baseline). NOT part of validate."
-dir = "packages/ui"
-env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_E2E_EXPECT_CHAIN = "preview" }
-alias = "test:mock:preview"
-# PLAN-0735 / BL-164: mock-lane baseline gate. Reads packages/ui/e2e/.mock-report.json
-# (written by test:mock above via the playwright config JSON reporter) and compares counts
-# + skip titles against packages/ui/e2e/mock-baseline.json. The report is a runtime artifact
-# and stays untracked.
-# task-250 model "C": counts.expected/skipped AUTO-FOLLOW the actual collected numbers by default
-# (written only when failed=0; with failed≠0 nothing is written and the run still fails). Count
-# drift is therefore no longer a red on its own. What still reds: unregistered/retired skip titles
-# (--allow-drift accepts those deliberately), a non-zero baseline flaky, a stale or subset report.
-# Semantics live in DEV-020 zh §3.6.2 / en §3.3.2 — do not restate them here.
-#
-# task-179 (Lead ruling 2026-11-13): `expected`/`skipped`/`failed` stay exact; `flaky` is NOT
-# compared exactly (concurrent lanes made that cycle-false-red). Instead four orthogonal rules:
-#   (1) flaky case ∩ spec files this change touched ⇒ E_MOCK_FLAKY_IN_CHANGED_SPEC, exit 1;
-#   (2) flaky outside that surface ⇒ WARN only, but names every case + that run's env evidence
-#       (HEAD sha / porcelain lines / port / workers / java+node process counts);
-#   (3) the baseline's `counts.flaky` MUST stay 0 — the gate rejects a non-zero baseline
-#       (E_MOCK_BASELINE_FLAKY_NONZERO) so nobody can silence flaky by editing the baseline;
-#   (4) the same case in >=3 consecutive runs ⇒ E_MOCK_FLAKY_PERSISTENT and file a BL.
-# task-225: when `flaky > 0` the gate ALSO prints a "可能原因（提示，不作判定）" hint line — a
-# shared artifact directory across concurrent Playwright processes makes `retries` absorb the
-# noise into `flaky`; the hint names `XIHE_MOCK_OUTPUT_DIR` (task-224) as the isolation knob.
-# It is a hint only: it never changes the verdict or the exit code.
-# Self-test: `node scripts/check-mock-baseline.mjs --selftest` — the fixture count is whatever
-# that command prints (`OK: N case(s)`); **do not pin a number here**. It already went stale once:
-# task-227 wrote 10, task-250 (e2b489152) raised it to 16 and nobody updated this line (task-260).
-# Includes the negative-control pair: inside the change surface ⇒ exit 1, same report moved out ⇒ exit 0.
-[tasks."check:mock-baseline"]
-run = "node scripts/check-mock-baseline.mjs"
-dir = "."
-alias = "check:mock-baseline"
-
-[tasks."test:ui"]
-run = "pnpm run test:unit"
-description = "Run the UI unit test suite"
-dir = "packages/ui"
-alias = "test:ui"
-
-[tasks."test:ui:changed"]
-# task-176（问题②，Lead 2026-11-18 照批规则草案）：UI 单测的**增量入口**（收尾默认；全量留里程碑/申请窗口前 R2）。
-# 选择规则保守并集（宁多勿漏 ⇒ 安全不假绿）：changed-spec ∪ 同名共置 spec（basename 跨 __tests__）∪ 静态导入可达
-# spec（TS 编译器 API 反向导入图 BFS + vue/compiler-sfc 抽 .vue script，零新增依赖、禁手写 parser）。
-# 配置/全局面（vite.config/tsconfig/package.json/setup.ts/main.ts/router/i18n/main.css）或 hub 扇出 ⇒ 回退全量。
-# mock-agnostic 首版（172/379 spec 用 vi.mock；忽略 mock 只多选不漏选，mock-aware 剪枝列二期）。
-# **默认只报不阻断观察窗，不接 validate**（连续两窗稳定再议转阻断，同 task-172 口径）。
-# 实测：单 spec 墙钟 4.1 s（pnpm 2.6 + vitest 1.49）；全量串行 ~604 s。扇出注记：组件树祖先被大量 spec 挂载
-# （resourceViews.ts/router 注册表连通全图），默认 hub 阈值 40 会使多数组件改动回退全量；--threshold/--max-fraction
-# 可调（实测 task-175 场景：阈值 200/0.6 ⇒ 124 spec 增量 ≈3× 提速）。详见冻结报告与脚本头注。
-run = "node scripts/test-ui-changed.mjs"
-description = "Incremental UI unit-test entry (task-176): select related specs from git diff (changed-spec + colocated + TS-API reverse import graph; config/global or hub fan-out falls back to full). Report-only observation window, NOT in validate. Flags: --print-only / --full / --base <ref> / --staged / --threshold N / --max-fraction F / --json."
-dir = "packages/ui"
-alias = "test:ui:changed"
-
-[tasks."test:e2e:fixtures"]
-# PLAN-0648: e2e 测试夹具自身的状态机（fake LLM mode=chain 的会话游标 / 重试重放 /
-# 耗尽回落）在真栈上只表现为"工具莫名不出现"，排障成本极高；这里用 node:test 直接
-# 守住状态机：不起栈、不开浏览器、秒级。改 e2e/fixtures 的模式机必须先跑这条。
-run = "pnpm run test:e2e:fixtures"
-description = "Run e2e fixture self-tests (fake LLM chain state machine; no stack, seconds)"
-dir = "packages/ui"
-alias = "test:e2e:fixtures"
-
-[tasks."test:agent"]
-run = "uv run pytest"
-description = "Run the agent test suite"
-dir = "packages/agent"
-alias = "test:agent"
-
-[tasks."gate:agent-quality"]
-run = "uv run python -m xihe_agent.evaluation gate"
-description = "Local quality-regression gate (PLAN-0512/0540) over one report per lane; pass --report/--baseline after --"
-dir = "packages/agent"
-alias = "gate:agent-quality"
-
-[tasks."test:cp:live-chain"]
-  # task-618: 真链路测试的**指定档**。ContextSourceLiveChainTest 用 Assumptions.assumeTrue 守环境，
-  # 没有 live stack 时它在普通 test:cp 里是 **skipped**（surefire 视为不失败）⇒「已验证」与「没跑过」不可区分。
-  # 本档要求它真的跑：skip ⇒ 红（第二段命令把 skip 变成 exit 1 并打印 assume 失败原因与行号）。
-  # 前置=起了 dev 栈（Runtime :12645 可 /ready、CP :12631 可 /actuator/health）；不进 validate（需要活栈）。
-  run = [
-    "cmd /c mvn -o -q test -Dtest=ContextSourceLiveChainTest -Dsurefire.failIfNoSpecifiedTests=false",
-    "node ../../scripts/check-surefire-skips.mjs --dir target/surefire-reports --class com.cc01cc.p.xihe.cp.context.ContextSourceLiveChainTest --max-skipped 0"
-  ]
-  description = "task-618 live-chain: run ContextSourceLiveChainTest and FAIL if it was skipped (needs a live dev stack; not in validate)"
-  dir = "packages/control-plane"
-  alias = "test:cp:live-chain"
-
-[tasks."test:cp"]
-depends = ["check:openapi"]
-run = "node ../../scripts/cp-test-run.mjs"
-description = "Run the control plane test suite (check:openapi first; zero-execution guard on success). task-116: after mvn finishes — pass or fail — the wrapper also prints one line 「N 条失败中 基线 a / 新红 b」 from check-cp-baseline.mjs; read-only, exit code still decided by mvn (a fork-period exit 4 prints no such line)."
-dir = "packages/control-plane"
-alias = "test:cp"
-
-# BL-461 / PLAN-0727: read the surefire reports from the most recent run and fail when
-# Maven executed zero tests. Run from packages/control-plane; pass --reports for external
-# -Dxihe.target.dir layouts. test:cp already calls this after a successful mvn run.
-[tasks."test:cp:executed"]
-run = "node ../../scripts/check-test-executed.mjs"
-dir = "packages/control-plane"
-description = "Fail (exit 1) when the latest surefire reports show zero executed tests (BL-461)"
-
-# BL-368 (2026-11-06；2026-11-08 更正口径；**2026-11-22 task-116 已接线**)：当前基线 0 条（scripts/cp-known-baseline.json 的 entries 为空）。
-# 此前本行写"2 条已登记基线"，与事实不符——那是立项时的数字，条目现已清零。CP 全量现存预存红（最近记录
-# 10 条，主因 PLAN-0691 插件面未同步，见 BL-489），所以 `mise run test:cp` 现在仍会红、本任务也吸收不了
-# 任何红点；修好后 test:cp 才会绿。**旧注释说「不接进 test:cp（否则会吞掉 mvn 输出）」——该顾虑实测不成立：
-# task-116 起 `cp-test-run.mjs` 已在 mvn 之后调本脚本（stderr 原样 inherit、stdout 只用于解析），
-# 只加一行「N 条失败中 基线 a / 新红 b」读数，不改退出码语义、不写基线文件。**本任务仍是独立入口：
-# 手工对任意一轮报告单独判定（先跑 `mise run test:cp`，再跑本任务读它刚写的 surefire 报告）。
-# 基线只许缩小、转绿必须删、reviewBy 过期即失败、报告早于 HEAD ⇒ exit 2 要求重跑（四条均未因接线而放宽）。
-[tasks."test:cp:baseline"]
-run = "node scripts/check-cp-baseline.mjs"
-description = "Classify CP surefire failures against scripts/cp-known-baseline.json (exit 0 only if every failure is a fresh known baseline; run after mise run test:cp)"
-
-# task-192（infra-1，2026-11-13）：把「有没有漏迁移测试」从人的记忆变成一条可跑的答案。
-# 脚本本体与清单 8 条由 cp-2 的 task-181 交付（0e0d5d50d，9/9 selftest），本卡只接线，不改脚本、不改清单。
-# 判据一句话：这条任务存在 ⇒「有没有漏」由脚本回答；不存在 ⇒ 仍由人的记忆回答。
-# 为什么走 wrapper：本机 mise 用 cmd.exe 执行 run 串，`$(... ... --test-filter)` 不会被展开（2026-11-13 09:54 实测：mvn 报
-# No tests matching pattern "$(node ../../scripts/check-migration-test-coverage.mjs --test-filter)" were executed）。
-# wrapper 只做「求清单 + spawn mvn」，判据仍在 check-migration-test-coverage.mjs 里；不并入 test:cp（否则会吞掉 mvn 输出）。
-[tasks."test:cp:migration"]
-run = "node scripts/run-migration-tests.mjs"
-description = "Run only the CP tests that cover registered Flyway migrations (filter comes from scripts/check-migration-test-coverage.mjs --test-filter; exits non-zero when the migration→test mapping has a gap)"
-
-[tasks."test:runtime"]
-run = "node ../../scripts/cargo-run.mjs test"
-description = "Run the runtime test suite (all, sandbox tests need Docker)"
-dir = "packages/runtime"
-alias = "test:runtime"
-
-[tasks."test:runtime:lib"]
-run = "node ../../scripts/cargo-run.mjs test --lib"
-description = "Run runtime unit tests only (no Docker needed)"
-dir = "packages/runtime"
-alias = "test:runtime:lib"
-
-# BL-262（2026-11-04）：竞态复验门。串行 1 次证明"确定性绿"，并行 3 连跑逼调度变化——
-# 单次并行通过没有说服力，连跑才暴露抢全局状态。**故意不进 validate**：日常 validate 保持
-# 并行 ~5.5s 的手感，本任务只在里程碑 / 竞态类修复后跑（约 1 分钟，串行那趟 ~41s）。
-# 为什么不把日常那档改串行：串行跑不出并行能暴露的竞态 = 消灭证据（负例恒真同型陷阱）。
-[tasks."test:runtime:lib:gate"]
-run = [
-  "node ../../scripts/cargo-run.mjs test --locked --lib -- --test-threads=1",
-  "node ../../scripts/cargo-run.mjs test --locked --lib",
-  "node ../../scripts/cargo-run.mjs test --locked --lib",
-  "node ../../scripts/cargo-run.mjs test --locked --lib"
-]
-description = "BL-262 gate: serial once + parallel 3x (milestone / post-race-fix verification; not part of validate)"
-dir = "packages/runtime"
-alias = "test:runtime:lib:gate"
-
-# BL-262 ignored 套件三档（2026-11-04 Lead 批准；**都不进 validate**）。
-# task-612 更正读数：本文件原写「19 条 --ignored」，实测**29 条**（34 处 grep 命中里 5 处是注释文字）⇒
-# 数字已漂 10 条。现行口径以 packages/runtime/tests-ignored-registry.json 为准（逐条 name+file+类别+理由）：
-#   env=6（真栈/外部 CP/MXC 宿主二进制/symlink 特权/真实 dev store）、bl=4（BL-568/task-46 MXC）、
-#   unowned=19（手动 200x/10k 基准与诊断、真夹具、3 条结构性 helper）—— unowned 按缺陷登记，等分档。
-# 判据：`mise run check:runtime:ignored`（= node scripts/check-ignored-registry.mjs --check），条数不等即红并点名。
-# 三档任务仍按**显式列名**；历史分类表见 one/.local/bl229-evidence/ignored-suite-triage.md。
-#
-# 共同前置：host git ≥ 2.20（`require_git()` 是 assert，缺失即 FAIL 而非 skip）。
-# 幂等性：全部用 tempdir，不写真实 dev store / home；V3_REPORT_PATH / V3_SYMLINK_REPORT_PATH 只在
-# 显式设置时写报告文件。
-# timeout 取值 = 实测基线 × ~3（2026-11-04 在 bl232 e2e 并行负载下测得，属上限）：
-#   t3_5_no_git_full_chain_smoke 0.13s→60s；p3_migration_tool 1.83s→60s；
-#   p3_migration_verify 1.44s→60s；v6_three_rounds 3.47s→60s；
-#   v3_git_checkout_parity 38.12s→180s；v5_1000_file_restore 13.51s→90s。
-# `cargo test --no-run` 先单独编译，避免冷编译时间被算进被测超时。
-[tasks."check:runtime:ignored"]
-  # task-612: 把「ignored 多少条」从注释里的手写数字变成可跑判据。约 1 s，只读源码与 registry，不编译。
-  # task-616 起**已接 validate**（D-1046：1 s 的门没人跑等于没有门）。接前基线：unowned=0 / 29 条全部有归属，耗时 115 ms。
-  run = "node scripts/check-ignored-registry.mjs --check"
-  description = "task-612: runtime #[ignore] 条数与登记清单必须相等（不等即 exit 1 并点名未登记项）"
-  alias = "check:runtime:ignored"
-
-[tasks."test:runtime:lib:ignored:isolated"]
-run = [
-  "node ../../scripts/cargo-run.mjs test --locked --lib --no-run",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_api::tests::t3_5_no_git_full_chain_smoke --test-threads=1"
-]
-description = "BL-262 ignored tier 1/2: PATH-stripped no-git smoke, isolated (--test-threads=1); not part of validate"
-dir = "packages/runtime"
-alias = "test:runtime:lib:ignored:isolated"
-
-[tasks."test:runtime:lib:ignored:functional"]
-run = [
-  "node ../../scripts/cargo-run.mjs test --locked --lib --no-run",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint::tests::p3_migration_tool_backfills_git_only_history --test-threads=1",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint::tests::p3_migration_verify_store_matches_shadow --test-threads=1",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint::tests::v6_three_rounds_self_git_self_restore_history --test-threads=1",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 180 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_store::restore_full::tests::v3_git_checkout_parity --test-threads=1",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 90 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_store::restore_full::tests::v5_1000_file_restore_zero_diff --test-threads=1"
-]
-description = "BL-262 ignored tier 2/3: 5 functional ignored tests, serial + measured timeouts; not part of validate"
-dir = "packages/runtime"
-alias = "test:runtime:lib:ignored:functional"
-
-# BL-568/task-46 MXC 边界档（tier 3/3；**不进 validate**）。
-# 这 4 条原先靠 `mxc_available_for_test()`：`XIHE_MXC_EXECUTABLE` 未设就 eprintln SKIP 后
-# `return` —— 报告里是「passed」，实际上一个断言都没跑（BL-262 同源）。改成 #[ignore] 后，
-# 未跑会显式出现在 `test result: ... ignored` 里；要跑就必须给 env，缺 env 由
-# `mxc_executable_for_test()` 抛一条可执行的消息（不静默、也不失败在产品逻辑里）。
-# 前置：`XIHE_MXC_EXECUTABLE` 指向已安装的 wxc-exec.exe（安装见 mxc-windows-sandbox-ops skill）。
-# timeout：4 条合计实测 1.31s（2026-11-11 lane 实测，真 MXC），逐条取 60s 上限。
-[tasks."test:runtime:lib:ignored:heavy"]
-  # task-616: 把「手动 200x/10k 基准与诊断」从 unowned 降成一个**显式列名**的档（不改任何 #[ignore] 状态）。
-  # 这些都很慢（分钟级）⇒ 不进 validate；只在需要量性能/复查缺陷时手动跑。
-  # 超时值 = 首跑估算（按 200x/10k 的量级给的宽松上限），**跑完请回填实测**；本档是否该拆另议。
-  run = [
-    "node ../../scripts/cargo-run.mjs test --locked --lib --no-run",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 300 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint::tests::p2_real_dual_backfill_fixture --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 600 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint::tests::audit_dual_pending_200x --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 600 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint::tests::benchmark_dual_write_overhead_200x --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 300 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_store::blob::tests::diagnose_write_blob_10k --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 600 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_store::capture::tests::benchmark_capture_1k_10k --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 600 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_store::capture::tests::benchmark_dual_phase_breakdown_200x --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 600 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_store::restore::tests::consistency_200x_capture_restore_verify --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 300 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact checkpoint_store::restore::tests::kill_mid_capture_leaves_no_visible_slice_and_fsck_heals --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 600 -- node ../../scripts/cargo-run.mjs test --locked --no-fail-fast --test checkpoint_perf_m0_test -- --ignored --exact m0_s6_self_10k --test-threads=1",
-    "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --test session_probe_test -- --ignored --exact session_probe --test-threads=1"
-  ]
-  description = "task-616 ignored tier heavy: 10 explicit 200x/10k benchmarks, diagnostics and real fixtures (minutes; never in validate)"
-  dir = "packages/runtime"
-  alias = "test:runtime:lib:ignored:heavy"
-
-[tasks."test:runtime:lib:ignored:mxc"]
-run = [
-  "node ../../scripts/cargo-run.mjs test --locked --lib --no-run",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact process_guard::tests::mxc_execution_captures_process_output --test-threads=1",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact process_guard::tests::mxc_execution_passes_cwd_and_environment --test-threads=1",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact process_guard::tests::mxc_execution_rejects_cwd_outside_granted_root --test-threads=1",
-  "node ../../scripts/run-with-timeout.mjs --timeout-sec 60 -- node ../../scripts/cargo-run.mjs test --locked --lib -- --ignored --exact process_guard::tests::mxc_timeout_terminates_the_wrapper_process_tree --test-threads=1"
-]
-description = "BL-262 ignored tier 3/3: 4 MXC boundary tests, needs XIHE_MXC_EXECUTABLE, serial + measured timeouts; not part of validate"
-dir = "packages/runtime"
-alias = "test:runtime:lib:ignored:mxc"
-
-# [FROZEN 2026-10-07] Compose lane 冻结，见文件头冻结说明
-# [tasks."test:e2e:compose"]
-# run = "node scripts/e2e-compose.mjs"
-# description = "Run Compose-compatible end-to-end tests (auto-start/stop frozen Docker Compose)"
-# alias = "test:e2e:compose"
-
-# [FROZEN 2026-10-07] Compose lane 冻结（旧名一并冻结），见文件头冻结说明
-# [tasks."test:e2e"]
-# run = "node scripts/e2e-compose.mjs"
-# description = "Deprecated alias of test:e2e:compose (Compose-compatible E2E)"
-# alias = "test:e2e"
-
-[tasks."test:e2e:host"]
-run = "node scripts/e2e-host.mjs"
-description = "Run host-only E2E tests in an isolated per-run native stack (own ports/PG/build targets; dev stacks keep running — PLAN-0656 R2)"
-alias = "test:e2e:host"
-
-[tasks.xihe]
-run = "node scripts/xihe.mjs"
-description = "Run the XH development and operations CLI; pass command arguments after --"
-alias = "xihe"
-
-[tasks."test:e2e:host:real"]
-run = "node scripts/xihe.mjs test real"
-description = "Run one explicit real-MiMo host spec; pass the spec and --route after --"
-alias = "test:e2e:host:real"
-
-# task-176：DEV-011 17.4 三条判据的执行者。需真栈 / 独占静窗（e2e-host 自起一次性原生栈与 PG），
-# 窗内只 --list 收集不执行；report-only，不进 lint-run / validate-run 数组（D-1005 同口径：接进提交路径
-# 会把并发 lane 的运行面变红）。--expect-tests=6 钉住收集数，误收矩阵三条即显形。跑法：mise run e2e:ui-baseline
-[tasks."e2e:ui-baseline"]
-run = "node scripts/e2e-host.mjs --expect-tests=6 e2e/real/ui-baseline.spec.ts"
-description = "DEV-011 17.4 leave-guard suite: the six @host cases against a dedicated native stack (report-only, not wired into lint-run or validate-run)"
-alias = ["e2e:ui-baseline", "test:e2e:ui-baseline"]
-
-[tasks."test:integration"]
-depends = ["test:integration:t2", "test:integration:t3"]
-description = "Run backend integration tests — T2 (no Docker) + T3 (auto Docker partial stack)"
-alias = "test:integration"
-
-[tasks."test:integration:t2"]
-run = "node scripts/mise/run-posix.mjs scripts/mise/integration-test-t2.sh"
-description = "Run T2 cross-module stub integration tests (no Docker required)"
-alias = "test:integration:t2"
-
-[tasks."test:integration:t3"]
-run = "node scripts/mise/run-posix.mjs scripts/mise/integration-test-t3.sh"
-description = "Run T3 cross-module real integration tests (requires Docker)"
-alias = "test:integration:t3"
-
-[tasks."check:config-schema"]
-# task-101：两个 schema 生成器的 --check 漂移门此前**零自动入口**（mise.toml 与 packages/ui/package.json
-# grep 均 0 命中）⇒ 生成物漂移只能等全量 test:unit 才红。实证：31e4509ea（02:48）改了
-# config-schemas/agent-runtime.json 而没重生成，configSchemaCatalog.spec 3 条 + schemaCatalog.spec 1 条
-# 红了整整 3 小时（02:48→05:35）无人发现。实测两次 --check 合计 124 ms ⇒ 并入 lint 聚合无成本压力。
-# 覆盖：生成物 ↔ CP config-schemas 是否一致（两个生成物各自比对文本）；不覆盖：mockValues 取值覆盖
-# （那是 task-127 禁占位门）、也不点名「哪个 schema 字段变了」（只点名漂移的产物 + 重生成命令）。
-run = "node packages/ui/scripts/gen-config-schema.mjs --check && node packages/ui/scripts/gen-mock-schema-catalog.mjs --check"
-description = "配置 schema 生成物漂移门（task-101）：configSchemaCatalog.ts / schema-catalog.ts 与 CP config-schemas 不一致 ⇒ exit 1 点名产物"
-alias = "check:config-schema"
-
-[tasks.lint]
-# task-1146：depends 里的前置门必须与 registry.preGates 逐项一致（lint-run 会互校并在漂移时 exit 1）。
-depends = []
-# task-112（D-1466 第一条律的落地；源 task-107 gate-reachability.md §8 批 1）：
-# `lint:e2e` 此前**存在于 mise.toml 但不被任何聚合依赖** ⇒ 只能手打（AGENTS.md L30 却写它在 `lint` 里）。
-# 它守的是 task-66 那类事故（块注释提前闭合 ⇒ 整条 mock 车道加载失败、playwright --list 归零），
-# 属"坏了会静默全绿"的一类，因此挂**高频面**（每次 lint）而不是低频面。
-# 实测成本（2026-11-15 本机）：冷启 1,560 ms（944 + 360）；在 lint 聚合内热跑整条 = 300.6 ms（子门 98 + 123 ms）⇒ 每次 lint 多 ~0.3 s。
-# 接线后两个子门默认用法不变（不带 --enforce 的一门仍 report-only ⇒ 不新增阻断语义）；
-# 成员行可见性按 D-1457 验证；若成员行缺失，先分清"没接线"与"被并行 depends 首个失败掐掉"（D-1457-S1）。
-# task-172（来源 task-101 判定 (b)）：文案判据快档三成员并入 lint —— check:ui-copy（i18n 判据簇
-# 4 文件 42 例 ~4.75 s）/ check:i18n-fixture-copies（夹具副本 ratchet）/ check:dev-i18n-drift（DEV 中英漂移）。
-# **三者默认 report-only（命中恒 exit 0）⇒ 不新增阻断语义**，只把「604 s 全量里才跑到的文案判据」提到高频面。
-# 唯一例外：脚本自身崩溃 exit 2 仍会中止聚合（判不了不许装绿，且崩溃是真问题）。:enforce 兄弟任务已建、**不接线**，
-# 连续两窗 findings=0 再议转阻断。实测增量 ≈6 s（vitest 地板 1.3 s + 簇 4.75 s；脚本门合计 ~1.4 s）。
-# D-1843 第一批接线（2026-11-18，task-101 盘点 §4 批 1「离线、确定性、秒级」门；只改 depends，不动任何 check:* 的 run 与判据）：
-# 实测（2026-11-18 本机 @ A03 36a967687，`mise run <gate>` 连跑 2 次取稳定值，含 mise 冷启）：
-#   check:md-tables       exit 0 · 1,629 ms（第二次；首次 4,778 ms 含 fs 冷缓存）
-#   check:ports           exit 0 ·   196 ms
-#   check:migrations      exit 0 ·   211 ms
-#   check:bl-count        exit 0 ·   578 ms
-#   check:bl-decision-ref exit 0 ·   216 ms
-# 五个全绿 ⇒ 接（mise 的 depends 并行，最长新增门 < 既有临界路径 lint:runtime ⇒ 墙钟增量 ≈ 0）。
-# **第二批 3 个（2026-11-18 17:0x 清偿后接入，D-1850）**：以下三个本轮首测为红，但红因全部清偿 ⇒ 现接：
-#   check:docs-index    exit 0 —— H1 未登记已清：`d-1843-normalization-audit.md` / `mvp-acceptance-env-plan.md` 两份新文档按 §1.1 元数据流程登记进 `docs/AGENTS.md`（原红因：我新写文档未走 `--write` 流程）；
-#   check:md-emphasis   exit 0 —— 新增 0 / 存量 69 = 基线 69（原红因：`decisions-pending.md:345` 的 `papers/**` 通配被当强调符 ⇒ 改写成反引号 `` `papers/` ``）；
-#   check:terms         exit 0 —— 无真不一致（原红因：**门的规则漏了 D 号**，`NON_IDENTIFIER_RULES` 只覆盖 M/CTX/P0/BL/K，术语表里合法的裁定号 `D-1783` 被当代码标识符 ⇒ 已补 `D` 进该规则）；
-# 三个红因都**不在门本身**（除 terms 是门缺规则，已补），全部是本轮工作引入的文档债 ⇒ 清偿后可接。
-# D-1843 第二批接线（2026-11-18 17:1x，实测逐门 exit + 墙钟）：
-#   check:types             exit 0 · 13,429 ms（typecheck UI + typecheck:e2e；**这是 R1 硬缺口说的那个门** —— AGENTS.md 写「每窗必跑」而它此前 depends=[] 不在任何聚合图里）
-#   check:internal-scripts  exit 0 ·  1,384 ms（--enforce 形态）
-#   check:root-residue      exit 0 ·    228 ms
-#   check:commit-msg        exit 0 ·    303 ms（--range a632de77..HEAD --enforce）
-#   check:plan-anchors      exit 0 ·    313 ms
-# **本轮未接的 3 个（红因都不是判据坏，而是「不是门该干的事」）**：
-#   check:branch-scope   exit 2 `E_USAGE` —— 该门按设计只认模块分支 `m/<ui|cp|agent|runtime>`，在 `develop` 上是「不是本门的对象」；
-#                        接进 lint = 让 develop 上每次 lint 恒红。它的正确消费者是模块分支合并前的门梯，不是 develop 聚合。
-#   check:mock-baseline  exit 2 `E_STALE_REPORT` —— 70 个 spec 比 `.mock-report.json` 新 ⇒ 需先跑一次 mock 全量产出报告；
-#                       这是**验证流程的一步**，不是秒级门（mock 全量实测 888 s）。接进 lint 会让 lint 再多 15 min。
-#   check:trace          exit 1 「新增 E 624 条」—— 基座 `trace-anchoring-baseline.json` 定格在 **2026-11-10**（8 天前），
-#                       8 天内台账/文档大量新增，624 条「新增」是**基线从未刷新**的必然结果，不是新写的绝对路径变多；
-#                       且该门的判据是「存量冻结 / 只判新增」⇒ 刷新基线需人工逐条判（不能自动 ack）⇒ 不属秒级门。
-# **R1 缺口已闭合**：`check:types` 此前 depends=[] 且不在 lint/validate 图内（AGENTS.md 却写「每窗必跑」）—— 本轮接入后它真正成为聚合的一部分。
-# （首测红因逐条留档见 D-1850 / 台账 `lead-decisions-ledger.md`。此处原有 4 行要求在文档清偿后再议接入，与上方 511-515 的「已清偿并接入」逐字冲突 ⇒ 2026-11-18 17:5x 删除，依据 infra-6 报告。）
-# D-1843 第三批接线（2026-11-18 17:5x，实测逐门 exit + 墙钟，均由 infra-6 先行实测耗时）：
-#   check:fixtures     exit 0 ·  218 ms（e2e 夹具模式机自检 —— **改 `packages/ui/e2e/fixtures/` 必先跑**，AGENTS.md 有硬规则但此前不在聚合内）
-#   check:event-keys   exit 0 ·  338 ms（report-only，默认恒 exit 0）
-#   check:a11y-refs    exit 0 ·  683 ms（report-only）
-# 三个合计 ≈1.24 s 串行 CPU，与 lint 其他成员并行，墙钟增量 ≈ 0。
-# **check:i18n = 等价已满足，不重复接**（2026-11-19 核实，Q-8）：它与 `lint:i18n` **是同一个脚本** ——
-#   两处只差 cwd/路径写法（`node A03-xihe/scripts/i18n-scan.mjs` vs `node scripts/i18n-scan.mjs`），现行门清单（`node scripts/lint-run.mjs --list`）已含 `lint:i18n`；同一判据接两遍只增墙钟。
-# **不接 check:api-docs**：本轮已修 inventory 漂移（357→364 ops，`mise run gen:api-docs`），但该门依赖生成物，
-#   接进 lint 会与 `gen:api-docs` 形成「先写后查」的顺序依赖；且它本质是 docs 面派生件一致性，归 check:docs-index 邻域，另议。
-# D-1855 第四批接线（2026-11-18 19:2x）：`check:trace` 判定面收口后接入（29 → 30）。
-#   改前：exit 1「新增 E 624 条」，基线冻结在 11-10 ⇒ 只能人判，接不进任何聚合（D-1852 判过的三项之一）。
-#   改后：exit **0**，2,758 ms，`E_new=0`；A2 判 E 77 全存量；豁免 726 逐条打印不静默归零（见 D-1855）。
-#   为何现在能接：红因是**判据面与实现面不一致**（声明「仅引外部参考库」，实现是裸正则扫 `docs/**`），
-#     收口后残余 E=0 且规则可复算 ⇒ 再接才是「门」，接在红门上是「噪音」。
-#   注：A1_new 1460 / A3_new 150 是 W 级不进 exit（D-1852 口径），本门接入不改变它们的可见性。
-# 同批仍未接：`:enforce` 兄弟（观察窗档）、check:font（D-1132 已摘除，预期）。
-# ── W2 接线（2026-11-19 01:2x，窗口 VW-20261119-01，钉靶 00c91df3）─────────────────────────
-# 改法：这个任务**不再用 depends 并行拉全量门**，改为 run 一个 keep-going 聚合器 `scripts/lint-run.mjs`。
-# 为什么换：depends 并行是「首个失败即终止」语义 —— 慢门（check:trace 2.7 s、lint:ui 数十秒）会被早失败的门掐掉，
-#   于是「跑了几个」与「跑完几个」在输出里分不清；聚合器逐门跑完、逐门报 exit 与计时，末尾给一张逐门汇总表。
-# 验收判据两档（原 D-1881③，B 档计时已由 task-52 升回硬要求 2026-11-19 05:0x）：
-#   注（2026-11-21，task-69）：本段 30/30 是**当窗历史读数**，不改写。
-#   **现行门数一律以 `node scripts/lint-run.mjs --list` 末行为准，本文件不写死门数**
-#   （task-1146：门清单唯一真源 = `packages/devkit-core/gates.registry.json`，
-#   历史各批接线读数见 D-1843 / D-1850 / D-1855 台账，本文不再维护递增数字）。
-
-#   此后判据写作「N/N，N = `--list` 末行」。
-#   A 档 = `node scripts/lint-run.mjs`（exit 0 + N/N PASS + 逐门计时 N/N）；
-#   B 档 = `mise run lint`（exit 0 + 门集合逐名相同 N/N + 墙钟与 A 档差 ≤10% + 慢门不被掐 + **逐门计时 N/N**）。
-# B 档为什么能升回来（根因，别当玄学）：外层 mise 给 task 子进程注入 MISE_TASK_TIMINGS=0，子 mise 按这个默认值**根本不产** Finished in 行。
-#   单变量实测（同一条 `mise run -c -o prefix check:ports`）：未设 ⇒ 1 行 / =1 ⇒ 1 行 / =true ⇒ 1 行 / =0 ⇒ **0 行**，退出码四种都一样。
-#   lint-run.mjs 现在给子 mise 显式声明 MISE_TASK_TIMINGS=1（childEnv，有自测钉住）⇒ 实测 A 30/30（23.0s）、B 30/30（19.5s），墙钟不升反降。
-#   再掉回 <N/N 时表里会写「无计时 / 测不到」而不是光杆 —：缺失的两种形态分开标（同 task-58「skip ≠ 0 命中」那条判据），别拿「没有慢门」当结论。
-# 回滚：把本行换回原来的 depends = [...]（原文见本条提交 diff 的删除行）。
-run = "node scripts/lint-run.mjs"
-description = "Run all linters"
-alias = "lint"
-
-[tasks."check:i18n-consumers"]
-run = "node scripts/vendored/check-i18n-consumers.mjs"
-description = "i18n cross-language consumer manifest gate (task-1047): messages/** domain units and internal/A03-xihe/evidence consumer manifest must agree both ways (A), every registered consumer file must exist (B), the scan face must be non-empty and its roots must be directories not single .ts files (C/D), and every consumer must still reach its anchor key through its declared read targets (E). Empty extraction = exit 1 via fail-closed, never green. Wired into mise run lint via scripts/lint-run.mjs. Selftest: --selftest (10 cases)."
-alias = "check:i18n-consumers"
-
-[tasks."check:authz-snapshot-sync"]
-run = "node scripts/check-authz-snapshot-sync.mjs"
-description = "task-1236 (card B): three-source authorization snapshot consistency gate. Every source='assigned' grant mutation in CP main must pair with syncBaselineBindingSnapshots(...) (副本2 binding snapshot recomputed same-transaction). Self-reports checked=N; empty scan = exit 2, never green. Excludes 副本3 (session, frozen) and liveSessionTokens per DEV-037 §11. Wired into mise run lint via scripts/lint-run.mjs (registry gates[])."
-alias = "check:authz-snapshot-sync"
-
-[tasks."lint:log-secrets"]
-run = "node scripts/scan-log-secrets.mjs"
-description = "Scan git-TRACKED log-like files for credential leakage (PLAN-196 gate). task-174: face narrowed from logs/ to tracked files — gitignored runtime logs made lint permanently red (D-1005 family); runtime logs are the printer's redaction discipline (DEV-004), not this gate's face. Reverse control + fixtures: node scripts/scan-log-secrets.mjs --selftest (6 cases). Exit 2 when git cannot answer (never green)."
-
-[tasks."lint:scripts"]
-# 仓根 `scripts/**/*.mjs`（183 文件）。此前是唯一零 lint 覆盖的代码面（task-59）：
-# 一开 `no-undef` 就抓到 `l2/shard-report.mjs` 缺 `node:child_process` import 的静默降级。
-# 配置 = 仓根 `.oxlintrc.json`（`no-undef` 常开；`perf/bl301-multitab.mjs` 用 per-file browser env，
-# 因为它在 `page.evaluate()` 里用浏览器 globals）。实测 145 ms / 183 文件，故并入 `lint` 聚合。
-run = "node packages/ui/node_modules/oxlint/bin/oxlint scripts"
-description = "Lint repo-root scripts/**/*.mjs (oxlint 1.83; correctness + no-undef)"
-alias = "lint:scripts"
-
-[tasks."lint:ui"]
-run = "pnpm run lint"
-description = "Run UI lint (oxlint)"
-dir = "packages/ui"
-alias = "lint:ui"
-
-# task-1181：`packages/devkit-core` 此前不在任何 lint 扫描面（三个面都不含它，
-# 唯一机器检查是它自带的 28 个单测）。`src` 是随 A03 公开的库代码，按库的纪律禁止
-# `console.*`；`test`/`scripts` 是 CLI 与夹具，保留 console（脚本本身就是靠 stdout 报告）。
-# 配置复用仓根 `.oxlintrc.json`（correctness + no-undef），不另造第二份。
-[tasks."lint:devkit"]
-run = "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json && pnpm --dir packages/devkit-core run check:typed-surface"
-description = "Lint packages/devkit-core (task-1181; typed-surface wired by task-1251). src: root oxlintrc + no-console deny; test/scripts: root oxlintrc only; then the export-surface type gate (typed-surface.test.mjs, 7 cases, ~1.0 s). Until task-1181 the whole package was outside every lint face; until task-1251 the type gate had no automatic executor."
-alias = "lint:devkit"
-
-# task-171 ②（D-1532 ③「逐步规范化减少 warning」）建门，**task-219（2026-11-15）改为按族拦并接线**。
-# 判据 = **任一 rule 族**的计数不得超过 packages/ui/oxlint-warning-baseline.json 的 `byRule`；errors 恒为硬失败。
-# **总数只打印、不拦**：总数会被「A 族 +2、B 族 −2」互相抵消而掩盖漂移 —— 2026-11-15 实测
-# `consistent-type-imports` +3 的当天，若只看总数就会被别的族抹平；这条是 task-217 盘点漏过 3 条新警告的根因。
-# 红点会点名「族 + 现值/基线 + 新增 file:line（基线存了 locations 时）」，并给出自愈单命令。
-# 本门只读 oxlint 输出，**不要求工作树 clean**（不红在他人中间态）；自检 7 例：`--selftest`。
-# 基线只许变小：`node packages/ui/scripts/check-lint-warnings.mjs --write-baseline` 收账（新增而变大须在卡面写原因）。
-# 配套登记门：`node packages/ui/scripts/check-lint-rule-registry.mjs`（off 规则必须有登记行，exit 1 = 缺行；
-# task-178 B4 起登记册外置，现位于 `docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md` 附录 A）。
-# AGENTS.md 注入预算守卫（task-178 B5）：`node packages/ui/scripts/check-agents-md-budget.mjs`，AGENTS.md > 63,488 B（65,536−2 KiB）exit 1；已接进 `pnpm run lint` 尾部（2026-11-17 实测 65,572 B 时注入被截断到 65,200 B）。
-# 实测成本（2026-11-15 本机）：mise 包装冷启 2,720 ms（含一次全包 oxlint：709 文件 / 43 族）；二次连跑读数一致。
-[tasks."check:lint-warnings"]
-run = "node packages/ui/scripts/check-lint-warnings.mjs --enforce"
-description = "UI oxlint warnings ratchet, per-rule (any rule above baseline ⇒ exit 1; total not gated; --write-baseline to re-baseline). Pair gate: node packages/ui/scripts/check-lint-rule-registry.mjs"
-
-# task-120/194（Lead 2026-11-18 裁「首选」）：对话框形态静态门 standalone —— **不进 validate/lint 聚合**，
-# 避免撞 task-74 的 validate 窗口成本（那是 validate 链运行时的账，standalone 直跑六秒级）。
-# 定位 = 纯打印（report-only 恒 exit 0；--enforce 手动才阻断，接 ratchet 待连续两窗 findings=0 再议）。
-# 首行强制印「形态 only 证明不了可达性」；可达性真判据是同目录 dialog-reachability-sweep.mjs（按需仪器，
-# 需 mock 服 + chrome-beta，登记在 internal/A03-xihe/scripts/gate-owner-registry.json D 桶）。
-[tasks."check:dialog-shape"]
-run = "node packages/ui/scripts/check-dialog-shape.mjs"
-description = "Report-only scan of dialog/sheet content-panel constraints (R1 requires overflow-y-auto; max-h alone is insufficient; prints findings, never fails). Shape only — does NOT prove reachability"
-alias = "check:dialog-shape"
-
-# ── task-923 接线批次（2026-11-24，Lead 裁定「门在、没人跑」必须收口）────────────────
-# 四个已交付但**零执行者**的门一次接进 `mise run lint` 聚合（门清单见 scripts/lint-run.mjs
-# 的 LINT_GATES）。判据与基线一律不改：890/892/898/927 定的东西只加挂点。
-# 前三张门本体在 one 侧 `internal/A03-xihe/scripts/`（跨仓），沿用本仓既有同族任务的挂法
-# `node ../internal/A03-xihe/scripts/<gate>.mjs`（check:env-file-hygiene /
-# check:dsd-reconcile …）。已知残余：A03 **worktree 槽位**里 `<slot>/../internal` 不存在 ⇒ MODULE_NOT_FOUND，
-# 与 check:branch-scope 当年同型（其修法见 scripts/run-branch-scope.mjs 的 git-common-dir 定位）；
-# 主检出（lane 常态 cwd）实测四门均可跑，读数见 internal/A03-xihe/evidence/2026-11-23-static-gate-wiring/。
-
-[tasks."check:spawn-hide"]
-run = "node scripts/vendored/spawn-hide-lint.mjs"
-description = "Console-window suppression gate (task-890 delivered; wired by task-923): every child-process site must suppress a new console on Windows — Node `windowsHide: true`, Rust `creation_flags(CREATE_NO_WINDOW)` / JOB_CREATION_FLAGS / hide_console_window, PowerShell `-WindowStyle Hidden` (`&` inherits the console and is not counted). Baseline internal/A03-xihe/scripts/spawn-hide-baseline.txt is a shrink-only ratchet: an unregistered site ⇒ E_SPAWN_HIDE_NEW exit 1; a fixed site left in the baseline ⇒ WARN + `--write-baseline`; structural failure (not a git tree / missing or corrupt baseline / zero scanned files) ⇒ exit 2 — 「什么也没扫到」不按安全处理. Never print values; fix = add the flag, not raise the baseline. Selftest: node scripts/vendored/spawn-hide-lint.test.mjs (11 cases). Current reading at wiring (2026-11-24, main checkout): scanned 175 node / 13 rust / 0 ps, findings=258 baseline=255 new=5 stale=2 ⇒ exit 1 — the five unregistered sites belong to task-877/927 files (see the task-923 receipt blockers); the gate is wired as-is and NOT relaxed. This card only fixed its own site: scripts/lint-run.mjs now passes windowsHide: true; shrinking the baseline for the two now-stale entries belongs to task-890 (spawn-hide-baseline.txt is outside these write scopes, --write-baseline was NOT run)."
-alias = "check:spawn-hide"
-
-[tasks."check:e2e-evidence-path"]
-run = "node scripts/vendored/e2e-evidence-path-lint.mjs"
-description = "E2E evidence landing gate (task-892 delivered; wired by task-923): screenshot / write targets must not depend on a machine path or on cwd. Judged only at write-argument positions: E_EVIDENCE_MACHINE_ABSOLUTE (drive-letter or root literal), E_EVIDENCE_CWD_DEPENDENT (relative literal resolving inside the repo but not gitignored), E_EVIDENCE_NOT_PERSISTED (relative literal landing in an ignored path or outside the repo), E_STRAY_EVIDENCE_DIR (packages/ui/internal/ exists — the mis-landed residue). Baseline internal/A03-xihe/scripts/e2e-evidence-path-baseline.txt only shrinks (new hit ⇒ exit 1; fixed-but-listed ⇒ WARN + --update-baseline); usage or git failure ⇒ exit 2 (cannot judge ≠ pass). Selftest: node scripts/vendored/e2e-evidence-path-lint.test.mjs (8 cases). Current reading at wiring (2026-11-24): scanned 399 files / 39 write sites ⇒ hits 23 (baseline 23 / new 0) => exit 0. Cost ~1.0 s."
-alias = "check:e2e-evidence-path"
-
-[tasks."check:doc-count-claims"]
-run = "node scripts/vendored/check-doc-count-claims.mjs"
-description = "DEV-038 resource-family count gate (task-898 delivered; wired by task-923): pins the UNIT, not just the digits — counts register(...) calls in ResourceNamespaces.java and requires the zh/en §1 row to declare the same number of registered namespaces and §5 to declare 'N namespaces + bare form, K rows' with the first §5 table carrying exactly K body rows. Anchors are stable phrases on the count sentences (never full-text NER): a missing anchor ⇒ exit 2 (parse failure), a mismatch — including a unit-less legacy phrase such as '5 shapes' — ⇒ exit 1. Selftest: node scripts/vendored/check-doc-count-claims.test.mjs. Current reading at wiring (2026-11-24): namespaces=5, count-claims OK => exit 0. Cost ~65 ms."
-alias = "check:doc-count-claims"
-
-[tasks."check:atom-evaluated"]
-run = "node scripts/vendored/check-atom-evaluated.mjs"
-description = "Every declared action atom must have an evaluation site (task-968 / D-1940 family). Atoms are read from ToolFaceRegistry's `public static final String ACTION_X = \"bare\";` declarations; the scan face is the control-plane main source tree minus the catalog/labels/presets/registry declaration files, with comments and string literals stripped. Three accepted forms: face mount (`new Face(CONST, …)` or an EXTRA_ACTION_CLASSES value), constant reference, bare `holdsActionAtom('BARE')`. None of the three ⇒ E_ATOM_UNEVALUATED exit 1 and the row prints `atom | bare | face/const/bare`. Exemptions in atom-evaluated-exemptions.json are owned (atom/reason/ownerCard/reviewBy) and only-shrink (entries > maxEntries, stale entry, or expired reviewBy ⇒ exit 1). Nothing scanned ⇒ exit 2. Selftest: node scripts/vendored/check-atom-evaluated.mjs --selftest. Current reading at wiring (2026-11-24): atoms=44 evaluated=44 exemptions=0/0 scannedFiles=733 => exit 0. Cost ~1.8 s."
-alias = "check:atom-evaluated"
-
-[tasks."check:form-validation"]
-run = "node packages/ui/scripts/check-form-validation.mjs"
-description = "Form instant-validation census gate (task-927 delivered; wired by task-923): controlled inputs (Input/Textarea/Select bound with v-model) inside a form container must be wired to the shared validator packages/ui/src/lib/formValidation — an unwired site is a finding (user 2026-11-23: every form input must validate immediately, not only on submit). Stock is a shrink-only baseline in internal/A03-xihe/evidence/2026-11-24-form-validation/baseline.json: a new unwired input ⇒ exit 1; --write-baseline refreshes but REFUSES to grow; a baseline entry that disappeared prints NOTE (never silently rewritten); usage or environment failure ⇒ exit 2. Same file is wired into `pnpm run lint` in packages/ui. Selftest: node packages/ui/scripts/check-form-validation.mjs --selftest. Current reading at wiring (2026-11-24): files=224 controlled=110 violations=110 baseline=110 => exit 0. Cost ~0.45 s."
-alias = "check:form-validation"
-
-[tasks."check:filetree-ia"]
-# task-939 交付门本体（`packages/ui/scripts/check-filetree-ia.mjs`，FT1–FT5 静态判据 +
-# `--selftest` 八组反证 + `--ax` 真浏览器读数）；task-945 登记执行面。
-# 判据（全部是「块挂在错误的容器里」这类跨文件位置契约，组件单测测不出）：
-#   FT1 文件页签不得回滚仓库状态块（`workspace-git-readface*` / `useWorkspaceGitReadState`）；
-#   FT2 不得回滚嵌套仓声明卡片（`nested-repos-panel` / `nested-repo-row`）；
-#   FT3 树行展开必须是 `aria-expanded`，不得退回 `▼/▶` 字形；
-#   FT4 声明入口必须在树行内；FT5 内部术语（声明为根 / 嵌套仓 …）中英两侧零出屏、独占键同批。
-# ⚠️ 执行面现状：`mise run lint` 的门清单是 `scripts/lint-run.mjs` 的 LINT_GATES（task-124 起唯一
-# 来源），该文件不在 task-945 的写域 ⇒ 聚合成员位与 `pnpm run lint` 的 `--gate` 入口都留给后续卡
-# 补一行；本任务先给**独立执行者**（`mise run check:filetree-ia`），owner 已登记进
-# `internal/A03-xihe/scripts/gate-owner-registry.json`，未接线前不得当成「已在 lint 里守」。
-run = "node packages/ui/scripts/check-filetree-ia.mjs"
-description = "File-panel information-architecture gate (task-939 delivered; registered by task-945): FT1 the files tab must not render the git-state block or consume git-status (the pending reading belongs to the Changes dock panel), FT2 no nested-repo declare cards above the tree, FT3 tree expansion must use aria-expanded (no ▼/▶ glyphs), FT4 the declare affordance must live inside the tree row, FT5 internal terms (Declare as root / Nested repo) must be zero on both locales and the owned keys must exist on both sides. Static only; `--selftest` replays eight counter-examples and must FAIL on each, `--ax <workspaceUrl>` adds the real-browser reading (tree visible height >= 60% of the panel, FT3/FT5 DOM evidence; password read from XIHE_ADMIN_PASSWORD_FILE or .local/dev/admin-password, never printed). Exit 0 PASS / 1 FAIL / 2 usage or environment. Current reading at registration (2026-11-24, main checkout): static PASS, selftest 8/8, exit 0 in ~0.6 s. Aggregation note: the `mise run lint` member line (LINT_GATES in scripts/lint-run.mjs) and the packages/ui `--gate` entry are outside task-945 write scopes — a follow-up card must add them."
-alias = "check:filetree-ia"
-
-# ============================================================================
-# 真孤儿门统一接线 + 审计器自身接成阻断门（task-952，2026-11-24；D-985 同族第 9 例）
-#
-# 接线前读数（`node scripts/audit-gate-executors.mjs --json`，one 根）：scanned=122 /
-# orphans=16 / registeredOrphans=7 / **trueOrphans=9** / exit 1。本批把 9 个真孤儿全部
-# 处置完（8 个接线 + 1 个改判后接线），并把审计器接进聚合，使「建门而未接线」无法再复发。
-# 姿态沿用 task-923/951：判据与基线一律不改（唯一例外是审计器自己的退出码，见 check:gate-executors）。
-# ⚠️ 已知残余（与 task-923 前三张门同型，另卡补薄包装）：`node ../internal/...` 与
-#   `dir = ".."` 两种跨仓挂法在 **A03 worktree 槽位**内不可达（`<slot>/../internal` 不存在、
-#   `<slot>/../scripts` 不存在）⇒ 槽位里跑聚合会红。主检出（lane 常态 cwd）实测均可跑。
-# ============================================================================
-
-[tasks."check:route-registry"]
-run = "node packages/ui/scripts/check-route-registry.mjs"
-description = "Navigation-registry gate (task-926 delivered; wired by task-952): every nav path in the module registry must exist in the Vue Router table and every router leaf must be reachable from the rail/sidebar registry — a dead link in a menu is a runtime 404 the unit tests never see. Static only, reads src/lib/globalModules.ts + src/router/index.ts. Exit 0 PASS / 1 dead link / 2 usage. Reading at wiring (2026-11-24, main checkout): PASS 23 navigation paths / 5 modules / 0 dead links, exit 0 in ~6.3 s. Wired three ways (same shape as check:filetree-ia): this standalone task, the LINT_GATES member, and the packages-ui `pnpm run lint --gate` entry."
-alias = "check:route-registry"
-
-[tasks."check:select-hygiene"]
-run = "node packages/ui/scripts/check-select-hygiene.mjs"
-description = "Select-control hygiene gate (task-926 delivered; wired by task-952): combobox/select triggers must carry the shared width/overflow treatment instead of ad-hoc classes (SH1-SH3); a dynamic :class cannot be judged statically and prints as NOTE. Static only. Reading at wiring (2026-11-24): PASS (exit 0) with 2 BASE SH3 rows and 1 NOTE (SessionTierSelect.vue:137 dynamic :class), ~0.3 s."
-alias = "check:select-hygiene"
-
-[tasks."check-session-shell"]
-run = "node packages/ui/scripts/check-session-shell.mjs"
-description = "Session-shell contract gate (task-934 delivered; wired by task-952): SS1-SS7 static position/ownership contract of the session shell (dock toggles, delegate/usage surfaces, tab ownership) — component tests cannot catch a block rendered into the wrong container. Static by default; `--ax <sessionUrl>` adds the real-browser AX/DOM reading (password read from XIHE_ADMIN_PASSWORD_FILE or .local/dev/admin-password, never printed). Reading at wiring (2026-11-24, main checkout): PASS (SS1-SS7) exit 0, ~0.06 s."
-alias = "check-session-shell"
-
-[tasks."check-write-invalidate"]
-run = "node packages/ui/scripts/check-write-invalidate.mjs"
-description = "Write-after-invalidate census gate (task-937 delivered; wired by task-952): an HTTP write call (api.<verb> / apiPost) must be followed by a read-face refresh token inside the same function — the root cause behind 'values only update after a full page reload'. Shrink-only baseline packages/ui/scripts/write-invalidate-baseline.json (a new unregistered write site => exit 1). Only method names that really exist in src/composables/api.ts count, so Dockview's own `api.addPanel` is not a false positive; src/composables/api.ts itself and __tests__ are excluded. `--selftest` 6 cases incl. the counter-example (adding the refresh makes the finding disappear). Reading at wiring (2026-11-24): 21 findings / 21 baseline entries => exit 0, ~0.2 s."
-alias = "check-write-invalidate"
-
-[tasks."check-spring-ctor"]
-run = "node scripts/check-spring-ctor-injection.mjs"
-description = "Spring constructor-injection gate (task-720 delivered; wired by task-952): a type declaring >=2 constructors without any @Autowired fails, because Spring falls back to 'no-arg or explicit annotation' and the bean cannot be instantiated (the incident is documented in the file header). Shrink-only baseline config/spring-ctor-baseline.json plus the same-line `// OK: <reason>` channel for classes the structural rule cannot judge (the gate explicitly does not decide whether a class is a Spring bean). Reading at wiring (2026-11-24): before files=733 hits=71 exempt=0 over=5 stale=4 => **exit 1** (the 5 OVER are exactly the cost of nobody running it); after the five `// OK:` lines (JPA @Entity/@Embeddable + a value enum inside a static guard, non-bean blind spot) files=733 hits=66 exempt=5 over=0 stale=4 => exit 0 in ~0.7 s. The 4 STALE entries are shrinkable via --write-baseline but config/spring-ctor-baseline.json is outside this card's write scopes, so it was NOT run (stale entries do not block; they only print)."
-alias = "check-spring-ctor"
-
-[tasks."check:a11y-name-snapshot"]
-run = "node scripts/vendored/check-a11y-name-snapshot.mjs --check --baseline scripts/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline"
-description = "Accessibility-name snapshot gate (wired by task-952): the a11y name baseline (8 faces / 664 entries / zh-CN + en-US) must stay self-consistent. Bare invocation exits 2 with 'missing --check' — the wiring therefore uses the `--check` form, not a call shape that is guaranteed red. Reading at wiring (2026-11-24, main checkout): `baseline faces=8 entries=664 locales=zh-CN,en-US` / `current snapshot not provided; baseline integrity only` / PASS exit 0."
-alias = "check:a11y-name-snapshot"
-
-[tasks."check:e2e-agent-names"]
-run = "node scripts/vendored/check-e2e-agent-names.mjs"
-description = "E2E agent-name gate (wired by task-952): agent names used across e2e specs must be valid and resolvable. Reading at wiring (2026-11-24): names=124 valid=124 invalid=0 unresolved=0 => exit 0."
-alias = "check:e2e-agent-names"
-
-[tasks."check:visual-await"]
-run = "node scripts/vendored/check-visual-await.mjs"
-description = "Visual-screenshot await gate (wired by task-952): no bare (un-awaited) expectPlatformScreenshot call sites — a floating promise makes the next assertion race the screenshot. Reading at wiring (2026-11-24): OK 无裸调用 expectPlatformScreenshot => exit 0."
-alias = "check:visual-await"
-
-[tasks."check:gate-executors"]
-# `dir = ".."` is not cosmetic: the auditor resolves its search face from the cwd
-# (`git rev-parse --show-toplevel`) and reads the owner registry at
-# `internal/A03-xihe/scripts/gate-owner-registry.json` relative to that face. Run from the
-# A03 tree it sees only A03 (measured: scanned=58 / trueOrphans=18 / registry unreadable =>
-# fail-closed) and silently drops the `internal/` face — a partial green, which is the exact
-# failure mode this card exists to kill. Run from the one root it audits the whole workspace
-# (scanned=122 / 17 git trees). Exit code judgement (task-952): 0 = no *unclaimed* orphan,
-# 1 = true orphan present, 2 = nothing scanned at all.
-dir = ".."
-run = "node scripts/audit-gate-executors.mjs"
-description = "The gate that gates the gates (2026-11-12 D-985~989; wired into an aggregate by task-952). Before this card it had a standalone one-root mise task but no aggregate executor, so the same root cause recurred nine times within twelve days (delivered cards whose gate nobody runs). Exit judgement changed by task-952 requirement 2: `trueOrphans === 0` => 0, otherwise 1, `scanned === 0` => 2 (nothing scanned is not safe). Registered orphans stay listed per row with their ownerCard and still count in `orphans` — only *unclaimed* orphans turn the aggregate red, otherwise the gate could never be wired anywhere. Positive and negative cases: --selftest cases ㉞-㊁ (registered-only => 0, unclaimed => 1, empty => 2, and the flip proof). Readings (one root, 2026-11-24): before scanned=122 orphans=16 registeredOrphans=7 trueOrphans=9 => exit 1; after trueOrphanCount=0 / orphans=7 (every row carries an ownerCard) => exit 0."
-alias = "check:gate-executors"
-
-[tasks."lint:agent"]
-run = "uv run ruff check && uv run mypy src/ && node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile agent"
-description = "Run Agent lint (ruff + mypy + file-size ratchet)"
-dir = "packages/agent"
-alias = "lint:agent"
-
-[tasks."check:length-gates"]
-run = "node scripts/check-length-gates.mjs"
-description = "Length-gate meta gate (task-1043): every A03 module (UI/CP/Agent/Runtime) must have its length rule configured; a missing module/config item is exit 1 naming it. Config: scripts/length-gates.config.json."
-alias = "check:length-gates"
-
-[tasks."gen:ui-types"]
-run = "node scripts/check-api-types-drift.mjs --generate"
-description = "Generate packages/ui/src/types/generated/openapi.d.ts from docs/api/openapi.yaml (task-1276). Three steps: openapi-typescript → oxlint-disable header (769 consistent-indexed-object-style warnings would break check:lint-warnings ratchet) → oxfmt (else lint:ui oxfmt --check fails). Idempotent: same openapi.yaml ⇒ same bytes."
-alias = "gen:ui-types"
-
-[tasks."check:api-types-drift"]
-run = "node scripts/check-api-types-drift.mjs"
-description = "UI handwritten types vs openapi.yaml generated artifact drift gate (task-73 gate, task-1276 producer + wiring). Exit: 0 clean / 1 drift (new red or stale baseline) / 2 cannot judge (missing artifact, empty scan, tsc missing or crashed). Wired via packages/devkit-core/gates.registry.json gates[] (task-1146: registry is the only gate-list source of truth). Baseline: scripts/api-type-drift-baseline.json (70 known entries, shrink-only)."
-alias = "check:api-types-drift"
-
-
-[tasks."check:baseline-schema"]
-run = "node scripts/check-baseline-schema.mjs"
-description = "Baseline schema gate (task-1144 gate 2): every *baseline*.json must carry schema=xh-baseline/v1, an ISO8601 generatedAt and entries (array or object); a new non-conforming baseline is exit 1 naming it. The 16 tracked baselines that predate the rule are frozen in scripts/baseline-schema-legacy.txt (sha256 + path, list only shrinks); a fixed entry prints STALE. Build/ignored dirs (target, .local, node_modules, .venv, dist) are pruned because freezing a regenerated artifact is meaningless. Zero baselines scanned is exit 2. Selftest: node --test scripts/check-baseline-schema.test.mjs."
-alias = "check:baseline-schema"
-
-[tasks."check:file-size:agent"]
-run = "node scripts/file-size-shared.mjs --config scripts/length-gates.config.json --profile agent"
-description = "Agent file-size ratchet (task-1043): shared engine + inline baseline in scripts/length-gates.config.json; stock only shrinks. lint:agent already runs this; the standalone task is the manual entry."
-alias = "check:file-size:agent"
-
-[tasks."check:file-size:runtime"]
-run = "node scripts/file-size-shared.mjs --config scripts/length-gates.config.json --profile runtime"
-description = "Runtime file-size ratchet (task-1043): shared engine + inline baseline; clippy too_many_lines only covers function length, this covers whole-file length. lint:runtime already runs this; the standalone task is the manual entry."
-alias = "check:file-size:runtime"
-
-[tasks."check:mise-env"]
-run = "node scripts/check-mise-env.mjs"
-description = "env 变量登记门（task-131 → task-273 fail-closed → task-313 挂 validate.depends 最前）：properties 里 XIHE_* 未登记 ⇒ WARN 且 exit 1（此前 fail-closed 但零自动执行者）"
-
-[tasks."lint:cp"]
-# task-583 把 checkstyle 钉进 Maven 的 validate 相位后，本任务与 test:cp 的 mvn 会在
-# `mise run validate` 里**并发**跑（mise 的 depends 并行，实测两子任务同毫秒起止）；两者同 dir，
-# 默认都会写 packages/control-plane/target/checkstyle-*（cachefile/checker.xml/result.xml）。
-# 这里用仓库已有的 -Dxihe.build.suffix 把它挪到 target-lint/（.gitignore 的 **/target-*/ 已覆盖）
-# ⇒ 各写各的目录，不串行、不降并行。**不是笔误，别删**。
-run = 'mvn checkstyle:check "-Dxihe.build.suffix=-lint"'
-description = "Run CP lint (Checkstyle)"
-dir = "packages/control-plane"
-alias = "lint:cp"
-
-[tasks."lint:runtime"]
-run = "node ../../scripts/cargo-run.mjs fmt --check && node ../../scripts/cargo-run.mjs clippy --all-targets -- -D warnings && node ../../scripts/file-size-shared.mjs --config ../../scripts/length-gates.config.json --profile runtime"
-description = "Run Runtime lint (rustfmt check + clippy all-targets + file-size ratchet)"
-dir = "packages/runtime"
-alias = "lint:runtime"
-
-[tasks."lint:links"]
-run = "node scripts/mise/run-posix.mjs scripts/check-doc-links-entry.sh ."
-description = "Check documentation links (no escape from docs/); skips and exits 0 when the ONE main checkout (and its scripts/check-doc-links.sh) is absent — same degradation as check:standalone (check:ports is fail-closed instead: missing ONE ⇒ exit 2)"
-alias = "lint:links"
-
-[tasks."lint:i18n"]
-run = "node scripts/i18n-scan.mjs"
-description = "i18n gate (task-96): zh-CN/en-US key-set diff + per-key {placeholder} drift + static t(\"…\") references resolved on both sides; read-only, silent on success, names file:line on failure (-- --json for structure, -- --root <dir> to scan another root)"
-alias = "lint:i18n"
-
-[tasks."lint:e2e"]
-run = "node scripts/run-e2e-static-gates.mjs"
-description = "E2E static hygiene gates, ALL gates always run and each exit is reported (task-66 aggregator: a red gate must not hide the next one; aggregate exit = worst of 1/2). (1) timeout budget (task-252) action/assertion ≤10s, test ≤30s, >10s literals need // timeout-exempt: <reason> and may not exceed 60s (budgets live in packages/ui/e2e/timeouts.ts, env-overridable E2E_*_TIMEOUT_MS); (2) block-comment early close (task-66) a glob path written inside a block comment closes the comment early and breaks the whole lane load (playwright --list = 0, No tests found)"
-alias = "lint:e2e"
-
-[tasks."perf:chat"]
-run = "node scripts/perf/chat-gate.mjs"
-description = "PLAN-0670 perf gate: one command boots the isolated perf stack, measures 1k/5k/20k, prints PASS/FAIL (p95/response bytes/heap peak/RSS growth) and always tears down; L2/release only, never stack-1/stack-2. Pass -- --dry-run / -- --self-check for a stack-free check, -- --with-ui for the WebUI stage"
-alias = "perf:chat"
-
-[tasks.typecheck]
-depends = ["typecheck:ui"]
-description = "Run static type checks"
-alias = "typecheck"
-
-[tasks."typecheck:ui"]
-run = "pnpm run typecheck"
-description = "Run UI type check (vue-tsc)"
-dir = "packages/ui"
-alias = "typecheck:ui"
-
-[tasks."check:types"]
-run = "pnpm --dir packages/ui run typecheck && pnpm --dir packages/ui run typecheck:e2e"
-description = "D-727: TypeScript gates — UI vue-tsc + e2e spec typecheck (fail-fast; run in every verify window, ~20–40 s)"
-alias = "check:types"
-
-[tasks.format]
-run = "node scripts/mise/run-posix.mjs scripts/mise/format.sh"
-description = "Format code across modules"
-alias = "format"
-
-[tasks."check:plan-anchors"]
-  # task-604（D-1046「门要么在链路上」）：selfcheck-plan 的 evidence 指针自检。
-  # 它校验每一条 evidence 的锚点能否解析（键名 [tasks."x"] / 章节 §5 / 行号兜底 file:NNN !kw），
-  # 挡住「指针指向空行 / 指向同文件另一个无关 task / 行号漂到无关内容」。接线时实测 51 锚点问题 0
-  # （不制造恒红）；行号兜底剩 19 处（md 散文没有可锚键名），它们一旦漂就红在这条门上 —— 这正是接线目的。
-  run = "node scripts/selfcheck-plan.mjs --check-anchors"
-  description = "task-604: selfcheck-plan evidence 指针自检（键名/章节/行号兜底锚点 + !kw 关键词；有问题 exit 1）"
-  alias = "check:plan-anchors"
-
-[tasks.validate]
-# **task-176 后读法**：以下 task-237 / task-313 / task-266 的「排位 / 同段 / 首个失败」措辞属 **旧 depends 时代** ——
-# 门段接线判据（为什么接、判据是什么）仍适用；但 task-176 起 validate.run 改为聚合执行器（scripts/validate-run.mjs），
-# 门段是并行的 GATES 列表，`首位`/`同段`/`执行顺序` 不再有执行语义，`首个失败即中止` 已被 keep-going 取代。
-# test:e2e:fixtures 排在 UI 单测（test）之后、E2E 之前：它只跑 e2e 夹具自身的状态机
-# （不起栈/秒级），放在 E2E 车道前面能最早暴露"夹具坏了导致的假绿"。
-# task-237: check:api-docs 与 check:openapi 同段 —— 两者都是「契约/文档是否落后」的静态门，且 validate 已通过
-# lint:agent 依赖 uv/python，把 python 依赖放这里不会污染纯 Maven 的 test:cp 车道（故不挂到 check:openapi 上）。
-# task-313（D-1062 第 6a / 10a 项）：把两道「已绿但零自动执行者」的门接进来 ——
-# ① check:mise-env 挂**最前**：毫秒级、已 fail-closed（WARN 非空 ⇒ exit 1），最便宜的失败放第一位；
-#    旧口径「depends 并行、首个失败即中止（2026-11-12 实测注入 WARN 后 35.2 s 收口）」**已被 task-176 推翻**
-#    （task-176 实测：无 -c 的 validate 5.4 s 即被 check:api-docs 快红掐死，见 one/.tmp/task176-ABORT.log）；此处只留「毫秒级、无外部依赖、最便宜的检查」这条接线理由。
-# ② check:openapi:lint 紧贴 check:openapi：文档承诺「HTTP 形态四道门全绿才算现行」，此前它无执行者；
-#    2026-11-19 实测 errors=0 / warnings=126（errors 由 task-60 从 4 清到 0；此前 4 条 `nullable` 令本门恒红 ⇒ `mise run validate` 恒红），redocly 只按 errors 退出、本命令也没设 --max-warnings ⇒ 不制造恒红。
-# 不接的两类（同卡 10b / 10d）：check:docs-gates 走 monitor 第⑧问（慢且依赖其它仓状态，接进来会拖垮每次提交）；
-# 其余 report-only 门只登记不接 —— 接进去等于把 report-only 偷偷变阻断，那是策略变更，不是接线。
-# task-266 / D-1132 / D-1133：`check:font` 已**从 validate 摘除**（2026-11-13）。字体自托管整案缓做（BL-622），
-# 实现（产物 + 四脚本 + 决策稿）搬去 ONE 侧 `internal/A03-xihe/deferred/font-self-hosted/`。
-# 任务定义仍留在下方 `[tasks."check:font"]`（可手动复跑），但**不再是任何门的依赖** ——
-# 一条指向已搬走脚本的门挂在这里，会让 validate 恒红（这正是 D-1133 说的「留着就是干扰」）。
-# task-176（方案甲，Lead 2026-11-18 裁）：聚合执行器 scripts/validate-run.mjs——
-# 门段 keep-going 并行（mise -c，12 门恒跑完、逐门报退出）→ test 串行末段。
-# 根因实证（one/.tmp/task176-ABORT.log）：旧 depends 并行 + 首红 abort，无 -c 的 validate **5.4 s** 就被
-# check:api-docs 快红掐死，test:ui / test:cp / build / typecheck **零执行**（「门是绿的但没在守」）。
-# 串行末段 alone 不治（保留首红 abort，test 恒末段反被任何门红**保证**掐掉）⇒ 门段必须 keep-going。
-# 并行 / keep-going / 逐门退出全部委托 mise（-c + jobs=4）；本脚本只做相位排序 + 汇总，不自造调度器
-# （仿 lint:e2e 的 run-e2e-static-gates.mjs 成熟模式）。5 个共享树既有恒红门如实显示为红（归他卡）；
-# overall exit 任一門红即非 0，但恒跑完报全景，不再 5 s abort。门段登记表在脚本 GATES（镜像旧 depends 去 test）。
-run = "node scripts/validate-run.mjs"
-description = "Run all quality gates via keep-going aggregator (task-176 甲): gate cluster parallel (mise -c, every gate always runs and reports its exit) then test serial tail; overall exit non-zero if any gate red, never 5s abort. Gate registry in scripts/validate-run.mjs GATES; no Docker step (CP defaults to H2, runtime --lib, agent deselects integration)."
-alias = "validate"
-
-[tasks."validate:full"]
-depends = ["validate", "test:runtime", "test:integration"]
-description = "Run full validation + integration (Compose E2E frozen — see file-top freeze note; PG container only)"
-alias = "validate:full"
 
 [tasks."dev:host"]
-# task-16: 启动前检查 in-tree runtime target 水位（12/15/20GB；watch 只打印，<1s），
-# 防止 `packages/runtime/target` 再次长到 GB 级。护栏实现见 scripts/check-runtime-target.mjs。
 depends = ["dev:host:start:pg", "check:runtime-target"]
 run = [
   { tasks = ["dev:host:start:cp", "dev:host:start:agent", "dev:host:start:runtime", "dev:host:start:ui"] }
 ]
-description = "Start PostgreSQL in Docker and CP/Agent/Runtime/UI; does not import config or create provider connections"
-alias = "dev:host"
-
-# PLAN-0603: detached full-stack supervisor (survives terminal/turn exit; waits for readiness).
-# `mise run dev:stack -- --stack 4 --with-pg`; status/stop: `node scripts/dev-stack.mjs status|stop`.
-[tasks."dev:stack"]
-run = "node scripts/dev-stack.mjs start"
-description = "Start CP/Agent/Runtime/UI detached for the current stack (--stack N; --with-pg to include PostgreSQL)"
-alias = "dev:stack"
-
-# PLAN-0662 L4: read-only build-freshness view (每栈 cpBuild: runningCommit/headCommit/
-# behind/stale/verdict). 只读，不重建、不重启；`-- --json` 是 lane 脚本消费的固定契约。
-[tasks."dev:host:status"]
-run = "node scripts/dev-stack.mjs status --all"
-description = "Per-stack CP build freshness (commit/head/behind/stale/verdict) + service health; pass -- --json for the fixed contract"
-dir = "."
-alias = "dev:host:status"
-
-[tasks."dev:host:import-config"]
-run = "node scripts/xihe.mjs config import config.import.local.jsonc"
-description = "Explicitly import non-secret local config after CP is ready; not part of dev:host startup"
-dir = "."
-alias = "dev:host:import-config"
-
-[tasks."dev:host:provider-init"]
-run = "node scripts/xihe.mjs dev init"
-description = "Initialize/verify an explicit provider and scope; pass CLI options after --"
-dir = "."
-alias = "dev:host:provider-init"
-
-[tasks."dev:host:watch"]
-run = "node scripts/stack-run.mjs watch"
-description = "Keep the mise-managed native host stack alive and restart it after a service failure"
-alias = "dev:host:watch"
-
-[tasks."dev:host:check"]
-run = "node scripts/xihe.mjs dev check"
-description = "Read-only preflight for host tools, Docker, ports, config sources, and workspace root"
-alias = "dev:host:check"
-
-[tasks."dev:reset"]
-run = "pwsh -File scripts/dev-reset.ps1"
-description = "Dry-run or explicitly reset local Xihe development data"
-alias = "dev:reset"
-
-[tasks."dev:host:stop"]
-run = "pwsh -File scripts/dev-host.ps1 -Stop"
-description = "Stop dev:host PostgreSQL and workspace Sandbox containers (preserve host storage)"
-alias = "dev:host:stop"
-
-[tasks."dev:host:check-config"]
-run = "node scripts/dev-host-check-config.mjs"
-description = "Print resolved host config sources and masked key values"
-alias = "dev:host:check-config"
 
 [tasks."dev:host:start:pg"]
 run = "node scripts/stack-run.mjs pg"
-description = "Start PostgreSQL container for the current stack"
 dir = "."
-alias = "dev:host:start:pg"
 
 [tasks."dev:host:start:cp"]
 run = "node ../../scripts/stack-run.mjs cp"
-description = "Start Control Plane (port from XIHE_STACK_ID); build dir is per-stack/per-commit (BL-253 L3)"
 dir = "packages/control-plane"
-# BL-253 L3: no hardcoded XIHE_CP_TARGET_DIR any more — stack-run derives
-# `<root>/<stackId>/<sha12>[-dirty]` (root default C:/xihe-build/cp, override XIHE_CP_BUILD_ROOT).
-# 显式 XIHE_CP_TARGET_DIR 仍是最优先逃生口（原样透传，回滚通道）。
 env = { XIHE_ENV = "dev" }
-alias = "dev:host:start:cp"
 
-# BL-253 L3: explicit-only retention. Dry-run by default; `-- --apply` deletes the listed dirs.
-[tasks."dev:host:cp-build:clean"]
-run = "node scripts/cp-build-clean.mjs --all"
-description = "Dry-run list of prunable CP build dirs per stack (keep newest 3 + pointer); pass -- --apply to delete"
-dir = "."
-alias = "dev:host:cp-build:clean"
-
-# PLAN-0632 T4.4（方案 C，2026-11-05；task-180 分层预算 2026-11-11）：起 Agent 之前先等 CP readiness。
-# 只约束 agent（cp/runtime/ui 仍在同一并行 group）；等待**按起栈路径分层**（判据 = 起 CP 前的 build-info
-# 戳 vs HEAD，与 stack-run cp 的重建判据同源）：复用已构建 60s；重建路径（stale/missing/dirty，本次会先
-# clean compile）默认 240s。覆盖 `XIHE_WAIT_FOR_CP_TIMEOUT`（两路径，秒）与
-# `XIHE_WAIT_FOR_CP_REBUILD_TIMEOUT`（仅重建路径，秒）；超时仍由 wait-for-cp.mjs **显式失败**
-# （exit 1 + 最后状态 + 预算 + CP 日志路径）⇒ mise depends 中止，不会起 agent。
-# 依据：CP 不可达时 Agent 启动 config sync 白跑 2.81s 并 degraded 到下次刷新（D32-22/D32-27；实测见
-# `one/.local/evidence/plan-0632-closeout.md` §T4.4）；task-178 首启 60s 被 clean compile 耗尽。
 [tasks."dev:host:wait-for-cp"]
 run = "node scripts/wait-for-cp.mjs"
-description = "Wait for CP /actuator/health == 200 before starting the Agent (bounded, path-layered: reuse 60s / rebuild 240s; XIHE_WAIT_FOR_CP_TIMEOUT or XIHE_WAIT_FOR_CP_REBUILD_TIMEOUT override; timeout fails loudly)"
 dir = "."
-alias = "dev:host:wait-for-cp"
 
 [tasks."dev:host:start:agent"]
 depends = ["dev:host:wait-for-cp"]
 run = "node ../../scripts/stack-run.mjs agent"
-description = "Start Agent (port from XIHE_STACK_ID); waits for CP readiness first (PLAN-0632 T4.4)"
 dir = "packages/agent"
 env = { XIHE_ENV = "dev" }
-alias = "dev:host:start:agent"
 
 [tasks."dev:host:start:runtime"]
 run = "node ../../scripts/stack-run.mjs runtime"
-description = "Start Runtime (port from XIHE_STACK_ID)"
 dir = "packages/runtime"
 env = { XIHE_ENV = "dev" }
-alias = "dev:host:start:runtime"
 
 [tasks."dev:host:start:ui"]
 run = "node ../../scripts/stack-run.mjs ui"
-description = "Start UI dev server (port from XIHE_STACK_ID)"
 dir = "packages/ui"
 env = { XIHE_ENV = "dev" }
-alias = "dev:host:start:ui"
 
-# PLAN-0603: 旧的 `dev:stack`（`node scripts/stack-run.mjs dev-host`，前台）已被上面的
-# detached supervisor 取代（同名任务不能重复定义，否则 TOML 解析失败）。
-# 等价迁移：`mise run dev:stack -- --stack <n>` 仍可用（新入口是超集：readiness/PG/worktree/stop）；
-# 需要旧的前台行为时直接用 `node scripts/stack-run.mjs dev-host`。
+[tasks."dev:host:status"]
+run = "node scripts/dev-stack.mjs status --all"
+dir = "."
 
-# [FROZEN 2026-10-07] docker 构建冻结，见文件头冻结说明（现存镜像可继续被 Runtime 使用）
-# [tasks."image:workspace:build"]
-# run = "docker build -t xihe/workspace -f docker/images/workspace/Dockerfile ."
-# description = "Build the xihe/workspace Docker image (multi-stage)"
-# alias = "image:workspace:build"
+[tasks."dev:host:stop"]
+run = "pwsh -File scripts/dev-host.ps1 -Stop"
+
+[tasks."dev:host:watch"]
+run = "node scripts/stack-run.mjs watch"
+
+[tasks."dev:host:import-config"]
+run = "node scripts/xihe.mjs config import config.import.local.jsonc"
+dir = "."
+
+[tasks."dev:host:provider-init"]
+run = "node scripts/xihe.mjs dev init"
+dir = "."
+
+[tasks."dev:host:cp-build:clean"]
+run = "node scripts/cp-build-clean.mjs --all"
+dir = "."
+
+[tasks."dev:stack"]
+run = "node scripts/dev-stack.mjs start"
+
+[tasks."dev:reset"]
+run = "pwsh -File scripts/dev-reset.ps1"
 
 [tasks."reset-admin"]
 run = "pwsh -NoProfile -File scripts/reset-admin.ps1 -WriteBack"
-description = "Reset dev admin@xihe.local password (random if not specified; PLAN-229; PLAN-0770: -WriteBack 把生效值写回 .local/dev/admin-password)"
-alias = "reset-admin"
 
-[tasks.clean]
-run = "rm -rf logs packages/*/target packages/*/dist packages/*/coverage"
-description = "PERMANENTLY remove logs and all package target/dist/coverage (no recycle bin; stop builds/services first)"
-alias = "clean"
+[tasks.build]
+depends = ["build:ui", "build:runtime"]
 
-[tasks."clean:runtime-sweep"]
-run = "node ../../scripts/cargo-run.mjs sweep --time 7 && node ../../scripts/cargo-run.mjs sweep --maxsize 12GB"
-description = "Sweep orphaned Rust artifacts only in the current metadata target (7d+ / 12GB≈11.18GiB; keeps live fingerprints)"
+[tasks."build:ui"]
+run = "pnpm run build"
+dir = "packages/ui"
+
+[tasks."build:runtime"]
+run = "node ../../scripts/cargo-run.mjs build --release"
 dir = "packages/runtime"
-alias = "clean:runtime-sweep"
+
+[tasks.test]
+depends = ["test:serial"]
+
+[tasks."test:serial"]
+run = "mise run test:ui && mise run test:agent && mise run test:cp && mise run test:runtime:lib && mise run test:cli"
+
+[tasks."test:ui"]
+run = "pnpm run test:unit"
+dir = "packages/ui"
+
+[tasks."test:ui:changed"]
+run = "node scripts/test-ui-changed.mjs"
+dir = "packages/ui"
+
+[tasks."test:agent"]
+run = "uv run pytest"
+dir = "packages/agent"
+
+[tasks."test:cp"]
+depends = ["check:openapi"]
+run = "node ../../scripts/cp-test-run.mjs"
+dir = "packages/control-plane"
+
+[tasks."test:cp:executed"]
+run = "node ../../scripts/check-test-executed.mjs"
+dir = "packages/control-plane"
+
+[tasks."test:cp:baseline"]
+run = "node scripts/check-cp-baseline.mjs"
+
+[tasks."test:cp:migration"]
+run = "node scripts/run-migration-tests.mjs"
+
+[tasks."test:runtime"]
+run = "node ../../scripts/cargo-run.mjs test"
+dir = "packages/runtime"
+
+[tasks."test:runtime:lib"]
+run = "node ../../scripts/cargo-run.mjs test --lib"
+dir = "packages/runtime"
+
+[tasks."test:e2e:fixtures"]
+run = "pnpm run test:e2e:fixtures"
+dir = "packages/ui"
+
+[tasks."test:e2e:host"]
+run = "node scripts/e2e-host.mjs"
+
+[tasks."test:e2e:host:real"]
+run = "node scripts/xihe.mjs test real"
+
+[tasks."test:mock"]
+run = "pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock --workers=4"
+dir = "packages/ui"
+env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
+
+[tasks."test:mock:smoke"]
+run = '''
+node -e "const p=Number(process.env.XIHE_UI_PORT||0);if(!p){console.error('[test:mock:smoke] XIHE_UI_PORT 未设置：playwright.config.ts 的默认端口是 12630，它落在验证窗口禁用段 12630-12633 内 ⇒ 窗口期会默默占别人的段。请显式给一个空闲端口，例如 $env:XIHE_UI_PORT=12730。');process.exit(2)}if(p>=12630&&p<=12633){console.error('[test:mock:smoke] XIHE_UI_PORT='+p+' 落在窗口禁用段 12630-12633，请换一个（如 12730）。');process.exit(2)}" && pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 e2e/mock/plan-0752-settings-ia.spec.ts e2e/mock/plan-0560-settings.spec.ts e2e/mock/plan0678-config-surfaces.spec.ts e2e/mock/tab-navigation.spec.ts e2e/mock/theme.spec.ts e2e/mock/i18n-switch.spec.ts e2e/mock/screenshots.spec.ts e2e/mock/viewport-matrix.spec.ts e2e/mock/plan-0631-color.spec.ts e2e/mock/aria-label.spec.ts e2e/mock/toast.spec.ts e2e/mock/login.spec.ts e2e/mock/workspace-management.spec.ts e2e/mock/workspace-members.spec.ts e2e/mock/workspace-files.spec.ts e2e/mock/task-continuity.spec.ts e2e/mock/policy-management.spec.ts e2e/mock/plan0702-mobile-safe-area.spec.ts e2e/mock/prefers-reduced-motion.spec.ts e2e/mock/session-agent-selection.spec.ts e2e/mock/agents-tab.spec.ts e2e/mock/session-matrix-to.spec.ts e2e/mock/session-matrix-roles.spec.ts e2e/mock/session-matrix-mention.spec.ts e2e/mock/audit.spec.ts e2e/mock/knowledge-base.spec.ts e2e/mock/data-controls.spec.ts e2e/mock/export-command.spec.ts e2e/mock/x-demo-card.spec.ts e2e/mock/x-demo-html-selfcheck.spec.ts e2e/mock/r17-viewer-readonly-surfaces.spec.ts
+'''
+dir = "packages/ui"
+env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
+
+[tasks."test:mock:preview"]
+run = '''
+node -e "const p=Number(process.env.XIHE_UI_PORT||0);if(!p){console.error('[test:mock:preview] XIHE_UI_PORT 未设置：请显式给一个空闲端口（如 28642），避免与并行车道/验证窗口静默撞端口。');process.exit(2)}if(p>=12630&&p<=12633){console.error('[test:mock:preview] XIHE_UI_PORT='+p+' 落在窗口禁用段 12630-12633，请换一个（如 28642）。');process.exit(2)}if(process.env.XIHE_E2E_EXPECT_CHAIN!=='preview'){console.error('[test:mock:preview] 生效 XIHE_E2E_EXPECT_CHAIN='+JSON.stringify(process.env.XIHE_E2E_EXPECT_CHAIN)+' 不是 preview（task env 本应注入 preview；见到此说明 env 语义变化或在直跑内层命令），11 条会全 skip 成假绿，拒绝跑。');process.exit(2)}" && pnpm exec playwright test --config e2e/playwright.config.ts --workers=1 --retries=0 e2e/mock/task25-preview-sessions.spec.ts e2e/mock/task449-workspace-agents.spec.ts
+'''
+dir = "packages/ui"
+env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_E2E_EXPECT_CHAIN = "preview" }
+
+[tasks."test:integration"]
+depends = ["test:integration:t2", "test:integration:t3"]
+
+[tasks."test:integration:t2"]
+run = "node scripts/mise/run-posix.mjs scripts/mise/integration-test-t2.sh"
+
+[tasks."test:integration:t3"]
+run = "node scripts/mise/run-posix.mjs scripts/mise/integration-test-t3.sh"
+
+[tasks."test:cli"]
+run = "node --test scripts/xihe-cli/__tests__/agent.test.mjs scripts/xihe-cli/__tests__/api.test.mjs scripts/xihe-cli/__tests__/auth-concurrency.test.mjs scripts/xihe-cli/__tests__/auth.test.mjs scripts/xihe-cli/__tests__/catalog.test.mjs scripts/xihe-cli/__tests__/chat.test.mjs scripts/xihe-cli/__tests__/checkpoint.test.mjs scripts/xihe-cli/__tests__/config-export.test.mjs scripts/xihe-cli/__tests__/config.test.mjs scripts/xihe-cli/__tests__/coverage.test.mjs scripts/xihe-cli/__tests__/credential.test.mjs scripts/xihe-cli/__tests__/drive.test.mjs scripts/xihe-cli/__tests__/events.test.mjs scripts/xihe-cli/__tests__/global-options.test.mjs scripts/xihe-cli/__tests__/help.test.mjs scripts/xihe-cli/__tests__/host.test.mjs scripts/xihe-cli/__tests__/job.test.mjs scripts/xihe-cli/__tests__/provider.test.mjs scripts/xihe-cli/__tests__/readonly-matrix.test.mjs scripts/xihe-cli/__tests__/readonly.test.mjs scripts/xihe-cli/__tests__/run-agent-e2e.test.mjs scripts/xihe-cli/__tests__/scheduled-task.test.mjs scripts/xihe-cli/__tests__/session-binding.test.mjs scripts/xihe-cli/__tests__/smoke.test.mjs scripts/xihe-cli/__tests__/skill-command.test.mjs scripts/xihe-cli/__tests__/skill.test.mjs scripts/xihe-cli/__tests__/stack.test.mjs scripts/xihe-cli/__tests__/verify.test.mjs scripts/xihe-cli/__tests__/version.test.mjs scripts/xihe-cli/__tests__/window-preflight.test.mjs scripts/xihe-cli/__tests__/workspace-admin.test.mjs scripts/lib/stack-ports.test.mjs scripts/lib/env-file.test.mjs scripts/lib/env-values.test.mjs scripts/lib/dev-admin-password.test.mjs scripts/lib/reset-admin-input.test.mjs scripts/lib/service-supervisor.test.mjs scripts/lib/llm-env.test.mjs scripts/lib/cp-boot-plan.test.mjs scripts/lib/wait-for-cp-budget.test.mjs scripts/lib/e2e-rounds.test.mjs scripts/lib/e2e-test-counts.test.mjs scripts/lib/e2e-preflight-disk.test.mjs scripts/lib/e2e-host-cli.test.mjs scripts/stack-run.test.mjs scripts/e2e-host-readiness.test.mjs scripts/test-wiring.test.mjs scripts/pkg/phase-parity.test.mjs scripts/pkg/ports-json.test.mjs scripts/pkg/launcher-security.test.mjs scripts/pkg/launcher-security-behavior.test.mjs scripts/env-log-level.test.mjs scripts/lib/stack-cargo-target.test.mjs scripts/lib/stack-adopt.test.mjs scripts/lib/stack-orphan.test.mjs scripts/lib/stack-lease.test.mjs scripts/lib/kill-guard.test.mjs scripts/cp-test-run.test.mjs scripts/lib/cp-build-info.test.mjs scripts/lib/cp-build-dir.test.mjs scripts/lib/build-commit-env.test.mjs scripts/lib/stack-cp-args.test.mjs scripts/__tests__/check-event-keys.test.mjs scripts/check-e2e-inpage-bypass.test.mjs scripts/check-e2e-block-comments.test.mjs scripts/check-test-global-state.test.mjs scripts/run-with-timeout.test.mjs scripts/check-provider-catalog.test.mjs scripts/check-ui-inplace-mutation.test.mjs scripts/check-cp-baseline.test.mjs scripts/check-commit-msg.test.mjs scripts/check-doc-line-refs.test.mjs scripts/lib/cp-jar-sidecar.test.mjs scripts/lib/e2e-build-artifact.test.mjs scripts/lib/e2e-preflight-gate.test.mjs scripts/lib/e2e-runtime-target.test.mjs scripts/lib/e2e-host-boot-phases.test.mjs scripts/lib/e2e-child-exit.test.mjs scripts/check-mock-baseline.test.mjs scripts/check-test-executed.test.mjs scripts/i18n-scan.test.mjs scripts/lib/user-env.test.mjs scripts/perf/run-baseline.seed.test.mjs scripts/gen-api-docs.test.mjs scripts/validate-openapi.test.mjs scripts/check-api-types-drift.test.mjs scripts/l2/shard-report.test.mjs scripts/l2/lib/coverage-verdict.test.mjs scripts/e2e-window-preflight.test.mjs scripts/gate-receipt-read.test.mjs scripts/lib/gate-receipt.test.mjs scripts/gate-screenshot-preflight.test.mjs scripts/check-e2e-spec-lane.test.mjs scripts/check-migration-immutability.test.mjs scripts/check-spring-ctor-injection.test.mjs scripts/check-swallowed-error.test.mjs scripts/lib/cp-jar-snapshot.test.mjs scripts/file-size-shared.test.mjs scripts/check-length-gates.test.mjs scripts/check-i18n-fixture-copies.test.mjs packages/ui/scripts/check-i18n-key-invariant.test.mjs scripts/xh-log.test.mjs scripts/check-devkit-adoption.test.mjs scripts/check-baseline-schema.test.mjs && node scripts/check-test-global-state.mjs"
+
+[tasks.lint]
+run = "node packages/xhkit/src/cli.mts gate run --all"
+
+[tasks.validate]
+run = "node scripts/validate-run.mjs"
+
+[tasks."validate:full"]
+depends = ["validate", "test:runtime", "test:integration"]
+
+[tasks.typecheck]
+depends = ["typecheck:ui"]
+
+[tasks."typecheck:ui"]
+run = "pnpm run typecheck"
+dir = "packages/ui"
+
+[tasks."check:types"]
+run = "pnpm --dir packages/ui run typecheck && pnpm --dir packages/ui run typecheck:e2e"
+
+[tasks.format]
+run = "node scripts/mise/run-posix.mjs scripts/mise/format.sh"
+
+[tasks."check:standalone"]
+run = "node scripts/check-standalone.mjs --worktree"
 
 [tasks."check:runtime-target"]
 run = "node scripts/check-runtime-target.mjs"
-description = "Check Runtime target water lines (normal 12GB / watch >12GB / warn 15GB / force 20GB or H free <5GB; exit 1 = force)"
 alias = "check:target"
-
-# PLAN-0612: 严格剥离 ONE 的验收门 —— 无父级目录副本上验证启动前置（不启动服务/容器）。
-# 用 `--worktree`（临时 index 打包工作树）以便**提交前**验收；CI/提交后可用默认 HEAD 模式。
-[tasks."check:standalone"]
-run = "node scripts/check-standalone.mjs --worktree"
-description = "Export a parent-less copy of the working tree and verify stack-run/dev-check work without the ONE workspace"
-alias = "check:standalone"
-
-# PLAN-0612: A03 端口事实源 vs ONE 端口分配镜像的 parity。找不到 one 根时**不再静默放行**：
-# 裸脚本只打 SKIP（不写成 OK，json 里 skipped:true），本门带 --require-mirror ⇒ 缺 one 根即 exit 2
-# （task-61 P1-3 / AC-3.1 / AC-3.4：否则这条唯一的镜像校验在脱离 ONE 的工作副本里永远不被触发）。
-# task-266 / D-1132 / D-1133：字体覆盖门 —— **已摘门，任务保留供手动复跑**（2026-11-13）。
-# `check:font` 曾于 task-258 接入 `validate`（作为 T1 叶子档），D-1132 把自托管整案缓做后从 validate 摘除。
-# 任务定义不删：D-1133 要求「摘除不是删除」，且 `mise tasks --json` 里仍能看到它 ⇒ 恢复时不用重建接线。
-# 脚本在 ONE 侧缓做区（跨仓，用 `git rev-parse --git-common-dir` 定位，不是相对路径）：
-#   internal/A03-xihe/deferred/font-self-hosted/scripts/run-font-gate.mjs
-# 手动复跑（恢复前自查）：`node <ONE 根>/internal/A03-xihe/deferred/font-self-hosted/scripts/run-font-gate.mjs`
-# task-1333：`check:font` 任务已从 A03 移除 —— 门脚本只在 one 侧
-# `internal/A03-xihe/deferred/font-self-hosted/`，A03 单 clone 内无法执行（D-1132/D-1133 已延期）。
-# 恢复步骤见 internal/A03-xihe/deferred/font-self-hosted/README.md 第 3、4 节。
-[tasks."check:ports"]
-run = "node scripts/check-ports-parity.mjs --require-mirror"
-description = "Compare the built-in xihe port table with ONE's allocation table (fail-closed: a missing ONE workspace exits 2 instead of looking green; a standalone clone should run the bare script without --require-mirror)"
-alias = "check:ports"
-
-# task-88（用户 2026-11-20 指出 CP 包下 target-b/target-c 等一次性构建缓存无用）：report-only 巡查。
-# 判据：候选 = target-*/ build-*/ dist-*/ 与字面 .cache（裸 target/ dist/ build/ 不算）；stale = 最新文件
-# mtime ≥ --age-days（默认 7）**且** 目录名在引用语料（mise.toml/package.json/pom.xml + scripts/**）里找不到。
-# **刻意不接 validate.depends**：这是「该人判该不该删」的巡查，不是可阻断的契约（D-1046 同款理由）。
-# 输出只是清单与回收站建议命令，本门不执行删除；stale 存在时也 exit 0，要红得自己看表或加 --json 判。
-[tasks."check:stale-build-dirs"]
-run = "node scripts/check-stale-build-dirs.mjs"
-description = "Report-only sweep for stale per-runner build dirs (target-*/build-*/dist-*/.cache): lists size, newest mtime, reference source and keep/stale verdict, plus recycle-bin commands to run by hand. Never fails; NOT in validate.depends"
-alias = "check:stale-build-dirs"
-
-# BL-303 Phase 3: 事件名扫描器（默认 report-only，永不非零退出；观察期结束后再考虑接入 validate）。
-# 基线/语义登记见 config/event-keys-baseline.json / config/event-keys-semantics.json。
-[tasks."check:event-keys"]
-run = "node scripts/check-event-keys.mjs --report-only"
-description = "Report-only audit of log/SSE/AgentEvent names against the BL-303 baseline + semantics registry (never fails; use --enforce manually)"
-alias = "check:event-keys"
-
-# PLAN-0687 T2.1 / D-1039 ①: E2E in-page bypass 静态门（默认 report-only，永不非零退出；翻 --enforce 走显式裁定）。
-# 判据：`packages/ui/e2e/**`（real + mock，与 check:e2e-timeouts 同口径）的 `page.evaluate(...)` 块内 `fetch(` 必须带
-# `// fixture-only:` / `// read-only:` 标注，或在 config/e2e-inpage-bypass-allowlist.json 登记（0644 §4.3 允许通道约定）。
-# mock lane 同样在判据内（D-1039 ①：此前只扫 real 会把 e2e/mock 的改动判成「无脏」）。
-[tasks."check:a11y-refs"]
-run = "node scripts/check-a11y-refs.mjs --report-only"
-description = "Report-only accessible-name literal drift gate; tighten with check:a11y-refs:enforce."
-alias = "check:a11y-refs"
-
-[tasks."check:a11y-refs:enforce"]
-run = "node scripts/check-a11y-refs.mjs --enforce"
-description = "Enforce the accessible-name literal gate (findings > 0 exits 1)."
-
-[tasks."check:e2e-bypass"]
-run = "node scripts/check-e2e-inpage-bypass.mjs --report-only"
-description = "Report-only audit of in-page fetch bypasses in packages/ui/e2e (real + mock; annotation or allowlist required; never fails; use --enforce manually)"
-alias = "check:e2e-bypass"
-
-# task-316（`DEV-010` 收口）：DEV 文档「中英编号集合漂移」只读检查。
-# 判据只有两条可靠：①同一篇文档中英两侧的 PLAN-/D-/task- 编号集合对称差；②编号登记面存在性
-# （PLAN 收 `plans/`，**含 `archive/` 且文件与目录都收** —— task-314 的坑；D 收台账主册 + 归档卷，
-# 按「出现过」不按 `###` 标题 —— 主册不少裁定是列表条目，只认标题会当场造假阳）。
-# task-73（2026-11-20）：**整条门改「输入缺失即红」**——单边篇（zh 独有 / en 独有）从「静默跳过」改成
-# E 级命中并进登记面判据；登记面三源（plans/ 目录、台账主册、归档卷）缺失或读取失败一律 `E_INPUT_MISSING`
-# ⇒ exit 2（不再渲染成「命中 0 处」），并**抑制**由空登记面产生的 unregistered 假红。判据本体未放宽。
-# **report-only，绝不接 `validate.depends`**（task-316 明令）：会被绕过的红门等于没有门（D-1046）。
-# 盲区（负向陈述 / 运行态 task 卡 / 相对子路由 / 不覆盖组件名与 testid）由脚本在输出里自己打印。
-[tasks."check:dev-i18n-drift"]
-run = "node scripts/check-dev-i18n-drift.mjs"
-description = "DEV i18n drift: zh/en id-set asymmetry (PLAN/D/task) + registration lookup in plans/ (incl. archive, files and dirs) and decision ledgers; prints scan surface (paired / en-missing / zh-missing counts) and blind spots. report-only for hits (exit 0), but task-73 2026-11-20: single-sided docs are E-level findings and missing registry inputs (plans dir / main ledger / archive) are E_INPUT_MISSING ⇒ exit 2; suppress unregistered false-reds when registry is unreadable. task-172: wired into mise run lint as a report-only member (still NOT in validate.depends). Measured 2026-11-21 on real tree (task-217 J6): zh 31 / en 21 / paired 19 (en-missing 12, zh-missing 2，已声明 14 篇降 W / 未声明 0 篇保持 E), exit 0；代码跨度 zh 12383 / en 5789，小节标题对拍 zh 378 / en 379。 Selftest: --selftest (19 cases, 19/19 pass)."
-alias = "check:dev-i18n-drift"
-
-# task-172：:enforce 兄弟（手工阻断态；**不接任何聚合**，转阻断须连续两窗 findings=0 后另议）。
-[tasks."check:dev-i18n-drift:enforce"]
-run = "node scripts/check-dev-i18n-drift.mjs --enforce"
-description = "Enforce DEV i18n drift gate (hits ⇒ exit 1). Manual only; NOT wired into lint/validate. Promote after two consecutive clean windows."
-alias = "check:dev-i18n-drift:enforce"
-
-# task-172 快档①：UI 文案判据簇（terminology/locale/settingsCopyRules/usageCopyRules，4 文件 42 例）。
-# 薄包装 scripts/check-ui-copy.mjs（vitest 无 --report-only，故包装；禁 || true，崩溃 exit 2 不装绿）。
-# 自测：node scripts/check-ui-copy.mjs --selftest（决策逻辑 6 例 + 真跑冒烟）。
-[tasks."check:ui-copy"]
-run = "node scripts/check-ui-copy.mjs"
-description = "Report-only UI copy-judgment fast lane (task-172): vitest i18n cluster (terminology/locale/copy rules, 4 files 42 cases, ~4.75 s). Hits print but exit 0; crash exit 2 (never green). Wired into mise run lint. Selftest: --selftest."
-alias = "check:ui-copy"
-
-[tasks."check:ui-copy:enforce"]
-run = "node scripts/check-ui-copy.mjs --enforce"
-description = "Enforce UI copy-judgment gate (test failures ⇒ exit 1). Manual only; NOT wired. Promote after two consecutive clean windows."
-alias = "check:ui-copy:enforce"
-
-# task-51（D-1879 裁定二 / D-1880 五必填）：面向用户的文案不得出现「审查者形态」的字符串（判据 DEV-011 §14）。
-# 形态 = 类名 / 命令 / 契约文件名 / 文件:行号 / 接口路径 / 权限原子与枚举常量 / 内部票号 / 内部术语。
-# **在渲染文本上跑，不在 i18n 源上跑**（扫源假阳：源级 66 行命中里绝大多数是注释与已迁走/未挂载的面）；
-# **矩阵落盘** packages/ui/scripts/copy-leak-matrix.json（只扫路由默认态假阴：技能面板在 role=tab 后面）。
-# 需要真实栈（默认 UI 12640 / CP 12641）。没有实例时 **SKIP 并 exit 0** —— 否则一条只在有栈时有意义的
-# 判据会永久红掉 lint 的全部门（门数以 `node scripts/lint-run.mjs --list` 为准；D-1879 前序裁定：基线红则整扇窗作废）。SKIP 不是通过，报告里会落盘。
-# **不接 [tasks.lint] / validate 的任何聚合**（scripts/lint-run.mjs 的 LINT_GATES 是硬编码数组，本任务不在其中）
-# ⇒ **当时**的 30 门集合与 exit 不变（2026-11-21 读数为 31 门；现行值见上一行的口径注，别抄旧数）。接线形态（独立任务 vs 进 lint vs CI）待裁。
-# 自测：node packages/ui/scripts/check-copy-leak.mjs --selftest（决策逻辑 10 例）。
-[tasks."check:copy-leak"]
-run = "node packages/ui/scripts/check-copy-leak.mjs"
-description = "Copy-leak gate (task-51, D-1879): user-facing text must not contain reviewer shapes (class names / commands / contract file names / file:line / endpoint paths / permission atoms / internal ticket ids / internal jargon). Runs on RENDERED text via route x tab matrix that is committed; needs a live stack (12640/12641) and SKIPs with exit 0 when absent. NOT wired into lint/validate aggregates. Selftest: --selftest (10 cases)."
-alias = "check:copy-leak"
-
-[tasks."check:copy-leak:enforce"]
-run = "node packages/ui/scripts/check-copy-leak.mjs --require-stack --enforce"
-description = "Enforce copy-leak gate: hits => exit 1, and no reachable stack => exit 2 (refuses to be green when it could not judge). Manual / windowed only; NOT wired into any aggregate."
-alias = "check:copy-leak:enforce"
-
-# task-949 / R78（2026-11-24）：canonical 权限原子名（`action:…` / `cap:…` / 大写原子）只用于
-# API 与审计，界面必须本地化。本门在**源码模板层**判定 `{{ … .actionClass … }}` 未包本地化函数；
-# 存量 10 条（审批弹窗 / 审计 / 授权总览 / 工具面 / 模板面板）见
-# packages/ui/scripts/atom-display-baseline.json，只减不增；**无栈可跑**（属 `mise run lint` 聚合成员）。
-# 自测：node packages/ui/scripts/check-atom-display.mjs --selftest（6 例）。
-[tasks."check:atom-display"]
-run = "node packages/ui/scripts/check-atom-display.mjs"
-description = "Atom display gate (task-949 R78): templates must not interpolate `.actionClass` without a localizer; baseline is shrink-only. Selftest: --selftest (6 cases)."
-alias = "check:atom-display"
-
-# task-172 快档② / task-1245：夹具自带 i18n 副本 ratchet（task-318 脚本）。
-# 2026-11-27 task-1245 实测：基线外 (a) = 0（唯一越界项 ComposerMeta.spec.ts 已改真源、非吸进基线）
-# ⇒ 默认档从 report-only 升为阻断。脚本自带 --selftest（5 例）。
-[tasks."check:i18n-fixture-copies"]
-run = "node scripts/check-i18n-fixture-copies.mjs"
-description = "Blocking fixture i18n-copy ratchet (task-318 script, task-172 wiring, promoted by task-1245): beyond-baseline (a) ⇒ exit 1; script/structure error exit 2. Reading (2026-11-27 task-1245 实测): 基线成员 29 / 现 (a) 28（集合差：新增 0，消失 1 = chat/__tests__/ComposerMeta.spec.ts 改真源；另有基线项 nestedRepos.spec.ts 已不再是 (a)，保留待收账）。Wired into mise run lint. Selftest: --selftest."
-alias = "check:i18n-fixture-copies"
-
-[tasks."check:i18n-fixture-copies:enforce"]
-run = "node scripts/check-i18n-fixture-copies.mjs"
-description = "Enforce fixture i18n-copy ratchet (beyond-baseline (a) ⇒ exit 1). Kept as an explicit alias after task-1245 promoted the default task to the same blocking mode (both wired; identical run line)."
-alias = "check:i18n-fixture-copies:enforce"
-
-# task-237（用户 2026-11-10 第四问「openapi 应该有直接从它生成 md 的工具吧」）：生成器 + 落后门。
-# 生成物只覆盖契约能表达的部分（METHOD path / operationId / security / summary / 公开|服务间）；人工叙述版里的
-# 路由迁移对照、调用方、错误契约仍留在 docs/api/inventory.md —— 两份并存、互不替代（生成侧不是替代品）。
-# 解析用 packages/agent/.venv 的 PyYAML（零新增依赖；手写 YAML parser 违反 workspace 硬规则）；
-# 缺解释器或 PyYAML 一律 exit 2 —— 不能跑的门不许看起来是绿的。
-[tasks."gen:api-docs"]
-run = "node scripts/gen-api-docs.mjs"
-description = "Generate docs/api/inventory.generated.md from docs/api/openapi.yaml (PyYAML from packages/agent/.venv; no new dependency)"
-alias = "gen:api-docs"
-
-[tasks."check:api-docs"]
-run = "node scripts/gen-api-docs.mjs --check"
-description = "Gate: docs/api/inventory.generated.md must match docs/api/openapi.yaml byte-for-byte (stale ⇒ exit 1, missing interpreter ⇒ exit 2)"
-alias = "check:api-docs"
-# BL-162: OpenAPI 契约门。BL-162 之前 `validate-openapi.mjs` 只被人手跑（mise.toml/pom.xml/scripts 里 0 引用），
-# 契约漂移能一路合进 develop。现在它是 `test:cp` / `validate` 的依赖 ⇒ 跑 CP 测试就会查契约。
-# 失败时输出 path 数 + 首个失败点 + 修复提示；成功侧输出 path 数与校验面统计。
-# task-164 立、task-168 接线：Flyway 迁移号登记核对（判据本体在 scripts/check-migration-numbers.mjs，
-# 五条判据夹具 + 四条「登记册定位」夹具，全部由 node scripts/check-migration-numbers.mjs --selftest 跑）。
-# **exit 0/1/2 三态**：0 = 干净；1 = 有 finding（重号 / 登记册落后 / 新号未登记，逐条打 code + 文件）；
-#   2 = **判不了**（迁移目录或登记册读不到、登记册头三个值解析不出）—— 2 不是绿，这条门不会把「读不到」当通过。
-# 跨仓前置：登记册是 **workspace 文件**（one/internal/A03-xihe/docs/migration-numbers.md），不在本仓。
-#   定位顺序 = -- --registry <path> > 本仓兄弟目录 ../internal/… > **主检出**（git rev-parse --git-common-dir 的父目录）。
-#   lane 在 .worktrees/<slot> 时走第三条，并在输出里打 NOTE 跨仓登记册；三条都不成立 ⇒ exit 2 + 两条修法。
-# **不接 validate**（与 check:dev-i18n-drift / check:e2e-bypass 同纪律：先证明它能响，再谈挂上流水线）。
-# 改本任务必须同批改 zh/en 的 DEV-002 §4（**en 的 §4 不是同一节，两侧各查、别按编号平移**）。
-[tasks."check:migrations"]
-run = "node scripts/check-migration-numbers.mjs"
-description = "Gate: Flyway migration numbers must be unique and registered in workspace migration-numbers.md (1 = finding, 2 = cannot answer — 2 is NOT green; cross-repo registry via pass-through arg --registry <path>) Needs a workspace prerequisite (the registry lives in the one repo) and is DELIBERATELY NOT a validate dependency: a gate that routinely returns 2 trains people to ignore exit codes; if the registry ever moves into this repository, re-evaluate wiring."
-alias = "check:migrations"
-
-# task-134 立判据、task-842 接线（2026-11-23）：**已发布迁移逐字节只读**（判据本体在
-# scripts/check-migration-immutability.mjs，10 条单测 + 5 条夹具由 --selftest 跑）。
-# 已发布集合 = `git merge-base <base> HEAD` 那棵树里的 **/db/migration/V*.sql（权威判定，不看 mtime/作者）。
-# 命中即 exit 1 并逐条点名 `E_*` + `V<号>` + 文件：MODIFIED（含注释/格式）/ DELETED / RENAMED / BYTE_DRIFT
-#（最后一条是独立于 git diff 的原始字节比对，diff 选项或 filter 藏不住一个字节）。
-# 为什么要它：Flyway 对整文件（含注释）做校验和 ⇒ 改一个已合入 develop 的 V*.sql 不是「一条红测试」，
-#   是**每一个已迁移的库在启动时拒绝起来**（checksum mismatch）。task-835 重写约 30 个历史迁移时，
-#   本仓没有任何门会拦（规则此前只在 packages/control-plane/AGENTS.md 的散文里）。
-# 三态 exit 0/1/2：2 = 判不了（不是 git 仓 / 取不到 merge-base，即 `develop` 不存在）—— **2 不算通过**。
-#   实测：单分支 clone（`--single-branch --branch develop`）exit 0；真正没有 develop ref ⇒ exit 2。
-#   lane 在 worktree 时与主检出共享 refs，develop 在 ⇒ 正常可判；确需在别的基线上跑用 `-- --base <ref>`。
-# 默认阻断（去掉 --report-only 即 exit 1）；逃生口只有成对参数
-#   `--allow-published-edit <V号> --reason <text>`（打 WARN 放行，命令行与输出都留痕），
-#   **没有任何环境变量能关掉本门**（AGENTS.md §紧急绕过门禁：关门必须留痕）。
-[tasks."check:migration-immutability"]
-run = "node scripts/check-migration-immutability.mjs"
-description = "Gate: published Flyway migrations (the V*.sql set in the merge-base develop HEAD tree) are byte-for-byte read-only — content/deletion/rename each prints E_* + V<n> + file and exits 1; 2 = cannot answer (no git repo / no merge-base, i.e. no develop ref) which is NOT green. Escape hatch is the paired --allow-published-edit <V> --reason <text> only (WARN, no env switch). Wired into mise run lint (task-842); cost ~0.22-0.25 s."
-alias = "check:migration-immutability"
 
 [tasks."check:openapi"]
 run = "node scripts/validate-openapi.mjs"
-description = "Validate docs/api/openapi.yaml (structure + frozen contract slices); dependency of test:cp and validate"
-alias = "check:openapi"
 
-# PLAN-0632 T4.3: 打包产物入口接线（此前只有脚本、mise 无命中 —— 2026-11-04 归档审计 C 类项）。
-# 只做「接线」：不改变两个脚本的 CLI 语义，参数一律用 `--` 透传（与 dev:stack / dev:host:provider-init 同惯例）。
-#   mise run pkg:launcher -- start --install <安装目录>
-#   mise run pkg:launcher -- status --stack 1 --json
-#   mise run pkg:launcher -- stop
-# 顺序与门：PG(TCP) -> CP(/actuator/health 200) -> Agent(/internal/v1/agent/health) -> Runtime(/health) -> UI(同源 /)
-[tasks."pkg:launcher"]
-run = "node scripts/pkg/launcher.mjs"
-description = "Packaged-product supervisor: start|status|stop (args after `--`); readiness-gated order PG -> CP -> Agent -> Runtime -> UI"
-alias = "pkg:launcher"
+[tasks."check:mise-env"]
+run = "node scripts/check-mise-env.mjs"
 
-# 安装包构建（一条命令可重跑：渲染 ports.json + 编 Java launcher + 组装 payload + makensis + 体积报告）。
-# 不编译四个服务（各自构建车道负责）；产物只写 <repo>/.tmp/pkg/（gitignored），不入库。
-#   mise run pkg:installer -- --stage-only     # 只组装/校验 stage，不跑 makensis
-[tasks."pkg:installer"]
-run = "node scripts/pkg/build-installer.mjs"
-description = "Build the NSIS installer from existing service artifacts (rerunnable; --stage-only skips makensis; artifacts stay under .tmp/pkg)"
-alias = "pkg:installer"
+[tasks."check:api-docs"]
+run = "node scripts/gen-api-docs.mjs --check"
 
-# 提交信息门禁（2026-11-06 起）：**已阻断**（D-213 的观察窗判据已满足：自 a632de77 起 32 条提交、
-# E_* 违规率 0%、merge 零超宽 ⇒ 由 report-only 翻 --enforce 并接入 validate，见决策 D-216）。
-# 历史提交豁免：基线段 a632de77 之前不检查。手写提交前的本地校验走 scripts/hooks/commit-msg。
+[tasks."check:runtime:ignored"]
+run = "node scripts/check-ignored-registry.mjs --check"
+
 [tasks."check:commit-msg"]
 run = "node scripts/check-commit-msg.mjs --range a632de77..HEAD --enforce"
-description = "Blocking commit-message gate (type/scope, display-width <=72 cols / merge <=100, empty line before body, PLAN-####/BL-###/D-### reference) over a632de77..HEAD; blocking is the script default and this task is a validate dependency (D-216) — pass --report-only for the old never-fails audit"
-# PLAN-0763：规范级自洽校验（redocly）与 API HTML 预览。dev-only。**task-313 起 lint 已接入 validate**（门列表在 scripts/validate-run.mjs 的 GATES，不是 mise depends —— task-176 起 depends 不再承载门段）。
-# task-56（2026-11-19 实测更正）：旧注释「task-133/D-909 后 error=0 / public 面 error 归 0」已失真 —— 当日 HEAD 实测 **4 errors / 126 warnings**。
-#   原 9 条里 5 条本卡已修（flow 标量未加引号：description 中的逗号把句子截断并生成野键 ⇒ 文档正文被静默吃掉，非纯格式问题）；
-#   剩 4 条 = DelegateSpawnSession 的 `nullable`（本文档 `openapi: 3.1.0`，该关键字是 3.0 遗留、3.1 下被忽略 ⇒ 声明的不可空性被低估），
-#   **task-60（2026-11-19）已把 4 条清到 0**：改成 3.1 写法 `type: [string, 'null']`，并按生产视图逐字段核对（WorkspaceAgentController.toSpawnSessionsView 对 parentSessionId/title/runStatus/spawnedAt 都显式产出 null）。判据：**errors 只许减不许增**（基线 **0**；明细与复跑命令见 docs/api/openapi-lint-baseline.md）。
-#   ⚠️ 本门**是 validate 门段的阻断成员**（不是 report-only，也没有「人工复跑」这一说）；README §命令表与 DEV-002 zh/en §4 的「当前 0 / 124 warnings」已由 task-60 同步为「基线 0 / 126 warnings」，
-#   属本卡发现的待同步面（写面在 mise.toml 之外，已报 Lead 扩 scope）。
-# task-69 / D-827：build-docs 已切 Redoc 3，主题走「模板注入 CSS 变量」而不是 .redocly.yaml 的 theme 块（后者在 Redoc 3 下实测无效）。
-#   -t ../../.redocly/api-docs.hbs ⇒ XH 主题（字体/主色/侧栏），相对路径从 packages/ui 解析；
-#   --openapi.disableTelemetry=true ⇒ 关掉 Redoc 3 的 OpenTelemetry 上报（内部文档页不该向第三方发请求）；
-#   模板里的 CSP 再做一层浏览器级兜底（外联一律拒绝，含 Redoc 硬编码的 logo）。
-#   --inlineBundle ⇒ 把 Redoc 脚本内嵌进产物。缺它时产物含 6 处 https 外链（Redocly CDN），断网打开是白屏 ——
-#   而本任务的 description 写的是「单文件 HTML 文档」，不内嵌就是名不副实。
+
 [tasks."check:openapi:lint"]
 run = "cd packages/ui && pnpm exec redocly lint --config ../../.redocly.yaml ../../docs/api/openapi.yaml"
-description = "Redocly 规范级 lint（$ref/operationId 唯一/unused）；**task-313 起接入 `validate`**（D-1062 10a）；判据只有 errors：**基线 0、只许减不许增**（task-60 2026-11-19 把最后 4 条 `nullable` 清到 0；task-56 记的「基线 4」是当时读数，已被清账取代；明细 docs/api/openapi-lint-baseline.md）——redocly 默认按 errors 退出、本命令无 `--max-warnings`，故 127 warnings 不阻断（2026-11-21 task-217 两口径实测：HEAD 导出副本与工作树同为 127 warnings / 0 errors；存量 warnings 清账见 task-245）"
 
-[tasks."docs:api:html"]
-run = "cd packages/ui && pnpm exec redocly build-docs --config ../../.redocly.yaml ../../docs/api/openapi.yaml -o ../../.tmp/api-docs/index.html --inlineBundle -t ../../.redocly/api-docs.hbs --openapi.disableTelemetry=true"
-description = "从 openapi.yaml 生成单文件 HTML 文档到 .tmp/api-docs/index.html（gitignored）"
+[tasks."lint:links"]
+run = "node scripts/mise/run-posix.mjs scripts/check-doc-links-entry.sh ."
 
-# ============================================================================
-# 孤儿门接线（task-22，2026-11-20；D-985 同族，接 task-18 / b083bcdc7 先例）
-#
-# 本树 `mise run check:gate-executors` 报「无执行者 9 个」（14 个非执行引用起）。逐门复查后分三类：
-#
-# ① **真有门、真没人跑**（4 个，本轮接线，实测全绿）：
-#      scripts/check-lint-rule-registry.mjs   135 条 off / 135 条已登记 ⇒ exit 0
-#      scripts/check-fixture-schema.mjs       report-only；389 schema / 368 operation / 404 spec ⇒ exit 0
-#      scripts/check-versions.mjs             PASS: 4 manifests, 19 checks ⇒ exit 0
-#      scripts/gate-parity.mjs                梯次 24 / SSOT 27 / mise 102 ⇒ PASS/exit 0
-#    姿态照 task-18：**独立任务、report-only、不进 validate 依赖**（不进 validate 的理由不是「没想清楚」：
-#    这 4 个都依赖别的仓/生成物状态，塞进每次提交的路径会拖慢并被绕过，D-1046 / D-1074 同族）。
-#
-# ② **已经有执行者，但审计器看不见**（3 个 packages/ui 门，本轮只补「一条可复算命令」）：
-#      packages/ui/scripts/check-{agents-md-budget,e2e-time-named-dirs,value-namespace}.mjs
-#    它们的真执行者是 `pnpm run lint`（本文件的 `lint:ui`）→ `packages/ui/scripts/lint-gates.mjs`
-#    的 --gate 门清单。**审计器判不出的机制**（task-22 复核查明，不是「门名被拼接」那种泛泛原因）：
-#    packages/ui/package.json 的 lint 是一行 `"lint": "node scripts/lint-gates.mjs --gate \"id=cmd\" …"`，
-#    内层引号被 JSON 转义成 `\"` ⇒ 审计器 wiredInManifest 的正则 `"[^"]*":\s*"[^"]*<门名>`
-#    在第一个 `\"` 处就断开，只能看见第一个 --gate 之前的片段。**不改审计器判据**（本卡口径：只接线、不放宽），
-#    改为在同一条链之外再加一个具名入口 —— 这样存量读数能归零，同时手动复跑不必先跑整条 lint。
-#
-# ③ **不该做成无参任务**（2 个，本轮只登记、不接线，理由逐条写在下方注释里）：
-#      scripts/check-api-types-drift.mjs   无生成物 ⇒ 恒 exit 2（E_NO_ARTIFACT），恒 2 的任务等于没有任务
-#      scripts/gate-screenshot-preflight.mjs 无 --pages ⇒ 恒 exit 2（E_NO_PAGES），它是拍图批次的前置门
-# ============================================================================
+[tasks."check:mock-baseline"]
+run = "node scripts/check-mock-baseline.mjs"
+dir = "."
 
-[tasks."check:lint-rule-registry"]
-run = "node packages/ui/scripts/check-lint-rule-registry.mjs"
-description = "Lint-rule registry parity (task-171 ①): every `off` in packages/ui/.oxlintrc.json must have a registration row inside docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md 附录 A between the begin/end markers, and no stale row; exit 1 = mismatch with per-row naming. Current reading: 135 off / 135 registered (main 57 + override0-5 1 each + override6 72) ⇒ exit 0. Report-only: not part of validate."
+[tasks.clean]
+run = "rm -rf logs packages/*/target packages/*/dist packages/*/coverage"
 
-[tasks."check:fixture-schema"]
-run = "node scripts/check-fixture-schema.mjs"
-description = "Fixture shape ⊇ contract required (task-166/172): YAML via backend venv PyYAML, TS via packages/ui typescript compiler API; rules ① error-body NOTE ② factory return-literal ⊇ required ③ undecidable by design. Report-only (exit 0 unless --enforce). Current reading (2026-11-21 task-217 J6): 403 schemas / 377 operations / 416 spec files; total=79 ok=9 missing=0 undecidable=52 nonschema=18 carrier=3 ⇒ exit 0."
-
-[tasks."check:versions"]
-run = "node scripts/check-versions.mjs"
-description = "PLAN-0534 version consistency: the four manifests are the only authority, production source carries no version literal, derivation anchors exist, CHANGELOG structure intact. Also exported as checkVersions(root) for `xihe version --check` (PLAN-0574 T1.4, no duplicated logic). Current reading: PASS: 4 manifests, 19 checks ⇒ exit 0."
-
-[tasks."check:ui-four-dimensions"]
-run = "node scripts/vendored/check-ui-four-dimensions.mjs"
-description = "UI four-dimension judgement executor (task-129, ruling DSD-1506): D1 density (truncated leaves must be inside a whitelist that still truncates, and allowlisted ones must carry a full-text title) / D2 layout (page-level nav band count == 1 with container tabs excluded plus composer <= 15% viewport) / D3 discoverability (cc entry rect inside first screen, not below composer bottom) / D4 focus (visible focus indicator count == 1 in composer subtree, textarea draws none) plus a report-only --ring === --primary breakline (DSD-1506; token change belongs to task-131). Every dimension carries a counter-anchor so it cannot pass trivially. --selftest runs 29 positive/negative cases with no stack (three throwaway fixtures are not needed: the judges are pure functions). Report-only, needs a live stack, not part of validate. Current reading is printed by the script itself on every run (stack caliber + build caliber lines, plus per-dimension PASS and any report-only breakline), so no build sha and no stale snapshot are pinned here; see internal/A03-xihe/evidence/2026-11-21-gate-text-drift for one such caliber correction."
-
-[tasks."check:ui-route-scroll"]
-run = "node scripts/vendored/check-ui-route-scroll.mjs"
-description = "UI route scroll contract (task-135 J2, from the /members report): enumerate routes that mount ModuleStage (overflow-hidden) while the page root has no scroll container; a hit means the page can neither scroll nor grow, which is invisible to unit tests. --selftest covers one hit, one pass and one exempt fixture. Report-only, not part of validate. Current reading: 1 hit (OrgMembersView, fixed by task-135) plus selftest OK => exit 0 after the fix; the gate exists so the next such page cannot land silently."
-[tasks."check:retired-surfaces"]
-run = "node scripts/vendored/check-retired-surfaces.mjs"
-description = "Retired-surface sentinel (task-145, ruling DSD-1511): A) retired testids (workspace-layer-moved*, ws-resources-moved-hint, ws-settings-resource-moved*) must not reappear in the production surface of packages/ui/src once comments are stripped (doc comments and the negative anchors in tests are allowed); B) retired i18n roots (workspaceLayerMoved*, settingsResourceMoved*) must be absent from src/i18n/index.ts (zh and en together); C) the retired file src/components/settings/WorkspaceLayerMovedNotice.vue must not come back; D) the live replacements must still exist (ws-settings-mcp / ws-settings-skills / ws-settings-general / instance-mcp-panel plus the dynamic prefixes ws-settings-tab-* and ws-resources-tab-*, and the knowledgeGap / resourceCredentials copy). S is a reverse guard: every retired testid must still have a negative-anchor reference in tests or e2e, otherwise the sentinel went blind (red only under --strict). --selftest runs 8 in-memory cases (one clean tree, five negatives, one comment-only non-hit, one blind-sentinel) and needs no stack. Report-only, not part of validate and not in the lint aggregate. Current reading: scanned 714 production files / 796 test files, A-D PASS, stale 0, selftest 8/8 => exit 0 (--strict also exit 0)."
-
-[tasks."gate-parity"]
-run = "node scripts/gate-parity.mjs"
-description = "Gate-set parity (task-105 / D-853): ① window ladder (scripts/gate-ladder.json) ② SSOT registry (xh-verify-gates.mjs DEFAULT_GATES) ③ mise.toml task exists; named exemptions instead of silent gaps. Current reading (2026-11-21 task-217 J6): ladder 24 / SSOT 27 / mise 117 ⇒ PASS (exit 0)."
-
-[tasks."check:ui-agents-md-budget"]
-run = "node packages/ui/scripts/check-agents-md-budget.mjs"
-description = "UI packages/ui/AGENTS.md injection budget: must stay <= 63,488 B (DSH 65,536 B injection budget minus 2 KiB); exit 1 prints over-budget bytes plus the three largest lines. Real executor is `pnpm run lint` (lint:ui); this task is the named manual entry (auditor blind spot, see section ② above). Current reading: 56,541 B / 63,488 B ⇒ exit 0."
-
-[tasks."check:ui-e2e-time-named-dirs"]
-run = "node packages/ui/scripts/check-e2e-time-named-dirs.mjs"
-description = "e2e host workspace dir naming (task-71 / D-1724): only the `e2e-ws-` family, only timestamp-without-seq/nonce shapes (deliberately narrow — the first version hit 63 mostly-false positives). Real executor is `pnpm run lint` (lint:ui). Current reading: 381 files / 0 hits ⇒ exit 0."
-
-[tasks."check:ui-value-namespace"]
-run = "node packages/ui/scripts/check-value-namespace.mjs"
-description = "Value-namespace imports (task-261 / Lead A1): `import * as X` on runtime values is flagged, `import type * as X` passes (oxlint import/no-namespace has no allowTypeOnly, 1.83.0). Real executor is `pnpm run lint` (lint:ui). Current reading: 1475 files / 0 hits ⇒ exit 0."
-
-[tasks."check:vite-warmup"]
-run = "node scripts/vendored/check-vite-warmup.mjs"
-description = "dev warmup list liveness (task-189): parse server.warmup.clientFiles in packages/ui/vite.config.ts by array literal only (never import the config, never start vite) and check each entry on disk — an entry whose basename carries an extension must exist relative to packages/ui; an extension-less entry must match exactly one of the vue / ts suffixes, zero hits or two hits are red (candidates printed). Vite skips missing clientFiles silently, so a renamed route entry only shows up as a slower first paint (task-159 measured a cold workspace page at 1436 ms with js 82%). W lines (cross-package path, duplicate entry) never block; the list itself belongs to task-159 and this gate never edits it. --selftest runs 7 fixtures in a throwaway temp tree (real list green, renamed entry red, ambiguous no-extension red, zero-hit red, missing clientFiles block red, cross-package W, duplicate W). Report-only, not part of validate and not in the lint aggregate. Current reading: OK 10 clientFiles ⇒ exit 0; selftest 7/7 ⇒ exit 0."
-
-[tasks."check:select-contract"]
-run = "node scripts/vendored/check-select-contract.mjs"
-description = "select/combobox popup contract (task-152 / DSD-1508 ③): the vendor SelectContent default used to be position=item-aligned — the popup anchors on the selected item, so a narrow dialog hides the field label and clips both ends — with a hard-coded min-w-36 that ignored the trigger width and a pseudo-translucent class cn-menu-translucent that has no definition in this repo. Step 1 flipped the vendor default to popper / align=start / sideOffset=4 / width-follows-trigger; this gate keeps it from regressing and grades call sites: SC1..SC4 red on the vendor default (popper, align, sideOffset, width-follows-trigger, opaque background), SC5 red when a call site writes position=item-aligned by hand, SC6 weak when a static min-w override has no reason comment, SC7 weak when one block holds more than 8 literal SelectItems (use components/ui/combobox instead), SC8 weak when a call-site panel-class override (min-w / max-w / w-) has no reason comment — the panel width is the component's single source of truth, each override must be a registered exception carrying measured evidence, and a third one should stop and be promoted to a component tier prop instead of spreading, SC9 red on the vendor ComboboxList (same contract, same ruler). --selftest runs 9 fixtures in a throwaway temp tree (one per rule plus a clean fixture, and each reason-comment rule also checks its negative direction). Report-only, not part of validate and not in the lint aggregate. Current reading: red 0 / weak 0 over 73 SelectContent call sites (38 files) ⇒ exit 0; selftest 9/9 ⇒ exit 0."
-
-# ── task-706 统一接线批次：三门内部门补执行者（report-only）─────────────────────────────
-# 三张门本体都在 one 侧 `internal/A03-xihe/scripts/`（task-157/158/700），此前只被 docs/卡面提及，
-# `scripts/audit-gate-executors.mjs` 判为「真孤儿：没人认领」。本仓已有 5 个同类内部门用
-# `node ../internal/A03-xihe/scripts/<gate>.mjs` 的独立任务挂在这里（check:ui-four-dimensions /
-# check:ui-route-scroll / check:retired-surfaces / check:vite-warmup / check:select-contract），
-# 故沿用同一挂点。
-# 姿态 = **report-only**：只提供可执行的独立入口，不进 `validate`、也不进 `mise run lint`
-# （后者的门清单 `scripts/lint-run.mjs` 的 `LINT_GATES` 不在 task-706 写域内；若要并入 lint 聚合，
-# 由 Lead 另卡加 3 行）。接入时三张门在真实树上都是 exit 0，不是生而红。
-
-[tasks."check:env-file-hygiene"]
-run = "node scripts/vendored/check-env-file-hygiene.mjs"
-description = "Tracked .env* hygiene gate (task-157; wired by task-706): registered-key overlap / placeholder-shape / low-entropy secret heuristics over git-TRACKED .env* files; never prints values (file:line + key + kind/shape only); exit 0 clean / 1 violations / 2 git-unavailable-or-unparseable (unknown is not safe). Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 task-706): 5 tracked files / 14 domains / 0 violations, 6 NOTEs => exit 0."
-
-[tasks."check:locale-entry"]
-run = "node scripts/vendored/check-locale-entry.mjs"
-description = "Locale-switch single-entry gate (task-158; wired by task-706): packages/ui/AGENTS.md:123 — only src/i18n/locale.ts may write i18n.global.locale / <html lang>; test fixtures allowed, boot-preapply HTML judged by consistency (normalizeLocale(boot input) == documentElement.lang), everything else violation; exit 2 when the git face or entry-HTML completeness cannot be proven. Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 task-706): 1690 files / 1576 scannable, entry 2 + testFixture 4 + bootPreapply 2 consistent, violation 0 => exit 0."
-
-[tasks."check:agent-import-boundary"]
-run = "node scripts/vendored/check-agent-import-boundary.mjs"
-description = "Agent import-boundary gate (task-700; wired by task-706): (1) api/** and interfaces/** must not import langchain*/langgraph* (including importlib strings and TYPE_CHECKING) — blocking; (2) registry/** and agent/supervisor.py must not reach other modules' underscore-private symbols — blocking; (3) LLM code literals live only in llm/error_classification.py, ratchet against config/agent-llm-code-literals-baseline.json (decrease only) — blocking above baseline. Uses Python ast only (no text matching). Exit 0 clean / 1 violation or ratchet breach / 2 structural failure (no interpreter, missing package dir, ast parse failure, bad baseline) — unknown is not safe. Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 task-706): files=112 c1=0 c2=0 c3=62/baseline=62 findings=0 => exit 0."
-
-# ── task-710 吞 Error 门：CP 刚从 OOM 事故迁出，catch(Throwable) 会吞 Error 让 JVM 带病运行 ──
-# 门本体在 A03 本仓 `scripts/`（不是 one 侧 internal），所以 run 行不用 ../。
-# 姿态 = report-only（与上三张同批同族）；是否进 lint 聚合由 Lead 另批。
-# 接线时点 = task-710 已入库 ee4393dea；基线 config/swallowed-error-baseline.json 必须与门同仓同批，
-# 否则 E_NO_BASELINE 会 exit 2（unknown 不当安全，这正是设计意图）。
-
-[tasks."check:swallowed-error"]
-run = "node scripts/check-swallowed-error.mjs"
-description = "Swallowed-Error gate (task-710; wired by Lead 2026-11-22): production sources only (Java/Python/TS-JS-Vue + Rust listed as blind spot) must not swallow Throwable/Error — Java catch(Throwable|Error|java.lang.Throwable) incl. multi-catch, Python bare except / except BaseException, TS/JS/Vue empty catch {}. Background: catch(Throwable) swallows OutOfMemoryError and lets the JVM keep serving; this project just migrated off a DSH OOM crash, so the rule is gated rather than remembered. Exemptions: grandfather baseline by (file, rule, count) in A03-xihe/config/swallowed-error-baseline.json — decrease only — plus same-line '// OK: <reason>' (Python '# OK:'). Exit 0 clean / 1 violation or above baseline / 2 structural (no git tree, missing/bad baseline, unknown rule, missing scan root) — unknown is not safe. Report-only: standalone executor, not in the lint aggregate and not part of validate. Current reading (2026-11-22 Lead): files=1655 hits=34 baseline=34 over=0 => exit 0."
-
-# ── task-712 DSD 对账门：git 台账是登记 SSOT，`.dsd/xh.sqlite` 只是查询面 ──
-# 库在本机（gitignore 挡住，二进制 + 可重建）；**没有库时本门 exit 2 = 判不了**，不是通过。
-# 首次使用：按 evidence/2026-11-22-dsd-codex-import/README.md 跑一次迁移器导入。
-# 姿态 = report-only；不进 lint 聚合、不进 validate（且有本机状态依赖，不适合所有人当阻断门）。
-
-[tasks."check:md-tables"]
-dir = "{{config_root}}"
-run = 'node scripts/check-md-tables.mjs --enforce docs spec'
-description = "A03 markdown table structure gate (task-1184): same name as the one-side task, but defined here so mise resolves it from A03 and scans A03's own docs+spec instead of the one tree. The inline baseline that absorbed 13 pre-existing defects was removed by task-1189 after each defect was repaired, so any problem now is newly introduced. Empty scan face is a failure, not a pass."
-alias = "check:md-tables"
-
-# ── task-1146：把 task-1208 交付的「按显示列判行宽」门从孤儿接成有执行者 ──
-# 门本体 = A03-xihe/scripts/check-md-width.mjs（CJK/全角记 2 列，只守它登记的文件）；
-# task-1313 合并后：算法唯一上游 = `.agents/skills/doc/scripts/check-md-width.mjs`，
-# 本仓 `scripts/vendored/check-md-width.mjs` 是 sync-vendored 生成的副本（禁止手改）。
-[tasks."check:md-width"]
-run = "node scripts/check-md-width.mjs --enforce"
-description = "A03 display-column markdown width gate (task-1208 delivered, task-1146 wired, task-1313 merged): counts CJK/fullwidth as 2 columns, 200-column limit, baseline may only shrink. Entry delegates to the vendored copy of `.agents/skills/doc/scripts/check-md-width.mjs`, so both repos run one algorithm."
-alias = "check:md-width"
-
-# ── task-1190：md-emphasis / terms 两个内容门的 A03 归属 ──
-# 与 check:md-tables 同因（mise 用定义任务的配置根作 cwd）：同名任务原先只在前者一侧定义，
-# 从 A03 调用会扫 one 面。这里各定义一份并钉死 cwd 与扫描面。
-# task-1210：两个脚本的副本都落在本仓 `scripts/`，独立 clone 下可解析。
-# 基线口径随之改成本仓自有：check-md-emphasis.mjs 的 REPO_ROOT = A03 仓根 ⇒ 基线文件是
-# A03-xihe/.md-emphasis-baseline.json（当前不存在 = 空基线，本树 0 命中）。今后若需固化存量，
-# 在 A03 仓内跑 --write 类命令只会动这一份，不再与 one 侧 69 条存量互相污染。
-[tasks."check:md-emphasis"]
-dir = "{{config_root}}"
-run = "node scripts/check-md-emphasis.mjs --no-default --path docs --path spec"
-description = "A03 markdown emphasis gate (task-1190): scans A03 docs+spec only (--no-default). task-1210 moved the script copy into this repo, so REPO_ROOT is now the A03 root and the baseline is A03-xihe/.md-emphasis-baseline.json (absent = empty baseline; this face currently has 0 hits). It no longer shares or rewrites the one-side baseline."
-
-[tasks."check:terms"]
-dir = "{{config_root}}"
-run = "node scripts/check-terminology-identifiers.mjs"
-description = "A03 terminology/identifier gate (task-1190): the A03 copy (task-1210) defaults REPO to its own repo root and doc to DEV-032, so no args are needed; positional args are ignored by the script, which is why the task passes none. exit 0 = no real inconsistency."
-
-# ── task-1303：context cache-key 注解基线门（此前有 --check/--write 但零自动执行者）──
-# 基线 TSV = packages/control-plane/src/test/resources/context-reuse/context-cache-key-annotations.tsv
-# 生成器与本门是同一个脚本：聚合只跑 --check（--write 会改基线，绝不能进聚合）。
-# JVM 侧 ContextReuseBucketingTest R4 用同一份 TSV 交叉校验，两条实现必须给出同样的判据。
-# dir 用 config_root（task-1184 的写法）：否则从 one 根解析会落到 one/scripts。
-[tasks."check:context-cache-key"]
-dir = "{{config_root}}"
-run = "node scripts/check-context-cache-key-annotations.mjs --check"
-description = "Spring TestContext cache-key annotation ratchet (task-29 gate; wired by task-1303). One row per (annotation, file) in the baseline TSV; current ⊆ baseline (unregistered annotation is red) and baseline ⊆ current (a vanished occurrence must delete its row, so the baseline cannot rot). reasonCode is derived from the annotation category, never hand-written. Generator = same script with --write; the aggregate only ever runs --check. Exit 0 clean / 1 drift (names the rows) / 2 usage or IO. Cross-checked by ContextReuseBucketingTest R4 on the same TSV."
-alias = "check:context-cache-key"
-
-# ── task-1304：拍图批次前置门的窗口协议入口（此前零执行者，ownerCard=null）──
-# 为什么不是无参任务：门第一条判据就是「脏树 × 所审页面」交集，没有 --pages 交集判不了，
-# 门会报 E_NO_PAGES exit 2。无参任务只会恒 exit 2，等于加一个永不绿的门。
-# 所以这里是**具名带参入口**：拍图批次开始时调用方传 --pages，失败即中止该批次。
-# **刻意不进 lint / validate 聚合**：它不是常驻门，需要活栈 stack-2 才有意义（约 5.6s + 活栈）。
-# 参数透传：mise 把 `mise run check:screenshot-preflight -- --pages A.vue` 里 `--` 之后的实参
-# 追加到 run 命令尾部，门自己解析 --pages（同 check:branch-scope 的 `--repo .` 形态）。
-[tasks."check:screenshot-preflight"]
-dir = "{{config_root}}"
-run = "node scripts/gate-screenshot-preflight.mjs"
-description = "Screenshot-batch preflight gate (task-2 gate; window-protocol entry wired by task-1304). MUST be given --pages <a.vue[,b.vue...]>: without it the page×dirty-set intersection cannot be judged and the gate exits 2 (E_NO_PAGES) — an unparameterised task would therefore be permanently red, which is why this task takes arguments instead of a bare run. Checks four things: CP subtree at HEAD (treeVerdict==equal, forged stamps rejected), all four services listening+ready+http 200, and the dirty tree intersected with the audited pages. Needs a live stack (stack-2); NOT in the lint/validate aggregates because it is a batch entry point, not a standing gate. Exit 0 pass / 2 error (this gate never emits fail=1). `--check-shared-source` is a separate assertion mode for the overlap same-source contract (exit 0 same / 1 diverged / 2 cannot judge)."
-alias = "check:screenshot-preflight"
-
-
-# ── task-1344：四生态依赖冷却期（48h）检查门 ──
-# pnpm / uv 是原生配置（minimumReleaseAge / exclude-newer），cargo / maven 没有原生开关，
-# 只能在本门对候选版本查发布日期（crates.io version.created_at / Maven Central Last-Modified）。
-# 默认 report-only 且不触网；--live 才发 HTTP，--enforce 才判红。
-[tasks."check:deps-cooldown"]
-dir = "{{config_root}}"
-run = "node scripts/vendored/check-deps-cooldown.mjs"
-description = "Four-ecosystem dependency cooldown gate (task-1344). pnpm/uv assert their native 48h windows; cargo/maven have no native switch, so candidates are checked against crates.io created_at / Maven Central Last-Modified. Offline by default; --live does the HTTP lookups, --enforce makes violations exit 1. Unfetchable dates report E_NO_PUBLISHED_AT, never a guess. Deliberately absent from [tasks.lint].depends: it runs as a registry gate via scripts/lint-run.mjs."
-alias = "check:deps-cooldown"
+[tasks."clean:runtime-sweep"]
+run = "node ../../scripts/cargo-run.mjs sweep --time 7 && node ../../scripts/cargo-run.mjs sweep --maxsize 12GB"
+dir = "packages/runtime"

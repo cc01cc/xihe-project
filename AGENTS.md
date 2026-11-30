@@ -35,7 +35,7 @@
 ## 门（Gates）
 
 - 卡账、窗口、lane、lock、queue、gate、ledger 用 one 根 `onekit a03 <domain>`；旧 `internal/A03-xihe/scripts/*.mjs` 已退役，需要时从 git 历史找回。
-- 门清单唯一源 `gates.registry.json`；门数以 `lint-run --list` 为准。
+- 门清单唯一源 `gates.registry.json`；门数以 `xhkit gate list` 为准。
 - `validate` 是 keep-going 聚合器；门段并行、test 串行。
 - `check:openapi:lint` 在 validate 门段，errors-only、基线 0。
 - `config-schema` 与 `migration-immutability` 默认阻断；后者只能成对关门。

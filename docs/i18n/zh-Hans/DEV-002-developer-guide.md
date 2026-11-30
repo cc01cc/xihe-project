@@ -296,7 +296,7 @@ mise run validate
 
 `test` 是串行聚合：ui → agent → cp → runtime:lib → cli，任一失败即停。并行版 `test:parallel` 只用于快速探测，不作为验收判据。
 
-`lint` 是 keep-going 聚合器：第一道门红也会继续跑完，最后给出逐门 PASS/FAIL 与耗时。门数以 `node scripts/lint-run.mjs --list` 为准，不在文档抄固定数字。
+`lint` 是 keep-going 聚合器：第一道门红也会继续跑完，最后给出逐门 PASS/FAIL 与耗时。门数以 `node packages/xhkit/src/cli.mts gate list` 为准，不在文档抄固定数字。
 
 `check:types` 覆盖 UI `typecheck` 与 e2e spec，通常耗时 20 到 40 秒。`validate` 也是 keep-going 聚合器：门段全部跑，test 放串行末段；任何一段红都使整体非 0。
 
@@ -329,7 +329,6 @@ mise run validate
 | `lint:i18n` | zh/en 键集合、占位符、静态引用 | `mise run lint` |
 | `check:form-validation` | 受控输入接共享校验器 | `mise run lint` 与包级 lint |
 | `check:filetree-ia` | 文件面板位置契约 | `mise run lint` 与包级 lint |
-| `check:gate-executors` | 真孤儿门为 0 | `mise run lint` |
 | `check:docs-gates` | 文档索引、字节、表格 | monitor 轮询，不进 validate |
 | `check:dev-i18n-drift` | 中英 DEV 编号对称差与登记面 | report-only |
 

@@ -99,7 +99,9 @@ export function parse(argv: readonly string[], spec: ArgvSpec = {}): ArgvResult 
         const rawName = eq === -1 ? body : body.slice(0, eq);
         const inlineValue = eq === -1 ? undefined : body.slice(eq + 1);
 
-        if (rawName.startsWith('no-') && inlineValue === undefined) {
+        const declaredLiteral =
+            strings.has(rawName) || booleans.has(rawName) || repeated.has(rawName);
+        if (!declaredLiteral && rawName.startsWith('no-') && inlineValue === undefined) {
             const name = resolveName(rawName.slice(3));
             if (!booleans.has(name)) {
                 throw new ArgvError(`--no-${name} is only valid for boolean flags`, {

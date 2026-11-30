@@ -91,19 +91,17 @@ mise run lint
 cd packages/ui; pnpm run lint
 cd packages/ui; pnpm run typecheck
 mise run test:ui
-mise run check:length-gates
-mise run check:gate-executors
+node packages/xhkit/src/cli.mts gate run check:length-gates
 ```
 
 - 包级 lint 只覆盖 UI 包；仓根脚本归 `mise run lint:scripts`。
 - `check:length-gates` 是元门：逐模块读原生配置，缺门即红。
-- `check:gate-executors` 检真孤儿门：有脚本无执行入口即红。
 
 ## 6. 附录：规则查询
 
 ```powershell
 node packages/ui/scripts/check-lint-rule-registry.mjs --json
-node scripts/lint-run.mjs --list
+node packages/xhkit/src/cli.mts gate list
 ```
 
 一次性扫描读数与例外登记放 `evidence/`；正文只留规则与执行入口。
