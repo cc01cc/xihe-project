@@ -13,6 +13,7 @@ from langchain_core.messages import (
 from langchain_core.tools import BaseTool
 from loguru import logger
 
+from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.approval_tool import APPROVAL_EVENT_SINK_KEY, ApprovalTerminalError
 from xihe_agent.adapters.sse_adapter import LangGraphEventAdapter
 from xihe_agent.adapters.user_question_tool import USER_QUESTION_EVENT_SINK_KEY
@@ -164,12 +165,16 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
             await human_wait_events.put(event)
 
         async def publish_approval(payload: dict[str, Any]) -> None:
-            await publish_human_wait(AgentEvent(type="approval_request", data=payload))
+            await publish_human_wait(
+                AgentEvent(type=event_key.APPROVAL_REQUEST.key, data=payload)
+            )
 
         async def publish_user_question(payload: dict[str, Any]) -> None:
             # BL-303 naming: AgentEvent types must be `domain_past_verb`; the durable question
             # itself stays in `user_questions` (V128) — only this event name changed.
-            await publish_human_wait(AgentEvent(type="session_question_asked", data=payload))
+            await publish_human_wait(
+                AgentEvent(type=event_key.SESSION_QUESTION_ASKED.key, data=payload)
+            )
 
         context.metadata[APPROVAL_EVENT_SINK_KEY] = publish_approval
         context.metadata[USER_QUESTION_EVENT_SINK_KEY] = publish_user_question
@@ -421,7 +426,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
             # terminal outcomes, not stream failures: propagate the code so the
             # SSE relay can emit error(APPROVAL_REJECTED|APPROVAL_EXPIRED).
             logger.info("LangGraph stream terminated by approval gate: code={}", e.code)
-            yield AgentEvent(type="error", data={"error": str(e), "code": e.code})
+            yield AgentEvent(type=event_key.ERROR.key, data={"error": str(e), "code": e.code})
         except ApiRequestError as e:
             failed = True
             # opt(exception=True) attaches the `raise ... from` cause chain
@@ -435,7 +440,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
             error_data: dict[str, Any] = {"error": e.code, "code": e.terminal_code, "retryable": e.retryable}
             if e.detail:
                 error_data["detail"] = e.detail
-            yield AgentEvent(type="error", data=error_data)
+            yield AgentEvent(type=event_key.ERROR.key, data=error_data)
         except Exception as e:
             failed = True
             # task-1232 / task-1203: the overflow shape is decided by the shared classifier, not by
@@ -451,7 +456,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
             if overflow.code == CONTEXT_OVERFLOW:
                 logger.info("LangGraph stream hit context window overflow: {}", overflow.detail)
                 yield AgentEvent(
-                    type="error",
+                    type=event_key.ERROR.key,
                     data={"error": overflow.detail, "code": overflow.code, "retryable": overflow.retryable},
                 )
             else:
@@ -462,7 +467,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                 # outcome — drop the failure ledger so the post-run check below
                 # does not re-raise a duplicate of the same failure.
                 context.metadata.pop(EVENT_STORE_FAILURES_KEY, None)
-                yield AgentEvent(type="error", data={"error": str(e)})
+                yield AgentEvent(type=event_key.ERROR.key, data={"error": str(e)})
         finally:
             credential_handoff.clear()
             # PLAN-0508: flush telemetry left over by teardown (e.g. the sender's
@@ -506,7 +511,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                         Event(
                             aggregate_id=context.aggregate_id,
                             sequence=0,
-                            type="assistant.responded",
+                            type=event_key.ASSISTANT_RESPONDED.key,
                             payload={
                                 "message": message,
                                 "runId": context.metadata.get("runId"),
@@ -522,7 +527,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                     error_data = {"error": e.terminal_code, "code": e.terminal_code, "retryable": False}
                     if e.detail:
                         error_data["detail"] = e.detail
-                    yield AgentEvent(type="error", data=error_data)
+                    yield AgentEvent(type=event_key.ERROR.key, data=error_data)
                 except Exception as e:
                     # PLAN-0410 T2.3: required assistant event — recorded here,
                     # converged to a failing run by the post-run check below
@@ -534,7 +539,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                 # PLAN-0492 I1: converge to a CP `failed` terminal carrying the
                 # exhausted dimension — never a silent stop or a local success.
                 yield AgentEvent(
-                    type="error",
+                    type=event_key.ERROR.key,
                     data={
                         "error": f"Run budget exhausted ({budget_dimension})",
                         "code": "RUN_BUDGET_EXHAUSTED",
@@ -547,7 +552,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                 # a CP `failed` terminal carrying the trigger fact only (the
                 # window internals and signatures never cross the wire).
                 yield AgentEvent(
-                    type="error",
+                    type=event_key.ERROR.key,
                     data={
                         "error": f"No progress detected ({no_progress_signal})",
                         "code": "RUN_NO_PROGRESS",
@@ -557,10 +562,10 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                 )
             if cancelled:
                 yield AgentEvent(
-                    type="error",
+                    type=event_key.ERROR.key,
                     data={"error": "Run cancelled", "code": "cancelled"},
                 )
-            yield AgentEvent(type="usage", data=usage.to_event_payload())
+            yield AgentEvent(type=event_key.USAGE.key, data=usage.to_event_payload())
 
         # PLAN-0410 T2.3/spec §4: required prompt/assistant/tool appends that
         # failed (including ones a downstream framework absorbed) converge the

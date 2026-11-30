@@ -1,29 +1,33 @@
 {
-  "_note": "BL-303 语义登记表（供 scripts/check-event-keys.mjs 使用）。canonical 是目标名；aliases 是迁移期旧名，过了 retireAfter 仍出现即 RED。新增/修改本文件需要 review（owner + 原因）。",
+  "_note": "task-1660 语义登记表（供 packages/xhkit/src/gates/check-event-keys.mts 使用）。canonical 是落地名；已过 retireAfter 的 alias 保留在此作为**复活哨兵**——旧名一旦再出现在代码里即 RED。新增/修改本文件需要 review（owner + 原因）。",
   "owner": "BL-303",
-  "updatedAt": "2026-11-05",
+  "updatedAt": "2026-12-01",
   "groups": [
     {
       "canonical": "context_truncated",
       "aliases": [
         {
           "key": "agent_context_truncated",
-          "retireAfter": "2026-11-19"
+          "retireAfter": "2026-11-19",
+          "retiredAt": "2026-12-01",
+          "retiredBy": "task-1660"
         }
       ],
       "owner": "BL-303",
-      "note": "上下文截断事件/日志名。alias 是 Agent 日志旧名；wire 字段 agentContextTruncation→contextTruncated 另行双写，不在此扫描器范围。"
+      "note": "上下文截断日志名。alias `agent_context_truncated` 已于 2026-12-01 退役（Agent 生产日志与两处测试断言均改为 canonical）；wire 字段 agentContextTruncation 属响应契约，不在此扫描器范围。"
     },
     {
       "canonical": "messages_page_required",
       "aliases": [
         {
           "key": "session_messages_pagination_required",
-          "retireAfter": "2026-11-19"
+          "retireAfter": "2026-11-19",
+          "retiredAt": "2026-12-01",
+          "retiredBy": "task-1660"
         }
       ],
       "owner": "BL-303",
-      "note": "消息全量读被拒日志名。Problem code PAGINATION_REQUIRED 与响应字段 truncated/nextCursor 冻结，不属事件名。"
+      "note": "消息全量读被拒日志名。alias `session_messages_pagination_required` 已于 2026-12-01 退役（CP MessageController 改为 canonical）。Problem code PAGINATION_REQUIRED 与响应字段 truncated/nextCursor 冻结，不属事件名。"
     },
     {
       "canonical": "run_completed",

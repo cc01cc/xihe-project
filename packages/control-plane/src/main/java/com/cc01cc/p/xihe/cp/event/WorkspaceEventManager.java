@@ -30,7 +30,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public class WorkspaceEventManager {
 
     /** PLAN-0489 T1.5：scheduled task 状态变化的粗粒度失效事件 kind（无 per-row payload）。 */
-    public static final String KIND_SCHEDULED_TASKS_CHANGED = "scheduled_tasks_changed";
+    public static final String KIND_SCHEDULED_TASKS_CHANGED =
+            EventKeys.SCHEDULED_TASKS_CHANGED.key();
 
     /**
      * PLAN-0691 T1.6-C1：插件绑定生命周期事件（attach / detach）的粗粒度失效 kind。
@@ -49,7 +50,7 @@ public class WorkspaceEventManager {
      * 信封是否扩展属于 T1.6 持久化那一步（B 类）的裁定；本常量只负责让该 kind 合法，
      * 不预设字段形状。</p>
      */
-    public static final String KIND_PLUGIN_BINDING = "plugin_binding";
+    public static final String KIND_PLUGIN_BINDING = EventKeys.PLUGIN_BINDING.key();
 
     private static final long HEARTBEAT_INTERVAL_MS = 15_000L;
     private static final int MAX_SUBSCRIBERS_PER_WORKSPACE = 8;
@@ -90,7 +91,7 @@ public class WorkspaceEventManager {
                     workspaceId,
                     workspaceId,
                     currentSequence,
-                    "snapshot_required",
+                    EventKeys.SNAPSHOT_REQUIRED.key(),
                     null,
                     null,
                     "control-plane",
@@ -210,7 +211,7 @@ public class WorkspaceEventManager {
         }
         try {
             subscriber.emitter.send(SseEmitter.event()
-                    .name("heartbeat")
+                    .name(EventKeys.HEARTBEAT.key())
                     .data(Map.of(
                             "workspaceId", subscriber.workspaceId,
                             "sequence", channel.sequence.get(),
@@ -291,10 +292,10 @@ public class WorkspaceEventManager {
     }
 
     private void validateKind(String kind) {
-        if (!"workspace_status".equals(kind)
-                && !"file_changed".equals(kind)
-                && !"snapshot_required".equals(kind)
-                && !"workspace_event_error".equals(kind)
+        if (!EventKeys.WORKSPACE_STATUS.key().equals(kind)
+                && !EventKeys.FILE_CHANGED.key().equals(kind)
+                && !EventKeys.SNAPSHOT_REQUIRED.key().equals(kind)
+                && !EventKeys.WORKSPACE_EVENT_ERROR.key().equals(kind)
                 && !KIND_SCHEDULED_TASKS_CHANGED.equals(kind)
                 && !KIND_PLUGIN_BINDING.equals(kind)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Unsupported Workspace event kind");

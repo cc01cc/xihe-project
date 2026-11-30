@@ -49,6 +49,8 @@ from typing import Any
 
 from loguru import logger
 
+from xihe_agent import event_keys as event_key
+
 DEFAULT_MAX_MESSAGES = 2000
 DEFAULT_MAX_BYTES = 8 * 1024 * 1024
 
@@ -169,8 +171,8 @@ def truncate_for_run(messages: Iterable[Any]) -> tuple[list[Any], Truncation | N
         )
         raise RuntimeError("inbound truncation arithmetic is inconsistent")
     logger.warning(
-        "event=agent_context_truncated inbound={} kept={} dropped={} droppedBytes={} "
-        "limitMessages={} limitBytes={}",
+        "event=" + event_key.CONTEXT_TRUNCATED.key + " inbound={} kept={} dropped={} "
+        "droppedBytes={} limitMessages={} limitBytes={}",
         inbound,
         truncation.kept_messages,
         truncation.dropped_messages,

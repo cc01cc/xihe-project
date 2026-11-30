@@ -15,6 +15,12 @@ use crate::ws_file_handler::{
 
 const EVENT_BUFFER: usize = 256;
 
+/// Workspace event `changeType` tokens. These are payload field values, not event
+/// names, so they stay out of the event-key SSOT.
+const CHANGE_CREATED: &str = "created";
+const CHANGE_DELETED: &str = "deleted";
+const CHANGE_MODIFIED: &str = "modified";
+
 /// Host filesystem event adapters, one bounded watcher per materialized
 /// Workspace. CP remains the sequence authority; Runtime only emits relative
 /// path/change hints and never sends host paths.
@@ -232,9 +238,9 @@ impl WorkspaceEventWatchers {
 
 fn change_type(kind: &EventKind) -> Option<&'static str> {
     match kind {
-        EventKind::Create(_) => Some("created"),
-        EventKind::Remove(_) => Some("deleted"),
-        EventKind::Modify(_) => Some("modified"),
+        EventKind::Create(_) => Some(CHANGE_CREATED),
+        EventKind::Remove(_) => Some(CHANGE_DELETED),
+        EventKind::Modify(_) => Some(CHANGE_MODIFIED),
         // Unknown notify kinds (for example Access events) are outside the
         // workspace change contract; ignore them instead of inventing a change.
         _ => None,

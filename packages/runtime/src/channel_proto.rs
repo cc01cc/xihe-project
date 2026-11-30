@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL_VERSION: i64 = 1;
 
+// Channel envelope message types. These are transport framing, not event keys:
+// they stay here so the event-key SSOT only carries real event names.
 pub const TYPE_HELLO: &str = "hello";
 pub const TYPE_WELCOME: &str = "welcome";
 pub const TYPE_REQUEST: &str = "request";

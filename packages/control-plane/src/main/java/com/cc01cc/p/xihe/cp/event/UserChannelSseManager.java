@@ -56,10 +56,10 @@ public class UserChannelSseManager implements UserChannelPort {
     static final int MAX_SUBSCRIBERS_PER_USER = 8;
     static final long HEARTBEAT_SECONDS = 15L;
 
-    static final String EVENT_CONNECTED = "connected";
-    static final String EVENT_PARTICIPANT_NOTIFIED = "participant_notified";
-    static final String EVENT_USER_QUESTION = "user_question";
-    static final String EVENT_ANNOUNCEMENT_CHANGED = "announcement_changed";
+    static final String EVENT_CONNECTED = EventKeys.CONNECTED.key();
+    static final String EVENT_PARTICIPANT_NOTIFIED = EventKeys.PARTICIPANT_NOTIFIED.key();
+    static final String EVENT_USER_QUESTION = EventKeys.USER_QUESTION.key();
+    static final String EVENT_ANNOUNCEMENT_CHANGED = EventKeys.ANNOUNCEMENT_CHANGED.key();
 
     private final Map<String, Set<Subscriber>> subscribers = new ConcurrentHashMap<>();
     private final JdbcTemplate jdbc;

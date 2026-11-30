@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import org.springframework.http.HttpStatus;
@@ -87,8 +88,9 @@ public class MessageController {
             // 413 instead of a ~90 MB heap spike. Never silently truncate the legacy contract.
             long totalMessages = messageReadService.countSessionMessages(sessionId);
             if (totalMessages > MessageReadService.MAX_FULL_READ_MESSAGES) {
-                logger.warn("[LIFECYCLE] service=cp event=session_messages_pagination_required "
-                                + "sessionId={} messages={} limit={}", sessionId, totalMessages,
+                logger.warn("[LIFECYCLE] service=cp event="
+                                + EventKeys.MESSAGES_PAGE_REQUIRED.key()
+                                + " sessionId={} messages={} limit={}", sessionId, totalMessages,
                         MessageReadService.MAX_FULL_READ_MESSAGES);
                 Map<String, Object> extra = new java.util.LinkedHashMap<>();
                 extra.put("messages", totalMessages);

@@ -7,6 +7,11 @@ use axum::{
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+// This module is compiled into the **bin** crate (declared in `main.rs`), not the
+// `xihe_runtime` lib crate, so the event-key SSOT is reached by crate name —
+// `crate::event_keys` would not resolve here.
+use xihe_runtime::event_keys::{FILE_CHANGED, SNAPSHOT_REQUIRED};
 use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 use std::sync::OnceLock;
@@ -52,7 +57,7 @@ pub(crate) async fn report_workspace_event(
     post_workspace_event(
         workspace_id,
         serde_json::json!({
-            "kind": "file_changed",
+            "kind": FILE_CHANGED.key,
             "path": normalized_path,
             "changeType": change_type,
             "rootId": root_id,
@@ -165,7 +170,7 @@ pub(crate) async fn report_workspace_snapshot_required(workspace_id: &str) {
 
 fn snapshot_required_payload() -> serde_json::Value {
     serde_json::json!({
-        "kind": "snapshot_required",
+        "kind": SNAPSHOT_REQUIRED.key,
         "source": "runtime",
         "reason": "overflow",
     })

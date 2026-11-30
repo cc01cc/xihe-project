@@ -21,6 +21,7 @@
 import { logger } from "@/lib/logger";
 import { handleUnauthorized as logoutOnUnauthorized } from "@/services/chatTransport";
 import { SSE_SUBSCRIBER_LIMIT_CODES } from "../composables/sseSubscriberLimit";
+import { EventKeys } from "./eventKeys";
 
 export interface SseFrame {
     event: string;
@@ -153,7 +154,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
     }
 
     function dispatch(frame: SseFrame): void {
-        if (frame.event === "participant_notified") {
+        if (frame.event === EventKeys.PARTICIPANT_NOTIFIED.key) {
             const payload = safeJson(frame.data);
             const sessionId = stringField(payload, "sessionId");
             const participantId = stringField(payload, "participantId");
@@ -162,7 +163,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             }
             return;
         }
-        if (frame.event === "user_question" && options.onQuestion) {
+        if (frame.event === EventKeys.USER_QUESTION.key && options.onQuestion) {
             const payload = safeJson(frame.data);
             const questionId = stringField(payload, "questionId");
             const sessionId = stringField(payload, "sessionId");
@@ -172,7 +173,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             }
             return;
         }
-        if (frame.event === "announcement_changed" && options.onAnnouncement) {
+        if (frame.event === EventKeys.ANNOUNCEMENT_CHANGED.key && options.onAnnouncement) {
             const payload = safeJson(frame.data);
             const announcementId = stringField(payload, "announcementId");
             const channelId = stringField(payload, "channelId");
@@ -182,7 +183,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             }
             return;
         }
-        if (frame.event === "connected") {
+        if (frame.event === EventKeys.CONNECTED.key) {
             if (announcedConnection !== connectionSeq) {
                 announcedConnection = connectionSeq;
                 options.onConnected?.();

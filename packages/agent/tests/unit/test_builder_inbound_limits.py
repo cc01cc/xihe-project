@@ -28,7 +28,7 @@ def test_overflow_is_trimmed_to_the_newest_and_logged() -> None:
     assert kept[-1] == messages[-1], "newest survive"
     assert truncation is not None
     assert truncation.dropped_messages == 500
-    assert any("event=agent_context_truncated" in record for record in records), (
+    assert any("event=context_truncated" in record for record in records), (
         "an overflow must never be silent"
     )
     assert any("dropped=500" in record for record in records)

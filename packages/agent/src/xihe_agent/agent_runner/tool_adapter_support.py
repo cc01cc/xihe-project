@@ -14,6 +14,7 @@ from langchain_core.tools import InjectedToolCallId
 from loguru import logger
 from pydantic import BaseModel, create_model
 
+from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.approval_tool import ApprovalTerminalError
 from xihe_agent.interfaces.context import AgentContext, bound_tool_arguments
 from xihe_agent.interfaces.event import Event
@@ -330,7 +331,7 @@ class LCToolAdapterSupport:
                 Event(
                     aggregate_id=self._context.aggregate_id,
                     sequence=0,
-                    type="tool.called",
+                    type=event_key.TOOL_CALLED.key,
                     payload=payload,
                     created_at=datetime.now(UTC),
                     correlation_id=_run_correlation(self._context),
@@ -380,7 +381,7 @@ class LCToolAdapterSupport:
                 Event(
                     aggregate_id=self._context.aggregate_id,
                     sequence=0,
-                    type="tool.result",
+                    type=event_key.TOOL_RESULT_RECORDED.key,
                     payload=payload,
                     created_at=datetime.now(UTC),
                     correlation_id=_run_correlation(self._context),

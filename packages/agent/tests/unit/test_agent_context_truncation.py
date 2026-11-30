@@ -249,7 +249,7 @@ def test_truncation_warn_and_wire_share_one_source() -> None:
 
     assert len(kept) == DEFAULT_MAX_MESSAGES
     assert truncation is not None
-    warn = [record for record in records if "event=agent_context_truncated" in record]
+    warn = [record for record in records if "event=context_truncated" in record]
     assert len(warn) == 1
     assert "dropped=500" in warn[0]
     marker = truncation.to_wire()

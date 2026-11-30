@@ -16,6 +16,7 @@ from typing import Any, Literal
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from loguru import logger
 
+from xihe_agent import event_keys as event_key
 from xihe_agent.agent_runner.tool_adapter import _record_event_store_failure, _run_correlation, bound_tool_preview
 from xihe_agent.interfaces.agent_runner import AgentEvent, RunnerConfig
 from xihe_agent.interfaces.context import AgentContext, bound_tool_arguments
@@ -96,7 +97,7 @@ def _attach_terminal_truncation(event: AgentEvent, truncation: dict[str, Any] | 
     if truncation is None or event.type != "done":
         return event
     data = {**event.data, "agentContextTruncation": truncation}
-    return AgentEvent(type="done", data=data)
+    return AgentEvent(type=event_key.DONE.key, data=data)
 
 
 def prune_history_tool_results(
@@ -331,7 +332,7 @@ class LangGraphRunnerSupport:
                     Event(
                         aggregate_id=context.aggregate_id,
                         sequence=0,
-                        type="prompt.admitted",
+                        type=event_key.PROMPT_ADMITTED.key,
                         payload={"message": {"role": message.role, "content": message.content}},
                         created_at=datetime.now(UTC),
                         # PLAN-0410 T2.3/spec §7: prompt.admitted MUST carry the
@@ -358,7 +359,7 @@ class LangGraphRunnerSupport:
                 Event(
                     aggregate_id=context.aggregate_id,
                     sequence=0,
-                    type="context.prune",
+                    type=event_key.CONTEXT_PRUNE.key,
                     payload={
                         "tombstones": [t.to_payload() for t in tombstones],
                         "pruned_count": len(tombstones),

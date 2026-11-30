@@ -9,6 +9,7 @@ import { normalizeRefusalCode, presentError } from "../../../../lib/errorMessage
 import { chatTransport } from "../../../../services/chatTransport";
 import { notifySessionConnection, notifySessionEvent } from "../sessionEvents";
 import { applyTransportAttempt, applyTransportProgress } from "../transportLive";
+import { EventKeys } from "../eventKeys.ts";
 import {
     ApiError,
     apiAuthHeaders,
@@ -252,7 +253,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         const envelope = parseParticipantEnvelope(msg.data);
         if (envelope !== undefined) currentCallbacks.onParticipant?.(envelope);
         switch (msg.event) {
-            case "token":
+            case EventKeys.TOKEN.key:
                 try {
                     const data = JSON.parse(msg.data) as {
                             content?: unknown;
@@ -281,17 +282,17 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "heartbeat":
+            case EventKeys.HEARTBEAT.key:
                 resetStreamTimeout();
                 break;
 
-            case "derived_state_changed":
+            case EventKeys.DERIVED_STATE_CHANGED.key:
                 // PLAN-0408: the Inbox/API is durable; this event only asks the view to refresh.
                 currentCallbacks.onDerivedStateChanged?.();
                 notifySessionEvent(activeSessionId ?? toValue(sessionId));
                 break;
 
-            case "tool_call":
+            case EventKeys.TOOL_CALL.key:
                 resetStreamTimeout();
                 try {
                     const data = JSON.parse(msg.data) as Record<string, unknown>;
@@ -348,7 +349,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "tool_result":
+            case EventKeys.TOOL_RESULT.key:
                 resetStreamTimeout();
                 try {
                     const data = JSON.parse(msg.data) as Record<string, unknown>,
@@ -403,7 +404,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
 
             // PLAN-0676 T3（BL-333）：同一会话的其它标签页/浏览器已做出决定 —— 撤掉本页的卡，
             // 而不是让它继续可点（继续点只会拿到幂等 200 或 409，用户无法理解）。
-            case "approval_decided":
+            case EventKeys.APPROVAL_DECIDED.key:
                 resetStreamTimeout();
                 try {
                     const resolved = JSON.parse(msg.data) as Record<string, unknown>,
@@ -430,7 +431,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "approval_request":
+            case EventKeys.APPROVAL_REQUEST.key:
                 resetStreamTimeout();
                 try {
                     const data = JSON.parse(msg.data) as Record<string, unknown>,
@@ -445,7 +446,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "status":
+            case EventKeys.STATUS.key:
                 resetStreamTimeout();
                 try {
                     const data = JSON.parse(msg.data) as { status?: string };
@@ -459,7 +460,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 break;
 
             // The workspace checkpoint list is durable; this event only refreshes the local slice marker.
-            case "run_checkpoint":
+            case EventKeys.RUN_CHECKPOINT.key:
                 resetStreamTimeout();
                 try {
                     const data = JSON.parse(msg.data) as Record<string, unknown>,
@@ -474,7 +475,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
             // diagnostic side-channel state; only attempt boundaries invalidate
             // the Monitor aggregate (no second SSE connection, no stream-timeout
             // reset — a slow provider must still trip the watchdog).
-            case "transport_progress":
+            case EventKeys.TRANSPORT_PROGRESS.key:
                 try {
                     const data = JSON.parse(msg.data) as Record<string, unknown>;
                     applyTransportProgress(activeSessionId ?? toValue(sessionId), data);
@@ -486,7 +487,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "transport_attempt":
+            case EventKeys.TRANSPORT_ATTEMPT.key:
                 try {
                     const data = JSON.parse(msg.data) as Record<string, unknown>;
                     applyTransportAttempt(activeSessionId ?? toValue(sessionId), data);
@@ -496,7 +497,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "error":
+            case EventKeys.ERROR.key:
                 clearStreamTimeout();
                 try {
                     const data = JSON.parse(msg.data) as {
@@ -546,7 +547,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 notifySessionEvent(activeSessionId ?? toValue(sessionId));
                 break;
 
-            case "done":
+            case EventKeys.DONE.key:
                 clearStreamTimeout();
                 try {
                     const data = msg.data
@@ -571,7 +572,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 notifySessionEvent(activeSessionId ?? toValue(sessionId));
                 break;
 
-            case "context_sources_changed":
+            case EventKeys.CONTEXT_SOURCES_CHANGED.key:
                 // PLAN-0340 U2: AGENTS.md chain updated (env changes are silent).
                 try {
                     const data = JSON.parse(msg.data) as {
@@ -584,7 +585,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "usage":
+            case EventKeys.USAGE.key:
                 // PLAN-0343: CP relays the cost-mapped usage snapshot once per
                 // run, before done; the chat store keeps the latest per session.
                 try {
@@ -597,7 +598,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 notifySessionEvent(activeSessionId ?? toValue(sessionId));
                 break;
 
-            case "context_overflow_retry":
+            case EventKeys.CONTEXT_OVERFLOW_RETRY.key:
                 // PLAN-0341 U3: context overflow → compact → one retry.
                 try {
                     const data = JSON.parse(msg.data) as {
@@ -624,7 +625,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            case "context_compaction_circuit":
+            case EventKeys.CONTEXT_COMPACTION_CIRCUIT.key:
                 // PLAN-0341 U4: recovery-band circuit open/close.
                 try {
                     const data = JSON.parse(msg.data) as {

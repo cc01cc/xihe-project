@@ -22,8 +22,10 @@ use tracing::{info, warn};
 use url::Url;
 
 use crate::channel_proto::{
-    Envelope, TYPE_ACK, TYPE_EVENT, TYPE_HELLO, TYPE_WELCOME, WorkspaceSummary,
+    Envelope, TYPE_ACK, TYPE_EVENT, TYPE_HELLO, TYPE_RESYNC_REQUIRED, TYPE_WELCOME,
+    WorkspaceSummary,
 };
+use crate::event_keys::HEARTBEAT;
 use crate::gateway::WorkspaceRegistry;
 
 /// Formats the channel WS URL: ws(s)://host[:port]/internal/v1/channel.
@@ -214,7 +216,7 @@ impl ChannelClient {
                             match env.kind.as_str() {
                                 TYPE_EVENT => {
                                     let name = env.payload.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                                    if name == "heartbeat" {
+                                    if name == HEARTBEAT.key {
                                         // CP-initiated heartbeat echo; ack so the server knows the link is alive.
                                         let mut ack = Envelope::new(
                                             TYPE_ACK,
@@ -228,7 +230,7 @@ impl ChannelClient {
                                             .map_err(|e| format!("ack send failed: {e}"))?;
                                     }
                                 }
-                                "resync_required" => {
+                                TYPE_RESYNC_REQUIRED => {
                                     let ids: Vec<String> = env
                                         .payload
                                         .get("workspaceIds")

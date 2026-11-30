@@ -4,6 +4,7 @@ from typing import Any
 
 from langchain_core.messages import BaseMessage, ToolMessage
 
+from xihe_agent import event_keys as event_key
 from xihe_agent.interfaces.agent_runner import AgentEvent
 from xihe_agent.interfaces.event_adapter import EventAdapter
 from xihe_agent.interfaces.tool import (
@@ -62,7 +63,7 @@ class LangGraphEventAdapter(EventAdapter):
                         event_data["hint"] = "reasoning"
                 if run_id:
                     self._streamed_runs.add(run_id)
-                return AgentEvent(type="token", data=event_data)
+                return AgentEvent(type=event_key.TOKEN.key, data=event_data)
 
         if event_type == "on_chat_model_end":
             streamed = bool(run_id and run_id in self._streamed_runs)
@@ -92,7 +93,7 @@ class LangGraphEventAdapter(EventAdapter):
                     cache_read = details.get("cache_read")
                     if isinstance(cache_read, int):
                         usage_data["cacheReadInputTokens"] = cache_read
-                events.append(AgentEvent(type="llm_usage", data=usage_data))
+                events.append(AgentEvent(type=event_key.LLM_USAGE.key, data=usage_data))
             if streamed:
                 return events or None
             if isinstance(output, BaseMessage):
@@ -100,14 +101,17 @@ class LangGraphEventAdapter(EventAdapter):
                 if content:
                     events.append(
                         AgentEvent(
-                            type="token",
+                            type=event_key.TOKEN.key,
                             data={"content": content, "type": "token", "run_id": run_id},
                         )
                     )
             return events or None
 
         if event_type == "on_chain_end" and name == FINAL_CHAIN_NAME:
-            return AgentEvent(type="done", data={"type": "done", "run_id": run_id})
+            return AgentEvent(
+                type=event_key.DONE.key,
+                data={"type": event_key.DONE.key, "run_id": run_id},
+            )
 
         if event_type == "on_tool_start":
             if name in SUPPRESSED_HUMAN_WAIT_TOOLS:
@@ -119,11 +123,11 @@ class LangGraphEventAdapter(EventAdapter):
             # LCToolAdapter.run_manager and is the CP MCP tool-call correlation key.
             tool_call_id = run_id or data.get("tool_call_id")
             return AgentEvent(
-                type="tool_call",
+                type=event_key.TOOL_CALL.key,
                 data={
                     "tool": name,
                     "arguments": tool_input if isinstance(tool_input, dict) else {},
-                    "type": "tool_call",
+                    "type": event_key.TOOL_CALL.key,
                     "run_id": run_id,
                     "toolCallId": tool_call_id,
                     "origin": self._origin(name),
@@ -192,11 +196,14 @@ class LangGraphEventAdapter(EventAdapter):
                 **tool_metadata,
                 **presentation,
             }
-            return AgentEvent(type="tool_result", data=tool_event_data)
+            return AgentEvent(type=event_key.TOOL_RESULT.key, data=tool_event_data)
 
         if event_type == "on_llm_error":
             error = data.get("error", str(data))
-            return AgentEvent(type="error", data={"error": str(error), "type": "error", "run_id": run_id})
+            return AgentEvent(
+                type=event_key.ERROR.key,
+                data={"error": str(error), "type": event_key.ERROR.key, "run_id": run_id},
+            )
 
         return None
 

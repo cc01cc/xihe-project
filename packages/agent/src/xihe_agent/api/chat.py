@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from loguru import logger
 
-from xihe_agent import app_state, observability
+from xihe_agent import app_state, event_keys as event_key, observability
 from xihe_agent.adapters.api_chat_model import ApiChatModel, native_history, native_tools
 from xihe_agent.adapters.approval_tool import ApprovalExecutorUnsupportedError, ApprovalTerminalError
 from xihe_agent.adapters.sse_adapter import render_sse
@@ -493,7 +493,7 @@ async def chat(request: Request):
             rag_observation: dict[str, Any] = {"phase": "rag", "matches": rag_matches}
             if rag_state is not None:
                 rag_observation["state"] = rag_state
-            yield render_sse("status", correlated_data(rag_observation))
+            yield render_sse(event_key.STATUS.key, correlated_data(rag_observation))
             mcp_tools = await _get_tools_for_mode(tool_mode, workspace_id)
             # PLAN-0590 (decision #4): supervisor support is a run-scoped decision,
             # read from the frozen snapshot instead of an import-time global.
@@ -623,7 +623,7 @@ async def chat(request: Request):
                         Event(
                             aggregate_id=context.aggregate_id,
                             sequence=0,
-                            type="context.prune",
+                            type=event_key.CONTEXT_PRUNE.key,
                             payload={
                                 "tombstones": [item.to_payload() for item in compaction.tombstones],
                                 "pruned_count": compaction.pruned_count,
@@ -834,7 +834,7 @@ async def chat(request: Request):
                             event_index,
                             token_chars,
                         )
-                        yield render_sse("token", correlated_data(event.data))
+                        yield render_sse(event_key.TOKEN.key, correlated_data(event.data))
                     elif event.type == "error":
                         error_seen = True
                         structured_code = event.data.get("code")
@@ -869,7 +869,7 @@ async def chat(request: Request):
                             exhausted_dimension = event.data.get("dimension")
                             if isinstance(exhausted_dimension, str) and exhausted_dimension:
                                 error_payload["dimension"] = exhausted_dimension
-                            yield render_sse("error", correlated_data(error_payload))
+                            yield render_sse(event_key.ERROR.key, correlated_data(error_payload))
                     elif event.type == "done":
                         if terminal_sent:
                             continue
@@ -881,7 +881,7 @@ async def chat(request: Request):
                         # for any done event that bypassed the runner merge (never double-attached).
                         if inbound_truncation is not None and "agentContextTruncation" not in done_data:
                             done_data["agentContextTruncation"] = inbound_truncation.to_wire()
-                        yield render_sse("done", correlated_data(done_data))
+                        yield render_sse(event_key.DONE.key, correlated_data(done_data))
                     elif event.type == "usage":
                         # PLAN-0416 T2.3: the estimate is the final serialized
                         # native request body of the steps this Run actually
@@ -908,7 +908,10 @@ async def chat(request: Request):
                         if usage_model and request_config.provider and "/" not in usage_model:
                             usage_model = f"{request_config.provider}/{usage_model}"
                         usage_data["model"] = usage_model
-                        yield render_sse("usage", correlated_data({"usage": usage_data}))
+                        yield render_sse(
+                            event_key.USAGE.key,
+                            correlated_data({"usage": usage_data}),
+                        )
                     else:
                         yield render_sse(event.type, correlated_data(event.data))
         except ApprovalTerminalError as exc:
@@ -928,7 +931,7 @@ async def chat(request: Request):
             if not error_sent:
                 error_sent = True
                 yield render_sse(
-                    "error",
+                    event_key.ERROR.key,
                     correlated_data(
                         {
                             "code": terminal_error_code,
@@ -947,7 +950,7 @@ async def chat(request: Request):
             if not error_sent:
                 error_sent = True
                 yield render_sse(
-                    "error",
+                    event_key.ERROR.key,
                     correlated_data(
                         {
                             "code": exc.terminal_code,
@@ -972,7 +975,7 @@ async def chat(request: Request):
             if not error_sent:
                 error_sent = True
                 yield render_sse(
-                    "error",
+                    event_key.ERROR.key,
                     correlated_data(
                         {
                             "code": terminal_error_code,
@@ -1005,7 +1008,7 @@ async def chat(request: Request):
             if not error_sent:
                 error_sent = True
                 yield render_sse(
-                    "error",
+                    event_key.ERROR.key,
                     correlated_data(
                         {
                             "code": terminal_error_code,
@@ -1035,7 +1038,7 @@ async def chat(request: Request):
                 done_data["errorCode"] = terminal_error_code
             if inbound_truncation is not None:
                 done_data["agentContextTruncation"] = inbound_truncation.to_wire()
-            yield render_sse("done", correlated_data(done_data))
+            yield render_sse(event_key.DONE.key, correlated_data(done_data))
 
         logger.info(
             "[LIFECYCLE] service=agent event=chat_stream_finished requestId={} sessionId={} workspaceId={} runId={} tokenCount={} assistantChars={} outcome={}",
