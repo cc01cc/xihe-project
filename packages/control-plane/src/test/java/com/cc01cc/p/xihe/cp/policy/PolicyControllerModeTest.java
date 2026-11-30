@@ -1,8 +1,10 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,13 +17,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-/** PLAN-0328 M1: session-mode ownership gate — requireCurrent must precede any mode read/write. */
+/** The explicit session mode endpoint no longer exposes or writes a permission tier. */
 class PolicyControllerModeTest {
 
     private final PolicyRuleService ruleService = mock(PolicyRuleService.class);
@@ -30,10 +31,9 @@ class PolicyControllerModeTest {
     private final SessionApprovalMode sessionApprovalMode = mock(SessionApprovalMode.class);
     private final SessionService sessionService = mock(SessionService.class);
     private final RequesterAuthority requesterAuthority = mock(RequesterAuthority.class);
-    private final SessionPermissionGuard permissionGuard = mock(SessionPermissionGuard.class);
     private final PolicyController controller = new PolicyController(
-            ruleService, faceService, sessionState, sessionApprovalMode, sessionService, requesterAuthority,
-            permissionGuard);
+            ruleService, faceService, sessionState, sessionApprovalMode, sessionService,
+            requesterAuthority);
 
     @AfterEach
     void clearTenant() {
@@ -41,7 +41,7 @@ class PolicyControllerModeTest {
     }
 
     @Test
-    void getModeChecksSessionOwnership() {
+    void getModeReadsOnlyTheExplicitModeAndChecksSessionReadAccess() {
         TenantContext.setUserId("u1");
         TenantContext.setWorkspaceId("ws1");
         when(sessionState.snapshot("s1"))
@@ -50,79 +50,36 @@ class PolicyControllerModeTest {
 
         ResponseEntity<?> response = controller.getMode("s1");
 
-        // BL-299: GET /policy/mode is the read face — it uses requireReadable (owner or invited
-        // HUMAN), while setMode below keeps the owner-only requireCurrent. The old verification
-        // predates BL-299 and was the only stale assertion in this class.
         verify(sessionService).requireReadable("s1", "u1", "ws1");
         assertEquals(200, response.getStatusCode().value());
-        assertEquals("auto", ((Map<?, ?>) response.getBody()).get("mode"));
+        Map<?, ?> body = (Map<?, ?>) response.getBody();
+        assertEquals("auto", body.get("mode"));
+        assertFalse(body.containsKey("tier"));
     }
 
     @Test
-    void setModeChecksPermissionGuardBeforeWriting() {
+    void setModeRequiresTheSessionOwnerAndWritesOnlyMode() {
         TenantContext.setUserId("u1");
         TenantContext.setWorkspaceId("ws1");
-        when(permissionGuard.authorize("u1", "ws1", "s1", SessionPermissionTier.FULL))
-                .thenReturn(new SessionPermissionGuard.Decision(
-                        true, null, null, "full", false, false, Set.of()));
 
         ResponseEntity<?> response = controller.setMode(Map.of("sessionId", "s1", "mode", "auto"));
 
-        // task-108: the write face is the permission guard, not requireCurrent — owner-only would
-        // still let a session creator without the atom relax its own session.
-        verify(permissionGuard).authorize("u1", "ws1", "s1", SessionPermissionTier.FULL);
-        verify(sessionService, never()).requireCurrent(any(), any(), any());
+        verify(sessionService).requireCurrent("s1", "u1", "ws1");
         verify(sessionApprovalMode).setMode("s1", "auto");
         assertEquals(200, response.getStatusCode().value());
-        assertEquals("session", ((Map<?, ?>) response.getBody()).get("scope"));
+        Map<?, ?> body = (Map<?, ?>) response.getBody();
+        assertEquals("session", body.get("scope"));
+        assertFalse(body.containsKey("tier"));
     }
 
     @Test
-    void setModeRefusesADeniedWideningWith403AndTheGuardReason() {
+    void setModeRejectsALegacyTierFieldWithoutWriting() {
         TenantContext.setUserId("u1");
         TenantContext.setWorkspaceId("ws1");
-        when(permissionGuard.authorize("u1", "ws1", "s1", SessionPermissionTier.FULL))
-                .thenReturn(new SessionPermissionGuard.Decision(false,
-                        SessionPermissionGuard.REASON_NO_CAPABILITY, "workspace", "full",
-                        false, false, Set.of()));
 
         ResponseEntity<?> response = controller.setMode(Map.of("sessionId", "s1", "tier", "full"));
-
-        assertEquals(403, response.getStatusCode().value());
-        assertEquals(SessionPermissionGuard.REASON_NO_CAPABILITY,
-                ((Map<?, ?>) response.getBody()).get("code"));
-        verify(sessionApprovalMode, never()).setTier(any(), any());
-        verify(sessionApprovalMode, never()).setMode(any(), any());
-    }
-
-    @Test
-    void setModeRejectsALegacyModeAfterAuthorization() {
-        TenantContext.setUserId("u1");
-        TenantContext.setWorkspaceId("ws1");
-        when(permissionGuard.authorize("u1", "ws1", "s1", SessionPermissionTier.WORKSPACE))
-                .thenReturn(new SessionPermissionGuard.Decision(
-                        true, null, null, "workspace", false, false, Set.of()));
-
-        ResponseEntity<?> response = controller.setMode(Map.of("sessionId", "s1", "mode", "yolo"));
 
         assertEquals(400, response.getStatusCode().value());
-        verify(sessionApprovalMode, never()).setMode(any(), any());
-    }
-
-    @Test
-    void setModeAcceptsAnIdempotentRewriteByANonCreatorHoldingNoAtom() {
-        // Lead ruling on task-108: re-submitting the stored tier is a no-op, not an escalation, so a
-        // plain participant without the atom gets 200 and the write is idempotent.
-        TenantContext.setUserId("u1");
-        TenantContext.setWorkspaceId("ws1");
-        when(permissionGuard.authorize("u1", "ws1", "s1", SessionPermissionTier.FULL))
-                .thenReturn(new SessionPermissionGuard.Decision(
-                        true, null, "full", "full", false, true, Set.of()));
-
-        ResponseEntity<?> response = controller.setMode(Map.of("sessionId", "s1", "tier", "full"));
-
-        assertEquals(200, response.getStatusCode().value());
-        verify(sessionApprovalMode).setTier("s1", "full");
         verify(sessionApprovalMode, never()).setMode(any(), any());
     }
 
@@ -132,8 +89,8 @@ class PolicyControllerModeTest {
         TenantContext.setWorkspaceId("ws1");
         when(sessionService.requireReadable("s1", "u1", "ws1"))
                 .thenThrow(new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
-        when(permissionGuard.authorize("u1", "ws1", "s1", SessionPermissionTier.WORKSPACE))
-                .thenThrow(new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
+        doThrow(new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"))
+                .when(sessionService).requireCurrent("s1", "u1", "ws1");
 
         ResponseEntity<?> get = controller.getMode("s1");
         assertEquals(404, get.getStatusCode().value());
@@ -148,8 +105,6 @@ class PolicyControllerModeTest {
     void modeRequiresWorkspaceContext() {
         TenantContext.setUserId("u1");
 
-        // BL-181: missing workspace context is a conflict with the account state (409), never 401 —
-        // the caller is authenticated, and a 401 makes the UI force a logout.
         ResponseEntity<?> get = controller.getMode("s1");
         assertEquals(409, get.getStatusCode().value());
         assertEquals("WORKSPACE_CONTEXT_REQUIRED", ((Map<?, ?>) get.getBody()).get("code"));
@@ -158,7 +113,7 @@ class PolicyControllerModeTest {
         assertEquals(409, set.getStatusCode().value());
         assertEquals("WORKSPACE_CONTEXT_REQUIRED", ((Map<?, ?>) set.getBody()).get("code"));
 
-        verify(permissionGuard, never()).authorize(any(), any(), any(), any());
+        verify(sessionApprovalMode, never()).setMode(any(), any());
     }
 
     @Test
@@ -187,12 +142,6 @@ class PolicyControllerModeTest {
         assertEquals("INVALID_REQUEST", ((Map<?, ?>) response.getBody()).get("code"));
     }
 
-    /**
-     * PLAN-0651 M3 T3.3 + D-165 (Lead ruling 2026-11-05): A13's admin flag is the N9
-     * {@code MANAGE_WORKSPACE_POLICY} atom (instance-scope evaluation), NOT {@code MANAGE_ROLES}
-     * (that shared atom also gates role/binding administration and is deliberately not granted to
-     * ADMIN). This pins that the resolved flag is what the service receives.
-     */
     @Test
     void listFacesPassesTheInstancePolicyAtomAsTheAdminFlag() {
         when(requesterAuthority.holdsActionAtom(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_POLICY))

@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**402** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 296 · 服务间 106
+- 规模：**400** operations ／ **2** 个分组 ／ **20** 个 tag；面分布 公开 294 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（402 / 402 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（400 / 400 个操作带 tag）。
 
-## public（296 operations · 公开 · 17 tags）
+## public（294 operations · 公开 · 17 tags）
 
 ### auth（14）
 
@@ -145,7 +145,7 @@
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `deleteWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions` | `listWorkspaceAgentSpawnSessions` | `bearerAuth` | List the child sessions this Workspace Agent has been delegated (workspace-level honest count) | 公开 |
 
-### session（41）
+### session（39）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -187,8 +187,6 @@
 | `GET /api/v1/sessions/{sessionId}/temporary-grants` | `listSessionTemporaryGrants` | `bearerAuth` | Session-scoped temporary capability tokens (task-124 / DSD-1509 ②); live rows only | 公开 |
 | `POST /api/v1/sessions/{sessionId}/temporary-grants` | `issueSessionTemporaryGrant` | `bearerAuth` | Issue a session-scoped temporary capability token | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/temporary-grants/{grantId}` | `revokeSessionTemporaryGrant` | `bearerAuth` | Revoke one temporary capability token of this session | 公开 |
-| `GET /api/v1/sessions/{sessionId}/tier` | `getSessionTier` | `bearerAuth` | Session permission tier read face (task-83 / D-1488); the shape the UI normalizer validates | 公开 |
-| `PATCH /api/v1/sessions/{sessionId}/tier` | `setSessionTier` | `bearerAuth` | Session permission tier write face (task-83 / D-1488); same six-key response as the read | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/sessions` | `createWorkspaceSession` | `bearerAuth` | Create a session under an explicit workspace (PLAN-0608) | 公开 |
 
 ### chat（18）
@@ -251,8 +249,8 @@
 | `GET /api/v1/context/{sessionId}/sources` | `getContextSources` | `bearerAuth` | Get context sources of one session | 公开 |
 | `GET /api/v1/models` | `listModels` | `bearerAuth` | List verified provider models for Chat | 公开 |
 | `GET /api/v1/policy/domains` | `listPolicyDomains` | `bearerAuth` | List action-class domains with their effective layer | 公开 |
-| `GET /api/v1/policy/mode` | `getPolicyMode` | `bearerAuth` | Get the session-scoped policy mode | 公开 |
-| `POST /api/v1/policy/mode` | `setPolicyMode` | `bearerAuth` | Set the session-scoped policy mode | 公开 |
+| `GET /api/v1/policy/mode` | `getPolicyMode` | `bearerAuth` | Get the explicit session approval mode | 公开 |
+| `POST /api/v1/policy/mode` | `setPolicyMode` | `bearerAuth` | Set the explicit session approval mode | 公开 |
 | `GET /api/v1/policy/tool-faces` | `listPolicyToolFaces` | `bearerAuth` | List built-in and persisted tool classifications | 公开 |
 | `POST /api/v1/policy/tool-faces` | `upsertPolicyToolFace` | `bearerAuth` | Classify a tool face | 公开 |
 | `GET /api/v1/provider-catalog` | `listProviderCatalog` | `bearerAuth` | List connectable provider definitions | 公开 |

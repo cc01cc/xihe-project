@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -25,8 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p><b>Cache</b> (spec §4.3): tool faces are cached per {@code (userId|workspaceId)} key together
  * with the per-process {@link PolicyVersion}; writers bump the version to invalidate. The session
- * mode, approval mode and ask list are always read fresh (PLAN-0337 / PLAN-0407 T2.8), so they
- * are never cached with the face snapshot.</p>
+ * approval mode and ask list are always read fresh, so they are never cached with the face
+ * snapshot.</p>
  *
  * <p><b>Fail-closed</b>: any load failure is logged and yields {@link PolicyContext#failedClosed()}
  * (every builtin action class on the ask list), never allow (spec §4.3); failures are never cached.</p>
@@ -64,7 +63,7 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
         this.configService = configService;
     }
 
-    /** DB-only snapshot of tool faces; both mode sources and the ask list stay fresh. */
+    /** DB-only snapshot of tool faces; mode sources and the ask list stay fresh. */
     private record CachedContext(long version,
                                  Map<String, ToolFaceRegistry.Face> faces) {
         CachedContext {
@@ -84,20 +83,17 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
                 cache.put(cacheKey, cached);
             }
 
-            // Tier first (D-1908 rev4): the session tier is derived from the single permission tier
-            // (view/workspace -> manual, full -> auto); the workspace/inherited mode is a lower layer.
-            TierResolution session = resolveTier(sessionId);
+            String sessionMode = sessionApprovalMode.modeOf(sessionId).orElse(null);
             ApprovalConfig config = approvalConfig(userId, workspaceId);
             String inheritedMode = config == null ? null : config.mode();
 
-            // Strictest-wins (D-1908 §1): a session tier may only tighten, never relax, the inherited
-            // layer. Before task-107 a non-null session value overrode the config outright.
+            // Strictest-wins: an explicit session mode may only tighten the configured layer.
             String mode;
             PolicyLayer modeLayer;
-            if (session.mode() != null
-                    && SessionPermissionTier.strictestMode(session.mode(), inheritedMode).equals(session.mode())) {
-                mode = session.mode();
-                modeLayer = session.layer();
+            if (sessionMode != null
+                    && strictestMode(sessionMode, inheritedMode).equals(sessionMode)) {
+                mode = sessionMode;
+                modeLayer = PolicyLayer.SESSION;
             } else if (inheritedMode != null) {
                 mode = inheritedMode;
                 modeLayer = config.layer();
@@ -106,28 +102,12 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
                 modeLayer = null;
             }
 
-            // Effective tier mirrors the winning mode so audit/UI can tell SESSION / WORKSPACE /
-            // INSTANCE apart; a fail-closed read reports the forced tier with an INSTANCE source.
-            String tier;
-            PolicyLayer tierSourceLayer;
-            if (session.tier() != null && mode != null && mode.equals(session.mode())) {
-                tier = session.tier();
-                tierSourceLayer = session.layer();
-            } else if (inheritedMode != null) {
-                tier = SessionPermissionTier.tierForMode(inheritedMode);
-                tierSourceLayer = config.layer();
-            } else {
-                tier = null;
-                tierSourceLayer = null;
-            }
-
             // Ask list (PLAN-0407 T2.8): config value > code default; never session-overridden.
             List<String> ask = config == null ? null : config.askActionClasses();
             PolicyLayer askLayer = config == null || config.askActionClasses() == null
                     ? PolicyLayer.BUILTIN : config.layer();
 
-            return new PolicyContext(cached.faces(), mode, modeLayer, session.mode(), ask, askLayer,
-                    tier, tierSourceLayer, session.fallback());
+            return new PolicyContext(cached.faces(), mode, modeLayer, sessionMode, ask, askLayer);
         } catch (RuntimeException e) {
             log.error("[POLICY] failed to load policy context, failing closed userId={} workspaceId={} sessionId={}",
                     userId, workspaceId, sessionId, e);
@@ -136,49 +116,27 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
         }
     }
 
-    /**
-     * Principal-scoped overload (D-1908 prerequisite). The principal is an extension point for
-     * task-107b (workspace-layer tiering + grant-side principal path); today it carries no tier of its
-     * own, so the resolution is identical to the three-argument form.
-     */
+    /** Principal-scoped overload; the retired permission tier is not part of the context. */
     @Override
     @Transactional(readOnly = true)
     public PolicyContext load(String userId, String workspaceId, String sessionId, String principalId) {
-        // TODO(task-107b): fold principal-scoped strictness into resolveTier once grants carry a tier.
         return load(userId, workspaceId, sessionId);
     }
 
-    /**
-     * Resolves the session layer of the tier resolution: stored tier > legacy approval_mode column >
-     * inherit. A failed read is not inherit — it fails closed to the strictest tier and is flagged so
-     * the audit trail shows the degradation instead of a silent fallback.
-     */
-    private TierResolution resolveTier(String sessionId) {
-        try {
-            Optional<String> storedTier = sessionApprovalMode.tierOf(sessionId);
-            if (storedTier.isPresent()) {
-                String tier = storedTier.get();
-                return new TierResolution(tier, SessionPermissionTier.modeForTier(tier),
-                        PolicyLayer.SESSION, null);
-            }
-            Optional<String> legacyMode = sessionApprovalMode.modeOf(sessionId);
-            if (legacyMode.isPresent()) {
-                String mode = legacyMode.get();
-                return new TierResolution(SessionPermissionTier.tierForMode(mode), mode,
-                        PolicyLayer.SESSION, null);
-            }
-            return new TierResolution(null, null, null, null);
-        } catch (RuntimeException e) {
-            String tier = SessionPermissionTier.FAIL_CLOSED_TIER;
-            log.error("[POLICY] session permission tier unreadable, failing closed to {} sessionId={}",
-                    tier, sessionId, e);
-            return new TierResolution(tier, SessionPermissionTier.modeForTier(tier),
-                    PolicyLayer.INSTANCE, SessionPermissionTier.FALLBACK_SESSION_READ_FAILED);
-        }
+    /** The stricter of two modes; unknown values rank below both known modes. */
+    private static String strictestMode(String a, String b) {
+        return modeRank(a) >= modeRank(b) ? a : b;
     }
 
-    /** Session layer of the tier resolution; {@code fallback} is non-null only after a failed read. */
-    private record TierResolution(String tier, String mode, PolicyLayer layer, String fallback) {}
+    private static int modeRank(String mode) {
+        if (LayeredPolicyResolver.MODE_MANUAL.equalsIgnoreCase(mode)) {
+            return 1;
+        }
+        if (LayeredPolicyResolver.MODE_AUTO.equalsIgnoreCase(mode)) {
+            return 0;
+        }
+        return -1;
+    }
 
     private ApprovalConfig approvalConfig(String userId, String workspaceId) {
         if (workspaceId == null || workspaceId.isBlank()) {

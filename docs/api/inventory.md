@@ -588,9 +588,8 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 | `POST /api/v1/chat/runs/{runId}/cancel` | — | user Bearer + 当前 workspace… | UI Run 取消按钮；CLI `xihe chat cancel <runId>`… | — |
 | `POST /api/v1/chat/approvals/{requestId}/decision` | `/api/v1/chat/approvals/{requestId}/decision` | user Bearer + authoritative… | UI approval modal — CP… | — |
 | `GET /api/v1/approvals/pending` | `/api/v1/approvals/pending` | user Bearer + current workspace/user | UI cross-session indicator for live actionable… | — |
-| `GET /api/v1/policy/mode?sessionId=` | `/api/v1/policy/mode?sessionId=` | user Bearer + current workspace/user… | UI session policy control — reads one… | — |
-| `POST /api/v1/policy/mode` | `/api/v1/policy/mode` | user Bearer + current workspace/user… | UI session policy control — writes only the… | — |
-| — | `GET /api/v1/sessions/{sessionId}/tier`, `PATCH /api/v1/sessions/{sessionId}/tier` | user Bearer + current workspace… | UI `SessionTierBadge`… | — |
+| `GET /api/v1/policy/mode?sessionId=` | `/api/v1/policy/mode?sessionId=` | user Bearer + current workspace/user… | UI session approval control — reads the explicit `manual`/`auto` override only | — |
+| `POST /api/v1/policy/mode` | `/api/v1/policy/mode` | user Bearer + current workspace/user + session owner | UI session approval control — writes the explicit `manual`/`auto` override only | — |
 | — | `GET/POST /api/v1/sessions/{sessionId}/temporary-grants` | 写：会话创建者（`sessions.user_id`）∧… | UI：暂无消费者（该任务只落 CP 面 + 契约），审… | DSD-1500 R4… <!-- task-124 --> |
 | `GET /api/v1/policy/tool-faces?scope=instance\|workspace` | `/api/v1/policy/tool-faces` | user/admin Bearer + server-side… | UI tool registry — returns… | — |
 | `POST /api/v1/policy/tool-faces` | `/api/v1/policy/tool-faces` | user/admin Bearer + server-side… | UI tool classification — accepts only… | — |
@@ -836,29 +835,18 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 调用方：UI cross-session indicator for live actionable approval/retry states (`pending` and `dispatch_unknown`) — counts and oldest timestamps only; no tool arguments, details or rule text
 
 - `/api/v1/policy/mode?sessionId=`
-- 说明：unchanged under ; **该缺陷（2026-11-05）读面放开到 Session owner 或 enabled invited HUMAN participant（manager 不含，其余 404）** <!-- BL-299 -->
-  - 权限：user Bearer + current workspace/user + Session owner **或 invited HUMAN participant**
-  - 调用方：UI session policy control — reads one session's tier (`view`/`workspace`/`full`, V176) and its derived fixed mode set (`manual`, `auto`)
+- 说明：整会话 permission tier 已退役；本面只返回显式 `manual`/`auto` 审批覆盖与会话规则数（V221 删除旧档位列）。
+  <!-- task-1697 -->
+  - 权限：user Bearer + current workspace/user + Session owner 或 enabled invited HUMAN participant。
+  - 调用方：UI 会话审批控制；只读 `sessions.approval_mode`，不从成员权限或旧档位推导。
 
 - `/api/v1/policy/mode`
-- 说明：unchanged under ; **该缺陷：写面保持 owner-only（participant 404），读面放宽不得外溢**；**该缺陷：拒绝码两态——`VIEWER` 成员 ⇒ `403 WORKSPACE_READ_ONLY`（workspace 写门先拒），
-  `EDITOR` 非 <!-- BL-299 BL-309 -->
-    owner ⇒ `404 SESSION_NOT_FOUND`（owner-only not-区分）**
-  - 权限：user Bearer + current workspace/user + workspace write role (VIEWER gate) + session ownership
-  - 调用方：UI session policy control — writes only the selected session's tier (`tier` preferred, legacy `mode` translated) and returns `scope: session` + the derived `mode`; the tier is persisted on
-    the session row (`sessions.permission_tier`, V176, source of truth) with `sessions.approval_mode` (V24) kept as its derived value, and survives a CP restart
+- 说明：写面保持 owner-only；只接受 `{sessionId, mode}`，旧 `tier` 字段为 400。
+  - 权限：user Bearer + current workspace/user + workspace write role + session ownership。
+  - 调用方：UI 会话审批控制；写 `sessions.approval_mode` 并返回 `scope: session`。
 
-- `GET /api/v1/sessions/{sessionId}/tier`, `PATCH /api/v1/sessions/{sessionId}/tier`
-- 来源：会话权限档位读写面（**new**, 该任务 rev4） <!-- task-83 D-1488 D-1908 -->
-  - 说明：（body 仅 `{tier}`）。响应恒为**六键** `SessionTierState`：`tier`（绝不 null，读不到时给 fail-closed `view`）/ `source` ∈ `session|workspace|none` / `workspaceTier`（**task-107b 前恒
-    null**，工作区层仍说 `approval-policy.mode`）/ `canConfigure`（只答"能否放宽"：原子 `session:permission:configure` ∧ 会话创建者，经守卫 preview 求值不写审计）/ `denyReason` ∈
-    `viewer|not-owner|no-atom`（null = 可配；**不是**守卫原码）/ `available`（task-107b 前 = 全集 `view/workspace/full`，无上限可求交）。写面落 `sessions.permission_tier`（V176 SSOT），同一次写内派生
-`sessions.approval_mode`（view/workspace→manual、full→auto，单向）。403 = 守卫原码 + `denyReason`；409 `WORKSPACE_CONTEXT_REQUIRED` 先于守卫（该缺陷）。**PATCH 不在 `WorkspaceWriteGuard` 的
-    <!-- BL-181 -->
-    workspace 写名单 ⇒ 不被拦截器按 VIEWER 拒，守卫自身 403 才是门**
-- 权限：user Bearer + current workspace + Session owner **或 invited HUMAN participant**（读，该缺陷口径）；写完全复用 `SessionPermissionGuard`（放宽 = 原子 ∧ 创建者，收紧/幂等 = 任一 <!-- BL-299 -->
-participant，该裁定 rev3） <!-- D-1908 -->
-- 调用方：UI `SessionTierBadge`/`SessionTierSelect`（`stores/sessionTier.ts` load/change）——自该任务起一直 404，本面补齐；ADR：该任务定性 §1.4 真栈实测 <!-- task-107 task-77 -->
+- `GET/PATCH /api/v1/sessions/{sessionId}/tier`
+- 说明：**已退役**；不保留双活，调用应得到 404。整会话权限没有 UI/API 读面。
 
 - `GET/POST /api/v1/sessions/{sessionId}/temporary-grants`
 - 来源：会话级临时能力令牌（**new**, 该任务 / DSD-1509 ②） <!-- task-124 -->

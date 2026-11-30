@@ -3093,10 +3093,11 @@ paths:
     get:
       tags: [config]
       operationId: getPolicyMode
-      summary: Get the session-scoped policy mode
+      summary: Get the explicit session approval mode
       description: |
         BL-299 read access: the session owner or an enabled invited HUMAN participant (managers are
-        excluded); everyone else gets 404 SESSION_NOT_FOUND. The POST below stays owner-only.
+        excluded); everyone else gets 404 SESSION_NOT_FOUND. The response carries no permission
+        tier: whole-session permission tiers are retired and member permissions are separate.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
@@ -3105,7 +3106,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Current session policy mode and session rule count
+          description: Current explicit session approval mode and session rule count
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PolicyModeState' }
@@ -3117,14 +3118,12 @@ paths:
     post:
       tags: [config]
       operationId: setPolicyMode
-      summary: Set the session-scoped policy mode
+      summary: Set the explicit session approval mode
       description: |
-        Persists the session permission tier (D-1908 / V176 `sessions.permission_tier`); the
-        `mode` field is derived from it (view/workspace -> manual, full -> auto) and survives a CP
-        restart. A workspace-level default comes from the `approval-policy` config domain and can
-        only be tightened by the session tier, never relaxed. An unsupported tier or mode is
-        rejected with `400 INVALID_REQUEST`. BL-299: this is a write face and
-        stays owner-only (the GET sibling is the only widened read).
+        Persists the explicit `manual`/`auto` session override on `sessions.approval_mode`; it
+        survives a CP restart. The retired `view/workspace/full` permission tier does not
+        participate. An unsupported mode is rejected with `400 INVALID_REQUEST`. BL-299: this is a
+        write face and stays owner-only (the GET sibling is the only widened read).
 
         BL-309 — the refusal has **two intentionally different codes**, decided by the caller's
         workspace write role (the codes answer different questions; unifying them would either leak
@@ -9778,43 +9777,29 @@ components:
     PolicyMode:
       type: string
       enum: [manual, auto]
-    PermissionTier:
-      type: string
-      enum: [view, workspace, full]
-      description: |
-        D-1908 rev4 session permission tier (V176 `sessions.permission_tier`). It is the source of
-        truth; `mode` is derived from it (view/workspace -> manual, full -> auto) and never the
-        reverse. null means "inherit the `approval-policy` workspace layer" for a stored row, and
-        also appears in a response when the tier could not be read.
     PolicyModeState:
       type: object
       additionalProperties: false
-      required: [sessionId, mode, sessionRules, tier]
+      required: [sessionId, mode, sessionRules]
       properties:
         sessionId: { type: string, format: uuid }
         mode: { $ref: '#/components/schemas/PolicyMode' }
         sessionRules: { type: integer, minimum: 0 }
-        tier: { type: [string, 'null'], enum: [view, workspace, full, null], description: 'the stored session tier; null when none is set or it could not be read' }
     PolicyModeUpdateRequest:
       type: object
-      required: [sessionId]
+      required: [sessionId, mode]
       description: |
-        Sets the session tier. Send `tier` (preferred, D-1908) or the legacy `mode`; at least one
-        is required. A legacy `mode` is translated into the tier whose derived mode matches it
-        (manual -> workspace, auto -> full), keeping a finer stored tier (view) when the derived
-        mode does not change.
+        Sets the explicit session approval mode. The retired permission-tier field is not accepted.
       properties:
         sessionId: { type: string, format: uuid }
         mode: { $ref: '#/components/schemas/PolicyMode' }
-        tier: { $ref: '#/components/schemas/PermissionTier' }
     PolicyModeUpdateResponse:
       type: object
       additionalProperties: false
-      required: [sessionId, mode, tier, scope]
+      required: [sessionId, mode, scope]
       properties:
         sessionId: { type: string, format: uuid }
         mode: { $ref: '#/components/schemas/PolicyMode' }
-        tier: { type: [string, 'null'], enum: [view, workspace, full, null], description: 'the stored tier after the write (mode above is its derived value)' }
         scope: { type: string, enum: [session] }
     AuthorizationExplainRequest:
       type: object

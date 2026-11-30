@@ -36,12 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>{@code follow-ups}, {@code monitor} and {@code /events} are deliberately NOT opened; the
  * reasons are recorded in {@code DEV-014} (BL-299).
  *
- * <p>task-118 (DSD-1502, this class moved from the H2 lane to the PostgreSQL lane): the write face
- * answered {@code 404 SESSION_NOT_FOUND} on H2 because {@code SessionReadAccess.resolve} fails closed
- * there (the {@code org_unit_members} lookup behind {@code RequesterAuthority} has no table in the
- * H2 shim, so every atom resolves to the empty set and the session looks invisible). On PostgreSQL
- * the caller is visible, so task-108's guard answers {@code 403 NOT_SESSION_OWNER}; that is the
- * intended contract now and the assertions below read it.
+ * <p>task-1697: the retired permission-tier guard no longer answers this write. The explicit
+ * approval mode is owner-only again ({@code requireCurrent}), so an EDITOR non-owner sees the
+ * not-区分 404 while a VIEWER is still stopped by the workspace write gate.
  */
 class SessionAuxReadFacesParticipantTest extends AbstractIntegrationTest {
 
@@ -144,30 +141,17 @@ class SessionAuxReadFacesParticipantTest extends AbstractIntegrationTest {
     }
 
     /**
-     * BL-309: the write face keeps two <b>intentionally different</b> denial codes because they
-     * answer different questions:
-     * <ul>
-     *   <li><b>EDITOR non-owner</b> (write-capable workspace member, not the session owner): the
-     *       session permission guard (task-108) answers {@code 403 NOT_SESSION_OWNER} — the caller
-     *       may see the session but may not widen it. Before task-108 this face used
-     *       {@code requireCurrent} and answered {@code 404 SESSION_NOT_FOUND}; that 404 is what the
-     *       H2 lane still produced (fail-closed, not the contract);</li>
-     *   <li><b>VIEWER</b> (read-only workspace): the workspace write gate answers
-     *       {@code 403 WORKSPACE_READ_ONLY} before the controller runs, which is the actionable
-     *       answer for that caller.</li>
-     * </ul>
-     * Unifying the two would either leak existence (403 for everyone) or hide the actionable
-     * reason (404 for viewers).
+     * task-1697: the write face is owner-only. An EDITOR non-owner gets the not-区分 404, while a
+     * VIEWER is stopped earlier by the workspace write gate.
      */
     @Test
     void policyModeWriteStaysOwnerOnly() throws Exception {
         Reply refused = send(participantToken, "POST", "/api/v1/policy/mode",
                 """
                 {"sessionId":"%s","mode":"auto"}""".formatted(sessionId), workspaceId);
-        assertEquals(403, refused.status(), refused.body().toString());
-        assertEquals("NOT_SESSION_OWNER", refused.body().path("code").asText(),
-                "task-108: widening a session is owner-only, and the refusal carries the guard's own "
-                        + "reason code: " + refused.body());
+        assertEquals(404, refused.status(), refused.body().toString());
+        assertEquals(SESSION_NOT_FOUND, refused.body().path("code").asText(),
+                "the explicit mode write is owner-only and never an existence oracle: " + refused.body());
 
         Reply viewerRefused = send(viewerToken, "POST", "/api/v1/policy/mode",
                 """
