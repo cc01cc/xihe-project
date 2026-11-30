@@ -29,7 +29,10 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     List<ScheduledTask> findByStatusAndNextFireAtBeforeOrderByNextFireAtAsc(
             String status, Instant before);
 
-    long countByStatusAndNextFireAtBefore(String status, Instant before);
+    /** task-1712: the only due discovery query; disabled and non-scheduled rows are invisible. */
+    @Query("select t from ScheduledTask t where t.status = 'scheduled' and t.enabled = true "
+            + "and t.nextFireAt < :now order by t.nextFireAt asc")
+    List<ScheduledTask> findDueEnabled(@Param("now") Instant now);
 
     /** T1.4 列表页：workspace 倒序分页（idx_scheduled_tasks_workspace_created_at）。 */
     List<ScheduledTask> findByWorkspaceIdOrderByCreatedAtDesc(UUID workspaceId, Pageable pageable);
@@ -119,55 +122,96 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
             + "and t.triggerKind = 'delay_once' and t.expiresAt is not null and t.expiresAt <= :now")
     List<UUID> findExpiringWorkspaceIds(@Param("now") Instant now);
 
-    /** T1.5 事件面：与 {@link #markOverdueMissed} 同谓词的受影响 distinct workspace_id。 */
-    @Query("select distinct t.workspaceId from ScheduledTask t where t.status = :expected "
-            + "and t.nextFireAt < :cutoff")
-    List<UUID> findOverdueWorkspaceIds(@Param("expected") String expected,
-                                       @Param("cutoff") Instant cutoff);
-
-    /** T1.5 事件面：与 {@link #markStaleFiringMissed} 同谓词的受影响 distinct workspace_id。 */
-    @Query("select distinct t.workspaceId from ScheduledTask t where t.status = 'firing' "
-            + "and t.updatedAt < :staleBefore")
-    List<UUID> findStaleFiringWorkspaceIds(@Param("staleBefore") Instant staleBefore);
-
     /**
      * PLAN-0489 §过期扫描：delay_once 超过 expires_at（同轮扫描先于 missed 判定，
      * 0486 §2 优先级）。
      */
     @Modifying
     @Transactional
-    @Query("update ScheduledTask t set t.status = 'expired', t.updatedAt = CURRENT_INSTANT "
+    @Query("update ScheduledTask t set t.status = 'expired', t.enabled = false, "
+            + "t.updatedAt = CURRENT_INSTANT "
             + "where t.status = 'scheduled' and t.triggerKind = 'delay_once' "
             + "and t.expiresAt is not null and t.expiresAt <= :now")
     int expireDueOnceTasks(@Param("now") Instant now);
 
-    /** overdue 扫描：scheduled 且 next_fire_at 早于宽限期下界 → missed(overdue_grace)。 */
+    /**
+     * Legacy time-source stall marker. task-1712 no longer calls it from the scanner; it remains
+     * only because the nullability contract pins this predicate against the real JPQL.
+     */
+    @Deprecated
     @Modifying
     @Transactional
     @Query("update ScheduledTask t set t.status = 'missed', t.missedReason = :reason, "
-            + "t.missedCount = t.missedCount + 1, t.lastMissedAt = :now, t.updatedAt = CURRENT_INSTANT "
+            + "t.missedCount = t.missedCount + 1, t.lastMissedAt = :now, t.enabled = false, "
+            + "t.updatedAt = CURRENT_INSTANT "
             + "where t.status = :expected and t.nextFireAt < :cutoff")
     int markOverdueMissed(@Param("expected") String expected,
                           @Param("cutoff") Instant cutoff,
                           @Param("reason") String reason,
                           @Param("now") Instant now);
 
-    /** firing 超时（崩溃恢复，0486 B3）：认领后 updated_at 早于 grace 下界 → missed(dispatch_failed)。 */
+    /**
+     * Legacy name kept only for the nullability contract. task-1712's production claim is
+     * {@link #claimDueByNextFireAt(UUID, Instant)}: it is a CAS on the time-source row without
+     * borrowing the retired {@code firing} action state.
+     */
+    @Deprecated
     @Modifying
     @Transactional
-    @Query("update ScheduledTask t set t.status = 'missed', t.missedReason = :reason, "
-            + "t.missedCount = t.missedCount + 1, t.lastMissedAt = :now, t.updatedAt = CURRENT_INSTANT "
-            + "where t.status = 'firing' and t.updatedAt < :staleBefore")
-    int markStaleFiringMissed(@Param("staleBefore") Instant staleBefore,
-                              @Param("reason") String reason,
-                              @Param("now") Instant now);
-
-    /** 到期认领（0486 B3）：scheduled→firing CAS，next_fire_at 必须仍是认领时读到的值。 */
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.status = 'firing', t.updatedAt = CURRENT_INSTANT "
+    @Query("update ScheduledTask t set t.updatedAt = CURRENT_INSTANT "
             + "where t.id = :id and t.status = 'scheduled' and t.nextFireAt = :expectedNextFire")
     int claimToFiring(@Param("id") UUID id, @Param("expectedNextFire") Instant expectedNextFire);
+
+    /**
+     * task-1712 due CAS: update the row's timestamp while it still has the scanned
+     * {@code next_fire_at}. The row lock is held until the occurrence/event transaction commits;
+     * no action state is written.
+     */
+    @Modifying
+    @Transactional
+    @Query("update ScheduledTask t set t.updatedAt = CURRENT_INSTANT "
+            + "where t.id = :id and t.status = 'scheduled' and t.enabled = true "
+            + "and t.nextFireAt = :expectedNextFire")
+    int claimDueByNextFireAt(@Param("id") UUID id,
+                             @Param("expectedNextFire") Instant expectedNextFire);
+
+    /**
+     * task-1712: advance a claimed time source. The status set admits the scanner's
+     * {@code scheduled} row and the API rerun's within-transaction {@code firing} claim.
+     */
+    @Modifying
+    @Transactional
+    @Query("update ScheduledTask t set t.status = 'scheduled', t.nextFireAt = :nextFireAt, "
+            + "t.enabled = true, t.updatedAt = CURRENT_INSTANT "
+            + "where t.id = :id and t.status in :expectedStatuses "
+            + "and t.nextFireAt = :expectedNextFire")
+    int rescheduleDue(@Param("id") UUID id,
+                      @Param("expectedStatuses") Collection<String> expectedStatuses,
+                      @Param("expectedNextFire") Instant expectedNextFire,
+                      @Param("nextFireAt") Instant nextFireAt);
+
+    /** task-1712: a one-shot time source reaches its terminal state after the event is written. */
+    @Modifying
+    @Transactional
+    @Query("update ScheduledTask t set t.status = 'completed', t.enabled = false, "
+            + "t.updatedAt = CURRENT_INSTANT "
+            + "where t.id = :id and t.status in :expectedStatuses "
+            + "and t.nextFireAt = :expectedNextFire")
+    int completeDue(@Param("id") UUID id,
+                    @Param("expectedStatuses") Collection<String> expectedStatuses,
+                    @Param("expectedNextFire") Instant expectedNextFire);
+
+    /** task-1712: a cron expression with no future occurrence terminalizes the time source. */
+    @Modifying
+    @Transactional
+    @Query("update ScheduledTask t set t.status = 'cancelled', t.cancelReason = :reason, "
+            + "t.enabled = false, t.updatedAt = CURRENT_INSTANT "
+            + "where t.id = :id and t.status in :expectedStatuses "
+            + "and t.nextFireAt = :expectedNextFire")
+    int cancelDue(@Param("id") UUID id,
+                  @Param("expectedStatuses") Collection<String> expectedStatuses,
+                  @Param("expectedNextFire") Instant expectedNextFire,
+                  @Param("reason") String reason);
 
     /**
      * 用户处置补跑（rerun）：missed/expired→firing 认领（T1.4 API 使用）。
@@ -176,58 +220,16 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     @Modifying
     @Transactional
     @Query("update ScheduledTask t set t.status = 'firing', t.missedCount = 0, "
-            + "t.updatedAt = CURRENT_INSTANT "
+            + "t.enabled = true, t.updatedAt = CURRENT_INSTANT "
             + "where t.id = :id and t.status in :expectedStatuses")
     int claimForRerun(@Param("id") UUID id,
                       @Param("expectedStatuses") Collection<String> expectedStatuses);
-
-    /** firing 成功回写（cron）：重算 next_fire_at，保持 last_run_id 不变（busy 顺延/无新载体）。 */
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.status = 'scheduled', t.nextFireAt = :nextFireAt, "
-            + "t.updatedAt = CURRENT_INSTANT where t.id = :id and t.status = 'firing'")
-    int rescheduleCronFromFiring(@Param("id") UUID id, @Param("nextFireAt") Instant nextFireAt);
-
-    /** firing 成功回写（cron + 新载体）：同上并记录 last_run_id。 */
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.status = 'scheduled', t.nextFireAt = :nextFireAt, "
-            + "t.lastRunId = :lastRunId, t.updatedAt = CURRENT_INSTANT "
-            + "where t.id = :id and t.status = 'firing'")
-    int rescheduleCronFromFiringWithRun(@Param("id") UUID id,
-                                        @Param("nextFireAt") Instant nextFireAt,
-                                        @Param("lastRunId") UUID lastRunId);
-
-    /** firing 成功回写（delay_once）：completed，保持 last_run_id 不变（busy 顺延/无新载体）。 */
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.status = 'completed', t.updatedAt = CURRENT_INSTANT "
-            + "where t.id = :id and t.status = 'firing'")
-    int completeFromFiring(@Param("id") UUID id);
-
-    /** firing 成功回写（delay_once + 新载体）：completed 并记录 last_run_id。 */
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.status = 'completed', t.lastRunId = :lastRunId, "
-            + "t.updatedAt = CURRENT_INSTANT where t.id = :id and t.status = 'firing'")
-    int completeFromFiringWithRun(@Param("id") UUID id, @Param("lastRunId") UUID lastRunId);
-
-    /** 分派失败/目标消失：从 expected 状态（firing 或 scheduled）转 missed 并累计轮次。 */
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.status = 'missed', t.missedReason = :reason, "
-            + "t.missedCount = t.missedCount + 1, t.lastMissedAt = :now, t.updatedAt = CURRENT_INSTANT "
-            + "where t.id = :id and t.status in :expectedStatuses")
-    int markMissed(@Param("id") UUID id,
-                   @Param("expectedStatuses") Collection<String> expectedStatuses,
-                   @Param("reason") String reason,
-                   @Param("now") Instant now);
 
     /** 用户处置推迟（postpone）：missed/expired/scheduled→scheduled，missed 计数清零（0486 §2）。 */
     @Modifying
     @Transactional
     @Query("update ScheduledTask t set t.status = 'scheduled', t.nextFireAt = :at, "
-            + "t.missedCount = 0, t.missedReason = null, t.lastMissedAt = null, "
+            + "t.missedCount = 0, t.missedReason = null, t.lastMissedAt = null, t.enabled = true, "
             + "t.updatedAt = CURRENT_INSTANT where t.id = :id and t.status in :expectedStatuses")
     int postponeToScheduled(@Param("id") UUID id,
                             @Param("expectedStatuses") Collection<String> expectedStatuses,
@@ -240,7 +242,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     @Modifying
     @Transactional
     @Query("update ScheduledTask t set t.status = 'cancelled', t.cancelReason = :reason, "
-            + "t.missedCount = 0, t.updatedAt = CURRENT_INSTANT "
+            + "t.missedCount = 0, t.enabled = false, t.updatedAt = CURRENT_INSTANT "
             + "where t.id = :id and t.status in :expectedStatuses")
     int markCancelled(@Param("id") UUID id,
                       @Param("expectedStatuses") Collection<String> expectedStatuses,

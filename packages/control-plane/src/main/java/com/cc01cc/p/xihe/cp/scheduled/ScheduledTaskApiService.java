@@ -21,19 +21,23 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.trigger.TriggerScheduleOccurrenceService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.function.BiConsumer;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -42,7 +46,8 @@ import java.util.UUID;
 /**
  * PLAN-0489 T1.4（contract: PLAN-0486 spec/scheduled-task.md v3.4 §1/§4）：
  * scheduled-tasks 公开 API 的创建/读取/处置编排——校验、权限、配额、审计与
- * 读 DTO 投影；状态推进全部复用 T1.2 repository CAS 与 T1.3 分派器，不绕状态机。
+ * 读 DTO 投影；状态推进全部复用 repository CAS。rerun 只发布一条新的
+ * {@code schedule.due} occurrence，不直接调用领域动作。
  *
  * <p>权限（0486 #9/#10）接入既有 grant 授权门：action class
  * {@code CREATE_SCHEDULED_TASK}/{@code MANAGE_SCHEDULED_TASK} 入
@@ -84,7 +89,7 @@ public class ScheduledTaskApiService {
     private static final String DEFAULT_TIMEZONE = "UTC";
 
     private final ScheduledTaskRepository scheduledTaskRepository;
-    private final ScheduledTaskDispatcher dispatcher;
+    private final BiConsumer<ScheduledTask, String> rerunPublisher;
     private final WorkspaceService workspaceService;
     private final SessionService sessionService;
     private final GrantIntersectionEvaluator evaluator;
@@ -104,8 +109,9 @@ public class ScheduledTaskApiService {
     /** task-163: the aggregate face's visible set is exactly this subject's workspace bindings. */
     private final WorkspaceMembershipService workspaceMembershipService;
 
+    @Autowired
     public ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,
-                                   ScheduledTaskDispatcher dispatcher,
+                                   TriggerScheduleOccurrenceService occurrences,
                                    WorkspaceService workspaceService,
                                    SessionService sessionService,
                                    GrantIntersectionEvaluator evaluator,
@@ -120,8 +126,58 @@ public class ScheduledTaskApiService {
                                    ScheduledTaskContracts contracts,
                                    ScheduledTaskCursorCodec cursorCodec,
                                    WorkspaceMembershipService workspaceMembershipService) {
+        this(scheduledTaskRepository, (task, key) -> occurrences.dispatchRerun(task, key),
+                workspaceService, sessionService,
+                evaluator, grantRepository, agentPrincipalRepository, workspaceAgentRepository,
+                userRepository, auditLogger, workspaceEventManager, sessionParticipants,
+                orgUnitGrants, contracts, cursorCodec, workspaceMembershipService);
+    }
+
+    /**
+     * Compatibility constructor for the existing service tests. Production wiring uses the
+     * occurrence publisher above; the legacy dispatcher is a loud RETIRED stub.
+     */
+    @Deprecated(forRemoval = true)
+    ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,
+                            ScheduledTaskDispatcher dispatcher,
+                            WorkspaceService workspaceService,
+                            SessionService sessionService,
+                            GrantIntersectionEvaluator evaluator,
+                            AuthorizationGrantRepository grantRepository,
+                            AgentPrincipalRepository agentPrincipalRepository,
+                            WorkspaceAgentRepository workspaceAgentRepository,
+                            UserRepository userRepository,
+                            AuditLogger auditLogger,
+                            WorkspaceEventManager workspaceEventManager,
+                            SessionParticipantRepository sessionParticipants,
+                            com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants,
+                            ScheduledTaskContracts contracts,
+                            ScheduledTaskCursorCodec cursorCodec,
+                            WorkspaceMembershipService workspaceMembershipService) {
+        this(scheduledTaskRepository, dispatcher::dispatchRerun, workspaceService, sessionService,
+                evaluator, grantRepository, agentPrincipalRepository, workspaceAgentRepository,
+                userRepository, auditLogger, workspaceEventManager, sessionParticipants,
+                orgUnitGrants, contracts, cursorCodec, workspaceMembershipService);
+    }
+
+    private ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,
+                                    BiConsumer<ScheduledTask, String> rerunPublisher,
+                                    WorkspaceService workspaceService,
+                                    SessionService sessionService,
+                                    GrantIntersectionEvaluator evaluator,
+                                    AuthorizationGrantRepository grantRepository,
+                                    AgentPrincipalRepository agentPrincipalRepository,
+                                    WorkspaceAgentRepository workspaceAgentRepository,
+                                    UserRepository userRepository,
+                                    AuditLogger auditLogger,
+                                    WorkspaceEventManager workspaceEventManager,
+                                    SessionParticipantRepository sessionParticipants,
+                                    com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants,
+                                    ScheduledTaskContracts contracts,
+                                    ScheduledTaskCursorCodec cursorCodec,
+                                    WorkspaceMembershipService workspaceMembershipService) {
         this.scheduledTaskRepository = scheduledTaskRepository;
-        this.dispatcher = dispatcher;
+        this.rerunPublisher = rerunPublisher;
         this.workspaceService = workspaceService;
         this.sessionService = sessionService;
         this.evaluator = evaluator;
@@ -460,6 +516,7 @@ public class ScheduledTaskApiService {
      * POST /rerun：missed/expired→一次性补跑；双击防护 = claimForRerun CAS
      * （第二次请求无行可认领 → 409）+ job 侧独立 retry 键。
      */
+    @Transactional
     public TaskView rerun(String workspaceId, String userId, String taskId, String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
         ScheduledTask task = requireTask(workspaceId, taskId);
@@ -473,13 +530,18 @@ public class ScheduledTaskApiService {
                     "task is not rerunnable anymore (already claimed or terminal)");
         }
         ScheduledTask firing = reload(task.getId());
-        dispatcher.dispatchRerun(firing,
-                ScheduledTaskDispatcher.rerunIdempotencyKey(firing.getId(), firing.getNextFireAt()));
+        rerunPublisher.accept(firing,
+                rerunIdempotencyKey(firing.getId(), firing.getNextFireAt()));
         ScheduledTask fresh = reload(task.getId());
         audit(userId, workspaceId, "scheduled_task_rerun", fresh,
                 disposeCreator(userId, agentPrincipalId), "via=rerun");
         workspaceEventManager.publishScheduledTasksChanged(workspaceId);
         return toView(fresh, false);
+    }
+
+    /** Stable wire key logged by the legacy rerun seam; the occurrence key remains schedule+time. */
+    static String rerunIdempotencyKey(UUID taskId, Instant fireAt) {
+        return "sched:" + taskId + ":" + fireAt.toEpochMilli() + ":retry:" + UUID.randomUUID();
     }
 
     /** POST /postpone：missed/expired/scheduled→scheduled，重设 next_fire_at。 */

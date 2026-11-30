@@ -22,7 +22,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * <p>Sync points (D24-06): participant added with {@code wake_policy=SCHEDULE}, its policy
  * patched, or it is soft-disabled/removed — each rewrites or cancels the projection row.
- * The scanner itself is untouched: wake rows ride the existing scan/CAS/missed machinery.</p>
+ * task-1712 leaves the scanner as a time-source adapter: wake rows produce
+ * {@code schedule.due} occurrences and the V229 subscription owns the wake action.</p>
  *
  * <p>Catch-up-once (D24-08): {@link #nextFireAfter} always bases on the moment it is called;
  * a long outage therefore produces exactly one wake, never a make-up storm.</p>
@@ -84,6 +85,7 @@ public class WakeScheduleProjectionService {
             payload.put("maxConcurrent", maxConcurrent);
             row.setPayload(payload);
             row.setStatus(ScheduledTask.STATUS_SCHEDULED);
+            row.setEnabled(true);
             row.setOrigin(ScheduledTask.ORIGIN_SYSTEM);
             row.setNextFireAt(nextFireAfter(interval, jitter, Instant.now()));
             scheduledTaskRepository.save(row);
@@ -93,6 +95,8 @@ public class WakeScheduleProjectionService {
         }
         for (ScheduledTask row : projections) {
             boolean intervalChanged = !java.util.Objects.equals(row.getIntervalSeconds(), interval);
+            boolean reactivated = !ScheduledTask.STATUS_SCHEDULED.equals(row.getStatus())
+                    || !row.isEnabled();
             row.setIntervalSeconds(interval);
             ((ObjectNode) row.getPayload()).put("maxConcurrent", maxConcurrent);
             if (jitter != null) {
@@ -100,11 +104,14 @@ public class WakeScheduleProjectionService {
             } else {
                 ((ObjectNode) row.getPayload()).remove("jitterSeconds");
             }
-            if (intervalChanged && ScheduledTask.STATUS_SCHEDULED.equals(row.getStatus())) {
+            if (intervalChanged || reactivated) {
                 // task-74: an interval change re-arms the next fire (catch-up-once: base =
                 // now, never prev+interval — a shortened period must not fire immediately).
                 row.setNextFireAt(nextFireAfter(interval, jitter, Instant.now()));
             }
+            row.setStatus(ScheduledTask.STATUS_SCHEDULED);
+            row.setEnabled(true);
+            row.setCancelReason(null);
             scheduledTaskRepository.save(row);
         }
     }
@@ -125,6 +132,7 @@ public class WakeScheduleProjectionService {
 
     private void cancelRow(ScheduledTask row) {
         row.setStatus(ScheduledTask.STATUS_CANCELLED);
+        row.setEnabled(false);
         row.setCancelReason("participant_disabled");
         scheduledTaskRepository.save(row);
         logger.info("[LIFECYCLE] service=cp event=wake_projection_cancelled taskId={} "

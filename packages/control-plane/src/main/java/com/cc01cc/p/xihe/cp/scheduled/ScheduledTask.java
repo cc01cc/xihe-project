@@ -17,10 +17,12 @@ import java.util.UUID;
  * PLAN-0489 T1.2（contract: PLAN-0486 spec/scheduled-task.md v3.4 §1）：
  * user/agent 可见的定时触发器（delay_once + cron）。
  *
- * <p>{@code firing} 是 CAS 认领占位（0486 B3）：同一任务同一时刻至多一行在途；
- * {@code missed_count} 承载 E1 停摆语义（连续 missed 轮次，用户处置清零）；
- * {@code timezone} 为创建时快照，不可编辑（D3-A）；{@code agentPrincipalId}
- * 为创建者归属（V60，非空 = agent 创建，FK ON DELETE SET NULL）。</p>
+ * <p>task-1712 / D-1980 §7: this row is a <b>time source only</b>. A due scan claims it,
+ * writes one {@code trigger_schedule_occurrences} row and one {@code schedule.due} event, then
+ * advances {@code next_fire_at} (or completes the one-shot). Action retries and failures belong to
+ * {@code trigger_deliveries}; legacy {@code firing}/{@code missed} values are not produced by the
+ * new path. {@code timezone} is a creation-time snapshot (D3-A), and {@code agentPrincipalId}
+ * records the creating principal (V60, non-null = agent-created, FK ON DELETE SET NULL).</p>
  */
 @Entity
 @Table(name = "scheduled_tasks")
@@ -88,6 +90,14 @@ public class ScheduledTask {
 
     @Column(nullable = false, length = 16)
     private String status = STATUS_SCHEDULED;
+
+    /**
+     * task-1712: the time-source enable flag. Disabled rows are never discovered by the due scan;
+     * status remains the legacy read/disposition vocabulary while the scanner only consumes
+     * {@code status='scheduled' AND enabled=true}.
+     */
+    @Column(nullable = false)
+    private boolean enabled = true;
 
     /**
      * D-1706 ③ / stage-two prerequisite: nullable. A time-triggered row always carries a fire
@@ -184,6 +194,8 @@ public class ScheduledTask {
     public void setPayload(JsonNode payload) { this.payload = payload; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public Instant getNextFireAt() { return nextFireAt; }
     public void setNextFireAt(Instant nextFireAt) { this.nextFireAt = nextFireAt; }
     public Instant getExpiresAt() { return expiresAt; }
