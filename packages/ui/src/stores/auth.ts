@@ -409,7 +409,15 @@ export const useAuthStore = defineStore("auth", () => {
         rotateAnonSessionId();
     }
 
-    /** PLAN-0565 ruling #7: identifier is email or username. */
+    let firstRunWorkspaceWait: Promise<void> | null = null;
+
+    /**
+     * PLAN-0565 ruling #7: identifier is email or username.
+     *
+     * The login response is not workspace intent (PLAN-0608 I6), so landing still
+     * resolves from the real list. A first-run login can race the content seeder:
+     * zero workspaces is not "no workspace", it is "not ready yet".
+     */
     async function login(identifier: string, password: string) {
         loading.value = true;
         error.value = null;
@@ -422,7 +430,8 @@ export const useAuthStore = defineStore("auth", () => {
                 (res.workspaceId ? { id: res.workspaceId, name: "Default Workspace" } : null);
             _saveToken(res.accessToken, res.user, ws, res.refreshToken);
             clearSessionCaches();
-            await landInExistingWorkspace();
+            await awaitFirstRunWorkspace();
+            if (workspaceSeedError.value !== null) return workspaceLandingFailed();
             return true;
         } catch (e) {
             applyAuthError(e, "authErrors.loginFailed", "Login");
@@ -455,30 +464,19 @@ export const useAuthStore = defineStore("auth", () => {
         }
     }
 
-    async function landInExistingWorkspace(): Promise<void> {
-        workspaceSeedPending.value = false;
-        workspaceSeedError.value = null;
-        try {
-            const available = await api.listWorkspaces();
-            if (available.length === 1) {
-                await selectWorkspace(available[0].id);
-                return;
-            }
-            workspace.value = null;
-            clearTabWorkspace();
-        } catch (cause) {
-            logger.warn("Failed to resolve the post-login workspace landing", cause);
-            workspace.value = null;
-            clearTabWorkspace();
-        }
-    }
-
     /**
      * First registration can answer before the content seed has created the default workspace.
      * Wait on the seed status instead of sending the user to an empty picker; a terminal failure
      * stays on the onboarding page with an explicit retry action.
      */
-    async function awaitFirstRunWorkspace(): Promise<void> {
+    function awaitFirstRunWorkspace(): Promise<void> {
+        if (firstRunWorkspaceWait && workspaceSeedPending.value) return firstRunWorkspaceWait;
+        const wait = waitForFirstRunWorkspace();
+        firstRunWorkspaceWait = wait;
+        return wait;
+    }
+
+    async function waitForFirstRunWorkspace(): Promise<void> {
         workspaceSeedPending.value = true;
         workspaceSeedError.value = null;
         const deadline = Date.now() + 15_000;
@@ -518,9 +516,22 @@ export const useAuthStore = defineStore("auth", () => {
         workspaceSeedError.value = i18n.global.t("onboarding.failed");
     }
 
+    function workspaceLandingFailed(): false {
+        error.value = workspaceSeedError.value ?? i18n.global.t("onboarding.failed");
+        errorDetail.value = null;
+        lastError.value = { code: "WORKSPACE_SEED_FAILED" };
+        return false;
+    }
+
     async function retryFirstRunWorkspace(): Promise<boolean> {
+        if (!workspaceSeedPending.value) {
+            error.value = null;
+            errorDetail.value = null;
+            lastError.value = null;
+        }
         await awaitFirstRunWorkspace();
-        return workspaceSeedError.value === null;
+        if (workspaceSeedError.value !== null) return workspaceLandingFailed();
+        return true;
     }
 
     /**

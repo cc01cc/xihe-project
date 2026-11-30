@@ -11,12 +11,14 @@ vi.mock("../../composables/api", () => ({
     api: {
         login: vi.fn<typeof apiModule.login>(),
         register: vi.fn<typeof apiModule.register>(),
+        listWorkspaces: vi.fn<typeof apiModule.api.listWorkspaces>(),
         me: vi.fn<typeof apiModule.api.me>(),
         getWorkspace: vi.fn<typeof apiModule.api.getWorkspace>(),
         getCurrentWorkspace: vi.fn<typeof apiModule.api.getCurrentWorkspace>(),
         // PLAN-0651 T4.2: the action-atom projection behind the settings permission surfaces.
         getSelfPermissions: vi.fn<typeof apiModule.api.getSelfPermissions>(),
     },
+    request: vi.fn<typeof apiModule.request>(),
     onAuthTokensRefreshed: vi.fn<(cb: (accessToken: string) => void) => void>(),
     registerForceLogout: vi.fn<(fn: () => void) => void>(),
     // PLAN-0612 / BL-181: the store now registers the 409 recovery hook, so the module mock
@@ -59,6 +61,14 @@ describe("useAuthStore", () => {
         vi.mocked(api.login).mockResolvedValue({
             accessToken: "new-token",
             user: mockUser,
+            workspaceId: WORKSPACE_ID,
+        });
+        vi.mocked(api.listWorkspaces).mockResolvedValue([
+            { id: WORKSPACE_ID, name: "Default Workspace" },
+        ]);
+        vi.mocked(api.getWorkspace).mockResolvedValue({
+            id: WORKSPACE_ID,
+            name: "Default Workspace",
         });
         const ok = await store.login("test@test.com", "pass");
         expect(ok).toBe(true);
@@ -125,6 +135,14 @@ describe("useAuthStore", () => {
         vi.mocked(api.register).mockResolvedValue({
             accessToken: "reg-token",
             user: mockUser,
+            workspaceId: WORKSPACE_ID,
+        });
+        vi.mocked(api.listWorkspaces).mockResolvedValue([
+            { id: WORKSPACE_ID, name: "Default Workspace" },
+        ]);
+        vi.mocked(api.getWorkspace).mockResolvedValue({
+            id: WORKSPACE_ID,
+            name: "Default Workspace",
         });
         const ok = await store.register("new@test.com", "pass", "New");
         expect(ok).toBe(true);
@@ -223,11 +241,16 @@ describe("useAuthStore", () => {
     // 判据未削弱：仍然断言「不得写 localStorage」，并**加强**为「连 sessionStorage 也不得写」，
     // 另加一条 selectWorkspace 之后才允许写入的对照，防止把"什么都不写"当成实现。
     it("login never seeds the workspace context (fallback is not intent); selectWorkspace does", async () => {
-        const { api } = await import("../../composables/api");
+        const { api, request } = await import("../../composables/api");
         vi.mocked(api.login).mockResolvedValue({
             accessToken: "tab-token",
             user: mockUser,
             workspaceId: WORKSPACE_ID,
+        });
+        vi.mocked(api.listWorkspaces).mockResolvedValue([]);
+        vi.mocked(request).mockResolvedValue({
+            pending: false,
+            groups: { workspace: { status: "failed" } },
         });
         vi.mocked(api.getWorkspace).mockResolvedValue({
             id: WORKSPACE_ID,
