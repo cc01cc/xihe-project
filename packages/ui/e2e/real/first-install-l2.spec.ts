@@ -1,29 +1,24 @@
 // timeout-exempt: first-install L2 polls PostgreSQL after a real onboarding registration (budgets are env-driven).
 /**
- * task-733 | task-725 L2：真实 PG 首装（`cp.bootstrap.seed-admin=false`）走
- * `POST /api/v1/auth/register` 建首账号，断言首装内容种子的完整读数。
+ * task-1692 | first-install L2: real PostgreSQL seed contract after onboarding.
  *
- * 车道（唯一合法形态）：
+ * Lane:
  *   XIHE_SEED_ADMIN=false XIHE_E2E_FIRST_INSTALL=1 \
  *     node scripts/e2e-host.mjs --jar-mode=use --llm-mode=mock --retries=0 \
  *       e2e/real/first-install-l2.spec.ts
  *
- * 为什么必须 `XIHE_SEED_ADMIN=false`：`application-e2e.properties` 的默认值是
- * `true`，那是 host 车道给其它 spec 的 seed-admin 账户；本卡要验证的正是
- * **产品默认首装路径**（不 seed，靠 /onboarding 首注册）。
+ * This spec owns the database and CP-contract half of first install. It deliberately does not
+ * replay the packaged UI journey (that is `goldpath-first-install.spec.ts`). The criteria are:
  *
- * 判据（缺一不算）：
- *   users=1 / workspaces=1 / provider_connections=1 且 owner=instance_identity.instance_id；
- *   pendingModelIntent 按 D-1917 分两支，由 `GET /api/v1/provider-catalog` 里
- *   **seed provider 那一条 catalog 事实**分流（禁止写死其中一支）：
- *     A 支 catalog 声明了 model id ⇒ pendingModelIntent=false，且 intent 指向该 provider+model；
- *     B 支 catalog 未声明任何 model id（如 ollama `modelDiscovery=remote-models`）
- *       ⇒ pendingModelIntent=true 为正确行为，且必须同时抓到
- *         `first_run_content_seeded ... pendingModelIntent=true` 日志行，且 subject 全部保持未绑定；
- *   反例守卫：落入 subject 的 model id 必须是 catalog 声明过的 id，B 支必须保持未绑定（NULL）；
- *   为把 pending 变 false 而写占位/假 model id ⇒ 判红（D-1917）。
- *   审计行 instance_admin_bootstrapped 存在且指向首账号；
- *   第二账号无 cap:instance:admin，且 provider_connections 不新增。
+ *   - users=1; workspaces=1 (`Default workspace`, direct attach, idempotency key present);
+ *   - provider_connections=2 (deepseek + opencode-go), both INSTANCE/default/UNVERIFIED;
+ *   - agent_principals=3 (Lead/WorkerA/WorkerB), all deepseek/deepseek-flash;
+ *   - `agent-config.defaultAgentPrincipalId` points at Lead;
+ *   - the DeepSeek catalog declares `defaultModel=deepseek-flash` and the seed log says
+ *     `pendingModelIntent=false` (D-1917's no-model branch is not the first-install path);
+ *   - a session created with the default Agent still stores a message without To/CC as
+ *     `202 message_only`, creates no Run, and leaves exactly one USER message;
+ *   - a second registration stays USER and adds no connection or workspace.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -55,7 +50,7 @@ const BUDGET = {
     short: Number(process.env.XIHE_FIRST_INSTALL_SHORT_MS ?? 15000),
 };
 
-type Status = "PASS" | "FAIL" | "PRECONDITION_UNMET";
+type Status = "PASS" | "FAIL";
 
 interface Check {
     check: string;
@@ -63,6 +58,38 @@ interface Check {
     observed: string;
     status: Status;
     at: string;
+}
+
+interface RegisterBody {
+    accessToken: string;
+    user: {
+        id: string;
+        capabilities?: { isInstanceAdmin?: boolean; isInstanceSuper?: boolean };
+    };
+}
+
+interface SessionBody {
+    id?: string;
+    sessionId?: string;
+    agentPrincipalId?: string;
+    workspaceId?: string;
+}
+
+interface BranchBody {
+    items?: Array<{ branchId?: string; parentBranchId?: string | null }>;
+}
+
+interface ChatBody {
+    status?: string;
+    sessionId?: string;
+    messageId?: string;
+    runId?: string | null;
+}
+
+interface CatalogProvider {
+    id?: string;
+    models?: unknown;
+    defaultModel?: unknown;
 }
 
 function psql(sql: string): string[][] {
@@ -125,157 +152,10 @@ function scanCpLogs(pattern: RegExp): { hits: number; lines: string[] } {
     return { hits: lines.length, lines };
 }
 
-type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
-interface JsonObject {
-    [key: string]: JsonValue;
-}
-
-/** `typeof x === "object"` also matches arrays; JSON object indexing needs the array case gone. */
-function isObjectRecord(value: JsonValue | undefined): value is JsonObject {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * Mirror of `FirstRunSeedModelIntent.modelIds` (cp/config): a textual id, an array of ids/objects,
- * or one object carrying `id` / `model` / `name`. Every tolerated position is read and the result is
- * sorted, so the caller picks the same "first declared id" the seeder picks.
- */
-function collectModelIds(node: JsonValue | undefined, ids: Set<string>): void {
-    if (node === undefined || node === null) return;
-    if (typeof node === "string") {
-        const trimmed = node.trim();
-        if (trimmed) ids.add(trimmed);
-        return;
-    }
-    if (Array.isArray(node)) {
-        for (const entry of node) collectModelIds(entry, ids);
-        return;
-    }
-    if (isObjectRecord(node)) {
-        for (const field of ["id", "model", "name"] as const) {
-            const value = node[field];
-            if (typeof value === "string" && value.trim()) {
-                ids.add(value.trim());
-                return;
-            }
-        }
-    }
-}
-
-/** The model ids the catalog declares for one provider, sorted (empty = catalog declared nothing). */
-function declaredModelIds(providers: JsonValue[], providerId: string): string[] {
-    const entry = providers.find(
-        (candidate): candidate is JsonObject =>
-            isObjectRecord(candidate) && candidate.id === providerId,
-    );
-    if (!entry) return [];
-    const ids = new Set<string>();
-    collectModelIds(entry["models"], ids);
-    collectModelIds(entry["defaultModel"], ids);
-    const pairs = Array.isArray(entry["supportedApiTypes"]) ? entry["supportedApiTypes"] : [];
-    for (const pair of pairs) {
-        if (!isObjectRecord(pair)) continue;
-        collectModelIds(pair["models"], ids);
-        collectModelIds(pair["defaultModel"], ids);
-    }
-    return [...ids].sort();
-}
-
-interface BranchFacts {
-    /** Provider id the seed wrote into `provider_connections`. */
-    seedProviderId: string;
-    /** Model ids the catalog declares for that provider (empty ⇒ catalog declared nothing). */
-    catalogDeclared: string[];
-    /** `pendingModelIntent` as read from the CP log line ("" when the flag is absent). */
-    observedPending: string;
-    /**
-     * Rows of `first_run_content_seeded ... pendingModelIntent=<value>`, keyed by value. The verdict
-     * reads only the entry for its own branch, so "the log line was caught with this branch's value"
-     * stays a real observation instead of a bare line count.
-     */
-    pendingLogHitsByValue: Record<"true" | "false", number>;
-    /** `[provider, model]` per seeded subject, coalesced to "" when the column is NULL. */
-    subjectModels: string[][];
-    /**
-     * Whether the provider-catalog read actually produced a provider list. A failed HTTP read must
-     * not degrade into "catalog declares nothing" (which would silently pick B 支), so it fails here.
-     */
-    catalogFactReadable: boolean;
-    /** Whether the `event=first_run_content_seeded` line was observed at all. */
-    seedLogSeen: boolean;
-}
-
-interface BranchVerdict {
-    branch: "A" | "B";
-    expectedPending: "false" | "true";
-    ok: boolean;
-    boundPairs: { provider: string; model: string }[];
-    unboundCount: number;
-    /** Model ids that reached a subject without being declared by the catalog (D-1917 反例). */
-    invented: string[];
-    failureReasons: string[];
-}
-
-/**
- * D-1917: the two branches are chosen by the catalog fact, never hard-coded. A 支 requires the
- * intent to point at the seeded provider plus a catalog-declared model; B 支 requires every subject
- * to stay unbound *and* the pending log line plus the 待绑定 warning to be present. A placeholder or
- * forged model id lands in `invented` and judges red.
- */
-function evaluateModelIntentBranch(facts: BranchFacts): BranchVerdict {
-    const branch = facts.catalogDeclared.length > 0 ? "A" : "B";
-    const expectedPending = branch === "A" ? "false" : "true";
-    const boundPairs = facts.subjectModels
-        .map(([provider, model]) => ({ provider, model }))
-        .filter((pair) => pair.provider !== "" && pair.model !== "");
-    const unboundCount = facts.subjectModels.filter(
-        ([provider, model]) => provider === "" && model === "",
-    ).length;
-    const invented = [...new Set(boundPairs.map((pair) => pair.model))].filter(
-        (model) => facts.catalogDeclared.length === 0 || !facts.catalogDeclared.includes(model),
-    );
-    const failureReasons: string[] = [];
-    if (!facts.seedLogSeen) failureReasons.push("seed-log-missing");
-    // Fail-closed: an unreadable catalog means the branch itself is undetermined. Without this,
-    // a 401/500 on `/api/v1/provider-catalog` looks exactly like "no model declared" ⇒ B 支.
-    if (!facts.catalogFactReadable) failureReasons.push("catalog-fact-unreadable");
-    if (facts.observedPending !== expectedPending) failureReasons.push("pending-mismatch");
-    // Anti-vacuity: the seed always creates three subjects (Lead / WorkerA / WorkerB); an empty
-    // table would make both branches trivially true.
-    if (facts.subjectModels.length === 0) failureReasons.push("no-seeded-subjects");
-    if (facts.pendingLogHitsByValue[expectedPending] <= 0)
-        failureReasons.push("pending-log-line-missing");
-    if (branch === "A") {
-        if (!boundPairs.every((pair) => pair.provider === facts.seedProviderId)) {
-            failureReasons.push("intent-provider-mismatch");
-        }
-        if (!boundPairs.every((pair) => facts.catalogDeclared.includes(pair.model))) {
-            failureReasons.push("intent-model-not-declared");
-        }
-        if (boundPairs.length !== facts.subjectModels.length)
-            failureReasons.push("intent-not-bound");
-    } else {
-        if (unboundCount !== facts.subjectModels.length)
-            failureReasons.push("b-branch-subject-bound");
-    }
-    if (invented.length > 0) failureReasons.push("placeholder-model-id");
-    return {
-        branch,
-        expectedPending,
-        ok: failureReasons.length === 0,
-        boundPairs,
-        unboundCount,
-        invented,
-        failureReasons,
-    };
-}
-
-interface RegisterBody {
-    accessToken: string;
-    user: {
-        id: string;
-        capabilities?: { isInstanceAdmin?: boolean; isInstanceSuper?: boolean };
-    };
+function authHeaders(accessToken: string, workspaceId?: string): Record<string, string> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+    if (workspaceId) headers["X-Workspace-Id"] = workspaceId;
+    return headers;
 }
 
 async function register(request: APIRequestContext, tag: string): Promise<RegisterBody> {
@@ -298,14 +178,14 @@ async function register(request: APIRequestContext, tag: string): Promise<Regist
 
 test.describe.configure({ mode: "serial", retries: 0, timeout: BUDGET.test });
 
-test.describe("task-733 first-install L2 — real PG onboarding @host", () => {
+test.describe("task-1692 first-install L2 — real PG seed and message-only @host", () => {
     test.skip(!ENABLED, "set XIHE_E2E_FIRST_INSTALL=1");
     test.skip(SEED_ADMIN !== "false", "requires XIHE_SEED_ADMIN=false on the runner");
     test.skip(PROFILE !== "host", "first-install L2 is a @host lane");
     test.skip(!RUN_ID, "requires the isolated host stack (XIHE_E2E_RUN_ID)");
     test.skip(!PG_CONTAINER || !PG_DATABASE, "requires XIHE_E2E_PG_CONTAINER/DATABASE");
 
-    test("first real registration seeds exactly one workspace + one instance provider connection", async ({
+    test("onboarding seeds the two connections, default workspace, three Agents, Lead default, and message-only", async ({
         request,
     }) => {
         const began = Date.now();
@@ -316,11 +196,12 @@ test.describe("task-733 first-install L2 — real PG onboarding @host", () => {
         const bootstrap = await request.get(`${CP_URL}/api/v1/auth/bootstrap-status`, {
             timeout: LONG_TIMEOUT_MS,
         });
+        const bootstrapText = await bootstrap.text();
         record(
             "fresh instance bootstrap-status",
             "HTTP 200 with initialized=false before the first registration",
-            `HTTP ${bootstrap.status()} ${(await bootstrap.text()).slice(0, 200)}`,
-            bootstrap.status() === 200 && (await bootstrap.json()).initialized === false
+            `HTTP ${bootstrap.status()} ${bootstrapText.slice(0, 200)}`,
+            bootstrap.status() === 200 && JSON.parse(bootstrapText).initialized === false
                 ? "PASS"
                 : "FAIL",
         );
@@ -334,8 +215,6 @@ test.describe("task-733 first-install L2 — real PG onboarding @host", () => {
             first.user.capabilities?.isInstanceAdmin === true ? "PASS" : "FAIL",
         );
 
-        // The content seed runs after the registration commit (request filter); poll
-        // until both the workspace and the instance connection have landed.
         const seeded = await pollUntil(
             () => {
                 const users = Number(scalar("SELECT count(*) FROM users"));
@@ -345,50 +224,141 @@ test.describe("task-733 first-install L2 — real PG onboarding @host", () => {
                 const connections = Number(scalar("SELECT count(*) FROM provider_connections"));
                 return { users, workspaces, connections };
             },
-            (value) => value.users === 1 && value.workspaces === 1 && value.connections === 1,
+            (value) => value.users === 1 && value.workspaces === 1 && value.connections === 2,
             BUDGET.seed,
         );
         record(
             "first-run row counts",
-            "users=1 workspaces=1 provider_connections=1",
+            "users=1 workspaces=1 provider_connections=2",
             JSON.stringify({ ...seeded.value, waitedMs: seeded.waitedMs }),
             seeded.ok ? "PASS" : "FAIL",
         );
 
         const identity = scalar("SELECT instance_id FROM instance_identity WHERE id = 1");
-        const connection =
-            psql(
-                "SELECT owner_type, owner_id, provider_id, connection_key FROM provider_connections",
-            )[0] ?? [];
+        const connections = psql(
+            "SELECT provider_id, connection_key, status, owner_type, owner_id " +
+                "FROM provider_connections ORDER BY provider_id",
+        );
+        const connectionFacts = connections.map(([provider, key, status, ownerType, ownerId]) => ({
+            provider,
+            key,
+            status,
+            ownerType,
+            ownerId,
+        }));
+        const deepseek = connectionFacts.find((row) => row.provider === "deepseek");
+        const opencode = connectionFacts.find((row) => row.provider === "opencode-go");
         record(
-            "instance provider connection owner",
-            "provider_connections=1, owner_type=INSTANCE, owner_id=instance_identity.instance_id",
-            `identity=${identity} row=${JSON.stringify(connection)}`,
-            seeded.value.connections === 1 &&
-                connection[0] === "INSTANCE" &&
-                connection[1] === identity &&
-                identity !== ""
+            "two instance provider connections",
+            "deepseek + opencode-go, both default/UNVERIFIED, owner=INSTANCE/identity",
+            `identity=${identity} rows=${JSON.stringify(connectionFacts)}`,
+            seeded.value.connections === 2 &&
+                identity !== "" &&
+                deepseek?.key === "default" &&
+                deepseek?.status === "UNVERIFIED" &&
+                deepseek?.ownerType === "INSTANCE" &&
+                deepseek?.ownerId === identity &&
+                opencode?.key === "default" &&
+                opencode?.status === "UNVERIFIED" &&
+                opencode?.ownerType === "INSTANCE" &&
+                opencode?.ownerId === identity
                 ? "PASS"
                 : "FAIL",
         );
 
-        const ownerPointer = scalar("SELECT owner_user_id FROM instance_owner WHERE id = 1");
+        const workspace =
+            psql(
+                "SELECT id, name, storage_mode, create_idempotency_key " +
+                    "FROM workspaces WHERE deleted_at IS NULL",
+            )[0] ?? [];
+        const workspaceId = workspace[0] ?? "";
         record(
-            "instance_owner points at the first account",
-            "owner_user_id = first user id",
-            `owner=${ownerPointer} first=${firstId}`,
-            ownerPointer === firstId ? "PASS" : "FAIL",
+            "default workspace",
+            "one row: Default workspace / direct_attach / first-run-seed-default-workspace",
+            JSON.stringify(workspace),
+            seeded.value.workspaces === 1 &&
+                workspace[1] === "Default workspace" &&
+                workspace[2] === "direct_attach" &&
+                workspace[3] === "first-run-seed-default-workspace" &&
+                workspaceId !== ""
+                ? "PASS"
+                : "FAIL",
         );
 
-        const audit = psql(
-            `SELECT user_id, action, left(coalesce(details,''),200) FROM audit_logs ` +
-                `WHERE action = 'instance_admin_bootstrapped' ORDER BY created_at`,
+        const workspaceAgents = Number(
+            scalar(
+                "SELECT count(*) FROM workspace_agents WHERE workspace_id = '" + workspaceId + "'",
+            ),
         );
         record(
-            "instance_admin_bootstrapped audit row",
-            ">=1 row with user_id = first account",
-            JSON.stringify(audit),
-            audit.length >= 1 && audit[0][0] === firstId ? "PASS" : "FAIL",
+            "default workspace materialises the default Agent set",
+            "workspace_agents=3",
+            `workspaceId=${workspaceId} workspace_agents=${workspaceAgents}`,
+            workspaceAgents === 3 ? "PASS" : "FAIL",
+        );
+
+        const agents = psql(
+            "SELECT id, name, coalesce(default_model_provider,''), " +
+                "coalesce(default_model_name,'') FROM agent_principals " +
+                `WHERE created_by_user_id = '${firstId}' ORDER BY name`,
+        );
+        const lead = agents.find((row) => row[1] === "Lead");
+        const leadId = lead?.[0] ?? "";
+        const agentNames = agents.map((row) => row[1]);
+        const agentModels = agents.map((row) => `${row[2]}/${row[3]}`);
+        record(
+            "three seeded Agents with DeepSeek Flash",
+            "Lead, WorkerA, WorkerB; every model deepseek/deepseek-flash",
+            JSON.stringify({ names: agentNames, models: agentModels, leadId }),
+            agents.length === 3 &&
+                JSON.stringify(agentNames) === JSON.stringify(["Lead", "WorkerA", "WorkerB"]) &&
+                agentModels.every((model) => model === "deepseek/deepseek-flash") &&
+                leadId !== ""
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const defaultAgent = scalar(
+            "SELECT config_value FROM config WHERE layer = 'instance' " +
+                "AND domain = 'agent-config' AND config_key = 'defaultAgentPrincipalId'",
+        );
+        record(
+            "default Agent points at Lead",
+            "agent-config.defaultAgentPrincipalId = Lead principal id",
+            `config=${defaultAgent} lead=${leadId}`,
+            defaultAgent !== "" && defaultAgent === leadId ? "PASS" : "FAIL",
+        );
+
+        const catalogResponse = await request.get(`${CP_URL}/api/v1/provider-catalog`, {
+            headers: authHeaders(first.accessToken),
+            timeout: LONG_TIMEOUT_MS,
+        });
+        const catalogText = await catalogResponse.text();
+        const catalogBody = (() => {
+            try {
+                return JSON.parse(catalogText) as { providers?: CatalogProvider[] };
+            } catch {
+                return null;
+            }
+        })();
+        const catalogProviders = Array.isArray(catalogBody?.providers)
+            ? catalogBody!.providers!
+            : [];
+        const deepseekCatalog = catalogProviders.find((provider) => provider.id === "deepseek");
+        const catalogModels = Array.isArray(deepseekCatalog?.models)
+            ? deepseekCatalog!.models!.filter((model): model is string => typeof model === "string")
+            : [];
+        const catalogDefault =
+            typeof deepseekCatalog?.defaultModel === "string" ? deepseekCatalog.defaultModel : "";
+        record(
+            "DeepSeek catalog declares the first-run default",
+            "models contains deepseek-flash; defaultModel=deepseek-flash",
+            `HTTP ${catalogResponse.status()} defaultModel=${catalogDefault} models=${JSON.stringify(catalogModels)}`,
+            catalogResponse.ok() &&
+                catalogDefault === "deepseek-flash" &&
+                catalogModels.includes("deepseek-flash")
+                ? "PASS"
+                : "FAIL",
         );
 
         const seedLog = await pollUntil(
@@ -396,55 +366,121 @@ test.describe("task-733 first-install L2 — real PG onboarding @host", () => {
             (scan) => scan.hits > 0,
             BUDGET.short,
         );
-        // ---- D-1917 · pendingModelIntent 分两支 -------------------------------------------
-        // The branch is chosen by a catalog fact visible to this test, never hard-coded: the
-        // provider-catalog entry for the provider this install seeded. Declared model ids ⇒ A 支
-        // (false + intent points at provider+model); nothing declared ⇒ B 支 (true is correct and
-        // must be backed by the log line). Flipping the expected value to `true` would hide an A 支
-        // regression, so both branches carry their own observable evidence.
-        const seedProviderId = connection[2] ?? "";
-        const catalogResponse = await request.get(`${CP_URL}/api/v1/provider-catalog`, {
-            headers: { Authorization: `Bearer ${first.accessToken}` },
+        const pendingFalse = scanCpLogs(
+            /event=first_run_content_seeded.*pendingModelIntent=false/,
+        ).hits;
+        const pendingTrue = scanCpLogs(
+            /event=first_run_content_seeded.*pendingModelIntent=true/,
+        ).hits;
+        const pendingWarn = scanCpLogs(/model intent 待绑定/).hits;
+        record(
+            "first-run model intent is resolved",
+            "pendingModelIntent=false and no 待绑定 warning after catalog defaultModel",
+            `seedHits=${seedLog.value.hits} false=${pendingFalse} true=${pendingTrue} warn=${pendingWarn}`,
+            seedLog.ok && pendingFalse > 0 && pendingTrue === 0 && pendingWarn === 0
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const sessionResponse = await request.post(
+            `${CP_URL}/api/v1/workspaces/${workspaceId}/sessions`,
+            {
+                headers: authHeaders(first.accessToken, workspaceId),
+                data: { title: "first-install-l2", agentPrincipalId: leadId },
+                timeout: LONG_TIMEOUT_MS,
+            },
+        );
+        const sessionText = await sessionResponse.text();
+        const sessionBody = (() => {
+            try {
+                return JSON.parse(sessionText) as SessionBody;
+            } catch {
+                return null;
+            }
+        })();
+        const sessionId = sessionBody?.id ?? sessionBody?.sessionId ?? "";
+        record(
+            "session created with the default Agent",
+            "HTTP 201, workspace matches, PRIMARY Agent=Lead",
+            `HTTP ${sessionResponse.status()} ${sessionText.slice(0, 300)}`,
+            sessionResponse.status() === 201 &&
+                sessionId !== "" &&
+                sessionBody?.workspaceId === workspaceId &&
+                sessionBody?.agentPrincipalId === leadId
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const branchesResponse = await request.get(
+            `${CP_URL}/api/v1/sessions/${sessionId}/branches`,
+            {
+                headers: authHeaders(first.accessToken, workspaceId),
+                timeout: LONG_TIMEOUT_MS,
+            },
+        );
+        const branchesText = await branchesResponse.text();
+        const branchesBody = (() => {
+            try {
+                return JSON.parse(branchesText) as BranchBody;
+            } catch {
+                return null;
+            }
+        })();
+        const rootBranch = (branchesBody?.items ?? []).find((branch) => !branch.parentBranchId);
+        const branchId = rootBranch?.branchId ?? "";
+        record(
+            "root branch is readable",
+            "one branch with parentBranchId=null",
+            `HTTP ${branchesResponse.status()} branchId=${branchId} ${branchesText.slice(0, 200)}`,
+            branchesResponse.ok() && branchId !== "" ? "PASS" : "FAIL",
+        );
+
+        const chatResponse = await request.post(`${CP_URL}/api/v1/chat`, {
+            headers: authHeaders(first.accessToken, workspaceId),
+            data: {
+                sessionId,
+                branchId,
+                content: "first-install-l2 message without To or CC",
+            },
             timeout: LONG_TIMEOUT_MS,
         });
-        const catalogBody = (await catalogResponse.json().catch(() => null)) as {
-            providers?: JsonValue[];
-        } | null;
-        const catalogProviders = Array.isArray(catalogBody?.providers)
-            ? catalogBody!.providers!
-            : [];
-        // "Readable" = HTTP 200 with a non-empty provider list. A missing provider entry is *not* an
-        // error (the seeder resolves an unknown id to `Intent.pending()` too), but the read itself
-        // must have succeeded, otherwise the branch would be unknowable and must not default to B 支.
-        const catalogFactReadable = catalogResponse.ok() && catalogProviders.length > 0;
-        const catalogDeclared = declaredModelIds(catalogProviders, seedProviderId);
-        const pending = seedLog.value.lines[0]?.match(/pendingModelIntent=(true|false)/)?.[1] ?? "";
-        const subjectModels = psql(
-            "SELECT coalesce(default_model_provider,''), coalesce(default_model_name,'') " +
-                "FROM agent_principals WHERE created_by_user_id = " +
-                `'${firstId}' ORDER BY name`,
-        );
-        const verdict = evaluateModelIntentBranch({
-            seedProviderId,
-            catalogDeclared,
-            observedPending: pending,
-            pendingLogHitsByValue: {
-                true: scanCpLogs(/event=first_run_content_seeded.*pendingModelIntent=true/).hits,
-                false: scanCpLogs(/event=first_run_content_seeded.*pendingModelIntent=false/).hits,
-            },
-            subjectModels,
-            catalogFactReadable,
-            seedLogSeen: seedLog.ok,
-        });
-        const warnHits = scanCpLogs(/model intent 待绑定/).hits;
-        const { branch, expectedPending, invented, boundPairs, unboundCount } = verdict;
+        const chatText = await chatResponse.text();
+        const chatBody = (() => {
+            try {
+                return JSON.parse(chatText) as ChatBody;
+            } catch {
+                return null;
+            }
+        })();
         record(
-            `pendingModelIntent ${branch} 支（D-1917）`,
-            branch === "A"
-                ? `catalog declares [${catalogDeclared.join(", ")}] for provider=${seedProviderId} ⇒ pendingModelIntent=false 且 intent 指向 ${seedProviderId}+声明过的 model`
-                : `catalog declares no model id for provider=${seedProviderId} ⇒ pendingModelIntent=true 为正确行为，并附 first_run_content_seeded 日志行与未绑定 subject`,
-            `branch=${branch} catalog=${catalogResponse.status()} readable=${catalogFactReadable} hits=${seedLog.value.hits} pending=${pending || "absent"} expected=${expectedPending} declared=${JSON.stringify(catalogDeclared)} subjects=${JSON.stringify(subjectModels)} bound=${JSON.stringify(boundPairs)} unbound=${unboundCount} invented=${JSON.stringify(invented)} warnHits=${warnHits} failures=${JSON.stringify(verdict.failureReasons)} pendingLines=${JSON.stringify(seedLog.value.lines).slice(0, 400)}`,
-            verdict.ok ? "PASS" : "FAIL",
+            "message without To/CC is message-only",
+            "HTTP 202, status=message_only, runId=null, messageId present",
+            `HTTP ${chatResponse.status()} ${chatText.slice(0, 300)}`,
+            chatResponse.status() === 202 &&
+                chatBody?.status === "message_only" &&
+                chatBody?.runId === null &&
+                typeof chatBody?.messageId === "string" &&
+                chatBody.messageId.length > 0
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const runs = Number(
+            scalar("SELECT count(*) FROM chat_runs WHERE session_id = '" + sessionId + "'"),
+        );
+        const messages = Number(
+            scalar("SELECT count(*) FROM messages WHERE session_id = '" + sessionId + "'"),
+        );
+        const roles = psql(
+            "SELECT role FROM messages WHERE session_id = '" + sessionId + "' ORDER BY created_at",
+        ).map((row) => row[0]);
+        record(
+            "message-only leaves one message and zero Runs",
+            "chat_runs=0, messages=1, role=USER",
+            JSON.stringify({ runs, messages, roles }),
+            runs === 0 && messages === 1 && roles.length === 1 && roles[0] === "USER"
+                ? "PASS"
+                : "FAIL",
         );
 
         const second = await register(request, "seconduser");
@@ -460,10 +496,31 @@ test.describe("task-733 first-install L2 — real PG onboarding @host", () => {
             connections: Number(scalar("SELECT count(*) FROM provider_connections")),
         };
         record(
-            "second account adds no provider connection",
-            "users=2, provider_connections still 1",
+            "second account adds no connection or workspace",
+            "users=2, workspaces=1, provider_connections=2",
             JSON.stringify(afterSecond),
-            afterSecond.users === 2 && afterSecond.connections === 1 ? "PASS" : "FAIL",
+            afterSecond.users === 2 && afterSecond.workspaces === 1 && afterSecond.connections === 2
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const ownerPointer = scalar("SELECT owner_user_id FROM instance_owner WHERE id = 1");
+        record(
+            "instance_owner points at the first account",
+            "owner_user_id = first user id",
+            `owner=${ownerPointer} first=${firstId}`,
+            ownerPointer === firstId ? "PASS" : "FAIL",
+        );
+
+        const audit = psql(
+            "SELECT user_id, action, left(coalesce(details,''),200) FROM audit_logs " +
+                "WHERE action = 'instance_admin_bootstrapped' ORDER BY created_at",
+        );
+        record(
+            "instance_admin_bootstrapped audit row",
+            ">=1 row with user_id = first account",
+            JSON.stringify(audit),
+            audit.length >= 1 && audit[0][0] === firstId ? "PASS" : "FAIL",
         );
 
         mkdirSync(EVIDENCE_DIR, { recursive: true });
@@ -475,35 +532,41 @@ test.describe("task-733 first-install L2 — real PG onboarding @host", () => {
             evidenceFile,
             `${JSON.stringify(
                 {
-                    card: "task-733",
+                    card: "task-1692",
                     runId: RUN_ID,
                     stack: RUN_ID,
                     seedAdmin: SEED_ADMIN,
                     elapsedMs: Date.now() - began,
-                    modelIntent: {
-                        decision: "D-1917",
-                        branch,
-                        seedProviderId,
-                        catalogStatus: catalogResponse.status(),
-                        catalogFactReadable,
-                        catalogDeclared,
-                        expectedPending,
-                        observedPending: pending,
-                        subjectModels,
-                        boundPairs,
-                        unboundCount,
-                        pendingWarnHits: warnHits,
-                        invented,
-                        failureReasons: verdict.failureReasons,
+                    seed: {
+                        counts: seeded.value,
+                        identity,
+                        connections: connectionFacts,
+                        workspace: {
+                            id: workspaceId,
+                            name: workspace[1],
+                            storageMode: workspace[2],
+                            idempotencyKey: workspace[3],
+                        },
+                        agents: { names: agentNames, models: agentModels, leadId },
+                        defaultAgent,
+                        catalog: {
+                            status: catalogResponse.status(),
+                            defaultModel: catalogDefault,
+                            models: catalogModels,
+                        },
+                        modelIntent: {
+                            pendingFalse,
+                            pendingTrue,
+                            pendingWarn,
+                        },
                     },
-                    sql: {
-                        counts: "SELECT count(*) FROM users / workspaces WHERE deleted_at IS NULL / provider_connections",
-                        owner: "SELECT owner_type, owner_id, provider_id, connection_key FROM provider_connections",
-                        identity: "SELECT instance_id FROM instance_identity WHERE id = 1",
-                        ownerPointer: "SELECT owner_user_id FROM instance_owner WHERE id = 1",
-                        audit: "SELECT user_id, action, details FROM audit_logs WHERE action='instance_admin_bootstrapped'",
-                        pendingModelIntent:
-                            "grep 'event=first_run_content_seeded' in HOST_ROOT/logs/*.log",
+                    messageOnly: {
+                        sessionId,
+                        branchId,
+                        response: chatBody,
+                        runs,
+                        messages,
+                        roles,
                     },
                     checks,
                 },

@@ -6,106 +6,119 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-11-01
-updated: 2026-11-30
+updated: 2026-12-01
 doc_type: runbook
 ---
 
 # DEV-033: 新手首跑
 
-这一篇只做一件事：从空白实例走到第一条助手回复。环境安装、运行模式 A 到 E、模块架构与完整测试不在本篇展开，分别见 DEV-002、DEV-001、DEV-020。
+这一篇只做一件事：从空库走到第一条消息和第一条 Lead 回复。
+用户只做两步：确认管理员凭据、填写 DeepSeek key；其余由首装种子完成。
 
-成功判据很直接：§3 的步骤全部完成，§5 的检查项都能在界面上看到。
+成功判据很直接：§3 的步骤完成，§4 的检查项都能在界面上看到。
 
-## 1. 前置
+## 1. 首装目标
 
-| 项 | 要求 |
+| 步骤 | 用户动作 | 系统完成 |
+|---|---|---|
+| 1 | 打开首启页，复制或修改管理员凭据 | 种子管理员成为 instance owner 与 `SUPER_ADMIN`；记录首启待确认标记 |
+| 2 | 粘贴 DeepSeek key 并提交 | 更新既有 `deepseek/default` 连接，verify 到 `READY`，取模型，写默认 profile |
+| 3 | 点“新建会话” | 使用默认工作区、`Lead` 默认 Agent、`deepseek-flash` 默认模型 |
+| 4 | 发送消息 | 无 To/CC 只落消息；To `Lead` 才创建 Agent Run |
+
+管理员凭据可改可不改，不强制改密。
+首装完成后系统应有：
+
+| 对象 | 数量与读数 |
 |---|---|
-| 工具链 | Node 24、pnpm 10、Python 3.14、uv、Java 25、Maven 3.9、Rust 1.97.1，由 `mise install` 固定 |
-| Docker | 只用于 PostgreSQL，不要起全栈 Compose |
-| 目录 | 单 clone，任意目录 |
-| 端口 | stack-1：UI 12630、CP 12631、Agent 12632、Runtime 12633、PG 12634 |
-| 工作区 | 首启没有工作区，第一步由用户自己建 |
+| 默认工作区 | 1 个，名称为 `Default workspace`，`storage_mode=direct_attach` |
+| 实例连接 | 2 条，`deepseek` 与 `opencode-go`，`connection_key=default`，初始 `UNVERIFIED` |
+| Agent | 3 个，`Lead` / `WorkerA` / `WorkerB`，默认模型均为 `deepseek/deepseek-flash` |
+| 默认 Agent | `agent-config.defaultAgentPrincipalId` 指向 `Lead` |
+| 默认 Skill | 3 个 starter Skill 绑定到 `Lead` |
+
+默认工作区在 Runtime ready 后由首装种子回填。
+种子状态是分组持久化的，单个分组失败不会阻止其它分组重试。
 
 ## 2. 启动
+
+打包启动器启动后打开 `http://127.0.0.1:<port>/`。
+原生打包仍在验证，实际端口与数据根以安装器输出为准。
+
+开发栈使用：
 
 ```powershell
 mise install
 mise run setup
 mise run dev:host
-mise run dev:host:check
+mise run reset-admin
 ```
 
-`dev:host` 不导入配置，也不创建 Provider Connection。停栈用 `mise run dev:host:stop`。
+开发栈管理员默认为 `admin@xihe.local`。
+`mise run reset-admin` 会把口令写到 `.local/dev/admin-password`。
+能在 data root 定位时，同一口令也会同步到 `<data-root>/secrets/admin-credentials.json`。
+停栈用 `mise run dev:host:stop`；多栈用 `mise run dev:stack -- --stack 2`，槽位见 DEV-002。
 
-需要多栈时用 `mise run dev:stack -- --stack 2`；槽位表见 DEV-002 的“模式 D”。
+## 3. 两步首装
 
-## 3. 从空白实例走到首条回复
+### 3.1 第一步：确认管理员凭据
 
-这里说的“空白实例”是没有工作区，不是没有账号。
+1. 打开 UI。存在首启待确认标记时，入口转到 `/onboarding?firstRun=1`。
+2. 页面显示账号与一次性口令，可复制；也可以改成自己的口令，但不强制。
+3. 点“返回登录”，用该账号登录。
+4. 登录后进入第二步；不需要先创建工作区。
 
-CP 只在 `XIHE_SEED_ADMIN=true` 时建 `admin@xihe.local`，并绑成 instance owner 与 `SUPER_ADMIN`。密码来源按起栈方式不同：
+没有种子管理员的路径见 §5。
 
-| 起栈方式 | 密码来源 |
-|---|---|
-| `mise run dev:stack` | 自动注入；日志只打来源与长度，不打值，见 DEV-002 §4 |
-| `mise run dev:host` | 起栈后先跑 `mise run reset-admin` 显式设置 |
+### 3.2 第二步：填写 DeepSeek key
 
-按下面的顺序走：
+1. 登录成功后进入 `/onboarding?providerSetup=1`。
+2. 粘贴 DeepSeek key，提交。
+3. 页面更新既有实例连接 `deepseek/default`，verify 到 `READY`，读取模型并选择 `deepseek-flash`。
+4. 页面写入实例层 `model-config.profile`，显示“配置完成，默认模型为 deepseek-flash”。
+5. 点“进入工作区”。
 
-1. 打开 `http://localhost:12630/login`，用 `admin@xihe.local` 登录。
-2. 登录后落在 `/workspace` 空态，显示“创建你的第一个工作区”，工作区条目为 0。
-3. 点“创建你的第一个工作区”，存储模式选 `direct_attach`，填宿主目录并读取。
-4. 提交后进入 `/workspace/<id>`，显示“工作区暂无文件”。
-5. 建 Agent 并绑定，再建会话，进入 `…/chat/<session>`。
-6. 在设置页建 chat 连接并 verify 到 `READY`，或使用受控 fake provider。
-7. 发一条消息，收到助手气泡；刷新后消息仍在。
-
-`/onboarding` 只用于实例未初始化时创建首个账号。注册不会授予 instance owner 或 `SUPER_ADMIN`。
-
-## 4. 模型与会话
-
-模型连接通过 `POST /api/v1/provider-connections` 创建，返回 201 后还要 verify 到 `READY`。
-
-会话需要钉住连接与模板三元组：`contextTemplateLayer/Id/Version`。UI 建会话会自动带上；直接用 API 建会话时必须自行带，否则返回 `409 API_TYPE_REBIND_REQUIRED`。
-
-## 5. 看到什么算成功
+## 4. 看到什么算成功
 
 | # | 你会看到什么 | 怎么确认 |
 |---|---|---|
-| C1 | onboarding 建号成功（没有 seed 管理员时） | 密码必填，提交 201，实例进入已初始化 |
-| C2 | 登录后落在空白首屏 | 显示“创建你的第一个工作区”，工作区条目 0 |
-| C3 | 建出第一个工作区并进入 | 创建 201，地址为 `/workspace/<id>`，显示“工作区暂无文件” |
-| C4 | 刷新页面仍保持登录 | 不出现登录表单，`/auth/me` 返回 200 |
-| C5 | 空实例首账号即最高权限 | 导航出现设置与管理入口，权限含 `instance:super` |
-| C6 | 建 Agent、绑定、建会话 | Agent 201、绑定 200、会话 201，composer 可见 |
-| C7 | 发消息并收到首条回复 | chat 200 或 202 有 `runId`，助手气泡非空，无 `message-error` |
-| C8 | 刷新后消息仍在 | 消息条数 ≥2，会话条目仍在 |
+| C1 | 首启页显示管理员账号与一次性口令 | `GET /api/v1/bootstrap/first-run-account/status` 返回 `pending=true`；口令可见、可复制 |
+| C2 | 登录后直接进入默认工作区 | `GET /api/v1/workspaces` 恰好 1 条，名称为 `Default workspace` |
+| C3 | DeepSeek 连接可用 | 连接 `deepseek/default` 状态为 `READY`，实例层 `model-config.profile` 指向 `deepseek-flash` |
+| C4 | 默认 Agent 是 Lead | `GET /api/v1/workspaces/{id}/agents` 返回 3 个 Agent，且 `Lead` 的 `isDefault=true` |
+| C5 | 新会话不需要手选 Agent | 点“新建会话”直接创建，`session.agentPrincipalId` 为 `Lead` |
+| C6 | 无 To/CC 只落消息 | `POST /api/v1/chat` 返回 202，`status=message_only`，`runId=null`，无助手回复、无 provider 引导弹窗 |
+| C7 | To Lead 创建 Agent Run | 同一会话选中 `Lead` 发送，返回 `runId`，随后出现助手回复 |
 
-## 6. 已知边界
+## 5. 已知边界
 
-- 首次没有工作区是设计行为，不是初始化失败。
-- 发消息返回 `503 LLM_NOT_CONFIGURED` 时，先建连接并 verify 到 `READY`。
-- 删除工作区是能力判定：WS_OWNER 或 `cap:workspace:admin`；内容 `delete` 原子不构成凭据，见 DEV-014 §5.1。
-- 首跑没有专用 E2E 批次；回归入口与参数以 DEV-020 和 `mise.toml` 为准。
+- `XIHE_SEED_ADMIN=false` 时没有可披露的种子管理员；`/onboarding` 显示建号表单，首个账号在同一事务内成为 instance owner 与 `SUPER_ADMIN`。
+- 首装没有工作区不再是设计行为；默认工作区是种子的一部分，Runtime ready 后才可创建。
+- 无 To/CC 的消息只落库，不产生 Agent Run；这是正常行为，不是丢消息。
+- 种子分组未完成时 UI 显示进度或重试入口，不返回假工作区 id。
+- 打包安装包的完整首跑仍以真实 E2E 读数为准；本文只描述当前契约与操作路径。
 
-## 7. 故障排查
+## 6. 故障排查
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `dev:host` 起不来，端口被占 | 12630 到 12634 被其它栈占用 | `mise run dev:host:check`，或换槽位 |
-| 登录后没有工作区 | 设计行为：不再自动创建 | 点“创建你的第一个工作区” |
-| 目录读不出来 | 路径不是 Runtime 可见宿主目录，或后端不可用 | 换真实目录；先跑 capabilities preflight 看 reason |
-| 建工作区 `409 BACKEND_DISABLED` | 选了 `managed_import` | 改用 `direct_attach` |
-| 建工作区 `400 INVALID_REQUEST` | 没带 `storageMode` | 显式传 `direct_attach`、`hostPath`、`executionMode` |
-| 发消息 `503 BACKEND_DISABLED` | 目标是既有 docker 工作区 | 新建 `direct_attach` 工作区 |
-| 发消息 `409 API_TYPE_REBIND_REQUIRED` | 会话未钉连接与模板三元组 | 用 UI 建会话，或 API 显式带三元组 |
-| `POST /local-login` 404 | 本地模式端点已退役 | 改用 `POST /api/v1/auth/login` |
+| 打开 UI 没有首启页 | 首启标记已确认，或本路径没有种子管理员 | 用 `GET /api/v1/bootstrap/first-run-account/status` 看 `pending`；`seed-admin=false` 时走建号表单 |
+| 口令丢了 | 一次性口令已披露或账号已改写 | 运行 `mise run reset-admin`，读 `.local/dev/admin-password` 或 `admin-credentials.json` |
+| DeepSeek verify 失败 | key 错误、网络不可达或 base URL 不对 | 看页面错误码；连接保持 `UNVERIFIED`，可到实例设置修正后重试 |
+| 登录后停在选择器 | 种子未完成，或账号可见多个工作区 | 看 seed 状态；恰好 1 个工作区时才自动进入 |
+| 新会话仍要求选 Agent | `defaultAgentPrincipalId` 未写入或指向失效主体 | 检查首装种子的 `defaultAgentSet` 分组，或在 Agent 页重设默认 |
+| 无 To 消息没有回复 | 这是 message-only 的正常结果 | 需要回复时选中 `Lead` 再发送 |
+| To Lead 返回 `409 LLM_NOT_CONFIGURED` | DeepSeek 未 `READY`，或默认 profile 缺失 | 重新跑第二步或到实例设置补齐连接与 profile |
+| 建会话返回 `400 PROVIDER_REQUIRED` | Agent 没有默认模型，且没有生效 profile | 检查 Agent 的 `default_model_*` 与实例层 `model-config.profile` |
 
-## 8. 分工
+## 7. 分工
 
 | 文档 | 负责 |
 |---|---|
-| 本文 | 空白实例 → 首个工作区 → 首条回复 |
+| 本文 | 空库 → 管理员凭据 → DeepSeek key → 默认工作区 → 新会话 → 首条消息/Lead 回复 |
 | USER-001 | 有账号之后的功能使用 |
-| DEV-002 | 环境搭建全量、运行模式与调试 |
+| DEV-002 | 环境搭建全量、运行模式、调试与端口 |
 | DEV-020 | E2E 车道与回归参数 |
+
+真实打包首跑由 `packages/ui/e2e/real/goldpath-first-install.spec.ts` 覆盖。
+首装种子与 message-only 的数据库契约由 `packages/ui/e2e/real/first-install-l2.spec.ts` 覆盖。
