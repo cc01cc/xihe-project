@@ -106,7 +106,7 @@ const props = withDefaults(
         runtimeInstallAction: false,
     },
 );
-const emit = defineEmits<{ added: []; installRuntime: [] }>();
+const emit = defineEmits<{ added: []; installRuntime: [entryId: string] }>();
 
 const { t } = useI18n();
 
@@ -212,8 +212,8 @@ function toolsLabel(entry: CatalogEntry): string {
     return entry.toolAllowlist.join(", ");
 }
 
-function installRuntime(): void {
-    if (!props.runtimeBusy) emit("installRuntime");
+function requestRuntimeInstall(entry: CatalogEntry): void {
+    if (!props.runtimeBusy) emit("installRuntime", entry.id);
 }
 
 async function load(): Promise<void> {
@@ -245,30 +245,51 @@ function closeConfirm(open: boolean): void {
     }
 }
 
-async function confirmAdd(): Promise<void> {
-    const entry = confirming.value;
-    if (!entry || submitting.value) return;
+async function performAdd(entry: CatalogEntry, enabled: boolean): Promise<boolean> {
+    if (submitting.value) return false;
     submitting.value = true;
     addError.value = null;
     try {
         await request<unknown>(`/instance/mcp/catalog/${encodeURIComponent(entry.id)}/add`, {
             method: "POST",
-            body: JSON.stringify({ enabled: enabledOnAdd.value }),
+            body: JSON.stringify({ enabled }),
         });
         toast.success(t("settings.mcpCatalog.addedToast", { name: entry.name }));
         locallyAddedIds.value = new Set([...locallyAddedIds.value, entry.id]);
-        confirming.value = null;
         emit("added");
+        return true;
     } catch (cause) {
         addError.value =
             cause instanceof ApiError
                 ? cause.problem.detail || cause.message
                 : t("settings.instanceResources.actionFailed");
         logger.warn("Failed to add an MCP catalog entry", cause);
+        return false;
     } finally {
         submitting.value = false;
     }
 }
+
+async function confirmAdd(): Promise<void> {
+    const entry = confirming.value;
+    if (!entry) return;
+    if (await performAdd(entry, enabledOnAdd.value)) confirming.value = null;
+}
+
+async function addAfterRuntime(entryId: string): Promise<boolean> {
+    const entry = entries.value.find((item) => item.id === entryId);
+    if (
+        !entry ||
+        entry.availability !== "runtime_required" ||
+        needsRuntime(entry) ||
+        isAdded(entry)
+    ) {
+        return false;
+    }
+    return performAdd(entry, entry.defaultEnabled && !entry.credential?.required);
+}
+
+defineExpose({ addAfterRuntime });
 
 onMounted(() => {
     void load();
@@ -395,7 +416,7 @@ onMounted(() => {
                                     size="sm"
                                     :disabled="runtimeBusy"
                                     :data-testid="`instance-mcp-catalog-install-runtime-${entry.id}`"
-                                    @click="installRuntime"
+                                    @click="requestRuntimeInstall(entry)"
                                 >
                                     <Loader2
                                         v-if="runtimeBusy"

@@ -41,6 +41,25 @@ export const messages = {
             providerWizardMcpTitle: "推荐工具（可选）",
             providerWizardMcpHint:
                 "需要时可直接添加推荐 MCP；不添加也能完成首装，之后可在资源页继续配置。",
+            providerWizardMcpRuntimeChecking: "正在检查 Node.js 运行时…",
+            providerWizardMcpRuntimeLoadFailed: "无法读取 Node.js 运行时状态。",
+            providerWizardMcpRuntimeReady: "Node.js {version} 已就绪。",
+            providerWizardMcpRuntimeInstalling: "正在下载并安装 Node.js…",
+            providerWizardMcpRuntimeInstallTitle: "安装 Node.js 运行时",
+            providerWizardMcpRuntimeInstallBody:
+                "Playwright 需要 XH 管理的 Node.js。安装只写入 XH 运行时目录，不修改系统 PATH 或注册表；取消不会下载或写入任何内容。",
+            providerWizardMcpRuntimeVersion: "版本",
+            providerWizardMcpRuntimeSize: "下载大小",
+            providerWizardMcpRuntimeCancel: "取消",
+            providerWizardMcpRuntimeConfirm: "确认安装",
+            providerWizardMcpRuntimeRetry: "重试安装",
+            providerWizardMcpRuntimeInstallFailed: "Node.js 安装未完成。",
+            providerWizardMcpRuntimeInstallNotReady: "安装返回了未完成状态，请重试。",
+            providerWizardMcpRuntimeInstalled: "Node.js {version} 已安装。",
+            providerWizardMcpRuntimeInstalledAndAdded:
+                "Node.js {version} 已安装，推荐 MCP 已添加。",
+            providerWizardMcpRuntimeAddFailed:
+                "Node.js 已安装，但推荐 MCP 自动添加失败；请在上方推荐卡中重试添加。",
             hint: "本机尚未创建账号，创建后即可直接进入。",
             email: "邮箱",
             name: "显示名称",
@@ -100,6 +119,26 @@ export const messages = {
             providerWizardMcpTitle: "Recommended tools (optional)",
             providerWizardMcpHint:
                 "Add recommended MCP servers now, or skip and continue later from Resources.",
+            providerWizardMcpRuntimeChecking: "Checking the Node.js runtime…",
+            providerWizardMcpRuntimeLoadFailed: "Unable to read the Node.js runtime status.",
+            providerWizardMcpRuntimeReady: "Node.js {version} is ready.",
+            providerWizardMcpRuntimeInstalling: "Downloading and installing Node.js…",
+            providerWizardMcpRuntimeInstallTitle: "Install the Node.js runtime",
+            providerWizardMcpRuntimeInstallBody:
+                "Playwright requires the XH-managed Node.js runtime. Installation writes only to the XH runtime directory and does not modify the system PATH or registry. Canceling performs no download or write.",
+            providerWizardMcpRuntimeVersion: "Version",
+            providerWizardMcpRuntimeSize: "Download size",
+            providerWizardMcpRuntimeCancel: "Cancel",
+            providerWizardMcpRuntimeConfirm: "Install",
+            providerWizardMcpRuntimeRetry: "Retry install",
+            providerWizardMcpRuntimeInstallFailed: "The Node.js installation did not finish.",
+            providerWizardMcpRuntimeInstallNotReady:
+                "The installation returned an incomplete state. Please retry.",
+            providerWizardMcpRuntimeInstalled: "Node.js {version} is installed.",
+            providerWizardMcpRuntimeInstalledAndAdded:
+                "Node.js {version} is installed and the recommended MCP server was added.",
+            providerWizardMcpRuntimeAddFailed:
+                "Node.js is installed, but adding the recommended MCP server failed. Retry from the recommendation card above.",
             hint: "No account exists yet locally; create one to enter.",
             email: "Email",
             name: "Display name",

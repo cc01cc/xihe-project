@@ -1,13 +1,50 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { completeFirstRunProviderSetup } from "../../components/settings/provider-hub/useProviderConnections";
-import { ApiError } from "../../composables/api";
-import { Sun } from "@lucide/vue";
+import { ApiError, request } from "../../composables/api";
+import { formatFileSize } from "../../lib/fileSize";
+import { logger } from "../../lib/logger";
+import { Download, Loader2, Sun } from "@lucide/vue";
 import FirstRunAccount from "./FirstRunAccount.vue";
 import InstanceMcpCatalogSection from "../../components/settings/InstanceMcpCatalogSection.vue";
+import { Button } from "../../components/ui/button";
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+
+const NODE_RUNTIME_PATH = "/instance/mcp/runtimes/node";
+
+interface ManagedNodeRuntimeStatus {
+    kind: string;
+    version: string;
+    platform: string;
+    state: string;
+    installDir: string;
+    executablePath: string | null;
+    sourceKind: string;
+    source: string;
+    downloadBytes: number;
+    downloadedBytes: number;
+    installedBytes: number;
+    probedVersion: string | null;
+    pathIsolated: boolean;
+    errorCode: string | null;
+    errorDetail: string | null;
+    checkedAt: string;
+}
+
+interface McpCatalogHandle {
+    addAfterRuntime: (entryId: string) => Promise<boolean>;
+}
 
 const { t } = useI18n(),
     router = useRouter(),
@@ -28,7 +65,29 @@ const email = ref(""),
     providerBusy = ref(false),
     providerError = ref(""),
     providerModel = ref(""),
-    showMcpRecommendations = ref(false);
+    showMcpRecommendations = ref(false),
+    mcpCatalog = ref<McpCatalogHandle | null>(null),
+    mcpRuntime = ref<ManagedNodeRuntimeStatus | null>(null),
+    mcpRuntimeLoading = ref(false),
+    mcpRuntimeInstalling = ref(false),
+    mcpRuntimeLoaded = ref(false),
+    mcpRuntimeLoadError = ref(""),
+    mcpRuntimeInstallError = ref(""),
+    mcpRuntimeActionError = ref(""),
+    mcpRuntimeSuccess = ref(""),
+    mcpRuntimeConfirmOpen = ref(false),
+    mcpPendingEntryId = ref<string | null>(null);
+
+const mcpRuntimeState = computed(() => mcpRuntime.value?.state ?? "not_installed");
+const mcpRuntimeInstalled = computed(() => mcpRuntimeState.value === "installed");
+const mcpRuntimeVersion = computed(
+    () => mcpRuntime.value?.probedVersion ?? mcpRuntime.value?.version ?? null,
+);
+const mcpRuntimeBusy = computed(
+    () =>
+        mcpRuntimeInstalling.value ||
+        ["downloading", "verifying", "installing"].includes(mcpRuntimeState.value),
+);
 
 /** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
@@ -133,6 +192,95 @@ function finishProviderSetup() {
     sessionStorage.removeItem("xihe:first-run-provider-setup");
     void router.push((route.query.redirect as string) || "/workbench");
 }
+
+function errorCode(cause: unknown, fallback: string): string {
+    return cause instanceof ApiError ? cause.problem.code : fallback;
+}
+
+async function loadMcpRuntime(): Promise<void> {
+    if (mcpRuntimeLoading.value || mcpRuntimeInstalling.value) return;
+    mcpRuntimeLoading.value = true;
+    mcpRuntimeLoadError.value = "";
+    try {
+        mcpRuntime.value = await request<ManagedNodeRuntimeStatus>(NODE_RUNTIME_PATH);
+        mcpRuntimeLoaded.value = true;
+    } catch (cause) {
+        mcpRuntimeLoadError.value = `${t("onboarding.providerWizardMcpRuntimeLoadFailed")} (${errorCode(
+            cause,
+            "NODE_RUNTIME_STATUS_FAILED",
+        )})`;
+        logger.warn("Failed to load the managed Node runtime during onboarding", cause);
+    } finally {
+        mcpRuntimeLoading.value = false;
+    }
+}
+
+function toggleMcpRecommendations(): void {
+    showMcpRecommendations.value = !showMcpRecommendations.value;
+    if (showMcpRecommendations.value && !mcpRuntimeLoaded.value) void loadMcpRuntime();
+}
+
+function openMcpRuntimeConfirm(entryId: string): void {
+    mcpPendingEntryId.value = entryId;
+    mcpRuntimeInstallError.value = "";
+    mcpRuntimeActionError.value = "";
+    mcpRuntimeSuccess.value = "";
+    mcpRuntimeConfirmOpen.value = true;
+}
+
+function closeMcpRuntimeConfirm(open: boolean): void {
+    if (!open && !mcpRuntimeInstalling.value) {
+        mcpRuntimeConfirmOpen.value = false;
+        mcpPendingEntryId.value = null;
+        mcpRuntimeInstallError.value = "";
+    }
+}
+
+async function installMcpRuntime(): Promise<void> {
+    if (mcpRuntimeInstalling.value) return;
+    const entryId = mcpPendingEntryId.value;
+    mcpRuntimeInstalling.value = true;
+    mcpRuntimeInstallError.value = "";
+    mcpRuntimeActionError.value = "";
+    mcpRuntimeSuccess.value = "";
+    try {
+        const runtime = await request<ManagedNodeRuntimeStatus>(`${NODE_RUNTIME_PATH}/install`, {
+            method: "POST",
+            body: JSON.stringify({ confirm: true }),
+        });
+        mcpRuntime.value = runtime;
+        mcpRuntimeLoaded.value = true;
+        if (runtime.state !== "installed") {
+            mcpRuntimeInstallError.value = t("onboarding.providerWizardMcpRuntimeInstallNotReady");
+            return;
+        }
+
+        mcpRuntimeConfirmOpen.value = false;
+        mcpPendingEntryId.value = null;
+        const version = runtime.probedVersion ?? runtime.version;
+        mcpRuntimeSuccess.value = t("onboarding.providerWizardMcpRuntimeInstalled", {
+            version,
+        });
+        if (!entryId) return;
+
+        await nextTick();
+        const added = await mcpCatalog.value?.addAfterRuntime(entryId);
+        if (added) {
+            mcpRuntimeSuccess.value = t("onboarding.providerWizardMcpRuntimeInstalledAndAdded", {
+                version,
+            });
+        } else {
+            mcpRuntimeActionError.value = t("onboarding.providerWizardMcpRuntimeAddFailed");
+        }
+    } catch (cause) {
+        mcpRuntimeInstallError.value = `${t(
+            "onboarding.providerWizardMcpRuntimeInstallFailed",
+        )} (${errorCode(cause, "NODE_RUNTIME_INSTALL_FAILED")})`;
+        logger.warn("Failed to install the managed Node runtime during onboarding", cause);
+    } finally {
+        mcpRuntimeInstalling.value = false;
+    }
+}
 </script>
 
 <template>
@@ -176,14 +324,87 @@ function finishProviderSetup() {
                             class="w-full text-left text-sm font-medium"
                             data-testid="onboarding-mcp-recommendations-toggle"
                             :aria-expanded="showMcpRecommendations"
-                            @click="showMcpRecommendations = !showMcpRecommendations"
+                            @click="toggleMcpRecommendations"
                         >
                             {{ t("onboarding.providerWizardMcpTitle") }}
                         </button>
                         <p class="text-xs text-muted-foreground">
                             {{ t("onboarding.providerWizardMcpHint") }}
                         </p>
-                        <InstanceMcpCatalogSection v-if="showMcpRecommendations" :servers="[]" />
+                        <template v-if="showMcpRecommendations">
+                            <p
+                                v-if="mcpRuntimeLoading"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-loading"
+                                class="flex items-center gap-2 text-xs text-muted-foreground"
+                            >
+                                <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+                                {{ t("onboarding.providerWizardMcpRuntimeChecking") }}
+                            </p>
+                            <p
+                                v-if="mcpRuntimeInstalling"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-installing"
+                                class="flex items-center gap-2 text-xs text-muted-foreground"
+                            >
+                                <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+                                {{ t("onboarding.providerWizardMcpRuntimeInstalling") }}
+                            </p>
+                            <div
+                                v-if="mcpRuntimeLoadError"
+                                role="alert"
+                                data-testid="onboarding-mcp-runtime-load-error"
+                                class="flex items-center justify-between gap-2 rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
+                            >
+                                <span>{{ mcpRuntimeLoadError }}</span>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    data-testid="onboarding-mcp-runtime-retry"
+                                    @click="loadMcpRuntime"
+                                >
+                                    {{ t("common.retry") }}
+                                </Button>
+                            </div>
+                            <p
+                                v-if="mcpRuntimeSuccess"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-success"
+                                class="rounded-md border border-emerald-600/30 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400"
+                            >
+                                {{ mcpRuntimeSuccess }}
+                            </p>
+                            <p
+                                v-else-if="mcpRuntimeInstalled"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-ready"
+                                class="rounded-md border px-3 py-2 text-xs text-muted-foreground"
+                            >
+                                {{
+                                    t("onboarding.providerWizardMcpRuntimeReady", {
+                                        version: mcpRuntimeVersion ?? "—",
+                                    })
+                                }}
+                            </p>
+                            <p
+                                v-if="mcpRuntimeActionError"
+                                role="alert"
+                                data-testid="onboarding-mcp-runtime-action-error"
+                                class="rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
+                            >
+                                {{ mcpRuntimeActionError }}
+                            </p>
+                            <InstanceMcpCatalogSection
+                                ref="mcpCatalog"
+                                :servers="[]"
+                                :runtime-installed="mcpRuntimeInstalled"
+                                :runtime-version="mcpRuntimeVersion"
+                                :runtime-installed-bytes="mcpRuntime?.installedBytes ?? 0"
+                                :runtime-busy="mcpRuntimeBusy"
+                                :runtime-install-action="mcpRuntimeLoaded"
+                                @install-runtime="openMcpRuntimeConfirm"
+                            />
+                        </template>
                     </div>
                     <button
                         type="button"
@@ -349,5 +570,70 @@ function finishProviderSetup() {
                 </div>
             </form>
         </div>
+        <AlertDialog :open="mcpRuntimeConfirmOpen" @update:open="closeMcpRuntimeConfirm">
+            <AlertDialogContent data-testid="onboarding-mcp-runtime-confirm">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {{ t("onboarding.providerWizardMcpRuntimeInstallTitle") }}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {{ t("onboarding.providerWizardMcpRuntimeInstallBody") }}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <dl class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs">
+                    <dt class="text-muted-foreground">
+                        {{ t("onboarding.providerWizardMcpRuntimeVersion") }}
+                    </dt>
+                    <dd class="font-mono">{{ mcpRuntime?.version ?? "—" }}</dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("onboarding.providerWizardMcpRuntimeSize") }}
+                    </dt>
+                    <dd>{{ formatFileSize(mcpRuntime?.downloadBytes ?? 0) }}</dd>
+                    <dt class="text-muted-foreground">PATH</dt>
+                    <dd>
+                        <code>{{ mcpRuntime?.pathIsolated ?? "—" }}</code>
+                    </dd>
+                    <dt class="text-muted-foreground">installDir</dt>
+                    <dd class="break-all font-mono">
+                        {{ mcpRuntime?.installDir ?? "—" }}
+                    </dd>
+                </dl>
+                <p
+                    v-if="mcpRuntimeInstallError"
+                    role="alert"
+                    data-testid="onboarding-mcp-runtime-install-error"
+                    class="rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
+                >
+                    {{ mcpRuntimeInstallError }}
+                </p>
+                <AlertDialogFooter>
+                    <AlertDialogCancel
+                        data-testid="onboarding-mcp-runtime-cancel"
+                        :disabled="mcpRuntimeInstalling"
+                    >
+                        {{ t("onboarding.providerWizardMcpRuntimeCancel") }}
+                    </AlertDialogCancel>
+                    <Button
+                        data-testid="onboarding-mcp-runtime-confirm-install"
+                        :disabled="mcpRuntimeInstalling"
+                        @click="installMcpRuntime"
+                    >
+                        <Loader2
+                            v-if="mcpRuntimeInstalling"
+                            class="size-3.5 animate-spin"
+                            aria-hidden="true"
+                        />
+                        <Download v-else class="size-3.5" aria-hidden="true" />
+                        {{
+                            mcpRuntimeInstalling
+                                ? t("onboarding.providerWizardMcpRuntimeInstalling")
+                                : mcpRuntimeInstallError
+                                  ? t("onboarding.providerWizardMcpRuntimeRetry")
+                                  : t("onboarding.providerWizardMcpRuntimeConfirm")
+                        }}
+                    </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </main>
 </template>

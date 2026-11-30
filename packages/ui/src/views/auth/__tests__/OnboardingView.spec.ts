@@ -1,23 +1,46 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { request } from "../../../composables/api";
 import OnboardingView from "../OnboardingView.vue";
+import type * as apiModule from "../../../composables/api";
 
-const { authMock, pushMock, routeMock } = vi.hoisted(() => ({
+const { authMock, pushMock, routeMock, setupProviderMock } = vi.hoisted(() => ({
     authMock: {
         register: vi.fn<(email: string, password: string, name: string) => Promise<boolean>>(),
+        isAdmin: true,
         error: null as string | null,
         errorDetail: null as string | null,
         lastError: null as { code: string; retryAfterSeconds?: number } | null,
     },
     pushMock: vi.fn<(location: unknown) => Promise<unknown>>(),
     routeMock: { query: {} as Record<string, string> },
+    setupProviderMock: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("../../../stores/auth", () => ({ useAuthStore: () => authMock }));
+vi.mock("../../../stores/config", () => ({
+    useConfigStore: () => ({}),
+}));
 vi.mock("vue-router", () => ({
     useRouter: () => ({ push: pushMock }),
     useRoute: () => routeMock,
 }));
+vi.mock("../../../components/settings/provider-hub/useProviderConnections", () => ({
+    completeFirstRunProviderSetup: setupProviderMock,
+}));
+vi.mock("vue-sonner", () => ({
+    toast: {
+        success: vi.fn<(message: string) => void>(),
+        error: vi.fn<(message: string) => void>(),
+    },
+}));
+vi.mock("../../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return {
+        ...actual,
+        request: vi.fn<typeof actual.request>(),
+    };
+});
 vi.mock("vue-i18n", () => ({
     useI18n: () => ({
         t: (key: string) =>
@@ -29,10 +52,93 @@ vi.mock("vue-i18n", () => ({
     }),
 }));
 
+const mockedRequest = vi.mocked(request);
+
+const notInstalledRuntime = {
+    kind: "node",
+    version: "24.22.3",
+    platform: "win-x64",
+    state: "not_installed",
+    installDir: "C:\\Users\\test\\AppData\\Local\\Xihe\\runtimes\\node\\24.22.3",
+    executablePath: null,
+    sourceKind: "official",
+    source: "official",
+    downloadBytes: 37_762_649,
+    downloadedBytes: 0,
+    installedBytes: 0,
+    probedVersion: null,
+    pathIsolated: true,
+    errorCode: "NODE_RUNTIME_MISSING",
+    errorDetail: "Node is not installed",
+    checkedAt: "2026-12-01T00:00:00Z",
+};
+
+const installedRuntime = {
+    ...notInstalledRuntime,
+    state: "installed",
+    executablePath: "C:\\Users\\test\\AppData\\Local\\Xihe\\runtimes\\node\\24.22.3\\node.exe",
+    installedBytes: 107_375_634,
+    probedVersion: "v24.22.3",
+    errorCode: null,
+    errorDetail: null,
+};
+
+const runtimeEntry = {
+    id: "playwright",
+    name: "Playwright",
+    category: "Browser",
+    description: "Browser automation",
+    transport: "stdio",
+    url: null,
+    command: "npx",
+    args: ["@playwright/mcp@0.0.86"],
+    runtime: { kind: "node", minVersion: "20" },
+    browser: { kind: "system", channel: "chrome", download: false },
+    installSizeBytes: 19_190_362,
+    credential: { required: false, kind: "none", fields: [] },
+    risk: "medium",
+    sideEffect: "browser",
+    defaultEnabled: false,
+    toolAllowlist: ["browser_navigate"],
+    homepage: null,
+    license: "Apache-2.0",
+    versionLabel: "0.0.86",
+    availability: "runtime_required",
+    notes: null,
+};
+
+const remoteEntry = {
+    ...runtimeEntry,
+    id: "context7",
+    name: "Context7",
+    category: "Docs",
+    description: "Versioned documentation lookup",
+    transport: "http",
+    url: "https://mcp.context7.com/mcp",
+    command: null,
+    args: null,
+    runtime: null,
+    browser: null,
+    installSizeBytes: null,
+    toolAllowlist: ["resolve-library-id"],
+    versionLabel: "remote",
+    availability: "ready",
+};
+
+const catalog = {
+    version: 1,
+    updatedAt: "2026-12-01",
+    entries: [runtimeEntry, remoteEntry],
+    count: 2,
+};
+
 function mountView() {
     return mount(OnboardingView, {
         global: {
-            stubs: { Sun: true, FirstRunAccount: { template: "<div data-testid='first-run' />" } },
+            stubs: {
+                Sun: true,
+                FirstRunAccount: { template: "<div data-testid='first-run' />" },
+            },
         },
     });
 }
@@ -50,7 +156,33 @@ beforeEach(() => {
     authMock.lastError = null;
     pushMock.mockReset();
     routeMock.query = {};
+    setupProviderMock.mockReset();
+    setupProviderMock.mockResolvedValue({ model: "deepseek-flash" });
+    mockedRequest.mockReset();
+    mockedRequest.mockImplementation(async (path: string) => {
+        if (path === "/instance/mcp/runtimes/node") return notInstalledRuntime as never;
+        if (path === "/instance/mcp/runtimes/node/install") return installedRuntime as never;
+        if (path === "/instance/mcp/catalog") return catalog as never;
+        if (path.endsWith("/add")) return { server: {}, credentialRequired: false } as never;
+        throw new Error(`unexpected request: ${path}`);
+    });
 });
+
+async function openRecommendations() {
+    routeMock.query = { providerSetup: "1" };
+    const wrapper = mountView();
+    await settle();
+    await wrapper.find("#first-run-provider-key").setValue("sk-test");
+    await wrapper.find("form").trigger("submit");
+    await settle();
+    await wrapper.find('[data-testid="onboarding-mcp-recommendations-toggle"]').trigger("click");
+    await settle();
+    return wrapper;
+}
+
+function requestsFor(path: string): number {
+    return mockedRequest.mock.calls.filter(([candidate]) => candidate === path).length;
+}
 
 describe("OnboardingView validation (BL-151)", () => {
     it("uses the existing onboarding shell for the first-run entry", () => {
@@ -140,5 +272,98 @@ describe("OnboardingView validation (BL-151)", () => {
             "Email already registered",
         );
         expect(alert.text()).not.toMatch(/\b(workspace|auth|settings|chat)\./);
+    });
+});
+
+describe("OnboardingView managed MCP runtime", () => {
+    it("缺 Node 时先打开确认，不提前发起安装请求", async () => {
+        const wrapper = await openRecommendations();
+
+        await wrapper
+            .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+            .trigger("click");
+        await settle();
+
+        expect(wrapper.find('[data-testid="onboarding-mcp-runtime-confirm"]').exists()).toBe(true);
+        expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(0);
+        wrapper.unmount();
+    });
+
+    it("取消运行时确认保持零下载、零添加", async () => {
+        const wrapper = await openRecommendations();
+
+        await wrapper
+            .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+            .trigger("click");
+        await settle();
+        await wrapper.find('[data-testid="onboarding-mcp-runtime-cancel"]').trigger("click");
+        await settle();
+
+        expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(0);
+        expect(
+            mockedRequest.mock.calls.filter(([path]) => String(path).endsWith("/add")),
+        ).toHaveLength(0);
+        wrapper.unmount();
+    });
+
+    it("确认后安装 Node，并在原地添加所点 Playwright", async () => {
+        const wrapper = await openRecommendations();
+
+        await wrapper
+            .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+            .trigger("click");
+        await settle();
+        await wrapper
+            .find('[data-testid="onboarding-mcp-runtime-confirm-install"]')
+            .trigger("click");
+        await settle();
+        await settle();
+
+        expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(1);
+        expect(requestsFor("/instance/mcp/catalog/playwright/add")).toBe(1);
+        expect(wrapper.find('[data-testid="onboarding-mcp-runtime-success"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("远程 MCP 不等待 Node，确认后照常添加", async () => {
+        const wrapper = await openRecommendations();
+
+        await wrapper.find('[data-testid="instance-mcp-catalog-add-context7"]').trigger("click");
+        await settle();
+        await wrapper.find('[data-testid="instance-mcp-catalog-confirm-add"]').trigger("click");
+        await settle();
+
+        expect(requestsFor("/instance/mcp/catalog/context7/add")).toBe(1);
+        expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(0);
+        wrapper.unmount();
+    });
+
+    it("安装失败保留确认框并显示重试动作", async () => {
+        mockedRequest.mockImplementation(async (path: string) => {
+            if (path === "/instance/mcp/runtimes/node") return notInstalledRuntime as never;
+            if (path === "/instance/mcp/catalog") return catalog as never;
+            if (path === "/instance/mcp/runtimes/node/install") {
+                throw new Error("network down");
+            }
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = await openRecommendations();
+
+        await wrapper
+            .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+            .trigger("click");
+        await settle();
+        await wrapper
+            .find('[data-testid="onboarding-mcp-runtime-confirm-install"]')
+            .trigger("click");
+        await settle();
+
+        expect(wrapper.find('[data-testid="onboarding-mcp-runtime-install-error"]').exists()).toBe(
+            true,
+        );
+        const retry = wrapper.find('[data-testid="onboarding-mcp-runtime-confirm-install"]');
+        expect(retry.text()).toContain("onboarding.providerWizardMcpRuntimeRetry");
+        expect(retry.attributes("disabled")).toBeUndefined();
+        wrapper.unmount();
     });
 });

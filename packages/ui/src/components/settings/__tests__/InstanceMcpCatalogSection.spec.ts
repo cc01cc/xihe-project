@@ -40,6 +40,24 @@ const runtimeEntry = {
     notes: null,
 };
 
+const remoteEntry = {
+    ...runtimeEntry,
+    id: "context7",
+    name: "Context7",
+    category: "Docs",
+    description: "Versioned documentation lookup",
+    transport: "http",
+    url: "https://mcp.context7.com/mcp",
+    command: null,
+    args: null,
+    runtime: null,
+    browser: null,
+    installSizeBytes: null,
+    toolAllowlist: ["resolve-library-id"],
+    versionLabel: "remote",
+    availability: "ready",
+};
+
 function mountSection(
     props: {
         runtimeInstalled?: boolean;
@@ -60,8 +78,8 @@ beforeEach(() => {
     mockedRequest.mockResolvedValue({
         version: 1,
         updatedAt: "2026-12-01",
-        entries: [runtimeEntry],
-        count: 1,
+        entries: [runtimeEntry, remoteEntry],
+        count: 2,
     });
 });
 
@@ -82,6 +100,7 @@ describe("InstanceMcpCatalogSection", () => {
 
         await install.trigger("click");
         expect(wrapper.emitted("installRuntime")).toHaveLength(1);
+        expect(wrapper.emitted("installRuntime")?.[0]).toEqual(["playwright"]);
         expect(mockedRequest).toHaveBeenCalledTimes(1);
         expect(mockedRequest).toHaveBeenCalledWith("/instance/mcp/catalog");
         wrapper.unmount();
@@ -122,6 +141,50 @@ describe("InstanceMcpCatalogSection", () => {
         const link = wrapper.find('[data-testid="instance-mcp-catalog-runtime-link-playwright"]');
         expect(link.exists()).toBe(true);
         expect(link.attributes("href")).toBe("/resources/mcp");
+        wrapper.unmount();
+    });
+
+    it("runtime 安装完成后通过同一目录事务原地添加所点条目", async () => {
+        const wrapper = mountSection({ runtimeInstalled: true, runtimeVersion: "v24.22.3" });
+        await flushPromises();
+
+        const added = await (
+            wrapper.vm as unknown as {
+                addAfterRuntime: (entryId: string) => Promise<boolean>;
+            }
+        ).addAfterRuntime("playwright");
+        await flushPromises();
+
+        expect(added).toBe(true);
+        expect(mockedRequest).toHaveBeenCalledWith("/instance/mcp/catalog/playwright/add", {
+            method: "POST",
+            body: JSON.stringify({ enabled: false }),
+        });
+        expect(
+            wrapper
+                .find('[data-testid="instance-mcp-catalog-add-playwright"]')
+                .attributes("disabled"),
+        ).toBeDefined();
+        expect(wrapper.emitted("added")).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("远程条目在未装 Node 时仍可完成确认后添加", async () => {
+        const wrapper = mountSection({ runtimeInstalled: false });
+        await flushPromises();
+
+        await wrapper.find('[data-testid="instance-mcp-catalog-add-context7"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-confirm"]').exists()).toBe(true);
+
+        await wrapper.find('[data-testid="instance-mcp-catalog-confirm-add"]').trigger("click");
+        await flushPromises();
+
+        expect(mockedRequest).toHaveBeenCalledWith("/instance/mcp/catalog/context7/add", {
+            method: "POST",
+            body: JSON.stringify({ enabled: false }),
+        });
+        expect(wrapper.emitted("added")).toHaveLength(1);
         wrapper.unmount();
     });
 });
