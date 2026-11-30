@@ -1,12 +1,12 @@
 {
  "schema": "xh-baseline/v1",
- "generatedAt": "2026-11-30T19:33:44.418Z",
+ "generatedAt": "2026-11-30T20:17:36.902Z",
  "reviewedAt": "2026-11-30",
  "generatedFrom": "internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型）+ scripts/check-api-types-drift.mjs",
  "note": "由 --update-baseline 生成；只许缩小（转绿条目必须删）。exclude 每条必须有 reason。",
  "stats": {
-  "pairs": 44,
-  "assertions": 132,
+  "pairs": 43,
+  "assertions": 129,
   "excludedLiteralUnion": 0
  },
  "entries": {
@@ -379,24 +379,6 @@
    },
    {
     "id": "GEN_TO_HAND:SessionRunsResponse",
-    "kind": "GEN_TO_HAND",
-    "code": "TS2344",
-    "message": "Type 'false' does not satisfy the constraint 'true'."
-   },
-   {
-    "id": "EXACT:WorkspaceEnvironment",
-    "kind": "EXACT",
-    "code": "TS2344",
-    "message": "Type 'false' does not satisfy the constraint 'true'."
-   },
-   {
-    "id": "HAND_TO_GEN:WorkspaceEnvironment",
-    "kind": "HAND_TO_GEN",
-    "code": "TS2344",
-    "message": "Type 'false' does not satisfy the constraint 'true'."
-   },
-   {
-    "id": "GEN_TO_HAND:WorkspaceEnvironment",
     "kind": "GEN_TO_HAND",
     "code": "TS2344",
     "message": "Type 'false' does not satisfy the constraint 'true'."
@@ -791,24 +773,6 @@
   },
   {
    "id": "GEN_TO_HAND:SessionRunsResponse",
-   "kind": "GEN_TO_HAND",
-   "code": "TS2344",
-   "message": "Type 'false' does not satisfy the constraint 'true'."
-  },
-  {
-   "id": "EXACT:WorkspaceEnvironment",
-   "kind": "EXACT",
-   "code": "TS2344",
-   "message": "Type 'false' does not satisfy the constraint 'true'."
-  },
-  {
-   "id": "HAND_TO_GEN:WorkspaceEnvironment",
-   "kind": "HAND_TO_GEN",
-   "code": "TS2344",
-   "message": "Type 'false' does not satisfy the constraint 'true'."
-  },
-  {
-   "id": "GEN_TO_HAND:WorkspaceEnvironment",
    "kind": "GEN_TO_HAND",
    "code": "TS2344",
    "message": "Type 'false' does not satisfy the constraint 'true'."
