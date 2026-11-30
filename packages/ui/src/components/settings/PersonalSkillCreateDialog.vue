@@ -27,20 +27,21 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
+import { Badge } from "../ui/badge";
 import {
     buildPersonalSkillCreateRequest,
     mapSkillImportError,
     SKILL_REJECTION_I18N_KEYS,
+    type SkillCreateDraftResult,
 } from "./skillImport";
 
 /**
- * `task-312` · **个人层专用**的「新建技能」对话框（裁定 A：不新增 REST 端点，复用
+ * `task-312` / `task-1696` · 单条「新建技能」对话框（裁定 A：不新增 REST 端点，复用
  * `POST /skills/import` 提交**一条**）。
  *
- * <p><b>为什么名字里有 `Personal`</b>：这个对话框只对 `definitionScope={type:"user"}` 成立 —— 归属人
- * 由 CP 从 token 取（P-189-1），`definition_scope_id` 连字段都没有。实例层没有"新建"入口（实例库
- * 由目录导入/catalog 维护），所以把"个人层专用"写进**文件名**而不是注释里：谁想把它接到实例层，
- * 第一眼就该看见这五个字母。</p>
+ * <p><b>scope 是显式 prop</b>：默认 `user` 保持个人层原行为；实例技能页传 `instance`。请求体只替换
+ * `definitionScope` 外层，字段预检仍复用 `buildPersonalSkillCreateRequest`，避免在 UI 再写一套
+ * 与 CP 漂移的规则。两种 scope 在标题徽标中直接标明，禁止把 user scope 伪装成 instance。</p>
  *
  * <p><b>两条会翻车的点（本组件的全部理由）</b>：</p>
  * <ol>
@@ -61,6 +62,8 @@ const props = defineProps<{
     submit: (payload: SkillImportRequestPayload) => Promise<SkillImportResultPayload>;
     /** 面板已加载的个人技能（只读快照）：用于同名覆盖确认，不参与提交。 */
     existing?: ReadonlyArray<{ name: string; version: number }>;
+    /** Definition scope written by this form. Defaults to the personal layer. */
+    scope?: "instance" | "user";
 }>();
 
 const emit = defineEmits<{
@@ -92,6 +95,36 @@ const pendingOverwrite = ref<{
 } | null>(null);
 
 const canSubmit = computed(() => !submitting.value);
+const scopeLabel = computed(() =>
+    t(props.scope === "instance" ? "settings.skills.badgeInstance" : "resources.layerUser"),
+);
+const dialogDescription = computed(() =>
+    t(
+        props.scope === "instance"
+            ? "settings.skills.subtitle"
+            : "resources.skills.create.description",
+    ),
+);
+
+/**
+ * Field validation remains the personal helper's single implementation. Only the envelope scope
+ * changes here; the item shape (and the deliberate absence of `trusted`) stays identical.
+ */
+function buildScopedCreateRequest(fields: {
+    name: string;
+    description: string;
+    body: string;
+}): SkillCreateDraftResult {
+    const draft = buildPersonalSkillCreateRequest(fields);
+    if (!draft.ok || props.scope !== "instance") return draft;
+    return {
+        ok: true,
+        payload: {
+            definitionScope: { type: "instance" },
+            skills: draft.payload.skills,
+        },
+    };
+}
 
 /** 逐条拒绝的措辞与导入/实例面板**同一张码表**（不另造说法）。 */
 function rejectedReason(code: string): string {
@@ -170,7 +203,7 @@ async function performSubmit(payload: SkillImportRequestPayload): Promise<void> 
 
 async function onSubmit(): Promise<void> {
     if (submitting.value) return;
-    const draft = buildPersonalSkillCreateRequest({
+    const draft = buildScopedCreateRequest({
         name: name.value,
         description: description.value,
         body: body.value,
@@ -210,13 +243,27 @@ const draftErrorReason = computed(() =>
 
 <template>
     <Dialog :open="open" @update:open="(next: boolean) => emit('update:open', next)">
-        <DialogContent width="config" data-testid="personal-skill-create-dialog">
+        <DialogContent
+            width="config"
+            data-testid="personal-skill-create-dialog"
+            :data-scope="props.scope ?? 'user'"
+        >
             <DialogHeader>
-                <DialogTitle data-testid="personal-skill-create-title">
-                    {{ t("resources.skills.create.title") }}
+                <DialogTitle
+                    data-testid="personal-skill-create-title"
+                    class="flex flex-wrap items-center gap-2"
+                >
+                    <span>{{ t("resources.skills.create.cta") }}</span>
+                    <Badge
+                        variant="secondary"
+                        class="text-xs font-normal"
+                        data-testid="skill-create-scope"
+                    >
+                        {{ scopeLabel }}
+                    </Badge>
                 </DialogTitle>
-                <DialogDescription>
-                    {{ t("resources.skills.create.description") }}
+                <DialogDescription data-testid="skill-create-scope-description">
+                    {{ dialogDescription }}
                 </DialogDescription>
             </DialogHeader>
 

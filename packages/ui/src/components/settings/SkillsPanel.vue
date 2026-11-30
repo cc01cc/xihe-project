@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { AlertCircle, ChevronDown, LoaderCircle, Upload } from "@lucide/vue";
+import { AlertCircle, ChevronDown, LoaderCircle, Plus, Upload } from "@lucide/vue";
 
 import { api, type SkillDefinitionSummary } from "../../composables/api";
 import { logger } from "../../lib/logger";
@@ -10,10 +10,11 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 import ResourceDetailLink from "../resources/ResourceDetailLink.vue";
+import PersonalSkillCreateDialog from "./PersonalSkillCreateDialog.vue";
 import SkillsImportDialog from "./SkillsImportDialog.vue";
 
 /**
- * task-83 / task-167 · 实例层「技能」列表 + 导入写面。
+ * task-83 / task-167 / task-1696 · 实例层「技能」列表 + 单条新建 / 批量导入写面。
  *
  * <p>读面的口径（task-83，未变）：openapi `listSkills` 原文「Instance-scope definitions are
  * visible to every authenticated caller」—— 登录即可读，所以**读面不挂权限门**；列表不返回正文，
@@ -38,9 +39,18 @@ const bodies = reactive<Record<string, { loading: boolean; text: string | null; 
 );
 
 const importOpen = ref(false);
+const createOpen = ref(false);
 
 /** 写权限：与 CP 同一个原子（fail-closed —— atom 投影还没到就当作无权限）。 */
 const canImport = computed(() => auth.hasInstanceAtom("MANAGE_SKILL_LIBRARY"));
+const createEntryLabel = computed(
+    () => `${t("settings.skills.badgeInstance")} · ${t("resources.skills.create.cta")}`,
+);
+const existingInstanceSkills = computed(() =>
+    skills.value
+        .filter((skill) => skill.definitionScope?.type === "instance")
+        .map((skill) => ({ name: skill.name, version: skill.version })),
+);
 
 const countLabel = computed(() => t("settings.skills.count", { count: skills.value.length }));
 
@@ -125,11 +135,27 @@ onMounted(() => {
             </span>
             <div class="ml-auto flex flex-wrap items-center gap-2">
                 <!--
-                    task-167：**入口恒在**，无权时置灰而不是隐藏 —— 隐藏会让人以为是产品缺口。
+                    task-1696：单条新建与批量导入都写实例库；两个入口恒在，无权时置灰而不是隐藏。
                     `aria-describedby` 指向下面那条理由，读屏用户也能拿到「为什么点不了」。
                 -->
                 <Button
+                    data-testid="settings-skills-create"
+                    size="sm"
+                    :disabled="!canImport"
+                    :aria-describedby="canImport ? undefined : 'settings-skills-import-reason'"
+                    :title="
+                        canImport
+                            ? t('resources.skills.create.cta')
+                            : t('settings.skills.import.disabledReason')
+                    "
+                    @click="createOpen = true"
+                >
+                    <Plus class="size-3.5" aria-hidden="true" />
+                    {{ createEntryLabel }}
+                </Button>
+                <Button
                     data-testid="settings-skills-import"
+                    variant="outline"
                     size="sm"
                     :disabled="!canImport"
                     :aria-describedby="canImport ? undefined : 'settings-skills-import-reason'"
@@ -183,7 +209,6 @@ onMounted(() => {
             class="rounded-lg border border-dashed border-border px-4 py-8 text-center"
         >
             <p class="text-sm font-medium">{{ t("settings.skills.emptyTitle") }}</p>
-            <p class="mt-1 text-xs text-muted-foreground">{{ t("settings.skills.emptyBody") }}</p>
         </div>
 
         <ul v-else class="space-y-2">
@@ -311,10 +336,14 @@ onMounted(() => {
             </li>
         </ul>
 
-        <p class="text-xs leading-5 text-muted-foreground">
-            {{ t("settings.skills.readOnlyNote") }}
-        </p>
-
+        <PersonalSkillCreateDialog
+            :open="createOpen"
+            :submit="submitImport"
+            :existing="existingInstanceSkills"
+            scope="instance"
+            @update:open="createOpen = $event"
+            @imported="onImported"
+        />
         <SkillsImportDialog
             :open="importOpen"
             :submit="submitImport"
