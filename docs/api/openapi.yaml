@@ -8520,6 +8520,55 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/browser-tools/allowlist:
+    get:
+      tags: [instance]
+      operationId: getBrowserToolsAllowlist
+      summary: Read the effective browser origin allowlist
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Normalized origins and the effective source
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [origins, source, restartRequired]
+                properties:
+                  origins: { type: array, items: { type: string } }
+                  source: { type: string, enum: [settings, environment, unset] }
+                  restartRequired: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [instance]
+      operationId: putBrowserToolsAllowlist
+      summary: Replace the browser origin allowlist
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [origins]
+              properties:
+                origins: { type: array, maxItems: 64, items: { type: string } }
+      responses:
+        '200':
+          description: Saved normalized origins
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [origins, source, restartRequired]
+                properties:
+                  origins: { type: array, items: { type: string } }
+                  source: { type: string, const: settings }
+                  restartRequired: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
