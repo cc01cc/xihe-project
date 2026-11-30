@@ -32,7 +32,11 @@ export const shardMessages = {
         panelPickerReset: "重置为默认设置",
         panelPickerMoveUp: "上移磁贴",
         panelPickerMoveDown: "下移磁贴",
-        panelPickerEmpty: "没有匹配的面板。",
+        panelPickerSearchEmptyTitle: "没有匹配的面板",
+        panelPickerSearchEmptyBody: "换个名称，或清空搜索回到钉住的面板。",
+        panelPickerClearSearch: "清空搜索",
+        panelPickerUnavailableTitle: "没有可用面板",
+        panelPickerUnavailableBody: "重置面板设置以恢复默认面板列表。",
         // task-155：容器页签行溢出下拉触发器（照右栏 dockOverflow 形态，主栏页签语义）。
         containerOverflow: "更多页签",
         // task-184（BL-561 扩展 / D-1600 ③）：跨组移动做不了时的播报。**不做静默 no-op**。
@@ -191,7 +195,12 @@ export const shardMessages = {
         panelPickerReset: "Reset to defaults",
         panelPickerMoveUp: "Move tile up",
         panelPickerMoveDown: "Move tile down",
-        panelPickerEmpty: "No matching panel.",
+        panelPickerSearchEmptyTitle: "No matching panels",
+        panelPickerSearchEmptyBody:
+            "Try another name, or clear the search to return to pinned panels.",
+        panelPickerClearSearch: "Clear search",
+        panelPickerUnavailableTitle: "No panels available",
+        panelPickerUnavailableBody: "Reset panel settings to restore the default panel list.",
         // task-155: overflow dropdown trigger for container tab rows (right-row form, main-tab semantics).
         containerOverflow: "More tabs",
         // task-184 (BL-561 extension / D-1600 ③): announced when a cross-container move cannot run.

@@ -145,9 +145,10 @@ function handleRenameKeydown(e: KeyboardEvent) {
         class="group relative flex items-center gap-2 px-3 py-0.5 rounded-lg cursor-pointer transition-colors"
         :class="[
             isActive
-                ? 'bg-accent text-accent-foreground'
+                ? 'bg-selected-bg text-selected-fg'
                 : 'hover:bg-accent/50 text-sidebar-foreground',
         ]"
+        :data-active="isActive ? 'true' : undefined"
         :style="indent ? { paddingLeft: '2rem' } : grouped ? { paddingLeft: '1rem' } : undefined"
         role="button"
         tabindex="0"
@@ -157,6 +158,12 @@ function handleRenameKeydown(e: KeyboardEvent) {
         @keydown="handleKeydown"
         @contextmenu="canOpenActions && handleContextMenu($event)"
     >
+        <span
+            v-if="isActive"
+            aria-hidden="true"
+            data-selected-indicator
+            class="pointer-events-none absolute inset-y-1 start-1 w-0.5 rounded-full bg-selected-indicator"
+        />
         <div v-if="isRenaming" class="flex-1 min-w-0">
             <input
                 v-model="renameValue"

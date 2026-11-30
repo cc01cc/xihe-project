@@ -119,6 +119,9 @@
     --color-muted-foreground: var(--muted-foreground);
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
+    --color-selected-bg: var(--selected-bg);
+    --color-selected-fg: var(--selected-fg);
+    --color-selected-indicator: var(--selected-indicator);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
     --color-border: var(--border);
@@ -311,12 +314,20 @@
     /*
      * task-48 M2：颜色 token 已迁出本文件 —— 5 个 shadcn base color 方案在
      * styles/themes/color-shadcn-{neutral,gray,slate,stone,zinc}.css（neutral 是默认）。
-     * 本块只保留**非颜色** token（层级 z / 移动安全区 / 字号 / 行高 / 圆角 / 间距）。
+     * 本块只保留**共享几何** token，以及 task-1642 的三个派生选中态 token。
      *
      * --surface-canvas 是本仓的历史别名（全局条与设置左栏底色），统一指向官方 --sidebar，
      * 这样它跟着方案自动变，不再自带一套灰阶。
      */
     --surface-canvas: var(--sidebar);
+
+    /*
+     * task-1642：跨组件的「当前项」只消费这三个语义 token。
+     * 底面与指示条从 --primary 派生；正文保持 --foreground，避免为了染色牺牲 4.5:1。
+     */
+    --selected-bg: color-mix(in oklab, var(--primary) 14%, var(--card));
+    --selected-fg: var(--foreground);
+    --selected-indicator: var(--primary);
 
     /*
      * task-130（D-1910）：会话列宽 —— 单列 fluid-then-cap（先流式、到上限封顶）。
@@ -362,7 +373,8 @@
  * 原「色彩方案语义角色」注释（C2′ 的 action/bubble/link/badge 四段 + C1/C3 覆盖说明 + 边框三级
  * --border-strong/--border-subtle）已随 token 一并下线 —— 现在颜色只有一套语义角色，取值全部来自
  * styles/themes/color-shadcn-{neutral,gray,slate,stone,zinc}.css，本文件不再定义任何颜色 token。
- * 唯一保留的自有颜色别名是 --surface-canvas（→ 官方 --sidebar），见文件顶部 :root。
+ * 自有颜色只剩 --surface-canvas 别名与 --selected-* 派生值；后者只消费官方
+ * --primary / --foreground / --card，不新增基础色值。
  */
     /* A″ 主档 10px；`rounded-sm` 档（calc(radius - 4px)）= 6px，小控件不再方正。 */
     --radius: 0.625rem;

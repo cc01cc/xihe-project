@@ -1,7 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ArrowDown, ArrowUp, Check, RotateCcw, Search, SlidersHorizontal } from "@lucide/vue";
+import {
+    ArrowDown,
+    ArrowUp,
+    Check,
+    LayoutGrid,
+    RotateCcw,
+    Search,
+    SlidersHorizontal,
+    X,
+} from "@lucide/vue";
+import { Button } from "../../../components/ui/button";
+import {
+    Empty,
+    EmptyContent,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from "../../../components/ui/empty";
 import { Switch } from "../../../components/ui/switch";
 import { usePanelPickerCatalog, type PanelPickerEntry } from "../composables/usePanelPickerCatalog";
 import { panelIconOf } from "./panelIcons";
@@ -144,6 +162,13 @@ function resetDefaults(): void {
     keyboardActive.value = -1;
 }
 
+function clearSearch(): void {
+    query.value = "";
+    activeIndex.value = 0;
+    keyboardActive.value = -1;
+    void nextTick(() => searchRef.value?.focus());
+}
+
 /** 钉住开关：直接走目录的 toggle。断开时禁用（至少留一块磁贴），避免「打开」被清空。 */
 const pinnedCount = computed(() => catalog.pinnedViews.value.length);
 function toggleEntryPin(entry: PanelPickerEntry): void {
@@ -243,13 +268,61 @@ onBeforeUnmount(() => {
                     </button>
                 </div>
 
-                <div
+                <Empty
                     v-if="candidates.length === 0"
-                    class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
                     data-testid="dock-panel-picker-empty"
+                    class="border border-dashed border-border bg-muted/20 py-8"
+                    role="status"
                 >
-                    {{ t("workspace.panelPickerEmpty") }}
-                </div>
+                    <EmptyHeader class="gap-1">
+                        <EmptyMedia variant="icon">
+                            <Search
+                                v-if="searchTerm.length > 0"
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                            <LayoutGrid v-else class="size-4" aria-hidden="true" />
+                        </EmptyMedia>
+                        <EmptyTitle>
+                            {{
+                                searchTerm.length > 0
+                                    ? t("workspace.panelPickerSearchEmptyTitle")
+                                    : t("workspace.panelPickerUnavailableTitle")
+                            }}
+                        </EmptyTitle>
+                        <EmptyDescription>
+                            {{
+                                searchTerm.length > 0
+                                    ? t("workspace.panelPickerSearchEmptyBody")
+                                    : t("workspace.panelPickerUnavailableBody")
+                            }}
+                        </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                        <Button
+                            v-if="searchTerm.length > 0"
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid="dock-panel-picker-clear-search"
+                            @click="clearSearch"
+                        >
+                            <X class="size-3.5" aria-hidden="true" />
+                            {{ t("workspace.panelPickerClearSearch") }}
+                        </Button>
+                        <Button
+                            v-else
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid="dock-panel-picker-reset-empty"
+                            @click="resetDefaults"
+                        >
+                            <RotateCcw class="size-3.5" aria-hidden="true" />
+                            {{ t("workspace.panelPickerReset") }}
+                        </Button>
+                    </EmptyContent>
+                </Empty>
 
                 <!-- 搜索态：结果列表；role=listbox + option，键盘选中项由 aria-activedescendant 指向。 -->
                 <ul

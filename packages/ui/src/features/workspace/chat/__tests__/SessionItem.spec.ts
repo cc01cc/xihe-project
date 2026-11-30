@@ -15,16 +15,19 @@ describe("SessionItem", () => {
         expect(wrapper.text()).toContain("My Chat");
     });
 
-    it("applies active class when isActive is true", () => {
+    it("uses the shared selected token and exposes the active state", () => {
         const session = { id: "s1", title: "Active", updatedAt: new Date().toISOString() };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: true },
         });
-        const classes = wrapper.find("div").classes();
-        const hasActive = classes.some(
-            (c: string) => c.includes("active") || c.includes("Active") || c.includes("bg-"),
-        );
-        expect(hasActive).toBe(true);
+        const row = wrapper.get('[data-testid="session-item"]');
+        expect(row.classes()).toContain("bg-selected-bg");
+        expect(row.classes()).toContain("text-selected-fg");
+        expect(row.classes()).not.toContain("bg-accent");
+        expect(row.classes()).not.toContain("text-accent-foreground");
+        expect(row.attributes("data-active")).toBe("true");
+        expect(row.attributes("aria-current")).toBe("page");
+        expect(row.find("[data-selected-indicator]").exists()).toBe(true);
     });
 
     it("renders clickable session", () => {
@@ -134,7 +137,7 @@ describe("SessionItem 行内 ⋯（task-89 ③）", () => {
         await flushPromises();
         expect(wrapper.find('[data-testid="session-item-more-rename"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="session-item-more-delete"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="session-item-more-workspace-settings"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="session-item-more-session-settings"]').exists()).toBe(
             true,
         );
         // 打开菜单不得顺带选中会话（@click.stop 的判别力）。
@@ -142,8 +145,13 @@ describe("SessionItem 行内 ⋯（task-89 ③）", () => {
         wrapper.unmount();
     });
 
-    it("canMutate=false 时不渲染 ⋯", () => {
-        const session = { id: "s1", title: "RO", updatedAt: new Date().toISOString() };
+    it("canMutate=false 时，工作区会话不渲染 ⋯", () => {
+        const session = {
+            id: "s1",
+            title: "RO",
+            workspaceId: "w1",
+            updatedAt: new Date().toISOString(),
+        };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false, canMutate: false },
         });
