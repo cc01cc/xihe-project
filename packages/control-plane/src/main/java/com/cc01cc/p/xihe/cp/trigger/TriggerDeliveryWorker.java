@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,9 +57,8 @@ public class TriggerDeliveryWorker {
 
     /** Visible for targeted tests; returns the number of claimed deliveries. */
     public int runOnce() {
-        Instant now = Instant.now();
-        List<TriggerRecords.DeliveryClaim> claimed = deliveries.claimDue(leaseOwner, now,
-                now.plusMillis(leaseMillis), batchSize);
+        List<TriggerRecords.DeliveryClaim> claimed =
+                deliveries.claimDue(leaseOwner, leaseMillis, batchSize);
         for (TriggerRecords.DeliveryClaim claim : claimed) {
             try {
                 actionService.executeClaimed(claim);

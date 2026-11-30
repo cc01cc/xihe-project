@@ -167,19 +167,21 @@ class TriggerFoundationIntegrationTest {
         publishTaskEvent(fixture, "task-lease");
         fanout.fanOutOnce();
         UUID deliveryId = admin.deliveries(fixture.workspaceId(), 10).getFirst().id();
+        assertEquals(Boolean.TRUE, jdbc.queryForObject(
+                "SELECT status = 'pending' AND next_attempt_at <= CURRENT_TIMESTAMP"
+                        + " FROM trigger_deliveries WHERE id = ?",
+                Boolean.class, deliveryId));
 
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             Future<List<TriggerRecords.DeliveryClaim>> first = pool.submit(() -> {
                 start.await();
-                return deliveryStore.claimDue("worker-a", Instant.now(),
-                        Instant.now().plusSeconds(30), 10);
+                return deliveryStore.claimDue("worker-a", 30_000L, 10);
             });
             Future<List<TriggerRecords.DeliveryClaim>> second = pool.submit(() -> {
                 start.await();
-                return deliveryStore.claimDue("worker-b", Instant.now(),
-                        Instant.now().plusSeconds(30), 10);
+                return deliveryStore.claimDue("worker-b", 30_000L, 10);
             });
             start.countDown();
             int claims = first.get().size() + second.get().size();
@@ -279,12 +281,12 @@ class TriggerFoundationIntegrationTest {
         publishTaskEvent(fixture, "task-lease-reclaim");
         fanout.fanOutOnce();
 
-        Instant firstSeen = Instant.now();
-        TriggerRecords.DeliveryClaim stale = deliveryStore.claimDue(
-                "stale-worker", firstSeen, firstSeen.minusMillis(1), 10).getFirst();
-        Instant secondSeen = Instant.now();
-        TriggerRecords.DeliveryClaim reclaimed = deliveryStore.claimDue(
-                "new-worker", secondSeen, secondSeen.plusSeconds(30), 10).getFirst();
+        TriggerRecords.DeliveryClaim stale =
+                deliveryStore.claimDue("stale-worker", 30_000L, 10).getFirst();
+        jdbc.update("UPDATE trigger_deliveries SET lease_expires_at ="
+                + " CURRENT_TIMESTAMP - INTERVAL '1 millisecond' WHERE id = ?", stale.id());
+        TriggerRecords.DeliveryClaim reclaimed =
+                deliveryStore.claimDue("new-worker", 30_000L, 10).getFirst();
 
         assertEquals(stale.id(), reclaimed.id());
         assertEquals(2, reclaimed.attempts());
@@ -304,8 +306,8 @@ class TriggerFoundationIntegrationTest {
                 objectNode("selector", "self", "title", "Single notification"));
         publishTaskEvent(fixture, "task-single-notification");
         fanout.fanOutOnce();
-        TriggerRecords.DeliveryClaim claim = deliveryStore.claimDue(
-                "single-worker", Instant.now(), Instant.now().plusSeconds(30), 10).getFirst();
+        TriggerRecords.DeliveryClaim claim =
+                deliveryStore.claimDue("single-worker", 30_000L, 10).getFirst();
 
         actionService.executeClaimed(claim);
         assertThrows(IllegalStateException.class,
@@ -323,8 +325,8 @@ class TriggerFoundationIntegrationTest {
                 objectNode("selector", "self", "title", "Commit hint"));
         publishTaskEvent(fixture, "task-commit-hint");
         fanout.fanOutOnce();
-        TriggerRecords.DeliveryClaim claim = deliveryStore.claimDue(
-                "commit-worker", Instant.now(), Instant.now().plusSeconds(30), 10).getFirst();
+        TriggerRecords.DeliveryClaim claim =
+                deliveryStore.claimDue("commit-worker", 30_000L, 10).getFirst();
         List<TriggerRecords.NotificationHint> hints = new ArrayList<>();
         TriggerDeliveryActionService transactionalAction = new TriggerDeliveryActionService(
                 deliveryStore, actionRegistry, hints::add, audit);
@@ -347,8 +349,8 @@ class TriggerFoundationIntegrationTest {
                 objectNode("selector", "self", "title", "Rollback hint"));
         publishTaskEvent(fixture, "task-rollback-hint");
         fanout.fanOutOnce();
-        TriggerRecords.DeliveryClaim claim = deliveryStore.claimDue(
-                "rollback-worker", Instant.now(), Instant.now().plusSeconds(30), 10).getFirst();
+        TriggerRecords.DeliveryClaim claim =
+                deliveryStore.claimDue("rollback-worker", 30_000L, 10).getFirst();
         List<TriggerRecords.NotificationHint> hints = new ArrayList<>();
         TriggerDeliveryActionService transactionalAction = new TriggerDeliveryActionService(
                 deliveryStore, actionRegistry, hints::add, audit);

@@ -92,8 +92,12 @@ public class TriggerDeliveryStore {
                 subscription.handlerKind().wireName(), subscription.actionKind().wireName());
     }
 
+    /**
+     * Claims due deliveries using the database clock for both eligibility and lease expiry.
+     * Keeping both decisions on the same clock avoids host/container clock skew.
+     */
     public List<TriggerRecords.DeliveryClaim> claimDue(
-            String leaseOwner, Instant now, Instant leaseUntil, int limit) {
+            String leaseOwner, long leaseMillis, int limit) {
         return jdbc.query("""
                 WITH picked AS (
                     SELECT id
@@ -112,9 +116,10 @@ public class TriggerDeliveryStore {
                 SET status = 'leased',
                     attempts = d.attempts + 1,
                     lease_owner = ?,
-                    lease_expires_at = ?,
-                    started_at = COALESCE(d.started_at, ?),
-                    updated_at = ?
+                    lease_expires_at =
+                        CURRENT_TIMESTAMP + (?::double precision * INTERVAL '1 millisecond'),
+                    started_at = COALESCE(d.started_at, CURRENT_TIMESTAMP),
+                    updated_at = CURRENT_TIMESTAMP
                 FROM picked
                 WHERE d.id = picked.id
                 RETURNING d.id, d.event_id, d.subscription_id, d.attempts, d.lease_owner
@@ -124,9 +129,7 @@ public class TriggerDeliveryStore {
                 rs.getObject("subscription_id", UUID.class),
                 rs.getInt("attempts"),
                 rs.getString("lease_owner")),
-                MAX_ATTEMPTS, limit, leaseOwner,
-                TriggerEventStore.timestamp(leaseUntil), TriggerEventStore.timestamp(now),
-                TriggerEventStore.timestamp(now));
+                MAX_ATTEMPTS, limit, leaseOwner, leaseMillis);
     }
 
     public Optional<TriggerRecords.DeliveryContext> loadContext(UUID deliveryId) {
