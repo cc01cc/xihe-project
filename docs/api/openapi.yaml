@@ -201,7 +201,7 @@ paths:
       requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/WorkspaceCreateRequest' } } } }
       responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }, '400': { $ref: '#/components/responses/Problem' }, '409': { description: 'BACKEND_DISABLED (effective storageMode=managed_import needs the frozen docker backend; create direct_attach with hostPath + windows-host/windows-mxc) or another create conflict' } }
   /api/v1/workspaces/{workspaceId}:
-    get: { tags: [workspace], operationId: getWorkspace, summary: Get one workspace by id, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: Workspace, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }, '404': { $ref: '#/components/responses/Problem' } } }
+    get: { tags: [workspace], operationId: getWorkspace, summary: Get one workspace by id, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }, { in: query, name: includeRuntimeEnvValues, required: false, schema: { type: boolean, default: false }, description: 'task-1663: include non-sensitive runtimeEnv var values. Honored only for a workspace owner/admin; secret values are never returned. The default metadata view carries key names, provenance and credential reference ids only.' }], responses: { '200': { description: Workspace, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }, '404': { $ref: '#/components/responses/Problem' } } }
     patch: { tags: [workspace], operationId: updateWorkspace, summary: Update workspace settings, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/WorkspaceUpdateRequest' } } } }, responses: { '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }, '404': { $ref: '#/components/responses/Problem' } } }
     delete: { tags: [workspace], operationId: deleteWorkspace, summary: Delete a workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '204': { description: Logically deleted }, '404': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces/{workspaceId}/nested-repos:
@@ -9509,9 +9509,86 @@ components:
     MemberPresetUpdateRequest: { type: object, required: [role], properties: { role: { type: string, enum: [EDITOR, VIEWER] } } }
     MemberCandidateView: { type: object, additionalProperties: false, required: [userId, username], properties: { userId: { type: string, format: uuid }, username: { type: string }, email: { type: [string, 'null'], description: 'Optional account email (task-1413).' }, name: { type: [string, 'null'] } } }
     AuthResponse: { type: object, properties: { accessToken: { type: string }, refreshToken: { type: string }, user: { type: object }, workspaceId: { type: [string, 'null'], description: 'The account first active workspace, or null when it has none yet (PLAN-0614 blank start: register/login/refresh never create a workspace; the user creates the first one explicitly).' } } }
-    Workspace: { type: object, required: [id, name, ownerId, storageBackend, storageRef, storageMode, executionMode, generation], properties: { id: { type: string }, name: { type: string }, description: { type: [string, 'null'] }, ownerId: { type: string, description: 'PLAN-0610 W4b: derived from the workspace''s earliest-granted WS_OWNER role binding (workspaces.owner_id was dropped by V89). The contract field is unchanged; it is null only for a workspace without an owner binding.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'], description: 'Canonical host path only for the owner/admin; null for ordinary members. Never a display or authorization substitute.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }, workspaceRole: { type: [string, 'null'], enum: [OWNER, EDITOR, VIEWER, null], description: 'PLAN-0559 canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.' }, canWrite: { type: boolean, description: 'PLAN-0559 UI hint; CP remains authoritative.' }, generation: { type: integer }, roots: { type: array, description: 'PLAN-0639: ordered root projection [{id, alias, position}]. Root[0].id == workspace.id (primary root invariant).' }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time } } }
-    WorkspaceCreateRequest: { type: object, required: [name, storageMode], properties: { name: { type: string }, description: { type: [string, 'null'] }, profile: { type: string, enum: [strict, coding, isolated], default: coding, description: 'Docker-only sandbox profile (requires the frozen docker backend).' }, image: { type: string, description: 'Docker-only allowlisted image (requires the frozen docker backend).' }, storageMode: { type: string, enum: [managed_import, direct_attach], description: 'Required. The docker backend is frozen, so the only usable value is direct_attach (with hostPath + executionMode windows-mxc|windows-host); managed_import is rejected with 409 BACKEND_DISABLED while the backend stays frozen and is kept only for the future thaw.' }, hostPath: { type: string, description: 'Required for direct_attach (legacy single-root form); mutually exclusive with roots[]. Runtime validates the absolute directory. This request field is never echoed to ordinary members.' }, roots: { type: array, minItems: 1, description: 'PLAN-0639 multi-root: ordered root list. Mutually exclusive with hostPath. Each root.path is an absolute host directory (direct_attach). Root[0] is the primary root. Nested roots (fully-contained) are allowed; partial overlap is rejected 400 INVALID_ROOT_OVERLAP.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } }
-    WorkspaceUpdateRequest: { type: object, properties: { name: { type: string }, description: { type: [string, 'null'] } } }
+    Workspace: { type: object, required: [id, name, ownerId, storageBackend, storageRef, storageMode, executionMode, generation, runtimeEnv], properties: { id: { type: string }, name: { type: string }, description: { type: [string, 'null'] }, ownerId: { type: string, description: 'PLAN-0610 W4b: derived from the workspace''s earliest-granted WS_OWNER role binding (workspaces.owner_id was dropped by V89). The contract field is unchanged; it is null only for a workspace without an owner binding.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'], description: 'Canonical host path only for the owner/admin; null for ordinary members. Never a display or authorization substitute.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }, workspaceRole: { type: [string, 'null'], enum: [OWNER, EDITOR, VIEWER, null], description: 'PLAN-0559 canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.' }, canWrite: { type: boolean, description: 'PLAN-0559 UI hint; CP remains authoritative.' }, generation: { type: integer }, roots: { type: array, description: 'PLAN-0639: ordered root projection [{id, alias, position}]. Root[0].id == workspace.id (primary root invariant).' }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvView' } } }
+    WorkspaceCreateRequest: { type: object, required: [name, storageMode], properties: { name: { type: string }, description: { type: [string, 'null'] }, profile: { type: string, enum: [strict, coding, isolated], default: coding, description: 'Docker-only sandbox profile (requires the frozen docker backend).' }, image: { type: string, description: 'Docker-only allowlisted image (requires the frozen docker backend).' }, storageMode: { type: string, enum: [managed_import, direct_attach], description: 'Required. The docker backend is frozen, so the only usable value is direct_attach (with hostPath + executionMode windows-mxc|windows-host); managed_import is rejected with 409 BACKEND_DISABLED while the backend stays frozen and is kept only for the future thaw.' }, hostPath: { type: string, description: 'Required for direct_attach (legacy single-root form); mutually exclusive with roots[]. Runtime validates the absolute directory. This request field is never echoed to ordinary members.' }, roots: { type: array, minItems: 1, description: 'PLAN-0639 multi-root: ordered root list. Mutually exclusive with hostPath. Each root.path is an absolute host directory (direct_attach). Root[0] is the primary root. Nested roots (fully-contained) are allowed; partial overlap is rejected 400 INVALID_ROOT_OVERLAP.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }, runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvDeclaration' } } }
+    WorkspaceUpdateRequest: { type: object, properties: { name: { type: string }, description: { type: [string, 'null'] }, runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvDeclaration' } } }
+
+    WorkspaceRuntimeEnvDeclaration:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1663: the workspace layer of runtime env injection. This is NOT the ConfigService
+        env overlay (source=env), Job env, stdio MCP env or plugin runner env. The declaration is
+        projected into sandboxSpec.env (the single storage node) and covered by sandboxSpecHash.
+        Keys are compared case-insensitively and must be in the instance allowlist. vars carry
+        non-sensitive values only; secretRefs carry credential references only, never plaintext.
+      properties:
+        vars:
+          type: object
+          propertyNames: { pattern: '^[A-Za-z_][A-Za-z0-9_]{0,127}$' }
+          additionalProperties: { type: string }
+          description: 'Non-sensitive runtime variables. Keys must be allowed by the instance policy and must not collide with a reserved key; duplicate keys that differ only by case answer 400 RUNTIME_ENV_DUPLICATE_KEY. Entry count and value length are bounded by WorkspaceRuntimeEnvPolicy.'
+        secretRefs:
+          type: array
+          items: { $ref: '#/components/schemas/WorkspaceRuntimeEnvSecretRef' }
+          description: 'Credential references only. The secret value is resolved by CP at job start through the existing credential vault and is never stored in the declaration, sandboxSpec, logs or any response.'
+    WorkspaceRuntimeEnvSecretRef:
+      type: object
+      additionalProperties: false
+      required: [key, credentialId, field]
+      properties:
+        key: { type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,127}$', description: 'Environment key to inject; compared case-insensitively and canonicalised to upper case.' }
+        credentialId: { type: string, format: uuid, description: 'Existing credential vault row. Only a WORKSPACE-owned credential of this workspace or an INSTANCE-owned credential may be referenced; a USER-owned row answers 400 RUNTIME_ENV_CREDENTIAL_OWNER_UNSUPPORTED.' }
+        field: { type: string, enum: [token, accessKey, secretKey], description: 'Payload field inside the credential: token for kind=token; accessKey/secretKey for kind=key_pair. A mismatch answers 400 RUNTIME_ENV_SECRET_FIELD_MISMATCH.' }
+    WorkspaceRuntimeEnvVarView:
+      type: object
+      additionalProperties: false
+      required: [key, source, valuePresent]
+      properties:
+        key: { type: string }
+        source: { type: string, enum: [workspace] }
+        valuePresent: { type: boolean }
+        value: { type: [string, 'null'], description: 'Non-sensitive value. null unless the request set includeRuntimeEnvValues=true and the caller is a workspace owner/admin; secret values never appear here.' }
+    WorkspaceRuntimeEnvSecretRefView:
+      type: object
+      additionalProperties: false
+      required: [key, credentialId, field, source, status, resolvable]
+      properties:
+        key: { type: string }
+        credentialId: { type: string, format: uuid }
+        field: { type: string, enum: [token, accessKey, secretKey] }
+        source: { type: string, enum: [workspace] }
+        status: { type: string, enum: [active, disabled, missing], description: 'Credential row status at read time; missing means the id no longer resolves.' }
+        resolvable: { type: boolean, description: 'true only when the credential is active and the effective principal holds the credential_use authorization; false is fail-closed at job start.' }
+    WorkspaceRuntimeEnvEffectiveKey:
+      type: object
+      additionalProperties: false
+      required: [key, source, secret, resolvable]
+      properties:
+        key: { type: string }
+        source: { type: string, enum: [workspace, instance-default] }
+        secret: { type: boolean }
+        resolvable: { type: boolean }
+    WorkspaceRuntimeEnvPolicy:
+      type: object
+      additionalProperties: false
+      required: [allowedKeys, reservedKeys, defaultKeys, maxVars, maxValueLength]
+      properties:
+        allowedKeys: { type: array, items: { type: string }, description: 'Instance-level allowlist. A workspace declaration outside this set answers 400 RUNTIME_ENV_KEY_NOT_ALLOWED.' }
+        reservedKeys: { type: array, items: { type: string }, description: 'Instance-managed keys that a workspace may neither declare nor override.' }
+        defaultKeys: { type: array, items: { type: string }, description: 'Keys the instance supplies when the workspace does not declare them. Values are never returned.' }
+        maxVars: { type: integer, minimum: 0 }
+        maxValueLength: { type: integer, minimum: 0 }
+    WorkspaceRuntimeEnvView:
+      type: object
+      additionalProperties: false
+      description: 'task-1663 read-only metadata. It returns key names, provenance and credential reference ids only; secret plaintext never crosses this boundary. Non-sensitive var values appear only when includeRuntimeEnvValues=true and the caller is a workspace owner/admin.'
+      required: [vars, secretRefs, effective, policy]
+      properties:
+        vars: { type: array, items: { $ref: '#/components/schemas/WorkspaceRuntimeEnvVarView' } }
+        secretRefs: { type: array, items: { $ref: '#/components/schemas/WorkspaceRuntimeEnvSecretRefView' } }
+        effective: { type: array, items: { $ref: '#/components/schemas/WorkspaceRuntimeEnvEffectiveKey' }, description: 'Keys the next job receives after workspace declaration + instance defaults; keys and provenance only, never values.' }
+        policy: { $ref: '#/components/schemas/WorkspaceRuntimeEnvPolicy' }
     WorkspaceAgentPermission: { type: object, additionalProperties: false, required: [actionClass], properties: { actionClass: { type: string }, resource: { type: string, default: '*' } } }
     WorkspaceAgentView: { type: object, required: [principalId, name, createdAt, permissionsSnapshot, bound, disabled, presetIds], properties: { presetIds: { type: array, items: { type: string, format: uuid }, description: 'PLAN-0629 (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.' }, principalId: { type: string, format: uuid }, name: { type: string }, templateId: { type: [string, 'null'] }, templateName: { type: [string, 'null'] }, createdAt: { type: string, format: date-time }, bound: { type: boolean, description: 'D26 + D-174: whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false = no cap binding yet (the caller''s own owned rows merge in as discoverable) — a seeded workspace preset binding still provides reach, and effective rights are always preset ∩ cap.' }, disabled: { type: boolean, description: 'D27: the principal is disabled (disabledAt set); the UI must block selection and show the disabled badge.' }, hooks: { type: [object, 'null'], description: 'PLAN-0625 V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).' }, contextPolicy: { type: [object, 'null'], description: 'PLAN-0629 M1 (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since task-16, the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.' }, permissionsSnapshot: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'Frozen cap stored on the Workspace binding (D-174: always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.' }, capSource: { type: [string, 'null'], description: 'D-1109: how the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).' }, isDefault: { type: boolean, description: 'task-106 (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.' } } }
     WorkspaceAgentListResponse: { type: object, required: [agents], properties: { agents: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentView' } }, bindableCandidates: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentBindableCandidateView' }, description: 'task-930: present ONLY when the request sets includeBindable=true; omitted otherwise, so the default envelope stays exactly {agents}.' } } }
@@ -10724,6 +10801,9 @@ components:
         snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
         on a child session, updatedBy after a write) are optional rather than always present.
         CP does not re-resolve the upper layers to produce it: values are what this session holds.
+        Runtime env injection is not part of this document in v1: sessions inherit the workspace runtimeEnv
+        declaration by reference at job start. If a later version allows session overrides, they must be
+        restricted to the instance allowlist and frozen into this snapshot.
       required: [digest, capturedAt, values]
       properties:
         digest: { type: string, description: 'sha256 over the canonical (key, value) pairs, so a client can tell two snapshots apart without diffing every key.' }
@@ -11584,7 +11664,7 @@ components:
         requestId: { type: string }
     RagIngestResponse: { type: object, required: [status, chunks, docIds], properties: { status: { type: string }, chunks: { type: integer }, docIds: { type: array, items: { type: string } } } }
     RagStatsResponse: { type: object, required: [totalDocuments], properties: { totalDocuments: { type: integer } } }
-    WorkspaceExecutionSpec: { type: object, required: [workspaceId, generation, sandboxSpecHash, sandboxSpec, storageBackend, storageRef, storageMode, executionMode], properties: { workspaceId: { type: string }, generation: { type: integer }, sandboxSpecHash: { type: string }, sandboxSpec: { type: object, additionalProperties: true }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'] }, roots: { type: array, description: 'PLAN-0639: ordered root list [{rootId, hostPath}]. Runtime hydrate reads this to register per-root canonical paths. hostPath == roots[0].hostPath (legacy compat).' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } }
+    WorkspaceExecutionSpec: { type: object, required: [workspaceId, generation, sandboxSpecHash, sandboxSpec, storageBackend, storageRef, storageMode, executionMode], properties: { workspaceId: { type: string }, generation: { type: integer }, sandboxSpecHash: { type: string }, sandboxSpec: { type: object, additionalProperties: true, description: 'task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'] }, roots: { type: array, description: 'PLAN-0639: ordered root list [{rootId, hostPath}]. Runtime hydrate reads this to register per-root canonical paths. hostPath == roots[0].hostPath (legacy compat).' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } }
     WorkspaceRootCreateRequest:
       type: object
       additionalProperties: false
@@ -11621,7 +11701,7 @@ components:
         path: { type: string, description: 'Workspace-relative POSIX path.' }
         type: { type: string, enum: [nested, gitdir, submodule, bare, symlink] }
         declared: { type: boolean, description: 'Whether the path is already a declared root of this workspace.' }
-    WorkspaceEnvironment: { type: object, required: [workspaceId, status, storageBackend, storageRef, storageMode, executionMode, capability, jobCapability, runtime], properties: { workspaceId: { type: string }, status: { type: string }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'], description: 'Canonical host path only for the owner/admin; null for ordinary members.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }, capability: { $ref: '#/components/schemas/BackendCapabilitySnapshot' }, jobCapability: { $ref: '#/components/schemas/WorkspaceJobCapability' }, executionSpec: { type: object, additionalProperties: true }, runtime: { type: object, additionalProperties: true, description: 'Runtime view. PLAN-0391 additive keys: activeJobCount (integer), releaseOperationId (string|null), reason (USER_RELEASED|AUTO_EVICT|DESTROYED|CLEANUP_FAILED|RUNTIME_UNAVAILABLE|null).' } } }
+    WorkspaceEnvironment: { type: object, description: 'task-1663 naming note: this route/schema describes the execution environment (storage, backend capability, materialization, Job capability), NOT runtime env injection. Runtime env declarations and metadata live on Workspace.runtimeEnv.', required: [workspaceId, status, storageBackend, storageRef, storageMode, executionMode, capability, jobCapability, runtime], properties: { workspaceId: { type: string }, status: { type: string }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'], description: 'Canonical host path only for the owner/admin; null for ordinary members.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }, capability: { $ref: '#/components/schemas/BackendCapabilitySnapshot' }, jobCapability: { $ref: '#/components/schemas/WorkspaceJobCapability' }, executionSpec: { type: object, additionalProperties: true }, runtime: { type: object, additionalProperties: true, description: 'Runtime view. PLAN-0391 additive keys: activeJobCount (integer), releaseOperationId (string|null), reason (USER_RELEASED|AUTO_EVICT|DESTROYED|CLEANUP_FAILED|RUNTIME_UNAVAILABLE|null).' } } }
     WorkspaceJob:
       type: object
       description: 'Workspace-scoped durable Job response. `jobId` is `workspace_jobs.id`; `runtimeJobId` is the opaque Runtime backend handle. No Ledger identifiers are exposed. `succeeded`/`timeout`/`orphaned` retain the current Job status vocabulary.'
@@ -11658,7 +11738,7 @@ components:
         sessionId: { type: [string, 'null'] }
         runId: { type: [string, 'null'] }
         source: { type: string, enum: [ui, agent, runtime, system, mcp, scheduled], default: ui }
-        env: { type: object, additionalProperties: { type: string } }
+        env: { type: object, additionalProperties: { type: string }, description: 'task-1663: per-request overrides for runtime env injection, not an injection source. Only keys already declared by the workspace runtimeEnv and allowed by the instance policy are accepted; undeclared keys answer 400 RUNTIME_ENV_KEY_NOT_DECLARED, secret keys cannot be overridden, and values are non-secret. The map never widens the instance allowlist.' }
     ScheduledTaskCreatedBy: { type: object, required: [name, type], properties: { name: { type: [string, 'null'], description: 'Principal display name (user name/email; agent principal name).' }, type: { type: string, enum: [human, agent] } } }
     ScheduledTask:
       type: object
@@ -12111,7 +12191,7 @@ components:
         args: { type: array, items: { type: string }, default: [] }
         timeoutSecs: { type: integer, format: int64, default: 0, description: '0 means unlimited.' }
         cwd: { type: string, description: Accepted but currently ignored by the Docker path. }
-        env: { type: object, additionalProperties: { type: string }, description: Accepted but currently ignored by the Docker path. }
+        env: { type: object, additionalProperties: { type: string }, description: 'task-1663: CP-resolved runtime env for this Job, produced only from the workspace declaration + instance policy/defaults (+ allowed request overrides). Secret values may be present in transit on this service-runtime route; they must never be logged, persisted, or echoed to ordinary users. The Docker path currently ignores this field.' }
     RuntimeJobStartResponse:
       type: object
       required: [jobId, runtimeJobId, status, bootId]
