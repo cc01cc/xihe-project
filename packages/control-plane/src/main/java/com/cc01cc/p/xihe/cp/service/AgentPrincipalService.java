@@ -22,6 +22,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -51,7 +53,7 @@ import java.util.UUID;
  * Policy query seam is approved).
  */
 @Service
-public class AgentPrincipalService {
+public class AgentPrincipalService implements ApplicationEventPublisherAware {
     /**
      * PLAN-0629 (user ruling 2026-11-04): the default preset an agent principal is bound to when a
      * workspace binding is created without an explicit preset set. task-859 moved the value into
@@ -92,6 +94,8 @@ public class AgentPrincipalService {
     final PrincipalLifecycleSupport lifecycle;
     final PrincipalSettingsSupport settings;
     final PrincipalReadSupport reads;
+    private ApplicationEventPublisher applicationEvents = event -> {
+    };
     public AgentPrincipalService(AgentPrincipalRepository agentPrincipalRepository,
                                  AuthorizationGrantRepository grantRepository,
                                  AuthService authService,
@@ -137,6 +141,15 @@ public class AgentPrincipalService {
         this.settings = new PrincipalSettingsSupport(this);
         this.reads = new PrincipalReadSupport(this);
     }
+
+    @Override
+    public void setApplicationEventPublisher(ApplicationEventPublisher applicationEvents) {
+        this.applicationEvents = applicationEvents;
+    }
+
+    void requestAdviceProjection(UUID principalId) {
+        applicationEvents.publishEvent(new AdviceProjectionRequested(principalId));
+    }
 /** task-1266: thin delegates to the split clusters; behavior and signatures are unchanged. */
     @Transactional
     public AgentPrincipal createPrincipalFromTemplate(String actorUserId, String name, String templateId, String defaultModelProvider, String defaultModelName, JsonNode allowedModels, JsonNode hooks,
@@ -174,14 +187,25 @@ public class AgentPrincipalService {
     }
     @Transactional
     public WorkspaceAgent setWorkspaceCap(String actorUserId, UUID workspaceId, UUID principalId, JsonNode requestedPermissions) {
-        return this.binding.setWorkspaceCap(actorUserId, workspaceId, principalId, requestedPermissions);
+        WorkspaceAgent binding = this.binding.setWorkspaceCap(
+                actorUserId, workspaceId, principalId, requestedPermissions);
+        requestAdviceProjection(principalId);
+        return binding;
     }
     @Transactional
     public WorkspaceAgent materializeDefaultWorkspaceAgent(String actorUserId, UUID workspaceId, UUID principalId) {
-        return this.binding.materializeDefaultWorkspaceAgent(actorUserId, workspaceId, principalId);
+        WorkspaceAgent binding = this.binding.materializeDefaultWorkspaceAgent(
+                actorUserId, workspaceId, principalId);
+        requestAdviceProjection(principalId);
+        return binding;
     }
     @Transactional
-    public boolean unbindWorkspace(String actorUserId, UUID workspaceId, UUID principalId) { return this.binding.unbindWorkspace(actorUserId, workspaceId, principalId); }
+    public boolean unbindWorkspace(String actorUserId, UUID workspaceId, UUID principalId) {
+        boolean removed = this.binding.unbindWorkspace(actorUserId, workspaceId, principalId);
+        this.workspaceAgentRepository.flush();
+        requestAdviceProjection(principalId);
+        return removed;
+    }
     // task-1373: the workspace default-agent flag is gone (dropped by V193), so the set/clear/read
     // trio has no repository method and no product face left to delegate to.
     @Transactional(readOnly = true)
@@ -338,6 +362,9 @@ public class AgentPrincipalService {
     public record PrincipalSettings(JsonNode hooks, JsonNode contextPolicy, JsonNode delegationPolicy,
                                     String defaultModelProvider, String defaultModelName,
                                     JsonNode allowedModels, String systemPrompt) {}
+
+    public record AdviceProjectionRequested(UUID principalId) {
+    }
 
     /** One readable persona revision. The text is returned; audit logs still carry only a hash. */
     public record PersonaRevision(int revision, String systemPrompt, String createdAt, String createdBy) {}

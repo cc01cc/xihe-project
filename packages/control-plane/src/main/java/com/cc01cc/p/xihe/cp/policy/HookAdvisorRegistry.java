@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Shape (stored on {@code agent_principals.hooks}, camelCase):
  * <pre>{@code
- * { "advisors": [ { "kind": "guard", "on": ["approval.ask"] } ] }
+ * { "advisors": [ { "kind": "guard", "on": ["approval.requested"] } ] }
  * }</pre>
  * Validation is one place — {@link #validateSubscriptions(JsonNode)} — shared by the create and
  * update write paths so the wire and the service can never disagree.
@@ -32,11 +32,11 @@ public class HookAdvisorRegistry {
 
     private static final Logger logger = LoggerFactory.getLogger(HookAdvisorRegistry.class);
 
-    /** First event-class of the frozen action vocabulary (D25-12); more classes extend this set. */
-    public static final String ACTION_APPROVAL_ASK = "approval.ask";
+    /** Approval creation event in the unified trigger vocabulary. */
+    public static final String ACTION_APPROVAL_REQUESTED = "approval.requested";
 
     /** The frozen action-class vocabulary. Exact match only — globs are rejected by ruling. */
-    public static final Set<String> ALLOWED_ACTION_CLASSES = Set.of(ACTION_APPROVAL_ASK);
+    public static final Set<String> ALLOWED_ACTION_CLASSES = Set.of(ACTION_APPROVAL_REQUESTED);
 
     private final List<HookAdvisor> advisors;
 

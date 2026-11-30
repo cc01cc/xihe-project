@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
@@ -18,6 +19,9 @@ import com.cc01cc.p.xihe.cp.policy.PolicyRevision;
 import com.cc01cc.p.xihe.cp.policy.ReusePolicy;
 import com.cc01cc.p.xihe.cp.policy.SessionApprovalMode;
 import com.cc01cc.p.xihe.cp.policy.SessionPolicyState;
+import com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
+import com.cc01cc.p.xihe.cp.trigger.TriggerTypes;
 import com.cc01cc.p.xihe.cp.logging.LogRedactor;
 import com.cc01cc.p.xihe.cp.mcp.PreviewLimits;
 import org.slf4j.Logger;
@@ -74,7 +78,7 @@ public class ApprovalService {
     private final PolicyRevision policyRevision;
     private final WorkspaceRepository workspaceRepository;
     private final AnswererChain answererChain;
-    private final GuardAdviceService guardAdviceService;
+    private final TriggerEventPublisher triggerEvents;
     /** PLAN-0676 T3（BL-333）：审批已决后向会话 SSE 广播，多标签页/多浏览器据此撤卡。 */
     private final SseEmitterManager sseManager;
     /** task-161 / D-1786 面 B：决定执行前的恢复槽申请；拿不到则整单决定入队。 */
@@ -96,7 +100,7 @@ public class ApprovalService {
                            PolicyRevision policyRevision,
                            WorkspaceRepository workspaceRepository,
                            AnswererChain answererChain,
-                           GuardAdviceService guardAdviceService,
+                           TriggerEventPublisher triggerEvents,
                            SseEmitterManager sseManager,
                            ChatRunDispatchQueueService dispatchQueueService,
                            com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity) {
@@ -116,7 +120,7 @@ public class ApprovalService {
         this.policyRevision = policyRevision;
         this.workspaceRepository = workspaceRepository;
         this.answererChain = answererChain;
-        this.guardAdviceService = guardAdviceService;
+        this.triggerEvents = triggerEvents;
         this.sseManager = sseManager;
         this.dispatchQueueService = dispatchQueueService;
         this.identity = identity;
@@ -204,7 +208,7 @@ public class ApprovalService {
                 expiresAt,
                 argumentsHash);
         approval.setOrigin(origin);
-        return applyAnswererChain(approval, payload, runId, requestId);
+        return applyAnswererChain(approval, payload, runId, requestId, run);
     }
 
     /**
@@ -220,17 +224,18 @@ public class ApprovalService {
      * pending state and the existing rejected terminal state.</p>
      */
     private ChatApproval applyAnswererChain(ChatApproval approval, Map<?, ?> payload, String runId,
-                                            String requestId) {
+                                            String requestId, ChatRun run) {
         AnswererChain.Resolution resolution = answererChain.resolve(new ApprovalAnswerer.Ask(
                 approval.getSessionId(), approval.getTool(), approval.getAction(), approval.getDetails()));
         if (resolution.outcome() == ApprovalAnswerer.Outcome.DEFER) {
-            return storePending(approval, payload, runId, requestId, resolution);
+            return storePending(approval, payload, runId, requestId, resolution, run);
         }
         return storeAnswererRejected(approval, payload, runId, requestId, resolution);
     }
 
     private ChatApproval storePending(ChatApproval approval, Map<?, ?> payload, String runId,
-                                      String requestId, AnswererChain.Resolution resolution) {
+                                      String requestId, AnswererChain.Resolution resolution,
+                                      ChatRun run) {
         ChatApproval saved = pendingStore.save(approval);
         String storedPolicy = null;
         try {
@@ -246,13 +251,48 @@ public class ApprovalService {
         }
         appendApprovalHistory(approval, ApprovalHistory.EVENT_REQUESTED, null, "pending",
                 null, null, approvalActor(approval), safeHistoryPreview(payload));
+        publishApprovalRequested(approval, run);
         recordAnswererAudit(approval, resolution, null);
         logger.info("[LIFECYCLE] service=cp event=chat_approval_pending requestId={} sessionId={} runId={} answerer={}",
                 requestId, approval.getSessionId(), runId, resolution.answerer());
-        // PLAN-0625 G: advisory guard verdict, patched into the summary when ready.
-        // Fire-and-forget and fail-closed — the pending row is fully valid without it.
-        guardAdviceService.adviseAsync(saved == null ? approval : saved);
         return saved == null ? approval : saved;
+    }
+
+    /**
+     * Publishes the durable fact in the pending row's transaction. A trigger insert failure
+     * propagates and rolls the approval row back; there is no post-commit best-effort path.
+     */
+    private void publishApprovalRequested(ChatApproval approval, ChatRun run) {
+        UUID workspaceId = UUID.fromString(approval.getWorkspaceId());
+        TriggerTypes.ActorKind actorKind = run.getAgentPrincipalId() == null
+                ? TriggerTypes.ActorKind.USER : TriggerTypes.ActorKind.AGENT;
+        String actorId = run.getAgentPrincipalId() == null
+                ? run.getUserId() : run.getAgentPrincipalId().toString();
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("requestId", approval.getRequestId().toString());
+        payload.put("runId", approval.getRunId());
+        payload.put("sessionId", approval.getSessionId());
+        payload.put("tool", approval.getTool());
+        payload.put("actionClass", approval.getAction());
+        payload.put("expiresAt", approval.getExpiresAt().toString());
+        triggerEvents.publish(new TriggerRecords.EventDraft(
+                "approval.requested:" + approval.getRequestId(),
+                TriggerTypes.EventType.APPROVAL_REQUESTED,
+                workspaceId,
+                TriggerTypes.SourceKind.APPROVAL,
+                approval.getRequestId().toString(),
+                actorKind,
+                actorId,
+                "approval",
+                approval.getRequestId().toString(),
+                null,
+                TriggerTypes.Visibility.SESSION,
+                Instant.now(),
+                payload,
+                approval.getRunId(),
+                null,
+                null,
+                0));
     }
 
     /**

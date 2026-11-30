@@ -46,15 +46,16 @@ class HookAdvisorRegistryTest {
     void nullHooksMeansNoSubscriptionsAndIsValid() {
         assertNull(HookAdvisorRegistry.validateSubscriptions(null));
         HookAdvisorRegistry registry = new HookAdvisorRegistry(List.of(new FixedAdvisor("guard")));
-        assertTrue(registry.advisorsFor(null, HookAdvisorRegistry.ACTION_APPROVAL_ASK).isEmpty());
+        assertTrue(registry.advisorsFor(null, HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED).isEmpty());
     }
 
     @Test
     void wellFormedSubscriptionPassesAndSelectsTheAdvisor() throws Exception {
         JsonNode checked = HookAdvisorRegistry.validateSubscriptions(hooks(
-                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}"));
+                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}"));
         HookAdvisorRegistry registry = new HookAdvisorRegistry(List.of(new FixedAdvisor("guard")));
-        List<HookAdvisor> selected = registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_ASK);
+        List<HookAdvisor> selected = registry.advisorsFor(checked,
+                HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED);
         assertEquals(1, selected.size());
         assertEquals("guard", selected.get(0).kind());
         // exact match: another action class selects nothing
@@ -71,8 +72,17 @@ class HookAdvisorRegistryTest {
     }
 
     @Test
+    void retiredApprovalAskWireIsRejected() throws Exception {
+        JsonNode bad = hooks("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}");
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> HookAdvisorRegistry.validateSubscriptions(bad));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("INVALID_REQUEST", error.getCode());
+    }
+
+    @Test
     void blankKindIsRejected() throws Exception {
-        JsonNode bad = hooks("{\"advisors\":[{\"kind\":\" \",\"on\":[\"approval.ask\"]}]}");
+        JsonNode bad = hooks("{\"advisors\":[{\"kind\":\" \",\"on\":[\"approval.requested\"]}]}");
         assertThrows(CpApiException.class, () -> HookAdvisorRegistry.validateSubscriptions(bad));
     }
 
@@ -95,12 +105,13 @@ class HookAdvisorRegistryTest {
     @Test
     void unregisteredKindIsAcceptedButNeverDispatchedAndIsQueryable() throws Exception {
         JsonNode checked = HookAdvisorRegistry.validateSubscriptions(hooks(
-                "{\"advisors\":[{\"kind\":\"future-plugin\",\"on\":[\"approval.ask\"]}]}"));
+                "{\"advisors\":[{\"kind\":\"future-plugin\",\"on\":[\"approval.requested\"]}]}"));
         HookAdvisorRegistry registry = new HookAdvisorRegistry(List.of(new FixedAdvisor("guard")));
 
         assertEquals(Set.of("future-plugin"),
-                registry.unregisteredKinds(checked, HookAdvisorRegistry.ACTION_APPROVAL_ASK));
-        assertTrue(registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_ASK).isEmpty(),
+                registry.unregisteredKinds(checked, HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED));
+        assertTrue(registry.advisorsFor(checked,
+                HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED).isEmpty(),
                 "an unregistered kind must not select any advisor");
     }
 
@@ -108,7 +119,7 @@ class HookAdvisorRegistryTest {
     @Test
     void unregisteredKindWarnsOnceWithTheStructuredEvent() throws Exception {
         JsonNode checked = hooks(
-                "{\"advisors\":[{\"kind\":\"future-plugin\",\"on\":[\"approval.ask\"]}]}");
+                "{\"advisors\":[{\"kind\":\"future-plugin\",\"on\":[\"approval.requested\"]}]}");
         HookAdvisorRegistry registry = new HookAdvisorRegistry(List.of(new FixedAdvisor("guard")));
 
         Logger registryLogger = (Logger) LoggerFactory.getLogger(HookAdvisorRegistry.class);
@@ -116,8 +127,8 @@ class HookAdvisorRegistryTest {
         appender.start();
         registryLogger.addAppender(appender);
         try {
-            registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_ASK);
-            registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_ASK);
+            registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED);
+            registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED);
         } finally {
             registryLogger.detachAppender(appender);
         }
@@ -128,7 +139,7 @@ class HookAdvisorRegistryTest {
                 .toList();
         assertEquals(1, warnings.size(), "the same action class + kind warns exactly once per process");
         String message = warnings.get(0).getFormattedMessage();
-        assertTrue(message.contains("actionClass=approval.ask"), message);
+        assertTrue(message.contains("actionClass=approval.requested"), message);
         assertTrue(message.contains("kind=future-plugin"), message);
     }
 
@@ -136,7 +147,7 @@ class HookAdvisorRegistryTest {
     @Test
     void registeredGuardStillDispatchesAndWarnsNothing() throws Exception {
         JsonNode checked = HookAdvisorRegistry.validateSubscriptions(hooks(
-                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}"));
+                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}"));
         HookAdvisorRegistry registry = new HookAdvisorRegistry(List.of(new FixedAdvisor("guard")));
 
         Logger registryLogger = (Logger) LoggerFactory.getLogger(HookAdvisorRegistry.class);
@@ -145,13 +156,14 @@ class HookAdvisorRegistryTest {
         registryLogger.addAppender(appender);
         try {
             List<HookAdvisor> selected =
-                    registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_ASK);
+                    registry.advisorsFor(checked, HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED);
             assertEquals(1, selected.size());
             assertEquals("guard", selected.get(0).kind());
         } finally {
             registryLogger.detachAppender(appender);
         }
-        assertTrue(registry.unregisteredKinds(checked, HookAdvisorRegistry.ACTION_APPROVAL_ASK).isEmpty());
+        assertTrue(registry.unregisteredKinds(
+                checked, HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED).isEmpty());
         assertTrue(appender.list.stream().noneMatch(event -> event.getFormattedMessage()
                 .contains("event=hook_advisor_kind_unregistered")));
     }

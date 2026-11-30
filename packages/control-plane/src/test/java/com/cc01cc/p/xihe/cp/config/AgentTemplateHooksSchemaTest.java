@@ -51,7 +51,7 @@ class AgentTemplateHooksSchemaTest {
                     { "id": "%s", "name": "守卫 Guard", "description": "Built-in guard preset",
                       "systemPrompt": "You are the built-in guard of this Xihe conversation.",
                       "toolMode": "none", "presetId": "%s",
-                      "hooks": { "advisors": [ { "kind": "guard", "on": ["approval.ask"] } ] } }
+                      "hooks": { "advisors": [ { "kind": "guard", "on": ["approval.requested"] } ] } }
                   ]
                 }
                 """.formatted(GUARD_ROLE_ID, GUARD_TEMPLATE_ID, GUARD_ROLE_ID);
@@ -102,7 +102,7 @@ class AgentTemplateHooksSchemaTest {
         assertEquals(List.of(), schema.validate("agent-config", guardDocument(null)),
                 "an absent hooks document stays valid (no declaration)");
         assertEquals(List.of(), schema.validate("agent-config",
-                        guardDocument("{ \"advisors\": [ { \"kind\": \"guard\", \"on\": [\"approval.ask\"] } ] }")),
+                        guardDocument("{ \"advisors\": [ { \"kind\": \"guard\", \"on\": [\"approval.requested\"] } ] }")),
                 "the declared object form stays valid");
 
         assertFalse(schema.validate("agent-config", guardDocument("\"guard\"")).isEmpty(),
@@ -115,7 +115,7 @@ class AgentTemplateHooksSchemaTest {
     @Test
     void unknownAdvisorKindAndExtraAdvisorKeysStayAccepted() throws Exception {
         JsonNode document = guardDocument("""
-                { "advisors": [ { "kind": "future-plugin", "on": ["approval.ask"], "threshold": 3 } ] }
+                { "advisors": [ { "kind": "future-plugin", "on": ["approval.requested"], "threshold": 3 } ] }
                 """);
 
         assertEquals(List.of(), schema.validate("agent-config", document),
@@ -140,7 +140,7 @@ class AgentTemplateHooksSchemaTest {
         assertFalse(schema.validate("agent-config",
                 guardDocument("{ \"advisors\": [ { \"kind\": \"guard\" } ] }")).isEmpty(), "missing on[]");
         assertFalse(schema.validate("agent-config",
-                guardDocument("{ \"advisors\": [ { \"kind\": \"\", \"on\": [\"approval.ask\"] } ] }")).isEmpty(),
+                guardDocument("{ \"advisors\": [ { \"kind\": \"\", \"on\": [\"approval.requested\"] } ] }")).isEmpty(),
                 "blank kind");
         assertFalse(schema.validate("agent-config",
                 guardDocument("{ \"advisors\": [ { \"kind\": \"guard\", \"on\": [] } ] }")).isEmpty(),

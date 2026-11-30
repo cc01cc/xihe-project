@@ -66,7 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
 
     private static final String HOOKS_JSON =
-            "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}";
+            "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}";
 
     @Autowired private UserRepository userRepository;
     @Autowired private AgentPrincipalRepository principalRepository;
@@ -168,7 +168,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertNotNull(advisors, "hooks.advisors is the wire shape: " + hooks);
         assertEquals(1, advisors.size(), String.valueOf(hooks));
         assertEquals("guard", ((Map<?, ?>) advisors.get(0)).get("kind"));
-        assertEquals(List.of("approval.ask"), ((Map<?, ?>) advisors.get(0)).get("on"));
+        assertEquals(List.of("approval.requested"), ((Map<?, ?>) advisors.get(0)).get("on"));
         assertNull(hooksOf(agents, plain), "no subscriptions must project as null, never as []");
     }
 
@@ -192,7 +192,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertNotNull(created);
         assertNoJacksonBeanMetadata(created);
         assertEquals(Map.of("advisors", List.of(Map.of("kind", "guard",
-                        "on", List.of("approval.ask")))), created.get("hooks"),
+                        "on", List.of("approval.requested")))), created.get("hooks"),
                 "Gap J: the response must carry the subscription document: " + created);
         assertEquals(List.of(Map.of("provider", "openai", "model", "gpt-4.1")),
                 created.get("allowedModels"),
@@ -218,7 +218,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 .orElseThrow(() -> new AssertionError("principal not listed: " + principals));
         assertNoJacksonBeanMetadata(row);
         assertEquals(Map.of("advisors", List.of(Map.of("kind", "guard",
-                        "on", List.of("approval.ask")))), row.get("hooks"),
+                        "on", List.of("approval.requested")))), row.get("hooks"),
                 "the scoped list is the same projection and had the same defect: " + row);
     }
 
@@ -294,7 +294,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(principalId.toString(), response.getBody().get("principalId"));
         assertNoJacksonBeanMetadata(response.getBody());
         assertEquals(Map.of("advisors", List.of(Map.of("kind", "guard",
-                        "on", List.of("approval.ask")))), response.getBody().get("hooks"),
+                        "on", List.of("approval.requested")))), response.getBody().get("hooks"),
                 "the response echoes the stored document: " + response.getBody());
         assertEquals(readJson(HOOKS_JSON),
                 principalRepository.findById(principalId).orElseThrow().getHooks());

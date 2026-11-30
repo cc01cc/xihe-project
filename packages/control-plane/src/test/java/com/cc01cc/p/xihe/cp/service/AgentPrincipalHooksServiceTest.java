@@ -64,7 +64,7 @@ class AgentPrincipalHooksServiceTest {
         when(env.principals().findById(principal.getId())).thenReturn(Optional.of(principal));
 
         env.service().updatePrincipalHooks(ACTOR.toString(), principal.getId(),
-                hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}"));
+                hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}"));
 
         ArgumentCaptor<AgentPrincipal> saved = ArgumentCaptor.forClass(AgentPrincipal.class);
         verify(env.principals()).saveAndFlush(saved.capture());
@@ -76,7 +76,7 @@ class AgentPrincipalHooksServiceTest {
         // Same as above: no context, a subject-level edit.
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
         AgentPrincipal principal = principalCreatedBy(ACTOR);
-        principal.setHooks(hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}"));
+        principal.setHooks(hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}"));
         when(env.principals().findById(principal.getId())).thenReturn(Optional.of(principal));
 
         env.service().updatePrincipalHooks(ACTOR.toString(), principal.getId(), null);
@@ -94,7 +94,7 @@ class AgentPrincipalHooksServiceTest {
 
         CpApiException error = assertThrows(CpApiException.class, () -> env.service()
                 .updatePrincipalHooks(ACTOR.toString(), principal.getId(),
-                        hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}")));
+                        hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}")));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         verify(env.principals(), never()).saveAndFlush(any());
     }
@@ -110,7 +110,7 @@ class AgentPrincipalHooksServiceTest {
 
         CpApiException error = assertThrows(CpApiException.class, () -> env.service()
                 .updatePrincipalHooks(ACTOR.toString(), preset.getId(),
-                        hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}")));
+                        hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}")));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         assertEquals("GUARD_HOOKS_IMMUTABLE", error.getCode(),
                 "subscription refusals carry their own code, distinct from GUARD_CAP_IMMUTABLE");
@@ -144,7 +144,7 @@ class AgentPrincipalHooksServiceTest {
 
         env.service().createPrincipal(ACTOR.toString(), "hooked", "tpl-1", snapshot,
                 null, null, null,
-                hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}"),
+                hooksJson("{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}"),
                 AgentPrincipal.ORIGIN_USER, null, null);
 
         ArgumentCaptor<AgentPrincipal> saved = ArgumentCaptor.forClass(AgentPrincipal.class);

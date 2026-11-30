@@ -13,6 +13,9 @@ import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.PolicyRevision;
 import com.cc01cc.p.xihe.cp.policy.SessionApprovalMode;
 import com.cc01cc.p.xihe.cp.policy.SessionPolicyState;
+import com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
+import com.cc01cc.p.xihe.cp.trigger.TriggerTypes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,7 +64,7 @@ class ApprovalServiceTest {
     private final SessionApprovalMode sessionApprovalMode = mock(SessionApprovalMode.class);
     private final AnswererChain answererChain = new AnswererChain(
             List.of(new UserAnswerer(), new AutoReviewAnswerer()));
-    private final GuardAdviceService guardAdviceService = org.mockito.Mockito.mock(GuardAdviceService.class);
+    private final TriggerEventPublisher triggerEvents = mock(TriggerEventPublisher.class);
     /** PLAN-0676 T3：审批已决广播的出口，只断言"发了一条 approval_decided"。 */
     private final SseEmitterManager sse = mock(SseEmitterManager.class);
     /** task-161：恢复闸替身。默认「拿到槽」（claim 返回 true），park 路径在专门用例里反转。 */
@@ -72,7 +75,7 @@ class ApprovalServiceTest {
     private final ApprovalService service = new ApprovalService(approvals, runs, agent, new ObjectMapper(),
             historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
             sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
-            guardAdviceService, sse, dispatchQueue, identity);
+            triggerEvents, sse, dispatchQueue, identity);
 
     private static final String TEST_RUN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String TEST_REQUEST_ID = "22222222-2222-2222-2222-222222222222";
@@ -119,18 +122,20 @@ class ApprovalServiceTest {
     }
 
     private ApprovalService serviceWith(ApprovalPolicySummary summary) {
-        return new ApprovalService(approvals, runs, agent, new ObjectMapper(),
+        ApprovalService created = new ApprovalService(approvals, runs, agent, new ObjectMapper(),
                 historyWriter, grantWriter, audit, summary,
                 new ApprovalPendingStore(approvals, new ObjectMapper(), summary), sessionPolicyState,
                 sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
-                guardAdviceService, sse, dispatchQueue, identity);
+                triggerEvents, sse, dispatchQueue, identity);
+        return created;
     }
 
     private ApprovalService serviceWithAnswerers(ApprovalAnswerer... answerers) {
-        return new ApprovalService(approvals, runs, agent, new ObjectMapper(),
+        ApprovalService created = new ApprovalService(approvals, runs, agent, new ObjectMapper(),
                 historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
                 sessionApprovalMode, policyRevision, workspaceRepository, new AnswererChain(List.of(answerers)),
-                guardAdviceService, sse, dispatchQueue, identity);
+                triggerEvents, sse, dispatchQueue, identity);
+        return created;
     }
 
     @Test
@@ -149,6 +154,14 @@ class ApprovalServiceTest {
         assertEquals(TEST_USER, captor.getValue().getUserId());
         verify(historyWriter).append(eq(UUID.fromString(TEST_REQUEST_ID)), any(), any(),
                 eq("requested"), any(), eq("pending"), any(), any(), any(), any());
+        ArgumentCaptor<TriggerRecords.EventDraft> event =
+                ArgumentCaptor.forClass(TriggerRecords.EventDraft.class);
+        verify(triggerEvents).publish(event.capture());
+        assertEquals("approval.requested:" + TEST_REQUEST_ID, event.getValue().eventKey());
+        assertEquals(TriggerTypes.EventType.APPROVAL_REQUESTED, event.getValue().type());
+        assertEquals(TEST_REQUEST_ID, event.getValue().sourceId());
+        assertEquals(TEST_USER, event.getValue().actorId());
+        assertEquals("delete file", event.getValue().payload().path("actionClass").asText());
     }
 
     @Test

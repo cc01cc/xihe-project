@@ -157,6 +157,7 @@ class PrincipalCreationSupport {
                     "origin=SYSTEM_PRESET and preset_id must be set together");
         }
         AgentPrincipal savedPrincipal = s.agentPrincipalRepository.saveAndFlush(principal);
+        s.requestAdviceProjection(savedPrincipal.getId());
 
         // PLAN-0629 (user ruling 2026-11-04, option A): the frozen ceiling is retired. Permissions of
         // an agent principal come from bound roles only — "the creator's rights at creation time" is

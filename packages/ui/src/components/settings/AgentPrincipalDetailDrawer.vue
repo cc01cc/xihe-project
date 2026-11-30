@@ -153,7 +153,7 @@ const props = withDefaults(
         // 快照只能写字面量：`defineProps` 的默认值会被 hoist 到模块外层，不能引用 setup 里的局部常量
         // （vue 编译期硬约束，BaseModal 那类双 script 块才解决）。这两个字面量就是上面注释里的 CP 快照。
         advisorKinds: () => ["guard"] as string[],
-        advisorEvents: () => ["approval.ask"] as string[],
+        advisorEvents: () => ["approval.requested"] as string[],
         execToggle: false,
         execToggleEditable: false,
     },
@@ -271,7 +271,7 @@ function hookKindLabel(kind: string): string {
 }
 
 function hookEventLabel(action: string): string {
-    if (action === "approval.ask") return t(K + "hookEventApprovalAsk");
+    if (action === "approval.requested") return t(K + "hookEventApprovalRequested");
     return action;
 }
 

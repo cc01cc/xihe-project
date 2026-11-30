@@ -138,8 +138,15 @@ public final class TriggerValidation {
         switch (actionKind) {
             case NOTIFY_HUMAN -> notifyHumanSpec(actionSpec);
             case ADVISE -> {
-                if (actionSpec != null && !actionSpec.isEmpty()) {
-                    throw invalid("advise actionSpec must be empty");
+                Set<String> keys = fieldNames(actionSpec);
+                if (!keys.isEmpty() && !keys.equals(Set.of("advisorKind"))) {
+                    throw invalid("advise actionSpec accepts only advisorKind");
+                }
+                JsonNode kind = actionSpec.get("advisorKind");
+                if (kind != null && (!kind.isTextual() || kind.asText().isBlank()
+                        || kind.asText().length() > 64)) {
+                    throw invalid("actionSpec.advisorKind must be a non-blank string within "
+                            + "64 characters");
                 }
             }
             case WAKE_AGENT -> TriggerActionSpec.wakeAgent(actionSpec);

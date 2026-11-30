@@ -84,7 +84,7 @@ export const messages = {
             hooksEmpty: "还没有配置 Hook 订阅",
             hooksHelp: "Hook 类型由平台注册；触发事件决定它在什么时候运行。",
             hookKindGuard: "守门（guard）",
-            hookEventApprovalAsk: "审批请求（approval.ask）",
+            hookEventApprovalRequested: "审批请求（approval.requested）",
             hooksRemove: "移除该订阅",
             hooksKindLabel: "Hook 类型",
             hooksEventLabel: "触发事件",
@@ -208,7 +208,7 @@ export const messages = {
             hooksHelp:
                 "Hook types are registered by the platform; the trigger event decides when it runs.",
             hookKindGuard: "Guard (guard)",
-            hookEventApprovalAsk: "Approval request (approval.ask)",
+            hookEventApprovalRequested: "Approval request (approval.requested)",
             hooksRemove: "Remove this subscription",
             hooksKindLabel: "Hook type",
             hooksEventLabel: "Trigger event",

@@ -317,7 +317,7 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 - `PATCH /api/v1/agent-principals/{principalId}`, `/hooks`
   - 来源：Agent principal hook subscriptions（**new**, PLAN-0625 M2 / D25-09/14）
   - 说明：同一条 （body 取 `{hooks?, contextPolicy?}`，记忆策略见下一行）写 hooks：`hooks = {advisors:[{kind, on:[actionClass]}]}`，`hooks:null` = 清空全部订阅。`kind` 是开放串（D25-10 只留接口缝，不
-做插件加载），`on` 必须命中冻结动作类白名单（D25-12，当前仅 `approval.ask`），否则 400 而不是存下一个永不触发的订阅。授权复用 principal 生命周期面（**owner 本人或 N1**；<!-- D-174 BL-331 -->
+做插件加载），`on` 必须命中冻结事件名单（D25-12，当前仅 `approval.requested`），否则 400 而不是存下一个永不触发的订阅。授权复用 principal 生命周期面（**owner 本人或 N1**；<!-- D-174 BL-331 -->
 （2026-11-05 用户裁定方案 A）：再加上「绑定该 principal 的 workspace 里持 `MANAGE_WORKSPACE_AGENTS` 的管理员」——与 cap `PUT`/`DELETE` 同族，workspace 拥有 binding 即拥有其生命周期写权；
     实例级 <!-- D-206 -->
 `MANAGE_AGENT_PRINCIPALS` 保留为越级通道，两者是并集不是替换，非授权者得 `403 AGENT_PRINCIPAL_OWNER_MISMATCH`；**该缺陷（2026-11-05）→ 由该裁定（2026-11-06）修正为「按主体 scope <!--

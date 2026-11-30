@@ -10252,7 +10252,7 @@ export interface components {
             defaultModelName?: string | null;
             /** @description null = unrestricted. */
             allowedModels?: components["schemas"]["AgentModelRef"][] | null;
-            /** @description PLAN-0625 M2 (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must hit the frozen action-class whitelist (today: approval.ask) or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription changes with 403 GUARD_HOOKS_IMMUTABLE. */
+            /** @description PLAN-0625 M2 (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription changes with 403 GUARD_HOOKS_IMMUTABLE. */
             hooks?: Record<string, never> | null;
         };
         AgentPrincipalCreateView: {
@@ -10326,7 +10326,7 @@ export interface components {
                       model: string;
                   }[]
                 | null;
-            /** @description D25-12: {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must hit the frozen action-class whitelist (today approval.ask) — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that can never fire. */
+            /** @description D25-12: {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must be approval.requested — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that can never fire. */
             hooks?: Record<string, never> | null;
             /** @description PLAN-0629 D29-25/D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400 (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge. task-16: the same document carries the second top-level key `derivedRunToolMode`, the tool surface of a delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and an absent key means no grant (the wake is refused with `not_granted/no_key`). */
             contextPolicy?: Record<string, never> | null;

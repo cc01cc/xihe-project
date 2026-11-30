@@ -70,7 +70,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTest {
     private static final String HOOKS_JSON =
-            "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}";
+            "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}";
     private static final String POLICY_JSON =
             "{\"memory\":{\"enabled\":true,\"writeMode\":\"tool\",\"passive\":\"summary\","
                     + "\"types\":[\"profile\",\"fact\"]}}";

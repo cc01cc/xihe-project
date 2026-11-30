@@ -131,7 +131,7 @@ class GuardTemplatePropagationTest {
             ObjectNode hooks = snapshot.putObject("hooks");
             ObjectNode entry = hooks.withArray("advisors").addObject();
             entry.put("kind", "guard");
-            entry.withArray("on").add("approval.ask");
+            entry.withArray("on").add("approval.requested");
         }
         return snapshot;
     }
@@ -163,7 +163,7 @@ class GuardTemplatePropagationTest {
         assertEquals(GUARD_TEMPLATE_ID, principal.getPresetId());
         assertEquals("guard", principal.getHooks().path("advisors").get(0).path("kind").asText(),
                 "D25-09: the template is the declaration source of the subscription");
-        assertEquals(HookAdvisorRegistry.ACTION_APPROVAL_ASK,
+        assertEquals(HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED,
                 principal.getHooks().path("advisors").get(0).path("on").get(0).asText());
     }
 
@@ -175,7 +175,7 @@ class GuardTemplatePropagationTest {
                 .thenReturn(new AgentTemplateService.ResolvedTemplate("user", guardSnapshot(true)));
         String actor = UUID.randomUUID().toString();
         com.fasterxml.jackson.databind.JsonNode override = new ObjectMapper().readTree(
-                "{\"advisors\":[{\"kind\":\"lint\",\"on\":[\"approval.ask\"]}]}");
+                "{\"advisors\":[{\"kind\":\"lint\",\"on\":[\"approval.requested\"]}]}");
 
         AgentPrincipal principal = service.createPrincipalFromTemplate(actor, "Guard", GUARD_TEMPLATE_ID,
                 null, null, null, override, null, null, null);
@@ -198,7 +198,7 @@ class GuardTemplatePropagationTest {
 
         assertEquals("guard", principal.getHooks().path("advisors").get(0).path("kind").asText(),
                 "D25-09: the template is the declaration source of the subscription");
-        assertEquals(HookAdvisorRegistry.ACTION_APPROVAL_ASK,
+        assertEquals(HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED,
                 principal.getHooks().path("advisors").get(0).path("on").get(0).asText());
     }
 
@@ -212,7 +212,7 @@ class GuardTemplatePropagationTest {
         principal.setName("守卫 Guard");
         principal.setCreatedAt(java.time.Instant.now());
         principal.setHooks(new ObjectMapper().readTree(
-                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.ask\"]}]}"));
+                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}"));
         com.cc01cc.p.xihe.cp.entity.WorkspaceAgent binding =
                 new com.cc01cc.p.xihe.cp.entity.WorkspaceAgent(principal.getId().toString(),
                         workspaceId.toString(), new ObjectMapper().createArrayNode());

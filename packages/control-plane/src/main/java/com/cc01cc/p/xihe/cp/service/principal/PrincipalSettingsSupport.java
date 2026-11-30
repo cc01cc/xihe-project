@@ -2,15 +2,26 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.policy.ContextPolicyValidator;
 import com.cc01cc.p.xihe.cp.policy.DelegationPolicyValidator;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -19,7 +30,7 @@ import java.util.UUID;
  * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
  * the core service; this class reaches them through {@code s}.</p>
  */
-class PrincipalSettingsSupport {
+public class PrincipalSettingsSupport {
     private final AgentPrincipalService s;
 
     PrincipalSettingsSupport(AgentPrincipalService s) {
@@ -118,6 +129,7 @@ class PrincipalSettingsSupport {
         }
         s.agentPrincipalRepository.saveAndFlush(principal);
         if (patch.hooksPresent()) {
+            s.requestAdviceProjection(principalId);
             ObjectNode detail = s.objectMapper.createObjectNode();
             detail.put("hooks", checkedHooks == null ? "null" : checkedHooks.toString());
             s.auditLogger.recordDurableChange(actorId.toString(), null,
@@ -265,6 +277,133 @@ class PrincipalSettingsSupport {
         if (com.cc01cc.p.xihe.cp.entity.AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(org.springframework.http.HttpStatus.FORBIDDEN, "GUARD_CAP_IMMUTABLE",
                     "A preset guard's capability is fixed; it cannot be narrowed or widened through a binding");
+        }
+    }
+
+    /** Idempotent projection from hook declarations to durable advice subscriptions. */
+    @Component
+    public static class AdviceProjection {
+
+        private final JdbcTemplate jdbc;
+        private final AgentPrincipalRepository principals;
+        private final WorkspaceAgentRepository bindings;
+        private final TriggerDeliveryStore deliveries;
+        private final ObjectMapper mapper;
+
+        public AdviceProjection(JdbcTemplate jdbc, AgentPrincipalRepository principals,
+                                WorkspaceAgentRepository bindings,
+                                TriggerDeliveryStore deliveries, ObjectMapper mapper) {
+            this.jdbc = jdbc;
+            this.principals = principals;
+            this.bindings = bindings;
+            this.deliveries = deliveries;
+            this.mapper = mapper;
+        }
+
+        @EventListener
+        public void on(AgentPrincipalService.AdviceProjectionRequested event) {
+            reconcile(event.principalId());
+        }
+
+        /** Visible for migration repair and targeted tests. */
+        public void reconcile(UUID principalId) {
+            AgentPrincipal principal = principals.findById(principalId).orElse(null);
+            Set<UUID> workspaces = new HashSet<>();
+            if (principal != null && principal.getDisabledAt() == null) {
+                for (WorkspaceAgent binding : bindings.findByIdPrincipalId(principalId)) {
+                    workspaces.add(binding.getId().getWorkspaceId());
+                }
+            }
+            Set<String> kinds = principal == null || principal.getDisabledAt() != null
+                    ? Set.of() : approvalAdvisorKinds(principal.getHooks());
+            List<ExistingAdvice> existing = jdbc.query("""
+                    SELECT id, workspace_id, enabled,
+                           COALESCE(action_spec ->> 'advisorKind', '') AS advisor_kind
+                    FROM trigger_subscriptions
+                    WHERE owner_principal_kind = 'agent'
+                      AND owner_principal_id = ?
+                      AND event_type = 'approval.requested'
+                      AND handler_kind = 'advice'
+                      AND action_kind = 'advise'
+                    """, (rs, rowNum) -> new ExistingAdvice(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("workspace_id", UUID.class),
+                    rs.getBoolean("enabled"),
+                    rs.getString("advisor_kind")), principalId);
+            Set<String> found = new HashSet<>();
+            for (ExistingAdvice row : existing) {
+                String key = row.workspaceId() + "\u0000" + row.advisorKind();
+                boolean desired = workspaces.contains(row.workspaceId())
+                        && kinds.contains(row.advisorKind());
+                if (desired) {
+                    found.add(key);
+                    if (!row.enabled()) {
+                        jdbc.update("""
+                                UPDATE trigger_subscriptions
+                                SET enabled = TRUE,
+                                    enabled_since = CURRENT_TIMESTAMP,
+                                    revision = revision + 1,
+                                    updated_at = CURRENT_TIMESTAMP
+                                WHERE id = ?
+                                """, row.id());
+                    }
+                } else if (row.enabled()) {
+                    jdbc.update("""
+                            UPDATE trigger_subscriptions
+                            SET enabled = FALSE,
+                                revision = revision + 1,
+                                updated_at = CURRENT_TIMESTAMP
+                            WHERE id = ?
+                            """, row.id());
+                    deliveries.cancelPendingForSubscription(row.id(), "advice_hook_removed");
+                }
+            }
+            for (UUID workspaceId : workspaces) {
+                for (String kind : kinds) {
+                    if (!found.contains(workspaceId + "\u0000" + kind)) {
+                        insert(workspaceId, principalId, kind);
+                    }
+                }
+            }
+        }
+
+        private void insert(UUID workspaceId, UUID principalId, String kind) {
+            ObjectNode actionSpec = mapper.createObjectNode();
+            actionSpec.put("advisorKind", kind);
+            jdbc.update("""
+                    INSERT INTO trigger_subscriptions (
+                        id, workspace_id, owner_principal_kind, owner_principal_id, event_type,
+                        filter_json, handler_kind, action_kind, action_spec, enabled, enabled_since,
+                        revision, created_by_principal_kind, created_by_principal_id
+                    ) VALUES (?, ?, 'agent', ?, 'approval.requested', '{}'::jsonb, 'advice',
+                              'advise', ?::jsonb, TRUE, CURRENT_TIMESTAMP, 0, 'agent', ?)
+                    ON CONFLICT DO NOTHING
+                    """, UUID.randomUUID(), workspaceId, principalId,
+                    actionSpec.toString(), principalId);
+        }
+
+        private static Set<String> approvalAdvisorKinds(JsonNode hooks) {
+            if (hooks == null || !hooks.isObject()) {
+                return Set.of();
+            }
+            Set<String> kinds = new HashSet<>();
+            for (JsonNode advisor : hooks.path("advisors")) {
+                String kind = advisor.path("kind").asText("").trim();
+                if (kind.isEmpty()) {
+                    continue;
+                }
+                for (JsonNode action : advisor.path("on")) {
+                    if (HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED.equals(action.asText())) {
+                        kinds.add(kind);
+                        break;
+                    }
+                }
+            }
+            return Set.copyOf(kinds);
+        }
+
+        private record ExistingAdvice(UUID id, UUID workspaceId, boolean enabled,
+                                      String advisorKind) {
         }
     }
 }

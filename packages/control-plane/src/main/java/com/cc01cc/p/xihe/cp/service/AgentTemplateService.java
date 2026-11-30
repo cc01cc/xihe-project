@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
@@ -747,6 +748,10 @@ public class AgentTemplateService {
                         layer, presetId);
                 throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
                         "Template preset ID is not unique in its config layer");
+            }
+            JsonNode hooks = template.get("hooks");
+            if (hooks != null && !hooks.isNull()) {
+                HookAdvisorRegistry.validateSubscriptions(hooks);
             }
         }
         return templates.deepCopy();
