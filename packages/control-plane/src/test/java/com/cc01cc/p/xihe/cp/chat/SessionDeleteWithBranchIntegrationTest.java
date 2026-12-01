@@ -63,7 +63,7 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
     @BeforeEach
     void registerUserAndWorkspace() {
         String email = "session-del-branch-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, com.cc01cc.p.xihe.cp.integration.TestDataFactory.PASSWORD,
                         "SessionDeleteBranchTest"),
@@ -112,7 +112,7 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/sessions/" + sessionId), HttpMethod.DELETE,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode(),

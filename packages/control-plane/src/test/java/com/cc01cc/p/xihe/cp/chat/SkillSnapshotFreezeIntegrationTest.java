@@ -346,7 +346,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
      * The replay is asserted on the wire rather than on the projection object, because the failure this
      * guards against is a serialisation one: a Jackson-2 {@code JsonNode} handed to Jackson 3 arrives as
      * {@code {"nodeType":"OBJECT",…}} instead of the document (PLAN-0633 C1). Going through
-     * {@code restTemplate} also puts the response through {@code Jackson2NodeWireInterceptor}, the
+     * {@code restClient} also puts the response through {@code Jackson2NodeWireInterceptor}, the
      * runtime gate, so this test is the read face's C1 evidence and not just a shape check.
      */
     @Test
@@ -356,7 +356,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         bind(fixture, insertSkill(fixture, "alpha", "desc of alpha"));
         String runId = submit(fixture, "read face message");
 
-        ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
+        ResponseEntity<Map<String, Object>> response = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + runId, HttpMethod.GET,
                 new HttpEntity<>(authorization(fixture)), new org.springframework.core.ParameterizedTypeReference<>() { });
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -398,7 +398,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         assertTrue(SkillCatalogSnapshotService.isAbsent(legacy.getSkillsSnapshot()),
                 "the column default {} is the pre-M2a state this test describes");
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + legacy.getId(), HttpMethod.GET,
                 new HttpEntity<>(authorization(fixture)), Map.class);
 

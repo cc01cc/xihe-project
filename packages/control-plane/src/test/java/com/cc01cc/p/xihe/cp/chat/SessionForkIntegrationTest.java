@@ -137,7 +137,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void registerUserAndWorkspace() throws Exception {
         String email = "session-fork-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, com.cc01cc.p.xihe.cp.integration.TestDataFactory.PASSWORD,
                         "SessionForkTest"),
@@ -604,7 +604,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> body = Map.of(
                 "sourceBranchId", source.branchId(),
                 "anchorMessageId", source.anchorMessageId());
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/sessions/" + source.session().getId() + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
 
@@ -686,7 +686,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
 
         String otherEmail = "session-fork-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(otherEmail, com.cc01cc.p.xihe.cp.integration.TestDataFactory.PASSWORD,
                         "SessionForkOtherUser"),
@@ -704,7 +704,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> body = Map.of(
                 "sourceBranchId", source.branchId(),
                 "anchorMessageId", source.anchorMessageId());
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/sessions/" + source.session().getId() + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
 
@@ -979,14 +979,14 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("Idempotency-Key", idempotencyKey);
-        return restTemplate.exchange(url("/api/v1/sessions/" + sessionId + "/fork"),
+        return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
 
     private ResponseEntity<Map> getBranches(String sessionId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        return restTemplate.exchange(url("/api/v1/sessions/" + sessionId + "/branches"),
+        return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/branches"),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
 
@@ -999,7 +999,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> body = Map.of(
                 "sourceBranchId", sourceBranchId,
                 "anchorMessageId", anchorMessageId);
-        return restTemplate.exchange(url("/api/v1/sessions/" + source.session().getId() + "/branches"),
+        return restClient.exchange(url("/api/v1/sessions/" + source.session().getId() + "/branches"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
 
@@ -1007,7 +1007,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url("/api/v1/sessions/" + sessionId + "/compact"),
+        return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/compact"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
 
@@ -1018,28 +1018,28 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     private ResponseEntity<List<Map<String, Object>>> getMessages(String sessionId, String branchId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        return restTemplate.exchange(url("/api/v1/sessions/" + sessionId + "/messages?branchId=" + branchId),
+        return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/messages?branchId=" + branchId),
                 HttpMethod.GET, new HttpEntity<>(headers), new ParameterizedTypeReference<>() { });
     }
 
     private ResponseEntity<Map> getMessagesWithoutBranch(String sessionId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        return restTemplate.exchange(url("/api/v1/sessions/" + sessionId + "/messages"),
+        return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/messages"),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
 
     private ResponseEntity<Map> deleteSession(String sessionId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        return restTemplate.exchange(url("/api/v1/sessions/" + sessionId), HttpMethod.DELETE,
+        return restClient.exchange(url("/api/v1/sessions/" + sessionId), HttpMethod.DELETE,
                 new HttpEntity<>(headers), Map.class);
     }
 
     private ResponseEntity<Map> deleteAttachment(Source source) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        return restTemplate.exchange(url("/api/v1/sessions/" + source.session().getId()
+        return restClient.exchange(url("/api/v1/sessions/" + source.session().getId()
                         + "/attachments/" + source.file().getId()),
                 HttpMethod.DELETE, new HttpEntity<>(headers), Map.class);
     }

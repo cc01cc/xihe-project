@@ -164,7 +164,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
         String sessionId = newSession();
         ask(sessionId, addresseeId, null);
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/user-questions?limit=1000"), HttpMethod.GET,
                 new HttpEntity<>(headers(addresseeToken)), String.class);
 
@@ -182,12 +182,12 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
         UserQuestion question = ask(sessionId, addresseeId, null);
         inviteHuman(sessionId, participantId);
 
-        ResponseEntity<String> own = restTemplate.exchange(url("/api/v1/user-questions/" + question.getId()),
+        ResponseEntity<String> own = restClient.exchange(url("/api/v1/user-questions/" + question.getId()),
                 HttpMethod.GET, new HttpEntity<>(headers(addresseeToken)), String.class);
         assertEquals(HttpStatus.OK, own.getStatusCode());
         assertTrue(own.getBody().contains("\"prompt\""), "the projection carries the question body");
 
-        ResponseEntity<String> visible = restTemplate.exchange(
+        ResponseEntity<String> visible = restClient.exchange(
                 url("/api/v1/user-questions/" + question.getId()), HttpMethod.GET,
                 new HttpEntity<>(headers(participantToken)), String.class);
         assertEquals(HttpStatus.OK, visible.getStatusCode(),
@@ -214,7 +214,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
         String sessionId = newSession();
         UserQuestion question = ask(sessionId, addresseeId, null);
 
-        ResponseEntity<String> answered = restTemplate.exchange(
+        ResponseEntity<String> answered = restClient.exchange(
                 url("/api/v1/user-questions/" + question.getId() + "/answer"), HttpMethod.POST,
                 new HttpEntity<>("{\"answer\":\"rebase onto develop\"}", jsonHeaders(addresseeToken)),
                 String.class);
@@ -236,7 +236,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.CONFLICT, tooLate.getStatusCode());
         assertTrue(tooLate.getBody().contains("QUESTION_EXPIRED"), tooLate.getBody());
 
-        ResponseEntity<String> blank = restTemplate.exchange(
+        ResponseEntity<String> blank = restClient.exchange(
                 url("/api/v1/user-questions/" + question.getId() + "/answer"), HttpMethod.POST,
                 new HttpEntity<>("{\"answer\":\"   \"}", jsonHeaders(strangerToken)), String.class);
         assertEquals(HttpStatus.NOT_FOUND, blank.getStatusCode(),
@@ -276,7 +276,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
         assertTrue(readIds(list).contains(live.getId().toString()));
         assertTrue(!readIds(list).contains(overdue.getId().toString()));
 
-        ResponseEntity<String> single = restTemplate.exchange(
+        ResponseEntity<String> single = restClient.exchange(
                 url("/api/v1/user-questions/" + overdue.getId()), HttpMethod.GET,
                 new HttpEntity<>(headers(addresseeToken)), String.class);
         assertEquals(HttpStatus.OK, single.getStatusCode());
@@ -326,7 +326,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
 
     private AuthResponse register(String label) {
         String email = "p660t510" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, label), AuthResponse.class);
         assertEquals(201, response.getStatusCode().value(), "registration must succeed for " + email);
         assertNotNull(response.getBody());
@@ -352,7 +352,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> error(String path, String token) {
-        return restTemplate.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers(token)),
+        return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers(token)),
                 String.class);
     }
 
@@ -361,7 +361,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> postError(String path, String json, String token) {
-        return restTemplate.exchange(url(path), HttpMethod.POST,
+        return restClient.exchange(url(path), HttpMethod.POST,
                 new HttpEntity<>(json, jsonHeaders(token)), String.class);
     }
 
@@ -371,7 +371,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> listJson(String path, String token) {
-        ResponseEntity<Map> response = restTemplate.exchange(url(path), HttpMethod.GET,
+        ResponseEntity<Map> response = restClient.exchange(url(path), HttpMethod.GET,
                 new HttpEntity<>(headers(token)), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());

@@ -44,7 +44,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -149,20 +149,20 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
     private String tokenB;
     private String sessionA;
     private String branchId;
-    private RestTemplate patchClient;
+    private TestRestClient patchClient;
 
     @BeforeEach
     void setUp() throws IOException {
         this.baseUrl = "http://localhost:" + serverPort;
-        this.restTemplate = new RestTemplate();
-        restTemplate.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
+        this.restClient = new TestRestClient();
+        restClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response) throws IOException {
                 HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
                 return status != null && status.is5xxServerError();
             }
         });
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response) throws IOException {
@@ -174,7 +174,7 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
         healthMonitor.pollHealth();
 
         email = "plan0348-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "P0348"), AuthResponse.class);
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
@@ -224,7 +224,7 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
     /** V1a: the cross-Workspace token cannot delete the Session either. */
     @Test
     void deleteSession_crossWorkspaceToken_returns404() {
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionA, HttpMethod.DELETE,
                 new HttpEntity<>(bearer(tokenB)), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
@@ -259,7 +259,7 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
         body.put("content", "workspace must come from the session");
         body.put("workspaceId", workspaceB);
         body.put("userId", userId);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");

@@ -177,7 +177,7 @@ class SessionAuxReadFacesParticipantTest extends AbstractIntegrationTest {
     }
 
     private AuthResponse register(String label) {
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(label + "-" + UUID.randomUUID() + "@test.com",
                         TestDataFactory.PASSWORD, label), AuthResponse.class);
         assertEquals(201, response.getStatusCode().value());

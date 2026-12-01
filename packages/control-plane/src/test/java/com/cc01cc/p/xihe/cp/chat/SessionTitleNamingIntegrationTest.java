@@ -35,7 +35,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -159,8 +159,8 @@ class SessionTitleNamingIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private SseEmitterManager sseEmitterManager;
 
-    /** PATCH needs a client factory that supports it; the base RestTemplate uses the JDK default. */
-    private RestTemplate patchClient;
+    /** PATCH needs a client factory that supports it; the base TestRestClient uses the JDK default. */
+    private TestRestClient patchClient;
 
     private String authToken;
     private String userId;
@@ -175,9 +175,9 @@ class SessionTitleNamingIntegrationTest extends AbstractIntegrationTest {
         // POST /chat refuses with 409 SSE_SUBSCRIPTION_REQUIRED unless the session has a live
         // emitter; the naming path is independent of the stream, so stub the subscription.
         when(sseEmitterManager.hasEmitter(anyString())).thenReturn(true);
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         String email = "title-naming-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registration = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "TitleNamingTest"), AuthResponse.class);
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -301,7 +301,7 @@ class SessionTitleNamingIntegrationTest extends AbstractIntegrationTest {
         body.put("providerConnectionId", chatConnection.getId().toString());
         body.put("modelProvider", chatConnection.getProviderId());
         body.put("modelName", "gpt-4o-mini");
-        ResponseEntity<Map> created = restTemplate.exchange(
+        ResponseEntity<Map> created = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/sessions"),
                 HttpMethod.POST, authorized(body), Map.class);
         assertTrue(created.getStatusCode().is2xxSuccessful(),
@@ -314,7 +314,7 @@ class SessionTitleNamingIntegrationTest extends AbstractIntegrationTest {
         body.put("sessionId", sessionId);
         body.put("branchId", branchPathService.ensureRootBranchId(sessionId));
         body.put("content", content);
-        return restTemplate.exchange(url("/api/v1/chat"), HttpMethod.POST, authorized(body), Map.class);
+        return restClient.exchange(url("/api/v1/chat"), HttpMethod.POST, authorized(body), Map.class);
     }
 
     private String durableTitle(String sessionId) {

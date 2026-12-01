@@ -49,7 +49,7 @@ class WorkspaceLessForbiddenNegativeTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerUser() {
-        AuthResponse registered = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        AuthResponse registered = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("neg-" + UUID.randomUUID() + "@test.local",
                         TestDataFactory.PASSWORD, "neg"), AuthResponse.class).getBody();
         assertNotNull(registered);

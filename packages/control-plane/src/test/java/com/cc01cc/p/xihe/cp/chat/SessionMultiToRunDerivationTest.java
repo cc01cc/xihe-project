@@ -167,7 +167,7 @@ class SessionMultiToRunDerivationTest extends AbstractIntegrationTest {
     void setUp() throws Exception {
         healthMonitor.pollHealth();
         String email = "multi-to-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "MultiToTest"), AuthResponse.class);
         assertEquals(201, registered.getStatusCode().value());
@@ -488,7 +488,7 @@ class SessionMultiToRunDerivationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Workspace-Id", workspaceId);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
     }
 

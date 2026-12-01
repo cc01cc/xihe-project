@@ -452,7 +452,7 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
     private AuthResponse register(String label) {
         // Keep the local part short: the @Email validator caps it at 64 characters.
         String email = "p660q" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, label), AuthResponse.class);
         assertEquals(201, response.getStatusCode().value(), "registration must succeed for " + email);
         assertNotNull(response.getBody());

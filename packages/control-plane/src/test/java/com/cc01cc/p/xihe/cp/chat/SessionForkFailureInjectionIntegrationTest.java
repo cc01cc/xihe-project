@@ -101,7 +101,7 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
     @BeforeEach
     void registerUserAndWorkspace() throws Exception {
         String email = "session-fork-fail-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, com.cc01cc.p.xihe.cp.integration.TestDataFactory.PASSWORD,
                         "SessionForkFailureTest"),
@@ -393,7 +393,7 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         Map<String, Object> body = Map.of(
                 "sourceBranchId", source.branchId(),
                 "anchorMessageId", anchorMessageId);
-        return restTemplate.exchange(url("/api/v1/sessions/" + source.session().getId() + "/fork"),
+        return restClient.exchange(url("/api/v1/sessions/" + source.session().getId() + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
 

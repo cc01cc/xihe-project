@@ -72,7 +72,7 @@ class SessionExportSemanticsIntegrationTest extends AbstractH2Test {
     @BeforeEach
     void setUpData() {
         String email = "export-bl295-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Export Probe"),
                 AuthResponse.class);

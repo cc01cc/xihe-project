@@ -59,7 +59,7 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
     @BeforeEach
     void fixture() {
         String email = "no-agent-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(url("/api/v1/auth/register"),
+        restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "NoAgent"), AuthResponse.class);
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
@@ -121,7 +121,7 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
         body.put("branchId", branchId);
         body.put("content", content);
         body.put("toolMode", "none");
-        return restTemplate.exchange(url("/api/v1/chat"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/chat"), HttpMethod.POST,
                 new HttpEntity<>(body, headers), Map.class);
     }
 }

@@ -285,7 +285,7 @@ class SessionBindDefaultsTest extends AbstractIntegrationTest {
 
     private Fixture fixture(String label) throws Exception {
         String email = label + "-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, label), AuthResponse.class);
         assertEquals(201, response.getStatusCode().value());
         AuthResponse owner = response.getBody();

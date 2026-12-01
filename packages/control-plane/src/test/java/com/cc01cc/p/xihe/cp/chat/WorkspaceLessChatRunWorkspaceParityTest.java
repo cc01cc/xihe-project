@@ -50,7 +50,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void fixture() {
-        AuthResponse owner = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        AuthResponse owner = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("parity-" + UUID.randomUUID() + "@test.com",
                         TestDataFactory.PASSWORD, "parity"), AuthResponse.class).getBody();
         assertNotNull(owner);
