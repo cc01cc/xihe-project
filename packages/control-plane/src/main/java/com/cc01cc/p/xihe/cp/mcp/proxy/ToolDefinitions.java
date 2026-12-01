@@ -55,12 +55,15 @@ public final class ToolDefinitions {
     public static Map<String, Object> acquireCredential() {
         return Map.of(
                 "name", ACQUIRE_CREDENTIAL_TOOL,
-                "description", "Fetch a lease-tier credential into this run's memory. The value is returned exactly once (single-use, five minute TTL) and must never be logged, persisted or echoed.",
+                "description", "Issue a five-minute, run-scoped credential variable for a "
+                        + "lease-tier credential. Put the returned xhcred_ token in ordinary "
+                        + "tool arguments; CP replaces it with the value only at the tools/call "
+                        + "boundary. Never log or persist the token.",
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.of("credentialId", Map.of(
                                 "type", "string",
-                                "description", "The id of the credential to acquire")),
+                                "description", "The id of the credential whose variable token should be issued")),
                         "required", List.of("credentialId"),
                         "additionalProperties", false));
     }

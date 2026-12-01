@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -135,6 +136,52 @@ class CredentialLeaseIntegrationTest extends AbstractReusableIntegrationTest {
                 UUID.randomUUID().toString(), PRINCIPAL_ID, SESSION_ID, RUN_ID, WORKSPACE_ID));
         assertEquals(HttpStatus.NOT_FOUND, missingError.getStatus());
         assertEquals("CREDENTIAL_NOT_FOUND", missingError.getCode());
+    }
+
+    @Test
+    void variableTokenIsReusableButBoundToRunAndRevision() {
+        Credential credential = createLeaseCredential(
+                "variable", "variable-secret", Credential.TIER_LEASE);
+
+        CredentialLeaseService.IssuedVariableToken issued = leaseService.issueVariableToken(
+                credential.getId().toString(), PRINCIPAL_ID, SESSION_ID, RUN_ID, WORKSPACE_ID);
+
+        assertTrue(CredentialTokenFormat.isToken(issued.token()));
+        CredentialLease lease = credentialLeaseRepository.findById(issued.leaseId()).orElseThrow();
+        assertNull(lease.getRedeemedAt(), "variable tokens are reusable for their run");
+
+        CredentialLeaseService.ResolvedVariable first = leaseService.resolveVariableToken(
+                issued.token(), PRINCIPAL_ID, SESSION_ID, RUN_ID, WORKSPACE_ID).orElseThrow();
+        CredentialLeaseService.ResolvedVariable second = leaseService.resolveVariableToken(
+                issued.token(), PRINCIPAL_ID, SESSION_ID, RUN_ID, WORKSPACE_ID).orElseThrow();
+        assertEquals("variable-secret", first.secretValue());
+        assertEquals(first.secretValue(), second.secretValue());
+
+        assertTrue(leaseService.resolveVariableToken(
+                issued.token(), PRINCIPAL_ID, SESSION_ID, UUID.randomUUID().toString(),
+                WORKSPACE_ID).isEmpty(), "cross-run lookup must fail closed");
+
+        lease.setExpiresAt(Instant.now().minusSeconds(1));
+        credentialLeaseRepository.save(lease);
+        assertTrue(leaseService.resolveVariableToken(
+                issued.token(), PRINCIPAL_ID, SESSION_ID, RUN_ID, WORKSPACE_ID).isEmpty(),
+                "expired variable tokens must fail closed");
+    }
+
+    @Test
+    void variableTokenResolvesKeyPairAsAccessAndSecretPair() {
+        Credential credential = credentialService.create(new CredentialService.CreateRequest(
+                "USER", UUID.randomUUID().toString(), "variable-key-pair", "key_pair",
+                Credential.TIER_LEASE,
+                CredentialService.SecretPayload.ofKeyPair("AKIA-example", "pair-secret")), null);
+        credentialIds.add(credential.getId());
+
+        CredentialLeaseService.IssuedVariableToken issued = leaseService.issueVariableToken(
+                credential.getId().toString(), PRINCIPAL_ID, SESSION_ID, RUN_ID, WORKSPACE_ID);
+
+        assertEquals("AKIA-example\npair-secret",
+                leaseService.resolveVariableToken(issued.token(), PRINCIPAL_ID,
+                        SESSION_ID, RUN_ID, WORKSPACE_ID).orElseThrow().secretValue());
     }
 
     @Test

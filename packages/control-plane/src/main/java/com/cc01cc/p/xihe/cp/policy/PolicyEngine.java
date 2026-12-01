@@ -184,6 +184,35 @@ public class PolicyEngine {
                 : grantAuthorizationService.allows(request);
     }
 
+    /**
+     * Run-bound form used by the credential-variable boundary. It keeps the
+     * exact resource decision on the same grant kernel as ordinary tools, but
+     * also supplies the run's responder principal so the run's frozen session
+     * ceiling is applied.
+     */
+    public boolean allowsResourceForRun(PolicyContext context, String actionClass, String resource,
+                                        String sessionId, String userId, String workspaceId,
+                                        String runId, String responderPrincipalId) {
+        if (grantAuthorizationService == null || context == null
+                || actionClass == null || actionClass.isBlank()
+                || resource == null || resource.isBlank()
+                || runId == null || runId.isBlank()
+                || responderPrincipalId == null || responderPrincipalId.isBlank()) {
+            return false;
+        }
+        PolicyRequest request = new PolicyRequest("tools/call", List.of(actionClass),
+                List.of(resource), ToolShape.STRUCTURED, userId, workspaceId, sessionId,
+                responderPrincipalId, null);
+        var hardDeny = hardGuard.checkWorkspaceResources(request.tool(), request.resources())
+                .or(() -> hardGuard.check(request));
+        if (hardDeny.isPresent()) {
+            audit.record(sessionId, request.tool(), "policy_hard_deny",
+                    hardDeny.get().kind() + ":" + hardDeny.get().reason());
+            return false;
+        }
+        return grantAuthorizationService.allows(request, runId);
+    }
+
     /** Appends extra resources without dropping or replacing any extracted resource. */
     private static List<String> mergeResources(List<String> extracted, List<String> additional) {
         if (additional == null || additional.isEmpty()) {

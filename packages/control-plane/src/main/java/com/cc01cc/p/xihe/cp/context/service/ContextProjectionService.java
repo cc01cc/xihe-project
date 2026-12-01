@@ -665,7 +665,7 @@ public class ContextProjectionService {
     private static final String UNSAFE_TOOL_RESULT_PLACEHOLDER =
             "Tool result withheld from durable history because no checkpoint-safe output schema is registered.";
     private static final String CREDENTIAL_RESULT_PLACEHOLDER =
-            "<credential value delivered in-memory; single-use lease, five minute TTL>";
+            "<credential variable token; five minute TTL>";
 
     /** Contract §3 dual-read: v2 camelCase payload keys fall back to legacy. */
     private static String pairingField(ObjectNode payload, String v2Key, String legacyKey) {

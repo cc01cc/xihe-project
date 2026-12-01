@@ -22,6 +22,7 @@ import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 import com.cc01cc.p.xihe.cp.chat.AgentSpawnExecutionService;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService;
 import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
+import com.cc01cc.p.xihe.cp.credentials.CredentialTokenSubstitutionService;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
@@ -40,12 +41,9 @@ import com.cc01cc.p.xihe.cp.mcp.McpProxyController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
-
 /** task-1264：invoke 段 —— tools/call 的准入、路由与派发编排。 */
 public class McpProxyInvoke {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyInvoke.class);
-
     private final McpToolTimeoutService toolTimeoutService;
     final RequestRewriter rewriter;
     final PolicyEngine policy;
@@ -67,10 +65,9 @@ public class McpProxyInvoke {
     McpProxyDispatch dispatch;
     McpProxyApproval approval;
     private final McpProxyController host;
-
     private final McpProxyDispatchOwned owned;
     private McpProxyResponderResolver responderResolver;
-
+    private CredentialTokenSubstitutionService credentialTokenSubstitution;
     public McpProxyInvoke(
             McpToolTimeoutService toolTimeoutService,
             RequestRewriter rewriter,
@@ -108,7 +105,6 @@ public class McpProxyInvoke {
     public void wireResponder(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService runStatusRead) {
         this.responderResolver = new McpProxyResponderResolver(runStatusRead);
     }
-    // task-1264: 段间协作者后注入；task-1591 的 responder resolver 同样后注入。
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
@@ -124,7 +120,10 @@ public class McpProxyInvoke {
     public void wire(McpProxyApproval approval) {
         this.approval = approval;
     }
-
+    /** task-1737: optional segment wired by the Spring controller after construction. */
+    public void wireCredentialTokenSubstitution(CredentialTokenSubstitutionService service) {
+        this.credentialTokenSubstitution = service;
+    }
     public ResponseEntity<String> handleToolsCall(
             String wsId, String body, HttpHeaders headers, String sessionId, AccessContext access) {
         Route route = routeToolCall(wsId, body, headers, sessionId, access);
@@ -395,14 +394,20 @@ public class McpProxyInvoke {
                 workspaceBudget ? null : attempt.leafSession(sessionId, access),
                 workspaceBudget ? null : headers.getFirst("X-Chat-Run-Id"),
                 access.userId(), body, workspaceBudget, access.applicationSessionId() != null, () -> {
-                    ResponseEntity<String> cpOwned = owned.dispatchCpOwned(body, headers, sessionId,
+                    McpProxyCredentialBridge.DispatchPayload payload =
+                            McpProxyCredentialBridge.prepare(
+                                    credentialTokenSubstitution, rewriter, support, toolName,
+                                    policyToolName, serverId, body, rewritten, headers,
+                                    sessionId, access, runId, responderPrincipalId);
+                    ResponseEntity<String> cpOwned = owned.dispatchCpOwned(payload.body(), headers, sessionId,
                             access, wsId, toolName, serverId, policySummary, lineageReservation,
                             spawnInvocation, approvalGrantId);
                     return cpOwned != null ? cpOwned
-                            : applyForward(wsId, toolName, serverId, body, headers, sessionId, access,
-                                    rewritten, policySummary, lineageReservation);
+                            : applyForward(wsId, toolName, serverId, payload.body(), headers, sessionId,
+                                    access, payload.rewritten(), policySummary, lineageReservation);
                 });
     }
+
     /** task-1264：预算头、job 覆写与最终转发（__system__ / remote / stdio 三出口）。 */
     private ResponseEntity<String> applyForward(String wsId, String toolName, String serverId,
             String body, HttpHeaders headers, String sessionId, AccessContext access,
@@ -489,11 +494,6 @@ public class McpProxyInvoke {
                 forwardWait, policySummary, lineageReservation);
     }
 
-    /** task-1264：spawn 派发前的上下文预备（非 spawn 工具直接返回 null）。 */
-
-    /** task-1264：CP-owned 工具的分派分流（acquire/spawn/skill/git/team_task）。 */
-
-    /** task-1264：lineage 预留（只对可变更面；READ 面跳过）。 */
     /** task-1264：routeToolCall 的定位结果（error 非空表示已生成终态响应）。 */
     private record Route(String toolName, String serverId, ResponseEntity<String> error) {
     }

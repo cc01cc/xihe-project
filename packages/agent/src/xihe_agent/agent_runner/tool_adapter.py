@@ -20,7 +20,6 @@ from loguru import logger
 from xihe_agent.adapters.approval_tool import ApprovalTerminalError
 from xihe_agent.agent_runner.checkpoint_resume_failpoint import pause_if_armed
 from xihe_agent.agent_runner.credential_handoff import (
-    CredentialHandoffError,
     RunScopedCredentialHandoff,
 )
 from xihe_agent.agent_runner.tool_adapter_support import (
@@ -71,7 +70,6 @@ from xihe_agent.interfaces.tool import (
     CHECKPOINT_SAFE_OUTPUT_SCHEMA_KEY,
     CHECKPOINT_SAFE_OUTPUT_SUFFIX,
     CREDENTIAL_DELIVERED_PLACEHOLDER,
-    CREDENTIAL_HANDOFF_REQUIRED_KEY,
     TOOL_RESULT_REFUSAL_CODE_KEY,
     TOOL_RESULT_STATUS_KEY,
     BaseAgentTool,
@@ -146,9 +144,7 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
         tool_spec = self._tool.spec
         credential_tool = tool_spec.name == ACQUIRE_CREDENTIAL_TOOL_NAME
         safe_schema = tool_spec.checkpoint_safe_schema
-        needs_originating_id = (
-            credential_tool or safe_schema is not None or tool_spec.requires_originating_tool_call_id
-        )
+        needs_originating_id = safe_schema is not None or tool_spec.requires_originating_tool_call_id
         originating_tool_call_id = kwargs.pop("tool_call_id", None) if needs_originating_id else None
         if needs_originating_id and (
             not isinstance(originating_tool_call_id, str)
@@ -156,11 +152,7 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             or len(originating_tool_call_id) > 128
             or "\x00" in originating_tool_call_id
         ):
-            if credential_tool:
-                raise CredentialHandoffError("Credential handoff is unavailable")
             raise ValueError("Originating tool call identity is invalid")
-        if credential_tool and self._credential_handoff is None:
-            raise CredentialHandoffError("Credential handoff is unavailable")
         if safe_schema is not None:
             try:
                 kwargs = safe_schema.project_input(kwargs)
@@ -318,11 +310,11 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 preview_source,
                 parsed if safe_schema is None else None,
             )
-            # PLAN-0497 T2.1: acquire_credential's delivered value stays in this
-            # run's memory — the durable tool.result preview (the source for
-            # history replay, UI projection and audit) carries only the fixed
-            # placeholder, while the returned content below keeps the value for
-            # the current model call.
+            # task-1737: acquire_credential returns a run-bound variable token,
+            # not plaintext. Durable history keeps the fixed placeholder and the
+            # current model call receives the token so CP can substitute it at
+            # the tools/call boundary. Unlike the old delivery path, there is
+            # no plaintext to buffer or hydrate outside graph state.
             #
             # task-988: every other tool's durable result is an explicitly
             # marked, redacted, bounded presentation object. CP accepts the
@@ -353,11 +345,6 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 # executed result (the call runs; only the text is added).
                 text = f"{text}\n{pre_message}"
             artifact = {"diagnostics": diagnostics} if diagnostics is not None else None
-            if credential_tool:
-                assert self._credential_handoff is not None
-                assert isinstance(originating_tool_call_id, str)
-                self._credential_handoff.store(originating_tool_call_id, text, secret_material=content)
-                artifact = None
 
             await self._append_tool_result(
                 call_id,
@@ -395,16 +382,7 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                     self._context.metadata[NO_PROGRESS_SIGNAL_KEY] = rec.signal
 
             if credential_tool:
-                return (
-                    ToolMessage(
-                        content=CREDENTIAL_DELIVERED_PLACEHOLDER,
-                        tool_call_id=originating_tool_call_id,
-                        name=ACQUIRE_CREDENTIAL_TOOL_NAME,
-                        additional_kwargs={CREDENTIAL_HANDOFF_REQUIRED_KEY: True},
-                        status="success",
-                    ),
-                    None,
-                )
+                return text, None
             if safe_output_rejected:
                 return safe_output_rejected_text, None
             if (

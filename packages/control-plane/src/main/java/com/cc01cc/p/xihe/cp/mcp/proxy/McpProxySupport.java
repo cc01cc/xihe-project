@@ -20,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
+import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.ForwardWait;
@@ -335,7 +336,7 @@ public class McpProxySupport {
     }
 
     public String safePreview(String body) {
-        String preview = body == null ? "" : body;
+        String preview = CredentialTokenFormat.redact(body == null ? "" : body);
         return preview.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
                 ? preview
                 : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
@@ -344,12 +345,12 @@ public class McpProxySupport {
     public static String toolArgumentsPreview(String body, ObjectMapper mapper) {
         JsonNode arguments = readToolArguments(body, mapper);
         if (arguments != null && arguments.isObject()) {
-            String preview = arguments.toString();
+            String preview = CredentialTokenFormat.redact(arguments.toString());
             return preview.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
                     ? preview
                     : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
         }
-        String preview = body == null ? "" : body;
+        String preview = CredentialTokenFormat.redact(body == null ? "" : body);
         return preview.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
                 ? preview
                 : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);

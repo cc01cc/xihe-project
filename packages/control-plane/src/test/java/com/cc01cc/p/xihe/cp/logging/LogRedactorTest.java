@@ -41,6 +41,16 @@ class LogRedactorTest {
     }
 
     @Test
+    void redactsRunScopedCredentialVariableTokens() {
+        String token = "xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8";
+        String out = LogRedactor.redact("{\"content\":\"Bearer " + token + "\"}");
+
+        assertFalse(out.contains(token));
+        assertTrue(out.contains(
+                com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat.REDACTED));
+    }
+
+    @Test
     void handlesNullAndEmpty() {
         assertEquals(null, LogRedactor.redact(null));
         assertEquals("", LogRedactor.redact(""));

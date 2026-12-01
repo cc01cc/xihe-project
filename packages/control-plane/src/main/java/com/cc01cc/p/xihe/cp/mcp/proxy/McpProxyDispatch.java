@@ -233,15 +233,15 @@ public class McpProxyDispatch {
                     .map(UUID::toString)
                     .orElseThrow(() -> new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                             "Chat run has no Agent principal bound"));
-            CredentialLeaseService.AcquiredCredential acquired = credentialLeaseService.acquire(
+            CredentialLeaseService.IssuedVariableToken issued = credentialLeaseService.issueVariableToken(
                     credentialId, principalId, access.applicationSessionId(), runId, access.workspaceId());
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, Map.of(
-                    "value", acquired.plaintext(),
-                    "expiresAt", acquired.expiresAt().toString(),
-                    "leaseId", acquired.leaseId()), null);
+                    "token", issued.token(),
+                    "expiresAt", issued.expiresAt().toString(),
+                    "leaseId", issued.leaseId()), null);
             // Identifiers only — never the value (0497 I5).
             audit.record(sessionId, ACQUIRE_CREDENTIAL_TOOL, "allow",
-                    "credentialId=" + credentialId + " leaseId=" + acquired.leaseId());
+                    "credentialId=" + credentialId + " leaseId=" + issued.leaseId());
         } catch (CpApiException e) {
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, null, e.getCode());
             audit.record(sessionId, ACQUIRE_CREDENTIAL_TOOL, "tool_error", e.getCode());

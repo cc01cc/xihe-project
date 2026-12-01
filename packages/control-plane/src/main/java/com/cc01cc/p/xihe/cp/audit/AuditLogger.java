@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
+import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import org.slf4j.Logger;
@@ -117,7 +118,8 @@ public class AuditLogger {
         if (detail == null) {
             return null;
         }
-        String bearerSafe = BEARER.matcher(detail).replaceAll("$1***redacted***");
+        String tokenSafe = CredentialTokenFormat.redact(detail);
+        String bearerSafe = BEARER.matcher(tokenSafe).replaceAll("$1***redacted***");
         return SENSITIVE_ASSIGNMENT.matcher(bearerSafe).replaceAll("$1$2***redacted***");
     }
 

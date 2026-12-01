@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.chat.ApprovalDecision;
 import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
+import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.ChatApproval;
@@ -49,6 +50,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -63,6 +65,7 @@ import com.sun.net.httpserver.HttpServer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -186,6 +189,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
         Session session = new Session(workspaceId, userId, "acquire-contract-session");
         session.setId(UUID.randomUUID());
         session.setApprovalMode("manual");
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(session.getId().toString(), principalId.toString());
         sessionId = session.getId().toString();
@@ -248,17 +252,22 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void acquireDeliversTheValueOnceWhileEveryDurableSurfaceStaysValueFree() throws Exception {
+    void acquireIssuesAVariableTokenWhileEveryDurableSurfaceStaysValueFree() throws Exception {
         ResponseEntity<String> response = acquireCall(
                 leaseCredential.getId().toString(), null, UUID.randomUUID().toString());
 
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
-        assertTrue(response.getBody().contains(DELIVERED_SECRET),
-                "the model-facing result must carry the delivered value exactly once");
+        assertFalse(response.getBody().contains(DELIVERED_SECRET),
+                "the model-facing result must not carry the credential value");
+        String variableToken = objectMapper.readTree(response.getBody())
+                .path("result").path("structuredContent").path("token").asText();
+        assertTrue(CredentialTokenFormat.isToken(variableToken),
+                "the model receives only a fixed-shape variable token: " + response.getBody());
 
         assertEquals(1, credentialLeaseRepository.findAll().size());
         var lease = credentialLeaseRepository.findAll().get(0);
-        assertNotNull(lease.getRedeemedAt(), "one-step delivery consumes the lease");
+        assertNull(lease.getRedeemedAt(),
+                "the reusable variable lease is not consumed by issuance");
         assertEquals(1, lease.getExpectedRevision());
 
         List<String> eventTypes = credentialEventRepository
@@ -267,7 +276,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                 .map(CredentialEvent::getEventType)
                 .toList();
         assertTrue(eventTypes.contains(CredentialEvent.TYPE_LEASE_ISSUED));
-        assertTrue(eventTypes.contains(CredentialEvent.TYPE_LEASE_REDEEMED));
+        assertFalse(eventTypes.contains(CredentialEvent.TYPE_LEASE_REDEEMED));
 
         // No approval is created on the allow path.
         assertEquals(0, approvalsForSession());
@@ -279,12 +288,15 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                 .orElseThrow();
         assertTrue(invocation.getArgumentsPreview().contains(leaseCredential.getId().toString()));
         assertFalse(invocation.getArgumentsPreview().contains(DELIVERED_SECRET));
+        assertFalse(invocation.getArgumentsPreview().contains(variableToken));
 
         // The audit stream never sees the value (I5).
         String auditText = auditAppender.list.stream()
                 .map(event -> event.getFormattedMessage())
                 .collect(java.util.stream.Collectors.joining("\n"));
         assertFalse(auditText.contains(DELIVERED_SECRET));
+        assertFalse(auditText.contains(variableToken),
+                "the variable token is not an audit value");
         assertTrue(auditText.contains("credential_lease_issued"));
 
         // The reveal tier never rides the lease channel (decision #7).
@@ -349,8 +361,11 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
         ResponseEntity<String> replay = acquireCall(
                 leaseCredential.getId().toString(), requestId, toolCallId);
         assertEquals(HttpStatus.OK, replay.getStatusCode(), replay.getBody());
-        assertTrue(replay.getBody().contains(DELIVERED_SECRET),
-                "the approved replay must deliver: " + replay.getBody());
+        String replayToken = objectMapper.readTree(replay.getBody())
+                .path("result").path("structuredContent").path("token").asText();
+        assertTrue(CredentialTokenFormat.isToken(replayToken),
+                "the approved replay must issue a variable token: " + replay.getBody());
+        assertFalse(replay.getBody().contains(DELIVERED_SECRET));
 
         // Approvals never carry the value, before or after the decision.
         String approvalText = chatApprovalRepository.findAll().stream()
@@ -423,8 +438,13 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                 "method", "tools/call",
                 "id", 21,
                 "params", Map.of("name", ACQUIRE_TOOL, "arguments", arguments)));
-        return restClient.postForEntity(
-                url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
+        try {
+            return restClient.postForEntity(
+                    url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
+        } catch (HttpClientErrorException e) {
+            // The manual-approval case intentionally returns a 409 JSON-RPC frame.
+            return ResponseEntity.status(e.getStatusCode()).body(e.getResponseBodyAsString());
+        }
     }
 
     private String extractApprovalRequestId(String responseBody) throws Exception {

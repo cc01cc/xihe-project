@@ -21,7 +21,7 @@ from xihe_agent.llm.api_request import chat_type
 from xihe_agent.llm.api_sender import NativeResponse
 
 TYPE_IDS = ("openai-chat-completions", "anthropic-messages", "openai-responses")
-CANARY = "credential-canary-0510-stream-redaction"
+CANARY = "xhcred_0510_removed_plaintext_canary"
 MODEL_CONTENT = f'<untrusted-tool-output>\n{{"value":"{CANARY}"}}\n</untrusted-tool-output>'
 
 
@@ -116,8 +116,16 @@ def test_each_provider_step_hydrates_a_copy_and_keeps_native_history_safe(type_i
 def test_checkpoint_placeholder_without_this_run_handoff_fails_closed() -> None:
     model = _model(TYPE_IDS[0])
     model.set_credential_handoff(RunScopedCredentialHandoff())
-    with pytest.raises(CredentialHandoffError, match="unavailable"):
-        model._dispatch_body(_state())
+    reconstructed = [
+        message if not isinstance(message, ToolMessage) else message.model_copy(
+            update={
+                "content": "fabricated placeholder",
+            }
+        )
+        for message in _state()
+    ]
+    with pytest.raises(CredentialHandoffError, match="unsafe"):
+        model._dispatch_body(reconstructed)
 
 
 @pytest.mark.asyncio

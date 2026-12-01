@@ -28,6 +28,7 @@ import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
 import com.cc01cc.p.xihe.cp.status.BuildVersion;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService;
+import com.cc01cc.p.xihe.cp.credentials.CredentialTokenSubstitutionService;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AuthorizationResult;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyAuth;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxySupport;
@@ -366,6 +367,17 @@ public class McpProxyController extends McpProxyControllerRules {
         invoke.wire(catalog);
         invoke.wire(dispatch);
         invoke.wire(approval);
+    }
+
+    /**
+     * task-1737: the credential-variable service is optional for hand-built
+     * unit fixtures, but Spring always provides it in production.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCredentialTokenSubstitutionService(CredentialTokenSubstitutionService service) {
+        if (invoke != null) {
+            invoke.wireCredentialTokenSubstitution(service);
+        }
     }
 
     /** task-1264：拆分后的 proxy 段只读访问器 —— 这些状态必须只有一个来源（本类）。 */

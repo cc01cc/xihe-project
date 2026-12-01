@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 import com.cc01cc.p.xihe.cp.chat.AgentSpawnExecutionService;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService;
 import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
+import com.cc01cc.p.xihe.cp.credentials.CredentialTokenSubstitutionService;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
@@ -89,12 +90,20 @@ class McpProxyTest {
     private org.springframework.mock.env.MockEnvironment environment;
 
     @Test
-    void safePreviewPreservesOriginalRequestText() {
+    void safePreviewPreservesOriginalRequestTextAndRedactsOnlyCredentialTokens() {
         String body = "{\"params\":{\"arguments\":{\"token\":\"literal-user-data\"}}}";
 
         String preview = ReflectionTestUtils.invokeMethod(controller, "safePreview", body);
 
         assertEquals(body, preview);
+
+        String token =
+                "xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8";
+        String tokenized = "{\"params\":{\"arguments\":{\"content\":\"" + token + "\"}}}";
+        String redacted = ReflectionTestUtils.invokeMethod(controller, "safePreview", tokenized);
+        assertFalse(redacted.contains(token));
+        assertTrue(redacted.contains(
+                com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat.REDACTED));
     }
 
     @Test
@@ -309,6 +318,55 @@ class McpProxyTest {
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN, "manual", "auto_allow"));
         when(policyEngine.allowsResource(any(PolicyContext.class), anyString(), anyString(),
                 anyString(), anyString(), anyString(), anyBoolean())).thenReturn(true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void handleToolsCall_substitutesRunBoundCredentialTokenBeforeTransport() throws Exception {
+        String token = "xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8";
+        String secret = "secret-value-42";
+        String runId = "11111111-1111-1111-1111-111111111111";
+        String principalId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+        String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"write_file\",\"arguments\":{"
+                + "\"path\":\"notes.txt\",\"content\":\"Bearer " + token + "\"}},\"id\":91}";
+        when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
+                .thenAnswer(inv -> inv.getArgument(1));
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"),
+                anyString(), eq("sess-1"), any(), any(), any()))
+                .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, "{ write, \"*\", allow }",
+                        PolicyLayer.BUILTIN, "manual", "allowed by test"));
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"),
+                anyString(), eq("sess-1"), isNull(), eq("u-1"), eq(TEST_WS_UUID),
+                org.mockito.ArgumentMatchers.anyList(), eq(runId), eq(principalId), isNull()))
+                .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, "{ write, \"*\", allow }",
+                        PolicyLayer.BUILTIN, "manual", "allowed by test"));
+        seedToolCache("write_file", "__system__");
+        when(chatRunStatusReadService.agentPrincipalIdByRunId(runId))
+                .thenReturn(java.util.Optional.of(UUID.fromString(principalId)));
+        when(policyEngine.hasCurrentAgentToolCall(eq("u-1"), eq(TEST_WS_UUID),
+                eq("sess-1"), eq(runId), anyString(), eq("write_file"))).thenReturn(true);
+        when(policyEngine.allowsByGrant(any(PolicyContext.class), eq("write_file"),
+                anyString(), eq("sess-1"), eq("u-1"), eq(TEST_WS_UUID), eq(false),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
+                eq(runId), eq(principalId), isNull())).thenReturn(true);
+
+        CredentialTokenSubstitutionService substitution = mock(CredentialTokenSubstitutionService.class);
+        when(substitution.substitute(eq("write_file"), eq(body), any(CredentialTokenSubstitutionService.Context.class))
+        ).thenReturn(new CredentialTokenSubstitutionService.Result(
+                body.replace(token, secret), true, 1, Map.of("content", 1)));
+        ReflectionTestUtils.invokeMethod(controller, "setCredentialTokenSubstitutionService", substitution);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Chat-Run-Id", runId);
+        headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
+        ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
+                controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
+                internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
+
+        assertNotNull(response.getBody());
+        verify(substitution).substitute(eq("write_file"), eq(body),
+                any(CredentialTokenSubstitutionService.Context.class));
     }
 
     @Test

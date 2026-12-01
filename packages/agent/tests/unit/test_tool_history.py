@@ -505,10 +505,10 @@ async def test_restored_tool_history_does_not_reexecute_tools():
     assert tool.execute_calls == [], "historical tool pairs must map to messages, never re-run"
 
 
-# --- PLAN-0497 T2.1: acquire_credential stays memory-only -----------------
+# --- task-1737: acquire_credential returns a variable token -----------------
 
 class _CredentialDeliveryTool:
-    """CP-owned acquire_credential fake that returns a delivered value."""
+    """CP-owned acquire_credential fake that returns a run-bound variable token."""
 
     def __init__(self) -> None:
         self._spec = ToolSpec(
@@ -523,17 +523,16 @@ class _CredentialDeliveryTool:
 
     async def execute(self, input: dict, context: dict) -> dict:
         self.call_id_seen_by_tool = context.metadata["toolCallId"]
-        return {"content": json.dumps({"value": "sk-live-delivery-secret-98765"})}
+        return {"content": json.dumps({"token": "xhcred_0510_test_variable"})}
 
 
 @pytest.mark.asyncio
-async def test_acquire_credential_value_stays_in_memory_only():
+async def test_acquire_credential_token_enters_current_model_call_not_durable_history():
     ctx = AgentContext.empty("session-1")
     ctx.metadata["runId"] = "run-1"
     event_store = AsyncMock()
-    handoff = RunScopedCredentialHandoff()
     tool = _CredentialDeliveryTool()
-    adapter = LCToolAdapter(tool, ctx, event_store, handoff)
+    adapter = LCToolAdapter(tool, ctx, event_store)
 
     class _EndTrace(AsyncCallbackHandler):
         def __init__(self) -> None:
@@ -556,27 +555,21 @@ async def test_acquire_credential_value_stays_in_memory_only():
         config={"callbacks": [trace]},
     )
 
-    # LangChain trace/end output and graph state carry only the marked fixed placeholder.
+    # The current model call receives the variable token; there is no plaintext
+    # handoff state to hydrate. LangGraph wraps the string in its normal
+    # ToolMessage carrier.
     assert isinstance(output, ToolMessage)
     assert trace.outputs == [output]
-    assert output.content == CREDENTIAL_DELIVERED_PLACEHOLDER
-    assert output.tool_call_id == originating_call_id
-    assert output.additional_kwargs == {CREDENTIAL_HANDOFF_REQUIRED_KEY: True}
-    assert "sk-live-delivery-secret-98765" not in json.dumps(output.model_dump())
-
-    # The current Run model gets the same wrapped tool text from a provider-only copy.
-    hydrated = handoff.hydrate_for_request([output])
-    assert isinstance(hydrated[0], ToolMessage)
-    assert "sk-live-delivery-secret-98765" in hydrated[0].content
-    assert output.content == CREDENTIAL_DELIVERED_PLACEHOLDER
+    assert "xhcred_0510_test_variable" in output.content
+    assert "sk-live-delivery-secret-98765" not in output.content
 
     # Durable events (history replay / UI projection / audit source) never carry it.
     appended = [call.args[0] for call in event_store.append.call_args_list]
     serialized = json.dumps(
         [{"type": event.type, "payload": event.payload} for event in appended]
     )
-    assert "sk-live-delivery-secret-98765" not in serialized, (
-        "I5: the delivered value must not enter any durable tool event"
+    assert "xhcred_0510_test_variable" not in serialized, (
+        "I5: the variable token must not enter any durable tool event"
     )
 
     result_events = [event for event in appended if event.type == "tool.result"]

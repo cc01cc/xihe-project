@@ -68,6 +68,18 @@ class AuditLoggerTest {
     }
 
     @Test
+    void record_redactsRunScopedCredentialVariableTokensBeforeStorage() {
+        String token = "xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8";
+        logger.record("s1", "write_file", "request",
+                "runId=run-1 toolCallId=call-1 content=" + token);
+
+        String detail = logger.getRecentRecords().get("s1:write_file:request").detail();
+        assertFalse(detail.contains(token));
+        assertTrue(detail.contains(
+                com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat.REDACTED));
+    }
+
+    @Test
     void sanitize_preservesNonSensitiveAuditContext() {
         assertEquals("policy=allow reason=classified", AuditLogger.sanitize("policy=allow reason=classified"));
     }

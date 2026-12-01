@@ -8,6 +8,8 @@ import com.cc01cc.p.xihe.cp.entity.CredentialLease;
 import com.cc01cc.p.xihe.cp.repository.CredentialEventRepository;
 import com.cc01cc.p.xihe.cp.repository.CredentialLeaseRepository;
 import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -36,6 +39,7 @@ public class CredentialLeaseService {
 
     static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
     private static final String TOKEN_PREFIX = "cl_";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final CredentialLeaseRepository credentialLeaseRepository;
     private final CredentialRepository credentialRepository;
@@ -59,6 +63,13 @@ public class CredentialLeaseService {
     public record IssuedLease(String token, UUID leaseId, Instant expiresAt, int expectedRevision) {}
 
     public record AcquiredCredential(String leaseId, Instant expiresAt, int revision, String plaintext) {}
+
+    /** A non-redeemed, run-bound credential variable token. */
+    public record IssuedVariableToken(
+            String token, UUID leaseId, Instant expiresAt, int expectedRevision) {}
+
+    /** The resolved secret material for one valid token. Never serialize this record. */
+    public record ResolvedVariable(String credentialId, int revision, String secretValue) {}
 
     /**
      * One-step delivery (M1 final: issue and delivery run inside one handler step,
@@ -85,6 +96,72 @@ public class CredentialLeaseService {
     @Transactional
     public IssuedLease issueLease(String credentialId, String principalId, String sessionId,
             String runId, String workspaceId) {
+        Credential credential = requireLeasable(credentialId);
+        String token = TOKEN_PREFIX + randomToken();
+        CredentialLease lease = persistLease(credential, token, principalId, sessionId, runId, workspaceId);
+
+        recordDeliveryEvent(credential, agentActor(principalId), CredentialEvent.TYPE_LEASE_ISSUED);
+        return new IssuedLease(token, lease.getId(), lease.getExpiresAt(), lease.getExpectedRevision());
+    }
+
+    /**
+     * Issues the token the model uses in ordinary tool arguments. Unlike the
+     * single-use delivery lease, this token remains reusable for the same run
+     * until its TTL expires; every use is still gated by the run binding and
+     * the exact {@code credential_use} decision at the MCP boundary.
+     */
+    @Transactional
+    public IssuedVariableToken issueVariableToken(String credentialId, String principalId,
+            String sessionId, String runId, String workspaceId) {
+        Credential credential = requireLeasable(credentialId);
+        String token = CredentialTokenFormat.generate(random);
+        CredentialLease lease = persistLease(credential, token, principalId, sessionId, runId, workspaceId);
+
+        recordDeliveryEvent(credential, agentActor(principalId), CredentialEvent.TYPE_LEASE_ISSUED);
+        return new IssuedVariableToken(token, lease.getId(), lease.getExpiresAt(),
+                lease.getExpectedRevision());
+    }
+
+    /**
+     * Resolves a variable token for one tool call. This method never consumes
+     * the lease: the same token may be reused inside the same run. Expired,
+     * redeemed, cross-run, cross-session, cross-workspace, disabled and stale
+     * revision leases all fail closed and are indistinguishable to the caller.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ResolvedVariable> resolveVariableToken(String token, String principalId,
+            String sessionId, String runId, String workspaceId) {
+        if (!CredentialTokenFormat.isToken(token)) {
+            return Optional.empty();
+        }
+        CredentialLease lease = credentialLeaseRepository.findByLeaseHash(hash(token)).orElse(null);
+        if (lease == null
+                || lease.getRedeemedAt() != null
+                || lease.getExpiresAt() == null
+                || !lease.getExpiresAt().isAfter(Instant.now())
+                || !lease.getPrincipalId().equals(principalId)
+                || !lease.getSessionId().equals(sessionId)
+                || !lease.getRunId().equals(runId)
+                || !lease.getWorkspaceId().equals(workspaceId)) {
+            return Optional.empty();
+        }
+        Credential credential = credentialRepository
+                .findByIdAndDeletedAtIsNull(UUID.fromString(lease.getCredentialId()))
+                .orElse(null);
+        if (credential == null
+                || !Credential.STATUS_ACTIVE.equals(credential.getStatus())
+                || credential.getRevision() != lease.getExpectedRevision()) {
+            return Optional.empty();
+        }
+        String secretValue = tokenValue(credentialEnvelope.decrypt(credential));
+        if (secretValue == null || secretValue.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(new ResolvedVariable(
+                credential.getId().toString(), credential.getRevision(), secretValue));
+    }
+
+    private Credential requireLeasable(String credentialId) {
         Credential credential = requireCredential(credentialId);
         if (!Credential.STATUS_ACTIVE.equals(credential.getStatus())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_DISABLED",
@@ -94,7 +171,11 @@ public class CredentialLeaseService {
             throw new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CREDENTIAL_TIER_MISMATCH",
                     "acquire_credential only serves the lease delivery tier (decision #7)");
         }
-        String token = TOKEN_PREFIX + randomToken();
+        return credential;
+    }
+
+    private CredentialLease persistLease(Credential credential, String token, String principalId,
+            String sessionId, String runId, String workspaceId) {
         CredentialLease lease = new CredentialLease();
         lease.setId(UUID.randomUUID());
         lease.setLeaseHash(hash(token));
@@ -106,9 +187,7 @@ public class CredentialLeaseService {
         lease.setExpectedRevision(credential.getRevision());
         lease.setExpiresAt(Instant.now().plus(DEFAULT_TTL));
         credentialLeaseRepository.save(lease);
-
-        recordDeliveryEvent(credential, agentActor(principalId), CredentialEvent.TYPE_LEASE_ISSUED);
-        return new IssuedLease(token, lease.getId(), lease.getExpiresAt(), lease.getExpectedRevision());
+        return lease;
     }
 
     /**
@@ -202,6 +281,28 @@ public class CredentialLeaseService {
             return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    private static String tokenValue(String plaintext) {
+        try {
+            JsonNode payload = JSON.readTree(plaintext);
+            if (payload == null) {
+                return null;
+            }
+            JsonNode token = payload.get("token");
+            if (token != null && token.isTextual()) {
+                return token.textValue();
+            }
+            JsonNode accessKey = payload.get("accessKey");
+            JsonNode secretKey = payload.get("secretKey");
+            if (accessKey == null || secretKey == null
+                    || !accessKey.isTextual() || !secretKey.isTextual()) {
+                return null;
+            }
+            return accessKey.textValue() + "\n" + secretKey.textValue();
+        } catch (Exception e) {
+            return null;
         }
     }
 }

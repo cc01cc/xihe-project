@@ -19,7 +19,7 @@ public final class ContextEventPayloadSafety {
     public static final String UNSAFE_TOOL_RESULT_PLACEHOLDER =
             "Tool result withheld from durable history because no checkpoint-safe output schema is registered.";
     public static final String CREDENTIAL_RESULT_PLACEHOLDER =
-            "<credential value delivered in-memory; single-use lease, five minute TTL>";
+            "<credential variable token; five minute TTL>";
 
     /**
      * task-988: the Agent marks an intentional, redacted, bounded presentation projection with this

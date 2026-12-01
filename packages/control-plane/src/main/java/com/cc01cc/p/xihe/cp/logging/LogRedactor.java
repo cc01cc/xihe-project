@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.logging;
 
 import java.util.List;
 import java.util.regex.Pattern;
+import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
 
 /**
  * Log redaction at the encoder serialization boundary (PLAN-196 M1).
@@ -33,6 +34,7 @@ public final class LogRedactor {
             return text;
         }
         String result = text;
+        result = CredentialTokenFormat.redact(result);
         for (Pattern pattern : VALUE_PATTERNS) {
             result = pattern.matcher(result).replaceAll(match -> {
                 if (match.groupCount() >= 1 && match.group(1) != null) {

@@ -18,7 +18,7 @@ from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.approval_tool import ApprovalTerminalError
 from xihe_agent.interfaces.context import AgentContext, bound_tool_arguments
 from xihe_agent.interfaces.event import Event
-from xihe_agent.interfaces.tool import ACQUIRE_CREDENTIAL_TOOL_NAME, ToolSpec
+from xihe_agent.interfaces.tool import ToolSpec
 
 _JSON_SCHEMA_TYPES = {
     "string": str,
@@ -57,11 +57,7 @@ def _build_args_schema(spec: ToolSpec) -> type[BaseModel]:
         for name, prop in properties.items():
             default = ... if name in required else None
             fields[name] = (_python_type(prop), default)
-    if (
-        spec.name == ACQUIRE_CREDENTIAL_TOOL_NAME
-        or spec.checkpoint_safe_schema is not None
-        or spec.requires_originating_tool_call_id
-    ):
+    if spec.checkpoint_safe_schema is not None or spec.requires_originating_tool_call_id:
         fields["tool_call_id"] = (Annotated[str, InjectedToolCallId], ...)
     return create_model(f"{spec.name}Input", **fields)
 

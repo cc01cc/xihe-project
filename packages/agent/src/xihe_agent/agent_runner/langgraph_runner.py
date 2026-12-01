@@ -54,7 +54,7 @@ from xihe_agent.interfaces.event import Event
 from xihe_agent.interfaces.event_adapter import EventAdapter
 from xihe_agent.interfaces.event_store import EventStore
 from xihe_agent.interfaces.message import Message, TextMessage
-from xihe_agent.interfaces.tool import ACQUIRE_CREDENTIAL_TOOL_NAME, BaseAgentTool
+from xihe_agent.interfaces.tool import BaseAgentTool
 from xihe_agent.interfaces.usage import RunUsage
 from xihe_agent.llm.api_request import ApiRequestError
 from xihe_agent.llm.error_classification import CONTEXT_OVERFLOW, classify_provider_exception
@@ -96,9 +96,9 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         self._model_factory = model_factory
         self._event_store = event_store
         # PLAN-0326 决策 #9：本地（非网关路由）工具名集合——事件 origin 判别的依据。
-        # approval 是控制流原语（事件被抑制），generate_image 是本地执行工具。
+        # approval / ask_user 是控制流原语；图像生成已收口到 CP，不再有本地执行面。
         self._event_adapter = event_adapter or LangGraphEventAdapter(
-            local_tool_names={"request_approval", "ask_user", "generate_image"}
+            local_tool_names={"request_approval", "ask_user"}
         )
 
     async def stream(
@@ -206,8 +206,6 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         handoff_setter = getattr(model, "set_credential_handoff", None)
         if callable(handoff_setter):
             handoff_setter(credential_handoff)
-        elif any(tool.spec.name == ACQUIRE_CREDENTIAL_TOOL_NAME for tool in config.tools):
-            raise RuntimeError("credential delivery requires a Run-scoped model handoff")
         tools = [self._adapt_tool(t, context, credential_handoff) for t in run_tool_faces]
         # 可观测（task-40 §3 第二批）：模型报「我没有工具」时，这条读数是唯一能分清
         # 「工具没进表」与「工具进了表但模型没调」的东西 —— 两者的修法完全相反。
