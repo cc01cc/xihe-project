@@ -115,7 +115,7 @@ one turn span several runs.
 | Workspace scheduled task 处置 | — | 处置权（0486 #10）= 创建者对自己的任务… | Workspace access Bearer + creator 或 action grant | UI 处置交互（补跑/推迟/移除） |
 | — | `GET /api/v1/scheduled-tasks` | user Bearer（无 Workspace 路径参数，凭… | UI 全局页 automation 标签（多工作区一屏） | — |
 | `/api/v1/files/{fileId}`, `/api/v1/files/upload` | `/api/v1/...`, `GET /files/{fileId}` | user Bearer | UI | — |
-| `/api/v1/rag/stats`, `/api/v1/rag/ingest`, `/api/v1/rag/search`, `/api/v1/rag/documents/{docId}` | `/api/v1/...` | user Bearer | UI；CP 从认证上下文解析 owner/profile… | — |
+| `/api/v1/rag/stats`, `/api/v1/rag/ingest`, `/api/v1/rag/search`, `/api/v1/rag/documents/{docId}` | `/api/v1/...` | user Bearer | UI；CP 在 RLS 事务内读写 `document_chunks`… | — |
 | `POST /api/v1/mcp` | — | 用户 Bearer + workspace MCP 门禁… | Agent（MCP 工具面）。数据面复用上两行 Runtime 内… | 失败面：Runtime 不可达/超时 →… |
 | `/workspaces/{workspaceId}/environment` | `/api/v1/workspaces/{workspaceId}/environment` | user Bearer | UI environment status view；`hostPath` 仅… | — |
 | `/workspaces/{workspaceId}/materialize` | `/api/v1/workspaces/{workspaceId}/materialize` | user Bearer | UI Prepare button (PLAN-262 M4) | — |
@@ -1366,8 +1366,13 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 说明：equivalent
   - 调用方：CP/admin service; approval response/status are never browser routes; chat payload carries CP-resolved `userOverrides`/`workspaceOverrides` (PLAN-0307 T2.7, env-locked keys excluded, merged
     per run without side effects); PLAN-0415 additively carries admission `contextTemplateSnapshot`, bounded path-only `componentSources`, and optional CP-selected instructions text; principal
-    IDs/permission snapshots are forbidden; RAG 路由按请求携带非密 `embeddingProfile` + 一次性 `embeddingCredentialLease`（含 `/internal/v1/agent/rag/embedding/test`），Agent 逐请求换取 grant 并按下推
-    tuple 分区；**PLAN-0635 M2（加法、可选、无破坏性）**：chat payload 可增带 `pathMentions:[{path,kind,content?,truncated?}]`——CP 解析消息里 `@文件/目录` 令牌（**参与者优先**：roster 已解析的令牌不当
+    IDs/permission snapshots are forbidden; RAG 路由按请求携带非密 `embeddingProfile`
+    + 一次性 `embeddingCredentialLease`（含 `/internal/v1/agent/rag/embedding/test`），
+    Agent 只逐请求换取 grant 并返回向量。
+    文档、向量与审计都由 CP 在 `app.workspace_id` + RLS 事务内读写；
+    `/internal/v1/agent/rag/embed` 是唯一 RAG 数据依赖。
+    **PLAN-0635 M2（加法、可选、无破坏性）**：chat payload 可增带 `pathMentions:[{path,kind,content?,truncated?}]`——
+    CP 解析消息里 `@文件/目录` 令牌（**参与者优先**：roster 已解析的令牌不当
     路径；路径规则复用 PLAN-0627 normalizer、读取复用 `read_file`/`list_directory` 策略，单文件 ≤64KiB 并回 `truncated`）；**token 计数与 run 级预算账本归 Agent**（`source="nested"` + 路径为 key，与
     0627 nested AGENTS.md 天然互斥去重），字段缺失即无路径提及；**PLAN-0628 M1（加法、无破坏性）**：`componentSources` 可再带 `skill_catalog` 组件（
     `{status, source:"skill_bindings", items:[已渲染单行], truncated, diagnostics}`，`items` 只有字符串），CP 只给**计数**上限（`maxSkills`）与排序（`sort` 仅 `binding`，预留 `usage` 显式

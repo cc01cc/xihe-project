@@ -5,9 +5,9 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**456** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 350 · 服务间 106
+- 规模：**453** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 350 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（452 / 456 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（449 / 453 个操作带 tag）。
 
 ## public（344 operations · 公开 · 17 tags）
 
@@ -440,9 +440,9 @@
 | `POST /api/v1/telemetry/logs` | `ingestTelemetry` | `bearerAuth` | Ingest telemetry events | 公开 |
 | `GET /api/v1/version` | `deploymentVersion` | `bearerAuth` | Deployment identity and module versions | 公开 |
 
-## internal（106 operations · 服务间 · 3 tags）
+## internal（103 operations · 服务间 · 3 tags）
 
-### service-agent（30）
+### service-agent（27）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -463,11 +463,8 @@
 | `POST /internal/v1/agent/mcp/reinit` | `reinitializeAgentMcp` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/agent/models` | `agentModelsLegacy` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/models` | `agentScopedModels` | `bearerAuth` | — | 服务间 |
-| `POST /internal/v1/agent/rag/documents/{docId}/delete` | `agentRagDelete` | `bearerAuth` | — | 服务间 |
+| `POST /internal/v1/agent/rag/embed` | `agentRagEmbed` | `bearerAuth` | Embed a bounded text batch for the CP-owned RAG data plane | 服务间 |
 | `POST /internal/v1/agent/rag/embedding/test` | `agentRagEmbeddingTest` | `bearerAuth` | Embedding provider probe behind the CP settings test action | 服务间 |
-| `POST /internal/v1/agent/rag/ingest` | `agentRagIngest` | `bearerAuth` | — | 服务间 |
-| `POST /internal/v1/agent/rag/search` | `agentRagSearch` | `bearerAuth` | — | 服务间 |
-| `POST /internal/v1/agent/rag/stats` | `agentRagStats` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/agent/registry/workers` | `listWorkers` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/registry/workers/{workerId}/disable` | `disableWorker` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/registry/workers/{workerId}/enable` | `enableWorker` | `bearerAuth` | — | 服务间 |

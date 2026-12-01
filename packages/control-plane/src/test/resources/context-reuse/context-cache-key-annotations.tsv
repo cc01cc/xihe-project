@@ -87,7 +87,6 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/credentials/CredentialRotationIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentChatIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentModelsIntegrationTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentRagIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentSummarizeIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/ApprovalAgentIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java	property-variant

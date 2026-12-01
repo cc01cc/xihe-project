@@ -1,10 +1,11 @@
 # XH Embedding Provider Contract
 
 > Contract status: `proposed`; implementation status: `partial`; Profile: `protocol`.
-> Canonical owner: CP Provider owner; active writer: PLAN-0485; checked 2026-10-12.
-> Consumers: CP Embedding/RAG proxy, Agent RAG routes, UI KnowledgeBase/EmbeddingSettings, downstream PLAN-0416.
+> Canonical owner: CP Provider owner; active writer: task-1728/1729; checked 2026-12-01.
+> Consumers: CP RAG data plane and embed-only client, UI KnowledgeBase/EmbeddingSettings, downstream PLAN-0416.
 
-This file freezes the embedding profile resolution and the RAG proxy wire that PLAN-0485 implements and PLAN-0416 consumes. Wire truth stays in `docs/api/openapi.yaml` / `docs/api/inventory.md`; this file records the contract shape and its invariants.
+This file freezes embedding profile resolution and the CP-owned RAG data plane. Wire truth stays in
+`docs/api/openapi.yaml` / `docs/api/inventory.md`; this file records the contract shape and its invariants.
 
 ## API Type and Connection
 
@@ -25,32 +26,40 @@ CP derives owner and profile from the authenticated context; clients never send 
 
 | Route | Method | Request | Notes |
 |---|---|---|---|
-| `/api/v1/rag/stats` | `GET` | none | Partition-scoped counts; returns `{embeddingProfile, totalDocuments, documents (bounded)}` |
+| `/api/v1/rag/stats` | `GET` | none | Partition-scoped counts; returns `{totalDocuments, documents (bounded)}` |
 | `/api/v1/rag/ingest` | `POST` | multipart `file`, optional `chunkSize`/`chunkOverlap` | Single-transaction ingest into the caller's partition |
 | `/api/v1/rag/search` | `POST` | JSON `{query, topK?, minScore?}` | Partition-scoped retrieval; negative lookups never cross scopes |
 | `/api/v1/rag/documents/{docId}` | `DELETE` | none | Partition-scoped delete; an unknown or foreign docId returns `404 RAG_DOCUMENT_NOT_FOUND` |
 
-Missing/ambiguous profile returns `409 EMBEDDING_PROFILE_REQUIRED` (or the stable conflict code); Agent failures map to sanitized `502` problems with the request id.
+CP resolves the profile and owns every `document_chunks` operation. Missing/ambiguous profile returns
+`409 EMBEDDING_PROFILE_REQUIRED` (or the stable conflict code); Agent failures map to sanitized `502`
+problems with the request id. A missing workspace context is `409 WORKSPACE_CONTEXT_REQUIRED`, and a
+foreign or unknown document delete is `404 RAG_DOCUMENT_NOT_FOUND`.
 
-## Internal RAG Routes (Agent)
+## Internal Embed Route (Agent)
 
-CP calls these with `Authorization: Bearer` service auth, the non-secret `embeddingProfile` and a one-use `embeddingCredentialLease` (same issue/redeem channel as chat credentials).
+CP calls this with `Authorization: Bearer` service auth, the non-secret `embeddingProfile` and a
+one-use `embeddingCredentialLease` (same issue/redeem channel as chat credentials).
 
 | Route | Method | Body |
 |---|---|---|
-| `/internal/v1/agent/rag/stats` | `POST` | `{embeddingProfile}` |
-| `/internal/v1/agent/rag/ingest` | `POST` | multipart `file`, `chunkSize`, `chunkOverlap`, `embeddingProfile`, `embeddingCredentialLease` |
-| `/internal/v1/agent/rag/search` | `POST` | `{query, topK, minScore, embeddingProfile, embeddingCredentialLease}` |
-| `/internal/v1/agent/rag/documents/{doc_id}/delete` | `POST` | `{embeddingProfile}` |
+| `/internal/v1/agent/rag/embed` | `POST` | `{embeddingProfile, embeddingCredentialLease, texts[1..64]}` |
 | `/internal/v1/agent/rag/embedding/test` | `POST` | `{embeddingProfile, embeddingCredentialLease, requestId?}` |
 
-Errors are sanitized RFC 9457 problems with stable codes (`EMBEDDING_PROFILE_*`, `EMBEDDING_PROVIDER_*`); leases are single-use and already-redeemed grants are rejected.
+The embed response is `{status:"ok", model, dimension:768, vectors}`. Errors are sanitized RFC 9457
+problems with stable codes (`EMBEDDING_PROFILE_*`, `EMBEDDING_PROVIDER_*`); leases are single-use and
+already-redeemed grants are rejected.
+
+The Agent does not receive `XIHE_PG_DSN`, does not connect to PostgreSQL, and does not create or read
+`document_chunks`.
 
 ## Partitioning
 
 - Every stored row is keyed by the full identity tuple `(workspaceId, connectionOwnerType, connectionOwnerId, providerConnectionId, apiTypeId, apiTypeVersion, modelId, dimension)`; the fresh store is fixed at 768 dimensions.
 - Retrieval pushes the tuple filter to PostgreSQL (WHERE before ORDER BY/LIMIT); an owner or connection outside the resolved tuple is never visible, and legacy rows without a complete tuple are not adopted by any scope.
 - Re-ingest under a changed profile/connection writes a new partition; the previous partition stays addressable only for its own tuple.
+- `document_chunks` enables and forces row-level security. Every CP transaction sets
+  `app.workspace_id` before its first RAG statement; a missing setting exposes no rows and rejects writes.
 
 ## Credential Boundary
 

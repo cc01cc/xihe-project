@@ -5283,14 +5283,24 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
-  /internal/v1/agent/rag/ingest:
-    post: { tags: [service-agent], operationId: agentRagIngest, security: [{ bearerAuth: [] }], requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/RagIngestRequest' } } } }, responses: { '200': { description: RAG result, content: { application/json: { schema: { $ref: '#/components/schemas/RagIngestResponse' } } } }, '401': { $ref: '#/components/responses/Problem' } } }
-  /internal/v1/agent/rag/search:
-    post: { tags: [service-agent], operationId: agentRagSearch, security: [{ bearerAuth: [] }], responses: { '200': { description: RAG result } } }
-  /internal/v1/agent/rag/stats:
-    post: { tags: [service-agent], operationId: agentRagStats, security: [{ bearerAuth: [] }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [embeddingProfile], properties: { embeddingProfile: { type: string } } } } } }, responses: { '200': { description: RAG statistics, content: { application/json: { schema: { type: object } } } }, '401': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' }, '502': { $ref: '#/components/responses/Problem' } } }
-  /internal/v1/agent/rag/documents/{docId}/delete:
-    post: { tags: [service-agent], operationId: agentRagDelete, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: docId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [embeddingProfile], properties: { embeddingProfile: { type: string } } } } } }, responses: { '200': { description: Deleted, content: { application/json: { schema: { $ref: '#/components/schemas/DeletedResponse' } } } }, '401': { $ref: '#/components/responses/Problem' }, '404': { $ref: '#/components/responses/Problem' } } }
+  /internal/v1/agent/rag/embed:
+    post:
+      tags: [service-agent]
+      operationId: agentRagEmbed
+      summary: Embed a bounded text batch for the CP-owned RAG data plane
+      description: >-
+        The Agent owns no RAG document or vector state. CP sends the resolved
+        non-secret embedding profile, one single-use credential lease, and a
+        bounded text batch; the Agent returns vectors in request order.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RagEmbedRequest' } } } }
+      responses:
+        '200': { description: Embedding vectors, content: { application/json: { schema: { $ref: '#/components/schemas/RagEmbedResponse' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /internal/v1/agent/rag/embedding/test:
     post:
       tags: [service-agent]
@@ -11926,9 +11936,21 @@ components:
     OAuthBindingRequest: { type: object, required: [workspaceId, serverId], properties: { workspaceId: { type: string }, serverId: { type: string } } }
     OAuthTokenRequest: { type: object, required: [userId, workspaceId, serverId, scope], properties: { userId: { type: string }, workspaceId: { type: string }, serverId: { type: string }, scope: { type: string } } }
     StatusResponse: { type: object, required: [status], properties: { status: { type: string } }, additionalProperties: true }
-    DeletedResponse: { type: object, required: [deleted], properties: { deleted: { type: boolean } } }
-    RagIngestRequest: { type: object, required: [file, embeddingProfile, embeddingCredentialLease], properties: { file: { type: string, format: binary }, chunkSize: { type: integer, default: 1000 }, chunkOverlap: { type: integer, default: 200 }, embeddingProfile: { type: string, description: 'JSON string of the CP-resolved non-secret profile; the Agent partitions every stored row by its full identity tuple.' }, embeddingCredentialLease: { type: string, writeOnly: true } } }
-    RagSearchRequest: { type: object, required: [query, embeddingProfile, embeddingCredentialLease], properties: { query: { type: string }, topK: { type: integer, default: 5 }, embeddingProfile: { type: string }, embeddingCredentialLease: { type: string, writeOnly: true } } }
+    RagEmbedRequest:
+      type: object
+      required: [embeddingProfile, embeddingCredentialLease, texts]
+      properties:
+        embeddingProfile: { type: object, additionalProperties: true, description: 'CP-resolved non-secret embedding profile; never owner secrets.' }
+        embeddingCredentialLease: { type: string, writeOnly: true }
+        texts: { type: array, minItems: 1, maxItems: 64, items: { type: string }, description: 'Bounded text batch; total UTF-16 length <= 60000.' }
+    RagEmbedResponse:
+      type: object
+      required: [status, model, dimension, vectors]
+      properties:
+        status: { type: string, enum: [ok] }
+        model: { type: string }
+        dimension: { type: integer, enum: [768] }
+        vectors: { type: array, items: { type: array, items: { type: number }, minItems: 768, maxItems: 768 } }
     EmbeddingEffectiveProfile:
       type: object
       required: [contract, profile, profileScope, resolved]
@@ -11946,8 +11968,6 @@ components:
         model: { type: string }
         dimension: { type: integer }
         requestId: { type: string }
-    RagIngestResponse: { type: object, required: [status, chunks, docIds], properties: { status: { type: string }, chunks: { type: integer }, docIds: { type: array, items: { type: string } } } }
-    RagStatsResponse: { type: object, required: [totalDocuments], properties: { totalDocuments: { type: integer } } }
     WorkspaceExecutionSpec: { type: object, required: [workspaceId, generation, sandboxSpecHash, sandboxSpec, storageBackend, storageRef, storageMode, executionMode], properties: { workspaceId: { type: string }, generation: { type: integer }, sandboxSpecHash: { type: string }, sandboxSpec: { type: object, additionalProperties: true, description: 'task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'] }, roots: { type: array, description: 'PLAN-0639: ordered root list [{rootId, hostPath, access}]. Runtime hydrate reads this to register per-root canonical paths. hostPath == roots[0].hostPath (legacy compat). task-1723: access is read|write for every root; legacy rows without access default to read in Runtime (fail-closed), while CP writes explicit access.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } }
     WorkspaceRootCreateRequest:
       type: object
