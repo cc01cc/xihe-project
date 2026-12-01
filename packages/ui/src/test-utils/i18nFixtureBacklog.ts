@@ -292,12 +292,8 @@ export const i18nFixtureBacklog: Record<string, { keys: string[]; note: string }
         note: "渲染出 2 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
     },
     "features/workspace/chat/__tests__/SessionContextTemplate.spec.ts": {
-        keys: [
-            "chat.contextTemplateLabel",
-            "sessionSettings.templateSelectPlaceholder",
-            "sessionSettings.templateUnbound",
-        ],
-        note: "渲染出 3 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
+        keys: ["chat.contextTemplateLabel"],
+        note: "渲染出 1 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
     },
     "features/workspace/chat/__tests__/SessionItem.spec.ts": {
         keys: ["sidebar.pendingApprovalBadge"],

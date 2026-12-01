@@ -462,10 +462,14 @@ export type InstanceMcpField =
     | "name"
     | "transport"
     | "url"
+    | "command"
+    | "args"
     | "enabled"
     | "toolAllowlist"
     | "credentialId"
     | "credentialScope"
+    | "packageId"
+    | "catalogId"
     | "createdAt";
 
 export interface InstanceMcpServer {
@@ -473,11 +477,17 @@ export interface InstanceMcpServer {
     name: string;
     transport: string;
     url: string | null;
+    command: string | null;
+    args: string[] | null;
+    cwd: string | null;
     enabled: boolean;
     /** `null` = 不限制工具；有值 = 只暴露名单内的工具。 */
     toolAllowlist: string[] | null;
     credentialId: string | null;
     credentialScope: string;
+    packageId: string | null;
+    packageVersion: string | null;
+    catalogId: string | null;
     createdAt: string | null;
     updatedAt: string | null;
     /** 每个展示字段在载荷里到底属于三态中的哪一种（见 `wireStateOf`）。 */
@@ -493,6 +503,9 @@ export interface InstanceMcpCreateRequest {
     name: string;
     transport: string;
     url?: string;
+    command?: string;
+    args?: string[];
+    cwd?: string;
     enabled?: boolean;
     toolAllowlist?: string[];
     credentialId?: string;
@@ -518,22 +531,34 @@ function normalizeMcpServer(value: unknown): InstanceMcpServer {
         name: str(raw.name),
         transport: str(raw.transport) || str(raw.type) || "http",
         url: nullableStr(raw.url),
+        command: nullableStr(raw.command),
+        args: Array.isArray(raw.args)
+            ? raw.args.filter((arg): arg is string => typeof arg === "string")
+            : null,
+        cwd: nullableStr(raw.cwd),
         enabled: raw.enabled !== false,
         toolAllowlist: Array.isArray(raw.toolAllowlist)
             ? raw.toolAllowlist.filter((tool): tool is string => typeof tool === "string")
             : null,
         credentialId: nullableStr(raw.credentialId),
         credentialScope: str(raw.credentialScope, "instance"),
+        packageId: nullableStr(raw.packageId),
+        packageVersion: nullableStr(raw.packageVersion),
+        catalogId: nullableStr(raw.catalogId),
         createdAt: nullableStr(raw.createdAt),
         updatedAt: nullableStr(raw.updatedAt),
         states: {
             name: wireStateOf(raw, ["name"]),
             transport: wireStateOf(raw, ["transport", "type"]),
             url: wireStateOf(raw, ["url"]),
+            command: wireStateOf(raw, ["command"]),
+            args: wireStateOf(raw, ["args"]),
             enabled: wireStateOf(raw, ["enabled"]),
             toolAllowlist: wireStateOf(raw, ["toolAllowlist"]),
             credentialId: wireStateOf(raw, ["credentialId"]),
             credentialScope: wireStateOf(raw, ["credentialScope"]),
+            packageId: wireStateOf(raw, ["packageId"]),
+            catalogId: wireStateOf(raw, ["catalogId"]),
             createdAt: wireStateOf(raw, ["createdAt"]),
         },
     };

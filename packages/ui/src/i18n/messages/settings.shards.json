@@ -31,6 +31,7 @@
             "file": "settings-provider",
             "family": "实例级 Provider 分区与 ProviderHub 连接管理",
             "keys": [
+                "mcpCatalog",
                 "providerPartitionKicker",
                 "providerPartitionTitle",
                 "providerPartitionDesc",
