@@ -77,7 +77,7 @@ class E2eGuidanceBarrierHttpIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         email = "barrier-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        var registration = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var registration = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Barrier"), AuthResponse.class);
         assertTrue(registration.getStatusCode().is2xxSuccessful());
         User user = users.findByEmail(email).orElseThrow();

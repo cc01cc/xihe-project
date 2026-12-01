@@ -180,7 +180,7 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
         releaseHold = new CountDownLatch(1);
         healthMonitor.pollHealth();
         String email = "run-admission-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "RunAdmissionTest"), AuthResponse.class);
         assertEquals(201, registered.getStatusCode().value());
@@ -247,7 +247,7 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
         // Requirement 3 counter-proof: a slow provider (this run is parked on the fake Agent's SSE
         // read) must not swallow the health endpoint.
         long healthStartedAt = System.nanoTime();
-        ResponseEntity<String> health = restTemplate.getForEntity(baseUrl + "/api/v1/health", String.class);
+        ResponseEntity<String> health = restClient.getForEntity(baseUrl + "/api/v1/health", String.class);
         long healthMillis = (System.nanoTime() - healthStartedAt) / 1_000_000;
         assertEquals(HttpStatus.OK.value(), health.getStatusCode().value(), "health stays green");
         assertTrue(healthMillis < 5_000, "health must not queue behind the run worker (took "
@@ -328,7 +328,7 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
     }
 

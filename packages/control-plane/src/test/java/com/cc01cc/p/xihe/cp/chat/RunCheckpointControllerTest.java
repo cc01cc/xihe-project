@@ -37,7 +37,7 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -168,7 +168,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
         CALLS.clear();
 
         String email = "cp-ctrl-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "CheckpointCtrl"),
                 AuthResponse.class);
@@ -200,17 +200,17 @@ class RunCheckpointControllerTest extends AbstractH2Test {
     }
 
     private ResponseEntity<Map> get(String path) {
-        return restTemplate.exchange(url(path), HttpMethod.GET,
+        return restClient.exchange(url(path), HttpMethod.GET,
                 new HttpEntity<>(authHeaders()), Map.class);
     }
 
     private ResponseEntity<List> getList(String path) {
-        return restTemplate.exchange(url(path), HttpMethod.GET,
+        return restClient.exchange(url(path), HttpMethod.GET,
                 new HttpEntity<>(authHeaders()), List.class);
     }
 
     private ResponseEntity<Map> post(String path, Object body) {
-        return restTemplate.exchange(url(path), HttpMethod.POST,
+        return restClient.exchange(url(path), HttpMethod.POST,
                 new HttpEntity<>(body, authHeaders()), Map.class);
     }
 
@@ -464,7 +464,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
         seedCheckpoint(RunCheckpoint.STATE_CAPTURED);
         RESPONSES.put("blob", new AtomicReference<>(text("file contents")));
 
-        ResponseEntity<String> ok = restTemplate.exchange(
+        ResponseEntity<String> ok = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/checkpoints/blob?path=src/a.txt&sliceRef="
                         + SLICE_REF),
                 HttpMethod.GET, new HttpEntity<>(authHeaders()), String.class);
@@ -547,15 +547,15 @@ class RunCheckpointControllerTest extends AbstractH2Test {
 
     @Test
     void checkpointRoutesRequireAuthentication() {
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/checkpoints"), HttpMethod.GET,
                 new HttpEntity<>(new HttpHeaders()), String.class);
         assertTrue(response.getStatusCode().is4xxClientError());
         assertFalse(response.getStatusCode().is2xxSuccessful());
     }
 
-    private RestTemplate noErrorClient() {
-        RestTemplate client = new RestTemplate();
+    private TestRestClient noErrorClient() {
+        TestRestClient client = new TestRestClient();
         client.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) {

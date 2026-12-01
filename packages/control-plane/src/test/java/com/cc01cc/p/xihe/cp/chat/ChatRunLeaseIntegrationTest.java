@@ -86,7 +86,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         String email = "lease-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "LeaseIntTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         regResponse.getBody().getAccessToken();
 

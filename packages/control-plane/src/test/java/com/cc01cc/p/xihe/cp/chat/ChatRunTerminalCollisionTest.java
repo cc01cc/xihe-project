@@ -92,7 +92,7 @@ class ChatRunTerminalCollisionTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         String email = "collision-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "CollisionTest"), AuthResponse.class);
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();

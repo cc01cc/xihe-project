@@ -67,7 +67,7 @@ class ChatRunGuidanceRecoveryIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         String email = "guidance-recovery-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registration = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registration = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Guidance Recovery"),
                 AuthResponse.class);

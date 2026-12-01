@@ -68,7 +68,7 @@ class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
     @BeforeEach
     void setUpFixtures() {
         String email = "cp-actor-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "ActorPrincipal"),
                 AuthResponse.class);
@@ -114,7 +114,7 @@ class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
     private ResponseEntity<List> listCheckpoints() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        return restTemplate.exchange(url("/api/v1/workspaces/" + workspaceId + "/checkpoints"),
+        return restClient.exchange(url("/api/v1/workspaces/" + workspaceId + "/checkpoints"),
                 HttpMethod.GET, new HttpEntity<>(headers), List.class);
     }
 

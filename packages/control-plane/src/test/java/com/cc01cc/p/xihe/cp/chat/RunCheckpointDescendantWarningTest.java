@@ -120,7 +120,7 @@ class RunCheckpointDescendantWarningTest extends AbstractH2Test {
         CALLS.clear();
 
         String email = "cp-desc-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "DescendantWarn"),
                 AuthResponse.class);
@@ -186,7 +186,7 @@ class RunCheckpointDescendantWarningTest extends AbstractH2Test {
     }
 
     private ResponseEntity<Map> post(String path, Object body) {
-        return restTemplate.exchange(url(path), HttpMethod.POST,
+        return restClient.exchange(url(path), HttpMethod.POST,
                 new HttpEntity<>(body, authHeaders()), Map.class);
     }
 

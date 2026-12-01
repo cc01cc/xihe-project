@@ -75,7 +75,7 @@ class MessageControllerIntegrationTest extends AbstractReusableIntegrationTest {
     @BeforeEach
     void setUp() {
         String email = "msg-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", new RegisterRequest(email, TestDataFactory.PASSWORD, "MsgInt"), AuthResponse.class);
         String baseToken = reg.getBody().getAccessToken();
 
@@ -101,7 +101,7 @@ class MessageControllerIntegrationTest extends AbstractReusableIntegrationTest {
     void listMessages_returnsHistory() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<List> response = restTemplate.exchange(
+        ResponseEntity<List> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/messages?branchId=" + branchId,
                 HttpMethod.GET, new HttpEntity<>(headers), List.class);
 
@@ -124,7 +124,7 @@ class MessageControllerIntegrationTest extends AbstractReusableIntegrationTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/messages/" + message.getId(),
                 HttpMethod.DELETE, new HttpEntity<>(headers), Map.class);
 

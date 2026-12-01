@@ -193,7 +193,7 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         releaseHold = new CountDownLatch(1);
         healthMonitor.pollHealth();
         String email = "principal-admission-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "PrincipalAdmissionTest"), AuthResponse.class);
         assertEquals(201, registered.getStatusCode().value());
@@ -351,7 +351,7 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
     }
 

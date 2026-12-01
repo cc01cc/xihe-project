@@ -42,7 +42,7 @@ class E2eGuidanceBarrierAbsentOutsideE2eProfileTest extends AbstractIntegrationT
     @Test
     void controlRoutesDoNotExistWithoutTheE2eProfile() throws Exception {
         String email = "barrier-absent-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        var registration = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var registration = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "BarrierAbsent"), AuthResponse.class);
         assertTrue(registration.getStatusCode().is2xxSuccessful());
         User user = users.findByEmail(email).orElseThrow();

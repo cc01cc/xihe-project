@@ -248,7 +248,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
     }
 
     private AuthResponse register(String label) {
-        var response = restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        var response = restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new com.cc01cc.p.xihe.cp.auth.RegisterRequest(label.toLowerCase(java.util.Locale.ROOT)
                         .replaceAll("[^a-z0-9]", "") + "-" + UUID.randomUUID() + "@test.com",
                         com.cc01cc.p.xihe.cp.integration.TestDataFactory.PASSWORD, label),

@@ -68,7 +68,7 @@ class MessagePaginationContractTest extends AbstractReusableIntegrationTest {
     @BeforeEach
     void setUp() {
         String email = "msg-page-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "MsgPage"), AuthResponse.class);
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -273,7 +273,7 @@ class MessagePaginationContractTest extends AbstractReusableIntegrationTest {
     void legacyFullReadKeepsCompatibilityAtTheCeilingAndRefusesAboveIt() {
         seedRows(MessageReadService.MAX_FULL_READ_MESSAGES);
 
-        ResponseEntity<List> atCeiling = restTemplate.exchange(legacyListUri(), HttpMethod.GET,
+        ResponseEntity<List> atCeiling = restClient.exchange(legacyListUri(), HttpMethod.GET,
                 new HttpEntity<>(bearerHeaders()), List.class);
         assertEquals(HttpStatus.OK, atCeiling.getStatusCode(),
                 "a session at the ceiling keeps the byte-for-byte legacy contract");
@@ -282,7 +282,7 @@ class MessagePaginationContractTest extends AbstractReusableIntegrationTest {
 
         seedRows(1);
 
-        ResponseEntity<Map> overCeiling = restTemplate.exchange(legacyListUri(), HttpMethod.GET,
+        ResponseEntity<Map> overCeiling = restClient.exchange(legacyListUri(), HttpMethod.GET,
                 new HttpEntity<>(bearerHeaders()), Map.class);
         // 413 by value: Spring 6.2 renamed the enum constant (PAYLOAD_TOO_LARGE → CONTENT_TOO_LARGE),
         // the wire status the client sees is the same.
@@ -298,7 +298,7 @@ class MessagePaginationContractTest extends AbstractReusableIntegrationTest {
                 "the detail must be actionable: " + problem.get("detail"));
 
         // The paginated contract still works on the same (now over-ceiling) session.
-        ResponseEntity<Map> paged = restTemplate.exchange(
+        ResponseEntity<Map> paged = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/messages?branchId=" + branchId + "&limit=50",
                 HttpMethod.GET, new HttpEntity<>(bearerHeaders()), Map.class);
         assertEquals(HttpStatus.OK, paged.getStatusCode());
@@ -360,7 +360,7 @@ class MessagePaginationContractTest extends AbstractReusableIntegrationTest {
         } else if (limit == null) {
             builder.queryParam("before", ""); // explicit empty cursor ⇒ default page size
         }
-        ResponseEntity<Map> response = restTemplate.exchange(builder.toUriString(),
+        ResponseEntity<Map> response = restClient.exchange(builder.toUriString(),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         return response.getBody();
@@ -373,7 +373,7 @@ class MessagePaginationContractTest extends AbstractReusableIntegrationTest {
                 .fromUriString(baseUrl + "/api/v1/sessions/" + sessionId + "/messages")
                 .queryParam("branchId", branchId)
                 .queryParam("limit", limit);
-        ResponseEntity<Map> response = restTemplate.exchange(builder.toUriString(),
+        ResponseEntity<Map> response = restClient.exchange(builder.toUriString(),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         return HttpStatus.valueOf(response.getStatusCode().value());
     }

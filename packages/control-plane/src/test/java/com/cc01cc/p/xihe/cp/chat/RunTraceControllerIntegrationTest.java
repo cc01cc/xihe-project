@@ -106,7 +106,7 @@ class RunTraceControllerIntegrationTest extends AbstractIntegrationTest {
     void traceRouteEnforcesBearerRunOwnerWorkspaceMembershipAndCurrentSession() {
         String tracePath = "/api/v1/chat/runs/" + run.getId() + "/trace";
 
-        ResponseEntity<Map> unauthenticated = restTemplate.exchange(
+        ResponseEntity<Map> unauthenticated = restClient.exchange(
                 url(tracePath), HttpMethod.GET, new HttpEntity<>(new HttpHeaders()), Map.class);
         assertProblemEnvelope(unauthenticated, HttpStatus.UNAUTHORIZED);
 
@@ -153,7 +153,7 @@ class RunTraceControllerIntegrationTest extends AbstractIntegrationTest {
     private ResponseEntity<Map> getTrace(String path, String bearerToken) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(bearerToken);
-        return restTemplate.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+        return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
 
     private static void assertProblem(ResponseEntity<Map> response, HttpStatus status, String code) {

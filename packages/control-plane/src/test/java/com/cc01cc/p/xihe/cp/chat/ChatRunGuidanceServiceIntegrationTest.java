@@ -80,7 +80,7 @@ class ChatRunGuidanceServiceIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         String email = "guidance-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "Guidance Probe");
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(reg.getStatusCode().is2xxSuccessful());
 

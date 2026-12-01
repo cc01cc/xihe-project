@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
@@ -74,7 +75,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         email = "guidance-http-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, password, "Guidance HTTP");
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(reg.getStatusCode().is2xxSuccessful());
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -87,16 +88,16 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String bearer() {
-        ResponseEntity<AuthResponse> login = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> login = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/login", new LoginRequest(email, password), AuthResponse.class);
         return "Bearer " + login.getBody().getAccessToken();
     }
 
     private String bearerAsOtherUser() {
         String other = "guidance-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(other, password, "Other"), AuthResponse.class);
-        ResponseEntity<AuthResponse> login = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> login = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/login", new LoginRequest(other, password), AuthResponse.class);
         return "Bearer " + login.getBody().getAccessToken();
     }
@@ -123,10 +124,10 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         String token = bearer();
         String url = baseUrl + "/api/v1/chat/runs/" + runId + "/guidance";
 
-        ResponseEntity<Map<String, Object>> first = restTemplate.exchange(url, HttpMethod.POST,
+        ResponseEntity<Map<String, Object>> first = restClient.exchange(url, HttpMethod.POST,
                 entity(token, Map.of("content", "prefer the smaller change"), "idem-http-1"),
                 new ParameterizedTypeReference<>() { });
-        ResponseEntity<Map<String, Object>> replay = restTemplate.exchange(url, HttpMethod.POST,
+        ResponseEntity<Map<String, Object>> replay = restClient.exchange(url, HttpMethod.POST,
                 entity(token, Map.of("content", "prefer the smaller change"), "idem-http-1"),
                 new ParameterizedTypeReference<>() { });
 
@@ -139,9 +140,9 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
     @Test
     void submitOnNonActiveRunReturns409WithFrozenCode() {
         String runId = createRun("queued");
-        // The shared RestTemplate does not throw on 4xx (AbstractIntegrationTest init):
+        // The shared TestRestClient does not throw on 4xx (AbstractIntegrationTest init):
         // assert on the response entity directly.
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + runId + "/guidance", HttpMethod.POST,
                 entity(bearer(), Map.of("content", "hello"), "idem-409"), String.class);
         assertEquals(409, response.getStatusCode().value());
@@ -153,14 +154,14 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
     void replayAsNonOwnerReturns403WithoutRecordMetadata() throws Exception {
         String runId = createRun("running");
         String content = "prefer the smaller change";
-        ResponseEntity<Map<String, Object>> first = restTemplate.exchange(
+        ResponseEntity<Map<String, Object>> first = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + runId + "/guidance", HttpMethod.POST,
                 entity(bearer(), Map.of("content", content), "idem-owner-only"),
                 new ParameterizedTypeReference<>() { });
         assertEquals(201, first.getStatusCode().value());
         String guidanceId = (String) first.getBody().get("id");
 
-        ResponseEntity<String> foreign = restTemplate.exchange(
+        ResponseEntity<String> foreign = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + runId + "/guidance", HttpMethod.POST,
                 entity(bearerAsOtherUser(), Map.of("content", content), "idem-owner-only"), String.class);
 
@@ -181,13 +182,13 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         String runId = createRun("streaming");
         String token = bearer();
         String url = baseUrl + "/api/v1/chat/runs/" + runId + "/guidance";
-        ResponseEntity<Map<String, Object>> first = restTemplate.exchange(url, HttpMethod.POST,
+        ResponseEntity<Map<String, Object>> first = restClient.exchange(url, HttpMethod.POST,
                 entity(token, Map.of("content", "once"), "idem-after-consume"),
                 new ParameterizedTypeReference<>() { });
         String guidanceId = (String) first.getBody().get("id");
         service.consume(runId, guidanceId);
 
-        ResponseEntity<Map<String, Object>> replay = restTemplate.exchange(url, HttpMethod.POST,
+        ResponseEntity<Map<String, Object>> replay = restClient.exchange(url, HttpMethod.POST,
                 entity(token, Map.of("content", "once"), "idem-after-consume"),
                 new ParameterizedTypeReference<>() { });
 
@@ -203,7 +204,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         String runId = createRun("streaming");
         String submitUrl = baseUrl + "/api/v1/chat/runs/" + runId + "/guidance";
 
-        ResponseEntity<Map<String, Object>> submitted = restTemplate.exchange(submitUrl, HttpMethod.POST,
+        ResponseEntity<Map<String, Object>> submitted = restClient.exchange(submitUrl, HttpMethod.POST,
                 entity(bearer(), Map.of("content", "consume me"), "idem-internal-1"),
                 new ParameterizedTypeReference<>() { });
         String guidanceId = (String) submitted.getBody().get("id");
@@ -217,7 +218,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, replay.getStatusCode().value());
         assertEquals(Boolean.FALSE, replay.getBody().get("firstConsumption"));
 
-        ResponseEntity<Map<String, Object>> pending = restTemplate.exchange(submitUrl, HttpMethod.POST,
+        ResponseEntity<Map<String, Object>> pending = restClient.exchange(submitUrl, HttpMethod.POST,
                 entity(bearer(), Map.of("content", "will expire"), "idem-internal-2"),
                 new ParameterizedTypeReference<>() { });
         String pendingId = (String) pending.getBody().get("id");
@@ -227,7 +228,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         runs.save(run);
         service.settleTerminal(UUID.fromString(runId));
 
-        ResponseEntity<String> expired = restTemplate.exchange(
+        ResponseEntity<String> expired = restClient.exchange(
                 internalConsumeUrl(runId, pendingId), HttpMethod.POST, internalEntity(), String.class);
         assertEquals(409, expired.getStatusCode().value());
         assertTrue(expired.getBody().contains("GUIDANCE_ALREADY_TERMINAL_EXPIRED"));
@@ -237,19 +238,19 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
     void internalConsumeOnMissingOrCrossRunGuidanceReturns404() {
         String runId = createRun("running");
         String otherRunId = createRun("running");
-        ResponseEntity<Map<String, Object>> submitted = restTemplate.exchange(
+        ResponseEntity<Map<String, Object>> submitted = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + runId + "/guidance", HttpMethod.POST,
                 entity(bearer(), Map.of("content", "cross run"), "idem-internal-404"),
                 new ParameterizedTypeReference<>() { });
         String guidanceId = (String) submitted.getBody().get("id");
 
-        ResponseEntity<String> missing = restTemplate.exchange(
+        ResponseEntity<String> missing = restClient.exchange(
                 internalConsumeUrl(runId, UUID.randomUUID().toString()), HttpMethod.POST,
                 internalEntity(), String.class);
         assertEquals(404, missing.getStatusCode().value());
         assertTrue(missing.getBody().contains("GUIDANCE_RUN_NOT_FOUND"));
 
-        ResponseEntity<String> crossRun = restTemplate.exchange(
+        ResponseEntity<String> crossRun = restClient.exchange(
                 internalConsumeUrl(otherRunId, guidanceId), HttpMethod.POST,
                 internalEntity(), String.class);
         assertEquals(404, crossRun.getStatusCode().value());
@@ -262,7 +263,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map<String, Object>> internalConsume(String runId, String guidanceId) {
-        return restTemplate.exchange(internalConsumeUrl(runId, guidanceId), HttpMethod.POST,
+        return restClient.exchange(internalConsumeUrl(runId, guidanceId), HttpMethod.POST,
                 internalEntity(), new ParameterizedTypeReference<>() { });
     }
 
@@ -278,12 +279,12 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         String runId = createRun("running");
         String token = bearer();
         String url = baseUrl + "/api/v1/chat/runs/" + runId + "/guidance";
-        restTemplate.exchange(url, HttpMethod.POST, entity(token, Map.of("content", "one"), "idem-s1"),
+        restClient.exchange(url, HttpMethod.POST, entity(token, Map.of("content", "one"), "idem-s1"),
                 new ParameterizedTypeReference<Map<String, Object>>() { });
-        restTemplate.exchange(url, HttpMethod.POST, entity(token, Map.of("content", "two"), "idem-s2"),
+        restClient.exchange(url, HttpMethod.POST, entity(token, Map.of("content", "two"), "idem-s2"),
                 new ParameterizedTypeReference<Map<String, Object>>() { });
 
-        ResponseEntity<Map<String, Object>> mine = restTemplate.exchange(url, HttpMethod.GET,
+        ResponseEntity<Map<String, Object>> mine = restClient.exchange(url, HttpMethod.GET,
                 entity(token, null, null), new ParameterizedTypeReference<>() { });
         assertEquals(200, mine.getStatusCode().value());
         List<Map<String, Object>> items = castItems(mine.getBody().get("items"));
@@ -293,7 +294,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals("user", items.get(0).get("sourceKind"));
         assertEquals("one", items.get(0).get("content"));
 
-        ResponseEntity<String> foreign = restTemplate.exchange(url, HttpMethod.GET,
+        ResponseEntity<String> foreign = restClient.exchange(url, HttpMethod.GET,
                 entity(bearerAsOtherUser(), null, null), String.class);
         assertEquals(403, foreign.getStatusCode().value(),
                 "another user must not read this run's guidance");

@@ -13,7 +13,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
@@ -77,8 +77,8 @@ class MessageControllerTest extends AbstractH2Test {
     @BeforeEach
     void setUp() {
         this.baseUrl = "http://localhost:" + serverPort;
-        this.restTemplate = new RestTemplate();
-        restTemplate.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
+        this.restClient = new TestRestClient();
+        restClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response) throws java.io.IOException {
                 HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
@@ -87,7 +87,7 @@ class MessageControllerTest extends AbstractH2Test {
         });
 
         String email = "msg-ctrl-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", new RegisterRequest(email, TestDataFactory.PASSWORD, "MsgCtrl"), AuthResponse.class);
         String baseToken = reg.getBody().getAccessToken();
 
@@ -116,7 +116,7 @@ class MessageControllerTest extends AbstractH2Test {
         headers.setBearerAuth(authToken);
         HttpEntity<Void> request = new HttpEntity<>(headers);
 
-        ResponseEntity<List> response = restTemplate.exchange(
+        ResponseEntity<List> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/messages?branchId=" + branchId,
                 HttpMethod.GET, request, List.class);
 
@@ -135,7 +135,7 @@ class MessageControllerTest extends AbstractH2Test {
         headers.setBearerAuth(authToken);
         HttpEntity<Void> request = new HttpEntity<>(headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/messages/" + message.getId(),
                 HttpMethod.DELETE, request, Map.class);
 
@@ -146,7 +146,7 @@ class MessageControllerTest extends AbstractH2Test {
 
     @Test
     void listMessages_withoutAuth_returns401() {
-        ResponseEntity<Map> response = restTemplate.getForEntity(
+        ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/messages?branchId=" + branchId, Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
     }

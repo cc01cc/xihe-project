@@ -98,7 +98,7 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
     @BeforeEach
     void setUp() {
         String email = "guidance-concurrency-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registration = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registration = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Guidance Concurrency"),
                 AuthResponse.class);

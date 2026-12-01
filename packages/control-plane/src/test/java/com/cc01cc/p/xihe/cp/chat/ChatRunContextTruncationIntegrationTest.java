@@ -71,7 +71,7 @@ class ChatRunContextTruncationIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         String email = "truncation-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Truncation Probe"),
                 AuthResponse.class);
