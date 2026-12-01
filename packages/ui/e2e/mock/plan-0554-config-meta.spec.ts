@@ -265,8 +265,10 @@ test.describe("PLAN-0554 config provenance", () => {
         await page.goto("/settings/instance/rag", { waitUntil: "load" });
         await openRag(page);
 
-        // 48aef0f26：层名与人话都换了 zh 词表（实例层 / 可被覆盖 / 默认值 / 环境变量锁定）。
-        await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("实例层");
+        // task-1453：生效行只说「本层 / 继承自 <具体层> / 默认值」三态；
+        // 实例层自己生效时不再重复层名。`个人覆盖` 是「用户层对本键有显式行」的旁证。
+        await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("本层");
+        await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("个人覆盖");
         await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("可被覆盖");
         await expect(page.getByTestId("config-source-rag-topK")).toContainText("默认值");
         await expect(page.getByTestId("config-source-rag-minScore")).toContainText("环境变量锁定");
@@ -281,12 +283,13 @@ test.describe("PLAN-0554 config provenance", () => {
         await page.goto("/settings/user/rag", { waitUntil: "load" });
         await openRag(page);
 
-        await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("个人层");
-        // task-251/D-1043：继承行 = 来源短语徽标（实例默认）+ 一句「继承自上层」，不复述同一层名。
+        await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("本层");
+        // task-1453：继承行 = 「继承自 <具体层>」+ 可覆盖说明；旧「实例默认」来源短语已退场。
         const inherited = page.getByTestId("config-source-rag-chunkOverlap");
-        await expect(inherited).toContainText("实例默认");
-        await expect(inherited).toContainText("继承自上层");
-        await expect(inherited).not.toContainText("实例层继承自");
+        await expect(inherited).toContainText("继承自 实例层");
+        await expect(inherited).toContainText("可被覆盖");
+        await expect(inherited).not.toContainText("实例默认");
+        await expect(inherited).not.toContainText("继承自上层");
         await expect(page.getByTestId("config-source-rag-minScore")).toContainText("环境变量锁定");
     });
 
@@ -344,10 +347,10 @@ test.describe("PLAN-0554 config provenance", () => {
         await expect(page.getByTestId("config-source-rag-chunkSize")).not.toContainText(
             "workspace",
         );
-        await expect(page.getByTestId("config-source-rag-chunkOverlap")).toContainText("实例默认");
         await expect(page.getByTestId("config-source-rag-chunkOverlap")).toContainText(
-            "继承自上层",
+            "继承自 实例层",
         );
+        await expect(page.getByTestId("config-source-rag-chunkOverlap")).toContainText("可被覆盖");
     });
 
     test("ordinary user has no instance layer in the settings sidebar", async ({ page }) => {
@@ -400,7 +403,7 @@ test.describe("PLAN-0554 config provenance", () => {
         await expect(page.getByTestId("config-domain-logging")).toHaveCount(0);
     });
 
-    test("provider connection keeps master-detail, new-connection and source summary", async ({
+    test("provider connection keeps master-detail and new-connection without a remote summary", async ({
         page,
     }) => {
         await mockConfig(page, "ADMIN");
@@ -410,19 +413,15 @@ test.describe("PLAN-0554 config provenance", () => {
         await expect(page.getByTestId("provider-hub")).toBeVisible();
         await expect(page.getByTestId("provider-hub-connect")).toBeVisible();
         await expect(page.getByTestId("provider-connection-search")).toBeVisible();
-        // task-170/F-07：摘要默认只留人话结论 + 「查看」；技术标识在展开区，先展开再断言明细。
-        // 并域后 model-config 页里 ProviderHub 分区与通用面板各渲染一份摘要 ⇒ 收进
-        // provider-partition，避免 strict-mode 双命中。
+        // task-1453：ProviderHub 的域级远程来源汇总已删除，连接详情与 API 请求模板各自承载
+        // 本层职责；技术键 `model-config.profile` 不得借已删除的摘要复活到连接分区。
         const providerPartition = page.getByTestId("provider-partition");
-        const summary = providerPartition.getByTestId("config-source-summary-model-config");
-        await expect(summary).toContainText("生效来源");
-        await expect(summary).not.toContainText("model-config.profile");
-        const summaryToggle = providerPartition.getByTestId(
-            "config-source-summary-toggle-model-config",
-        );
-        await expect(summaryToggle).toHaveAttribute("aria-expanded", "false");
-        await summaryToggle.click();
-        await expect(summaryToggle).toHaveAttribute("aria-expanded", "true");
-        await expect(summary).toContainText("model-config.profile");
+        await expect(
+            providerPartition.getByTestId("config-source-summary-model-config"),
+        ).toHaveCount(0);
+        await expect(
+            providerPartition.getByTestId("config-source-summary-toggle-model-config"),
+        ).toHaveCount(0);
+        await expect(providerPartition).not.toContainText("model-config.profile");
     });
 });

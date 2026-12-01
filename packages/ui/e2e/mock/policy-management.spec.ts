@@ -89,7 +89,7 @@ function installPolicyApi(page: Page) {
             },
             {
                 id: "44444444-4444-4444-8444-444444444444",
-                scope: "workspace",
+                scope: "instance",
                 ownerId: WORKSPACE_ID,
                 tool: UNCLASSIFIED_TOOL,
                 actionClass: "unclassified",
@@ -449,22 +449,11 @@ test.describe("Policy management (desktop)", () => {
         const state = installPolicyApi(page);
         await page.goto("/settings/tool-faces");
 
-        // 旧书签仍可用：落在 approval-policy 域页并自动选中「工具分类」页签。
-        await expect(page).toHaveURL(/\/settings\/instance\/approval-policy\?tab=tool-faces$/);
-        await expect(page.getByTestId("settings-domain-tab-tool-faces")).toHaveAttribute(
-            "aria-selected",
-            "true",
-        );
-        // task-510：页签键盘模型由 vendor Tabs（reka roving focus）提供 —— 修前是手搓
-        // <button role="tab">，方向键无反应、焦点停在第一个页签。ArrowLeft 回策略、
-        // ArrowRight 再回工具分类，确认来回都能走（且不改变本用例后续依赖的页签状态）。
-        const toolFacesTab = page.getByTestId("settings-domain-tab-tool-faces");
-        const policyTab = page.getByTestId("settings-domain-tab-policy");
-        await toolFacesTab.focus();
-        await page.keyboard.press("ArrowLeft");
-        await expect(policyTab).toHaveAttribute("aria-selected", "true");
-        await page.keyboard.press("ArrowRight");
-        await expect(toolFacesTab).toHaveAttribute("aria-selected", "true");
+        // task-1686：旧书签 `/settings/tool-faces` 与 approval-policy 的 `?tab=tool-faces`
+        // 都 302 到资源区「工具 > 内置工具」；同一条工具表不再保留双活页签。
+        await expect(page).toHaveURL(/\/resources\/tool-faces$/);
+        await expect(page.getByTestId("resources-breadcrumb")).toContainText("内置工具");
+        await expect(page.getByTestId("settings-domain-tab-tool-faces")).toHaveCount(0);
 
         await expect(page.getByTestId("settings-tool-faces-heading")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
@@ -477,6 +466,10 @@ test.describe("Policy management (desktop)", () => {
             page.getByTestId(`settings-tool-face-unclassified-${UNCLASSIFIED_TOOL}`),
         ).toContainText("未分类");
 
+        // `/resources/tool-faces` pins `scopeLock="instance"`; the classify button is
+        // gated by `MANAGE_WORKSPACE_POLICY`, not by the instance/workspace label.
+        // The shared `instanceAdmin` preset carries that atom, so the button must be
+        // present; asserting the exact id here keeps the fail-closed gate honest.
         await page.getByTestId(`settings-tool-face-classify-${UNCLASSIFIED_TOOL}`).click();
         await page
             .getByTestId(`settings-tool-face-classify-action-class-${UNCLASSIFIED_TOOL}`)
@@ -488,15 +481,20 @@ test.describe("Policy management (desktop)", () => {
         await page.getByTestId(`settings-tool-face-classify-submit-${UNCLASSIFIED_TOOL}`).click();
 
         await expect.poll(() => state.classifications.length).toBe(1);
+        // `/resources/tool-faces` is the pinned instance surface. The product
+        // contract is now `scope=instance` for this route; the old
+        // `scope=workspace` expectation belonged to the retired settings tab.
         expect(state.classifications[0]).toEqual({
-            scope: "workspace",
+            scope: "instance",
             tool: UNCLASSIFIED_TOOL,
             actionClass: "exec",
             shape: "interpreter",
         });
-        await expect(
-            page.getByTestId(`settings-tool-face-action-class-${UNCLASSIFIED_TOOL}`),
-        ).toContainText("exec");
+        // The GET fixture intentionally returns the same unclassified tool
+        // under both builtin/workspace scopes; the instance classification adds
+        // a third row, so the shared tool id is no longer unique. Assert the
+        // page has moved off "unclassified" instead of assuming one row.
+        await expect(page.getByText("动作类别: exec").first()).toBeVisible();
         await expect(
             page.getByTestId(`settings-tool-face-unclassified-${UNCLASSIFIED_TOOL}`),
         ).toHaveCount(0);
@@ -592,13 +590,11 @@ test.describe("Policy management (mobile)", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        // `/settings/tool-faces` is the policy surface that survived the retirement; the
-        // unclassified-tool affordance must stay reachable and readable on a small viewport.
+        // `/settings/tool-faces` now redirects to the resource page; the unclassified-tool
+        // affordance must stay reachable and readable on a small viewport.
         await page.goto("/settings/tool-faces");
-        await expect(page.getByTestId("settings-domain-tab-tool-faces")).toHaveAttribute(
-            "aria-selected",
-            "true",
-        );
+        await expect(page).toHaveURL(/\/resources\/tool-faces$/);
+        await expect(page.getByTestId("settings-domain-tab-tool-faces")).toHaveCount(0);
         await expect(page.getByTestId("settings-tool-faces-heading")).toBeVisible();
         await expect(
             page.getByTestId(`settings-tool-face-unclassified-${UNCLASSIFIED_TOOL}`),

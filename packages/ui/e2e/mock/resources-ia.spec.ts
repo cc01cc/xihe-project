@@ -1,5 +1,5 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
-import { permissionAtomsWithout, setupMockAuth } from "./helpers/auth";
+import { PERMISSION_ATOMS, permissionAtomsWithout, setupMockAuth } from "./helpers/auth";
 
 // 旧资源路径清单的**唯一单源**（`task-315`）：本文件与 `src/router/__tests__/legacy-paths.spec.ts`
 // 共用同一份数据，不再各自手抄。`e2e → src/lib` 是既有惯例（同目录 `plan-0752-settings-ia.spec.ts`
@@ -70,11 +70,12 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await rail.click();
         await expect(page).toHaveURL(/\/resources\/credentials($|\?)/);
         await expect(rail).toHaveAttribute("aria-current", "page");
-        // 资源页自带标题与层 tab（设置区的 layer header 不再负责它）。
+        // 资源页自带标题；凭据页已按「归属」列合并三层，不再渲染层 tab（`ResourcesLayout.vue`
+        // 的 `layers` 对 credentials 恒为空）。
         // 布局**不渲染 h1**（Lead 裁定：面板自带标题已够，两个同级标题读屏会念两遍）；
         // 页名由面包屑末级承担。
         await expect(page.getByTestId("resources-breadcrumb")).toContainText("凭据");
-        await expect(page.getByTestId("resource-layer-tabs")).toBeVisible();
+        await expect(page.getByTestId("resource-layer-tabs")).toHaveCount(0);
 
         await page.getByTestId("global-rail-module-settings").click();
         await expect(page).toHaveURL(/\/settings/);
@@ -97,57 +98,100 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await expect(page.getByTestId("settings-nav-count-instance")).toHaveText("14 个入口");
     });
 
-    test("凭据：三层 tab、默认「我的凭据」、点全平台层写回 ?layer=INSTANCE", async ({ page }) => {
-        await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
+    test("凭据：按「归属」合并三层，无层 tab，筛选项来自行数据", async ({ page }) => {
+        await setupMockAuth(page, {
+            capabilities: { isInstanceAdmin: true },
+            // `PERMISSION_ATOMS` 是共享夹具里「产品真的会判」的原子词表；凭据页的挂载门
+            // 是 `credential_manage`（不是 `isInstanceAdmin`），所以这里必须显式补上。
+            permissionAtoms: [
+                ...PERMISSION_ATOMS,
+                { actionClass: "credential_manage", resource: "*" },
+            ],
+        });
+        await page.route(/\/api\/v1\/credentials(?:\?.*)?$/, (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    credentials: [
+                        {
+                            id: "mock-cred-1",
+                            label: "部署令牌",
+                            kind: "token",
+                            deliveryTier: "lease",
+                            ownerType: "USER",
+                            ownerId: "user-1",
+                            status: "active",
+                            fingerprint: "fp:mock",
+                            revision: 1,
+                            createdAt: "2026-12-01T00:00:00Z",
+                            replacedAt: null,
+                            referenceCount: 0,
+                        },
+                    ],
+                    count: 1,
+                }),
+            }),
+        );
+        await page.route(/\/api\/v1\/workspaces\/[^/]+\/credentials(?:\?.*)?$/, (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ credentials: [], count: 0 }),
+            }),
+        );
+        await page.route("**/api/v1/instance/credentials", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ credentials: [], count: 0 }),
+            }),
+        );
+        await page.route("**/api/v1/provider-connections**", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ connections: [] }),
+            }),
+        );
+        await page.route(/\/api\/v1\/credentials\/[^/]+\/events(?:\?.*)?$/, (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ events: [] }),
+            }),
+        );
         await page.goto("/resources/credentials");
 
-        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(3);
-        await expect(page.getByTestId("resource-layer-tab-USER")).toHaveAttribute(
-            "aria-selected",
-            "true",
-        );
-
-        // 本用例的夹具**带工作区上下文**（`setupMockAuth` 往 sessionStorage 写 11111111-1111-4111-8111-111111111111）
-        // ⇒ 「本工作区凭据」可用，点它应当写回 `?layer=WORKSPACE`。
-        await page.getByTestId("resource-layer-tab-WORKSPACE").click();
-        await expect(page).toHaveURL(/\/resources\/credentials\?layer=WORKSPACE/);
-
-        await page.getByTestId("resource-layer-tab-INSTANCE").click();
-        await expect(page).toHaveURL(/\/resources\/credentials\?layer=INSTANCE/);
-        await expect(page.getByTestId("resource-layer-tab-INSTANCE")).toHaveAttribute(
-            "aria-selected",
-            "true",
-        );
-
-        // 深链可分享：直接带 query 进来也落在同一层。
-        await page.goto("/resources/credentials?layer=INSTANCE");
-        await expect(page.getByTestId("resource-layer-tab-INSTANCE")).toHaveAttribute(
-            "aria-selected",
-            "true",
-        );
-        // 回切也有 URL 证据（写回不是单向的）。
-        await page.getByTestId("resource-layer-tab-USER").click();
-        await expect(page).toHaveURL(/\/resources\/credentials\?layer=USER/);
+        // 旧契约「三层 tab + `?layer=` 深链」已退场：凭据是三种归属合并后的单张表
+        // （`CredentialsResourceTable.vue`），层由每行的「归属」列表达。
+        await expect(page.getByTestId("credentials-resource")).toBeVisible();
+        await expect(page.getByTestId("settings-page-title")).toContainText("凭据");
+        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
+        await expect(page.getByTestId("resource-layer-tabs")).toHaveCount(0);
+        // `DataTable` 同时渲染桌面表与移动卡片视图 ⇒ 同一行 testid 会有两份；
+        // 这里验的是内容已上屏，不是“只有一份 DOM”。
+        await expect(page.getByTestId("credentials-row-mock-cred-1").first()).toBeVisible();
+        await expect(page.getByRole("columnheader", { name: "归属" })).toBeVisible();
+        await expect(page.getByTestId("credentials-row-mock-cred-1").first()).toContainText("个人");
     });
 
-    test("没有工作区上下文时：本工作区层置灰 + 理由（不隐藏、不猜数据）", async ({ page }) => {
+    test("没有工作区上下文时：凭据页仍可读，不再按层置灰（归属列表达数据来源）", async ({
+        page,
+    }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
         // 清掉工作区上下文：`workspaceContext` 的存储是 sessionStorage（唯一 SSOT），但老式 localStorage
-        // 键 `xihe-workspace` 会被 `migrateLegacyWorkspace` 回填 ⇒ 两个都要清，否则上下文又"活"回来
-        // （实测：只清 sessionStorage 时层 tab 仍 enabled）。
+        // 键 `xihe-workspace` 会被 `migrateLegacyWorkspace` 回填 ⇒ 两个都要清。
         await page.addInitScript(() => {
             localStorage.removeItem("xihe-workspace");
             sessionStorage.clear();
         });
         await page.goto("/resources/credentials");
 
-        const workspaceTab = page.getByTestId("resource-layer-tab-WORKSPACE");
-        await expect(workspaceTab).toBeVisible();
-        await expect(workspaceTab).toBeDisabled();
-        await expect(page.getByTestId("resource-layer-disabled-reasons")).toContainText(
-            "本工作区凭据",
-        );
-        await expect(page.getByTestId("resource-layer-disabled-reasons")).toContainText("工作区");
+        // 凭据层 tab 已撤；无工作区上下文不再让整页置灰，用户/实例归属仍可读。
+        await expect(page.getByTestId("credentials-resource")).toBeVisible();
+        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
+        await expect(page.getByTestId("resource-layer-disabled-reasons")).toHaveCount(0);
     });
     test("MCP：只剩全平台一层（无个人层 + 本工作区层已迁）", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
@@ -167,12 +211,51 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
                 }),
             });
         });
+        // task-1505：实例 MCP 面板挂载即读 managed Node runtime 与 MCP catalog；
+        // 兜底 `{}` 不认这两个端点，页面会发 404 并在控制台留错。给合法形状。
+        await page.route("**/api/v1/instance/mcp/runtimes/node", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    kind: "node",
+                    version: "24.0.0",
+                    platform: "win32",
+                    state: "installed",
+                    installDir: "/mock/node",
+                    executablePath: "/mock/node/node.exe",
+                    sourceKind: "managed",
+                    source: "bundled",
+                    downloadBytes: 0,
+                    downloadedBytes: 0,
+                    installedBytes: 0,
+                    probedVersion: "24.0.0",
+                    pathIsolated: true,
+                    errorCode: null,
+                    errorDetail: null,
+                    checkedAt: "2026-12-01T00:00:00Z",
+                }),
+            }),
+        );
+        await page.route("**/api/v1/instance/mcp/catalog", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    version: 1,
+                    updatedAt: "2026-12-01T00:00:00Z",
+                    entries: [],
+                    count: 0,
+                }),
+            }),
+        );
         await page.goto("/resources/mcp");
 
         // 两条依据叠加：①G1 后端没有个人层（`mcp_remote_servers.workspace_id NOT NULL`）；
         // ②task-145 / DSD-1511：WORKSPACE 层迁到「工作区设置」⇒ 资源区可见层只剩 INSTANCE
         // （SSOT：`src/lib/settingsIa.ts:498-502` `visibleLayersForResource`）。
         // 默认层随可见层回落：INSTANCE（`settingsIa.ts:504-517` `defaultLayerForResource`）。
+        await expect(page.getByTestId("instance-mcp-panel")).toBeVisible();
         // task-162：页签条只在 `layers.length > 1` 时渲染 ⇒ 单层可见时计数 0 是**预期**，不是缺页签。
         await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
         // 层的正面证据只剩读面：页面必须真的打到 `/api/v1/instance/mcp`（INSTANCE 分支）——
@@ -180,39 +263,16 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await expect.poll(() => instanceMcpHits).toBeGreaterThan(0);
     });
 
-    test("实例层门槛是能力位：没有 instance:admin 时置灰 + 理由，不是隐藏", async ({ page }) => {
+    test("实例层门槛是能力位：没有 instance:admin 时凭据页只给 403 说明", async ({ page }) => {
         // task-176：用例语义是「没有 instance:admin」，而夹具默认 caps = isInstanceAdmin:true
         // ⇒ 必须用预设表达「非实例管理员」（owner：本工作区属主，但无实例级能力）。
         await setupMockAuth(page, { capabilitiesPreset: "owner" });
         await page.goto("/resources/credentials");
 
-        const instanceTab = page.getByTestId("resource-layer-tab-INSTANCE");
-        await expect(instanceTab).toBeVisible();
-        await expect(instanceTab).toBeDisabled();
-        await expect(page.getByTestId("resource-layer-disabled-reasons")).toContainText(
-            "实例管理员",
-        );
-        // 视线上仍留着（D7 留位不隐藏）。
-        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(3);
-    });
-    /**
-     * task-220 ①：**默认夹具 = 实例管理员**这条默认本身也要有门在看。
-     *
-     * <p>为什么补这一侧：上面那条用 `capabilitiesPreset: "owner"` 证明「没有能力 ⇒ 置灰」，但
-     * **默认值**（不传 options ⇒ `isInstanceAdmin: true`）此前没有任何用例钉着 —— 大量用例隐式依赖它，
-     * 一旦默认变窄，红的会是那些用例的业务断言，且会被误记成产品回归（`D-1599` 同类形态）。
-     * 本用例只钉**极性**，不重复上面的判据：同一 URL、同一 tab，默认夹具下必须可用。</p>
-     */
-    test("默认夹具（不传 capabilitiesPreset）= 实例管理员：同一条门槛转为可用", async ({
-        page,
-    }) => {
-        await setupMockAuth(page);
-        await page.goto("/resources/credentials");
-        const instanceTab = page.getByTestId("resource-layer-tab-INSTANCE");
-        await expect(instanceTab).toBeVisible();
-        await expect(instanceTab).toBeEnabled();
-        await instanceTab.click();
-        await expect(page).toHaveURL(/layer=INSTANCE$/);
+        await expect(page.getByTestId("settings-page-title")).toContainText("凭据");
+        await expect(page.getByTestId("credentials-manage-denied")).toBeVisible();
+        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
+        await expect(page.getByTestId("credentials-create-button")).toHaveCount(0);
     });
 
     test("技能：可见两层（个人 + 全平台），个人层**不因原子置灰**（读面不挂原子）", async ({
@@ -376,14 +436,25 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await expect(page.getByTestId("personal-skills-import")).toBeEnabled();
         await expect(page.getByTestId("personal-skills-import-disabled-reason")).toHaveCount(0);
     });
-    test("技能：页头置灰理由仍对真进不去的层生效（不是把理由功能整体关掉）", async ({ page }) => {
-        // 反例口径换成凭据：非实例管理员看 `/resources/credentials?layer=USER` 时，实例层 tab 真进不去
-        // ⇒ 页头必须给出理由（技能页现在**没有**任何置灰层，用它做反例已不成立）。
+    test("技能：两层读面对已认证用户开放，页头不捏造置灰理由", async ({ page }) => {
+        // 现行 `settingsIa` 对技能只暴露 USER + INSTANCE，且两层读面都不挂原子
+        // （`resources-ia` 上一条用例已验个人层；全平台层 openapi 对所有已认证调用者开放）。
+        // 因此“真进不去的层”已不存在；这里钉住的是：不得为了保留旧反例而把 INSTANCE 假置灰。
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: false } });
-        await page.goto("/resources/credentials?layer=USER");
-        await expect(page.getByTestId("resource-layer-disabled-reasons")).toContainText(
-            "全平台凭据",
+        await page.route(/\/api\/v1\/skills(?:\?.*)?$/, (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ items: [] }),
+            }),
         );
+        await page.goto("/resources/skills?layer=USER");
+        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(2);
+        await expect(page.getByTestId("resource-layer-disabled-reasons")).toHaveCount(0);
+        await expect(page.getByTestId("resource-layer-tab-INSTANCE")).toBeEnabled();
+        await page.getByTestId("resource-layer-tab-INSTANCE").click();
+        await expect(page).toHaveURL(/\/resources\/skills\?layer=INSTANCE$/);
+        await expect(page.getByTestId("settings-skills-panel")).toBeVisible();
     });
     /*
      * task-96/task-97：这里原有三条「智能体在资源区」的用例 —— 三层 tab、工作区层诚实态、

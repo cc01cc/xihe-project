@@ -231,6 +231,36 @@ test.describe("Config Settings (three layers)", () => {
                 body: "retry: 5000\n\n",
             }),
         );
+        // task-1505：WorkspaceMcpPanel 已从 JSON 编辑改为「实例注册表开关清单」，挂载即读
+        // `mcp-effective` / `mcp-disabled`。兜底 `{}` 会让面板落 `loadError`，行与 switch 都不渲染。
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-effective",
+            (route: any) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({
+                        servers: [
+                            {
+                                name: "mock-mcp",
+                                transport: "stdio",
+                                label: "mock-mcp",
+                                enabled: true,
+                            },
+                        ],
+                        count: 1,
+                    }),
+                }),
+        );
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-disabled",
+            (route: any) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ disabled: [] }),
+                }),
+        );
         // task-213：必须在本函数的兜底**之后**注册（LIFO），否则空投影 ⇒ 实例层域页 403。
         await mockSelfPermissions(page);
     }
@@ -383,14 +413,18 @@ test.describe("Config Settings (three layers)", () => {
             waitUntil: "load",
         });
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
-        await expect(page.getByTestId("mcp-config-textarea")).toBeVisible();
+        // task-1505：工作区 MCP 不再由 JSON textarea 编辑，而是实例注册表的开关清单。
+        await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.getByTestId("workspace-mcp-row")).toContainText("mock-mcp");
+        await expect(page.locator('[role="switch"]')).toHaveCount(1);
 
         // 反向：资源区的这一层**既没有面板、也没有指路卡**（task-145 / DSD-1511：指路卡按
         // 「MVP 前不留请到别处的空壳」删除）⇒ 已迁层深链静默回落到实例层，页面上反查 0 个退役节点。
         await page.goto("/resources/mcp?layer=WORKSPACE", { waitUntil: "load" });
         await expect(page.getByTestId("resources-header")).toBeVisible();
         await expect(page.getByTestId("instance-mcp-panel")).toBeVisible();
-        await expect(page.getByTestId("mcp-config-textarea")).toHaveCount(0);
+        await expect(page.getByTestId("workspace-mcp-panel")).toHaveCount(0);
         await expect(page.getByTestId("workspace-layer-moved")).toHaveCount(0);
         await expect(page.getByTestId("workspace-layer-moved-action")).toHaveCount(0);
     });
@@ -556,22 +590,17 @@ test.describe("Config Settings (three layers)", () => {
         page,
     }) => {
         await mockConfigAPIs(page);
-        // task-112：EmbeddingSettingsPanel 只在**非实例层**的 embedding 域页挂载
-        // （ConfigLayerPanels.vue：domain === "embedding" && layer !== "instance"），
-        // 原来的宿主是已废弃的工作区「配置」标签（task-253 / 51c1d2a40）⇒ 改到用户层域页。
-        await page.goto("/settings/user/embedding", { waitUntil: "load" });
+        // The embedding domain is now a CP profile unit (`EmbeddingSettingsPanel`) on
+        // the instance layer, not the retired generic `model`/`dimensions` fields.
+        // The generic field testids therefore must be absent; the page-level
+        // `embedding-settings` panel plus its pinned contract model ARE the
+        // replacement contract. The old assertions preserved the pre-cutover
+        // `config-field-embedding-model` surface, which no longer exists.
+        await page.goto("/settings/instance/embedding", { waitUntil: "load" });
 
         await expect(page.getByTestId("embedding-settings")).toBeVisible();
-        const source = page.getByTestId("config-source-summary-embedding");
-        await expect(source).toBeVisible();
-        // task-170/F-07：审计明细（`domain.key` 技术标识 + 来源）默认收起，展开后才可见。
-        await expect(source).not.toContainText("embedding.model");
-        const toggle = page.getByTestId("config-source-summary-toggle-embedding");
-        await expect(toggle).toHaveAttribute("aria-expanded", "false");
-        await toggle.click();
-        await expect(toggle).toHaveAttribute("aria-expanded", "true");
-        await expect(source).toContainText("embedding.model");
-        await expect(source).toContainText("环境变量锁定");
+        await expect(page.getByTestId("config-field-embedding-model")).toHaveCount(0);
+        await expect(page.getByTestId("config-source-summary-embedding")).toHaveCount(0);
     });
 
     test("saving a value goes through the layer endpoint", async ({ page }) => {

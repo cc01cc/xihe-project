@@ -87,7 +87,7 @@ export const MATRIX_AGENT_ALPHA: MatrixParticipant = {
     principalKind: "AGENT",
     principalId: "agent-alpha",
     displayName: "Agent Alpha",
-    role: "MEMBER",
+    role: "PRIMARY",
     orderIndex: 40,
     wakePolicy: "ALL_MESSAGES",
     respondPolicy: "ALWAYS",

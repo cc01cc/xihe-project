@@ -108,11 +108,10 @@ test.describe("Chat", () => {
         await setupMockSessions(page, { createSession: true });
         await page.goto("/workspace");
 
-        const newChatBtn = page.getByTestId("sidebar-new-chat");
-        await newChatBtn.click();
-        // task-373 / `D-1236`：搜索行 icon 现在是两项菜单（工作区新建 / 独立会话新建），
-        // 触发器 testid 不变 ⇒ 这里补一次菜单项点击，语义仍是「在此工作区新建会话」。
-        await page.getByTestId("sidebar-new-chat-workspace").click();
+        // task-1441：工作区行「＋新建会话」是常显、一步直达的入口；搜索行旧菜单已退场。
+        await page
+            .getByTestId("sidebar-workspace-group-new-11111111-1111-4111-8111-111111111111")
+            .click();
 
         const sessionItem = page.locator('[class*="group"]').first();
         await expect(sessionItem).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });

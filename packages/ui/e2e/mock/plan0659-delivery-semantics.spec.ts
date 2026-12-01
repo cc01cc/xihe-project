@@ -23,6 +23,7 @@ interface ChatPostBody {
     content?: string;
     asParticipantId?: string | null;
     cc?: string[];
+    toParticipantIds?: string[];
 }
 
 /**
@@ -55,6 +56,19 @@ async function captureChatPost(page: Page): Promise<{ current: () => ChatPostBod
     return { current: () => captured };
 }
 
+/** 现行契约：谁作答由「发送（TO）」决定；代发身份入口已随 task-55 / D-1882③ 退役。 */
+async function selectTo(page: Page, name: string): Promise<void> {
+    const field = page.getByTestId("to-targets-input");
+    await field.fill(name);
+    const menu = page.getByTestId("to-targets-menu");
+    await expect(menu, `TO typeahead for "${name}"`).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+    await menu.getByText(name, { exact: true }).click();
+    await expect(page.getByTestId("to-targets-chip")).toHaveCount(1, {
+        timeout: ACTION_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("to-targets-chip").first()).toContainText(name);
+}
+
 test.describe("PLAN-0659 T1.3 — 投递语义", () => {
     test.beforeEach(async ({ page }) => {
         // `holdOpen`：本判据只需要「发送成功 + 消息落地」，不需要助手回答。默认的
@@ -73,8 +87,9 @@ test.describe("PLAN-0659 T1.3 — 投递语义", () => {
         await openMockSession(page, SESSION_ID);
         await closeMonitorDockTab(page);
 
-        // 「发送」栏默认预选 PRIMARY（Owner One）。
-        await expect(page.getByTestId("speak-as-chip").first()).toContainText("Owner One");
+        // task-55 / D-1882③：代发身份入口已退役，TO 初始为空；主动指向 PRIMARY AGENT。
+        await expect(page.getByTestId("to-targets-chip")).toHaveCount(0);
+        await selectTo(page, "Agent Alpha");
         // 抄送：展开并选 Viewer Three。
         await page.getByTestId("cc-expand").click();
         await expect(page.getByTestId("cc-bar"), "CC bar expanded").toBeVisible({
@@ -106,7 +121,8 @@ test.describe("PLAN-0659 T1.3 — 投递语义", () => {
         const payload = chatPost.current()!;
         expect(payload.sessionId).toBe(SESSION_ID);
         expect(payload.content).toContain("@Member Two");
-        expect(payload.asParticipantId, "发送主体 = TO 栏选中者").toBe("part-owner");
+        expect(payload.toParticipantIds, "TO = Agent Alpha").toEqual(["part-agent-alpha"]);
+        expect(payload.asParticipantId, "代发入口已退役，asParticipantId 必须省略").toBeUndefined();
         expect(payload.cc, "抄送名单随消息发出").toContain("part-viewer");
         // 发送成功的最小本地投影：草稿被清空、消息落地且正文带 @ 段落。
         await expect(input).toHaveValue("");

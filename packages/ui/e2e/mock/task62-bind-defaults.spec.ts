@@ -13,7 +13,10 @@
  * `isConnected=false` ⇒ `SSEStream.vue:310-314` 只 `console.warn` 就 return ⇒ **消息根本没发**。
  *
  * <p>所以本 spec 判据是「**wire 上真有一条 `POST /api/v1/chat`**」，而不是「界面上看起来发了」。
- * 第二条与第三条构成正负对照：默认（长连接）能发；显式 `sse: false`（旧有限体口径）不能发 ——
+ * task-1673 之后，普通消息（无 TO/CC/Agent 代发）不属于 Agent-Run 路径，发送前不应再调用
+ * `bind-defaults`；绑定守卫只服务于确定会启动 Agent Run 的发送。</p>
+ *
+ * <p>第二条与第三条构成正负对照：默认（长连接）能发；显式 `sse: false`（旧有限体口径）不能发 ——
  * 后者正是"忘了传 sse 就静默变成一个空测试"这个陷阱的**可执行描述**，别让它再无声无息地回来。</p>
  */
 import { expect, test } from "@playwright/test";
@@ -64,37 +67,28 @@ async function openStandalone(page: Page, options: Parameters<typeof setupMockAu
 }
 
 test.describe("task-62 独立会话发送：默认必须是长连接", () => {
-    test("默认夹具 ⇒ bind-defaults 200，且真的打出 POST /api/v1/chat", async ({ page }) => {
+    test("默认夹具 ⇒ 普通消息不触发 bind-defaults，且真的打出 POST /api/v1/chat", async ({
+        page,
+    }) => {
         const writes = recordWrites(page);
         await openStandalone(page);
 
         await page.locator("textarea").fill("独立会话里的第一句话");
         await page.getByTestId("chat-send-button").click({ timeout: ACTION_TIMEOUT_MS });
 
-        // 判据顺序刻意「因果在前」：bind-defaults 是发送的**前置**，它 404 就轮不到 /chat。
-        // 先钉它，红时直接落在真因上（变异验证：把桩摘掉 ⇒ 红在下面这条 status 断言，
-        // 而不是笼统地红在「没发 /chat」——后者会把人引去查 SSE）。
-        await expect
-            .poll(() => writes.filter((row) => row.path.endsWith("/bind-defaults")).length, {
-                timeout: EXPECT_TIMEOUT_MS,
-                message: "workspaceless 投影未带 providerConnectionId ⇒ 应打一次 bind-defaults",
-            })
-            .toBe(1);
-        const bind = writes.filter((row) => row.path.endsWith("/bind-defaults"));
-        expect(
-            bind[0]!.status,
-            "bind-defaults 不得 404（缺路由会在这里红，而不是在 /chat 上）",
-        ).toBe(200);
-
-        // 判据 2：真的发了 /api/v1/chat（不是只动了本地状态）。
+        // 判据 1：真的发了 /api/v1/chat（不是只动了本地状态）。
         await expect
             .poll(() => writes.filter((row) => row.path === "/api/v1/chat").length, {
                 timeout: EXPECT_TIMEOUT_MS,
-                message:
-                    "默认夹具下必须真的打出 POST /api/v1/chat —— 若上一条 bind-defaults 断言已红，真因在绑定回带；" +
-                    "这里绿而此条红，才轮到查 SSE isConnected",
+                message: "默认夹具下必须真的打出 POST /api/v1/chat —— 红时先查 SSE isConnected",
             })
             .toBe(1);
+
+        // 判据 2：普通消息不是 Agent-Run 路径，不得调用绑定补全。
+        expect(
+            writes.filter((row) => row.path.endsWith("/bind-defaults")),
+            "无 TO/CC/Agent 代发的普通消息不得触发 bind-defaults（task-1673）",
+        ).toHaveLength(0);
 
         // 判据 3：/chat 的 body 是真实发送体。
         const chat = writes.find((row) => row.path === "/api/v1/chat")!;

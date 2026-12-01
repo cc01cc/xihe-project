@@ -13,7 +13,7 @@ test.describe("task-174 A1", () => {
     test("工具栏零残留 + 唯一开合入口仍在", async ({ page }) => {
         await setupMockAuth(page, {});
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "A1" }] });
-        await page.goto("/workspace/" + WORKSPACE_ID + "/session/" + SESSION_ID);
+        await page.goto("/workbench/" + WORKSPACE_ID + "/session/" + SESSION_ID);
         await page
             .locator('[data-testid="workspace-main"]')
             .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
@@ -23,11 +23,7 @@ test.describe("task-174 A1", () => {
         const toggles = await page
             .locator('#workspace-nav-actions [data-testid^="workspace-toolbar-"]')
             .count();
-        const dockToggleCount = await page
-            .locator(
-                '[data-testid="workspace-container-tabs"][data-container="main"] [data-testid="workspace-dock-toggle"]',
-            )
-            .count();
+        const dockToggleCount = await page.locator('[data-testid="workspace-dock-toggle"]').count();
         log("a1-toolbar", { panelToggles: toggles, dockToggleCount });
         expect(
             await page.locator('[data-testid="workspace-toolbar-agents"]').count(),
@@ -44,7 +40,7 @@ test.describe("task-174 A1", () => {
 
     test("成员页是合并列表：没有「成员 / 智能体」两个 tab，智能体面板常驻", async ({ page }) => {
         await setupMockAuth(page, {});
-        await page.goto("/workspace/" + WORKSPACE_ID + "/members");
+        await page.goto("/workbench/" + WORKSPACE_ID + "/members");
         const list = page.getByTestId("workspace-members-list");
         await expect(list).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         const tabCount = await page
@@ -61,7 +57,7 @@ test.describe("task-174 A1", () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await setupMockAuth(page, {});
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "A1" }] });
-        await page.goto("/workspace/" + WORKSPACE_ID + "/session/" + SESSION_ID);
+        await page.goto("/workbench/" + WORKSPACE_ID + "/session/" + SESSION_ID);
         const more = page.locator('[data-testid="workspace-toolbar-more-mobile"]');
         await expect(more).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await more.click();

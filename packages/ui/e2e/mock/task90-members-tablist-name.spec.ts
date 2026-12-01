@@ -61,7 +61,7 @@ test.describe("task-1410 ① 成员页是合并列表（原 task-90 tablist 判�
             '[data-testid="members-tab-members"], [data-testid="members-tab-agents"]',
         );
         await expect(oldTabs, "合并后不该再有两个一级 tab").toHaveCount(0);
-        await expect(page.getByTestId("workspace-members-list-header")).toContainText("类型");
+        await expect(page.getByTestId("workspace-members-table")).toContainText("类型");
         // 人类与智能体两个面板都在同一份列表里各挂一次（一套真相）。
         await expect(page.getByTestId("ws-members-panel")).toHaveCount(1);
         await expect(page.getByTestId("workspace-agent-management-dialog")).toHaveCount(1);
