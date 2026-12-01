@@ -12,10 +12,6 @@
       },
       {
         "role": "link",
-        "name": "查看首启管理员账号"
-      },
-      {
-        "role": "link",
         "name": "注册"
       },
       {
@@ -35,10 +31,6 @@
       {
         "role": "link",
         "name": "Register"
-      },
-      {
-        "role": "link",
-        "name": "View first-run administrator account"
       },
       {
         "role": "textbox",

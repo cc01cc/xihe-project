@@ -1,13 +1,15 @@
 # vendored — 禁止手改（a11y 快照副本，由 task-1322 从 one 仓复制）
 # upstream: internal/A03-xihe/evidence/2026-11-22-w2-a11y-name-snapshot/baseline
-# synced: 2026-11-27
+# synced: 2026-12-02
+# source: current task-762 axe/aria snapshot after the workbench IA migration
+# evidence: final run 8 passed, unexpected=0; empty names=0, en-US CJK=0
 # 说明：JSON 文件原样复制（门用 JSON.parse，不能带头注释）；本清单即 provenance。
 
-a11y-names-01-session-list.json  sha256=44b0a7a74c890514318fddfb687445d20c77e7fb84ab6f8ee97a4f4523753dcd
-a11y-names-02-chat-composer.json  sha256=85ed2cd0b3a5f8af7e3d2d85cb3c46cf05ac067b5347e59678ab58f0e5ca124a
-a11y-names-03-to-assignment.json  sha256=681b93eea12ab00197cb2dfd20a2f4f3e2de7400f3e8633f8d0f049af087be0c
-a11y-names-04-members.json  sha256=d2df4766bee1df3bafef80cf019dd30af620540c40878d58912af68e4103b7ed
-a11y-names-05-settings-provider.json  sha256=abec611eedec7b7e93040102c3d796a1a9a18cfaa9583a7b1516345afce298b6
-a11y-names-06-approval.json  sha256=9dc81ca68e978da76394c9c12a7987b31a7e7a30533232eb569f689ce4178e08
-a11y-names-07-runtime-environment.json  sha256=7cffde955c4bd70525ac6842450174ac2d98b0aa84765bd9a8572054d7daace1
-a11y-names-08-login.json  sha256=5906b661a381afad265a4465f9bb3f45b7b41ac080e50d32d3de55c2826942f8
+a11y-names-01-session-list.json  sha256=8618fcb1b9f9426d2a66a7ccddca0793ca82c31e29d9b35b7b1b83683bfb08dc
+a11y-names-02-chat-composer.json  sha256=fbb79af59668d253acd8ab0cac7f910dd6dc1c4024f8958f6a6b3286ab492335
+a11y-names-03-to-assignment.json  sha256=649fd8614c44633b125b7affd5d0032dde5c342f77661807da222dc820d549be
+a11y-names-04-members.json  sha256=d53bfc1a3bda4b57efafd8eedf905f2e5be00946960d76acb09eb3c215e75be9
+a11y-names-05-settings-provider.json  sha256=7d0a3b12323ac3d0d078659bc9795790c67b0b06f1f6a11abb92bd7c74faa375
+a11y-names-06-approval.json  sha256=89ee70bd37f3dd463d1d42d3e446ffbb6acf1ac27ae845e03f73bd7d7b496ec1
+a11y-names-07-runtime-environment.json  sha256=3ac46ca675a555044d8f2c0ab61c176c08213db755a58f242560645340a44c03
+a11y-names-08-login.json  sha256=71a6a3f44658b67e9a0e6f9a66748b23752b1e80264a19bcc852082c5863a1de

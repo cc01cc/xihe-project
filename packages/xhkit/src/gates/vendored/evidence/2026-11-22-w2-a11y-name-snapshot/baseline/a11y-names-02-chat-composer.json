@@ -12,6 +12,10 @@
       },
       {
         "role": "button",
+        "name": "不选由默认 TO 作答；选了相当于 @（重要通知，不受免打扰影响，可多选）"
+      },
+      {
+        "role": "button",
         "name": "查看工作区环境"
       },
       {
@@ -25,26 +29,6 @@
       {
         "role": "button",
         "name": "打开会话配置"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
       },
       {
         "role": "button",
@@ -68,7 +52,15 @@
       },
       {
         "role": "button",
+        "name": "更多操作"
+      },
+      {
+        "role": "button",
         "name": "工作台"
+      },
+      {
+        "role": "button",
+        "name": "关闭 监控"
       },
       {
         "role": "button",
@@ -100,11 +92,19 @@
       },
       {
         "role": "button",
+        "name": "日历"
+      },
+      {
+        "role": "button",
         "name": "上传文件"
       },
       {
         "role": "button",
         "name": "设置"
+      },
+      {
+        "role": "button",
+        "name": "收起导航面板"
       },
       {
         "role": "button",
@@ -124,14 +124,6 @@
       },
       {
         "role": "button",
-        "name": "搜索会话"
-      },
-      {
-        "role": "button",
-        "name": "添加 Workspace"
-      },
-      {
-        "role": "button",
         "name": "图片"
       },
       {
@@ -140,19 +132,11 @@
       },
       {
         "role": "button",
-        "name": "委派"
+        "name": "消息"
       },
       {
         "role": "button",
-        "name": "未绑定模型. 发送前需绑定 provider 连接（点此打开模型设置）"
-      },
-      {
-        "role": "button",
-        "name": "相当于 @，会作为重要通知送达，不会被免打扰屏蔽（可多选）"
-      },
-      {
-        "role": "button",
-        "name": "新建会话"
+        "name": "新建工作区"
       },
       {
         "role": "button",
@@ -172,11 +156,7 @@
       },
       {
         "role": "button",
-        "name": "在此工作区新建会话"
-      },
-      {
-        "role": "button",
-        "name": "展开导航面板"
+        "name": "在工作区「Mock Workspace」新建会话"
       },
       {
         "role": "button",
@@ -196,15 +176,15 @@
       },
       {
         "role": "button",
+        "name": "CP 已连接 · 最近成功 刚刚 · 重试 CP 连接"
+      },
+      {
+        "role": "button",
         "name": "Mock Workspace"
       },
       {
         "role": "combobox",
         "name": "发送"
-      },
-      {
-        "role": "combobox",
-        "name": "权限档位"
       },
       {
         "role": "link",
@@ -228,7 +208,7 @@
       },
       {
         "role": "textbox",
-        "name": "搜索会话..."
+        "name": "搜索会话"
       }
     ],
     "en-US": [
@@ -238,15 +218,15 @@
       },
       {
         "role": "button",
-        "name": "Add workspace"
-      },
-      {
-        "role": "button",
         "name": "Attachment"
       },
       {
         "role": "button",
         "name": "Automations"
+      },
+      {
+        "role": "button",
+        "name": "Calendar"
       },
       {
         "role": "button",
@@ -266,7 +246,15 @@
       },
       {
         "role": "button",
+        "name": "Close Monitor"
+      },
+      {
+        "role": "button",
         "name": "Close the auxiliary panel"
+      },
+      {
+        "role": "button",
+        "name": "Collapse navigation panel"
       },
       {
         "role": "button",
@@ -282,15 +270,7 @@
       },
       {
         "role": "button",
-        "name": "Delegate"
-      },
-      {
-        "role": "button",
-        "name": "Equivalent to @ — delivered as an important notification, not muted by do-not-disturb (multi-select)"
-      },
-      {
-        "role": "button",
-        "name": "Expand navigation panel"
+        "name": "CP connected · Last success just now · Retry CP connection"
       },
       {
         "role": "button",
@@ -306,11 +286,19 @@
       },
       {
         "role": "button",
+        "name": "Leave empty and the default TO answers; selecting is equivalent to @ (important notification, not muted by do-not-disturb, multi-select)"
+      },
+      {
+        "role": "button",
         "name": "List files"
       },
       {
         "role": "button",
         "name": "Logout"
+      },
+      {
+        "role": "button",
+        "name": "Messages"
       },
       {
         "role": "button",
@@ -326,15 +314,15 @@
       },
       {
         "role": "button",
+        "name": "More actions"
+      },
+      {
+        "role": "button",
         "name": "New file"
       },
       {
         "role": "button",
-        "name": "New session"
-      },
-      {
-        "role": "button",
-        "name": "New session in this workspace"
+        "name": "New session in workspace “Mock Workspace”"
       },
       {
         "role": "button",
@@ -346,27 +334,7 @@
       },
       {
         "role": "button",
-        "name": "No model bound. Bind a provider connection before sending (click to open model settings)"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
+        "name": "New workspace"
       },
       {
         "role": "button",
@@ -391,10 +359,6 @@
       {
         "role": "button",
         "name": "Retry"
-      },
-      {
-        "role": "button",
-        "name": "Search sessions"
       },
       {
         "role": "button",
@@ -426,10 +390,6 @@
       },
       {
         "role": "combobox",
-        "name": "Permission tier"
-      },
-      {
-        "role": "combobox",
         "name": "Send"
       },
       {
@@ -454,7 +414,7 @@
       },
       {
         "role": "textbox",
-        "name": "Search sessions..."
+        "name": "Search sessions"
       }
     ]
   }

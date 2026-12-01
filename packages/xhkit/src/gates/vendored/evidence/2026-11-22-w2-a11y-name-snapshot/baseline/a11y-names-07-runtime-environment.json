@@ -8,27 +8,19 @@
     "zh-CN": [
       {
         "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
+        "name": "查看完整指纹"
       },
       {
         "role": "button",
         "name": "复制"
+      },
+      {
+        "role": "button",
+        "name": "复制完整 UUID"
+      },
+      {
+        "role": "button",
+        "name": "更多操作"
       },
       {
         "role": "button",
@@ -44,7 +36,19 @@
       },
       {
         "role": "button",
+        "name": "技术详情"
+      },
+      {
+        "role": "button",
+        "name": "技术详情"
+      },
+      {
+        "role": "button",
         "name": "切换导航面板"
+      },
+      {
+        "role": "button",
+        "name": "日历"
       },
       {
         "role": "button",
@@ -60,15 +64,11 @@
       },
       {
         "role": "button",
+        "name": "收起导航面板"
+      },
+      {
+        "role": "button",
         "name": "刷新"
-      },
-      {
-        "role": "button",
-        "name": "搜索会话"
-      },
-      {
-        "role": "button",
-        "name": "添加 Workspace"
       },
       {
         "role": "button",
@@ -76,15 +76,15 @@
       },
       {
         "role": "button",
-        "name": "新建会话"
+        "name": "消息"
       },
       {
         "role": "button",
-        "name": "在此工作区新建会话"
+        "name": "新建工作区"
       },
       {
         "role": "button",
-        "name": "展开导航面板"
+        "name": "在工作区「Mock Workspace」新建会话"
       },
       {
         "role": "button",
@@ -97,6 +97,10 @@
       {
         "role": "button",
         "name": "组织成员"
+      },
+      {
+        "role": "button",
+        "name": "CP 已连接 · 最近成功 刚刚 · 重试 CP 连接"
       },
       {
         "role": "button",
@@ -116,11 +120,23 @@
       },
       {
         "role": "tab",
+        "name": "概览"
+      },
+      {
+        "role": "tab",
+        "name": "工作台"
+      },
+      {
+        "role": "tab",
         "name": "环境"
       },
       {
         "role": "tab",
-        "name": "会话"
+        "name": "决策"
+      },
+      {
+        "role": "tab",
+        "name": "任务"
       },
       {
         "role": "tab",
@@ -136,17 +152,21 @@
       },
       {
         "role": "textbox",
-        "name": "搜索会话..."
+        "name": "搜索会话"
       }
     ],
     "en-US": [
       {
         "role": "button",
-        "name": "Add workspace"
+        "name": "Automations"
       },
       {
         "role": "button",
-        "name": "Automations"
+        "name": "Calendar"
+      },
+      {
+        "role": "button",
+        "name": "Collapse navigation panel"
       },
       {
         "role": "button",
@@ -158,11 +178,19 @@
       },
       {
         "role": "button",
-        "name": "Expand navigation panel"
+        "name": "Copy full UUID"
+      },
+      {
+        "role": "button",
+        "name": "CP connected · Last success just now · Retry CP connection"
       },
       {
         "role": "button",
         "name": "Logout"
+      },
+      {
+        "role": "button",
+        "name": "Messages"
       },
       {
         "role": "button",
@@ -178,31 +206,15 @@
       },
       {
         "role": "button",
-        "name": "New session"
+        "name": "More actions"
       },
       {
         "role": "button",
-        "name": "New session in this workspace"
+        "name": "New session in workspace “Mock Workspace”"
       },
       {
         "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
+        "name": "New workspace"
       },
       {
         "role": "button",
@@ -222,11 +234,19 @@
       },
       {
         "role": "button",
-        "name": "Search sessions"
+        "name": "Settings"
       },
       {
         "role": "button",
-        "name": "Settings"
+        "name": "Show full fingerprint"
+      },
+      {
+        "role": "button",
+        "name": "Technical details"
+      },
+      {
+        "role": "button",
+        "name": "Technical details"
       },
       {
         "role": "button",
@@ -250,6 +270,10 @@
       },
       {
         "role": "tab",
+        "name": "Decisions"
+      },
+      {
+        "role": "tab",
         "name": "Environment"
       },
       {
@@ -258,19 +282,27 @@
       },
       {
         "role": "tab",
-        "name": "Resources"
+        "name": "Overview"
       },
       {
         "role": "tab",
-        "name": "Sessions"
+        "name": "Resources"
       },
       {
         "role": "tab",
         "name": "Settings"
       },
       {
+        "role": "tab",
+        "name": "Tasks"
+      },
+      {
+        "role": "tab",
+        "name": "Workbench"
+      },
+      {
         "role": "textbox",
-        "name": "Search sessions..."
+        "name": "Search sessions"
       }
     ]
   }

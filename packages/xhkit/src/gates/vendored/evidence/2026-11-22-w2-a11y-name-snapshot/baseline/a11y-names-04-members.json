@@ -8,23 +8,7 @@
     "zh-CN": [
       {
         "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
+        "name": "更多操作"
       },
       {
         "role": "button",
@@ -44,6 +28,10 @@
       },
       {
         "role": "button",
+        "name": "日历"
+      },
+      {
+        "role": "button",
         "name": "设置"
       },
       {
@@ -52,7 +40,11 @@
       },
       {
         "role": "button",
-        "name": "搜索会话"
+        "name": "收起导航面板"
+      },
+      {
+        "role": "button",
+        "name": "刷新"
       },
       {
         "role": "button",
@@ -60,27 +52,19 @@
       },
       {
         "role": "button",
-        "name": "添加 Workspace"
-      },
-      {
-        "role": "button",
-        "name": "添加第一个成员"
-      },
-      {
-        "role": "button",
         "name": "退出登录"
       },
       {
         "role": "button",
-        "name": "新建会话"
+        "name": "消息"
       },
       {
         "role": "button",
-        "name": "在此工作区新建会话"
+        "name": "新建工作区"
       },
       {
         "role": "button",
-        "name": "展开导航面板"
+        "name": "在工作区「Mock Workspace」新建会话"
       },
       {
         "role": "button",
@@ -96,11 +80,23 @@
       },
       {
         "role": "button",
+        "name": "CP 已连接 · 最近成功 刚刚 · 重试 CP 连接"
+      },
+      {
+        "role": "button",
         "name": "Mock Workspace"
       },
       {
         "role": "combobox",
         "name": "添加成员"
+      },
+      {
+        "role": "combobox",
+        "name": "用户名"
+      },
+      {
+        "role": "link",
+        "name": "到「组织成员」创建"
       },
       {
         "role": "link",
@@ -116,7 +112,11 @@
       },
       {
         "role": "tab",
-        "name": "成员"
+        "name": "概览"
+      },
+      {
+        "role": "tab",
+        "name": "工作台"
       },
       {
         "role": "tab",
@@ -124,15 +124,15 @@
       },
       {
         "role": "tab",
-        "name": "会话"
+        "name": "决策"
+      },
+      {
+        "role": "tab",
+        "name": "任务"
       },
       {
         "role": "tab",
         "name": "设置"
-      },
-      {
-        "role": "tab",
-        "name": "智能体"
       },
       {
         "role": "tab",
@@ -144,11 +144,7 @@
       },
       {
         "role": "textbox",
-        "name": "对方注册时使用的用户名"
-      },
-      {
-        "role": "textbox",
-        "name": "搜索会话..."
+        "name": "搜索会话"
       }
     ],
     "en-US": [
@@ -158,15 +154,11 @@
       },
       {
         "role": "button",
-        "name": "Add the first member"
-      },
-      {
-        "role": "button",
-        "name": "Add workspace"
-      },
-      {
-        "role": "button",
         "name": "Automations"
+      },
+      {
+        "role": "button",
+        "name": "Calendar"
       },
       {
         "role": "button",
@@ -174,11 +166,19 @@
       },
       {
         "role": "button",
-        "name": "Expand navigation panel"
+        "name": "Collapse navigation panel"
+      },
+      {
+        "role": "button",
+        "name": "CP connected · Last success just now · Retry CP connection"
       },
       {
         "role": "button",
         "name": "Logout"
+      },
+      {
+        "role": "button",
+        "name": "Messages"
       },
       {
         "role": "button",
@@ -194,31 +194,15 @@
       },
       {
         "role": "button",
-        "name": "New session"
+        "name": "More actions"
       },
       {
         "role": "button",
-        "name": "New session in this workspace"
+        "name": "New session in workspace “Mock Workspace”"
       },
       {
         "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
+        "name": "New workspace"
       },
       {
         "role": "button",
@@ -226,11 +210,11 @@
       },
       {
         "role": "button",
-        "name": "Resources"
+        "name": "Refresh"
       },
       {
         "role": "button",
-        "name": "Search sessions"
+        "name": "Resources"
       },
       {
         "role": "button",
@@ -249,6 +233,14 @@
         "name": "Add member"
       },
       {
+        "role": "combobox",
+        "name": "Username"
+      },
+      {
+        "role": "link",
+        "name": "Create from Org members"
+      },
+      {
         "role": "link",
         "name": "Skip to main content"
       },
@@ -258,11 +250,11 @@
       },
       {
         "role": "tab",
-        "name": "Agents"
+        "name": "Automations"
       },
       {
         "role": "tab",
-        "name": "Automations"
+        "name": "Decisions"
       },
       {
         "role": "tab",
@@ -274,7 +266,7 @@
       },
       {
         "role": "tab",
-        "name": "Members"
+        "name": "Overview"
       },
       {
         "role": "tab",
@@ -282,19 +274,19 @@
       },
       {
         "role": "tab",
-        "name": "Sessions"
-      },
-      {
-        "role": "tab",
         "name": "Settings"
       },
       {
-        "role": "textbox",
-        "name": "Search sessions..."
+        "role": "tab",
+        "name": "Tasks"
+      },
+      {
+        "role": "tab",
+        "name": "Workbench"
       },
       {
         "role": "textbox",
-        "name": "The username the other account registered with"
+        "name": "Search sessions"
       }
     ]
   }

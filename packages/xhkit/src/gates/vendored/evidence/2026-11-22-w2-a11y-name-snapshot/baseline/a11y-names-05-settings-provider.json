@@ -12,27 +12,11 @@
       },
       {
         "role": "button",
-        "name": "查看"
+        "name": "+ 新建模板"
       },
       {
         "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
-      },
-      {
-        "role": "button",
-        "name": "打开模块页面菜单"
+        "name": "保存"
       },
       {
         "role": "button",
@@ -48,7 +32,71 @@
       },
       {
         "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "可被覆盖"
+      },
+      {
+        "role": "button",
+        "name": "连接分区 连接 管理本层的模型连接与默认模型。"
+      },
+      {
+        "role": "button",
         "name": "切换导航面板"
+      },
+      {
+        "role": "button",
+        "name": "日历"
+      },
+      {
+        "role": "button",
+        "name": "上下文策略"
       },
       {
         "role": "button",
@@ -56,7 +104,15 @@
       },
       {
         "role": "button",
+        "name": "生效顺序说明"
+      },
+      {
+        "role": "button",
         "name": "实例配置 15 个入口"
+      },
+      {
+        "role": "button",
+        "name": "收起导航面板"
       },
       {
         "role": "button",
@@ -68,7 +124,7 @@
       },
       {
         "role": "button",
-        "name": "展开导航面板"
+        "name": "消息"
       },
       {
         "role": "button",
@@ -83,16 +139,20 @@
         "name": "组织成员"
       },
       {
+        "role": "combobox",
+        "name": "上下文指纹"
+      },
+      {
+        "role": "combobox",
+        "name": "摘要方式"
+      },
+      {
         "role": "link",
         "name": "模型配置"
       },
       {
         "role": "link",
         "name": "嵌入模型"
-      },
-      {
-        "role": "link",
-        "name": "设置"
       },
       {
         "role": "link",
@@ -111,8 +171,52 @@
         "name": "RAG 设置"
       },
       {
+        "role": "spinbutton",
+        "name": "保留最近消息条数"
+      },
+      {
+        "role": "spinbutton",
+        "name": "裁剪窗口（字符）"
+      },
+      {
+        "role": "spinbutton",
+        "name": "单次输入 Token 上限"
+      },
+      {
+        "role": "spinbutton",
+        "name": "环境变量读取上限（字节）"
+      },
+      {
+        "role": "spinbutton",
+        "name": "回收带宽（比例）"
+      },
+      {
+        "role": "spinbutton",
+        "name": "连续无效压缩次数上限"
+      },
+      {
+        "role": "spinbutton",
+        "name": "软阈值（占输入上限的比例）"
+      },
+      {
+        "role": "spinbutton",
+        "name": "硬阈值（占输入上限的比例）"
+      },
+      {
+        "role": "spinbutton",
+        "name": "摘要超时（毫秒）"
+      },
+      {
+        "role": "spinbutton",
+        "name": "AGENTS.md 读取上限（字节）"
+      },
+      {
         "role": "textbox",
-        "name": "搜索 Provider 连接"
+        "name": "搜索连接"
+      },
+      {
+        "role": "textbox",
+        "name": "摘要模型"
       }
     ],
     "en-US": [
@@ -122,11 +226,27 @@
       },
       {
         "role": "button",
+        "name": "+ New template"
+      },
+      {
+        "role": "button",
         "name": "Automations"
       },
       {
         "role": "button",
-        "name": "Expand navigation panel"
+        "name": "Calendar"
+      },
+      {
+        "role": "button",
+        "name": "Collapse navigation panel"
+      },
+      {
+        "role": "button",
+        "name": "Connection partition Connections Manage this layer's model connections and default model."
+      },
+      {
+        "role": "button",
+        "name": "Context policy"
       },
       {
         "role": "button",
@@ -138,23 +258,7 @@
       },
       {
         "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
-      },
-      {
-        "role": "button",
-        "name": "Open module pages menu"
+        "name": "Messages"
       },
       {
         "role": "button",
@@ -162,11 +266,71 @@
       },
       {
         "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
+        "name": "Overridable"
+      },
+      {
+        "role": "button",
         "name": "Personal settings 5 entries"
       },
       {
         "role": "button",
+        "name": "Precedence details"
+      },
+      {
+        "role": "button",
         "name": "Resources"
+      },
+      {
+        "role": "button",
+        "name": "Save"
       },
       {
         "role": "button",
@@ -175,10 +339,6 @@
       {
         "role": "button",
         "name": "Settings"
-      },
-      {
-        "role": "button",
-        "name": "Show"
       },
       {
         "role": "button",
@@ -191,6 +351,14 @@
       {
         "role": "button",
         "name": "Workspace default 3 entries"
+      },
+      {
+        "role": "combobox",
+        "name": "Context fingerprint"
+      },
+      {
+        "role": "combobox",
+        "name": "Summary provider"
       },
       {
         "role": "link",
@@ -210,10 +378,6 @@
       },
       {
         "role": "link",
-        "name": "Settings"
-      },
-      {
-        "role": "link",
         "name": "Skip to main content"
       },
       {
@@ -221,8 +385,52 @@
         "name": "User Preference"
       },
       {
+        "role": "spinbutton",
+        "name": "AGENTS.md read limit (bytes)"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Environment read limit (bytes)"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Hard threshold (share of input budget)"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Max consecutive ineffective compactions"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Max input tokens"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Prune window (chars)"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Recent messages kept"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Recovery band (ratio)"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Soft threshold (share of input budget)"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Summary timeout (ms)"
+      },
+      {
         "role": "textbox",
-        "name": "Search provider connections"
+        "name": "Search connections"
+      },
+      {
+        "role": "textbox",
+        "name": "Summary model"
       }
     ]
   }
