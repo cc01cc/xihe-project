@@ -49,7 +49,7 @@ interface FormModel {
 }
 
 export interface UseProviderConnectionsInput {
-    propsReadonly: boolean;
+    propsReadonly: ComputedRef<boolean>;
     propsScope: ProviderScope;
     workspaceId?: string;
     t: (key: string, named?: Record<string, unknown>) => string;
@@ -315,7 +315,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
     }
 
     function openPicker() {
-        if (input.propsReadonly) return;
+        if (input.propsReadonly.value) return;
         input.pickerSearch.value = "";
         input.modalOpen.value = true;
     }
@@ -559,7 +559,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
 
     async function saveConnectionInput(payload: ProviderConnectionInput) {
         const connection = input.activeConnection.value;
-        if (!connection || input.propsReadonly || input.savingConnection.value) return;
+        if (!connection || input.propsReadonly.value || input.savingConnection.value) return;
         const label = payload.label.trim();
         const duplicate = input.connections.value.some(
             (item) =>
@@ -604,7 +604,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
     async function saveDetailKey(apiKey: string) {
         const connection = input.activeConnection.value;
         const key = apiKey.trim();
-        if (!connection || input.propsReadonly || input.savingConnection.value) return;
+        if (!connection || input.propsReadonly.value || input.savingConnection.value) return;
         if (!key) {
             toast.error(t("settings.providerHub.toastApiKeyRequired"));
             return;
@@ -715,7 +715,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
     }
 
     async function setAsDefault(connection: ProviderConnection, modelOverride?: string) {
-        if (input.propsReadonly || input.savingDefault.value) return;
+        if (input.propsReadonly.value || input.savingDefault.value) return;
         const models = input.chatModelsOf(connection);
         const profile = input.storedProfile.value;
         const model =

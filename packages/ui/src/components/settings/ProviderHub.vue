@@ -438,7 +438,7 @@ const {
     ownerTemplateEntries,
     userTemplateEntries,
     bindingBusy,
-    readonly: props.readonly,
+    readonly: computed(() => props.readonly),
     currentLayer,
     layerLlmEntries,
     storedProfile,
@@ -496,7 +496,7 @@ const {
     cancelDelete,
     confirmDelete,
 } = useProviderConnections({
-    propsReadonly: props.readonly,
+    propsReadonly: computed(() => props.readonly),
     propsScope: props.scope,
     workspaceId: props.workspaceId,
     t,

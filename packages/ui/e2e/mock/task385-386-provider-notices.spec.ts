@@ -58,8 +58,7 @@ const WARNING = '[data-testid="provider-profile-warning"]';
 // 避免 strict-mode 双命中（判据仍是「ProviderHub 的凭据归属标注」）。
 const NOTE =
     '[data-testid="provider-partition"] [data-testid="config-source-own-credential-model-config"]';
-const SUMMARY =
-    '[data-testid="provider-partition"] [data-testid="config-source-summary-model-config"]';
+const HUB = '[data-testid="provider-hub"]';
 
 async function login(page: Page, admin: boolean): Promise<void> {
     await page.addInitScript((isAdmin: boolean) => {
@@ -105,7 +104,7 @@ async function mockApis(page: Page, fixture: Fixture) {
      * 依同族先例（`config-settings.spec.ts:42-66`）只补这一条投影、复用 `PERMISSION_ATOMS`；
      * **必须注册在兜底之后**（LIFO ⇒ 后注册者胜）。
      */
-    await page.route("**/api/v1/me/permissions", (route: Route) => {
+    await page.route(/\/api\/v1\/me\/permissions$/, (route: Route) => {
         if (route.request().method() !== "GET") return route.fallback();
         return route.fulfill(
             json({
@@ -123,6 +122,8 @@ async function mockApis(page: Page, fixture: Fixture) {
             }),
         );
     });
+    // Instance model-config is a write surface; grant the write atom explicitly
+    // instead of relying on the adjacent `isInstanceAdmin` flag alone.
     // task-466（D-1322 可达性实测）：本 spec **不加**会话集合桩 —— 6 条执行用例全 passed、探针 0 命中（/settings/{instance,user}/llm-provider）。
     // 兜底 `200 {}` 因此不会吞掉合法会话调用（没发就没得吞）。若将来路由/布局改动让它开始发，
     // 按 task-461 / BL-318 先例在兜底**之后**补两形态正则桩（非 GET fallback），别改断言或放宽 console 门。
@@ -132,7 +133,33 @@ async function mockApis(page: Page, fixture: Fixture) {
     await page.route("**/api/v1/provider-connections", (route) =>
         route.fulfill(json({ connections: fixture.connections })),
     );
-    await page.route("**/api/v1/api-input-types", (route) => route.fulfill(json({ types: [] })));
+    await page.route("**/api/v1/api-input-types", (route) =>
+        route.fulfill(
+            json({
+                types: [{ apiTypeId: "openai-chat", version: 1, operation: "chat" }],
+            }),
+        ),
+    );
+    await page.route("**/api/v1/models**", (route) =>
+        route.fulfill(
+            json({
+                providers: {
+                    "conn-1": {
+                        connectionId: "conn-1",
+                        models: [
+                            {
+                                name: "model-a",
+                                capabilities: { chat: true, vision: false, tools: true },
+                                enabled: true,
+                                source: "manual",
+                                raw: {},
+                            },
+                        ],
+                    },
+                },
+            }),
+        ),
+    );
     await page.route("**/api/v1/config/**", async (route) => {
         const request = route.request(),
             url = new URL(request.url()),
@@ -196,7 +223,10 @@ test.describe("task-385 实例层 profile 未就绪警示（不阻断）", () =>
         await expect(page.locator(WARNING)).toHaveCount(0);
 
         await page
-            .locator('[data-testid="provider-connection-default-conn-1"]')
+            .locator('[data-testid="provider-connection-detail-actions"]')
+            .click({ timeout: ACTION_TIMEOUT_MS });
+        await page
+            .getByRole("menuitem", { name: "设为默认" })
             .click({ timeout: ACTION_TIMEOUT_MS });
 
         const warning = page.locator(WARNING);
@@ -222,7 +252,10 @@ test.describe("task-385 实例层 profile 未就绪警示（不阻断）", () =>
             timeout: ACTION_TIMEOUT_MS,
         });
         await page
-            .locator('[data-testid="provider-connection-default-conn-1"]')
+            .locator('[data-testid="provider-connection-detail-actions"]')
+            .click({ timeout: ACTION_TIMEOUT_MS });
+        await page
+            .getByRole("menuitem", { name: "设为默认" })
             .click({ timeout: ACTION_TIMEOUT_MS });
         await expect.poll(() => state.puts.length, { timeout: ACTION_TIMEOUT_MS }).toBe(1);
         await expect(page.locator(WARNING)).toHaveCount(0);
@@ -240,7 +273,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             mergedProfile: PROFILE,
         });
         await page.goto("/settings/user/model-config");
-        await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.locator(HUB)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         const note = page.locator(NOTE);
         await expect(note).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(note).toHaveText("此模型将使用你自己的凭据");
@@ -254,7 +287,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             mergedProfile: PROFILE,
         });
         await page.goto("/settings/user/model-config");
-        await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.locator(HUB)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator(NOTE)).toHaveCount(0);
     });
 
@@ -268,7 +301,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             mergedProfile: PROFILE,
         });
         await page.goto("/settings/user/model-config");
-        await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.locator(HUB)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator(NOTE)).toHaveCount(0);
     });
 
@@ -280,7 +313,7 @@ test.describe("task-386 消费层实例模型的凭据归属标注", () => {
             mergedProfile: PROFILE,
         });
         await page.goto("/settings/user/model-config");
-        await expect(page.locator(SUMMARY)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.locator(HUB)).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator(NOTE)).toHaveCount(0);
     });
 });

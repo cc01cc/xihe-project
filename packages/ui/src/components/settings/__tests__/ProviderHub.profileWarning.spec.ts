@@ -101,6 +101,15 @@ async function mountInstanceHub(conn: ProviderConnection, storedProfile?: string
     return { wrapper, store, put };
 }
 
+async function triggerDetailSetDefault(
+    wrapper: Awaited<ReturnType<typeof mountInstanceHub>>["wrapper"],
+) {
+    const detail = wrapper.findComponent({ name: "ProviderConnectionDetail" });
+    if (!detail.exists()) throw new Error("provider detail component is missing");
+    detail.vm.$emit("set-default");
+    await flushPromises();
+}
+
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
@@ -120,9 +129,7 @@ describe("ProviderHub 实例层 profile 警示（task-385 / D-1233）", () => {
         const { wrapper, put } = await mountInstanceHub(conn);
         expect(wrapper.find(WARNING).exists()).toBe(false);
 
-        await wrapper
-            .get(`[data-testid="provider-connection-default-${conn.id}"]`)
-            .trigger("click");
+        await triggerDetailSetDefault(wrapper);
         await flushPromises();
 
         expect(put).toHaveBeenCalledTimes(1);
@@ -141,9 +148,7 @@ describe("ProviderHub 实例层 profile 警示（task-385 / D-1233）", () => {
     it("判据②：READY 连接设为默认 ⇒ 保存成功且无警示", async () => {
         const conn = connection({ status: "READY" });
         const { wrapper, put } = await mountInstanceHub(conn);
-        await wrapper
-            .get(`[data-testid="provider-connection-default-${conn.id}"]`)
-            .trigger("click");
+        await triggerDetailSetDefault(wrapper);
         await flushPromises();
         expect(put).toHaveBeenCalledTimes(1);
         expect(wrapper.find(WARNING).exists()).toBe(false);
@@ -152,9 +157,7 @@ describe("ProviderHub 实例层 profile 警示（task-385 / D-1233）", () => {
     it("判据③：警示可关闭，且关闭后仍能继续保存（不挡后续操作）", async () => {
         const conn = connection({ status: "UNVERIFIED", manualModels: ["model-a", "model-b"] });
         const { wrapper, put } = await mountInstanceHub(conn);
-        await wrapper
-            .get(`[data-testid="provider-connection-default-${conn.id}"]`)
-            .trigger("click");
+        await triggerDetailSetDefault(wrapper);
         await flushPromises();
         expect(wrapper.find(WARNING).exists()).toBe(true);
 
@@ -196,9 +199,7 @@ describe("ProviderHub 实例层 profile 警示（task-385 / D-1233）", () => {
             manualModels: ["model-a", "model-b"],
         });
         const { wrapper, store } = await mountInstanceHub(unverified);
-        await wrapper
-            .get(`[data-testid="provider-connection-default-${unverified.id}"]`)
-            .trigger("click");
+        await triggerDetailSetDefault(wrapper);
         await flushPromises();
         expect(wrapper.find(WARNING).exists()).toBe(true);
 

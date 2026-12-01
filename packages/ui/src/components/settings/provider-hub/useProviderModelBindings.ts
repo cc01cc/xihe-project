@@ -25,7 +25,7 @@ export interface ProviderModelBindingsInput {
     ownerTemplateEntries: Ref<Record<string, string>>;
     userTemplateEntries: Ref<Record<string, string>>;
     bindingBusy: Ref<boolean>;
-    readonly: boolean;
+    readonly: ComputedRef<boolean>;
     currentLayer: ComputedRef<"instance" | "user">;
     layerLlmEntries: ComputedRef<Record<string, string>>;
     storedProfile: ComputedRef<LlmProviderProfile | null>;
@@ -128,7 +128,7 @@ export function useProviderModelBindings(input: ProviderModelBindingsInput) {
 
     async function saveBinding(model: string | null, value: string) {
         const connection = input.activeConnection.value;
-        if (!connection || input.bindingBusy.value || input.readonly) return;
+        if (!connection || input.bindingBusy.value || input.readonly.value) return;
         const option = activeTemplates.value.find((item) => templateKey(item) === value);
         if (value && !option) return;
         input.bindingBusy.value = true;
@@ -189,7 +189,7 @@ export function useProviderModelBindings(input: ProviderModelBindingsInput) {
     }
 
     async function saveModelParams(model: string) {
-        if (input.readonly || input.savingParams.value) return;
+        if (input.readonly.value || input.savingParams.value) return;
         const draft = input.paramDrafts[model];
         if (!draft) return;
         input.savingParams.value = true;
