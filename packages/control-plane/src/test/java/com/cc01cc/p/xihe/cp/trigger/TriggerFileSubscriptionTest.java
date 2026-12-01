@@ -202,6 +202,14 @@ class TriggerFileSubscriptionTest {
     }
 
     @Test
+    void noSubscriptionMeansNoDelivery() {
+        Fixture fixture = fixture();
+        publish(fixture, UUID.randomUUID().toString(), "src/main.ts", "modified");
+        fanout.fanOutOnce();
+        assertEquals(0, deliveryStore.recentDeliveries(fixture.workspaceId(), 10).size());
+    }
+
+    @Test
     void disablingTheSubscriptionCancelsPendingFileDelivery() {
         Fixture fixture = fixture();
         TriggerRecords.Subscription subscription =
