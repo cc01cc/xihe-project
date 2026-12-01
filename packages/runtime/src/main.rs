@@ -442,7 +442,10 @@ fn main() -> anyhow::Result<()> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
-        .block_on(http::run::run())
+        .block_on(async {
+            ws_file_handler::start_workspace_event_spool().await;
+            http::run::run().await
+        })
 }
 
 #[cfg(test)]

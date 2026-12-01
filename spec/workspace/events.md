@@ -1,8 +1,8 @@
 # Workspace 文件事件
 
 > 契约状态：`proposed`  
-> 实现状态：`partial`  
-> Owner：Runtime watcher（hint）+ CP sequence/SSE 事件映射  
+> 实现状态：`partial`（持久身份与 CP ingress 已落地；订阅执行仍归后续卡）  
+> Owner：Runtime watcher（持久 spool）+ CP trigger ingress/sequence/SSE 映射  
 > 消费者：UI Workspace store、CP refresh、Runtime file tools  
 > 来源：PLAN-0389、PLAN-0350、DEV-015  
 > 更新日期：2026-12-01
@@ -20,6 +20,7 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 - Runtime 必须在首次发送前生成 opaque `sourceEventId`。
 - 同一事件的所有 HTTP 重传必须沿用同一 `sourceEventId`。
 - Runtime 必须把未确认事件写入有界持久 spool，收到 CP 2xx 后才能淘汰。
+- CP 5xx 或传输失败保留 spool 行并退避重传；CP 4xx 记 dead-letter 读数后淘汰。
 - CP 以 `workspace.file.changed:<sourceEventId>` 做事件级去重。
 - CP SSE 的 Workspace-local `sequence` 只作 UI 顺序提示，不是自动化事件身份。
 - spool 溢出或无法持久化时只能报告 `snapshot_required`/watcher failure，不得伪造事件。
@@ -36,7 +37,7 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 
 - 事件以 `workspaceId` 为权限与订阅主键，不依赖 Session；Workspace 可在无 Session 时继续发事件。
 - UI Workspace SSE 与 Chat SSE 分离；断线后通过 snapshot/HTTP refresh 补偿，不假设 exactly-once replay。
-- CP sequence 是事件顺序权威；Runtime 不生成可持久化全局序号。
+- CP sequence 只是 UI 顺序提示；Runtime 不生成可持久化全局序号，automation 身份只用 `sourceEventId`。
 
 ## 负向约束
 
@@ -49,7 +50,8 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 
 ## 验证映射
 
-- 当前实现：Runtime `workspace_events.rs`、PLAN-0350。
+- 当前实现：Runtime `workspace_events.rs` + `ws_file_handler.rs` 持久 spool、PLAN-0350。
+- CP ingress：`RuntimeWorkspaceEventIngressService` 写 `trigger_events`，controller 在事务后发布 SSE。
 - CP route/SSE/OpenAPI：CP Workspace Event controller/inventory。
 - 自动化事件登记、订阅与 delivery：task-1693 实施卡。
 - queue overflow、断线、snapshot refresh：PLAN-0389 T3.3/V7，尚未完成。

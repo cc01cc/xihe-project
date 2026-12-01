@@ -5497,7 +5497,7 @@ paths:
     post:
       tags: [service-runtime]
       operationId: publishRuntimeWorkspaceEvent
-      description: Runtime publishes a validated relative-path Workspace event hint to the CP fan-out.
+      description: Runtime publishes a validated relative-path Workspace event hint. A file_changed request first registers the durable workspace.file.changed fact keyed by sourceEventId; CP publishes the Workspace SSE hint only after that fact succeeds.
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
       requestBody:
@@ -12122,8 +12122,28 @@ components:
         reason: { type: [string, 'null'] }
         cap: { type: [integer, 'null'], format: int64 }
     BackendCapabilitySnapshot: { type: object, required: [contractVersion, backendKind, backendRevision, maturity, executionMode, available], properties: { contractVersion: { type: string, enum: [v1] }, backendKind: { type: string }, backendRevision: { type: string }, maturity: { type: string, enum: [stable, experimental] }, executionMode: { type: string }, available: { type: boolean }, reason: { type: string }, diagnostics: { type: object, additionalProperties: true } } }
-    PublishWorkspaceEventRequest: { type: object, required: [kind, source], properties: { kind: { type: string, enum: [file_changed, snapshot_required] }, path: { type: string, description: Workspace-relative POSIX path }, changeType: { type: string, enum: [created, modified, deleted] }, source: { type: string, enum: [runtime] }, reason: { type: string, enum: [overflow] } } }
-    WorkspaceEventAccepted: { type: object, required: [accepted, workspaceId, sequence], properties: { accepted: { type: boolean }, workspaceId: { type: string }, sequence: { type: integer, format: int64 } } }
+    PublishWorkspaceEventRequest:
+      type: object
+      required: [kind, source]
+      properties:
+        kind: { type: string, enum: [file_changed, snapshot_required] }
+        path: { type: string, description: Workspace-relative POSIX path }
+        changeType: { type: string, enum: [created, modified, deleted] }
+        source: { type: string, enum: [runtime] }
+        reason: { type: string, enum: [overflow] }
+        rootId: { type: string, description: Opaque declared-root id; absent means the primary root }
+        sourceEventId:
+          type: string
+          format: uuid
+          description: Required when kind=file_changed; must remain stable across every retry of the same Runtime event.
+    WorkspaceEventAccepted:
+      type: object
+      required: [accepted, workspaceId, sequence]
+      properties:
+        accepted: { type: boolean }
+        workspaceId: { type: string }
+        sequence: { type: integer, format: int64 }
+        eventId: { type: string, format: uuid, description: Durable trigger event id for file_changed; absent for snapshot_required }
     RuntimeHeartbeatRequest: { type: object, required: [deviceId, status], properties: { deviceId: { type: string }, status: { type: string, enum: [ready, blocked] } } }
     SkillAttachment:
       type: object
