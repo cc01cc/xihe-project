@@ -47,7 +47,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     void getConfig_returnsMergedConfig() {
         HttpHeaders headers = authHeaders(userToken());
 
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/rag"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
 
@@ -56,7 +56,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getConfig_rejectsNoAuth() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/logging"), HttpMethod.GET,
             HttpEntity.EMPTY, Map.class);
 
@@ -65,7 +65,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getConfig_unknownDomain_returns400() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/nonexistent"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
 
@@ -75,7 +75,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void putInstanceConfig_rejectsUserRole() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/instance/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "INFO"), authHeaders(userToken())), Map.class);
 
@@ -84,7 +84,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void putInstanceConfig_adminRole_succeeds() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/instance/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "WARN"), authHeaders(adminToken())), Map.class);
 
@@ -93,7 +93,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void putInstanceConfig_validatesSchema() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/instance/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "INVALID"), authHeaders(adminToken())), Map.class);
 
@@ -102,7 +102,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void putUserConfig_llmProvider_succeeds() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/user/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("imageProvider", "deepseek"), authHeaders(userToken())), Map.class);
 
@@ -111,7 +111,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void putUserConfig_providerSecret_rejected() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/user/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("openaiApiKey", "sk-user-secret"), authHeaders(userToken())), Map.class);
 
@@ -121,7 +121,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void putUserConfig_loggingDomain_rejected() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/user/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "DEBUG"), authHeaders(userToken())), Map.class);
 
@@ -138,19 +138,19 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     @Test
     void agentRuntime_isMaskedForNonAdmin() {
         HttpHeaders adminHeaders = authHeaders(adminToken());
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/config/instance/agent-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("runMaxTurns", "25", "instructions", "baseline prompt"), adminHeaders), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
 
-        ResponseEntity<Map> userRead = restTemplate.exchange(
+        ResponseEntity<Map> userRead = restClient.exchange(
             url("/api/v1/config/agent-config"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals(HttpStatus.OK, userRead.getStatusCode());
         assertEquals("****", userRead.getBody().get("runMaxTurns"));
         assertFalse(userRead.getBody().containsKey("instructions"));
 
-        ResponseEntity<Map> adminRead = restTemplate.exchange(
+        ResponseEntity<Map> adminRead = restClient.exchange(
             url("/api/v1/config/agent-config"), HttpMethod.GET,
             new HttpEntity<>(adminHeaders), Map.class);
         assertEquals(HttpStatus.OK, adminRead.getStatusCode());
@@ -167,34 +167,34 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId);
-        ResponseEntity<Map> putInstance = restTemplate.exchange(
+        ResponseEntity<Map> putInstance = restClient.exchange(
             url("/api/v1/config/instance/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "40"), authHeaders(adminToken())), Map.class);
         assertEquals(HttpStatus.OK, putInstance.getStatusCode());
 
-        ResponseEntity<Map> putWorkspace = restTemplate.exchange(
+        ResponseEntity<Map> putWorkspace = restClient.exchange(
             url("/api/v1/config/workspace/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "90"), headers), Map.class);
         assertEquals(HttpStatus.OK, putWorkspace.getStatusCode());
 
-        ResponseEntity<Map> resolved = restTemplate.exchange(
+        ResponseEntity<Map> resolved = restClient.exchange(
             url("/api/v1/config/job-policy?workspaceId=" + workspaceId), HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), Map.class);
         assertEquals(HttpStatus.OK, resolved.getStatusCode());
         assertEquals("90", resolved.getBody().get("defaultTimeoutSecs"));
 
-        ResponseEntity<Map> layerView = restTemplate.exchange(
+        ResponseEntity<Map> layerView = restClient.exchange(
             url("/api/v1/config/job-policy?layer=workspace&workspaceId=" + workspaceId), HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), Map.class);
         assertEquals(HttpStatus.OK, layerView.getStatusCode());
         assertEquals("90", layerView.getBody().get("defaultTimeoutSecs"));
 
-        ResponseEntity<Map> instanceView = restTemplate.exchange(
+        ResponseEntity<Map> instanceView = restClient.exchange(
             url("/api/v1/config/job-policy?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, instanceView.getStatusCode());
 
-        ResponseEntity<Map> adminInstanceView = restTemplate.exchange(
+        ResponseEntity<Map> adminInstanceView = restClient.exchange(
             url("/api/v1/config/job-policy?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
         assertEquals(HttpStatus.OK, adminInstanceView.getStatusCode());
@@ -212,7 +212,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId);
         for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
-            ResponseEntity<Map> resp = restTemplate.exchange(
+            ResponseEntity<Map> resp = restClient.exchange(
                 url("/api/v1/config/workspace/" + domain + "?workspaceId=" + workspaceId),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("anything", "x"), headers), Map.class);
             assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode(), domain);
@@ -222,11 +222,11 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void internalEffective_returnsMergedEntries() {
-        restTemplate.exchange(
+        restClient.exchange(
             url("/api/v1/config/instance/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "ERROR"), authHeaders(adminToken())), Map.class);
 
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/internal/v1/config/effective/logging"), HttpMethod.GET,
             new HttpEntity<>(internalApiHeaders()), Map.class);
 
@@ -239,7 +239,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void internalEffective_invalidDomain_returns400() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/internal/v1/config/effective/not-a-domain"), HttpMethod.GET,
             new HttpEntity<>(internalApiHeaders()), Map.class);
 
@@ -252,7 +252,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("wrong-token");
 
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/internal/v1/config/effective/logging"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
 
@@ -261,7 +261,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void deprecatedInternalLayerEndpoint_isGone() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/internal/v1/config/system/infrastructure"), HttpMethod.GET,
             new HttpEntity<>(internalApiHeaders()), Map.class);
 
@@ -272,7 +272,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     void importConfig_instanceOnly() {
         HttpHeaders adminHeaders = authHeaders(adminToken());
         adminHeaders.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> ok = restTemplate.exchange(
+        ResponseEntity<Map> ok = restClient.exchange(
             url("/api/v1/config/import?layer=instance"), HttpMethod.POST,
             new HttpEntity<>("{\"logging\":{\"logLevel\":\"ERROR\"}}", adminHeaders), Map.class);
         assertEquals(HttpStatus.OK, ok.getStatusCode());
@@ -281,7 +281,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         HttpHeaders userHeaders = authHeaders(userToken());
         userHeaders.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
             url("/api/v1/config/import?layer=instance"), HttpMethod.POST,
             new HttpEntity<>("{\"logging\":{\"logLevel\":\"ERROR\"}}", userHeaders), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
@@ -289,12 +289,12 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void exportConfig_adminOnly() {
-        ResponseEntity<String> ok = restTemplate.exchange(
+        ResponseEntity<String> ok = restClient.exchange(
             url("/api/v1/config/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), String.class);
         assertEquals(HttpStatus.OK, ok.getStatusCode());
 
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
             url("/api/v1/config/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
@@ -304,7 +304,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     void exportConfig_includeSecretsBoundaryAndNoStoreHeader() {
         // PLAN-0307 T2.25: the boundary is explicit and the response must not
         // be cached; ciphertext/key columns are never part of the export.
-        ResponseEntity<String> resp = restTemplate.exchange(
+        ResponseEntity<String> resp = restClient.exchange(
             url("/api/v1/config/export?layer=instance&includeSecrets=false"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), String.class);
 
@@ -318,7 +318,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     void getConfig_includeMetaExposesEnvLockMetadata() {
         // PLAN-0307 T2.14: the UI lock contract rides on the resolved endpoint;
         // no env overlay is active in tests, so the map is present but empty.
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/model-config?includeMeta=true"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
 
@@ -332,7 +332,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     void getConfig_layerViewIncludeMetaReportsEnvLockShape() {
         // PLAN-0307 T2.17: the env layer is global, so layer tabs get the same
         // lock metadata surface as the resolved view.
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/model-config?layer=instance&includeMeta=true"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
 
@@ -349,7 +349,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = authHeaders(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> initial = restTemplate.exchange(
+        ResponseEntity<Map> initial = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, initial.getStatusCode());
@@ -359,19 +359,19 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         Map<String, Object> putBody = Map.of(
             "generation", 0,
             "servers", Map.of("docs", Map.of("command", "npx", "args", List.of("docs-server"))));
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
         assertTrue(((Number) put.getBody().get("generation")).longValue() > 0L);
 
-        ResponseEntity<Map> after = restTemplate.exchange(
+        ResponseEntity<Map> after = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
         Map<?, ?> servers = (Map<?, ?>) after.getBody().get("servers");
         assertEquals("npx", ((Map<?, ?>) servers.get("docs")).get("command"));
 
-        ResponseEntity<Map> conflict = restTemplate.exchange(
+        ResponseEntity<Map> conflict = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
         assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
@@ -387,11 +387,11 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         Map<String, Object> putBody = Map.of(
             "generation", 0,
             "servers", Map.of("docs", Map.of("command", "npx", "args", List.of("docs-server"))));
-        restTemplate.exchange(
+        restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
 
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/internal/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
             new HttpEntity<>(internalApiHeaders()), Map.class);
 
@@ -414,12 +414,12 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         Map<String, Object> putBody = Map.of("mcpServers", Map.of(
             "docs", Map.of("command", "npx", "args", List.of("docs-server")),
             "remote1", Map.of("url", "https://example.com/mcp")));
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
 
-        ResponseEntity<Map> get = restTemplate.exchange(
+        ResponseEntity<Map> get = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, get.getStatusCode());
@@ -443,12 +443,12 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         Map<String, Object> putBody = Map.of("mcpServers", Map.of(
             "My Server", Map.of("command", "npx", "args", List.of("mine")),
             "plain", Map.of("command", "npx", "args", List.of("plain"))));
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
 
-        ResponseEntity<Map> get = restTemplate.exchange(
+        ResponseEntity<Map> get = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, get.getStatusCode());
@@ -494,12 +494,12 @@ class ConfigControllerTest extends AbstractIntegrationTest {
                 "url", "https://example.com/mcp",
                 "type", "http",
                 "oauth", oauth)));
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
 
-        ResponseEntity<Map> get = restTemplate.exchange(
+        ResponseEntity<Map> get = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, get.getStatusCode());
@@ -525,12 +525,12 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         Map<String, Object> putBody = Map.of("mcpServers", Map.of(
             "plain", Map.of("url", "https://example.com/plain")));
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
 
-        ResponseEntity<Map> get = restTemplate.exchange(
+        ResponseEntity<Map> get = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
         Map<?, ?> servers = (Map<?, ?>) get.getBody().get("mcpServers");
@@ -548,7 +548,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         Map<String, Object> putBody = Map.of("mcpServers", Map.of(
             "broken", Map.of("command", "npx", "url", "https://example.com/mcp")));
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, put.getStatusCode());
@@ -556,14 +556,14 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getConfig_nonAdminHidesInstanceOnlyAgentRuntimeKeys() {
-        restTemplate.exchange(
+        restClient.exchange(
             url("/api/v1/config/instance/agent-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of(
                 "runMaxTurns", "25",
                 "runMaxTurnsCeiling", "100",
                 "instructions", "instance-only instructions"), authHeaders(adminToken())), Map.class);
 
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/agent-config"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
 
@@ -578,7 +578,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     void getConfig_nonAdminCannotReadInstanceOnlyDomains() {
         String token = userToken();
         for (String domain : List.of("pricing", "logging")) {
-            ResponseEntity<Map> resp = restTemplate.exchange(
+            ResponseEntity<Map> resp = restClient.exchange(
                 url("/api/v1/config/" + domain), HttpMethod.GET,
                 new HttpEntity<>(authHeaders(token)), Map.class);
             assertEquals(HttpStatus.FORBIDDEN, resp.getStatusCode(), domain);
@@ -588,12 +588,12 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     @Test
     void getConfigMeta_instanceRequiresAdmin() {
         String token = userToken();
-        ResponseEntity<Map> userResp = restTemplate.exchange(
+        ResponseEntity<Map> userResp = restClient.exchange(
             url("/api/v1/config/logging/meta?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, userResp.getStatusCode());
 
-        ResponseEntity<Map> adminResp = restTemplate.exchange(
+        ResponseEntity<Map> adminResp = restClient.exchange(
             url("/api/v1/config/logging/meta?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
         assertEquals(HttpStatus.OK, adminResp.getStatusCode());
@@ -607,14 +607,14 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getConfigMeta_userFiltersInstanceOnlyKeys() {
-        restTemplate.exchange(
+        restClient.exchange(
             url("/api/v1/config/instance/agent-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of(
                 "runMaxTurns", "25",
                 "runMaxTurnsCeiling", "100",
                 "instructions", "instance-only instructions"), authHeaders(adminToken())), Map.class);
 
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/agent-config/meta?layer=user"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
 
@@ -631,13 +631,13 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getConfigMeta_rejectsServiceOnlyAndNonWritableDomains() {
-        ResponseEntity<Map> pricing = restTemplate.exchange(
+        ResponseEntity<Map> pricing = restClient.exchange(
             url("/api/v1/config/pricing/meta?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, pricing.getStatusCode());
         assertEquals("INVALID_DOMAIN", pricing.getBody().get("code"));
 
-        ResponseEntity<Map> logging = restTemplate.exchange(
+        ResponseEntity<Map> logging = restClient.exchange(
             url("/api/v1/config/logging/meta?layer=user"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, logging.getStatusCode());
@@ -645,22 +645,22 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void deleteInstanceConfig_removesRow() {
-        restTemplate.exchange(
+        restClient.exchange(
             url("/api/v1/config/instance/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "WARN"), authHeaders(adminToken())), Map.class);
 
-        ResponseEntity<Map> deleted = restTemplate.exchange(
+        ResponseEntity<Map> deleted = restClient.exchange(
             url("/api/v1/config/instance/logging/logLevel"), HttpMethod.DELETE,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
         assertEquals(HttpStatus.OK, deleted.getStatusCode());
 
-        ResponseEntity<Map> layer = restTemplate.exchange(
+        ResponseEntity<Map> layer = restClient.exchange(
             url("/api/v1/config/logging?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
         assertEquals(HttpStatus.OK, layer.getStatusCode());
         assertFalse(layer.getBody().containsKey("logLevel"));
 
-        ResponseEntity<Map> deletedAgain = restTemplate.exchange(
+        ResponseEntity<Map> deletedAgain = restClient.exchange(
             url("/api/v1/config/instance/logging/logLevel"), HttpMethod.DELETE,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
         assertEquals(HttpStatus.OK, deletedAgain.getStatusCode());
@@ -671,13 +671,13 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         EnvOverlayRegistry original = swapEnvOverlay(
             new EnvOverlayRegistry(key -> "XIHE_JOB_TIMEOUT_DEFAULT_SECS".equals(key) ? "7200" : null));
         try {
-            ResponseEntity<Map> put = restTemplate.exchange(
+            ResponseEntity<Map> put = restClient.exchange(
                 url("/api/v1/config/instance/job-policy"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("defaultTimeoutSecs", "3600"), authHeaders(adminToken())), Map.class);
             assertEquals(HttpStatus.CONFLICT, put.getStatusCode());
             assertEquals("CONFIG_ENV_LOCKED", put.getBody().get("code"));
 
-            ResponseEntity<Map> delete = restTemplate.exchange(
+            ResponseEntity<Map> delete = restClient.exchange(
                 url("/api/v1/config/instance/job-policy/defaultTimeoutSecs"), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders(adminToken())), Map.class);
             assertEquals(HttpStatus.CONFLICT, delete.getStatusCode());
@@ -716,7 +716,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Workspace-Id", contextWorkspaceId);
 
-        ResponseEntity<Map> stdio = restTemplate.exchange(
+        ResponseEntity<Map> stdio = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/stdio-servers"), HttpMethod.PUT,
                 new HttpEntity<>(stdioBody(), headers), Map.class);
         evidence("viewer/stdio-servers", stdio);
@@ -725,7 +725,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
                 "the refusal must come from the atom gate, not from the context-role guard: "
                         + stdio.getBody());
 
-        ResponseEntity<Map> mcp = restTemplate.exchange(
+        ResponseEntity<Map> mcp = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/mcp-config"), HttpMethod.PUT,
                 new HttpEntity<>(mcpBody(), headers), Map.class);
         evidence("viewer/mcp-config", mcp);
@@ -745,14 +745,14 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = authHeaders(strangerToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> stdio = restTemplate.exchange(
+        ResponseEntity<Map> stdio = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/stdio-servers"), HttpMethod.PUT,
                 new HttpEntity<>(stdioBody(), headers), Map.class);
         evidence("non-member/stdio-servers", stdio);
         assertEquals(HttpStatus.NOT_FOUND, stdio.getStatusCode(), String.valueOf(stdio.getBody()));
         assertEquals("WORKSPACE_NOT_FOUND", stdio.getBody().get("code"));
 
-        ResponseEntity<Map> mcp = restTemplate.exchange(
+        ResponseEntity<Map> mcp = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/mcp-config"), HttpMethod.PUT,
                 new HttpEntity<>(mcpBody(), headers), Map.class);
         evidence("non-member/mcp-config", mcp);
@@ -774,20 +774,20 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         // No X-Workspace-Id: the fallback resolves the editor's own membership, which IS the target
         // workspace, so the coarse guard and the atom gate both see the same role.
-        ResponseEntity<Map> stdio = restTemplate.exchange(
+        ResponseEntity<Map> stdio = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/stdio-servers"), HttpMethod.PUT,
                 new HttpEntity<>(stdioBody(), headers), Map.class);
         evidence("editor/stdio-servers", stdio);
         assertEquals(HttpStatus.OK, stdio.getStatusCode(), String.valueOf(stdio.getBody()));
 
-        ResponseEntity<Map> mcp = restTemplate.exchange(
+        ResponseEntity<Map> mcp = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/mcp-config"), HttpMethod.PUT,
                 new HttpEntity<>(mcpBody(), headers), Map.class);
         evidence("editor/mcp-config", mcp);
         assertEquals(HttpStatus.OK, mcp.getStatusCode(), String.valueOf(mcp.getBody()));
 
         // T2.4: model-config left the workspace layer; the editor write runs on job-policy.
-        ResponseEntity<Map> config = restTemplate.exchange(
+        ResponseEntity<Map> config = restClient.exchange(
                 url("/api/v1/config/workspace/job-policy?workspaceId=" + targetWorkspaceId),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("defaultTimeoutSecs", "60"), headers),
                 Map.class);
@@ -816,7 +816,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         // T2.4: job-policy keeps this test measuring the coarse guard, not the domain gate
         // (model-config would be refused by the domain gate too, muddying the measured layer).
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
                 url("/api/v1/config/workspace/job-policy"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("defaultTimeoutSecs", "10"), headers), Map.class);
         evidence("viewer/config-workspace(coarse-guard)", put);
@@ -866,7 +866,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     private String userToken() {
         String password = TestDataFactory.PASSWORD;
-        ResponseEntity<Map> reg = restTemplate.postForEntity(
+        ResponseEntity<Map> reg = restClient.postForEntity(
             url("/api/v1/auth/register"),
             Map.of("email", "config-user-" + System.nanoTime() + "@test.com",
                 "password", password, "name", "TestUser"),
@@ -879,7 +879,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     private String adminToken() {
         String password = DataSeeder.seededAdminPassword();
-        ResponseEntity<Map> login = restTemplate.postForEntity(
+        ResponseEntity<Map> login = restClient.postForEntity(
             url("/api/v1/auth/login"),
             Map.of("identifier", "admin@xihe.local", "password", password),
             Map.class);

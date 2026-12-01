@@ -42,7 +42,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     }
 
     private String userToken() {
-        ResponseEntity<Map> reg = restTemplate.postForEntity(
+        ResponseEntity<Map> reg = restClient.postForEntity(
             url("/api/v1/auth/register"),
             Map.of("email", "wsdef-user-" + System.nanoTime() + "@test.com",
                 "password", TestDataFactory.PASSWORD, "name", "WsDefUser"),
@@ -52,7 +52,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     }
 
     private String adminToken() {
-        ResponseEntity<Map> login = restTemplate.postForEntity(
+        ResponseEntity<Map> login = restClient.postForEntity(
             url("/api/v1/auth/login"),
             Map.of("identifier", "admin@xihe.local", "password", DataSeeder.seededAdminPassword()),
             Map.class);
@@ -64,7 +64,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void put_rejectsCallerWithoutAtom() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/rag"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("topK", "7"), authHeaders(userToken())), Map.class);
 
@@ -76,13 +76,13 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
         // T2.4: rag left the workspace-default layer with the model 4 domains, so the
         // positive write runs on a behavior domain (job-policy).
         String admin = adminToken();
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/config/workspace-default/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "70"), authHeaders(admin)), Map.class);
         assertEquals(HttpStatus.OK, put.getStatusCode());
 
         // The shared default layer is readable by any authenticated caller.
-        ResponseEntity<Map> layerView = restTemplate.exchange(
+        ResponseEntity<Map> layerView = restClient.exchange(
             url("/api/v1/config/job-policy?layer=workspace-default"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals(HttpStatus.OK, layerView.getStatusCode());
@@ -90,7 +90,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
         // Effective view for a user/workspace without their own row picks it up.
         String user = userToken();
-        ResponseEntity<Map> effective = restTemplate.exchange(
+        ResponseEntity<Map> effective = restClient.exchange(
             url("/api/v1/config/job-policy"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(user)), Map.class);
         assertEquals(HttpStatus.OK, effective.getStatusCode());
@@ -105,7 +105,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
         // layer, before any body validation could answer a different 400.
         String admin = adminToken();
         for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
-            ResponseEntity<Map> resp = restTemplate.exchange(
+            ResponseEntity<Map> resp = restClient.exchange(
                 url("/api/v1/config/workspace-default/" + domain), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("anything", "x"), authHeaders(admin)), Map.class);
             assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode(), domain);
@@ -115,7 +115,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void put_nonWritableDomain_answers400DomainNotWorkspaceWritable() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "DEBUG"), authHeaders(adminToken())), Map.class);
 
@@ -128,7 +128,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
         // model-config is EXPLICIT_ONLY but NOT one of the four WORKSPACE_WRITABLE ∩
         // UI_DOMAINS behavior domains, so the workspace-default layer must refuse it
         // (instance-only stays instance-only).
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("connectionDefaultTemplates", "{}"), authHeaders(adminToken())),
             Map.class);
@@ -142,7 +142,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
         // task-183: context-templates owns a dedicated template API but has NO generic config
         // read face (no meta view), so accepting a workspace-default write here would persist a
         // layer no generic read surface could serve. Same 400 shape as model-config.
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("templates", "[]"), authHeaders(adminToken())), Map.class);
 
@@ -156,7 +156,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
         // still answer the LAYER verdict, not the template validator's code. Before the guard moved
         // to writeLayer's entry, {"anything":"x"} answered 400 INVALID_CONTEXT_TEMPLATE while the
         // status matched and only the code was wrong.
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("anything", "x"), authHeaders(adminToken())), Map.class);
 
@@ -168,7 +168,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     void delete_contextTemplatesDomain_answers400Too() {
         // README-183 requirement 1 covers DELETE as well: the service guards the layer before the
         // template-specific checks, so a clear on this domain cannot slip past the narrowed set.
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates/templates"), HttpMethod.DELETE,
             new HttpEntity<>(authHeaders(adminToken())), Map.class);
 
@@ -180,22 +180,22 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     void delete_clearsRow_andChainInheritsAgain() {
         // T2.4: the clear-chain runs on a behavior domain (rag left the layer).
         String admin = adminToken();
-        restTemplate.exchange(url("/api/v1/config/instance/job-policy"), HttpMethod.PUT,
+        restClient.exchange(url("/api/v1/config/instance/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "30"), authHeaders(admin)), Map.class);
-        restTemplate.exchange(url("/api/v1/config/workspace-default/job-policy"), HttpMethod.PUT,
+        restClient.exchange(url("/api/v1/config/workspace-default/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "70"), authHeaders(admin)), Map.class);
 
-        ResponseEntity<Map> hit = restTemplate.exchange(
+        ResponseEntity<Map> hit = restClient.exchange(
             url("/api/v1/config/job-policy"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals("70", hit.getBody().get("defaultTimeoutSecs"));
 
-        ResponseEntity<Map> del = restTemplate.exchange(
+        ResponseEntity<Map> del = restClient.exchange(
             url("/api/v1/config/workspace-default/job-policy/defaultTimeoutSecs"), HttpMethod.DELETE,
             new HttpEntity<>(authHeaders(admin)), Map.class);
         assertEquals(HttpStatus.OK, del.getStatusCode());
 
-        ResponseEntity<Map> after = restTemplate.exchange(
+        ResponseEntity<Map> after = restClient.exchange(
             url("/api/v1/config/job-policy"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals("30", after.getBody().get("defaultTimeoutSecs"));
@@ -203,7 +203,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void delete_rejectsCallerWithoutAtom() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/rag/topK"), HttpMethod.DELETE,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
 
@@ -214,10 +214,10 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     void meta_layerViewsExposeWorkspaceDefaultProvenance() {
         // T2.4: rag left the layer, so the provenance assertions run on job-policy.
         String admin = adminToken();
-        restTemplate.exchange(url("/api/v1/config/workspace-default/job-policy"), HttpMethod.PUT,
+        restClient.exchange(url("/api/v1/config/workspace-default/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "70"), authHeaders(admin)), Map.class);
 
-        ResponseEntity<Map> meta = restTemplate.exchange(
+        ResponseEntity<Map> meta = restClient.exchange(
             url("/api/v1/config/job-policy/meta?layer=workspace-default"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(admin)), Map.class);
         assertEquals(HttpStatus.OK, meta.getStatusCode());
@@ -233,7 +233,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
             jwtTokenProvider.getUserIdFromToken(token)).getId().toString();
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId);
-        ResponseEntity<Map> wsMeta = restTemplate.exchange(
+        ResponseEntity<Map> wsMeta = restClient.exchange(
             url("/api/v1/config/job-policy/meta?layer=workspace"), HttpMethod.GET,
             new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, wsMeta.getStatusCode());

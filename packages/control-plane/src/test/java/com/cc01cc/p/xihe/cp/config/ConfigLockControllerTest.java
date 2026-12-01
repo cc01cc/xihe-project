@@ -41,7 +41,7 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
 
     @Test
     void catalogAsAdminListsKeysWithLockability() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
                 url("/api/v1/config-locks?domain=rag"), HttpMethod.GET,
                 new HttpEntity<>(authHeaders(adminToken())), Map.class);
 
@@ -56,7 +56,7 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
 
     @Test
     void catalogRejectsUnknownDomain() {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
                 url("/api/v1/config-locks?domain=pricing"), HttpMethod.GET,
                 new HttpEntity<>(authHeaders(adminToken())), Map.class);
 
@@ -68,19 +68,19 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
     void nonAdminIsForbiddenWithoutKeyNames() {
         String userToken = userToken();
 
-        ResponseEntity<Map> catalog = restTemplate.exchange(
+        ResponseEntity<Map> catalog = restClient.exchange(
                 url("/api/v1/config-locks?domain=rag"), HttpMethod.GET,
                 new HttpEntity<>(authHeaders(userToken)), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, catalog.getStatusCode());
         assertFalse(String.valueOf(catalog.getBody()).contains("chunkSize"));
 
-        ResponseEntity<Map> put = restTemplate.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
                 url("/api/v1/config-locks/rag/chunkSize"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("reason", "x", "value", "1", "revision", 0),
                         authHeaders(userToken)), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, put.getStatusCode());
 
-        ResponseEntity<Map> delete = restTemplate.exchange(
+        ResponseEntity<Map> delete = restClient.exchange(
                 url("/api/v1/config-locks/rag/chunkSize?revision=0"), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders(userToken)), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, delete.getStatusCode());
@@ -90,13 +90,13 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
     void adminLocksAndUnlocksWithRevisionGuard() {
         HttpHeaders admin = authHeaders(adminToken());
 
-        ResponseEntity<Map> envKey = restTemplate.exchange(
+        ResponseEntity<Map> envKey = restClient.exchange(
                 url("/api/v1/config-locks/job-policy/defaultTimeoutSecs"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("reason", "x", "value", "10", "revision", 0), admin), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, envKey.getStatusCode());
         assertEquals("NOT_LOCKABLE", envKey.getBody().get("code"));
 
-        ResponseEntity<Map> locked = restTemplate.exchange(
+        ResponseEntity<Map> locked = restClient.exchange(
                 url("/api/v1/config-locks/rag/chunkSize"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("reason", "统一分块", "value", "4096", "revision", 0), admin),
                 Map.class);
@@ -105,7 +105,7 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
         long revision = ((Number) locked.getBody().get("revision")).longValue();
         assertTrue(revision > 0);
 
-        ResponseEntity<Map> stale = restTemplate.exchange(
+        ResponseEntity<Map> stale = restClient.exchange(
                 url("/api/v1/config-locks/rag/chunkSize"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("reason", "again", "value", "2048", "revision", 0), admin),
                 Map.class);
@@ -113,13 +113,13 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
         assertEquals("CONFIG_LOCK_CONFLICT", stale.getBody().get("code"));
 
         // Locked key writes are rejected for every layer, including instance.
-        ResponseEntity<Map> instanceWrite = restTemplate.exchange(
+        ResponseEntity<Map> instanceWrite = restClient.exchange(
                 url("/api/v1/config/instance/rag"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("chunkSize", "1"), admin), Map.class);
         assertEquals(HttpStatus.CONFLICT, instanceWrite.getStatusCode());
         assertEquals("CONFIG_KEY_LOCKED", instanceWrite.getBody().get("code"));
 
-        ResponseEntity<Map> meta = restTemplate.exchange(
+        ResponseEntity<Map> meta = restClient.exchange(
                 url("/api/v1/config/rag/meta?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(admin), Map.class);
         List<Map<String, Object>> keys = (List<Map<String, Object>>) meta.getBody().get("keys");
@@ -129,12 +129,12 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
         assertEquals("统一分块", chunk.get("lockReason"));
         assertEquals(Boolean.FALSE, chunk.get("writable"));
 
-        ResponseEntity<Map> unlocked = restTemplate.exchange(
+        ResponseEntity<Map> unlocked = restClient.exchange(
                 url("/api/v1/config-locks/rag/chunkSize?revision=" + revision + "&clearValue=true"),
                 HttpMethod.DELETE, new HttpEntity<>(admin), Map.class);
         assertEquals(HttpStatus.OK, unlocked.getStatusCode());
 
-        ResponseEntity<Map> again = restTemplate.exchange(
+        ResponseEntity<Map> again = restClient.exchange(
                 url("/api/v1/config-locks/rag/chunkSize?revision=0"), HttpMethod.DELETE,
                 new HttpEntity<>(admin), Map.class);
         assertEquals(HttpStatus.OK, again.getStatusCode());
@@ -147,7 +147,7 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
     }
 
     private String userToken() {
-        ResponseEntity<Map> reg = restTemplate.postForEntity(
+        ResponseEntity<Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", "lock-user-" + System.nanoTime() + "@test.com",
                         "password", TestDataFactory.PASSWORD, "name", "LockUser"),
@@ -157,7 +157,7 @@ class ConfigLockControllerTest extends AbstractIntegrationTest {
     }
 
     private String adminToken() {
-        ResponseEntity<Map> login = restTemplate.postForEntity(
+        ResponseEntity<Map> login = restClient.postForEntity(
                 url("/api/v1/auth/login"),
                 Map.of("identifier", "admin@xihe.local", "password", DataSeeder.seededAdminPassword()),
                 Map.class);

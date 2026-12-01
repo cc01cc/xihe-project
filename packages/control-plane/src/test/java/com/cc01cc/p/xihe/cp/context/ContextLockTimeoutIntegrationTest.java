@@ -74,7 +74,7 @@ class ContextLockTimeoutIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         String email = "context-lock-" + UUID.randomUUID() + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "Context lock test");
-        var response = restTemplate.postForEntity(baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
+        var response = restClient.postForEntity(baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(response.getStatusCode().is2xxSuccessful());
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();

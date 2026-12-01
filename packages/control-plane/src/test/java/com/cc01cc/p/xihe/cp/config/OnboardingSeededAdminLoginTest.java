@@ -44,7 +44,7 @@ class OnboardingSeededAdminLoginTest extends AbstractH2Test {
         assertTrue(users.findByEmail("admin@xihe.local").isPresent(),
                 "the seeded account must be admin@xihe.local");
 
-        String bootstrap = restTemplate.getForObject(url("/api/v1/auth/bootstrap-status"), String.class);
+        String bootstrap = restClient.getForObject(url("/api/v1/auth/bootstrap-status"), String.class);
         assertTrue(bootstrap != null && bootstrap.contains("\"initialized\":true"),
                 "a seeded instance reports initialized=true (the onboarding path is spent); got: "
                         + bootstrap);
@@ -55,7 +55,7 @@ class OnboardingSeededAdminLoginTest extends AbstractH2Test {
         // LoginRequest.identifier 是双形态（邮箱含 @ 或 username），PLAN-0565 裁定 #7 把它从 email 改名而来。
         credentials.put("identifier", "admin@xihe.local");
         credentials.put("password", DataSeeder.seededAdminPassword());
-        ResponseEntity<String> login = restTemplate.postForEntity(
+        ResponseEntity<String> login = restClient.postForEntity(
                 url("/api/v1/auth/login"), new HttpEntity<>(credentials, headers), String.class);
 
         assertEquals(200, login.getStatusCode().value(),

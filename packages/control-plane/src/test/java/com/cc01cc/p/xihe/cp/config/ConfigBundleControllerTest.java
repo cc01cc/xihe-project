@@ -66,7 +66,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     @Test
     void exportBundle_isAdminOnly_andManifestMatchesTheJsoncExportProduct() throws IOException {
         String admin = adminToken();
-        ResponseEntity<byte[]> bundle = restTemplate.exchange(
+        ResponseEntity<byte[]> bundle = restClient.exchange(
             url("/api/v1/config/bundle/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(admin)), byte[].class);
 
@@ -93,7 +93,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
         assertEquals(payload.length, ((Number) files.get(0).get("bytes")).longValue());
 
         // The payload must be the byte-for-byte product of the existing JSONC export face.
-        ResponseEntity<byte[]> jsonc = restTemplate.exchange(
+        ResponseEntity<byte[]> jsonc = restClient.exchange(
             url("/api/v1/config/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(admin)), byte[].class);
         assertEquals(HttpStatus.OK, jsonc.getStatusCode());
@@ -101,7 +101,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
             new String(payload, StandardCharsets.UTF_8),
             "bundle payload must be the untouched exportJsonc product");
 
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
             url("/api/v1/config/bundle/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
@@ -274,7 +274,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     void singleJsoncImport_instanceOnly_stillAcceptsAdminAndRejectsUser() {
         HttpHeaders adminHeaders = authHeaders(adminToken());
         adminHeaders.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> ok = restTemplate.exchange(
+        ResponseEntity<Map> ok = restClient.exchange(
             url("/api/v1/config/import?layer=instance"), HttpMethod.POST,
             new HttpEntity<>("{\"logging\":{\"logLevel\":\"ERROR\"}}", adminHeaders), Map.class);
         assertEquals(HttpStatus.OK, ok.getStatusCode());
@@ -283,7 +283,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
 
         HttpHeaders userHeaders = authHeaders(userToken());
         userHeaders.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
             url("/api/v1/config/import?layer=instance"), HttpMethod.POST,
             new HttpEntity<>("{\"logging\":{\"logLevel\":\"ERROR\"}}", userHeaders), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
@@ -291,12 +291,12 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
 
     @Test
     void singleJsoncExport_adminOnly_stillAcceptsAdminAndRejectsUser() {
-        ResponseEntity<String> ok = restTemplate.exchange(
+        ResponseEntity<String> ok = restClient.exchange(
             url("/api/v1/config/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), String.class);
         assertEquals(HttpStatus.OK, ok.getStatusCode());
 
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
             url("/api/v1/config/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(userToken())), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
@@ -304,7 +304,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
 
     @Test
     void singleJsoncExport_includeSecretsBoundaryAndNoStoreHeader_stillHolds() {
-        ResponseEntity<String> resp = restTemplate.exchange(
+        ResponseEntity<String> resp = restClient.exchange(
             url("/api/v1/config/export?layer=instance&includeSecrets=false"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(adminToken())), String.class);
 
@@ -330,7 +330,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     // ------------------------------------------------------------------
 
     private String getLogging(String token) {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/logging"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), Map.class);
         assertEquals(HttpStatus.OK, resp.getStatusCode());
@@ -338,14 +338,14 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     }
 
     private void putLogging(String token, String level) {
-        ResponseEntity<Map> resp = restTemplate.exchange(
+        ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/instance/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", level), authHeaders(token)), Map.class);
         assertEquals(HttpStatus.OK, resp.getStatusCode());
     }
 
     private byte[] exportBundle(String token) {
-        ResponseEntity<byte[]> resp = restTemplate.exchange(
+        ResponseEntity<byte[]> resp = restClient.exchange(
             url("/api/v1/config/bundle/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), byte[].class);
         assertEquals(HttpStatus.OK, resp.getStatusCode());
@@ -353,7 +353,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     }
 
     private String plainExport(String token) {
-        ResponseEntity<String> resp = restTemplate.exchange(
+        ResponseEntity<String> resp = restClient.exchange(
             url("/api/v1/config/export?layer=instance"), HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), String.class);
         assertEquals(HttpStatus.OK, resp.getStatusCode());
@@ -370,7 +370,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
         });
         HttpHeaders headers = authHeaders(token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        return restTemplate.exchange(
+        return restClient.exchange(
             url("/api/v1/config/bundle/import"), HttpMethod.POST,
             new HttpEntity<>(form, headers), Map.class);
     }
@@ -383,7 +383,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
 
     private String userToken() {
         String password = TestDataFactory.PASSWORD;
-        ResponseEntity<Map> reg = restTemplate.postForEntity(
+        ResponseEntity<Map> reg = restClient.postForEntity(
             url("/api/v1/auth/register"),
             Map.of("email", "bundle-user-" + System.nanoTime() + "@test.com",
                 "password", password, "name", "BundleUser"),
@@ -395,7 +395,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     }
 
     private String adminToken() {
-        ResponseEntity<Map> login = restTemplate.postForEntity(
+        ResponseEntity<Map> login = restClient.postForEntity(
             url("/api/v1/auth/login"),
             Map.of("identifier", "admin@xihe.local", "password", DataSeeder.seededAdminPassword()),
             Map.class);

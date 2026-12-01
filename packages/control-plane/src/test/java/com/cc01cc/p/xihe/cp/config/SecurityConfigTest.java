@@ -21,14 +21,14 @@ class SecurityConfigTest extends AbstractH2Test {
 
     @Test
     void healthEndpointIsPublic() {
-        ResponseEntity<Map> response = restTemplate.getForEntity(
+        ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/health", Map.class);
         assertEquals(200, response.getStatusCode().value());
     }
 
     @Test
     void registerEndpointIsPublic() {
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 Map.of("email", "sec-test@test.com", "password", TestDataFactory.PASSWORD, "name", "SecTest"),
                 Map.class);
@@ -37,14 +37,14 @@ class SecurityConfigTest extends AbstractH2Test {
 
     @Test
     void protectedEndpointRejectsNoAuth() {
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/chat", Map.of(), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
 
     @Test
     void protectedMcpEndpointRejectsNoAuth() {
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/mcp", Map.of(), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -58,14 +58,14 @@ class SecurityConfigTest extends AbstractH2Test {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of("sessionId", "default"), headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
         assertNotEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
 
     @Test
     void chatEndpointRejectsNoAuth() {
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/chat", Map.of(), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -79,27 +79,27 @@ class SecurityConfigTest extends AbstractH2Test {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of("sessionId", "default"), headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
         assertNotEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
 
     @Test
     void eventsEndpointRejectsNoAuth() {
-        ResponseEntity<Map> response = restTemplate.getForEntity(
+        ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/events", Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
 
     @Test
     void healthWithAnyRoleSucceeds() {
-        ResponseEntity<Map> response = restTemplate.getForEntity(
+        ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/health", Map.class);
         assertEquals(200, response.getStatusCode().value());
     }
 
     private String registerAndGetToken(String email) {
-        ResponseEntity<Map> regResponse = restTemplate.postForEntity(
+        ResponseEntity<Map> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "AuthTest"),
                 Map.class);

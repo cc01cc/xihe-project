@@ -105,7 +105,7 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     void setUpUser() {
         String email = "branch-cc-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "BranchCcTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(regResponse.getStatusCode().is2xxSuccessful(),
                 "registration must succeed, got " + regResponse.getStatusCode());
@@ -414,7 +414,7 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     private ResponseEntity<String> exchange(String path) {
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + internalApiToken);
-        return restTemplate.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), String.class);
+        return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), String.class);
     }
 
     private long eventCount(String sessionId) {

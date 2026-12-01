@@ -40,7 +40,7 @@ class OnboardingFirstRunWithoutSeedTest extends AbstractH2Test {
         assertTrue(users.findByEmail("admin@xihe.local").isEmpty(),
                 "the convenience admin must not be seeded while cp.bootstrap.seed-admin=false");
 
-        String body = restTemplate.getForObject(url("/api/v1/auth/bootstrap-status"), String.class);
+        String body = restClient.getForObject(url("/api/v1/auth/bootstrap-status"), String.class);
         assertTrue(body != null && body.contains("\"initialized\":false"),
                 "bootstrap-status must report initialized=false so the UI enters /onboarding; got: " + body);
     }

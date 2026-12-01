@@ -165,7 +165,7 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
     void layoutKeysAreNotLockableWhileOrdinaryPreferencesStay() {
         HttpHeaders admin = authHeaders(adminToken());
 
-        ResponseEntity<Map> catalog = restTemplate.exchange(
+        ResponseEntity<Map> catalog = restClient.exchange(
                 url("/api/v1/config-locks?domain=user-preference"), HttpMethod.GET,
                 new HttpEntity<>(admin), Map.class);
         assertEquals(HttpStatus.OK, catalog.getStatusCode());
@@ -185,7 +185,7 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
                 "the ordinary preference key theme must stay lockable");
 
         for (String key : List.of("layout.global", WS_KEY)) {
-            ResponseEntity<Map> lock = restTemplate.exchange(
+            ResponseEntity<Map> lock = restClient.exchange(
                     url("/api/v1/config-locks/user-preference/" + key), HttpMethod.PUT,
                     new HttpEntity<>(Map.of("reason", "freeze the layout", "value", "{}",
                             "revision", 0), admin), Map.class);
@@ -206,7 +206,7 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
     void theInstanceLayerReadIsRefusedWithoutTheReadInstanceContentAtom() {
         Actor plain = registerActor("layout-plain");
 
-        ResponseEntity<Map> refused = restTemplate.exchange(
+        ResponseEntity<Map> refused = restClient.exchange(
                 url("/api/v1/config/user-preference?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(authHeaders(plain.token())), Map.class);
 
@@ -222,7 +222,7 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
         Actor reader = registerActor("layout-instance-reader");
         seedInstanceAtom(reader.id(), ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT);
 
-        ResponseEntity<Map> allowed = restTemplate.exchange(
+        ResponseEntity<Map> allowed = restClient.exchange(
                 url("/api/v1/config/user-preference?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(authHeaders(reader.token())), Map.class);
 
@@ -303,19 +303,19 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map> putPreferences(String token, Map<String, String> body) {
-        return restTemplate.exchange(url("/api/v1/config/user/user-preference"), HttpMethod.PUT,
+        return restClient.exchange(url("/api/v1/config/user/user-preference"), HttpMethod.PUT,
                 new HttpEntity<>(body, authHeaders(token)), Map.class);
     }
 
     private ResponseEntity<Map> putWorkspacePreferences(String token, UUID workspaceId) {
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId.toString());
-        return restTemplate.exchange(url("/api/v1/config/workspace/user-preference"), HttpMethod.PUT,
+        return restClient.exchange(url("/api/v1/config/workspace/user-preference"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of(WS_KEY, SEMANTIC_LAYOUT), headers), Map.class);
     }
 
     private Map<String, Object> readUserLayer(String token) {
-        ResponseEntity<Map> get = restTemplate.exchange(
+        ResponseEntity<Map> get = restClient.exchange(
                 url("/api/v1/config/user-preference?layer=user"), HttpMethod.GET,
                 new HttpEntity<>(authHeaders(token)), Map.class);
         assertEquals(HttpStatus.OK, get.getStatusCode());
@@ -333,7 +333,7 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
     }
 
     private String adminToken() {
-        ResponseEntity<Map> login = restTemplate.postForEntity(
+        ResponseEntity<Map> login = restClient.postForEntity(
                 url("/api/v1/auth/login"),
                 Map.of("identifier", "admin@xihe.local", "password", DataSeeder.seededAdminPassword()),
                 Map.class);
@@ -342,7 +342,7 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
     }
 
     private Actor registerActor(String prefix) {
-        ResponseEntity<Map> registration = restTemplate.postForEntity(
+        ResponseEntity<Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", prefix + "-" + System.nanoTime() + "@test.com",
                         "password", TestDataFactory.PASSWORD, "name", "LayoutUser"),

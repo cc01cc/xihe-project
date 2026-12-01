@@ -17,7 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -65,11 +65,11 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
     @Autowired
     private ObjectMapper objectMapper;
 
-    private final RestTemplate runtimeClient = new RestTemplate();
+    private final TestRestClient runtimeClient = new TestRestClient();
 
     private boolean reachable(String probeUrl) {
         try {
-            return new RestTemplate().getForEntity(probeUrl, String.class)
+            return new TestRestClient().getForEntity(probeUrl, String.class)
                     .getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
             return false;
@@ -77,7 +77,7 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
     }
 
     private String registerWorkspace() {
-        RestTemplate cp = new RestTemplate();
+        TestRestClient cp = new TestRestClient();
         Map<String, String> body = Map.of(
                 "email", "live-chain-" + UUID.randomUUID() + "@test.com",
                 "password", "LiveChain-0427x!",
@@ -104,7 +104,7 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(token);
             Path hostDir = Files.createTempDirectory("plan0614-live-chain-ws-");
-            ResponseEntity<Map> created = new RestTemplate().postForEntity(
+            ResponseEntity<Map> created = new TestRestClient().postForEntity(
                     DEV_CP_URL + "/api/v1/workspaces",
                     new HttpEntity<>(Map.of("name", "Live chain workspace",
                             "storageMode", "direct_attach",

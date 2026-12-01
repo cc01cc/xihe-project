@@ -101,7 +101,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     void setUpUser() {
         String email = "branch-fc-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "BranchFcTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(regResponse.getStatusCode().is2xxSuccessful(),
                 "registration must succeed, got " + regResponse.getStatusCode());
@@ -219,7 +219,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         bad.put("payload", Map.of("message", Map.of("role", "ai", "content", "batch-bad")));
         bad.put("correlation_id", UUID.randomUUID().toString());
         HttpHeaders headers = internalHeaders();
-        ResponseEntity<String> batch = restTemplate.exchange(
+        ResponseEntity<String> batch = restClient.exchange(
                 url("/internal/v1/context/" + fx.sessionId + "/events/batch"),
                 HttpMethod.POST, new HttpEntity<>(List.of(good, bad), headers), String.class);
         assertEquals(HttpStatus.NOT_FOUND, batch.getStatusCode(),
@@ -264,7 +264,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         bad.put("type", "legacy.test");
         bad.put("payload", Map.of("message", Map.of("role", "human", "content", "batch-bad")));
         HttpHeaders headers = internalHeaders();
-        ResponseEntity<String> batch = restTemplate.exchange(
+        ResponseEntity<String> batch = restClient.exchange(
                 url("/internal/v1/context/" + fx.sessionId + "/events/batch"),
                 HttpMethod.POST, new HttpEntity<>(List.of(good, bad), headers), String.class);
         assertProblem(batch, HttpStatus.BAD_REQUEST, "INVALID_EVENT_TYPE");
@@ -649,13 +649,13 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     }
 
     private ResponseEntity<String> getSnapshot(String sessionId, String query) {
-        return restTemplate.exchange(
+        return restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/snapshot" + query),
                 HttpMethod.GET, new HttpEntity<>(internalHeaders()), String.class);
     }
 
     private ResponseEntity<String> postEvent(String sessionId, Map<String, Object> body) {
-        return restTemplate.exchange(
+        return restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events"),
                 HttpMethod.POST, new HttpEntity<>(body, internalHeaders()), String.class);
     }

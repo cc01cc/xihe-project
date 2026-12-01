@@ -73,7 +73,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
 
     private HttpHeaders adminHeaders() {
-        ResponseEntity<Map> login = restTemplate.postForEntity(
+        ResponseEntity<Map> login = restClient.postForEntity(
                 url("/api/v1/auth/login"),
                 Map.of("identifier", "admin@xihe.local", "password", DataSeeder.seededAdminPassword()),
                 Map.class);
@@ -86,7 +86,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     private HttpHeaders nonMemberHeaders() {
-        ResponseEntity<Map> registered = restTemplate.postForEntity(
+        ResponseEntity<Map> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", "no-unit-" + UUID.randomUUID() + "@test.com",
                         "password", "non-member-password", "name", "Non member"),
@@ -125,7 +125,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void theAdminSeesTheRootOverHttpInsteadOfAnEmptyTree() {
-        ResponseEntity<Map> list = restTemplate.exchange(
+        ResponseEntity<Map> list = restClient.exchange(
                 url(ORG_UNITS), HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, list.getStatusCode());
 
@@ -156,7 +156,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void theRootHasTheLeadersGroupAndThatGroupHasTheExecutionGroup() {
-        ResponseEntity<Map> children = restTemplate.exchange(
+        ResponseEntity<Map> children = restClient.exchange(
                 url(ORG_UNITS + "?parentId=" + DataSeeder.ROOT_ORG_UNIT_ID),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, children.getStatusCode());
@@ -172,7 +172,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(true, leaders.get("hasChildren"),
                 "V181 hangs 执行组 under 负责人组, so this node must advertise a child");
 
-        ResponseEntity<Map> grandChildren = restTemplate.exchange(
+        ResponseEntity<Map> grandChildren = restClient.exchange(
                 url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e2"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, grandChildren.getStatusCode());
@@ -194,7 +194,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void aLocaleTranslatesTheSeededNamesWithoutTouchingTheStoredOnes() {
-        ResponseEntity<Map> en = restTemplate.exchange(
+        ResponseEntity<Map> en = restClient.exchange(
                 url(ORG_UNITS + "?parentId=" + DataSeeder.ROOT_ORG_UNIT_ID + "&locale=en-US"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, en.getStatusCode());
@@ -203,7 +203,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 .map(node -> (String) node.get("name")).toList(),
                 "en-US must translate the seeded group through its name_key");
 
-        ResponseEntity<Map> enExecution = restTemplate.exchange(
+        ResponseEntity<Map> enExecution = restClient.exchange(
                 url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e2&locale=en-US"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, enExecution.getStatusCode());
@@ -227,7 +227,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
         try {
             jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES (?, ?, ?, ?::ltree, 1)",
                     userUnitId, DataSeeder.ROOT_ORG_UNIT_ID, "用户自建组", userPath);
-            ResponseEntity<Map> enAfterInsert = restTemplate.exchange(
+            ResponseEntity<Map> enAfterInsert = restClient.exchange(
                     url(ORG_UNITS + "?parentId=" + DataSeeder.ROOT_ORG_UNIT_ID + "&locale=en-US"),
                     HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
             List<Map<String, Object>> all =
@@ -249,7 +249,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void aCallerWithoutMembershipGets404RatherThanTheSameTree() {
-        ResponseEntity<Map> list = restTemplate.exchange(
+        ResponseEntity<Map> list = restClient.exchange(
                 url(ORG_UNITS), HttpMethod.GET, new HttpEntity<>(nonMemberHeaders()), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, list.getStatusCode());
         assertEquals("ORG_UNIT_NOT_FOUND", list.getBody().get("code"));

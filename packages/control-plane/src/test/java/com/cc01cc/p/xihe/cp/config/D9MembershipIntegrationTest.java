@@ -55,7 +55,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
 
     @BeforeEach
     void prepareWorkspace() throws Exception {
-        ResponseEntity<String> admin = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<String> admin = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "d9-admin-" + UUID.randomUUID() + "@test.com",
                         "password", USER_PASSWORD, "name", "D9 Admin"), String.class);
         assertEquals(HttpStatus.CREATED, admin.getStatusCode(), admin.getBody());
@@ -69,7 +69,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
         jdbc.update("UPDATE instance_owner SET owner_user_id = CAST(? AS UUID), assigned_at = NOW()"
                 + " WHERE id = 1", adminId);
 
-        ResponseEntity<String> member = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<String> member = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "d9-member-" + UUID.randomUUID() + "@test.com",
                         "password", USER_PASSWORD, "name", "D9 Member"), String.class);
         assertEquals(HttpStatus.CREATED, member.getStatusCode(), member.getBody());
@@ -79,7 +79,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
                 .createOwnedWorkspace("D9 member workspace", UUID.fromString(memberId).toString())
                 .getId().toString();
 
-        ResponseEntity<String> outsider = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<String> outsider = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "d9-outsider-" + UUID.randomUUID() + "@test.com",
                         "password", USER_PASSWORD, "name", "D9 Outsider"), String.class);
         assertEquals(HttpStatus.CREATED, outsider.getStatusCode(), outsider.getBody());
@@ -137,7 +137,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(INTERNAL_TOKEN);
-        return restTemplate.exchange(url(path.toString()), HttpMethod.GET,
+        return restClient.exchange(url(path.toString()), HttpMethod.GET,
                 new HttpEntity<>(headers), String.class);
     }
 }

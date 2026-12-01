@@ -32,7 +32,7 @@ class InternalServiceCapabilityRuleTest extends AbstractIntegrationTest {
             headers.setBearerAuth(bearer);
         }
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url("/internal/v1/runtime/heartbeat"), HttpMethod.POST,
+        return restClient.exchange(url("/internal/v1/runtime/heartbeat"), HttpMethod.POST,
                 new HttpEntity<>(Map.of("deviceId", "w1-cap-rule", "status", "READY"), headers),
                 Map.class);
     }

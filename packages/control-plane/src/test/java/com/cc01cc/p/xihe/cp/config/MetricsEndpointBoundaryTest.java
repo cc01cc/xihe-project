@@ -17,7 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -106,7 +106,7 @@ class MetricsEndpointBoundaryTest {
 
     @Test
     void managementSurfaceIsLoopbackBoundAndHealthStaysReadable() throws Exception {
-        RestTemplate client = new RestTemplate();
+        TestRestClient client = new TestRestClient();
         String[] loopbackHosts = {"127.0.0.1", InetAddress.getLoopbackAddress().getHostAddress()};
         for (String host : loopbackHosts) {
             assertEquals(HttpStatus.OK,
@@ -137,7 +137,7 @@ class MetricsEndpointBoundaryTest {
 
         for (String path : new String[] {"/actuator/prometheus", "/actuator/metrics", "/actuator/env"}) {
             assertEquals(HttpStatus.FORBIDDEN,
-                    toStatus(new RestTemplate(), "http://127.0.0.1:" + businessPort + path, headers),
+                    toStatus(new TestRestClient(), "http://127.0.0.1:" + businessPort + path, headers),
                     "an authenticated user must still be refused on the business port: " + path
                             + " (403 here proves the /actuator/** deny rule answered; 200 would be a leak)");
         }
@@ -155,7 +155,7 @@ class MetricsEndpointBoundaryTest {
 
     @Test
     void everyScrapedLabelIsALowCardinalityTemplate() throws Exception {
-        RestTemplate client = new RestTemplate();
+        TestRestClient client = new TestRestClient();
         // Round-trip a fake identity so the timer exists for a path that carries one.
         String fakeSession = "11111111-2222-3333-4444-555555555555";
         toStatus(client, "http://127.0.0.1:" + businessPort + "/api/v1/sessions/" + fakeSession);
@@ -254,7 +254,7 @@ class MetricsEndpointBoundaryTest {
 
         @Test
         void metricsLiveOnTheLoopbackListenerAndNotOnTheBusinessPort() {
-            RestTemplate client = new RestTemplate();
+            TestRestClient client = new TestRestClient();
             assertEquals(HttpStatus.OK,
                     toStatus(client, "http://127.0.0.1:" + managementPort + "/actuator/prometheus"),
                     "the scrape is served on the separate loopback listener");
@@ -277,7 +277,7 @@ class MetricsEndpointBoundaryTest {
     private String registerToken(String email) {
         HttpHeaders json = new HttpHeaders();
         json.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
-        ResponseEntity<Map<String, Object>> registered = new RestTemplate().exchange(
+        ResponseEntity<Map<String, Object>> registered = new TestRestClient().exchange(
                 "http://127.0.0.1:" + businessPort + "/api/v1/auth/register",
                 HttpMethod.POST,
                 new HttpEntity<>(Map.of("email", email, "password", "Passw0rd!ForTest", "name", "MetricsProbe"),
@@ -291,11 +291,11 @@ class MetricsEndpointBoundaryTest {
     }
 
     /** Turns a client exception into its status so a 4xx is an assertion, not a crash. */
-    private static HttpStatus toStatus(RestTemplate client, String url) {
+    private static HttpStatus toStatus(TestRestClient client, String url) {
         return toStatus(client, url, null);
     }
 
-    private static HttpStatus toStatus(RestTemplate client, String url, HttpHeaders headers) {
+    private static HttpStatus toStatus(TestRestClient client, String url, HttpHeaders headers) {
         HttpEntity<Void> entity = headers == null ? null : new HttpEntity<>(headers);
         try {
             ResponseEntity<String> response = client.exchange(url, HttpMethod.GET, entity, String.class);

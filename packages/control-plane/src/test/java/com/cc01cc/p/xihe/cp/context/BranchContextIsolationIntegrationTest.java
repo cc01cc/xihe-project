@@ -105,7 +105,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     void setUpUser() {
         String email = "branch-iso-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "BranchIsoTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(regResponse.getStatusCode().is2xxSuccessful(),
                 "registration must succeed, got " + regResponse.getStatusCode());
@@ -444,7 +444,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
         Map<String, Object> body = new HashMap<>();
         body.put("branchId", fx.branchB);
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/internal/v1/context/" + fx.sessionId + "/compact"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -458,7 +458,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
         Map<String, Object> forgedBody = new HashMap<>();
         forgedBody.put("branchId", UUID.randomUUID().toString());
         long eventsBefore = eventCount(fx.sessionId);
-        ResponseEntity<String> forged = restTemplate.exchange(
+        ResponseEntity<String> forged = restClient.exchange(
                 url("/internal/v1/context/" + fx.sessionId + "/compact"),
                 HttpMethod.POST, new HttpEntity<>(forgedBody, headers), String.class);
         assertEquals(HttpStatus.NOT_FOUND, forged.getStatusCode());
@@ -598,7 +598,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     private ResponseEntity<String> exchange(String path) {
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + internalApiToken);
-        return restTemplate.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), String.class);
+        return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), String.class);
     }
 
     private static List<String> contents(ObjectNode snapshot) {

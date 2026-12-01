@@ -121,7 +121,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         String token = writerToken();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        ResponseEntity<Map> other = restTemplate.exchange(url("/api/v1/config/user/user-preference"),
+        ResponseEntity<Map> other = restClient.exchange(url("/api/v1/config/user/user-preference"),
                 HttpMethod.PUT, new HttpEntity<>(Map.of(), headers), Map.class);
         assertEquals(HttpStatus.OK, other.getStatusCode());
         assertNotNull(other.getBody());
@@ -137,7 +137,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
 
-        ResponseEntity<Map> rolesKey = restTemplate.exchange(
+        ResponseEntity<Map> rolesKey = restClient.exchange(
                 url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("roles", "[]", "templates", "[]"), headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, rolesKey.getStatusCode(),
@@ -150,7 +150,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         String retiredTemplate = "[{\"id\":\"" + templateId
                 + "\",\"name\":\"legacy\",\"description\":\"\",\"systemPrompt\":\"legacy\","
                 + "\"toolMode\":\"none\",\"roleId\":\"" + presetId + "\"}]";
-        ResponseEntity<Map> roleIdKey = restTemplate.exchange(
+        ResponseEntity<Map> roleIdKey = restClient.exchange(
                 url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("presets", "[]", "templates", retiredTemplate), headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, roleIdKey.getStatusCode(),
@@ -191,7 +191,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
     private Map<String, Object> putTemplates(String token, Map<String, String> body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(body, headers), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(),

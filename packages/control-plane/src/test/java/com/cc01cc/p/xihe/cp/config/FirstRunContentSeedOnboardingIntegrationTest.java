@@ -127,7 +127,7 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         dumpReadings("baseline");
 
         // ── the real product path: the onboarding UI's register call ─────────────────────────────
-        ResponseEntity<String> registered = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<String> registered = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "first-admin@xihe.test", "password", "first-run-pass-1A",
                         "name", "First Admin"),
                 String.class);
@@ -202,12 +202,12 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         dumpReadings("after-onboarding-register");
 
         // ── reading 2: a second product call inserts nothing ─────────────────────────────────────
-        ResponseEntity<String> login = restTemplate.postForEntity(url("/api/v1/auth/login"),
+        ResponseEntity<String> login = restClient.postForEntity(url("/api/v1/auth/login"),
                 Map.of("identifier", "first-admin@xihe.test", "password", "first-run-pass-1A"),
                 String.class);
         assertEquals(HttpStatus.OK, login.getStatusCode(), "the fresh account can log in");
-        restTemplate.getForEntity(url("/api/v1/auth/bootstrap-status"), String.class);
-        ResponseEntity<String> secondRegistration = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        restClient.getForEntity(url("/api/v1/auth/bootstrap-status"), String.class);
+        ResponseEntity<String> secondRegistration = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "second-user@xihe.test", "password", "second-pass-1A", "name", "Second"),
                 String.class);
         assertEquals(HttpStatus.CREATED, secondRegistration.getStatusCode());

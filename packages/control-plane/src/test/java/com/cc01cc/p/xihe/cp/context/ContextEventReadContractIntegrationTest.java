@@ -86,7 +86,7 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
     void registerAndCreateSession() throws Exception {
         assertThat(request("GET", "/api/v1/health", null, null).statusCode()).isEqualTo(200);
         String email = "context-read-" + UUID.randomUUID() + "@test.com";
-        var registration = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var registration = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "ContextReadContract"), AuthResponse.class);
         assertTrue(registration.getStatusCode().is2xxSuccessful(), "test registration failed");
         assertThat(registration.getBody()).isNotNull();
@@ -200,7 +200,7 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertProblem(request("GET", eventsPath(), wrongToken, null), 401, "AUTHORIZATION_REQUIRED");
         probe("expectedautherror", wrongToken, 401);
         assertProblem(request("GET", eventsPath(), userToken, null), 403, "FORBIDDEN");
-        var other = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var other = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("other-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Other"),
                 AuthResponse.class);
         assertTrue(other.getStatusCode().is2xxSuccessful(), "second registration failed");
