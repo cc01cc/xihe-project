@@ -121,3 +121,31 @@
             RuntimeError::Unsupported { .. }
         ));
     }
+
+    /// task-1723 反证: a primary-root MXC file-worker request must still fetch
+    /// task-1723 反证: primary-root requests must fetch the spec too. Before
+    /// the fix, `root_id = None` skipped `declared_roots`, so the MXC launch
+    /// fell back to the legacy whole-workspace grant and a `scoped` run became
+    /// writable. This guard pins the production source; reintroducing the
+    /// `if root_id.is_some()` gate turns it red.
+    #[test]
+    fn primary_root_mxc_file_worker_fetch_is_unconditional() {
+        let source = include_str!("router.rs");
+        let anchor = source
+            .split("pub(super) async fn execute_mxc_file_operation")
+            .nth(1)
+            .expect("execute_mxc_file_operation body");
+        let fetch = anchor
+            .split("let roots =")
+            .nth(1)
+            .expect("roots fetch");
+        assert!(
+            fetch.trim_start().starts_with("self.ensurer.declared_roots(workspace_id).await?;"),
+            "primary-root MXC worker must fetch the spec unconditionally: {}",
+            fetch.lines().next().unwrap_or("")
+        );
+        assert!(
+            !anchor.contains("if root_id.is_some()"),
+            "root_id must not gate the declared-root fetch"
+        );
+    }

@@ -498,17 +498,18 @@ pub(crate) async fn start_direct_attach_job(
                     .unwrap_or("MXC backend is not available"),
             ));
         }
-        let plan = xihe_runtime::job_mxc_adapter::build_mxc_job(
-            xihe_runtime::job_mxc_adapter::MxcJobRequest {
-                workspace_path: workspace_path.to_string(),
-                command: command.to_string(),
-                args,
-                cwd,
-                env: env.unwrap_or_default(),
-                timeout_secs,
-            },
-            &app.job_engine.output_dir(job_id),
+        let plan = build_direct_attach_mxc_plan(
+            app,
+            ws_id,
+            workspace_path,
+            job_id,
+            command,
+            args,
+            cwd,
+            env.unwrap_or_default(),
+            timeout_secs,
         )
+        .await
         .map_err(job_engine_problem)?;
         return match app.job_engine.start_in_workspace(Some(ws_id), job_id, plan) {
             Ok(_handle) => Ok((
@@ -558,4 +559,41 @@ pub(crate) async fn start_direct_attach_job(
         )),
         Err(error) => Err(job_engine_problem(error)),
     }
+}
+
+/// Resolve the root declarations before building the policy. A fetch failure
+/// is a policy denial: falling back to the legacy whole-workspace grant would
+/// turn an unavailable `scoped` declaration into a writable workspace.
+async fn build_direct_attach_mxc_plan(
+    app: &Arc<AppState>,
+    ws_id: &str,
+    workspace_path: &str,
+    job_id: &str,
+    command: &str,
+    args: Vec<String>,
+    cwd: Option<String>,
+    env: std::collections::BTreeMap<String, String>,
+    timeout_secs: u64,
+) -> Result<xihe_runtime::job_engine::LaunchPlan, xihe_runtime::job_engine::JobEngineError> {
+    let roots = app
+        .workspace_ensurer
+        .declared_roots(ws_id)
+        .await
+        .map_err(|error| {
+            xihe_runtime::job_engine::JobEngineError::PolicyDenied(format!(
+                "declared roots unavailable: {error}"
+            ))
+        })?;
+    xihe_runtime::job_mxc_adapter::build_mxc_job_with_roots(
+        xihe_runtime::job_mxc_adapter::MxcJobRequest {
+            workspace_path: workspace_path.to_string(),
+            command: command.to_string(),
+            args,
+            cwd,
+            env,
+            timeout_secs,
+        },
+        &roots,
+        &app.job_engine.output_dir(job_id),
+    )
 }

@@ -18,6 +18,7 @@
             host_path: None,
             roots: None,
             execution_mode: "docker".to_string(),
+            isolation: None,
         }
     }
 
@@ -78,6 +79,50 @@
         assert_eq!(spec.storage_mode, "direct_attach");
         assert_eq!(spec.host_path.as_deref(), Some("C:/workspace"));
         assert_eq!(spec.execution_mode, "windows-host");
+    }
+
+    #[test]
+    fn spec_root_access_defaults_to_read_and_accepts_explicit_write() {
+        let spec: WorkspaceExecutionSpec = serde_json::from_value(serde_json::json!({
+            "workspaceId": "ws-access",
+            "generation": 2,
+            "sandboxSpecHash": "a".repeat(64),
+            "sandboxSpec": {},
+            "storageBackend": "host_directory",
+            "storageRef": "ws-access",
+            "storageMode": "direct_attach",
+            "hostPath": "C:/workspace",
+            "executionMode": "windows-mxc",
+            "roots": [
+                {"rootId": "ws-access", "hostPath": "C:/workspace"},
+                {"rootId": "root-write", "hostPath": "D:/workspace", "access": "write"}
+            ]
+        }))
+        .expect("access execution spec");
+        let roots = declared_root_list(&spec).expect("resolved roots");
+        assert_eq!(roots.roots[0].access, RootAccess::Read);
+        assert_eq!(roots.roots[1].access, RootAccess::Write);
+        assert_eq!(roots.isolation, IsolationMode::Workspace);
+    }
+
+    #[test]
+    fn spec_isolation_accepts_scoped_and_defaults_to_workspace() {
+        let scoped: WorkspaceExecutionSpec = serde_json::from_value(serde_json::json!({
+            "workspaceId": "ws-scoped",
+            "generation": 2,
+            "sandboxSpecHash": "a".repeat(64),
+            "sandboxSpec": {},
+            "storageBackend": "host_directory",
+            "storageRef": "ws-scoped",
+            "storageMode": "direct_attach",
+            "hostPath": "C:/workspace",
+            "executionMode": "windows-mxc",
+            "isolation": "scoped"
+        }))
+        .expect("scoped execution spec");
+        assert_eq!(scoped.isolation(), IsolationMode::Scoped);
+        let legacy = valid_spec();
+        assert_eq!(legacy.isolation(), IsolationMode::Workspace);
     }
 
     #[test]
@@ -257,13 +302,15 @@
         );
 
         let roots = ensurer.declared_roots("ws-1").await.unwrap();
+        assert_eq!(roots.isolation, IsolationMode::Workspace);
         assert_eq!(
-            roots,
+            roots.paths(),
             vec![
                 ("ws-1".to_string(), "C:/ws/primary".to_string()),
                 ("root-b".to_string(), "D:/ws/root-b".to_string()),
             ]
         );
+        assert!(roots.roots.iter().all(|root| root.access == RootAccess::Read));
         mock.assert_async().await;
     }
 
@@ -304,9 +351,10 @@
 
         let roots = ensurer.declared_roots("ws-1").await.unwrap();
         assert_eq!(
-            roots,
+            roots.paths(),
             vec![("ws-1".to_string(), "C:/ws/legacy".to_string())]
         );
+        assert_eq!(roots.roots[0].access, RootAccess::Read);
         mock.assert_async().await;
     }
 
@@ -320,10 +368,12 @@
         spec.execution_mode = "windows-host".to_string();
         spec.roots = Some(Vec::new());
         spec.host_path = Some("C:/ws/legacy".to_string());
+        let roots = declared_root_list(&spec).unwrap();
         assert_eq!(
-            declared_root_list(&spec).unwrap(),
+            roots.paths(),
             vec![("ws-1".to_string(), "C:/ws/legacy".to_string())]
         );
+        assert_eq!(roots.roots[0].access, RootAccess::Read);
     }
 
     /// BL-415: empty roots plus no hostPath is a hard error, not a panic and not an
@@ -380,9 +430,10 @@
 
         let roots = ensurer.declared_roots("ws-1").await.unwrap();
         assert_eq!(
-            roots,
+            roots.paths(),
             vec![("ws-1".to_string(), "C:/ws/legacy".to_string())]
         );
+        assert_eq!(roots.roots[0].access, RootAccess::Read);
         mock.assert_async().await;
     }
 

@@ -136,7 +136,7 @@ impl AppState {
                 workspace_id,
                 workspace_id,
                 &instance.workspace_path,
-                declared_roots,
+                declared_roots.paths(),
             )
             .await
         {
@@ -176,7 +176,9 @@ impl AppState {
                 self.checkpoints
                     .set_work_tree(workspace_id, PathBuf::from(&instance.workspace_path));
                 match self.workspace_ensurer.declared_roots(workspace_id).await {
-                    Ok(roots) => self.checkpoints.set_declared_roots(workspace_id, roots),
+                    Ok(roots) => self
+                        .checkpoints
+                        .set_declared_roots(workspace_id, roots.paths()),
                     Err(error) => {
                         tracing::warn!(
                             workspace_id,

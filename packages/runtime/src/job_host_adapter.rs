@@ -94,6 +94,7 @@ pub fn host_capability(probe: &BackendCapabilitySnapshot) -> serde_json::Value {
         "canCancel": true,
         "canStreamOutput": true,
         "canIsolateFilesystem": false,
+        "pathScopeAdvisoryOnly": true,
         "available": probe.available,
         "unavailableReason": probe.reason,
         "reason": probe.reason,
@@ -224,6 +225,7 @@ mod tests {
     fn host_capability_marks_no_filesystem_isolation() {
         let capability = host_capability(&probe());
         assert_eq!(capability["canIsolateFilesystem"], false);
+        assert_eq!(capability["pathScopeAdvisoryOnly"], true);
         assert_eq!(capability["canStart"], true);
         assert_eq!(capability["canCancel"], true);
         assert_eq!(capability["canStreamOutput"], true);

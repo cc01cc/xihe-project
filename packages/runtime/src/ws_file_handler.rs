@@ -964,6 +964,7 @@ async fn resolve_request_root(
             .declared_roots(ws_id)
             .await
             .map_err(map_error)?
+            .paths()
     };
     fs::select_root_boundary(&instance.workspace_path, &roots, root_id).map_err(map_error)
 }

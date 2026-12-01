@@ -203,7 +203,7 @@ impl WorkspaceExecutionRouter {
         let roots = if root_id.is_none() {
             Vec::new()
         } else {
-            self.ensurer.declared_roots(workspace_id).await?
+            self.ensurer.declared_roots(workspace_id).await?.paths()
         };
         fs::select_root_boundary(&instance.workspace_path, &roots, root_id)
     }

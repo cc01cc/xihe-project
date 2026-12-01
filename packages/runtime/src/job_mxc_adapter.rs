@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use crate::hydrate::{IsolationMode, ResolvedRoots, RootAccess};
 use crate::job_engine::{JobEngineError, LaunchPlan};
 use crate::process_guard::{
     FilesystemPolicy, MxcEnvError, MxcPolicyRequest, build_mxc_policy_checked, resolve_mxc_env,
@@ -30,18 +31,27 @@ pub fn build_mxc_job(
     request: MxcJobRequest,
     job_output_dir: &Path,
 ) -> Result<LaunchPlan, JobEngineError> {
-    build_mxc_job_with_roots(request, &[], job_output_dir)
+    // Legacy callers without a spec have no access declaration; the historical
+    // whole-workspace grant is `workspace` isolation, not a stronger default.
+    build_mxc_job_with_roots(
+        request,
+        &ResolvedRoots {
+            isolation: IsolationMode::Workspace,
+            roots: Vec::new(),
+        },
+        job_output_dir,
+    )
 }
 
-/// task-979: build the MXC job policy with **every** declared root granted.
+/// task-1723 / D-1982: build the MXC job policy from the resolved root set.
 ///
-/// `roots` is the ordered `(rootId, hostPath)` declaration from the
-/// ExecutionSpec. MXC's own policy already accepts many read/write roots
-/// (`MxcPolicyRequest::read_write_roots: Vec<PathBuf>`); this function is the
-/// adapter-side wiring that turns that capability into per-root grants.
+/// `roots.isolation` decides the primary workspace grant and each declared
+/// root's `access` axis decides which MXC list it lands in. Read roots never
+/// appear in `readwritePaths`; a duplicate path is promoted to write only if
+/// at least one declaration is write, and the conflict is logged.
 pub fn build_mxc_job_with_roots(
     request: MxcJobRequest,
-    roots: &[(String, String)],
+    roots: &ResolvedRoots,
     job_output_dir: &Path,
 ) -> Result<LaunchPlan, JobEngineError> {
     let workspace = PathBuf::from(&request.workspace_path);
@@ -70,19 +80,31 @@ pub fn build_mxc_job_with_roots(
     let mut args = request.args;
     let granted_roots = mxc_granted_roots(&workspace, roots);
     let mut worker_parents = BTreeSet::new();
-    for root in &granted_roots {
+    for root in granted_roots
+        .readonly
+        .iter()
+        .chain(&granted_roots.readwrite)
+    {
         if let Some(parent) = root.parent() {
             worker_parents.insert(parent.to_path_buf());
         }
     }
     if file_worker {
-        for (root_id, host_path) in roots {
+        for root in &roots.roots {
             args.push("--root".to_string());
-            args.push(format!("{root_id}={host_path}"));
+            args.push(format!("{}={}", root.root_id, root.host_path));
         }
     }
     // task-544: the worker identifies itself through its argv (`--file-worker`),
     // so its empty-env path carries only the startup allowlist.
+    let MxcGrantedRoots {
+        readonly,
+        readwrite,
+    } = granted_roots;
+    let mut policy_readonly = readonly.clone();
+    if file_worker {
+        policy_readonly.extend(worker_parents);
+    }
     let policy = build_mxc_policy_checked(&MxcPolicyRequest {
         program: request.command,
         args,
@@ -93,12 +115,8 @@ pub fn build_mxc_job_with_roots(
         // parent on MXC. Keep this extra read grant limited to the fixed
         // file-worker executable; its lexical/canonical checks still reject
         // every caller-supplied path outside WorkspaceStorage.
-        read_only_roots: if file_worker {
-            worker_parents.into_iter().collect()
-        } else {
-            Vec::new()
-        },
-        read_write_roots: granted_roots.clone(),
+        read_only_roots: policy_readonly,
+        read_write_roots: readwrite.clone(),
     })
     .map_err(policy_env_error)?;
     std::fs::create_dir_all(job_output_dir).map_err(|error| {
@@ -130,8 +148,8 @@ pub fn build_mxc_job_with_roots(
         timeout_ms: request.timeout_secs.saturating_mul(1_000),
         shell: false,
         grants: FilesystemPolicy {
-            read_only_roots: Vec::new(),
-            read_write_roots: granted_roots,
+            read_only_roots: readonly,
+            read_write_roots: readwrite,
         },
         policy_artifact: Some(policy_path),
     })
@@ -141,20 +159,84 @@ fn policy_env_error(error: MxcEnvError) -> JobEngineError {
     JobEngineError::PolicyDenied(format!("{}: {error}", error.code()))
 }
 
-/// task-979: the primary root plus every declared root, de-duplicated by path.
-fn mxc_granted_roots(workspace: &Path, roots: &[(String, String)]) -> Vec<PathBuf> {
-    let mut granted = vec![workspace.to_path_buf()];
-    for (_, host_path) in roots {
-        let trimmed = host_path.trim();
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct MxcGrantedRoots {
+    readonly: Vec<PathBuf>,
+    readwrite: Vec<PathBuf>,
+}
+
+/// task-1723: split the primary workspace and declared roots by access.
+///
+/// Path de-duplication is case-insensitive on Windows (the same physical root
+/// must not appear in both MXC lists); a write declaration wins over a read
+/// declaration for the same path and the promotion is logged.
+fn mxc_granted_roots(workspace: &Path, roots: &ResolvedRoots) -> MxcGrantedRoots {
+    let mut grants = MxcGrantedRoots::default();
+    let workspace_access = if roots.isolation.is_scoped() {
+        None
+    } else {
+        Some(RootAccess::Write)
+    };
+    if let Some(access) = workspace_access {
+        add_grant(&mut grants, workspace.to_path_buf(), access, "workspace");
+    }
+    for root in &roots.roots {
+        let trimmed = root.host_path.trim();
         if trimmed.is_empty() {
             continue;
         }
         let path = PathBuf::from(trimmed);
-        if path.is_absolute() && !granted.contains(&path) {
-            granted.push(path);
+        if path.is_absolute() {
+            add_grant(&mut grants, path, root.access, &root.root_id);
         }
     }
-    granted
+    grants
+}
+
+fn add_grant(grants: &mut MxcGrantedRoots, path: PathBuf, access: RootAccess, root_id: &str) {
+    let key = grant_key(&path);
+    if grants
+        .readwrite
+        .iter()
+        .any(|existing| grant_key(existing) == key)
+    {
+        if !grants
+            .readonly
+            .iter()
+            .any(|existing| grant_key(existing) == key)
+        {
+            tracing::debug!(root_id, path = %path.display(), "MXC write grant already present");
+        }
+        return;
+    }
+    if access.is_write() {
+        if let Some(index) = grants
+            .readonly
+            .iter()
+            .position(|existing| grant_key(existing) == key)
+        {
+            grants.readonly.remove(index);
+            tracing::warn!(
+                root_id,
+                path = %path.display(),
+                "MXC root declared both read and write; promoting to write"
+            );
+        }
+        grants.readwrite.push(path);
+    } else if !grants
+        .readonly
+        .iter()
+        .any(|existing| grant_key(existing) == key)
+    {
+        grants.readonly.push(path);
+    }
+}
+
+fn grant_key(path: &Path) -> String {
+    path.to_string_lossy()
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_lowercase()
 }
 
 /// 0390-shaped capability for the MXC backend; `canIsolateFilesystem=true` is
@@ -283,13 +365,21 @@ mod tests {
                 env: BTreeMap::new(),
                 timeout_secs: 30,
             },
-            &[
-                (
-                    "ws-primary".to_string(),
-                    primary.to_string_lossy().into_owned(),
-                ),
-                ("root-b".to_string(), second.to_string_lossy().into_owned()),
-            ],
+            &crate::hydrate::ResolvedRoots {
+                isolation: IsolationMode::Workspace,
+                roots: vec![
+                    crate::hydrate::DeclaredRoot {
+                        root_id: "ws-primary".to_string(),
+                        host_path: primary.to_string_lossy().into_owned(),
+                        access: RootAccess::Write,
+                    },
+                    crate::hydrate::DeclaredRoot {
+                        root_id: "root-b".to_string(),
+                        host_path: second.to_string_lossy().into_owned(),
+                        access: RootAccess::Write,
+                    },
+                ],
+            },
             &root,
         )
         .expect("mxc multi-root plan");
@@ -323,6 +413,349 @@ mod tests {
             "{command_line}"
         );
         std::fs::remove_dir_all(root).expect("remove adapter test output");
+    }
+
+    fn resolved_roots(
+        isolation: IsolationMode,
+        roots: &[(&str, &Path, RootAccess)],
+    ) -> ResolvedRoots {
+        ResolvedRoots {
+            isolation,
+            roots: roots
+                .iter()
+                .map(
+                    |(root_id, host_path, access)| crate::hydrate::DeclaredRoot {
+                        root_id: root_id.to_string(),
+                        host_path: host_path.to_string_lossy().into_owned(),
+                        access: *access,
+                    },
+                )
+                .collect(),
+        }
+    }
+
+    fn policy_lists(plan: &LaunchPlan) -> (Vec<String>, Vec<String>) {
+        let policy_path = plan.policy_artifact.as_deref().expect("policy artifact");
+        let policy: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(policy_path).expect("policy file"))
+                .expect("policy json");
+        let readonly = policy["filesystem"]["readonlyPaths"]
+            .as_array()
+            .expect("readonlyPaths")
+            .iter()
+            .filter_map(|value| value.as_str().map(str::to_string))
+            .collect();
+        let readwrite = policy["filesystem"]["readwritePaths"]
+            .as_array()
+            .expect("readwritePaths")
+            .iter()
+            .filter_map(|value| value.as_str().map(str::to_string))
+            .collect();
+        (readonly, readwrite)
+    }
+
+    fn normalize(path: &Path) -> String {
+        path.to_string_lossy()
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_lowercase()
+    }
+
+    #[test]
+    fn read_root_never_lands_in_readwrite_paths() {
+        let root = PathBuf::from("target/.tmp")
+            .join(format!("xihe-mxc-access-read-{}", uuid::Uuid::new_v4()));
+        let primary = std::env::temp_dir().join("xihe-mxc-access-primary");
+        let read_only = std::env::temp_dir().join("xihe-mxc-access-readonly");
+        let plan = build_mxc_job_with_roots(
+            MxcJobRequest {
+                workspace_path: primary.to_string_lossy().into_owned(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                cwd: None,
+                env: BTreeMap::new(),
+                timeout_secs: 5,
+            },
+            &resolved_roots(
+                IsolationMode::Scoped,
+                &[
+                    ("ws-primary", &primary, RootAccess::Write),
+                    ("read-only", &read_only, RootAccess::Read),
+                ],
+            ),
+            &root,
+        )
+        .expect("mxc read policy");
+        let (readonly, readwrite) = policy_lists(&plan);
+        let read_only_key = normalize(&read_only);
+        assert!(
+            readonly
+                .iter()
+                .any(|path| normalize(Path::new(path)) == read_only_key),
+            "read grant must be present: {readonly:?}"
+        );
+        assert!(
+            readwrite
+                .iter()
+                .all(|path| normalize(Path::new(path)) != read_only_key),
+            "read grant leaked into readwritePaths: {readwrite:?}"
+        );
+        assert!(
+            plan.grants
+                .read_write_roots
+                .iter()
+                .all(|path| normalize(path) != read_only_key),
+            "LaunchPlan write grants leaked: {:?}",
+            plan.grants.read_write_roots
+        );
+        std::fs::remove_dir_all(root).expect("remove adapter test output");
+    }
+
+    #[test]
+    fn write_root_lands_in_readwrite_paths() {
+        let root = PathBuf::from("target/.tmp")
+            .join(format!("xihe-mxc-access-write-{}", uuid::Uuid::new_v4()));
+        let primary = std::env::temp_dir().join("xihe-mxc-access-write-primary");
+        let writable = std::env::temp_dir().join("xihe-mxc-access-writable");
+        let plan = build_mxc_job_with_roots(
+            MxcJobRequest {
+                workspace_path: primary.to_string_lossy().into_owned(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                cwd: None,
+                env: BTreeMap::new(),
+                timeout_secs: 5,
+            },
+            &resolved_roots(
+                IsolationMode::Scoped,
+                &[
+                    ("ws-primary", &primary, RootAccess::Read),
+                    ("writable", &writable, RootAccess::Write),
+                ],
+            ),
+            &root,
+        )
+        .expect("mxc write policy");
+        let (_, readwrite) = policy_lists(&plan);
+        let writable_key = normalize(&writable);
+        assert!(
+            readwrite
+                .iter()
+                .any(|path| normalize(Path::new(path)) == writable_key),
+            "write grant missing from readwritePaths: {readwrite:?}"
+        );
+        std::fs::remove_dir_all(root).expect("remove adapter test output");
+    }
+
+    #[test]
+    fn scoped_workspace_primary_root_is_not_writable_and_workspace_mode_is() {
+        let root = PathBuf::from("target/.tmp")
+            .join(format!("xihe-mxc-access-scope-{}", uuid::Uuid::new_v4()));
+        let primary = std::env::temp_dir().join("xihe-mxc-access-scope-primary");
+        let scoped = build_mxc_job_with_roots(
+            MxcJobRequest {
+                workspace_path: primary.to_string_lossy().into_owned(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                cwd: None,
+                env: BTreeMap::new(),
+                timeout_secs: 5,
+            },
+            &resolved_roots(
+                IsolationMode::Scoped,
+                &[("ws-primary", &primary, RootAccess::Read)],
+            ),
+            &root,
+        )
+        .expect("scoped policy");
+        let (_, readwrite) = policy_lists(&scoped);
+        assert!(
+            readwrite.is_empty(),
+            "scoped primary must not be auto-writable: {readwrite:?}"
+        );
+
+        let workspace_mode_root = root.join("workspace-mode");
+        let workspace_mode = build_mxc_job_with_roots(
+            MxcJobRequest {
+                workspace_path: primary.to_string_lossy().into_owned(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                cwd: None,
+                env: BTreeMap::new(),
+                timeout_secs: 5,
+            },
+            &resolved_roots(
+                IsolationMode::Workspace,
+                &[("ws-primary", &primary, RootAccess::Read)],
+            ),
+            &workspace_mode_root,
+        )
+        .expect("workspace policy");
+        let (_, readwrite) = policy_lists(&workspace_mode);
+        assert!(
+            readwrite
+                .iter()
+                .any(|path| normalize(Path::new(path)) == normalize(&primary)),
+            "workspace isolation must write-grant the primary: {readwrite:?}"
+        );
+        std::fs::remove_dir_all(root).expect("remove adapter test output");
+    }
+
+    #[test]
+    fn same_path_read_and_write_promotes_to_write() {
+        let root = PathBuf::from("target/.tmp")
+            .join(format!("xihe-mxc-access-conflict-{}", uuid::Uuid::new_v4()));
+        let primary = std::env::temp_dir().join("xihe-mxc-access-conflict-primary");
+        let plan = build_mxc_job_with_roots(
+            MxcJobRequest {
+                workspace_path: primary.to_string_lossy().into_owned(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                cwd: None,
+                env: BTreeMap::new(),
+                timeout_secs: 5,
+            },
+            &resolved_roots(
+                IsolationMode::Scoped,
+                &[
+                    ("same-read", &primary, RootAccess::Read),
+                    ("same-write", &primary, RootAccess::Write),
+                ],
+            ),
+            &root,
+        )
+        .expect("conflict policy");
+        let (readonly, readwrite) = policy_lists(&plan);
+        let primary_key = normalize(&primary);
+        assert_eq!(
+            readonly
+                .iter()
+                .filter(|path| normalize(Path::new(path)) == primary_key)
+                .count(),
+            0,
+            "write must remove the read copy: {readonly:?}"
+        );
+        assert_eq!(
+            readwrite
+                .iter()
+                .filter(|path| normalize(Path::new(path)) == primary_key)
+                .count(),
+            1,
+            "write grant must appear exactly once: {readwrite:?}"
+        );
+        std::fs::remove_dir_all(root).expect("remove adapter test output");
+    }
+
+    /// D-1982 decision: a read-only parent plus a writable child means the
+    /// child wins for its subtree and the parent stays read-only outside it.
+    ///
+    /// This is the real MXC 0.8.0 behavior measured on 2026-12-01 with
+    /// `wxc-exec.exe --probe` reporting `base-container`:
+    /// child write succeeded, parent write failed with `EPERM`. The test is
+    /// opt-in because it requires a verified MXC binary; absent that it is
+    /// UNMEASURED, never a silent skip reported as PASS.
+    ///
+    /// Run:
+    /// `$env:XIHE_MXC_EXECUTABLE='<wxc-exec.exe>'; cargo test --locked --lib
+    ///  job_mxc_adapter::tests::mxc_parent_readonly_child_readwrite_priority_probe
+    ///  -- --ignored --nocapture`
+    #[test]
+    #[ignore = "requires verified wxc-exec; set XIHE_MXC_EXECUTABLE to run"]
+    fn mxc_parent_readonly_child_readwrite_priority_probe() {
+        let executable = std::env::var("XIHE_MXC_EXECUTABLE")
+            .expect("XIHE_MXC_EXECUTABLE must point at wxc-exec.exe");
+        assert!(
+            Path::new(&executable).is_file(),
+            "wxc-exec not found: {executable}"
+        );
+        let base =
+            std::env::temp_dir().join(format!("xihe-mxc-priority-probe-{}", uuid::Uuid::new_v4()));
+        let parent = base.join("parent");
+        let child = parent.join("child");
+        std::fs::create_dir_all(&child).expect("priority probe tree");
+        let child_marker = child.join("child-write.txt");
+        let parent_marker = parent.join("parent-write.txt");
+        let node = std::process::Command::new("where")
+            .arg("node")
+            .output()
+            .ok()
+            .and_then(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .next()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty())
+                    .map(str::to_string)
+            })
+            .expect("node.exe on PATH");
+        let node_dir = Path::new(&node).parent().expect("node dir");
+        let script = format!(
+            concat!(
+                "const fs=require('fs');const r={{childWrite:false,parentWrite:false}};",
+                "try{{fs.writeFileSync(String.raw`{}`,'child');r.childWrite=true}}catch(e){{r.childError=String(e)}};",
+                "try{{fs.writeFileSync(String.raw`{}`,'parent');r.parentWrite=true}}catch(e){{r.parentError=String(e)}};",
+                "console.log(JSON.stringify(r));"
+            ),
+            child_marker.display(),
+            parent_marker.display()
+        );
+        let policy_path = base.join("policy.json");
+        let policy = serde_json::json!({
+            "version": "0.8.0-alpha",
+            "containment": "processcontainer",
+            "process": {
+                "commandLine": format!("\"{}\" -e \"{}\"", node, script.replace('"', "\\\"").replace('\\', "\\\\")),
+                "cwd": child.to_string_lossy(),
+                "timeout": 30000
+            },
+            "filesystem": {
+                "readonlyPaths": [node_dir.to_string_lossy(), base.parent().unwrap_or(&base).to_string_lossy(), parent.to_string_lossy()],
+                "readwritePaths": [child.to_string_lossy()]
+            },
+            "fallback": { "allowDaclMutation": true },
+            "network": {
+                "egress": { "default": "allow" },
+                "ingress": { "default": "allow", "hostLoopback": "allow" }
+            },
+            "processContainer": {
+                "capabilities": ["internetClient", "privateNetworkClientServer"]
+            },
+            "ui": { "disable": false }
+        });
+        std::fs::write(&policy_path, serde_json::to_vec_pretty(&policy).unwrap())
+            .expect("priority policy");
+        let output = std::process::Command::new(&executable)
+            .arg(&policy_path)
+            .output()
+            .expect("run wxc-exec priority probe");
+        println!(
+            "task-1723 priority probe stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        println!(
+            "task-1723 priority probe stdout: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        assert!(output.status.success(), "wxc-exec priority probe failed");
+        let json_line = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .rfind(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .expect("probe output line");
+        let result: serde_json::Value = serde_json::from_str(&json_line).expect("probe JSON");
+        assert_eq!(result["childWrite"], true, "child grant must win: {result}");
+        assert_eq!(
+            result["parentWrite"], false,
+            "parent read-only must still deny writes outside the child: {result}"
+        );
+        assert!(
+            result["parentError"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("EPERM"),
+            "parent denial must be an OS EPERM: {result}"
+        );
+        std::fs::remove_dir_all(&base).expect("remove priority probe tree");
     }
 
     /// task-544: a file-worker job must not force the caller-environment merge.

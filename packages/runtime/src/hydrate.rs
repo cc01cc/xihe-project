@@ -50,6 +50,42 @@ pub struct WorkspaceExecutionSpec {
     pub roots: Option<Vec<SpecRoot>>,
     #[serde(rename = "executionMode", default = "default_execution_mode")]
     pub execution_mode: String,
+    /// CP-owned run permission snapshot result. Absent on legacy specs,
+    /// which preserve the pre-D-1982 `workspace` behaviour.
+    #[serde(rename = "isolation", default)]
+    pub isolation: Option<IsolationMode>,
+}
+
+/// Root access axis. `Read` is the default so a legacy spec that never declared
+/// an access value cannot silently become writable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RootAccess {
+    Read,
+    Write,
+}
+
+impl RootAccess {
+    pub fn is_write(self) -> bool {
+        matches!(self, Self::Write)
+    }
+}
+
+/// Isolation mode supplied by the run permission snapshot (CP-owned schema).
+///
+/// Runtime only consumes the result: `scoped` means the CP narrowed the roots
+/// for this run, while `workspace` keeps the pre-D-1982 whole-workspace grant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IsolationMode {
+    Scoped,
+    Workspace,
+}
+
+impl IsolationMode {
+    pub fn is_scoped(self) -> bool {
+        matches!(self, Self::Scoped)
+    }
 }
 
 /// PLAN-0639 M1: one entry of `WorkspaceExecutionSpec.roots`.
@@ -59,6 +95,8 @@ pub struct SpecRoot {
     pub root_id: String,
     #[serde(rename = "hostPath")]
     pub host_path: String,
+    #[serde(rename = "access", default = "default_root_access")]
+    pub access: RootAccess,
 }
 
 fn default_storage_mode() -> String {
@@ -67,6 +105,51 @@ fn default_storage_mode() -> String {
 
 fn default_execution_mode() -> String {
     "docker".to_string()
+}
+
+fn default_root_access() -> RootAccess {
+    RootAccess::Read
+}
+
+/// The resolved root set handed to filesystem/exec consumers.
+///
+/// This is the one place where `SpecRoot` defaults and isolation are applied.
+/// Consumers that only need path routing use [`Self::paths`]; the MXC adapter
+/// receives the full value so its policy never re-derives access or isolation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeclaredRoot {
+    pub root_id: String,
+    pub host_path: String,
+    pub access: RootAccess,
+}
+
+impl DeclaredRoot {
+    pub fn as_pair(&self) -> (String, String) {
+        (self.root_id.clone(), self.host_path.clone())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedRoots {
+    pub isolation: IsolationMode,
+    pub roots: Vec<DeclaredRoot>,
+}
+
+impl ResolvedRoots {
+    /// Path-only projection for checkpoint/watcher consumers that do not
+    /// decide access; access is still enforced at the MXC/exec seam.
+    pub fn paths(&self) -> Vec<(String, String)> {
+        self.roots.iter().map(DeclaredRoot::as_pair).collect()
+    }
+}
+
+impl Default for ResolvedRoots {
+    fn default() -> Self {
+        Self {
+            isolation: IsolationMode::Workspace,
+            roots: Vec::new(),
+        }
+    }
 }
 
 /// BL-415: resolve the declared root list from a fetched ExecutionSpec.
@@ -78,17 +161,31 @@ fn default_execution_mode() -> String {
 /// on every MCP call. An empty list is therefore handled exactly like an absent one:
 /// fall back to `hostPath` (primary root id = workspace id). A spec that declares
 /// neither still fails closed instead of inventing a boundary.
-fn declared_root_list(spec: &WorkspaceExecutionSpec) -> Result<Vec<(String, String)>> {
+fn declared_root_list(spec: &WorkspaceExecutionSpec) -> Result<ResolvedRoots> {
     if let Some(roots) = spec.roots.as_deref().filter(|roots| !roots.is_empty()) {
-        return Ok(roots
-            .iter()
-            .map(|root| (root.root_id.clone(), root.host_path.clone()))
-            .collect());
+        let isolation = spec.isolation();
+        return Ok(ResolvedRoots {
+            isolation,
+            roots: roots
+                .iter()
+                .map(|root| DeclaredRoot {
+                    root_id: root.root_id.clone(),
+                    host_path: root.host_path.clone(),
+                    access: root.access,
+                })
+                .collect(),
+        });
     }
     match spec.host_path.as_deref().map(str::trim) {
-        Some(host_path) if !host_path.is_empty() => {
-            Ok(vec![(spec.workspace_id.clone(), host_path.to_string())])
-        }
+        Some(host_path) if !host_path.is_empty() => Ok(ResolvedRoots {
+            isolation: spec.isolation(),
+            // Legacy specs predate the access axis; read is the fail-closed default.
+            roots: vec![DeclaredRoot {
+                root_id: spec.workspace_id.clone(),
+                host_path: host_path.to_string(),
+                access: RootAccess::Read,
+            }],
+        }),
         _ => Err(RuntimeError::InvalidExecutionSpec {
             workspace_id: spec.workspace_id.clone(),
             detail: "execution spec declares no roots".to_string(),
@@ -97,6 +194,10 @@ fn declared_root_list(spec: &WorkspaceExecutionSpec) -> Result<Vec<(String, Stri
 }
 
 impl WorkspaceExecutionSpec {
+    pub fn isolation(&self) -> IsolationMode {
+        self.isolation.unwrap_or(IsolationMode::Workspace)
+    }
+
     pub fn validate_for_workspace(&self, workspace_id: &str) -> Result<()> {
         if self.workspace_id != workspace_id {
             return Err(RuntimeError::InvalidExecutionSpec {
@@ -370,7 +471,7 @@ impl WorkspaceEnsurer {
     /// neither fail closed. Callers feed the result to
     /// `fs::select_root_boundary` — this is the only Runtime read of the
     /// root declaration outside materialization.
-    pub async fn declared_roots(&self, workspace_id: &str) -> Result<Vec<(String, String)>> {
+    pub async fn declared_roots(&self, workspace_id: &str) -> Result<ResolvedRoots> {
         let spec = self.client.fetch_for_workspace(workspace_id).await?;
         declared_root_list(&spec)
     }
@@ -507,7 +608,7 @@ impl WorkspaceEnsurer {
                 Ok(declared) => declared,
                 Err(error) => return self.failure(workspace_id, error).await,
             };
-            let primary = PathBuf::from(&declared[0].1);
+            let primary = PathBuf::from(&declared.roots[0].host_path);
             match tokio::fs::canonicalize(&primary).await {
                 Ok(path) if path.is_dir() => path,
                 Ok(_) => {

@@ -14,15 +14,14 @@ impl WorkspaceExecutionRouter {
         mut payload: Value,
         binary: Option<&[u8]>,
     ) -> Result<Value> {
-        // Primary-root requests keep the pre-979 path (no spec fetch); a
-        // declared-root request loads the table so the worker can route by
-        // rootId and the MXC policy can grant every root.
-        let roots = if root_id.is_some() {
-            self.ensurer.declared_roots(workspace_id).await?
-        } else {
-            Vec::new()
-        };
-        let boundary = fs::select_root_boundary(primary_path, &roots, root_id)?;
+        // task-1723: an MXC file-worker launch must always derive its grant
+        // from the same spec as the boundary check. Primary-root requests
+        // included: skipping the fetch there would leave the plan with no
+        // isolation and let the legacy workspace write grant reappear under
+        // `scoped`.
+        let roots = self.ensurer.declared_roots(workspace_id).await?;
+        let root_paths = roots.paths();
+        let boundary = fs::select_root_boundary(primary_path, &root_paths, root_id)?;
         let target_path = boundary.host_path.to_string_lossy().into_owned();
         if let Some(root_id) = root_id {
             payload["rootId"] = Value::String(root_id.to_string());

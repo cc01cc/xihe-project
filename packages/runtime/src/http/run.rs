@@ -265,7 +265,12 @@ pub(crate) async fn run() -> anyhow::Result<()> {
                         .await
                         .unwrap_or_default();
                     if let Err(error) = service_workspace_event_watchers
-                        .ensure(&ws_id, &ws_id, &instance.workspace_path, declared_roots)
+                        .ensure(
+                            &ws_id,
+                            &ws_id,
+                            &instance.workspace_path,
+                            declared_roots.paths(),
+                        )
                         .await
                     {
                         tracing::warn!(
