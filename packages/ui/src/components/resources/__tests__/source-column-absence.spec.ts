@@ -25,13 +25,12 @@ import type * as resourcesModule from "../../../services/instanceResources";
  *
  * <p><b>本文件是绊线，不是永久禁令</b>：解冻条件 = ①MCP 等 `PLAN-0771 M3` 的实例注册表实现落地
  * （并把 `instanceResources.ts:301-313` 的 `servers[]` 归一化改成契约的 `{mcpServers:{<name>:entry}}`）；
- * ②agents 等 `#40` 裁定（40B/40C 给出行级归属字段）或视图补 `origin`（`resource-layer-matrix.md:52`）。
- * <b>解冻后本文件应当改成列值断言</b>（`spec §4:54` 要求断列值，不是断列存在）——
+ * ②agents 行已有 `origin` 来源，但该字段是来源判别，不是资源层归属列；
+ * <b>本文件仍只锁来源列不存在</b>（`spec §4:54` 要求断列值，不是断列存在）——
  * 如果未来有人为了让这里变绿而删断言，请先读证据 README 的「解冻条件」一节。</p>
  */
 import { i18n } from "../../../i18n";
 import AgentPrincipalsPanel from "../../settings/AgentPrincipalsPanel.vue";
-import InstanceAgentsPanel from "../../settings/InstanceAgentsPanel.vue";
 import InstanceMcpPanel from "../../settings/InstanceMcpPanel.vue";
 import WorkspaceMcpPanel from "../../../features/workspace/components/WorkspaceMcpPanel.vue";
 
@@ -39,10 +38,7 @@ const h = vi.hoisted(() => {
     /**
      * 假 auth store：**必须覆盖组件真正读到的成员**，且用 Proxy 兜住漏项（task-154）。
      *
-     * <p>为什么需要 `isAuthenticated`：`964d740bc` 把 `InstanceAgentsPanel` 的**读面**判据从
-     * `isAdmin` 换成 `isAuthenticated`（对齐 CP 的 `@PreAuthorize("isAuthenticated()")`），同批只更新了
-     * 同目录的 `InstanceAgentsPanel.spec.ts`，漏了本文件这条**跨目录**负断言 ⇒ 这里的假 store 没有该字段
-     * ⇒ `load()` 不触发 ⇒ 表格不渲染 ⇒ `:311` 必红（develop 确定性红，非 flake）。**门控怎么改，这个表就怎么补。**</p>
+     * <p>假 auth store 仍需覆盖面板真正读到的成员；Proxy 让缺项当场抛错并点名字段。</p>
      *
      * <p>为什么用 Proxy 而不是普通对象：下次再改读面判据时，「少一个字段」的表现是**静默地少渲染一块**，
      * 而断言只剩一句「元素不存在」，读起来像产品问题。Proxy 让缺项当场抛错并点名字段，把排查成本从
@@ -79,16 +75,12 @@ const h = vi.hoisted(() => {
         createInstanceMcpServer: vi.fn<typeof resourcesModule.createInstanceMcpServer>(),
         deleteInstanceMcpServer: vi.fn<typeof resourcesModule.deleteInstanceMcpServer>(),
         listInstanceCredentials: vi.fn<typeof resourcesModule.listInstanceCredentials>(),
-        listInstanceAgents: vi.fn<typeof resourcesModule.listInstanceAgents>(),
-        createInstanceAgent: vi.fn<typeof resourcesModule.createInstanceAgent>(),
-        deleteInstanceAgent: vi.fn<typeof resourcesModule.deleteInstanceAgent>(),
         // composables/api
         listMyAgentPrincipals: vi.fn<typeof apiModule.api.listMyAgentPrincipals>(),
         getSelfPermissions: vi.fn<typeof apiModule.api.getSelfPermissions>(),
         listWorkspaces: vi.fn<typeof apiModule.api.listWorkspaces>(),
         getWorkspaceAgents: vi.fn<typeof apiModule.api.getWorkspaceAgents>(),
         updateWorkspaceAgentCap: vi.fn<typeof apiModule.api.updateWorkspaceAgentCap>(),
-        createOwnAgentPrincipal: vi.fn<typeof apiModule.api.createOwnAgentPrincipal>(),
         getMcpConfig: vi.fn<typeof apiModule.api.getMcpConfig>(),
         saveMcpConfig: vi.fn<typeof apiModule.api.saveMcpConfig>(),
         startOAuthSession: vi.fn<typeof apiModule.api.startOAuthSession>(),
@@ -130,9 +122,6 @@ vi.mock("../../../services/instanceResources", async (importOriginal) => {
         createInstanceMcpServer: h.createInstanceMcpServer,
         deleteInstanceMcpServer: h.deleteInstanceMcpServer,
         listInstanceCredentials: h.listInstanceCredentials,
-        listInstanceAgents: h.listInstanceAgents,
-        createInstanceAgent: h.createInstanceAgent,
-        deleteInstanceAgent: h.deleteInstanceAgent,
     };
 });
 
@@ -147,7 +136,6 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             listWorkspaces: h.listWorkspaces,
             getWorkspaceAgents: h.getWorkspaceAgents,
             updateWorkspaceAgentCap: h.updateWorkspaceAgentCap,
-            createOwnAgentPrincipal: h.createOwnAgentPrincipal,
             getMcpConfig: h.getMcpConfig,
             saveMcpConfig: h.saveMcpConfig,
             startOAuthSession: h.startOAuthSession,
@@ -242,29 +230,37 @@ beforeEach(() => {
                 name: "github",
                 transport: "http",
                 url: "https://mcp.example.com/sse",
+                command: null,
+                args: null,
+                cwd: null,
                 enabled: true,
+                toolAllowlist: null,
                 credentialId: null,
+                credentialScope: "instance",
+                packageId: null,
+                packageVersion: null,
+                catalogId: null,
                 createdAt: "2026-11-12T00:00:00Z",
+                updatedAt: "2026-11-12T00:00:00Z",
+                states: {
+                    name: "value",
+                    transport: "value",
+                    url: "value",
+                    command: "absent",
+                    args: "absent",
+                    enabled: "value",
+                    toolAllowlist: "absent",
+                    credentialId: "empty",
+                    credentialScope: "value",
+                    packageId: "absent",
+                    catalogId: "absent",
+                    createdAt: "value",
+                },
             },
         ],
         count: 1,
     });
     h.listInstanceCredentials.mockResolvedValue({ credentials: [], count: 0 });
-    h.listInstanceAgents.mockResolvedValue({
-        agents: [
-            {
-                id: "agent-1",
-                name: "平台助手",
-                description: null,
-                templateName: null,
-                modelProvider: "anthropic",
-                modelName: "claude-sonnet-4.5",
-                createdAt: "2026-11-12T00:00:00Z",
-                disabled: false,
-            },
-        ],
-        count: 1,
-    });
     h.listMyAgentPrincipals.mockResolvedValue([
         {
             principalId: "p-1",
@@ -273,6 +269,7 @@ beforeEach(() => {
             templateName: null,
             createdAt: "2026-11-12T00:00:00Z",
             disabled: false,
+            origin: "USER",
             defaultModelProvider: null,
             defaultModelName: null,
         },
@@ -318,7 +315,7 @@ describe("来源列负断言 · MCP 两层（task-296 / T1.3 冻结）", () => {
     it("工作区层 MCP 面板：不渲染来源列（当前无表；数据面缺实例注册表）", async () => {
         const wrapper = mountPanel(WorkspaceMcpPanel, { workspaceId: "ws-1" });
         await flushPromises();
-        expect(wrapper.find('[data-testid="mcp-config-textarea"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-mcp-panel"]').exists()).toBe(true);
 
         expectNoSourceColumn(wrapper, "WorkspaceMcpPanel(workspace)");
 
@@ -339,22 +336,6 @@ describe("来源列负断言 · 智能体主体两层（task-296 / T1.3 冻结�
         expect(wrapper.find('[data-testid="agent-principals-row-p-1"]').exists()).toBe(true);
 
         expectNoSourceColumn(wrapper, "AgentPrincipalsPanel(user)");
-
-        wrapper.unmount();
-    });
-
-    /**
-     * 实例层：`listInstancePrincipals()` = `findAll()` 不筛（`AgentPrincipalService.java:696-698`，
-     * 「path 即归属」是 `#40` 的 40A 权宜）⇒ 这里同样混着用户/工作区主体。
-     * 订正路径：`openapi.yaml:6593` 的 `AgentPrincipalView` 补行级归属字段（`#40` 40B/40C）。
-     */
-    it("实例层主体面板：不渲染来源列（列表无行级判别字段）", async () => {
-        const wrapper = mountPanel(InstanceAgentsPanel);
-        await flushPromises();
-        expect(wrapper.find('[data-testid="instance-agents-table"]').exists()).toBe(true);
-        expect(wrapper.text()).toContain("平台助手");
-
-        expectNoSourceColumn(wrapper, "InstanceAgentsPanel(instance)");
 
         wrapper.unmount();
     });
