@@ -1,7 +1,7 @@
 # Workspace 文件事件
 
 > 契约状态：`proposed`  
-> 实现状态：`partial`（持久身份与 CP ingress 已落地；订阅执行仍归后续卡）  
+> 实现状态：`partial`（持久身份、CP ingress 与显式文件订阅已落地；真实 watcher 全链路未验收）
 > Owner：Runtime watcher（持久 spool）+ CP trigger ingress/sequence/SSE 映射  
 > 消费者：UI Workspace store、CP refresh、Runtime file tools  
 > 来源：PLAN-0389、PLAN-0350、DEV-015  
@@ -30,6 +30,15 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 - watcher 与 Runtime ingress 只能登记事实，不得直接启动 Session、Agent run 或 Workspace Job。
 - 文件事件只有登记成功并完成订阅 fan-out 后，才允许由固定 Action 执行器消费。
 - Action 必须是 `notify_human`、`start_agent_run` 或 `start_workspace_job` 之一。
+- 订阅管理复用 `trigger_subscriptions` 与 `trigger_deliveries`，不建第二张订阅表或第二套事件总线。
+- 文件订阅只接受 `eventType=workspace.file.changed`。
+- `filter` 必须含非空 `pathPrefixes` 与 `changeTypes`，change type 只允许 `created/modified/deleted`。
+- `start_agent_run` 必须显式给出 `sessionId` 与 `prompt`；`start_workspace_job` 必须显式给出 `command`。
+- `notify_human` 只能使用 `self/taskOwner/taskLeader/participants/completedBy` 封闭 selector。
+- 执行前按 owner 当前 Workspace membership、Session 准入或 `EXEC` 权限重新鉴权；创建时快照不作数。
+- 投递按 `subscriptionId + path` 限速；超限把 delivery 记为 `cancelled` 且 `lastError=skipped_rate_limited`。
+- 禁用订阅必须取消该订阅的 pending delivery。
+- 同一 `sourceEventId` 重放只产生一条事件事实、一条 delivery 与一次 Action 效果。
 - 订阅必须按 Workspace、owner、path 范围、change type、权限与速率同时判定。
 - 文件事件本身不得隐式生成 checkpoint capture 或 import job。
 
@@ -53,5 +62,6 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 - 当前实现：Runtime `workspace_events.rs` + `ws_file_handler.rs` 持久 spool、PLAN-0350。
 - CP ingress：`RuntimeWorkspaceEventIngressService` 写 `trigger_events`，controller 在事务后发布 SSE。
 - CP route/SSE/OpenAPI：CP Workspace Event controller/inventory。
+- 文件订阅校验：`TriggerFileSubscriptionService`；限速与投递门禁：`TriggerFileRateLimiter`。
 - 自动化事件登记、订阅与 delivery：task-1693 实施卡。
 - queue overflow、断线、snapshot refresh：PLAN-0389 T3.3/V7，尚未完成。
