@@ -240,6 +240,22 @@ export async function stubSessionProjectionsForAllSessions(
             }),
         });
     });
+    // SessionContextPanel mounts on every chat surface and reads the frozen config
+    // snapshot. Empty values are a legal "no pinned entries" projection; without this
+    // route the generic `/sessions/**` fallback answers 404 and the page-failure gate
+    // turns unrelated chat assertions red (task-1719).
+    await page.route("**/api/v1/sessions/*/config", async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                digest: "0000000000000000000000000000000000000000000000000000000000000000",
+                capturedAt: "2026-12-01T00:00:00.000Z",
+                values: {},
+            }),
+        });
+    });
 }
 
 /**

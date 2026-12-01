@@ -40,12 +40,12 @@ export async function openAgentsPanel(
 ): Promise<void> {
     const timeout = options.timeout ?? AGENTS_PANEL_TIMEOUT_MS;
     if (options.workspaceId) {
-        await page.goto("/workspace/" + options.workspaceId + "/members", { waitUntil: "load" });
+        await page.goto("/workbench/" + options.workspaceId + "/members", { waitUntil: "load" });
     } else if (!/\/members(\?|$)/.test(new URL(page.url()).pathname)) {
         const nav = membersNavItem(page);
         await expect(nav).toBeVisible({ timeout });
         await nav.click();
-        await expect(page).toHaveURL(/\/workspace\/[^/]+\/members/, { timeout });
+        await expect(page).toHaveURL(/\/workbench\/[^/]+\/members/, { timeout });
     }
 
     await expect(agentsPanel(page)).toBeVisible({ timeout });

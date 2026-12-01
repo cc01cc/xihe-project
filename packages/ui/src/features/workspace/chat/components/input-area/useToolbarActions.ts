@@ -13,8 +13,8 @@ import type { ToolbarAction } from "../InputToolbar.vue";
 
 export function useToolbarActions(deps: {
     sessionId: string;
-    isStreaming: boolean | undefined;
-    queueMode: boolean | undefined;
+    isStreaming: () => boolean | undefined;
+    queueMode: () => boolean | undefined;
     attachmentLocked: ComputedRef<boolean>;
     sendDisabled: ComputedRef<boolean>;
     noAgentRecipient: ComputedRef<boolean>;
@@ -31,7 +31,10 @@ export function useToolbarActions(deps: {
     handleTranscript: (text: string) => void;
     t: (key: string) => string;
 }): ComputedRef<ToolbarAction[]> {
-    return computed<ToolbarAction[]>(() => [
+    return computed<ToolbarAction[]>(() => {
+        const streaming = Boolean(deps.isStreaming()),
+            queueMode = Boolean(deps.queueMode());
+        return [
         {
             key: "image",
             position: "left",
@@ -94,23 +97,24 @@ export function useToolbarActions(deps: {
             },
         },
         {
-            key: deps.isStreaming ? "stop" : "send",
+            key: streaming ? "stop" : "send",
             position: "right",
             component: "button",
             props: {
                 class: "shrink-0 size-9 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 transition-opacity",
-                disabled: deps.isStreaming ? false : deps.sendDisabled.value,
-                "data-testid": deps.isStreaming ? "chat-stop-button" : "chat-send-button",
-                "aria-label": deps.isStreaming ? deps.t("chat.stop") : deps.t("chat.send"),
+                disabled: streaming ? false : deps.sendDisabled.value,
+                "data-testid": streaming ? "chat-stop-button" : "chat-send-button",
+                "aria-label": streaming ? deps.t("chat.stop") : deps.t("chat.send"),
                 "aria-describedby": deps.noAgentRecipient.value ? "composer-no-agent" : undefined,
                 title:
-                    !deps.isStreaming && deps.noAgentRecipient.value
+                    !streaming && deps.noAgentRecipient.value
                         ? deps.t("chat.input.noAgentSendHint")
                         : undefined,
-                onClick: deps.isStreaming ? deps.stopInput : deps.handleSend,
+                onClick: streaming ? deps.stopInput : deps.handleSend,
             },
-            icon: markRaw(deps.isStreaming ? Square : Send),
-            visible: Boolean(deps.isStreaming) || !deps.queueMode,
+            icon: markRaw(streaming ? Square : Send),
+            visible: streaming || !queueMode,
         },
-    ]);
+        ];
+    });
 }

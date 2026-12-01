@@ -287,8 +287,8 @@ const { composerMetaItems, hasComposerMeta } = useComposerMeta(chatStore, () => 
 // task-1584：工具条动作表搬到 `input-area/useToolbarActions.ts`（结构拆分，动作定义原样搬迁）。
 const toolbarActions = useToolbarActions({
     sessionId: props.sessionId,
-    isStreaming: props.isStreaming,
-    queueMode: props.queueMode,
+    isStreaming: () => props.isStreaming,
+    queueMode: () => props.queueMode,
     attachmentLocked,
     sendDisabled,
     noAgentRecipient,

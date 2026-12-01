@@ -7,7 +7,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * 这个帮助器把「打开某个面板」收敛成一步，返回时右栏可见且目标页签已选中：
  * - dock 已收起（`aria-pressed === "false"`）⇒ 先点开合图标展开；
  * - 目标类型的页签已在行上 ⇒ 只选中它（页签点击无 toggle 副作用）；
- * - 页签不在行上 ⇒ 点右栏 `+`，在菜单里选该类型（`dock-reopen-item-<id>`，7 类型恒可用）。
+ * - 页签不在行上 ⇒ 点右栏 `+` 新建空白页签，在页签体的 `DockPanelPicker` 里选该类型。
  */
 
 /**
@@ -42,7 +42,7 @@ export function dockTab(page: Page, id: DockPanelId | string): Locator {
     return page.getByTestId(`dock-tab-${id}`);
 }
 
-/** 右栏页签行「+」：唯一的新建页签 / 选类型入口（菜单项 = `dock-reopen-item-*`）。 */
+/** 右栏页签行「+」：唯一的新建空白页签入口；类型选择在页签体内完成。 */
 export function dockPlus(page: Page): Locator {
     return page.getByTestId("workspace-container-plus-right");
 }
@@ -68,7 +68,7 @@ export async function collapseDock(page: Page): Promise<void> {
 }
 
 /**
- * 打开（或聚焦）指定类型的右栏页签：已开则只激活，未开则走 `+` → 菜单项。
+ * 打开（或聚焦）指定类型的右栏页签：已开则只激活，未开则走 `+` → `DockPanelPicker`。
  * 幂等：面板已可见且已是活动页签时**不点任何东西**。
  */
 export async function openDockPanel(
@@ -83,9 +83,22 @@ export async function openDockPanel(
         if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click({ timeout });
     } else {
         await dockPlus(page).click({ timeout });
-        const item = page.getByTestId(`dock-reopen-item-${id}`);
-        await expect(item, `右栏「+」菜单里应能新建 ${id} 面板`).toBeVisible({ timeout });
-        await item.click({ timeout });
+        const picker = page.getByTestId("dock-panel-picker");
+        await expect(picker, "右栏「+」应创建带面板选择器的空白页签").toBeVisible({ timeout });
+        const tile = page.getByTestId(`dock-panel-picker-tile-${id}`);
+        if ((await tile.count()) === 0) {
+            // Only the pinned default tiles are visible in the grid. The remaining
+            // panel types live in the picker's search results.
+            await page.getByTestId("dock-panel-picker-search").fill(id, { timeout });
+            const option = page.getByTestId(`dock-panel-picker-option-${id}`);
+            await expect(option, `空白页签选择器里应能搜索到 ${id} 面板`).toBeVisible({
+                timeout,
+            });
+            await option.click({ timeout });
+        } else {
+            await expect(tile, `空白页签选择器里应能新建 ${id} 面板`).toBeVisible({ timeout });
+            await tile.click({ timeout });
+        }
     }
     await expect(tab, `${id} 页签应出现在右栏页签行`).toBeVisible({ timeout });
     await expect(tab, `${id} 页签应成为活动页签`).toHaveAttribute("aria-selected", "true", {

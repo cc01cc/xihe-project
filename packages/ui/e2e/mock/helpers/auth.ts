@@ -493,6 +493,16 @@ const DEFAULT_CAPABILITIES = {
 const settleBridgeExposed = new WeakSet<object>();
 
 export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
+    // task-1719: the global rail is collapsed by default (`globalRailState`), and collapsing it
+    // also hides the workspace nav panel. Almost every mock spec drives the session list / rail
+    // header, so seed the expanded state unless a spec explicitly measures the collapsed rail.
+    // `global-rail-dual-state.spec.ts` seeds its own `{ open: false }` after this entry and wins
+    // (its addInitScript runs later).
+    await page.addInitScript(() => {
+        if (localStorage.getItem("xihe-global-rail") === null) {
+            localStorage.setItem("xihe-global-rail", JSON.stringify({ open: true, width: 192 }));
+        }
+    });
     // task-163/176：能力与角色面按用例覆盖，`capabilitiesPreset` 是**成组**的起点。
     // 优先级：显式字段 > 预设 > 既有默认（⇒ 不传 preset 时与 task-144 逐字节相同）。
     const preset = options.capabilitiesPreset
@@ -1368,6 +1378,25 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
         });
     }
+    // The merged members table lazily expands each agent row and reads its principal-level
+    // skills / preset bindings. Both are valid empty sets on this lane; without stubs the
+    // expansion turns every members-page spec into a 404 (task-1719).
+    await page.route(/\/api\/v1\/agent-principals\/[^/]+\/skills(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ items: [] }),
+        });
+    });
+    await page.route(/\/api\/v1\/agent-principals\/[^/]+\/presets(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ bindings: [] }),
+        });
+    });
 
     // 上下文来源：单对象、只元数据（api.ts:3391-3399）。11 个不同 sessionId 共用这一条。
     await page.route("**/api/v1/context/*/sources", async (route) => {
@@ -1781,6 +1810,72 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             body: JSON.stringify({ agents: [] }),
         });
     });
+    // The session-config chat surface now embeds the read-only decision context card.
+    await page.route(
+        /\/api\/v1\/workspaces\/[^/]+\/refs\/decision-context(?:\?.*)?$/,
+        async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify([]),
+            });
+        },
+    );
+    // SessionContextPanel reads the frozen `sessions.config_snapshot` document on mount
+    // (task-1541). An empty values map is the valid "nothing pinned in this fixture"
+    // projection; without it every chat surface logs a 404 and the mock page-failure gate
+    // turns unrelated assertions red.
+    await page.route(/\/api\/v1\/sessions\/[^/]+\/config(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                digest: "0000000000000000000000000000000000000000000000000000000000000000",
+                capturedAt: "2026-12-01T00:00:00.000Z",
+                values: {},
+            }),
+        });
+    });
+
+    // task-1719: `/workspaces/mxc-install` looks like a workspace detail URL, so the
+    // workspace fixture would otherwise answer 404 WORKSPACE_NOT_FOUND. The create dialog
+    // probes it whenever it mounts; a "system MXC" snapshot is the neutral fixture state
+    // (the card is usable, no managed download CTA is invented).
+    await page.route(/\/api\/v1\/workspaces\/mxc-install(?:\?.*)?$/, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                state: "system",
+                source: "system",
+                installDir: "",
+                pinnedVersion: "1.0.0",
+                downloadSizeBytes: 0,
+                sha256: "",
+                archiveName: "",
+                sourceUrl: "",
+                sourceConfigured: false,
+                installSupported: false,
+                checksumState: "not-applicable",
+                managedVersion: null,
+                overridePresent: false,
+                overrideExecutable: null,
+                availableVersions: [],
+            }),
+        });
+    });
+
+    // `/workspaces/import-source-roots` is a workspace-shaped help URL, not a workspace id.
+    // DirectoryPickerDialog probes it on open; the neutral fixture is one host root.
+    await page.route(/\/api\/v1\/workspaces\/import-source-roots(?:\?.*)?$/, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify([{ path: "H:/", label: "H:", kind: "directory" }]),
+        });
+    });
 
     // task-1429：task-1426 残差聚类里的其余读面（壳一挂载就会打，缺桩即 404 NO_MOCK_FOR_ROUTE）。
     // 语义：空集/中性值是**合法空数据**（mock 车道没有这些行），不是「不知道」；页面级桩后注册优先。
@@ -1868,6 +1963,17 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             status: 200,
             contentType: "application/json",
             body: JSON.stringify({ status: "UP" }),
+        });
+    });
+    // The entry guard asks the launcher whether a first-run account marker is pending
+    // (`router/index.ts resolveBootstrap`). In the mock lane there is no launcher marker;
+    // a legal "nothing pending" answer keeps the login/onboarding entry from proxying a 502.
+    await page.route(/\/api\/v1\/bootstrap\/first-run-account\/status$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ pending: false }),
         });
     });
 

@@ -74,8 +74,10 @@ async function mockMissingDefaultAgent(page: Page): Promise<void> {
  * <p>就绪门沿用原文的 `heading「已绑定智能体」`：点页签后才挂载面板 ⇒ 这个门仍然必要。</p>
  */
 async function openAgentsPanel(page: Page): Promise<void> {
-    await page.goto("/workspace/11111111-1111-4111-8111-111111111111/members");
-    await expect(page.getByRole("heading", { name: "已绑定智能体" })).toBeVisible({
+    await page.goto("/workbench/11111111-1111-4111-8111-111111111111/members");
+    // task-1719: the "bound agents" section heading was retired with the merged member
+    // table (task-1561); the panel host testid is the stable readiness gate.
+    await expect(page.getByTestId("workspace-agent-management-dialog")).toBeVisible({
         timeout: ACTION_TIMEOUT_MS,
     });
 }
@@ -103,7 +105,9 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
                         createdAt: new Date().toISOString(),
                         bound: true,
                         disabled: false,
+                        origin: "USER",
                         permissions: [{ actionClass: "read" }],
+                        permissionsSnapshot: [{ actionClass: "read" }],
                         hooks: null,
                         contextPolicy: null,
                     },
@@ -112,7 +116,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
         });
     });
 
-    await page.goto(`/workspace/${WORKSPACE_ID}?newChat=1`);
+    await page.goto(`/workbench/${WORKSPACE_ID}?newChat=1`);
     const selector = page.getByTestId("workspace-agent-principal-select");
     await expect(selector).toBeVisible();
     await expect(page.getByTestId("workspace-create-agent-session")).toBeDisabled();
@@ -129,7 +133,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
 
     const createRequest = await createRequestPromise;
     await expect(page).toHaveURL(
-        /\/workspace\/11111111-1111-4111-8111-111111111111\/session\/mock-session-/,
+        /\/workbench\/11111111-1111-4111-8111-111111111111\/session\/mock-session-/,
     );
     await expect(page.getByTestId("modal-backdrop")).toHaveCount(0);
     // D-1167 ④（task-365 F）：工具栏 chip 删除。会话身份仍由创建请求钉住；
@@ -215,6 +219,7 @@ test("creates a Workspace Session straight from the default Agent without the pi
                             bound: true,
                             disabled: false,
                             isDefault: true,
+                            origin: "USER",
                             permissionsSnapshot: [{ actionClass: "read" }],
                             hooks: null,
                             contextPolicy: null,
@@ -231,11 +236,11 @@ test("creates a Workspace Session straight from the default Agent without the pi
             request.method() === "POST" &&
             /^\/api\/v1\/(workspaces\/[^/]+\/)?sessions$/.test(new URL(request.url()).pathname),
     );
-    await page.goto("/workspace/11111111-1111-4111-8111-111111111111?newChat=1");
+    await page.goto("/workbench/11111111-1111-4111-8111-111111111111?newChat=1");
 
     const createRequest = await createRequestPromise;
     await expect(page).toHaveURL(
-        /\/workspace\/11111111-1111-4111-8111-111111111111\/session\/mock-session-/,
+        /\/workbench\/11111111-1111-4111-8111-111111111111\/session\/mock-session-/,
         { timeout: EXPECT_TIMEOUT_MS },
     );
     // 选择框一次都不渲染：默认值路径不给人多余的一步。
@@ -297,6 +302,7 @@ test("binds an existing candidate and confirms unbinding", async ({ page }) => {
                                           principalId: "agent-1",
                                           name: "ResearchAgent",
                                           ownership: "USER",
+                                          origin: "USER",
                                           bound: false,
                                           disabled: false,
                                           isDefault: false,
@@ -492,6 +498,7 @@ function agentViewRow(overrides: Record<string, unknown> = {}): Record<string, u
         createdAt: new Date().toISOString(),
         bound: true,
         disabled: false,
+        origin: "USER",
         permissionsSnapshot: [{ actionClass: "read", resource: "src/*" }],
         hooks: null,
         contextPolicy: null,
@@ -578,7 +585,12 @@ test("one contract-violating row degrades instead of freezing the whole list", a
 
     const row = page.getByTestId("workspace-agent-agent-1");
     await expect(row).toContainText("ResearchAgent");
-    await expect(row).toContainText("无工具权限");
+    // The capability snapshot lives in the row's expanded section since the merged
+    // members table (task-1561). DataTable renders that section as its own <tr>,
+    // so assert against the expanded host rather than the original row.
+    await row.getByTestId("workspace-agent-expand-toggle-agent-1").click();
+    const expanded = page.getByTestId("workspace-agent-expanded-agent-1");
+    await expect(expanded.getByTestId("workspace-agent-cap-empty")).toHaveText("无工具权限");
     await expect(page.getByText("正在加载智能体…")).toHaveCount(0);
     expect(pageErrors).toEqual([]);
 });

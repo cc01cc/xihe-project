@@ -172,7 +172,7 @@ const FACES: Face[] = [
     {
         id: "01-session-list",
         label: "① 会话列表 / 工作区外壳",
-        url: `/workspace/${WORKSPACE_ID}`,
+        url: `/workbench/${WORKSPACE_ID}`,
         prepare: bootWorkspaceShell,
         ready: async (page) => {
             await expect(page.getByTestId("sidebar")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -181,7 +181,7 @@ const FACES: Face[] = [
     {
         id: "02-chat-composer",
         label: "② 聊天 / composer",
-        url: `/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`,
+        url: `/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`,
         prepare: bootWorkspaceShell,
         ready: async (page) => {
             await expect(page.getByTestId("chat-input")).toBeVisible({
@@ -192,7 +192,7 @@ const FACES: Face[] = [
     {
         id: "03-to-assignment",
         label: "③ TO 指派（发送栏）",
-        url: `/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`,
+        url: `/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`,
         prepare: async (page) => {
             await bootWorkspaceShell(page);
             await setupMockParticipants(page, SESSION_ID);
@@ -206,7 +206,7 @@ const FACES: Face[] = [
     {
         id: "04-members",
         label: "④ 成员面板",
-        url: `/workspace/${WORKSPACE_ID}/members`,
+        url: `/workbench/${WORKSPACE_ID}/members`,
         prepare: async (page) => {
             await bootWorkspaceShell(page);
             await serveMembersProjection(page);
@@ -231,7 +231,7 @@ const FACES: Face[] = [
     {
         id: "06-approval",
         label: "⑥ 审批浮层",
-        url: `/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`,
+        url: `/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`,
         prepare: async (page) => {
             await bootWorkspaceShell(page);
             await serveApprovalDeps(page);
@@ -251,7 +251,7 @@ const FACES: Face[] = [
     {
         id: "07-runtime-environment",
         label: "⑦ 运行状态 / 环境",
-        url: `/workspace/${WORKSPACE_ID}/environment`,
+        url: `/workbench/${WORKSPACE_ID}/environment`,
         prepare: async (page) => {
             await bootWorkspaceShell(page);
             await serveWorkspaceEnvironment(page);

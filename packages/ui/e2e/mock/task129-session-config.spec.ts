@@ -20,7 +20,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "task129-session";
-const CHAT_PATH = "/workspace/" + WORKSPACE_ID + "/session/" + SESSION_ID;
+const CHAT_PATH = "/workbench/" + WORKSPACE_ID + "/session/" + SESSION_ID;
 const LAYOUT_KEY = "xihe-layout-ws:" + WORKSPACE_ID;
 /** 138 的三元组值域：容器 + view + 会话 id 都在里面（两栏/两会话各一份不会撞）。 */
 const CONFIG_TAB_ID = "pane:right:session-config:" + SESSION_ID;
@@ -129,20 +129,34 @@ test("session config opens from the summary row, focuses on repeat, closes clean
 
     // ④ 再开：主栏「+」的组件选择器里列出同一项（两容器对等），从它开回来。
     await page.getByTestId("workspace-container-plus-main").click({ timeout: ACTION_TIMEOUT_MS });
-    await expect(page.getByTestId("workspace-add-item-session-config")).toBeVisible({
+    await expect(page.getByTestId("dock-panel-picker")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
+    await page.getByTestId("dock-panel-picker-search").fill("session-config", {
+        timeout: ACTION_TIMEOUT_MS,
+    });
     await page
-        .getByTestId("workspace-add-item-session-config")
+        .getByTestId("dock-panel-picker-option-session-config")
         .click({ timeout: ACTION_TIMEOUT_MS });
     await expect(configTab(page)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await expect(configTab(page)).toHaveAttribute("aria-selected", "true");
 
-    // ⑤ 右栏「+」里也有它（稳定 testid，不拼会话 id）。
+    // ⑤ 右栏「+」里也有它（同一空白页签选择器，不拼会话 id）。
     await page.getByTestId("workspace-container-plus-right").click({ timeout: ACTION_TIMEOUT_MS });
-    await expect(page.getByTestId("dock-reopen-item-session-config")).toBeVisible({
+    await expect(page.getByTestId("dock-panel-picker")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
+    await page.getByTestId("dock-panel-picker-search").fill("session-config", {
+        timeout: ACTION_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("dock-panel-picker-option-session-config")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    // Esc #1 clears the search text; Esc #2 leaves the picker's settings mode.
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("dock-reopen-item-session-config")).toHaveCount(0);
+    await expect(page.getByTestId("dock-panel-picker-option-session-config")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("dock-panel-picker-tiles")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
 });

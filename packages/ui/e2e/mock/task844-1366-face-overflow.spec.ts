@@ -125,14 +125,14 @@ const approvalEvent = {
 
 test("① 会话列表：页面根 + 侧栏面板无横向溢出", async ({ page }) => {
     await bootWorkspaceShell(page);
-    await page.goto(`/workspace/${WORKSPACE_ID}`);
+    await page.goto(`/workbench/${WORKSPACE_ID}`);
     await expect(page.getByTestId("sidebar")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expectFaceNoHorizontalOverflow(page, "① 会话列表", '[data-testid="sidebar-panel"]');
 });
 
 test("② 聊天/composer：页面根 + 会话列/composer 无横向溢出", async ({ page }) => {
     await bootWorkspaceShell(page);
-    await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expectFaceNoHorizontalOverflow(page, "② 聊天/composer", '[data-testid="chat-composer"]');
     await expectFaceNoHorizontalOverflow(
@@ -145,7 +145,7 @@ test("② 聊天/composer：页面根 + 会话列/composer 无横向溢出", asy
 test("③ TO 指派：页面根 + 收件人行无横向溢出", async ({ page }) => {
     await bootWorkspaceShell(page);
     await setupMockParticipants(page, SESSION_ID);
-    await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
     await expect(page.getByTestId("to-targets-bar")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expectFaceNoHorizontalOverflow(page, "③ TO 指派", '[data-testid="to-targets-bar"]');
     await expectFaceNoHorizontalOverflow(
@@ -158,7 +158,7 @@ test("③ TO 指派：页面根 + 收件人行无横向溢出", async ({ page })
 test("④ 成员面板：页面根 + 成员面板无横向溢出", async ({ page }) => {
     await bootWorkspaceShell(page);
     await serveMembersProjection(page);
-    await page.goto(`/workspace/${WORKSPACE_ID}/members`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/members`);
     await expect(page.getByTestId("workspace-members-page")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
@@ -178,7 +178,7 @@ test("⑤ 设置（Provider/模型）：页面根 + ProviderHub 无横向溢出"
 test("⑥ 审批浮层：页面根 + 浮层内容无横向溢出", async ({ page }) => {
     await bootWorkspaceShell(page);
     await serveApprovalDeps(page);
-    await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await pushMockApproval(page, approvalEvent);
     await expect(page.getByTestId("modal-content")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
@@ -188,7 +188,7 @@ test("⑥ 审批浮层：页面根 + 浮层内容无横向溢出", async ({ page
 test("⑦ 运行状态：页面根 + 环境页区块无横向溢出", async ({ page }) => {
     await bootWorkspaceShell(page);
     await serveWorkspaceEnvironment(page);
-    await page.goto(`/workspace/${WORKSPACE_ID}/environment`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/environment`);
     await expect(page.getByTestId("workspace-environment-heading")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });

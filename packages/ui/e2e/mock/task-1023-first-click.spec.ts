@@ -63,7 +63,7 @@ test.describe("task-1023 workspace header + opens create dialog in one click", (
             sessions: [{ id: "session-1", title: "Session 1" }],
             messages: { "session-1": [] },
         });
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         await expect(page.getByTestId("sidebar-new-workspace")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

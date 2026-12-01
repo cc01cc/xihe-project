@@ -173,7 +173,7 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
             });
         });
 
-        await page.goto("/workspace");
+        await page.goto("/workbench");
         await expect(page.getByTestId("workspace-picker")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -182,27 +182,27 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
 
         const dialog = page.getByTestId("workspace-create-dialog");
         await expect(dialog).toBeVisible();
-        // `managed_import` is frozen (PLAN-0618 complete freeze): the card is gone and only the
-        // explanatory frozen note remains, so `direct_attach` is the one selectable storage mode.
+        // task-1719: the managed card and its frozen note were removed by task-1572; the
+        // remaining text declares direct_attach the only available storage mode.
         await expect(dialog.getByTestId("workspace-storage-managed")).toHaveCount(0);
-        await expect(dialog.getByTestId("workspace-storage-managed-frozen")).toContainText(
-            "执行后端已冻结",
+        await expect(dialog.getByTestId("workspace-storage-single-option")).toContainText(
+            "当前唯一可用方式",
         );
-        await dialog.getByTestId("workspace-storage-direct").click();
-
-        await dialog.getByTestId("workspace-source-path").fill("H:/src/demo");
-        await dialog.getByTestId("workspace-source-read").click();
-        await expect(dialog.getByTestId("workspace-source-browser")).toContainText("demo");
-        await dialog.getByTestId("workspace-source-use").click();
+        await dialog.getByTestId("workspace-root-add").click();
+        const picker = page.getByTestId("directory-picker-dialog");
+        await expect(picker).toBeVisible();
+        await picker.getByTestId("directory-picker-path").fill("H:/src/demo");
+        await picker.getByTestId("directory-picker-read").click();
+        await expect(picker.getByTestId("directory-picker-tree")).toContainText("demo");
+        await picker.getByTestId("directory-picker-use").click();
 
         // Preflight reports both modes available; MXC stays the recommended default.
         await expect(dialog.getByTestId("workspace-execution-mxc-status")).toContainText("可用");
-        await dialog.getByTestId("workspace-execution-next").click();
 
         await dialog.getByTestId("workspace-create-name").fill("E2E Workspace");
         await dialog.getByTestId("workspace-create-submit").click();
 
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WS_NEW_ID}`));
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WS_NEW_ID}`));
         // The direct-attach request must carry the root binding and the execution mode; the
         // retired `profile` field and the frozen `managed_import` mode must not appear.
         // PLAN-0639 M1: root binding is roots=[{path}] (root[0] = primary).
@@ -218,11 +218,13 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
     test("workspace settings page saves rename and enforces exact-name delete guard", async ({
         page,
     }) => {
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         // PLAN-0560: workspace settings entry routes to the workspace settings page.
         // C3: the entry now lives in the secondary nav (tab bar is session-only).
         await page.getByTestId("workspace-nav-settings").click();
-        await expect(page).toHaveURL(/\/workspace\/11111111-1111-4111-8111-111111111111\/settings/);
+        await expect(page).toHaveURL(
+            /\/workbench\/11111111-1111-4111-8111-111111111111\/settings/,
+        );
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
 
         await page.getByTestId("ws-settings-name-input").fill("Renamed Workspace");
@@ -234,12 +236,13 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
         const confirm = page.getByTestId("workspace-delete-confirm");
         await expect(confirm).toBeVisible();
         await confirm.locator("#ws-delete-confirm-input").fill("Wrong Name");
-        await confirm.getByTestId("ws-delete-confirm-btn").click();
-        await expect(confirm.getByText("请输入完整的工作区名称以确认")).toBeVisible();
-
+        // task-1719: the destructive button is disabled until the name matches, so the
+        // guard is asserted from the control state rather than by clicking a dead button.
+        await expect(confirm.getByTestId("ws-delete-confirm-btn")).toBeDisabled();
         await confirm.locator("#ws-delete-confirm-input").fill("Renamed Workspace");
+        await expect(confirm.getByTestId("ws-delete-confirm-btn")).toBeEnabled();
         await confirm.getByTestId("ws-delete-confirm-btn").click();
-        await expect(page).toHaveURL(/\/workspace$/);
+        await expect(page).toHaveURL(/\/workbench$/);
     });
 });
 
@@ -271,7 +274,7 @@ test.describe("Workspace chrome entries live in the rail section header (task-36
     test("add-workspace: rail header opens the dialog; the page toolbar entry is gone", async ({
         page,
     }) => {
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         await expect(page.getByTestId("sidebar-new-workspace")).toBeVisible();
         await expect(page.getByTestId("workspace-toolbar-add")).toHaveCount(0);
         await expect(page.getByTestId("workspace-toolbar-more-add-workspace")).toHaveCount(0);
@@ -288,7 +291,7 @@ test.describe("Workspace chrome entries live in the rail section header (task-36
     test("import-source: rail header opens the dialog; the page toolbar entry is gone", async ({
         page,
     }) => {
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         await expect(page.getByTestId("sidebar-workspace-actions")).toBeVisible();
         await expect(page.getByTestId("workspace-toolbar-import-source")).toHaveCount(0);
 

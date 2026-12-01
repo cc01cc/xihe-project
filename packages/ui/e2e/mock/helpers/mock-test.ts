@@ -71,6 +71,29 @@ export const test = base.extend<MockGateFixtures>({
                     body: JSON.stringify({ initialized: true }),
                 }),
             );
+            // Unauthenticated entry pages (`/login`, `/onboarding`) run the router guard
+            // before any setupMockAuth fixture exists. These two probes are shell startup
+            // reads, not test assertions; without a neutral answer they reach Vite's
+            // proxy as 502 and fail the shared page-failure gate.
+            await page.route(/\/api\/v1\/health$/, (route) => {
+                if (route.request().method() !== "GET") return route.fallback();
+                return route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ status: "UP" }),
+                });
+            });
+            await page.route(
+                /\/api\/v1\/bootstrap\/first-run-account\/status$/,
+                (route) => {
+                    if (route.request().method() !== "GET") return route.fallback();
+                    return route.fulfill({
+                        status: 200,
+                        contentType: "application/json",
+                        body: JSON.stringify({ pending: false }),
+                    });
+                },
+            );
             const allow = (Array.isArray(mockAllow) ? mockAllow : DEFAULT_MOCK_ALLOW).map(
                 (pattern) => new RegExp(pattern),
             );

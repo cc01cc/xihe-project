@@ -50,8 +50,15 @@ test.describe("task-36 RSI read-state fix (mock lane)", () => {
             }),
         );
 
-        await page.goto(`/workspace/${MOCK_WORKSPACE_ID}/workbench`);
+        // The right dock is session-scoped since D-1978. Opening a panel from the
+        // workspace root (no session) is correctly a no-op, so enter through the
+        // seeded session instead of expecting a workspace-level dock.
+        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}/session/session-1`);
 
+        // task-1719: the file tree is the right-dock `files` panel (D-1777/D-1778).
+        // Wide-screen defaults already open it; `openDockPanel` stays idempotent and
+        // falls back to the blank-tab picker when it is absent.
+        await openDockPanel(page, "files");
         const tree = page.getByTestId("workspace-file-tree");
         await expect(tree).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         // 不用固定 sleep：等产品自己的 loading 态消失，再数 reka 原生 treeitem。
