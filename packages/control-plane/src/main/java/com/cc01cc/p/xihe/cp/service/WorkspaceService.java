@@ -85,6 +85,10 @@ public class WorkspaceService {
     /** PLAN-0641 T7.5 (BL-260): CP→Runtime direct_attach 注册推送。 */
     @org.springframework.beans.factory.annotation.Autowired
     com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient runtimeWorkspaceClient;
+    /** task-1726: optional projection so delete does not claim a terminal was released. */
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.mcp.TerminalSandboxRegistry>
+            terminalSandboxes;
     final WorkspaceAccessSupport access;
     final WorkspaceLifecycleSupport lifecycle;
     final WorkspaceCreationSupport creation;

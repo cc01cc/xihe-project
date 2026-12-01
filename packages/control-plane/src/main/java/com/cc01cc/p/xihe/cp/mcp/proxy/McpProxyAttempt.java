@@ -54,6 +54,12 @@ public class McpProxyAttempt {
 
     public McpDispatch startMcpDispatch(String body, HttpHeaders headers, String sessionId, AccessContext access,
                                         LineageInvocationService.Reservation lineageReservation) {
+        return startMcpDispatch(body, headers, sessionId, access, lineageReservation, false);
+    }
+
+    public McpDispatch startMcpDispatch(String body, HttpHeaders headers, String sessionId, AccessContext access,
+                                        LineageInvocationService.Reservation lineageReservation,
+                                        boolean projectTerminal) {
         if (!"tools/call".equals(auth.extractMethod(body))) {
             return null;
         }
@@ -81,12 +87,22 @@ public class McpProxyAttempt {
             invocationId = mcpInvocationService.findAgentInvocation(
                     headers.getFirst("X-Chat-Run-Id"), toolCallId).orElse(null);
         }
+        boolean terminalProjection = projectTerminal
+                && McpProxyConstants.TERMINAL_TOOLS.contains(toolName);
+        if (terminalProjection && invocationId == null) {
+            throw new CpApiException(HttpStatus.CONFLICT, "TERMINAL_INVOCATION_REQUIRED",
+                    "Terminal tools require a durable MCP invocation");
+        }
+        if (terminalProjection && McpProxyConstants.TERMINAL_START_TOOL.equals(toolName)) {
+            mcpInvocationService.beginTerminalSandbox(invocationId);
+        }
         UUID dispatchAttemptId = startAgentDispatchAttempt(invocationId, requestId);
         if (lineageReservation != null && (invocationId == null || dispatchAttemptId == null)) {
             throw new CpApiException(HttpStatus.CONFLICT, "RECONCILIATION_REQUIRED",
                     "Mutation dispatch provenance is unavailable");
         }
-        return new McpDispatch(toolName, toolCallId, invocationId, dispatchAttemptId, lineageReservation);
+        return new McpDispatch(toolName, toolCallId, invocationId, dispatchAttemptId,
+                lineageReservation, terminalProjection);
     }
 
     public void finishMcpDispatchAttempt(McpDispatch dispatch, int httpStatus,
@@ -112,18 +128,7 @@ public class McpProxyAttempt {
                         e.getClass().getName(), e);
             }
         }
-        if (httpStatus >= 200 && httpStatus < 300 && errorCode == null
-                && mcpResult != null && mcpResult.kind() == McpResultKind.COMPLETED
-                && dispatch.invocationId() != null) {
-            try {
-                mcpInvocationService.recordTerminalSandbox(
-                        dispatch.invocationId(), dispatch.toolName(), responseBody);
-            } catch (RuntimeException e) {
-                logger.error("[LIFECYCLE] service=cp event=terminal_sandbox_record_failed invocationId={} tool={} failureType={}",
-                        dispatch.invocationId(), dispatch.toolName(),
-                        e.getClass().getName(), e);
-            }
-        }
+        projectTerminalResult(dispatch, httpStatus, errorCode, mcpResult, responseBody);
         if (dispatch.lineageReservation() != null) {
             // Only a complete, parseable MCP success is a completed invocation.
             // Tool/protocol errors, non-2xx, and transport-unknown responses may
@@ -162,6 +167,56 @@ public class McpProxyAttempt {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private void projectTerminalResult(McpDispatch dispatch, int httpStatus, String errorCode,
+                                       McpResult mcpResult, String responseBody) {
+        if (dispatch == null || !dispatch.terminalProjection() || dispatch.invocationId() == null) {
+            return;
+        }
+        boolean completed = httpStatus >= 200 && httpStatus < 300 && errorCode == null
+                && mcpResult != null && mcpResult.kind() == McpResultKind.COMPLETED;
+        try {
+            if (McpProxyConstants.TERMINAL_START_TOOL.equals(dispatch.toolName())) {
+                if (completed) {
+                    mcpInvocationService.activateTerminalSandbox(
+                            dispatch.invocationId(), responseBody);
+                } else {
+                    mcpInvocationService.failTerminalSandbox(
+                            dispatch.invocationId(),
+                            terminalFailureReason(httpStatus, errorCode, mcpResult),
+                            terminalOutcomeUnknown(httpStatus, errorCode));
+                }
+            } else if (McpProxyConstants.TERMINAL_CLOSE_TOOL.equals(dispatch.toolName())
+                    && completed) {
+                mcpInvocationService.closeTerminalSandbox(
+                        dispatch.invocationId(), responseBody);
+            }
+        } catch (RuntimeException e) {
+            logger.error("[LIFECYCLE] service=cp event=terminal_sandbox_projection_failed "
+                            + "invocationId={} tool={} failureType={}",
+                    dispatch.invocationId(), dispatch.toolName(),
+                    e.getClass().getName(), e);
+        }
+    }
+
+    private static String terminalFailureReason(int httpStatus, String errorCode,
+                                                McpResult result) {
+        if (errorCode != null && !errorCode.isBlank()) {
+            return errorCode;
+        }
+        if (result == null) {
+            return "MCP_RESULT_UNPARSEABLE";
+        }
+        if (result.errorCode() != null && !result.errorCode().isBlank()) {
+            return result.errorCode();
+        }
+        return "TERMINAL_START_HTTP_" + httpStatus;
+    }
+
+    private static boolean terminalOutcomeUnknown(int httpStatus, String errorCode) {
+        return httpStatus <= 0 || httpStatus >= 500
+                || (errorCode != null && errorCode.endsWith("_UNKNOWN"));
     }
 
     /** task-1723: CP-frozen scoped roots for the Runtime tool call, when present. */

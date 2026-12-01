@@ -136,7 +136,8 @@ public class McpProxyTransport {
                             forwardWait, policySummary, lineageReservation);
                 }
             }
-            dispatch = attempt.startMcpDispatch(body, headers, sessionId, access, lineageReservation);
+            dispatch = attempt.startMcpDispatch(
+                    body, headers, sessionId, access, lineageReservation, serverId == null);
             attempt.attachPolicySummary(dispatch, policySummary);
             String path;
             if (serverId == null) {

@@ -58,6 +58,12 @@ public final class McpProxyConstants {
     public static final Set<String> JOB_TOOLS = Set.of(
             "start_background_process", "get_background_process", "cancel_background_process");
 
+    public static final String TERMINAL_START_TOOL = "terminal_start";
+    public static final String TERMINAL_CLOSE_TOOL = "terminal_close";
+    public static final Set<String> TERMINAL_TOOLS = Set.of(
+            TERMINAL_START_TOOL, "terminal_write", "terminal_read", "terminal_resize",
+            TERMINAL_CLOSE_TOOL, "terminal_wait");
+
     public static final Set<String> AGENT_EXECUTION_CONTEXT_HEADERS = Set.of(
             "X-Chat-Run-Id", "X-Tool-Call-Id", "X-Mcp-Invocation-Id");
 

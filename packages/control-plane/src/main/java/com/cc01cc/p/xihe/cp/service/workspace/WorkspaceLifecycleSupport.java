@@ -206,8 +206,10 @@ class WorkspaceLifecycleSupport {
                 WorkspaceService.logger.error(
                         "RUNTIME_CLEANUP_FAILED workspaceId={} status={} (deferred to Runtime orphan reconciliation)",
                         workspaceId, response.getStatusCode());
+                markTerminalProjectionUnknown(workspaceId, "RUNTIME_DELETE_REJECTED");
                 return null;
             }
+            markTerminalProjectionOrphaned(workspaceId);
             var root = s.objectMapper.readTree(response.getBody());
             if (root.path("jobsEnumerationFailed").asBoolean(false)) {
                 return null;
@@ -223,7 +225,42 @@ class WorkspaceLifecycleSupport {
             WorkspaceService.logger.error(
                     "RUNTIME_CLEANUP_FAILED workspaceId={} storageRef={} reason={} (deferred to Runtime orphan reconciliation)",
                     workspaceId, storageRef, e.getMessage(), e);
+            markTerminalProjectionUnknown(workspaceId, "RUNTIME_DELETE_UNREACHABLE");
             return null;
+        }
+    }
+
+    private void markTerminalProjectionOrphaned(String workspaceId) {
+        if (s.terminalSandboxes == null) {
+            return;
+        }
+        var registry = s.terminalSandboxes.getIfAvailable();
+        if (registry == null) {
+            return;
+        }
+        try {
+            registry.orphanWorkspace(UUID.fromString(workspaceId), "WORKSPACE_DELETED");
+        } catch (RuntimeException e) {
+            WorkspaceService.logger.error(
+                    "TERMINAL_PROJECTION_ORPHAN_FAILED workspaceId={} failureType={}",
+                    workspaceId, e.getClass().getName(), e);
+        }
+    }
+
+    private void markTerminalProjectionUnknown(String workspaceId, String reason) {
+        if (s.terminalSandboxes == null) {
+            return;
+        }
+        var registry = s.terminalSandboxes.getIfAvailable();
+        if (registry == null) {
+            return;
+        }
+        try {
+            registry.unknownWorkspace(UUID.fromString(workspaceId), reason);
+        } catch (RuntimeException e) {
+            WorkspaceService.logger.error(
+                    "TERMINAL_PROJECTION_UNKNOWN_FAILED workspaceId={} failureType={}",
+                    workspaceId, e.getClass().getName(), e);
         }
     }
 

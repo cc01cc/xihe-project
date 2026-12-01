@@ -407,22 +407,64 @@ public class McpInvocationService {
     }
 
     /**
-     * task-1726 (D-1985): best-effort CP projection of a terminal_start /
-     * terminal_close result. Registry failures are logged by the caller and
-     * never change the tool outcome.
+     * task-1726 (D-1985): write the pending projection before the first Runtime
+     * byte. This is deliberately separate from dispatch-attempt bookkeeping so
+     * a failure here aborts the tool call instead of opening an untracked PTY.
      */
-    public void recordTerminalSandbox(UUID invocationId, String toolName, String responseBody) {
-        if (terminalSandboxes == null || invocationId == null || toolName == null) {
-            return;
+    public void beginTerminalSandbox(UUID invocationId) {
+        TerminalSandboxRegistry registry = requireTerminalRegistry();
+        McpInvocation invocation = invocations.findById(invocationId)
+                .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT,
+                        "MCP_INVOCATION_NOT_FOUND",
+                        "terminal_start requires a durable MCP invocation"));
+        registry.begin(invocation);
+    }
+
+    public void activateTerminalSandbox(UUID invocationId, String responseBody) {
+        TerminalSandboxRegistry registry = terminalRegistryOrNull();
+        if (registry != null) {
+            registry.activate(invocationId, responseBody);
         }
-        if (!"terminal_start".equals(toolName) && !"terminal_close".equals(toolName)) {
+    }
+
+    public void failTerminalSandbox(UUID invocationId, String reason, boolean unknown) {
+        TerminalSandboxRegistry registry = terminalRegistryOrNull();
+        if (registry != null) {
+            registry.fail(invocationId, reason, unknown);
+        }
+    }
+
+    public void closeTerminalSandbox(UUID invocationId, String responseBody) {
+        TerminalSandboxRegistry registry = terminalRegistryOrNull();
+        if (registry == null || invocationId == null) {
             return;
         }
         McpInvocation invocation = invocations.findById(invocationId).orElse(null);
         if (invocation == null) {
             return;
         }
-        terminalSandboxes.observe(invocation, toolName, responseBody);
+        UUID runId = canonicalUuid(invocation.getRunId()).orElse(null);
+        if (runId != null) {
+            registry.closeByRun(runId, responseBody);
+        }
+    }
+
+    private TerminalSandboxRegistry requireTerminalRegistry() {
+        if (terminalSandboxes == null) {
+            throw new CpApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "TERMINAL_REGISTRY_UNAVAILABLE",
+                    "terminal registry is unavailable");
+        }
+        return terminalSandboxes;
+    }
+
+    /**
+     * Terminal result projection must not alter the tool outcome. Finish paths
+     * therefore use a no-op fallback when a test/read-only constructor omitted
+     * the registry; pending creation above is the fail-closed exception.
+     */
+    private TerminalSandboxRegistry terminalRegistryOrNull() {
+        return terminalSandboxes;
     }
 
     /** task-1723: the CP-frozen scoped root set for the MCP call, if any. */

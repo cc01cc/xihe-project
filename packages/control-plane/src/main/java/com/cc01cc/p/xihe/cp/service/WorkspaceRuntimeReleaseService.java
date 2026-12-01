@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceLifecycleOperation;
+import com.cc01cc.p.xihe.cp.mcp.TerminalSandboxRegistry;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceLifecycleOperationRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient;
@@ -49,15 +50,19 @@ public class WorkspaceRuntimeReleaseService {
     private final JobStateService jobStateService;
     private final RuntimeWorkspaceClient runtimeWorkspaceClient;
     private final ApplicationContext applicationContext;
+    private final TerminalSandboxRegistry terminalSandboxes;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public WorkspaceRuntimeReleaseService(WorkspaceLifecycleOperationRepository operations,
                                           JobStateService jobStateService,
                                           RuntimeWorkspaceClient runtimeWorkspaceClient,
-                                          ApplicationContext applicationContext) {
+                                          ApplicationContext applicationContext,
+                                          TerminalSandboxRegistry terminalSandboxes) {
         this.operations = operations;
         this.jobStateService = jobStateService;
         this.runtimeWorkspaceClient = runtimeWorkspaceClient;
         this.applicationContext = applicationContext;
+        this.terminalSandboxes = terminalSandboxes;
     }
 
     private WorkspaceRuntimeReleaseService self() {
@@ -131,11 +136,13 @@ public class WorkspaceRuntimeReleaseService {
         RuntimeWorkspaceClient.ReleaseResult result =
                 runtimeWorkspaceClient.release(workspaceId, op.getId().toString());
         if (result.unreachable()) {
+            markTerminalProjectionUnknown(workspaceUuid, "RUNTIME_RELEASE_UNREACHABLE");
             self().settle(op.getId(), WorkspaceLifecycleOperation.STATUS_FAILED, null, "RUNTIME_UNAVAILABLE");
             throw new CpApiException(HttpStatus.BAD_GATEWAY, "RUNTIME_UNAVAILABLE",
                     "Runtime release could not be confirmed");
         }
         if (result.problemCode() != null) {
+            markTerminalProjectionUnknown(workspaceUuid, "RUNTIME_RELEASE_REJECTED");
             // PLAN-0345 #11: pass Runtime Problem status/code through unchanged
             // (409 WORKSPACE_BUSY / WORKSPACE_DESTROYING must not collapse).
             String code = result.problemCode();
@@ -158,13 +165,58 @@ public class WorkspaceRuntimeReleaseService {
         boolean cleanupFailed = result.body() != null
                 && Boolean.TRUE.equals(result.body().get("cleanupFailed"));
         if (cleanupFailed) {
+            markTerminalProjectionUnknown(workspaceUuid, "RUNTIME_RELEASE_CLEANUP_FAILED");
             self().settle(op.getId(), WorkspaceLifecycleOperation.STATUS_FAILED,
                     "CLEANUP_FAILED", "CLEANUP_FAILED");
         } else {
-            self().settle(op.getId(), WorkspaceLifecycleOperation.STATUS_COMPLETED,
-                    "USER_RELEASED", null);
+            boolean projectionReleased = markTerminalProjectionReleased(workspaceUuid);
+            self().settle(op.getId(),
+                    projectionReleased
+                            ? WorkspaceLifecycleOperation.STATUS_COMPLETED
+                            : WorkspaceLifecycleOperation.STATUS_FAILED,
+                    projectionReleased ? "USER_RELEASED" : "TERMINAL_PROJECTION_FAILED",
+                    projectionReleased ? null : "TERMINAL_PROJECTION_FAILED");
         }
         return new ReleaseOutcome(view(operations.findById(op.getId()).orElse(op)), false);
+    }
+
+    private boolean markTerminalProjectionReleased(UUID workspaceId) {
+        try {
+            TerminalSandboxRegistry registry = registryFromContext();
+            if (registry == null) {
+                return true;
+            }
+            registry.releaseWorkspace(workspaceId, "USER_RELEASED");
+            return true;
+        } catch (RuntimeException e) {
+            logger.error("[LIFECYCLE] service=cp event=terminal_projection_release_failed "
+                            + "workspaceId={} failureType={}",
+                    workspaceId, e.getClass().getName(), e);
+            markTerminalProjectionUnknown(workspaceId, "TERMINAL_PROJECTION_RELEASE_FAILED");
+            return false;
+        }
+    }
+
+    private void markTerminalProjectionUnknown(UUID workspaceId, String reason) {
+        try {
+            TerminalSandboxRegistry registry = registryFromContext();
+            if (registry != null) {
+                registry.unknownWorkspace(workspaceId, reason);
+            }
+        } catch (RuntimeException e) {
+            logger.error("[LIFECYCLE] service=cp event=terminal_projection_unknown_failed "
+                            + "workspaceId={} failureType={}",
+                    workspaceId, e.getClass().getName(), e);
+        }
+    }
+
+    private TerminalSandboxRegistry registryFromContext() {
+        if (terminalSandboxes != null) {
+            return terminalSandboxes;
+        }
+        org.springframework.beans.factory.ObjectProvider<TerminalSandboxRegistry> provider =
+                applicationContext.getBeanProvider(TerminalSandboxRegistry.class);
+        return provider == null ? null : provider.getIfAvailable();
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

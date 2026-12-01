@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceLifecycleOperation;
+import com.cc01cc.p.xihe.cp.mcp.TerminalSandboxRegistry;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceLifecycleOperationRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient;
@@ -22,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +44,7 @@ class WorkspaceRuntimeReleaseServiceTest {
     private JobStateService jobStateService;
     private RuntimeWorkspaceClient runtimeWorkspaceClient;
     private ApplicationContext applicationContext;
+    private TerminalSandboxRegistry terminalSandboxes;
     private WorkspaceRuntimeReleaseService service;
     private WorkspaceLifecycleOperation saved;
 
@@ -51,8 +54,9 @@ class WorkspaceRuntimeReleaseServiceTest {
         jobStateService = Mockito.mock(JobStateService.class);
         runtimeWorkspaceClient = Mockito.mock(RuntimeWorkspaceClient.class);
         applicationContext = Mockito.mock(ApplicationContext.class);
+        terminalSandboxes = Mockito.mock(TerminalSandboxRegistry.class);
         service = new WorkspaceRuntimeReleaseService(operations, jobStateService,
-                runtimeWorkspaceClient, applicationContext);
+                runtimeWorkspaceClient, applicationContext, terminalSandboxes);
         when(applicationContext.getBean(WorkspaceRuntimeReleaseService.class)).thenReturn(service);
 
         when(operations.findByUserIdAndWorkspaceIdAndIdempotencyKey(any(), any(), any()))
@@ -136,6 +140,7 @@ class WorkspaceRuntimeReleaseServiceTest {
         assertEquals("USER_RELEASED", saved.getReason());
         assertEquals(null, saved.getErrorCode());
         verify(runtimeWorkspaceClient).release(eq(WORKSPACE_ID), eq(saved.getId().toString()));
+        verify(terminalSandboxes).releaseWorkspace(UUID.fromString(WORKSPACE_ID), "USER_RELEASED");
     }
 
     @Test
@@ -149,6 +154,8 @@ class WorkspaceRuntimeReleaseServiceTest {
 
         assertEquals(WorkspaceLifecycleOperation.STATUS_FAILED, saved.getStatus());
         assertEquals("CLEANUP_FAILED", saved.getErrorCode());
+        verify(terminalSandboxes).unknownWorkspace(UUID.fromString(WORKSPACE_ID),
+                "RUNTIME_RELEASE_CLEANUP_FAILED");
     }
 
     @Test
@@ -163,6 +170,8 @@ class WorkspaceRuntimeReleaseServiceTest {
         assertEquals(502, error.getStatus().value());
         assertEquals(WorkspaceLifecycleOperation.STATUS_FAILED, saved.getStatus());
         assertEquals("RUNTIME_UNAVAILABLE", saved.getErrorCode());
+        verify(terminalSandboxes).unknownWorkspace(UUID.fromString(WORKSPACE_ID),
+                "RUNTIME_RELEASE_UNREACHABLE");
     }
 
     @Test
@@ -192,5 +201,24 @@ class WorkspaceRuntimeReleaseServiceTest {
         assertEquals("SANDBOX_NOT_FOUND", error.getCode());
         assertEquals(WorkspaceLifecycleOperation.STATUS_FAILED, saved.getStatus());
         verify(operations, never()).deleteById(any());
+    }
+
+    @Test
+    void projectionFailureDoesNotClaimReleased() {
+        when(runtimeWorkspaceClient.release(eq(WORKSPACE_ID), anyString()))
+                .thenReturn(new RuntimeWorkspaceClient.ReleaseResult(200,
+                        Map.of("released", true, "cleaned", true, "cleanupFailed", false),
+                        null, null, false));
+        doThrow(new IllegalStateException("projection unavailable"))
+                .when(terminalSandboxes).releaseWorkspace(any(), anyString());
+
+        WorkspaceRuntimeReleaseService.ReleaseOutcome outcome =
+                service.release(WORKSPACE_ID, USER_ID, "k1");
+
+        assertEquals(WorkspaceLifecycleOperation.STATUS_FAILED, saved.getStatus());
+        assertEquals("TERMINAL_PROJECTION_FAILED", saved.getErrorCode());
+        verify(terminalSandboxes).unknownWorkspace(UUID.fromString(WORKSPACE_ID),
+                "TERMINAL_PROJECTION_RELEASE_FAILED");
+        assertFalse(outcome.replayed());
     }
 }
