@@ -56,7 +56,7 @@ class SessionDerivedStateIntegrationTest extends AbstractReusableIntegrationTest
     @BeforeEach
     void createOwnerAndWorkspace() {
         String email = "derived-state-" + UUID.randomUUID() + "@test.com";
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Derived state test"),
                 AuthResponse.class);
@@ -97,7 +97,7 @@ class SessionDerivedStateIntegrationTest extends AbstractReusableIntegrationTest
         chatRuns.saveAndFlush(terminalRun);
         insertInbox(parent, terminalChild, terminalRun, "success");
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + parent.getId() + "/derived-state",
                 HttpMethod.GET, bearer(ownerToken), Map.class);
 
@@ -135,7 +135,7 @@ class SessionDerivedStateIntegrationTest extends AbstractReusableIntegrationTest
     @Test
     void emptyDerivedStateIsAnExplicitEmptyProjection() {
         Session parent = newSession(owner, workspace, "Empty parent");
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + parent.getId() + "/derived-state",
                 HttpMethod.GET, bearer(ownerToken), Map.class);
 
@@ -151,18 +151,18 @@ class SessionDerivedStateIntegrationTest extends AbstractReusableIntegrationTest
         String otherToken = jwtTokenProvider.createAccessToken(other.getId().toString(), other.getEmail(),
                 "USER", workspace.getId().toString(), 0);
 
-        ResponseEntity<Map> notWorkspaceMember = restTemplate.exchange(
+        ResponseEntity<Map> notWorkspaceMember = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + parent.getId() + "/derived-state",
                 HttpMethod.GET, bearer(otherToken), Map.class);
         workspaceFixture.bindWorkspaceRole(workspace.getId().toString(), other.getId().toString(), WorkspaceRole.MEMBER);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + parent.getId() + "/derived-state",
                 HttpMethod.GET, bearer(otherToken), Map.class);
-        ResponseEntity<Map> invalidId = restTemplate.exchange(
+        ResponseEntity<Map> invalidId = restClient.exchange(
                 baseUrl + "/api/v1/sessions/not-a-uuid/derived-state",
                 HttpMethod.GET, bearer(ownerToken), Map.class);
-        ResponseEntity<Map> unauthenticated = restTemplate.exchange(
+        ResponseEntity<Map> unauthenticated = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + parent.getId() + "/derived-state",
                 HttpMethod.GET, new HttpEntity<>(new HttpHeaders()), Map.class);
         // PLAN-0610 W3-2b removed the {@code role} claim from access tokens (a signed role string is
@@ -170,7 +170,7 @@ class SessionDerivedStateIntegrationTest extends AbstractReusableIntegrationTest
         // longer exists: the argument is ignored and this is an ordinary owner token.
         String legacyClaimToken = jwtTokenProvider.createAccessToken(owner.getId().toString(),
                 owner.getEmail(), "SERVICE", workspace.getId().toString(), 0);
-        ResponseEntity<Map> noRoleClaim = restTemplate.exchange(
+        ResponseEntity<Map> noRoleClaim = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + parent.getId() + "/derived-state",
                 HttpMethod.GET, bearer(legacyClaimToken), Map.class);
 

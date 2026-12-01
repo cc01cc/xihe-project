@@ -27,7 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.List;
 import java.util.Map;
@@ -63,7 +63,7 @@ class WorkspaceMemberControllerContractTest extends AbstractIntegrationTest {
     private UUID workspaceId;
     private String ownerToken;
     private String ownerUsername;
-    private RestTemplate client;
+    private TestRestClient client;
     private final List<UUID> extraUsers = new java.util.ArrayList<>();
 
     @AfterEach
@@ -339,8 +339,8 @@ class WorkspaceMemberControllerContractTest extends AbstractIntegrationTest {
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), ownerId.toString(), WorkspaceRole.OWNER);
         ownerToken = TestDataFactory.createGlobalToken(ownerId.toString(), owner.getEmail(), "USER", 0);
-        // JDK HttpClient factory supports PATCH (the shared RestTemplate cannot).
-        client = new RestTemplate(new JdkClientHttpRequestFactory());
+        // JDK HttpClient factory supports PATCH (the shared TestRestClient cannot).
+        client = new TestRestClient(new JdkClientHttpRequestFactory());
         client.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response)

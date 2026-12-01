@@ -30,7 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 /**
  * PLAN-0581 M1/M2/M3 contract tests on <b>real PostgreSQL</b> (Testcontainers,
@@ -68,8 +68,8 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
     private com.cc01cc.p.xihe.cp.config.JwtTokenProvider jwtTokenProvider;
 
 
-    /** The shared RestTemplate uses HttpURLConnection: no PATCH/DELETE and it drops 401 bodies. */
-    private RestTemplate api;
+    /** The shared TestRestClient uses HttpURLConnection: no PATCH/DELETE and it drops 401 bodies. */
+    private TestRestClient api;
 
     /**
      * The database is shared by every method of this class (one context, one
@@ -86,7 +86,7 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void resetInstanceState() {
-        api = new RestTemplate(new org.springframework.http.client.JdkClientHttpRequestFactory());
+        api = new TestRestClient(new org.springframework.http.client.JdkClientHttpRequestFactory());
         api.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {

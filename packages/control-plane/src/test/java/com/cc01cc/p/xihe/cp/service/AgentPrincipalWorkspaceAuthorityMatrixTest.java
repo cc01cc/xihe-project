@@ -36,7 +36,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.List;
 import java.util.Map;
@@ -74,7 +74,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
 
-    private final RestTemplate patchClient = patchCapableClient();
+    private final TestRestClient patchClient = patchCapableClient();
     private final List<UUID> seededRoleIds = new java.util.ArrayList<>();
     private final List<UUID> seededUserIds = new java.util.ArrayList<>();
 
@@ -86,8 +86,8 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
     private UUID strangerUserId;
     private final List<UUID> principalIds = new java.util.ArrayList<>();
 
-    private static RestTemplate patchCapableClient() {
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
+    private static TestRestClient patchCapableClient() {
+        TestRestClient client = new TestRestClient(new JdkClientHttpRequestFactory());
         client.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response)

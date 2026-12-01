@@ -84,7 +84,7 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
     void setUpUser() {
         String email = "branch-path-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "BranchPathTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(regResponse.getStatusCode().is2xxSuccessful(),
                 "registration must succeed, got " + regResponse.getStatusCode());
@@ -306,7 +306,7 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
         body.put("payload", Map.of("message", Map.of("role", "human", "content", "hi")));
         body.put("branch_id", UUID.randomUUID().toString());
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
 

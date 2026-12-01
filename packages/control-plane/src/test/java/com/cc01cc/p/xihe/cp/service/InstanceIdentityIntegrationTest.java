@@ -88,7 +88,7 @@ class InstanceIdentityIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> denied = get(userToken, "/api/v1/instance/identity");
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(), denied.getBody());
 
-        ResponseEntity<String> anonymous = restTemplate.exchange(
+        ResponseEntity<String> anonymous = restClient.exchange(
                 url("/api/v1/instance/identity"), HttpMethod.GET, HttpEntity.EMPTY, String.class);
         assertEquals(HttpStatus.UNAUTHORIZED, anonymous.getStatusCode());
     }
@@ -207,14 +207,14 @@ class InstanceIdentityIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String register(String email) throws Exception {
-        ResponseEntity<String> response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<String> response = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", email, "password", PASSWORD, "name", "Identity"), String.class);
         assertEquals(HttpStatus.CREATED, response.getStatusCode(), response.getBody());
         return objectMapper.readTree(response.getBody()).path("accessToken").asText();
     }
 
     private String login(String email) throws Exception {
-        ResponseEntity<String> response = restTemplate.postForEntity(url("/api/v1/auth/login"),
+        ResponseEntity<String> response = restClient.postForEntity(url("/api/v1/auth/login"),
                 Map.of("identifier", email, "password", PASSWORD), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
         return objectMapper.readTree(response.getBody()).path("accessToken").asText();
@@ -240,7 +240,7 @@ class InstanceIdentityIntegrationTest extends AbstractIntegrationTest {
     private ResponseEntity<String> get(String token, String path) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        return restTemplate.exchange(url(path), HttpMethod.GET,
+        return restClient.exchange(url(path), HttpMethod.GET,
                 new HttpEntity<>(headers), String.class);
     }
 }

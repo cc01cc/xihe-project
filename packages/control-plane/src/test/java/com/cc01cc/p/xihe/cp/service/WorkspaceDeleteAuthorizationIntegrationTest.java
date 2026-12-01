@@ -295,7 +295,7 @@ class WorkspaceDeleteAuthorizationIntegrationTest extends AbstractH2Test {
     // ------------------------------------------------------------------ helpers
 
     private String register(String email) {
-        ResponseEntity<Map> registered = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<Map> registered = restClient.postForEntity(url("/api/v1/auth/register"),
                 jsonEntity(Map.of("email", email, "password", PASSWORD, "name", "BL-174"), null),
                 Map.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode(), String.valueOf(registered.getBody()));
@@ -303,7 +303,7 @@ class WorkspaceDeleteAuthorizationIntegrationTest extends AbstractH2Test {
     }
 
     private String login(String email) {
-        ResponseEntity<Map> loggedIn = restTemplate.postForEntity(url("/api/v1/auth/login"),
+        ResponseEntity<Map> loggedIn = restClient.postForEntity(url("/api/v1/auth/login"),
                 jsonEntity(Map.of("identifier", email, "password", PASSWORD), null), Map.class);
         assertEquals(HttpStatus.OK, loggedIn.getStatusCode(), String.valueOf(loggedIn.getBody()));
         return (String) loggedIn.getBody().get("accessToken");
@@ -316,7 +316,7 @@ class WorkspaceDeleteAuthorizationIntegrationTest extends AbstractH2Test {
     }
 
     private ResponseEntity<String> delete(String token, String workspaceId) {
-        return restTemplate.exchange(url("/api/v1/workspaces/" + workspaceId), HttpMethod.DELETE,
+        return restClient.exchange(url("/api/v1/workspaces/" + workspaceId), HttpMethod.DELETE,
                 jsonEntity(null, token), String.class);
     }
 

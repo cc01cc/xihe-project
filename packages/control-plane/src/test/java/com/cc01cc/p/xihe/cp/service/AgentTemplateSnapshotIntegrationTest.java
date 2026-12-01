@@ -148,7 +148,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         String outsiderGlobal = TestDataFactory.createGlobalToken(
                 outsiderUserId.toString(), outsiderEmail(), "USER", 0);
 
-        ResponseEntity<Map> mergedConfigDenied = restTemplate.exchange(
+        ResponseEntity<Map> mergedConfigDenied = restClient.exchange(
                 url("/api/v1/config/agent-config"), HttpMethod.GET,
                 new HttpEntity<>(bearerHeaders(memberGlobal)), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, mergedConfigDenied.getStatusCode(),
@@ -429,7 +429,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
                         "presets", roleConfig(importedRoleId, "Imported role", atoms("read")),
                         "templates", templateConfig(importedTemplateId, "Imported template",
                                 importedRoleId, "imported-prompt"))));
-        ResponseEntity<Map> imported = restTemplate.exchange(
+        ResponseEntity<Map> imported = restClient.exchange(
                 url("/api/v1/config/import"), HttpMethod.POST,
                 new HttpEntity<>(importJsonc, bearerHeaders(adminToken)), Map.class);
         assertEquals(HttpStatus.OK, imported.getStatusCode());
@@ -482,7 +482,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
                 "logging", Map.of("levelCp", "WARN"),
                 "agent-config", Map.of("presets", List.of(), "templates", List.of()));
         String jsonc = objectMapper.writeValueAsString(importBody);
-        ResponseEntity<Map> importDenied = restTemplate.exchange(
+        ResponseEntity<Map> importDenied = restClient.exchange(
                 url("/api/v1/config/import"), HttpMethod.POST,
                 new HttpEntity<>(jsonc, bearerHeaders(adminToken)), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, importDenied.getStatusCode(),
@@ -582,7 +582,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
             default -> throw new IllegalArgumentException("Unknown config layer: " + layer);
         };
         HttpHeaders headers = bearerHeaders(token);
-        return restTemplate.exchange(url(path), HttpMethod.PUT, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), HttpMethod.PUT, new HttpEntity<>(body, headers), Map.class);
     }
 
     private HttpHeaders bearerHeaders(String token) {
@@ -713,7 +713,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     private ResponseEntity<String> get(String query, String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        return restTemplate.exchange(url("/api/v1/agent-templates" + query),
+        return restClient.exchange(url("/api/v1/agent-templates" + query),
                 HttpMethod.GET, new HttpEntity<Void>(headers), String.class);
     }
 
@@ -724,7 +724,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         if (targetWorkspaceId != null) {
             query += "&workspaceId=" + targetWorkspaceId;
         }
-        return restTemplate.exchange(url("/api/v1/config/agent-config" + query),
+        return restClient.exchange(url("/api/v1/config/agent-config" + query),
                 HttpMethod.GET, new HttpEntity<Void>(headers), String.class);
     }
 

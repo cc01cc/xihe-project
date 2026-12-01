@@ -136,7 +136,7 @@ class SessionParticipantUnreadAggregationIntegrationTest extends AbstractReusabl
     }
 
     private AuthResponse register(String label) {
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "")
                         + "-" + UUID.randomUUID() + "@test.com",
                         TestDataFactory.PASSWORD, label), AuthResponse.class);

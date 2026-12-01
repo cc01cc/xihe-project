@@ -93,7 +93,7 @@ class WorkspaceNestedReposCacheTest extends AbstractWireMockTest {
                     "storageMode", "direct_attach",
                     "executionMode", "windows-host",
                     "roots", List.of(Map.of("path", hostPath)));
-            ResponseEntity<String> created = restTemplate.exchange(url("/api/v1/workspaces"),
+            ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"),
                     HttpMethod.POST, entityWithAuth(body, token), String.class);
             assertTrue(created.getStatusCode().is2xxSuccessful(), String.valueOf(created.getBody()));
             return new Fixture(objectMapper.readTree(created.getBody()).path("id").asText(), hostPath);
@@ -105,7 +105,7 @@ class WorkspaceNestedReposCacheTest extends AbstractWireMockTest {
     private ResponseEntity<String> readNested(String workspaceId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        return restTemplate.exchange(url("/api/v1/workspaces/" + workspaceId + "/nested-repos"),
+        return restClient.exchange(url("/api/v1/workspaces/" + workspaceId + "/nested-repos"),
                 HttpMethod.GET, new HttpEntity<>(headers), String.class);
     }
 
@@ -197,7 +197,7 @@ class WorkspaceNestedReposCacheTest extends AbstractWireMockTest {
                 .toAbsolutePath().toString();
         java.nio.file.Path nestedDir = java.nio.file.Path.of(nestedPath);
         Files.createDirectories(nestedDir);
-        ResponseEntity<String> declared = restTemplate.exchange(
+        ResponseEntity<String> declared = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", nestedPath), token), String.class);
         assertTrue(declared.getStatusCode().is2xxSuccessful(), String.valueOf(declared.getBody()));

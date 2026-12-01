@@ -266,7 +266,7 @@ class EffectiveCapReadTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(outsiderToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(url(capPath()), HttpMethod.GET,
+        ResponseEntity<Map> response = restClient.exchange(url(capPath()), HttpMethod.GET,
                 new HttpEntity<>(null, headers), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(),
                 "the read face gate is workspace membership, not a role special-case");
@@ -503,6 +503,6 @@ class EffectiveCapReadTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(capPath()), HttpMethod.GET, new HttpEntity<>(null, headers), Map.class);
+        return restClient.exchange(url(capPath()), HttpMethod.GET, new HttpEntity<>(null, headers), Map.class);
     }
 }

@@ -70,7 +70,7 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
                 "storageMode", "direct_attach",
                 "executionMode", "windows-host",
                 "hostPath", hostPath);
-        ResponseEntity<String> created = restTemplate.exchange(url("/api/v1/workspaces"),
+        ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.POST, entityWithAuth(body, token), String.class);
         assertTrue(created.getStatusCode().is2xxSuccessful(), String.valueOf(created.getBody()));
         try {
@@ -108,7 +108,7 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
         String workspaceId = createDirectAttachWorkspace(hostPath);
         wireMock.resetRequests();
 
-        ResponseEntity<String> declared = restTemplate.exchange(
+        ResponseEntity<String> declared = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", nestedPath), token), String.class);
         assertTrue(declared.getStatusCode().is2xxSuccessful(), String.valueOf(declared.getBody()));
@@ -128,7 +128,7 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
         Map<String, Object> body = Map.of(
                 "name", "registration-managed-" + UUID.randomUUID(),
                 "storageMode", "managed_import");
-        ResponseEntity<String> created = restTemplate.exchange(url("/api/v1/workspaces"),
+        ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.POST, entityWithAuth(body, token), String.class);
         assertEquals(org.springframework.http.HttpStatus.CONFLICT, created.getStatusCode(),
                 String.valueOf(created.getBody()));
@@ -144,7 +144,7 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
         String hostPath = Files.createTempDirectory("registration-failure-").toAbsolutePath().toString();
         String workspaceId = createDirectAttachWorkspace(hostPath);
 
-        ResponseEntity<String> fetched = restTemplate.exchange(
+        ResponseEntity<String> fetched = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId), HttpMethod.GET,
                 entityWithAuth(null, token), String.class);
         assertTrue(fetched.getStatusCode().is2xxSuccessful(),

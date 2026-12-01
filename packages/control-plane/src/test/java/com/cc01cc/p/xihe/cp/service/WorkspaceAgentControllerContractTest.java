@@ -265,7 +265,7 @@ class WorkspaceAgentControllerContractTest extends AbstractReusableIntegrationTe
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         // PLAN-0622 M1.2: the list is an envelope object too, so only DELETE has no JSON body type.
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), (Class<T>)
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), (Class<T>)
                 (method == HttpMethod.DELETE ? Void.class : Map.class));
     }
 

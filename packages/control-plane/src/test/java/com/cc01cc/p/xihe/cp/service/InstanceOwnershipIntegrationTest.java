@@ -31,7 +31,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -70,16 +70,16 @@ class InstanceOwnershipIntegrationTest extends AbstractIntegrationTest {
     private com.cc01cc.p.xihe.cp.policy.AuthzContext authzContext;
 
     /**
-     * The shared test RestTemplate is backed by the JDK {@code HttpURLConnection},
+     * The shared test TestRestClient is backed by the JDK {@code HttpURLConnection},
      * which cannot emit PATCH and drops the 401 bodies this suite asserts on. The
      * JDK {@code HttpClient} factory can do both (same workaround as
      * {@code ExecutionModeAuthorityTest}).
      */
-    private RestTemplate api;
+    private TestRestClient api;
 
     @BeforeEach
     void resetInstanceState() {
-        api = new RestTemplate(new org.springframework.http.client.JdkClientHttpRequestFactory());
+        api = new TestRestClient(new org.springframework.http.client.JdkClientHttpRequestFactory());
         api.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {

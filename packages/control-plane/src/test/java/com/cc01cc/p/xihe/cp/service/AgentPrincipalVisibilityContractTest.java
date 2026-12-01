@@ -577,7 +577,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         UUID real = createCreatorRow(alice, "AnonProbe");
 
         for (String id : List.of(real.toString(), UUID.randomUUID().toString())) {
-            ResponseEntity<Map> response = restTemplate.exchange(
+            ResponseEntity<Map> response = restClient.exchange(
                     url("/api/v1/agent-principals/" + id), HttpMethod.GET,
                     new HttpEntity<>(null, new HttpHeaders()), Map.class);
             assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode(), String.valueOf(response.getBody()));
@@ -741,6 +741,6 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         if (workspaceContext != null) {
             headers.set("X-Workspace-Id", workspaceContext.toString());
         }
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 }

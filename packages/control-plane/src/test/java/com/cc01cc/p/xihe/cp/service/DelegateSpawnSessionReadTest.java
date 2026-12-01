@@ -266,7 +266,7 @@ class DelegateSpawnSessionReadTest extends AbstractReusableIntegrationTest {
     void malformedPrincipalUuid_answers400() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(ownerToken);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/agents/not-a-uuid/spawn-sessions"),
                 HttpMethod.GET, new HttpEntity<>(null, headers), Map.class);
 
@@ -369,7 +369,7 @@ class DelegateSpawnSessionReadTest extends AbstractReusableIntegrationTest {
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         String principal = (principalOverride == null ? principalId : principalOverride).toString();
-        return restTemplate.exchange(url(spawnPath(principal) + query), HttpMethod.GET,
+        return restClient.exchange(url(spawnPath(principal) + query), HttpMethod.GET,
                 new HttpEntity<>(null, headers), Map.class);
     }
 
@@ -378,7 +378,7 @@ class DelegateSpawnSessionReadTest extends AbstractReusableIntegrationTest {
         headers.setBearerAuth(ownerToken);
         headers.set("X-Workspace-Id", workspaceId.toString());
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(url("/api/v1/sessions"), HttpMethod.GET,
+        ResponseEntity<Map> response = restClient.exchange(url("/api/v1/sessions"), HttpMethod.GET,
                 new HttpEntity<>(null, headers), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         return json(response);

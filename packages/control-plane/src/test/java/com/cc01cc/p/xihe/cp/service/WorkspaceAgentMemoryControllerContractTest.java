@@ -30,7 +30,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.List;
 import java.util.Map;
@@ -71,12 +71,12 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
     private UUID principalId;
     private UUID adminTargetPrincipalId;
     private String token;
-    private RestTemplate patchClient;
+    private TestRestClient patchClient;
 
     @BeforeEach
     void initPatchClient() {
-        // PATCH is not supported by HttpURLConnection (the shared RestTemplate's default factory).
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        // PATCH is not supported by HttpURLConnection (the shared TestRestClient's default factory).
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response) {
@@ -379,7 +379,7 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
     private ResponseEntity<Void> deleteMemory(String principalId, String memoryId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        return restTemplate.exchange(url(basePath(principalId) + "/" + memoryId), HttpMethod.DELETE,
+        return restClient.exchange(url(basePath(principalId) + "/" + memoryId), HttpMethod.DELETE,
                 new HttpEntity<>(headers), Void.class);
     }
 
@@ -473,6 +473,6 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), (Class<T>) Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), (Class<T>) Map.class);
     }
 }

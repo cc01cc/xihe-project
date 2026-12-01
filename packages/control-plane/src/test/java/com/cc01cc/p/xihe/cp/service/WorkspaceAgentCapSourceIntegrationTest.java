@@ -162,7 +162,7 @@ class WorkspaceAgentCapSourceIntegrationTest extends AbstractReusableIntegration
         UUID principal = newPrincipal(owner, "HttpP");
         HttpHeaders headers = headersFor(owner, ws);
 
-        var inherited = restTemplate.exchange(
+        var inherited = restClient.exchange(
                 url("/api/v1/workspaces/" + ws.getId() + "/agents/" + principal),
                 HttpMethod.PUT, new HttpEntity<>(Map.of(), headers), String.class);
         assertEquals(HttpStatus.OK, inherited.getStatusCode(), String.valueOf(inherited.getBody()));
@@ -170,7 +170,7 @@ class WorkspaceAgentCapSourceIntegrationTest extends AbstractReusableIntegration
                 "an empty body inherits the baseline: " + inherited.getBody());
         assertEquals(WorkspaceAgent.CAP_SOURCE_BASELINE, capSourceInDatabase(principal, ws.getId()));
 
-        var foreignKey = restTemplate.exchange(
+        var foreignKey = restClient.exchange(
                 url("/api/v1/workspaces/" + ws.getId() + "/agents/" + principal),
                 HttpMethod.PUT,
                 new HttpEntity<>(Map.of("permissions", List.of(), "unexpected", "x"), headers),

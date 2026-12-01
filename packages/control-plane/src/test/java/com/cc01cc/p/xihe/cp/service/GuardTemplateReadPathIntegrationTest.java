@@ -80,7 +80,7 @@ class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTe
 
         String adminGlobal = TestDataFactory.createGlobalToken(
                 adminUserId.toString(), admin.getEmail(), "ADMIN", 0);
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/agent-templates?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerHeaders(adminGlobal)), String.class);
 
