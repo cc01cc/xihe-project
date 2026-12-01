@@ -2,8 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { request } from "@/composables/api";
-import { api } from "@/composables/api";
+import { api, request } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
 import { isMaskedFieldKey } from "../../../components/settings/configDraft";
 import type { components } from "@/types/generated/openapi";
@@ -23,12 +22,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
-import {
-    Empty,
-    EmptyDescription,
-    EmptyHeader,
-    EmptyTitle,
-} from "../../../components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 
 /**
  * PLAN-0626 M2: the dock's `context` panel — the session-level settings that used to be
@@ -57,7 +51,7 @@ import {
  */
 const props = defineProps<{ sessionId: string | null }>();
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const participantStore = useSessionParticipantsStore();
 const sessionStore = useSessionStore();
 const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch } =
@@ -69,7 +63,8 @@ const selectedMember = computed(
 );
 const canManageMembers = computed(() => participantStore.capabilities.manage);
 const workspaceId = computed(
-    () => sessionStore.sessions.find((session) => session.id === props.sessionId)?.workspaceId ?? "",
+    () =>
+        sessionStore.sessions.find((session) => session.id === props.sessionId)?.workspaceId ?? "",
 );
 
 type IsolationMode = "scoped" | "workspace";
@@ -146,10 +141,9 @@ async function changeIsolation(value: unknown): Promise<void> {
 type SessionConfigSnapshot = components["schemas"]["SessionConfigSnapshot"];
 
 /**
- * task-1590: the session's frozen config snapshot is read-only here. It is the only face
- * that can say *which layer supplied each value* (`src`), because the settings meta only
- * covers the four editable layers. CP exposes no per-run projection, so the Run face cannot
- * repeat these values; that stays a blocker rather than a second read source.
+ * task-1590 / task-1739: the frozen snapshot remains the only read source. The primary
+ * view is a domain summary (session overrides first, inherited values folded) and the
+ * original key/value rows live behind a closed "advanced" disclosure.
  */
 const SOURCE_LABEL_KEYS: Record<string, string> = {
     instance: "sessionSettings.configSnapshotSourceInstance",
@@ -162,14 +156,175 @@ const SOURCE_LABEL_KEYS: Record<string, string> = {
     session: "sessionSettings.configSnapshotSourceSession",
 };
 
+type ConfigSummaryGroupId = "model" | "context" | "permissions" | "approval" | "run" | "other";
+
+const CONFIG_SUMMARY_GROUPS: ReadonlyArray<{
+    id: ConfigSummaryGroupId;
+    labelKey: string;
+    includes: (key: string) => boolean;
+}> = [
+    {
+        id: "model",
+        labelKey: "sessionSettings.configSnapshotGroupModel",
+        includes: (key) =>
+            key.startsWith("model-config.") &&
+            key !== "model-config.defaults" &&
+            key !== "model-config.models" &&
+            !key.startsWith("model-config.defaults."),
+    },
+    {
+        id: "context",
+        labelKey: "sessionSettings.configSnapshotGroupContext",
+        includes: (key) =>
+            key === "model-config.defaults" ||
+            key === "model-config.models" ||
+            key.startsWith("model-config.defaults.") ||
+            key.startsWith("context-templates.") ||
+            key.startsWith("embedding.") ||
+            key.startsWith("rag."),
+    },
+    {
+        id: "approval",
+        labelKey: "sessionSettings.configSnapshotGroupApproval",
+        includes: (key) => key.startsWith("approval-policy."),
+    },
+    {
+        id: "permissions",
+        labelKey: "sessionSettings.configSnapshotGroupPermissions",
+        includes: (key) =>
+            key === "mcp.toolAllowlist" ||
+            (key.startsWith("agent-config.") &&
+                !/^agent-config\.(run|loop|budgetAccounting|maxConcurrentRunsPerSession|wakeChainMaxDepth|toolOutputLimitBytes|systemToolTimeoutS)/.test(
+                    key,
+                )),
+    },
+    {
+        id: "run",
+        labelKey: "sessionSettings.configSnapshotGroupRun",
+        includes: (key) => key.startsWith("job-policy.") || key.startsWith("agent-config."),
+    },
+    {
+        id: "other",
+        labelKey: "sessionSettings.configSnapshotGroupOther",
+        includes: () => true,
+    },
+];
+
+/**
+ * Reuse the settings copy for fields that already have a user-facing label. The
+ * `model-config.defaults.*` family is resolved separately from `settings.ctx.*`
+ * so a new declared leaf automatically follows the existing settings vocabulary.
+ */
+const CONFIG_FIELD_LABEL_KEYS: Record<string, string> = {
+    "agent-config.defaultAgentPrincipalId": "sessionSettings.configFieldDefaultAgent",
+    "agent-config.defaultParticipants": "sessionSettings.configFieldDefaultParticipants",
+    "agent-config.delegationMaxCountCeiling": "sessionSettings.configFieldDelegationCountCeiling",
+    "agent-config.delegationMaxDepthCeiling": "sessionSettings.configFieldDelegationDepthCeiling",
+    "agent-config.budgetAccounting": "sessionSettings.configFieldBudgetAccounting",
+    "agent-config.loopExemptTools": "sessionSettings.configFieldLoopExemptTools",
+    "agent-config.maxConcurrentRunsPerSession": "sessionSettings.configFieldMaxConcurrentRuns",
+    "agent-config.presets": "sessionSettings.configFieldAgentPresets",
+    "agent-config.providerRequestFingerprintEnabled": "settings.fieldProviderRequestFingerprint",
+    "agent-config.runMaxElapsedSeconds": "settings.fieldRunMaxElapsedSeconds",
+    "agent-config.runMaxElapsedSecondsCeiling": "settings.fieldRunMaxElapsedSecondsCeiling",
+    "agent-config.runMaxTokens": "settings.fieldRunMaxTokens",
+    "agent-config.runMaxTokensCeiling": "settings.fieldRunMaxTokensCeiling",
+    "agent-config.runMaxTurns": "settings.fieldRunMaxTurns",
+    "agent-config.runMaxTurnsCeiling": "settings.fieldRunMaxTurnsCeiling",
+    "agent-config.systemToolTimeoutS": "settings.fieldSystemToolTimeout",
+    "agent-config.templates": "sessionSettings.configFieldAgentTemplates",
+    "agent-config.toolOutputLimitBytes": "settings.fieldToolOutputLimit",
+    "agent-config.useRegistry": "settings.fieldUseRegistry",
+    "agent-config.useSupervisor": "settings.fieldUseSupervisor",
+    "agent-config.wakeChainMaxDepth": "sessionSettings.configFieldWakeChainDepth",
+    "agent-config.workersDir": "settings.fieldWorkersDir",
+    "agent-profile.userName": "settings.fieldUserName",
+    "approval-policy.askActionClasses": "settings.fieldApprovalAskActionClasses",
+    "approval-policy.mode": "settings.fieldApprovalMode",
+    "context-templates.defaultTemplate": "sessionSettings.configFieldDefaultTemplate",
+    "context-templates.providerModelDefaults": "sessionSettings.configFieldProviderModelDefaults",
+    "context-templates.templates": "sessionSettings.configFieldContextTemplates",
+    "context-templates.userDefault": "sessionSettings.configFieldUserDefaultTemplate",
+    "embedding.profile": "sessionSettings.configFieldEmbeddingProfile",
+    "job-policy.defaultTimeoutSecs": "settings.fieldDefaultTimeoutSecs",
+    "job-policy.maxTimeoutSecs": "settings.fieldMaxTimeoutSecs",
+    "logging.centralTelemetryEnabled": "settings.fieldCentralTelemetryEnabled",
+    "logging.levelAgent": "settings.fieldLevelAgent",
+    "logging.levelCp": "settings.fieldLevelCp",
+    "logging.levelRuntime": "settings.fieldLevelRuntime",
+    "logging.levelUi": "settings.fieldLevelUi",
+    "logging.logLevel": "settings.fieldLogLevel",
+    "mcp.toolAllowlist": "sessionSettings.configFieldMcpToolAllowlist",
+    "model-config.connectionDefaultTemplates":
+        "sessionSettings.configFieldConnectionDefaultTemplates",
+    "model-config.defaults": "sessionSettings.configFieldContextPolicy",
+    "model-config.imageProfile": "sessionSettings.configFieldImageProfile",
+    "model-config.imageProvider": "sessionSettings.configFieldImageProvider",
+    "model-config.modelParams": "sessionSettings.configFieldModelParams",
+    "model-config.models": "settings.fieldCompactionModels",
+    "model-config.profile": "sessionSettings.configFieldDefaultModel",
+    "model-config.providerModelBindings": "sessionSettings.configFieldProviderModelBindings",
+    "model-config.templates": "sessionSettings.configFieldModelTemplates",
+    "pricing.models": "sessionSettings.configFieldPricingModels",
+    "rag.chunkOverlap": "settings.fieldChunkOverlap",
+    "rag.chunkSize": "settings.fieldChunkSize",
+    "rag.minScore": "settings.fieldMinScore",
+    "rag.topK": "settings.fieldTopK",
+    "user-preference.language": "settings.language",
+    "user-preference.layout.global": "sessionSettings.configFieldGlobalLayout",
+    "user-preference.theme": "settings.fieldTheme",
+};
+
 const snapshot = ref<SessionConfigSnapshot | null>(null);
 const snapshotLoading = ref(false);
 const snapshotError = ref("");
+const advancedOpen = ref(false);
 const snapshotEntries = computed(() =>
     Object.entries(snapshot.value?.values ?? {})
         .map(([key, value]) => ({ key, value }))
         .sort((left, right) => left.key.localeCompare(right.key)),
 );
+
+interface ConfigSummaryEntry {
+    key: string;
+    label: string;
+    value: string;
+    src: string;
+    clamped: boolean;
+    clampedFrom: string | null;
+}
+
+interface ConfigSummaryGroup {
+    id: ConfigSummaryGroupId;
+    label: string;
+    overrides: ConfigSummaryEntry[];
+    inherited: ConfigSummaryEntry[];
+}
+
+function configSummaryGroupId(key: string): ConfigSummaryGroupId {
+    return CONFIG_SUMMARY_GROUPS.find((group) => group.includes(key))?.id ?? ("other" as const);
+}
+
+function humanizeConfigLeaf(key: string): string {
+    const leaf = key.split(".").slice(1).join(".");
+    const words = leaf
+        .replace(/[._-]+/g, " ")
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .trim();
+    if (!words) return t("sessionSettings.configSnapshotUnknownField");
+    return words.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+
+function configFieldLabel(key: string): string {
+    const explicit = CONFIG_FIELD_LABEL_KEYS[key];
+    if (explicit) return t(explicit);
+    const contextLeaf = key.match(/^model-config\.defaults\.(.+)$/)?.[1];
+    if (contextLeaf) {
+        const contextKey = `settings.ctx.${contextLeaf}`;
+        if (te(contextKey)) return t(contextKey);
+    }
+    return `${t("sessionSettings.configSnapshotUnknownField")} · ${humanizeConfigLeaf(key)}`;
+}
 
 function sourceLabel(src: string): string {
     const key = SOURCE_LABEL_KEYS[src];
@@ -183,9 +338,90 @@ function displayValue(key: string, value: string): string {
     return value.length > 8 ? `${value.slice(0, 3)}****${value.slice(-4)}` : "****";
 }
 
+/**
+ * Containers arrive as JSON text. Keep the exact raw document for the advanced
+ * view, but make the summary answer "what is configured" instead of dumping JSON.
+ */
+function summaryValue(key: string, value: string): string {
+    if (!value) return t("sessionSettings.configSnapshotEmptyValue");
+    if (isMaskedFieldKey(key)) return displayValue(key, value);
+    const trimmed = value.trim();
+    if (trimmed === "true") return t("sessionSettings.configSnapshotEnabled");
+    if (trimmed === "false") return t("sessionSettings.configSnapshotDisabled");
+    if (key === "approval-policy.mode") {
+        if (trimmed === "manual") return t("settings.approvalModeManual");
+        if (trimmed === "auto") return t("settings.approvalModeAuto");
+    }
+    if (key === "user-preference.theme") {
+        const themeKey = `settings.${trimmed}`;
+        if (["light", "dark", "system"].includes(trimmed) && te(themeKey)) return t(themeKey);
+    }
+    if (key === "model-config.defaults.summaryProvider") {
+        if (trimmed === "llm") return t("settings.ctxSummaryProviderLlm");
+        if (trimmed === "rule") return t("settings.ctxSummaryProviderRule");
+    }
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        try {
+            const parsed: unknown = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+                return t("sessionSettings.configSnapshotArrayCount", { count: parsed.length });
+            }
+            if (parsed && typeof parsed === "object") {
+                const record = parsed as Record<string, unknown>;
+                const providerId = typeof record.providerId === "string" ? record.providerId : "";
+                const model = typeof record.model === "string" ? record.model : "";
+                if (providerId && model) return `${providerId} / ${model}`;
+                return t("sessionSettings.configSnapshotObjectCount", {
+                    count: Object.keys(record).length,
+                });
+            }
+        } catch {
+            return value;
+        }
+    }
+    return value;
+}
+
+const configSummaryGroups = computed<ConfigSummaryGroup[]>(() => {
+    const grouped = new Map<ConfigSummaryGroupId, ConfigSummaryEntry[]>();
+    for (const group of CONFIG_SUMMARY_GROUPS) grouped.set(group.id, []);
+    for (const entry of snapshotEntries.value) {
+        grouped.get(configSummaryGroupId(entry.key))?.push({
+            key: entry.key,
+            label: configFieldLabel(entry.key),
+            value: summaryValue(entry.key, entry.value.v),
+            src: entry.value.src,
+            clamped: entry.value.clamped,
+            clampedFrom: entry.value.clampedFrom ?? null,
+        });
+    }
+    return CONFIG_SUMMARY_GROUPS.flatMap((group) => {
+        const rows = grouped.get(group.id) ?? [];
+        const overrides = rows.filter((row) => row.src === "session");
+        const inherited = rows.filter((row) => row.src !== "session");
+        if (rows.length === 0) return [];
+        return [
+            {
+                id: group.id,
+                label: t(group.labelKey),
+                overrides,
+                inherited,
+            },
+        ];
+    });
+});
+
+const overrideCount = computed(() =>
+    configSummaryGroups.value.reduce((sum, group) => sum + group.overrides.length, 0),
+);
+const inheritedCount = computed(() =>
+    configSummaryGroups.value.reduce((sum, group) => sum + group.inherited.length, 0),
+);
+
 async function loadSnapshot(sessionId: string | null): Promise<void> {
     snapshot.value = null;
     snapshotError.value = "";
+    advancedOpen.value = false;
     if (!sessionId) return;
     snapshotLoading.value = true;
     try {
@@ -230,11 +466,7 @@ async function reloadParticipants(): Promise<void> {
         :aria-label="t('sessionSettings.title')"
         class="flex min-h-0 flex-1 flex-col overflow-y-auto text-xs"
     >
-        <Empty
-            v-if="!sessionId"
-            data-testid="session-context-panel-empty"
-            class="p-4"
-        >
+        <Empty v-if="!sessionId" data-testid="session-context-panel-empty" class="p-4">
             <EmptyHeader>
                 <EmptyTitle>{{ t("workspace.noSession") }}</EmptyTitle>
                 <EmptyDescription>{{ t("sessionSettings.openInPanel") }}</EmptyDescription>
@@ -257,6 +489,7 @@ async function reloadParticipants(): Promise<void> {
                     data-testid="session-isolation-section"
                     :data-isolation="isolation"
                     :data-execution-mode="executionMode"
+                    :data-saving="isolationSaving"
                 >
                     <p class="text-muted-foreground">
                         {{ t("sessionSettings.isolationAffectsNextRun") }}
@@ -306,10 +539,7 @@ async function reloadParticipants(): Promise<void> {
                     <p class="text-muted-foreground">
                         {{ t("sessionSettings.isolationScopedMeaning") }}
                     </p>
-                    <p
-                        class="text-muted-foreground"
-                        data-testid="session-isolation-host-advisory"
-                    >
+                    <p class="text-muted-foreground" data-testid="session-isolation-host-advisory">
                         {{ t("sessionSettings.isolationHostAdvisory") }}
                     </p>
                     <p
@@ -324,6 +554,7 @@ async function reloadParticipants(): Promise<void> {
 
             <SettingsSectionCard
                 :title="t('sessionSettings.configSnapshotTitle')"
+                :description="t('sessionSettings.configSnapshotDescription')"
                 variant="nested"
                 :padded="false"
                 data-testid="session-settings-section-config-snapshot"
@@ -351,40 +582,194 @@ async function reloadParticipants(): Promise<void> {
                         <EmptyTitle>{{ t("sessionSettings.configSnapshotEmpty") }}</EmptyTitle>
                     </EmptyHeader>
                 </Empty>
-                <ul v-else class="divide-y divide-border/60">
-                    <li
-                        v-for="entry in snapshotEntries"
-                        :key="entry.key"
-                        class="flex min-w-0 items-start gap-2 px-3 py-2"
-                        :data-testid="`session-config-snapshot-${entry.key}`"
-                        :data-source="entry.value.src"
+                <div v-else class="divide-y divide-border/60">
+                    <p
+                        class="px-3 py-2 text-muted-foreground"
+                        data-testid="session-config-summary-counts"
                     >
-                        <span class="min-w-0 flex-1 truncate font-mono" :title="entry.key">{{
-                            entry.key
-                        }}</span>
-                        <span
-                            class="shrink-0 rounded border px-1"
-                            :data-testid="`session-config-snapshot-src-${entry.key}`"
-                            >{{ sourceLabel(entry.value.src) }}</span
+                        {{
+                            t("sessionSettings.configSnapshotSummaryCounts", {
+                                total: snapshotEntries.length,
+                                overrides: overrideCount,
+                                inherited: inheritedCount,
+                            })
+                        }}
+                    </p>
+                    <section
+                        v-for="group in configSummaryGroups"
+                        :key="group.id"
+                        class="px-3 py-2"
+                        :data-testid="`session-config-summary-group-${group.id}`"
+                        :data-overrides="group.overrides.length"
+                        :data-inherited="group.inherited.length"
+                    >
+                        <div class="mb-1 flex items-center justify-between gap-2">
+                            <h4 class="text-xs font-semibold text-card-foreground">
+                                {{ group.label }}
+                            </h4>
+                        </div>
+                        <ul
+                            v-if="group.overrides.length > 0"
+                            class="space-y-1"
+                            :data-testid="`session-config-summary-overrides-${group.id}`"
                         >
-                        <span
-                            class="max-w-[45%] min-w-0 truncate"
-                            :title="displayValue(entry.key, entry.value.v)"
-                            :data-testid="`session-config-snapshot-value-${entry.key}`"
-                            >{{ displayValue(entry.key, entry.value.v) }}</span
+                            <li
+                                v-for="entry in group.overrides"
+                                :key="entry.key"
+                                class="flex min-w-0 items-start justify-between gap-2 rounded border border-amber-500/30 bg-amber-500/5 px-2 py-1"
+                                :data-testid="`session-config-summary-override-${entry.key}`"
+                                :data-source="entry.src"
+                            >
+                                <span class="min-w-0">
+                                    <span class="block break-words font-medium">
+                                        {{ entry.label }}
+                                    </span>
+                                    <span class="block break-words text-muted-foreground">
+                                        {{ entry.value }}
+                                    </span>
+                                    <span
+                                        v-if="entry.clamped"
+                                        class="block text-muted-foreground"
+                                        :data-testid="`session-config-summary-clamped-${entry.key}`"
+                                    >
+                                        {{
+                                            t("sessionSettings.configSnapshotClampedFrom", {
+                                                value: entry.clampedFrom ?? "",
+                                            })
+                                        }}
+                                    </span>
+                                </span>
+                                <span
+                                    class="shrink-0 rounded border border-amber-500/40 px-1 text-amber-800 dark:text-amber-300"
+                                    :data-testid="`session-config-summary-src-${entry.key}`"
+                                >
+                                    {{ sourceLabel(entry.src) }}
+                                </span>
+                            </li>
+                        </ul>
+                        <p
+                            v-else
+                            class="text-muted-foreground"
+                            :data-testid="`session-config-summary-all-inherited-${group.id}`"
                         >
-                        <span
-                            v-if="entry.value.clamped"
-                            class="shrink-0 text-muted-foreground"
-                            :data-testid="`session-config-snapshot-clamped-${entry.key}`"
-                            >{{
-                                t("sessionSettings.configSnapshotClampedFrom", {
-                                    value: entry.value.clampedFrom ?? "",
-                                })
-                            }}</span
+                            {{ t("sessionSettings.configSnapshotAllInherited") }}
+                        </p>
+                        <details
+                            v-if="group.inherited.length > 0"
+                            class="mt-2"
+                            :data-testid="`session-config-summary-inherited-${group.id}`"
                         >
-                    </li>
-                </ul>
+                            <summary
+                                class="cursor-pointer select-none text-muted-foreground"
+                                :data-testid="`session-config-summary-inherited-toggle-${group.id}`"
+                            >
+                                {{
+                                    t("sessionSettings.configSnapshotInheritedCount", {
+                                        count: group.inherited.length,
+                                    })
+                                }}
+                            </summary>
+                            <ul class="mt-1 space-y-1">
+                                <li
+                                    v-for="entry in group.inherited"
+                                    :key="entry.key"
+                                    class="flex min-w-0 items-start justify-between gap-2 rounded border border-border/60 px-2 py-1"
+                                    :data-testid="`session-config-summary-inherited-row-${entry.key}`"
+                                    :data-source="entry.src"
+                                >
+                                    <span class="min-w-0">
+                                        <span class="block break-words">{{ entry.label }}</span>
+                                        <span class="block break-words text-muted-foreground">
+                                            {{ entry.value }}
+                                        </span>
+                                        <span
+                                            v-if="entry.clamped"
+                                            class="block text-muted-foreground"
+                                        >
+                                            {{
+                                                t("sessionSettings.configSnapshotClampedFrom", {
+                                                    value: entry.clampedFrom ?? "",
+                                                })
+                                            }}
+                                        </span>
+                                    </span>
+                                    <span
+                                        class="shrink-0 rounded border px-1"
+                                        :data-testid="`session-config-summary-inherited-src-${entry.key}`"
+                                    >
+                                        {{ sourceLabel(entry.src) }}
+                                    </span>
+                                </li>
+                            </ul>
+                        </details>
+                    </section>
+                    <p
+                        class="px-3 py-2 text-muted-foreground"
+                        data-testid="session-config-summary-group-source"
+                    >
+                        {{ t("sessionSettings.configSnapshotCapturedAt") }}：
+                        <span class="break-all font-mono">{{ snapshot?.capturedAt }}</span>
+                        · {{ t("sessionSettings.configSnapshotDigest") }}：
+                        <span class="break-all font-mono">{{ snapshot?.digest }}</span>
+                        <template v-if="snapshot?.inheritedFrom">
+                            · {{ t("sessionSettings.configSnapshotInheritedFrom") }}：
+                            <span class="break-all font-mono">{{ snapshot.inheritedFrom }}</span>
+                        </template>
+                        <template v-if="snapshot?.updatedBy">
+                            · {{ t("sessionSettings.configSnapshotUpdatedBy") }}：
+                            <span class="break-all font-mono">{{ snapshot.updatedBy }}</span>
+                        </template>
+                    </p>
+                </div>
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
+                v-if="!snapshotLoading && !snapshotError && snapshotEntries.length > 0"
+                v-model:open="advancedOpen"
+                :title="t('sessionSettings.configSnapshotAdvancedTitle')"
+                :description="t('sessionSettings.configSnapshotAdvancedDescription')"
+                variant="nested"
+                collapsible
+                toggle-test-id="session-config-advanced-toggle"
+                :padded="false"
+                data-testid="session-settings-section-config-advanced"
+            >
+                <div class="divide-y divide-border/60">
+                    <ul class="divide-y divide-border/60">
+                        <li
+                            v-for="entry in snapshotEntries"
+                            :key="entry.key"
+                            class="flex min-w-0 items-start gap-2 px-3 py-2"
+                            :data-testid="`session-config-snapshot-${entry.key}`"
+                            :data-source="entry.value.src"
+                        >
+                            <code class="min-w-0 flex-1 break-all text-muted-foreground">{{
+                                entry.key
+                            }}</code>
+                            <span
+                                class="shrink-0 rounded border px-1"
+                                :data-testid="`session-config-snapshot-src-${entry.key}`"
+                                >{{ sourceLabel(entry.value.src) }}</span
+                            >
+                            <code
+                                class="max-w-[45%] min-w-0 whitespace-pre-wrap break-all"
+                                :title="displayValue(entry.key, entry.value.v)"
+                                :data-testid="`session-config-snapshot-value-${entry.key}`"
+                                >{{ displayValue(entry.key, entry.value.v) }}</code
+                            >
+                            <span
+                                v-if="entry.value.clamped"
+                                class="shrink-0 text-muted-foreground"
+                                :data-testid="`session-config-snapshot-clamped-${entry.key}`"
+                                >{{
+                                    t("sessionSettings.configSnapshotClampedFrom", {
+                                        value: entry.value.clampedFrom ?? "",
+                                    })
+                                }}</span
+                            >
+                        </li>
+                    </ul>
+                </div>
             </SettingsSectionCard>
 
             <SettingsSectionCard

@@ -24,7 +24,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "../ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -124,12 +123,11 @@ const props = withDefaults(
         /** 该层列表投影**不携带**现值的分区（显示为「到用户层配置」，而不是渲染假默认值）。 */
         unknownSections?: AgentPrincipalDetailSection[];
         /**
-         * 钩子 advisor 的**已注册 kind** 集合（快照源：CP `HookAdvisorRegistry` 注入的
-         * `HookAdvisor` bean，今天只有 `GuardHookAdvisor.KIND`）。R37 判据：下拉只渲染这一组，
-         * 不自造选项；CP 注册新 advisor 时宿主注入新集合（默认值就是当前 CP 快照）。
+         * 钩子 advisor 的已注册 kind 集合（快照源：CP `HookAdvisorRegistry`）。
+         * task-1740 起主路径只呈现固定组合；该集合仅用于判断组合是否真实可用。
          */
         advisorKinds?: string[];
-        /** 钩子 `on` 的**白名单**集合（快照源：CP `HookAdvisorRegistry.ALLOWED_ACTION_CLASSES`）。 */
+        /** 钩子 `on` 白名单（快照源：CP `HookAdvisorRegistry.ALLOWED_ACTION_CLASSES`）。 */
         advisorEvents?: string[];
         /**
          * task-994: render the instance-scope「允许执行」switch. Only the instance panel turns this on —
@@ -211,16 +209,24 @@ const memoryEnabled = ref(false);
 const memoryBaseline = ref(false);
 const advisors = ref<HookAdvisorDraft[]>([]);
 const advisorsBaseline = ref("");
-// 枚举族字段（§17.5）的取值一律来自 CP 契约，不自造下拉项：
-// kind/on 的候选集是**集合**（props.advisorKinds / advisorEvents，默认见上方能力面快照），
-// 渲染项 == 传入集合 ⇒ CP 注册新 advisor 时界面自动跟着长，用例不写死具体 kind 名字（R37）。
-// 未注册的 kind **不再提供入口**：CP `HookAdvisorRegistry` 接受它但 `advisorsFor` 不返回任何
-// advisor（只在日志里 warn "configured but currently inert"）⇒ 那是一条存得下、永不触发的订阅，
-// 正是「互斥选项语义与能力面不符」（同 R53 族），故原「自定义…」分支与自由输入框一并撤掉。
-const advisorKindOptions = computed<readonly string[]>(() => props.advisorKinds);
-const advisorEventOptions = computed<readonly string[]>(() => props.advisorEvents);
-const newAdvisorKind = ref<string>(props.advisorKinds[0] ?? "");
-const newAdvisorEvent = ref<string>(props.advisorEvents[0] ?? "");
+// 固定组合的可用性只认 CP 注入的能力面，不再提供任意 kind/on 输入。
+/**
+ * task-1740: the current hook write contract is one fixed pair — "审批请求 →
+ * 生成建议". notify_human belongs to the automation channel, not this hooks
+ * document, so it is shown as unavailable instead of being written as a fake
+ * subscription. The two capability sets still come from the host snapshot.
+ */
+const HOOK_ADVICE_KIND = "guard";
+const HOOK_APPROVAL_EVENT = "approval.requested";
+const fixedAdviceKind = computed(() =>
+    props.advisorKinds.includes(HOOK_ADVICE_KIND) ? HOOK_ADVICE_KIND : "",
+);
+const fixedAdviceEvent = computed(() =>
+    props.advisorEvents.includes(HOOK_APPROVAL_EVENT) ? HOOK_APPROVAL_EVENT : "",
+);
+const fixedAdviceAvailable = computed(
+    () => fixedAdviceKind.value !== "" && fixedAdviceEvent.value !== "",
+);
 const memoryRetryTarget = ref<boolean | null>(null);
 
 const roles = ref<AgentRoleBinding[] | null>(null);
@@ -264,15 +270,20 @@ function parseAdvisors(doc: Record<string, unknown> | null): HookAdvisorDraft[] 
     });
 }
 
-/** task-1685: wire values stay untouched; only the display layer gets a readable label. */
-function hookKindLabel(kind: string): string {
-    if (kind === "guard") return t(K + "hookKindGuard");
-    return kind;
+/** Wire values stay untouched; the main path only renders the fixed action label. */
+function hookActionLabel(kind: string): string {
+    if (kind === HOOK_ADVICE_KIND) return t(K + "hookActionAdvise");
+    return t(K + "hookActionUnknown");
 }
 
 function hookEventLabel(action: string): string {
-    if (action === "approval.requested") return t(K + "hookEventApprovalRequested");
-    return action;
+    if (action === HOOK_APPROVAL_EVENT) return t(K + "hookEventApprovalRequested");
+    return t(K + "hookEventUnknown");
+}
+
+function hookEventSummary(advisor: HookAdvisorDraft): string {
+    if (advisor.on.length === 0) return t(K + "hookEventUnknown");
+    return advisor.on.map(hookEventLabel).join(" · ");
 }
 
 function snapshotModel(draft: ModelDraft): string {
@@ -297,8 +308,6 @@ function resetDrafts() {
     memoryBaseline.value = memoryEnabled.value;
     advisors.value = parseAdvisors(principal?.hooks ?? null);
     advisorsBaseline.value = JSON.stringify(advisors.value);
-    newAdvisorKind.value = advisorKindOptions.value[0] ?? "";
-    newAdvisorEvent.value = advisorEventOptions.value[0] ?? "";
     memoryRetryTarget.value = null;
     sectionErrors.model = null;
     sectionErrors.delegation = null;
@@ -765,18 +774,11 @@ watch(memoryEnabled, () => {
 });
 
 function addAdvisor() {
-    const kind = newAdvisorKind.value.trim();
-    if (!kind) return;
-    advisors.value = [...advisors.value, { kind, on: [newAdvisorEvent.value] }];
-    newAdvisorKind.value = advisorKindOptions.value[0] ?? "";
-    newAdvisorEvent.value = advisorEventOptions.value[0] ?? "";
-}
-
-/** 白名单今天只有一个 action，单值选择器与契约（on 是数组）等价 —— 落 wire 仍是数组。 */
-function setAdvisorEvent(index: number, action: string) {
-    advisors.value = advisors.value.map((advisor, current) =>
-        current === index ? { ...advisor, on: [action] } : advisor,
-    );
+    if (!fixedAdviceAvailable.value) return;
+    advisors.value = [
+        ...advisors.value,
+        { kind: fixedAdviceKind.value, on: [fixedAdviceEvent.value] },
+    ];
 }
 
 function removeAdvisor(index: number) {
@@ -1084,10 +1086,9 @@ function discardAndClose() {
                     </div>
                 </section>
 
-                <!-- 钩子订阅（可写）。kind 与 on 都是**枚举族字段**（§17.5）——候选集来自 CP 契约
-                     （HookAdvisorRegistry 注册的 advisor / ALLOWED_ACTION_CLASSES 白名单），
-                     由 props.advisorKinds / advisorEvents 注入。未注册 kind 不提供入口：那是一类
-                     存得下、永不触发的订阅（同 R53 族「可选项掩盖能力面缺失」）。 -->
+                <!-- task-1740：主路径只呈现固定组合「当审批请求发生时，执行生成建议」。
+                     kind/on 留在高级详情；notify_human 属于另一条 automation 通道，当前
+                     hooks 文档不能写它，因此只读说明，不做假开关。 -->
                 <section data-testid="apd-hooks" class="space-y-2" :data-dirty="hooksDirty">
                     <h3 class="text-sm font-medium text-muted-foreground">
                         {{ t(K + "sectionHooks") }}
@@ -1095,129 +1096,120 @@ function discardAndClose() {
                     <p class="text-xs leading-5 text-muted-foreground">
                         {{ t(K + "hooksHelp") }}
                     </p>
-                    <p v-if="advisors.length === 0" class="text-sm text-muted-foreground">
+                    <div
+                        v-if="canEdit('hooks')"
+                        class="space-y-2 rounded-md border border-border px-3 py-2"
+                        data-testid="apd-hooks-composer"
+                    >
+                        <p class="text-sm" data-testid="apd-hooks-fixed-preview">
+                            {{
+                                t(K + "hooksSentence", {
+                                    event: hookEventLabel(HOOK_APPROVAL_EVENT),
+                                    action: hookActionLabel(HOOK_ADVICE_KIND),
+                                })
+                            }}
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <Badge variant="outline">{{ t(K + "hookActionAdvise") }}</Badge>
+                            <span
+                                class="text-muted-foreground"
+                                data-testid="apd-hooks-notify-unavailable"
+                            >
+                                {{ t(K + "hookActionNotifyHuman") }} ·
+                                {{ t(K + "hookActionNotifyUnavailable") }}
+                            </span>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            data-testid="apd-hooks-add"
+                            :disabled="!fixedAdviceAvailable || hooksSaving"
+                            @click="addAdvisor"
+                        >
+                            <Plus class="size-3.5" aria-hidden="true" />
+                            {{ t(K + "hooksAdd") }}
+                        </Button>
+                        <p
+                            v-if="!fixedAdviceAvailable"
+                            class="text-xs text-muted-foreground"
+                            data-testid="apd-hooks-unavailable"
+                        >
+                            {{ t(K + "hooksUnavailable") }}
+                        </p>
+                    </div>
+                    <p
+                        v-if="advisors.length === 0"
+                        class="text-sm text-muted-foreground"
+                        data-testid="apd-hooks-empty"
+                    >
                         {{ t(K + "hooksEmpty") }}
                     </p>
                     <ul v-else class="space-y-2" data-testid="apd-hooks-list">
                         <li
                             v-for="(advisor, index) in advisors"
                             :key="index"
-                            class="flex flex-wrap items-start gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                            class="space-y-2 rounded-md border border-border px-3 py-2 text-sm"
                         >
-                            <div class="min-w-0 space-y-0.5">
-                                <p>
-                                    <span class="text-muted-foreground">
-                                        {{ t(K + "hooksKindLabel") }}：
-                                    </span>
-                                    <span class="font-medium">
-                                        {{ hookKindLabel(advisor.kind) }}
-                                    </span>
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ t(K + "hooksEventLabel") }}：
-                                    {{ hookEventLabel(advisor.on[0] ?? "") }}
-                                </p>
-                            </div>
-                            <Select
-                                v-if="canEdit('hooks')"
-                                :model-value="advisor.on[0] ?? advisorEventOptions[0]"
-                                :disabled="hooksSaving"
-                                @update:model-value="
-                                    (value: unknown) => setAdvisorEvent(index, String(value))
-                                "
-                            >
-                                <SelectTrigger
-                                    class="h-8 w-40"
-                                    :data-testid="'apd-hooks-event-' + index"
-                                    :aria-label="t(K + 'hooksEventLabel')"
+                            <div class="flex flex-wrap items-start gap-2">
+                                <p
+                                    class="min-w-0 flex-1"
+                                    :data-testid="'apd-hooks-sentence-' + index"
                                 >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="action in advisorEventOptions"
-                                        :key="action"
-                                        :value="action"
-                                    >
-                                        {{ hookEventLabel(action) }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Badge v-else variant="outline">
-                                {{ advisor.on.map(hookEventLabel).join(" · ") }}
-                            </Badge>
-                            <Button
-                                v-if="canEdit('hooks')"
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                class="ml-auto shrink-0"
-                                :data-testid="'apd-hooks-remove-' + index"
-                                :aria-label="t(K + 'hooksRemove')"
-                                @click="removeAdvisor(index)"
-                            >
-                                <X class="size-3.5" aria-hidden="true" />
-                            </Button>
+                                    {{
+                                        t(K + "hooksSentence", {
+                                            event: hookEventSummary(advisor),
+                                            action: hookActionLabel(advisor.kind),
+                                        })
+                                    }}
+                                </p>
+                                <Button
+                                    v-if="canEdit('hooks')"
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    class="shrink-0"
+                                    :data-testid="'apd-hooks-remove-' + index"
+                                    :aria-label="t(K + 'hooksRemove')"
+                                    @click="removeAdvisor(index)"
+                                >
+                                    <X class="size-3.5" aria-hidden="true" />
+                                </Button>
+                            </div>
+                            <details class="text-xs text-muted-foreground">
+                                <summary
+                                    class="cursor-pointer select-none"
+                                    :data-testid="'apd-hooks-advanced-toggle-' + index"
+                                >
+                                    {{ t(K + "hooksAdvanced") }}
+                                </summary>
+                                <dl
+                                    class="mt-1 space-y-1 rounded border border-border/60 px-2 py-1"
+                                    :data-testid="'apd-hooks-raw-' + index"
+                                >
+                                    <div class="flex gap-2">
+                                        <dt class="shrink-0">{{ t(K + "hooksRawKind") }}</dt>
+                                        <dd class="min-w-0 break-all font-mono">
+                                            {{ advisor.kind }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <dt class="shrink-0">{{ t(K + "hooksRawOn") }}</dt>
+                                        <dd class="min-w-0 break-all font-mono">
+                                            {{ advisor.on.join(", ") }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </details>
                         </li>
                     </ul>
-                    <div v-if="canEdit('hooks')" class="space-y-2">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Select v-model="newAdvisorKind" :disabled="hooksSaving">
-                                <SelectTrigger
-                                    class="h-8 w-40"
-                                    data-testid="apd-hooks-kind"
-                                    :aria-label="t(K + 'hooksKindLabel')"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="kind in advisorKindOptions"
-                                        :key="kind"
-                                        :value="kind"
-                                    >
-                                        {{ hookKindLabel(kind) }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Select v-model="newAdvisorEvent" :disabled="hooksSaving">
-                                <SelectTrigger
-                                    class="h-8 w-40"
-                                    data-testid="apd-hooks-new-event"
-                                    :aria-label="t(K + 'hooksEventLabel')"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="action in advisorEventOptions"
-                                        :key="action"
-                                        :value="action"
-                                    >
-                                        {{ hookEventLabel(action) }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                data-testid="apd-hooks-add"
-                                :disabled="newAdvisorKind.trim() === ''"
-                                @click="addAdvisor"
-                            >
-                                <Plus class="size-3.5" aria-hidden="true" />
-                                {{ t(K + "hooksAdd") }}
-                            </Button>
-                        </div>
-                        <span
-                            v-if="hooksDirty"
-                            class="text-xs text-amber-600 dark:text-amber-400"
-                            data-testid="apd-hooks-unsaved"
-                        >
-                            {{ t(K + "unsaved") }}
-                        </span>
-                    </div>
+                    <span
+                        v-if="canEdit('hooks') && hooksDirty"
+                        class="text-xs text-amber-600 dark:text-amber-400"
+                        data-testid="apd-hooks-unsaved"
+                    >
+                        {{ t(K + "unsaved") }}
+                    </span>
                     <div v-if="sectionErrors.hooks" class="space-y-2">
                         <ErrorBlock :presentation="sectionErrors.hooks" testid="apd-hooks-error" />
                         <Button

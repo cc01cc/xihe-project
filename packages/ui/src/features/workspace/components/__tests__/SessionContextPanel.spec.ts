@@ -223,11 +223,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         const wrapper = mountPanel();
         await flushPromises();
 
-        await setSelectValue(
-            wrapper,
-            '[data-testid="session-branch-select"]',
-            CHILD_BRANCH_ID,
-        );
+        await setSelectValue(wrapper, '[data-testid="session-branch-select"]', CHILD_BRANCH_ID);
 
         expect(selectBranch).toHaveBeenCalledWith(SESSION_ID, CHILD_BRANCH_ID);
     });
@@ -295,9 +291,9 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         it("disables scoped when the workspace is not MXC", async () => {
             const wrapper = mountPanel();
             await flushPromises();
-            expect(
-                wrapper.find('[data-testid="session-isolation-scoped-disabled"]').exists(),
-            ).toBe(true);
+            expect(wrapper.find('[data-testid="session-isolation-scoped-disabled"]').exists()).toBe(
+                true,
+            );
         });
 
         it("switches to scoped through PATCH and keeps the value on success", async () => {
@@ -313,6 +309,236 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             );
             await flushPromises();
             expect(section.attributes("data-isolation")).toBe("scoped");
+        });
+    });
+
+    describe("task-1739 config summary IA", () => {
+        type SnapshotValues = Record<
+            string,
+            { v: string; src: string; clamped: boolean; clampedFrom?: string | null }
+        >;
+
+        function mockSnapshot(values: SnapshotValues): void {
+            requestMock.mockImplementation((path: string, options?: RequestInit) => {
+                if (path.endsWith("/isolation")) {
+                    if (options?.method === "PATCH") {
+                        const body = JSON.parse(String(options.body ?? "{}"));
+                        return Promise.resolve({ isolation: body.isolation ?? "workspace" });
+                    }
+                    return Promise.resolve({ isolation: "workspace" });
+                }
+                if (path.endsWith("/config")) {
+                    return Promise.resolve({
+                        digest: "sha256:fixture",
+                        capturedAt: "2026-12-02T00:00:00Z",
+                        values,
+                    });
+                }
+                return Promise.resolve({});
+            });
+        }
+
+        it("keeps the empty state when the session has no configured values", async () => {
+            const wrapper = mountPanel();
+            await flushPromises();
+
+            expect(wrapper.find('[data-testid="session-config-snapshot-empty"]').exists()).toBe(
+                true,
+            );
+            expect(
+                wrapper.find('[data-testid="session-config-summary-group-model"]').exists(),
+            ).toBe(false);
+            expect(
+                wrapper.find('[data-testid="session-settings-section-config-advanced"]').exists(),
+            ).toBe(false);
+        });
+
+        it("folds non-session values by domain and keeps their source layer visible", async () => {
+            mockSnapshot({
+                "model-config.profile": {
+                    v: JSON.stringify({
+                        providerId: "openai",
+                        connectionKey: "main",
+                        model: "gpt-4o",
+                    }),
+                    src: "workspace",
+                    clamped: false,
+                },
+                "approval-policy.mode": {
+                    v: "manual",
+                    src: "workspace-default",
+                    clamped: true,
+                    clampedFrom: "auto",
+                },
+            });
+            const wrapper = mountPanel();
+            await flushPromises();
+
+            const model = wrapper.get('[data-testid="session-config-summary-group-model"]');
+            expect(model.attributes("data-overrides")).toBe("0");
+            expect(model.attributes("data-inherited")).toBe("1");
+            expect(model.text()).toContain("openai / gpt-4o");
+            expect(model.text()).not.toContain("model-config.profile");
+            expect(
+                wrapper.get('[data-testid="session-config-summary-inherited-toggle-model"]').text(),
+            ).toContain("1");
+            expect(
+                wrapper
+                    .get(
+                        '[data-testid="session-config-summary-inherited-src-model-config.profile"]',
+                    )
+                    .text(),
+            ).toBe("Workspace");
+            expect(
+                wrapper.get('[data-testid="session-config-summary-group-approval"]').text(),
+            ).toContain("Before narrowing: auto");
+        });
+
+        it("puts session overrides before inherited values inside each domain", async () => {
+            mockSnapshot({
+                "model-config.profile": {
+                    v: JSON.stringify({
+                        providerId: "anthropic",
+                        connectionKey: "team",
+                        model: "claude",
+                    }),
+                    src: "session",
+                    clamped: false,
+                },
+                "model-config.defaults.keepRecentMessages": {
+                    v: "12",
+                    src: "user",
+                    clamped: false,
+                },
+            });
+            const wrapper = mountPanel();
+            await flushPromises();
+
+            const model = wrapper.get('[data-testid="session-config-summary-group-model"]');
+            expect(model.attributes("data-overrides")).toBe("1");
+            expect(
+                model.find('[data-testid="session-config-summary-overrides-model"]').exists(),
+            ).toBe(true);
+            expect(
+                model
+                    .find('[data-testid="session-config-summary-override-model-config.profile"]')
+                    .exists(),
+            ).toBe(true);
+            expect(
+                model.get('[data-testid="session-config-summary-src-model-config.profile"]').text(),
+            ).toBe("Session");
+            const context = wrapper.get('[data-testid="session-config-summary-group-context"]');
+            expect(context.attributes("data-inherited")).toBe("1");
+        });
+
+        it("keeps raw keys and values behind a closed advanced disclosure", async () => {
+            const raw = JSON.stringify({ providerId: "openai", connectionKey: "main", model: "x" });
+            mockSnapshot({
+                "model-config.profile": {
+                    v: raw,
+                    src: "instance",
+                    clamped: false,
+                },
+            });
+            const wrapper = mountPanel();
+            await flushPromises();
+
+            expect(
+                wrapper
+                    .find('[data-testid="session-config-snapshot-model-config.profile"]')
+                    .exists(),
+            ).toBe(false);
+            await wrapper.get('[data-testid="session-config-advanced-toggle"]').trigger("click");
+            await flushPromises();
+
+            const advanced = wrapper.get(
+                '[data-testid="session-config-snapshot-model-config.profile"]',
+            );
+            expect(advanced.text()).toContain("model-config.profile");
+            expect(advanced.text()).toContain("openai");
+            expect(advanced.attributes("data-source")).toBe("instance");
+        });
+
+        it("disables the isolation selector while saving and rolls back a failed save", async () => {
+            getWorkspaceEnvironment.mockResolvedValue({ executionMode: "windows-mxc" });
+            let resolvePatch: ((value: unknown) => void) | null = null;
+            requestMock.mockImplementation((path: string, options?: RequestInit) => {
+                if (path.endsWith("/isolation")) {
+                    if (options?.method === "PATCH") {
+                        return new Promise((resolve) => {
+                            resolvePatch = resolve;
+                        });
+                    }
+                    return Promise.resolve({ isolation: "workspace" });
+                }
+                if (path.endsWith("/config")) {
+                    return Promise.resolve({
+                        digest: "sha256:fixture",
+                        capturedAt: "2026-12-02T00:00:00Z",
+                        values: {},
+                    });
+                }
+                return Promise.resolve({});
+            });
+            const wrapper = mountPanel();
+            await flushPromises();
+
+            await setSelectValue(
+                wrapper,
+                '[data-testid="session-isolation-select-trigger"]',
+                "scoped",
+            );
+            expect(
+                wrapper
+                    .get('[data-testid="session-isolation-select-trigger"]')
+                    .attributes("disabled"),
+            ).toBeDefined();
+            expect(
+                wrapper.get('[data-testid="session-isolation-section"]').attributes("data-saving"),
+            ).toBe("true");
+
+            resolvePatch?.({ isolation: "scoped" });
+            await flushPromises();
+            expect(
+                wrapper
+                    .get('[data-testid="session-isolation-section"]')
+                    .attributes("data-isolation"),
+            ).toBe("scoped");
+            expect(
+                wrapper
+                    .get('[data-testid="session-isolation-select-trigger"]')
+                    .attributes("disabled"),
+            ).toBeUndefined();
+
+            requestMock.mockImplementation((path: string, options?: RequestInit) => {
+                if (path.endsWith("/isolation")) {
+                    if (options?.method === "PATCH") return Promise.reject(new Error("boom"));
+                    return Promise.resolve({ isolation: "workspace" });
+                }
+                if (path.endsWith("/config")) {
+                    return Promise.resolve({
+                        digest: "sha256:fixture",
+                        capturedAt: "2026-12-02T00:00:00Z",
+                        values: {},
+                    });
+                }
+                return Promise.resolve({});
+            });
+            const failing = mountPanel();
+            await flushPromises();
+            await setSelectValue(
+                failing,
+                '[data-testid="session-isolation-select-trigger"]',
+                "scoped",
+            );
+            await flushPromises();
+
+            expect(failing.find('[data-testid="session-isolation-error"]').exists()).toBe(true);
+            expect(
+                failing
+                    .get('[data-testid="session-isolation-section"]')
+                    .attributes("data-isolation"),
+            ).toBe("workspace");
         });
     });
 });

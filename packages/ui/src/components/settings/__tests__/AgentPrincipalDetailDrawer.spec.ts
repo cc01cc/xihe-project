@@ -8,12 +8,7 @@ import AgentPrincipalDetailDrawer, {
     type AgentPrincipalDetail,
 } from "../AgentPrincipalDetailDrawer.vue";
 import { Select } from "../../ui/select";
-import {
-    openSelect,
-    selectItemValuesFor,
-    selectModelValue,
-    setSelectValue,
-} from "../../../test-utils/select";
+import { selectModelValue, setSelectValue } from "../../../test-utils/select";
 
 /**
  * task-138：模型段改成「连接 → 模型」三级选择（复用 AgentModelBindingFields），
@@ -405,41 +400,26 @@ describe("AgentPrincipalDetailDrawer", () => {
     });
 
     /**
-     * R37（task-955）：钩子 kind/on 下拉只渲染**注册表可用集**（props.advisorKinds /
-     * advisorEvents，默认取 CP 契约快照）。断言比较的是「渲染项 == 注入集合」而不是某个
-     * 写死的 kind 名字 —— CP 注册新 advisor 时把集合变长，下面的断言自然通过。
-     * 旧的「自定义…」自由输入已撤：未注册 kind 存得下但永不触发，属「可选项掩盖能力面缺失」。
+     * task-1740：用户面只开放后端真实注册的固定组合。缺少任一半时添加入口
+     * disabled，不能靠前端拼一条永远不触发的订阅。
      */
-    it("R37：钩子 kind/事件下拉项 == 注入的注册表集合（无未注册入口）", async () => {
+    it("task-1740：固定组合只在 guard + approval.requested 同时可用时开放", async () => {
         const wrapper = mountDrawer();
         await flushPromises();
 
-        const kinds = wrapper.props("advisorKinds") as string[];
-        const events = wrapper.props("advisorEvents") as string[];
-        await openSelect(wrapper as never, '[data-testid="apd-hooks-kind"]');
-        expect(selectItemValuesFor(wrapper as never, '[data-testid="apd-hooks-kind"]')).toEqual(
-            kinds,
-        );
-        await openSelect(wrapper as never, '[data-testid="apd-hooks-new-event"]');
-        expect(
-            selectItemValuesFor(wrapper as never, '[data-testid="apd-hooks-new-event"]'),
-        ).toEqual(events);
-        // 未注册 kind 的自由输入入口必须消失（不是靠禁用假装）。
-        expect(maybe('[data-testid="apd-hooks-custom-tag"]')).toBeNull();
+        expect(maybe('[data-testid="apd-hooks-kind"]')).toBeNull();
+        expect(maybe('[data-testid="apd-hooks-new-event"]')).toBeNull();
+        expect(q<HTMLButtonElement>('[data-testid="apd-hooks-add"]').disabled).toBe(false);
         wrapper.unmount();
 
-        // 反证标准：注册表新增一个 kind ⇒ 同一个断言（渲染项 == 集合）自然通过。
-        const grown = [...kinds, kinds[0] + "-future"];
-        const grownWrapper = mountDrawer({ advisorKinds: grown });
+        const unavailable = mountDrawer({ advisorKinds: [] });
         await flushPromises();
-        await openSelect(grownWrapper as never, '[data-testid="apd-hooks-kind"]');
-        expect(
-            selectItemValuesFor(grownWrapper as never, '[data-testid="apd-hooks-kind"]'),
-        ).toEqual(grown);
-        grownWrapper.unmount();
+        expect(q<HTMLButtonElement>('[data-testid="apd-hooks-add"]').disabled).toBe(true);
+        expect(maybe('[data-testid="apd-hooks-unavailable"]')).not.toBeNull();
+        unavailable.unmount();
     });
 
-    it("task-1685：Hook 中文标签 + 未知值回退；isSystem 显示默认绑定而不是系统角色", async () => {
+    it("task-1740：主路径使用事件/动作回退，原始值只在高级详情；isSystem 显示默认绑定", async () => {
         vi.spyOn(api, "getAgentRoles").mockResolvedValue([
             {
                 bindingId: "b-1",
@@ -461,13 +441,85 @@ describe("AgentPrincipalDetailDrawer", () => {
         });
         await flushPromises();
 
-        const hooks = q('[data-testid="apd-hooks"]').textContent ?? "";
-        expect(hooks).toContain("Hook 类型");
-        expect(hooks).toContain("future-guard");
-        expect(hooks).toContain("future.event");
+        const sentence = q('[data-testid="apd-hooks-sentence-0"]').textContent ?? "";
+        expect(sentence).toContain("未知事件");
+        expect(sentence).toContain("未知动作");
+        expect(sentence).not.toContain("future-guard");
+        expect(sentence).not.toContain("future.event");
+        const raw = q('[data-testid="apd-hooks-raw-0"]').textContent ?? "";
+        expect(raw).toContain("future-guard");
+        expect(raw).toContain("future.event");
         const capabilities = q('[data-testid="apd-capabilities"]').textContent ?? "";
         expect(capabilities).toContain("默认绑定");
         expect(capabilities).not.toContain("系统角色");
+    });
+
+    it("task-1740：空态与列表互斥，空态下仍可添加固定组合", async () => {
+        mountDrawer({
+            editableSections: ["hooks"],
+            principal: principal({ hooks: null }),
+        });
+        await flushPromises();
+
+        expect(q('[data-testid="apd-hooks-empty"]').textContent).toContain("还没有自动响应");
+        expect(maybe('[data-testid="apd-hooks-list"]')).toBeNull();
+        expect(q('[data-testid="apd-hooks-fixed-preview"]').textContent).toContain(
+            "当审批请求发生时，执行生成建议",
+        );
+        expect(q('[data-testid="apd-hooks-notify-unavailable"]').textContent).toContain("通知人类");
+    });
+
+    it("task-1740：添加的 fixed pair 按原 wire 形状提交", async () => {
+        const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
+            principalId: "p-1",
+            defaultModelProvider: null,
+            defaultModelName: null,
+            allowedModels: null,
+            hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
+            contextPolicy: null,
+            delegationPolicy: null,
+        });
+        mountDrawer({
+            editableSections: ["hooks"],
+            principal: principal({ hooks: null }),
+        });
+        await flushPromises();
+
+        await click("apd-hooks-add");
+        expect(q('[data-testid="apd-hooks-sentence-0"]').textContent).toContain(
+            "当审批请求发生时，执行生成建议",
+        );
+        await click("apd-save-all");
+
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(update.mock.calls[0]![1]).toEqual({
+            hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
+        });
+    });
+
+    it("task-1740：只读态保留可读句子，但不渲染新增或删除控件", async () => {
+        mountDrawer({ readonly: true, editableSections: ["hooks"] });
+        await flushPromises();
+
+        expect(q('[data-testid="apd-hooks-sentence-0"]').textContent).toContain("生成建议");
+        expect(maybe('[data-testid="apd-hooks-composer"]')).toBeNull();
+        expect(maybe('[data-testid="apd-hooks-add"]')).toBeNull();
+        expect(maybe('[data-testid="apd-hooks-remove-0"]')).toBeNull();
+    });
+
+    it("task-1740：保存失败保留当前草稿与原有订阅", async () => {
+        vi.spyOn(api, "updateAgentPrincipal").mockRejectedValue(forbidden("GUARD_HOOKS_IMMUTABLE"));
+        mountDrawer({ editableSections: ["hooks"] });
+        await flushPromises();
+
+        await click("apd-hooks-add");
+        await click("apd-save-all");
+
+        expect(document.body.querySelectorAll('[data-testid^="apd-hooks-sentence-"]')).toHaveLength(
+            2,
+        );
+        expect(maybe('[data-testid="apd-hooks-error"]')).not.toBeNull();
+        expect(q('[data-testid="apd-hooks"]').getAttribute("data-dirty")).toBe("true");
     });
 
     it("授权预设：列表读到但为空 ⇒ apd-roles-none，且不是 404 的 apd-roles-empty（task-219）", async () => {
