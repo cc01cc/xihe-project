@@ -551,6 +551,7 @@ impl BrowserTools {
     }
 
     /// Explicit-origin constructor (tests).
+    #[cfg(test)]
     pub fn with_origins(workspace: impl AsRef<Path>, allowed_origins: Vec<String>) -> Self {
         Self {
             workspace: workspace.as_ref().to_path_buf(),
