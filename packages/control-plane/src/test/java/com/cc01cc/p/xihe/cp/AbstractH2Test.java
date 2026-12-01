@@ -9,7 +9,7 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 
@@ -64,16 +64,16 @@ public abstract class AbstractH2Test {
         com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.setCredentialService(credentialService);
     }
 
-    protected RestTemplate restTemplate;
+    protected TestRestClient restClient;
     public String baseUrl;
 
     @BeforeEach
     void setUp() {
         this.baseUrl = "http://localhost:" + port;
-        this.restTemplate = new RestTemplate();
-        restTemplate.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
+        this.restClient = new TestRestClient();
+        restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
         // 不抛出 4xx 错误，让测试断言自行处理
-        this.restTemplate.setErrorHandler(new DefaultResponseErrorHandler() {
+        this.restClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) throws IOException {
                 HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());

@@ -67,7 +67,7 @@ class AuthLockoutAccountIntegrationTest extends AbstractIntegrationTest {
         // The lock only gates new logins; the token issued before the lock still works.
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        ResponseEntity<Map> me = restTemplate.exchange(url("/api/v1/auth/me"), HttpMethod.GET,
+        ResponseEntity<Map> me = restClient.exchange(url("/api/v1/auth/me"), HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK.value(), me.getStatusCode().value());
     }
@@ -92,7 +92,7 @@ class AuthLockoutAccountIntegrationTest extends AbstractIntegrationTest {
 
     private void register(String email) {
         RegisterRequest request = new RegisterRequest(email, TestDataFactory.PASSWORD, "Lock Test");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<Map> response = restClient.postForEntity(url("/api/v1/auth/register"),
                 request, Map.class);
         assertEquals(HttpStatus.CREATED.value(), response.getStatusCode().value());
     }
@@ -101,7 +101,7 @@ class AuthLockoutAccountIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Forwarded-For", forwardedFor);
-        return restTemplate.exchange(url("/api/v1/auth/login"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/auth/login"), HttpMethod.POST,
                 new HttpEntity<>(new LoginRequest(email, password), headers), Map.class);
     }
 }

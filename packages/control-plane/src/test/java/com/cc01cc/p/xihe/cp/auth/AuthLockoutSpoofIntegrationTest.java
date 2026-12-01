@@ -43,7 +43,7 @@ class AuthLockoutSpoofIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Forwarded-For", forwardedFor);
-        return restTemplate.exchange(url("/api/v1/auth/login"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/auth/login"), HttpMethod.POST,
                 new HttpEntity<>(new LoginRequest("spoof-" + System.nanoTime() + "@test.com",
                         "wrong-password"), headers), Map.class);
     }

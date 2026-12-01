@@ -34,7 +34,7 @@ class RegistrationPolicyIntegrationTest extends AbstractIntegrationTest {
     void closedPolicyRefusesRegistrationWithoutCreatingARow() throws Exception {
         long before = jdbc.queryForObject("SELECT COUNT(*) FROM users", Long.class);
 
-        ResponseEntity<String> response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<String> response = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "closed-policy-" + java.util.UUID.randomUUID() + "@test.com",
                         "password", "closed-policy-pass", "name", "Closed"),
                 String.class);
@@ -54,7 +54,7 @@ class RegistrationPolicyIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void closedPolicyAnswers403NotThrottleOrServerError() {
-        ResponseEntity<String> response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<String> response = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "another-closed-" + java.util.UUID.randomUUID() + "@test.com",
                         "password", "closed-policy-pass", "name", "Closed"),
                 String.class);

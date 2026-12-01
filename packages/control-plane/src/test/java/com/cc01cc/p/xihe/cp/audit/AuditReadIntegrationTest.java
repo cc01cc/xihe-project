@@ -676,7 +676,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     private String register(String email) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Audit read test"),
                 AuthResponse.class);
@@ -693,7 +693,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     private ResponseEntity<Map> get(String path, String token) {
-        return restTemplate.exchange(baseUrl + path, HttpMethod.GET,
+        return restClient.exchange(baseUrl + path, HttpMethod.GET,
                 new HttpEntity<>(bearer(token)), Map.class);
     }
 

@@ -180,7 +180,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
     void setUp() throws Exception {
         healthMonitor.pollHealth();
         String email = "admission-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "AdmissionTest"), AuthResponse.class);
         assertEquals(201, registered.getStatusCode().value());
@@ -328,7 +328,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
     }
 

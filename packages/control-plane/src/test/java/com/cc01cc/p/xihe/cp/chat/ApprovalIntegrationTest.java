@@ -39,7 +39,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -161,7 +161,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         AGENT_DECISION_BODY.set("");
         String email = "approval-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "ApprovalIntTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         authToken = regResponse.getBody().getAccessToken();
 
@@ -206,13 +206,13 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/chat/approvals/" + reqId + "/decision",
                 HttpMethod.POST, new HttpEntity<>(Map.of("approved", approved), headers), Map.class);
     }
 
-    private RestTemplate noErrorClient() {
-        RestTemplate client = new RestTemplate();
+    private TestRestClient noErrorClient() {
+        TestRestClient client = new TestRestClient();
         client.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(HttpStatusCode statusCode) {
@@ -454,7 +454,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         pendingApproval(requestId, Instant.now().plusSeconds(300));
         String otherEmail = "approval-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(otherEmail, TestDataFactory.PASSWORD, "Other");
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         User otherUser = userRepository.findByEmail(otherEmail).orElseThrow();
         String otherTokenScoped = jwtTokenProvider.createAccessToken(
@@ -463,7 +463,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(otherTokenScoped);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat/approvals/" + requestId + "/decision",
                 HttpMethod.POST, new HttpEntity<>(Map.of("approved", true), headers), Map.class);
 
@@ -750,7 +750,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/chat/approvals/" + reqId + "/decision",
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
@@ -931,7 +931,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         pendingToolApproval(UUID.randomUUID().toString(), "execute_command", otherRun, otherSession,
                 userId, workspaceId, Instant.now().plusSeconds(300));
 
-        ResponseEntity<List> response = restTemplate.exchange(
+        ResponseEntity<List> response = restClient.exchange(
                 baseUrl + "/api/v1/approvals/pending", HttpMethod.GET,
                 new HttpEntity<>(authorizedHeaders()), List.class);
 

@@ -27,7 +27,7 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     void registerCreatesUserAndReturnsTokens() {
         RegisterRequest request = new RegisterRequest("register-test@test.com", TestDataFactory.PASSWORD, "Register Test");
 
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", request, AuthResponse.class);
 
         assertEquals(HttpStatus.CREATED.value(), response.getStatusCode().value());
@@ -43,11 +43,11 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     void registerRejectsDuplicateEmail() {
         RegisterRequest request = new RegisterRequest("dup@test.com", TestDataFactory.PASSWORD, "Register Test");
 
-        ResponseEntity<AuthResponse> first = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> first = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", request, AuthResponse.class);
         assertEquals(HttpStatus.CREATED.value(), first.getStatusCode().value());
 
-        ResponseEntity<Map> second = restTemplate.postForEntity(
+        ResponseEntity<Map> second = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", request, Map.class);
         assertEquals(HttpStatus.BAD_REQUEST.value(), second.getStatusCode().value());
     }
@@ -57,10 +57,10 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
         String email = "login-success-" + System.currentTimeMillis() + "@test.com";
         String password = TestDataFactory.PASSWORD;
         RegisterRequest register = new RegisterRequest(email, password, "Login Test");
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
 
         LoginRequest login = new LoginRequest(email, password);
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/login", login, AuthResponse.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -75,10 +75,10 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
         String password = TestDataFactory.PASSWORD;
         String invalidPassword = TestDataFactory.INVALID_PASSWORD;
         RegisterRequest register = new RegisterRequest(email, password, "Login Test");
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
 
         LoginRequest badLogin = new LoginRequest(email, invalidPassword);
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/login", badLogin, Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -86,7 +86,7 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     @Test
     void loginWithNonExistentEmailReturns401() {
         LoginRequest login = new LoginRequest("nonexistent@test.com", TestDataFactory.PASSWORD);
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/login", login, Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -95,12 +95,12 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     void refreshWithValidTokenReturnsNewTokens() {
         String email = "refresh-valid-" + System.currentTimeMillis() + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "Refresh Test");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         String refreshToken = regResponse.getBody().getRefreshToken();
 
         RefreshRequest refreshRequest = new RefreshRequest(refreshToken);
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/refresh", refreshRequest, AuthResponse.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -111,7 +111,7 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     @Test
     void refreshWithInvalidTokenReturns401() {
         RefreshRequest refreshRequest = new RefreshRequest("invalid-refresh-token");
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/refresh", refreshRequest, Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -120,14 +120,14 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     void refreshEchoesRequestedWorkspaceAndKeepsTokenUserLevel() {
         String email = "refresh-ws-" + System.currentTimeMillis() + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "Refresh Workspace");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         AuthResponse registered = regResponse.getBody();
         assertNotNull(registered);
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Workspace-Id", registered.getWorkspaceId());
-        ResponseEntity<AuthResponse> response = restTemplate.exchange(
+        ResponseEntity<AuthResponse> response = restClient.exchange(
                 baseUrl + "/api/v1/auth/refresh", HttpMethod.POST,
                 new HttpEntity<>(new RefreshRequest(registered.getRefreshToken()), headers),
                 AuthResponse.class);
@@ -143,13 +143,13 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     void refreshRejectsMalformedWorkspaceHeader() {
         String email = "refresh-bad-ws-" + System.currentTimeMillis() + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "Refresh Bad Workspace");
-        AuthResponse registered = restTemplate.postForEntity(
+        AuthResponse registered = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class).getBody();
         assertNotNull(registered);
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Workspace-Id", "not-a-uuid");
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/auth/refresh", HttpMethod.POST,
                 new HttpEntity<>(new RefreshRequest(registered.getRefreshToken()), headers), Map.class);
 
@@ -161,13 +161,13 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     void refreshRejectsForeignWorkspaceHeader() {
         String email = "refresh-foreign-ws-" + System.currentTimeMillis() + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "Refresh Foreign Workspace");
-        AuthResponse registered = restTemplate.postForEntity(
+        AuthResponse registered = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class).getBody();
         assertNotNull(registered);
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Workspace-Id", "99999999-9999-4999-8999-999999999999");
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/auth/refresh", HttpMethod.POST,
                 new HttpEntity<>(new RefreshRequest(registered.getRefreshToken()), headers), Map.class);
 
@@ -179,7 +179,7 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
     void meReturnsCurrentUser() {
         String email = "me-valid-" + System.currentTimeMillis() + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "Me Test");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         String token = regResponse.getBody().getAccessToken();
 
@@ -187,7 +187,7 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<?> entity = new HttpEntity<>(headers);
 
-        ResponseEntity<UserResponse> response = restTemplate.exchange(
+        ResponseEntity<UserResponse> response = restClient.exchange(
                 baseUrl + "/api/v1/auth/me", HttpMethod.GET, entity, UserResponse.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -196,7 +196,7 @@ class AuthIntegrationTest extends AbstractReusableIntegrationTest {
 
     @Test
     void meWithoutAuthReturns401() {
-        ResponseEntity<Map> response = restTemplate.getForEntity(
+        ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/auth/me", Map.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());

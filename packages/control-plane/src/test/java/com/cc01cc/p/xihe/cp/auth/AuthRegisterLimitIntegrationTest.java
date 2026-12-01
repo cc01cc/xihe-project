@@ -52,7 +52,7 @@ class AuthRegisterLimitIntegrationTest extends AbstractIntegrationTest {
             headers.set("X-Forwarded-For", forwardedFor);
         }
         RegisterRequest request = new RegisterRequest(email, TestDataFactory.PASSWORD, "Register Limit");
-        return restTemplate.exchange(url("/api/v1/auth/register"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/auth/register"), HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
     }
 }

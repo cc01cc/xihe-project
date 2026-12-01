@@ -292,7 +292,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         healthMonitor.pollHealth();
         String email = "chat-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "ChatIntTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         authToken = regResponse.getBody().getAccessToken();
 
@@ -340,7 +340,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
                 "content", "Hello"
         );
 
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/chat", request, Map.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
@@ -421,7 +421,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(request, headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
 
         assertEquals(HttpStatus.ACCEPTED.value(), response.getStatusCode().value());
@@ -609,7 +609,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(request, headers);
 
-        restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
+        restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
 
         awaitMessageCount(sessionId, 2);
         List<Message> messages = messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
@@ -918,7 +918,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     private ResponseEntity<Void> deleteSession(String sessionId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId,
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
     }
@@ -1006,7 +1006,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         if (idempotencyKey != null) {
             headers.set("Idempotency-Key", idempotencyKey);
         }
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
     }
@@ -1020,7 +1020,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sourceBranchId", sourceBranchId,
                 "anchorMessageId", anchorMessageId);
-        return restTemplate.exchange(baseUrl + "/api/v1/sessions/" + sessionId + "/branches",
+        return restClient.exchange(baseUrl + "/api/v1/sessions/" + sessionId + "/branches",
                 HttpMethod.POST, new HttpEntity<>(request, headers), Map.class);
     }
 

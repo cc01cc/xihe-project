@@ -176,7 +176,7 @@ class FirstAccountAdminBootstrapIntegrationTest extends AbstractH2Test {
     }
 
     private UUID register(String email) {
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", email, "password", PASSWORD, "name", email.split("@")[0]),
                 Map.class);

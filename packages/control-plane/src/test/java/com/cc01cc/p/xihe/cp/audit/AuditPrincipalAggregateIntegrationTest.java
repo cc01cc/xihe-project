@@ -264,7 +264,7 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
     }
 
     private String register(String email) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Principal audit test"),
                 AuthResponse.class);
@@ -275,7 +275,7 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
     private ResponseEntity<Map> get(String path) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        return restTemplate.exchange(baseUrl + path, HttpMethod.GET,
+        return restClient.exchange(baseUrl + path, HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
     }
 

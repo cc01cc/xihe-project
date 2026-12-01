@@ -14,7 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 import java.util.Set;
@@ -85,7 +85,7 @@ public abstract class AbstractIntegrationTest {
 
     protected String baseUrl;
 
-    protected RestTemplate restTemplate;
+    protected TestRestClient restClient;
 
     @BeforeEach
     void initRestTemplate(TestInfo testInfo) {
@@ -95,9 +95,9 @@ public abstract class AbstractIntegrationTest {
                     + " database=" + TestDatabaseProvider.lastDatabaseName());
         }
         baseUrl = "http://localhost:" + port;
-        restTemplate = new RestTemplate();
-        restTemplate.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
-        restTemplate.setErrorHandler(new DefaultResponseErrorHandler() {
+        restClient = new TestRestClient();
+        restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
+        restClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) throws IOException {
                 HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());

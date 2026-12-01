@@ -49,26 +49,26 @@ class BlankStartAuthenticationIntegrationTest extends AbstractH2Test {
         String token = (String) registered.getBody().get("accessToken");
         assertNotNull(token);
 
-        ResponseEntity<List> workspaces = restTemplate.exchange(url("/api/v1/workspaces"),
+        ResponseEntity<List> workspaces = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.GET, authEntity(token), List.class);
         assertEquals(HttpStatus.OK, workspaces.getStatusCode());
         assertTrue(workspaces.getBody().isEmpty(),
                 "I3: the list is an empty array, not a 404 and not a fabricated item");
 
         // No workspace context yet: the existing 404 stays 404 (no new error code, I2).
-        ResponseEntity<String> current = restTemplate.exchange(
+        ResponseEntity<String> current = restClient.exchange(
                 url("/api/v1/workspaces/current"), HttpMethod.GET, authEntity(token), String.class);
         assertEquals(HttpStatus.NOT_FOUND, current.getStatusCode(),
                 "no workspace context keeps the existing WORKSPACE_NOT_FOUND semantics");
 
         // Login and refresh behave the same: 200 with a null workspace id.
-        ResponseEntity<Map> login = restTemplate.postForEntity(url("/api/v1/auth/login"),
+        ResponseEntity<Map> login = restClient.postForEntity(url("/api/v1/auth/login"),
                 new HttpEntity<>(Map.of("identifier", email, "password", "pw-12345678"), jsonHeaders()),
                 Map.class);
         assertEquals(HttpStatus.OK, login.getStatusCode(), String.valueOf(login.getBody()));
         assertNull(login.getBody().get("workspaceId"), "V4-adjacent: login does not create a workspace either");
 
-        ResponseEntity<Map> refresh = restTemplate.postForEntity(url("/api/v1/auth/refresh"),
+        ResponseEntity<Map> refresh = restClient.postForEntity(url("/api/v1/auth/refresh"),
                 new HttpEntity<>(Map.of("refreshToken", login.getBody().get("refreshToken")), jsonHeaders()),
                 Map.class);
         assertEquals(HttpStatus.OK, refresh.getStatusCode(), String.valueOf(refresh.getBody()));
@@ -84,7 +84,7 @@ class BlankStartAuthenticationIntegrationTest extends AbstractH2Test {
 
         Workspace created = workspaceFixture.createOwnedWorkspace("First explicit workspace", userId);
 
-        ResponseEntity<Map> login = restTemplate.postForEntity(url("/api/v1/auth/login"),
+        ResponseEntity<Map> login = restClient.postForEntity(url("/api/v1/auth/login"),
                 new HttpEntity<>(Map.of("identifier", email, "password", "pw-12345678"), jsonHeaders()),
                 Map.class);
 
@@ -98,7 +98,7 @@ class BlankStartAuthenticationIntegrationTest extends AbstractH2Test {
     // ------------------------------------------------------------------ helpers
 
     private ResponseEntity<Map> register(String email) {
-        return restTemplate.postForEntity(url("/api/v1/auth/register"),
+        return restClient.postForEntity(url("/api/v1/auth/register"),
                 new HttpEntity<>(Map.of("email", email, "password", "pw-12345678",
                         "name", "Blank Start"), jsonHeaders()), Map.class);
     }

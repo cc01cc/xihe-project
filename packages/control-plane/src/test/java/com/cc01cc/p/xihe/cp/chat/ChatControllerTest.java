@@ -27,7 +27,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -263,8 +263,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() throws IOException {
         this.baseUrl = "http://localhost:" + serverPort;
-        this.restTemplate = new RestTemplate();
-        restTemplate.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
+        this.restClient = new TestRestClient();
+        restClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response) throws java.io.IOException {
                 HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
@@ -277,7 +277,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         healthMonitor.pollHealth();
 
         String email = "chat-ctrl-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", new RegisterRequest(email, TestDataFactory.PASSWORD, "ChatCtrl"), AuthResponse.class);
         authToken = reg.getBody().getAccessToken();
 
@@ -347,7 +347,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(Map.of("sessionId", sessionId, "content", "query", "workspaceId", workspaceId,
                         "userId", userId), headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -377,7 +377,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
@@ -397,7 +397,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(Map.of("sessionId", sessionId, "content", "missing branch"), headers), Map.class);
 
@@ -470,12 +470,12 @@ class ChatControllerTest extends AbstractIntegrationTest {
         request.put("model", "test-model");
 
         String queueUrl = baseUrl + "/api/v1/sessions/" + sessionId + "/follow-ups";
-        ResponseEntity<Map> created = restTemplate.exchange(
+        ResponseEntity<Map> created = restClient.exchange(
                 queueUrl, HttpMethod.POST, new HttpEntity<>(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, created.getStatusCode());
         assertEquals(1, ((Number) created.getBody().get("outstandingCount")).intValue());
 
-        ResponseEntity<Map> replay = restTemplate.exchange(
+        ResponseEntity<Map> replay = restClient.exchange(
                 queueUrl, HttpMethod.POST, new HttpEntity<>(request, headers), Map.class);
         assertEquals(HttpStatus.OK, replay.getStatusCode());
         assertEquals(1, ((Number) replay.getBody().get("outstandingCount")).intValue());
@@ -484,19 +484,19 @@ class ChatControllerTest extends AbstractIntegrationTest {
         // PLAN-0439: a bound Session takes its provider/model from the binding,
         // so reuse detection keys on the always-hashed request fields.
         changedModel.put("content", "Different follow-up content");
-        ResponseEntity<Map> reusedKey = restTemplate.exchange(
+        ResponseEntity<Map> reusedKey = restClient.exchange(
                 queueUrl, HttpMethod.POST, new HttpEntity<>(changedModel, headers), Map.class);
         assertEquals(HttpStatus.CONFLICT, reusedKey.getStatusCode());
         assertEquals("IDEMPOTENCY_KEY_REUSED", reusedKey.getBody().get("code"));
 
         for (int sequence = 2; sequence <= 5; sequence++) {
             headers.set("Idempotency-Key", "follow-up-key-" + sequence);
-            ResponseEntity<Map> queued = restTemplate.exchange(
+            ResponseEntity<Map> queued = restClient.exchange(
                     queueUrl, HttpMethod.POST, new HttpEntity<>(request, headers), Map.class);
             assertEquals(HttpStatus.ACCEPTED, queued.getStatusCode());
         }
         headers.set("Idempotency-Key", "follow-up-over-capacity");
-        ResponseEntity<Map> full = restTemplate.exchange(
+        ResponseEntity<Map> full = restClient.exchange(
                 queueUrl, HttpMethod.POST, new HttpEntity<>(request, headers), Map.class);
         assertEquals(HttpStatus.CONFLICT, full.getStatusCode());
         assertEquals("FOLLOW_UP_QUEUE_FULL", full.getBody().get("code"));
@@ -505,22 +505,22 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "sessionId", sessionId,
                 "branchId", branchId,
                 "content", "must wait until Follow-up queue drains");
-        ResponseEntity<Map> blockedChat = restTemplate.exchange(
+        ResponseEntity<Map> blockedChat = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(normalChat, headers), Map.class);
         assertEquals(HttpStatus.CONFLICT, blockedChat.getStatusCode());
         assertEquals("FOLLOW_UP_QUEUE_NOT_EMPTY", blockedChat.getBody().get("code"));
 
-        ResponseEntity<Map> snapshot = restTemplate.exchange(
+        ResponseEntity<Map> snapshot = restClient.exchange(
                 queueUrl, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, snapshot.getStatusCode());
         List<?> items = (List<?>) snapshot.getBody().get("items");
         String firstItemId = (String) ((Map<?, ?>) items.get(0)).get("queueItemId");
-        ResponseEntity<Map> withdrawn = restTemplate.exchange(
+        ResponseEntity<Map> withdrawn = restClient.exchange(
                 queueUrl + "/" + firstItemId, HttpMethod.DELETE, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, withdrawn.getStatusCode());
         assertEquals(4, ((Number) withdrawn.getBody().get("outstandingCount")).intValue());
 
-        ResponseEntity<Map> unchanged = restTemplate.exchange(
+        ResponseEntity<Map> unchanged = restClient.exchange(
                 queueUrl + "/continue", HttpMethod.POST, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, unchanged.getStatusCode());
     }
@@ -563,7 +563,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Map<String, Object>> entity = chatEntity(request, headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -598,11 +598,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals("success", run.getTerminalOutcome());
         assertEquals(userMsg.getId().toString(), run.getUserMessageId());
         assertEquals(assistantMsg.getId().toString(), run.getAssistantMessageId());
-        ResponseEntity<Map> recovered = restTemplate.exchange(
+        ResponseEntity<Map> recovered = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + run.getId(), HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(ChatRun.ORIGIN_USER_SUBMISSION, recovered.getBody().get("origin"));
-        ResponseEntity<Map> runList = restTemplate.exchange(
+        ResponseEntity<Map> runList = restClient.exchange(
                 baseUrl + "/api/v1/chat/sessions/" + sessionId + "/runs",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, runList.getStatusCode());
@@ -792,14 +792,14 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> submitted = restTemplate.exchange(
+        ResponseEntity<Map> submitted = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, submitted.getStatusCode());
         String runId = (String) submitted.getBody().get("runId");
         await().atMost(10, TimeUnit.SECONDS).until(() ->
                 "succeeded".equals(chatRunRepository.findById(UUID.fromString(runId)).orElseThrow().getStatus()));
 
-        ResponseEntity<Map> monitor = restTemplate.exchange(
+        ResponseEntity<Map> monitor = restClient.exchange(
                 baseUrl + "/api/v1/chat/sessions/" + sessionId + "/monitor",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, monitor.getStatusCode());
@@ -883,7 +883,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> submitted = restTemplate.exchange(
+        ResponseEntity<Map> submitted = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, submitted.getStatusCode());
         String runId = (String) submitted.getBody().get("runId");
@@ -892,7 +892,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         // after-commit hook and the read poll tolerate async ordering. The
         // malformed progress event is dropped at parse time and never inserts.
         await().atMost(10, TimeUnit.SECONDS).until(() -> {
-            ResponseEntity<Map> polled = restTemplate.exchange(
+            ResponseEntity<Map> polled = restClient.exchange(
                     baseUrl + "/api/v1/chat/runs/" + runId + "/attempts", HttpMethod.GET,
                     new HttpEntity<>(headers), Map.class);
             if (polled.getStatusCode() != HttpStatus.OK) {
@@ -902,7 +902,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             return rows.size() == 3 && "partial".equals(rows.get(2).get("outcome"));
         });
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + runId + "/attempts", HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -952,19 +952,19 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void runAttempts_enforcesRunScopedAuthorization() {
-        ResponseEntity<Map> unauthorized = restTemplate.getForEntity(
+        ResponseEntity<Map> unauthorized = restClient.getForEntity(
                 baseUrl + "/api/v1/chat/runs/" + UUID.randomUUID() + "/attempts", Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED, unauthorized.getStatusCode());
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Map> unknown = restTemplate.exchange(
+        ResponseEntity<Map> unknown = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + UUID.randomUUID() + "/attempts", HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, unknown.getStatusCode());
         assertEquals("RUN_NOT_FOUND", unknown.getBody().get("code"));
 
-        ResponseEntity<Map> malformed = restTemplate.exchange(
+        ResponseEntity<Map> malformed = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/not-a-uuid/attempts", HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, malformed.getStatusCode());
@@ -980,7 +980,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "hash-foreign", "custom-openai-compatible", "wire-model", "none", "running");
         foreign.setOrigin(ChatRun.ORIGIN_USER_SUBMISSION);
         chatRunRepository.saveAndFlush(foreign);
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + foreign.getId() + "/attempts", HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
@@ -1008,7 +1008,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Map> monitor = restTemplate.exchange(
+        ResponseEntity<Map> monitor = restClient.exchange(
                 baseUrl + "/api/v1/chat/sessions/" + sessionId + "/monitor",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, monitor.getStatusCode());
@@ -1028,13 +1028,13 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
 
-        ResponseEntity<Map> malformed = restTemplate.exchange(
+        ResponseEntity<Map> malformed = restClient.exchange(
                 baseUrl + "/api/v1/chat/sessions/not-a-uuid/monitor",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, malformed.getStatusCode());
         assertEquals("INVALID_REQUEST", malformed.getBody().get("code"));
 
-        ResponseEntity<Map> unknown = restTemplate.exchange(
+        ResponseEntity<Map> unknown = restClient.exchange(
                 baseUrl + "/api/v1/chat/sessions/" + UUID.randomUUID() + "/monitor",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, unknown.getStatusCode());
@@ -1044,7 +1044,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @Test
     void sessionMonitor_hidesSessionFromOtherUsers() {
         String email2 = "chat-ctrl-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email2, TestDataFactory.PASSWORD, "Other"), AuthResponse.class);
         User user2 = userRepository.findByEmail(email2).orElseThrow();
         Workspace ws2 = workspaceFixture.createOwnedWorkspace("chat-test-other", user2.getId().toString());
@@ -1054,7 +1054,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
         HttpHeaders headers2 = new HttpHeaders();
         headers2.setBearerAuth(token2);
-        ResponseEntity<Map> foreign = restTemplate.exchange(
+        ResponseEntity<Map> foreign = restClient.exchange(
                 baseUrl + "/api/v1/chat/sessions/" + sessionId + "/monitor",
                 HttpMethod.GET, new HttpEntity<>(headers2), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, foreign.getStatusCode());
@@ -1077,7 +1077,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(authToken);
             headers.setContentType(MediaType.APPLICATION_JSON);
-            RestTemplate noErrorClient = new RestTemplate();
+            TestRestClient noErrorClient = new TestRestClient();
             noErrorClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
                 @Override
                 public boolean hasError(HttpStatusCode statusCode) {
@@ -1119,7 +1119,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(authToken);
             headers.setContentType(MediaType.APPLICATION_JSON);
-            RestTemplate noErrorClient = new RestTemplate();
+            TestRestClient noErrorClient = new TestRestClient();
             noErrorClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
                 @Override
                 public boolean hasError(HttpStatusCode statusCode) {
@@ -1162,7 +1162,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set("Idempotency-Key", idempotencyKey);
 
-            ResponseEntity<Map> response = restTemplate.exchange(
+            ResponseEntity<Map> response = restClient.exchange(
                     baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
 
             assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -1228,7 +1228,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         appender.start();
         controllerLogger.addAppender(appender);
         try {
-            ResponseEntity<Map> response = restTemplate.exchange(
+            ResponseEntity<Map> response = restClient.exchange(
                     baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
             assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
             assertEquals("queued", response.getBody().get("status"));
@@ -1324,7 +1324,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("Idempotency-Key", idempotencyKey);
         java.util.concurrent.CompletableFuture<ResponseEntity<Map>> pending =
-                java.util.concurrent.CompletableFuture.supplyAsync(() -> restTemplate.exchange(
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> restClient.exchange(
                         baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class));
         try {
             assertTrue(reachedTheQueueBranch.await(20, java.util.concurrent.TimeUnit.SECONDS),
@@ -1398,7 +1398,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set("Idempotency-Key", idempotencyKey);
 
-            ResponseEntity<Map> response = restTemplate.exchange(
+            ResponseEntity<Map> response = restClient.exchange(
                     baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
 
             assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -1477,10 +1477,10 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("Idempotency-Key", "idempotency-test-key");
 
-        ResponseEntity<Map> first = restTemplate.exchange(
+        ResponseEntity<Map> first = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
-        ResponseEntity<Map> second = restTemplate.exchange(
+        ResponseEntity<Map> second = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
@@ -1503,7 +1503,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
         Map<String, Object> otherBranchRequest = new LinkedHashMap<>(request);
         otherBranchRequest.put("branchId", UUID.randomUUID().toString());
-        ResponseEntity<Map> branchConflict = restTemplate.exchange(
+        ResponseEntity<Map> branchConflict = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(otherBranchRequest, headers), Map.class);
         assertEquals(HttpStatus.CONFLICT, branchConflict.getStatusCode());
@@ -1515,7 +1515,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "workspaceId", workspaceId,
                 "userId", userId
         );
-        ResponseEntity<Map> conflict = restTemplate.exchange(
+        ResponseEntity<Map> conflict = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(conflictingRequest, headers), Map.class);
         assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
@@ -1541,7 +1541,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("Idempotency-Key", key);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
@@ -1576,7 +1576,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
@@ -1629,7 +1629,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("Idempotency-Key", idempotencyKey);
 
-        ResponseEntity<Map> first = restTemplate.exchange(
+        ResponseEntity<Map> first = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, first.getStatusCode());
@@ -1646,7 +1646,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             assertEquals("ambiguous", settled.getTerminalOutcome());
         });
 
-        ResponseEntity<Map> duplicate = restTemplate.exchange(
+        ResponseEntity<Map> duplicate = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, duplicate.getStatusCode());
@@ -1697,7 +1697,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Map<String, Object>> entity = chatEntity(request, headers);
 
-        restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
+        restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
 
         // Wait for request to be captured
         long deadline = System.currentTimeMillis() + 5000;
@@ -1730,7 +1730,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         request.put("userId", userId);
         request.put("attachments", List.of(UUID.randomUUID().toString()));
 
-        ResponseEntity<Map> missing = restTemplate.exchange(
+        ResponseEntity<Map> missing = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, missing.getStatusCode());
@@ -1752,7 +1752,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         otherSessionFile = fileRepository.save(otherSessionFile);
         request.put("attachments", List.of(otherSessionFile.getId().toString()));
 
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
@@ -1772,7 +1772,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             request.put("sessionId", sessionId);
             request.put("content", "run a long command");
             request.put("toolTimeouts", Map.of("execute_command", bad));
-            ResponseEntity<Map> response = restTemplate.exchange(
+            ResponseEntity<Map> response = restClient.exchange(
                     baseUrl + "/api/v1/chat", HttpMethod.POST,
                     chatEntity(request, headers), Map.class);
 
@@ -1784,7 +1784,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         wrongType.put("sessionId", sessionId);
         wrongType.put("content", "run a long command");
         wrongType.put("toolTimeouts", List.of(20));
-        ResponseEntity<Map> wrongTypeResponse = restTemplate.exchange(
+        ResponseEntity<Map> wrongTypeResponse = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(wrongType, headers), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, wrongTypeResponse.getStatusCode());
@@ -1818,7 +1818,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
         long deadline = System.currentTimeMillis() + 5000;
@@ -1890,7 +1890,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -1953,7 +1953,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -2070,7 +2070,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
 
@@ -2126,7 +2126,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
 
@@ -2175,7 +2175,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
 
@@ -2218,7 +2218,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2275,7 +2275,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2293,7 +2293,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                     .map(row -> (String) row.get("requestId"))
                     .findFirst()
                     .orElseThrow();
-            ResponseEntity<Map> decision = restTemplate.exchange(
+            ResponseEntity<Map> decision = restClient.exchange(
                     baseUrl + "/api/v1/chat/approvals/" + approvalRequestId + "/decision",
                     HttpMethod.POST, new HttpEntity<>(Map.of("approved", true), headers), Map.class);
             assertEquals(HttpStatus.OK, decision.getStatusCode());
@@ -2348,7 +2348,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2385,7 +2385,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2413,7 +2413,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2454,7 +2454,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2488,7 +2488,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2527,7 +2527,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
@@ -2550,7 +2550,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat/runs/" + run.getId() + "/cancel", HttpMethod.POST,
                 new HttpEntity<>(Map.of("reason", "user_requested"), headers), Map.class);
 
@@ -2617,7 +2617,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
     }
 
@@ -2753,7 +2753,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
     }
 
@@ -2968,7 +2968,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
     }
 
@@ -3125,7 +3125,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
@@ -3266,7 +3266,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
     }
 
@@ -3534,7 +3534,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -3703,7 +3703,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(authToken);
             headers.setContentType(MediaType.APPLICATION_JSON);
-            ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/api/v1/chat",
+            ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/chat",
                     HttpMethod.POST,
                     chatEntity(Map.of("sessionId", sessionId, "branchId", branchId,
                             "content", "@Ghost 看一下", "workspaceId", workspaceId,

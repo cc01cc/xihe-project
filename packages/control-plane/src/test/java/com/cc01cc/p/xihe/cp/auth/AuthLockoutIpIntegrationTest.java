@@ -53,7 +53,7 @@ class AuthLockoutIpIntegrationTest extends AbstractIntegrationTest {
 
     private void register(String email) {
         RegisterRequest request = new RegisterRequest(email, TestDataFactory.PASSWORD, "IP Test");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<Map> response = restClient.postForEntity(url("/api/v1/auth/register"),
                 request, Map.class);
         assertEquals(HttpStatus.CREATED.value(), response.getStatusCode().value());
     }
@@ -62,7 +62,7 @@ class AuthLockoutIpIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Forwarded-For", forwardedFor);
-        return restTemplate.exchange(url("/api/v1/auth/login"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/auth/login"), HttpMethod.POST,
                 new HttpEntity<>(new LoginRequest(email, password), headers), Map.class);
     }
 }

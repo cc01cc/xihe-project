@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.auth;
 
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
@@ -103,7 +104,7 @@ class MePermissionsIntegrationTest extends AbstractReusableIntegrationTest {
     @Test
     void patchUserRoleIsRetired() throws Exception {
         AuthResponse registered = register("w3b-retired@test.com");
-        // HttpURLConnection (the default RestTemplate factory) cannot send PATCH; use the JDK client.
+        // HttpURLConnection (the default TestRestClient factory) cannot send PATCH; use the JDK client.
         java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(
                         baseUrl + "/api/v1/users/" + registered.getUser().getId() + "/role"))
                 .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofString("{\"role\":\"ADMIN\"}"))
@@ -122,7 +123,7 @@ class MePermissionsIntegrationTest extends AbstractReusableIntegrationTest {
         AuthResponse registered = register("w3b-legacy@test.com");
         String legacyToken = legacyRoleClaimToken(registered.getUser().getId());
 
-        ResponseEntity<String> response = restTemplate.exchange(baseUrl + "/api/v1/auth/me",
+        ResponseEntity<String> response = restClient.exchange(baseUrl + "/api/v1/auth/me",
                 HttpMethod.GET, new HttpEntity<>(bearer(legacyToken)), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
         JsonNode me = objectMapper.readTree(response.getBody());
@@ -249,14 +250,14 @@ class MePermissionsIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     private JsonNode getJson(String token, String path) throws Exception {
-        ResponseEntity<String> response = restTemplate.exchange(baseUrl + path, HttpMethod.GET,
+        ResponseEntity<String> response = restClient.exchange(baseUrl + path, HttpMethod.GET,
                 new HttpEntity<>(bearer(token)), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
         return objectMapper.readTree(response.getBody());
     }
 
     private AuthResponse register(String email) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "W3b"),
                 AuthResponse.class);

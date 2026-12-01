@@ -768,7 +768,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         String body = objectMapper.writeValueAsString(Map.of(
                 "jsonrpc", "2.0", "method", "tools/call", "id", 14,
                 "params", Map.of("name", toolName, "arguments", Map.of("path", "probe.md"))));
-        return restTemplate.postForEntity(url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
+        return restClient.postForEntity(url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
     }
 
     /**
@@ -1012,7 +1012,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         if (approvalRequestId != null) {
             headers.set(AgentSpawnAuthorizationService.APPROVAL_GRANT_HEADER, approvalRequestId);
         }
-        return restTemplate.exchange(url("/internal/v1/agents/spawn"), HttpMethod.POST,
+        return restClient.exchange(url("/internal/v1/agents/spawn"), HttpMethod.POST,
                 new HttpEntity<>(body, headers), Map.class);
     }
 
