@@ -15,8 +15,8 @@ import {
     pickChatConnection,
     pickModelName,
     publishedTemplates,
-} from "../../../../scripts/xihe-cli/session-binding.mjs";
-import { prepareConnection } from "../../../../scripts/xihe-cli/prepare-agent-e2e-connection.mjs";
+} from "../../../xihe-cli/session-binding.mjs";
+import { prepareConnection } from "../../../xihe-cli/prepare-agent-e2e-connection.mjs";
 
 import { agentName } from "../real/helpers/agent-name";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
