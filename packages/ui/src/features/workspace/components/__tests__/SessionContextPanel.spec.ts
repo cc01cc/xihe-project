@@ -280,12 +280,28 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
     });
 
     describe("task-1724 isolation mode", () => {
-        it("defaults to workspace and renders the host advisory copy", async () => {
+        it("defaults to workspace and lists host-mode invalid and still-effective controls", async () => {
             const wrapper = mountPanel();
             await flushPromises();
             const section = wrapper.get('[data-testid="session-isolation-section"]');
             expect(section.attributes("data-isolation")).toBe("workspace");
-            expect(section.text()).toContain("host = unrestricted");
+            const advisory = wrapper.get('[data-testid="session-isolation-host-advisory"]');
+            expect(advisory.text()).toContain("host = unrestricted");
+            expect(
+                advisory.findAll('[data-testid^="session-isolation-host-invalid-"]'),
+            ).toHaveLength(4);
+            expect(advisory.findAll('[data-testid^="session-isolation-host-valid-"]')).toHaveLength(
+                4,
+            );
+            const text = advisory.text();
+            expect(text).toContain("File path scope");
+            expect(text).toContain("Command path scope");
+            expect(text).toContain("Write protection outside the workspace");
+            expect(text).toContain("Network scope");
+            expect(text).toContain("CP atom / role / workspace capability checks");
+            expect(text).toContain("Credential leases");
+            expect(text).toContain("Audit, approval, timeout, and cancellation");
+            expect(text).toContain("Tool entry rejection");
         });
 
         it("disables scoped when the workspace is not MXC", async () => {

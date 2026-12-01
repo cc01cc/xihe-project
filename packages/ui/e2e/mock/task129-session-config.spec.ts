@@ -24,9 +24,31 @@ const CHAT_PATH = "/workbench/" + WORKSPACE_ID + "/session/" + SESSION_ID;
 const LAYOUT_KEY = "xihe-layout-ws:" + WORKSPACE_ID;
 /** 138 的三元组值域：容器 + view + 会话 id 都在里面（两栏/两会话各一份不会撞）。 */
 const CONFIG_TAB_ID = "pane:right:session-config:" + SESSION_ID;
+const CHAT_CONNECTION = {
+    id: "conn-anthropic-main",
+    providerId: "anthropic",
+    connectionKey: "conn-anthropic-main",
+    apiTypeId: "anthropic-messages",
+    apiTypeVersion: 1,
+    operation: "chat",
+    label: "Claude 主连接",
+    scope: "INSTANCE",
+    modelDiscovery: "manual",
+    manualModels: ["claude-sonnet-4-5"],
+    hasKey: true,
+    enabled: true,
+    status: "READY",
+    revision: 1,
+};
+
+interface BootOptions {
+    configSnapshot?: boolean;
+    modelFaces?: boolean;
+    sessionOwner?: boolean;
+}
 
 /** 显式桩：与本卡无关的页面依赖一律给最小合法响应（口径同 task-118/task-125 的 mock spec）。 */
-async function boot(page: Page): Promise<void> {
+async function boot(page: Page, options: BootOptions = {}): Promise<void> {
     await setupMockAuth(page, {});
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "task-129" }] });
     await page.addInitScript(
@@ -66,9 +88,79 @@ async function boot(page: Page): Promise<void> {
         route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({ connections: [] }),
+            body: JSON.stringify({
+                connections: options.modelFaces ? [CHAT_CONNECTION] : [],
+            }),
         }),
     );
+    if (options.sessionOwner) {
+        await page.route("**/api/v1/sessions/" + SESSION_ID + "/participants", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    participants: [
+                        {
+                            participantId: "participant-owner",
+                            principalKind: "HUMAN",
+                            principalId: "user-1",
+                            role: "OWNER",
+                            orderIndex: 1,
+                            wakePolicy: "ALL_MESSAGES",
+                            respondPolicy: "ALWAYS",
+                            createdAt: "2026-12-02T00:00:00.000Z",
+                            disabledAt: null,
+                            displayName: "Owner",
+                            defaultModelProvider: null,
+                            defaultModelName: null,
+                            source: null,
+                            selfOwned: true,
+                            wakeConfig: null,
+                            readCursor: {
+                                lastReadEventSeq: 0,
+                                mentionCount: 0,
+                                updatedAt: "2026-12-02T00:00:00.000Z",
+                            },
+                        },
+                    ],
+                    capabilities: {
+                        view: true,
+                        manage: true,
+                        mention: true,
+                        speakAs: true,
+                    },
+                }),
+            }),
+        );
+    }
+    if (options.configSnapshot) {
+        await page.route("**/api/v1/sessions/" + SESSION_ID + "/config", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    digest: "sha256:task1739",
+                    capturedAt: "2026-12-02T00:00:00.000Z",
+                    values: {
+                        "model-config.profile": {
+                            v: JSON.stringify({
+                                providerId: "anthropic",
+                                connectionKey: "conn-anthropic-main",
+                                model: "claude-sonnet-4-5",
+                            }),
+                            src: "session",
+                            clamped: false,
+                        },
+                        "approval-policy.mode": {
+                            v: "manual",
+                            src: "instance",
+                            clamped: false,
+                        },
+                    },
+                }),
+            }),
+        );
+    }
     await page.route("**/api/v1/workspaces/" + WORKSPACE_ID + "/environment", (route) =>
         route.fulfill({
             status: 200,
@@ -159,4 +251,41 @@ test("session config opens from the summary row, focuses on repeat, closes clean
     await expect(page.getByTestId("dock-panel-picker-tiles")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
+});
+
+test("task-1739 keeps the summary primary, raw snapshot read-only, and save dirty-gated", async ({
+    page,
+}) => {
+    await boot(page, { configSnapshot: true, modelFaces: true, sessionOwner: true });
+    await page.getByTestId("session-settings-summary").click({ timeout: ACTION_TIMEOUT_MS });
+    await expect(configPanel(page)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+
+    await expect(page.getByTestId("session-config-summary-counts")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(
+        page.getByTestId("session-config-summary-override-model-config.profile"),
+    ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+
+    await expect(page.getByTestId("session-config-snapshot-model-config.profile")).toHaveCount(0);
+    await page.getByTestId("session-config-advanced-toggle").click({ timeout: ACTION_TIMEOUT_MS });
+    const raw = page.getByTestId("session-config-snapshot-model-config.profile");
+    await expect(raw).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await expect(
+        raw.locator("input, textarea, select, [contenteditable='true'], button, [role='combobox']"),
+    ).toHaveCount(0);
+
+    const save = page.getByTestId("session-model-save");
+    await expect(save).toBeDisabled();
+    await page.getByTestId("session-model-provider").click({ timeout: ACTION_TIMEOUT_MS });
+    await page.getByRole("option", { name: "Anthropic", exact: true }).click({
+        timeout: ACTION_TIMEOUT_MS,
+    });
+    await page.getByTestId("session-model-connection-select").click({
+        timeout: ACTION_TIMEOUT_MS,
+    });
+    await page.getByRole("option", { name: "Claude 主连接", exact: true }).click({
+        timeout: ACTION_TIMEOUT_MS,
+    });
+    await expect(save).toBeEnabled({ timeout: EXPECT_TIMEOUT_MS });
 });
