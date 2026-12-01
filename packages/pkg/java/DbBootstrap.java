@@ -28,8 +28,11 @@ import java.util.Locale;
  */
 public final class DbBootstrap {
 
-    private static final String ROLE = "xihe";
     private static final String EXTENSION = "vector";
+    private static final String LTREE_EXTENSION = "ltree";
+    private static final String DEFAULT_BOOTSTRAP_ROLE = "xihe_bootstrap";
+    private static final String MIGRATOR_ROLE = "xihe_migrator";
+    private static final String APP_ROLE = "xihe_cp_app";
     private static final String MAINTENANCE_DB = "postgres";
 
     private DbBootstrap() {
@@ -38,8 +41,10 @@ public final class DbBootstrap {
     public static void main(String[] args) {
         String host = "127.0.0.1";
         String port = "12634";
-        String user = ROLE;
-        String password = "";
+        String bootstrapUser = DEFAULT_BOOTSTRAP_ROLE;
+        String bootstrapPassword = "";
+        String migratorPassword = "";
+        String appPassword = "";
         String database = "xihe";
         for (int index = 0; index < args.length; index++) {
             String arg = args[index];
@@ -47,88 +52,170 @@ public final class DbBootstrap {
             switch (arg) {
                 case "--host" -> host = require(value, arg);
                 case "--port" -> port = require(value, arg);
-                case "--user" -> user = require(value, arg);
-                case "--password" -> password = require(value, arg);
+                case "--bootstrap-user" -> bootstrapUser = require(value, arg);
                 case "--database" -> database = require(value, arg);
                 default -> fail(2, "unknown argument " + arg);
             }
             index++;
         }
-        if (password.isBlank()) {
-            // The launcher passes the generated password through the environment so it never shows
-            // up in a process command line (the only reason --password still exists is manual use).
-            String fromEnv = System.getenv("XIHE_BOOTSTRAP_PG_PASSWORD");
-            if (fromEnv != null) {
-                password = fromEnv;
-            }
-        }
-        if (password.isBlank()) {
-            fail(2, "no password: pass --password or set XIHE_BOOTSTRAP_PG_PASSWORD");
-        }
+        bootstrapPassword = envOr(bootstrapPassword, "XIHE_BOOTSTRAP_PG_PASSWORD");
+        migratorPassword = envOr(migratorPassword, "XIHE_MIGRATOR_PG_PASSWORD");
+        appPassword = envOr(appPassword, "XIHE_CP_APP_PG_PASSWORD");
+        requireSecret(bootstrapPassword, "XIHE_BOOTSTRAP_PG_PASSWORD");
+        requireSecret(migratorPassword, "XIHE_MIGRATOR_PG_PASSWORD");
+        requireSecret(appPassword, "XIHE_CP_APP_PG_PASSWORD");
         String base = "jdbc:postgresql://" + host + ":" + port + "/";
         try {
-            bootstrapRoleAndDatabase(base, user, password, database);
-            verifyApplicationDatabase(base, user, password, database);
+            bootstrapRolesAndDatabase(
+                    base, bootstrapUser, bootstrapPassword, migratorPassword, appPassword, database);
+            bootstrapDatabasePrivileges(
+                    base, bootstrapUser, bootstrapPassword, database);
+            verifyApplicationDatabase(base, appPassword, database);
         } catch (SQLException error) {
             fail(1, error.getClass().getSimpleName() + ": " + error.getMessage());
         }
         System.out.println("bootstrap: OK");
     }
 
-    private static void bootstrapRoleAndDatabase(String base, String user, String password, String database)
+    private static void bootstrapRolesAndDatabase(
+            String base,
+            String bootstrapUser,
+            String bootstrapPassword,
+            String migratorPassword,
+            String appPassword,
+            String database)
             throws SQLException {
-        try (Connection connection = DriverManager.getConnection(base + MAINTENANCE_DB, user, password)) {
+        try (Connection connection = DriverManager.getConnection(
+                base + MAINTENANCE_DB, bootstrapUser, bootstrapPassword)) {
             connection.setAutoCommit(true);
+            ensureRole(connection, MIGRATOR_ROLE, migratorPassword);
+            ensureRole(connection, APP_ROLE, appPassword);
+            requireRole(connection, MIGRATOR_ROLE);
+            requireRole(connection, APP_ROLE);
+            System.out.println("roles: " + MIGRATOR_ROLE + " + " + APP_ROLE + " verified");
 
-            // --- role ---------------------------------------------------
-            // `initdb -U xihe` already creates the superuser, so this is normally "present". The
-            // CREATE branch exists for a cluster initialized by something else (e.g. a manually
-            // restored data directory) and still ends with a verification query.
-            if (scalar(connection, "SELECT 1 FROM pg_roles WHERE rolname = ?", ROLE) == null) {
-                execute(connection, "CREATE ROLE " + quoteIdentifier(ROLE) + " LOGIN SUPERUSER PASSWORD "
-                        + quoteLiteral(password));
-                System.out.println("role: " + ROLE + " created");
-            } else {
-                System.out.println("role: " + ROLE + " present");
-            }
-            requireScalar(connection, "role", "SELECT 1 FROM pg_roles WHERE rolname = ?", ROLE);
-
-            // --- database -----------------------------------------------
             if (scalar(connection, "SELECT 1 FROM pg_database WHERE datname = ?", database) == null) {
-                // CREATE DATABASE cannot run inside a transaction block; autoCommit is on and the
-                // driver sends it as a plain statement.
                 execute(connection, "CREATE DATABASE " + quoteIdentifier(database) + " OWNER "
-                        + quoteIdentifier(ROLE));
+                        + quoteIdentifier(MIGRATOR_ROLE));
                 System.out.println("database: " + database + " created");
             } else {
                 System.out.println("database: " + database + " verified");
             }
+            execute(connection, "ALTER DATABASE " + quoteIdentifier(database) + " OWNER TO "
+                    + quoteIdentifier(MIGRATOR_ROLE));
             requireScalar(connection, "database", "SELECT 1 FROM pg_database WHERE datname = ?", database);
         }
     }
 
-    private static void verifyApplicationDatabase(String base, String user, String password, String database)
+    private static void bootstrapDatabasePrivileges(
+            String base,
+            String bootstrapUser,
+            String bootstrapPassword,
+            String database)
             throws SQLException {
-        try (Connection connection = DriverManager.getConnection(base + database, user, password)) {
+        try (Connection connection = DriverManager.getConnection(
+                base + database, bootstrapUser, bootstrapPassword)) {
             connection.setAutoCommit(true);
-            // IF NOT EXISTS is a guard, not a verification: if the payload lacks vector.control the
-            // statement throws "extension is not available" (PLAN-0632 D32-13) — exactly the failure
-            // we want to see here rather than 60 seconds later inside Flyway.
             execute(connection, "CREATE EXTENSION IF NOT EXISTS " + EXTENSION);
-            String version = scalar(connection, "SELECT extversion FROM pg_extension WHERE extname = ?", EXTENSION);
-            if (version == null) {
-                throw new SQLException("step=extension: pg_extension has no row for " + EXTENSION);
-            }
-            System.out.println("extension: " + EXTENSION + " " + version + " verified");
+            execute(connection, "CREATE EXTENSION IF NOT EXISTS " + LTREE_EXTENSION);
+            requireExtension(connection, EXTENSION);
+            requireExtension(connection, LTREE_EXTENSION);
+
+            execute(connection, "ALTER SCHEMA public OWNER TO " + quoteIdentifier(MIGRATOR_ROLE));
+            execute(connection, "REVOKE CREATE ON SCHEMA public FROM PUBLIC");
+            execute(connection, "GRANT USAGE ON SCHEMA public TO " + quoteIdentifier(APP_ROLE));
+            execute(connection, "REVOKE CREATE ON SCHEMA public FROM " + quoteIdentifier(APP_ROLE));
+            execute(connection, "GRANT CREATE, USAGE ON SCHEMA public TO "
+                    + quoteIdentifier(MIGRATOR_ROLE));
+            execute(connection, "GRANT CONNECT ON DATABASE " + quoteIdentifier(database) + " TO "
+                    + quoteIdentifier(MIGRATOR_ROLE) + ", " + quoteIdentifier(APP_ROLE));
+            execute(connection, "ALTER DEFAULT PRIVILEGES FOR ROLE " + quoteIdentifier(MIGRATOR_ROLE)
+                    + " IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "
+                    + quoteIdentifier(APP_ROLE));
+            execute(connection, "ALTER DEFAULT PRIVILEGES FOR ROLE " + quoteIdentifier(MIGRATOR_ROLE)
+                    + " IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "
+                    + quoteIdentifier(APP_ROLE));
+            execute(connection, "ALTER DEFAULT PRIVILEGES FOR ROLE " + quoteIdentifier(MIGRATOR_ROLE)
+                    + " IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO "
+                    + quoteIdentifier(APP_ROLE));
+            execute(connection, "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "
+                    + quoteIdentifier(APP_ROLE));
+            execute(connection, "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "
+                    + quoteIdentifier(APP_ROLE));
+            execute(connection, "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO "
+                    + quoteIdentifier(APP_ROLE));
+            requireScalar(connection, "migrator-ddl",
+                    "SELECT CASE WHEN has_schema_privilege(?, 'public', 'CREATE') THEN 1 END",
+                    MIGRATOR_ROLE);
+            requireScalar(connection, "app-no-ddl",
+                    "SELECT CASE WHEN NOT has_schema_privilege(?, 'public', 'CREATE') THEN 1 END",
+                    APP_ROLE);
+            System.out.println("grants: migrator owns public schema; cp app has DML only");
+        }
+    }
+
+    private static void verifyApplicationDatabase(String base, String appPassword, String database)
+            throws SQLException {
+        try (Connection connection = DriverManager.getConnection(base + database, APP_ROLE, appPassword)) {
+            connection.setAutoCommit(true);
             try (Statement statement = connection.createStatement();
                  ResultSet result = statement.executeQuery("SELECT current_user, current_database(), 1")) {
                 if (!result.next()) {
                     throw new SQLException("step=verify: SELECT returned no row");
                 }
+                if (!APP_ROLE.equals(result.getString(1))) {
+                    throw new SQLException("step=verify: connected as " + result.getString(1)
+                            + " instead of " + APP_ROLE);
+                }
                 System.out.println("verify: connected as " + result.getString(1) + " to "
                         + result.getString(2) + ", SELECT 1 = " + result.getInt(3));
             }
+            boolean denied = false;
+            try {
+                execute(connection, "CREATE TABLE public.xihe_app_ddl_probe (id integer)");
+            } catch (SQLException expected) {
+                denied = "42501".equals(expected.getSQLState());
+                if (!denied) {
+                    throw expected;
+                }
+            }
+            if (!denied) {
+                throw new SQLException("step=app-ddl: cp app unexpectedly created a table");
+            }
+            System.out.println("verify: cp app DDL denied");
         }
+    }
+
+    private static void ensureRole(Connection connection, String role, String password) throws SQLException {
+        if (scalar(connection, "SELECT 1 FROM pg_roles WHERE rolname = ?", role) == null) {
+            execute(connection, "CREATE ROLE " + quoteIdentifier(role) + " LOGIN PASSWORD "
+                    + quoteLiteral(password) + " NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+            System.out.println("role: " + role + " created");
+            return;
+        }
+        execute(connection, "ALTER ROLE " + quoteIdentifier(role) + " WITH LOGIN PASSWORD "
+                + quoteLiteral(password) + " NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+        System.out.println("role: " + role + " verified");
+    }
+
+    private static void requireRole(Connection connection, String role) throws SQLException {
+        requireScalar(connection, "role", "SELECT 1 FROM pg_roles WHERE rolname = ?", role);
+        String superuser = scalar(connection,
+                "SELECT CASE WHEN rolsuper THEN 't' ELSE 'f' END FROM pg_roles WHERE rolname = ?", role);
+        String bypass = scalar(connection,
+                "SELECT CASE WHEN rolbypassrls THEN 't' ELSE 'f' END FROM pg_roles WHERE rolname = ?", role);
+        if (!"f".equals(superuser) || !"f".equals(bypass)) {
+            throw new SQLException("step=role: " + role + " must be NOSUPERUSER NOBYPASSRLS");
+        }
+    }
+
+    private static void requireExtension(Connection connection, String extension) throws SQLException {
+        String version = scalar(connection,
+                "SELECT extversion FROM pg_extension WHERE extname = ?", extension);
+        if (version == null) {
+            throw new SQLException("step=extension: pg_extension has no row for " + extension);
+        }
+        System.out.println("extension: " + extension + " " + version + " verified");
     }
 
     /** One nullable column of the first row (NULL when there is no row). */
@@ -170,6 +257,20 @@ public final class DbBootstrap {
             fail(2, flag + " needs a value");
         }
         return value;
+    }
+
+    private static String envOr(String current, String name) {
+        if (!current.isBlank()) {
+            return current;
+        }
+        String value = System.getenv(name);
+        return value == null ? "" : value;
+    }
+
+    private static void requireSecret(String value, String name) {
+        if (value == null || value.isBlank()) {
+            fail(2, "missing " + name);
+        }
     }
 
     private static void fail(int code, String message) {

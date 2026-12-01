@@ -113,7 +113,7 @@ test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets fi
     'the attestation line must state the env, the key count and the dev-key switches');
   assert.match(launcherLog, /security: acl launcher\.properties\.tmp entries=/,
     'the tmp file must be hardened BEFORE the atomic move (BL-204 A②)');
-  assert.match(launcherLog, /secrets: wrote .*\(7 keys, atomic move, owner-only ACL\)/,
+  assert.match(launcherLog, /secrets: wrote .*\(9 keys, atomic move, owner-only ACL\)/,
     'the write must report the atomic move and the owner-only ACL');
 });
 

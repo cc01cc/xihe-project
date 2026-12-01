@@ -38,6 +38,7 @@ const LAUNCHER = join(
   'pkg',
   'Launcher.java',
 );
+const DB_BOOTSTRAP = join(PKG_DIR, 'java', 'DbBootstrap.java');
 
 /** The contract itself: a typo in either side must fail here. */
 const SECURITY_KEYS = [
@@ -57,6 +58,7 @@ const CP_WARN_SIGNATURE = 'Insecure default configuration detected';
 const CP_REFUSED_SIGNATURE = 'Refusing to start';
 
 const source = readFileSync(LAUNCHER, 'utf8');
+const bootstrapSource = readFileSync(DB_BOOTSTRAP, 'utf8');
 const lines = source.split(/\r?\n/);
 
 function lineOf(fragment) {
@@ -101,6 +103,37 @@ test('D-1818 (task-205): the packaged CP seeds the instance admin so FIRST-RUN.t
     'Launcher.java must set XIHE_SEED_ADMIN=true in cpEnv: DataSeeder defaults ' +
     'cp.bootstrap.seed-admin=false, so without it admin@xihe.local promised by FIRST-RUN.txt ' +
     'is never created and the first user has no instance:admin path (claim needs it)',
+  );
+});
+
+test('task-1730: database credentials and roles are separated, and Agent/Runtime receive no DSN', () => {
+  for (const key of ['pg.bootstrap.password', 'pg.migrator.password', 'pg.cp.password']) {
+    assert.ok(source.includes(`"${key}"`), `Launcher must generate and require ${key}`);
+  }
+  assert.ok(!source.includes('XIHE_PG_DSN'), 'Agent/Runtime inherited a PostgreSQL DSN again');
+  assert.ok(
+    source.includes('cpEnv.put("XIHE_CP_DATASOURCE_USERNAME", "xihe_cp_app")'),
+    'the CP runtime datasource must use xihe_cp_app, not the bootstrap/migrator role',
+  );
+  assert.ok(
+    source.includes('cpEnv.put("SPRING_FLYWAY_USER", "xihe_migrator")'),
+    'Flyway must use its dedicated migrator role',
+  );
+  assert.ok(
+    source.includes('"--bootstrap-user", "xihe_bootstrap"'),
+    'the bootstrap process must use the dedicated bootstrap role',
+  );
+  for (const fragment of [
+    'MIGRATOR_ROLE = "xihe_migrator"',
+    'APP_ROLE = "xihe_cp_app"',
+    'NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE',
+    'cp app DDL denied',
+  ]) {
+    assert.ok(bootstrapSource.includes(fragment), `DbBootstrap lost role contract: ${fragment}`);
+  }
+  assert.ok(
+    !/CREATE\s+ROLE\s+"?xihe"?\s+LOGIN\s+SUPERUSER/i.test(bootstrapSource),
+    'DbBootstrap recreated a long-lived xihe superuser',
   );
 });
 

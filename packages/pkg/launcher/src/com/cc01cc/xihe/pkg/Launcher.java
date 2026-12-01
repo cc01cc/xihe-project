@@ -174,14 +174,15 @@ public final class Launcher {
      */
 
     /**
-     * The 7 properties {@code launcher.properties} must carry. Missing any of them used to flow
+     * The 9 properties {@code launcher.properties} must carry. Missing any of them used to flow
      * into {@code ProcessBuilder.environment().putAll(...)}, which on this JDK does <b>not</b>
      * throw: the PLAN-0650 M0 probe showed the child receives the literal 4-character string
      * {@code null}. A secret of {@code null} is non-blank, so the CP's own prod validator reports
      * no violation — the only place this can be caught is here, before {@code spawn}.
      */
     private static final List<String> REQUIRED_SECRET_KEYS = List.of(
-            "pg.password", "jwt.secret", "credentials.key", "credentials.fingerprint.key",
+            "pg.bootstrap.password", "pg.migrator.password", "pg.cp.password",
+            "jwt.secret", "credentials.key", "credentials.fingerprint.key",
             "oauth.encryption.key", "service.token", "admin.password");
 
     /** The five CP envs the prod validator requires, each paired with its launcher property. */
@@ -393,7 +394,9 @@ public final class Launcher {
             return props;
         }
         SecureRandom random = new SecureRandom();
-        props.setProperty("pg.password", randomToken(random, 32));
+        props.setProperty("pg.bootstrap.password", randomToken(random, 32));
+        props.setProperty("pg.migrator.password", randomToken(random, 32));
+        props.setProperty("pg.cp.password", randomToken(random, 32));
         props.setProperty("jwt.secret", randomToken(random, 48));
         props.setProperty("credentials.key", randomBase64(random, 32));
         props.setProperty("credentials.fingerprint.key", randomBase64(random, 32));
@@ -434,7 +437,7 @@ public final class Launcher {
      *
      * <p>Why this matters beyond tidiness: the previous path streamed {@code props.store} straight
      * into the target, so a crash mid-write left a truncated file that the next start loaded as
-     * "0 of 7 keys" — and (M0 probe) those missing keys then reached the child as the literal
+     * "0 of 9 keys" — and (M0 probe) those missing keys then reached the child as the literal
      * string {@code null} rather than failing loudly. Atomicity plus a validated read are the two
      * halves of A-2/A-3.
      *
@@ -1035,11 +1038,12 @@ public final class Launcher {
         }
         log("first-run: initdb " + pgData + " (measured 1.71 s, PLAN-0632 T1)");
         Path passwordFile = dataRoot.resolve("secrets").resolve("pg-password.initdb");
-        Files.writeString(passwordFile, requireSecret(secrets, "pg.password"), StandardCharsets.UTF_8);
+        Files.writeString(passwordFile, requireSecret(secrets, "pg.bootstrap.password"),
+                StandardCharsets.UTF_8);
         ProcessResult init = runProcess(List.of(
                 initdb.toString(),
                 "-D", pgData.toString(),
-                "-U", "xihe",
+                "-U", "xihe_bootstrap",
                 "--auth-local=trust",
                 "--auth-host=scram-sha-256",
                 "--pwfile=" + passwordFile,
@@ -1059,7 +1063,7 @@ public final class Launcher {
      * <p>Runs on every start (a few catalog SELECTs, idempotent by construction) so a half-broken
      * cluster is caught at startup instead of surfacing as a Flyway error inside the CP. Each step
      * is proved by a query inside {@code DbBootstrap}; its exit code is only a summary. The
-     * password travels through the environment (`XIHE_BOOTSTRAP_PG_PASSWORD`), never argv.
+     * three role passwords travel through dedicated environment variables, never argv.
      */
     private void bootstrapDatabase() throws IOException, InterruptedException {
         Path dir = payloadDir.resolve("bootstrap");
@@ -1077,11 +1081,14 @@ public final class Launcher {
                 List.of(java.toString(), "-cp", classpath, "DbBootstrap",
                         "--host", "127.0.0.1",
                         "--port", String.valueOf(ports.get("postgres")),
-                        "--user", "xihe",
+                        "--bootstrap-user", "xihe_bootstrap",
                         "--database", "xihe_1"),
                 dir,
                 "db-bootstrap",
-                Map.of("XIHE_BOOTSTRAP_PG_PASSWORD", requireSecret(secrets, "pg.password")));
+                Map.of(
+                        "XIHE_BOOTSTRAP_PG_PASSWORD", requireSecret(secrets, "pg.bootstrap.password"),
+                        "XIHE_MIGRATOR_PG_PASSWORD", requireSecret(secrets, "pg.migrator.password"),
+                        "XIHE_CP_APP_PG_PASSWORD", requireSecret(secrets, "pg.cp.password")));
         appendLog(indent(result.output));
         if (result.exitCode != 0) {
             throw new LauncherException("数据库引导失败（exit=" + result.exitCode + "）：" + tail(result.output),
@@ -1092,7 +1099,7 @@ public final class Launcher {
                 log("db-bootstrap: " + line.trim());
             }
         }
-        log("step=pg bootstrap verified over TCP+SELECT (role, database, extension vector)");
+        log("step=pg bootstrap verified over TCP+SELECT (bootstrap/migrator/app roles, database, extensions)");
     }
 
     /* --------------------------------------------------------------- services */
@@ -1105,7 +1112,6 @@ public final class Launcher {
         int cpPort = ports.get("cp");
         int agentPort = ports.get("agent");
         int runtimePort = ports.get("runtime");
-        String password = requireSecret(secrets, "pg.password");
         String token = requireSecret(secrets, "service.token");
         String cpUrl = "http://127.0.0.1:" + cpPort;
 
@@ -1114,7 +1120,6 @@ public final class Launcher {
         common.put("XIHE_LOAD_DOTENV", "0");
         common.put("XIHE_STACK_ID", "stack-1");
         common.put("XIHE_LOG_DIR", logsDir.toString());
-        common.put("XIHE_PG_DSN", "postgresql+psycopg://xihe:" + password + "@127.0.0.1:" + pgPort + "/xihe_1");
         common.put("XIHE_CP_URL", cpUrl);
         common.put("XIHE_CP_BASE_URL", cpUrl);
         common.put("XIHE_CP_API_TOKEN", token);
@@ -1139,8 +1144,11 @@ public final class Launcher {
         cpEnv.put("XIHE_CP_PORT", String.valueOf(cpPort));
         cpEnv.put("SERVER_ADDRESS", "127.0.0.1");
         cpEnv.put("XIHE_CP_DATASOURCE_URL", "jdbc:postgresql://127.0.0.1:" + pgPort + "/xihe_1");
-        cpEnv.put("XIHE_CP_DATASOURCE_USERNAME", "xihe");
-        cpEnv.put("XIHE_CP_DATASOURCE_PASSWORD", password);
+        cpEnv.put("XIHE_CP_DATASOURCE_USERNAME", "xihe_cp_app");
+        cpEnv.put("XIHE_CP_DATASOURCE_PASSWORD", requireSecret(secrets, "pg.cp.password"));
+        cpEnv.put("SPRING_FLYWAY_URL", "jdbc:postgresql://127.0.0.1:" + pgPort + "/xihe_1");
+        cpEnv.put("SPRING_FLYWAY_USER", "xihe_migrator");
+        cpEnv.put("SPRING_FLYWAY_PASSWORD", requireSecret(secrets, "pg.migrator.password"));
         cpEnv.put("XIHE_DEV_ADMIN_PASSWORD", requireSecret(secrets, "admin.password"));
         // D-1818 (task-205): seed admin@xihe.local so the FIRST-RUN.txt credential promise holds.
         // DataSeeder defaults cp.bootstrap.seed-admin=false; without this switch the first user
