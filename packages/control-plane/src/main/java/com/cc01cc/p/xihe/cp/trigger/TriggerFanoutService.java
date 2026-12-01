@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.webhook.WebhookFanoutScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,17 +26,29 @@ public class TriggerFanoutService {
 
     private final TriggerEventStore events;
     private final TriggerDeliveryStore deliveries;
+    private final WebhookFanoutScope webhookScope;
     private final TransactionTemplate transaction;
     private final int batchSize;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public TriggerFanoutService(TriggerEventStore events,
                                 TriggerDeliveryStore deliveries,
                                 PlatformTransactionManager transactionManager,
-                                @Value("${cp.trigger.fanout-batch-size:100}") int batchSize) {
+                                @Value("${cp.trigger.fanout-batch-size:100}") int batchSize,
+                                WebhookFanoutScope webhookScope) {
         this.events = events;
         this.deliveries = deliveries;
+        this.webhookScope = webhookScope;
         this.transaction = new TransactionTemplate(transactionManager);
         this.batchSize = batchSize;
+    }
+
+    /** Keeps legacy tests and the notification-only fixture constructible without the webhook slice. */
+    public TriggerFanoutService(TriggerEventStore events,
+                                TriggerDeliveryStore deliveries,
+                                PlatformTransactionManager transactionManager,
+                                int batchSize) {
+        this(events, deliveries, transactionManager, batchSize, null);
     }
 
     @Scheduled(fixedDelayString = "${cp.trigger.fanout-interval-ms:1000}",
@@ -61,7 +74,9 @@ public class TriggerFanoutService {
                         deliveries.findEnabledFor(event.workspaceId(), event.type(),
                                 event.occurredAt());
                 for (TriggerRecords.Subscription subscription : subscriptions) {
-                    if (TriggerFilterMatcher.matches(subscription, event)) {
+                    if ((event.type() != TriggerTypes.EventType.WEBHOOK_RECEIVED
+                            || webhookScope != null && webhookScope.matches(event, subscription))
+                            && TriggerFilterMatcher.matches(subscription, event)) {
                         deliveries.insertDelivery(event.id(), subscription);
                     }
                 }

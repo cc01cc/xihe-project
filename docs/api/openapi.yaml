@@ -4892,6 +4892,86 @@ paths:
         '409':
           description: TRIGGER_SUBSCRIPTION_REVISION_CONFLICT (stale expectedRevision)
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+  /api/v1/workspaces/{workspaceId}/automation/webhook-endpoints:
+    post:
+      tags: [workspace]
+      operationId: createWebhookEndpoint
+      summary: Create a webhook endpoint for a webhook.received subscription
+      description: |
+        Creates the subscription and its one endpoint in the same operation. Requires
+        `AUTOMATION_MANAGE` and writes an audit row. The signing secret is returned once and never
+        read back. Allowed actions are `notify_human`, `start_agent_run`, `start_workspace_job`;
+        `wake_agent` and `advise` are refused.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WebhookEndpointCreateRequest' }
+      responses:
+        '201':
+          description: Endpoint created; `secret` is present only on this response
+          content: { application/json: { schema: { $ref: '#/components/schemas/WebhookEndpointCreated' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/automation/webhook-endpoints/{id}:
+    delete:
+      tags: [workspace]
+      operationId: disableWebhookEndpoint
+      summary: Disable a webhook endpoint
+      description: Disables the endpoint and cancels its pending deliveries. Requires `AUTOMATION_MANAGE`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Disabled
+          content: { application/json: { schema: { $ref: '#/components/schemas/WebhookEndpointView' } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/webhooks/{endpointId}:
+    post:
+      tags: [workspace]
+      operationId: receiveWebhook
+      summary: Receive an authenticated external webhook fact
+      description: |
+        No user JWT. Authentication is the endpoint's HMAC-SHA256 secret over
+        `timestamp + "." + nonce + "." + rawBody`. The request only registers a durable fact; it
+        never starts a run or job. A duplicate `X-XH-Webhook-Event-Id` is accepted idempotently;
+        a reused nonce is 409. Body limit is 128 KiB.
+      security: []
+      parameters:
+        - { in: path, name: endpointId, required: true, schema: { type: string, format: uuid } }
+        - { in: header, name: X-XH-Webhook-Timestamp, required: true, schema: { type: string }, description: 'Epoch seconds or ISO instant; within 300 seconds of server time.' }
+        - { in: header, name: X-XH-Webhook-Nonce, required: true, schema: { type: string, maxLength: 128 } }
+        - { in: header, name: X-XH-Webhook-Event-Id, required: true, schema: { type: string, maxLength: 200 } }
+        - { in: header, name: X-XH-Webhook-Signature, required: true, schema: { type: string }, description: 'Hex HMAC-SHA256; optional sha256= prefix is accepted.' }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '202':
+          description: Fact registered (or duplicate event id accepted)
+          content: { application/json: { schema: { $ref: '#/components/schemas/WebhookReceiptAccepted' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: WEBHOOK_REPLAYED (reused nonce)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+        '413':
+          description: WEBHOOK_BODY_TOO_LARGE (body exceeds 128 KiB)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+        '429':
+          description: WEBHOOK_RATE_LIMITED (per-workspace 60 requests/minute)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /api/v1/workspaces/{workspaceId}/execution-mode:
      patch: { tags: [workspace], operationId: updateWorkspaceExecutionMode, summary: Update the execution mode of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [executionMode], properties: { executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } } } } }, responses: { '200': { description: Updated execution mode }, '404': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' }, '503': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces/{workspaceId}/materialize:
@@ -11956,7 +12036,7 @@ components:
         ownerPrincipalId: { type: [string, 'null'], format: uuid, description: 'Defaults to the caller; another owner requires AUTOMATION_MANAGE.' }
         eventType:
           type: string
-          enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed]
+          enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed, webhook.received]
         filter: { $ref: '#/components/schemas/AutomationSubscriptionFilter' }
         actionKind: { type: string, enum: [notify_human, wake_agent, start_agent_run, start_workspace_job] }
         actionSpec: { $ref: '#/components/schemas/AutomationActionSpec' }
@@ -11969,7 +12049,7 @@ components:
         ownerPrincipalId: { type: [string, 'null'], format: uuid }
         eventType:
           type: [string, 'null']
-          enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed, null]
+          enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed, webhook.received, null]
         filter: { oneOf: [{ $ref: '#/components/schemas/AutomationSubscriptionFilter' }, { type: 'null' }] }
         actionKind: { type: [string, 'null'], enum: [notify_human, wake_agent, start_agent_run, start_workspace_job, null] }
         actionSpec: { oneOf: [{ $ref: '#/components/schemas/AutomationActionSpec' }, { type: 'null' }] }
@@ -11983,7 +12063,7 @@ components:
         workspaceId: { type: string, format: uuid }
         ownerPrincipalKind: { type: string, enum: [user, agent] }
         ownerPrincipalId: { type: string, format: uuid }
-        eventType: { type: string, enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed] }
+        eventType: { type: string, enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed, webhook.received] }
         filter: { $ref: '#/components/schemas/AutomationSubscriptionFilter' }
         handlerKind: { type: string, enum: [automation] }
         actionKind: { type: string, enum: [notify_human, wake_agent, start_agent_run, start_workspace_job] }
@@ -11998,6 +12078,39 @@ components:
       required: [subscriptions]
       properties:
         subscriptions: { type: array, items: { $ref: '#/components/schemas/AutomationSubscription' } }
+    WebhookEndpointCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [actionKind, actionSpec]
+      properties:
+        actionKind: { type: string, enum: [notify_human, start_agent_run, start_workspace_job] }
+        actionSpec: { $ref: '#/components/schemas/AutomationActionSpec' }
+    WebhookEndpointCreated:
+      type: object
+      required: [id, subscriptionId, workspaceId, enabled, secret]
+      properties:
+        id: { type: string, format: uuid }
+        subscriptionId: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        enabled: { type: boolean }
+        secret:
+          type: string
+          description: 'Plaintext HMAC signing secret; returned exactly once and never readable again.'
+    WebhookEndpointView:
+      type: object
+      required: [id, subscriptionId, workspaceId, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        subscriptionId: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        enabled: { type: boolean }
+    WebhookReceiptAccepted:
+      type: object
+      required: [eventId, endpointId, duplicate]
+      properties:
+        eventId: { type: string, format: uuid, description: 'Durable trigger_events id.' }
+        endpointId: { type: string, format: uuid }
+        duplicate: { type: boolean, description: 'True when the event id was already registered.' }
     ScheduledTaskCreatedBy: { type: object, required: [name, type], properties: { name: { type: [string, 'null'], description: 'Principal display name (user name/email; agent principal name).' }, type: { type: string, enum: [human, agent] } } }
     ScheduledTask:
       type: object

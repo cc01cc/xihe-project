@@ -71,6 +71,11 @@ class L2EndpointCoverageGuardTest {
             "POST /api/v1/auth/register",
             "POST /api/v1/auth/login",
             "POST /api/v1/auth/refresh");
+    /*
+     * task-1715: POST /api/v1/webhooks/{endpointId} is intentionally not a user principal route;
+     * its gate is the endpoint HMAC secret, so there is no atom to evaluate. It is handled by a
+     * separate public declaration below rather than widening this set to every method.
+     */
 
     private static final String BASE_PACKAGE = "com.cc01cc.p.xihe.cp";
 
@@ -259,6 +264,9 @@ class L2EndpointCoverageGuardTest {
 
     private static boolean isExempt(String route) {
         String path = route.substring(route.indexOf(' ') + 1);
+        if (route.startsWith("POST /api/v1/webhooks/")) {
+            return true;
+        }
         for (String prefix : FRAMEWORK_PREFIXES) {
             if (path.equals(prefix) || path.startsWith(prefix + "/")) {
                 return true;

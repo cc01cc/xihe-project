@@ -21,7 +21,8 @@ public final class TriggerTypes {
         CALENDAR_STARTING_SOON("calendar.event.starting_soon", SourceKind.CALENDAR,
                 Visibility.PARTICIPANTS),
         WORKSPACE_TASK_COMPLETED("workspace_task.completed", SourceKind.WORKSPACE_TASK,
-                Visibility.WORKSPACE);
+                Visibility.WORKSPACE),
+        WEBHOOK_RECEIVED("webhook.received", SourceKind.WEBHOOK, Visibility.WORKSPACE);
 
         private final String wireName;
         private final SourceKind sourceKind;
@@ -62,7 +63,8 @@ public final class TriggerTypes {
         FILE("file"),
         SCHEDULE("schedule"),
         CALENDAR("calendar"),
-        WORKSPACE_TASK("workspace_task");
+        WORKSPACE_TASK("workspace_task"),
+        WEBHOOK("webhook");
 
         private final String wireName;
 
@@ -247,7 +249,8 @@ public final class TriggerTypes {
             case START_WORKSPACE_JOB -> eventType == EventType.JOB_TERMINAL
                     || eventType == EventType.WORKSPACE_FILE_CHANGED
                     || eventType == EventType.SCHEDULE_DUE
-                    || eventType == EventType.WORKSPACE_TASK_COMPLETED;
+                    || eventType == EventType.WORKSPACE_TASK_COMPLETED
+                    || eventType == EventType.WEBHOOK_RECEIVED;
         };
     }
 }

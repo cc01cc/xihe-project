@@ -98,6 +98,9 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/api/v1/oauth/callback").permitAll()
+                // task-1715: webhook ingress authenticates with the endpoint HMAC secret; there
+                // is no user JWT on this machine-to-machine surface.
+                .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/**").permitAll()
                 .requestMatchers("/api/v1/health").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
                 // M1a (task-1149): the metrics scrape surface is NOT anonymous. Only health is

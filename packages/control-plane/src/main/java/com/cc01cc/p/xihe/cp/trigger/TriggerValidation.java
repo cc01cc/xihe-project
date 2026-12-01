@@ -175,6 +175,14 @@ public final class TriggerValidation {
                     throw invalid("event payload refs must be an array");
                 }
             }
+            case WEBHOOK_RECEIVED -> {
+                requireFields(payload, "externalEventId", "receivedAt", "contentType",
+                        "bodySha256", "body");
+                if (!payload.path("body").isTextual()
+                        || payload.path("bodySha256").asText().length() != 64) {
+                    throw invalid("webhook payload body and bodySha256 are invalid");
+                }
+            }
         }
     }
 
