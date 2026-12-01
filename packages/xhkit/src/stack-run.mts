@@ -263,7 +263,7 @@ const targets = {
     return {
       command: process.execPath,
       args: [...base, "--host", "127.0.0.1", "--strictPort"],
-      cwd: join(projectRoot, "packages", "ui"),
+      cwd: projectRoot,
     };
   },
   watch: () => ({ command: process.execPath, args: [join(xhkitSrc, "dev-host-watch.mts")], cwd: projectRoot }),

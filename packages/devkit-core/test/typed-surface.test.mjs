@@ -195,7 +195,7 @@ export function parseDeclaredNames(text) {
     // required `from` or required the closing brace to end the line silently
     // dropped the whole generated surface (the gate then read "undeclared").
     const clauses = (bucket, re) => {
-        for (const match of text.matchAll(re)) collect(re, bucket);
+        for (const _match of text.matchAll(re)) collect(re, bucket);
     };
     clauses(type, /^export\s+type\s*\{([^}]*)\}(?:\s*from\s+['"][^'"]+['"])?\s*;/gm);
     clauses(value, /^export\s*\{([^}]*)\}(?!\s*from)\s*;/gm);
@@ -316,7 +316,6 @@ export function emitDeclarations(pkgRoot) {
  * structural (exit 2), never a silent pass.
  */
 export async function checkTypedSurface(pkgRoot) {
-    const lines = [];
     const targets = implTargets(pkgRoot);
     if (targets.length === 0) {
         return {
