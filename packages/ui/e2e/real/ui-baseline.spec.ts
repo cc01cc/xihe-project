@@ -2068,7 +2068,8 @@ const SETTINGS_PAGE_PATH = "/settings/instance/model-config";
 const PRINCIPAL_KIND_SEL = '[data-testid^="org-member-kind-"]';
 const PRINCIPAL_DETAIL_SEL = '[data-testid="org-member-detail-instance-agent-detail"]';
 const APD_DRAWER_SEL = '[data-testid="agent-principal-detail-drawer"]';
-const APD_HOOKS_KIND_SEL = '[data-testid="apd-hooks-kind"]';
+const APD_HOOKS_COMPOSER_SEL = '[data-testid="apd-hooks-composer"]';
+const APD_HOOKS_FIXED_PREVIEW_SEL = '[data-testid="apd-hooks-fixed-preview"]';
 const APD_HOOKS_ADD_SEL = '[data-testid="apd-hooks-add"]';
 // task-34（0652f42fa）把三段表单收敛成抽屉底部统一提交点 apd-save-all，per-section 的
 // apd-hooks-save 已删除（删于 1fc5d4b57..edf51cbf 之间，窗口 1 钉靶时还在）；task-37 扩卡对齐新契约。
@@ -2083,8 +2084,8 @@ const NO_CONFIG_TEXT_MSG =
 
 /**
  * 打开第一个 principal 的可编辑抽屉；draft 非空时加一条本地钩子草稿（不点保存、不发请求）。
- * draft 只是「要不要脏化」的标记：钩子行由「添加订阅」直接产出（kind 默认 guard，非空），
- * 不再往 apd-hooks-kind 里打字 —— 它是 reka Select 的 trigger 按钮，不是 input。
+ * draft 只是「要不要脏化」的标记：当前 hooks 主路径是固定的「事件 + 动作」组合，
+ * 行由「添加此响应」直接产出；已删除的 apd-hooks-kind 不再参与判据。
  */
 async function openAgentDrawerWithDraft(page: Page, _draft: string | null): Promise<void> {
     await loginViaForm(page);
@@ -2138,14 +2139,20 @@ async function openAgentDrawerWithDraft(page: Page, _draft: string | null): Prom
         throw new Error("抽屉未打开：agent-principal-detail-drawer 未在当前 20s 窗口内可见");
     }
     if (_draft === null) return;
-    if (!(await waitReadyFor(page, APD_HOOKS_KIND_SEL, "visible", 8_000))) {
+    if (!(await waitReadyFor(page, APD_HOOKS_COMPOSER_SEL, "visible", 8_000))) {
         throw new Error(
-            "钩子分区不可写：apd-hooks-kind 未渲染（editableSections 不含 hooks 或该 principal 无写权）",
+            "钩子分区不可写：apd-hooks-composer 未渲染（editableSections 不含 hooks 或该 principal 无写权）",
         );
     }
-    // apd-hooks-kind 是 reka Select trigger（不是 input）：点「添加订阅」即可脏化，
-    // 判据仍是「行数 +1 且统一提交点可点」（task-34 后 = apd-save-all；其 disabled = readonly ||
-    // saving || pendingSectionCount===0，所以「有草稿 ⇒ 可点」仍能证明存在未保存状态）。
+    if (!(await waitReadyFor(page, APD_HOOKS_FIXED_PREVIEW_SEL, "visible", 8_000))) {
+        throw new Error("钩子分区缺少事件+动作的固定预览：apd-hooks-fixed-preview 不可见");
+    }
+    expect(
+        (await page.locator(APD_HOOKS_FIXED_PREVIEW_SEL).innerText()).trim().length,
+        "固定预览为空：无法证明当前可访问结构展示事件+动作",
+    ).toBeGreaterThan(0);
+    // 固定组合是唯一主路径：点「添加此响应」即可脏化，判据仍是「行数 +1 且统一提交点可点」
+    // （task-34 后 = apd-save-all；其 disabled = readonly || saving || pendingSectionCount===0）。
     const rowsBefore = await page.locator(APD_HOOKS_ROW_SEL).count();
     await page.locator(APD_HOOKS_ADD_SEL).click({ timeout: 5_000 });
     const rowsAfter = await page.locator(APD_HOOKS_ROW_SEL).count();
