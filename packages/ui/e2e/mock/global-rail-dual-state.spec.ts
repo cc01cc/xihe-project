@@ -1,11 +1,7 @@
 // timeout-exempt: long E2E step(s) reviewed in task-189 (mock lane boot + module menus)
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
-// task-231（D-1137）：期望集取 SSOT、落点取 DOM。两处条数此前写死（资源 5 / 实例设置 12）
-// 而产品已分别变成 4 / 11（`fd545d1f6` 摘除资源区智能体页、`task-485` 把 `agent-profile` 迁出设置区）
-// ⇒ 断言与注释同时过期，红了两周没人看（单测同一条断言也红，见 task-231 ③）。
-import { RESOURCE_DEFS } from "../../src/lib/settingsIa";
-import { LAYER_DOMAINS } from "../../src/stores/config";
+import { GLOBAL_MODULES } from "../../src/lib/globalModules";
 
 /**
  * task-189 / BL-584 / BL-578 / D-896（**④b 已由 D-899 推翻**，`task-259` 回退）：
@@ -62,15 +58,10 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
     }
 
     /**
-     * task-259（回退 `83b4fd213` 的悬停通道）：**折叠态指针停住不出现菜单** + **点 chevron 才出现**
-     * —— 两条一起才证明「删对了通道」而不是「把菜单删了」（D-899 判 BL-578 缓做，
-     * `D-896 ④b` 的悬浮方向由用户本人推翻；点击/键盘通道仍成立）。
-     *
-     * <p>为什么 jsdom 不足以判这条：`pointerenter` 是浏览器合成事件，`trigger("pointerenter")`
-     * 只能证明"我们把 handler 接上了"，删掉 handler 与"指针真的没触发"在单测里同一个读数；
-     * 这里用**真实指针 + 真墙钟等待**，判据是"等过足够长时间后菜单依然不存在"。</p>
+     * task-1443（用户 2026-11-28 裁定）：模块行不再有二级菜单，整行直接导航。
+     * 判据从「折叠态不悬浮开菜单」升级为「菜单节点根本不存在 + 一次点击直达」。
      */
-    test("折叠态悬浮不打开二级菜单（D-899 回退），chevron 点击才打开且内容由 SSOT 派生", async ({
+    test("折叠态：无二级菜单节点，模块行一次点击直达落地页", async ({
         page,
     }) => {
         await gotoRail(page);
@@ -79,58 +70,20 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
         const collapsedBox = await rail.boundingBox();
         expect(collapsedBox?.width ?? 999).toBeLessThan(RAIL_COLLAPSED_MAX);
 
-        // ① 反向断言：指针停在模块行上 900ms（远大于历史上那条 160ms 打开延迟）⇒ 菜单**不存在**。
-        // 用 toHaveCount(0) 而不是 not.toBeVisible：关闭态 reka 直接不挂载内容，
-        // "不可见"对"没渲染"与"渲染了但藏起来"两种实现都成立 ⇒ 判据会过松。
-        //
-        // 用 `mouse.move` 而不是 `hover()`：`hover()` 带 actionability 检查，一旦有人把悬浮通道
-        // 加回来，菜单（reka 默认 modal）会把内容区标成 `pointer-events:none` ⇒ `hover()` 永远等不到
-        // "可接收指针事件" ⇒ 整条用例**以 30s 超时收场**（实测反例输入：把 `@pointerenter` 接回
-        // 打开通道，本用例红为 "Test timeout of 30000ms exceeded"，看不出是哪条判据红）。
-        // `mouse.move` 不做该检查 ⇒ 断言落在 toHaveCount 上，同一次反例输入的失败信息是
-        // "Expected: 0 / Received: 1"，直接点出是「菜单真出现了」。
+        // ① 老二级菜单通道已整段删除：不是「不可见」，而是 DOM 里没有这族节点。
+        await expect(page.locator('[data-testid^="global-rail-menu-"]')).toHaveCount(0);
         const row = await page.getByTestId("global-rail-module-resources").boundingBox();
         if (!row) throw new Error("折叠态模块行没有 bounding box（rail 没渲染出来）");
         await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
-        await page.waitForTimeout(900);
-        await expect(page.getByTestId("global-rail-menu-content-resources")).toHaveCount(0);
-        // 触发器的 aria 状态也没被指针改过（悬浮不改变可访问性状态）。
-        await expect(page.getByTestId("global-rail-menu-resources")).toHaveAttribute(
-            "aria-expanded",
-            "false",
-        );
+        await expect(page.locator('[data-testid^="global-rail-menu-"]')).toHaveCount(0);
 
-        // ② 正例（**点击通道**）：折叠态 chevron 是 `sr-only`（视觉让位、键盘仍可达，见下一条用例的
-        // 键盘 Enter），Playwright 的 actionability 会拒绝点不可见元素 —— 这不是缺陷，而是折叠态的
-        // 事实：**折叠态用键盘、展开态用点击**。所以先把栏展开，再点同一行的 chevron。
-        const menu = page.getByTestId("global-rail-menu-content-resources");
-        await page.getByTestId("global-rail-toggle").click();
-        await expect
-            .poll(async () => (await rail.boundingBox())?.width ?? 0, { timeout: 3_000 })
-            .toBeGreaterThan(RAIL_EXPANDED_MIN);
-        await page.getByTestId("global-rail-menu-resources").click();
-        await expect(menu).toBeVisible();
-        // 「开着」还不够：历史上正是这里被 hover 计时器关掉又重开（周期 ≈700ms 的自激开关）
-        // ⇒ 等过两个周期后仍必须可见（R1：观察窗 ≥ 触发阈值 3 倍）。
-        await page.waitForTimeout(900);
-        await expect(menu).toBeVisible();
-
-        // 菜单项 = `RESOURCE_DEFS` 的投影（条数取 SSOT，`lib/globalModules.ts` 的 `resourceItems()`）。
-        const items = menu.locator("[data-testid^='global-rail-menu-item-resources-']");
-        await expect(items).toHaveCount(RESOURCE_DEFS.length);
-        await expect(page.getByTestId("global-rail-menu-item-resources-credentials")).toContainText(
-            "凭据",
-        );
-        await expect(page.getByTestId("global-rail-menu-item-resources-knowledge")).toContainText(
-            "知识库",
-        );
-
-        // 点菜单项 = 真跳转（不是空壳菜单）。
-        await page.getByTestId("global-rail-menu-item-resources-credentials").click();
+        // ② 整行按钮直接导航，不存在「先开菜单再点子项」的两步路径。
+        await page.getByTestId("global-rail-module-resources").click();
         await expect(page).toHaveURL(/\/resources\/credentials/);
+        await expect(page.locator('[data-testid^="global-rail-menu-"]')).toHaveCount(0);
     });
 
-    test("可见切换控件：aria-expanded 翻转 + 宽度变化 + 键盘可切", async ({ page }) => {
+    test("可见切换控件：aria-expanded 翻转 + 宽度变化 + 键盘直达模块", async ({ page }) => {
         await gotoRail(page);
 
         const toggle = page.getByTestId("global-rail-toggle");
@@ -151,21 +104,22 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
             .toBeGreaterThan(RAIL_EXPANDED_MIN);
         // 展开态文字可见（折叠态是 hidden，两者必须是**不同的渲染**，否则「展开了」只是变宽）。
         await expect(page.getByTestId("global-rail-module-workbench")).toContainText("工作台");
+        await expect(page.locator('[data-testid^="global-rail-module-"]')).toHaveCount(
+            GLOBAL_MODULES.length,
+        );
+        await expect(page.locator('[data-testid^="global-rail-menu-"]')).toHaveCount(0);
 
         // 键盘：Space 也能切（原生 button，不需要鼠标）。
         await toggle.focus();
         await page.keyboard.press("Space");
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
-        // 折叠态的菜单触发器是 `sr-only`（视觉让位）但**留在可达性树里**：键盘仍能开菜单。
-        const settingsMenuTrigger = page.getByTestId("global-rail-menu-settings");
-        await settingsMenuTrigger.focus();
+        // 折叠态模块按钮仍在可达性树里；Enter 直接导航，不再打开任何二级菜单。
+        const settingsModule = page.getByTestId("global-rail-module-settings");
+        await settingsModule.focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByTestId("global-rail-menu-content-settings")).toBeVisible();
-        // 设置模块的菜单项 = 实例层域清单（条数取 SSOT：`LAYER_DOMAINS.instance`，现 11 项 = 12 域宇宙 − `agent-profile`）。
-        await expect(page.locator("[data-testid^='global-rail-menu-item-settings-']")).toHaveCount(
-            LAYER_DOMAINS.instance.length,
-        );
+        await expect(page).toHaveURL(/\/settings(\/|$)/);
+        await expect(page.locator('[data-testid^="global-rail-menu-"]')).toHaveCount(0);
     });
 
     test("持久化：刷新后折叠态与宽度都恢复（xihe-global-rail 键值原文）", async ({ page }) => {

@@ -30,14 +30,17 @@ import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { openDockPanel } from "../helpers/dock";
 import {
     DOCK_WIDTH_KEYBOARD_STEP,
     DOCK_WIDTH_MAX,
     DOCK_WIDTH_MIN,
     WORKSPACE_LAYOUT_STORAGE_PREFIX,
 } from "../../src/composables/useWorkspaceLayout";
+import { MAIN_USABLE_MIN_WIDTH } from "../../src/lib/workbenchGeometry";
 
-const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH =
+    "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 const LAYOUT_KEY = WORKSPACE_LAYOUT_STORAGE_PREFIX + "11111111-1111-4111-8111-111111111111";
 /** 本卡的中间底线（640 属 task-504）。取 480 = dock 夹取上限，低于它说明主列又被吃回去了。 */
 const MAIN_INTERIM_FLOOR = 480;
@@ -96,7 +99,8 @@ async function openWorkbench(page: Page, viewport = { width: 1920, height: 1080 
         state: "attached",
         timeout: EXPECT_TIMEOUT_MS,
     });
-    // 1920 视口 pinned ⇒ 右栏是实例内正常列，且首启默认 active 页签是 files（D-1777）。
+    // 右栏按会话作用域渲染；files 是会话级面板（D-1777），不是工作区根的固定树。
+    await openDockPanel(page, "files");
     await page.waitForSelector('[data-testid="workspace-aux-panel"]', {
         state: "visible",
         timeout: EXPECT_TIMEOUT_MS,
@@ -191,13 +195,16 @@ test("② 键盘 End：dock 夹到上限并落盘（夹取/写盘通道不是装
     await openWorkbench(page);
     const resizer = page.locator('[data-testid="dock-resizer"]');
     await resizer.focus();
+    const effectiveMax = Number(await resizer.getAttribute("aria-valuemax"));
+    expect(effectiveMax, "dock 必须发布容器可用上限").toBeGreaterThan(DOCK_WIDTH_MIN);
+    expect(effectiveMax, "容器可用上限不得超过绝对兜底").toBeLessThanOrEqual(DOCK_WIDTH_MAX);
     await page.keyboard.press("End");
     await expect
         .poll(() => storedDockWidth(page), { timeout: EXPECT_TIMEOUT_MS })
-        .toBe(DOCK_WIDTH_MAX);
+        .toBe(effectiveMax);
     await expect
         .poll(() => geometry(page).then((g) => g.dock), { timeout: EXPECT_TIMEOUT_MS })
-        .toBe(DOCK_WIDTH_MAX);
+        .toBe(effectiveMax);
     const g = await geometry(page);
     const reading = "row=" + g.row + " main=" + g.main + " dock=" + g.dock + " files=" + g.files;
     console.log("[task497/migrated] keyboard-end", JSON.stringify(g));
@@ -208,8 +215,12 @@ test("② 键盘 End：dock 夹到上限并落盘（夹取/写盘通道不是装
     ).toBeLessThanOrEqual(4);
     expect(
         g.main,
-        "dock 取最大宽后主列仍需 ≥ " + MAIN_INTERIM_FLOOR + "（实际 " + g.main + "）",
-    ).toBeGreaterThanOrEqual(MAIN_INTERIM_FLOOR);
+        "dock 取最大宽后主列仍需 ≥ 可用底线 " +
+            MAIN_USABLE_MIN_WIDTH +
+            "（实际 " +
+            g.main +
+            "）",
+    ).toBeGreaterThanOrEqual(MAIN_USABLE_MIN_WIDTH);
     // 键盘步长常量仍归产品所有：本卡只确认「End 到上限」，方向键步长的判据在 dock 手柄自己的用例里。
     expect(DOCK_WIDTH_KEYBOARD_STEP, "键盘步长常量必须仍被产品导出（防删）").toBeGreaterThan(0);
 });

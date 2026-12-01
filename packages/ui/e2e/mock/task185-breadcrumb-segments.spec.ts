@@ -19,8 +19,11 @@ test.describe("task-185 chat 页面包屑段结构", () => {
         const reads: Record<string, unknown> = {};
 
         for (const target of [
-            { name: "chat", path: "/workspace/" + WORKSPACE_ID + "/session/task185-session" },
-            { name: "scheduled", path: "/workspace/" + WORKSPACE_ID + "/scheduled-tasks" },
+            {
+                name: "chat",
+                path: "/workbench/" + WORKSPACE_ID + "/session/task185-session",
+            },
+            { name: "scheduled", path: "/workbench/" + WORKSPACE_ID + "/scheduled-tasks" },
         ]) {
             await page.goto(target.path);
             const bar = page.locator('[data-testid="workspace-status-bar"]');

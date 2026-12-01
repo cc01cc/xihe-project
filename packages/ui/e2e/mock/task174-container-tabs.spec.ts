@@ -10,6 +10,7 @@ const SESSION_ID = "task174-session";
  * 判据①：容器数 == 页签行数（**DOM 读数**，不是看图）；
  * 判据②：顶部不再有全局页签行（`workspace-tab-bar` 计数 = 0）；
  * 判据②附带：`aria-current` **按容器分别报**（每行 ≤1），不报全页总数（旧口径会误判）。
+ * task-1372 起会话路由的右栏开合图标在页级 `session-topbar`，不再挂在 main 容器行尾。
  *
  * 读数直接打印成一行 JSON 前缀 `[task174]`，便于贴进卡面；断言只钉前两条硬事实，
  * 其余数字先如实输出 —— 数字变了应当看见变化，而不是被一条宽断言吞掉。
@@ -61,19 +62,27 @@ test.describe("task-174 S2b 容器页签行", () => {
         const statusBarAriaCurrent = await page
             .locator('[data-testid="workspace-status-bar"] [aria-current]')
             .count();
-        // task-137：六颗旧图标已退役 ⇒ 不再列字面量（契约门只放行 src 里真实存在的 testid）。
-        // 用「行尾宿主里 workspace-toolbar-* 前缀」读零残留，同时读新唯一入口，两个字段并排：
-        // 读的人能看出「不是没采到，是确实为 0」。
+        // task-137：六颗旧图标已退役；task-1372：会话页的右栏开合图标移到页级 32px 顶栏。
+        // 两个宿主分开读，避免「main 行里没有」被误报成「全页没有」。
         const panelToggles = await page
             .locator('#workspace-nav-actions [data-testid^="workspace-toolbar-"]')
             .count();
-        const dockToggleCount = await page
+        const topbarDockToggleCount = await page
+            .getByTestId("session-topbar")
+            .locator('[data-testid="workspace-dock-toggle"]')
+            .count();
+        const mainRowDockToggleCount = await page
             .locator(
                 '[data-testid="workspace-container-tabs"][data-container="main"] [data-testid="workspace-dock-toggle"]',
             )
             .count();
+        const topbar = page.getByTestId("session-topbar");
+        await expect(topbar, "会话页必须有 32px 页级顶栏").toBeVisible();
+        const topbarHeight = Math.round((await topbar.boundingBox())?.height ?? 0);
         expect(panelToggles, "174：六面板图标零残留").toBe(0);
-        expect(dockToggleCount, "174：唯一开合入口 = 1").toBe(1);
+        expect(topbarHeight, "174：会话页顶栏高度 = 32px").toBe(32);
+        expect(topbarDockToggleCount, "174：顶栏内唯一开合入口 = 1").toBe(1);
+        expect(mainRowDockToggleCount, "174：main 容器行不得再承载开合入口").toBe(0);
 
         log("judge123", {
             containerRows: rowCount,
@@ -83,7 +92,9 @@ test.describe("task-174 S2b 容器页签行", () => {
             perContainer,
             statusBarAriaCurrent,
             panelTogglesThisBatch: panelToggles,
-            dockToggleCount,
+            topbarHeight,
+            topbarDockToggleCount,
+            mainRowDockToggleCount,
         });
 
         expect(rowCount, "判据1：容器数 == 页签行数").toBe(2);
@@ -98,11 +109,8 @@ test.describe("task-174 S2b 容器页签行", () => {
                 container + " 行内 aria-current ≤1",
             ).toBeLessThanOrEqual(1);
         }
-        // 如实报数：今天状态栏里**没有** `aria-current`（011 读数）。判据③的「状态栏 1 处」
-        // 目前拿不到 —— 这是缺口，不是本批引入的回归（重构前也没有），记在卡面等裁决。
-        expect(statusBarAriaCurrent, "判据3：状态栏 aria-current 读数（当前为 0，缺口）").toBe(
-            statusBarAriaCurrent,
-        );
+        // 会话页没有独立页名，面包屑只有「工作区 › 工作区名」两段 ⇒ 状态栏不应伪造当前页。
+        expect(statusBarAriaCurrent, "判据3：会话页面包屑不得有 aria-current").toBe(0);
     });
 
     test("判据 5：刷新后布局还原（键不变）+ 旧键载荷可读", async ({ page }) => {

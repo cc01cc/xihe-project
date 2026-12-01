@@ -49,7 +49,9 @@ async function prepare(page: Page, expectComposer = true): Promise<void> {
 }
 
 async function openDock(page: Page): Promise<void> {
-    await openDockPanel(page, "code");
+    // 右栏是会话作用域；窄栏里 code 可能落在 overflow，不是“不存在”。
+    // 本 spec 只关心右栏是否占据正常列，因此选始终在钉住集合里的 files。
+    await openDockPanel(page, "files");
     await expect(page.getByTestId("workspace-aux-panel")).toBeVisible();
 }
 

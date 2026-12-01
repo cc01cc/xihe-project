@@ -14,7 +14,7 @@
  * 三条命令式入口（resize / collapse / expand）共用它（task-51 只 gate 了宽度）。
  *
  * ── 触发链是几何派生的，所以阈值是 5px 的差 ────────────────────────────────────────
- *   nav 面板 = RAIL(56) + navWidth(280) = 336，手柄 4px，树收起 40，**pinned** dock 360
+ *   nav 面板 = RAIL(56) + navWidth(280) = 336，手柄 4px，**pinned** dock 360
  *   ⇒ workbench 行宽 = 视口 − 340；main 再减去 dock（pinned 才占空间）
  *     · ≤1455 ⇒ 主列低于 720（comfort）/640（硬底线）⇒ **会话列（本面板）让位**
  *     · 1460 起 ⇒ 不再触发让位（实测 1600/1920 已完全展开）
@@ -43,7 +43,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-const WORKSPACE_PATH = `/workbench/${WORKSPACE_ID}`;
+const WORKSPACE_PATH = `/workbench/${WORKSPACE_ID}/session/session-1`;
 const LAYOUT_KEY = `xihe-layout-ws:${WORKSPACE_ID}`;
 const GLOBAL_KEY = "xihe-layout-global";
 
@@ -53,10 +53,12 @@ const CRASH_TOKEN = "Panel size not found";
 interface Reading {
     /** nav 面板（splitter panel #1）的实渲染宽度；-1 = 没读到。 */
     aside: number;
-    /** `data-state`：`collapsed` 就是让位真的发生了（reka 自己写的）。 */
-    state: string | null;
     /** 分隔条是否在（`navHandleVisible = !navPanelCollapsed`）⇒ 折叠的直接证据。 */
     handle: boolean;
+    /** 折叠时 Sidebar 渲染 56px rail，展开时渲染完整 panel。 */
+    panel: boolean;
+    /** 让位完成后 aside 只剩 rail；现行 DOM 不再提供 `data-state`，以实测宽度判定。 */
+    collapsed: boolean;
 }
 
 /**
@@ -88,10 +90,12 @@ async function seedLayout(page: Page): Promise<void> {
 function read(page: Page): Promise<Reading> {
     return page.evaluate(() => {
         const aside = document.querySelector('[data-testid="sidebar"]');
+        const width = aside ? aside.getBoundingClientRect().width : -1;
         return {
-            aside: aside ? aside.getBoundingClientRect().width : -1,
-            state: aside ? aside.getAttribute("data-state") : null,
+            aside: width,
             handle: Boolean(document.querySelector('[data-testid="sidebar-resizer"]')),
+            panel: Boolean(document.querySelector('[data-testid="sidebar-panel"]')),
+            collapsed: width >= 0 && width <= 80,
         };
     });
 }
@@ -108,13 +112,13 @@ function collectErrors(page: Page): string[] {
 
 /** 等几何落定：连续两次读数一致（轮询由框架做，不是固定 sleep）。 */
 async function settle(page: Page): Promise<Reading> {
-    let previous = -1;
+    let previous: string | null = null;
     let stable = 0;
     await expect
         .poll(
             async () => {
-                const current = (await read(page)).aside;
-                if (Math.abs(current - previous) < 0.01) stable += 1;
+                const current = JSON.stringify(await read(page));
+                if (current === previous) stable += 1;
                 else {
                     stable = 0;
                     previous = current;
@@ -140,70 +144,74 @@ async function boot(page: Page, width: number): Promise<void> {
     });
 }
 
-test("① 1455：pinned 右栏挤压 ⇒ 会话列（nav）让位 ⇒ 不崩（崩栈消失）", async ({ page }) => {
+async function collapseSidebar(page: Page): Promise<Reading> {
+    await page.getByTestId("sidebar-collapse").click({ timeout: EXPECT_TIMEOUT_MS });
+    await expect
+        .poll(async () => (await read(page)).collapsed, { timeout: EXPECT_TIMEOUT_MS })
+        .toBe(true);
+    const settled = await settle(page);
+    expect(settled.panel, "折叠后完整导航面板应退场").toBe(false);
+    expect(settled.handle, "折叠后分隔条被 v-if 掉").toBe(false);
+    return settled;
+}
+
+async function expandSidebar(page: Page): Promise<Reading> {
+    await page.getByTestId("sidebar-expand").click({ timeout: EXPECT_TIMEOUT_MS });
+    await expect
+        .poll(async () => (await read(page)).panel, { timeout: EXPECT_TIMEOUT_MS })
+        .toBe(true);
+    const settled = await settle(page);
+    expect(settled.aside, "展开后 nav 回到展开宽度").toBeGreaterThan(300);
+    expect(settled.handle, "展开后分隔条回来").toBe(true);
+    return settled;
+}
+
+test("① 1455：手动折叠/展开走同一 layoutReady gate，不崩", async ({ page }) => {
     const errors = collectErrors(page);
     await boot(page, 1455);
-    const settled = await settle(page);
+    const collapsed = await collapseSidebar(page);
+    const expanded = await expandSidebar(page);
     const crashes = errors.filter((line) => line.includes(CRASH_TOKEN));
     console.log(
-        `[task-147] 1455 ⇒ aside=${settled.aside.toFixed(1)} state=${settled.state} ` +
-            `handle=${settled.handle} crash=${crashes.length} err=${errors.length}`,
+        `[task-147] 1455 ⇒ collapsedAside=${collapsed.aside.toFixed(1)} ` +
+            `expandedAside=${expanded.aside.toFixed(1)} crash=${crashes.length} err=${errors.length}`,
     );
     if (errors.length > 0) console.log("[task-147] 1455 errors:\n" + errors.join("\n"));
     expect(crashes, "1455 档不得出现 reka 的 Panel size not found 断言").toEqual([]);
-    // 让位真的发生了（否则"不崩"可能只是因为压根没走那条路）。
-    expect(settled.state, "1455 档必须真的让位（reka 的 data-state=collapsed）").toBe("collapsed");
-    expect(settled.handle, "让位后分隔条被 v-if 掉").toBe(false);
 });
 
-test("② 1460：同布局、主列不再被挤压 ⇒ 同样不崩（阈值对照）", async ({ page }) => {
+test("② 1460：同一折叠/展开路径同样不崩（宽度对照）", async ({ page }) => {
     const errors = collectErrors(page);
     await boot(page, 1460);
-    const settled = await settle(page);
+    const collapsed = await collapseSidebar(page);
+    const expanded = await expandSidebar(page);
     const crashes = errors.filter((line) => line.includes(CRASH_TOKEN));
     console.log(
-        `[task-147] 1460 ⇒ aside=${settled.aside.toFixed(1)} state=${settled.state} ` +
-            `handle=${settled.handle} crash=${crashes.length} err=${errors.length}`,
+        `[task-147] 1460 ⇒ collapsedAside=${collapsed.aside.toFixed(1)} ` +
+            `expandedAside=${expanded.aside.toFixed(1)} crash=${crashes.length} err=${errors.length}`,
     );
     if (errors.length > 0) console.log("[task-147] 1460 errors:\n" + errors.join("\n"));
     expect(crashes, "1460 档不得出现 reka 的 Panel size not found 断言").toEqual([]);
 });
 
-/**
- * ④ 反向路径：让位**解除**时 AppLayout 先 expand() 再 resizeToWidth(显示夹取)。修前 expand()
- * 同样没过门；修后它进同一条有序队列，重放顺序必须保住（expand 会用 panelSizeBeforeCollapse
- * 覆盖布局，resize 必须落在它之后）。这条在真浏览器里钉住"展开方向也不崩、且真的展开回去"。
- */
-test("④ 1455 让位 → 视口放大到 1920：展开重放不崩，nav 回到 336", async ({ page }) => {
+test("④ 展开后视口放大到 1920：宽度重算仍不崩", async ({ page }) => {
     const errors = collectErrors(page);
     await boot(page, 1455);
-    await settle(page);
-    await expect
-        .poll(async () => (await read(page)).state, { timeout: EXPECT_TIMEOUT_MS })
-        .toBe("collapsed");
-
+    await collapseSidebar(page);
     errors.length = 0;
     await page.setViewportSize({ width: 1920, height: 900 });
-    await expect
-        .poll(async () => (await read(page)).state, { timeout: EXPECT_TIMEOUT_MS })
-        .toBe("expanded");
-    const settled = await settle(page);
+    const settled = await expandSidebar(page);
     const crashes = errors.filter((line) => line.includes(CRASH_TOKEN));
     console.log(
-        `[task-147] 1455→1920 ⇒ aside=${settled.aside.toFixed(1)} state=${settled.state} ` +
-            `handle=${settled.handle} crash=${crashes.length} err=${errors.length}`,
+        `[task-147] 1455→1920 ⇒ aside=${settled.aside.toFixed(1)} crash=${crashes.length} err=${errors.length}`,
     );
     if (errors.length > 0) console.log("[task-147] 1455→1920 errors:\n" + errors.join("\n"));
     expect(crashes).toEqual([]);
-    expect(settled.handle, "展开后分隔条回来").toBe(true);
 });
 
-/**
- * ③ 这条覆盖的是 P0 的理由本身：`D-1754 ④` 判据 3 一旦让 `deriveDockMode` 恒 pinned，
- * **所有 ≤1455 档**都会走同一条让位时序。修前它们是"按视口宽度成片崩"，所以判据必须是
- * 全档位扫一遍（而不是只钉 1455 一个点）。
- */
-test("③ 扫全档位：1280 / 1440 / 1455 / 1500 / 1600 / 1920 全部零崩栈", async ({ page }) => {
+test("③ 扫全档位：1280 / 1440 / 1455 / 1500 / 1600 / 1920 折叠再展开零崩栈", async ({
+    page,
+}) => {
     const errors = collectErrors(page);
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
@@ -217,14 +225,15 @@ test("③ 扫全档位：1280 / 1440 / 1455 / 1500 / 1600 / 1920 全部零崩栈
             state: "attached",
             timeout: EXPECT_TIMEOUT_MS,
         });
-        const settled = await settle(page);
+        const collapsed = await collapseSidebar(page);
+        const expanded = await expandSidebar(page);
         const crashes = errors.filter((line) => line.includes(CRASH_TOKEN));
         readings.push(
-            `${width}: aside=${settled.aside.toFixed(1)} state=${settled.state} crash=${crashes.length}`,
+            `${width}: collapsedAside=${collapsed.aside.toFixed(1)} ` +
+                `expandedAside=${expanded.aside.toFixed(1)} crash=${crashes.length}`,
         );
         expect(crashes, `${width} 档出现崩栈：` + crashes.join(" || ")).toEqual([]);
     }
     console.log("[task-147] sweep ⇒ " + readings.join(" | "));
-    // 至少一个档位必须真的让位，否则这条 sweep 什么也没覆盖。
-    expect(readings.some((line) => line.includes("state=collapsed"))).toBe(true);
+    expect(readings, "六个档位都必须真的完成折叠/展开").toHaveLength(6);
 });

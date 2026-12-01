@@ -37,7 +37,8 @@ import type { Page } from "@playwright/test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
-const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH =
+    "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 
 /** 判据常量 —— 改这里 = 改判据，别在断言里散写数字。 */
 const MIN_SHARE = 0.999;
@@ -124,8 +125,9 @@ async function measureStable(page: Page): Promise<Frame> {
 /** 打开右栏（未进 focus）—— 先钉「对象在」再钉数。 */
 async function openDock(page: Page): Promise<void> {
     await page.waitForSelector(SEL.workbench, { state: "attached", timeout: EXPECT_TIMEOUT_MS });
-    // task-137：唯一入口 = 行尾开合图标 → 右栏「+」→ 选「代码」。
-    if (!(await page.$(SEL.focusToggle))) await openDockPanel(page, "code");
+    // 右栏按会话作用域渲染；窄栏里 code 可能落在 overflow，不能把不可见芯片当作不存在。
+    // 用钉住集合里的 files 打开右栏，再测 focus 的份额转移。
+    await openDockPanel(page, "files");
     await page.waitForSelector(SEL.dock, { state: "visible", timeout: EXPECT_TIMEOUT_MS });
     await page.waitForSelector(SEL.focusToggle, { state: "visible", timeout: EXPECT_TIMEOUT_MS });
 }

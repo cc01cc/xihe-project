@@ -28,8 +28,10 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import type { Page } from "@playwright/test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { DOCK_WIDTH_MAX, DOCK_WIDTH_MIN } from "../../src/composables/useWorkspaceLayout";
+import { openDockPanel } from "../helpers/dock";
 
-const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH =
+    "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 
 interface PanelGeometry {
     /** 工作台这一行的可用宽（= 中栏列 + 右栏，不含导航）。 */
@@ -100,8 +102,8 @@ test("BL-576 守卫：主列不是坍缩态，右栏在 dock 夹取区间内且�
         state: "attached",
         timeout: EXPECT_TIMEOUT_MS,
     });
-    // 1980+ 视口首启右栏默认开 files 面板（D-1777：右侧容器显示目录树组件）——
-    // 没有它就说明右栏没渲染，下面的数会被量成 0（先钉「对象在」再钉数）。
+    // 右栏按会话作用域渲染；显式打开会话级 files 面板，避免把无会话工作区根当成固定树。
+    await openDockPanel(page, "files");
     await page.waitForSelector('[data-testid="workspace-aux-panel"]', {
         state: "visible",
         timeout: EXPECT_TIMEOUT_MS,
