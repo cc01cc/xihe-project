@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from xihe_agent.rag.embeddings import EmbeddingService, ProviderEmbeddings
@@ -24,15 +25,11 @@ class TestEmbeddingService:
     def test_constructor_defaults_to_env_model(self):
         service = EmbeddingService()
         assert service.model is not None
-        assert service.api_key is None
         assert service.dispatch is None
 
-    def test_constructor_accepts_explicit_params(self):
-        service = EmbeddingService(model="test-model", api_key="sk-test", api_base="https://test.ai/v1")
+    def test_constructor_accepts_explicit_model(self):
+        service = EmbeddingService(model="test-model")
         assert service.model == "test-model"
-        # Retained for call-site compatibility only — CP owns the credential now.
-        assert service.api_key == "sk-test"
-        assert service.api_base == "https://test.ai/v1"
         assert service.dispatch is None
 
     def test_constructor_accepts_dispatch_target(self):
@@ -44,7 +41,7 @@ class TestEmbeddingService:
     async def test_embed_without_dispatch_is_refused(self):
         """task-1203 / D-1953: no local transport — a batch with no CP dispatch
         target must be refused instead of falling back to a provider SDK."""
-        service = EmbeddingService(model="nonexistent-model", api_key="bad-key")
+        service = EmbeddingService(model="nonexistent-model")
         with pytest.raises(ValueError, match="embedding dispatch target is required"):
             await service.embed("test")
 
@@ -53,6 +50,27 @@ class TestEmbeddingService:
         service = EmbeddingService(model="test-model", dispatch={"cp_url": "http://cp.test"})
         with pytest.raises(ValueError, match="embedding dispatch needs cp_url/run_token/run_id"):
             await service.embed("test")
+
+    @pytest.mark.asyncio
+    async def test_embed_uses_cp_embed_endpoint(self):
+        captured = {}
+        original = httpx.AsyncClient.send
+
+        async def send(self, request, **kwargs):
+            captured["url"] = request.url
+            return httpx.Response(200, json={"data": [{"embedding": [0.1]}]})
+
+        httpx.AsyncClient.send = send
+        try:
+            service = EmbeddingService(
+                model="text-embedding-3-small",
+                dispatch={"cp_url": "http://cp.test", "run_token": "rt", "run_id": "run-1"},
+            )
+            assert await service.embed("test") == [0.1]
+        finally:
+            httpx.AsyncClient.send = original
+
+        assert captured["url"].path == "/internal/v1/llm/embed"
 
     @pytest.mark.asyncio
     async def test_embed_raises_on_failure(self):

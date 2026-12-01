@@ -90,7 +90,6 @@ from xihe_agent.runtime_limits import (  # noqa: F401 - re-exported
     _resolve_run_budget,
     _to_langchain_messages,
 )
-from xihe_agent.tools import GenerateImageAgentTool, GenerateImageTool, ProviderManager
 
 # Re-exported so the route modules (and tests that patched `main.create_llm`
 # pre-split) keep the late-bound provider-construction semantics.
@@ -119,9 +118,6 @@ __all__ = [
     "ShardedMcpRegistry",
     "config_client",
     "llm_config",
-    "image_provider_manager",
-    "generate_image_tool",
-    "legacy_generate_image_tool",
     "cp_context_service_client",
     "cp_event_store_client",
     "context_provider",
@@ -171,7 +167,7 @@ def get_env(name: str) -> str | None:
     return value
 
 
-AGENT_HOST = get_env("XIHE_AGENT_HOST") or "0.0.0.0"
+AGENT_HOST = get_env("XIHE_AGENT_HOST") or "127.0.0.1"
 AGENT_PORT = get_int_env("XIHE_AGENT_PORT", 12632)
 def _parse_recover_session_ids() -> list[str]:
     raw = get_env("XIHE_RECOVER_SESSION_IDS") or ""
@@ -199,9 +195,6 @@ run_config_resolver = RunConfigResolver(config_client)
 _models_router.bind(config_client)
 
 llm_config = LLMConfig.from_config_client(config_client)
-image_provider_manager = ProviderManager.from_env(config_client.get("model-config", "imageProvider"))
-generate_image_tool = GenerateImageAgentTool(provider_manager=image_provider_manager)
-legacy_generate_image_tool = GenerateImageTool(provider_manager=image_provider_manager)
 
 cp_context_service_client = CPContextServiceClient(base_url=CP_URL, api_token=CP_API_TOKEN)
 cp_event_store_client = CPEventStoreClient(base_url=CP_URL, api_token=CP_API_TOKEN)
@@ -301,8 +294,8 @@ def _llm_readiness_error_code(readiness: str) -> str:
 
 
 def _has_instance_fallback_credentials(config: LLMConfig) -> bool:
-    """True when a keyless run can still call the provider (mock or env key)."""
-    return config.provider == "mock" or bool(config.api_key)
+    """True only for the offline mock; provider calls require a CP dispatch."""
+    return config.provider == "mock"
 
 
 def get_model_catalog() -> dict[str, Any]:

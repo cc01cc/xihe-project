@@ -17,7 +17,6 @@ from xihe_agent.config_lease import redeem_provider_lease
 from xihe_agent.config_transport import (  # noqa: F401 - re-exported for existing importers
     _classify_transport_error,
     _sync_failure_verdict,
-    resolve_provider_transport,
 )
 
 # PLAN-0307 s13/s37 + task-1411: layer-less effective fetch (decision #19);
@@ -72,8 +71,7 @@ class ConfigClient:
 
     Credentials are deliberately absent from this client (decision #21): config
     `model-config` carries only non-secret parameters. Provider keys come from
-    the per-run lease (`redeem_provider_lease`) with an env offline fallback
-    (`xihe_agent.llm.base.fallback_provider_configs`).
+    the per-run lease (`redeem_provider_lease`) and remain inside CP.
     """
 
     def __init__(self, cp_url: str, api_token: str, workspace_id: str | None = None):

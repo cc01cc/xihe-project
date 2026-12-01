@@ -14,20 +14,15 @@ if TYPE_CHECKING:
 
 from xihe_agent.interfaces.llm import LLMProvider, LLMRequest, LLMToken
 from xihe_agent.llm.provider_config import (
-    ENV_PROVIDER_KEY_MAP,
     PROVIDER_DEFAULTS,
     ProviderName,
     _provider_for_model,
     default_api_base,
-    env_api_key,
-    fallback_provider_configs,
     parse_llm_profile,
     parse_model_params,
-    resolve_provider_base_url,
 )
 
 __all__ = [
-    "ENV_PROVIDER_KEY_MAP",
     "LLMConfig",
     "LLMRouteConfigError",
     "LLMProvider",
@@ -36,11 +31,8 @@ __all__ = [
     "ProviderName",
     "create_llm",
     "default_api_base",
-    "env_api_key",
-    "fallback_provider_configs",
     "parse_llm_profile",
     "parse_model_params",
-    "resolve_provider_base_url",
 ]
 
 
@@ -140,7 +132,6 @@ def _strip_reasoning_content(messages: Sequence[BaseMessage]) -> list[BaseMessag
 class LLMConfig(BaseModel):
     provider: str = "deepseek"
     route_provider: str = ""
-    api_key: str = ""
     api_base: str = ""
     model: str = ""
     timeout: float = 60.0
@@ -151,7 +142,6 @@ class LLMConfig(BaseModel):
         return LLMConfig(
             provider=self.provider,
             route_provider=self.route_provider,
-            api_key=self.api_key,
             api_base=self.api_base,
             model=model or self.model,
             timeout=self.timeout,
@@ -177,8 +167,6 @@ class LLMConfig(BaseModel):
 
         provider = provider_str or "mock"
 
-        api_key = env_api_key(provider)
-
         defaults = PROVIDER_DEFAULTS.get(provider, {})
         api_base = os.getenv("XIHE_API_BASE", "") or defaults.get("api_base", "")
         if not model:
@@ -186,7 +174,6 @@ class LLMConfig(BaseModel):
 
         return cls(
             provider=provider,
-            api_key=api_key,
             api_base=api_base.rstrip("/"),
             model=model,
             timeout=float(os.getenv("XIHE_LLM_TIMEOUT", "60")),
@@ -217,11 +204,8 @@ class LLMConfig(BaseModel):
         provider = profile["providerId"] if profile else ""
         model = profile["model"] if profile else ""
 
-        # PLAN-0307 decision #21 / PLAN-0504 decision #9: config holds no
-        # credentials and no base URLs; the env fallback (offline/dev) is the
-        # only non-grant source here. The normal per-run path is the provider
-        # connection lease (grant carries apiKey/baseUrl/model).
-        api_key = env_api_key(provider) if provider else ""
+        # Config holds no credentials. The per-run provider connection lease is
+        # the only credential source; non-mock local transport is gone.
         defaults = PROVIDER_DEFAULTS.get(provider, {})
         api_base = os.getenv("XIHE_API_BASE", "") or defaults.get("api_base", "")
 
@@ -231,7 +215,6 @@ class LLMConfig(BaseModel):
         # come only from the per-model `modelParams` map (parse_model_params).
         return cls(
             provider=provider,
-            api_key=api_key,
             api_base=api_base.rstrip("/"),
             model=model,
         )

@@ -12,11 +12,10 @@ from fastapi.responses import JSONResponse
 from loguru import logger
 
 from xihe_agent.api.shared import problem_details, verify_api_token
-from xihe_agent.config_client import ProviderLeaseError
 from xihe_agent.rag.dashscope import (
     SUPPORTED_DIMENSION,
     SUPPORTED_MODEL,
-    DashScopeEmbeddings,
+    CpMultimodalEmbeddings,
     EmbeddingProviderError,
     validate_profile,
 )
@@ -56,39 +55,17 @@ def _texts(payload: dict[str, Any]) -> list[str]:
     return texts
 
 
-async def _redeem(profile: dict[str, Any], lease: Any) -> dict[str, Any]:
-    from xihe_agent.app_state import config_client
+def _dispatch(profile: dict[str, Any], lease: Any, request_id: str) -> CpMultimodalEmbeddings:
+    from xihe_agent.app_state import CP_API_TOKEN, CP_URL
 
     if not isinstance(lease, str) or not lease:
         raise EmbeddingProviderError("PROVIDER_CREDENTIAL_LEASE_INVALID", 409)
-    return await config_client.redeem_provider_lease(
-        {
-            "lease": lease,
-            "runId": None,
-            "providerConnectionId": profile.get("providerConnectionId"),
-            "providerId": profile.get("providerId"),
-            "model": profile.get("modelId"),
-            "connectionRevision": profile.get("connectionRevision"),
-        }
-    )
-
-
-def _validate_grant(profile: dict[str, Any], grant: dict[str, Any]) -> None:
-    if (
-        grant.get("operation") != "embedding"
-        or grant.get("apiTypeId") != profile.get("apiTypeId")
-        or grant.get("apiTypeVersion") != profile.get("apiTypeVersion")
-        or grant.get("model") != profile.get("modelId")
-        or grant.get("provider") != profile.get("providerId")
-        or grant.get("connectionRevision") != profile.get("connectionRevision")
-    ):
-        raise EmbeddingProviderError("EMBEDDING_LEASE_MISMATCH", 409)
-
-
-def _adapter(grant: dict[str, Any]) -> DashScopeEmbeddings:
-    return DashScopeEmbeddings(
-        api_key=grant.get("apiKey") or "",
-        base_url=grant.get("baseUrl") or "",
+    return CpMultimodalEmbeddings(
+        cp_url=CP_URL,
+        service_token=CP_API_TOKEN,
+        lease=lease,
+        connection_revision=profile.get("connectionRevision"),
+        request_id=request_id,
     )
 
 
@@ -102,17 +79,13 @@ async def rag_embed(request: Request) -> JSONResponse:
             raise EmbeddingProviderError(RAG_EMBED_TEXTS_INVALID, 422)
         profile = _profile(payload)
         texts = _texts(payload)
-        grant = await _redeem(profile, payload.get("embeddingCredentialLease"))
-        _validate_grant(profile, grant)
-        vectors = await _adapter(grant).embed_batch(texts)
+        vectors = await _dispatch(profile, payload.get("embeddingCredentialLease"), request_id).embed_batch(texts)
         if len(vectors) != len(texts):
             raise EmbeddingProviderError("EMBEDDING_RESPONSE_INVALID", 502)
         if any(len(vector) != SUPPORTED_DIMENSION for vector in vectors):
             raise EmbeddingProviderError("EMBEDDING_DIMENSION_MISMATCH", 502)
     except EmbeddingProviderError as exc:
         return _problem(request_id, exc)
-    except ProviderLeaseError as exc:
-        return problem_details(request_id, exc.status, exc.code, exc.code)
     except ValueError:
         return problem_details(request_id, 400, "INVALID_REQUEST", "Invalid JSON request body")
     except Exception as exc:
@@ -139,15 +112,13 @@ async def rag_embedding_test(request: Request) -> JSONResponse:
         if not isinstance(payload, dict):
             raise EmbeddingProviderError("EMBEDDING_PROFILE_REQUIRED", 409)
         profile = _profile(payload)
-        grant = await _redeem(profile, payload.get("embeddingCredentialLease"))
-        _validate_grant(profile, grant)
-        vector = await _adapter(grant).embed("xihe embedding test")
+        vector = await _dispatch(profile, payload.get("embeddingCredentialLease"), request_id).embed(
+            "xihe embedding test"
+        )
         if len(vector) != SUPPORTED_DIMENSION:
             raise EmbeddingProviderError("EMBEDDING_DIMENSION_MISMATCH", 502)
     except EmbeddingProviderError as exc:
         return _problem(request_id, exc)
-    except ProviderLeaseError as exc:
-        return problem_details(request_id, exc.status, exc.code, exc.code)
     except ValueError:
         return problem_details(request_id, 400, "INVALID_REQUEST", "Invalid JSON request body")
     return JSONResponse(

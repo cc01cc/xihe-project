@@ -15,23 +15,6 @@ from loguru import logger
 
 ProviderName = str
 
-# PLAN-0307 decisions #21/#39: the config table holds no provider credentials.
-# These env keys are the offline fallback (dev / CP unavailable); the normal
-# credential path is the per-run provider connection lease issued by CP.
-ENV_PROVIDER_KEY_MAP: dict[str, str] = {
-    "deepseek": "XIHE_DEEPSEEK_API_KEY",
-    "openai": "XIHE_OPENAI_API_KEY",
-    "anthropic": "XIHE_ANTHROPIC_API_KEY",
-    "xiaomi": "XIHE_XIAOMI_API_KEY",
-    "dashscope": "XIHE_DASHSCOPE_API_KEY",
-}
-
-
-def env_api_key(provider: str) -> str:
-    """Offline fallback credential lookup (PLAN-0307 decision #21)."""
-    return os.getenv(ENV_PROVIDER_KEY_MAP.get(provider, ""), "") or ""
-
-
 def parse_llm_profile(raw: str | None) -> dict[str, str] | None:
     """Parse the whole `model-config` profile unit (PLAN-0504).
 
@@ -107,40 +90,6 @@ def parse_model_params(entries: Mapping[str, str], model: str) -> dict[str, floa
     if isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and math.isfinite(timeout) and timeout > 0:
         overrides["timeout"] = float(timeout)
     return overrides or None
-
-
-def resolve_provider_base_url(provider: str, fallback: str | None = "") -> str | None:
-    """PLAN-0504 decision #9: env-only endpoint precedence.
-
-    The `model-config` config domain no longer carries base URLs, so the
-    precedence collapses to ``XIHE_API_BASE`` > caller fallback. Runtime chat
-    requests take their endpoint from the connection grant; this helper only
-    serves the offline/fallback registry (model-directory probing).
-    """
-    return os.getenv("XIHE_API_BASE", "") or fallback
-
-
-def fallback_provider_configs() -> dict[str, dict[str, Any]]:
-    """Offline provider registry: env keys + env-only endpoint (decision #9).
-
-    Providers without an env fallback key are absent — under BYOK (decision
-    #37) per-run credentials arrive through the provider connection lease.
-    The model stays empty (decision #9): this path only probes the model
-    directory and never picks a default model.
-    """
-    registry: dict[str, dict[str, Any]] = {}
-    for provider, env_name in ENV_PROVIDER_KEY_MAP.items():
-        api_key = os.getenv(env_name, "")
-        if not api_key:
-            continue
-        base_url = resolve_provider_base_url(provider, default_api_base(provider))
-        registry[provider] = {
-            "provider": provider,
-            "apiKey": api_key,
-            "baseUrl": base_url,
-            "model": "",
-        }
-    return registry
 
 
 # PLAN-0531 decision #3: this table is the **single** product-default

@@ -120,8 +120,7 @@ class TestConfigClientGetBool:
 class TestConfigClientProvidersRemoved:
     """PLAN-0307 T2.13: no provider/key cache on ConfigClient (decision #21).
 
-    The offline provider registry lives in
-    `xihe_agent.llm.base.fallback_provider_configs` and is env-keyed.
+    Provider credentials are CP-owned; the Agent has no env-keyed registry.
     """
 
     def test_provider_cache_api_is_gone(self, client):

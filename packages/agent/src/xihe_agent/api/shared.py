@@ -4,6 +4,10 @@ Moved verbatim from `main.py` (PLAN-0473 T2.2): the Bearer token dependency
 and the RFC 9457 problem+json response builder used by the summarize route.
 """
 
+import hmac
+import os
+from ipaddress import ip_address
+
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from loguru import logger
@@ -14,9 +18,35 @@ from xihe_agent.service_token import resolve_service_token
 def verify_api_token(request: Request) -> None:
     auth_header = request.headers.get("Authorization", "")
     token = auth_header.removeprefix("Bearer ") if auth_header.startswith("Bearer ") else None
-    if token != resolve_service_token():
+    if token is None or not hmac.compare_digest(token, resolve_service_token()):
         logger.warning("Agent API token mismatch")
         raise HTTPException(status_code=403, detail="Forbidden: invalid API token")
+
+
+def verify_health_access(request: Request) -> None:
+    """Authorize health for CP/local probes, or a service token off-loopback.
+
+    The default listener is loopback-only. CP's HealthMonitor and local readiness
+    probes intentionally carry no credential, so a loopback peer remains accepted;
+    any non-loopback production caller must present the service token explicitly.
+    The Docker dev stack predates this token handshake, so `XIHE_ENV=dev` keeps its
+    existing unauthenticated probe working; the body is counts-only either way.
+    """
+    expected = resolve_service_token()
+    auth_header = request.headers.get("Authorization", "")
+    token = auth_header.removeprefix("Bearer ") if auth_header.startswith("Bearer ") else None
+    if token is not None and hmac.compare_digest(token, expected):
+        return
+    if os.getenv("XIHE_ENV", "").strip().lower() == "dev":
+        return
+    host = request.client.host if request.client is not None else ""
+    try:
+        if ip_address(host).is_loopback:
+            return
+    except ValueError:
+        pass
+    logger.warning("Agent health authorization failed")
+    raise HTTPException(status_code=403, detail="Forbidden: health probe not authorized")
 
 
 def problem_details(

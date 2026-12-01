@@ -4,11 +4,17 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from xihe_agent.llm.base import ENV_PROVIDER_KEY_MAP
+PROVIDER_ENV_KEYS = (
+    "XIHE_DEEPSEEK_API_KEY",
+    "XIHE_OPENAI_API_KEY",
+    "XIHE_ANTHROPIC_API_KEY",
+    "XIHE_XIAOMI_API_KEY",
+    "XIHE_DASHSCOPE_API_KEY",
+)
 
 
 def _clear_provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for env_name in ENV_PROVIDER_KEY_MAP.values():
+    for env_name in PROVIDER_ENV_KEYS:
         monkeypatch.delenv(env_name, raising=False)
     # PLAN-0504 decision #9: the fallback registry endpoint is env-only.
     monkeypatch.delenv("XIHE_API_BASE", raising=False)
@@ -34,18 +40,17 @@ async def test_list_models_no_config_returns_empty(patch_config_client):
 
 
 @pytest.mark.asyncio
-async def test_list_models_httpx_failure_returns_empty(patch_config_client, monkeypatch):
+async def test_list_models_does_not_probe_provider_from_env_key(patch_config_client, monkeypatch):
+    import xihe_agent.llm.models as models_module
     from xihe_agent.llm.models import list_models
 
     _clear_provider_env(monkeypatch)
     monkeypatch.setenv("XIHE_OPENAI_API_KEY", "sk-test")
-    with patch("xihe_agent.llm.models.httpx.AsyncClient") as mock_client_cls:
-        mock_client = AsyncMock()
-        mock_client_cls.return_value.__aenter__.return_value = mock_client
-        mock_client.get.side_effect = Exception("Network error")
+    patch_config_client.config_client.config_revision = "rev-env"
+    result = await list_models()
 
-        result = await list_models()
-    assert result["models"]["openai"] == []
+    assert not hasattr(models_module, "httpx")
+    assert result == {"models": {}, "providers": {}, "configRevision": "rev-env"}
 
 
 @pytest.mark.asyncio
@@ -60,153 +65,34 @@ async def test_list_models_empty_providers(patch_config_client, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_list_models_success_includes_chat_capability(patch_config_client, monkeypatch):
+async def test_list_models_ignores_all_provider_env_keys(patch_config_client, monkeypatch):
+    import xihe_agent.llm.models as models_module
     from xihe_agent.llm.models import list_models
 
     _clear_provider_env(monkeypatch)
-    monkeypatch.setenv("XIHE_XIAOMI_API_KEY", "test-key")
+    for env_name in PROVIDER_ENV_KEYS:
+        monkeypatch.setenv(env_name, "sk-test")
     patch_config_client.config_client.config_revision = "rev-1"
-    response = MagicMock(status_code=200)
-    response.json.return_value = {
-        "data": [{"id": "mimo-v2.5"}, {"id": "mimo-v2.5-asr"}],
-    }
-    with patch("xihe_agent.llm.models.httpx.AsyncClient") as mock_client_cls:
-        mock_client = AsyncMock()
-        mock_client_cls.return_value.__aenter__.return_value = mock_client
-        mock_client.get.return_value = response
+    result = await list_models()
 
-        result = await list_models()
-
-    assert result["models"]["xiaomi"] == ["mimo-v2.5", "mimo-v2.5-asr"]
-    models = result["providers"]["xiaomi"]["models"]
-    assert models[0]["capabilities"]["chat"] is True
-    assert models[1]["capabilities"]["chat"] is False
-    assert result["providers"]["xiaomi"]["status"] == "ready"
+    assert not hasattr(models_module, "httpx")
+    assert result["providers"] == {}
+    assert result["models"] == {}
 
 
 @pytest.mark.asyncio
-async def test_list_models_auth_failure_has_actionable_status(patch_config_client, monkeypatch):
-    from xihe_agent.llm.models import list_models
-
-    _clear_provider_env(monkeypatch)
-    monkeypatch.setenv("XIHE_OPENAI_API_KEY", "invalid-key")
-    patch_config_client.config_client.config_revision = "rev-2"
-    response = MagicMock(status_code=401)
-    with patch("xihe_agent.llm.models.httpx.AsyncClient") as mock_client_cls:
-        mock_client = AsyncMock()
-        mock_client_cls.return_value.__aenter__.return_value = mock_client
-        mock_client.get.return_value = response
-
-        result = await list_models()
-
-    assert result["providers"]["openai"]["status"] == "invalid_credentials"
-    assert result["providers"]["openai"]["reasonCode"] == "LLM_CREDENTIALS_INVALID"
-
-
-@pytest.mark.asyncio
-async def test_scoped_catalog_redeems_lease_and_fetches_models():
+async def test_scoped_catalog_is_cp_unmeasured_without_egress():
     from xihe_agent.llm.models import fetch_connection_catalog
 
     config_client = MagicMock()
     config_client.config_revision = "connection-rev"
-    config_client.redeem_provider_lease = AsyncMock(
-        return_value={
-            "provider": "deepseek",
-            "routeProvider": "deepseek",
-            "model": "*",
-            "baseUrl": "https://provider.test/v1",
-            "apiKey": "sk-scoped",
-            "connectionRevision": 4,
-            "modelDiscovery": "remote-models",
-            "manualModels": [],
-            "connectionKey": "default",
-            "apiTypeId": "openai-chat-completions",
-            "apiTypeVersion": 1,
-            "operation": "chat",
-        }
-    )
-    response = MagicMock(status_code=200)
-    response.json.return_value = {"data": [{"id": "deepseek-chat"}]}
-
-    with patch("xihe_agent.llm.models.httpx.AsyncClient") as mock_client_cls:
-        mock_client = AsyncMock()
-        mock_client_cls.return_value.__aenter__.return_value = mock_client
-        mock_client.get.return_value = response
-
-        result = await fetch_connection_catalog(
-            config_client,
-            [
-                {
-                    "lease": "pl-test",
-                    "runId": "catalog-run",
-                    "connectionId": "conn-1",
-                    "connectionKey": "default",
-                    "providerId": "deepseek",
-                    "apiTypeId": "openai-chat-completions",
-                    "apiTypeVersion": 1,
-                    "operation": "chat",
-                    "scope": "USER",
-                    "displayName": "DeepSeek",
-                    "connectionRevision": 4,
-                }
-            ],
-        )
-
-    config_client.redeem_provider_lease.assert_awaited_once()
-    assert result["models"]["conn-1"] == ["deepseek-chat"]
-    assert result["providers"]["conn-1"]["connectionId"] == "conn-1"
-    assert result["providers"]["conn-1"]["connectionKey"] == "default"
-    assert result["providers"]["conn-1"]["providerId"] == "deepseek"
-    assert result["providers"]["conn-1"]["apiTypeId"] == "openai-chat-completions"
-    assert result["providers"]["conn-1"]["apiTypeVersion"] == 1
-    assert result["providers"]["conn-1"]["operation"] == "chat"
-    assert result["providers"]["conn-1"]["status"] == "ready"
-
-
-@pytest.mark.asyncio
-async def test_scoped_catalog_preserves_same_provider_different_connections():
-    from xihe_agent.llm.models import fetch_connection_catalog
-
-    config_client = MagicMock()
-    config_client.config_revision = "connection-rev"
-    config_client.redeem_provider_lease = AsyncMock(
-        side_effect=[
-            {
-                "provider": "deepseek",
-                "routeProvider": "deepseek",
-                "model": "*",
-                "baseUrl": None,
-                "apiKey": "sk-scoped",
-                "connectionRevision": 4,
-                "modelDiscovery": "manual",
-                "manualModels": ["deepseek-chat"],
-                "connectionKey": "default",
-                "apiTypeId": "openai-chat-completions",
-                "apiTypeVersion": 1,
-                "operation": "chat",
-            },
-            {
-                "provider": "deepseek",
-                "routeProvider": "deepseek",
-                "model": "*",
-                "baseUrl": None,
-                "apiKey": "sk-scoped-2",
-                "connectionRevision": 9,
-                "modelDiscovery": "manual",
-                "manualModels": ["deepseek-reasoner"],
-                "connectionKey": "secondary",
-                "apiTypeId": "openai-chat-completions",
-                "apiTypeVersion": 1,
-                "operation": "chat",
-            },
-        ]
-    )
+    config_client.redeem_provider_lease = AsyncMock()
 
     result = await fetch_connection_catalog(
         config_client,
         [
             {
-                "lease": "pl-1",
+                "lease": "pl-test",
                 "runId": "catalog-run",
                 "connectionId": "conn-1",
                 "connectionKey": "default",
@@ -234,65 +120,13 @@ async def test_scoped_catalog_preserves_same_provider_different_connections():
         ],
     )
 
-    assert config_client.redeem_provider_lease.await_count == 2
-    assert result["models"]["conn-1"] == ["deepseek-chat"]
-    assert result["models"]["conn-2"] == ["deepseek-reasoner"]
+    config_client.redeem_provider_lease.assert_not_awaited()
+    assert result["models"] == {"conn-1": [], "conn-2": []}
+    assert result["providers"]["conn-1"]["status"] == "unavailable"
+    assert result["providers"]["conn-1"]["reasonCode"] == "LLM_MODEL_CATALOG_CP_OWNED"
     assert result["providers"]["conn-1"]["connectionKey"] == "default"
     assert result["providers"]["conn-2"]["connectionKey"] == "secondary"
     assert result["providers"]["conn-2"]["scope"] == "WORKSPACE"
-
-
-def _run_scoped_catalog(model_ids, monkeypatch, model_discovery="remote-models", manual_models=None):
-    """Run fetch_connection_catalog for one connection (callers patch model_info)."""
-    from xihe_agent.llm.models import fetch_connection_catalog
-
-    config_client = MagicMock()
-    config_client.config_revision = "connection-rev"
-    grant = {
-        "provider": "test",
-        "routeProvider": "test",
-        "model": "*",
-        "baseUrl": "https://provider.test/v1",
-        "apiKey": "sk-scoped",
-        "connectionRevision": 4,
-        "modelDiscovery": model_discovery,
-        "manualModels": manual_models if manual_models is not None else [],
-        "connectionKey": "default",
-        "apiTypeId": "openai-chat-completions",
-        "apiTypeVersion": 1,
-        "operation": "chat",
-    }
-    config_client.redeem_provider_lease = AsyncMock(return_value=grant)
-    response = MagicMock(status_code=200)
-    response.json.return_value = {"data": [{"id": m} for m in model_ids]}
-
-    async def _run():
-        with patch("xihe_agent.llm.models.httpx.AsyncClient") as mock_client_cls:
-            mock_client = AsyncMock()
-            mock_client_cls.return_value.__aenter__.return_value = mock_client
-            mock_client.get.return_value = response
-            return await fetch_connection_catalog(
-                config_client,
-                [
-                    {
-                        "lease": "pl-test",
-                        "runId": "catalog-run",
-                        "connectionId": "conn-1",
-                        "connectionKey": "default",
-                        "providerId": "test",
-                        "apiTypeId": "openai-chat-completions",
-                        "apiTypeVersion": 1,
-                        "operation": "chat",
-                        "scope": "USER",
-                        "displayName": "Test",
-                        "connectionRevision": 4,
-                    }
-                ],
-            )
-
-    import asyncio
-
-    return asyncio.run(_run())
 
 
 @pytest.mark.parametrize(
@@ -378,29 +212,3 @@ def test_model_record_image_capability_name_fallback(monkeypatch):
 
     assert _model_record("openai", "dall-e-3")["capabilities"]["image"] is True
     assert _model_record("deepseek", "deepseek-chat")["capabilities"]["image"] is False
-
-
-def test_scoped_catalog_remote_records_include_metadata(monkeypatch):
-    _patch_catalog_models(monkeypatch, {"known-model": {"maxInputTokens": 64000}})
-    result = _run_scoped_catalog(["known-model"], monkeypatch)
-    record = result["providers"]["conn-1"]["models"][0]
-    assert record["contextWindowTokens"] == 64000
-    assert record["capabilities"]["image"] is False
-    for key in ("inputModalities", "maxOutputTokens", "pricing"):
-        assert key not in record
-
-
-def test_scoped_catalog_manual_models_include_metadata(monkeypatch):
-    _patch_catalog_models(monkeypatch, {})
-    result = _run_scoped_catalog(
-        [],
-        monkeypatch,
-        model_discovery="manual",
-        manual_models=["dall-e-3"],
-    )
-    record = result["providers"]["conn-1"]["models"][0]
-    assert record["name"] == "dall-e-3"
-    # Image capability now comes from the name pattern alone (the SDK `mode`
-    # field is gone), and the record still reports `ready`.
-    assert record["capabilities"]["image"] is True
-    assert result["providers"]["conn-1"]["status"] == "ready"

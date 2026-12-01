@@ -37,7 +37,6 @@ def _report(status: str, source: str = "instance") -> dict:
 def test_derive_llm_ready_requires_verified_default_model():
     config = LLMConfig(
         provider="openai",
-        api_key="test-key",
         api_base="https://provider.test/v1",
         model="gpt-test",
     )
@@ -58,7 +57,7 @@ def test_derive_llm_ready_requires_verified_default_model():
 
 
 def test_derive_llm_ready_does_not_fail_open_on_sync_failure():
-    config = LLMConfig(provider="openai", api_key="test-key", model="gpt-test")
+    config = LLMConfig(provider="openai", model="gpt-test")
     catalog = {
         "providers": {
             "openai": {"status": "ready", "models": [{"name": "gpt-test"}]},
@@ -75,7 +74,7 @@ def test_derive_llm_ready_is_ready_without_instance_fallback_credentials():
 
     Credentials are enforced per run (lease or env fallback) at /chat.
     """
-    config = LLMConfig(provider="xiaomi", api_key="", model="mimo-v2.5")
+    config = LLMConfig(provider="xiaomi", model="mimo-v2.5")
     catalog = {"providers": {}}
 
     readiness, verified_at = _derive_llm_ready(_report("ok"), catalog, config)
@@ -110,7 +109,6 @@ def test_derive_llm_ready_treats_code_defaults_as_unconfigured(source):
     """
     config = LLMConfig(
         provider="openai",
-        api_key="test-key",
         api_base="https://provider.test/v1",
         model="gpt-test",
     )
@@ -126,10 +124,9 @@ def test_derive_llm_ready_treats_code_defaults_as_unconfigured(source):
     assert verified_at is None
 
 
-def test_instance_fallback_credentials_requires_key_or_mock():
+def test_instance_fallback_credentials_are_mock_only():
     assert _has_instance_fallback_credentials(LLMConfig(provider="mock")) is True
-    assert _has_instance_fallback_credentials(LLMConfig(provider="xiaomi", api_key="sk-env")) is True
-    assert _has_instance_fallback_credentials(LLMConfig(provider="xiaomi", api_key="")) is False
+    assert _has_instance_fallback_credentials(LLMConfig(provider="xiaomi")) is False
 
 
 # ---------------------------------------------------------------------------

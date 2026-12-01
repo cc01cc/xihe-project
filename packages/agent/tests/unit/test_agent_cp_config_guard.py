@@ -53,7 +53,7 @@ def _report(source: str) -> dict:
     }
 
 
-PROVIDER = LLMConfig(provider="openai", api_key="", api_base="", model="gpt-test")
+PROVIDER = LLMConfig(provider="openai", api_base="", model="gpt-test")
 
 
 def test_all_default_llm_provider_is_never_ready():

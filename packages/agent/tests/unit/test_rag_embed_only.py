@@ -6,7 +6,6 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from xihe_agent import app_state
 from xihe_agent.api import rag as rag_api
 from xihe_agent.api.shared import verify_api_token
 from xihe_agent.rag.dashscope import SUPPORTED_DIMENSION, SUPPORTED_MODEL, EmbeddingProviderError
@@ -24,18 +23,6 @@ PROFILE = {
     "dimension": SUPPORTED_DIMENSION,
 }
 
-GRANT = {
-    "operation": "embedding",
-    "apiTypeId": "dashscope-multimodal-embedding",
-    "apiTypeVersion": 1,
-    "model": SUPPORTED_MODEL,
-    "provider": "dashscope",
-    "connectionRevision": 4,
-    "apiKey": "fixture-only",
-    "baseUrl": "https://fixture.invalid/api/v1",
-}
-
-
 @pytest.fixture
 def app() -> FastAPI:
     app = FastAPI()
@@ -51,13 +38,18 @@ async def _post(app, path: str, payload: dict):
 
 @pytest.mark.asyncio
 async def test_embed_batch_preserves_order_and_contract(app, monkeypatch):
-    redeem = AsyncMock(return_value=GRANT)
-    monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", redeem)
     vectors = [[0.1] * SUPPORTED_DIMENSION, [0.2] * SUPPORTED_DIMENSION]
+    seen_leases: list[str] = []
+
+    async def embed_batch(adapter, texts):
+        seen_leases.append(adapter._lease)
+        assert texts == ["first", "second"]
+        return vectors
+
     monkeypatch.setattr(
-        rag_api.DashScopeEmbeddings,
+        rag_api.CpMultimodalEmbeddings,
         "embed_batch",
-        AsyncMock(return_value=vectors),
+        embed_batch,
     )
 
     response = await _post(
@@ -73,7 +65,7 @@ async def test_embed_batch_preserves_order_and_contract(app, monkeypatch):
         "dimension": SUPPORTED_DIMENSION,
         "vectors": vectors,
     }
-    assert redeem.await_args.args[0]["lease"] == "one-use"
+    assert seen_leases == ["one-use"]
 
 
 @pytest.mark.asyncio
@@ -105,9 +97,8 @@ async def test_embed_batch_preserves_order_and_contract(app, monkeypatch):
     ],
 )
 async def test_embed_input_validation(app, monkeypatch, payload, code, status):
-    monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", AsyncMock(return_value=GRANT))
     embed = AsyncMock()
-    monkeypatch.setattr(rag_api.DashScopeEmbeddings, "embed_batch", embed)
+    monkeypatch.setattr(rag_api.CpMultimodalEmbeddings, "embed_batch", embed)
 
     response = await _post(app, "/internal/v1/agent/rag/embed", payload)
 
@@ -118,9 +109,8 @@ async def test_embed_input_validation(app, monkeypatch, payload, code, status):
 
 @pytest.mark.asyncio
 async def test_embed_rejects_wrong_vector_dimension(app, monkeypatch):
-    monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", AsyncMock(return_value=GRANT))
     monkeypatch.setattr(
-        rag_api.DashScopeEmbeddings,
+        rag_api.CpMultimodalEmbeddings,
         "embed_batch",
         AsyncMock(return_value=[[0.1] * 3]),
     )
@@ -138,9 +128,8 @@ async def test_embed_rejects_wrong_vector_dimension(app, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_embed_maps_provider_error_without_payload(app, monkeypatch):
-    monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", AsyncMock(return_value=GRANT))
     monkeypatch.setattr(
-        rag_api.DashScopeEmbeddings,
+        rag_api.CpMultimodalEmbeddings,
         "embed_batch",
         AsyncMock(side_effect=EmbeddingProviderError("EMBEDDING_PROVIDER_UNREACHABLE", 502)),
     )
@@ -161,27 +150,6 @@ async def test_embed_maps_provider_error_without_payload(app, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_embed_rejects_lease_mismatch(app, monkeypatch):
-    monkeypatch.setattr(
-        app_state.config_client,
-        "redeem_provider_lease",
-        AsyncMock(return_value={**GRANT, "model": "wrong"}),
-    )
-    embed = AsyncMock()
-    monkeypatch.setattr(rag_api.DashScopeEmbeddings, "embed_batch", embed)
-
-    response = await _post(
-        app,
-        "/internal/v1/agent/rag/embed",
-        {"embeddingProfile": PROFILE, "embeddingCredentialLease": "one-use", "texts": ["x"]},
-    )
-
-    assert response.status_code == 409
-    assert response.json()["code"] == "EMBEDDING_LEASE_MISMATCH"
-    embed.assert_not_awaited()
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "path",
     [
@@ -198,9 +166,8 @@ async def test_legacy_data_routes_are_absent(app, path):
 
 @pytest.mark.asyncio
 async def test_embedding_test_route_is_retained(app, monkeypatch):
-    monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", AsyncMock(return_value=GRANT))
     monkeypatch.setattr(
-        rag_api.DashScopeEmbeddings,
+        rag_api.CpMultimodalEmbeddings,
         "embed",
         AsyncMock(return_value=[0.1] * SUPPORTED_DIMENSION),
     )

@@ -22,7 +22,7 @@ from xihe_agent.main import app
 def _health_payload() -> dict[str, Any]:
     # Deliberately NOT `with TestClient(app)`: the context manager runs the app lifespan, which
     # would perform a real startup config sync. The route is what we are testing here.
-    response = TestClient(app).get("/internal/v1/agent/health")
+    response = TestClient(app, client=("127.0.0.1", 50000)).get("/internal/v1/agent/health")
     assert response.status_code == 200
     return response.json()
 

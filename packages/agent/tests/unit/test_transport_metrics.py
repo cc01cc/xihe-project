@@ -1,13 +1,14 @@
 """PLAN-0508 T3.1 transport telemetry tests; ephemeral loopback recorder, no credentials."""
 
 import asyncio
+import base64
 import json
 from contextlib import asynccontextmanager
 
 import pytest
+from cp_sender import CpSender as ApiSender
 
 from xihe_agent.llm.api_request import ApiRequestError, chat_type
-from xihe_agent.llm.api_sender import ApiSender
 from xihe_agent.llm.transport_metrics import (
     ATTEMPT_EVENT,
     OUTCOME_ABORTED,
@@ -77,7 +78,11 @@ async def recorder(payload, *, status=200, stream=False, hold=None):
             lines = raw.decode().split("\r\n")
             headers = dict(line.lower().split(": ", 1) for line in lines[1:] if ": " in line)
             data = await asyncio.wait_for(reader.readexactly(int(headers["content-length"])), 3)
-            captures.append(json.loads(data))
+            body = json.loads(data)
+            if isinstance(body, dict) and "bodyBase64" in body:
+                captures.append(json.loads(base64.b64decode(body["bodyBase64"])))
+            else:
+                captures.append(body)
             if hold is not None:
                 hold.set()
                 await reader.read()

@@ -1,7 +1,9 @@
-"""Direct, single-attempt HTTP senders and native response parsers.
+"""CP-mediated, single-attempt HTTP senders and native response parsers.
 
-Protocol references are recorded in PLAN-0439 T0.3 evidence. No SDK body
-reconstruction, automatic retry or provider-name protocol inference occurs.
+Protocol references are recorded in PLAN-0439 T0.3 evidence. The Agent never
+holds a provider endpoint or credential: every attempt is addressed to CP's
+dispatch face. No SDK body reconstruction, automatic retry or provider-name
+protocol inference occurs.
 """
 
 from __future__ import annotations
@@ -202,13 +204,13 @@ class ApiSender:
         ):
             raise ApiRequestError("API_TYPE_OPERATION_MISMATCH")
         self._dispatch = dispatch
+        self.url = ""
+        self.headers: dict[str, str] = {}
         if dispatch is not None:
-            # task-1202 / D-1956: chat egress is CP-mediated. CP owns the provider
-            # credential, the endpoint and the auth header, so this path must never
-            # read them from the lease — a grant that still carries them is ignored.
-            #
-            # task-1284: a connection-scoped lease carries its own identity (no chat run),
-            # so it authenticates with the CP service token instead of a run token.
+            # task-1202 / D-1956: CP owns the provider credential, endpoint and
+            # auth header. task-1284: a connection-scoped lease carries its own
+            # identity (no chat run), so it authenticates with the CP service
+            # token instead of a run token.
             if dispatch.lease:
                 if not dispatch.service_token:
                     raise ApiRequestError("SERVICE_TOKEN_MISSING", 401)
@@ -223,14 +225,6 @@ class ApiSender:
                 "X-Request-Id": request_id,
                 "Authorization": f"Bearer {token}",
             }
-        else:
-            # judge / template probe hold no chat-run identity, so they stay
-            # provider-direct until task-1284 gives the dispatch endpoint a second
-            # identity source. The lease→(url, headers) resolution lives with the
-            # other provider-endpoint helpers, not in the chat transport.
-            from xihe_agent.config_client import resolve_provider_transport
-
-            self.url, self.headers = resolve_provider_transport(api_type, grant, request_id)
 
     @classmethod
     def dispatch_via_cp(
@@ -262,6 +256,8 @@ class ApiSender:
         # no renderer for it. Neither may degrade into dropping the image silently.
         if images_non_empty(body) and not vision_route_supported(self.api_type.id, self.vision_supported):
             raise ApiRequestError("LLM_VISION_ROUTE_UNSUPPORTED")
+        if self._dispatch is None:
+            raise ApiRequestError("CP_DISPATCH_REQUIRED", 503)
         # PLAN-0508: one bounded progress/terminal attempt per HTTP dispatch.
         probe = self._collector.begin_attempt() if self._collector is not None else None
         # task-103: capture the exact request bytes. The body is serialized here (the same

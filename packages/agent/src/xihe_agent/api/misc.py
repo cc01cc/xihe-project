@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from loguru import logger
 
 from xihe_agent import app_state, config_state
-from xihe_agent.api.shared import problem_details, verify_api_token
+from xihe_agent.api.shared import problem_details, verify_api_token, verify_health_access
 from xihe_agent.app_state import (
     CP_URL,
     _classify_llm_exception,
@@ -260,15 +260,13 @@ async def reinit_mcp(workspace_id: str | None = Query(default=None, alias="works
     }
 
 
-@router.get("/internal/v1/agent/health")
+@router.get("/internal/v1/agent/health", dependencies=[Depends(verify_health_access)])
 async def health():
     llm_status = get_llm_initialization_status()
     registry = app_state.mcp_shard_registry
-    # PLAN-0588 I8 hardening (2026-10-31, user ruling): this route is
-    # unauthenticated and ``AGENT_HOST`` defaults to 0.0.0.0, while shards now
-    # span every active tenant. A cross-shard *name* list would disclose which
-    # MCP integrations a tenant wired up, so only counts are exposed here; tool
-    # names stay behind the authenticated ``/tools`` and ``/mcp/reinit`` routes.
+    # PLAN-0588 I8 hardening: this route is loopback-only by default and never
+    # exposes workspace ids or a cross-shard name list. Tool names stay behind
+    # the authenticated ``/tools`` and ``/mcp/reinit`` routes.
     tool_count = len(registry.aggregate_tool_names())
     from xihe_agent.app_state import _agent_status, _instance_id, _llm_ready, _runtime_config_revision
 
@@ -287,14 +285,12 @@ async def health():
         "configStateError": config_state_view["lastError"],
         "configStateLoads": config_state_view["loads"],
         "configRevision": _runtime_config_revision,
-        "configSync": config_client.last_sync_report,
         # PLAN-0701/BL-158: process-lifetime snapshot counters (counts only, no tenant ids;
-        # this route is unauthenticated and must never trigger a config load).
+        # this route must never trigger a config load).
         "snapshotMetrics": snapshot_metrics(),
         "llm": llm_status,
-        "cpUrl": CP_URL,
         # PLAN-0588 spec §4.1: counts only — never workspace ids, and never a
-        # cross-shard name collection on this unauthenticated route (I8).
+        # cross-shard name collection on this health route (I8).
         "mcpInitialized": registry.shard_count() > 0,
         "mcpShards": registry.shard_count(),
         "toolsCount": tool_count,

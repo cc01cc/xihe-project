@@ -28,17 +28,11 @@ class EmbeddingService:
     def __init__(
         self,
         model: str | None = None,
-        api_base: str | None = None,
-        api_key: str | None = None,
         *,
         dispatch: dict[str, Any] | None = None,
         timeout: float = 60.0,
     ):
         self.model = model or _default_model()
-        # Retained for call-site compatibility only: CP owns the endpoint and the
-        # credential, so these are never used on the wire.
-        self.api_base = api_base
-        self.api_key = api_key
         self.dispatch = dispatch
         self.timeout = timeout
 
@@ -67,7 +61,7 @@ class EmbeddingService:
             separators=(",", ":"),
         ).encode("utf-8")
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {run_token}"}
-        return cp_url.rstrip("/") + "/internal/v1/llm/dispatch", headers, envelope
+        return cp_url.rstrip("/") + "/internal/v1/llm/embed", headers, envelope
 
     async def _embed_many(self, texts: list[str]) -> list[list[float]]:
         url, headers, envelope = self._envelope(texts)

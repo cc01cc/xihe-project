@@ -47,7 +47,6 @@ from xihe_agent.logging_config import (  # noqa: F401 - re-exported for existing
     resolve_python_log_level,
 )
 from xihe_agent.security_defaults import enforce_security_defaults
-from xihe_agent.tools import GenerateImageAgentTool, ProviderManager
 from xihe_agent.version import agent_version
 
 
@@ -126,14 +125,12 @@ async def reload_runtime_config(reason: str) -> SyncReport:
         report = await _sync_config(reason)
         if report.get("refreshed"):
             staged_llm_config = LLMConfig.from_config_client(config_client)
-            staged_image_manager = ProviderManager.from_env(config_client.get("model-config", "imageProvider"))
             staged_catalog = await fetch_model_catalog(config_client)
             # PLAN-0307 T2.15 (decision #23): `logging.levelAgent` is hot-applied
             # on every refreshed snapshot; env stays the startup bootstrap only.
             await _apply_cp_log_level()
         else:
             staged_llm_config = state.llm_config
-            staged_image_manager = state.image_provider_manager
             staged_catalog = state._model_catalog
 
         staged_ready, staged_verified_at = _derive_llm_ready(
@@ -143,8 +140,6 @@ async def reload_runtime_config(reason: str) -> SyncReport:
         )
 
         state.llm_config = staged_llm_config
-        state.image_provider_manager = staged_image_manager
-        state.generate_image_tool = GenerateImageAgentTool(provider_manager=staged_image_manager)
         state._model_catalog = staged_catalog
         state._llm_ready = staged_ready
         state._llm_verified_at = staged_verified_at

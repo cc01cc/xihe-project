@@ -6,17 +6,20 @@ from langchain_core.messages import HumanMessage
 from xihe_agent.config_client import ConfigClient
 from xihe_agent.interfaces.llm import LLMProvider, LLMRequest
 from xihe_agent.llm.base import (
-    ENV_PROVIDER_KEY_MAP,
     PROVIDER_DEFAULTS,
     LLMConfig,
     LLMRouteConfigError,
     MockChatModel,
     create_llm,
-    default_api_base,
-    env_api_key,
-    fallback_provider_configs,
     parse_model_params,
-    resolve_provider_base_url,
+)
+
+PROVIDER_ENV_KEYS = (
+    "XIHE_DEEPSEEK_API_KEY",
+    "XIHE_OPENAI_API_KEY",
+    "XIHE_ANTHROPIC_API_KEY",
+    "XIHE_XIAOMI_API_KEY",
+    "XIHE_DASHSCOPE_API_KEY",
 )
 
 
@@ -28,7 +31,6 @@ class TestLLMConfig:
         cfg = LLMConfig()
         assert cfg.provider == "deepseek"
         assert cfg.model == ""
-        assert cfg.api_key == ""
         assert cfg.api_base == ""
         assert cfg.timeout == 60.0
         assert cfg.max_tokens == 4096
@@ -37,23 +39,19 @@ class TestLLMConfig:
     def test_from_env_with_provider(self, monkeypatch: pytest.MonkeyPatch):
         """XIHE_LLM_PROVIDER sets the provider."""
         monkeypatch.setenv("XIHE_LLM_PROVIDER", "openai")
-        monkeypatch.setenv("XIHE_OPENAI_API_KEY", "sk-test")
         monkeypatch.setenv("XIHE_MODEL", "gpt-4o")
 
         cfg = LLMConfig.from_env()
         assert cfg.provider == "openai"
         assert cfg.model == "gpt-4o"
-        assert cfg.api_key == "sk-test"
 
     def test_from_env_with_model_auto_detect(self, monkeypatch: pytest.MonkeyPatch):
         """When XIHE_MODEL matches a known pattern, provider is auto-detected."""
         monkeypatch.setenv("XIHE_MODEL", "deepseek-chat")
-        monkeypatch.setenv("XIHE_DEEPSEEK_API_KEY", "sk-ds")
 
         cfg = LLMConfig.from_env()
         assert cfg.provider == "deepseek"
         assert cfg.model == "deepseek-chat"
-        assert cfg.api_key == "sk-ds"
 
     def test_from_env_falls_back_to_mock(self, monkeypatch: pytest.MonkeyPatch):
         """Without any provider or model config, fall back to mock."""
@@ -112,7 +110,6 @@ class TestLLMConfig:
 
     def test_from_config_client_reads_profile_unit(self, monkeypatch: pytest.MonkeyPatch):
         """PLAN-0504: the whole profile unit is the only identity source."""
-        monkeypatch.setenv("XIHE_XIAOMI_API_KEY", "sk-mimo-env")
         monkeypatch.delenv("XIHE_API_BASE", raising=False)
         client = ConfigClient("http://test-cp", "test-token")
         client._effective_cache["model-config"] = {
@@ -121,13 +118,11 @@ class TestLLMConfig:
         cfg = LLMConfig.from_config_client(client)
 
         assert cfg.provider == "xiaomi"
-        assert cfg.api_key == "sk-mimo-env"
         assert cfg.api_base == "https://api.xiaomimimo.com/v1"
         assert cfg.model == "mimo-v2.5"
 
     def test_from_config_client_ignores_config_api_keys(self, monkeypatch: pytest.MonkeyPatch):
         """PLAN-0307 T2.13: config `*ApiKey` entries are never consumed."""
-        monkeypatch.setenv("XIHE_XIAOMI_API_KEY", "sk-mimo-env")
         client = ConfigClient("http://test-cp", "test-token")
         client._effective_cache["model-config"] = {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
@@ -135,11 +130,11 @@ class TestLLMConfig:
         }
         cfg = LLMConfig.from_config_client(client)
 
-        assert cfg.api_key == "sk-mimo-env"
+        assert cfg.provider == "xiaomi"
 
     def test_from_config_client_ignores_legacy_keys(self, monkeypatch: pytest.MonkeyPatch):
         """PLAN-0504 decision #2: legacy identity/base keys have no compat reads."""
-        for env_name in ENV_PROVIDER_KEY_MAP.values():
+        for env_name in PROVIDER_ENV_KEYS:
             monkeypatch.delenv(env_name, raising=False)
         client = ConfigClient("http://test-cp", "test-token")
         client._effective_cache["model-config"] = {
@@ -158,7 +153,7 @@ class TestLLMConfig:
 
     def test_from_config_client_without_profile_has_no_implicit_default(self, monkeypatch: pytest.MonkeyPatch):
         """PLAN-0504 decision #10: no profile → no implicit mock/provider default."""
-        for env_name in ENV_PROVIDER_KEY_MAP.values():
+        for env_name in PROVIDER_ENV_KEYS:
             monkeypatch.delenv(env_name, raising=False)
         client = ConfigClient("http://test-cp", "test-token")
 
@@ -166,77 +161,6 @@ class TestLLMConfig:
 
         assert cfg.provider == ""
         assert cfg.model == ""
-        assert cfg.api_key == ""
-
-
-class TestFallbackProviderConfigs:
-    """PLAN-0504 decision #9: env-only offline registry (config reads retired)."""
-
-    def test_returns_env_keyed_providers_with_default_base(self, monkeypatch: pytest.MonkeyPatch):
-        for env_name in ENV_PROVIDER_KEY_MAP.values():
-            monkeypatch.delenv(env_name, raising=False)
-        monkeypatch.delenv("XIHE_API_BASE", raising=False)
-        monkeypatch.setenv("XIHE_XIAOMI_API_KEY", "sk-mimo")
-
-        registry = fallback_provider_configs()
-
-        assert registry == {
-            "xiaomi": {
-                "provider": "xiaomi",
-                "apiKey": "sk-mimo",
-                "baseUrl": "https://api.xiaomimimo.com/v1",
-                "model": "",
-            }
-        }
-
-    def test_xihe_api_base_beats_provider_default_and_model_stays_empty(
-        self, monkeypatch: pytest.MonkeyPatch
-    ):
-        for env_name in ENV_PROVIDER_KEY_MAP.values():
-            monkeypatch.delenv(env_name, raising=False)
-        monkeypatch.setenv("XIHE_DEEPSEEK_API_KEY", "sk-ds")
-        monkeypatch.setenv("XIHE_API_BASE", "https://proxy.example.test/v1")
-
-        registry = fallback_provider_configs()
-
-        assert registry["deepseek"]["baseUrl"] == "https://proxy.example.test/v1"
-        assert registry["deepseek"]["model"] == ""
-
-    def test_provider_without_env_key_is_absent(self, monkeypatch: pytest.MonkeyPatch):
-        for env_name in ENV_PROVIDER_KEY_MAP.values():
-            monkeypatch.delenv(env_name, raising=False)
-
-        registry = fallback_provider_configs()
-
-        assert registry == {}
-
-    def test_dashscope_default_base_comes_from_single_source(self, monkeypatch: pytest.MonkeyPatch):
-        for env_name in ENV_PROVIDER_KEY_MAP.values():
-            monkeypatch.delenv(env_name, raising=False)
-        monkeypatch.delenv("XIHE_API_BASE", raising=False)
-        monkeypatch.setenv("XIHE_DASHSCOPE_API_KEY", "sk-ds")
-
-        registry = fallback_provider_configs()
-
-        assert registry["dashscope"]["baseUrl"] == default_api_base("dashscope")
-        assert registry["dashscope"]["baseUrl"] == ("https://dashscope.aliyuncs.com/compatible-mode/v1")
-
-    def test_env_api_key_unknown_provider_is_empty(self):
-        assert env_api_key("nonexistent") == ""
-
-
-class TestResolveProviderBaseUrl:
-    """PLAN-0504 decision #9: env-only endpoint precedence (config reads retired)."""
-
-    def test_env_base_url_beats_fallback(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv("XIHE_API_BASE", "https://env.test/v1")
-
-        assert resolve_provider_base_url("xiaomi", "https://fallback.test/v1") == "https://env.test/v1"
-
-    def test_falls_back_when_unset(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.delenv("XIHE_API_BASE", raising=False)
-
-        assert resolve_provider_base_url("xiaomi", "https://fallback.test/v1") == "https://fallback.test/v1"
 
 
 class TestCreateLLM:
@@ -287,7 +211,6 @@ class TestCreateLLM:
             create_llm(
                 LLMConfig(
                     provider="xiaomi",
-                    api_key="sk-test-key",
                     api_base="https://api.xiaomimimo.com/v1",
                     model="mimo-v2.5",
                 )
@@ -318,7 +241,6 @@ class TestCreateLLM:
             create_llm(
                 LLMConfig(
                     provider="xiaomi",
-                    api_key="sk-test-key",
                     api_base="https://api.xiaomimimo.com/v1",
                     model="mimo-v2.5",
                 )
@@ -331,7 +253,6 @@ class TestCreateLLM:
                 LLMConfig(
                     provider="custom-openai-compatible",
                     route_provider="openai",
-                    api_key="sk-test-key",
                     api_base="",
                     model="mimo-v2.5",
                 )
@@ -343,7 +264,6 @@ class TestCreateLLM:
                 LLMConfig(
                     provider="custom-openai-compatible",
                     route_provider="openai",
-                    api_key="sk-test-key",
                     api_base="   ",
                     model="mimo-v2.5",
                 )

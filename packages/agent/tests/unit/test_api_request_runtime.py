@@ -6,11 +6,12 @@ import json
 from contextlib import asynccontextmanager
 
 import pytest
+from cp_sender import CpChatModel as ApiChatModel
+from cp_sender import CpSender as ApiSender
 from langchain_core.messages import HumanMessage, ToolMessage
 
-from xihe_agent.adapters.api_chat_model import ApiChatModel
 from xihe_agent.llm.api_request import ApiRequestError, chat_type, render_request, strict_json, validate_snapshot
-from xihe_agent.llm.api_sender import ApiSender
+from xihe_agent.llm.api_sender import ApiSender as ProductionApiSender
 from xihe_agent.llm.transport_metrics import STAGE_ATTEMPT_STARTED, TransportMetricsCollector
 
 TYPES = ["openai-chat-completions", "anthropic-messages", "openai-responses"]
@@ -140,7 +141,13 @@ async def recorder(payload, *, status=200, stream=False, disconnect=False, hold=
             lines = raw.decode().split("\r\n")
             headers = dict(line.lower().split(": ", 1) for line in lines[1:] if ": " in line)
             data = await asyncio.wait_for(reader.readexactly(int(headers["content-length"])), 3)
-            captures.append((lines[0], headers, json.loads(data)))
+            body = json.loads(data)
+            if isinstance(body, dict) and "bodyBase64" in body:
+                provider_body = json.loads(base64.b64decode(body["bodyBase64"]))
+                api_type = chat_type(str(body["apiTypeId"]), int(body["apiTypeVersion"]))
+                captures.append((f"POST /v1{api_type.path} HTTP/1.1", headers, provider_body))
+            else:
+                captures.append((lines[0], headers, body))
             if hold is not None:
                 hold.set()
                 await reader.read()
@@ -310,12 +317,31 @@ async def test_real_recording_sender_native_response(type_id, stream):
         assert captures[0][0] == f"POST /v1{sender.api_type.path} HTTP/1.1"
         assert captures[0][1]["x-request-id"] == "request-1"
         assert captures[0][2] == rendered
-        auth = "x-api-key" if type_id == TYPES[1] else "api-key" if type_id == TYPES[2] else "authorization"
-        assert captures[0][1][auth].endswith("fixture-only")
+        assert captures[0][1]["authorization"] == "bearer fixture-run-token"
+        assert "x-api-key" not in captures[0][1]
+        assert "api-key" not in captures[0][1]
         if type_id == TYPES[1]:
             assert final.records[0]["content"][0]["signature"] == "signature"
         if type_id == TYPES[2]:
             assert final.records[0]["encrypted_content"] == "preserve"
+
+
+@pytest.mark.asyncio
+async def test_sender_without_cp_dispatch_fails_closed():
+    sender = ProductionApiSender(
+        chat_type(TYPES[0], 1),
+        grant(TYPES[0], "https://provider.invalid/v1"),
+        "request-no-dispatch",
+        1,
+    )
+
+    with pytest.raises(ApiRequestError, match="CP_DISPATCH_REQUIRED"):
+        _ = [
+            part
+            async for part in sender.stream(
+                render_request(json.dumps(body(TYPES[0], False)), sender.api_type, VALUES)
+            )
+        ]
 
 
 async def test_openai_stream_explicit_null_tool_calls_tolerated():
@@ -818,7 +844,8 @@ def test_repeated_readonly_tools_and_credential_optional_grant():
     sender = ApiSender(
         chat_type(TYPES[0], 1), {**grant(TYPES[0], "http://fixture.invalid/v1"), "apiKey": None}, "request-fixture", 3
     )
-    assert "Authorization" not in sender.headers
+    assert sender.headers["Authorization"] == "Bearer fixture-run-token"
+    assert "fixture-only" not in sender.headers.values()
 
 
 def test_snapshot_rejects_authority_fields():

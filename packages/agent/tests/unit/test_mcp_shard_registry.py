@@ -422,7 +422,7 @@ def test_health_reports_counts_and_never_workspace_ids(route_registry: ShardedMc
     install_shard(route_registry, "ws-a", ["tool-a"])
     install_shard(route_registry, "ws-b", ["tool-b"])
 
-    response = _client().get("/internal/v1/agent/health")
+    response = _client().get("/internal/v1/agent/health", headers=_auth())
 
     assert response.status_code == 200
     body = response.json()
@@ -434,16 +434,28 @@ def test_health_reports_counts_and_never_workspace_ids(route_registry: ShardedMc
     assert "tools" not in body, "unauth /health must not return tool names (I8)"
     assert "tool-a" not in response.text and "tool-b" not in response.text
     assert "ws-a" not in response.text and "ws-b" not in response.text
+    assert "cpUrl" not in body
+    assert "configSync" not in body
 
 
 def test_health_startup_state_is_boolean_false(route_registry: ShardedMcpRegistry) -> None:
-    body = _client().get("/internal/v1/agent/health").json()
+    body = _client().get("/internal/v1/agent/health", headers=_auth()).json()
 
     assert body["mcpInitialized"] is False
     assert body["mcpShards"] == 0
     assert body["toolsCount"] == 0
     assert "tools" not in body, "unauth /health must not return tool names (I8)"
     assert isinstance(body["mcpInitialized"], bool)
+
+
+def test_health_requires_token_for_non_loopback(route_registry: ShardedMcpRegistry) -> None:
+    remote = TestClient(app, client=("203.0.113.10", 50000))
+
+    denied = remote.get("/internal/v1/agent/health")
+    accepted = remote.get("/internal/v1/agent/health", headers=_auth())
+
+    assert denied.status_code == 403
+    assert accepted.status_code == 200
 
 
 def test_tools_without_workspace_and_without_env_requires_workspace(

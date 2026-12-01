@@ -1,14 +1,18 @@
-"""DashScope Multimodal-Embedding request-scoped adapter.
+"""CP-mediated DashScope Multimodal-Embedding adapter.
 
 V1 is pinned to ``tongyi-embedding-vision-flash-2026-03-06`` at dimension 768
-via the dedicated Multimodal-Embedding endpoint. This is a native HTTP sender,
-not the OpenAI-compatible embedding path (spec §Operation Type).
-The API key lives only inside a request-scoped instance built from a redeemed
-credential grant; nothing here is cached on the process.
+via the dedicated Multimodal-Embedding endpoint. The Agent renders the native
+DashScope body but sends it to CP's ``/internal/v1/llm/embed`` face: CP owns the
+provider endpoint, credential and auth header. The Agent only carries the
+one-use connection lease and its own service token, never a provider Bearer.
 """
 
+import base64
+import json
 import math
+import uuid
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from langchain_core.embeddings import Embeddings
@@ -49,18 +53,35 @@ def validate_profile(profile: dict[str, Any]) -> None:
         raise EmbeddingProviderError("EMBEDDING_PROFILE_CONFLICT", 409)
 
 
-class DashScopeEmbeddings(Embeddings):
-    """Request-scoped Multimodal-Embedding sender + LangChain adapter.
+class CpMultimodalEmbeddings(Embeddings):
+    """Request-scoped CP dispatch sender + LangChain adapter.
 
-    The network sender is a native httpx call to the Multimodal-Embedding
-    endpoint, not the OpenAI-compatible path.
+    The only network destination is CP. The provider credential is redeemed by
+    CP from the lease; it never enters this process.
     """
 
-    def __init__(self, api_key: str, base_url: str, model_id: str = SUPPORTED_MODEL):
-        if base_url is None or not str(base_url).startswith("https://"):
+    def __init__(
+        self,
+        *,
+        cp_url: str,
+        service_token: str,
+        lease: str,
+        connection_revision: int | None = None,
+        request_id: str | None = None,
+        model_id: str = SUPPORTED_MODEL,
+        timeout: float = 30.0,
+    ):
+        if not cp_url or not service_token or not lease:
             raise EmbeddingProviderError("EMBEDDING_PROFILE_CONFLICT", 409)
-        self._api_key = api_key
-        self._base_url = str(base_url).rstrip("/")
+        parsed = urlsplit(cp_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.query or parsed.fragment:
+            raise EmbeddingProviderError("EMBEDDING_PROFILE_CONFLICT", 409)
+        self._cp_url = cp_url.rstrip("/")
+        self._service_token = service_token
+        self._lease = lease
+        self._connection_revision = connection_revision
+        self._request_id = request_id or str(uuid.uuid4())
+        self._timeout = timeout
         self.model = model_id
         self.dimension = SUPPORTED_DIMENSION
 
@@ -69,29 +90,42 @@ class DashScopeEmbeddings(Embeddings):
         return vectors[0]
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
-        if self._api_key is None:
-            raise EmbeddingProviderError("EMBEDDING_PROVIDER_AUTH_FAILED", 502)
         body = {
             "model": self.model,
             "input": {"contents": [{"text": text} for text in texts]},
             "parameters": {"dimension": SUPPORTED_DIMENSION},
         }
-        # The connection baseUrl is host-pinned with the required /api/v1
-        # suffix (catalog V4), so the endpoint appends only the service path.
-        url = f"{self._base_url}/services/embeddings/multimodal-embedding/multimodal-embedding"
+        payload = json.dumps(
+            body,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        envelope: dict[str, Any] = {
+            "lease": self._lease,
+            "apiTypeId": EMBEDDING_API_TYPE_ID,
+            "apiTypeVersion": EMBEDDING_API_TYPE_VERSION,
+            "bodyBase64": base64.b64encode(payload).decode("ascii"),
+        }
+        if self._connection_revision is not None:
+            envelope["connectionRevision"] = self._connection_revision
+        url = f"{self._cp_url}/internal/v1/llm/embed"
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, trust_env=False, follow_redirects=False) as client:
                 response = await client.post(
                     url,
-                    json=body,
-                    headers={"Authorization": f"Bearer {self._api_key}"},
+                    json=envelope,
+                    headers={
+                        "Authorization": f"Bearer {self._service_token}",
+                        "X-Request-Id": self._request_id,
+                    },
                 )
         except httpx.HTTPError:
-            logger.warning("DashScope embedding transport failure")
+            logger.warning("CP embedding dispatch transport failure")
             raise EmbeddingProviderError("EMBEDDING_PROVIDER_UNREACHABLE", 502)
         if response.status_code in (401, 403):
-            raise EmbeddingProviderError("EMBEDDING_PROVIDER_AUTH_FAILED", 502)
+            raise EmbeddingProviderError("EMBEDDING_DISPATCH_AUTH_FAILED", 502)
         if response.status_code != 200:
+            logger.warning("CP embedding dispatch rejected status={}", response.status_code)
             raise EmbeddingProviderError("EMBEDDING_PROVIDER_UNREACHABLE", 502)
         try:
             payload = response.json()

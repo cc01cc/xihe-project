@@ -13,8 +13,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from loguru import logger
 
-from xihe_agent import app_state, observability
 from xihe_agent import event_keys as event_key
+from xihe_agent import observability
 from xihe_agent.adapters.api_chat_model import ApiChatModel, native_history, native_tools
 from xihe_agent.adapters.approval_tool import ApprovalExecutorUnsupportedError, ApprovalTerminalError
 from xihe_agent.adapters.sse_adapter import render_sse
@@ -524,9 +524,10 @@ async def chat(request: Request):
                     }
                 )
 
-                all_tools = (
-                    [] if tool_mode == "none" else [approval_tool, user_question_tool, app_state.generate_image_tool]
-                )
+                # task-1736 P0-3: image generation is CP-owned. The Agent must not
+                # expose a local tool face that reads provider credentials or
+                # performs provider egress outside CP policy/budget/audit.
+                all_tools = [] if tool_mode == "none" else [approval_tool, user_question_tool]
                 if mcp_tools:
                     all_tools = list(mcp_tools) + all_tools
                 # task-82 (D-1884): CP-owned conditional faces are granted at this assembly

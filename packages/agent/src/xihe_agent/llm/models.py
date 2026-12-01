@@ -1,18 +1,10 @@
 import json
 import re
-from datetime import UTC, datetime
 from typing import Any
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from loguru import logger
 
-from xihe_agent.llm.base import fallback_provider_configs
-from xihe_agent.llm.error_classification import (
-    LLM_CREDENTIALS_INVALID,
-    LLM_NOT_CONFIGURED,
-    LLM_PROVIDER_UNREACHABLE,
-)
 from xihe_agent.service_token import resolve_service_token
 
 router = APIRouter()
@@ -25,7 +17,7 @@ def verify_service_token(request: Request) -> None:
 
 
 class _ModelsRouter:
-    """Router for /v1/models endpoint, lazily bound to provider client."""
+    """Catalog router, lazily bound to the process config client."""
 
     def __init__(self):
         self.config_client = None
@@ -35,10 +27,6 @@ class _ModelsRouter:
 
 
 _models_router = _ModelsRouter()
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _context_policy_max_input(entries: dict[str, Any], model_id: str) -> int | None:
@@ -156,229 +144,69 @@ def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
 
 
 async def fetch_model_catalog(config_client: Any) -> dict[str, Any]:
-    """Fetch provider models while preserving actionable status semantics."""
+    """Return the process-level catalog without any provider egress.
+
+    task-1736 P1-2: model discovery is CP-owned. The Agent endpoint now serves
+    the cached catalog; real discovery arrives through the scoped connection
+    lease path below.
+    """
     if config_client is None:
         return {"models": {}, "providers": {}, "configRevision": ""}
-
-    providers = fallback_provider_configs()
-    results: dict[str, list[str]] = {}
-    provider_catalog: dict[str, dict[str, Any]] = {}
-    async with httpx.AsyncClient() as client:
-        for provider_id, cfg in providers.items():
-            api_key = cfg.get("apiKey") or cfg.get("api_key", "")
-            base_url = (cfg.get("baseUrl") or cfg.get("base_url", "")).rstrip("/")
-            if not api_key:
-                results[provider_id] = []
-                provider_catalog[provider_id] = {
-                    "status": "missing_credentials",
-                    "reasonCode": LLM_NOT_CONFIGURED,
-                    "models": [],
-                    "verifiedAt": None,
-                    "configRevision": config_client.config_revision,
-                }
-                continue
-
-            status = "ready"
-            reason_code = None
-            models: list[dict[str, Any]] = []
-            try:
-                resp = await client.get(
-                    f"{base_url}/models",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                    timeout=5,
-                )
-                if resp.status_code in (401, 403):
-                    status = "invalid_credentials"
-                    reason_code = LLM_CREDENTIALS_INVALID
-                elif resp.status_code >= 400:
-                    status = "unreachable"
-                    reason_code = LLM_PROVIDER_UNREACHABLE
-                else:
-                    data = resp.json()
-                    raw_models = data.get("data") if isinstance(data, dict) else None
-                    if not isinstance(raw_models, list):
-                        status = "invalid_response"
-                        reason_code = "LLM_MODEL_CATALOG_INVALID"
-                    else:
-                        model_ids: list[str] = []
-                        for item in raw_models:
-                            model_id = item.get("id") if isinstance(item, dict) else None
-                            if isinstance(model_id, str) and model_id:
-                                model_ids.append(model_id)
-                        if len(model_ids) != len(raw_models):
-                            status = "invalid_response"
-                            reason_code = "LLM_MODEL_CATALOG_INVALID"
-                        else:
-                            results[provider_id] = model_ids
-                            models = [
-                                _model_record(provider_id, model_id)
-                                for model_id in model_ids
-                            ]
-            except httpx.TimeoutException:
-                status = "unreachable"
-                reason_code = "LLM_PROVIDER_TIMEOUT"
-            except Exception as exc:
-                logger.warning(
-                    "Failed to fetch models from provider={} status=unreachable error={}",
-                    provider_id,
-                    exc,
-                )
-                status = "unreachable"
-                reason_code = LLM_PROVIDER_UNREACHABLE
-
-            results.setdefault(provider_id, [])
-            provider_catalog[provider_id] = {
-                "status": status,
-                "reasonCode": reason_code,
-                "models": models,
-                "verifiedAt": _now_iso() if status == "ready" else None,
-                "configRevision": config_client.config_revision,
-            }
-            logger.info(
-                "Model catalog provider={} status={} modelCount={} reasonCode={}",
-                provider_id,
-                status,
-                len(models),
-                reason_code or "none",
-            )
-
-    return {
-        "models": results,
-        "providers": provider_catalog,
-        "configRevision": config_client.config_revision,
-    }
+    return {"models": {}, "providers": {}, "configRevision": config_client.config_revision}
 
 
 async def fetch_connection_catalog(
     config_client: Any,
     connections: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Fetch a user-scoped catalog using CP-issued credential leases.
+    """Report connection catalog entries without provider egress.
 
-    Model identity is concrete connectionId + modelId. The envelope shape stays
-    {models, providers, configRevision}; maps are keyed by connectionId so two
-    connections of the same provider remain separate.
+    task-1736 P1-2: provider model discovery is CP-owned. The Agent must not
+    redeem a provider credential or call a provider model-directory endpoint.
+    This retained legacy route returns an explicit owned-by-CP code instead of
+    silently opening the retired direct path.
+
+    The envelope shape stays ``{models, providers, configRevision}`` and maps
+    remain keyed by connectionId so two connections of the same provider stay
+    separate.
     """
     results: dict[str, list[str]] = {}
     provider_catalog: dict[str, dict[str, Any]] = {}
-    async with httpx.AsyncClient() as client:
-        for descriptor in connections:
-            provider_id = str(descriptor.get("providerId", ""))
-            connection_id = str(descriptor.get("connectionId", ""))
-            connection_key = str(descriptor.get("connectionKey", ""))
-            api_type_id = str(descriptor.get("apiTypeId", ""))
-            api_type_version = int(descriptor.get("apiTypeVersion", 0) or 0)
-            operation = str(descriptor.get("operation", ""))
-            catalog_key = connection_id
-            if not provider_id or not connection_id or catalog_key in provider_catalog:
-                continue
-            try:
-                grant = await config_client.redeem_provider_lease(
-                    {
-                        "lease": descriptor.get("lease"),
-                        "runId": descriptor.get("runId", ""),
-                        "providerConnectionId": connection_id,
-                        "providerId": provider_id,
-                        "model": "*",
-                        "connectionRevision": int(descriptor.get("connectionRevision", 0)),
-                    }
-                )
-                status = "ready"
-                reason_code = None
-                models: list[dict[str, Any]] = []
-                manual_models = grant.get("manualModels")
-                if grant.get("modelDiscovery") == "manual" and isinstance(manual_models, list):
-                    models = [
-                        _model_record(provider_id, str(model_id))
-                        for model_id in manual_models
-                        if isinstance(model_id, str) and model_id
-                    ]
-                    if not models:
-                        status = "invalid_response"
-                        reason_code = "LLM_MODEL_CATALOG_INVALID"
-                else:
-                    api_key = grant.get("apiKey") or ""
-                    base_url = str(grant.get("baseUrl") or "").rstrip("/")
-                    if not base_url:
-                        raise RuntimeError("Provider Base URL is missing")
-                    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-                    response = await client.get(
-                        f"{base_url}/models",
-                        headers=headers,
-                        timeout=5,
-                    )
-                    if response.status_code in (401, 403):
-                        status = "invalid_credentials"
-                        reason_code = LLM_CREDENTIALS_INVALID
-                    elif response.status_code >= 400:
-                        status = "unreachable"
-                        reason_code = LLM_PROVIDER_UNREACHABLE
-                    else:
-                        data = response.json()
-                        raw_models = data.get("data") if isinstance(data, dict) else None
-                        if not isinstance(raw_models, list):
-                            status = "invalid_response"
-                            reason_code = "LLM_MODEL_CATALOG_INVALID"
-                        else:
-                            for item in raw_models:
-                                model_id = item.get("id") if isinstance(item, dict) else None
-                                if not isinstance(model_id, str) or not model_id:
-                                    status = "invalid_response"
-                                    reason_code = "LLM_MODEL_CATALOG_INVALID"
-                                    models = []
-                                    break
-                                models.append(_model_record(provider_id, model_id))
-                results[catalog_key] = [model["name"] for model in models]
-                provider_catalog[catalog_key] = {
-                    "connectionId": connection_id,
-                    "connectionKey": connection_key,
-                    "providerId": provider_id,
-                    "apiTypeId": api_type_id,
-                    "apiTypeVersion": api_type_version,
-                    "operation": operation,
-                    "scope": descriptor.get("scope", "USER"),
-                    "displayName": descriptor.get("displayName", provider_id),
-                    "status": status,
-                    "reasonCode": reason_code,
-                    "models": models,
-                    "verifiedAt": _now_iso() if status == "ready" else None,
-                    "connectionRevision": descriptor.get("connectionRevision"),
-                    "configRevision": config_client.config_revision,
-                }
-            except Exception as exc:
-                logger.warning(
-                    "Scoped model catalog failed provider={} connectionId={} errorType={}",
-                    provider_id,
-                    connection_id,
-                    type(exc).__name__,
-                )
-                results[catalog_key] = []
-                provider_catalog[catalog_key] = {
-                    "connectionId": connection_id,
-                    "connectionKey": connection_key,
-                    "providerId": provider_id,
-                    "apiTypeId": api_type_id,
-                    "apiTypeVersion": api_type_version,
-                    "operation": operation,
-                    "scope": descriptor.get("scope", "USER"),
-                    "displayName": descriptor.get("displayName", provider_id),
-                    "status": "unreachable",
-                    "reasonCode": LLM_PROVIDER_UNREACHABLE,
-                    "models": [],
-                    "verifiedAt": None,
-                    "connectionRevision": descriptor.get("connectionRevision"),
-                    "configRevision": config_client.config_revision,
-                }
+    revision = getattr(config_client, "config_revision", "")
+    for descriptor in connections:
+        if not isinstance(descriptor, dict):
+            continue
+        provider_id = str(descriptor.get("providerId", ""))
+        connection_id = str(descriptor.get("connectionId", ""))
+        if not provider_id or not connection_id or connection_id in provider_catalog:
+            continue
+        results[connection_id] = []
+        provider_catalog[connection_id] = {
+            "connectionId": connection_id,
+            "connectionKey": str(descriptor.get("connectionKey", "")),
+            "providerId": provider_id,
+            "apiTypeId": str(descriptor.get("apiTypeId", "")),
+            "apiTypeVersion": int(descriptor.get("apiTypeVersion", 0) or 0),
+            "operation": str(descriptor.get("operation", "")),
+            "scope": descriptor.get("scope", "USER"),
+            "displayName": descriptor.get("displayName", provider_id),
+            "status": "unavailable",
+            "reasonCode": "LLM_MODEL_CATALOG_CP_OWNED",
+            "models": [],
+            "verifiedAt": None,
+            "connectionRevision": descriptor.get("connectionRevision"),
+            "configRevision": revision,
+        }
     return {
         "models": results,
         "providers": provider_catalog,
-        "configRevision": config_client.config_revision,
+        "configRevision": revision,
     }
 
 
 @router.get("/internal/v1/agent/models")
 async def list_models(_token: None = Depends(verify_service_token)):
-    """Proxy to each provider's /v1/models and preserve status semantics."""
+    """Serve the process catalog without provider egress."""
     cc = _models_router.config_client
     return await fetch_model_catalog(cc)
 

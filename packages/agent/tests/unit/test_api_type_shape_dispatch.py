@@ -194,14 +194,14 @@ def _grant(type_id: str) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize(
-    ("shape", "header"),
+    "shape",
     [
-        ("chat-completions", "Authorization"),
-        ("anthropic-messages", "x-api-key"),
-        ("responses", "api-key"),
+        "chat-completions",
+        "anthropic-messages",
+        "responses",
     ],
 )
-def test_sender_auth_header_follows_shape_not_id(shape: str, header: str) -> None:
+def test_sender_does_not_resolve_provider_transport_without_cp_dispatch(shape: str) -> None:
     sender = ApiSender(_renamed(shape), _grant(RENAMED_ID), "req", 1.0)
-    assert sender.url == "http://fixture.invalid/v1/probe"
-    assert header in sender.headers
+    assert sender.url == ""
+    assert sender.headers == {}

@@ -1,5 +1,6 @@
-"""Request-scoped DashScope embedding adapter tests."""
+"""CP-mediated DashScope embedding adapter tests."""
 
+import base64
 import json
 from typing import Any
 
@@ -9,7 +10,7 @@ import pytest
 from xihe_agent.rag.dashscope import (
     SUPPORTED_DIMENSION,
     SUPPORTED_MODEL,
-    DashScopeEmbeddings,
+    CpMultimodalEmbeddings,
     EmbeddingProviderError,
     validate_profile,
 )
@@ -42,11 +43,13 @@ class Recorder:
         self.requests: list[dict[str, Any]] = []
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content.decode("utf-8"))
+        envelope = json.loads(request.content.decode("utf-8"))
+        body = json.loads(base64.b64decode(envelope["bodyBase64"]))
         self.requests.append(
             {
                 "path": request.url.path,
                 "authorization": request.headers.get("Authorization", ""),
+                "envelope": envelope,
                 "body": body,
             }
         )
@@ -74,15 +77,25 @@ async def test_dashscope_wire_body_and_path():
 
     httpx.AsyncClient.send = send
     try:
-        adapter = DashScopeEmbeddings(api_key="fixture-only", base_url="https://dashscope.aliyuncs.com/api/v1")
+        adapter = CpMultimodalEmbeddings(
+            cp_url="https://cp.fixture",
+            service_token="service-token-fixture",
+            lease="lease-fixture",
+            connection_revision=3,
+            request_id="request-fixture",
+        )
         vectors = await adapter.embed_batch(["a", "b"])
     finally:
         httpx.AsyncClient.send = original
     assert len(vectors) == 2
     assert all(len(item) == SUPPORTED_DIMENSION for item in vectors)
     wire = recorder.requests[0]
-    assert wire["path"] == "/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding"
-    assert wire["authorization"] == "Bearer fixture-only"
+    assert wire["path"] == "/internal/v1/llm/embed"
+    assert wire["authorization"] == "Bearer service-token-fixture"
+    assert wire["envelope"]["lease"] == "lease-fixture"
+    assert wire["envelope"]["apiTypeId"] == "dashscope-multimodal-embedding"
+    assert wire["envelope"]["connectionRevision"] == 3
+    assert "apiKey" not in wire["envelope"]
     assert wire["body"]["model"] == SUPPORTED_MODEL
     assert wire["body"]["parameters"] == {"dimension": SUPPORTED_DIMENSION}
     assert wire["body"]["input"]["contents"][0] == {"text": "a"}
@@ -90,7 +103,11 @@ async def test_dashscope_wire_body_and_path():
 
 @pytest.mark.asyncio
 async def test_dashscope_error_mapping():
-    adapter = DashScopeEmbeddings(api_key="fixture-only", base_url="https://dashscope.aliyuncs.com/api/v1")
+    adapter = CpMultimodalEmbeddings(
+        cp_url="https://cp.fixture",
+        service_token="service-token-fixture",
+        lease="lease-fixture",
+    )
     original = httpx.AsyncClient.send
 
     async def unauthorized(self, request, **kwargs):
@@ -109,7 +126,7 @@ async def test_dashscope_error_mapping():
         )
 
     cases = [
-        (unauthorized, "EMBEDDING_PROVIDER_AUTH_FAILED"),
+        (unauthorized, "EMBEDDING_DISPATCH_AUTH_FAILED"),
         (unreachable, "EMBEDDING_PROVIDER_UNREACHABLE"),
         (malformed, "EMBEDDING_RESPONSE_INVALID"),
         (wrong_dimension, "EMBEDDING_DIMENSION_MISMATCH"),
