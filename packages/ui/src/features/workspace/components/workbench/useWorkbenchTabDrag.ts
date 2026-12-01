@@ -31,6 +31,7 @@ interface WorkbenchTabDragOptions {
     activeBlankId: Ref<string | null>;
     revealRightColumn: () => void;
     flushLayout: () => void;
+    commitDockTabs: (next: readonly DockTabId[]) => void;
     persistActiveDockTabs: (next: ActiveDockTabs) => void;
 }
 
@@ -67,11 +68,13 @@ export function useWorkbenchTabDrag(options: WorkbenchTabDragOptions) {
         const index = siblings.indexOf(id);
         const targetIndex = index + payload.delta;
         if (index < 0 || targetIndex < 0 || targetIndex >= siblings.length) return;
-        options.layout.value.dockTabs = reorderDockTabs(tabs, {
-            id,
-            targetId: siblings[targetIndex],
-            before: payload.delta < 0,
-        });
+        options.commitDockTabs(
+            reorderDockTabs(tabs, {
+                id,
+                targetId: siblings[targetIndex],
+                before: payload.delta < 0,
+            }),
+        );
         options.flushLayout();
     }
 
@@ -88,11 +91,13 @@ export function useWorkbenchTabDrag(options: WorkbenchTabDragOptions) {
         if (!tabs.includes(id)) return;
         const source = containerOfDockTab(id);
         if (source === payload.targetContainer) {
-            options.layout.value.dockTabs = reorderDockTabs(tabs, {
-                id,
-                targetId: payload.targetId,
-                before: payload.before,
-            });
+            options.commitDockTabs(
+                reorderDockTabs(tabs, {
+                    id,
+                    targetId: payload.targetId,
+                    before: payload.before,
+                }),
+            );
             options.flushLayout();
             return;
         }
@@ -122,7 +127,7 @@ export function useWorkbenchTabDrag(options: WorkbenchTabDragOptions) {
             before: payload.before,
         });
         if (!result) return;
-        options.layout.value.dockTabs = result.tabs;
+        options.commitDockTabs(result.tabs);
         options.activeBlankId.value = null;
         const next: ActiveDockTabs = { ...current };
         if (current[source] === id) next[source] = firstDockTabInContainer(result.tabs, source);

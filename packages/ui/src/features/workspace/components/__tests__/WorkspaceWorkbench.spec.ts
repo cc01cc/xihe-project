@@ -18,6 +18,7 @@ import { useAuthStore } from "../../../../stores/auth";
 import { useWorkspaceStore } from "../../stores/workspace";
 import { useGlobalRailState } from "../../../../components/sidebar/globalRailState";
 import { DOCK_WIDTH_DEFAULT } from "../../../../lib/workbenchGeometry";
+import { parseSessionRightTabId, sessionRightLayoutKey } from "../../lib/workTabs";
 
 const { toastWarning, toastInfo } = vi.hoisted(() => ({
     toastWarning: vi.fn<(message: string) => void>(),
@@ -179,6 +180,23 @@ function storedLayout(workspaceId = "workspace-1"): Record<string, unknown> {
         string,
         unknown
     >;
+}
+
+function storedRightScope(
+    workspaceId = "workspace-1",
+    sessionId = "session-1",
+): { tabs: string[]; activeId: string | null } {
+    const parsed = JSON.parse(
+        localStorage.getItem(sessionRightLayoutKey(workspaceId, sessionId)) ?? "{}",
+    ) as { tabs?: unknown; activeId?: unknown };
+    return {
+        tabs: Array.isArray(parsed.tabs)
+            ? parsed.tabs
+                  .map((value) => parseSessionRightTabId(value)?.tabId ?? null)
+                  .filter((value): value is string => value !== null)
+            : [],
+        activeId: parseSessionRightTabId(parsed.activeId)?.tabId ?? null,
+    };
 }
 
 /**
@@ -383,9 +401,9 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         // 但 files 已经在页签集合里（首启默认值给的，不是用户自己找出来的）。
         await openPanel(wrapper, "code");
         await expectStored(() =>
-            expect(storedLayout().dockTabs).toEqual(["files", "monitor", "code"]),
+            expect(storedRightScope().tabs).toEqual(["files", "monitor", "code"]),
         );
-        expect(storedLayout().activeDockTab).toBe("code");
+        expect(storedRightScope().activeId).toBe("code");
 
         // 切到 files ⇒ 恰好 1 个文件树面板（D4 判据后半句）。
         await wrapper.get('[data-testid="dock-tab-files"]').trigger("click");
@@ -435,8 +453,8 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="delegation-dag-stub"]').exists()).toBe(true);
         expect(entry.attributes("aria-pressed")).toBe("true");
         await expectStored(() => {
-            expect(storedLayout().dockTabs).toContain("delegation");
-            expect(storedLayout().activeDockTab).toBe("delegation");
+            expect(storedRightScope().tabs).toContain("delegation");
+            expect(storedRightScope().activeId).toBe("delegation");
         });
     });
 
@@ -456,8 +474,8 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
         await expectStored(() => {
             expect(storedLayout().dockCollapsed).toBe(false);
-            expect(storedLayout().dockTabs).toEqual(["code"]);
-            expect(storedLayout().activeDockTab).toBe("code");
+            expect(storedRightScope().tabs).toEqual(["code"]);
+            expect(storedRightScope().activeId).toBe("code");
         });
 
         // ④：开合图标在主列行尾，展开态 aria-pressed=true；点一次 = 收起（页签保留）。
@@ -468,7 +486,7 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
         await expectStored(() => {
             expect(storedLayout().dockCollapsed).toBe(true);
-            expect(storedLayout().dockTabs).toEqual(["code"]);
+            expect(storedRightScope().tabs).toEqual(["code"]);
         });
 
         // 折叠态控件仍在（这就是它落主列而不是右栏内部的原因），再点回来不重复页签。
@@ -736,18 +754,17 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         await flushPromises();
 
         await expectStored(() => {
-            expect(storedLayout().dockTabs).toEqual([tabId]);
+            expect(storedRightScope().tabs).toEqual([tabId]);
             // 激活态写进**右栏**槽位（138 的两槽模型），旧镜像同步为 right 的值。
-            expect((storedLayout().activeDockTabs as { right: string | null }).right).toBe(tabId);
-            expect(storedLayout().activeDockTab).toBe(tabId);
+            expect(storedRightScope().activeId).toBe(tabId);
         });
 
         await wrapper.get(`[data-testid="dock-tab-close-${tabId}"]`).trigger("click");
         await flushPromises();
 
         await expectStored(() => {
-            expect(storedLayout().dockTabs).toEqual([]);
-            expect((storedLayout().activeDockTabs as { right: string | null }).right).toBeNull();
+            expect(storedRightScope().tabs).toEqual([]);
+            expect(storedRightScope().activeId).toBeNull();
         });
         // 关掉后不残留：面板体与容器列一起消失（0 页签 ⇒ 收起，既有语义）。
         expect(wrapper.find('[data-testid="session-context-panel-stub"]').exists()).toBe(false);

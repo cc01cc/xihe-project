@@ -788,6 +788,12 @@ export function writeWorkspaceLayout(workspaceId: string, state: WorkspaceLayout
     // P2-7 (S2 audit) + task-138：落盘的页签集合 = 净化 + **按容器**限流后的投影（main 8 / right 6）。
     // 旧实现按全局 6 截断 —— 两栏共用一个额度时，右栏开满就把主栏的页签挤没了。
     const tabs = normalizeDockTabs(state.dockTabs);
+    /**
+     * D-1978: the workspace key owns geometry and the workbench (main) projection.
+     * Session panels are restored from `xihe-layout-session-right:<workspace>:<session>`,
+     * so this snapshot must not keep a copy that a later session can replay.
+     */
+    const geometryTabs = tabs.filter((tab) => (paneTabContainer(tab) ?? "") === "main");
     /*
      * task-138 / Q1：活动页签按容器分开存，旧字段 `activeDockTab` 兼容期中恒等于 right 的值。
      * **整份写不拥有 activeDockTabs**（与 openTabs 同一模式，task-126）：分片写的值能压过
@@ -826,8 +832,8 @@ export function writeWorkspaceLayout(workspaceId: string, state: WorkspaceLayout
                 treeWidth: clampTreeWidth(state.treeWidth),
                 dockCollapsed: state.dockCollapsed,
                 dockWidth: clampDockWidth(state.dockWidth, DOCK_WIDTH_ABSOLUTE_MAX),
-                dockTabs: tabs,
-                activeDockTab: active,
+                dockTabs: geometryTabs,
+                activeDockTab: active !== null && geometryTabs.includes(active) ? active : null,
                 activeDockTabs: persistedActiveDockTabs,
                 dockMode: isDockMode(state.dockMode) ? state.dockMode : "pinned",
                 // Mirrors the read-side normalization: never persist "focused" for a dock

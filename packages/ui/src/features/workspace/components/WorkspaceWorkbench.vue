@@ -78,6 +78,7 @@ const tabDrag = useWorkbenchTabDrag({
     activeBlankId: layoutState.activeBlankId,
     revealRightColumn: layoutState.revealRightColumn,
     flushLayout: layoutState.flushLayout,
+    commitDockTabs: tabModel.commitDockTabs,
     persistActiveDockTabs: tabModel.persistActiveDockTabs,
 });
 

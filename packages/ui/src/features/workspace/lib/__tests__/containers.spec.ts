@@ -22,15 +22,7 @@ const PAGE_TABS = ["session:s1", "environment", "settings"];
  * 右栏面板值域 = `DOCK_TAB_IDS`（含 `files`；树的面板身份）。
  * task-6（DSD-1453）：静态 `context` 页签已退役，不再是右栏值域成员。
  */
-const RIGHT_TABS = [
-    FILES_PANEL_ID,
-    "code",
-    "changes",
-    "monitor",
-    "members",
-    "agents",
-    "delegation",
-];
+const RIGHT_TABS = [FILES_PANEL_ID, "code", "changes", "monitor", "members", "delegation"];
 
 describe("containerOf（D-1545：归属只由 tab 决定，与形态无关）", () => {
     it("文件树（files 面板）→ right；页面/会话 → main；其余 dock 面板 → right", () => {

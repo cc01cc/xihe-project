@@ -161,19 +161,15 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     let scopeWorkspaceId = "";
     let scopeSessionId: string | null = null;
 
-    function rightTabsFromLayout(sessionId: string): DockTabId[] {
-        return options.layout.value.dockTabs.filter(
-            (id) =>
-                containerOfDockTab(id) === "right" &&
-                (paneTabView(id) !== SESSION_CONFIG_VIEW || paneTabSessionId(id) === sessionId),
-        );
-    }
-
-    function applyRightScopeToLayout(): void {
+    function applyRightScopeToLayout(collapseWhenEmpty = false): void {
         const mainTabs = options.layout.value.dockTabs.filter(
             (id) => containerOfDockTab(id) === "main",
         );
-        options.layout.value.dockTabs = [...mainTabs, ...scopedRightTabs.value];
+        const nextDockTabs = [...mainTabs, ...scopedRightTabs.value];
+        // The dock-tabs deep watcher must not copy another session's saved projection
+        // into the newly entered session while this write is in flight.
+        rightScopeProjectionGuard = scopedRightTabs.value.slice();
+        options.layout.value.dockTabs = nextDockTabs;
         const active = options.layout.value.activeDockTabs ?? {
             main: null,
             right: null,
@@ -183,6 +179,23 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             right: scopedActiveRightTab.value,
         };
         options.layout.value.activeDockTab = scopedActiveRightTab.value;
+        if (collapseWhenEmpty && scopedRightTabs.value.length === 0) {
+            options.layout.value.dockCollapsed = true;
+            options.layout.value.dockFocus = false;
+        }
+    }
+
+    function commitDockTabs(nextDockTabs: readonly DockTabId[]): void {
+        const nextRightTabs = nextDockTabs.filter(
+            (id) =>
+                containerOfDockTab(id) === "right" &&
+                (paneTabView(id) !== SESSION_CONFIG_VIEW ||
+                    paneTabSessionId(id) === options.sessionId()),
+        );
+        const nextMainTabs = nextDockTabs.filter((id) => containerOfDockTab(id) === "main");
+        rightScopeProjectionGuard = nextRightTabs.slice();
+        scopedRightTabs.value = nextRightTabs;
+        options.layout.value.dockTabs = [...nextMainTabs, ...nextRightTabs];
     }
 
     function persistRightScope(
@@ -192,6 +205,17 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     ): void {
         writeStoredSessionRightTabs(workspaceId, sessionId, state);
     }
+
+    /**
+     * D-1978 first open in a workspace: the geometry defaults still carry the
+     * right-rail seed (files + monitor) while no session has persisted a rail yet.
+     * That seed belongs to the first session only; once the rail reaches zero tabs
+     * it must stay zero, not be resurrected from the workspace snapshot.
+     */
+    let rightSeedConsumed = false;
+    /** Tabs of this session were restored from the session-scoped store, not the workspace seed. */
+    let rightScopePersisted = false;
+    let rightScopeProjectionGuard: DockTabId[] | null = null;
 
     /**
      * D-1978：右栏不是工作区的固定第二列，而是当前会话的辅助面板。
@@ -218,12 +242,28 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             if (!sessionId) {
                 scopedRightTabs.value = [];
                 scopedActiveRightTab.value = null;
-                applyRightScopeToLayout();
+                applyRightScopeToLayout(true);
                 return;
             }
 
             const stored = readStoredSessionRightTabs(workspaceId, sessionId);
-            scopedRightTabs.value = stored?.tabs ?? rightTabsFromLayout(sessionId);
+            // D-1978: the right rail belongs to one session. `xihe-layout-ws:<workspace>`
+            // only stores layout geometry + the current session's projection; it is not a
+            // seed for every session. Replaying it here put A's tabs into B on reload.
+            // The only seed is the first session opened by this mount; the workspace
+            // writer strips right-rail tabs after that, so later sessions cannot replay it.
+            const seededTabs =
+                !rightSeedConsumed && stored === null
+                    ? options.layout.value.dockTabs.filter(
+                          (id) => containerOfDockTab(id) === "right" && paneTabView(id) === null,
+                      )
+                    : [];
+            rightSeedConsumed = true;
+            // A seeded first-run rail is a legitimate session projection too: once
+            // written to the session store it must no longer be re-read from a
+            // workspace snapshot carrying a different session.
+            rightScopePersisted = true;
+            scopedRightTabs.value = stored?.tabs ?? seededTabs;
             scopedActiveRightTab.value = stored?.activeId ?? scopedRightTabs.value[0] ?? null;
             applyRightScopeToLayout();
             if (!stored) {
@@ -240,13 +280,24 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         () => options.layout.value.dockTabs,
         (tabs) => {
             if (!scopeSessionId) return;
+            if (rightScopeProjectionGuard !== null) {
+                const guarded = rightScopeProjectionGuard;
+                rightScopeProjectionGuard = null;
+                const rightInLayout = tabs.filter((id) => containerOfDockTab(id) === "right");
+                if (sameTabs(rightInLayout, guarded)) return;
+            }
             const next = tabs.filter(
                 (id) =>
                     containerOfDockTab(id) === "right" &&
                     (paneTabView(id) !== SESSION_CONFIG_VIEW ||
                         paneTabSessionId(id) === scopeSessionId),
             );
-            if (!sameTabs(scopedRightTabs.value, next)) scopedRightTabs.value = next;
+            // D-1978: after a session scope is established, the session store is the
+            // right-rail authority. Only a legacy workspace payload (no session store)
+            // seeds the rail; later workspace snapshots are geometry + main projection.
+            if (!rightScopePersisted && !sameTabs(scopedRightTabs.value, next)) {
+                scopedRightTabs.value = next;
+            }
             const activeId =
                 options.layout.value.activeDockTabs?.right ?? options.layout.value.activeDockTab;
             if (isDockTabId(activeId) && next.includes(activeId)) {
@@ -281,6 +332,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         ([tabs, activeId]) => {
             if (!scopeWorkspaceId || !scopeSessionId) return;
             persistRightScope(scopeWorkspaceId, scopeSessionId, { tabs, activeId });
+            rightScopePersisted = true;
         },
         { deep: true },
     );
@@ -773,6 +825,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         closeDockTab,
         openPanelByView,
         openSessionConfigTab,
+        commitDockTabs,
         persistActiveDockTabs,
     };
 }
