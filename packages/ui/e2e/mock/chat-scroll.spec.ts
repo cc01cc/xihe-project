@@ -29,7 +29,8 @@ test.describe("Chat Scroller", () => {
         });
 
         const chat = new ChatPage(page);
-        await chat.goto("scroll-session");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/scroll-session");
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(page.locator("text=Message 0")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
@@ -83,7 +84,10 @@ test.describe("Chat Scroller", () => {
         });
 
         const chat = new ChatPage(page);
-        await chat.goto("auto-scroll-session");
+        await page.goto(
+            "/workbench/11111111-1111-4111-8111-111111111111/session/auto-scroll-session",
+        );
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(page.locator("text=Message 0")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await page.waitForFunction(

@@ -24,6 +24,7 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const SESSION_ID = "bl340-anchor-session";
 const TOTAL = 240;
+const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 // task-37：End 跳到底的阈值取自 **1200 条消息**的读数（`.tmp/xh/task31b/jump1200-summary.json`，187 样本），
 // 因此必须跑在同规模夹具上。240 条夹具上同一协议实测库写尾部到 21 次（36 样本，`.tmp/xh/task31b/quiet12.log`）
 // 且在 20 次上限上直接假红 —— 规模不同，读数不可互换。
@@ -116,7 +117,8 @@ async function installJumpWriteStub(page: Page): Promise<void> {
 
 /** 从 40% 处按一次真实 End，逐帧采 `scrollTop`，返回收敛时间/库写/最大单次补偿。 */
 async function measureEndJump(page: Page, chat: ChatPage): Promise<JumpSample> {
-    await chat.goto(JUMP_SESSION_ID);
+    await page.goto(`/workbench/${WORKSPACE_ID}/session/${JUMP_SESSION_ID}`);
+    await chat.input.waitFor({ state: "visible" });
     await page
         .locator('[data-testid="virtual-top-spacer"]')
         .first()
@@ -333,7 +335,8 @@ test.describe("BL-340：上滚时窗口换页不得回跳", () => {
         stepPx: number,
     ): Promise<{ sequence: number[]; heights: number[]; firstRows: string[] }> {
         const chat = new ChatPage(page);
-        await chat.goto(SESSION_ID);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
+        await chat.input.waitFor({ state: "visible" });
         await page
             .locator('[data-testid="virtual-top-spacer"]')
             .first()
@@ -504,7 +507,8 @@ test.describe("BL-340：上滚时窗口换页不得回跳", () => {
         const chat = new ChatPage(page);
         const firstJumps: number[] = [];
         for (let run = 0; run < 3; run += 1) {
-            await chat.goto(SESSION_ID);
+            await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
+            await chat.input.waitFor({ state: "visible" });
             const { sequence } = await scrollUpSequence(page, 8, 500);
             let firstJump = 0;
             for (let index = 1; index < sequence.length; index += 1) {

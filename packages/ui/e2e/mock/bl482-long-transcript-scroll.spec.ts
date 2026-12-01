@@ -22,6 +22,7 @@ import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 const SESSION_ID = "bl482-long-transcript";
 /** 千条级：显著高于 `DEFAULT_VIRTUAL_MIN_ROWS`=150，且远超"一屏能放下"的量级。 */
 const TOTAL = 1_200;
+const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 /**
  * 产品侧「最近 500 条」上限（PLAN-0670 M2d.3）：注入 1200 条时窗口表里保留最后 500 条，
@@ -133,7 +134,8 @@ test.describe("PLAN-0753 M4：千条级长会话窗口化滚动留证", () => {
     test("千条级：窗口恒定有界、可到顶到底、占位与视口同步", async ({ page }, testInfo) => {
         test.setTimeout(LONG_TIMEOUT_MS * 2);
         const chat = new ChatPage(page);
-        await chat.goto(SESSION_ID);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         // 窗口化生效的产品可见标志：占位 spacer 只在 virtualizationActive 时渲染。
         await expect(page.locator('[data-testid="virtual-top-spacer"]')).toHaveCount(1, {

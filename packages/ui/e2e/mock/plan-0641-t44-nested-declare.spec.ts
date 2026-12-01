@@ -3,6 +3,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { copyForKey } from "../helpers/select";
+import { openDockPanel } from "../helpers/dock";
 
 /**
  * PLAN-0641 T4.4（design §6.3 row 4，B6=(a)，contract F4）—— **task-945 按 task-939 的新 IA 重写**。
@@ -93,7 +94,8 @@ test.describe("PLAN-0641 T4.4 nested-repo declare entry (mock, tree-row IA)", ()
             },
         );
 
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
 
         const tree = page.getByTestId("workspace-file-tree");
         await expect(tree).toBeVisible({ timeout: LONG_TIMEOUT_MS });

@@ -24,6 +24,7 @@ const SESSION_ID = "bl382-prepend-full";
 const TOTAL = 1_200;
 const RETAINED = 500;
 const OLDEST_RETAINED = TOTAL - RETAINED;
+const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const CURSOR = "mock-page-1";
 const EVIDENCE_DIR = process.env.XH_0753_EVIDENCE_DIR;
 const FOLD_BANNER_TEXT = `更早的 ${TOTAL - RETAINED} 条消息已折叠`;
@@ -271,7 +272,8 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
         // timeout-exempt: 连点 20 次分页 + 每次几何稳定等待
         test.setTimeout(60_000); // timeout-exempt: 千条级多轮滚动采样 + 几何稳定等待
         const chat = new ChatPage(page);
-        await chat.goto(SESSION_ID);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await waitForVirtualization(page);
         const shot = async (name: string): Promise<void> => {
@@ -439,7 +441,8 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
         );
 
         const chat = new ChatPage(page);
-        await chat.goto(realisticSession);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${realisticSession}`);
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await waitForVirtualization(page);
 
@@ -516,7 +519,8 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
         );
 
         const chat = new ChatPage(page);
-        await chat.goto(smallSession);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${smallSession}`);
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         const before = await readSample(page);
         const button = page.locator('[data-testid="load-older-messages"]');
@@ -591,7 +595,8 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
         );
 
         const chat = new ChatPage(page);
-        await chat.goto(mcapSession);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${mcapSession}`);
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         let beforeRequests = 0;
         page.on("request", (request) => {

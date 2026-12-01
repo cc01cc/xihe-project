@@ -2,6 +2,7 @@
 import { expect, test } from "./helpers/mock-test";
 import { MOCK_WORKSPACE_ID, setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { openDockPanel } from "../helpers/dock";
 
 /**
  * task-534 判据①：**真浏览器**取 dotfile / 空目录 / 空 logs 的 computed 样式。
@@ -43,7 +44,8 @@ test.describe("task-534 树视觉判据（真浏览器 computed style）", () =>
             localStorage.setItem("xihe-mock-filetree", JSON.stringify(tree));
         }, SEED);
 
-        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}`);
+        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}/session/session-1`);
+        await openDockPanel(page, "files");
         await expect(page.getByText("README.md")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         // 取色对象 = **承载文字的子节点**，不是行按钮本身。

@@ -24,6 +24,7 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 const SESSION_ID = "bl316-virtual-session";
 /** `DEFAULT_VIRTUAL_MIN_ROWS` = 150，必须显著越过阈值才谈得上"窗口化生效"。 */
 const TOTAL = 240;
+const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 test.describe("BL-316：长会话只渲染窗口内的行", () => {
     let failures: PageFailures;
@@ -68,7 +69,8 @@ test.describe("BL-316：长会话只渲染窗口内的行", () => {
 
     test("renders a bounded window instead of the whole transcript", async ({ page }) => {
         const chat = new ChatPage(page);
-        await chat.goto(SESSION_ID);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         /**
@@ -156,7 +158,8 @@ test.describe("BL-316：长会话只渲染窗口内的行", () => {
      */
     test("keeps user scroll position while the window swaps pages", async ({ page }) => {
         const chat = new ChatPage(page);
-        await chat.goto(SESSION_ID);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
+        await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(page.locator('[data-testid="virtual-top-spacer"]')).toHaveCount(1, {
             timeout: LONG_TIMEOUT_MS,

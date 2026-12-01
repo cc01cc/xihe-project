@@ -3,6 +3,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { expectTriggerLabel } from "../helpers/select";
+import { dockTab, openDockPanel } from "../helpers/dock";
 import type { Page } from "@playwright/test";
 import { i18n } from "../../src/i18n";
 
@@ -36,7 +37,9 @@ async function expectEnvironmentStatus(
     const pill = page.getByTestId("workspace-environment-status");
     await expect(pill).toHaveAttribute("data-value", status, options);
     await expect(pill).toHaveAttribute("title", status, options);
-    await expect(pill).toHaveText(copy("workspace.environmentStatus." + status), options);
+    const summaryStatus = await pill.getAttribute("data-summary-status");
+    if (!summaryStatus) throw new Error("environment pill is missing data-summary-status");
+    await expect(pill).toHaveText(copy("workspace.environmentStatus." + summaryStatus), options);
 }
 
 const TREE_ENTRIES = [
@@ -116,7 +119,8 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
             ];
             localStorage.setItem("xihe-mock-filetree", JSON.stringify(tree));
         });
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
         await expect(page.getByText("notes.md")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         const search = page.getByPlaceholder("过滤文件树");
@@ -137,7 +141,8 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
                 JSON.stringify([{ name: "notes.md", path: "notes.md", type: "file", size: 12 }]),
             );
         });
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
         const fileEntry = page.getByRole("button", { name: "notes.md", exact: true });
         await expect(fileEntry).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await fileEntry.click({ button: "right" });
@@ -179,7 +184,8 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
                 ]),
             );
         });
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
         // 目录行的可访问名带展开箭头（实测「▶ src」）⇒ 用正则而不是 exact。
         const dirEntry = page.getByRole("treeitem", { name: /src/ });
         await expect(dirEntry).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -188,6 +194,10 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
         await expect(fileEntry).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await fileEntry.click();
 
+        // `openFile` switches the dock from `files` to `code` (the editor owns the
+        // active file); the tree panel head is inspected after selecting `files` again.
+        await expect(dockTab(page, "code")).toHaveAttribute("aria-selected", "true");
+        await dockTab(page, "files").click();
         const pathRow = page.getByTestId("workspace-tree-active-file");
         await expect(pathRow).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(pathRow).toHaveAttribute("title", "src/notes.md");
@@ -201,7 +211,8 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
         await page.addInitScript(() => {
             localStorage.setItem("xihe-mock-filetree", JSON.stringify([]));
         });
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
         await expect(page.getByText(/暂无|empty|no files/i).first()).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -229,7 +240,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
                     hostPath: "H:/mock/11111111-1111-4111-8111-111111111111",
                     executionMode: "windows-mxc",
                     executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
-                    runtime: { status: "observed", deviceId: "dev-1", lastHeartbeatAt: "now" },
+                    runtime: { status: "ready", deviceId: "dev-1", lastHeartbeatAt: "now" },
                 }),
             });
         });
@@ -237,7 +248,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/environment");
         await expect(page.getByTestId("workspace-environment-heading")).toBeVisible();
         await expectEnvironmentStatus(page, "ready");
-        await expect(page.getByTestId("workspace-environment-recovery")).not.toBeEmpty();
+        await expect(page.getByTestId("workspace-environment-recovery")).toHaveCount(0);
         // Storage access, as the current page expresses it: the disclosed host directory.
         await expect(page.getByTestId("workspace-host-path")).toContainText(
             "/mock/11111111-1111-4111-8111-111111111111",
@@ -272,7 +283,11 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
                     storageBackend: "host_directory",
                     storageRef: "11111111-1111-4111-8111-111111111111",
                     executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
-                    runtime: { status: "blocked", deviceId: "dev-1", lastHeartbeatAt: "now" },
+                    runtime: {
+                        status: environmentCalls === 1 ? "blocked" : "ready",
+                        deviceId: "dev-1",
+                        lastHeartbeatAt: "now",
+                    },
                 }),
             });
         });

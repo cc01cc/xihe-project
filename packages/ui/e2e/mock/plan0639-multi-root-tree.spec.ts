@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { openDockPanel } from "../helpers/dock";
 
 /**
  * PLAN-0639 M2 (design §5 candidate ①): the file tree renders one group per declared
@@ -76,7 +77,8 @@ test.describe("PLAN-0639 M2 multi-root file tree groups (mock)", () => {
     test("single-root workspace renders flat, without group headers", async ({ page }) => {
         await setupMockAuth(page);
         await seedRootTrees(page);
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
 
         await expect(page.getByRole("button", { name: ALPHA_FILE, exact: true })).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
@@ -103,7 +105,8 @@ test.describe("PLAN-0639 M2 multi-root file tree groups (mock)", () => {
             ],
         });
         await seedRootTrees(page);
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
 
         const headers = page.getByTestId("workspace-tree-root-header");
         await expect(headers).toHaveCount(2);
@@ -144,7 +147,8 @@ test.describe("PLAN-0639 M2 multi-root file tree groups (mock)", () => {
             ],
         });
         await seedRootTrees(page);
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+        await openDockPanel(page, "files");
 
         const headers = page.getByTestId("workspace-tree-root-header");
         await expect(headers).toHaveCount(2);
