@@ -41,7 +41,7 @@ async function gotoMembers(page: Page, dark: boolean): Promise<void> {
             [THEME_KEY],
         );
     }
-    await page.goto(`/workspace/${WORKSPACE_ID}/members`, { waitUntil: "load" });
+    await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
     await settle(page);
 }
 

@@ -59,7 +59,7 @@ test.describe("PLAN-276: Task Continuity E2E", () => {
 
         test("SSE token events stream correctly", async ({ page }) => {
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
@@ -113,7 +113,7 @@ test.describe("PLAN-276: Task Continuity E2E", () => {
             });
 
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
@@ -142,7 +142,7 @@ test.describe("PLAN-276: Task Continuity E2E", () => {
             });
 
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
@@ -165,7 +165,7 @@ test.describe("PLAN-276: Task Continuity E2E", () => {
     test.describe("TaskPlan event structure", () => {
         test("taskplan events have correct structure", async ({ page }) => {
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 

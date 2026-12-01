@@ -42,7 +42,7 @@ test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接�
         await setupMockAuth(page, {});
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "T264" }] });
 
-        await page.goto(`/workspace/${MOCK_WORKSPACE_ID}/environment`);
+        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}/environment`);
 
         const bar = page.locator('[data-testid="workspace-status-bar"]');
         await bar.waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
@@ -75,7 +75,7 @@ test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接�
 
         // ① 会话页（WorkspaceView 订阅 SSE，mock 默认 hold 长流）：连接态必须真到达 connected。
         //    这一腿证明状态栏读数是活的 store 通道，不是硬编码 disconnected。
-        await page.goto(`/workspace/${MOCK_WORKSPACE_ID}/`);
+        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}/`);
         await expect(connection).toHaveAttribute("data-connection-state", "connected", {
             timeout: EXPECT_TIMEOUT_MS,
         });

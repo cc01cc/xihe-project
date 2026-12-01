@@ -59,7 +59,7 @@ const PIDS = MOCK_AGENT_PRINCIPAL_IDS;
  * **6 条的断言原意整体保留**，一个判据都不用改写。</p>
  */
 async function openAgentsPanel(page: Page): Promise<void> {
-    await page.goto(`/workspace/${MOCK_AGENT_WORKSPACE_ID}/members`);
+    await page.goto(`/workbench/${MOCK_AGENT_WORKSPACE_ID}/members`);
     await expect(page.getByTestId("workspace-members-page")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });

@@ -249,7 +249,7 @@ for (const role of ["VIEWER", "EDITOR"] as const) {
         page,
     }) => {
         const { calls } = await bootConfigTab(page, role);
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
 
         // ① 面没被按角色藏掉，而且不是错误态。
         await expect(page.getByTestId("ws-settings-config")).toHaveCount(1);
@@ -268,7 +268,7 @@ test("扫描器自证（OWNER 可写）：同一函数必须扫出具名写控�
     page,
 }) => {
     const { calls } = await bootConfigTab(page, "OWNER");
-    await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
+    await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
 
     await expect(page.getByTestId("ws-settings-config")).toHaveCount(1);
     await expectDomainsRendered(page);

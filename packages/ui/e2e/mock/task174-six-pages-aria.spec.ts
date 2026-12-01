@@ -64,12 +64,12 @@ interface PageCase {
 }
 
 const PAGES: readonly PageCase[] = [
-    { slug: "01-sessions", url: `/workspace/${WORKSPACE_ID}/` },
-    { slug: "02-environment", url: `/workspace/${WORKSPACE_ID}/environment` },
-    { slug: "03-scheduled-tasks", url: `/workspace/${WORKSPACE_ID}/scheduled-tasks` },
-    { slug: "04-resources", url: `/workspace/${WORKSPACE_ID}/resources` },
-    { slug: "05-settings", url: `/workspace/${WORKSPACE_ID}/settings` },
-    { slug: "06-members", url: `/workspace/${WORKSPACE_ID}/members` },
+    { slug: "01-sessions", url: `/workbench/${WORKSPACE_ID}/` },
+    { slug: "02-environment", url: `/workbench/${WORKSPACE_ID}/environment` },
+    { slug: "03-scheduled-tasks", url: `/workbench/${WORKSPACE_ID}/scheduled-tasks` },
+    { slug: "04-resources", url: `/workbench/${WORKSPACE_ID}/resources` },
+    { slug: "05-settings", url: `/workbench/${WORKSPACE_ID}/settings` },
+    { slug: "06-members", url: `/workbench/${WORKSPACE_ID}/members` },
 ];
 
 test.describe("task-174 判据②：六页面容器行与 aria-current", () => {

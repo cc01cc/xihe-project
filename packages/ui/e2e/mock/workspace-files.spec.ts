@@ -116,7 +116,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
             ];
             localStorage.setItem("xihe-mock-filetree", JSON.stringify(tree));
         });
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         await expect(page.getByText("notes.md")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         const search = page.getByPlaceholder("过滤文件树");
@@ -137,7 +137,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
                 JSON.stringify([{ name: "notes.md", path: "notes.md", type: "file", size: 12 }]),
             );
         });
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         const fileEntry = page.getByRole("button", { name: "notes.md", exact: true });
         await expect(fileEntry).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await fileEntry.click({ button: "right" });
@@ -179,7 +179,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
                 ]),
             );
         });
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         // 目录行的可访问名带展开箭头（实测「▶ src」）⇒ 用正则而不是 exact。
         const dirEntry = page.getByRole("treeitem", { name: /src/ });
         await expect(dirEntry).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -201,7 +201,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
         await page.addInitScript(() => {
             localStorage.setItem("xihe-mock-filetree", JSON.stringify([]));
         });
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         await expect(page.getByText(/暂无|empty|no files/i).first()).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -234,7 +234,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
             });
         });
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/environment");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/environment");
         await expect(page.getByTestId("workspace-environment-heading")).toBeVisible();
         await expectEnvironmentStatus(page, "ready");
         await expect(page.getByTestId("workspace-environment-recovery")).not.toBeEmpty();
@@ -293,7 +293,7 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
             });
         });
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/environment");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/environment");
         await expectEnvironmentStatus(page, "blocked");
         await expect(page.getByTestId("workspace-prepare-card")).toBeVisible();
         const prepareButton = page.getByTestId("workspace-prepare-button");

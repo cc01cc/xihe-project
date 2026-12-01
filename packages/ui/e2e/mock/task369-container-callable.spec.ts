@@ -32,7 +32,7 @@ import {
     TREE_WIDTH_MAX,
 } from "../../src/composables/useWorkspaceLayout";
 
-const WORKSPACE_PATH = "/workspace/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 const TREE_TAB_TITLE = "展开文件树";
 
 async function openWorkbench(page: Page): Promise<void> {

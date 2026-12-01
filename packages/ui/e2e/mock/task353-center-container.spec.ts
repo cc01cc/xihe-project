@@ -33,7 +33,7 @@ import { resolve } from "node:path";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { TREE_COLLAPSED_WIDTH, TREE_WIDTH_DEFAULT } from "../../src/composables/useWorkspaceLayout";
 
-const WORKSPACE_PATH = "/workspace/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 /** 图落 gitignored 的 `.tmp`（A03 仓库根上一级 = one 根），不进产品仓库。 */
 const SHOT_DIR = resolve(process.cwd(), "../../../.tmp/xh/task-353");
 

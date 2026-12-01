@@ -445,7 +445,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             await mockSessionProjections(page, SESSION_ID);
 
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}?color=${item.param}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}?color=${item.param}`,
                 {
                     waitUntil: "load",
                 },
@@ -606,7 +606,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             await installApprovalSSE(page);
 
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}?color=${item.param}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}?color=${item.param}`,
                 {
                     waitUntil: "load",
                 },
@@ -749,7 +749,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         });
         await mockSessionProjections(page, SESSION_ID);
 
-        await page.goto(`/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`, {
+        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`, {
             waitUntil: "load",
         });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -911,7 +911,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         await installPolicyModeRoute(page);
         await installApprovalSSE(page);
 
-        await page.goto(`/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`, {
+        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`, {
             waitUntil: "load",
         });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });

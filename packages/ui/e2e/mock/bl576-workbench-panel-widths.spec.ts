@@ -29,7 +29,7 @@ import type { Page } from "@playwright/test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { DOCK_WIDTH_MAX, DOCK_WIDTH_MIN } from "../../src/composables/useWorkspaceLayout";
 
-const WORKSPACE_PATH = "/workspace/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 
 interface PanelGeometry {
     /** 工作台这一行的可用宽（= 中栏列 + 右栏，不含导航）。 */

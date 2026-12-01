@@ -195,7 +195,7 @@ test.describe("PLAN-0626 M3: workspace Agent management in the dock `agents` tab
         //   ① `dock-tab-agents` aria-selected —— 断言目标已不存在（WorkspaceDock.vue 的 tab 集合里没有 agents）；
         //   ② `modal-backdrop` count=0 —— 成员页是**路由页**、不是浮层，该断言在此**恒真**（D-1281 要消灭的
         //      正是「看着还在、其实什么都没验」的绿）。页签选中态由 `task174-a1-judges.spec.ts:52-57` 承担。
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`);
         // task-1410：成员页是一份合并列表，`WorkspaceAgentsPanel` 恒挂载 ⇒ 不再有「智能体」页签要点。
 
         const panel = page.getByTestId("workspace-agent-management-dialog");
@@ -255,7 +255,7 @@ test.describe("PLAN-0626 M3: deep links keep reaching the whole-page routes", ()
 
     // task-206：标题里原来的「…and the agents tab opens there」已随 A1 失效（打开面板必然离开会话页，
     // 详见用例末尾注释）⇒ 标题同步收窄到**仍然成立**的那半句，避免标题承诺一个不存在的断言。
-    test("a direct /workspace/:id/session/:sessionId load still renders that session", async ({
+    test("a direct /workbench/:id/session/:sessionId load still renders that session", async ({
         page,
     }) => {
         const pageErrors: string[] = [];
@@ -281,14 +281,14 @@ test.describe("PLAN-0626 M3: deep links keep reaching the whole-page routes", ()
         });
 
         // Direct entry (no in-app navigation) — the deep-link contract from D26-05.
-        await page.goto(`/workspace/${WORKSPACE_ID}/session/${DEEP_SESSION_ID}`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${DEEP_SESSION_ID}`);
 
         await expect(page.getByTestId("workspace-conversation")).toBeVisible();
         // The routed session id was actually used (not the workspace fallback).
         await expect(page.getByTestId("workspace-session-title")).toContainText("Deep Session");
         await expect(page.getByTestId("chat-input")).toBeVisible();
         await expect(page).toHaveURL(
-            new RegExp(`/workspace/${WORKSPACE_ID}/session/${DEEP_SESSION_ID}$`),
+            new RegExp(`/workbench/${WORKSPACE_ID}/session/${DEEP_SESSION_ID}$`),
         );
 
         // task-206（Lead 裁定 A，2026-11-15）：**意图二在这里消失，且不是删掉了事**。

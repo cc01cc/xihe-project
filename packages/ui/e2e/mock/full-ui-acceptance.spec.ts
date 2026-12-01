@@ -156,7 +156,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
 
         const routes = [
             {
-                path: "/workspace/11111111-1111-4111-8111-111111111111/session/session-1",
+                path: "/workbench/11111111-1111-4111-8111-111111111111/session/session-1",
                 marker: page.locator("textarea"),
             },
             {
@@ -176,13 +176,13 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
                 marker: page.getByTestId("settings-monitoring-heading"),
             },
             {
-                path: "/workspace/11111111-1111-4111-8111-111111111111",
+                path: "/workbench/11111111-1111-4111-8111-111111111111",
                 // C3 (task-217): page tabs retired from the tab bar; the workspace
                 // page identity marker is the secondary-nav "会话" entry.
                 marker: page.getByTestId("workspace-nav-sessions"),
             },
             {
-                path: "/workspace/11111111-1111-4111-8111-111111111111/environment",
+                path: "/workbench/11111111-1111-4111-8111-111111111111/environment",
                 marker: page.getByTestId("workspace-environment-heading"),
             },
         ];
@@ -202,7 +202,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
         await mockSettingsApis(page);
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/session/session-1");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         // D-1229：栏头不再是工作区名按钮 ⇒ 导航走 rail 的「工作台」模块（激活态也钉在它上面）。
         await page.getByTestId("global-rail-module-workbench").click();
         await expect(page).toHaveURL(/\/workspace\/11111111-1111-4111-8111-111111111111$/);
@@ -282,7 +282,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
                 ],
             },
         });
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/session/session-search");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-search");
         await expect(page.getByText("keep this result")).toBeVisible();
         await page.getByTestId("message-search-toggle").click();
         await page.getByPlaceholder("搜索消息…").fill("keep");
@@ -502,7 +502,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         // `/resources/mcp?layer=WORKSPACE` 自 D-1432 起只渲染**指路卡**（`WorkspaceLayerMovedNotice`）——
         // 旧路径上没有 `mcp-config-textarea`，`fill` 会一直等不到元素（task-141 修前那 30 s 超时即此）。
         // 断言意图不变：非法 JSON ⇒ 就地报「JSON 格式无效」、不提交。
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings?tab=mcp");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=mcp");
         const mcpPanel = page.getByTestId("ws-settings-mcp");
         await expect(mcpPanel).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await mcpPanel.getByTestId("mcp-config-textarea").fill("{invalid");
@@ -553,7 +553,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
             });
         });
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings?tab=knowledge");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=knowledge");
         await page.locator('input[type="file"]').setInputFiles({
             name: "guide.md",
             mimeType: "text/markdown",
@@ -592,7 +592,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             });
         });
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         // W4 (PLAN-0328 T3.7) chat-first layout: the file tree stays expanded, but the
         // editor now lives in the right dock's code panel; task-137 后入口 = 行尾开合图标 →
         // 右栏「+」→ 选「代码」（旧工具栏六图标已下线）。
@@ -651,7 +651,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             }),
         );
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         await page.reload();
         await page.getByTestId("workspace-toolbar-files-mobile").click();
         await expect(page.getByTestId("mobile-files-sheet")).toBeVisible();
@@ -734,7 +734,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             });
         });
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         // W4 (PLAN-0328 T3.7): the PDF preview renders inside the code panel.
         // 树在 `files` 页签里；先选它再点文件，点完 workbench 自动激活 `code` 页签。
         await openDockPanel(page, "files");
@@ -804,7 +804,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             });
         });
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
         // W4 (PLAN-0328 T3.7): every FileEditor branch renders inside the code panel.
         // 每切一个文件都要先回到 `files` 页签：`code` 激活时树面板体是卸载的（非 sticky）。
         await openDockPanel(page, "files");
@@ -868,7 +868,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
                 },
             });
         });
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/session/session-1");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         await expect(page.locator("textarea")).toBeVisible();
         await page.getByTitle("截取屏幕").click();
         await expect(page.getByTestId("selected-attachment")).toBeVisible({

@@ -68,7 +68,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
 
         test("approval_request event triggers approval modal with tool info", async ({ page }) => {
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
@@ -101,7 +101,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
 
         test("approval modal shows approve and reject buttons", async ({ page }) => {
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
@@ -140,7 +140,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
         // e2e/real/full-ui-acceptance.spec.ts:793（编辑文件 → 「差异」→ workspace-diff-viewer 可见）。
         test("retires the self-injected diff fixture", async ({ page }) => {
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
             // 退休判据：页面里不再存在旧的自造夹具 testid（真要测差异走真实入口）。
@@ -160,7 +160,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
             });
 
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
@@ -194,7 +194,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
             });
 
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,
             );
             await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 

@@ -18,7 +18,7 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 async function openSettings(page: Page): Promise<void> {
-    await page.goto(`/workspace/${WORKSPACE_ID}/settings`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/settings`);
     await expect(page.getByTestId("workspace-settings-page"), "settings page mounts").toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
@@ -29,7 +29,7 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
         await setupMockAuth(page); // 默认 workspaceRole = OWNER
         await setupMockSessions(page, { sessions: [] });
         // task-236（M4-3）：成员提升为一级页 —— OWNER 在 /members 看到成员面板本体。
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`);
         await expect(
             page.getByTestId("workspace-members-page"),
             "members page visible for OWNER",
@@ -63,7 +63,7 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
             page.getByTestId("ws-settings-edit"),
             "VIEWER has no manage block",
         ).toHaveCount(0);
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`);
         await expect(
             page.getByTestId("ws-members-panel"),
             "VIEWER must not see the members panel",
@@ -83,7 +83,7 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
         await setupMockSessions(page, {
             sessions: [{ id: "viewer-session", title: "Viewer Chat" }],
         });
-        await page.goto(`/workspace/${WORKSPACE_ID}/session/viewer-session`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/viewer-session`);
         await expect(page.getByTestId("chat-input"), "composer available for VIEWER").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

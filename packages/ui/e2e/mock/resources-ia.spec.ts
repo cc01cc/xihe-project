@@ -47,7 +47,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
             permissionAtoms: permissionAtomsWithout("MANAGE_ROLES"),
         });
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/session/session-1");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         const rail = page.getByTestId("global-rail-module-resources");
         await expect(rail).toBeVisible();
         // 计数口径（`task-11` 起 5，此前 4）：rail 把 `GLOBAL_MODULES` 劈成主区（除 `settings`
@@ -290,7 +290,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
             }),
         );
 
-        await page.goto(`/workspace/11111111-1111-4111-8111-111111111111/settings?tab=skills`);
+        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/settings?tab=skills`);
         // D-1432/task-41：WORKSPACE 层技能面板的宿主是**工作区设置的 skills tab**（资源区只剩指路卡）。
         await expect(page.getByTestId("ws-settings-skills")).toBeVisible();
         await expect(page.getByTestId("workspace-skills-panel")).toBeVisible();
@@ -443,7 +443,7 @@ test.describe("本工作区技能 · 读失败必须显式", () => {
             }),
         );
 
-        await page.goto(`/workspace/11111111-1111-4111-8111-111111111111/settings?tab=skills`);
+        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/settings?tab=skills`);
         await expect(page.getByTestId("workspace-skills-error")).toBeVisible();
         await expect(page.getByTestId("workspace-skills-retry")).toBeVisible();
         await expect(page.getByTestId("workspace-skills-empty")).toHaveCount(0);

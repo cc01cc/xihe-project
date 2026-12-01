@@ -15,7 +15,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
  * y=0 仍是 32px 导航带（`workspace-secondary-nav`）⇒ 会话页比它**少一条 32px 带**。
  */
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-const CHAT_PATH = `/workspace/${WORKSPACE_ID}/session/session-1`;
+const CHAT_PATH = `/workbench/${WORKSPACE_ID}/session/session-1`;
 
 /** 与会话页同一套桩（沿用 viewport-matrix 的口径：config/provider/mcp/environment 全给显式桩）。 */
 async function setupFixtures(page: Page) {
@@ -91,7 +91,7 @@ test.describe("task-118：会话页不挂工作区级导航带", () => {
         await expect(page.getByTestId("workspace-secondary-nav")).toHaveCount(0);
         await expect(page.locator('[data-testid^="workspace-nav-"]')).toHaveCount(0);
         // 反证：同一个工作区的成员页仍有导航带（否则"0"可能只是页面没加载完）。
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`);
         await expect(page.getByTestId("workspace-secondary-nav")).toBeVisible();
         await expect(page.locator('[data-testid^="workspace-nav-"]').first()).toBeVisible();
     });
@@ -132,14 +132,14 @@ test.describe("task-118：会话页不挂工作区级导航带", () => {
 
     test("工作区自己的页面入口不变：/members 与 /settings 均可达（深链合法）", async ({ page }) => {
         await setupFixtures(page);
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`);
         // 导航项来自路由表（useWorkspaceNav），本卡只保证导航带仍在、两个入口仍在。
         const navItems = page.locator('[data-testid^="workspace-nav-"]');
         await expect(navItems.first()).toBeVisible();
         expect(await navItems.count()).toBeGreaterThanOrEqual(6);
         await expect(page.getByTestId("workspace-nav-settings")).toBeVisible();
         await page.getByTestId("workspace-nav-settings").click();
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WORKSPACE_ID}/settings`));
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WORKSPACE_ID}/settings`));
     });
 
     /**

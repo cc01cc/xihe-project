@@ -126,7 +126,7 @@ for (const size of VIEWPORTS) {
 
         test("① 会话列表 / 工作区外壳", async ({ page }) => {
             await bootWorkspaceShell(page);
-            await page.goto(`/workspace/${WORKSPACE_ID}`);
+            await page.goto(`/workbench/${WORKSPACE_ID}`);
             await expect(page.getByTestId("sidebar")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });
@@ -135,7 +135,7 @@ for (const size of VIEWPORTS) {
 
         test("② 聊天 / composer", async ({ page }) => {
             await bootWorkspaceShell(page);
-            await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+            await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
             await expect(page.getByTestId("chat-input")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });
@@ -145,7 +145,7 @@ for (const size of VIEWPORTS) {
         test("③ TO 指派（发送栏）", async ({ page }) => {
             await bootWorkspaceShell(page);
             await setupMockParticipants(page, SESSION_ID);
-            await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+            await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
             // task-9（DSD-1458）：原「代发身份」speak-as 栏已并入收件人行，TO 多选在
             // `to-targets-bar`（RecipientField），外层行恒为 `composer-recipient-row`。
             await expect(page.getByTestId("to-targets-bar")).toBeVisible({
@@ -157,7 +157,7 @@ for (const size of VIEWPORTS) {
         test("④ 成员面板", async ({ page }) => {
             await bootWorkspaceShell(page);
             await serveMembersProjection(page);
-            await page.goto(`/workspace/${WORKSPACE_ID}/members`);
+            await page.goto(`/workbench/${WORKSPACE_ID}/members`);
             await expect(page.getByTestId("workspace-members-page")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });
@@ -176,7 +176,7 @@ for (const size of VIEWPORTS) {
         test("⑥ 审批浮层", async ({ page }) => {
             await bootWorkspaceShell(page);
             await serveApprovalDeps(page);
-            await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+            await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
             await expect(page.getByTestId("chat-input")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });
@@ -190,7 +190,7 @@ for (const size of VIEWPORTS) {
         test("⑦ 运行状态 / 环境", async ({ page }) => {
             await bootWorkspaceShell(page);
             await serveWorkspaceEnvironment(page);
-            await page.goto(`/workspace/${WORKSPACE_ID}/environment`);
+            await page.goto(`/workbench/${WORKSPACE_ID}/environment`);
             await expect(page.getByTestId("workspace-environment-heading")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });

@@ -93,7 +93,7 @@ test.describe("PLAN-0641 T4.4 nested-repo declare entry (mock, tree-row IA)", ()
             },
         );
 
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
 
         const tree = page.getByTestId("workspace-file-tree");
         await expect(tree).toBeVisible({ timeout: LONG_TIMEOUT_MS });

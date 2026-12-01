@@ -227,7 +227,7 @@ test.describe("workbench landing restores the last visited workspace page (task-
             }),
         });
 
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WS_A}/environment$`), {
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/environment$`), {
             timeout: EXPECT_TIMEOUT_MS,
         });
         // 反证：没被退格到工作区根（page 维度真的被消费，而不是「随便落一个工作区页」）。
@@ -244,7 +244,7 @@ test.describe("workbench landing restores the last visited workspace page (task-
             }),
         });
 
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WS_A}/session/${SESSION_ID}$`), {
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/session/${SESSION_ID}$`), {
             timeout: EXPECT_TIMEOUT_MS,
         });
     });
@@ -260,7 +260,7 @@ test.describe("workbench landing restores the last visited workspace page (task-
             }),
         });
 
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WS_A}$`), {
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}$`), {
             timeout: EXPECT_TIMEOUT_MS,
         });
         // 反向：没有被 B 的上一跳拖走。
@@ -291,8 +291,8 @@ test.describe("task-34（DSD-1476 ③）：真导航进内容页 ⇒ 回 /workbe
         });
 
         // ① 真导航进内容页：上一跳由 router.afterEach 写入（不是本 spec 手写的种子）。
-        await page.goto(`/workspace/${WS_A}/environment`);
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WS_A}/environment$`), {
+        await page.goto(`/workbench/${WS_A}/environment`);
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/environment$`), {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
@@ -313,7 +313,7 @@ test.describe("task-34（DSD-1476 ③）：真导航进内容页 ⇒ 回 /workbe
 
         // ② 冷启回 /workbench：必须落回环境页。
         await page.goto("/workbench");
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WS_A}/environment$`), {
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/environment$`), {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("workspace-picker")).toHaveCount(0);

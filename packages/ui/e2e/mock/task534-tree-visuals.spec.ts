@@ -43,7 +43,7 @@ test.describe("task-534 树视觉判据（真浏览器 computed style）", () =>
             localStorage.setItem("xihe-mock-filetree", JSON.stringify(tree));
         }, SEED);
 
-        await page.goto(`/workspace/${MOCK_WORKSPACE_ID}`);
+        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}`);
         await expect(page.getByText("README.md")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         // 取色对象 = **承载文字的子节点**，不是行按钮本身。

@@ -204,7 +204,7 @@ async function installCheckpointRoutes(page: Page, state: MockState) {
 }
 
 async function openChat(page: Page) {
-    await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
     // At mobile width the chat column lives inside `MobileChatSheet` and the composer is not in
     // the DOM until the sheet is opened; the entry point is the「Open chat」trigger (same flow as
     // `policy-management.spec.ts`'s mobile approval case). Desktop renders the composer inline.
@@ -265,7 +265,7 @@ test.describe("PLAN-0339 workspace slices", () => {
     });
 
     test("timeline and pending status remain separate views", async ({ page }) => {
-        await page.goto(`/workspace/${WORKSPACE_ID}`);
+        await page.goto(`/workbench/${WORKSPACE_ID}`);
         await expect(page.getByTestId("workspace-conversation")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });

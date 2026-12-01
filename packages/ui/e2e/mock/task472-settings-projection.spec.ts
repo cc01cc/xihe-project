@@ -118,7 +118,7 @@ test.describe("task-472 工作区设置页投影加载", () => {
         await stubBase(page);
         await stubProjection(page, true);
 
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=general`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=general`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
         await expect(page.getByTestId("ws-settings-edit")).toBeVisible();
     });
@@ -127,7 +127,7 @@ test.describe("task-472 工作区设置页投影加载", () => {
         await stubBase(page);
         await stubProjection(page, false);
 
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=general`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=general`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
         await expect(page.getByTestId("ws-settings-general")).toBeVisible();
         await expect(page.getByTestId("ws-settings-edit")).toHaveCount(0);
@@ -138,7 +138,7 @@ test.describe("task-472 工作区设置页投影加载", () => {
         await stubBase(page);
         await stubProjection(page, true);
 
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
         await expect(page.getByTestId("ws-settings-config")).toBeVisible();
         await expect.poll(() => editableControlCount(page)).toBeGreaterThan(0);
     });
@@ -147,7 +147,7 @@ test.describe("task-472 工作区设置页投影加载", () => {
         await stubBase(page);
         await stubProjection(page, false);
 
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=config`, { waitUntil: "load" });
         await expect(page.getByTestId("ws-settings-config")).toBeVisible();
         expect(await editableControlCount(page)).toBe(0);
     });

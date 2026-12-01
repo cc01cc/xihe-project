@@ -833,7 +833,7 @@ test.describe("task-125：D-1907 rev7 红线断言组（mock 车道，现在应�
         }));
         persist("redline-4-members-page", membersReading);
         console.log("[task125] 红线 4 成员页读数 " + JSON.stringify(membersReading));
-        expect(membersReading.url, "成员页仍是 /workspace/:id/members").toContain("/members");
+        expect(membersReading.url, "成员页仍是 /workbench/:id/members").toContain("/members");
         expect(membersReading.rightContainers, "成员页里不得出现会话右容器").toBe(0);
     });
 });

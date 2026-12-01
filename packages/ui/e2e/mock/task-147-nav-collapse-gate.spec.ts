@@ -43,7 +43,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-const WORKSPACE_PATH = `/workspace/${WORKSPACE_ID}`;
+const WORKSPACE_PATH = `/workbench/${WORKSPACE_ID}`;
 const LAYOUT_KEY = `xihe-layout-ws:${WORKSPACE_ID}`;
 const GLOBAL_KEY = "xihe-layout-global";
 

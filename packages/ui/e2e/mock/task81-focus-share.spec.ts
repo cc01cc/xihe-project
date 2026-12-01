@@ -37,7 +37,7 @@ import type { Page } from "@playwright/test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
-const WORKSPACE_PATH = "/workspace/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 
 /** 判据常量 —— 改这里 = 改判据，别在断言里散写数字。 */
 const MIN_SHARE = 0.999;

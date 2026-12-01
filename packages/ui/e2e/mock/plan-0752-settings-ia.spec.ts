@@ -177,7 +177,7 @@ test.describe("PLAN-0752 T2.5 工作区设置页 tab 形态（域段已随 task-
         // 判据 —— 旧深链不做 404、回落「常规」、容器与 tab 计数为 0、退役指路节点反查 0。
         for (const legacy of ["credentials", "knowledge"] as const) {
             await page.goto(
-                `/workspace/11111111-1111-4111-8111-111111111111/settings?tab=${legacy}`,
+                `/workbench/11111111-1111-4111-8111-111111111111/settings?tab=${legacy}`,
             );
             // task-253 起工作区设置页自带标题头（不再借用 SettingsLayerHeader 的「设置 › 工作区层」面包屑）。
             await expect(page.getByTestId("workspace-settings-header")).toBeVisible();
@@ -191,7 +191,7 @@ test.describe("PLAN-0752 T2.5 工作区设置页 tab 形态（域段已随 task-
 
         // task-236（M4-3）：成员提升为一级页（/workspace/:id/members）——设置页成员 tab 已撤
         // （BL-344 三态语义随面板迁入成员页）；D-1432 后存活容器 = 4 个（常规 + 配置 + MCP + 技能）。
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings");
         await expect(page.getByTestId("ws-settings-tab-general")).toBeVisible();
         await expect(page.getByTestId("ws-settings-tab-members")).toHaveCount(0);
         await expect(page.locator('[data-testid^="ws-settings-tab-"]')).toHaveCount(4);
@@ -388,7 +388,7 @@ test.describe("PLAN-0752 V12 移动端 375×812（三态记录）", () => {
         // (a) 删 —— 「工作区域段页在移动端无横向滚动」取样：域段页随 task-253 退役，改由
         //     「工作区设置页 tab 形态」承担移动端宽屏取样（见下方 goto /settings 变体）。
         //     留档证据（v12-workspace-domain-mobile.png）保留在 .local/evidence，不再随跑更新。
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings");
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
         // 本行与下面两条取样是 task-253 之后**尚未在车道首跑**的新断言（本卡不跑 Playwright）。
         // 首跑若 workspace-settings-header 因工作区拉取时序不稳而不可见，优先加 waitFor/断言前置等待，不要删断言。

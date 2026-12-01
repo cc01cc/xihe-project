@@ -104,7 +104,7 @@ test.describe("PLAN-0560 workspace settings", () => {
         page,
     }) => {
         // 工作区设置页：未知 tab 值落「常规」，不报错、不重定向。
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=workspace`, {
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=workspace`, {
             waitUntil: "load",
         });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
@@ -162,7 +162,7 @@ test.describe("PLAN-0560 workspace settings", () => {
                 }),
             );
         });
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
 
         // 常规区块只读：无编辑表单与删除入口。
@@ -176,7 +176,7 @@ test.describe("PLAN-0560 workspace settings", () => {
         // MCP 区块（**工作区设置 · mcp tab**）：JSON textarea 禁用、保存按钮不渲染。
         // D-1432/task-41 把 WORKSPACE 层 MCP 从资源区搬回设置页；资源区现在只有指路卡
         // （`WorkspaceLayerMovedNotice`）⇒ 断言对象换成 `ws-settings-mcp` 容器。
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=mcp`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=mcp`, { waitUntil: "load" });
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
         await expect(page.getByTestId("mcp-config-textarea")).toBeDisabled();
         await expect(page.getByTestId("mcp-config-save")).toHaveCount(0);
@@ -184,7 +184,7 @@ test.describe("PLAN-0560 workspace settings", () => {
 
     test("mobile toolbar collapses into ＋ and ⋯ overflow", async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto(`/workspace/${WORKSPACE_ID}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}`, { waitUntil: "load" });
 
         const newChat = page.getByTestId("workspace-toolbar-new-chat-mobile");
         const more = page.getByTestId("workspace-toolbar-more-mobile");
@@ -197,13 +197,13 @@ test.describe("PLAN-0560 workspace settings", () => {
         await assertNoHorizontalOverflow(page);
 
         await page.getByTestId("workspace-toolbar-more-settings").click();
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WORKSPACE_ID}/settings`));
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WORKSPACE_ID}/settings`));
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
 
         // 设置页头部动作组在 390 宽可用且无横向溢出。
         await expect(page.getByTestId("ws-settings-actions")).toBeVisible();
         await assertNoHorizontalOverflow(page);
         await page.getByTestId("ws-settings-back").click();
-        await expect(page).toHaveURL(new RegExp(`/workspace/${WORKSPACE_ID}$`));
+        await expect(page).toHaveURL(new RegExp(`/workbench/${WORKSPACE_ID}$`));
     });
 });

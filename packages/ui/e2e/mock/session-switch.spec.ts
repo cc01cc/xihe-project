@@ -55,7 +55,7 @@ test.describe("Session switch between chat and workspace", () => {
     });
 
     test("chat and workspace share the same session messages", async ({ page }) => {
-        await page.goto(`/workspace/${workspaceId}/session/${sessionId}`);
+        await page.goto(`/workbench/${workspaceId}/session/${sessionId}`);
         await expect(page.locator(`text=${userMessage}`)).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -63,7 +63,7 @@ test.describe("Session switch between chat and workspace", () => {
         // D-1229：左栏头改成区头（不再显示工作区名、也不再是导航按钮）⇒
         // 「回到工作区页」的入口是全局 rail 的「工作台」模块。
         await page.getByTestId("global-rail-module-workbench").click();
-        await page.waitForURL(`**/workspace/${workspaceId}`);
+        await page.waitForURL(`**/workbench/${workspaceId}`);
         await expect(page.locator(`text=${userMessage}`)).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -74,7 +74,7 @@ test.describe("Session switch between chat and workspace", () => {
             .getByTestId("session-item")
             .filter({ hasText: sessionTitle })
             .click();
-        await page.waitForURL(`**/workspace/${workspaceId}/session/${sessionId}`);
+        await page.waitForURL(`**/workbench/${workspaceId}/session/${sessionId}`);
         await expect(page.locator(`text=${userMessage}`)).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -88,7 +88,7 @@ test.describe("Session switch between chat and workspace", () => {
             ],
         });
 
-        await page.goto(`/workspace/${workspaceId}`);
+        await page.goto(`/workbench/${workspaceId}`);
         // task-365 D：就绪探针从「固定页签可见」换成「左栏面板可见」——
         // 同一个等待意图（页面已挂载），换一个仍然存在的对象。
         await expect(page.getByTestId("sidebar-panel")).toBeVisible({
@@ -103,7 +103,7 @@ test.describe("Session switch between chat and workspace", () => {
             .getByTestId("session-item")
             .filter({ hasText: "Other Session" })
             .click();
-        await page.waitForURL(`**/workspace/${workspaceId}/session/other-session`);
+        await page.waitForURL(`**/workbench/${workspaceId}/session/other-session`);
         await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -182,10 +182,10 @@ test.describe("Session switch between chat and workspace", () => {
         const firstHistory = page.waitForResponse((response) =>
             response.url().includes(`/api/v1/sessions/${firstSession}/messages`),
         );
-        await page.goto(`/workspace/${firstWorkspace}/session/${firstSession}`);
+        await page.goto(`/workbench/${firstWorkspace}/session/${firstSession}`);
         await firstHistory;
         await expect(page.getByText(firstMessage)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await page.goto(`/workspace/${secondWorkspace}/session/${secondSession}`);
+        await page.goto(`/workbench/${secondWorkspace}/session/${secondSession}`);
         await expect(page.getByText(secondMessage)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(page.getByText(firstMessage)).toHaveCount(0);
         expect(
@@ -239,7 +239,7 @@ test.describe("Session switch between chat and workspace", () => {
         const firstHistory = page.waitForResponse((response) =>
             response.url().includes(`/api/v1/sessions/${firstSession}/messages`),
         );
-        await page.goto(`/workspace/${firstWorkspace}/session/${firstSession}`);
+        await page.goto(`/workbench/${firstWorkspace}/session/${firstSession}`);
         await firstHistory;
         const input = page.locator('[data-testid="chat-input"]');
         await input.fill("start a long run");
@@ -248,11 +248,11 @@ test.describe("Session switch between chat and workspace", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        await page.goto(`/workspace/${secondWorkspace}/session/${secondSession}`);
+        await page.goto(`/workbench/${secondWorkspace}/session/${secondSession}`);
         const returnedHistory = page.waitForResponse((response) =>
             response.url().includes(`/api/v1/sessions/${firstSession}/messages`),
         );
-        await page.goto(`/workspace/${firstWorkspace}/session/${firstSession}`);
+        await page.goto(`/workbench/${firstWorkspace}/session/${firstSession}`);
         await returnedHistory;
         expect(historyReads).toBeGreaterThanOrEqual(2);
         await expect(page.getByText("replayed response")).toBeVisible({

@@ -25,7 +25,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { collectPageFailures, expectNoPageFailures } from "./helpers/page-failures";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
-const WORKSPACE_PATH = "/workspace/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 const LAYOUT_KEY = "xihe-layout-ws:11111111-1111-4111-8111-111111111111";
 const AUX_PANEL = '[data-testid="workspace-aux-panel"]';
 

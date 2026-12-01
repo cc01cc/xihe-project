@@ -22,7 +22,7 @@ const allRoutes: Route[] = [
     { path: "/register", name: "register", requiresAuth: false },
     { path: "/workspace", name: "workspace-default", requiresAuth: true },
     {
-        path: "/workspace/11111111-1111-4111-8111-111111111111/session/test-session",
+        path: "/workbench/11111111-1111-4111-8111-111111111111/session/test-session",
         name: "workspace-session",
         requiresAuth: true,
     },
@@ -40,7 +40,7 @@ const allRoutes: Route[] = [
         needsInstanceAdmin: true,
     },
     { path: "/settings/monitoring", name: "settings-monitoring", requiresAuth: true },
-    { path: "/workspace/ws-e2e-1", name: "workspace", requiresAuth: true },
+    { path: "/workbench/11111111-1111-4111-8111-111111111111", name: "workspace", requiresAuth: true },
 ];
 
 /**
@@ -113,7 +113,7 @@ for (const route of allRoutes) {
             });
         }
 
-        if (route.path === "/workspace/11111111-1111-4111-8111-111111111111/session/test-session") {
+        if (route.path === "/workbench/11111111-1111-4111-8111-111111111111/session/test-session") {
             await page.addInitScript(() => {
                 localStorage.setItem(
                     "xihe-sessions",

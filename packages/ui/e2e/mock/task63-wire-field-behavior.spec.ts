@@ -164,7 +164,7 @@ async function bootFreshTab(
     return probes;
 }
 
-const SETTINGS_URL = `/workspace/${WORKSPACE_ID}/settings`;
+const SETTINGS_URL = `/workbench/${WORKSPACE_ID}/settings`;
 
 /** 页签上下文里现在是什么（`hydrateWorkspace` 的 `writeTabWorkspace(current)` 写的就是**规范化后**的对象）。 */
 async function tabWorkspace(page: Page): Promise<Record<string, unknown>> {

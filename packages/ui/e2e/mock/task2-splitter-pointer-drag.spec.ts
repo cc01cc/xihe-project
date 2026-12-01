@@ -44,7 +44,7 @@ import {
     RAIL_WIDTH,
 } from "../../src/composables/useWorkspaceLayout";
 
-const WORKSPACE_PATH = "/workspace/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 
 interface Reading {
     /** nav 面板（splitter panel #1）的真实几何宽度（小数，别取整：取整会把 0.5px 的差别抹掉）。 */

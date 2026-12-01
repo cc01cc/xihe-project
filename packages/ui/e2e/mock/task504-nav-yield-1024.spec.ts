@@ -12,7 +12,7 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
  * 并给 1440 档一条**不得变差**的对照。</p>
  */
 
-const WORKSPACE_PATH = "/workspace/11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 const MAIN_MIN_WIDTH = 640;
 
 async function settle(page: Page): Promise<void> {

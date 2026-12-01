@@ -299,7 +299,7 @@ test.describe("Config Settings (three layers)", () => {
     }) => {
         await mockConfigAPIs(page);
         // ?tab=config 现在是 tab 白名单成员 ⇒ 落在 config 本身（不再兜底回落 general）。
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings?tab=config", {
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=config", {
             waitUntil: "load",
         });
 
@@ -379,7 +379,7 @@ test.describe("Config Settings (three layers)", () => {
         // D-1432 / task-41（用户 2026-11-15 裁定）：MCP 的「本工作区」层**搬回工作区设置**
         // （`?tab=mcp`）；资源区的对应层改成指路卡。**行为断言不变**：进得去、文本框在 ——
         // 只是落点从 `/resources/mcp?layer=WORKSPACE` 换回 `?tab=mcp`。
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings?tab=mcp", {
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=mcp", {
             waitUntil: "load",
         });
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
@@ -402,7 +402,7 @@ test.describe("Config Settings (three layers)", () => {
     // 一张用例里拍两张就必然有一张后面还跟着语句（第二条就永远到不了）。
     test("renders the workspace settings baseline", async ({ page }) => {
         await mockConfigAPIs(page);
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings?tab=config", {
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=config", {
             waitUntil: "load",
         });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
@@ -455,7 +455,7 @@ test.describe("Config Settings (three layers)", () => {
         // trigger 断言的红遮住，task-464 修好草稿同步后才露出来。同文件「三 tab + 域集由 SSOT
         // 派生」那条与本处曾**互相矛盾**（同一 URL 一边断言域集等于 SSOT、一边断言该域 count=0），
         // 套件自身绿灯即反证本处过期 ⇒ **翻面而不是删断言**（删了将来有人把 tab 拿掉也不会红，task-112）。
-        await page.goto("/workspace/11111111-1111-4111-8111-111111111111/settings?tab=config", {
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=config", {
             waitUntil: "load",
         });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();

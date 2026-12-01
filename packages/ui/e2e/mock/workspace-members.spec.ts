@@ -270,14 +270,14 @@ test.describe("PLAN-0565 workspace members tab", () => {
             }),
         );
         // task-222：热身就在**本 spec 自己的落点页**上做（不是随便挑一页）——要预热的正是它接下来要加载的模块图。
-        await warmUpDepsOrFail(page, `/workspace/${WORKSPACE_ID}/members`);
+        await warmUpDepsOrFail(page, `/workbench/${WORKSPACE_ID}/members`);
     });
 
     test("OWNER sees the tab, adds a member by username and removes one via confirm", async ({
         page,
     }) => {
         // task-236（M4-3）：成员提升为一级页 —— 直达 /members，不再经设置页 tab。
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
         await expect(page.getByTestId("ws-members-list")).toBeVisible();
         await expect(page.getByTestId("ws-members-row")).toHaveCount(2);
@@ -303,7 +303,7 @@ test.describe("PLAN-0565 workspace members tab", () => {
 
     test("unknown username surfaces the ruling-6 copy without adding a row", async ({ page }) => {
         // task-236（M4-3）：直达一级成员页。
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await expect(page.getByTestId("ws-members-list")).toBeVisible();
 
         await page.getByTestId("ws-members-add-input").fill("ghost");
@@ -336,7 +336,7 @@ test.describe("PLAN-0565 workspace members tab", () => {
         // task-470：投影 present 但 workspaceAdmin=false —— 「隐藏」这才可归因于本角色无该能力。
         await serveProjection(page, { role: "EDITOR", workspaceAdmin: false });
         // task-236（M4-3）：EDITOR 直达一级成员页（旧 ?tab=members 会重定向到这里）。
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
         await expect(page.getByTestId("ws-members-panel")).toContainText(
             "仅工作区所有者可以管理成员。",
@@ -365,13 +365,13 @@ test.describe("PLAN-0565 workspace members tab", () => {
         });
         // task-470：同上，VIEWER 也是「投影在、能力位为 false」，不是「投影没来」。
         await serveProjection(page, { role: "VIEWER", workspaceAdmin: false });
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings`, { waitUntil: "load" });
         // 设置页不再有成员 tab（单入口）。
         await expect(page.getByTestId("ws-settings-tab-members")).toHaveCount(0);
 
         // 旧深链 ?tab=members ⇒ 重定向到一级成员页（不回落、不 404），页壳在、列表不渲染。
-        await page.goto(`/workspace/${WORKSPACE_ID}/settings?tab=members`, { waitUntil: "load" });
-        await expect(page).toHaveURL(`/workspace/${WORKSPACE_ID}/members`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=members`, { waitUntil: "load" });
+        await expect(page).toHaveURL(`/workbench/${WORKSPACE_ID}/members`);
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
         await expect(page.getByTestId("ws-members-panel")).toHaveCount(0);
         await expect(page.getByTestId("ws-members-row")).toHaveCount(0);
@@ -385,7 +385,7 @@ test.describe("PLAN-0565 workspace members tab", () => {
         const projection = page.waitForRequest((request) =>
             request.url().includes("/api/v1/me/permissions"),
         );
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await projection;
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
     });
@@ -408,7 +408,7 @@ test.describe("PLAN-0565 workspace members tab", () => {
             );
         });
         await serveProjection(page, { role: "EDITOR", workspaceAdmin: true });
-        await page.goto(`/workspace/${WORKSPACE_ID}/members`, { waitUntil: "load" });
+        await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
         await expect(page.getByTestId("ws-members-add")).toBeVisible();
         await expect(page.getByTestId("ws-members-add-input")).toBeEnabled();
