@@ -5,7 +5,7 @@
  * （runtime-1 在 task-409 复核时照出；重命名文件会动 import 路径，另批再做。）
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import Panel from "../ContextTemplatesPanel.vue";
 
 // jsdom 没有布局引擎：reka 的 listbox 开层时会对选项调 scrollIntoView。只在本文件替换并还原。
@@ -22,6 +22,8 @@ import { listApiInputTypes } from "../../../services/providerConnectionService";
 import { readTemplateConfig, validateTemplate } from "../../../services/apiRequestTemplates";
 import { jsonDocText, jsonEditorView, setJsonDoc } from "./jsonEditorAsserts";
 import type * as apiRequestTemplatesModule from "../../../services/apiRequestTemplates";
+import { openSelect, setSelectValue } from "../../../test-utils/select";
+import { SelectItem } from "../../ui/select";
 
 vi.mock("../../../services/providerConnectionService", () => ({
     listApiInputTypes: vi.fn<typeof listApiInputTypes>(),
@@ -57,6 +59,17 @@ beforeEach(() => {
     vi.mocked(readTemplateConfig).mockResolvedValue({ templates: JSON.stringify([builtin]) });
     vi.mocked(validateTemplate).mockResolvedValue({ valid: true, diagnostics: [] });
 });
+
+async function createDraft(wrapper: VueWrapper) {
+    await wrapper.get('[data-testid="api-request-new"]').trigger("click");
+    await flushPromises();
+    await setSelectValue(
+        wrapper,
+        '[data-testid="api-request-draft-type"]',
+        `${builtin.apiTypeId}@1`,
+    );
+    await flushPromises();
+}
 
 describe("API request template lifecycle", () => {
     it("clears the previous scope selection and ignores its late publication", async () => {
@@ -162,7 +175,7 @@ describe("API request template lifecycle", () => {
     it("preserves invalid raw source as a draft without invoking publication validation", async () => {
         const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
         await flushPromises();
-        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
+        await createDraft(wrapper);
         const raw = "{ broken ${xh.user_input}";
         setJsonDoc(wrapper, "api-request-body-source", raw);
         await flushPromises();
@@ -183,7 +196,7 @@ describe("API request template lifecycle", () => {
         });
         const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
         await flushPromises();
-        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
+        await createDraft(wrapper);
         await wrapper.get('[data-testid="api-request-publish"]').trigger("click");
         await flushPromises();
         expect(wrapper.emitted("save")).toBeUndefined();
@@ -227,7 +240,7 @@ describe("API request template lifecycle", () => {
         );
         const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
         await flushPromises();
-        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
+        await createDraft(wrapper);
         await wrapper.get('[data-testid="api-request-publish"]').trigger("click");
         await wrapper.get('[data-testid="api-request-new"]').trigger("click");
         finish({ valid: true, diagnostics: [] });
@@ -331,33 +344,30 @@ describe("API request template lifecycle", () => {
     });
 });
 
-/**
- * task-409 P2-2（D-949 第21条 A）：空态只有一句话，没有出口 —— 用户看到「还没有模板」
- * 却要去工具栏找「新建」。空态内嵌 CTA，走**同一条 create 路径**，不另写一份创建逻辑。
- * testid 沿用既有 `api-request-*` 前缀（`api-request-type` 被 2 个 real e2e spec 引用，不改名）。
- */
-describe("API request template empty state · task-409 P2-2", () => {
+describe("API request template empty state", () => {
     function mountPanel() {
         return mount(Panel, {
             props: { entries: { templates: JSON.stringify([]) }, saving: false, layer: "user" },
         });
     }
 
-    it("空态给出内嵌新建 CTA", async () => {
+    it("空态只说明没有模板，新建入口保持在列表头部", async () => {
         const wrapper = mountPanel();
         await flushPromises();
         const empty = wrapper.get('[data-testid="api-request-empty"]');
-        expect(empty.find('[data-testid="api-request-empty-create"]').exists()).toBe(true);
+        expect(empty.text()).toContain("settings.apiRequest.empty");
+        expect(wrapper.find('[data-testid="api-request-new"]').exists()).toBe(true);
         wrapper.unmount();
     });
 
-    it("点空态 CTA 走既有 create 路径，进入草稿详情", async () => {
+    it("点列表新建进入空草稿详情，类型选择在表单内", async () => {
         const wrapper = mountPanel();
         await flushPromises();
         expect(wrapper.find('[data-testid="api-request-body-source"]').exists()).toBe(false);
-        await wrapper.get('[data-testid="api-request-empty-create"]').trigger("click");
+        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
         await flushPromises();
         expect(wrapper.find('[data-testid="api-request-body-source"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="api-request-draft-type"]').exists()).toBe(true);
         wrapper.unmount();
     });
 
@@ -378,8 +388,7 @@ describe("API request template empty state · task-409 P2-2", () => {
     it("task-34: 编辑器自带格式化 + 高亮（面板不再自带格式化按钮）", async () => {
         const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
         await flushPromises();
-        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
-        await flushPromises();
+        await createDraft(wrapper);
         const compact = '{"model":"${xh.model}","stream":true}';
         setJsonDoc(wrapper, "api-request-body-source", compact);
         await flushPromises();
@@ -394,26 +403,19 @@ describe("API request template empty state · task-409 P2-2", () => {
         ).toBeGreaterThan(0);
     });
 
-    it("没有可用类型时 CTA 禁用（与工具栏同一判据）", async () => {
+    it("没有可用类型时列表新建按钮禁用", async () => {
         vi.mocked(listApiInputTypes).mockResolvedValue({ types: [] } as Awaited<
             ReturnType<typeof listApiInputTypes>
         >);
         const wrapper = mountPanel();
         await flushPromises();
-        const cta = wrapper.get('[data-testid="api-request-empty-create"]');
-        expect(cta.attributes("disabled")).toBeDefined();
+        expect(wrapper.get('[data-testid="api-request-new"]').attributes("disabled")).toBeDefined();
         wrapper.unmount();
     });
 });
-/**
- * task-152 / task-198：`api-request-type` 只有 4 个类型（不属「> 8 项」站点）⇒ 保留 `Select`，
- * 但把面板下限提到 240px（`min-w-60`）：最长选项名 191px（Anthropic Messages 协议@1）在 155px
- * 触发器下必裁，实测 208px 面板的文本区只有 162px 仍裁 2 项，240px 才裁 0。
- * 这条断言钉的是「面板下限还在」——它是最容易被当成随手 class 删掉的东西
- * （负向自证：删掉 `min-w-60` 本条即红，读数见 evidence/2026-11-21-select-contract/README.md §10）。
- */
+/** task-152：类型选择仍有 240px 下限；入口从列表头移到新建草稿详情内。 */
 describe("API request template · task-152 面板下限", () => {
-    it("api-request-type 的面板带 240px 下限（min-w-60），四类选项全部渲染", async () => {
+    it("草稿类型面板带 240px 下限（min-w-60），四类选项全部渲染", async () => {
         vi.mocked(listApiInputTypes).mockResolvedValue({
             types: [
                 { apiTypeId: "openai-chat-completions", version: 1, operation: "chat" },
@@ -431,15 +433,125 @@ describe("API request template · task-152 面板下限", () => {
             attachTo: document.body,
         });
         await flushPromises();
-        // jsdom 里 reka Select 只认键盘开层：pointerdown 路径需要 pointer capture，测试环境拿不到。
-        await wrapper.get('[data-testid="api-request-type"]').trigger("keydown", { key: "Enter" });
+        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
         await flushPromises();
+        await openSelect(wrapper, '[data-testid="api-request-draft-type"]');
 
         const content = wrapper.find('[data-slot="select-content"]');
         expect(content.exists()).toBe(true);
         expect(content.classes()).toContain("min-w-60");
-        // 组件里还有第二个 Select（:363），role=option 要按面板作用域数，不能全局数。
         expect(content.findAll('[role="option"]')).toHaveLength(4);
+        wrapper.unmount();
+    });
+});
+
+describe("API request template · 草稿内选择类型（task-1690）", () => {
+    it("先建空草稿，再在表单里选择类型并加载内置正文", async () => {
+        const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
+        await flushPromises();
+
+        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.find('[data-testid="api-request-type"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="api-request-draft-type"]').exists()).toBe(true);
+        expect(
+            wrapper.get('[data-testid="api-request-save-draft"]').attributes("disabled"),
+        ).toBeDefined();
+        expect(jsonDocText(wrapper, "api-request-body-source")).toBe("");
+
+        await setSelectValue(
+            wrapper,
+            '[data-testid="api-request-draft-type"]',
+            `${builtin.apiTypeId}@1`,
+        );
+        await flushPromises();
+        expect(
+            wrapper.get('[data-testid="api-request-save-draft"]').attributes("disabled"),
+        ).toBeUndefined();
+        expect(jsonDocText(wrapper, "api-request-body-source")).toContain('"model"');
+        wrapper.unmount();
+    });
+
+    it("没有内置正文的类型禁用并显示原因", async () => {
+        vi.mocked(listApiInputTypes).mockResolvedValue({
+            types: [
+                { apiTypeId: builtin.apiTypeId, version: 1, operation: "chat" },
+                { apiTypeId: "openai-responses", version: 1, operation: "chat" },
+            ],
+        } as Awaited<ReturnType<typeof listApiInputTypes>>);
+        const wrapper = mount(Panel, {
+            props: { entries: {}, saving: false, layer: "user" },
+            attachTo: document.body,
+        });
+        await flushPromises();
+        await wrapper.get('[data-testid="api-request-new"]').trigger("click");
+        await flushPromises();
+        await openSelect(wrapper, '[data-testid="api-request-draft-type"]');
+
+        const unsupported = wrapper
+            .findAllComponents(SelectItem)
+            .find((item) => item.props("value") === "openai-responses@1");
+        expect(unsupported).toBeTruthy();
+        expect(unsupported!.props("disabled")).toBe(true);
+        expect(unsupported!.text()).toContain("settings.apiRequest.defaultUnavailable");
+        wrapper.unmount();
+    });
+
+    it("所有类型都缺内置正文时不给新建死入口", async () => {
+        vi.mocked(listApiInputTypes).mockResolvedValue({
+            types: [{ apiTypeId: "openai-responses", version: 1, operation: "chat" }],
+        } as Awaited<ReturnType<typeof listApiInputTypes>>);
+        const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="api-request-new"]').attributes("disabled")).toBeDefined();
+        wrapper.unmount();
+    });
+
+    it("已有模板不提供类型选择", async () => {
+        const wrapper = mount(Panel, {
+            props: {
+                entries: { templates: JSON.stringify([builtin]) },
+                saving: false,
+                layer: "user",
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="api-request-draft-type"]').exists()).toBe(false);
+        expect(wrapper.find('[aria-label="settings.apiRequest.revisions"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("取消草稿回到空态且不产生保存记录", async () => {
+        const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
+        await flushPromises();
+        await createDraft(wrapper);
+        expect(wrapper.find('[data-testid="api-request-name"]').exists()).toBe(true);
+
+        await wrapper.get('[data-testid="api-request-cancel-draft"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.find('[data-testid="api-request-name"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="api-request-body-source"]').exists()).toBe(false);
+        expect(wrapper.emitted("save")).toBeUndefined();
+        const dirty = wrapper.emitted("dirty");
+        expect(dirty?.[dirty.length - 1]).toEqual([false]);
+        wrapper.unmount();
+    });
+
+    it("选择类型后保存草稿，落库记录带所选 API 类型", async () => {
+        const wrapper = mount(Panel, { props: { entries: {}, saving: false, layer: "user" } });
+        await flushPromises();
+        await createDraft(wrapper);
+        await wrapper.get('[data-testid="api-request-save-draft"]').trigger("click");
+        await flushPromises();
+
+        const payload = wrapper.emitted("save")![0]![0] as Record<string, string>;
+        expect(JSON.parse(payload.templates!)[0]).toMatchObject({
+            apiTypeId: builtin.apiTypeId,
+            apiTypeVersion: 1,
+            status: "draft",
+        });
         wrapper.unmount();
     });
 });
