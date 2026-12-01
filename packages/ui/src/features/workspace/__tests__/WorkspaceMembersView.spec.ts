@@ -66,7 +66,7 @@ function mockMembersFetch() {
                 typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
             parsed = new URL(url, "http://localhost");
         if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}/members`)) {
-            return Promise.resolve(new Response(JSON.stringify({ members: [] }), { status: 200 }));
+            return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
         }
         return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
     });
@@ -192,8 +192,7 @@ describe("WorkspaceMembersView（M4-3 / task-236）", () => {
         await flushPromises();
 
         expect(auth.canViewMembers).toBe(false);
-        expect(wrapper.findComponent(WorkspaceMembersPanel).exists()).toBe(false);
-        expect(wrapper.find('[data-testid="ws-members-panel"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="workspace-members-list"]').exists()).toBe(false);
         // 不发明 403 页：除页壳标题外没有任何「无权」面。
         expect(wrapper.text()).not.toContain("403");
         wrapper.unmount();
@@ -214,10 +213,8 @@ describe("合并的成员列表（task-1410 N1）", () => {
         // 一套真相：人类面板与智能体面板各挂一次（不复制第二份状态）。
         expect(wrapper.findAllComponents(WorkspaceMembersPanel)).toHaveLength(1);
         expect(wrapper.findAll('[data-testid="agents-panel-stub"]')).toHaveLength(1);
-        // 「类型」列头仍然在（与 /members 同构）。
-        expect(wrapper.get('[data-testid="workspace-members-list-header"]').text()).toContain(
-            "类型",
-        );
+        // 空表也由 DataTable 提供列定义（task-1561 已删除外层手写表头）。
+        expect(wrapper.find('[data-testid="ws-members-empty"]').exists()).toBe(true);
         wrapper.unmount();
     });
 

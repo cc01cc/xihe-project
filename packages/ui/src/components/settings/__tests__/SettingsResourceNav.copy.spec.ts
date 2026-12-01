@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { computed, defineComponent, h, ref } from "vue";
 import { provideSidebarContext } from "@/components/ui/sidebar/utils";
 import { i18n } from "../../../i18n";
+import { DEFAULT_LOCALE } from "../../../i18n/locales";
 import type { ResourceNavItem } from "../../../lib/settingsIa";
 import SettingsResourceNav from "../SettingsResourceNav.vue";
 
@@ -21,17 +22,19 @@ import SettingsResourceNav from "../SettingsResourceNav.vue";
  * 它永远绿）。附带好处：仓库的「渲染结果不许出现裸 i18n 键」兜底守卫（`test-utils/i18nKeys.ts`）
  * 在这里也顺带生效 —— 以前局部夹具缺键会被它判红，那种红指向夹具而不是产品。
  */
-i18n.global.locale.value = "zh-CN";
+i18n.global.locale.value = DEFAULT_LOCALE;
 
 const GAP_ITEM: ResourceNavItem = {
     id: "knowledge",
     labelKey: "settings.ia.resourceKnowledge",
+    navGroup: "resources",
     gaps: ["G3"],
     gapNoteKey: "settings.ia.gapNoteKnowledge",
 };
 const LINK_ITEM: ResourceNavItem = {
     id: "mcp",
     labelKey: "settings.ia.resourceMcp",
+    navGroup: "resources",
     path: "/resources/mcp",
 };
 

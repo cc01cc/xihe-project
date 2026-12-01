@@ -14,10 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import WorkspacePicker from "../WorkspacePicker.vue";
-import type * as vueRouterModule from "vue-router";
 import type * as apiModule from "../../composables/api";
-import type * as workspaceContextModule from "../../lib/workspaceContext";
-import type * as vueI18nModule from "vue-i18n";
 import { standaloneChatPath } from "../../lib/routes";
 import { shortId } from "../../lib/shortId";
 
@@ -55,7 +52,7 @@ vi.mock(
                 currentRoute: { value: {} },
             }),
             createWebHistory: () => ({}),
-        }) as unknown as typeof vueRouterModule,
+        }),
 );
 
 vi.mock("../../composables/api", async () => {
@@ -69,7 +66,7 @@ vi.mock("../../composables/api", async () => {
     };
 });
 
-vi.mock<typeof workspaceContextModule>("../../lib/workspaceContext", () => ({
+vi.mock("../../lib/workspaceContext", () => ({
     readTabWorkspaceId: () => mocks.tabWorkspaceId.value,
     readTabWorkspace: () =>
         mocks.tabWorkspaceId.value ? { id: mocks.tabWorkspaceId.value, name: "Chosen" } : null,
@@ -87,7 +84,7 @@ vi.mock<typeof workspaceContextModule>("../../lib/workspaceContext", () => ({
  * （不是某条用例红，是 "no tests"）。这也正是 vitest 提示用 `importOriginal` 的场景：
  * 要替一个导出、不是要重造整个模块。</p>
  */
-vi.mock<typeof vueI18nModule>("vue-i18n", async (importOriginal) => ({
+vi.mock("vue-i18n", async (importOriginal) => ({
     ...(await importOriginal()),
     // task-1132：新增用例要看到 `shortId` 的插值参数（工作区 8 位短码）。
     // 不传参数时仍返回 key 本身 ⇒ 既有断言逐字不变。
@@ -362,8 +359,8 @@ describe("WorkspacePicker", () => {
         expect(new Set(labels).size, `重复 CTA：${labels.join(" | ")}`).toBe(labels.length);
 
         // 真实中文文案：页头是「新建独立会话」，与左栏「新建会话」（在工作区内建）不是同一个动作。
-        const zh = (await import("../../i18n/messages/workspacePicker")).messages["zh-CN"];
-        const sidebarZh = (await import("../../i18n/messages/sidebar")).messages["zh-CN"];
+        const zh = (await import("../../i18n/messages/workspacePicker")).messages["zh-Hans"];
+        const sidebarZh = (await import("../../i18n/messages/sidebar")).messages["zh-Hans"];
         expect(zh.workspacePicker.newSession).toBe("新建独立会话");
         expect(zh.workspacePicker.newSession).not.toBe(sidebarZh.sidebar.newChat);
     });
@@ -493,7 +490,7 @@ describe("WorkspacePicker", () => {
             "true",
         );
         // 参数只消费一次：打开后立刻 replace 抹掉，避免刷新/回退再弹一次。
-        const lastCall = mocks.replace.mock.calls.at(-1)?.[0] as {
+        const lastCall = mocks.replace.mock.calls[mocks.replace.mock.calls.length - 1]?.[0] as {
             query: Record<string, unknown>;
         };
         expect(lastCall.query.create).toBeUndefined();

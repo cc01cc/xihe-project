@@ -11,7 +11,8 @@
  *  1. 未知（`undefined`）时成员面板**挂载**（task-236 M4-3：宿主换成一级成员页
  *     `/workspace/:id/members`——设置页 tab 已撤，BL-344 语义随面板迁入新页）；
  *  2. 未知期间重渲染**不重建**面板（DOM 节点 identity 不变 ⇒ 子树状态不会被销毁）；
- *  3. 确定无权（`false`）时才卸载面板（"未知"与"无权"必须分开；不发明 403 页）。
+ *  3. 确定无权（`false`）时隐藏成员表，但保留加人壳（"未知"与"无权"必须分开；
+ *     不发明 403 页）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
@@ -155,7 +156,7 @@ describe("BL-344 能力位三态：未知不销毁成员面板", () => {
         wrapper.unmount();
     });
 
-    it("确定无权（VIEWER）才卸载面板（不发明 403 页）", async () => {
+    it("确定无权（VIEWER）隐藏成员表而保留加人壳（不发明 403 页）", async () => {
         const wrapper = await mountView();
         await vi.waitFor(() => {
             expect(wrapper.find('[data-testid="ws-members-panel"]').exists()).toBe(true);
@@ -171,7 +172,7 @@ describe("BL-344 能力位三态：未知不销毁成员面板", () => {
 
         expect(auth.canViewMembers).toBe(false);
         await vi.waitFor(() => {
-            expect(wrapper.find('[data-testid="ws-members-panel"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="workspace-members-list"]').exists()).toBe(false);
         });
         wrapper.unmount();
     });

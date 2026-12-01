@@ -5,6 +5,7 @@ import { defineComponent, h } from "vue";
 
 import { findRawI18nKeys, knownI18nKeys } from "../i18nKeys";
 import { i18n } from "../../i18n";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locales";
 
 /**
  * task-105 · 裸 i18n 键护栏的自测（正负例）。
@@ -15,7 +16,7 @@ import { i18n } from "../../i18n";
  *     `mount()` 返回前自动跑断言 —— 所以这里的"负例"就是**调 mount 应该抛**，
  *     这是"helper 真的生效"的唯一硬证据（不是靠人记得加一行）。
  */
-function viewOf(plugin: ReturnType<typeof createI18n>, key: string) {
+function viewOf(plugin: { global: { t: (key: string) => unknown } }, key: string) {
     return defineComponent({
         setup() {
             return () => h("p", { "data-testid": "t" }, String(plugin.global.t(key)));
@@ -34,8 +35,11 @@ describe("i18nKeys 裸键护栏（task-105）", () => {
         // 复刻 task-87 的事故形态：夹具只给了别处的键，组件要的键不在里面。
         const partial = createI18n({
             legacy: false,
-            locale: "zh-CN",
-            messages: { "zh-CN": { common: { ok: "好" } }, "en-US": { common: { ok: "OK" } } },
+            locale: DEFAULT_LOCALE,
+            messages: {
+                [DEFAULT_LOCALE]: { common: { ok: "好" } },
+                [SUPPORTED_LOCALES[1]]: { common: { ok: "OK" } },
+            },
         });
         const View = viewOf(partial, "settings.skills.title");
 

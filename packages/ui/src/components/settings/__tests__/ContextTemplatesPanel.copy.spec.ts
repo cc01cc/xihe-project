@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import Panel from "../ContextTemplatesPanel.vue";
 import { i18n } from "../../../i18n";
+import { DEFAULT_LOCALE } from "../../../i18n/locales";
 import {
     listApiInputTypes,
     listProviderConnections,
@@ -48,7 +49,7 @@ const template = {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    i18n.global.locale.value = "zh-CN";
+    i18n.global.locale.value = DEFAULT_LOCALE;
     vi.mocked(listApiInputTypes).mockResolvedValue({
         types: [{ apiTypeId: template.apiTypeId, version: 1, operation: "chat" }],
     } as Awaited<ReturnType<typeof listApiInputTypes>>);
@@ -86,18 +87,14 @@ describe("ContextTemplatesPanel · 模板区布局与字号（task-1405 C1/C8）
         expect(editor.classes().join(" ")).toContain("min-h-[32rem]");
     });
 
-    it("模板区（页头 + 左列）不再出现 text-xs（trigger 与列表同号 14px）", async () => {
+    it("模板区（左列 + 编辑区）不再出现 text-xs（trigger 与列表同号 14px）", async () => {
         const wrapper = await mountPanel();
         const panel = wrapper.get('[data-testid="model-config-panel"]');
-        const header = panel.element.querySelector("header");
         const nav = panel.element.querySelector("nav");
-        expect(header).not.toBeNull();
         expect(nav).not.toBeNull();
-        expect(header!.querySelectorAll(".text-xs").length).toBe(0);
         expect(nav!.querySelectorAll(".text-xs").length).toBe(0);
-        // trigger 与它自己的选项列表同号：头部 API 类型 trigger 显式 text-sm。
-        expect(header!.querySelector('[data-testid="api-request-type"]')!.className).toContain(
-            "text-sm",
-        );
+        // 已持久化模板显示只读 API 类型，不再出现可选的 draft trigger；编辑区仍统一 14px。
+        expect(panel.element.querySelector('[data-testid="api-request-draft-type"]')).toBeNull();
+        expect(panel.element.querySelector('[data-testid="api-request-body-source"]')).not.toBeNull();
     });
 });

@@ -12,6 +12,7 @@ import {
     type SettingsNavItem,
 } from "../../../lib/settingsIa";
 import { SUPPORTED_LOCALES } from "../../../i18n/locale";
+import type { Locale } from "../../../i18n/locales";
 
 /**
  * task-63：面板数据源多出「实例层运维/安全页」，可见性按权限过滤 —— 与本 spec 同批钉住
@@ -81,7 +82,7 @@ async function click(selector: string) {
     await flushPromises();
 }
 
-type UiLocale = "zh-CN" | "en-US";
+type UiLocale = Locale;
 
 function pressK(modifier: "meta" | "ctrl") {
     document.dispatchEvent(
@@ -132,7 +133,7 @@ function labelIn(localeName: string, key: string): string {
     return typeof value === "string" ? value : "";
 }
 
-function otherLocaleOf(uiLocale: UiLocale): string {
+function otherLocaleOf(uiLocale: UiLocale): Locale {
     return SUPPORTED_LOCALES.find((item) => item !== uiLocale) ?? uiLocale;
 }
 
@@ -205,12 +206,12 @@ function itemText(testid: string): string {
 
 describe("SettingsCommandPalette 搜索面（task-46 中英互搜）", () => {
     it("中文界面输 `log` 必须命中「日志」（期望集由矩阵算出，不写死条数）", async () => {
-        await withLocale("zh-CN", async () => {
+        await withLocale("zh-Hans", async () => {
             mountPalette("instance");
             await flushPromises();
             await typeSearch("log");
 
-            const expected = expectedHits("instance", "log", "zh-CN");
+            const expected = expectedHits("instance", "log", "zh-Hans");
             // 前提：矩阵里确实有 logging（否则这条测不到东西，属测试自检）
             expect(expected).toContain("logging");
             const shown = qa('[data-testid^="commandk-item-instance:"]').map((el) =>
@@ -229,12 +230,12 @@ describe("SettingsCommandPalette 搜索面（task-46 中英互搜）", () => {
     });
 
     it("英文界面输「日志」必须命中 logging", async () => {
-        await withLocale("en-US", async () => {
+        await withLocale("en", async () => {
             mountPalette("instance");
             await flushPromises();
             await typeSearch("日志");
 
-            expect(expectedHits("instance", "日志", "en-US")).toContain("logging");
+            expect(expectedHits("instance", "日志", "en")).toContain("logging");
             const item = q('[data-testid="commandk-item-instance:logging"]');
             expect(item).toBeTruthy();
             // 英文界面显示英文标签，中文标签只作搜索别名
@@ -243,7 +244,7 @@ describe("SettingsCommandPalette 搜索面（task-46 中英互搜）", () => {
     });
 
     it("同一域被 key 与标签同时命中时只有一条（不得出现重复条目）", async () => {
-        await withLocale("zh-CN", async () => {
+        await withLocale("zh-Hans", async () => {
             mountPalette("instance");
             await flushPromises();
 
@@ -260,7 +261,7 @@ describe("SettingsCommandPalette 搜索面（task-46 中英互搜）", () => {
     });
 
     it("别名对像素与无障碍隐身：sr-only + aria-hidden，可见文本里没有 key", async () => {
-        await withLocale("zh-CN", async () => {
+        await withLocale("zh-Hans", async () => {
             mountPalette("instance");
             await flushPromises();
 
@@ -315,21 +316,25 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
         }
     });
 
-    it("实例层运维与安全页全部可搜到（域 8 + 运维安全 7 = 15 条，与左栏徽标同一条算术）", async () => {
+    it("实例层运维与安全页全部可搜到（条目数与矩阵同源，不写死）", async () => {
         mountPalette("instance");
         await flushPromises();
 
         expect(visibleOps()).toHaveLength(instanceOpsGroups().flatMap((g) => g.items).length);
-        expect(entriesOf("instance")).toHaveLength(domainsForLayer("instance").length + 7);
-        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(15);
+        expect(entriesOf("instance")).toHaveLength(
+            domainsForLayer("instance").length + visibleOps().length,
+        );
+        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(
+            entriesOf("instance").length,
+        );
 
-        // 七页逐条点名（含 task-8 新增的授权总览），且标记为 ops 而不是域
+        // 运维/安全页逐条点名，且标记为 ops 而不是域
         for (const id of [
             "monitoring",
             "data",
             "config-locks",
             "presets",
-            "agent-principals",
+            "browser-tools",
             "audit",
             "authorization-overview",
         ]) {
@@ -343,14 +348,16 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
         ).toBe("domain");
     });
 
-    it("无权限的页不出现：缺 MANAGE_ROLES 少 presets（14），再非实例管理员少 config-locks（13）", async () => {
+    it("无权限的页不出现：按能力位过滤，计数由矩阵现算", async () => {
         authState.canManageRoles = false;
         mountPalette("instance");
         await flushPromises();
 
         expect(q('[data-testid="commandk-item-instance:presets"]')).toBeNull();
         expect(q('[data-testid="commandk-item-instance:config-locks"]')).toBeTruthy();
-        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(14);
+        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(
+            entriesOf("instance").length,
+        );
 
         wrapper?.unmount();
         wrapper = undefined;
@@ -362,17 +369,19 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
 
         expect(q('[data-testid="commandk-item-instance:config-locks"]')).toBeNull();
         expect(q('[data-testid="commandk-item-instance:presets"]')).toBeNull();
-        // 恒显的三页仍在（授权总览对已登录者人人可见，task-8 裁定）
+        // 恒显的运维/安全页仍在（授权总览对已登录者人人可见，task-8 裁定）
         for (const id of [
             "monitoring",
             "data",
+            "browser-tools",
             "audit",
             "authorization-overview",
-            "agent-principals",
         ]) {
             expect(q(`[data-testid="commandk-item-instance:${id}"]`), id).toBeTruthy();
         }
-        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(13);
+        expect(qa('[data-testid^="commandk-item-instance:"]')).toHaveLength(
+            entriesOf("instance").length,
+        );
     });
 
     it("其他层条目单独成组并带目标层徽标（跨层显式，不静默换层）", async () => {
@@ -396,7 +405,9 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
 
         await click('[data-testid="commandk-item-instance:rag"]');
 
-        expect(wrapper!.emitted("update:open")?.at(-1)).toEqual([false]);
+        expect(wrapper!.emitted("update:open")?.[wrapper!.emitted("update:open")!.length - 1]).toEqual([
+            false,
+        ]);
         expect(router.currentRoute.value.path).toBe(settingsDomainPath("instance", "rag"));
     });
 

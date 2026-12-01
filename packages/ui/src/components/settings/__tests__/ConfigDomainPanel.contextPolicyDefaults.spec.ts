@@ -10,6 +10,7 @@ import { mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
 import { i18n } from "../../../i18n";
+import { DEFAULT_LOCALE } from "../../../i18n/locales";
 
 const DEFAULT_KEYS = [
     "fingerprintEnabled",
@@ -103,7 +104,7 @@ async function mountPanel() {
 
 describe("ConfigDomainPanel · model-config（task-1405 C3/C4）", () => {
     beforeEach(() => {
-        i18n.global.locale.value = "zh-CN";
+        i18n.global.locale.value = DEFAULT_LOCALE;
     });
 
     it("渲染组说明，并把 13 项切成 阈值/读取上限/摘要 三组", async () => {
