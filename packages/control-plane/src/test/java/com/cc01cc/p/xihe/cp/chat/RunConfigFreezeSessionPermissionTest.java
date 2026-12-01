@@ -25,7 +25,7 @@ class RunConfigFreezeSessionPermissionTest {
         UUID sessionId = UUID.randomUUID();
         String workspaceId = UUID.randomUUID().toString();
         String userId = UUID.randomUUID().toString();
-        Session session = new Session(workspaceId, userId, "frozen");
+        Session session = new Session(workspaceId, UUID.randomUUID().toString(), "frozen");
         session.setId(sessionId);
 
         SessionParticipant inherited = new SessionParticipant(sessionId, "HUMAN",
@@ -45,9 +45,12 @@ class RunConfigFreezeSessionPermissionTest {
 
         com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService roots =
                 mock(com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.class);
-        when(roots.freeze(workspaceId, session.getIsolationMode())).thenReturn(
+        when(roots.freeze(workspaceId, session.getIsolationMode(),
+                new com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.Subject(
+                        userId, sessionId.toString(), "AGENT", narrowed.getPrincipalId())))
+                .thenReturn(
                 new com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.FrozenRoots(
-                        "workspace", java.util.List.of(), false));
+                        "workspace", java.util.List.of(), false, null));
         when(roots.snapshot(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ObjectMapper().createObjectNode()
                         .put("isolation", "workspace")

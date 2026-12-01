@@ -1,9 +1,21 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
+import com.cc01cc.p.xihe.cp.policy.AtomNames;
+import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.policy.GrantSources;
+import com.cc01cc.p.xihe.cp.policy.OrgUnitGrants;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
+import com.cc01cc.p.xihe.cp.policy.ResourceIdentity;
+import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
+import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
+import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -28,12 +41,13 @@ import java.util.UUID;
  * snapshot (what this Run was admitted with). Both read the same resolved list here, so a root
  * cannot be read-only in one surface and write in the other.</p>
  *
- * <p>{@code scoped} is deliberately conservative. The grant vocabulary has one {@code fs:}
- * namespace per <b>workspace</b> — there is no persisted per-additional-root grant, so the CP
- * cannot honestly derive "this actor needs root X but not root Y". This cut therefore preserves
- * the declared access axis (a read root never becomes write) and does not invent a write grant
- * from a live session. The further per-actor narrowing is named in the card as UNMEASURED rather
- * than written up as a capability the data model cannot express.</p>
+     * <p>{@code scoped} is resolved from the Run's subject. A HUMAN run reads the user's own file
+     * atoms; an AGENT run reads the binding cap intersected with the agent-principal grant path.
+     * The grant vocabulary still has one {@code fs:} namespace per <b>workspace</b>, so the
+     * implementation can only narrow on the <b>access axis</b>: a subject without write/exec/delete
+     * file atoms loses write on the primary root and {@code .git}; a subject without read file atoms
+     * gets no roots at all (fail closed). Per-additional-root membership is not expressible and
+     * remains UNMEASURED.</p>
  */
 @Service
 public class WorkspacePermissionRootsService {
@@ -43,15 +57,34 @@ public class WorkspacePermissionRootsService {
 
     private final WorkspaceRepository workspaces;
     private final WorkspaceRootRepository roots;
+    private final AuthorizationGrantRepository grants;
+    private final WorkspaceAgentRepository workspaceAgents;
+    private final OrgUnitGrants orgUnitGrants;
+    private final GrantIntersectionEvaluator evaluator;
     private final ObjectMapper objectMapper;
 
     public WorkspacePermissionRootsService(WorkspaceRepository workspaces,
                                            WorkspaceRootRepository roots,
+                                           AuthorizationGrantRepository grants,
+                                           WorkspaceAgentRepository workspaceAgents,
+                                           OrgUnitGrants orgUnitGrants,
+                                           GrantIntersectionEvaluator evaluator,
                                            ObjectMapper objectMapper) {
         this.workspaces = workspaces;
         this.roots = roots;
+        this.grants = grants;
+        this.workspaceAgents = workspaceAgents;
+        this.orgUnitGrants = orgUnitGrants;
+        this.evaluator = evaluator;
         this.objectMapper = objectMapper;
     }
+
+    /**
+     * The Run's own subject facts. {@code principalKind}/{@code principalId} identify the agent or
+     * human whose cap decides this run's file access; the caller resolves them once at admission
+     * (the same identity the permission path already stamps), so no second roster read is needed.
+     */
+    public record Subject(String userId, String sessionId, String principalKind, UUID principalId) {}
 
     /** One declared root as the persisted JSON/wire shape. */
     public record Root(String rootId, String hostPath, String access) {
@@ -117,12 +150,20 @@ public class WorkspacePermissionRootsService {
 
     /**
      * Root set frozen into one Run. {@code workspace} keeps the whole declaration (primary write
-     * plus additional roots at their own access). {@code scoped} drops roots the subject has no
-     * declared file access to and never promotes read to write; see the class Javadoc for the
-     * per-additional-root limit.
+     * plus additional roots at their own access). {@code scoped} resolves the subject's file atoms
+     * and applies the two provable rules:
+     *
+     * <ul>
+     *   <li>no write/exec/delete file atom ⇒ primary and {@code .git} become read,
+     *       {@code .git} is dropped;</li>
+     *   <li>no read file atom ⇒ an empty root set (fail closed).</li>
+     * </ul>
+     *
+     * <p>Additional roots keep their declared access and are never promoted; per-root membership
+     * is not expressible in the current {@code fs:} vocabulary.</p>
      */
     @Transactional(readOnly = true)
-    public FrozenRoots freeze(String workspaceId, String isolationMode) {
+    public FrozenRoots freeze(String workspaceId, String isolationMode, Subject subject) {
         if (workspaceId == null || workspaceId.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "WORKSPACE_CONTEXT_REQUIRED",
                     "A filesystem permission snapshot requires a workspace");
@@ -130,17 +171,147 @@ public class WorkspacePermissionRootsService {
         List<Root> declared = declaredRoots(workspaceId);
         String isolation = normalizeIsolation(isolationMode);
         if (com.cc01cc.p.xihe.cp.entity.Session.ISOLATION_WORKSPACE.equals(isolation)) {
-            return new FrozenRoots(isolation, declared, false);
+            return new FrozenRoots(isolation, declared, false, null);
         }
-        List<Root> scoped = new ArrayList<>(declared);
-        return new FrozenRoots(isolation, List.copyOf(scoped), false);
+        FileAccess access = resolveFileAccess(workspaceId, subject);
+        if (!access.read()) {
+            return new FrozenRoots(isolation, List.of(), true,
+                    "scoped subject has no read file atom in this workspace");
+        }
+        if (!access.write()) {
+            List<Root> narrowed = new ArrayList<>();
+            for (Root root : declared) {
+                if (isGitRoot(root)) {
+                    continue;
+                }
+                if (root.rootId() != null && root.rootId().equals(workspaceId)) {
+                    narrowed.add(new Root(root.rootId(), root.hostPath(), ACCESS_READ));
+                } else {
+                    narrowed.add(root);
+                }
+            }
+            return new FrozenRoots(isolation, List.copyOf(narrowed), true,
+                    "scoped subject has no write/exec file atom in this workspace");
+        }
+        return new FrozenRoots(isolation, declared, false, null);
     }
 
     /** Result of {@link #freeze}; {@code downgraded} says the scoped fallback was applied. */
-    public record FrozenRoots(String isolation, List<Root> roots, boolean downgradedToRead) {
+    public record FrozenRoots(String isolation, List<Root> roots, boolean downgraded,
+                              String degradedReason) {
         public List<Map<String, String>> asMaps() {
             return roots.stream().map(Root::asMap).toList();
         }
+    }
+
+    /** The two file axes this projection can prove from a cap. */
+    record FileAccess(boolean read, boolean write) {}
+
+    private FileAccess resolveFileAccess(String workspaceId, Subject subject) {
+        if (subject == null || subject.principalId() == null
+                || subject.principalKind() == null || subject.principalKind().isBlank()) {
+            return new FileAccess(false, false);
+        }
+        Set<GrantIntersectionEvaluator.PermissionAtom> atoms;
+        try {
+            atoms = fileAtomsFor(workspaceId, subject);
+        } catch (RuntimeException unavailable) {
+            return new FileAccess(false, false);
+        }
+        if (atoms.isEmpty()) {
+            return new FileAccess(false, false);
+        }
+        boolean read = false;
+        boolean write = false;
+        for (GrantIntersectionEvaluator.PermissionAtom atom : atoms) {
+            if (!isFileAtomForWorkspace(atom, workspaceId)) {
+                continue;
+            }
+            String action = AtomNames.bare(atom.actionClass());
+            if (ToolFaceRegistry.ACTION_READ.equals(action)) {
+                read = true;
+            } else if (ToolFaceRegistry.ACTION_WRITE.equals(action)
+                    || ToolFaceRegistry.ACTION_EXEC.equals(action)
+                    || ToolFaceRegistry.ACTION_DELETE.equals(action)) {
+                write = true;
+            }
+        }
+        return new FileAccess(read, write);
+    }
+
+    /**
+     * File atoms of the run's subject without touching {@code AgentPrincipalService} (which
+     * depends on {@code WorkspaceService → WorkspaceExecutionSpecService → this service}). The
+     * binding snapshot stays a ceiling, so a principal grant can never widen it.
+     */
+    private Set<GrantIntersectionEvaluator.PermissionAtom> fileAtomsFor(
+            String workspaceId, Subject subject) {
+        UUID workspace = UUID.fromString(workspaceId);
+        if ("AGENT".equals(subject.principalKind())) {
+            WorkspaceAgent binding = workspaceAgents.findById(
+                    new WorkspaceAgentId(subject.principalId(), workspace)).orElse(null);
+            if (binding == null) {
+                return Set.of();
+            }
+            Set<GrantIntersectionEvaluator.PermissionAtom> principalAtoms = unionFor(
+                    GrantPrincipalPathResolver.AGENT_PRINCIPAL, subject.principalId(), workspace);
+            Set<GrantIntersectionEvaluator.PermissionAtom> bindingAtoms =
+                    evaluator.parse(binding.getPermissionsSnapshot());
+            Set<GrantIntersectionEvaluator.PermissionAtom> effective =
+                    new java.util.LinkedHashSet<>();
+            for (GrantIntersectionEvaluator.PermissionAtom atom : principalAtoms) {
+                for (GrantIntersectionEvaluator.PermissionAtom ceiling : bindingAtoms) {
+                    if (atom.actionClass().equals(ceiling.actionClass())
+                            && ToolFaceRegistry.resourceCovers(atom.actionClass(),
+                            ceiling.resource(), atom.resource())) {
+                        effective.add(atom);
+                        break;
+                    }
+                }
+            }
+            return Set.copyOf(effective);
+        }
+        if ("HUMAN".equals(subject.principalKind())) {
+            UUID humanId;
+            try {
+                humanId = subject.userId() == null || subject.userId().isBlank()
+                        ? subject.principalId() : UUID.fromString(subject.userId());
+            } catch (IllegalArgumentException malformed) {
+                return Set.of();
+            }
+            return unionFor(GrantPrincipalPathResolver.USER, humanId, workspace);
+        }
+        return Set.of();
+    }
+
+    private Set<GrantIntersectionEvaluator.PermissionAtom> unionFor(
+            String subjectType, UUID principalId, UUID workspace) {
+        List<AuthorizationGrant> scoped = grants.findScopedGrants(
+                subjectType, principalId, GrantSources.EVALUATION_SOURCES, workspace);
+        java.util.Collection<AuthorizationGrant> expanded =
+                orgUnitGrants.forPrincipal(subjectType, principalId);
+        return evaluator.union(OrgUnitGrants.merge(scoped, expanded));
+    }
+
+    /**
+     * An {@code fs:} atom counts only when its declaration key belongs to this workspace, or is the
+     * bare {@code *} wildcard (which covers every workspace). A path key from another workspace must
+     * never make this workspace writable.
+     */
+    private static boolean isFileAtomForWorkspace(
+            GrantIntersectionEvaluator.PermissionAtom atom, String workspaceId) {
+        if (atom == null || atom.resource() == null) {
+            return false;
+        }
+        if ("*".equals(atom.resource())) {
+            return true;
+        }
+        ResourceIdentity.FsKey key = ResourceIdentity.parseDeclaration(atom.resource());
+        return key != null && workspaceId.equals(key.rootScopeId());
+    }
+
+    private static boolean isGitRoot(Root root) {
+        return root != null && root.rootId() != null && root.rootId().endsWith(":git");
     }
 
     /** Persisted execution-spec JSON: ordered roots with their access. */
@@ -159,10 +330,10 @@ public class WorkspacePermissionRootsService {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("isolation", frozen.isolation());
         root.put("rootsStatus", "frozen");
-        if (frozen.downgradedToRead()) {
+        root.put("downgraded", frozen.downgraded());
+        if (frozen.downgraded()) {
             root.put("rootsStatus", "frozen-degraded");
-            root.put("degradedReason",
-                    "scoped subject has no write/exec file atom in this workspace");
+            root.put("degradedReason", frozen.degradedReason());
         }
         var array = root.putArray("roots");
         for (Root entry : frozen.roots()) {
