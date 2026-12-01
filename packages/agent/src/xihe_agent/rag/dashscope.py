@@ -1,4 +1,4 @@
-"""PLAN-0485: DashScope Multimodal-Embedding request-scoped adapter.
+"""DashScope Multimodal-Embedding request-scoped adapter.
 
 V1 is pinned to ``tongyi-embedding-vision-flash-2026-03-06`` at dimension 768
 via the dedicated Multimodal-Embedding endpoint. This is a native HTTP sender,
@@ -7,6 +7,7 @@ The API key lives only inside a request-scoped instance built from a redeemed
 credential grant; nothing here is cached on the process.
 """
 
+import math
 from typing import Any
 
 import httpx
@@ -48,26 +49,10 @@ def validate_profile(profile: dict[str, Any]) -> None:
         raise EmbeddingProviderError("EMBEDDING_PROFILE_CONFLICT", 409)
 
 
-def partition_fields(profile: dict[str, Any]) -> dict[str, Any]:
-    """The complete logical partition tuple persisted with every row."""
-    validate_profile(profile)
-    return {
-        "workspace_id": profile.get("workspaceId"),
-        "connection_owner_type": profile.get("connectionOwnerType"),
-        "connection_owner_id": profile.get("connectionOwnerId"),
-        "provider_connection_id": profile.get("providerConnectionId"),
-        "api_type_id": profile.get("apiTypeId"),
-        "api_type_version": profile.get("apiTypeVersion"),
-        "model_id": profile.get("modelId"),
-        "dimension": profile.get("dimension"),
-    }
-
-
 class DashScopeEmbeddings(Embeddings):
     """Request-scoped Multimodal-Embedding sender + LangChain adapter.
 
-    Extends the LangChain ``Embeddings`` interface so pgvector can consume it;
-    the network sender is a native httpx call to the Multimodal-Embedding
+    The network sender is a native httpx call to the Multimodal-Embedding
     endpoint, not the OpenAI-compatible path.
     """
 
@@ -114,7 +99,7 @@ class DashScopeEmbeddings(Embeddings):
             raise EmbeddingProviderError("EMBEDDING_RESPONSE_INVALID", 502)
         return _parse_embeddings(payload, len(texts))
 
-    # LangChain Embeddings interface (pgvector consumes these)
+    # LangChain Embeddings interface
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         raise NotImplementedError("Use aembed_documents() in async context")
 
@@ -140,7 +125,12 @@ def _parse_embeddings(payload: dict[str, Any], expected: int) -> list[list[float
         vector = item.get("embedding")
         if not isinstance(vector, list) or len(vector) != SUPPORTED_DIMENSION:
             raise EmbeddingProviderError("EMBEDDING_DIMENSION_MISMATCH", 502)
-        if not all(isinstance(value, (int, float)) and value == value for value in vector):
+        if not all(
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            for value in vector
+        ):
             raise EmbeddingProviderError("EMBEDDING_RESPONSE_INVALID", 502)
         vectors.append([float(value) for value in vector])
     return vectors

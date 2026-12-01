@@ -88,7 +88,6 @@ from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.error_classification import LLM_PROVIDER_UNREACHABLE
 from xihe_agent.llm.models import fetch_model_catalog  # noqa: F401  (import parity with prior main)
 from xihe_agent.llm.vision_render import fetch_image_data_urls, normalize_image_refs
-from xihe_agent.rag.chat_context import retrieve_chat_context
 
 router = APIRouter()
 router.include_router(observability.router)
@@ -129,16 +128,15 @@ def _apply_provider_usage(usage_data: dict[str, Any], model: ApiChatModel) -> No
         usage_data["source"] = "estimated" if usage_data.get("estimatedInputTokens") else "fallback"
 
 
-def _rag_config_defaults() -> dict[str, Any]:
-    """PLAN-0307 T2.4: RAG defaults come from the DB `rag` domain; request params win."""
-    from xihe_agent.app_state import embedding_enabled  # noqa: F401
-
-    return {
-        "chunkSize": int(config_client.get("rag", "chunkSize") or 1000),
-        "chunkOverlap": int(config_client.get("rag", "chunkOverlap") or 200),
-        "topK": int(config_client.get("rag", "topK") or 5),
-        "minScore": float(config_client.get("rag", "minScore") or 0.0),
-    }
+def _run_rag_context(data: dict[str, Any], body_source: str) -> tuple[str, str]:
+    """Consume CP-retrieved context; never query the RAG data plane here."""
+    raw = data.get("rag_context")
+    if raw is not None and not isinstance(raw, str):
+        raise ApiRequestError("RAG_CONTEXT_INVALID", 400)
+    if not uses_rag_context(body_source):
+        return "", "disabled"
+    context = raw or ""
+    return context, "ready" if context else "empty"
 
 
 
@@ -383,6 +381,9 @@ async def chat(request: Request):
                 **xh_context_slots(),
             },
         )
+        rag_context, rag_state = _run_rag_context(
+            data, template_snapshot["template"]["bodySource"]
+        )
         grant = await config_client.redeem_provider_lease(
             {
                 "lease": credential_lease,
@@ -403,12 +404,6 @@ async def chat(request: Request):
             or grant.get("model") != model_override
         ):
             raise ApiRequestError("API_TYPE_TEMPLATE_MISMATCH", 409)
-        rag_context, rag_matches = "", 0
-        rag_state: str | None = "disabled"
-        if uses_rag_context(template_snapshot["template"]["bodySource"]):
-            rag_context, rag_state, rag_matches = await retrieve_chat_context(
-                data, content, run_id, request_id, config_snapshot
-            )
     except (ApiRequestError, ProviderLeaseError) as exc:
         code = exc.terminal_code if isinstance(exc, ApiRequestError) else exc.code
         logger.warning("Chat rejected requestId={} runId={} code={}", request_id, run_id, exc.code)
@@ -491,9 +486,7 @@ async def chat(request: Request):
             return payload
 
         try:
-            rag_observation: dict[str, Any] = {"phase": "rag", "matches": rag_matches}
-            if rag_state is not None:
-                rag_observation["state"] = rag_state
+            rag_observation: dict[str, Any] = {"phase": "rag", "state": rag_state}
             yield render_sse(event_key.STATUS.key, correlated_data(rag_observation))
             mcp_tools = await _get_tools_for_mode(tool_mode, workspace_id)
             # PLAN-0590 (decision #4): supervisor support is a run-scoped decision,
@@ -1055,4 +1048,4 @@ async def chat(request: Request):
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
-__all__ = ["router", "_rag_config_defaults", "problem_details"]
+__all__ = ["router", "problem_details"]

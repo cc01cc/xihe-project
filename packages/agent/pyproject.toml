@@ -12,8 +12,6 @@ dependencies = [
     "tiktoken>=0.14.0",
     "langgraph>=1.2.17",
     "langchain[mcp]>=1.4.7",
-    "langchain-postgres>=0.0.19",
-    "psycopg>=3.3.6",
     "watchdog>=6.0.0",
     "PyYAML>=6.0.3",
     "python-dotenv>=1.2.4",
@@ -182,10 +180,10 @@ disallow_incomplete_defs = false
 # modules don't inherit the shared attribute declaration. Override checks are
 # likewise irrelevant here (the declared signatures are documentation only).
 [tool.pytest.ini_options]
-# BL-361 (2026-11-06): host-only integration tests (test_vector_store.py) hard-fail by design when
-# XIHE_E2E_PG_* is absent. Keep them out of the default gate; the isolated host runner opts back in
-# with `uv run pytest -m integration`. The meta test tests/unit/test_integration_markers.py prevents
-# an unmarked tests/integration file from silently escaping both lanes.
+# Integration tests that need external services stay out of the default gate; the host runner opts
+# back in with `uv run pytest -m integration`. The meta test
+# tests/unit/test_integration_markers.py prevents an unmarked tests/integration file from silently
+# escaping both lanes.
 addopts = '-m "not integration"'
 asyncio_mode = "auto"
 markers = [

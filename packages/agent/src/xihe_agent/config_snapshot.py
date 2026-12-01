@@ -25,8 +25,8 @@ from loguru import logger
 
 from xihe_agent.config_client import ConfigClient
 
-#: Domains with per-run Agent consumers (Lead decision #1: `embedding` removed —
-#: the chat run path does not read it; RAG is request-scoped since PLAN-0485).
+#: Domains with per-run Agent consumers; RAG retrieval is CP-owned and the Agent
+#: embedding adapter is request-scoped, so no embedding/vector domain is read here.
 RUN_CONFIG_DOMAINS: tuple[str, ...] = (
     "model-config",
     "agent-profile",

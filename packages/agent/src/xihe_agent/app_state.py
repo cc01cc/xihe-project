@@ -57,7 +57,6 @@ from xihe_agent.mcp_shards import (
     get_int_env,
     resolve_cp_url,  # noqa: F401  re-exported (test seam + route modules)
 )
-from xihe_agent.rag import VectorStore  # noqa: F401  (test seam; request-scoped since PLAN-0485)
 from xihe_agent.run_overrides import (
     _log_token_usage,
     _merge_run_domain,
@@ -101,7 +100,6 @@ __all__ = [
     "CP_URL",
     "MCP_RETRY_INTERVAL",
     "MCP_URL",
-    "PG_DSN",
     "AGENT_HOST",
     "AGENT_PORT",
     "AGENT_USER_NAME",
@@ -137,9 +135,6 @@ __all__ = [
     "get_model_catalog",
     "_runtime_refresh_lock",
     "_instance_id",
-    "embedding_model",
-    "embedding_enabled",
-    "shared_pg_engine",
     "_token_counter",
     "get_env",
     "get_int_env",
@@ -153,11 +148,9 @@ __all__ = [
     "_normalize_tool_timeouts",
     "_merge_run_domain",
     "_classify_llm_exception",
-    "_enrich_with_rag_context",
     "_get_mcp_tools",
     "_get_tools_for_mode",
     "get_llm_initialization_status",
-    "_refresh_embedding_config",
     "_resolve_policy_for_model",
     "_resolve_run_budget",
     "_resolve_loop_guard",
@@ -218,55 +211,6 @@ crash_recovery = CrashRecovery(cp_event_store_client)
 # PLAN-290 M0.3: active-run cancel registry shared by /chat stream and
 # POST /internal/v1/agent/runs/{runId}/cancel (CP forwards from chat cancel).
 run_cancel_registry = RunCancelRegistry()
-
-# RAG
-PG_DSN = get_env("XIHE_PG_DSN") or "postgresql+psycopg://xihe:@localhost:12634/xihe"
-embedding_model: str | None = None
-embedding_enabled = False
-# PLAN-0485: the process shares only the DB engine/pool. Embedding adapters,
-# credential grants and per-profile stores are request-scoped; the legacy
-# global credential-bound singleton is retired from RAG routes (T3.1).
-_shared_engine: Any = None
-
-
-def _async_pg_dsn(dsn: str) -> str:
-    """Force an asyncpg driver for the async RAG engine.
-
-    The process DSN may use psycopg (sync runtime paths); psycopg async cannot
-    run on the Windows ProactorEventLoop, so the async RAG engine always uses
-    asyncpg regardless of the incoming driver.
-    """
-    for prefix in ("postgresql+psycopg://", "postgresql+psycopg2://"):
-        if dsn.startswith(prefix):
-            return "postgresql+asyncpg://" + dsn[len(prefix):]
-    if dsn.startswith("postgresql://"):
-        return "postgresql+asyncpg://" + dsn[len("postgresql://"):]
-    return dsn
-
-
-def shared_pg_engine() -> Any:
-    """Process-shared SQLAlchemy async engine/pool for RAG stores."""
-    global _shared_engine
-    if _shared_engine is None:
-        from sqlalchemy.ext.asyncio import create_async_engine
-
-        _shared_engine = create_async_engine(_async_pg_dsn(PG_DSN))
-    return _shared_engine
-
-
-def _refresh_embedding_config() -> None:
-    global embedding_model
-    global embedding_enabled
-
-    embedding_model = config_client.get("embedding", "profile")
-    # The embedding domain now carries only the whole-profile unit; the legacy
-    # free-text model/dimensions keys no longer exist. The process-global
-    # adapter no longer performs provider I/O for RAG routes; a scoped probe
-    # remains for lifecycle gating only (no credential held).
-    embedding_enabled = bool(embedding_model)
-
-
-_refresh_embedding_config()
 
 _token_counter = TokenCounter()
 
@@ -400,22 +344,6 @@ def _classify_llm_exception(error: Exception) -> tuple[str, str, bool]:
     # resolved route, not the provider payload).
     detail = failure.detail if failure.detail is not None else str(error)
     return failure.code, detail, failure.retryable
-
-
-async def _enrich_with_rag_context(content: str, instructions: str) -> str:
-    """Chat-time RAG handoff (PLAN-0485/0416 boundary).
-
-    The Agent must not fall back to a global adapter: without a per-Run
-    embeddingProfile + embeddingCredentialLease from the CP internal chat
-    request there is no profile to partition by, so enrichment is skipped.
-    PLAN-0416 T3.1: retrieved context must never fill the authority slot -
-    returned instructions are the CP-owned baseline, passed through unchanged;
-    RAG context belongs in its own ``xh.rag_context`` slot (PLAN-0416 M1).
-    """
-    if not embedding_enabled:
-        return instructions
-    logger.debug("RAG enrichment skipped: chat-time query handoff is owned by PLAN-0416")
-    return instructions
 
 
 async def _get_mcp_tools(workspace_id: str | None) -> list[Any]:

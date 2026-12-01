@@ -684,8 +684,6 @@ async def test_chat_route_uses_product_model_and_safe_terminal(monkeypatch, type
 
     # Only CP seams are substituted; HTTP sender, model and LangGraph Runner
     # are product implementations, exercised through the actual Chat route.
-    retrieval = AsyncMock(side_effect=AssertionError("Default templates must not retrieve"))
-    monkeypatch.setattr(route, "retrieve_chat_context", retrieval)
     payload = sse(type_id)
     if type_id == TYPES[0]:
         payload = 'data: {"choices":[{"delta":{"content":"answer"}}]}\n\ndata: [DONE]\n\n'
@@ -737,7 +735,6 @@ async def test_chat_route_uses_product_model_and_safe_terminal(monkeypatch, type
         assert result.text.count('"content": "answer"') == 1
         assert "event: error" not in result.text
         lease.assert_awaited_once()
-        retrieval.assert_not_awaited()
         assert lease.await_args.kwargs["request_id"] == "request-fixture"
         assert len(captures) == 1
         assert captures[0][2]["model"] == "fixture"
@@ -1490,7 +1487,6 @@ async def test_chat_route_surfaces_capability_gate_terminal(monkeypatch, type_id
     from xihe_agent.interfaces.context import AgentContext
     from xihe_agent.main import app
 
-    monkeypatch.setattr(route, "retrieve_chat_context", AsyncMock(side_effect=AssertionError("no RAG")))
     monkeypatch.setattr(route, "_get_tools_for_mode", AsyncMock(return_value=[]))
     async with recorder(response(type_id, False)) as (base, captures):
         lease = AsyncMock(

@@ -1,9 +1,4 @@
-"""Integration-test shared fixtures.
-
-Windows: psycopg async mode cannot run on the default ProactorEventLoop, so
-the pytest-asyncio session ``event_loop_policy`` is overridden with the
-Selector policy for the whole integration scope (PLAN-0485 T4.1).
-"""
+"""Integration-test shared fixtures."""
 
 import asyncio
 import sys

@@ -96,8 +96,8 @@ class ProviderEmbeddings(Embeddings):
     """LangChain ``Embeddings`` adapter wrapping ``EmbeddingService``.
 
     The core embedding implementation is ``EmbeddingService``, which has no
-    LangChain dependency. This class only exists so ``langchain_postgres.PGVectorStore``
-    can consume it through the LangChain ``Embeddings`` interface.
+    LangChain dependency. This adapter exposes it through the LangChain
+    ``Embeddings`` interface for legacy in-process consumers.
     """
 
     def __init__(self, service: EmbeddingService):
