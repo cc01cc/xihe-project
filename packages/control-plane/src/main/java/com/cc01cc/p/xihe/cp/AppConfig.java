@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 
@@ -24,26 +24,32 @@ public class AppConfig {
         return factory;
     }
 
-    private static RestTemplate withRequestIdPropagation(SimpleClientHttpRequestFactory factory) {
-        RestTemplate restTemplate = new RestTemplate(factory);
-        restTemplate.getInterceptors().add((request, body, execution) -> {
+    private static RestClient.Builder restClientBuilder(int readTimeoutSeconds) {
+        RestClient.Builder builder = RestClient.builder()
+                .requestFactory(runtimeRequestFactory(readTimeoutSeconds));
+        builder.requestInterceptor((request, body, execution) -> {
             String requestId = MDC.get(RequestIdFilter.MDC_KEY);
             if (requestId != null && !requestId.isBlank()) {
                 request.getHeaders().set(RequestIdFilter.HEADER, requestId);
             }
             return execution.execute(request, body);
         });
-        return restTemplate;
+        return builder;
     }
 
     /**
-     * Workspace status, file proxy, context source and materialize trigger:
-     * short reads are correct here, a slow Runtime should surface quickly.
+     * Shared builder for CP → Runtime clients. The primary client keeps the
+     * short read budget used by status, file, context and materialize calls.
      */
     @Bean
+    public RestClient.Builder runtimeRestClientBuilder() {
+        return restClientBuilder(10);
+    }
+
+    @Bean
     @Primary
-    public RestTemplate restTemplate() {
-        return withRequestIdPropagation(runtimeRequestFactory(10));
+    public RestClient restClient(RestClient.Builder runtimeRestClientBuilder) {
+        return runtimeRestClientBuilder.build();
     }
 
     /**
@@ -54,7 +60,14 @@ public class AppConfig {
      * budget is preferred over a premature timeout.
      */
     @Bean
-    public RestTemplate runtimeCleanupRestTemplate() {
-        return withRequestIdPropagation(runtimeRequestFactory(30));
+    public RestClient runtimeCleanupRestClient(RestClient.Builder runtimeRestClientBuilder) {
+        return runtimeRestClientBuilder.clone()
+                .requestFactory(runtimeRequestFactory(30))
+                .build();
+    }
+
+    /** Test seam: the primary client exactly as Spring would construct it. */
+    public RestClient primaryTestClient() {
+        return restClient(runtimeRestClientBuilder());
     }
 }

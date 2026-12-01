@@ -7,11 +7,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,17 +20,17 @@ import java.util.Optional;
 public class RuntimeWorkspaceImportClient {
     private static final Logger logger = LoggerFactory.getLogger(RuntimeWorkspaceImportClient.class);
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final String runtimeUrl;
     private final String serviceToken;
 
     public RuntimeWorkspaceImportClient(
-            RestTemplate restTemplate,
+            RestClient restClient,
             ObjectMapper objectMapper,
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
             @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
         this.objectMapper = objectMapper;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
@@ -54,11 +53,12 @@ public class RuntimeWorkspaceImportClient {
     public Optional<Map<String, Object>> status(String workspaceId, String importId) {
         try {
             HttpHeaders headers = headers();
-            return Optional.ofNullable(restTemplate.exchange(
-                    runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/imports/" + importId,
-                    org.springframework.http.HttpMethod.GET,
-                    new HttpEntity<>(headers),
-                    new ParameterizedTypeReference<Map<String, Object>>() { }).getBody());
+            return Optional.ofNullable(restClient.get()
+                    .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/imports/" + importId)
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .retrieve()
+                    .toEntity(new ParameterizedTypeReference<Map<String, Object>>() { })
+                    .getBody());
         } catch (Exception error) {
             logger.warn("Runtime import status unavailable workspaceId={} importId={} reason={}", workspaceId, importId, error.getMessage());
             return Optional.empty();
@@ -75,11 +75,13 @@ public class RuntimeWorkspaceImportClient {
 
     private Optional<Map<String, Object>> post(String path, Map<String, Object> body) {
         try {
-            return Optional.ofNullable(restTemplate.exchange(
-                    runtimeUrl + path,
-                    org.springframework.http.HttpMethod.POST,
-                    new HttpEntity<>(body, headers()),
-                    new ParameterizedTypeReference<Map<String, Object>>() { }).getBody());
+            return Optional.ofNullable(restClient.post()
+                    .uri(runtimeUrl + path)
+                    .headers(requestHeaders -> requestHeaders.addAll(headers()))
+                    .body(body)
+                    .retrieve()
+                    .toEntity(new ParameterizedTypeReference<Map<String, Object>>() { })
+                    .getBody());
         } catch (Exception error) {
             logger.warn("Runtime import request unavailable path={} reason={}", path, error.getMessage());
             return Optional.empty();

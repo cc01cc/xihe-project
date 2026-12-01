@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -197,10 +196,12 @@ class WorkspaceLifecycleSupport {
             if (storageRef != null && !storageRef.isBlank()) {
                 body.put("storageRef", storageRef);
             }
-            ResponseEntity<String> response = s.restTemplate.postForEntity(
-                    s.runtimeUrl + "/internal/v1/runtime/workspaces/delete",
-                    new HttpEntity<>(body, headers),
-                    String.class);
+            ResponseEntity<String> response = s.restClient.post()
+                    .uri(s.runtimeUrl + "/internal/v1/runtime/workspaces/delete")
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .body(body)
+                    .retrieve()
+                    .toEntity(String.class);
             if (!response.getStatusCode().is2xxSuccessful()) {
                 WorkspaceService.logger.error(
                         "RUNTIME_CLEANUP_FAILED workspaceId={} status={} (deferred to Runtime orphan reconciliation)",

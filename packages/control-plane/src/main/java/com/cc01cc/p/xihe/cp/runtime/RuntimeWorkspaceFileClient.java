@@ -3,11 +3,10 @@ package com.cc01cc.p.xihe.cp.runtime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 import java.util.Optional;
@@ -24,14 +23,14 @@ public class RuntimeWorkspaceFileClient {
 
     private static final Logger logger = LoggerFactory.getLogger(RuntimeWorkspaceFileClient.class);
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final String runtimeUrl;
     private final String serviceToken;
 
-    public RuntimeWorkspaceFileClient(RestTemplate restTemplate,
+    public RuntimeWorkspaceFileClient(RestClient restClient,
                                        @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
                                        @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
@@ -42,11 +41,12 @@ public class RuntimeWorkspaceFileClient {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(serviceToken);
             Map<String, Object> body = Map.of("path", path);
-            var response = restTemplate.exchange(
-                    runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/read",
-                    org.springframework.http.HttpMethod.POST,
-                    new HttpEntity<>(body, headers),
-                    new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
+            var response = restClient.post()
+                    .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/read")
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .body(body)
+                    .retrieve()
+                    .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
             if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
                 return Optional.empty();
             }
@@ -69,13 +69,14 @@ public class RuntimeWorkspaceFileClient {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
             headers.setBearerAuth(serviceToken);
-            var response = restTemplate.exchange(
-                    runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
+            var response = restClient.post()
+                    .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
                             + "/files/write/" + org.springframework.web.util.UriUtils.encodePathSegment(
-                                    path, java.nio.charset.StandardCharsets.UTF_8),
-                    org.springframework.http.HttpMethod.POST,
-                    new HttpEntity<>(data, headers),
-                    new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
+                                    path, java.nio.charset.StandardCharsets.UTF_8))
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .body(data)
+                    .retrieve()
+                    .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
             return response.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
             logger.warn("Runtime file write failed workspaceId={} path={}: {}",
@@ -90,11 +91,12 @@ public class RuntimeWorkspaceFileClient {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(serviceToken);
             Map<String, Object> body = Map.of("path", path);
-            var response = restTemplate.exchange(
-                    runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/delete",
-                    org.springframework.http.HttpMethod.POST,
-                    new HttpEntity<>(body, headers),
-                    new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
+            var response = restClient.post()
+                    .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/delete")
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .body(body)
+                    .retrieve()
+                    .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
             return response.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
             logger.warn("Runtime file delete failed workspaceId={} path={}: {}",

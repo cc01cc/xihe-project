@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -140,9 +139,12 @@ class WorkspaceProbeSupport {
                     // hop; comparisons and stored values stay on PathKey.lexical.
                     "hostPath", PathKey.runtimeHostPath(hostPath),
                     "executionMode", executionMode);
-            ResponseEntity<String> response = s.restTemplate.postForEntity(
-                    s.runtimeUrl + "/internal/v1/runtime/capabilities/direct-attach/probe",
-                    new HttpEntity<>(body, headers), String.class);
+            ResponseEntity<String> response = s.restClient.post()
+                    .uri(s.runtimeUrl + "/internal/v1/runtime/capabilities/direct-attach/probe")
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .body(body)
+                    .retrieve()
+                    .toEntity(String.class);
             if (!response.getStatusCode().is2xxSuccessful()) {
                 WorkspaceService.logger.error("DIRECT_ATTACH_PROBE_REJECTED executionMode={} status={}",
                         executionMode, response.getStatusCode());

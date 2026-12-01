@@ -18,7 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,7 +53,7 @@ public class WorkspaceService {
     final WorkspaceRootRepository workspaceRootRepository;
     final WorkspaceMembershipService memberships;
     final WorkspaceExecutionSpecService executionSpecService;
-    final RestTemplate restTemplate;
+    final RestClient restClient;
     final String runtimeUrl;
     final String serviceToken;
     final JobStateService jobStateService;
@@ -96,7 +96,7 @@ public class WorkspaceService {
                             WorkspaceRootRepository workspaceRootRepository,
                             WorkspaceMembershipService memberships,
                             WorkspaceExecutionSpecService executionSpecService,
-                            @Qualifier("runtimeCleanupRestTemplate") RestTemplate restTemplate,
+                            @Qualifier("runtimeCleanupRestClient") RestClient restClient,
                             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
                             @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken,
                             JobStateService jobStateService,
@@ -114,7 +114,7 @@ public class WorkspaceService {
         this.workspaceRootRepository = workspaceRootRepository;
         this.memberships = memberships;
         this.executionSpecService = executionSpecService;
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
         this.jobStateService = jobStateService;

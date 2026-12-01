@@ -3,13 +3,12 @@ package com.cc01cc.p.xihe.cp.runtime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 import java.util.List;
@@ -74,14 +73,14 @@ public class RuntimeContextSourceClient {
     /** Frozen single-file source path for the workspace-root AGENTS.md (PLAN-0340). */
     static final String AGENTS_FILE_PATH = "AGENTS.md";
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final String runtimeUrl;
     private final String serviceToken;
 
-    public RuntimeContextSourceClient(RestTemplate restTemplate,
+    public RuntimeContextSourceClient(RestClient restClient,
                                       @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
                                       @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
@@ -107,11 +106,12 @@ public class RuntimeContextSourceClient {
                 headers.setContentType(MediaType.APPLICATION_JSON);
                 headers.setBearerAuth(serviceToken);
                 Map<String, Object> body = Map.of("path", path);
-                ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
-                        runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/read",
-                        org.springframework.http.HttpMethod.POST,
-                        new HttpEntity<>(body, headers),
-                        new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
+                ResponseEntity<Map<String, Object>> response = restClient.post()
+                        .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/read")
+                        .headers(requestHeaders -> requestHeaders.addAll(headers))
+                        .body(body)
+                        .retrieve()
+                        .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     int code = response.getStatusCode().value();
                     if (code >= 500 && attempt < MAX_ATTEMPTS) {
@@ -171,11 +171,12 @@ public class RuntimeContextSourceClient {
                 headers.setContentType(MediaType.APPLICATION_JSON);
                 headers.setBearerAuth(serviceToken);
                 Map<String, Object> body = Map.of("path", relativePath);
-                ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
-                        runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/list",
-                        org.springframework.http.HttpMethod.POST,
-                        new HttpEntity<>(body, headers),
-                        new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
+                ResponseEntity<Map<String, Object>> response = restClient.post()
+                        .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/list")
+                        .headers(requestHeaders -> requestHeaders.addAll(headers))
+                        .body(body)
+                        .retrieve()
+                        .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
                 int code = response.getStatusCode().value();
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     if (code >= 500 && attempt < MAX_ATTEMPTS) {
@@ -227,11 +228,11 @@ public class RuntimeContextSourceClient {
             try {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setBearerAuth(serviceToken);
-                var response = restTemplate.exchange(
-                        runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/git-facts",
-                        org.springframework.http.HttpMethod.GET,
-                        new HttpEntity<>(headers),
-                        new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
+                var response = restClient.get()
+                        .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/git-facts")
+                        .headers(requestHeaders -> requestHeaders.addAll(headers))
+                        .retrieve()
+                        .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { });
                 if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
                     int code = response.getStatusCode().value();
                     if (code >= 500 && attempt < MAX_ATTEMPTS) {

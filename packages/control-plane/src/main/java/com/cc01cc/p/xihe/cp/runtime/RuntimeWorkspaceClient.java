@@ -3,13 +3,13 @@ package com.cc01cc.p.xihe.cp.runtime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,14 +22,14 @@ public class RuntimeWorkspaceClient {
 
     private static final Logger logger = LoggerFactory.getLogger(RuntimeWorkspaceClient.class);
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final String runtimeUrl;
     private final String serviceToken;
 
-    public RuntimeWorkspaceClient(RestTemplate restTemplate,
+    public RuntimeWorkspaceClient(RestClient restClient,
                                   @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
                                   @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
@@ -41,11 +41,11 @@ public class RuntimeWorkspaceClient {
             headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
             headers.setBearerAuth(serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
-                    restTemplate.exchange(
-                            runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/status",
-                            org.springframework.http.HttpMethod.GET,
-                            new HttpEntity<>(headers),
-                            new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
+                    restClient.get()
+                            .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/status")
+                            .headers(requestHeaders -> requestHeaders.addAll(headers))
+                            .retrieve()
+                            .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
                     "fetchStatus");
             if (response.isNotFound() || response.body() == null) {
                 return Optional.empty();
@@ -76,11 +76,11 @@ public class RuntimeWorkspaceClient {
             headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
             headers.setBearerAuth(serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
-                    restTemplate.exchange(
-                            runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/status",
-                            org.springframework.http.HttpMethod.GET,
-                            new HttpEntity<>(headers),
-                            new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
+                    restClient.get()
+                            .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/status")
+                            .headers(requestHeaders -> requestHeaders.addAll(headers))
+                            .retrieve()
+                            .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
                     "fetchStatusDetailed");
             if (response.isNotFound() || response.body() == null) {
                 return new RuntimeStatusResult(null, true, false);
@@ -106,10 +106,12 @@ public class RuntimeWorkspaceClient {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(serviceToken);
-            ResponseEntity<Map> response = restTemplate.postForEntity(
-                    runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/materialize",
-                    new HttpEntity<>(Map.of(), headers),
-                    Map.class);
+            ResponseEntity<Map> response = restClient.post()
+                    .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/materialize")
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .body(Map.of())
+                    .retrieve()
+                    .toEntity(Map.class);
             if (!response.getStatusCode().is2xxSuccessful()) {
                 logger.warn("Runtime materialize rejected workspaceId={} status={}",
                         workspaceId, response.getStatusCode());
@@ -119,7 +121,7 @@ public class RuntimeWorkspaceClient {
             return new MaterializeResult(
                     response.getStatusCode().value(), response.getBody(), null, null, false);
         } catch (HttpClientErrorException e) {
-            Map<String, Object> problem = e.getResponseBodyAs(Map.class);
+            Map<String, Object> problem = problemBody(e);
             String code = problem != null && problem.get("code") instanceof String c
                     ? c
                     : "RUNTIME_ERROR";
@@ -151,10 +153,12 @@ public class RuntimeWorkspaceClient {
             headers.setBearerAuth(serviceToken);
             Map<String, String> body = new LinkedHashMap<>();
             body.put("releaseOperationId", releaseOperationId);
-            ResponseEntity<Map> response = restTemplate.postForEntity(
-                    runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/release",
-                    new HttpEntity<>(body, headers),
-                    Map.class);
+            ResponseEntity<Map> response = restClient.post()
+                    .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/release")
+                    .headers(requestHeaders -> requestHeaders.addAll(headers))
+                    .body(body)
+                    .retrieve()
+                    .toEntity(Map.class);
             if (!response.getStatusCode().is2xxSuccessful()) {
                 logger.warn("Runtime release rejected workspaceId={} status={}",
                         workspaceId, response.getStatusCode());
@@ -164,7 +168,7 @@ public class RuntimeWorkspaceClient {
             return new ReleaseResult(
                     response.getStatusCode().value(), response.getBody(), null, null, false);
         } catch (HttpClientErrorException e) {
-            Map<String, Object> problem = e.getResponseBodyAs(Map.class);
+            Map<String, Object> problem = problemBody(e);
             String code = problem != null && problem.get("code") instanceof String c
                     ? c
                     : "RUNTIME_ERROR";
@@ -197,11 +201,12 @@ public class RuntimeWorkspaceClient {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
-                    restTemplate.exchange(
-                            runtimeUrl + "/internal/v1/runtime/workspaces",
-                            org.springframework.http.HttpMethod.POST,
-                            new HttpEntity<>(body, headers),
-                            new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
+                    restClient.post()
+                            .uri(runtimeUrl + "/internal/v1/runtime/workspaces")
+                            .headers(requestHeaders -> requestHeaders.addAll(headers))
+                            .body(body)
+                            .retrieve()
+                            .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
                     "registerWorkspace");
             boolean accepted = response.status() != null && response.status().is2xxSuccessful();
             logger.info("Runtime workspace registration workspaceId={} roots={} accepted={}",
@@ -220,11 +225,12 @@ public class RuntimeWorkspaceClient {
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
-                    restTemplate.exchange(
-                            runtimeUrl + path,
-                            org.springframework.http.HttpMethod.POST,
-                            new HttpEntity<>(body, headers),
-                            new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
+                    restClient.post()
+                            .uri(runtimeUrl + path)
+                            .headers(requestHeaders -> requestHeaders.addAll(headers))
+                            .body(body)
+                            .retrieve()
+                            .toEntity(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { }),
                     op);
             return response.status() != null && response.status().is2xxSuccessful();
         } catch (Exception e) {
@@ -240,6 +246,28 @@ public class RuntimeWorkspaceClient {
             return new ResponseEntityWrap<>(null, null);
         }
         return new ResponseEntityWrap<>(responseEntity.getBody(), responseEntity.getStatusCode());
+    }
+
+    private static Map<String, Object> problemBody(RestClientResponseException error) {
+        if (error instanceof HttpClientErrorException clientError) {
+            try {
+                return clientError.getResponseBodyAs(Map.class);
+            } catch (RuntimeException ignored) {
+                // Fall through to raw-body decoding below.
+            }
+        }
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                    error.getResponseBodyAsByteArray(), new com.fasterxml.jackson.core.type.TypeReference<>() { });
+        } catch (RuntimeException | java.io.IOException ignored) {
+            try {
+                return new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                        error.getResponseBodyAsByteArray(),
+                        new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() { });
+            } catch (Exception second) {
+                return null;
+            }
+        }
     }
 
     private record ResponseEntityWrap<T>(T body, org.springframework.http.HttpStatusCode status) {
