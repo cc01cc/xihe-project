@@ -62,7 +62,15 @@
 ## 7. 交付边界（v1）
 
 - 密文只经受控交付通道离开存储：`lease` 档仅一次性租约；`reveal` 档仅 step-up reveal（`no-store`）；两通道均以 grant 求交，缺 grant fail-closed；细节归 0497 交付契约。
-- Agent 获取通道：CP-owned 工具 `acquire_credential`（tool-call 边界完成 `credential_use` 求交与既有 ask 审批）；CP handler 内一步完成租约签发 + 单次兑换 + 解密交付；明文只进 Agent 进程内存，durable `tool.result` preview 与 SSE `tool_result` 以占位替换，模型本轮 ToolMessage 保留。
+- Agent 获取通道：CP-owned 工具 `acquire_credential`（tool-call 边界完成 `credential_use` 求交与既有 ask 审批）；CP handler 只签发
+  `xhcred_<32 位小写十六进制>` 的 run 绑定变量 token（五分钟 TTL），不向 Agent 交付明文。
+  token 只可绑定 `runId + principalId + sessionId + workspaceId + credentialId + revision`；
+  过期、跨 run、revision 变更或缺少精确 `credential_use` 时原样保留，不报错。
+- 变量替换只发生在 CP MCP `tools/call` 边界：`write_file.content`、`execute_command.command/args`、
+  `edit_file.new_string`、`apply_patch.patches[].hunks[].after` 与 MCP/HTTP 业务参数；
+  `path`、`url`、`rootId`、`cwd`、`expectedHash`、方法名、工具名和 header 名不替换。
+  未知 token 原样保留；审计只记 run/tool/toolCall/credential/字段/次数/结果，不记 token 或明文。
+  shell 内 `curl` 等直接出网不在 CP 可见范围。
 - agent principal 的 `credential_use` 有效 cap **MUST** 为具体 `credential:<uuid>`；`credential:*` 在 agent cap **MUST** fail-closed，绑定写入 **MUST** 拒绝通配。
   `credential_reveal` / `credential_manage` 继续 **MUST NOT** 授予 agent。非 owner 的 agent 使用资格只来自显式绑定或同 workspace 共享；跨 owner / 跨 workspace 且无绑定 **MUST** 拒绝。
   显式绑定只写入 exact id，明文仍只走原有租约/兑换边界（task-1659）。

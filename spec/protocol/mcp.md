@@ -91,6 +91,11 @@ CP 在授权与派发前 MUST 把每个经其转发的工具名解析为 **tool 
 3. **拒绝三件套（缺一即违约）**（`McpProxyController#handleToolsCall:1043-1052`，即授权判定块）：① SSE `tool_exec_denied`，payload `{tool, reason: "authorization grant denied"}`（`:1045`）；② `audit.record(sessionId, toolName, "authorization_grant_denied", "no matching grant or workspace membership")`（`:1046`）；③ 编码 tool-result `TOOL_GRANT_DENIED`（`chat/ToolRefusalCodes.java:50`；`:1051`）。**MUST NOT** 返回裸 403（**在授权判定与 verdict 拒绝路径上**；本节开头的调用面分类闸四个前置 403 不属本条）——MCP SDK 会把 HTTP 错误折成泛化文本并丢 `refusalCode`，模型无法分类拒绝（0649 follow-up，`:1047-1050`）。
 4. **策略 verdict**：`policy.evaluateVerdict(...)`（`McpProxyController#handleToolsCall:1053-1054` → `PolicyEngine#evaluateVerdict`）→ `DENY`/`REQUIRE_APPROVAL`/`ALLOW`。`DENY` → SSE `tool_exec_denied` + `audit.record(..., "deny", reason)` + 同一 `TOOL_GRANT_DENIED` 编码结果（`:1057-1063`）；`REQUIRE_APPROVAL` → SSE `tool_exec_approval_required` + `audit.record(..., "approval_required", reason)` + 既有 approval 卡面（`:1105-1108`）；`ALLOW` → `audit.record(..., "request", rewritten)`（`:1055`）后派发。
 5. **派发前快照**：`policy.faceOf(policyContext, toolName)`（`:1115`）→ `SafePolicySummary.buildSnapshot(verdict, face, policyContext, reusedSessionGrant)`（`SafePolicySummary#buildSnapshot:1117-1119`）。快照只挂**实际派发**的调用；deny / 未获批不落账本（`:1111-1113`）。
+6. **变量替换**：仅在 `ALLOW` 且 lineage/hash 已按 token 化请求固定之后，CP 才按当前 run 的
+   `xhcred_` 映射库替换 `write_file.content`、`execute_command.command/args`、`edit_file.new_string`、
+   `apply_patch.patches[].hunks[].after` 及 MCP/HTTP 业务参数；控制路径、URL、`rootId`、`cwd`、
+   `expectedHash` 与 header 名不替换。
+   未知/过期/跨 run/未获精确 `credential_use` 的 token 原样保留，不阻断调用；审计不记 token/明文。
 
 引擎内部另有 `policy_check`/`policy_verdict`（`PolicyEngine#evaluateVerdict:216,249-250,276-277`）、`policy_hard_deny`（`:230`）、`policy_allowed_by_mode`（`:280`）。**制度拒（无 grant）不进 approval、不建 pending approval**（authorization.md §2 第 6 步已冻结）。
 
