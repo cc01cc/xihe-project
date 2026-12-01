@@ -148,7 +148,7 @@ class SkillBindingFaceParityContractTest extends AbstractReusableIntegrationTest
     }
 
     private AuthResponse register(String email) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "v222"),
                 AuthResponse.class);
@@ -167,7 +167,7 @@ class SkillBindingFaceParityContractTest extends AbstractReusableIntegrationTest
         if (extraHeaders != null) {
             extraHeaders.forEach(headers::set);
         }
-        return restTemplate.exchange(baseUrl + path, HttpMethod.POST,
+        return restClient.exchange(baseUrl + path, HttpMethod.POST,
                 new HttpEntity<>(body, headers), String.class);
     }
 }

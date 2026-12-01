@@ -75,7 +75,7 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
                 "storageMode", "direct_attach",
                 "executionMode", "windows-host",
                 "roots", List.of(Map.of("path", hostPath)));
-        ResponseEntity<String> created = restTemplate.exchange(url("/api/v1/workspaces"),
+        ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.POST, entityWithAuth(body, token), String.class);
         assertTrue(created.getStatusCode().is2xxSuccessful(), String.valueOf(created.getBody()));
         return objectMapper.readTree(created.getBody()).path("id").asText();
@@ -98,7 +98,7 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
         String workspaceId = createWorkspace();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        ResponseEntity<String> listed = restTemplate.exchange(url("/api/v1/workspaces"),
+        ResponseEntity<String> listed = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.GET, new HttpEntity<>(headers), String.class);
         assertEquals(200, listed.getStatusCode().value(), String.valueOf(listed.getBody()));
 

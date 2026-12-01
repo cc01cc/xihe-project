@@ -81,7 +81,7 @@ class SkillControllerContractTest extends AbstractReusableIntegrationTest {
         for (String route : SKILL_ROUTES) {
             HttpMethod method = route.endsWith("/import") || route.equals("/api/v1/skill-bindings")
                     ? HttpMethod.POST : HttpMethod.GET;
-            ResponseEntity<String> response = restTemplate.exchange(baseUrl + route, method,
+            ResponseEntity<String> response = restClient.exchange(baseUrl + route, method,
                     new HttpEntity<>(new HttpHeaders()), String.class);
             assertTrue(response.getStatusCode() == HttpStatus.UNAUTHORIZED
                             || response.getStatusCode() == HttpStatus.FORBIDDEN,
@@ -238,7 +238,7 @@ class SkillControllerContractTest extends AbstractReusableIntegrationTest {
     }
 
     private AuthResponse registerAuth(String email) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "0628"),
                 AuthResponse.class);
@@ -255,12 +255,12 @@ class SkillControllerContractTest extends AbstractReusableIntegrationTest {
     }
 
     private ResponseEntity<String> get(String token, String path) {
-        return restTemplate.exchange(baseUrl + path, HttpMethod.GET,
+        return restClient.exchange(baseUrl + path, HttpMethod.GET,
                 new HttpEntity<>(bearer(token)), String.class);
     }
 
     private ResponseEntity<String> post(String token, String path, Map<String, Object> body) {
-        return restTemplate.exchange(baseUrl + path, HttpMethod.POST,
+        return restClient.exchange(baseUrl + path, HttpMethod.POST,
                 new HttpEntity<>(body, bearer(token)), String.class);
     }
 

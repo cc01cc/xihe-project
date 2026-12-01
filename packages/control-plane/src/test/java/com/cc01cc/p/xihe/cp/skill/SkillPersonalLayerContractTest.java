@@ -506,7 +506,7 @@ class SkillPersonalLayerContractTest extends AbstractReusableIntegrationTest {
     }
 
     private AuthResponse register(String email) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "v156"),
                 AuthResponse.class);
@@ -523,17 +523,17 @@ class SkillPersonalLayerContractTest extends AbstractReusableIntegrationTest {
     }
 
     private ResponseEntity<String> get(String token, String path) {
-        return restTemplate.exchange(baseUrl + path, HttpMethod.GET,
+        return restClient.exchange(baseUrl + path, HttpMethod.GET,
                 new HttpEntity<>(bearer(token)), String.class);
     }
 
     private ResponseEntity<String> delete(String token, String path) {
-        return restTemplate.exchange(baseUrl + path, HttpMethod.DELETE,
+        return restClient.exchange(baseUrl + path, HttpMethod.DELETE,
                 new HttpEntity<>(bearer(token)), String.class);
     }
 
     private ResponseEntity<String> post(String token, String path, Map<String, Object> body) {
-        return restTemplate.exchange(baseUrl + path, HttpMethod.POST,
+        return restClient.exchange(baseUrl + path, HttpMethod.POST,
                 new HttpEntity<>(body, bearer(token)), String.class);
     }
 

@@ -139,7 +139,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         String email = "session-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "SessionIntTest");
-        ResponseEntity<AuthResponse> regResponse = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         authToken = regResponse.getBody().getAccessToken();
 
@@ -306,7 +306,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
 
         // task-1365 判据（建会话允许空）：缺 agentPrincipalId 时先走默认链，解析不到就是
         // 「无 TO 会话」——201 落地，不再是 400。这是本断言从 400 改成 201 的依据，不是历史遗留。
-        ResponseEntity<Map> missingPrincipal = restTemplate.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
+        ResponseEntity<Map> missingPrincipal = restClient.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
                 new HttpEntity<>(Map.of("title", "Missing principal"), headers), Map.class);
         assertEquals(HttpStatus.CREATED, missingPrincipal.getStatusCode(),
                 String.valueOf(missingPrincipal.getBody()));
@@ -318,7 +318,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId,
                 "ses-int-" + UUID.randomUUID().toString().substring(0, 8));
-        ResponseEntity<Map> created = restTemplate.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
+        ResponseEntity<Map> created = restClient.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
                 new HttpEntity<>(Map.of("title", "Bound principal",
                         "agentPrincipalId", principal.getId().toString(),
                         "modelProvider", chatConnection.getProviderId(),
@@ -353,7 +353,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId,
                 "ses-no-agent-" + UUID.randomUUID().toString().substring(0, 8));
-        ResponseEntity<Map> created = restTemplate.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
+        ResponseEntity<Map> created = restClient.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
                 new HttpEntity<>(Map.of("title", "No agent session",
                         "modelProvider", chatConnection.getProviderId(),
                         "modelName", "gpt-test",
@@ -365,7 +365,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                 "no default agent resolved ⇒ the Session simply has no TO");
         String branchId = branchPathService.ensureRootBranchId(sessionId);
 
-        ResponseEntity<Map> sent = restTemplate.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+        ResponseEntity<Map> sent = restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(Map.of("sessionId", sessionId, "branchId", branchId,
                         "content", "hello without an agent"), headers),
                 Map.class);
@@ -415,7 +415,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Void> response = restTemplate.exchange(
+        ResponseEntity<Void> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId,
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
 
@@ -431,7 +431,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         Session session = sessionService.create(userId, workspaceId, "Delete Endpoint", null, null);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Void> response = restTemplate.exchange(
+        ResponseEntity<Void> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + session.getId().toString(),
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
@@ -449,7 +449,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Void> response = restTemplate.exchange(
+        ResponseEntity<Void> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId,
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
 
@@ -475,7 +475,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         long startNanos = System.nanoTime();
-        ResponseEntity<Void> response = restTemplate.exchange(
+        ResponseEntity<Void> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId,
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
         long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
@@ -494,7 +494,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         Session s2 = sessionService.create(userId, workspaceId, "Listed B", null, null);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions", HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -508,9 +508,9 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         Session s1 = sessionService.create(userId, workspaceId, "Mine", null, null);
         String otherEmail = "other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         String password = TestDataFactory.PASSWORD;
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(otherEmail, password, "Other"), AuthResponse.class);
-        String otherToken = restTemplate.postForEntity(baseUrl + "/api/v1/auth/login",
+        String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", password), Map.class)
                 .getBody().get("accessToken").toString();
         // PLAN-0614: the second account needs its own workspace, otherwise the tenant gate answers 401
@@ -519,7 +519,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                 userRepository.findByEmail(otherEmail).orElseThrow().getId(), "Other workspace");
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(otherToken);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + s1.getId(),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
@@ -530,7 +530,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         Session s1 = sessionService.create(userId, workspaceId, "My Session", null, null);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + s1.getId(),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -541,9 +541,9 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     void eventsEndpoint_rejectsSessionOwnedByAnotherUser() {
         Session session = sessionService.create(userId, workspaceId, "Private Events", null, null);
         String otherEmail = "events-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(otherEmail, TestDataFactory.PASSWORD, "Other"), AuthResponse.class);
-        String otherToken = restTemplate.postForEntity(baseUrl + "/api/v1/auth/login",
+        String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", TestDataFactory.PASSWORD), Map.class)
                 .getBody().get("accessToken").toString();
         // PLAN-0614: give the other account a workspace so the ownership check (404) is reached.
@@ -553,7 +553,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(otherToken);
         headers.setAccept(List.of(org.springframework.http.MediaType.TEXT_EVENT_STREAM));
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/events?sessionId=" + session.getId(),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
 
@@ -591,7 +591,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void sessionIsolation_betweenUsers() {
         String emailB = "session-int-b-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(emailB, TestDataFactory.PASSWORD, "UserB"), AuthResponse.class);
 
         User userB = userRepository.findByEmail(emailB).orElseThrow();

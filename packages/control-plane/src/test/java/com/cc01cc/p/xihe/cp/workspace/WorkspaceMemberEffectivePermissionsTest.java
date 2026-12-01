@@ -140,7 +140,7 @@ class WorkspaceMemberEffectivePermissionsTest extends AbstractIntegrationTest {
     private void addMember(String token, String username, String role) {
         HttpHeaders headers = headers(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/members"), HttpMethod.POST,
                 new HttpEntity<>(Map.of("username", username, "role", role), headers), String.class);
         assertEquals(201, response.getStatusCode().value(), String.valueOf(response.getBody()));
@@ -149,7 +149,7 @@ class WorkspaceMemberEffectivePermissionsTest extends AbstractIntegrationTest {
     /** GET that keeps 4xx bodies instead of throwing (the refusal comparison needs both). */
     private ResponseEntity<String> call(String token, String path) {
         try {
-            return restTemplate.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers(token)),
+            return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers(token)),
                     String.class);
         } catch (HttpClientErrorException refusal) {
             return ResponseEntity.status(refusal.getStatusCode())
@@ -158,7 +158,7 @@ class WorkspaceMemberEffectivePermissionsTest extends AbstractIntegrationTest {
     }
 
     private JsonNode get(String token, String path, int expectedStatus) {
-        ResponseEntity<String> response = restTemplate.exchange(url(path), HttpMethod.GET,
+        ResponseEntity<String> response = restClient.exchange(url(path), HttpMethod.GET,
                 new HttpEntity<>(headers(token)), String.class);
         assertEquals(expectedStatus, response.getStatusCode().value(), response.getBody());
         return read(response.getBody());
@@ -181,7 +181,7 @@ class WorkspaceMemberEffectivePermissionsTest extends AbstractIntegrationTest {
     private AuthResponse register(String label) {
         // Username is bounded (short, unique per test); the email carries the uniqueness.
         String username = label;
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(label + "-" + UUID.randomUUID() + "@test.com",
                         TestDataFactory.PASSWORD, username),
                 AuthResponse.class);

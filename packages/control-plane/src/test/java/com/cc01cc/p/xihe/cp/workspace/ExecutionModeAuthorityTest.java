@@ -33,7 +33,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -141,20 +141,20 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
 
     private String workspaceId;
     private String userToken;
-    private RestTemplate patchClient;
+    private TestRestClient patchClient;
 
     @BeforeEach
     void registerWorkspaceOwner() {
-        // The shared test RestTemplate cannot emit PATCH; the JDK client can, and 4xx must come
+        // The shared test TestRestClient cannot emit PATCH; the JDK client can, and 4xx must come
         // back as a response entity so the rejection itself is assertable.
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {
                 return statusCode.is5xxServerError();
             }
         });
-        ResponseEntity<Map> registration = restTemplate.postForEntity(
+        ResponseEntity<Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", "execution-mode-" + UUID.randomUUID() + "@test.com",
                         "password", "execution-mode-password", "name", "ExecutionModeTest"),
@@ -309,7 +309,7 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
      * bound role is what the tenant gate grades. The atom under test is seeded separately.
      */
     private Actor enrollMember(String prefix, WorkspaceRole role) {
-        ResponseEntity<Map> registration = restTemplate.postForEntity(
+        ResponseEntity<Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", prefix + "-" + UUID.randomUUID() + "@test.com",
                         "password", "execution-mode-password", "name", "ExecutionModeMember"),
