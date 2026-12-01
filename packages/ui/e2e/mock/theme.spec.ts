@@ -6,6 +6,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { loadDefaultSchemeTokens } from "./helpers/default-scheme-tokens";
 
 /**
  * 明暗切换（task-75 A：把「假绿」改成真链路）。
@@ -27,10 +28,16 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 const APPEARANCE_PATH = "/settings/user/user-preference";
 const THEME_KEY = "xihe-theme";
-/** neutral 浅色 `--background`：`a2a24caf3` 的「面差」批把官方 1 降到 0.97，2026-11-21 按 DSD-1521 方案 B 提到 0.985
- *  （= rgb(250,250,250)，分层职责交回 `--border` 与阴影）；暗色档不变。 */
-const LIGHT_BACKGROUND = "oklch(0.985 0 0)";
-const DARK_BACKGROUND = "oklch(0.145 0 0)";
+/**
+ * The expected surface follows the product's default scheme, not a frozen palette.
+ * `ecd2dd406` moved `DEFAULT_COLOR_SCHEME` from neutral to gray; hard-coded neutral
+ * values made every theme assertion fail even though `html.dark` and `xihe-theme`
+ * were correct. Read both blocks from `color-shadcn-${DEFAULT_COLOR_SCHEME}.css` so a
+ * future default change updates the expectation at the same source time.
+ */
+const DEFAULT_TOKENS = loadDefaultSchemeTokens();
+const LIGHT_BACKGROUND = DEFAULT_TOKENS.light["--background"];
+const DARK_BACKGROUND = DEFAULT_TOKENS.dark["--background"];
 
 const SOURCE = readFileSync(fileURLToPath(import.meta.url), "utf8");
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from "vue";
+import { watch, type ComponentPublicInstance } from "vue";
 import { useI18n } from "vue-i18n";
 import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { DOCK_WIDTH_DEFAULT, TREE_COLLAPSED_WIDTH } from "../../../composables/useWorkspaceLayout";
@@ -143,6 +143,7 @@ const {
     setActiveColumn,
     effectiveTreeCollapsed,
     toggleTree,
+    workbenchRootRef,
     dockFocus,
     dockWidthMax,
     effectiveDockWidth,
@@ -152,6 +153,10 @@ const {
     mainVisible,
     rightVisible,
 } = layoutState;
+
+function setWorkbenchRoot(el: Element | ComponentPublicInstance | null): void {
+    workbenchRootRef.value = el instanceof HTMLElement ? el : null;
+}
 
 const {
     mainRowTabs,
@@ -260,7 +265,7 @@ defineExpose({
     -->
         <div
             v-else
-            ref="workbenchRootRef"
+            :ref="setWorkbenchRoot"
             class="relative flex min-h-0 min-w-0 flex-1"
             data-testid="workspace-workbench"
         >
@@ -576,12 +581,14 @@ defineExpose({
 /*
  * Resize-follow fix for the file rail: same contract as the dock/sidebar — the rail
  * follows the pointer via a direct width write and its content stops hit-testing.
+ * The dock separator is the exception: the drag starts on it, so it must stay
+ * hit-testable for the same gesture's mouseup/click/dblclick.
  */
 .is-resizing {
     will-change: width;
 }
 
-.is-resizing :deep(*) {
+.is-resizing :deep(*:not([data-testid="dock-resizer"])) {
     pointer-events: none;
 }
 </style>

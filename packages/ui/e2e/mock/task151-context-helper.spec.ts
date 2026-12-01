@@ -12,12 +12,13 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { openContextPanel } from "../helpers/context-panel";
+import { expandDock } from "../helpers/dock";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "task151-session";
-const CHAT_PATH = "/workspace/" + WORKSPACE_ID + "/session/" + SESSION_ID;
+const CHAT_PATH = "/workbench/" + WORKSPACE_ID + "/session/" + SESSION_ID;
 const LAYOUT_KEY = "xihe-layout-ws:" + WORKSPACE_ID;
 /** 会话配置页签（task-129 / D-1907 的三元组值域），摘要行与 helper 开的就是它。 */
 const CONFIG_TAB_ID = "pane:right:session-config:" + SESSION_ID;
@@ -101,6 +102,11 @@ test("the summary row opens the session-config pane, not the retired context pan
 }) => {
     await boot(page);
 
+    // `boot` seeds the dock with zero tabs and `dockCollapsed: true`, which is a
+    // workspace-only default. On a session route the summary row lives in the
+    // page topbar and is only mounted while the right container exists, so the
+    // product path must open the dock before clicking it.
+    await expandDock(page);
     await page.getByTestId("session-settings-summary").click({ timeout: ACTION_TIMEOUT_MS });
 
     // 摘要行 = 会话配置快捷开关（task-129 rev10 产品现状）。
@@ -128,14 +134,15 @@ test("openContextPanel opens the session-config pane through the main add menu (
         page.locator('[data-testid="session-context-panel"]').filter({ visible: true }),
     ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
-    // 「+」组件选择器里也没有 context 项（入口侧同样退役，见 task97-container-plus.spec.ts）。
+    // 「+」页面在 task-1726 后是空白页签（选择器在页签体内）：
+    // 这里只钉产品面上不再有旧静态 context 项；不要假设旧的下拉菜单仍存在。
     await page.getByTestId("workspace-container-plus-main").click({ timeout: ACTION_TIMEOUT_MS });
-    await expect(
-        page.getByTestId("workspace-container-add-menu-main"),
-        "main + 应弹出组件选择器",
-    ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-    await expect(page.getByTestId("workspace-add-item-context")).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    const picker = page.getByTestId("dock-panel-picker");
+    await expect(picker, "main + 应打开空白页签的面板选择器").toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("dock-panel-picker-option-context")).toHaveCount(0);
+    await expect(page.getByTestId("dock-panel-picker-tile-context")).toHaveCount(0);
 });
 
 test("openContextPanel refuses to fall back to the summary row (task-151)", async ({ page }) => {

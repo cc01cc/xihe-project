@@ -62,6 +62,14 @@ async function setupViewportFixtures(page: Page) {
     );
 }
 
+/**
+ * The chat composer and the mobile chat affordance only exist on a session route.
+ * `/workbench/<id>` is the workspace workbench page (no session), so viewport
+ * assertions that need the composer must land on `/workbench/<id>/session/<sid>`
+ * — the same URL contract used by the 1080p case.
+ */
+const SESSION_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
+
 async function expectNoHorizontalOverflow(page: Page) {
     const overflow = await page.evaluate(() => {
         const doc = document.scrollingElement;
@@ -90,9 +98,13 @@ test.describe("PLAN-269 viewport matrix: desktop-2k", () => {
 
     test("workspace shell remains bounded on 2K", async ({ page }) => {
         await setupViewportFixtures(page);
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
-        // C3: page-entry surface is the secondary nav (tab bar is session-only).
-        await expect(page.getByTestId("workspace-nav-settings")).toBeVisible();
+        await page.goto(SESSION_PATH);
+        // Session pages intentionally carry no workspace-nav-* band (task-118 /
+        // D-1907 rev7): the container tab row is the only chrome. Assert that row
+        // plus the composer/shell, not the workspace-page navigation.
+        await expect(page.getByTestId("workspace-conversation")).toBeVisible();
+        await expect(page.getByTestId("workspace-dock-toggle")).toBeVisible();
+        await expect(page.getByTestId("chat-input")).toBeVisible();
         // W4 (PLAN-0328 T3.7) chat-first layout: the FileEditor empty state now lives
         // in the right dock's code panel; task-137 后入口 = 行尾开合图标 → 「+」→ 选「代码」。
         await openDockPanel(page, "code");
@@ -123,9 +135,9 @@ test.describe("PLAN-269 viewport matrix: desktop-720p", () => {
 
     test("workspace toolbar and composer remain usable at 720p", async ({ page }) => {
         await setupViewportFixtures(page);
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
-        // C3: secondary nav stays visible at 720p (toolbar tab strip retired).
-        await expect(page.getByTestId("workspace-nav-settings")).toBeVisible();
+        await page.goto(SESSION_PATH);
+        // Session pages carry the container tab row, not workspace-nav-* (task-118).
+        await expect(page.getByTestId("workspace-conversation")).toBeVisible();
         await expect(page.getByTestId("chat-input")).toBeVisible();
         await expectNoHorizontalOverflow(page);
         // Baseline `plan-269-viewport-desktop-720p-workspace.png` still shows the pre-W4
@@ -142,7 +154,7 @@ test.describe("PLAN-269 viewport matrix: mobile", () => {
     // 行为用例保留全部断言（不含截图），视觉用例只截图。
     async function openMobileSheets(page: Page) {
         await setupViewportFixtures(page);
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto(SESSION_PATH);
         await page.getByTestId("workspace-toolbar-files-mobile").click();
         const filesSheet = page.getByTestId("mobile-files-sheet");
         await expect(filesSheet).toBeVisible();

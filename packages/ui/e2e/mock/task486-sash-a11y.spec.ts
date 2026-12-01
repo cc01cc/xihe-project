@@ -1,16 +1,18 @@
 /**
- * task-486（S2）/ BL-561：dockview 分隔条的无障碍契约 —— **接线判据**（mock lane，L0 单 spec）。
+ * task-486（S2）/ BL-561：右栏分隔条的无障碍契约 —— **接线判据**（mock lane，L0 单 spec）。
  *
- * 被测件：`WorkspaceShellDockview.vue` + `dockSashA11y.ts`（后者是纯逻辑，已有单测；
- * 本 spec 只问「接上了没有」）。理由（Lead 2026-11-14 裁定）：库里 spec 绿 ≠ 产品接上了，
- * 没有这条断言时「接线」这件事本身没有任何判据（D-1381 同族：假绿比假红更贵）。
+ * 迁移（2026-12-01 · D-1978）：原判据断的是 `WorkspaceShellDockview.vue` 的 `.dv-sash`
+ * （树↔主列那条缝）。dockview 实验路径已冻结（`WorkspaceDock.vue` 的 `dockviewEnabled`
+ * 恒 false），产品路径只有手写 dock；树也随 `D-1777` 搬进右栏 `files` 面板。
+ * 契约本身仍有效（分隔条可聚焦、可键盘调整、播报值不撒谎），只是被测件改为
+ * `WorkspaceDock.vue` 的 `dock-resizer`（主列↔右栏那条缝）。
  *
  * 判据：
- *   ① 树↔主列那道缝有 `role=separator` + `tabindex=0` + `aria-valuenow` + 可读名；
- *   ② 主列↔右栏那道缝**没有**被装饰（判别力：证明判据不是「所有 sash 都挂了」）；
- *   ③ 方向键让占比变化，且**播报值跟着变**（apply 后重读实际值）；
- *   ④ Home/End 到 200/320 边界；双击复位回 240；
- *   ⑤ 变化写回 `xihe-layout-ws:<id>.treeWidth`（单一 writer 仍是 Workbench），reload 后保持。
+ *   ① `dock-resizer` 有 `role=separator` + `tabindex=0` + `aria-valuenow/min/max` + 可读名；
+ *   ② 右栏之外的其它分隔条不冒充 dock-width 契约（判别力）；
+ *   ③ 方向键让宽度变化，播报值等于实际几何；
+ *   ④ Home/End 到 min/max；双击复位回默认宽；
+ *   ⑤ 变化写回 `xihe-layout-ws:<id>.dockWidth`（单一 writer 仍是 Workbench），reload 后保持。
  *
  * 跑法：`$env:XIHE_UI_PORT='12737'; pnpm exec playwright test --config e2e/playwright.config.ts
  * e2e/mock/task486-sash-a11y.spec.ts`
@@ -18,19 +20,22 @@
 import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { closeDockPanel, openDockPanel } from "../helpers/dock";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import {
+    DOCK_WIDTH_DEFAULT,
+    DOCK_WIDTH_KEYBOARD_STEP,
+    DOCK_WIDTH_MIN,
     TREE_COLLAPSED_WIDTH,
-    TREE_WIDTH_DEFAULT,
-    TREE_WIDTH_MAX,
-    TREE_WIDTH_MIN,
     WORKSPACE_LAYOUT_STORAGE_PREFIX,
 } from "../../src/composables/useWorkspaceLayout";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-const WORKSPACE_PATH = `/workbench/${WORKSPACE_ID}`;
+const SESSION_ID = "session-1";
+// D-1978：右栏属于当前会话；工作台首页没有会话身份，不能作为本 spec 的右栏入口。
+const WORKSPACE_PATH = `/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`;
 const LAYOUT_KEY = `${WORKSPACE_LAYOUT_STORAGE_PREFIX}${WORKSPACE_ID}`;
-const SASH_LABEL = "调整文件树宽度";
+const SASH_LABEL = "调整面板宽度";
 
 /**
  * 打开工作台并**等树宽落到期望值**。
@@ -40,37 +45,36 @@ const SASH_LABEL = "调整文件树宽度";
  */
 async function openWorkbench(
     page: Page,
-    expectedTreeWidth: number = TREE_WIDTH_DEFAULT,
+    expectedDockWidth: number = DOCK_WIDTH_DEFAULT,
 ): Promise<void> {
     await page.goto(WORKSPACE_PATH);
     await page.waitForSelector('[data-testid="workspace-workbench"]', {
         state: "attached",
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await page.waitForSelector('[data-dockview-panel="tree"]', {
-        state: "attached",
+    await page.waitForSelector('[data-testid="workspace-aux-panel"]', {
+        state: "visible",
         timeout: EXPECT_TIMEOUT_MS,
     });
     await expect
-        .poll(() => treeWidth(page), { timeout: EXPECT_TIMEOUT_MS })
-        .toBe(expectedTreeWidth);
-    // 还要等**主列**稳定：`aria-valuenow` 是「树 / (树+主列)」的占比，主列在挂载后会随
-    // 宿主宽度动画（`transition-[flex-grow] duration-300`）继续变 ⇒ 主列没稳时读到的占比是
-    // 中间帧（实测 67% vs 稳态 31%），方向键后的「占比应变大」会因此判反。
+        .poll(() => dockWidth(page), { timeout: EXPECT_TIMEOUT_MS })
+        .toBe(expectedDockWidth);
+    // 主列宽度会随 flex-grow 动画继续变；等两栏几何稳定后再按键，否则会读到中间帧。
     await waitForStableGroups(page);
 }
 
-/** 三组几何两次采样一致 ⇒ 稳态（readiness probe，不是 sleep）。 */
+/** 两栏几何两次采样一致 ⇒ 稳态（readiness probe，不是 sleep）。 */
 async function waitForStableGroups(page: Page): Promise<void> {
     await page.waitForFunction(
         () => {
             const w = (sel: string): number => {
-                const el = document.querySelector(sel)?.closest(".dv-groupview");
+                const el = document.querySelector(sel);
                 return el ? Math.round(el.getBoundingClientRect().width) : -1;
             };
-            const key = [w('[data-dockview-panel="tree"]'), w('[data-dockview-panel="main"]')].join(
-                "/",
-            );
+            const key = [
+                w('[data-testid="workspace-main"]'),
+                w('[data-testid="workspace-aux-panel"]'),
+            ].join("/");
             const box = globalThis as { __xh486Stable?: { at: number; key: string } };
             const now = performance.now();
             if (!box.__xh486Stable || box.__xh486Stable.key !== key) {
@@ -84,44 +88,34 @@ async function waitForStableGroups(page: Page): Promise<void> {
     );
 }
 
-/** 树组宽度（树在 dockview 里的真实几何，不是 store 值）。 */
-async function treeWidth(page: Page): Promise<number> {
+/** 右栏宽度（真实几何，不是 store 值）。 */
+async function dockWidth(page: Page): Promise<number> {
     return page.evaluate(() => {
-        const el = document.querySelector('[data-dockview-panel="tree"]')?.closest(".dv-groupview");
+        const el = document.querySelector('[data-testid="workspace-aux-panel"]');
         return el ? Math.round(el.getBoundingClientRect().width) : -1;
     });
 }
 
-/** 主列组宽度（`aria-valuenow` 的占比分母含它 ⇒ 判据要能重算）。 */
-async function mainWidth(page: Page): Promise<number> {
-    return page.evaluate(() => {
-        const el = document.querySelector('[data-dockview-panel="main"]')?.closest(".dv-groupview");
-        return el ? Math.round(el.getBoundingClientRect().width) : -1;
-    });
-}
-
-/** 缝上播报的占比是否等于「树 / (树 + 主列)」—— 播报不撒谎的机器判据。 */
+/** 播报值是否等于实际宽度 —— 播报不撒谎的机器判据。 */
 async function expectValueTracksGeometry(page: Page): Promise<void> {
-    const tree = await treeWidth(page);
-    const main = await mainWidth(page);
-    const expected = Math.round((100 * tree) / (tree + main));
-    const actual = Number(await treeSash(page).getAttribute("aria-valuenow"));
+    const expected = await dockWidth(page);
+    const actual = Number(await dockSash(page).getAttribute("aria-valuenow"));
     expect(
         Math.abs(actual - expected),
-        `播报值 ${actual}% 与几何 ${expected}% 不一致`,
-    ).toBeLessThanOrEqual(1);
+        `播报值 ${actual}px 与几何 ${expected}px 不一致`,
+    ).toBeLessThanOrEqual(2);
 }
 
-/** 树↔主列那道缝（几何判定：中线落在树组与主列组的交界上）。 */
-const treeSash = (page: Page) => page.locator('.dv-sash[data-dock-sash-a11y="true"]');
+/** 主列↔右栏那道缝（`WorkspaceDock` 手写分支）。 */
+const dockSash = (page: Page) => page.getByTestId("dock-resizer");
 
-async function storedTreeWidth(page: Page): Promise<number | null> {
+async function storedDockWidth(page: Page): Promise<number | null> {
     return page.evaluate((key) => {
         const raw = localStorage.getItem(key);
         if (!raw) return null;
         try {
-            const parsed = JSON.parse(raw) as { treeWidth?: unknown };
-            return typeof parsed.treeWidth === "number" ? parsed.treeWidth : null;
+            const parsed = JSON.parse(raw) as { dockWidth?: unknown };
+            return typeof parsed.dockWidth === "number" ? parsed.dockWidth : null;
         } catch {
             return null;
         }
@@ -129,17 +123,14 @@ async function storedTreeWidth(page: Page): Promise<number | null> {
 }
 
 test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-        (globalThis as { __xhUseDockview?: boolean }).__xhUseDockview = true;
-    });
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
     await page.setViewportSize({ width: 1920, height: 1080 });
 });
 
-test("① 接线：树↔主列那道缝有 separator 契约（可读名 + 焦点 + 播报值）", async ({ page }) => {
+test("① 接线：主列↔右栏那道缝有 separator 契约（可读名 + 焦点 + 播报值）", async ({ page }) => {
     await openWorkbench(page);
-    const sash = treeSash(page);
+    const sash = dockSash(page);
     await expect(sash).toHaveCount(1);
     await expect(sash).toHaveAttribute("role", "separator");
     await expect(sash).toHaveAttribute("aria-label", SASH_LABEL);
@@ -154,116 +145,121 @@ test("① 接线：树↔主列那道缝有 separator 契约（可读名 + 焦�
     expect(now).toBeLessThanOrEqual(max);
 });
 
-test("② 红线：主列↔右栏那道缝**不得**挂 tree-width 契约（挂上 = 一次方向键播报两个比例）", async ({
+test("② 红线：树列与其它分隔条不得冒充 dock-width 契约（挂上 = 两个控件改同一根轴）", async ({
     page,
 }) => {
     await openWorkbench(page);
     const counts = await page.evaluate(() => ({
-        total: document.querySelectorAll(".dv-sash").length,
-        decorated: document.querySelectorAll('.dv-sash[data-dock-sash-a11y="true"]').length,
+        total: document.querySelectorAll('[role="separator"]').length,
+        decorated: document.querySelectorAll('[data-testid="dock-resizer"]').length,
     }));
-    // 三个 group（树 / 主列 / 右栏）⇒ 两条缝；只有交界于树与主列的那条被装饰。
-    expect(counts.total, "至少两条缝，否则本判据不成立").toBeGreaterThanOrEqual(2);
-    expect(counts.decorated, "只有树↔主列那一条该被装饰").toBe(1);
+    // 页面至少还有侧栏分隔条；只有右栏 dock-resizer 允许带 dock-width 契约。
+    expect(counts.total, "至少两条 separator，否则本判据不成立").toBeGreaterThanOrEqual(2);
+    expect(counts.decorated, "只有右栏 dock-resizer 可带 dock-width 契约").toBe(1);
 
-    // 负向断言点名到「那道缝」（不是只数个数）：按几何找出**不在**树/主列交界上的缝，
-    // 它必须既没有 separator 契约、也没有 tree-width 的可读名。
-    const other = await page.evaluate(() => {
-        const tree = document
-            .querySelector('[data-dockview-panel="tree"]')
-            ?.closest(".dv-groupview");
-        const main = document
-            .querySelector('[data-dockview-panel="main"]')
-            ?.closest(".dv-groupview");
-        if (!tree || !main) return null;
-        const t = tree.getBoundingClientRect();
-        const m = main.getBoundingClientRect();
-        const boundary = t.left < m.left ? t.right : m.right;
-        const rest = [...document.querySelectorAll<HTMLElement>(".dv-sash")].filter((sash) => {
-            const r = sash.getBoundingClientRect();
-            return Math.abs(r.left + r.width / 2 - boundary) > 4;
-        });
-        return rest.map((sash) => ({
-            role: sash.getAttribute("role"),
-            label: sash.getAttribute("aria-label"),
-            decorated: sash.getAttribute("data-dock-sash-a11y"),
-            tabindex: sash.getAttribute("tabindex"),
-        }));
+    const others = await page.evaluate(() => {
+        return [...document.querySelectorAll<HTMLElement>('[role="separator"]')]
+            .filter((sash) => sash.getAttribute("data-testid") !== "dock-resizer")
+            .map((sash) => ({
+                role: sash.getAttribute("role"),
+                label: sash.getAttribute("aria-label"),
+                testid: sash.getAttribute("data-testid"),
+            }));
     });
-    expect(other, "应能找到「另一道缝」").not.toBeNull();
-    expect(other!.length).toBeGreaterThanOrEqual(1);
-    for (const sash of other!) {
-        expect(sash.decorated, "非树/主列交界的缝不得被装饰").toBeNull();
-        expect(sash.role, "非树/主列交界的缝不得是 separator").not.toBe("separator");
-        expect(sash.label, "非树/主列交界的缝不得带 tree-width 可读名").not.toBe(SASH_LABEL);
+    expect(others.length, "应能找到其它分隔条").toBeGreaterThanOrEqual(1);
+    for (const sash of others) {
+        expect(sash.label, "其它分隔条不得带 dock-width 可读名").not.toBe(SASH_LABEL);
+        expect(sash.testid, "其它分隔条不得复用 dock-resizer testid").not.toBe("dock-resizer");
     }
 });
 
-test("②b 折叠态仍锁 40px：键盘在那道缝上不改变宽度（rail 没有可拖的余地）", async ({ page }) => {
-    // 折叠态由持久值驱动（`treeCollapsed` 与宽度分开存，PLAN-0582 §1.5-A），直接在装载前种进去，
-    // 免得依赖某个折叠按钮的 testid。
-    await page.addInitScript((key) => {
-        localStorage.setItem(key, JSON.stringify({ treeCollapsed: true }));
-    }, LAYOUT_KEY);
-    await openWorkbench(page, TREE_COLLAPSED_WIDTH);
-    const collapsed = await treeWidth(page);
+test("②b 折叠态仍锁 40px：键盘在那道 rail 上不改变宽度（rail 没有可拖的余地）", async ({
+    page,
+}) => {
+    // Open the files panel and collapse it through the product's own tree-head
+    // control. Seeding only `{ treeCollapsed: true }` is a partial layout record:
+    // the loader may normalize it away, and at >1800px the default is "dock open
+    // on the files tab", so asserting the rail without opening it first is not a
+    // stable precondition.
+    await openWorkbench(page);
+    // The default wide layout already has files/monitor. Close them first so the
+    // following call exercises the real blank-tab + picker path rather than merely
+    // switching to an existing tab.
+    await closeDockPanel(page, "files");
+    await closeDockPanel(page, "monitor");
+    // Open/activate the dock's files panel, then collapse via the tree head's own
+    // control. The helper is also the regression probe for “files was opened from
+    // the panel picker, but never became the active tab”.
+    await openDockPanel(page, "files", { timeoutMs: EXPECT_TIMEOUT_MS });
+    await page.getByTestId("workspace-toolbar-toggle-tree").click();
+    await expect(page.getByTestId("workspace-file-rail")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    const collapsed = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="workspace-file-rail"]');
+        return el ? Math.round(el.getBoundingClientRect().width) : -1;
+    });
     expect(collapsed, "折叠态是 40px rail").toBe(TREE_COLLAPSED_WIDTH);
 
-    const sash = treeSash(page);
-    await sash.focus();
-    await page.keyboard.press("End");
-    expect(await treeWidth(page), "折叠态 min=max=40 ⇒ 键盘改不动（锁仍然生效）").toBe(
-        TREE_COLLAPSED_WIDTH,
-    );
+    // 折叠的是 files 面板体，右栏 dock 宽仍可调；rail 本身没有 separator。
+    const railSeparators = await page
+        .locator('[data-testid="workspace-file-rail"] [role="separator"]')
+        .count();
+    expect(railSeparators, "折叠 rail 内不得有可拖分隔条").toBe(0);
 });
 
-test("③ 方向键让树宽变化，且播报值与真实几何一致", async ({ page }) => {
+test("③ 方向键让右栏宽度变化，且播报值与真实几何一致", async ({ page }) => {
     await openWorkbench(page);
-    const sash = treeSash(page);
-    const before = await treeWidth(page);
+    const sash = dockSash(page);
+    const before = await dockWidth(page);
     await sash.focus();
 
+    // ArrowLeft grows the dock (it grows toward the left edge).
+    await page.keyboard.press("ArrowLeft");
+    await expect
+        .poll(() => dockWidth(page), { timeout: EXPECT_TIMEOUT_MS })
+        .toBe(before + DOCK_WIDTH_KEYBOARD_STEP);
+    await expectValueTracksGeometry(page);
+
+    const wider = await dockWidth(page);
     await page.keyboard.press("ArrowRight");
     await expect
-        .poll(() => treeWidth(page), { timeout: EXPECT_TIMEOUT_MS })
-        .toBeGreaterThan(before);
-    // 判据从「播报值应该变大」改成「播报值 == 几何占比」：
-    // 占比的分母是「树 + 主列」，而主列宽度会随布局策略变化（task-497 之后主列不再被压到 100），
-    // 于是「播报值变大」在主列同时变大时可能是**假红**；而「播报值必须等于真实占比」是更强的
-    // 契约（不撒谎），且与主列怎么变无关 —— 这正是 a11y 要保证的东西。
-    await expectValueTracksGeometry(page);
-
-    const wider = await treeWidth(page);
-    await page.keyboard.press("ArrowLeft");
-    await expect.poll(() => treeWidth(page), { timeout: EXPECT_TIMEOUT_MS }).toBeLessThan(wider);
+        .poll(() => dockWidth(page), { timeout: EXPECT_TIMEOUT_MS })
+        .toBe(wider - DOCK_WIDTH_KEYBOARD_STEP);
     await expectValueTracksGeometry(page);
 });
 
-test("④ Home/End 到 200/320 边界，双击复位回默认宽", async ({ page }) => {
+/** The restore target is the documented default, not the current container max. */
+test("④ Home/End 到 min/容器的 max 边界，双击复位回默认宽", async ({ page }) => {
     await openWorkbench(page);
-    const sash = treeSash(page);
+    const sash = dockSash(page);
     await sash.focus();
 
     await page.keyboard.press("Home");
-    expect(await treeWidth(page)).toBe(TREE_WIDTH_MIN);
+    expect(await dockWidth(page)).toBe(DOCK_WIDTH_MIN);
 
     await page.keyboard.press("End");
-    expect(await treeWidth(page)).toBe(TREE_WIDTH_MAX);
+    const max = Number(await sash.getAttribute("aria-valuemax"));
+    expect(await dockWidth(page)).toBe(max);
 
+    // At container max the dock may already equal the restored default (the row is
+    // narrow); move off it first so the double-click reset is observable.
+    await page.keyboard.press("Home");
+    expect(await dockWidth(page)).toBe(DOCK_WIDTH_MIN);
     await sash.dblclick();
-    expect(await treeWidth(page)).toBe(TREE_WIDTH_DEFAULT);
+    expect(await dockWidth(page)).toBe(DOCK_WIDTH_DEFAULT);
 });
 
 test("⑤ 宽度写回持久键，reload 后保持（单一 writer 不变）", async ({ page }) => {
     await openWorkbench(page);
-    const sash = treeSash(page);
+    const sash = dockSash(page);
     await sash.focus();
     await page.keyboard.press("End");
-    const wide = await treeWidth(page);
+    const wide = await dockWidth(page);
 
-    await expect.poll(async () => storedTreeWidth(page), { timeout: EXPECT_TIMEOUT_MS }).toBe(wide);
+    await expect.poll(async () => storedDockWidth(page), { timeout: EXPECT_TIMEOUT_MS }).toBe(wide);
 
     await page.reload();
     await openWorkbench(page, wide);
-    expect(await treeWidth(page), "reload 后宽度应保持").toBe(wide);
+    expect(await dockWidth(page), "reload 后宽度应保持").toBe(wide);
 });

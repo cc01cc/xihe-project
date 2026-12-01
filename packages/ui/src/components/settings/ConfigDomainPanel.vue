@@ -737,6 +737,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
         :description="!expanded ? summary || t('settings.configCardExpandHint') : undefined"
         collapsible
         :toggle-test-id="`config-domain-toggle-${domain}`"
+        :title-test-id="`config-domain-title-${domain}`"
         :data-testid="`config-domain-${domain}`"
         :data-draft-dirty="draftDirty ? 'true' : 'false'"
         body-class="space-y-2"

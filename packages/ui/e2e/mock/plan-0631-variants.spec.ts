@@ -42,6 +42,7 @@ import { fileURLToPath } from "node:url";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { openContextPanel } from "../helpers/context-panel";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { loadDefaultSchemeTokens } from "./helpers/default-scheme-tokens";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -64,6 +65,8 @@ interface VariantCase {
     controlRadiusPx: number;
 }
 
+const DEFAULT_TOKENS = loadDefaultSchemeTokens();
+
 /** 默认视觉语言 = B（密集，用户 2026-11-03 圈选）。无参数时量到的必须是这些值。 */
 const DEFAULT_B = {
     name: "密集",
@@ -83,14 +86,12 @@ const DEFAULT_B = {
     /*
      * task-48 M2：颜色不再是本 spec 断言的对象。原 `brand: "#3b5bd0"` / `foreground: "#16181d"`
      * / `mutedForeground: "#64686f"` 是 C2′ 自有色板的值，已随「统一 shadcn-vue 官方配色」下线。
-     * 现在默认 = 官方 neutral 的 light 值；字段名保留 `brand*` 只会误导，故改成 primary*，
-     * 取 `--primary` / `--primary-foreground` 两个官方 token 的**原样字符串**（getComputedStyle
-     * 对自定义属性返回作者写入的文本，不做色彩空间归一，所以这里必须写 oklch 原串）。
+     * task-1462 / `ecd2dd406` 又把默认从 neutral 改为 gray ⇒ 期望必须从默认 palette 源文件读取
+     * 原样字符串（getComputedStyle 对自定义属性返回作者写入的文本，不做色彩空间归一）。
      */
-    primary: "oklch(0.205 0 0)",
-    foreground: "oklch(0.145 0 0)",
-    /** 「面差」批（`a2a24caf3`）：官方值被有意下调一档（`color-shadcn-neutral.css:38`）。 */
-    mutedForeground: "oklch(0.53 0 0)",
+    primary: DEFAULT_TOKENS.light["--primary"],
+    foreground: DEFAULT_TOKENS.light["--foreground"],
+    mutedForeground: DEFAULT_TOKENS.light["--muted-foreground"],
 } as const;
 
 /**
@@ -99,7 +100,14 @@ const DEFAULT_B = {
  */
 const VARIANTS: VariantCase[] = [
     { id: "A", param: "a", name: "克制", bodyFontPx: 14, lineHeightPx: 23.8, controlRadiusPx: 8 },
-    { id: "C", param: "c", name: "现状+", bodyFontPx: 14, lineHeightPx: 21, controlRadiusPx: 8 },
+    {
+        id: "C",
+        param: "c",
+        name: "现状+",
+        bodyFontPx: 14,
+        lineHeightPx: 21,
+        controlRadiusPx: 8,
+    },
 ];
 
 const SESSION_ID = "vis-session";
@@ -212,13 +220,10 @@ async function mockSessionProjections(page: Page, sessionId: string): Promise<vo
             }),
         });
     });
-    await page.route(`**/api/v1/sessions/${sessionId}/participants`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ participants: [] }),
-        });
-    });
+    // Keep the default (sendable) participant roster: an empty roster disables
+    // the composer's send action (task-1528), which is not the density/colour
+    // contract these variants measure. `setupMockSessions` already installs the
+    // wire-shaped projection for this session.
     await page.route(`**/api/v1/sessions/${sessionId}/commands`, async (route) => {
         await route.fulfill({
             status: 200,
@@ -818,9 +823,9 @@ test.describe("PLAN-0631 M2 visual variants", () => {
             // 圆角取域容器（`rounded-lg` → `--radius`）；行高取域名行本身。
             const result = await measure(
                 page,
-                '[data-testid="config-domain-logging"] > button',
+                '[data-testid="config-domain-title-logging"]',
                 '[data-testid="config-domain-logging"]',
-                '[data-testid="config-domain-logging"] > button',
+                '[data-testid="config-domain-toggle-logging"]',
                 false,
             );
 
@@ -991,9 +996,9 @@ test.describe("PLAN-0631 M2 visual variants", () => {
         const shot = await shoot(page, "default-settings.png");
         const result = await measure(
             page,
-            '[data-testid="config-domain-logging"] > button',
+            '[data-testid="config-domain-title-logging"]',
             '[data-testid="config-domain-logging"]',
-            '[data-testid="config-domain-logging"] > button',
+            '[data-testid="config-domain-toggle-logging"]',
             false,
         );
 

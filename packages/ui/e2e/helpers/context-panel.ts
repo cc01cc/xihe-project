@@ -105,6 +105,8 @@ export interface DockState {
     stripTabs: string[];
     /** `aria-selected="true"` 的标签 id；dock 已开却读不到选中态时为 null。 */
     activeTab: string | null;
+    /** 溢出菜单里的标签 id（右栏只渲染 `maxVisibleTabs` 个芯片）。 */
+    overflowTabs: string[];
     /** `session-context-panel` 的 DOM 副本数。 */
     panelCopies: number;
     /** 其中可见的份数（>1 说明移动端 sheet 与 dock 同时挂载）。 */
@@ -143,11 +145,37 @@ export async function readDockState(page: Page): Promise<DockState> {
         }
     }
 
+    // The dock row only renders `maxVisibleTabs` chips (`WorkspaceDock` default 3);
+    // the rest live in the overflow menu. A caller that only reads visible chips
+    // would report "activeTab missing" even though the target is the active tab.
+    let overflowTabs: string[] = [];
+    if (rendered) {
+        const trigger = page.getByTestId("dock-overflow-trigger");
+        if ((await trigger.count().catch(() => 0)) > 0) {
+            await trigger.click();
+            const menu = page.getByTestId("dock-overflow-menu");
+            await menu.waitFor({ state: "visible", timeout: 2000 }).catch(() => undefined);
+            if ((await menu.count()) > 0) {
+                overflowTabs = await menu
+                    .locator('[data-testid^="dock-overflow-item-"]')
+                    .evaluateAll((nodes) =>
+                        nodes
+                            .map((node) => node.getAttribute("data-testid") ?? "")
+                            .map((id) => id.replace("dock-overflow-item-", ""))
+                            .filter(Boolean),
+                    )
+                    .catch(() => []);
+                await trigger.click();
+            }
+        }
+    }
+
     return {
         rendered,
         mode: rendered ? await readDockMode(page) : null,
         stripTabs,
         activeTab,
+        overflowTabs,
         panelCopies: await panels.count().catch(() => 0),
         visiblePanelCopies: await panels
             .filter({ visible: true })
@@ -168,6 +196,7 @@ export function formatDockState(state: DockState): string {
             : "dock 未渲染（dockCollapsed 收起 / 未打开，标签条读不到）",
         `activeDockTab=${state.activeTab ?? "无（标签条上没有 aria-selected=true）"}`,
         `标签条=[${state.stripTabs.join(", ")}]`,
+        `溢出=[${state.overflowTabs.join(", ")}]`,
         `session-context-panel=${state.panelCopies} 份（可见 ${state.visiblePanelCopies}）`,
         `session-settings-summary=${state.summaryCopies} 份`,
     ].join("；");
@@ -213,9 +242,39 @@ async function openTargetDockTab(page: Page, options: OpenContextPanelOptions): 
         return;
     }
 
-    if (await chip.count()) {
+    const chipCount = await chip.count();
+    if (chipCount) {
         // 目标页签已存在（dock 开着但在别的标签上）→ 切成目标标签；芯片只"选中"、不 toggle。
-        await chip.first().click();
+        const firstVisible = await chip
+            .evaluateAll((nodes) =>
+                nodes.some((node) => (node as HTMLElement).offsetParent !== null),
+            )
+            .catch(() => false);
+        if (firstVisible) await chip.first().click();
+        else {
+            // The target may be the 4th+ tab: the dock row renders only the first
+            // `maxVisibleTabs` chips and the rest move into the overflow menu.
+            // Clicking the overflow item is the product's own activation path; it
+            // also keeps us from silently asserting a non-visible chip.
+            const trigger = page.getByTestId("dock-overflow-trigger");
+            await expect(trigger, "目标页签不在行上时必须进入溢出菜单").toBeVisible({ timeout });
+            await trigger.click();
+            const chipTestId = await chip.first().getAttribute("data-testid");
+            const view = (chipTestId ?? "").replace("dock-tab-", "");
+            const item = page.getByTestId(`dock-overflow-item-${view}`);
+            await expect(item, "溢出菜单里应能找到目标页签").toBeVisible({ timeout });
+            await item.click({ timeout });
+            await expect(page.getByTestId("dock-overflow-menu")).toBeHidden({ timeout });
+            // The overflow item is rendered OUTSIDE the dock aside (WorkspaceDock's
+            // overflow panel), so `sessionConfigTab()` (scope = dock-tab-* inside
+            // aside) sees no chip after it disappears. Verify activation by the
+            // panel body itself: a pane tab is non-sticky and only mounts while active.
+            await expect(
+                panel,
+                `openContextPanel("${label}")：溢出项点击后面板仍不可见（激活态没落到目标页签）`,
+            ).toBeVisible({ timeout });
+            return;
+        }
     } else if (options.viaAddMenu === false) {
         throw new Error(
             `dock 未打开且 viaAddMenu=false：无法在不经中栏「+」组件选择器的情况下打开 "${label}" 标签`,
@@ -231,7 +290,11 @@ async function openTargetDockTab(page: Page, options: OpenContextPanelOptions): 
             `更窄的首启收起、右栏靠中栏「+」展开；移动端（无 dock）走 SessionSettingsPanel 的就地展开，` +
             `不能调用本帮助器。`,
     ).toBeVisible({ timeout });
-    await expectActiveChip(chip, label, timeout);
+    const chipVisible = await chip
+        .first()
+        .isVisible()
+        .catch(() => false);
+    if (chipVisible) await expectActiveChip(chip, label, timeout);
 }
 
 /**

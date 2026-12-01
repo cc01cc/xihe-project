@@ -48,6 +48,7 @@ import {
     probeActive,
 } from "../helpers/color";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
+import { loadDefaultSchemeTokens } from "./helpers/default-scheme-tokens";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -73,30 +74,28 @@ const SHOT_DIR = process.env.XH_0631_COLOR_SHOT_DIR
  * task-257 / 簇④（`850a011cb` + `a2a24caf3`）：自有色板（C1 / C3 / C2′）连同
  * `--action` / `--action-foreground` / `--action-border` / `--bubble` / `--brand` /
  * `--link` / `--badge` 一组 token 已整体下线（`main.css:325-326` 把 `bg-action` 全量塌成
- * `bg-primary`），配色统一到 shadcn-vue 官方 5 个 base color；`colorScheme.ts:16,28-32`
- * 再把这些旧参数值（`c1` / `c3` / `c2′` …）一律**归一为 `neutral`**。
+ * `bg-primary`），配色统一到 shadcn-vue 官方 5 个 base color；旧参数值（`c1` / `c3` /
+ * `c2′` …）由 `resolveColorScheme` 忽略 ⇒ 落 `DEFAULT_COLOR_SCHEME`。
  *
- * ⇒ `?color=c1|c3` 现在只剩**旧值迁移**覆盖：两条用例仍按旧参数进页面（迁移入口不变），
- *   但配色断言一律对着官方 neutral 的 light token。自定义属性返回**作者写入的文本**
- *   （不做色彩空间归一），所以下面写 oklch 原串，直接与 `getComputedStyle` 的结果比文本。
+ * task-1462 / `ecd2dd406` 把默认方案从 neutral 改为 gray。这里的期望必须跟着产品单一
+ * 常量与 palette 源文件走，否则每次默认换色都会产生一批「看似产品回归、实为断言冻结在
+ * 旧色板」的假红。`getComputedStyle` 对自定义属性返回作者写入的文本（不做色彩空间归一），
+ * 所以直接取 `color-shadcn-${DEFAULT_COLOR_SCHEME}.css` 的原文比对。
  */
-const NEUTRAL = {
-    primary: "oklch(0.205 0 0)",
-    primaryForeground: "oklch(0.985 0 0)",
-    /** 徽标 = `Badge variant=secondary`（`--badge` 撤后落官方 secondary）。 */
-    secondary: "oklch(0.97 0 0)",
-    secondaryForeground: "oklch(0.205 0 0)",
-    /** 2026-11-21 DSD-1521 方案 B：画布键 0.97 → 0.985；上一行 `--secondary` 未参与本批。 */
-    background: "oklch(0.985 0 0)",
-    foreground: "oklch(0.145 0 0)",
-    mutedForeground: "oklch(0.53 0 0)",
-    border: "oklch(0.922 0 0)",
-    // task-187：shadcn 官方 light 值是 0.577，本仓在 `1e0ace9c8`（2026-11-16「destructive 对比度提到
-    // 4.5:1，按钮改中性底红边」）刻意压到 0.55 以满足正文对比度 ⇒ 基准取现树
-    // （`src/styles/themes/color-shadcn-*.css` 五套全部 0.55），不再是官方字面量。
-    destructive: "oklch(0.55 0.245 27.325)",
-    /** `data-xh-color` 恒被设置（含默认）。 */
-    scheme: "neutral",
+const DEFAULT_TOKENS = loadDefaultSchemeTokens();
+const EXPECTED = {
+    scheme: DEFAULT_TOKENS.scheme,
+    primary: DEFAULT_TOKENS.light["--primary"],
+    primaryForeground: DEFAULT_TOKENS.light["--primary-foreground"],
+    /** 徽标 = `Badge variant=secondary`（`--badge` 撤后落默认 palette 的 secondary）。 */
+    secondary: DEFAULT_TOKENS.light["--secondary"],
+    secondaryForeground: DEFAULT_TOKENS.light["--secondary-foreground"],
+    background: DEFAULT_TOKENS.light["--background"],
+    foreground: DEFAULT_TOKENS.light["--foreground"],
+    mutedForeground: DEFAULT_TOKENS.light["--muted-foreground"],
+    border: DEFAULT_TOKENS.light["--border"],
+    /** task-187 的 destructive 对比度调整写在 palette 源文件里，这里自然跟随。 */
+    destructive: DEFAULT_TOKENS.light["--destructive"],
 } as const;
 
 interface ColorCase {
@@ -107,12 +106,12 @@ interface ColorCase {
 }
 
 const CASES: ColorCase[] = [
-    { id: "C1", param: "c1", name: "中性优先（旧参数 ⇒ 归一 neutral）" },
-    { id: "C3", param: "c3", name: "降饱和（旧参数 ⇒ 归一 neutral）" },
+    { id: "C1", param: "c1", name: "中性优先（旧参数 ⇒ 归一默认方案）" },
+    { id: "C3", param: "c3", name: "降饱和（旧参数 ⇒ 归一默认方案）" },
 ];
 
-/** 默认（无 `?color=`）与旧参数落同一个 official neutral ⇒ 期望 token 同源。 */
-const DEFAULT_CASE = { id: "C2′", name: "默认（official neutral）" } as const;
+/** 默认（无 `?color=`）与旧参数落同一个默认方案 ⇒ 期望 token 同源。 */
+const DEFAULT_CASE = { id: "C2′", name: "默认（默认方案）" } as const;
 
 const SESSION_ID = "color-session";
 const AGENT_PRINCIPAL_ID = "00000000-0000-4000-8000-0000000000a1";
@@ -259,13 +258,11 @@ async function mockSessionProjections(page: Page, sessionId: string): Promise<vo
             }),
         });
     });
-    await page.route(`**/api/v1/sessions/${sessionId}/participants`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ participants: [] }),
-        });
-    });
+    // Do not replace the roster with an empty list here: task-1528 derives "can
+    // send" from at least one active AGENT participant. An empty roster makes the
+    // send button legitimately disabled, so the colour/focus assertions would be
+    // measuring a non-sendable fixture instead of the palette. The default
+    // roster installed by `setupMockSessions` already satisfies the wire shape.
     await page.route(`**/api/v1/sessions/${sessionId}/commands`, async (route) => {
         await route.fulfill({
             status: 200,
@@ -462,10 +459,8 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
                 stored: localStorage.getItem("xihe-color-scheme"),
             }));
             // `colorScheme.ts:90-98`：URL 上的旧候选值（c1/c3/…）**故意忽略**（`resolveColorScheme`
-            // 返回 null）⇒ 落默认 `neutral`。旧链接不得把界面拉回已下线的调色板。
-            expect(attributes.color, "旧 ?color= 归一为 data-xh-color=neutral").toBe(
-                NEUTRAL.scheme,
-            );
+            // 返回 null）⇒ 落 `DEFAULT_COLOR_SCHEME`。旧链接不得把界面拉回已下线的调色板。
+            expect(attributes.color, "旧 ?color= 归一为 data-xh-color=gray").toBe(EXPECTED.scheme);
             expect(attributes.stored, "清除式迁移：不得再写持久化键").toBeNull();
 
             const shot = await shoot(page, `${item.id}-chat.png`);
@@ -495,7 +490,9 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
                     destructive: read("--destructive"),
                 };
             });
-            // 焦点环：真实键盘 Tab 到**发送按钮**（不数固定次数，按 activeElement 判定）。
+            // 焦点环：从 composer 走真实键盘路径到发送按钮。前置是可发送（见上方
+            // participants 说明）；发送键被 task-1528 禁用时这里会明确失败，而不是
+            // 用直接 focus 把「不可发送」伪装成「焦点环正常」。
             await page.getByTestId("chat-input").focus();
             for (let step = 0; step < 12; step += 1) {
                 const activeTestId = await page.evaluate(
@@ -538,20 +535,20 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
                 "发送按钮仍是圆钮（rounded-full：计算圆角 ≥ 高的一半）",
             ).toBeGreaterThanOrEqual(send.rect.height / 2 - 1);
 
-            // 颜色必须真的落官方 neutral（旧 c1/c3 只剩迁移入口，见文件头 NEUTRAL）。
+            // 颜色必须真的落默认 palette（旧 c1/c3 只剩迁移入口，见文件头 EXPECTED）。
             // primary：发送按钮（`InputArea.vue:707` bg-primary）+ 用户气泡
             //（`Bubble` default 变体，`MessageItem.vue:158-165` 自己消息走 default）。
-            expect(send.background, "发送按钮填充 = --primary").toBe(cssColor(NEUTRAL.primary));
+            expect(send.background, "发送按钮填充 = --primary").toBe(cssColor(EXPECTED.primary));
             expect(send.color, "发送按钮文字 = --primary-foreground").toBe(
-                cssColor(NEUTRAL.primaryForeground),
+                cssColor(EXPECTED.primaryForeground),
             );
-            expect(bubble.background, "用户气泡底 = --primary").toBe(cssColor(NEUTRAL.primary));
+            expect(bubble.background, "用户气泡底 = --primary").toBe(cssColor(EXPECTED.primary));
             expect(bubble.color, "用户气泡字 = --primary-foreground").toBe(
-                cssColor(NEUTRAL.primaryForeground),
+                cssColor(EXPECTED.primaryForeground),
             );
-            expect(tokens.primary, "--primary").toBe(NEUTRAL.primary);
-            expect(tokens.secondary, "--secondary").toBe(NEUTRAL.secondary);
-            expect(tokens.destructive, "--destructive").toBe(NEUTRAL.destructive);
+            expect(tokens.primary, "--primary").toBe(EXPECTED.primary);
+            expect(tokens.secondary, "--secondary").toBe(EXPECTED.secondary);
+            expect(tokens.destructive, "--destructive").toBe(EXPECTED.destructive);
 
             expect(bodyTokenContrast, "正文 token（前景/背景）≥ 4.5:1").toBeGreaterThanOrEqual(4.5);
             expect(bodyContrast, "消息气泡内正文 ≥ 4.5:1").toBeGreaterThanOrEqual(4.5);
@@ -629,13 +626,13 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
 
             // primary = 动作填充；destructive = 语义红（红字 + 红边，不是中性）。
             expect(approve.background, "primary 按钮填充 = --primary").toBe(
-                cssColor(NEUTRAL.primary),
+                cssColor(EXPECTED.primary),
             );
             expect(approve.color, "primary 按钮文字 = --primary-foreground").toBe(
-                cssColor(NEUTRAL.primaryForeground),
+                cssColor(EXPECTED.primaryForeground),
             );
             expect(reject.color, "destructive 按钮文字必须仍是语义红").toBe(
-                cssColor(NEUTRAL.destructive),
+                cssColor(EXPECTED.destructive),
             );
 
             // 区分度：destructive 必须"红"（饱和度高），且与 primary 在色相或中性上不同。
@@ -698,17 +695,17 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             const badgeContrast = contrastRatio(badge.color, badge.backgrounds);
             const createContrast = contrastRatio(create.color, create.backgrounds);
 
-            expect(badge.background, "徽标底 = --secondary").toBe(cssColor(NEUTRAL.secondary));
+            expect(badge.background, "徽标底 = --secondary").toBe(cssColor(EXPECTED.secondary));
             expect(badge.color, "徽标字 = --secondary-foreground").toBe(
-                cssColor(NEUTRAL.secondaryForeground),
+                cssColor(EXPECTED.secondaryForeground),
             );
             // `Badge` secondary = 基础类 `border` + `border-transparent`（1px 透明边）。
             expect(badge.borderTopColor, "徽标描边透明（secondary）").toBe(cssColor("transparent"));
             expect(badge.borderTopWidth).toBeGreaterThanOrEqual(1);
-            expect(create.background, "主按钮填充 = --primary").toBe(cssColor(NEUTRAL.primary));
+            expect(create.background, "主按钮填充 = --primary").toBe(cssColor(EXPECTED.primary));
             // 选中态 = `border-primary` 2px 下划线（`RolesView.vue:221`），蓝只剩小面积。
             expect(selectedNav.borderBottomColor, "设置页选中 tab 下划线 = --primary").toBe(
-                cssColor(NEUTRAL.primary),
+                cssColor(EXPECTED.primary),
             );
             expect(selectedNav.borderBottomWidth).toBeGreaterThanOrEqual(2);
 
@@ -767,12 +764,12 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
                 primaryForeground: style.getPropertyValue("--primary-foreground").trim(),
             };
         });
-        // `colorScheme.ts:16`：属性**恒被设置**（默认也写 neutral，「没有属性 = 默认」的隐式态已撤）。
-        expect(attributes.color, "默认也恒设 data-xh-color = neutral").toBe(NEUTRAL.scheme);
+        // `colorScheme.ts:16`：属性**恒被设置**（默认也写默认方案，「没有属性 = 默认」的隐式态已撤）。
+        expect(attributes.color, "默认也恒设 data-xh-color = 默认方案").toBe(EXPECTED.scheme);
         expect(attributes.stored, "清除式迁移：旧 xihe-color-scheme 必须已清除").toBeNull();
-        expect(attributes.primary, "默认 --primary = 官方 neutral").toBe(NEUTRAL.primary);
+        expect(attributes.primary, "默认 --primary = 默认 palette").toBe(EXPECTED.primary);
         expect(attributes.primaryForeground, "默认 --primary-foreground").toBe(
-            NEUTRAL.primaryForeground,
+            EXPECTED.primaryForeground,
         );
 
         const shot = await shoot(page, "default2-chat.png");
@@ -802,7 +799,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
                 destructive: read("--destructive"),
             };
         });
-        // 焦点环：真实键盘 Tab 到**发送按钮**（不数固定次数，按 activeElement 判定）。
+        // 同上：从 composer 走真实键盘路径到发送按钮（默认可发送前提升级）。
         await page.getByTestId("chat-input").focus();
         for (let step = 0; step < 12; step += 1) {
             const activeTestId = await page.evaluate(
@@ -816,17 +813,17 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         const focus = await probeActive(page);
         expect(focus.testId, "焦点环必须量在发送按钮上（键盘可达）").toBe("chat-send-button");
 
-        // 官方 neutral：主操作 = `bg-primary` 实色填充（旧 C2′ 的「白底 + 弱化描边」已废）。
-        expect(send.background, "发送按钮填充 = --primary").toBe(cssColor(NEUTRAL.primary));
+        // 默认 palette：主操作 = `bg-primary` 实色填充（旧 C2′ 的「白底 + 弱化描边」已废）。
+        expect(send.background, "发送按钮填充 = --primary").toBe(cssColor(EXPECTED.primary));
         expect(send.color, "发送按钮文字 = --primary-foreground").toBe(
-            cssColor(NEUTRAL.primaryForeground),
+            cssColor(EXPECTED.primaryForeground),
         );
         expect(send.borderTopWidth, "主按钮实色填充，无描边").toBe(0);
 
         // 气泡同样 `bg-primary` + `--primary-foreground`，无描边。
-        expect(bubble.background, "用户气泡底 = --primary").toBe(cssColor(NEUTRAL.primary));
+        expect(bubble.background, "用户气泡底 = --primary").toBe(cssColor(EXPECTED.primary));
         expect(bubble.color, "用户气泡字 = --primary-foreground").toBe(
-            cssColor(NEUTRAL.primaryForeground),
+            cssColor(EXPECTED.primaryForeground),
         );
         expect(bubble.outlineStyle, "气泡不得有描边").toBe("none");
 
@@ -840,10 +837,10 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             "发送按钮仍是圆钮（rounded-full：计算圆角 ≥ 高的一半）",
         ).toBeGreaterThanOrEqual(send.rect.height / 2 - 1);
 
-        expect(tokens.primary, "--primary").toBe(NEUTRAL.primary);
-        expect(tokens.secondary, "--secondary").toBe(NEUTRAL.secondary);
+        expect(tokens.primary, "--primary").toBe(EXPECTED.primary);
+        expect(tokens.secondary, "--secondary").toBe(EXPECTED.secondary);
         // 官方 `--destructive` 仍是 oklch 语义红：判 token 原值（不再有 #b42318 候选字面值）。
-        expect(tokens.destructive, "--destructive 仍是语义红 token").toBe(NEUTRAL.destructive);
+        expect(tokens.destructive, "--destructive 仍是语义红 token").toBe(EXPECTED.destructive);
 
         const sendContrast = contrastRatio(send.color, [send.background]);
         const bodyContrast = contrastRatio(body.color, body.backgrounds);
@@ -879,7 +876,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             },
             filledPrimary: {
                 before: "白底 + #c9cfd6 弱化描边（C2′ 旧口径）",
-                after: `${NEUTRAL.primary} 实色填充、无描边（官方 neutral）`,
+                after: `${EXPECTED.primary} 实色填充、无描边（默认 palette）`,
             },
             geometry: {
                 bodyFontSizePx: body.fontSizePx,
@@ -931,14 +928,14 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         const rejectContrast = contrastRatio(reject.color, reject.backgrounds);
 
         // primary = `--primary` 实色填充；destructive = 语义红（红字 + 红边，不是中性）。
-        expect(approve.background, "primary 按钮填充 = --primary").toBe(cssColor(NEUTRAL.primary));
+        expect(approve.background, "primary 按钮填充 = --primary").toBe(cssColor(EXPECTED.primary));
         expect(approve.color, "primary 按钮文字 = --primary-foreground").toBe(
-            cssColor(NEUTRAL.primaryForeground),
+            cssColor(EXPECTED.primaryForeground),
         );
         // 基础层 --destructive 是 oklch 红：判"仍是语义红"用色相距离 + 饱和度，不判字面量。
         const dangerHsl = hsl(reject.color);
         expect(
-            hueDistance(reject.color, NEUTRAL.destructive) <= 10 && dangerHsl.s >= 40,
+            hueDistance(reject.color, EXPECTED.destructive) <= 10 && dangerHsl.s >= 40,
             `destructive 按钮文字必须仍是语义红（实测 ${reject.color}）`,
         ).toBe(true);
 
@@ -999,17 +996,17 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         const createContrast = contrastRatio(create.color, create.backgrounds);
 
         // 徽标 = `Badge variant=secondary`（`--badge` 撤后落官方 secondary），不铺强调色。
-        expect(badge.background, "徽标底 = --secondary").toBe(cssColor(NEUTRAL.secondary));
+        expect(badge.background, "徽标底 = --secondary").toBe(cssColor(EXPECTED.secondary));
         expect(badge.color, "徽标字 = --secondary-foreground").toBe(
-            cssColor(NEUTRAL.secondaryForeground),
+            cssColor(EXPECTED.secondaryForeground),
         );
-        expect(create.background, "主按钮填充 = --primary").toBe(cssColor(NEUTRAL.primary));
+        expect(create.background, "主按钮填充 = --primary").toBe(cssColor(EXPECTED.primary));
         // `Button` 基础类始终带 `border`、default 变体是 `border-transparent` ⇒ 1px 透明边。
         expect(create.borderTopWidth, "主按钮仍有 1px 边框槽").toBeGreaterThanOrEqual(1);
         expect(create.borderTopColor, "主按钮描边透明（实色填充）").toBe(cssColor("transparent"));
         // 选中态 = `border-primary` 2px 下划线。
         expect(selectedNav.borderBottomColor, "设置页选中 tab 下划线 = --primary").toBe(
-            cssColor(NEUTRAL.primary),
+            cssColor(EXPECTED.primary),
         );
         expect(selectedNav.borderBottomWidth).toBeGreaterThanOrEqual(2);
 
@@ -1072,9 +1069,9 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             cssColor("transparent"),
         );
         expect(create.borderTopWidth, "ghost 必须有 1px 边框").toBeGreaterThanOrEqual(1);
-        // 基础层 `* { border-color: var(--border) }`（`main.css:171`）⇒ 官方 oklch(0.922 0 0)。
-        expect(create.borderTopColor, "ghost 边框 = --border").toBe(cssColor(NEUTRAL.border));
-        expect(create.color, "ghost 文字 = --foreground").toBe(cssColor(NEUTRAL.foreground));
+        // 基础层 `* { border-color: var(--border) }`（`main.css:171`）⇒ 默认 palette 的 --border。
+        expect(create.borderTopColor, "ghost 边框 = --border").toBe(cssColor(EXPECTED.border));
+        expect(create.color, "ghost 文字 = --foreground").toBe(cssColor(EXPECTED.foreground));
         expect(create.fontWeight, "常规字重（不是主按钮的 600）").toBe("400");
         expect(createContrast, "ghost 文字 ≥ 4.5:1").toBeGreaterThanOrEqual(4.5);
 

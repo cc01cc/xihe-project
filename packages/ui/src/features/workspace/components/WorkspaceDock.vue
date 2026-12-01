@@ -551,7 +551,12 @@ function handleResizeKeydown(event: KeyboardEvent) {
     will-change: width;
 }
 
-.is-resizing :deep(*) {
+/*
+ * Keep the separator itself hit-testable while its contents stop hit-testing.
+ * Otherwise the mousedown that starts the drag also disables the handle, and the
+ * following mouseup/click/dblclick never reaches it (breaking double-click reset).
+ */
+.is-resizing :deep(*:not([data-testid="dock-resizer"])) {
     pointer-events: none;
 }
 </style>

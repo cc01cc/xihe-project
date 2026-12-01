@@ -295,6 +295,53 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         ).toBe(true);
     });
 
+    it("uses the measured workbench width for the dock cap (task-486 ④)", async () => {
+        seedWideLayout();
+        setViewport(1920);
+        const originalRect = HTMLElement.prototype.getBoundingClientRect;
+        const rectSpy = vi
+            .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+            .mockImplementation(function workspaceWorkbenchRect(this: HTMLElement) {
+                if (this.dataset.testid === "workspace-workbench") {
+                    return {
+                        width: 1600,
+                        height: 800,
+                        top: 0,
+                        left: 0,
+                        right: 1600,
+                        bottom: 800,
+                        x: 0,
+                        y: 0,
+                        toJSON: () => ({}),
+                    } as DOMRect;
+                }
+                return originalRect.call(this);
+            });
+        vi.stubGlobal(
+            "ResizeObserver",
+            class {
+                constructor(_callback: ResizeObserverCallback) {}
+                observe(): void {}
+                unobserve(): void {}
+                disconnect(): void {}
+            },
+        );
+
+        try {
+            const wrapper = mountWorkbench();
+            await flushPromises();
+
+            // 1600 − MAIN_USABLE_MIN_WIDTH(320); if the template ref is not wired,
+            // the fallback row width (viewport-based) produces a different cap.
+            expect(wrapper.get('[data-testid="dock-resizer"]').attributes("aria-valuemax")).toBe(
+                "1280",
+            );
+        } finally {
+            rectSpy.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("task-137：唯一面板入口（行尾开合图标）钉在主列容器页签行、不在右栏子树内", async () => {
         // 为什么必须有这条：入口若是落在右栏子树里，折叠时整列不渲染 ⇒ 控件跟着消失，
         // 用户再也没有展开通道（D-1907 rev7 §4.1）。所以它必须挂在**主列**页签行行尾。
