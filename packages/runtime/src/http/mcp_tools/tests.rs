@@ -251,3 +251,43 @@ fn timeout_log_target_is_always_enabled() {
         resolve_runtime_log_filter_with(Some("xihe_runtime=debug,timeout=warn"), None, None);
     assert_eq!(explicit.to_string().matches("timeout=").count(), 1);
 }
+
+#[test]
+fn terminal_run_identity_requires_the_trusted_header() {
+    let correlation = tool_timeout::Correlation::default();
+    let error = terminal_run_id_with(&correlation, Some("body-run"))
+        .expect_err("body runId must never be accepted without x-chat-run-id");
+    assert!(error.starts_with("TERMINAL_RUN_ID_REQUIRED"), "{error}");
+}
+
+#[test]
+fn terminal_run_identity_rejects_a_body_header_conflict() {
+    let correlation = tool_timeout::Correlation {
+        run_id: Some("trusted-run".to_string()),
+        invocation_id: Some("inv-1".to_string()),
+        ..tool_timeout::Correlation::default()
+    };
+    let error = terminal_run_id_with(&correlation, Some("forged-run"))
+        .expect_err("body runId must not override the trusted header");
+    assert!(error.starts_with("TERMINAL_RUN_ID_MISMATCH"), "{error}");
+}
+
+#[test]
+fn terminal_run_identity_uses_the_header_without_echoing_an_empty_body() {
+    let correlation = tool_timeout::Correlation {
+        run_id: Some("trusted-run".to_string()),
+        ..tool_timeout::Correlation::default()
+    };
+    assert_eq!(
+        terminal_run_id_with(&correlation, Some(" ")).expect("trusted header"),
+        "trusted-run"
+    );
+    assert_eq!(
+        trusted_terminal_run_id_with(&correlation).expect("trusted header"),
+        "trusted-run"
+    );
+}
+
+fn trusted_terminal_run_id_with(correlation: &tool_timeout::Correlation) -> Result<String, String> {
+    terminal_run_id_with(correlation, None)
+}

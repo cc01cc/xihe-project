@@ -648,6 +648,7 @@
                 cwd: None,
                 env: None,
                 env_allowlist: Vec::new(),
+                root_grants: None,
             }),
         )
         .await
@@ -670,6 +671,7 @@
                 cwd: None,
                 env: None,
                 env_allowlist: Vec::new(),
+                root_grants: None,
             }),
         )
         .await

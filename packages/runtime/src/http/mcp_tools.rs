@@ -279,10 +279,10 @@ pub struct TerminalStartRequest {
     pub command: String,
     #[serde(default)]
     pub args: Vec<String>,
-    /// The ChatRun that owns this state-aware sandbox. Required so the per-run
-    /// cap is explicit rather than inferred from a process-global id.
-    #[serde(rename = "runId")]
-    pub run_id: String,
+    /// Optional assertion of the ChatRun that owns this sandbox. The trusted
+    /// `x-chat-run-id` header is authoritative; this field may only agree.
+    #[serde(default, rename = "runId")]
+    pub run_id: Option<String>,
     #[serde(default)]
     pub rows: Option<u16>,
     #[serde(default)]
@@ -328,6 +328,36 @@ pub struct TerminalWaitRequest {
     pub terminal_id: String,
     #[serde(default, rename = "timeoutMs")]
     pub timeout_ms: Option<u64>,
+}
+
+fn terminal_run_id_with(
+    correlation: &tool_timeout::Correlation,
+    body_run_id: Option<&str>,
+) -> Result<String, String> {
+    let header_run_id = correlation
+        .run_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|run_id| !run_id.is_empty())
+        .ok_or_else(|| {
+            "TERMINAL_RUN_ID_REQUIRED: terminal tools require the trusted x-chat-run-id header"
+                .to_string()
+        })?;
+    if let Some(body_run_id) = body_run_id
+        .map(str::trim)
+        .filter(|run_id| !run_id.is_empty())
+    {
+        if body_run_id != header_run_id {
+            return Err(format!(
+                "TERMINAL_RUN_ID_MISMATCH: body runId={body_run_id} does not match x-chat-run-id={header_run_id}"
+            ));
+        }
+    }
+    Ok(header_run_id.to_string())
+}
+
+fn trusted_terminal_run_id() -> Result<String, String> {
+    terminal_run_id_with(&tool_timeout::current_correlation(), None)
 }
 
 #[derive(Clone)]
@@ -881,23 +911,7 @@ impl XiheRuntime {
         #[cfg(windows)]
         {
             let correlation = tool_timeout::current_correlation();
-            let run_id = match correlation.run_id {
-                Some(header_run_id) => {
-                    if !run_id.trim().is_empty() && run_id != header_run_id {
-                        return Err(format!(
-                            "TERMINAL_RUN_ID_MISMATCH: body runId={run_id} does not match the CP-issued runId={header_run_id}"
-                        ));
-                    }
-                    header_run_id
-                }
-                None => run_id,
-            };
-            if run_id.trim().is_empty() {
-                return Err(
-                    "TERMINAL_RUN_ID_REQUIRED: terminal_start requires the CP-issued runId"
-                        .to_string(),
-                );
-            }
+            let run_id = terminal_run_id_with(&correlation, run_id.as_deref())?;
             let size = xihe_runtime::terminal::TerminalSize {
                 rows: rows.unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_ROWS),
                 cols: cols.unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_COLS),
@@ -935,6 +949,13 @@ impl XiheRuntime {
                 .terminals
                 .start(&self.ws_id, &run_id, &execution, size)
                 .map_err(|error| error.to_string())?;
+            tracing::info!(
+                workspace_id = %self.ws_id,
+                terminal_id = %handle.terminal_id,
+                run_id = %handle.run_id,
+                invocation_id = correlation.invocation_id.as_deref().unwrap_or("-"),
+                "terminal started under the CP-issued run identity"
+            );
             Ok(Json(serde_json::json!({
                 "terminalId": handle.terminal_id,
                 "runId": handle.run_id,
@@ -953,8 +974,9 @@ impl XiheRuntime {
         &self,
         Parameters(TerminalWriteRequest { terminal_id, data }): Parameters<TerminalWriteRequest>,
     ) -> Result<String, String> {
+        let run_id = trusted_terminal_run_id()?;
         self.terminals
-            .write(&self.ws_id, &terminal_id, data.as_bytes())
+            .write(&self.ws_id, &run_id, &terminal_id, data.as_bytes())
             .map_err(|error| error.to_string())?;
         Ok("written".to_string())
     }
@@ -970,10 +992,12 @@ impl XiheRuntime {
             wait_ms,
         }): Parameters<TerminalReadRequest>,
     ) -> Result<Json<serde_json::Value>, String> {
+        let run_id = trusted_terminal_run_id()?;
         let output = self
             .terminals
             .read(
                 &self.ws_id,
+                &run_id,
                 &terminal_id,
                 limit.unwrap_or(xihe_runtime::terminal::TERMINAL_OUTPUT_LIMIT_BYTES),
                 wait_ms
@@ -1000,10 +1024,12 @@ impl XiheRuntime {
             cols,
         }): Parameters<TerminalResizeRequest>,
     ) -> Result<Json<serde_json::Value>, String> {
+        let run_id = trusted_terminal_run_id()?;
         let handle = self
             .terminals
             .resize(
                 &self.ws_id,
+                &run_id,
                 &terminal_id,
                 xihe_runtime::terminal::TerminalSize {
                     rows,
@@ -1022,9 +1048,10 @@ impl XiheRuntime {
         &self,
         Parameters(TerminalCloseRequest { terminal_id }): Parameters<TerminalCloseRequest>,
     ) -> Result<String, String> {
+        let run_id = trusted_terminal_run_id()?;
         let handle = self
             .terminals
-            .close(&self.ws_id, &terminal_id)
+            .close(&self.ws_id, &run_id, &terminal_id)
             .map_err(|error| error.to_string())?;
         Ok(format!("closed {}", handle.terminal_id))
     }
@@ -1039,10 +1066,12 @@ impl XiheRuntime {
             timeout_ms,
         }): Parameters<TerminalWaitRequest>,
     ) -> Result<Json<serde_json::Value>, String> {
+        let run_id = trusted_terminal_run_id()?;
         let wait = self
             .terminals
             .wait(
                 &self.ws_id,
+                &run_id,
                 &terminal_id,
                 timeout_ms
                     .unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_READ_WAIT_MS)

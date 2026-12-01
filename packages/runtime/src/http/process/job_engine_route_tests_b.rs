@@ -199,6 +199,7 @@
                 cwd: None,
                 env: None,
                 env_allowlist: Vec::new(),
+                root_grants: None,
             }),
         )
         .await
@@ -621,6 +622,7 @@
                 cwd: Some(dir.path().to_string_lossy().into_owned()),
                 env: Some(env),
                 env_allowlist: vec!["XIHE_IT_MARKER".to_string()],
+                root_grants: None,
             }),
         )
         .await

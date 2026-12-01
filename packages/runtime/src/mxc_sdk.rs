@@ -27,16 +27,19 @@ pub const MXC_PARENT_READONLY_CHILD_READWRITE_PRIORITY: &str = "child-write-wins
 
 pub const SDK_UNAVAILABLE_CODE: &str = "MXC_SDK_UNAVAILABLE";
 pub const SDK_UNSUPPORTED_CODE: &str = "UNSUPPORTED";
+pub const SDK_TRANSIENT_CODE: &str = "MXC_SDK_TRANSIENT";
+pub const SDK_INVALID_CODE: &str = "MXC_SDK_INVALID";
+pub const SDK_ALREADY_GONE_CODE: &str = "MXC_SDK_ALREADY_GONE";
 
 /// The policy builder intentionally still emits the legacy exe contract so the
 /// explicit debug/probe path keeps working. The in-process SDK consumes the
 /// published create-and-run contract.
 pub fn policy_for_sdk(policy_json: &str) -> Result<String, MxcSdkError> {
     let mut value: serde_json::Value = serde_json::from_str(policy_json)
-        .map_err(|error| MxcSdkError::unavailable(format!("parse MXC policy: {error}")))?;
+        .map_err(|error| MxcSdkError::invalid(format!("parse MXC policy: {error}")))?;
     value["version"] = serde_json::Value::String(MXC_SDK_CREATE_CONTRACT_VERSION.to_string());
     serde_json::to_string(&value)
-        .map_err(|error| MxcSdkError::unavailable(format!("serialize MXC SDK policy: {error}")))
+        .map_err(|error| MxcSdkError::invalid(format!("serialize MXC SDK policy: {error}")))
 }
 
 /// D-1985 probe surface: what the compiled Runtime can actually execute.
@@ -70,14 +73,14 @@ pub fn probe_backend(containment: MxcContainment) -> Result<(), MxcSdkError> {
                 {
                     Ok(())
                 } else {
-                    Err(MxcSdkError::unavailable(
+                    Err(MxcSdkError::transient(
                         "MXC ProcessContainer backend is unavailable",
                     ))
                 }
             }
             #[cfg(not(windows))]
             {
-                Err(MxcSdkError::unavailable("MXC requires Windows"))
+                Err(MxcSdkError::unsupported("MXC requires Windows"))
             }
         }
         ContainmentSelection::IsolationSession => {
@@ -90,14 +93,14 @@ pub fn probe_backend(containment: MxcContainment) -> Result<(), MxcSdkError> {
                 {
                     Ok(())
                 } else {
-                    Err(MxcSdkError::unavailable(
+                    Err(MxcSdkError::transient(
                         "MXC IsolationSession backend is unavailable",
                     ))
                 }
             }
             #[cfg(not(windows))]
             {
-                Err(MxcSdkError::unavailable("MXC requires Windows"))
+                Err(MxcSdkError::unsupported("MXC requires Windows"))
             }
         }
     }
@@ -127,7 +130,7 @@ pub fn build_isolation_session_pty_policy(
         }
     });
     serde_json::to_string(&policy)
-        .map_err(|error| MxcSdkError::unavailable(format!("serialize PTY policy: {error}")))
+        .map_err(|error| MxcSdkError::invalid(format!("serialize PTY policy: {error}")))
 }
 
 /// Provision a state-aware IsolationSession sandbox.
@@ -146,7 +149,7 @@ pub fn provision_isolation_session() -> Result<IsolationSessionProvision, MxcSdk
     let metadata = match provisioned.metadata {
         Some(ProvisionMetadata::IsolationSessionProvision(metadata)) => metadata,
         _ => {
-            return Err(MxcSdkError::unavailable(
+            return Err(MxcSdkError::transient(
                 "IsolationSession provision returned no metadata",
             ));
         }
@@ -170,7 +173,7 @@ pub fn provision_isolation_session() -> Result<IsolationSessionProvision, MxcSdk
 #[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
 pub fn start_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
     let id = mxc_sdk::v1::ContainerId::parse(sandbox_id)
-        .map_err(|error| MxcSdkError::unavailable(format!("invalid sandbox id: {error}")))?;
+        .map_err(|error| MxcSdkError::invalid(format!("invalid sandbox id: {error}")))?;
     mxc_sdk::v1::container::start_container(&id, Default::default())
         .map(|_| ())
         .map_err(map_sdk_error)
@@ -186,7 +189,7 @@ pub fn start_isolation_session(_sandbox_id: &str) -> Result<(), MxcSdkError> {
 #[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
 pub fn stop_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
     let id = mxc_sdk::v1::ContainerId::parse(sandbox_id)
-        .map_err(|error| MxcSdkError::unavailable(format!("invalid sandbox id: {error}")))?;
+        .map_err(|error| MxcSdkError::invalid(format!("invalid sandbox id: {error}")))?;
     mxc_sdk::v1::container::stop_container(&id, Default::default())
         .map(|_| ())
         .map_err(map_sdk_error)
@@ -202,7 +205,7 @@ pub fn stop_isolation_session(_sandbox_id: &str) -> Result<(), MxcSdkError> {
 #[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
 pub fn deprovision_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
     let id = mxc_sdk::v1::ContainerId::parse(sandbox_id)
-        .map_err(|error| MxcSdkError::unavailable(format!("invalid sandbox id: {error}")))?;
+        .map_err(|error| MxcSdkError::invalid(format!("invalid sandbox id: {error}")))?;
     mxc_sdk::v1::container::deprovision_container(&id, Default::default())
         .map(|_| ())
         .map_err(map_sdk_error)
@@ -239,6 +242,12 @@ fn execution_request(execution: &IsolationSessionExecution) -> mxc_sdk::v1::Exec
     request.working_directory = execution.cwd.clone();
     request.timeout_ms = execution.timeout_ms;
     request
+}
+
+fn ensure_reader_thread(
+    result: std::io::Result<std::thread::JoinHandle<()>>,
+) -> Result<std::thread::JoinHandle<()>, MxcSdkError> {
+    result.map_err(|error| MxcSdkError::transient(format!("PTY reader thread: {error}")))
 }
 
 /// Outcome of one in-process MXC execution.
@@ -291,10 +300,10 @@ impl MxcJobProcess {
         let mut process = self
             .process
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("MXC process lock poisoned"))?;
+            .map_err(|_| MxcSdkError::transient("MXC process lock poisoned"))?;
         let outcome = process
             .wait()
-            .map_err(|error| MxcSdkError::unavailable(format!("MXC wait: {error}")))?;
+            .map_err(|error| MxcSdkError::transient(format!("MXC wait: {error}")))?;
         let warnings = process.warnings();
         let (exit_code, timed_out) = match outcome {
             WaitResult::Exited(code) => (Some(code), false),
@@ -313,35 +322,35 @@ impl MxcJobProcess {
         let mut process = self
             .process
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("MXC process lock poisoned"))?;
+            .map_err(|_| MxcSdkError::transient("MXC process lock poisoned"))?;
         process
             .kill()
-            .map_err(|error| MxcSdkError::unavailable(format!("MXC kill: {error}")))
+            .map_err(|error| MxcSdkError::transient(format!("MXC kill: {error}")))
     }
 
     pub fn kill_for_timeout(&self) -> Result<(), MxcSdkError> {
         let mut process = self
             .process
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("MXC process lock poisoned"))?;
+            .map_err(|_| MxcSdkError::transient("MXC process lock poisoned"))?;
         process
             .kill_for_timeout()
-            .map_err(|error| MxcSdkError::unavailable(format!("MXC timeout kill: {error}")))
+            .map_err(|error| MxcSdkError::transient(format!("MXC timeout kill: {error}")))
     }
 
     pub fn id(&self) -> Result<u32, MxcSdkError> {
         self.process
             .lock()
             .map(|process| process.id())
-            .map_err(|_| MxcSdkError::unavailable("MXC process lock poisoned"))
+            .map_err(|_| MxcSdkError::transient("MXC process lock poisoned"))
     }
 
     pub fn try_wait(&self) -> Result<Option<i32>, MxcSdkError> {
         self.process
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("MXC process lock poisoned"))?
+            .map_err(|_| MxcSdkError::transient("MXC process lock poisoned"))?
             .try_wait()
-            .map_err(|error| MxcSdkError::unavailable(format!("MXC try_wait: {error}")))
+            .map_err(|error| MxcSdkError::transient(format!("MXC try_wait: {error}")))
     }
 
     /// Bounded wait that never holds the process mutex across a sleep, so the
@@ -354,16 +363,16 @@ impl MxcJobProcess {
                 let mut process = self
                     .process
                     .lock()
-                    .map_err(|_| MxcSdkError::unavailable("MXC process lock poisoned"))?;
+                    .map_err(|_| MxcSdkError::transient("MXC process lock poisoned"))?;
                 process
                     .try_wait()
-                    .map_err(|error| MxcSdkError::unavailable(format!("MXC try_wait: {error}")))?
+                    .map_err(|error| MxcSdkError::transient(format!("MXC try_wait: {error}")))?
             };
             if let Some(code) = exited {
                 let process = self
                     .process
                     .lock()
-                    .map_err(|_| MxcSdkError::unavailable("MXC process lock poisoned"))?;
+                    .map_err(|_| MxcSdkError::transient("MXC process lock poisoned"))?;
                 return Ok(MxcSdkOutput {
                     exit_code: Some(code),
                     timed_out: false,
@@ -401,9 +410,9 @@ pub struct MxcJobStreams {
 }
 
 impl MxcSdkError {
-    fn unavailable(message: impl Into<String>) -> Self {
+    fn transient(message: impl Into<String>) -> Self {
         Self {
-            code: SDK_UNAVAILABLE_CODE,
+            code: SDK_TRANSIENT_CODE,
             message: message.into(),
         }
     }
@@ -413,6 +422,32 @@ impl MxcSdkError {
             code: SDK_UNSUPPORTED_CODE,
             message: message.into(),
         }
+    }
+
+    fn invalid(message: impl Into<String>) -> Self {
+        Self {
+            code: SDK_INVALID_CODE,
+            message: message.into(),
+        }
+    }
+
+    fn already_gone(message: impl Into<String>) -> Self {
+        Self {
+            code: SDK_ALREADY_GONE_CODE,
+            message: message.into(),
+        }
+    }
+
+    #[cfg_attr(all(windows, feature = "mxc-sdk-isolation-session"), allow(dead_code))]
+    fn unavailable(message: impl Into<String>) -> Self {
+        Self {
+            code: SDK_UNAVAILABLE_CODE,
+            message: message.into(),
+        }
+    }
+
+    pub fn is_teardown_complete(&self) -> bool {
+        self.code == SDK_ALREADY_GONE_CODE
     }
 }
 
@@ -491,7 +526,7 @@ impl MxcTerminal {
         size: mxc_sdk::v1::MxcPtySize,
     ) -> Result<Self, MxcSdkError> {
         let id = mxc_sdk::v1::ContainerId::parse(sandbox_id)
-            .map_err(|error| MxcSdkError::unavailable(format!("invalid sandbox id: {error}")))?;
+            .map_err(|error| MxcSdkError::invalid(format!("invalid sandbox id: {error}")))?;
         let request = execution_request(execution);
         let options = mxc_sdk::v1::SpawnInContainerWithPtyOptions {
             telemetry: None,
@@ -501,16 +536,16 @@ impl MxcTerminal {
             .map_err(map_sdk_error)?;
         let mut reader = process
             .try_clone_reader()
-            .map_err(|error| MxcSdkError::unavailable(format!("PTY reader: {error}")))?;
+            .map_err(|error| MxcSdkError::transient(format!("PTY reader: {error}")))?;
         let writer = process
             .take_writer()
-            .map_err(|error| MxcSdkError::unavailable(format!("PTY writer: {error}")))?;
+            .map_err(|error| MxcSdkError::transient(format!("PTY writer: {error}")))?;
         let output = Arc::new((
             Mutex::new(TerminalOutputState::default()),
             std::sync::Condvar::new(),
         ));
         let reader_output = Arc::clone(&output);
-        let _ = std::thread::Builder::new()
+        let reader_thread = std::thread::Builder::new()
             .name("xihe-mxc-pty-read".to_string())
             .spawn(move || {
                 let mut buffer = [0u8; 4096];
@@ -548,6 +583,10 @@ impl MxcTerminal {
                     }
                 }
             });
+        if let Err(error) = ensure_reader_thread(reader_thread) {
+            let _ = process.kill();
+            return Err(error);
+        }
         Ok(Self {
             inner: Arc::new(Mutex::new(process)),
             writer: Arc::new(Mutex::new(writer)),
@@ -570,11 +609,11 @@ impl MxcTerminal {
         let mut writer = self
             .writer
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("PTY writer lock poisoned"))?;
+            .map_err(|_| MxcSdkError::transient("PTY writer lock poisoned"))?;
         writer
             .write_all(bytes)
             .and_then(|()| writer.flush())
-            .map_err(|error| MxcSdkError::unavailable(format!("PTY write: {error}")))
+            .map_err(|error| MxcSdkError::transient(format!("PTY write: {error}")))
     }
 
     #[cfg(windows)]
@@ -588,7 +627,7 @@ impl MxcTerminal {
         let (state, wake) = &*self.output;
         let mut state = state
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("PTY output lock poisoned"))?;
+            .map_err(|_| MxcSdkError::transient("PTY output lock poisoned"))?;
         while state.bytes.is_empty() && !state.eof && state.error.is_none() {
             let remaining = deadline.saturating_duration_since(std::time::Instant::now());
             if remaining.is_zero() {
@@ -596,14 +635,14 @@ impl MxcTerminal {
             }
             let (next, timeout) = wake
                 .wait_timeout(state, remaining)
-                .map_err(|_| MxcSdkError::unavailable("PTY output lock poisoned"))?;
+                .map_err(|_| MxcSdkError::transient("PTY output lock poisoned"))?;
             state = next;
             if timeout.timed_out() {
                 break;
             }
         }
         if let Some(error) = state.error.take() {
-            return Err(MxcSdkError::unavailable(error));
+            return Err(MxcSdkError::transient(error));
         }
         let take = state.bytes.len().min(limit);
         let result = MxcTerminalOutput {
@@ -620,14 +659,14 @@ impl MxcTerminal {
         let process = self
             .inner
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("PTY process lock poisoned"))?;
+            .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
         process
             .resize(size)
-            .map_err(|error| MxcSdkError::unavailable(format!("PTY resize: {error}")))?;
+            .map_err(|error| MxcSdkError::transient(format!("PTY resize: {error}")))?;
         *self
             .size
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("PTY size lock poisoned"))? = size;
+            .map_err(|_| MxcSdkError::transient("PTY size lock poisoned"))? = size;
         Ok(())
     }
 
@@ -636,10 +675,10 @@ impl MxcTerminal {
         let process = self
             .inner
             .lock()
-            .map_err(|_| MxcSdkError::unavailable("PTY process lock poisoned"))?;
+            .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
         process
             .kill()
-            .map_err(|error| MxcSdkError::unavailable(format!("PTY kill: {error}")))
+            .map_err(|error| MxcSdkError::transient(format!("PTY kill: {error}")))
     }
 
     #[cfg(windows)]
@@ -647,7 +686,7 @@ impl MxcTerminal {
         self.size
             .lock()
             .map(|size| *size)
-            .map_err(|_| MxcSdkError::unavailable("PTY size lock poisoned"))
+            .map_err(|_| MxcSdkError::transient("PTY size lock poisoned"))
     }
 
     #[cfg(windows)]
@@ -656,7 +695,7 @@ impl MxcTerminal {
         state
             .lock()
             .map(|state| (state.eof, state.dropped_bytes))
-            .map_err(|_| MxcSdkError::unavailable("PTY output lock poisoned"))
+            .map_err(|_| MxcSdkError::transient("PTY output lock poisoned"))
     }
 
     /// Bounded terminal wait: poll the live process instead of parking a
@@ -672,16 +711,16 @@ impl MxcTerminal {
                 let process = self
                     .inner
                     .lock()
-                    .map_err(|_| MxcSdkError::unavailable("PTY process lock poisoned"))?;
+                    .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
                 process
                     .try_wait()
-                    .map_err(|error| MxcSdkError::unavailable(format!("PTY try_wait: {error}")))?
+                    .map_err(|error| MxcSdkError::transient(format!("PTY try_wait: {error}")))?
             };
             if let Some(code) = exited {
                 let process = self
                     .inner
                     .lock()
-                    .map_err(|_| MxcSdkError::unavailable("PTY process lock poisoned"))?;
+                    .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
                 let warnings = process.warnings();
                 let timed_out = matches!(process.wait(), Ok(WaitResult::TimedOut));
                 return Ok(MxcSdkOutput {
@@ -715,8 +754,8 @@ pub fn spawn_pty_terminal(
     MxcTerminal::spawn(sandbox_id, execution, size)
 }
 
-/// Wait for a PTY without blocking forever: the SDK wait is synchronous, so it
-/// runs on a dedicated thread and the caller keeps a real deadline.
+/// Wait for a PTY with a bounded 10 ms poll. The SDK has no cancellable waiter,
+/// so this avoids parking a caller on a synchronous `wait()`.
 #[cfg(windows)]
 pub fn wait_pty(terminal: &MxcTerminal, timeout_ms: u64) -> Result<MxcSdkOutput, MxcSdkError> {
     terminal.wait_bounded(timeout_ms)
@@ -819,14 +858,63 @@ mod tests {
             probe_backend(MxcContainment::ProcessContainer).expect("SDK reports ProcessContainer");
         }
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn backend_unavailable_is_transient_not_unsupported() {
+        let error = map_sdk_error(mxc_sdk::v1::Error::new(
+            mxc_sdk::v1::ErrorCode::BackendUnavailable,
+            "temporarily unavailable",
+        ));
+        assert_eq!(error.code, SDK_TRANSIENT_CODE);
+        assert_ne!(error.code, SDK_UNSUPPORTED_CODE);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unsupported_phase_stays_unsupported() {
+        let error = map_sdk_error(mxc_sdk::v1::Error::new(
+            mxc_sdk::v1::ErrorCode::UnsupportedPhase,
+            "phase unsupported",
+        ));
+        assert_eq!(error.code, SDK_UNSUPPORTED_CODE);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn already_stopped_is_an_idempotent_teardown_success() {
+        let error = map_sdk_error(mxc_sdk::v1::Error::new(
+            mxc_sdk::v1::ErrorCode::AlreadyStopped,
+            "already stopped",
+        ));
+        assert!(error.is_teardown_complete());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pty_reader_thread_spawn_failure_is_returned() {
+        let error = ensure_reader_thread(Err(std::io::Error::other("thread limit")))
+            .expect_err("reader thread failure must not be ignored");
+        assert_eq!(error.code, SDK_TRANSIENT_CODE);
+        assert!(error.message.contains("PTY reader thread"));
+    }
 }
 
 #[cfg(windows)]
 fn map_sdk_error(error: mxc_sdk::v1::Error) -> MxcSdkError {
     match error.code {
         mxc_sdk::v1::ErrorCode::UnsupportedContainment
-        | mxc_sdk::v1::ErrorCode::BackendUnavailable => MxcSdkError::unsupported(error.to_string()),
-        _ => MxcSdkError::unavailable(error.to_string()),
+        | mxc_sdk::v1::ErrorCode::UnsupportedPhase => MxcSdkError::unsupported(error.to_string()),
+        mxc_sdk::v1::ErrorCode::BackendUnavailable
+        | mxc_sdk::v1::ErrorCode::BackendError
+        | mxc_sdk::v1::ErrorCode::AlreadyStarted => MxcSdkError::transient(error.to_string()),
+        mxc_sdk::v1::ErrorCode::NotStarted
+        | mxc_sdk::v1::ErrorCode::NotProvisioned
+        | mxc_sdk::v1::ErrorCode::AlreadyStopped
+        | mxc_sdk::v1::ErrorCode::StaleId => MxcSdkError::already_gone(error.to_string()),
+        mxc_sdk::v1::ErrorCode::MalformedRequest
+        | mxc_sdk::v1::ErrorCode::MalformedId
+        | mxc_sdk::v1::ErrorCode::PolicyValidation => MxcSdkError::invalid(error.to_string()),
     }
 }
 
@@ -834,5 +922,5 @@ fn map_sdk_error(error: mxc_sdk::v1::Error) -> MxcSdkError {
 /// SDK receives the same bytes the adapter wrote.
 pub fn read_policy_artifact(path: &Path) -> Result<String, MxcSdkError> {
     std::fs::read_to_string(path)
-        .map_err(|error| MxcSdkError::unavailable(format!("read MXC policy: {error}")))
+        .map_err(|error| MxcSdkError::transient(format!("read MXC policy: {error}")))
 }
