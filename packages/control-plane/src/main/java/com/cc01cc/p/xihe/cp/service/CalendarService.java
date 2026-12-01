@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.calendar.CalendarReminderProjectionService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.CalendarEvent;
@@ -26,10 +27,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+
+import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.conflict;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.dataInvalid;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.forbidden;
+
 @Service
 public class CalendarService {
     private static final Set<String> VIEWS = Set.of(CalendarEvent.VIEW_SCHEDULE,
@@ -58,10 +66,12 @@ public class CalendarService {
     private final WorkspaceAgentRepository workspaceAgents;
     private final ObjectMapper objectMapper;
     private final AuditLogger audit;
+    private final CalendarReminderProjectionService reminders;
     public CalendarService(CalendarEventRepository events, WorkspaceService workspaces,
                            ChatRunRepository runs, AgentPrincipalRepository principals,
                            WorkspaceAgentRepository workspaceAgents, ObjectMapper objectMapper,
-                           AuditLogger audit) {
+                           AuditLogger audit,
+                           CalendarReminderProjectionService reminders) {
         this.events = events;
         this.workspaces = workspaces;
         this.runs = runs;
@@ -69,6 +79,7 @@ public class CalendarService {
         this.workspaceAgents = workspaceAgents;
         this.objectMapper = objectMapper;
         this.audit = audit;
+        this.reminders = reminders;
     }
     @Transactional(readOnly = true)
     public List<EventView> listMine(String userId, UUID workspaceId, String view,
@@ -102,6 +113,7 @@ public class CalendarService {
             row.setStatus(CalendarEvent.STATUS_ACCEPTED);
         }
         saveNew(row);
+        reminders.arm(row);
         recordAudit(owner, row, "calendar_event_create");
         return view(row);
     }
@@ -149,8 +161,10 @@ public class CalendarService {
                 && !CalendarEvent.STATUS_ACCEPTED.equals(row.getStatus())) {
             throw conflict("Only proposed or accepted occurrences can be cancelled");
         }
-        return casStatus(owner, row, expectedRevision, row.getStatus(),
+        EventView cancelled = casStatus(owner, row, expectedRevision, row.getStatus(),
                 CalendarEvent.STATUS_CANCELLED, "calendar_event_cancel");
+        reminders.cancel(eventId, "calendar_event_cancelled");
+        return cancelled;
     }
     @Transactional
     public EventView reschedule(String userId, UUID eventId, long expectedRevision,
@@ -165,10 +179,12 @@ public class CalendarService {
         requireTime(startsAt, endsAt);
         String zone = timezone(timezone);
         if (events.casReschedule(row.getId(), owner, expectedRevision,
-                startsAt, endsAt, zone, Instant.now()) == 0) {
+                startsAt.truncatedTo(ChronoUnit.MICROS),
+                endsAt.truncatedTo(ChronoUnit.MICROS), zone, Instant.now()) == 0) {
             throw conflict("Calendar occurrence changed concurrently; re-read and retry");
         }
         CalendarEvent fresh = loadOwned(owner, eventId);
+        reminders.reschedule(fresh);
         recordAudit(owner, fresh, "calendar_event_reschedule");
         return view(fresh);
     }
@@ -197,8 +213,16 @@ public class CalendarService {
         if (!CalendarEvent.STATUS_PROPOSED.equals(row.getStatus())) {
             throw conflict("Only a proposed occurrence can be accepted or declined");
         }
-        return casStatus(owner, row, expectedRevision, CalendarEvent.STATUS_PROPOSED,
+        EventView responded = casStatus(owner, row, expectedRevision,
+                CalendarEvent.STATUS_PROPOSED,
                 toStatus, "calendar_event_" + toStatus);
+        CalendarEvent fresh = loadOwned(owner, eventId);
+        if (CalendarEvent.STATUS_ACCEPTED.equals(toStatus)) {
+            reminders.arm(fresh);
+        } else {
+            reminders.cancel(eventId, "calendar_event_" + toStatus);
+        }
+        return responded;
     }
     private EventView casStatus(UUID owner, CalendarEvent row, long expectedRevision,
                                 String fromStatus, String toStatus, String action) {
@@ -253,8 +277,8 @@ public class CalendarService {
         row.setViewKind(eventView);
         row.setTitle(title);
         row.setDescription(description);
-        row.setStartsAt(input.startsAt());
-        row.setEndsAt(input.endsAt());
+        row.setStartsAt(input.startsAt().truncatedTo(ChronoUnit.MICROS));
+        row.setEndsAt(input.endsAt().truncatedTo(ChronoUnit.MICROS));
         row.setTimezone(timezone(input.timezone()));
         row.setAvailability(requireEnum(input.availability(), AVAILABILITIES, "availability"));
         row.setDisturbance(requireEnum(input.disturbance(), DISTURBANCES, "disturbance"));
@@ -352,11 +376,9 @@ public class CalendarService {
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "CALENDAR_EVENT_NOT_FOUND", "Calendar event not found"));
     }
-
     private void requireWorkspace(UUID userId, UUID workspaceId) {
         workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId.toString());
     }
-
     private static UUID requireUser(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
@@ -369,7 +391,6 @@ public class CalendarService {
                     "Authentication required");
         }
     }
-
     private static String requireEnum(String value, Set<String> allowed, String field) {
         if (value == null || !allowed.contains(value)) {
             throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(),
@@ -377,7 +398,6 @@ public class CalendarService {
         }
         return value;
     }
-
     private static String requiredText(String value, int max, String field) {
         if (value == null || value.isBlank()) {
             throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(), field + " is required");
@@ -389,7 +409,6 @@ public class CalendarService {
         }
         return trimmed;
     }
-
     private static String optionalText(String value, int max, String field) {
         if (value == null || value.isBlank()) {
             return null;
@@ -401,13 +420,11 @@ public class CalendarService {
         }
         return trimmed;
     }
-
     private static void requireTime(Instant startsAt, Instant endsAt) {
         if (startsAt == null || endsAt == null || !startsAt.isBefore(endsAt)) {
             throw badRequest("CALENDAR_INVALID_TIME", "startsAt must be before endsAt");
         }
     }
-
     private static String timezone(String value) {
         String zone = value == null || value.isBlank() ? "UTC" : value.trim();
         try {
@@ -480,20 +497,4 @@ public class CalendarService {
                 "calendar_event", row.getId().toString(), detail);
     }
 
-    private static CpApiException badRequest(String code, String message) {
-        return new CpApiException(HttpStatus.BAD_REQUEST, code, message);
-    }
-
-    private static CpApiException forbidden(String message) {
-        return new CpApiException(HttpStatus.FORBIDDEN, "CALENDAR_FORBIDDEN", message);
-    }
-
-    private static CpApiException conflict(String message) {
-        return new CpApiException(HttpStatus.CONFLICT, "CALENDAR_CONFLICT", message);
-    }
-
-    private static CpApiException dataInvalid(RuntimeException invalid) {
-        return new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
-                "CALENDAR_DATA_INVALID", "Stored calendar payload is invalid");
-    }
 }

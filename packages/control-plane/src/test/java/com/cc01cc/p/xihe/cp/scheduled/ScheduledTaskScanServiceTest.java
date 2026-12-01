@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.scheduled;
 
+import com.cc01cc.p.xihe.cp.calendar.CalendarReminderDueService;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.trigger.TriggerScheduleOccurrenceService;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ class ScheduledTaskScanServiceTest {
 
     private ScheduledTaskRepository repository;
     private TriggerScheduleOccurrenceService occurrences;
+    private CalendarReminderDueService calendarReminders;
     private WorkspaceEventManager eventManager;
     private ScheduledTaskScanService scanService;
 
@@ -33,8 +35,10 @@ class ScheduledTaskScanServiceTest {
     void setUp() {
         repository = Mockito.mock(ScheduledTaskRepository.class);
         occurrences = Mockito.mock(TriggerScheduleOccurrenceService.class);
+        calendarReminders = Mockito.mock(CalendarReminderDueService.class);
         eventManager = Mockito.mock(WorkspaceEventManager.class);
-        scanService = new ScheduledTaskScanService(repository, occurrences, eventManager);
+        scanService = new ScheduledTaskScanService(
+                repository, occurrences, calendarReminders, eventManager);
         when(repository.expireDueOnceTasks(any())).thenReturn(0);
         when(repository.findDueEnabled(any())).thenReturn(List.of());
     }
@@ -94,6 +98,22 @@ class ScheduledTaskScanServiceTest {
         verify(repository, never()).markOverdueMissed(anyString(), any(), anyString(), any());
         verify(repository, never()).claimToFiring(any(), any());
         verify(eventManager, never()).publishScheduledTasksChanged(anyString());
+    }
+
+    @Test
+    void calendarReminderUsesItsDuePublisherAndTheSharedOccurrencePath() {
+        ScheduledTask task = dueTask();
+        task.setTargetKind(ScheduledTask.TARGET_CALENDAR_REMINDER);
+        when(repository.findDueEnabled(any())).thenReturn(List.of(task));
+        when(calendarReminders.fireDue(eq(task), eq(task.getNextFireAt()), any()))
+                .thenReturn(CalendarReminderDueService.FireOutcome.fired(
+                        UUID.randomUUID(), UUID.randomUUID(), "calendar-occurrence"));
+
+        scanService.scanScheduledTasks();
+
+        verify(calendarReminders).fireDue(eq(task), eq(task.getNextFireAt()), any(Instant.class));
+        verify(occurrences, never()).fireDue(any(), any(), any());
+        verify(eventManager).publishScheduledTasksChanged(task.getWorkspaceId().toString());
     }
 
     @Test

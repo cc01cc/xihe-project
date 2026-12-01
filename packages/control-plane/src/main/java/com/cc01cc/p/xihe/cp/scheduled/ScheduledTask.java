@@ -44,6 +44,7 @@ public class ScheduledTask {
     // PLAN-0624 M2 (D24-05..11): the wake-schedule projection vocabulary.
     public static final String TRIGGER_INTERVAL = "interval";
     public static final String TARGET_PARTICIPANT_WAKE = "participant_wake";
+    public static final String TARGET_CALENDAR_REMINDER = "calendar_reminder";
     public static final String ORIGIN_USER = "user";
     public static final String ORIGIN_SYSTEM = "system";
 
@@ -147,6 +148,10 @@ public class ScheduledTask {
     private Instant updatedAt;
 
     protected ScheduledTask() {}
+
+    public static ScheduledTask create() {
+        return new ScheduledTask();
+    }
 
     @PrePersist
     protected void onCreate() {
