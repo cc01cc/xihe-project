@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.config.EmbeddingProfileService;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
@@ -64,8 +63,8 @@ public class ChatController {
     final HealthMonitor healthMonitor;
     final RequestQueue requestQueue;
     final ProviderCredentialLeaseService credentialLeases;
-    final EmbeddingProfileService embeddingProfiles;
     final ApiRequestValidator requestValidator;
+    final ChatRunRagContextService ragContextService;
     final com.cc01cc.p.xihe.cp.context.service.MentionPathResolver mentionPathResolver;
     final ConfigService configService;
     final com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder mcpRelayToolRecorder;
@@ -123,8 +122,9 @@ public class ChatController {
             com.cc01cc.p.xihe.cp.service.ParticipantCapabilityService participantCapabilityService,
             ChatAttachmentService chatAttachmentService, ChatActiveRunRegistry activeRunRegistry,
             HealthMonitor healthMonitor, RequestQueue requestQueue,
-            ProviderCredentialLeaseService credentialLeases, EmbeddingProfileService embeddingProfiles,
-            ApiRequestValidator requestValidator, ConfigService configService,
+            ProviderCredentialLeaseService credentialLeases,
+            ApiRequestValidator requestValidator, ChatRunRagContextService ragContextService,
+            ConfigService configService,
             com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder mcpRelayToolRecorder,
             com.cc01cc.p.xihe.cp.mcp.McpToolTimeoutService mcpToolTimeoutService,
             com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy toolTimeoutPolicy,
@@ -160,8 +160,8 @@ public class ChatController {
         this.healthMonitor = healthMonitor;
         this.requestQueue = requestQueue;
         this.credentialLeases = credentialLeases;
-        this.embeddingProfiles = embeddingProfiles;
         this.requestValidator = requestValidator;
+        this.ragContextService = ragContextService;
         this.mentionPathResolver = mentionPathResolver;
         this.contextFingerprintRecorder = contextFingerprintRecorder;
         this.userQuestionService = userQuestionService;
@@ -392,30 +392,6 @@ public class ChatController {
 
     com.fasterxml.jackson.databind.JsonNode leaseCapFor(com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId, String sessionId) {
         return lifecycle.leaseCapFor(responder, workspaceId, sessionId);
-    }
-
-    void addRagCredentials(Map<String, Object> request, com.fasterxml.jackson.databind.JsonNode snapshot,
-                           String userId, String workspaceId, String sessionId, String runId) {
-        if (!requestValidator.usesRagContext(snapshot)) {
-            return;
-        }
-        EmbeddingProfileService.ResolvedProfile profile;
-        try {
-            profile = embeddingProfiles.resolve(ChatRunDiagnostics.uuidOrNull(userId),
-                    ChatRunDiagnostics.uuidOrNull(workspaceId));
-        } catch (RuntimeException e) {
-            throw new com.cc01cc.p.xihe.cp.config.CpApiException(HttpStatus.CONFLICT,
-                    "RAG_PROFILE_UNAVAILABLE", "The Run embedding profile is unavailable", e);
-        }
-        ProviderCredentialLeaseService.IssuedLease lease;
-        try {
-            lease = embeddingProfiles.issueLease(profile, userId, workspaceId, sessionId, runId);
-        } catch (RuntimeException e) {
-            throw new com.cc01cc.p.xihe.cp.config.CpApiException(HttpStatus.CONFLICT,
-                    "RAG_LEASE_UNAVAILABLE", "The Run embedding credential lease is unavailable", e);
-        }
-        request.put("embeddingProfile", embeddingProfiles.describe(profile));
-        request.put("embeddingCredentialLease", lease.token());
     }
 
     /**

@@ -256,8 +256,13 @@ final class ChatRunExecution {
                 if (!ctx.imageReferences.isEmpty()) {
                     ctx.agentRequest.put("images", ctx.imageReferences);
                 }
-                c.addRagCredentials(ctx.agentRequest, ctx.persistedRun.context().contextTemplateSnapshot(),
-                        ctx.userId, ctx.workspaceId, ctx.sessionId, ctx.runId);
+                c.ragContextService.retrieve(
+                                ctx.userId, ctx.workspaceId, ctx.content,
+                                ctx.persistedRun.context().contextTemplateSnapshot())
+                        .ifPresent(rag -> {
+                            ctx.agentRequest.put("rag_context", rag.text());
+                            ctx.agentRequest.put("ragContext", rag.metadata());
+                        });
                 ctx.componentSources =
                         c.contextTemplateSourceService.resolve(ctx.persistedRun.context(), ctx.boundSession);
                 if (!ctx.componentSources.isEmpty()) {
