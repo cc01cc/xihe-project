@@ -1908,48 +1908,6 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
-  /api/v1/sessions/{sessionId}/isolation:
-    get:
-      tags: [session]
-      operationId: getSessionIsolation
-      summary: Read a session's MXC isolation mode (task-1723 / D-1982)
-      description: |
-        Returns {sessionId, isolation}. `workspace` is the pre-D-1982 whole-workspace grant and is
-        the default for every existing session; `scoped` narrows a run's root set while preserving
-        each root's declared read/write access. This value affects the NEXT run only: an admitted
-        run keeps whatever it froze in chat_runs.permission_snapshot.
-        Read authorization is the same session read guard as the config face (owner or enabled
-        invited HUMAN participant).
-      security: [{ bearerAuth: [] }]
-      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
-      responses:
-        '200': { description: The current isolation mode, content: { application/json: { schema: { $ref: '#/components/schemas/SessionIsolation' } } } }
-        '401': { $ref: '#/components/responses/Problem' }
-        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
-    patch:
-      tags: [session]
-      operationId: patchSessionIsolation
-      summary: Switch a session's MXC isolation mode (task-1723 / D-1982)
-      description: |
-        Body {isolation: scoped|workspace}. The switch changes only the NEXT run; an active run is
-        unaffected. Write authorization is exactly SessionConfigWriteGuard: the session creator
-        (participant role=OWNER) needs no atom; anyone else needs MANAGE_SESSION_CONFIG in this
-        workspace. A successful decision carries the same durable audit row as the config write.
-      security: [{ bearerAuth: [] }]
-      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/SessionIsolationUpdate' }
-      responses:
-        '200': { description: The isolation mode after the write, content: { application/json: { schema: { $ref: '#/components/schemas/SessionIsolation' } } } }
-        '400': { description: INVALID_REQUEST — isolation must be scoped or workspace, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '401': { $ref: '#/components/responses/Problem' }
-        '403': { description: FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
     patch:
       tags: [session]
       operationId: patchSessionConfig
@@ -1983,6 +1941,49 @@ paths:
       responses:
         '200': { description: The snapshot document after the write, content: { application/json: { schema: { $ref: '#/components/schemas/SessionConfigSnapshot' } } } }
         '400': { description: 'SESSION_CONFIG_UNKNOWN_KEY | SESSION_CONFIG_INSTANCE_ONLY | SESSION_CONFIG_OUT_OF_RANGE | INVALID_REQUEST', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+  /api/v1/sessions/{sessionId}/isolation:
+    get:
+      tags: [session]
+      operationId: getSessionIsolation
+      summary: Read a session's MXC isolation mode (task-1723 / D-1982)
+      description: |
+        Returns {sessionId, isolation}. `workspace` is the pre-D-1982 whole-workspace grant and is
+        the default for every existing session; `scoped` narrows a run's root set while preserving
+        each root's declared read/write access. This value affects the NEXT run only: an admitted
+        run keeps whatever it froze in chat_runs.permission_snapshot.
+        Read authorization is the same session read guard as the config face (owner or enabled
+        invited HUMAN participant).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: The current isolation mode, content: { application/json: { schema: { $ref: '#/components/schemas/SessionIsolation' } } } }
+        '400': { description: 'INVALID_REQUEST — sessionId is not a UUID (checked before visibility)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+    patch:
+      tags: [session]
+      operationId: patchSessionIsolation
+      summary: Switch a session's MXC isolation mode (task-1723 / D-1982)
+      description: |
+        Body {isolation: scoped|workspace}. The switch changes only the NEXT run; an active run is
+        unaffected. Write authorization is exactly SessionConfigWriteGuard: the session creator
+        (participant role=OWNER) needs no atom; anyone else needs MANAGE_SESSION_CONFIG in this
+        workspace. A successful decision carries the same durable audit row as the config write.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionIsolationUpdate' }
+      responses:
+        '200': { description: The isolation mode after the write, content: { application/json: { schema: { $ref: '#/components/schemas/SessionIsolation' } } } }
+        '400': { description: 'INVALID_REQUEST — isolation must be scoped or workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
@@ -10019,7 +10020,7 @@ components:
       type: object
       additionalProperties: true
       description: 'BL-270 (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view, so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI provider guard reads them and a missing field makes every send re-run `POST bind-defaults`.'
-      required: [id, title, kind, spawnedFromSessionId, spawnedAt, workspaceId, agentPrincipalId, contextTemplateLayer, contextTemplateId, contextTemplateVersion, providerConnectionId, modelProvider, modelName]
+      required: [id, title, kind, spawnedFromSessionId, spawnedAt, workspaceId, agentPrincipalId, isolation, contextTemplateLayer, contextTemplateId, contextTemplateVersion, providerConnectionId, modelProvider, modelName]
       properties:
         id: { type: string }
         title: { type: [string, 'null'] }
@@ -10028,13 +10029,14 @@ components:
         spawnedAt: { type: [string, 'null'], format: date-time }
         workspaceId: { type: string }
         agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }
+        isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }
         contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null] }
         contextTemplateId: { type: [string, 'null'], format: uuid }
         contextTemplateVersion: { type: [integer, 'null'] }
         providerConnectionId: { type: [string, 'null'], format: uuid }
         modelProvider: { type: [string, 'null'] }
         modelName: { type: [string, 'null'] }
-    Session: { type: object, required: [id, workspaceId, title, archived, agentPrincipalId], properties: { id: { type: string }, workspaceId: { type: string }, agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'] }, modelName: { type: [string, 'null'] }, providerConnectionId: { type: [string, 'null'], readOnly: true }, connectionRevision: { type: [integer, 'null'], readOnly: true }, contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null], readOnly: true, description: All three pin fields are present together or null; null requires explicit rebind. }, contextTemplateId: { type: [string, 'null'], format: uuid, readOnly: true }, contextTemplateVersion: { type: [integer, 'null'], readOnly: true }, archived: { type: boolean }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'PLAN-0668 M2: detail projection aligned with SessionSummary lineage.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid }, spawnedFromRunId: { type: [string, 'null'], format: uuid }, spawnedAt: { type: [string, 'null'], format: date-time } } }
+    Session: { type: object, required: [id, workspaceId, title, archived, agentPrincipalId, isolation], properties: { id: { type: string }, workspaceId: { type: string }, agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'] }, modelName: { type: [string, 'null'] }, providerConnectionId: { type: [string, 'null'], readOnly: true }, connectionRevision: { type: [integer, 'null'], readOnly: true }, contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null], readOnly: true, description: All three pin fields are present together or null; null requires explicit rebind. }, contextTemplateId: { type: [string, 'null'], format: uuid, readOnly: true }, contextTemplateVersion: { type: [integer, 'null'], readOnly: true }, archived: { type: boolean }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'PLAN-0668 M2: detail projection aligned with SessionSummary lineage.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid }, spawnedFromRunId: { type: [string, 'null'], format: uuid }, spawnedAt: { type: [string, 'null'], format: date-time } } }
     SessionIsolation: { type: object, additionalProperties: false, required: [sessionId, isolation], properties: { sessionId: { type: string, format: uuid }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root''s declared read/write access.' } } }
     SessionIsolationUpdate: { type: object, additionalProperties: false, required: [isolation], properties: { isolation: { type: string, enum: [scoped, workspace], description: 'Only the next run freezes this value; an admitted run keeps permission_snapshot.' } } }
     SessionForkResponse:
