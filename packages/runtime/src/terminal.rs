@@ -516,10 +516,7 @@ impl TerminalManager {
         let reservation = self.reserve(workspace_id, run_id)?;
         let provision = crate::mxc_sdk::provision_isolation_session().map_err(map_sdk_error)?;
         let sandbox_id = provision.sandbox_id.clone();
-        let cleanup = SandboxCleanup {
-            sandbox_id: sandbox_id.clone(),
-            started: false,
-        };
+        let cleanup = SandboxCleanup::new(sandbox_id.clone());
         crate::mxc_sdk::start_isolation_session(&sandbox_id).map_err(map_sdk_error)?;
         let mut cleanup = cleanup;
         cleanup.started = true;
@@ -545,7 +542,7 @@ impl TerminalManager {
             stopped: AtomicBool::new(false),
             torn_down: AtomicBool::new(false),
         });
-        cleanup.started = false;
+        cleanup.disarm();
         self.commit(reservation, terminal_id, entry);
         Ok(handle)
     }
@@ -824,18 +821,47 @@ pub fn capability(execution_mode: &str) -> serde_json::Value {
 }
 
 #[cfg(windows)]
+type SandboxTeardown = Box<dyn Fn(&str, bool) + Send + Sync>;
+
+#[cfg(windows)]
 struct SandboxCleanup {
     sandbox_id: String,
     started: bool,
+    armed: bool,
+    teardown: SandboxTeardown,
+}
+
+#[cfg(windows)]
+impl SandboxCleanup {
+    fn new(sandbox_id: String) -> Self {
+        Self {
+            sandbox_id,
+            started: false,
+            armed: true,
+            teardown: Box::new(teardown_sandbox),
+        }
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+#[cfg(windows)]
+fn teardown_sandbox(sandbox_id: &str, started: bool) {
+    if started {
+        let _ = crate::mxc_sdk::stop_isolation_session(sandbox_id);
+    }
+    let _ = crate::mxc_sdk::deprovision_isolation_session(sandbox_id);
 }
 
 #[cfg(windows)]
 impl Drop for SandboxCleanup {
     fn drop(&mut self) {
-        if self.started {
-            let _ = crate::mxc_sdk::stop_isolation_session(&self.sandbox_id);
+        if !self.armed {
+            return;
         }
-        let _ = crate::mxc_sdk::deprovision_isolation_session(&self.sandbox_id);
+        (self.teardown)(&self.sandbox_id, self.started);
     }
 }
 
@@ -1273,5 +1299,62 @@ mod tests {
         assert_eq!(fake.state.stops.load(Ordering::Acquire), 1);
         assert_eq!(fake.state.deprovisions.load(Ordering::Acquire), 1);
         assert!(fake.state.deprovisions.load(Ordering::Acquire) == 1);
+    }
+
+    #[cfg(windows)]
+    fn record_sandbox_teardown(
+        calls: &Mutex<Vec<(String, bool)>>,
+        sandbox_id: &str,
+        started: bool,
+    ) {
+        calls
+            .lock()
+            .expect("teardown recorder")
+            .push((sandbox_id.to_string(), started));
+    }
+
+    #[cfg(windows)]
+    fn sandbox_cleanup_for_test(
+        sandbox_id: &str,
+        started: bool,
+        calls: &'static Mutex<Vec<(String, bool)>>,
+    ) -> SandboxCleanup {
+        SandboxCleanup {
+            sandbox_id: sandbox_id.to_string(),
+            started,
+            armed: true,
+            teardown: Box::new(move |sandbox_id, started| {
+                record_sandbox_teardown(calls, sandbox_id, started);
+            }),
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn committed_sandbox_cleanup_does_not_deprovision_the_live_terminal() {
+        static CALLS: std::sync::OnceLock<Mutex<Vec<(String, bool)>>> = std::sync::OnceLock::new();
+        let calls = CALLS.get_or_init(|| Mutex::new(Vec::new()));
+        let mut cleanup = sandbox_cleanup_for_test("iso-live", true, calls);
+        cleanup.disarm();
+        drop(cleanup);
+        assert!(
+            calls.lock().expect("teardown recorder").is_empty(),
+            "a committed terminal must survive the start() guard"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn failed_start_cleanup_still_stops_and_deprovisions() {
+        static CALLS: std::sync::OnceLock<Mutex<Vec<(String, bool)>>> = std::sync::OnceLock::new();
+        let calls = CALLS.get_or_init(|| Mutex::new(Vec::new()));
+        let cleanup = sandbox_cleanup_for_test("iso-failed", true, calls);
+        drop(cleanup);
+        let calls = calls.lock().expect("teardown recorder");
+        assert_eq!(
+            calls.as_slice(),
+            &[("iso-failed".to_string(), true)],
+            "a start failure must stop and deprovision the half-built sandbox"
+        );
     }
 }

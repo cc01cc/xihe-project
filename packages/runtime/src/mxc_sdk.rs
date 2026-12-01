@@ -682,6 +682,17 @@ impl MxcTerminal {
     }
 
     #[cfg(windows)]
+    pub fn try_wait(&self) -> Result<Option<i32>, MxcSdkError> {
+        let process = self
+            .inner
+            .lock()
+            .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
+        process
+            .try_wait()
+            .map_err(|error| MxcSdkError::transient(format!("PTY try_wait: {error}")))
+    }
+
+    #[cfg(windows)]
     pub fn current_size(&self) -> Result<mxc_sdk::v1::MxcPtySize, MxcSdkError> {
         self.size
             .lock()

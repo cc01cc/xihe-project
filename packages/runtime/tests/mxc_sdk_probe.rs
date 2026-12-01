@@ -14,7 +14,10 @@
 fn start_state_aware_terminal(
     command_line: &str,
     size: mxc_sdk::v1::MxcPtySize,
-) -> (xihe_runtime::mxc_sdk::IsolationSessionProvision, xihe_runtime::mxc_sdk::MxcTerminal) {
+) -> (
+    xihe_runtime::mxc_sdk::IsolationSessionProvision,
+    xihe_runtime::mxc_sdk::MxcTerminal,
+) {
     let provision =
         xihe_runtime::mxc_sdk::provision_isolation_session().expect("provision IsolationSession");
     xihe_runtime::mxc_sdk::start_isolation_session(&provision.sandbox_id)
@@ -99,8 +102,10 @@ fn isolation_session_pty_round_trip() {
 #[test]
 #[ignore = "requires interactive Windows session with MXC IsolationSession support"]
 fn isolation_session_rejects_filesystem_policy() {
+    use mxc_sdk::v1::policy::{
+        NetworkAction, NetworkEgressPolicy, NetworkIngressPolicy, NetworkPolicy,
+    };
     use mxc_sdk::v1::{ContainerRequest, Containment, FilesystemPolicy, WaitResult};
-    use mxc_sdk::v1::policy::{NetworkAction, NetworkEgressPolicy, NetworkIngressPolicy, NetworkPolicy};
 
     let request = ContainerRequest {
         containment: Containment::IsolationSession,
@@ -124,7 +129,11 @@ fn isolation_session_rejects_filesystem_policy() {
     };
     let error = mxc_sdk::v1::run(request, Default::default())
         .expect_err("IsolationSession must reject filesystem policy");
-    assert_eq!(error.code, mxc_sdk::v1::ErrorCode::PolicyValidation, "{error}");
+    assert_eq!(
+        error.code,
+        mxc_sdk::v1::ErrorCode::PolicyValidation,
+        "{error}"
+    );
     let _ = WaitResult::Exited(0);
 }
 
@@ -140,40 +149,61 @@ fn isolation_session_concurrent_sandboxes_are_independent() {
         pixel_width: 0,
         pixel_height: 0,
     };
-    let sandboxes = (0..2)
-        .map(|_| {
-            let (provision, terminal) = start_state_aware_terminal("cmd.exe /Q", size);
-            terminal
-                .write_stdin(b"echo MXC_CONCURRENT_OK\r\nexit\r\n")
-                .expect("write concurrent PTY");
-            (provision, terminal)
-        })
-        .collect::<Vec<_>>();
-    let mut seen = vec![false; sandboxes.len()];
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while std::time::Instant::now() < deadline && seen.iter().any(|flag| !flag) {
-        for (index, (_, terminal)) in sandboxes.iter().enumerate() {
-            if seen[index] {
-                continue;
-            }
-            let chunk = terminal.read_output(4096, 200).expect("read concurrent PTY");
-            if chunk
-                .data
-                .windows(17)
-                .any(|window| window == b"MXC_CONCURRENT_OK")
-            {
-                seen[index] = true;
-            }
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    let seen = seen.into_iter().filter(|flag| *flag).count();
-    assert_eq!(
-        seen,
-        sandboxes.len(),
-        "each concurrent IsolationSession sandbox must run independently"
+    let (first_provision, first_terminal) = start_state_aware_terminal("cmd.exe /Q", size);
+    let (second_provision, second_terminal) = start_state_aware_terminal("cmd.exe /Q", size);
+    assert_ne!(
+        first_provision.sandbox_id, second_provision.sandbox_id,
+        "each concurrent IsolationSession must own a distinct sandbox"
     );
-    for (provision, terminal) in &sandboxes {
-        close_state_aware_terminal(provision, terminal);
+    assert_ne!(
+        first_provision.agent_user_sid, second_provision.agent_user_sid,
+        "each concurrent IsolationSession must own a distinct Windows agent user"
+    );
+    assert!(
+        first_terminal
+            .try_wait()
+            .expect("first sandbox remains live")
+            .is_none(),
+        "the first sandbox exited before concurrency could be observed"
+    );
+    assert!(
+        second_terminal
+            .try_wait()
+            .expect("second sandbox remains live")
+            .is_none(),
+        "the second sandbox exited before concurrency could be observed"
+    );
+    first_terminal
+        .write_stdin(b"echo MXC_FIRST_OK\r\nexit\r\n")
+        .expect("write first PTY");
+    second_terminal
+        .write_stdin(b"echo MXC_SECOND_OK\r\nexit\r\n")
+        .expect("write second PTY");
+    assert!(
+        read_until_marker(&first_terminal, b"MXC_FIRST_OK"),
+        "the first sandbox did not produce its own output"
+    );
+    assert!(
+        read_until_marker(&second_terminal, b"MXC_SECOND_OK"),
+        "the second sandbox did not produce its own output"
+    );
+    close_state_aware_terminal(&first_provision, &first_terminal);
+    close_state_aware_terminal(&second_provision, &second_terminal);
+}
+
+#[cfg(windows)]
+fn read_until_marker(terminal: &xihe_runtime::mxc_sdk::MxcTerminal, marker: &[u8]) -> bool {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut merged = Vec::new();
+    while std::time::Instant::now() < deadline {
+        let chunk = terminal.read_output(4096, 200).expect("read PTY");
+        merged.extend_from_slice(&chunk.data);
+        if merged.windows(marker.len()).any(|window| window == marker) {
+            return true;
+        }
+        if chunk.eof {
+            break;
+        }
     }
+    false
 }
