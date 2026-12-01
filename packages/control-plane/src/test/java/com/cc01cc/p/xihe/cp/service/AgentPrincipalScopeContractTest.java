@@ -513,7 +513,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 
     /** Materializes one extra instance-scope action atom for the subject (user-tier grant). */

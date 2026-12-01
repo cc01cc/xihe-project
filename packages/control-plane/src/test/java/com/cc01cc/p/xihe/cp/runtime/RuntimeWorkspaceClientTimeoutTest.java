@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.springframework.test.web.client.MockRestServiceServer;
 
 import java.net.ServerSocket;
@@ -25,7 +25,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 /**
  * CHN-5: CP → Runtime calls must fail fast when the Runtime accepts the TCP
- * connection but never responds. Without the bounded RestTemplate the request
+ * connection but never responds. Without the bounded TestRestClient the request
  * thread would hang indefinitely; with the read timeout it surfaces through the
  * existing "unavailable" path.
  */
@@ -33,11 +33,12 @@ class RuntimeWorkspaceClientTimeoutTest {
 
     @Test
     void detailedStatusDistinguishesUnboundFromUnreachable() {
-        RestTemplate restTemplate = new RestTemplate();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        TestRestClient restClient = new TestRestClient();
+        org.springframework.web.client.RestClient.Builder builder = restClient.restClientBuilder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         String url = "http://runtime.test/internal/v1/runtime/workspaces/ws-1/status";
         RuntimeWorkspaceClient client = new RuntimeWorkspaceClient(
-                restTemplate, "http://runtime.test", "test-token");
+                builder.build(), "http://runtime.test", "test-token");
 
         server.expect(requestTo(url)).andExpect(method(HttpMethod.GET))
                 .andRespond(withStatus(HttpStatus.NOT_FOUND));
@@ -55,14 +56,15 @@ class RuntimeWorkspaceClientTimeoutTest {
 
     @Test
     void detailedStatusCarriesRuntimeProjection() {
-        RestTemplate restTemplate = new RestTemplate();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        TestRestClient restClient = new TestRestClient();
+        org.springframework.web.client.RestClient.Builder builder = restClient.restClientBuilder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("http://runtime.test/internal/v1/runtime/workspaces/ws-1/status"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("{\"state\":\"creating\"}", MediaType.APPLICATION_JSON));
 
         RuntimeWorkspaceClient.RuntimeStatusResult result = new RuntimeWorkspaceClient(
-                restTemplate, "http://runtime.test", "test-token").fetchStatusDetailed("ws-1");
+                builder.build(), "http://runtime.test", "test-token").fetchStatusDetailed("ws-1");
 
         assertFalse(result.unbound());
         assertFalse(result.unreachable());
@@ -72,8 +74,9 @@ class RuntimeWorkspaceClientTimeoutTest {
 
     @Test
     void materializePreservesRuntimeProblemCodeAndStatus() {
-        RestTemplate restTemplate = new RestTemplate();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        TestRestClient restClient = new TestRestClient();
+        org.springframework.web.client.RestClient.Builder builder = restClient.restClientBuilder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("http://runtime.test/internal/v1/runtime/workspaces/ws-1/materialize"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.CONFLICT)
@@ -81,7 +84,7 @@ class RuntimeWorkspaceClientTimeoutTest {
                         .body("{\"code\":\"WORKSPACE_DESTROYING\",\"detail\":\"destroy in progress\"}"));
 
         RuntimeWorkspaceClient.MaterializeResult result = new RuntimeWorkspaceClient(
-                restTemplate, "http://runtime.test", "test-token").materialize("ws-1");
+                builder.build(), "http://runtime.test", "test-token").materialize("ws-1");
 
         assertEquals(409, result.httpStatus());
         assertEquals("WORKSPACE_DESTROYING", result.problemCode());
@@ -103,9 +106,9 @@ class RuntimeWorkspaceClientTimeoutTest {
             silentServer.setDaemon(true);
             silentServer.start();
 
-            RestTemplate restTemplate = new AppConfig().restTemplate();
+            org.springframework.web.client.RestClient restClient = new AppConfig().primaryTestClient();
             RuntimeWorkspaceClient client = new RuntimeWorkspaceClient(
-                    restTemplate, "http://127.0.0.1:" + server.getLocalPort(), "test-token");
+                    restClient, "http://127.0.0.1:" + server.getLocalPort(), "test-token");
 
             Optional<Map<String, Object>> result = assertTimeoutPreemptively(
                     Duration.ofSeconds(15),

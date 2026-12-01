@@ -8,7 +8,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.Map;
 import java.util.Optional;
@@ -52,7 +52,7 @@ class RuntimeContextSourceContractTest {
     void setUp() {
         wireMock.resetAll();
         client = new RuntimeContextSourceClient(
-                new RestTemplate(),
+                new TestRestClient(),
                 "http://localhost:" + wireMock.port(),
                 "test-token");
     }
@@ -149,7 +149,7 @@ class RuntimeContextSourceContractTest {
     @Test
     void transportFailureIsUnavailable() {
         RuntimeContextSourceClient dead = new RuntimeContextSourceClient(
-                new RestTemplate(), "http://localhost:1", "test-token");
+                new TestRestClient(), "http://localhost:1", "test-token");
 
         SourceRead read = dead.readAgents("ws-1");
 

@@ -31,7 +31,7 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
 
     @Test
     void runtimeHeartbeatRequiresBearerAndIsAccepted() {
-        ResponseEntity<Map> unauthorized = restTemplate.postForEntity(
+        ResponseEntity<Map> unauthorized = restClient.postForEntity(
                 url("/internal/v1/runtime/heartbeat"),
                 Map.of("deviceId", "device-test", "status", "ready"),
                 Map.class);
@@ -39,7 +39,7 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("dev-token-not-secure");
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/internal/v1/runtime/heartbeat"),
                 HttpMethod.POST,
                 new HttpEntity<>(Map.of("deviceId", "device-test", "status", "ready"), headers),
@@ -52,12 +52,12 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
     @Test
     void targetedExecutionSpecRequiresBearerAndReturnsSpec() {
         // Targeted endpoint must reject missing bearer.
-        ResponseEntity<Map> unauthorized = restTemplate.getForEntity(
+        ResponseEntity<Map> unauthorized = restClient.getForEntity(
                 url("/internal/v1/runtime/workspaces/unknown/execution-spec"), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED, unauthorized.getStatusCode());
 
         String email = "execspec-" + System.currentTimeMillis() + "@test.com";
-        ResponseEntity<AuthResponse> registration = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "ExecutionSpec Test"),
                 AuthResponse.class);
@@ -76,7 +76,7 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("dev-token-not-secure");
-        ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
+        ResponseEntity<Map<String, Object>> response = restClient.exchange(
                 url("/internal/v1/runtime/workspaces/" + workspaceId + "/execution-spec"),
                 HttpMethod.GET,
                 new HttpEntity<>(headers),
@@ -95,7 +95,7 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
     void targetedExecutionSpecReturns404ForUnknownWorkspace() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("dev-token-not-secure");
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/internal/v1/runtime/workspaces/00000000-0000-0000-0000-000000000000/execution-spec"),
                 HttpMethod.GET,
                 new HttpEntity<>(headers),

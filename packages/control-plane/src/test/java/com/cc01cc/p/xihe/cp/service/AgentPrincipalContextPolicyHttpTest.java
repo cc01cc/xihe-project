@@ -36,7 +36,7 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -88,7 +88,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private DerivedRunToolSurfaceResolver derivedRunToolSurfaceResolver;
-    private RestTemplate patchClient;
+    private TestRestClient patchClient;
     private UUID adminUserId;
     private UUID strangerUserId;
     private UUID workspaceId;
@@ -96,8 +96,8 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
     private final List<UUID> principalIds = new ArrayList<>();
     @BeforeEach
     void initPatchClient() {
-        // PATCH is not supported by HttpURLConnection (the shared RestTemplate's default factory).
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        // PATCH is not supported by HttpURLConnection (the shared TestRestClient's default factory).
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) {
@@ -304,7 +304,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(globalToken());
-        ResponseEntity<List> listed = restTemplate.exchange(
+        ResponseEntity<List> listed = restClient.exchange(
                 url("/api/v1/agent-principals/" + principalId + "/persona/revisions"),
                 HttpMethod.GET, new HttpEntity<>(headers), List.class);
         assertEquals(HttpStatus.OK, listed.getStatusCode(), String.valueOf(listed.getBody()));
@@ -324,7 +324,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 HttpMethod.POST, new HttpEntity<>(null, headers), Void.class);
         assertEquals(HttpStatus.NO_CONTENT, restored.getStatusCode());
 
-        ResponseEntity<List> after = restTemplate.exchange(
+        ResponseEntity<List> after = restClient.exchange(
                 url("/api/v1/agent-principals/" + principalId + "/persona/revisions"),
                 HttpMethod.GET, new HttpEntity<>(headers), List.class);
         List<Map<String, Object>> appended = (List<Map<String, Object>>) after.getBody();
@@ -795,6 +795,6 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 }

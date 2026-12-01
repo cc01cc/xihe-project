@@ -16,7 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 import java.util.List;
@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class PrincipalGrantLockTimeoutContractTest extends AbstractReusableIntegrationTest {
 
-    private RestTemplate patchClient;
+    private TestRestClient patchClient;
 
     @Autowired
     private UserRepository userRepository;
@@ -55,7 +55,7 @@ class PrincipalGrantLockTimeoutContractTest extends AbstractReusableIntegrationT
 
     @BeforeEach
     void usePatchCapableClient() {
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) throws IOException {

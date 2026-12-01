@@ -1,4 +1,5 @@
 package com.cc01cc.p.xihe.cp.service;
+
 import com.cc01cc.p.xihe.cp.policy.SystemGrantPresetCatalog;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
@@ -245,7 +246,7 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         // PATCH 需要 JDK client（URLConnection 不支持 PATCH）；4xx 不抛异常，便于断言状态码。
-        org.springframework.web.client.RestTemplate client = new org.springframework.web.client.RestTemplate(
+        com.cc01cc.p.xihe.cp.support.TestRestClient client = new com.cc01cc.p.xihe.cp.support.TestRestClient(
                 new org.springframework.http.client.JdkClientHttpRequestFactory());
         client.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
@@ -320,7 +321,7 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         if (withWorkspace != null) {
             headers.set("X-Workspace-Id", withWorkspace.toString());
         }
-        return restTemplate.exchange(url("/api/v1/agent-principals"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/agent-principals"), HttpMethod.POST,
                 new HttpEntity<>(body, headers), Map.class);
     }
 }

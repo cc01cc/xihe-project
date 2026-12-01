@@ -54,7 +54,7 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void register() {
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("provider-http-" + UUID.randomUUID() + "@test.com",
                         TestDataFactory.PASSWORD, "Provider HTTP"), AuthResponse.class);
         assertEquals(201, response.getStatusCode().value());

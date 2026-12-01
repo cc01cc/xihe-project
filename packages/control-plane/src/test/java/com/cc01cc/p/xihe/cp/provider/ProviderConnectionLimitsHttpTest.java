@@ -44,7 +44,7 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
 
     @BeforeEach
     void seedConnection() {
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("limits-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Limits"),
                 AuthResponse.class);
         assertEquals(201, response.getStatusCode().value());

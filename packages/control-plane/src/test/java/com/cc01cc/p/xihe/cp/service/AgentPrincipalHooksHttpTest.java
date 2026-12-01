@@ -39,7 +39,7 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,7 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Why this class exists (the lesson of this batch): {@code GuardTemplatePropagationTest} mocks
  * {@code AgentTemplateService} and hands the service a snapshot that already contains {@code hooks},
  * so it could never see that the projection (or the create response) mangled the document. Every
- * assertion here goes through {@code restTemplate} against the running CP and, where the walkthrough
+ * assertion here goes through {@code restClient} against the running CP and, where the walkthrough
  * asserted a database value, reads the row back.</p>
  */
 class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
@@ -84,7 +84,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
 
-    private RestTemplate patchClient;
+    private TestRestClient patchClient;
     private UUID adminUserId;
     private UUID strangerUserId;
     private UUID workspaceId;
@@ -94,8 +94,8 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
 
     @BeforeEach
     void initPatchClient() {
-        // PATCH is not supported by HttpURLConnection (the shared RestTemplate's default factory).
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        // PATCH is not supported by HttpURLConnection (the shared TestRestClient's default factory).
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) {
@@ -442,7 +442,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // PATCH needs an HTTP client that supports the method; the shared RestTemplate uses
+        // PATCH needs an HTTP client that supports the method; the shared TestRestClient uses
         // HttpURLConnection, which does not.
         // Keep an explicit workspace context; authority is still evaluated against the workspaces
         // that bind the principal, not against this header alone.
@@ -601,6 +601,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 }

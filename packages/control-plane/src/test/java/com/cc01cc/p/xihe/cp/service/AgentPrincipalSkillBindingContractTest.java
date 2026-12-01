@@ -225,12 +225,12 @@ class AgentPrincipalSkillBindingContractTest extends AbstractReusableIntegration
         // belongs to the item route below. task-771 pins both shapes so the adjudication stays
         // verifiable without loosening the product.
         String collectionWithQuery = url(pathFor("/skills") + "?workspaceId=" + workspace.getId());
-        ResponseEntity<String> malformed = restTemplate.exchange(
+        ResponseEntity<String> malformed = restClient.exchange(
                 collectionWithQuery + "/" + UUID.randomUUID(), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), String.class);
         assertEquals(HttpStatus.METHOD_NOT_ALLOWED, malformed.getStatusCode());
 
-        ResponseEntity<Map> missing = restTemplate.exchange(
+        ResponseEntity<Map> missing = restClient.exchange(
                 url(pathFor("/skills/" + UUID.randomUUID()) + "?workspaceId=" + workspace.getId()),
                 HttpMethod.DELETE, new HttpEntity<>(authHeaders()), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
@@ -441,7 +441,7 @@ class AgentPrincipalSkillBindingContractTest extends AbstractReusableIntegration
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(strangerToken);
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
                 url("/api/v1/agent-principals/" + principal.getId() + "/skills"),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
 
@@ -567,12 +567,12 @@ class AgentPrincipalSkillBindingContractTest extends AbstractReusableIntegration
     }
 
     private ResponseEntity<Map> get(String suffix) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.GET,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.GET,
                 new HttpEntity<>(authHeaders()), Map.class);
     }
 
     private ResponseEntity<Map> post(String suffix, Map<String, Object> body) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.POST,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.POST,
                 new HttpEntity<>(body, authHeaders()), Map.class);
     }
 
@@ -582,33 +582,33 @@ class AgentPrincipalSkillBindingContractTest extends AbstractReusableIntegration
 
     private ResponseEntity<Map> postWithToken(String suffix, Map<String, Object> body,
                                               String token, UUID workspaceId) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.POST,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.POST,
                 new HttpEntity<>(body, authHeaders(token, workspaceId)), Map.class);
     }
 
     private ResponseEntity<Map> postWithQueryWorkspace(String suffix, Map<String, Object> body,
                                                        UUID workspaceId) {
-        return restTemplate.exchange(url(pathFor(suffix)) + "?workspaceId=" + workspaceId,
+        return restClient.exchange(url(pathFor(suffix)) + "?workspaceId=" + workspaceId,
                 HttpMethod.POST, new HttpEntity<>(body, authHeaders()), Map.class);
     }
 
     private ResponseEntity<String> delete(String suffix) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), String.class);
     }
 
     private ResponseEntity<Map> deleteProblem(String suffix) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), Map.class);
     }
 
     private ResponseEntity<Map> deleteProblemWithToken(String suffix, String token, UUID workspaceId) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders(token, workspaceId)), Map.class);
     }
 
     private ResponseEntity<String> deleteWithToken(String suffix, String token, UUID workspaceId) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders(token, workspaceId)), String.class);
     }
 }

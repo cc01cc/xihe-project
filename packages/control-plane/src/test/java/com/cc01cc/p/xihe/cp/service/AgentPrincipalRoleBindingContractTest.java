@@ -275,7 +275,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
         UUID roleId = createCustomRole("read");
         HttpHeaders headers = authHeaders();
         headers.set(HttpHeaders.ACCEPT_LANGUAGE, "en-US");
-        ResponseEntity<Map> created = restTemplate.exchange(
+        ResponseEntity<Map> created = restClient.exchange(
                 url(pathFor("/presets?workspaceId=" + workspace.getId())), HttpMethod.POST,
                 new HttpEntity<>(Map.of("presetId", roleId.toString()), headers), Map.class);
 
@@ -293,7 +293,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
     @Test
     void roleCandidatesAreReadableByWorkspaceOwnerAndFilteredToBindableRoles() {
         fixture();
-        ResponseEntity<List> listed = restTemplate.exchange(
+        ResponseEntity<List> listed = restClient.exchange(
                 url("/api/v1/presets?workspaceId=" + workspace.getId()), HttpMethod.GET,
                 new HttpEntity<>(authHeaders()), List.class);
 
@@ -323,12 +323,12 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(managerToken);
 
-        ResponseEntity<Map> withoutContext = restTemplate.exchange(url("/api/v1/presets"),
+        ResponseEntity<Map> withoutContext = restClient.exchange(url("/api/v1/presets"),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, withoutContext.getStatusCode(), String.valueOf(withoutContext.getBody()));
         assertEquals("FORBIDDEN", withoutContext.getBody().get("code"));
 
-        ResponseEntity<List> withContext = restTemplate.exchange(
+        ResponseEntity<List> withContext = restClient.exchange(
                 url("/api/v1/presets?workspaceId=" + workspace.getId()), HttpMethod.GET,
                 new HttpEntity<>(headers), List.class);
         assertEquals(HttpStatus.OK, withContext.getStatusCode(), String.valueOf(withContext.getBody()));
@@ -376,7 +376,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(strangerToken);
-        ResponseEntity<Map> forbidden = restTemplate.exchange(
+        ResponseEntity<Map> forbidden = restClient.exchange(
                 url("/api/v1/agent-principals/" + principal.getId() + "/presets"),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
 
@@ -492,7 +492,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
     }
 
     private ResponseEntity<Map> get(String suffix) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.GET,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.GET,
                 new HttpEntity<>(authHeaders()), Map.class);
     }
 
@@ -508,7 +508,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
         HttpHeaders headers = authHeaders();
         headers.add("X-Workspace-Id", workspace.getId().toString());
 
-        ResponseEntity<Map> created = restTemplate.exchange(
+        ResponseEntity<Map> created = restClient.exchange(
                 url(pathFor("/presets")), HttpMethod.POST,
                 new HttpEntity<>(Map.of("presetId", roleId.toString()), headers), Map.class);
 
@@ -528,7 +528,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
         HttpHeaders headers = authHeaders();
         headers.add("X-Workspace-Id", workspace.getId().toString());
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url(pathFor("/presets?workspaceId=" + UUID.randomUUID())), HttpMethod.POST,
                 new HttpEntity<>(Map.of("presetId", roleId.toString()), headers), Map.class);
 
@@ -537,17 +537,17 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
     }
 
     private ResponseEntity<Map> post(String suffix, Map<String, Object> body) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.POST,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.POST,
                 new HttpEntity<>(body, authHeaders()), Map.class);
     }
 
     private ResponseEntity<String> delete(String suffix) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), String.class);
     }
 
     private ResponseEntity<Map> deleteProblem(String suffix) {
-        return restTemplate.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
+        return restClient.exchange(url(pathFor(suffix)), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), Map.class);
     }
 }

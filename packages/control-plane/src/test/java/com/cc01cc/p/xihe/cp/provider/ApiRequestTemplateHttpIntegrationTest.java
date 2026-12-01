@@ -86,7 +86,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void register() {
-        var response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("template-http-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Template HTTP"),
                 AuthResponse.class);
         assertEquals(201, response.getStatusCode().value());
@@ -243,7 +243,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         models.set(id, inner);
         assertEquals(200, send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("providerModelBindings", models.toString()))).statusCode());
-        var second = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var second = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("plan0505-b-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Plan 0505 B"),
                 AuthResponse.class);
         assertEquals(201, second.getStatusCode().value());
@@ -329,7 +329,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         String id = connection.path("id").asText();
 
         // A second user with their own same-key connection + profile row.
-        var second = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var second = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("plan0505-c-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Plan 0505 C"),
                 AuthResponse.class);
         assertEquals(201, second.getStatusCode().value());
@@ -597,7 +597,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, send("PUT", "/api/v1/config/user/model-config",
                 json.writeValueAsString(Map.of("providerModelBindings", modelsA.toString()))).statusCode());
 
-        var second = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        var second = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("template-http-b-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Template HTTP B"),
                 AuthResponse.class);
         assertEquals(201, second.getStatusCode().value());

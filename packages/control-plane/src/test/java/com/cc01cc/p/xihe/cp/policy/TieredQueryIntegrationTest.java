@@ -294,7 +294,7 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         if (bearer != null) {
             headers.setBearerAuth(bearer);
         }
-        return restTemplate.exchange(url(path + "?requesterSessionId=" + requester
+        return restClient.exchange(url(path + "?requesterSessionId=" + requester
                         + "&targetSessionId=" + target),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }

@@ -95,7 +95,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     @BeforeEach
     void setUpOwnerWorkspace() {
         String email = "plan0629-roles-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "RoleBindingTest"), AuthResponse.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode());
@@ -171,7 +171,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         headers.add("X-Workspace-Id", workspaceId.toString());
         Map<String, Object> body = Map.of("permissions",
                 List.of(Map.of("actionClass", "read", "resource", "*")));
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/agents/" + principal.getId(),
                 org.springframework.http.HttpMethod.PUT, new HttpEntity<>(body, headers), Map.class);
 
@@ -466,7 +466,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     /** 注册一个新用户并给它在该工作区的角色（OWNER 持有 MANAGE_WORKSPACE_AGENTS，VIEWER 不持有）。 */
     private Bl352Caller registerWithRole(String prefix, WorkspaceRole role) {
         String email = prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Bl352"), AuthResponse.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode());
@@ -481,7 +481,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         headers.setBearerAuth(callerToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.add("X-Workspace-Id", workspaceId.toString());
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,
                 org.springframework.http.HttpMethod.PUT,
                 new HttpEntity<>(Map.of("permissions", permissions), headers), Map.class);
@@ -493,7 +493,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(callerToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/agent-principals/" + principalId + "/presets?workspaceId=" + workspaceId,
                 org.springframework.http.HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }

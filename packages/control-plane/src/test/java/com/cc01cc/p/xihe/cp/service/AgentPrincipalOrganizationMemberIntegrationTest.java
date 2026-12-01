@@ -170,7 +170,7 @@ class AgentPrincipalOrganizationMemberIntegrationTest extends AbstractReusableIn
         if (token != null) {
             headers.setBearerAuth(token);
         }
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 
     private record Actor(UUID userId, String token) {
