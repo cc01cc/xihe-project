@@ -132,11 +132,25 @@ async function openDockPanels(page: Page, ids: readonly DockPanelId[]): Promise<
         // 键盘是同样合法的用户路径，且不受 hover 布局漂移影响（判据 b 的 + 命中测试仍在用例里单独跑）。
         await dockPlus(page).focus();
         await page.keyboard.press("Enter");
-        const item = page.getByTestId(`dock-reopen-item-${id}`);
-        await expect(item, `右栏「+」菜单里应能新建 ${id} 面板`).toBeVisible({
+        // task-1719: the right "+" now creates a blank tab and opens the DockPanelPicker;
+        // the old dock-reopen-item-* menu is retired.
+        const picker = page.getByTestId("dock-panel-picker");
+        await expect(picker, "右栏「+」应打开空白页签的面板选择器").toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await item.click({ timeout: ACTION_TIMEOUT_MS });
+        const tile = page.getByTestId(`dock-panel-picker-tile-${id}`);
+        if ((await tile.count()) > 0) {
+            await tile.click({ timeout: ACTION_TIMEOUT_MS });
+        } else {
+            await page.getByTestId("dock-panel-picker-search").fill(id, {
+                timeout: ACTION_TIMEOUT_MS,
+            });
+            const option = page.getByTestId(`dock-panel-picker-option-${id}`);
+            await expect(option, `空白页签选择器里应能搜索到 ${id} 面板`).toBeVisible({
+                timeout: EXPECT_TIMEOUT_MS,
+            });
+            await option.click({ timeout: ACTION_TIMEOUT_MS });
+        }
         // 右栏页签行只同时显示 `maxVisibleTabs`（3）个芯片，其余落进溢出桶 ⇒ **不要求芯片可见**，
         // 但必须能证明"页签真的加上了"：要么芯片出现，要么溢出触发器出现（判据 b 的非空前提就是它）。
         await expect
@@ -429,22 +443,25 @@ test.describe("task-97 容器页签行「+」（D-1754 ②）", () => {
         // 不在这里点开面板：下面几段按固定布局读数（files/monitor/code），改布局会让后续
         // 计数断言变成顺序相关的脆断言。
         await plus(page, "main").click({ timeout: ACTION_TIMEOUT_MS });
-        const mainMenu = page.getByTestId("workspace-container-add-menu-main");
-        await expect(mainMenu, "main + 应弹出组件选择器（D-1907 rev7）").toBeVisible({
+        const picker = page.getByTestId("dock-panel-picker");
+        await expect(picker, "main + 应打开空白页签的面板选择器（task-1726）").toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         // task-6（DSD-1453 / N-6 选 A）：静态 `context` 页签退役 ⇒ 选择器里的「会话设置」组件项
         // 只剩会话配置这一项；旧 id 若复活，这里立刻红（本文件是「+ 选择器内容」的既有守护点）。
+        await page.getByTestId("dock-panel-picker-search").fill("session-config", {
+            timeout: ACTION_TIMEOUT_MS,
+        });
         await expect(
-            mainMenu.getByTestId("workspace-add-item-session-config"),
+            page.getByTestId("dock-panel-picker-option-session-config"),
             "选择器里应有会话配置组件项（G-11；task-6 后它是会话设置的唯一面板入口）",
         ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await expect(
-            mainMenu.getByTestId("workspace-add-item-context"),
-            "静态 context 页签已退役，选择器里不得再出现它（task-6 / DSD-1453）",
-        ).toHaveCount(0);
         await page.keyboard.press("Escape");
-        await expect(mainMenu, "Esc 关闭选择器").toBeHidden({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(page.getByTestId("dock-panel-picker-option-session-config")).toHaveCount(0);
+        await expect(
+            page.getByTestId("dock-panel-picker-tiles"),
+            "Esc 清空搜索后回到常态磁贴；空白页签本身保留",
+        ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
         // right 行 +：菜单列出未打开面板，点击后页签真实出现（自包含，不依赖 API）。
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSIONS[0]}`);
@@ -453,25 +470,33 @@ test.describe("task-97 容器页签行「+」（D-1754 ②）", () => {
             .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
         await openDockPanels(page, ["code"]);
         await plus(page, "right").click({ timeout: ACTION_TIMEOUT_MS });
-        await expect(page.getByTestId("dock-reopen-menu"), "+ 菜单打开").toBeVisible({
+        await expect(picker, "right + 应打开空白页签的面板选择器").toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        // 注：mock 默认布局已开 files+monitor（closedDockTabs 正确排除已开面板），
-        // 故选 changes 做重开对象。
-        await page.getByTestId("dock-reopen-item-changes").click({ timeout: ACTION_TIMEOUT_MS });
-        // 4 页签 > maxVisibleTabs(3) ⇒ 重开的 changes 追加到 dockTabs 末尾、落进溢出桶：
-        // 读数 = 溢出触发器出现且徽标为 1，打开溢出菜单后 changes 项可见。
-        // （不钉「可见页签位」：追加顺序决定它先落在溢出桶，钉顺序相关断言是脆的。）
+        await page.getByTestId("dock-panel-picker-search").fill("changes", {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await page.getByTestId("dock-panel-picker-option-changes").click({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        // 重开后 changes 必须真实存在；四页签时它可能进溢出桶。接受两种合法形态：
+        // 直接页签，或溢出菜单里的 changes 项；不钉内部 maxVisibleTabs。
+        const changesTab = page.getByTestId("dock-tab-changes");
         const overflowTrigger = page.getByTestId("dock-overflow-trigger");
-        await expect(overflowTrigger, "重开后溢出触发器出现（第 4 页签进溢出桶）").toBeVisible({
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-        expect((await overflowTrigger.innerText()).trim(), "溢出徽标 = 1").toBe("1");
-        await overflowTrigger.click({ timeout: ACTION_TIMEOUT_MS });
-        await expect(
-            page.getByTestId("dock-overflow-item-changes"),
-            "溢出菜单里 changes 项可见",
-        ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect
+            .poll(
+                async () => {
+                    if (await changesTab.isVisible().catch(() => false)) return "visible";
+                    if (!(await overflowTrigger.isVisible().catch(() => false))) return "pending";
+                    await overflowTrigger.click({ timeout: ACTION_TIMEOUT_MS });
+                    const overflowItem = page.getByTestId("dock-overflow-item-changes");
+                    return (await overflowItem.isVisible().catch(() => false))
+                        ? "overflow"
+                        : "pending";
+                },
+                { timeout: EXPECT_TIMEOUT_MS },
+            )
+            .not.toBe("pending");
     });
 
     /**

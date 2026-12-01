@@ -40,12 +40,15 @@ type Locale = (typeof LOCALES)[number];
 
 const UPDATE_BASELINE = process.env.XIHE_A11Y_SNAPSHOT_UPDATE === "1";
 const MOCK_DIR = import.meta.dirname;
+/**
+ * The upstream evidence directory was archived out of the working tree. xhkit keeps the
+ * canonical read-only copy beside the gate, mirroring the gate's own fallback resolver.
+ * A baseline is evidence, not a place to rewrite blindly: keep the copy in xhkit and
+ * point the spec at the same source the gate reads.
+ */
 const BASELINE_DIR =
     process.env.XIHE_A11Y_SNAPSHOT_BASELINE ??
-    path.resolve(
-        MOCK_DIR,
-        "../../../../../internal/A03-xihe/evidence/2026-11-22-w2-a11y-name-snapshot/baseline",
-    );
+    path.resolve(MOCK_DIR, "../../../xhkit/src/gates/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline");
 const CURRENT_DIR =
     process.env.XIHE_A11Y_SNAPSHOT_CURRENT ??
     path.resolve(MOCK_DIR, "../../test-results/a11y-name-snapshot");
