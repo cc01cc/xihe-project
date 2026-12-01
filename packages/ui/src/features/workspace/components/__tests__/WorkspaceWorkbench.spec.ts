@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import WorkspaceWorkbench from "../WorkspaceWorkbench.vue";
+import WorkspaceContainerTabs from "../WorkspaceContainerTabs.vue";
 import { shouldRedirectAgentDeepLink } from "../workspaceDockTabs";
 import {
     RAIL_WIDTH,
@@ -18,7 +19,12 @@ import { useAuthStore } from "../../../../stores/auth";
 import { useWorkspaceStore } from "../../stores/workspace";
 import { useGlobalRailState } from "../../../../components/sidebar/globalRailState";
 import { DOCK_WIDTH_DEFAULT } from "../../../../lib/workbenchGeometry";
-import { parseSessionRightTabId, sessionRightLayoutKey } from "../../lib/workTabs";
+import {
+    parseSessionMainTabId,
+    parseSessionRightTabId,
+    sessionMainLayoutKey,
+    sessionRightLayoutKey,
+} from "../../lib/workTabs";
 
 const { toastWarning, toastInfo } = vi.hoisted(() => ({
     toastWarning: vi.fn<(message: string) => void>(),
@@ -73,6 +79,7 @@ const i18n = createI18n({
                 // task-129（D-1907 rev10）/ task-6：会话配置容器页签的标签键；旧静态 context 页签的
                 // panelContext 已随页签退役删除（task-6 / DSD-1453）。
                 panelSessionConfig: "Session config",
+                tabChatFallback: "Chat",
                 toggleDelegation: "Toggle delegation",
                 closePanel: "Close the auxiliary panel",
                 dockTabs: "Workbench panels",
@@ -197,6 +204,38 @@ function storedRightScope(
             : [],
         activeId: parseSessionRightTabId(parsed.activeId)?.tabId ?? null,
     };
+}
+
+function storedMainScope(
+    workspaceId = "workspace-1",
+    sessionId = "session-1",
+): { tabs: string[]; activeId: string | null } {
+    const parsed = JSON.parse(
+        localStorage.getItem(sessionMainLayoutKey(workspaceId, sessionId)) ?? "{}",
+    ) as { tabs?: unknown; activeId?: unknown };
+    return {
+        tabs: Array.isArray(parsed.tabs)
+            ? parsed.tabs
+                  .map((value) => parseSessionMainTabId(value)?.tabId ?? null)
+                  .filter((value): value is string => value !== null)
+            : [],
+        activeId: parseSessionMainTabId(parsed.activeId)?.tabId ?? null,
+    };
+}
+
+function containerRow(wrapper: VueWrapper, container: "main" | "right") {
+    const row = wrapper
+        .findAllComponents(WorkspaceContainerTabs)
+        .find((candidate) => candidate.props("containerId") === container);
+    if (!row) throw new Error(`missing ${container} container row`);
+    return row;
+}
+
+function mainTabIds(wrapper: VueWrapper): Array<string | undefined> {
+    return wrapper
+        .get('[data-testid="workspace-container-tabs"][data-container="main"]')
+        .findAll("[data-tab-id]")
+        .map((node) => node.attributes("data-tab-id"));
 }
 
 /**
@@ -1455,5 +1494,146 @@ describe("WorkspaceWorkbench task-158 (focus must not re-allocate the row)", () 
 
         expect(owner.navPanelWidth.value).toBe(beforePanel);
         expect(owner.squeeze.value.mainWidth).toBe(beforeMain);
+    });
+});
+
+describe("WorkspaceWorkbench · task-1738 会话级页签", () => {
+    it("无会话时主区不渲染会话页签", async () => {
+        seedDesktopDock();
+        const wrapper = mountWorkbench({ sessionId: null });
+        await flushPromises();
+
+        expect(mainTabIds(wrapper)).toEqual([]);
+        expect(
+            wrapper
+                .find('[data-testid="workspace-container-tab-main-session:session-1:chat"]')
+                .exists(),
+        ).toBe(false);
+    });
+
+    it("workspace 快照只作投影，不向新会话回放其他会话页签", async () => {
+        seedDesktopDock({
+            openTabs: ["session:session-2:chat"],
+            dockTabs: ["pane:main:code"],
+            activeDockTab: null,
+            activeDockTabs: { main: "pane:main:code", right: null },
+        });
+        const wrapper = mountWorkbench();
+        await flushPromises();
+
+        expect(mainTabIds(wrapper)).toEqual(["session:session-1:chat"]);
+        expect(
+            wrapper.find('[data-testid="workspace-container-tab-main-pane:main:code"]').exists(),
+        ).toBe(false);
+        await expectStored(() =>
+            expect(storedMainScope().tabs).toEqual(["session:session-1:chat"]),
+        );
+    });
+
+    it("两个会话交替恢复各自的主区页签，不串到另一个会话", async () => {
+        seedDesktopDock();
+        const wrapper = mountWorkbench();
+        await flushPromises();
+        const workbench = wrapper.vm as unknown as {
+            openDockTab: (id: string) => void;
+        };
+
+        workbench.openDockTab("pane:main:code");
+        await flushPromises();
+        await expectStored(() =>
+            expect(storedMainScope().tabs).toEqual(["session:session-1:chat", "pane:main:code"]),
+        );
+
+        await wrapper.setProps({ sessionId: "session-2" });
+        await flushPromises();
+        expect(mainTabIds(wrapper)).toEqual(["session:session-2:chat"]);
+        expect(
+            wrapper.find('[data-testid="workspace-container-tab-main-pane:main:code"]').exists(),
+        ).toBe(false);
+        await expectStored(() =>
+            expect(storedMainScope("workspace-1", "session-2").tabs).toEqual([
+                "session:session-2:chat",
+            ]),
+        );
+
+        workbench.openDockTab("pane:main:changes");
+        await flushPromises();
+        await expectStored(() =>
+            expect(storedMainScope("workspace-1", "session-2").tabs).toEqual([
+                "session:session-2:chat",
+                "pane:main:changes",
+            ]),
+        );
+
+        await wrapper.setProps({ sessionId: "session-1" });
+        await flushPromises();
+        expect(mainTabIds(wrapper)).toEqual(["session:session-1:chat", "pane:main:code"]);
+        expect(
+            wrapper
+                .get('[data-testid="workspace-container-tab-main-pane:main:code"]')
+                .attributes("aria-selected"),
+        ).toBe("true");
+    });
+
+    it("同会话 main↔right 互拖保持，会话仓库同步更新", async () => {
+        seedDesktopDock();
+        const wrapper = mountWorkbench();
+        await flushPromises();
+        (wrapper.vm as unknown as { openDockTab: (id: string) => void }).openDockTab(
+            "pane:main:code",
+        );
+        await flushPromises();
+
+        containerRow(wrapper, "main").vm.$emit("tab-drop", {
+            id: "pane:main:code",
+            targetContainer: "right",
+            targetId: null,
+            before: false,
+        });
+        await flushPromises();
+
+        expect(mainTabIds(wrapper)).toEqual(["session:session-1:chat"]);
+        await expectStored(() => {
+            expect(storedMainScope().tabs).toEqual(["session:session-1:chat"]);
+            expect(storedRightScope().tabs).toEqual(["pane:right:code"]);
+        });
+
+        containerRow(wrapper, "right").vm.$emit("tab-drop", {
+            id: "pane:right:code",
+            targetContainer: "main",
+            targetId: null,
+            before: false,
+        });
+        await flushPromises();
+
+        expect(mainTabIds(wrapper)).toEqual(["session:session-1:chat", "pane:main:code"]);
+        await expectStored(() => {
+            expect(storedMainScope().tabs).toEqual(["session:session-1:chat", "pane:main:code"]);
+            expect(storedRightScope().tabs).toEqual([]);
+        });
+    });
+
+    it("刷新后从 session-main key 恢复主区页签", async () => {
+        seedDesktopDock();
+        const first = mountWorkbench();
+        await flushPromises();
+        (first.vm as unknown as { openDockTab: (id: string) => void }).openDockTab(
+            "pane:main:code",
+        );
+        await flushPromises();
+        await expectStored(() => {
+            expect(storedMainScope().tabs).toContain("pane:main:code");
+            expect(storedMainScope().activeId).toBe("pane:main:code");
+        });
+        first.unmount();
+
+        const reloaded = mountWorkbench();
+        await flushPromises();
+        expect(mainTabIds(reloaded)).toEqual(["session:session-1:chat", "pane:main:code"]);
+        expect(
+            reloaded
+                .get('[data-testid="workspace-container-tab-main-pane:main:code"]')
+                .attributes("aria-selected"),
+        ).toBe("true");
     });
 });

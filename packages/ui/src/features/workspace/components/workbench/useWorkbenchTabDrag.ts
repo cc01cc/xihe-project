@@ -21,9 +21,11 @@ import { capturePanelScroll, restorePanelScroll } from "../../lib/panelScroll";
 import { endDockTabDrag, useDockTabDrag } from "../../composables/useDockTabDrag";
 import type { BlankDockTab } from "./useWorkbenchLayoutState";
 import { containerOfDockTab } from "./useWorkbenchTabModel";
+import { currentWorkbenchTabDragScope } from "./workbenchTabDragScope";
 
 interface WorkbenchTabDragOptions {
     workspaceId: () => string;
+    scopeKey: () => string;
     isMobile: () => boolean;
     t: (key: string) => string;
     layout: Ref<WorkspaceLayoutState>;
@@ -46,8 +48,16 @@ export function useWorkbenchTabDrag(options: WorkbenchTabDragOptions) {
     const dragState = useDockTabDrag();
     const mainDropHover = ref(false);
     const isForeignMainDrag = computed(
-        () => dragState.value !== null && dragState.value.container !== "main",
+        () =>
+            dragState.value !== null &&
+            dragState.value.container !== "main" &&
+            currentWorkbenchTabDragScope() === options.scopeKey(),
     );
+
+    function dragBelongsToCurrentScope(): boolean {
+        const dragScope = currentWorkbenchTabDragScope();
+        return dragScope.length === 0 || dragScope === options.scopeKey();
+    }
 
     function panelScrollRoot(container: ContainerId): HTMLElement | null {
         const selector =
@@ -85,6 +95,7 @@ export function useWorkbenchTabDrag(options: WorkbenchTabDragOptions) {
         targetId: string | null;
         before: boolean;
     }): Promise<void> {
+        if (!dragBelongsToCurrentScope()) return;
         if (!isDockTabId(payload.id)) return;
         const id: DockTabId = payload.id;
         const tabs = options.layout.value.dockTabs;

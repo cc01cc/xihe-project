@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch, type ComponentPublicInstance } from "vue";
+import { computed, provide, watch, type ComponentPublicInstance } from "vue";
 import { useI18n } from "vue-i18n";
 import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { DOCK_WIDTH_DEFAULT, TREE_COLLAPSED_WIDTH } from "../../../composables/useWorkspaceLayout";
@@ -17,6 +17,8 @@ import { useWorkbenchLayoutState } from "./workbench/useWorkbenchLayoutState";
 import { useWorkbenchTabModel } from "./workbench/useWorkbenchTabModel";
 import { useWorkbenchTabDrag } from "./workbench/useWorkbenchTabDrag";
 import { useWorkbenchDeepLinks } from "./workbench/useWorkbenchDeepLinks";
+import { WORKBENCH_SCOPE_KEY } from "./workbench/workbenchScope";
+import { workbenchScopeKey } from "../lib/workTabs";
 
 const props = defineProps<{
     workspaceId: string;
@@ -38,6 +40,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const ws = useWorkspaceStore();
+const tabScopeKey = computed(() => workbenchScopeKey(props.workspaceId, props.sessionId));
+provide(WORKBENCH_SCOPE_KEY, tabScopeKey);
 
 const layoutState = useWorkbenchLayoutState({
     workspaceId: () => props.workspaceId,
@@ -71,6 +75,7 @@ const tabModel = useWorkbenchTabModel({
 
 const tabDrag = useWorkbenchTabDrag({
     workspaceId: () => props.workspaceId,
+    scopeKey: () => tabScopeKey.value,
     isMobile: () => props.isMobile,
     t,
     layout: layoutState.layout,

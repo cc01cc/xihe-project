@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { AppWindow, ChevronDown, X } from "@lucide/vue";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
@@ -17,6 +17,12 @@ import {
     workspaceTabItemClass,
     workspaceTabTriggerClass,
 } from "../lib/workTabs";
+import { WORKBENCH_SCOPE_KEY } from "./workbench/workbenchScope";
+import {
+    beginWorkbenchTabDragScope,
+    endWorkbenchTabDragScope,
+    useWorkbenchTabDragScope,
+} from "./workbench/workbenchTabDragScope";
 
 /**
  * task-174（S2b）容器内页签行 —— **同一组件两实例**（左树容器 / 中内容容器）。
@@ -61,6 +67,8 @@ const props = withDefaults(
         equalWidth?: boolean;
         /** task-1484 / task-1491：非 active 页签也渲染 close 按钮并预留位置。 */
         reserveClose?: boolean;
+        /** 单测可直接覆盖；产品路径由 WorkspaceWorkbench provide 的 scope 提供。 */
+        scopeKey?: string;
     }>(),
     {
         equalWidth: true,
@@ -237,13 +245,19 @@ const activeTab = computed<string>({
  * 两个容器行是同一文档里的兄弟实例 ⇒ 「源容器是谁」经模块级响应式状态共享。
  * ------------------------------------------------------------------------- */
 const dragState = useDockTabDrag();
+const dragScope = useWorkbenchTabDragScope();
+const injectedScopeKey = inject(WORKBENCH_SCOPE_KEY, null);
+const rowScopeKey = computed(() => props.scopeKey ?? injectedScopeKey?.value ?? "");
 const navRef = ref<HTMLElement | null>(null);
 /** 同容器拖拽的插入位（落点指示线）；跨容器只高亮整行。 */
 const dropHint = ref<{ id: string; before: boolean } | null>(null);
 const rowHover = ref(false);
 
+const dragMatchesScope = computed(
+    () => dragState.value !== null && dragScope.value === rowScopeKey.value,
+);
 const isForeignDrag = computed(
-    () => dragState.value !== null && dragState.value.container !== props.containerId,
+    () => dragMatchesScope.value && dragState.value?.container !== props.containerId,
 );
 const movableTabs = computed(() => props.tabs.filter((tab) => tab.movable === true));
 const otherContainer = computed<ContainerId>(() =>
@@ -254,6 +268,7 @@ const tabShortcuts = "Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift
 function onTabDragStart(event: DragEvent, tab: { id: string; label: string; movable?: boolean }) {
     if (tab.movable !== true) return;
     beginDockTabDrag({ id: tab.id, container: props.containerId, label: tab.label });
+    beginWorkbenchTabDragScope(rowScopeKey.value);
     if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(DOCK_TAB_DRAG_MIME, tab.id);
@@ -267,11 +282,12 @@ function clearDragVisuals(): void {
 
 function onTabDragEnd(): void {
     clearDragVisuals();
+    endWorkbenchTabDragScope();
     endDockTabDrag();
 }
 
 function onRowDragEnter(): void {
-    if (dragState.value) rowHover.value = true;
+    if (dragMatchesScope.value) rowHover.value = true;
 }
 
 function computeDropHint(
@@ -293,7 +309,7 @@ function computeDropHint(
 }
 
 function onRowDragOver(event: DragEvent): void {
-    if (!dragState.value) return;
+    if (!dragMatchesScope.value) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     const target = navRef.value;
@@ -310,7 +326,12 @@ function onRowDragLeave(event: DragEvent): void {
 
 function onRowDrop(event: DragEvent): void {
     const drag = dragState.value;
-    if (!drag) return;
+    if (!drag || !dragMatchesScope.value) {
+        clearDragVisuals();
+        endWorkbenchTabDragScope();
+        endDockTabDrag();
+        return;
+    }
     event.preventDefault();
     event.stopPropagation();
     const foreign = isForeignDrag.value;
@@ -318,6 +339,7 @@ function onRowDrop(event: DragEvent): void {
     const before = hint?.before ?? false;
     const targetId = hint?.id ?? null;
     clearDragVisuals();
+    endWorkbenchTabDragScope();
     endDockTabDrag();
     if (!foreign && targetId === drag.id) return;
     emit("tab-drop", {

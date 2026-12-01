@@ -5,11 +5,12 @@ import {
     canOpenPaneTab,
     isDockTabId,
     writeWorkspaceActiveDockTabs,
+    writeWorkspaceOpenTabs,
     type ActiveDockTabs,
     type DockTabId,
     type WorkspaceLayoutState,
 } from "../../../../composables/useWorkspaceLayout";
-import { containerOf, type ContainerId } from "../../lib/containers";
+import type { ContainerId } from "../../lib/containers";
 import {
     SESSION_CONFIG_VIEW,
     isPaneView,
@@ -39,9 +40,15 @@ import {
 } from "../workspaceTabBarContext";
 import type { BlankDockTab } from "./useWorkbenchLayoutState";
 import {
+    parseWorkTab,
     parseSessionRightTabId,
+    parseSessionMainTabId,
+    sessionMainLayoutKey,
+    sessionMainTabId,
     sessionRightLayoutKey,
     sessionRightTabId,
+    workTabIdForSession,
+    type WorkTabId,
 } from "../../lib/workTabs";
 
 interface WorkbenchTabOptions {
@@ -140,6 +147,77 @@ function writeStoredSessionRightTabs(
     }
 }
 
+type ScopedMainTabId = WorkTabId | DockTabId;
+type SessionRouteTabId = Extract<WorkTabId, `session:${string}`>;
+
+interface StoredSessionMainTabs {
+    tabs: ScopedMainTabId[];
+    activeId: DockTabId | null;
+}
+
+function mainTabForSession(value: unknown, sessionId: string): ScopedMainTabId | null {
+    if (typeof value !== "string") return null;
+    if (isDockTabId(value)) {
+        if (containerOfDockTab(value) !== "main") return null;
+        if (paneTabView(value) === SESSION_CONFIG_VIEW && paneTabSessionId(value) !== sessionId) {
+            return null;
+        }
+        return value;
+    }
+    const tab = parseWorkTab(value);
+    return tab?.sessionId === sessionId && tab.view === "chat" ? tab.id : null;
+}
+
+function readStoredSessionMainTabs(
+    workspaceId: string,
+    sessionId: string,
+): StoredSessionMainTabs | null {
+    if (typeof localStorage === "undefined") return null;
+    try {
+        const raw = localStorage.getItem(sessionMainLayoutKey(workspaceId, sessionId));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as { tabs?: unknown; activeId?: unknown } | null;
+        if (!parsed || !Array.isArray(parsed.tabs)) return null;
+        const tabs: ScopedMainTabId[] = [];
+        for (const value of parsed.tabs) {
+            const scoped = parseSessionMainTabId(value);
+            if (!scoped || scoped.sessionId !== sessionId) continue;
+            const tab = mainTabForSession(scoped.tabId, sessionId);
+            if (tab !== null && !tabs.includes(tab)) tabs.push(tab);
+        }
+        const active = parseSessionMainTabId(parsed.activeId);
+        const activeTab =
+            active?.sessionId === sessionId ? mainTabForSession(active.tabId, sessionId) : null;
+        const activeId =
+            activeTab !== null && isDockTabId(activeTab) && tabs.includes(activeTab)
+                ? activeTab
+                : null;
+        return { tabs, activeId };
+    } catch {
+        return null;
+    }
+}
+
+function writeStoredSessionMainTabs(
+    workspaceId: string,
+    sessionId: string,
+    state: StoredSessionMainTabs,
+): void {
+    if (typeof localStorage === "undefined") return;
+    try {
+        localStorage.setItem(
+            sessionMainLayoutKey(workspaceId, sessionId),
+            JSON.stringify({
+                tabs: state.tabs.map((id) => sessionMainTabId(sessionId, id)),
+                activeId:
+                    state.activeId === null ? null : sessionMainTabId(sessionId, state.activeId),
+            }),
+        );
+    } catch {
+        // Layout persistence is best-effort; the current in-memory scope stays usable.
+    }
+}
+
 export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     /**
      * task-174（S2b）：容器内页签行。**数据来自 `WorkspaceTabBar` 的上下文**（路由仍是唯一
@@ -156,29 +234,56 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         releaseTabRowClaim = null;
     });
 
+    const scopedMainTabs = ref<ScopedMainTabId[]>([]);
+    const scopedActiveMainTab = ref<DockTabId | null>(null);
     const scopedRightTabs = ref<DockTabId[]>([]);
     const scopedActiveRightTab = ref<DockTabId | null>(null);
     let scopeWorkspaceId = "";
     let scopeSessionId: string | null = null;
 
-    function applyRightScopeToLayout(collapseWhenEmpty = false): void {
-        const mainTabs = options.layout.value.dockTabs.filter(
-            (id) => containerOfDockTab(id) === "main",
+    function routeTabsFrom(tabs: readonly ScopedMainTabId[]): SessionRouteTabId[] {
+        if (!scopeSessionId) return [];
+        return tabs.filter((id): id is SessionRouteTabId => {
+            const tab = parseWorkTab(id);
+            return tab?.sessionId === scopeSessionId && tab.view === "chat";
+        });
+    }
+
+    function mainDockTabIdsFrom(tabs: readonly ScopedMainTabId[]): DockTabId[] {
+        return tabs.filter(
+            (id): id is DockTabId => isDockTabId(id) && containerOfDockTab(id) === "main",
         );
+    }
+
+    function mainDockTabIds(): DockTabId[] {
+        return mainDockTabIdsFrom(scopedMainTabs.value);
+    }
+
+    function applySessionScopeToLayout(collapseWhenEmpty = false): void {
+        const mainTabs = mainDockTabIds();
         const nextDockTabs = [...mainTabs, ...scopedRightTabs.value];
         // The dock-tabs deep watcher must not copy another session's saved projection
         // into the newly entered session while this write is in flight.
         rightScopeProjectionGuard = scopedRightTabs.value.slice();
         options.layout.value.dockTabs = nextDockTabs;
+        const activeMain =
+            scopedActiveMainTab.value !== null && mainTabs.includes(scopedActiveMainTab.value)
+                ? scopedActiveMainTab.value
+                : null;
+        scopedActiveMainTab.value = activeMain;
         const active = options.layout.value.activeDockTabs ?? {
             main: null,
             right: null,
         };
         options.layout.value.activeDockTabs = {
             ...active,
+            main: activeMain,
             right: scopedActiveRightTab.value,
         };
         options.layout.value.activeDockTab = scopedActiveRightTab.value;
+        if (scopeWorkspaceId && !options.isMobile()) {
+            writeWorkspaceOpenTabs(scopeWorkspaceId, routeTabsFrom(scopedMainTabs.value));
+        }
         if (collapseWhenEmpty && scopedRightTabs.value.length === 0) {
             options.layout.value.dockCollapsed = true;
             options.layout.value.dockFocus = false;
@@ -193,9 +298,28 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                     paneTabSessionId(id) === options.sessionId()),
         );
         const nextMainTabs = nextDockTabs.filter((id) => containerOfDockTab(id) === "main");
+        const routeTabs = routeTabsFrom(scopedMainTabs.value);
+        scopedMainTabs.value = [...routeTabs, ...nextMainTabs];
+        if (
+            scopedActiveMainTab.value !== null &&
+            !nextMainTabs.includes(scopedActiveMainTab.value)
+        ) {
+            scopedActiveMainTab.value = nextMainTabs[0] ?? null;
+        }
         rightScopeProjectionGuard = nextRightTabs.slice();
         scopedRightTabs.value = nextRightTabs;
         options.layout.value.dockTabs = [...nextMainTabs, ...nextRightTabs];
+        if (options.workspaceId() && !options.isMobile()) {
+            writeWorkspaceOpenTabs(options.workspaceId(), routeTabs);
+        }
+    }
+
+    function persistMainScope(
+        workspaceId: string,
+        sessionId: string,
+        state: StoredSessionMainTabs,
+    ): void {
+        writeStoredSessionMainTabs(workspaceId, sessionId, state);
     }
 
     function persistRightScope(
@@ -218,8 +342,8 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     let rightScopeProjectionGuard: DockTabId[] | null = null;
 
     /**
-     * D-1978：右栏不是工作区的固定第二列，而是当前会话的辅助面板。
-     * 切换会话时整套右栏页签与活动项一起切换；主区页签（含其 sessionId）不动。
+     * D-1991：主区与右栏都属于当前会话。切换会话时两套页签和活动项一起切换；
+     * workspace 键只接收当前会话的投影，不反过来充当另一个会话的 fallback。
      */
     watch(
         () => [options.workspaceId(), options.sessionId()] as const,
@@ -227,6 +351,10 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             const previousWorkspaceId = scopeWorkspaceId;
             const previousSessionId = scopeSessionId;
             if (previousWorkspaceId && previousSessionId) {
+                persistMainScope(previousWorkspaceId, previousSessionId, {
+                    tabs: scopedMainTabs.value,
+                    activeId: scopedActiveMainTab.value,
+                });
                 persistRightScope(previousWorkspaceId, previousSessionId, {
                     tabs: scopedRightTabs.value,
                     activeId: scopedActiveRightTab.value,
@@ -236,15 +364,25 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             scopeWorkspaceId = workspaceId;
             scopeSessionId = sessionId;
             if (previousSessionId !== sessionId || previousWorkspaceId !== workspaceId) {
+                options.clearBlankTab("main");
                 options.clearBlankTab("right");
             }
 
             if (!sessionId) {
+                scopedMainTabs.value = [];
+                scopedActiveMainTab.value = null;
                 scopedRightTabs.value = [];
                 scopedActiveRightTab.value = null;
-                applyRightScopeToLayout(true);
+                applySessionScopeToLayout(true);
                 return;
             }
+
+            const storedMain = readStoredSessionMainTabs(workspaceId, sessionId);
+            const chatTab = workTabIdForSession(sessionId, "chat");
+            const restoredMain = storedMain?.tabs.slice() ?? [];
+            if (!restoredMain.includes(chatTab)) restoredMain.unshift(chatTab);
+            scopedMainTabs.value = restoredMain;
+            scopedActiveMainTab.value = storedMain?.activeId ?? null;
 
             const stored = readStoredSessionRightTabs(workspaceId, sessionId);
             // D-1978: the right rail belongs to one session. `xihe-layout-ws:<workspace>`
@@ -265,7 +403,13 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             rightScopePersisted = true;
             scopedRightTabs.value = stored?.tabs ?? seededTabs;
             scopedActiveRightTab.value = stored?.activeId ?? scopedRightTabs.value[0] ?? null;
-            applyRightScopeToLayout();
+            applySessionScopeToLayout();
+            if (!storedMain) {
+                persistMainScope(workspaceId, sessionId, {
+                    tabs: scopedMainTabs.value,
+                    activeId: scopedActiveMainTab.value,
+                });
+            }
             if (!stored) {
                 persistRightScope(workspaceId, sessionId, {
                     tabs: scopedRightTabs.value,
@@ -328,6 +472,29 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     );
 
     watch(
+        () => options.layout.value.activeDockTabs?.main,
+        (activeId) => {
+            if (scopeSessionId && isDockTabId(activeId) && mainDockTabIds().includes(activeId)) {
+                scopedActiveMainTab.value = activeId;
+            } else if (mainDockTabIds().length === 0) {
+                scopedActiveMainTab.value = null;
+            }
+        },
+    );
+
+    watch(
+        [scopedMainTabs, scopedActiveMainTab],
+        ([tabs, activeId]) => {
+            if (!scopeWorkspaceId || !scopeSessionId) return;
+            persistMainScope(scopeWorkspaceId, scopeSessionId, { tabs, activeId });
+            if (!options.isMobile()) {
+                writeWorkspaceOpenTabs(scopeWorkspaceId, routeTabsFrom(tabs));
+            }
+        },
+        { deep: true },
+    );
+
+    watch(
         [scopedRightTabs, scopedActiveRightTab],
         ([tabs, activeId]) => {
             if (!scopeWorkspaceId || !scopeSessionId) return;
@@ -339,6 +506,10 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
 
     onBeforeUnmount(() => {
         if (scopeWorkspaceId && scopeSessionId) {
+            persistMainScope(scopeWorkspaceId, scopeSessionId, {
+                tabs: scopedMainTabs.value,
+                activeId: scopedActiveMainTab.value,
+            });
             persistRightScope(scopeWorkspaceId, scopeSessionId, {
                 tabs: scopedRightTabs.value,
                 activeId: scopedActiveRightTab.value,
@@ -346,19 +517,23 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         }
     });
 
-    const mainContainerTabs = computed(() =>
-        tabBarContext.tabs.value
-            .filter((tab) => containerOf(tab.id) === "main")
-            .map((tab) => ({ id: tab.id, label: tab.label, closable: tab.closable })),
-    );
-    const mainDockTabs = computed<DockTab[]>(() =>
-        options.layout.value.dockTabs
-            .filter((id) => containerOfDockTab(id) === "main")
-            .map((id) => ({
+    const mainContainerTabs = computed(() => {
+        const pages = new Map(tabBarContext.tabs.value.map((tab) => [tab.id, tab]));
+        return routeTabsFrom(scopedMainTabs.value).map((id) => {
+            const page = pages.get(id);
+            return {
                 id,
-                label: dockTabLabelWithObject(id, options.t, options.activeFileName()),
-                movable: true,
-            })),
+                label: page?.label ?? options.t("workspace.tabChatFallback"),
+                closable: page?.closable ?? true,
+            };
+        });
+    });
+    const mainDockTabs = computed<DockTab[]>(() =>
+        mainDockTabIds().map((id) => ({
+            id,
+            label: dockTabLabelWithObject(id, options.t, options.activeFileName()),
+            movable: true,
+        })),
     );
     const mainBlankTab = computed(() => options.blankTabs.value.main);
     const mainRowTabs = computed(() => [
@@ -383,7 +558,12 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     );
     const mainContainerActiveId = computed(() => {
         if (activeMainBlank.value) return activeMainBlank.value.id;
-        return activeMainDockTab.value ?? tabBarContext.activeId.value;
+        return (
+            activeMainDockTab.value ??
+            tabBarContext.activeId.value ??
+            mainContainerTabs.value[0]?.id ??
+            null
+        );
     });
 
     const containerNavStatus = ref("");
@@ -536,7 +716,9 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         const next: ActiveDockTabs =
             container === "main" ? { ...current, main: id } : { ...current, right: id };
         options.layout.value.activeDockTabs = next;
-        if (container === "right") {
+        if (container === "main") {
+            scopedActiveMainTab.value = id;
+        } else {
             scopedActiveRightTab.value = id;
             options.layout.value.activeDockTab = id;
             options.layout.value.dockCollapsed = false;
@@ -558,12 +740,10 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         // 手写调用）都不许把页签塞回页签行 —— 值域校验是这条红线的唯一落点。
         if (!isDockTabId(id)) return false;
         const container = containerOfDockTab(id);
-        if (container === "right") {
-            const boundSessionId = paneTabSessionId(id);
-            if (!options.sessionId()) return false;
-            if (boundSessionId !== null && boundSessionId !== options.sessionId()) return false;
-        }
-        const tabs = container === "right" ? scopedRightTabs.value : options.layout.value.dockTabs;
+        const boundSessionId = paneTabSessionId(id);
+        if (container === "right" && !options.sessionId()) return false;
+        if (boundSessionId !== null && boundSessionId !== options.sessionId()) return false;
+        const tabs = container === "right" ? scopedRightTabs.value : mainDockTabIds();
         if (!tabs.includes(id)) {
             // PLAN-0626 D26-06: the cap is a visible refusal, never a silent no-op.
             // task-129：额度**按容器**记（138 的 `capFor`：main 8 / right 6）—— 右栏开满不该吃掉
@@ -573,12 +753,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                 toast.warning(options.t("workspace.dockTabsFull"));
                 return false;
             }
-            if (container === "right") {
-                scopedRightTabs.value = [...tabs, id];
-                applyRightScopeToLayout();
-            } else {
-                options.layout.value.dockTabs = [...tabs, id];
-            }
+            commitDockTabs([...mainDockTabIds(), ...scopedRightTabs.value, id]);
         }
         activateDockTab(id, container);
         return true;
@@ -634,6 +809,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         if (current.main === null) return;
         const next: ActiveDockTabs = { ...current, main: null };
         options.layout.value.activeDockTabs = next;
+        scopedActiveMainTab.value = null;
         if (options.workspaceId() && !options.isMobile()) {
             writeWorkspaceActiveDockTabs(options.workspaceId(), next);
         }
@@ -649,6 +825,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             activateDockTab(id as DockTabId, "main");
             return;
         }
+        if (!mainContainerTabs.value.some((tab) => tab.id === id)) return;
         options.activeBlankId.value = null;
         clearMainDockActive();
         selectWorkspaceTab(id);
@@ -659,6 +836,13 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             options.clearBlankTab("main");
             return;
         }
+        if (isDockTabId(id)) {
+            closeDockTab(id);
+            return;
+        }
+        if (!routeTabsFrom(scopedMainTabs.value).includes(id as SessionRouteTabId)) return;
+        scopedMainTabs.value = scopedMainTabs.value.filter((tab) => tab !== id);
+        if (scopedActiveMainTab.value === id) scopedActiveMainTab.value = null;
         closeWorkspaceTab(id);
     }
 
@@ -681,7 +865,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         }
         if (!isDockTabId(id)) return;
         const container = containerOfDockTab(id);
-        const tabs = container === "right" ? scopedRightTabs.value : options.layout.value.dockTabs;
+        const tabs = container === "right" ? scopedRightTabs.value : mainDockTabIds();
         if (!tabs.includes(id)) return;
         options.activeBlankId.value = null;
         // task-129：与 open 走同一条激活路径 —— 激活态的容器槽位与分片落盘只有那一处实现。
@@ -709,16 +893,14 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             return;
         }
         const container = isDockTabId(id) ? containerOfDockTab(id) : "right",
-            tabs = container === "right" ? scopedRightTabs.value : options.layout.value.dockTabs,
+            tabs = container === "right" ? scopedRightTabs.value : mainDockTabIds(),
             // An unknown id stays a no-op (the dock renders string-generic ids).
             closingIndex = isDockTabId(id) ? tabs.indexOf(id) : -1,
             remaining = tabs.filter((tab) => tab !== id);
         if (closingIndex < 0) return;
-        if (container === "right") {
-            scopedRightTabs.value = remaining;
-        } else {
-            options.layout.value.dockTabs = remaining;
-        }
+        const nextDockTabs = [...mainDockTabIds(), ...scopedRightTabs.value].filter(
+            (tab) => tab !== id,
+        );
         // task-129：只清**被关那一栏**的激活态，另一栏的活动页签不受影响（138 的两槽模型）。
         const current: ActiveDockTabs = options.layout.value.activeDockTabs ?? {
             main: null,
@@ -737,13 +919,17 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                 container === "main"
                     ? { ...current, main: neighbor }
                     : { ...current, right: neighbor };
+            commitDockTabs(nextDockTabs);
             options.layout.value.activeDockTabs = nextActive;
-            if (container === "right") {
+            if (container === "main") {
+                scopedActiveMainTab.value = neighbor;
+            } else {
                 scopedActiveRightTab.value = neighbor;
                 options.layout.value.activeDockTab = neighbor;
             }
+        } else {
+            commitDockTabs(nextDockTabs);
         }
-        if (container === "right") applyRightScopeToLayout();
         if (nextActive && options.workspaceId() && !options.isMobile()) {
             writeWorkspaceActiveDockTabs(options.workspaceId(), nextActive);
         }
@@ -789,6 +975,8 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     function persistActiveDockTabs(next: ActiveDockTabs): void {
         options.layout.value.activeDockTabs = next;
         options.layout.value.activeDockTab = next.right;
+        scopedActiveMainTab.value =
+            next.main !== null && mainDockTabIds().includes(next.main) ? next.main : null;
         scopedActiveRightTab.value =
             next.right !== null && scopedRightTabs.value.includes(next.right) ? next.right : null;
         if (options.workspaceId() && !options.isMobile()) {

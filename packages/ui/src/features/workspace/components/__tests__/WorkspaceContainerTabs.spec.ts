@@ -4,6 +4,11 @@ import { i18n as sourceI18n } from "../../../../i18n";
 import { describe, expect, it } from "vitest";
 
 import WorkspaceContainerTabs from "../WorkspaceContainerTabs.vue";
+import { beginDockTabDrag, endDockTabDrag } from "../../composables/useDockTabDrag";
+import {
+    beginWorkbenchTabDragScope,
+    endWorkbenchTabDragScope,
+} from "../workbench/workbenchTabDragScope";
 
 const i18n = createI18n({
     legacy: false,
@@ -263,5 +268,56 @@ describe("WorkspaceContainerTabs（task-155：maxVisibleTabs 溢出策略）", (
             .get('[data-testid="workspace-container-overflow-main-close-session:s2"]')
             .trigger("click");
         expect(wrapper.emitted("close")?.[0]).toEqual(["session:s2"]);
+    });
+});
+
+describe("WorkspaceContainerTabs · task-1738 拖拽会话边界", () => {
+    it("同 scope 的跨容器拖拽正常 emit", async () => {
+        const wrapper = mountRow({
+            containerId: "right",
+            tabs: [{ id: "files", label: "Files", closable: true }],
+            activeId: "files",
+            scopeKey: "workspace-1:session-a",
+        });
+        beginDockTabDrag({
+            id: "pane:main:code",
+            container: "main",
+            label: "Code",
+        });
+        beginWorkbenchTabDragScope("workspace-1:session-a");
+
+        await wrapper.get('[data-testid="workspace-container-tabs"]').trigger("drop");
+
+        expect(wrapper.emitted("tab-drop")?.[0]).toEqual([
+            {
+                id: "pane:main:code",
+                targetContainer: "right",
+                targetId: null,
+                before: false,
+            },
+        ]);
+        endWorkbenchTabDragScope();
+        endDockTabDrag();
+    });
+
+    it("不同会话 scope 的拖拽拒绝落下且不 emit", async () => {
+        const wrapper = mountRow({
+            containerId: "right",
+            tabs: [{ id: "files", label: "Files", closable: true }],
+            activeId: "files",
+            scopeKey: "workspace-1:session-b",
+        });
+        beginDockTabDrag({
+            id: "pane:main:code",
+            container: "main",
+            label: "Code",
+        });
+        beginWorkbenchTabDragScope("workspace-1:session-a");
+
+        await wrapper.get('[data-testid="workspace-container-tabs"]').trigger("drop");
+
+        expect(wrapper.emitted("tab-drop")).toBeUndefined();
+        endWorkbenchTabDragScope();
+        endDockTabDrag();
     });
 });

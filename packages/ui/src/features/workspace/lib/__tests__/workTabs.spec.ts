@@ -13,13 +13,17 @@ import {
     migrateLegacyOpenTabs,
     normalizeWorkTabs,
     parseWorkTab,
+    parseSessionMainTabId,
     parseSessionRightTabId,
+    sessionMainLayoutKey,
+    sessionMainTabId,
     sessionRightLayoutKey,
     sessionRightTabId,
     sessionIdOfWorkTab,
     viewOfWorkTab,
     workTabIdForPanel,
     workTabIdForSession,
+    workbenchScopeKey,
 } from "../workTabs";
 
 /**
@@ -212,5 +216,37 @@ describe("task-1645 · 右栏会话作用域", () => {
         expect(parseSessionRightTabId("pane:right:code")).toBeNull();
         expect(parseSessionRightTabId("session-right:")).toBeNull();
         expect(parseSessionRightTabId("session-right:%E0%A4%A:x")).toBeNull();
+    });
+});
+
+describe("task-1738 · 主区会话作用域与拖拽边界", () => {
+    it("主区存储键、页签身份与右栏一样都带 sessionId", () => {
+        const first = sessionMainTabId("session-a", "pane:main:code");
+        const second = sessionMainTabId("session-b", "pane:main:code");
+
+        expect(first).not.toBe(second);
+        expect(parseSessionMainTabId(first)).toEqual({
+            sessionId: "session-a",
+            tabId: "pane:main:code",
+        });
+        expect(sessionMainLayoutKey("workspace-1", "session-a")).toContain("session-a");
+        expect(sessionMainLayoutKey("workspace-1", "session-a")).not.toBe(
+            sessionMainLayoutKey("workspace-1", "session-b"),
+        );
+    });
+
+    it("同一 workspace 的两个会话不能得到同一个拖拽 scope", () => {
+        expect(workbenchScopeKey("workspace-1", "session-a")).not.toBe(
+            workbenchScopeKey("workspace-1", "session-b"),
+        );
+        expect(workbenchScopeKey("workspace-1", null)).not.toBe(
+            workbenchScopeKey("workspace-1", "session-a"),
+        );
+    });
+
+    it("损坏或越界的主区 scoped id 返回 null", () => {
+        expect(parseSessionMainTabId("pane:main:code")).toBeNull();
+        expect(parseSessionMainTabId("session-main:")).toBeNull();
+        expect(parseSessionMainTabId("session-main:%E0%A4%A:x")).toBeNull();
     });
 });

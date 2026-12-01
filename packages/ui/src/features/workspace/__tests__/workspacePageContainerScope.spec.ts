@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 import { i18n } from "../../../i18n";
 import { registerWorkspaceTabBar } from "../components/workspaceTabBarContext";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
+import type * as ApiModule from "../../../composables/api";
 
 /**
  * task-47 G3（DSD-1469）：「工作区页面没有容器」的唯一可运行判据。
@@ -97,7 +98,7 @@ const ENV_STUB = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../composables/api", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../../../composables/api")>();
+    const actual = await importOriginal<typeof ApiModule>();
     /**
      * 逐接口给**形状正确**的空结果：一律 {} 会让 store 把 undefined 赋给数组字段，
      * 渲染期读 `.length` 报 TypeError（定时任务页 first-version 红即此因）。
@@ -105,7 +106,9 @@ vi.mock("../../../composables/api", async (importOriginal) => {
     const answers: Record<string, unknown> = {
         getWorkspaceEnvironment: ENV_STUB,
         getWorkspaceJobs: [],
+        getWorkspaceAgents: [],
         listScheduledTasks: { tasks: [], total: 0, page: 1, size: 200 },
+        listWorkspaceMembers: [],
     };
     const apiStub = new Proxy(actual.api, {
         get(target, prop) {
@@ -270,12 +273,19 @@ describe("G3 内容页没有容器（正分支）", () => {
  * 反分支的**前置事实**：容器行不自己存页签，它读 `workspaceTabBarContext` 那份总线快照
  * （唯一 writer 是 WorkspaceTabBar，它挂在工作台**兄弟**位置 AppLayout 里）。所以单 mount
  * 工作台时 `mainContainerTabs` 恒空 —— 那时数 0 个页签是**测夹具**，不是测产品。
- * 这里按 Writer 的真实注册形状注册一份快照（字段与 WorkspaceTabBar.vue:180-191 同形），
- * 让「会话页真有容器页签行」这条可判。
+ * 这里按 D-1991 的真实注册形状注册一份快照：route tab 使用三元组身份，工作台同时收到
+ * `sessionId`。无会话时不得再回放这份快照，这条由 `WorkspaceWorkbench.spec.ts` 的反向用例钉住。
  */
 function registerProbeTabs(): () => void {
-    const tabs = ref([{ id: "session:s1", label: "s1", closable: true, testid: "session:s1" }]);
-    const activeId = ref<string | null>("session:s1");
+    const tabs = ref([
+        {
+            id: "session:s1:chat",
+            label: "s1",
+            closable: true,
+            testid: "workspace-tab-session-s1",
+        },
+    ]);
+    const activeId = ref<string | null>("session:s1:chat");
     return registerWorkspaceTabBar({
         tabs: computed(() => tabs.value),
         activeId: computed(() => activeId.value),
@@ -287,6 +297,7 @@ function registerProbeTabs(): () => void {
 describe("G3 会话页有容器（反分支）", () => {
     it("WorkspaceWorkbench 渲染出容器页签行与页签，容器判据不是自说自话", async () => {
         routeState.name = "workbench-session";
+        routeState.params = { workspaceId: WORKSPACE_ID, sessionId: "s1" };
         const releaseTabs = registerProbeTabs();
         const stubs = {
             FileTreePanel: { template: '<div data-testid="file-tree-stub" />' },
@@ -296,7 +307,7 @@ describe("G3 会话页有容器（反分支）", () => {
             SessionContextPanel: { template: '<div data-testid="session-context-panel-stub" />' },
         };
         const wrapper = mount(WorkspaceWorkbench, {
-            props: { workspaceId: WORKSPACE_ID, sessionId: null } as never,
+            props: { workspaceId: WORKSPACE_ID, sessionId: "s1" } as never,
             global: { plugins: [i18n], stubs },
         });
         await flushPromises();
@@ -304,6 +315,9 @@ describe("G3 会话页有容器（反分支）", () => {
         const rows = wrapper.findAll('[data-testid="workspace-container-tabs"]');
         expect(rows.length).toBeGreaterThan(0);
         expect(rows.some((row) => row.attributes("data-container") === "main")).toBe(true);
+        expect(
+            wrapper.find('[data-testid="workspace-container-tab-main-session:s1:chat"]').exists(),
+        ).toBe(true);
         const hits = containerHits(wrapper.html());
         expect(hits[0].count).toBeGreaterThan(0);
         wrapper.unmount();
