@@ -161,7 +161,7 @@ class WorkspacePermissionRootsServiceTest {
     }
 
     @Test
-    void humanReadAtomGrantsReadAndHumanRunIgnoresSessionOwner() {
+    void humanReadAtomGrantsReadFromTheRunUserId() {
         UUID workspaceId = UUID.fromString("00000000-0000-0000-0000-00000000a007");
         UUID humanId = UUID.randomUUID();
         Workspace workspace = new Workspace("human");
@@ -188,11 +188,10 @@ class WorkspacePermissionRootsServiceTest {
                 com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
                 new GrantIntersectionEvaluator(), new ObjectMapper());
 
-        String sessionOwner = UUID.randomUUID().toString();
         WorkspacePermissionRootsService.FrozenRoots frozen = service.freeze(
                 workspaceId.toString(), Session.ISOLATION_SCOPED,
-                new WorkspacePermissionRootsService.Subject(sessionOwner,
-                        UUID.randomUUID().toString(), "HUMAN", humanId));
+                new WorkspacePermissionRootsService.Subject(humanId.toString(),
+                        UUID.randomUUID().toString(), "HUMAN", UUID.randomUUID()));
 
         assertTrue(frozen.downgraded());
         assertEquals(1, frozen.roots().size());

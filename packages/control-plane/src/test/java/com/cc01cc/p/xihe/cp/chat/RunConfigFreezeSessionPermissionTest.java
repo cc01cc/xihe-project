@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,7 +26,8 @@ class RunConfigFreezeSessionPermissionTest {
         UUID sessionId = UUID.randomUUID();
         String workspaceId = UUID.randomUUID().toString();
         String userId = UUID.randomUUID().toString();
-        Session session = new Session(workspaceId, UUID.randomUUID().toString(), "frozen");
+        String sessionOwnerId = UUID.randomUUID().toString();
+        Session session = new Session(workspaceId, sessionOwnerId, "frozen");
         session.setId(sessionId);
 
         SessionParticipant inherited = new SessionParticipant(sessionId, "HUMAN",
@@ -45,12 +47,16 @@ class RunConfigFreezeSessionPermissionTest {
 
         com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService roots =
                 mock(com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.class);
-        when(roots.freeze(workspaceId, session.getIsolationMode(),
-                new com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.Subject(
-                        userId, sessionId.toString(), "AGENT", narrowed.getPrincipalId())))
-                .thenReturn(
+        AtomicReference<com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.Subject>
+                captured = new AtomicReference<>();
+        when(roots.freeze(org.mockito.ArgumentMatchers.eq(workspaceId),
+                org.mockito.ArgumentMatchers.eq(session.getIsolationMode()),
+                org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
+                    captured.set(invocation.getArgument(2));
+                    return
                 new com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.FrozenRoots(
-                        "workspace", java.util.List.of(), false, null));
+                        "workspace", java.util.List.of(), false, null);
+                });
         when(roots.snapshot(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ObjectMapper().createObjectNode()
                         .put("isolation", "workspace")
@@ -71,5 +77,8 @@ class RunConfigFreezeSessionPermissionTest {
         assertEquals("action:read",
                 members.get(1).path("sessionPermission").get(0).path("actionClass").asText());
         assertEquals("session", members.get(1).path("permissionSource").asText());
+        assertEquals(userId, captured.get().userId(),
+                "the snapshot subject must be the admitted Run's userId, not the session owner");
+        assertEquals(sessionOwnerId, session.getUserId());
     }
 }
