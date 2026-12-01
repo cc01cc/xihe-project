@@ -4949,7 +4949,7 @@ paths:
         - { in: path, name: endpointId, required: true, schema: { type: string, format: uuid } }
         - { in: header, name: X-XH-Webhook-Timestamp, required: true, schema: { type: string }, description: 'Epoch seconds or ISO instant; within 300 seconds of server time.' }
         - { in: header, name: X-XH-Webhook-Nonce, required: true, schema: { type: string, maxLength: 128 } }
-        - { in: header, name: X-XH-Webhook-Event-Id, required: true, schema: { type: string, maxLength: 200 } }
+        - { in: header, name: X-XH-Webhook-Event-Id, required: true, schema: { type: string, maxLength: 146 }, description: 'At most 146 characters: event_key is webhook.received:<subscriptionId>:<externalEventId> within VARCHAR(200).' }
         - { in: header, name: X-XH-Webhook-Signature, required: true, schema: { type: string }, description: 'Hex HMAC-SHA256; optional sha256= prefix is accepted.' }
       requestBody:
         required: true

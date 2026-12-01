@@ -3,7 +3,8 @@
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`protocol`。
 > Owner：CP/Runtime/Agent 跨边界 owner。
 > 来源：PLAN-0385；PLAN-0408 承接 Session 派生状态事件；PLAN-0660 M5-B 承接用户问答；
-> task-1693 承接自动化事件；task-1721 收口七事件 wire、Action 与事务边界。更新：2026-12-01。
+> task-1693 承接自动化事件；task-1721 收口七事件 wire、Action 与事务边界；
+> task-1715 承接 webhook.received（D-1981）。更新：2026-12-01。
 > 消费者：CP、UI、Agent、Runtime
 
 ## 1. Chat Session SSE
@@ -87,7 +88,7 @@
 
 ## 5. Automation event stream
 
-> 实现状态：七事件与固定 Action 已落地；task-1721 收口 wire、投递与事务边界。
+> 实现状态：八事件与固定 Action 已落地；task-1721 收口前七事件，task-1715 收口第八事件。
 > 本节是自动化事件总线的唯一契约；HTTP 订阅面以 OpenAPI 为准。
 
 ### 5.1 边界与不变量
@@ -96,11 +97,12 @@
 - 事件是权威状态变化后写入的不可变事实；不是命令，也不是第二套业务状态。
 - 读取当前业务状态必须回源权威行；事件 payload 只放定位与最小事实。
 - 事件写入与权威状态变更同事务；事件插入失败必须回滚权威写入。
-- v1 事件目录封闭为 5.3 的七个 wire 名；新增、删除或改名必须新裁定并补兼容矩阵。
+- v1 事件目录封闭为 5.3 的八个 wire 名；新增、删除或改名必须新裁定并补兼容矩阵。
 - 事件名、Action 名、filter 键与 actionSpec 都是封闭集合。
 - 禁止脚本、插件、类名、URL、JSONPath、SQL、正则与 feature-local trigger。
 - 事件没有全序承诺；顺序由 `revision`、`occurrenceKey` 或 durable 时间字段表达。
-- `workspace.file.changed` 属于七事件正文；Runtime 持久 `sourceEventId` 是它的幂等身份。
+- `workspace.file.changed` 属于八事件正文；Runtime 持久 `sourceEventId` 是它的幂等身份。
+- `webhook.received` 是第八事件：外部请求通过 endpoint HMAC 后登记的不可变事实。
 - `workspace_task.completed` 的 `blocked` 是读时派生状态，不是第四种持久状态，也不是独立事件。
 - 事件不是状态重建源；不从 `trigger_events` 重放业务状态。
 - `trigger_events.workspace_id` 必填；没有 workspace 的 pure-chat run 不发布 `chat.run.terminal`。
@@ -113,7 +115,7 @@
 | --- | --- |
 | `eventId` | `trigger_events.id`，CP 生成 UUID |
 | `eventKey` | 业务幂等键，全局唯一，最长 200 字符 |
-| `type` | 5.3 的七个 wire 名之一 |
+| `type` | 5.3 的八个 wire 名之一 |
 | `schemaVersion` | 固定 `1` |
 | `workspaceId` | 租户边界，必填 |
 | `occurredAt` | 权威事实发生时间 |
@@ -129,7 +131,7 @@
 | `automationDepth` | `0..4`；worker 对 `>4` 直接 dead-letter |
 | `payload` | JSON object；最小字段见 5.3 |
 
-源码事实：当前七个 publisher 均写 `automationDepth=0`，`causationEventId` 与
+源码事实：当前八个 publisher 均写 `automationDepth=0`，`causationEventId` 与
 `rootEventId` 为空；`correlationId` 由各 publisher 选值。链式 depth/root 传播尚未
 端到端落地，worker 只拒绝显式 `>4` 的事件；不得据此宣称自动链已闭环。
 
@@ -144,6 +146,7 @@
 | `schedule.due` | `schedule` | `owner` | `system` / `scheduled-task-scanner` | `schedule.due:<scheduleId>:<occurrenceKey>` |
 | `calendar.event.starting_soon` | `calendar` | `participants` | `system` / `calendar-reminder-scanner` | `calendar.event.starting_soon:<occurrenceKey>:<offsetSec>` |
 | `workspace_task.completed` | `workspace_task` | `workspace` | `user` / completedByUserId | `workspace_task.completed:<taskId>:<revision>` |
+| `webhook.received` | `webhook` | `workspace` | `system` / `webhook:<endpointId>` | `webhook.received:<subscriptionId>:<externalEventId>` |
 
 | wire | payload 必填 | publisher 追加 |
 | --- | --- | --- |
@@ -154,6 +157,7 @@
 | `schedule.due` | `scheduleId,occurrenceKey,scheduledFor,ownerPrincipalId` | `workspaceId,triggerKind,targetKind,refs` |
 | `calendar.event.starting_soon` | `occurrenceId,occurrenceKey,startsAt,offsetSec` | `calendarEventId,reminderId,preparationEnabled,participantIds,refs` |
 | `workspace_task.completed` | `taskId,revision,completedAt,completedBy,ownerPrincipalId,refs` | `leaderAssigned,taskLeaderPrincipalId?` |
+| `webhook.received` | `externalEventId,receivedAt,contentType,bodySha256,body` | `—` |
 
 必填列来自 `TriggerValidation.requirePayloadShape`；publisher 追加列是当前实际写入，
 消费方必须容忍额外字段。
@@ -166,13 +170,15 @@
   重复实例身份以 `occurrenceKey` 为准，`occurrenceId` 不是第二套 occurrence 主键。
 - `workspace_task.completed` 无 leader 时 `ownerPrincipalId` 回退创建者并写 `leaderAssigned=false`；
   `refs` 末尾追加 `workspace_task:<taskId>` scope 标记。
+- `webhook.received` 的 `body` 是有界 opaque 事实，上限 128 KiB；不得参与模板展开、命令拼接或 prompt 注入。
+- `webhook.received` 的 `actor` 是 `system` / `webhook:<endpointId>`，不是用户 JWT 身份。
 
 ### 5.4 投递语义
 
 | 维度 | advice | automation |
 | --- | --- | --- |
 | handler / action | `advice` / `advise` | `automation` / 4 个固定 Action |
-| 事件范围 | 仅 `approval.requested` | 其余六个事件 |
+| 事件范围 | 仅 `approval.requested` | 其余七个事件 |
 | 等待 | 单次有界，默认 2 秒 | 异步 |
 | 持久化 | 事件 + delivery + attempt | 事件 + delivery + result |
 | 重试 | 不重试；`attempts < 1` | 最多 8 次；2 秒起指数退避，封顶 300 秒 |
@@ -208,10 +214,10 @@ resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
 | Action | handler | 允许事件 |
 | --- | --- | --- |
 | `advise` | advice | `approval.requested` |
-| `notify_human` | automation | 六个 automation 事件 |
+| `notify_human` | automation | 七个 automation 事件 |
 | `wake_agent` | automation | `chat.run.terminal`、`schedule.due`、`calendar.event.starting_soon`、`workspace_task.completed` |
-| `start_agent_run` | automation | 六个 automation 事件 |
-| `start_workspace_job` | automation | `job.terminal`、`workspace.file.changed`、`schedule.due`、`workspace_task.completed` |
+| `start_agent_run` | automation | 七个 automation 事件 |
+| `start_workspace_job` | automation | `job.terminal`、`workspace.file.changed`、`schedule.due`、`workspace_task.completed`、`webhook.received` |
 
 - `advise`：actionSpec `{advisorKind?}`；入口 `TriggerAdviceService` 调用 `GuardAdviceService`。
 - `notify_human`：actionSpec `{selector,title,body?}`；selector 封闭为
@@ -228,6 +234,8 @@ resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
   `USE_WORKSPACE_RUNTIME` 与 backend policy。
 - `start_workspace_job`：容量或 5xx 重试；参数、鉴权或 4xx 永久错误 dead-letter。
 - 三个命令型 Action 把 `automation:<deliveryId>` 传给领域命令；重放返回原 run 或 job。
+- `webhook.received` 只允许 `notify_human`、`start_agent_run`、`start_workspace_job`；
+  `wake_agent` 与 `advise` 被拒绝。
 - actionSpec 上限以 `TriggerActionSpec` 与 OpenAPI 为准：prompt 20000、command 4096、
   cwd 1024、args 128 项且单项 4096、timeoutSecs 1..86400、scope 为 `run|session|workspace`。
 - 订阅 HTTP 面为 `GET/POST /api/v1/workspaces/{workspaceId}/automation/subscriptions`
@@ -251,6 +259,8 @@ resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
   使用共享 occurrence 表，顺序同上；stale config 只取消 time source，不发事件。
 - `workspace_task.completed`：`WorkspaceTaskService.complete`（`@Transactional`）在
   `in_progress -> completed` CAS 成功后发布；CAS 失败或重放不发事件；事件失败回滚状态与审计。
+- `webhook.received`：`WebhookIngressService.accept`（`@Transactional`）在签名、时间窗、nonce
+  与 event id 去重都通过后，同一事务写 `webhook_receipts` 与 `trigger_events`；请求线程不执行 Action。
 
 同事务的含义是事件行与权威行在同一 DB 事务；不允许先提交业务再 best-effort 补事件。
 进程内 Spring event、Workspace SSE hint 与 user channel hint 都不是 durable 事件。
@@ -270,14 +280,14 @@ resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
 - `schedule.due` 与日历提醒使用 occurrence key；rerun 不复用旧 occurrence 身份。
 - 没有全序承诺；需要顺序时使用 revision、occurrenceKey 或 durable 时间字段。
 - Workspace SSE sequence 仍只是 UI 顺序提示，不是自动化事件顺序或身份。
-- 目录外事件、派生状态事件、审批决定事件与 webhook 事件都不在 v1。
+- 目录外事件、派生状态事件与审批决定事件都不在 v1；`webhook.received` 是唯一的第八事件。
 - 新事件必须同批补 wire、visibility、actor、eventKey、payload、Action 兼容与事务边界。
 
 ### 5.8 与 OpenAPI 和 inventory 对齐
 
-- OpenAPI `AutomationSubscriptionCreateRequest.eventType` 只列六个 automation 事件，
+- OpenAPI `AutomationSubscriptionCreateRequest.eventType` 只列七个 automation 事件，
   不含 `approval.requested`；后者由 hooks 投影为 advice 订阅。
-- 七个事件的 wire 与 payload 以本节为准；OpenAPI 只冻结订阅管理与 Runtime ingress 的 HTTP 面。
+- 八个事件的 wire 与 payload 以本节为准；OpenAPI 冻结订阅管理、webhook ingress 与 Runtime ingress 的 HTTP 面。
 - Runtime ingress `POST /internal/v1/runtime/workspaces/{workspaceId}/events` 的
   `sourceEventId` 在 `file_changed` 时必填；202 响应的 `eventId` 是 durable fact id。
 - `docs/api/inventory.generated.md` 由 OpenAPI 生成；本节改动不直接改变 inventory。
