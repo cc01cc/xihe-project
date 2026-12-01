@@ -37,7 +37,7 @@ ChatRun 是 Chat 生命周期的唯一执行根。工具调用、Workspace Job �
 
 ## 状态与终态所有权
 
-ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`awaiting_approval`、`cancelling` 等非终态；终态包括 `succeeded`、`failed`、`partial`、`ambiguous`、`cancelled`。具体 transition 以 CP entity/repository/service 为事实源。
+ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`awaiting_approval`、`awaiting_child`、`dispatching`、`cancelling` 等非终态；终态包括 `succeeded`、`failed`、`partial`、`ambiguous`、`cancelled`。具体 transition 以 CP entity/repository/service 为事实源。
 
 1. ChatRun terminal outcome MUST 由 CP transition/settlement/recovery 路径落定（`ChatRunTerminalService`），并同步写 `chat_run_history`。
 2. Agent SSE `done`、晚到的 tool result 或 UI 本地关闭不得单独改写 durable terminal state。
@@ -96,7 +96,7 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 - 请求头：`Idempotency-Key`（必填；缺失 400）。
 - 请求体：`{ "content": string }`（**不含 sourceKind**；服务端恒置 `user`）。`content` 空白/超 8000 字符 → 422。
 - 校验与作者派生：runId 存在 → Run 属调用者可见 session/workspace → Run 状态 ∈ 允许集合 → 派生 author = 当前用户。
-- 允许提交的 Run 状态集合（冻结）：`running`、`streaming`、`awaiting_approval`。显式排除：`accepted`、`queued`、`cancelling` 与全部终态。
+- 允许提交的 Run 状态集合（冻结）：`running`、`streaming`、`awaiting_approval`。显式排除：`accepted`、`queued`、`awaiting_child`、`dispatching`、`cancelling` 与全部终态。
 - 成功 `201`：`{ "id", "runId", "sessionId", "sequence", "status": "pending", "createdAt" }`（不含正文回显）。
 - 幂等重放：仅 Run 所属 Session 的 user/workspace 可重放；同 `(runId, Idempotency-Key)` → `200` 返回原记录（不新建），`status` 为存储状态 `pending|consumed|terminal_expired`（终态不回转为 pending）。非属主在返回任何记录字段之前 `403`，响应体不得含 `id/runId/sessionId/sequence/status/createdAt/content`。
 - 错误：`404` run 不存在/不可见；`403` 非本工作区/越权；`409 GUIDANCE_RUN_NOT_ACTIVE`；`400` 缺 Idempotency-Key；`422` content 非法。

@@ -77,7 +77,7 @@ public class TriggerStartWorkspaceJobAction implements TriggerActionExecutor {
                             spec.scope(), textOrNull(context.event().payload(), "sessionId"),
                             textOrNull(context.event().payload(), "runId"), "automation",
                             Map.of()),
-                    idempotencyKey, workspace);
+                    idempotencyKey, workspace, TriggerRecords.Origin.fromEvent(context.event()));
             return TriggerActionExecutor.ActionOutcome.succeeded(
                     "job:" + outcome.job().get("jobId"), List.of());
         } catch (CpApiException refused) {

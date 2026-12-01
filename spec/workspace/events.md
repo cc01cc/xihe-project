@@ -1,10 +1,10 @@
 # Workspace 文件事件
 
 > 契约状态：`proposed`  
-> 实现状态：`partial`（持久身份、CP ingress 与显式文件订阅已落地；真实 watcher 全链路未验收）
-> Owner：Runtime watcher（持久 spool）+ CP trigger ingress/sequence/SSE 映射  
+> 实现状态：`partial`（持久身份、CP ingress、显式文件订阅，以及统一 automation 事件/订阅/投递底座已落地；真实 watcher 全链路未验收）
+> Owner：Runtime watcher（持久 spool）+ CP trigger ingress/sequence/SSE 映射
 > 消费者：UI Workspace store、CP refresh、Runtime file tools  
-> 来源：PLAN-0389、PLAN-0350、DEV-015  
+> 来源：PLAN-0389、PLAN-0350、DEV-015；自动化事件底座 task-1704，文件事件 task-1713/1714
 > 更新日期：2026-12-01
 
 ## 事件语义
@@ -30,6 +30,9 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 - watcher 与 Runtime ingress 只能登记事实，不得直接启动 Session、Agent run 或 Workspace Job。
 - 文件事件只有登记成功并完成订阅 fan-out 后，才允许由固定 Action 执行器消费。
 - Action 必须是 `notify_human`、`start_agent_run` 或 `start_workspace_job` 之一。
+- 创建 run/job 的 Action 必须把 `{rootEventId,causationEventId,automationDepth}` 写入目标行；其终态事件原样续传根与直接原因，并保持同一深度。
+- `automationDepth` 从根事件 `0` 起算，派生对象自身为 `1`；深度 `4` 的投递不得再创建 run/job，避免出现第五层自动化。
+- `notify_human` 与 `advise` 不创建新的执行对象，不扩展因果深度。
 - 订阅管理复用 `trigger_subscriptions` 与 `trigger_deliveries`，不建第二张订阅表或第二套事件总线。
 - 文件订阅只接受 `eventType=workspace.file.changed`。
 - `filter` 必须含非空 `pathPrefixes` 与 `changeTypes`，change type 只允许 `created/modified/deleted`。
@@ -63,5 +66,7 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 - CP ingress：`RuntimeWorkspaceEventIngressService` 写 `trigger_events`，controller 在事务后发布 SSE。
 - CP route/SSE/OpenAPI：CP Workspace Event controller/inventory。
 - 文件订阅校验：`TriggerFileSubscriptionService`；限速与投递门禁：`TriggerFileRateLimiter`。
-- 自动化事件登记、订阅与 delivery：task-1693 实施卡。
+- 自动化事件登记、订阅与 delivery：task-1704 底座。
+- 领域事件：approval/chat/job/schedule/calendar/task 分别由 task-1709/1710/1711/1712/1705/1706 接入。
+- webhook 事件：task-1715/1716 接入。
 - queue overflow、断线、snapshot refresh：PLAN-0389 T3.3/V7，尚未完成。

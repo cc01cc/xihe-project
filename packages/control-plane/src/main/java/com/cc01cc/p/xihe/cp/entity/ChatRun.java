@@ -134,6 +134,11 @@ public class ChatRun {
     @Column(name = "permission_snapshot", nullable = false, columnDefinition = "jsonb")
     private JsonNode permissionSnapshot = JsonNodeFactory.instance.objectNode();
 
+    /** D-1980: causal context for an automation-created run; NULL for non-automation runs. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "trigger_context", columnDefinition = "jsonb")
+    private JsonNode triggerContext;
+
     /**
      * DEV-017 §4 (V204): the Context Template revision pinned for this run, lifted out of
      * {@code contextTemplateSnapshot} so the binding gate can compare one integer instead of
@@ -402,22 +407,22 @@ public class ChatRun {
         this.pluginSnapshot = pluginSnapshot == null
                 ? JsonNodeFactory.instance.objectNode() : pluginSnapshot.deepCopy();
     }
-
     public JsonNode getConfigSnapshot() { return configSnapshot; }
     public void setConfigSnapshot(JsonNode configSnapshot) {
         this.configSnapshot = configSnapshot == null
                 ? JsonNodeFactory.instance.objectNode() : configSnapshot.deepCopy();
     }
-
     public JsonNode getPermissionSnapshot() { return permissionSnapshot; }
     public void setPermissionSnapshot(JsonNode permissionSnapshot) {
         this.permissionSnapshot = permissionSnapshot == null
                 ? JsonNodeFactory.instance.objectNode() : permissionSnapshot.deepCopy();
     }
-
+    public JsonNode getTriggerContext() { return triggerContext; }
+    public void setTriggerContext(JsonNode triggerContext) {
+        this.triggerContext = triggerContext == null ? null : triggerContext.deepCopy();
+    }
     public Integer getTemplateVersion() { return templateVersion; }
     public void setTemplateVersion(Integer templateVersion) { this.templateVersion = templateVersion; }
-
     public String getModelBindingFingerprint() { return modelBindingFingerprint; }
     public void setModelBindingFingerprint(String modelBindingFingerprint) {
         this.modelBindingFingerprint = modelBindingFingerprint;

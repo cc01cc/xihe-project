@@ -77,7 +77,8 @@ public class TriggerStartAgentRunAction implements TriggerActionExecutor {
             }
             SessionWakeupService.WakeupResult result = sessionWakeup.wakeup(
                     session.id().toString(), session.userId(), session.workspaceId(),
-                    spec.prompt(), idempotencyKey);
+                    spec.prompt(), idempotencyKey, null,
+                    TriggerRecords.Origin.fromEvent(context.event()));
             if (result.started()) {
                 return TriggerActionExecutor.ActionOutcome.succeeded(
                         "chat_run:" + result.runId(), List.of());

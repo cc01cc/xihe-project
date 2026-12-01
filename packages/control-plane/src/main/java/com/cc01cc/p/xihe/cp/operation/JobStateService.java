@@ -466,6 +466,7 @@ public class JobStateService {
         }
         putIfPresent(payload, "cancelReason", row.getCancelReason());
         putIfPresent(payload, "errorCode", row.getErrorCode());
+        TriggerRecords.Origin origin = TriggerRecords.Origin.fromJson(row.getTriggerContext());
 
         triggerEvents.publish(new TriggerRecords.EventDraft(
                 "job.terminal:" + jobId,
@@ -482,9 +483,9 @@ public class JobStateService {
                 endedAt,
                 payload,
                 null,
-                null,
-                null,
-                0));
+                origin.causationEventId(),
+                origin.rootEventId(),
+                origin.automationDepth()));
     }
 
     private void appendHistory(WorkspaceJob row, String fromStatus, String toStatus, String eventType) {

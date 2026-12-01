@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
@@ -30,6 +31,48 @@ public final class TriggerRecords {
             UUID causationEventId,
             UUID rootEventId,
             int automationDepth) {
+    }
+
+    /**
+     * D-1980: the causal context carried by an automation-created run/job.
+     * {@code automationDepth} is the depth of the object itself (root event = 1).
+     */
+    public record Origin(UUID rootEventId, UUID causationEventId, int automationDepth) {
+
+        public static Origin fromEvent(EventFact event) {
+            UUID root = event.rootEventId() != null ? event.rootEventId() : event.id();
+            return new Origin(root, event.id(), event.automationDepth() + 1);
+        }
+
+        public static Origin fromJson(com.fasterxml.jackson.databind.JsonNode node) {
+            if (node == null || node.isNull() || node.isMissingNode()) {
+                return new Origin(null, null, 0);
+            }
+            try {
+                return new Origin(
+                        parseUuid(node.path("rootEventId").asText(null)),
+                        parseUuid(node.path("causationEventId").asText(null)),
+                        Math.max(0, node.path("automationDepth").asInt(0)));
+            } catch (RuntimeException malformed) {
+                throw new IllegalArgumentException("stored triggerContext is invalid", malformed);
+            }
+        }
+
+        public ObjectNode toJson() {
+            ObjectNode node = JsonNodeFactory.instance.objectNode();
+            if (rootEventId != null) {
+                node.put("rootEventId", rootEventId.toString());
+            }
+            if (causationEventId != null) {
+                node.put("causationEventId", causationEventId.toString());
+            }
+            node.put("automationDepth", automationDepth);
+            return node;
+        }
+
+        private static UUID parseUuid(String value) {
+            return value == null || value.isBlank() ? null : UUID.fromString(value);
+        }
     }
 
     public record EventFact(

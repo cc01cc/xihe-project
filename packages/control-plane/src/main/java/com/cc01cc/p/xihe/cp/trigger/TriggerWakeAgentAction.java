@@ -98,7 +98,8 @@ public class TriggerWakeAgentAction implements TriggerActionExecutor {
             }
             WakeDispatchService.WakeFireResult result = wakeDispatch.fire(
                     spec.participantId(), runTriggerSource(context.event().type()),
-                    "automation", idempotencyKey, participant.getSessionId(), null, null);
+                    "automation", idempotencyKey, participant.getSessionId(), null, null,
+                    TriggerRecords.Origin.fromEvent(context.event()));
             if (result.dispatched()) {
                 String resultRef = result.runId() == null
                         ? "wake:" + idempotencyKey

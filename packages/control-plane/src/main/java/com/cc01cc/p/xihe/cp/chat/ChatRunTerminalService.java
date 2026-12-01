@@ -397,6 +397,7 @@ public class ChatRunTerminalService {
         if (parentRunId != null) {
             payload.put("parentRunId", parentRunId);
         }
+        TriggerRecords.Origin origin = TriggerRecords.Origin.fromJson(run.getTriggerContext());
         triggerEvents.publish(new TriggerRecords.EventDraft(
                 "chat.run.terminal:" + run.getId(),
                 TriggerTypes.EventType.CHAT_RUN_TERMINAL,
@@ -412,9 +413,9 @@ public class ChatRunTerminalService {
                 occurredAt,
                 payload,
                 null,
-                null,
-                null,
-                0));
+                origin.causationEventId(),
+                origin.rootEventId(),
+                origin.automationDepth()));
     }
 
     /**

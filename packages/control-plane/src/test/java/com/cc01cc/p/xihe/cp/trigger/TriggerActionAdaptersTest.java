@@ -100,7 +100,8 @@ class TriggerActionAdaptersTest {
         when(participants.findById(PARTICIPANT)).thenReturn(Optional.of(agentParticipant()));
         when(sessionReads.findById(SESSION)).thenReturn(Optional.of(session()));
         when(grants.allowsUserOnly(any())).thenReturn(true);
-        when(wakeDispatch.fire(any(), anyString(), anyString(), anyString(), any(), any(), any()))
+        when(wakeDispatch.fire(any(), anyString(), anyString(), anyString(), any(), any(), any(),
+                any()))
                 .thenReturn(new WakeDispatchService.WakeFireResult(true, RUN, "submitted"));
         TriggerRecords.DeliveryContext context = context(TriggerTypes.EventType.CHAT_RUN_TERMINAL,
                 TriggerTypes.ActionKind.WAKE_AGENT, objectNode("participantId", PARTICIPANT.toString()),
@@ -110,8 +111,12 @@ class TriggerActionAdaptersTest {
 
         assertEquals(TriggerActionExecutor.Outcome.SUCCEEDED, outcome.outcome());
         assertEquals("chat_run:" + RUN, outcome.resultRef());
+        ArgumentCaptor<TriggerRecords.Origin> origin =
+                ArgumentCaptor.forClass(TriggerRecords.Origin.class);
         verify(wakeDispatch).fire(eq(PARTICIPANT), eq("chain"), eq("automation"),
-                eq("automation:" + context.claim().id()), eq(SESSION), isNull(), isNull());
+                eq("automation:" + context.claim().id()), eq(SESSION), isNull(), isNull(),
+                origin.capture());
+        assertEquals(expectedOrigin(context), origin.getValue());
     }
 
     @Test
@@ -139,7 +144,8 @@ class TriggerActionAdaptersTest {
     void startAgentRunUsesTheExistingWakeupServiceAndItsIdempotencyKey() {
         when(sessionReads.findById(SESSION)).thenReturn(Optional.of(session()));
         when(grants.allowsUserOnly(any())).thenReturn(true);
-        when(sessionWakeup.wakeup(anyString(), anyString(), anyString(), anyString(), anyString()))
+        when(sessionWakeup.wakeup(anyString(), anyString(), anyString(), anyString(), anyString(),
+                isNull(), any()))
                 .thenReturn(new SessionWakeupService.WakeupResult(true, RUN));
         TriggerRecords.DeliveryContext context = context(TriggerTypes.EventType.SCHEDULE_DUE,
                 TriggerTypes.ActionKind.START_AGENT_RUN,
@@ -150,15 +156,21 @@ class TriggerActionAdaptersTest {
 
         assertEquals(TriggerActionExecutor.Outcome.SUCCEEDED, outcome.outcome());
         assertEquals("chat_run:" + RUN, outcome.resultRef());
-        verify(sessionWakeup).wakeup(SESSION.toString(), OWNER.toString(), WORKSPACE.toString(),
-                "prepare the meeting", "automation:" + context.claim().id());
+        ArgumentCaptor<TriggerRecords.Origin> origin =
+                ArgumentCaptor.forClass(TriggerRecords.Origin.class);
+        verify(sessionWakeup).wakeup(eq(SESSION.toString()), eq(OWNER.toString()),
+                eq(WORKSPACE.toString()), eq("prepare the meeting"),
+                eq("automation:" + context.claim().id()), isNull(),
+                origin.capture());
+        assertEquals(expectedOrigin(context), origin.getValue());
     }
 
     @Test
     void startAgentRunCapacityRefusalIsRetryable() {
         when(sessionReads.findById(SESSION)).thenReturn(Optional.of(session()));
         when(grants.allowsUserOnly(any())).thenReturn(true);
-        when(sessionWakeup.wakeup(anyString(), anyString(), anyString(), anyString(), anyString()))
+        when(sessionWakeup.wakeup(anyString(), anyString(), anyString(), anyString(), anyString(),
+                isNull(), any()))
                 .thenReturn(new SessionWakeupService.WakeupResult(false, null));
 
         TriggerActionExecutor.ActionOutcome outcome = runAction.execute(context(
@@ -176,7 +188,7 @@ class TriggerActionAdaptersTest {
                 .thenReturn(workspace);
         when(grants.allowsUserOnly(any())).thenReturn(true);
         when(jobs.startForWorkspace(eq(WORKSPACE.toString()), eq(OWNER.toString()), any(),
-                anyString(), eq(workspace)))
+                anyString(), eq(workspace), any()))
                 .thenReturn(new WorkspaceJobStartService.StartOutcome(
                         Map.of("jobId", JOB.toString()), false));
         TriggerRecords.DeliveryContext context = context(TriggerTypes.EventType.JOB_TERMINAL,
@@ -190,13 +202,16 @@ class TriggerActionAdaptersTest {
         ArgumentCaptor<WorkspaceJobStartService.StartRequest> request =
                 ArgumentCaptor.forClass(WorkspaceJobStartService.StartRequest.class);
         ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<TriggerRecords.Origin> origin =
+                ArgumentCaptor.forClass(TriggerRecords.Origin.class);
         verify(jobs).startForWorkspace(eq(WORKSPACE.toString()), eq(OWNER.toString()),
-                request.capture(), key.capture(), eq(workspace));
+                request.capture(), key.capture(), eq(workspace), origin.capture());
         assertEquals("automation", request.getValue().source());
         assertEquals("node", request.getValue().command());
         assertEquals(List.of("check.mjs"), request.getValue().args());
         assertEquals("workspace", request.getValue().scope());
         assertEquals("automation:" + context.claim().id(), key.getValue());
+        assertEquals(expectedOrigin(context), origin.getValue());
     }
 
     @Test
@@ -205,7 +220,7 @@ class TriggerActionAdaptersTest {
         when(workspaces.requireAccessibleWorkspace(WORKSPACE.toString(), OWNER.toString()))
                 .thenReturn(workspace);
         when(grants.allowsUserOnly(any())).thenReturn(true);
-        when(jobs.startForWorkspace(anyString(), anyString(), any(), anyString(), any()))
+        when(jobs.startForWorkspace(anyString(), anyString(), any(), anyString(), any(), any()))
                 .thenThrow(new CpApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,
                         "RESOURCE_EXHAUSTED", "runtime capacity is exhausted"));
 
@@ -230,7 +245,7 @@ class TriggerActionAdaptersTest {
         assertEquals(TriggerActionExecutor.Outcome.DEAD_LETTER, outcome.outcome());
         assertEquals("forbidden", outcome.failureCode());
         verify(wakeDispatch, never()).fire(any(), anyString(), anyString(), anyString(), any(),
-                any(), any());
+                any(), any(), any());
     }
 
     @Test
@@ -284,12 +299,41 @@ class TriggerActionAdaptersTest {
                 TriggerTypes.EventType.SCHEDULE_DUE));
     }
 
+    @Test
+    void fifthAutomationLevelIsDeadLetteredBeforeTheActionRuns() {
+        TriggerNotifyHumanAction notify = mock(TriggerNotifyHumanAction.class);
+        TriggerWakeAgentAction wake = mock(TriggerWakeAgentAction.class);
+        TriggerStartAgentRunAction startRun = mock(TriggerStartAgentRunAction.class);
+        TriggerStartWorkspaceJobAction startJob = mock(TriggerStartWorkspaceJobAction.class);
+        TriggerActionRegistry registry = new TriggerActionRegistry(
+                notify, wake, startRun, startJob);
+
+        TriggerActionExecutor.ActionOutcome outcome = registry.execute(context(
+                TriggerTypes.EventType.CHAT_RUN_TERMINAL, TriggerTypes.ActionKind.WAKE_AGENT,
+                objectNode("participantId", PARTICIPANT.toString()), terminalPayload(), 4));
+
+        assertEquals(TriggerActionExecutor.Outcome.DEAD_LETTER, outcome.outcome());
+        assertEquals("automation_depth_exceeded", outcome.failureCode());
+        verifyNoInteractions(wake);
+    }
+
+    @Test
+    void causalOriginRoundTripsThroughStoredJson() {
+        UUID root = UUID.randomUUID();
+        UUID causation = UUID.randomUUID();
+        TriggerRecords.Origin expected = new TriggerRecords.Origin(root, causation, 3);
+
+        assertEquals(expected, TriggerRecords.Origin.fromJson(expected.toJson()));
+        assertEquals(new TriggerRecords.Origin(null, null, 0),
+                TriggerRecords.Origin.fromJson(null));
+    }
+
     private TriggerRecords.DeliveryContext context(
             TriggerTypes.EventType eventType,
             TriggerTypes.ActionKind actionKind,
             ObjectNode actionSpec,
             ObjectNode payload) {
-        return context(eventType, actionKind, actionSpec, payload, "user", OWNER);
+        return context(eventType, actionKind, actionSpec, payload, "user", OWNER, 0);
     }
 
     private TriggerRecords.DeliveryContext context(
@@ -299,20 +343,47 @@ class TriggerActionAdaptersTest {
             ObjectNode payload,
             String ownerKind,
             UUID ownerId) {
+        return context(eventType, actionKind, actionSpec, payload, ownerKind, ownerId, 0);
+    }
+
+    private TriggerRecords.DeliveryContext context(
+            TriggerTypes.EventType eventType,
+            TriggerTypes.ActionKind actionKind,
+            ObjectNode actionSpec,
+            ObjectNode payload,
+            int automationDepth) {
+        return context(eventType, actionKind, actionSpec, payload, "user", OWNER,
+                automationDepth);
+    }
+
+    private TriggerRecords.DeliveryContext context(
+            TriggerTypes.EventType eventType,
+            TriggerTypes.ActionKind actionKind,
+            ObjectNode actionSpec,
+            ObjectNode payload,
+            String ownerKind,
+            UUID ownerId,
+            int automationDepth) {
         UUID deliveryId = UUID.randomUUID();
         TriggerRecords.DeliveryClaim claim = new TriggerRecords.DeliveryClaim(
                 deliveryId, UUID.randomUUID(), UUID.randomUUID(), 1, "worker");
+        UUID eventId = UUID.randomUUID();
         TriggerRecords.EventFact event = new TriggerRecords.EventFact(
-                UUID.randomUUID(), "event-" + deliveryId, eventType, WORKSPACE,
+                eventId, "event-" + deliveryId, eventType, WORKSPACE,
                 eventType.sourceKind(), "source-1", TriggerTypes.ActorKind.USER, OWNER.toString(),
                 "subject", "subject-1", 1L, eventType.visibility(), Instant.now(), Instant.now(),
-                payload, null, null, null, 0);
+                payload, null, null, null, automationDepth);
         TriggerRecords.Subscription subscription = new TriggerRecords.Subscription(
                 UUID.randomUUID(), WORKSPACE, ownerKind, ownerId, eventType,
                 JSON.createObjectNode(), TriggerTypes.requiredHandler(actionKind), actionKind,
                 actionSpec, true, Instant.now(), 0, "user", OWNER);
         return new TriggerRecords.DeliveryContext(claim, event, subscription,
                 Instant.now().plusSeconds(30));
+    }
+
+    private static TriggerRecords.Origin expectedOrigin(
+            TriggerRecords.DeliveryContext context) {
+        return new TriggerRecords.Origin(context.event().id(), context.event().id(), 1);
     }
 
     private static SessionParticipant agentParticipant() {

@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
 import com.cc01cc.p.xihe.cp.service.RunRootGrantsService;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,6 +100,13 @@ public class WorkspaceJobStartService {
 
     public StartOutcome startForWorkspace(String workspaceId, String userId, StartRequest request,
                               String idempotencyKey, Workspace workspace) {
+        return startForWorkspace(workspaceId, userId, request, idempotencyKey, workspace, null);
+    }
+
+    /** D-1980: automation-created jobs carry their causal context into the terminal event. */
+    public StartOutcome startForWorkspace(String workspaceId, String userId, StartRequest request,
+                              String idempotencyKey, Workspace workspace,
+                              TriggerRecords.Origin origin) {
         if (request == null || request.command() == null || request.command().isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "command is required");
         }
@@ -129,7 +137,7 @@ public class WorkspaceJobStartService {
         UUID jobId;
         try {
             jobId = self().insertJob(workspaceId, userId, sessionId, runId, source, scope,
-                    idempotencyKey, inputHash, request, args, executionMode).getId();
+                    idempotencyKey, inputHash, request, args, executionMode, origin).getId();
         } catch (DataIntegrityViolationException e) {
             logger.warn("[LIFECYCLE] service=cp event=job_start_conflict workspaceId={} reason={}",
                     workspaceId, e.getMessage());
@@ -200,7 +208,8 @@ public class WorkspaceJobStartService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public WorkspaceJob insertJob(String workspaceId, String userId, String sessionId, String runId,
                                   String source, String scope, String idempotencyKey, String inputHash,
-                                  StartRequest request, List<String> args, String executionMode) {
+                                  StartRequest request, List<String> args, String executionMode,
+                                  TriggerRecords.Origin origin) {
         WorkspaceJob row = new WorkspaceJob();
         row.setId(UUID.randomUUID());
         row.setWorkspaceId(UUID.fromString(workspaceId));
@@ -211,6 +220,7 @@ public class WorkspaceJobStartService {
         row.setScope(scope);
         row.setIdempotencyKey(idempotencyKey);
         row.setInputHash(inputHash);
+        row.setTriggerContext(origin == null ? null : origin.toJson());
 
         Map<String, Object> pending = new LinkedHashMap<>();
         pending.put("workspaceId", workspaceId);

@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -156,6 +157,14 @@ public class WakeDispatchService {
     public WakeFireResult fire(UUID participantId, String triggerSource, String auditTriggerSource,
                                String wakeRoundId, UUID sessionId, String parentRunId,
                                String triggeringContent) {
+        return fire(participantId, triggerSource, auditTriggerSource, wakeRoundId, sessionId,
+                parentRunId, triggeringContent, null);
+    }
+
+    /** D-1980: automation-created wake runs carry their causal context. */
+    public WakeFireResult fire(UUID participantId, String triggerSource, String auditTriggerSource,
+                               String wakeRoundId, UUID sessionId, String parentRunId,
+                               String triggeringContent, TriggerRecords.Origin origin) {
         String auditLabel = auditTriggerSource == null || auditTriggerSource.isBlank()
                 ? triggerSource : auditTriggerSource;
         SessionParticipant participant = participantRepository.findById(participantId).orElse(null);
@@ -278,7 +287,7 @@ public class WakeDispatchService {
         SessionWakeupService.WakeupResult result = sessionWakeupService.wakeupAs(
                 sessionId.toString(), session.getUserId(), session.getWorkspaceId(), prompt,
                 wakeRoundId, participant.getPrincipalId(), triggerSource, chainParentRunId,
-                derivedToolMode);
+                derivedToolMode, origin);
         // PLAN-0630 M5b / D2: a dispatch refusal downstream terminalizes the Run with its own
         // error_code (ChatController listener); this wake-level audit keeps "submitted/deferred",
         // so a reviewer can join the two facts instead of guessing from a stuck Run.

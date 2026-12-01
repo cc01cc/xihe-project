@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.entity;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -63,6 +64,11 @@ public class WorkspaceJob {
     @JdbcTypeCode(SqlTypes.JSON)
     private String state;
 
+    /** D-1980: causal context for an automation-created job; NULL otherwise. */
+    @Column(name = "trigger_context", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private JsonNode triggerContext;
+
     @Column(name = "cancel_reason", length = 64)
     private String cancelReason;
 
@@ -122,6 +128,8 @@ public class WorkspaceJob {
     public void setStatus(String status) { this.status = status; }
     public String getState() { return state; }
     public void setState(String state) { this.state = state; }
+    public JsonNode getTriggerContext() { return triggerContext; }
+    public void setTriggerContext(JsonNode triggerContext) { this.triggerContext = triggerContext; }
     public String getCancelReason() { return cancelReason; }
     public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
     public String getErrorCode() { return errorCode; }

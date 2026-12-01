@@ -65,7 +65,7 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
                 + "@test.com";
         RegisterRequest register = new RegisterRequest(
                 email, TestDataFactory.PASSWORD, "JobTerminalTest");
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(response.getStatusCode().is2xxSuccessful());
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -85,6 +85,14 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         deliveryStore.insertSubscription(subscription);
 
         WorkspaceJob row = startRunningJob();
+        UUID rootEventId = UUID.randomUUID();
+        UUID causationEventId = UUID.randomUUID();
+        ObjectNode triggerContext = objectMapper.createObjectNode()
+                .put("rootEventId", rootEventId.toString())
+                .put("causationEventId", causationEventId.toString())
+                .put("automationDepth", 2);
+        row.setTriggerContext(triggerContext);
+        workspaceJobs.saveAndFlush(row);
         jobStateService.upsertByIdOrThrow(row.getId(), Map.of(
                 "status", "succeeded", "exitCode", 0));
 
@@ -101,6 +109,9 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
                 claimedSubscription.actionKind());
         assertEquals(row.getId().toString(), event.payload().path("jobId").asText());
         assertEquals(sessionId, event.payload().path("sessionId").asText());
+        assertEquals(rootEventId, event.rootEventId());
+        assertEquals(causationEventId, event.causationEventId());
+        assertEquals(2, event.automationDepth());
 
         WorkspaceJobStartService jobs = mock(WorkspaceJobStartService.class);
         WorkspaceService workspaces = mock(WorkspaceService.class);
@@ -116,7 +127,7 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         when(workspaces.requireAccessibleWorkspace(workspaceId, userId)).thenReturn(workspace);
         when(grants.allowsUserOnly(any())).thenReturn(true);
         when(jobs.startForWorkspace(eq(workspaceId), eq(userId), any(), anyString(),
-                eq(workspace))).thenReturn(new WorkspaceJobStartService.StartOutcome(
+                eq(workspace), any())).thenReturn(new WorkspaceJobStartService.StartOutcome(
                 Map.of("jobId", spawnedJob.toString()), false));
 
         TriggerStartWorkspaceJobAction action = new TriggerStartWorkspaceJobAction(
@@ -129,12 +140,15 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         ArgumentCaptor<WorkspaceJobStartService.StartRequest> request =
                 ArgumentCaptor.forClass(WorkspaceJobStartService.StartRequest.class);
         ArgumentCaptor<String> idempotencyKey = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<TriggerRecords.Origin> origin =
+                ArgumentCaptor.forClass(TriggerRecords.Origin.class);
         verify(jobs).startForWorkspace(eq(workspaceId), eq(userId), request.capture(),
-                idempotencyKey.capture(), eq(workspace));
+                idempotencyKey.capture(), eq(workspace), origin.capture());
         verify(backendPolicy).requireOperationAllowed(workspace);
         assertEquals("automation", request.getValue().source());
         assertEquals(sessionId, request.getValue().sessionId());
         assertEquals("automation:" + claim.id(), idempotencyKey.getValue());
+        assertEquals(new TriggerRecords.Origin(rootEventId, eventId, 3), origin.getValue());
     }
 
     private TriggerRecords.Subscription subscription(UUID ownerId) {

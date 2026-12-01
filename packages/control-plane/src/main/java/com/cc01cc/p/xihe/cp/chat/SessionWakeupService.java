@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -108,6 +109,13 @@ public class SessionWakeupService {
      */
     public WakeupResult wakeup(String sessionId, String userId, String workspaceId,
                                String prompt, String idempotencyKey, String derivedToolMode) {
+        return wakeup(sessionId, userId, workspaceId, prompt, idempotencyKey, derivedToolMode, null);
+    }
+
+    /** D-1980: carry the automation causal context onto the newly created run. */
+    public WakeupResult wakeup(String sessionId, String userId, String workspaceId,
+                               String prompt, String idempotencyKey, String derivedToolMode,
+                               TriggerRecords.Origin origin) {
         Session session;
         try {
             session = sessionService.requireCurrent(sessionId, userId, workspaceId);
@@ -135,7 +143,7 @@ public class SessionWakeupService {
             // (the caller then commits into UnexpectedRollbackException). `tryCreateScheduled` catches
             // only CHAT_IN_PROGRESS; everything else still throws.
             WakeupResult started = startScheduledRun(session, sessionId, userId, workspaceId, prompt,
-                    idempotencyKey, derivedToolMode);
+                    idempotencyKey, derivedToolMode, origin);
             if (started != null) {
                 return started;
             }
@@ -197,8 +205,16 @@ public class SessionWakeupService {
                                  String idempotencyKey, java.util.UUID asResponderPrincipalId,
                                  String triggerSource, java.util.UUID parentRunId,
                                  String derivedToolMode) {
+        return wakeupAs(sessionId, userId, workspaceId, prompt, idempotencyKey,
+                asResponderPrincipalId, triggerSource, parentRunId, derivedToolMode, null);
+    }
+
+    public WakeupResult wakeupAs(String sessionId, String userId, String workspaceId, String prompt,
+                                 String idempotencyKey, java.util.UUID asResponderPrincipalId,
+                                 String triggerSource, java.util.UUID parentRunId,
+                                 String derivedToolMode, TriggerRecords.Origin origin) {
         WakeupResult result = wakeup(sessionId, userId, workspaceId, prompt, idempotencyKey,
-                derivedToolMode);
+                derivedToolMode, origin);
         if (result.started() && asResponderPrincipalId != null) {
             chatRunRepository.findById(result.runId()).ifPresent(run -> {
                 run.setAgentPrincipalId(asResponderPrincipalId);
@@ -223,7 +239,7 @@ public class SessionWakeupService {
      */
     private WakeupResult startScheduledRun(Session session, String sessionId, String userId,
                                            String workspaceId, String prompt, String idempotencyKey,
-                                           String derivedToolMode) {
+                                           String derivedToolMode, TriggerRecords.Origin origin) {
         // task-86: the tool surface of a delegation-derived run is the resolved value; every other
         // path keeps the historical constant, so this is the only place the default used to apply.
         String toolMode = derivedToolMode == null ? SCHEDULED_TOOL_MODE : derivedToolMode;
@@ -242,12 +258,19 @@ public class SessionWakeupService {
                 toolMode, List.of(), Map.of(), principalId, branchId);
         // BL-283: a full run cap answers as an empty Optional instead of a thrown 409 — the throw used
         // to cross `createScheduled`'s REQUIRED boundary and poison the caller's transaction.
-        java.util.Optional<ChatSubmissionService.Submission> created =
-                chatSubmissionService.tryCreateScheduled(runId, sessionId, userId, workspaceId, branchId,
-                        idempotencyKey, requestHash, provider, model, toolMode,
+        java.util.Optional<ChatSubmissionService.Submission> created = origin == null
+                ? chatSubmissionService.tryCreateScheduled(
+                        runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
+                        requestHash, provider, model, toolMode,
                         session.getProviderConnectionId(), session.getConnectionRevision(), null,
                         UUID.randomUUID().toString(), prompt, "[]", List.of(),
-                        Message.VISIBILITY_INTERNAL);
+                        Message.VISIBILITY_INTERNAL)
+                : chatSubmissionService.tryCreateScheduled(
+                        runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
+                        requestHash, provider, model, toolMode,
+                        session.getProviderConnectionId(), session.getConnectionRevision(), null,
+                        UUID.randomUUID().toString(), prompt, "[]", List.of(),
+                        Message.VISIBILITY_INTERNAL, origin.toJson());
         if (created.isEmpty()) {
             // Deferred by the admission gate: the caller falls through to the follow-up queue and
             // audits outcome=deferred — no Run row was written.

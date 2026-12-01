@@ -295,11 +295,30 @@ public class ChatSubmissionService {
                                       Long connectionRevision, String leaseOwner, String requestId,
                                       String content, String attachmentsJson, List<String> attachmentIds,
                                       String messageVisibility) {
-        return persistPublic(ChatRun.ORIGIN_SCHEDULED, runId, sessionId, userId, workspaceId,
+        return createScheduled(runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
+                requestHash, provider, model, toolMode, providerConnectionId, connectionRevision,
+                leaseOwner, requestId, content, attachmentsJson, attachmentIds, messageVisibility,
+                null);
+    }
+
+    /** D-1980: persist automation provenance in the same transaction as the scheduled run. */
+    @Transactional
+    public Submission createScheduled(String runId, String sessionId, String userId, String workspaceId,
+                                      String branchId, String idempotencyKey, String requestHash, String provider,
+                                      String model, String toolMode, String providerConnectionId,
+                                      Long connectionRevision, String leaseOwner, String requestId,
+                                      String content, String attachmentsJson, List<String> attachmentIds,
+                                      String messageVisibility, ObjectNode triggerContext) {
+        Submission submission = persistPublic(ChatRun.ORIGIN_SCHEDULED, runId, sessionId, userId, workspaceId,
                 branchId, idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                 connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
                 false, messageVisibility, null,
                 null, null);
+        if (triggerContext != null) {
+            submission.run().setTriggerContext(triggerContext);
+            chatRunRepository.save(submission.run());
+        }
+        return submission;
     }
 
     /**
@@ -329,13 +348,30 @@ public class ChatSubmissionService {
                                                    String leaseOwner, String requestId, String content,
                                                    String attachmentsJson, List<String> attachmentIds,
                                                    String messageVisibility) {
+        return tryCreateScheduled(runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
+                requestHash, provider, model, toolMode, providerConnectionId, connectionRevision,
+                leaseOwner, requestId, content, attachmentsJson, attachmentIds, messageVisibility,
+                null);
+    }
+
+    /** D-1980: the scheduled-run carrier and its automation provenance share one transaction. */
+    @Transactional
+    public Optional<Submission> tryCreateScheduled(String runId, String sessionId, String userId,
+                                                   String workspaceId, String branchId,
+                                                   String idempotencyKey, String requestHash,
+                                                   String provider, String model, String toolMode,
+                                                   String providerConnectionId, Long connectionRevision,
+                                                   String leaseOwner, String requestId, String content,
+                                                   String attachmentsJson, List<String> attachmentIds,
+                                                   String messageVisibility,
+                                                   ObjectNode triggerContext) {
         try {
             // Self-invocation on purpose: the annotation is already active on this method, and going
             // through the proxy again would just re-enter the same (REQUIRED) transaction.
             return Optional.of(createScheduled(runId, sessionId, userId, workspaceId, branchId,
                     idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                     connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
-                    messageVisibility));
+                    messageVisibility, triggerContext));
         } catch (CpApiException refused) {
             if (!"CHAT_IN_PROGRESS".equals(refused.getCode())) {
                 throw refused;

@@ -131,6 +131,26 @@ class TriggerChatTerminalIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void terminalEventContinuesTheAutomationCausalChain() {
+        RunFixture fixture = createRun(createSession("terminal-causality", null, null));
+        UUID rootEventId = UUID.randomUUID();
+        UUID causationEventId = UUID.randomUUID();
+        ChatRun row = chatRunRepository.findById(fixture.run().getId()).orElseThrow();
+        row.setTriggerContext(objectMapper.createObjectNode()
+                .put("rootEventId", rootEventId.toString())
+                .put("causationEventId", causationEventId.toString())
+                .put("automationDepth", 2));
+        chatRunRepository.saveAndFlush(row);
+
+        assertTrue(terminalize(fixture, "succeeded", "success", null).committed());
+
+        Map<String, Object> event = eventRow(fixture.run().getId().toString());
+        assertEquals(rootEventId, event.get("root_event_id"));
+        assertEquals(causationEventId, event.get("causation_event_id"));
+        assertEquals(2, ((Number) event.get("automation_depth")).intValue());
+    }
+
+    @Test
     void parentAwaitingChildWakeDoesNotPublishASecondTerminalEvent() {
         RunFixture parent = createRun(createSession("awaiting-parent", null, null));
         RunFixture child = createSpawnChild(parent);
@@ -246,7 +266,8 @@ class TriggerChatTerminalIntegrationTest extends AbstractIntegrationTest {
         return jdbc.queryForMap("""
                 SELECT event_key, type, workspace_id, source_kind, source_id, actor_kind, actor_id,
                        subject_type, subject_id, visibility, occurred_at,
-                       payload::text AS payload_json
+                       payload::text AS payload_json, causation_event_id, root_event_id,
+                       automation_depth
                 FROM trigger_events
                 WHERE event_key = ?
                 """, "chat.run.terminal:" + runId);

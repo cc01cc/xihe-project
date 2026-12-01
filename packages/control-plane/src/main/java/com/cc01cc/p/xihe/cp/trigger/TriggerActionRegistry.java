@@ -32,6 +32,17 @@ public class TriggerActionRegistry implements TriggerActionExecutor {
 
     @Override
     public ActionOutcome execute(TriggerRecords.DeliveryContext context) {
+        // D-1980: only actions that create a new run/job consume depth. Refuse
+        // the fifth hop before any domain command is issued; advice/notify stay
+        // lightweight and do not extend the chain.
+        boolean createsAutomation = switch (context.subscription().actionKind()) {
+            case NOTIFY_HUMAN, ADVISE -> false;
+            case WAKE_AGENT, START_AGENT_RUN, START_WORKSPACE_JOB -> true;
+        };
+        if (createsAutomation && context.event().automationDepth() >= 4) {
+            return deadLetter("automation_depth_exceeded",
+                    "an automation action at depth 4 must not create a fifth level");
+        }
         return switch (context.subscription().actionKind()) {
             case NOTIFY_HUMAN -> notifyHuman.execute(context);
             case ADVISE -> deadLetter("advice_channel_not_in_processor",
