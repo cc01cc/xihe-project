@@ -324,7 +324,33 @@ describe("OnboardingView managed MCP runtime", () => {
 
         expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(1);
         expect(requestsFor("/instance/mcp/catalog/playwright/add")).toBe(1);
+        const addCall = mockedRequest.mock.calls.find(
+            ([path]) => path === "/instance/mcp/catalog/playwright/add",
+        );
+        expect(JSON.parse(String(addCall?.[1]?.body))).toEqual({ enabled: false });
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-success"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("确认安装时可以选择添加后立即启用", async () => {
+        const wrapper = await openRecommendations();
+
+        await wrapper
+            .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+            .trigger("click");
+        await settle();
+        await wrapper.find('[data-testid="onboarding-mcp-runtime-enable"]').trigger("click");
+        await settle();
+        await wrapper
+            .find('[data-testid="onboarding-mcp-runtime-confirm-install"]')
+            .trigger("click");
+        await settle();
+        await settle();
+
+        const addCall = mockedRequest.mock.calls.find(
+            ([path]) => path === "/instance/mcp/catalog/playwright/add",
+        );
+        expect(JSON.parse(String(addCall?.[1]?.body))).toEqual({ enabled: true });
         wrapper.unmount();
     });
 

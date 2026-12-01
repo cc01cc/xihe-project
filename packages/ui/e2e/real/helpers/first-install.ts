@@ -32,6 +32,10 @@ export interface FirstRunCredentials {
     password: string;
 }
 
+export interface FirstRunProviderOptions {
+    beforeFinish?: () => Promise<void>;
+}
+
 export interface ChatMessageWire {
     status?: string;
     sessionId?: string;
@@ -292,6 +296,7 @@ export async function completeFirstRunProviderWizard(
     page: Page,
     apiKey: string,
     ledger: GoldPathLedger,
+    options: FirstRunProviderOptions = {},
 ): Promise<void> {
     const keyInput = page.locator("#first-run-provider-key");
     await expect(keyInput).toBeVisible({ timeout: LONG_TIMEOUT_MS * 2 });
@@ -323,7 +328,161 @@ export async function completeFirstRunProviderWizard(
         );
     }
 
+    await options.beforeFinish?.();
     await page.getByRole("button", { name: /进入工作区|Enter the workspace/ }).click();
+}
+
+/**
+ * Installs the managed Node runtime and enables the recommended Playwright entry
+ * from the same wizard surface a first-run user sees. The switch is explicit:
+ * a browser-capable MCP server is not enabled just because Node was installed.
+ */
+export async function installPlaywrightMcpFromOnboarding(
+    page: Page,
+    ledger: GoldPathLedger,
+): Promise<void> {
+    await page.getByTestId("onboarding-mcp-recommendations-toggle").click();
+    const entry = page.getByTestId("instance-mcp-catalog-entry-playwright");
+    await expect(entry).toBeVisible({ timeout: LONG_TIMEOUT_MS * 2 });
+
+    const runtimeInstall = entry.getByTestId("instance-mcp-catalog-install-runtime-playwright");
+    if (await runtimeInstall.count()) {
+        await runtimeInstall.click();
+        await expect(page.getByTestId("onboarding-mcp-runtime-confirm")).toBeVisible({
+            timeout: LONG_TIMEOUT_MS,
+        });
+        await page.getByTestId("onboarding-mcp-runtime-enable").click();
+
+        const runtimeResponsePromise = page.waitForResponse(
+            (response) =>
+                response.request().method() === "POST" &&
+                new URL(response.url()).pathname === "/api/v1/instance/mcp/runtimes/node/install",
+            { timeout: REAL_PROVIDER_POLL_MS.terminalRun },
+        );
+        const addResponsePromise = page.waitForResponse(
+            (response) =>
+                response.request().method() === "POST" &&
+                new URL(response.url()).pathname === "/api/v1/instance/mcp/catalog/playwright/add",
+            { timeout: REAL_PROVIDER_POLL_MS.terminalRun },
+        );
+        await page.getByTestId("onboarding-mcp-runtime-confirm-install").click();
+
+        const runtimeResponse = await runtimeResponsePromise;
+        await ledger.record("managed-node-install", runtimeResponse);
+        expect(runtimeResponse.status(), ledger.describe("managed-node-install")).toBe(200);
+        const addResponse = await addResponsePromise;
+        await ledger.record("playwright-catalog-add", addResponse);
+        expect(addResponse.status(), ledger.describe("playwright-catalog-add")).toBe(200);
+        await expect(page.getByTestId("onboarding-mcp-runtime-success")).toBeVisible({
+            timeout: REAL_PROVIDER_POLL_MS.terminalRun,
+        });
+        return;
+    }
+
+    await entry.getByTestId("instance-mcp-catalog-add-playwright").click();
+    await expect(page.getByTestId("instance-mcp-catalog-confirm")).toBeVisible({
+        timeout: LONG_TIMEOUT_MS,
+    });
+    await page.getByTestId("instance-mcp-catalog-enable").click();
+    const addResponsePromise = page.waitForResponse(
+        (response) =>
+            response.request().method() === "POST" &&
+            new URL(response.url()).pathname === "/api/v1/instance/mcp/catalog/playwright/add",
+        { timeout: REAL_PROVIDER_POLL_MS.terminalRun },
+    );
+    await page.getByTestId("instance-mcp-catalog-confirm-add").click();
+    const addResponse = await addResponsePromise;
+    await ledger.record("playwright-catalog-add", addResponse);
+    expect(addResponse.status(), ledger.describe("playwright-catalog-add")).toBe(200);
+}
+
+/** Proves the added entry is enabled and reachable through the CP MCP proxy. */
+export async function exercisePlaywrightMcp(
+    request: APIRequestContext,
+    account: GoldPathAccount,
+    workspaceId: string,
+): Promise<void> {
+    const serversResponse = await request.get(`${GOLDPATH_CP_URL}/api/v1/instance/mcp`, {
+        headers: goldPathHeaders(account),
+        timeout: LONG_TIMEOUT_MS,
+    });
+    const serversText = await serversResponse.text();
+    expect(serversResponse.status(), `instance MCP readback: ${serversText}`).toBe(200);
+    const payload = JSON.parse(serversText) as {
+        servers?: Array<{
+            name?: string;
+            enabled?: boolean;
+            catalogId?: string;
+            packageId?: string | null;
+            packageVersion?: string | null;
+        }>;
+    };
+    const playwright = (payload.servers ?? []).find((server) => server.catalogId === "playwright");
+    expect(playwright, "Playwright must be present in the instance MCP registry").toBeTruthy();
+    expect(playwright?.enabled, "Playwright must be enabled after the explicit opt-in").toBe(true);
+
+    const headers = {
+        Authorization: `Bearer ${account.accessToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2026-07-28",
+        "X-Workspace-Id": workspaceId,
+    };
+    const endpoint = `${GOLDPATH_CP_URL}/api/v1/mcp`;
+    const initialize = await request.post(endpoint, {
+        headers,
+        timeout: LONG_TIMEOUT_MS,
+        data: {
+            jsonrpc: "2.0",
+            method: "initialize",
+            id: 1,
+            params: {
+                protocolVersion: "2026-07-28",
+                capabilities: {},
+                clientInfo: { name: "xh-first-install", version: "1" },
+            },
+        },
+    });
+    const initializeText = await initialize.text();
+    expect(initialize.status(), `MCP initialize: ${initializeText}`).toBe(200);
+    const sessionId = initialize.headers()["mcp-session-id"];
+    const sessionHeaders = sessionId ? { ...headers, "mcp-session-id": sessionId } : headers;
+    if (sessionId) {
+        await request.post(endpoint, {
+            headers: sessionHeaders,
+            data: { jsonrpc: "2.0", method: "notifications/initialized" },
+        });
+    }
+
+    const list = await request.post(endpoint, {
+        headers: sessionHeaders,
+        timeout: LONG_TIMEOUT_MS,
+        data: { jsonrpc: "2.0", method: "tools/list", id: 2, params: {} },
+    });
+    const listText = await list.text();
+    expect(list.status(), `playwright tools/list: ${listText}`).toBe(200);
+    expect(listText, `Playwright tools missing from tools/list: ${listText}`).toContain(
+        "playwright__browser_navigate",
+    );
+
+    const call = await request.post(endpoint, {
+        headers: sessionHeaders,
+        timeout: REAL_PROVIDER_POLL_MS.terminalRun,
+        data: {
+            jsonrpc: "2.0",
+            method: "tools/call",
+            id: 3,
+            params: {
+                name: "playwright__browser_navigate",
+                arguments: { url: "about:blank" },
+            },
+        },
+    });
+    const callText = await call.text();
+    expect(call.status(), `playwright tools/call: ${callText}`).toBe(200);
+    expect(callText, `Playwright tools/call returned an error: ${callText}`).not.toContain(
+        '"isError":true',
+    );
 }
 
 export async function createDefaultAgentSessionThroughUi(

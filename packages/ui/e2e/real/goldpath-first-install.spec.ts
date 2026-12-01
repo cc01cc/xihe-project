@@ -5,9 +5,11 @@ import {
     addressParticipant,
     completeFirstRunProviderWizard,
     createDefaultAgentSessionThroughUi,
+    exercisePlaywrightMcp,
     expectUserMessageText,
     FIRST_RUN_SEED_GROUPS,
     FirstInstallTrace,
+    installPlaywrightMcpFromOnboarding,
     loginThroughFirstRunForm,
     readFirstRunAdministrator,
     sendChatMessage,
@@ -75,6 +77,8 @@ async function getJson<T>(
 test.describe.configure({ mode: "serial", retries: 0 });
 
 const FIRST_INSTALL_UI_ENABLED = process.env.XIHE_E2E_FIRST_INSTALL_UI === "1";
+const FIRST_INSTALL_MCP = (process.env.XIHE_E2E_FIRST_INSTALL_MCP ?? "skip").trim();
+const INSTALL_PLAYWRIGHT = FIRST_INSTALL_MCP === "playwright";
 
 test.describe("@first-install-ui task-1691 first install — blank stack to first Lead reply", () => {
     test.skip(
@@ -82,7 +86,7 @@ test.describe("@first-install-ui task-1691 first install — blank stack to firs
         "set XIHE_E2E_FIRST_INSTALL_UI=1 against an empty packaged stack with XIHE_E2E_DEEPSEEK_KEY",
     );
 
-    test.setTimeout(REAL_PROVIDER_POLL_MS.terminalRun * 2);
+    test.setTimeout(REAL_PROVIDER_POLL_MS.terminalRun * (INSTALL_PLAYWRIGHT ? 3 : 2));
 
     test("discloses the admin credential, verifies DeepSeek, lands in one workspace, and splits ordinary from Lead-addressed chat", async ({
         page,
@@ -173,7 +177,11 @@ test.describe("@first-install-ui task-1691 first install — blank stack to firs
             }
 
             trace.enter(6, "DeepSeek first-run provider wizard");
-            await completeFirstRunProviderWizard(page, deepseekKey, ledger);
+            await completeFirstRunProviderWizard(page, deepseekKey, ledger, {
+                beforeFinish: INSTALL_PLAYWRIGHT
+                    ? () => installPlaywrightMcpFromOnboarding(page, ledger)
+                    : undefined,
+            });
 
             trace.enter(7, "provider connection, profile, and workspace landing");
             const connectionsBody = await getJson<{ connections?: ProviderConnectionRow[] }>(
@@ -277,6 +285,11 @@ test.describe("@first-install-ui task-1691 first install — blank stack to firs
             const reply = await expectAssistantReply(page, REAL_PROVIDER_POLL_MS.sseWindow);
             expect(reply, "Lead reply must not be blank").toMatch(/\S/);
             await expect(page.getByTestId("message-error")).toHaveCount(0);
+
+            if (INSTALL_PLAYWRIGHT) {
+                trace.enter(12, "Playwright MCP tools/list and tools/call");
+                await exercisePlaywrightMcp(request, account, workspaceId);
+            }
         } catch (cause) {
             const failure = trace.failure(cause);
             console.error(JSON.stringify(trace.snapshot()));

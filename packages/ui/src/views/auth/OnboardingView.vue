@@ -11,6 +11,7 @@ import { Download, Loader2, Sun } from "@lucide/vue";
 import FirstRunAccount from "./FirstRunAccount.vue";
 import InstanceMcpCatalogSection from "../../components/settings/InstanceMcpCatalogSection.vue";
 import { Button } from "../../components/ui/button";
+import { Switch } from "../../components/ui/switch";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -43,7 +44,7 @@ interface ManagedNodeRuntimeStatus {
 }
 
 interface McpCatalogHandle {
-    addAfterRuntime: (entryId: string) => Promise<boolean>;
+    addAfterRuntime: (entryId: string, enabled?: boolean) => Promise<boolean>;
 }
 
 const { t } = useI18n(),
@@ -76,7 +77,8 @@ const email = ref(""),
     mcpRuntimeActionError = ref(""),
     mcpRuntimeSuccess = ref(""),
     mcpRuntimeConfirmOpen = ref(false),
-    mcpPendingEntryId = ref<string | null>(null);
+    mcpPendingEntryId = ref<string | null>(null),
+    mcpPendingEntryEnabled = ref(false);
 
 const mcpRuntimeState = computed(() => mcpRuntime.value?.state ?? "not_installed");
 const mcpRuntimeInstalled = computed(() => mcpRuntimeState.value === "installed");
@@ -222,6 +224,7 @@ function toggleMcpRecommendations(): void {
 
 function openMcpRuntimeConfirm(entryId: string): void {
     mcpPendingEntryId.value = entryId;
+    mcpPendingEntryEnabled.value = false;
     mcpRuntimeInstallError.value = "";
     mcpRuntimeActionError.value = "";
     mcpRuntimeSuccess.value = "";
@@ -232,6 +235,7 @@ function closeMcpRuntimeConfirm(open: boolean): void {
     if (!open && !mcpRuntimeInstalling.value) {
         mcpRuntimeConfirmOpen.value = false;
         mcpPendingEntryId.value = null;
+        mcpPendingEntryEnabled.value = false;
         mcpRuntimeInstallError.value = "";
     }
 }
@@ -264,7 +268,10 @@ async function installMcpRuntime(): Promise<void> {
         if (!entryId) return;
 
         await nextTick();
-        const added = await mcpCatalog.value?.addAfterRuntime(entryId);
+        const added = await mcpCatalog.value?.addAfterRuntime(
+            entryId,
+            mcpPendingEntryEnabled.value,
+        );
         if (added) {
             mcpRuntimeSuccess.value = t("onboarding.providerWizardMcpRuntimeInstalledAndAdded", {
                 version,
@@ -605,6 +612,19 @@ async function installMcpRuntime(): Promise<void> {
                         {{ mcpRuntime?.installDir ?? "—" }}
                     </dd>
                 </dl>
+                <div class="flex items-center gap-2">
+                    <Switch
+                        id="onboarding-mcp-runtime-enable"
+                        v-model="mcpPendingEntryEnabled"
+                        data-testid="onboarding-mcp-runtime-enable"
+                    />
+                    <label for="onboarding-mcp-runtime-enable" class="text-xs">
+                        {{ t("settings.mcpCatalog.enableOnAdd") }}
+                    </label>
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    {{ t("settings.mcpCatalog.enableHint") }}
+                </p>
                 <p
                     v-if="mcpRuntimeInstallError"
                     role="alert"

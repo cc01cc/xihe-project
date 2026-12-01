@@ -276,7 +276,7 @@ async function confirmAdd(): Promise<void> {
     if (await performAdd(entry, enabledOnAdd.value)) confirming.value = null;
 }
 
-async function addAfterRuntime(entryId: string): Promise<boolean> {
+async function addAfterRuntime(entryId: string, enabled?: boolean): Promise<boolean> {
     const entry = entries.value.find((item) => item.id === entryId);
     if (
         !entry ||
@@ -286,7 +286,7 @@ async function addAfterRuntime(entryId: string): Promise<boolean> {
     ) {
         return false;
     }
-    return performAdd(entry, entry.defaultEnabled && !entry.credential?.required);
+    return performAdd(entry, enabled ?? (entry.defaultEnabled && !entry.credential?.required));
 }
 
 defineExpose({ addAfterRuntime });
