@@ -626,6 +626,24 @@ function openPermissionDefaults(row: MemberRow): void {
                                 </Button>
                             </template>
                             <template v-else>
+                                <Button
+                                    v-if="row.agent?.bound !== false"
+                                    variant="outline"
+                                    size="sm"
+                                    :data-testid="`workspace-agent-unbind-${row.agent?.principalId}`"
+                                    :disabled="
+                                        panelReadonly !== false ||
+                                        agentsPanel?.saving === true ||
+                                        agentsPanel?.canManageWorkspaceAgents !== true
+                                    "
+                                    @click="row.agent && agentsPanel?.unbind(row.agent)"
+                                >
+                                    {{
+                                        agentsPanel?.unbindConfirmationId === row.agent?.principalId
+                                            ? t("workspace.confirmAgentUnbind")
+                                            : t("workspace.unbindAgent")
+                                    }}
+                                </Button>
                                 <button
                                     type="button"
                                     class="text-xs text-muted-foreground underline"

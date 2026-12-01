@@ -97,7 +97,7 @@ const mockedApi = vi.mocked(api, true);
 const SESSION_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     SESSION_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-const globalCopy = (key: string): string => globalI18n.global.t(key, {}, { locale: "en-US" });
+const globalCopy = (key: string): string => globalI18n.global.t(key, {}, { locale: "en" });
 
 const i18n = createI18n({
     legacy: false,
@@ -141,7 +141,7 @@ const i18n = createI18n({
                 usageCostUnmapped: globalI18n.global.t(
                     "workspace.usageCostUnmapped",
                     {},
-                    { locale: "en-US" },
+                    { locale: "en" },
                 ),
                 usageCostNoteNoTokenCounts: "no token counts",
                 usageCostNoteNoPricing: "model not in pricing config",
@@ -149,7 +149,7 @@ const i18n = createI18n({
                 usageSourceReal: globalI18n.global.t(
                     "workspace.usageSourceReal",
                     {},
-                    { locale: "en-US" },
+                    { locale: "en" },
                 ),
                 usageSourceEstimated: "Estimated",
                 usageSourceFallback: "Usage fallback",
@@ -418,6 +418,7 @@ beforeEach(() => {
         templateId: "template-1",
         templateName: "Stored template",
         createdAt: new Date().toISOString(),
+        origin: "USER" as const,
     });
 });
 
@@ -658,7 +659,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         });
     });
 
-    it("does not auto-create a session on mount and lets CP resolve the default chain", async () => {
+    it("does not auto-create a session on mount and asks for a server-declared default", async () => {
         mockedApi.getSessions.mockResolvedValue({ sessions: [] });
         mockedApi.getWorkspaceAgents.mockResolvedValue([
             {
@@ -667,6 +668,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
                 templateId: null,
                 templateName: null,
                 createdAt: new Date().toISOString(),
+                origin: "USER" as const,
                 permissionsSnapshot: [],
                 bound: true,
                 disabled: false,
@@ -692,14 +694,11 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
 
         await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
         await flushPromises();
-        // task-928：列表里没有默认行 ⇒ 不再本地判空 return，而是发一个**空白 agent id**，
-        // 由 CP 的默认链（env > 锁定 > workspace-default-binding > workspace > user > instance）决定。
-        expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
-        // 期望标题取**真实全局 i18n**（`src/i18n`）而不是本文件那套局部 `messages`：store 是
-        // setup 之外的单例，它读的是 `i18n.global`。
-        expect(mockedApi.createSession).toHaveBeenCalledWith(
-            "",
-            globalI18n.global.t("workspace.sessionDefaultTitle"),
+        // task-1669：默认标记只认服务端 `isDefault`；没有默认就显式进入选择器，
+        // 不再发空 principal 让 CP 猜。
+        expect(mockedApi.createSession).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(
+            true,
         );
     });
 
@@ -711,6 +710,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
                 templateId: null,
                 templateName: null,
                 createdAt: new Date().toISOString(),
+                origin: "USER" as const,
                 permissionsSnapshot: [],
                 bound: true,
                 disabled: false,
@@ -749,6 +749,7 @@ it("lists only bound and enabled agents in the session selector", async () => {
             templateId: null,
             templateName: null,
             createdAt: new Date().toISOString(),
+            origin: "USER" as const,
             permissionsSnapshot: [],
             bound: true,
             disabled: false,
@@ -759,6 +760,7 @@ it("lists only bound and enabled agents in the session selector", async () => {
             templateId: null,
             templateName: null,
             createdAt: new Date().toISOString(),
+            origin: "USER" as const,
             permissionsSnapshot: [],
             bound: false,
             disabled: false,
@@ -769,6 +771,7 @@ it("lists only bound and enabled agents in the session selector", async () => {
             templateId: null,
             templateName: null,
             createdAt: new Date().toISOString(),
+            origin: "USER" as const,
             permissionsSnapshot: [],
             bound: true,
             disabled: true,
@@ -808,6 +811,7 @@ it("explains that the bound agents are disabled instead of claiming nothing is b
             templateId: null,
             templateName: null,
             createdAt: new Date().toISOString(),
+            origin: "USER" as const,
             permissionsSnapshot: [],
             bound: true,
             disabled: true,
@@ -846,6 +850,7 @@ it("says no default TO agent when usable agents exist but none is default", asyn
             templateId: null,
             templateName: null,
             createdAt: new Date().toISOString(),
+            origin: "USER" as const,
             permissionsSnapshot: [],
             bound: true,
             disabled: false,
@@ -856,6 +861,7 @@ it("says no default TO agent when usable agents exist but none is default", asyn
             templateId: null,
             templateName: null,
             createdAt: new Date().toISOString(),
+            origin: "USER" as const,
             permissionsSnapshot: [],
             bound: true,
             disabled: true,
@@ -953,6 +959,7 @@ function boundAgent(principalId: string, isDefault: boolean) {
         templateId: null,
         templateName: null,
         createdAt: new Date().toISOString(),
+        origin: "USER" as const,
         permissionsSnapshot: [],
         bound: true,
         disabled: false,
@@ -1012,7 +1019,7 @@ it("opens the picker without submitting an empty principal when the list has no 
     expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(true);
 });
 
-it("falls back to the agent picker only when the default agent is rejected with 400", async () => {
+it("offers recovery when the default agent is rejected, then creates after manual selection", async () => {
     mockedApi.createSession.mockClear();
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
     mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
@@ -1034,11 +1041,16 @@ it("falls back to the agent picker only when the default agent is rejected with 
     await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
     await flushPromises();
 
-    // 400 ⇒ 退化为手动选择，且**不弹第二个模态**：用户拿到的是同一条现有路径。
-    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(true);
+    // 400 ⇒ 常驻可恢复提示；恢复动作打开同一条手动选择路径。
+    expect(wrapper.find('[data-testid="workspace-agent-session-notice"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(false);
     expect(mockedApi.createSession).toHaveBeenCalledTimes(1);
 
-    // 选一个再提交仍然能建（回退不是死路）。
+    await wrapper.find('[data-testid="workspace-agent-session-action"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(true);
+
+    // 选一个再提交仍然能建（恢复不是死路）。
     mockedApi.createSession.mockResolvedValue(workspaceSession(SESSION_A, "agent-default"));
     await setSelectValue(
         wrapper,
