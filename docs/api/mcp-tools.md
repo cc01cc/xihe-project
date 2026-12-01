@@ -165,7 +165,10 @@ Registered in `McpProxyController.populateSystemTools` (`:601`, the `internalSer
 | Tool | Parameters | Policy face | Notes |
 |---|---|---|---|
 | `spawn_agent` | **prompt** | `spawn_agent` / `STRUCTURED` | creates a child Agent Session with a narrowed permission snapshot; delegation budget enforced by CP |
-| `acquire_credential` | **credentialId** | `credential_use` / `STRUCTURED` | returns the lease value once (single-use, 5 min TTL); must never be logged/persisted/echoed |
+| `acquire_credential` | **credentialId** | `credential_use` / `STRUCTURED` | issues a run-bound `xhcred_` variable token; 5 min TTL |
+
+`acquire_credential` returns no plaintext. CP replaces the token only at the
+`tools/call` boundary; the token is never logged, persisted or echoed.
 | `skill_read` | **skill** (uuid shown in the run's skill listing) | `read` / `STRUCTURED` | returns body + version + content hash; invisible and non-existent skills are reported identically |
 | `git_status` | — | `read` / `STRUCTURED` | uncommitted changes of the workspace repo; `isRepository=false` when not a repo (PLAN-0686 G8) |
 | `git_diff` | paths[] | `read` / `STRUCTURED` | bounded unified diff; `truncated=true` means cut, not complete |
