@@ -18,9 +18,8 @@ import type * as instanceResourcesModule from "../../../services/instanceResourc
  * 它取的是 `listInstanceCredentials()`，不是个人凭据端点。</p>
  */
 /**
- * task-447（D-1286）：面板改读**能力位访问器**与**已认证**两个信号（读面契约对任何已认证
- * 调用者开放，写面才是能力位）⇒ 替身三个字段都给，且 `isAdmin` 与能力位**故意可分离**，
- * 用来钉「面板读的是访问器，不是 isAdmin 字面量」。
+ * task-1494：实例 MCP 注册表五个端点（含读面）统一要求 `cap:instance:admin`。
+ * 替身故意保留可分离的 `isAdmin`，用来钉「面板读的是能力位访问器，不是 isAdmin 字面量」。
  */
 const authState = vi.hoisted(() => ({
     isAdmin: true,
@@ -59,9 +58,32 @@ function server(id: string, name: string): InstanceMcpServer {
         name,
         transport: "http",
         url: "https://mcp.internal.example.com/docs",
+        command: null,
+        args: null,
+        cwd: null,
         enabled: true,
+        toolAllowlist: null,
         credentialId: null,
+        credentialScope: "instance",
+        packageId: null,
+        packageVersion: null,
+        catalogId: null,
         createdAt: "2026-10-30T01:10:00Z",
+        updatedAt: "2026-10-30T01:10:00Z",
+        states: {
+            name: "value",
+            transport: "value",
+            url: "value",
+            command: "absent",
+            args: "absent",
+            enabled: "value",
+            toolAllowlist: "absent",
+            credentialId: "empty",
+            credentialScope: "value",
+            packageId: "absent",
+            catalogId: "absent",
+            createdAt: "value",
+        },
     };
 }
 
@@ -104,35 +126,28 @@ describe("InstanceMcpPanel", () => {
     it("空列表：空态有出口（可点注册）", async () => {
         const wrapper = mountPanel();
         await flushPromises();
+        await flushPromises();
 
         expect(wrapper.find('[data-testid="instance-mcp-empty"]').exists()).toBe(true);
         await wrapper.find('[data-testid="instance-mcp-empty-create"]').trigger("click");
-        expect(wrapper.find('[data-testid="instance-mcp-create-dialog"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="instance-mcp-form-dialog"]').exists()).toBe(true);
 
         wrapper.unmount();
     });
 
-    /**
-     * task-447（D-1286）/ Lead 裁定⑵⑶：本条**取代**旧的「非管理员 ⇒ 403 卡片且不发请求」。
-     * 旧判据把 UI 写得比契约窄：`openapi.yaml:5079` 明写读面对任何已认证调用者开放
-     * （「this registry shapes routing, not authority」），只有写面是 instance-admin only（`:5102`）。
-     * 且旧卡片正文声称「不是后端缺口」，而本面是 CP 未实现的 PLANNED_API
-     * （`RouteContractParityTest:216-217`）⇒ 那是假陈述。新判据同时钉：读得到、写不了、不谎报。
-     */
-    it("非实例管理员：只读列表照取，写入口全消失，非阻断提示点名能力位（不是 403 卡片）", async () => {
+    it("非实例管理员：不取数、不渲染管理面，只显示能力位提示", async () => {
         authState.hasInstanceAdminCapability = false;
         mockedList.mockResolvedValue({ servers: [server("mcp-1", "internal-docs")], count: 1 });
         const wrapper = mountPanel();
         await flushPromises();
 
-        // 读面开放 ⇒ 真的取数并渲染（旧实现 watch(canManage) 让它根本不取数）。
-        expect(mockedList).toHaveBeenCalledTimes(1);
-        expect(wrapper.find('[data-testid="instance-mcp-row-mcp-1"]').exists()).toBe(true);
+        // 读面同受 cap:instance:admin 保护 ⇒ 非管理员不请求、不渲染注册表。
+        expect(mockedList).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="instance-mcp-row-mcp-1"]').exists()).toBe(false);
         // 写入口全部消失（新建 / 行内删除）。
         expect(wrapper.find('[data-testid="instance-mcp-create"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="instance-mcp-delete-mcp-1"]').exists()).toBe(false);
-        // 非阻断提示点名**能力位**；不得是 403 卡片（那张会谎报「不是后端缺口」）。
-        const notice = wrapper.find('[data-testid="instance-mcp-write-capability-notice"]');
+        const notice = wrapper.find('[data-testid="instance-mcp-admin-only"]');
         expect(notice.exists()).toBe(true);
         // task-26（P1 修复）：原断言是 toContain("instance:admin") —— 它把**wire 标识**当成了
         // 判据，于是 task-18/22 把文案改成用户语言后它红了。判据要的是「点名了哪个能力」，
@@ -147,12 +162,13 @@ describe("InstanceMcpPanel", () => {
         wrapper.unmount();
     });
 
-    it("非实例管理员 + 空注册表：空态不摆「注册」出口（只读视图不给假按钮）", async () => {
+    it("非实例管理员 + 空注册表：只给能力位提示，不摆空态出口", async () => {
         authState.hasInstanceAdminCapability = false;
         const wrapper = mountPanel();
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="instance-mcp-empty"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="instance-mcp-admin-only"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="instance-mcp-empty"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="instance-mcp-empty-create"]').exists()).toBe(false);
         wrapper.unmount();
     });
@@ -165,9 +181,8 @@ describe("InstanceMcpPanel", () => {
         await flushPromises();
 
         expect(wrapper.find('[data-testid="instance-mcp-create"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="instance-mcp-write-capability-notice"]').exists()).toBe(
-            true,
-        );
+        expect(wrapper.find('[data-testid="instance-mcp-admin-only"]').exists()).toBe(true);
+        expect(mockedList).not.toHaveBeenCalled();
         wrapper.unmount();
     });
 
@@ -181,13 +196,7 @@ describe("InstanceMcpPanel", () => {
         expect(wrapper.find('[data-testid="instance-mcp-empty"]').exists()).toBe(false);
         wrapper.unmount();
     });
-    /**
-     * task-176：**标题层级不跳级**。资源页不走域页的 `SettingsDomainView`（域页才渲染 `h2`），
-     * 所以面板分节标题曾经是 `h3` ⇒ 屏幕/读屏读出来是 `h1（实例配置）→ h3（MCP 服务器）`，**跳过 h2**。
-     * 判据用**整页序列**（层标题 h1 + 面板分节标题），不是"标题只有一个"：
-     * 期望 `["H1", "H2"]`；改前是 `["H1", "H3"]` ⇒ 必红。
-     */
-    it("标题层级不跳级：页面标题序列是 h1 → h2", async () => {
+    it("标题层级不跳级：页面标题序列是 h1 → h2 → h3", async () => {
         const Host = defineComponent({
             components: { SettingsLayerHeader, InstanceMcpPanel },
             template: `<div>
@@ -203,7 +212,7 @@ describe("InstanceMcpPanel", () => {
         const tags = Array.from(wrapper.element.querySelectorAll("h1,h2,h3,h4")).map(
             (node) => node.tagName,
         );
-        expect(tags).toEqual(["H1", "H2"]);
+        expect(tags).toEqual(["H1", "H2", "H3"]);
         wrapper.unmount();
     });
 });
