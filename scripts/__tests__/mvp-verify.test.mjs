@@ -15,7 +15,6 @@ import {
   parseContract,
   runCli,
   checkW4,
-  l2StageSourceState,
   currentL2StageCommands,
   assertEvidenceHeadCurrent,
   readHeadState,
@@ -23,6 +22,12 @@ import {
   W3_HOST_STEPS,
   W3_REQUIRED_STEPS,
 } from "../mvp-verify.mjs";
+import {
+  GATE_STAGES,
+  HOST_STAGES,
+  STAGE_COMMANDS,
+  STAGE_ORDER,
+} from "../../packages/xhkit/src/l2/stages.mts";
 
 const IDS = ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4"];
 const A2_CONTENT = "P1-RSI-20261122-3995b746\n";
@@ -61,7 +66,7 @@ function w2Manifest(mode) {
 }
 
 // task-889：夹具必须照抄 runner 的产物形状，而不是自造。
-// run-l2-stages.mjs 三处 steps.push 的实测键集 =
+// 旧 run-l2-stages.mjs 三处 steps.push 的实测键集 =
 // name,exit,verdict,seconds,cached,command,log（**没有 key**）；
 // 结果头含 headSource（opts.head ? "override" : "git"）。
 // command 取 commandSummary 产物（非 shell spec = argv join " "），
@@ -435,33 +440,21 @@ test("W3：host-e2e 红但 host-approval 绿仍记 IN_PROGRESS", () => {
   assert.match(w3.reason, /host-e2e=FAIL exit=2/);
 });
 
-test("W3：步骤名单与 run-l2-stages.mjs 的 STAGE_ORDER 对账", () => {
-  const state = l2StageSourceState();
-  assert.notEqual(state.source, "missing", `读不到 run-l2-stages.mjs：${state.note}`);
-  const source = state.text;
-  const match = source.match(/export const STAGE_ORDER = \[([\s\S]*?)\];/);
-  assert.ok(match, "run-l2-stages.mjs 未找到 export const STAGE_ORDER");
-  const order = [...match[1].matchAll(/"([^"]+)"/g)].map((entry) => entry[1]);
-  const hostSteps = order.filter((name) => /host/i.test(name));
-  // STAGE_ORDER 是执行顺序（build→typecheck→lint→test），W3_REQUIRED_STEPS 是门集合；
-  // 这里只对账「集合」而不是顺序，避免把合法的执行顺序差异判成名单分叉。
-  const gateSteps = order.filter((name) => W3_REQUIRED_STEPS.includes(name));
-  assert.deepEqual(hostSteps, W3_HOST_STEPS, "W3_HOST_STEPS 与 STAGE_ORDER 的 host 步分叉");
+test("W3：步骤名单与命令来自 xhkit 单一阶段源，不再自持副本", () => {
+  // 这是 task-1209 的回归判据：名单只能存在于 stages.mts。mvp-verify 的
+  // 导出是投影；任何一侧新增/删除/改名都会在这里断掉。
+  assert.deepEqual([...W3_REQUIRED_STEPS], [...GATE_STAGES]);
+  assert.deepEqual([...W3_HOST_STEPS], [...HOST_STAGES]);
+  assert.deepEqual([...STAGE_ORDER], [...GATE_STAGES, ...HOST_STAGES]);
   assert.deepEqual(
-    gateSteps.sort(),
-    [...W3_REQUIRED_STEPS].sort(),
-    "W3_REQUIRED_STEPS 与 STAGE_ORDER 的四门分叉",
-  );
-  assert.deepEqual(
-    [...gateSteps, ...hostSteps].sort(),
-    [...order].sort(),
-    "STAGE_ORDER 出现 W3 既不当四门也不当 host 的步骤，需显式落位",
+    Object.keys(STAGE_COMMANDS).sort(),
+    [...STAGE_ORDER].sort(),
+    "STAGE_COMMANDS 与 STAGE_ORDER 分叉",
   );
 });
 
 // ── task-889：步级 provenance（headSource / cached）必须被 W3 消费 ──────────────
-// 复用对账要读 A03 工作树的 STAGE_COMMANDS；缺检出时相关用例跳过（与 887 同策略）。
-const maybeTest = L2_COMMANDS ? test : test.skip;
+const maybeTest = test;
 
 function w3Row(fixture, extraArgs = []) {
   const { json } = runJson(fixture, extraArgs);
@@ -553,47 +546,38 @@ maybeTest("W3：复用步命令摘要与现行配置不一致 ⇒ IN_PROGRESS（
 maybeTest("currentL2StageCommands：六步齐全且与 commandSummary 同形", () => {
   const commands = currentL2StageCommands();
   assert.ok(commands, "读不到 STAGE_COMMANDS");
-  for (const name of [...W3_REQUIRED_STEPS, ...W3_HOST_STEPS]) {
+  assert.equal(commands.size, STAGE_ORDER.length);
+  for (const name of STAGE_ORDER) {
     const value = commands.get(name);
     assert.ok(value, `STAGE_COMMANDS 缺 ${name}`);
+    assert.equal(value, STAGE_COMMANDS[name].join(" "), `${name} 命令摘要分叉`);
     // commandSummary 的产物是单空格连接的 argv：不得残留引号/逗号/换行
     assert.doesNotMatch(value, /["',\n]/);
     assert.match(value, /^mise run /);
   }
 });
 
-test("W3：provenance 对账 —— runner 写 headSource/cached，判定器必须读", () => {
-  // 防同类洞第三次出现：runner 新增/保留 provenance 写入而判定器不消费 ⇒ 测试红。
-  // 名单分叉由上一条 STAGE_ORDER 对账管；本条管「步内 provenance」。
-  const state = l2StageSourceState();
-  assert.notEqual(state.source, "missing", `读不到 run-l2-stages.mjs：${state.note}`);
-  const runnerSource = state.text;
+test("W3：判定器不再回退历史脚本，且仍消费 step provenance", () => {
   const verifierSource = readFileSync(
     fileURLToPath(new URL("../mvp-verify.mjs", import.meta.url)),
     "utf8",
+  );
+  // 只禁「读取历史实现」的代码路径，不禁注释里说明旧脚本已退役：
+  // 正则按 git show / 历史路径常量定向，避免文本散文误伤。
+  assert.doesNotMatch(verifierSource, /execFileSync\([\s\S]{0,200}"show"/);
+  assert.doesNotMatch(verifierSource, /L2_STAGE_SOURCE_PATH/);
+  assert.doesNotMatch(verifierSource, /adcd7edc4/);
+  assert.match(
+    verifierSource,
+    /packages\/xhkit\/src\/l2\/stages\.mts/,
+    "mvp-verify 必须直连 xhkit 单一阶段源",
   );
   // 判定器侧的读取必须落在 checkW3 函数体内，写在别处不算数。
   const checkW3Body = /function checkW3\([\s\S]*?\n\}/.exec(verifierSource);
   assert.ok(checkW3Body, "mvp-verify.mjs 未找到 checkW3 函数体");
   const body = checkW3Body[0];
-
-  for (const [writePattern, readPattern, label] of [
-    // \b 必需：实测把 `data.headSource` 改成 `data.headSourceUnused`（保留前缀）时，
-    // 无 \b 的读判据仍然匹配 ⇒ 对账假绿。加 \b 后该变异体立刻红。
-    [/headSource:\s*/, /data\.headSource\b/, "headSource"],
-    [/cached:\s*true/, /\.cached\b/, "cached"],
-  ]) {
-    const runnerWrites = writePattern.test(runnerSource);
-    const verifierReads = readPattern.test(body);
-    assert.ok(
-      !runnerWrites || verifierReads,
-      `run-l2-stages.mjs 写入 ${label} 而 checkW3 未读取 ⇒ W3 会重演 provenance 假绿`,
-    );
-    assert.ok(
-      runnerWrites,
-      `run-l2-stages.mjs 不再写入 ${label}：对账前提消失，请同步删除判定器分支与本用例`,
-    );
-  }
+  assert.match(body, /data\.headSource\b/, "checkW3 未读取 headSource");
+  assert.match(body, /\.cached\b/, "checkW3 未读取 cached");
 });
 
 test("W3：HEAD 漂移记 IN_PROGRESS，非 host 步失败记 FAIL", () => {

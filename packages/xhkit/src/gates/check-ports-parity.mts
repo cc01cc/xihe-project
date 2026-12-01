@@ -26,8 +26,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { A03_ROOT } from "../paths.mts";
 
-const projectRoot = resolve(process.cwd());
+const projectRoot = A03_ROOT;
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 /** task-61 P1-3 / AC-3.1：门禁必须能要求"镜像真的比过了"；找不到 ONE 根时不得默认绿。 */

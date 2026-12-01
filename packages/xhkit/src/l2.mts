@@ -1,12 +1,18 @@
 import type { XhkitContext } from "./context.mts";
 import { runToolCommand, type ToolCommands, type ToolHelp } from "./tool.mts";
 
+export { GATE_STAGES, HOST_STAGES, STAGE_COMMANDS, STAGE_ORDER } from "./l2/stages.mts";
+
 const HELP: ToolHelp = {
     name: "l2",
     description: "Run the retained A03 L2 acceptance tools from the xhkit package.",
 };
 
 export const L2_COMMANDS: ToolCommands = {
+    stages: {
+        script: "l2/stages.mts",
+        summary: "print the single-source L2 stage order and commands",
+    },
     "batch-plan": {
         script: "l2/batch-plan.mts",
         summary: "plan one host E2E batch without running it",

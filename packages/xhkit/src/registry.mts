@@ -68,12 +68,25 @@ export function validateExecutorFiles(registry: GateRegistry, workspaceRoot: str
     const problems: string[] = [];
     registry.gates.forEach((gate, index) => {
         if (gate.executor === undefined) return;
-        const target = path.resolve(workspaceRoot, gate.executor.file);
+        const target = resolveExecutorPath(workspaceRoot, gate.executor.file);
         if (!fs.existsSync(target)) {
             problems.push(`gates[${index}].executor.file 不存在：${gate.executor.file}（${target}）`);
         }
     });
     return problems;
+}
+
+/**
+ * registry 的 `executor.file` 以 `A03-xihe/` 开头（相对 one 工作区）。
+ * 当 `--root` 直接指向 A03 checkout 时，`workspaceRoot` 实际是 A03 根；
+ * 先试「workspaceRoot 下含 A03-xihe」的标准布局，再试「A03 checkout 本身」。
+ */
+export function resolveExecutorPath(workspaceRoot: string, file: string): string {
+    const standard = path.resolve(workspaceRoot, file);
+    if (fs.existsSync(standard)) return standard;
+    if (!file.startsWith("A03-xihe/")) return standard;
+    const local = path.resolve(workspaceRoot, file.slice("A03-xihe/".length));
+    return fs.existsSync(local) ? local : standard;
 }
 
 export function validateRegistry(value: unknown): string[] {

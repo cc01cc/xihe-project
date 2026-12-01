@@ -43,6 +43,12 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  GATE_STAGES,
+  HOST_STAGES,
+  STAGE_COMMANDS,
+  STAGE_ORDER,
+} from "../packages/xhkit/src/l2/stages.mts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const A03_ROOT = resolve(HERE, "..");
@@ -62,12 +68,11 @@ const A3_CONTAINER = process.env.XIHE_A3_CONTAINER ?? "xihe-stack-2-postgres-1";
 const A3_DATABASE = process.env.XIHE_A3_DATABASE ?? "xihe_2";
 const A3_USER = "xihe";
 const REQUIRED_IDS = ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4"];
-export const W3_REQUIRED_STEPS = ["build", "test", "typecheck", "lint"];
-// 真相源：A03-xihe/scripts/run-l2-stages.mjs 的 STAGE_ORDER 中所有 host 类步骤。
-// 该脚本顶层调用 main()，跨仓 import 会触发整条 L2 流水线，故此处保留常量，
-// 由 mvp-verify.test.mjs 的「STAGE_ORDER 对账」用例读源码文本逐项比对，
-// 两处名单再次分叉即测试红。禁止用 find 只取第一个 host 步（task-887 的根因）。
-export const W3_HOST_STEPS = ["host-e2e", "host-approval"];
+// task-1209: the stage source moved to xhkit. These exports are projections of
+// that module, never a second hand-maintained list. The retired runner's git
+// history is deliberately not consulted.
+export const W3_REQUIRED_STEPS = [...GATE_STAGES];
+export const W3_HOST_STEPS = [...HOST_STAGES];
 const W2_REQUIRED_FACES = [
   "auth",
   "session-list",
@@ -80,11 +85,6 @@ const W2_REQUIRED_FACES = [
 ];
 const W4_MANIFEST = "human-review.json";
 const W4_REQUIRED_FACES = W2_REQUIRED_FACES;
-// run-l2-stages.mjs 已在 xhkit 迁移中删除（A03 adcd7edc4）。W3 的 STAGE_ORDER /
-// STAGE_COMMANDS 对账仍需要它的源码；这里只从 git 历史读取，不恢复执行器，
-// 并明确标记来源，避免把「历史命令」冒充「现行命令」。
-const L2_STAGE_SOURCE_PATH = "scripts/run-l2-stages.mjs";
-
 // ── 合同 §0-1「任一行必须绑定 HEAD」的统一实现（task-1172）────────────────────
 // 背景：判据原先只有 W3 落实了「证据必须同源当前 HEAD」。W1 完全不读 HEAD、W2 只校验
 // a03Head 的**格式**与脏树标志、A1/A4/A5 只校「证据目录非空」。于是「绿」与「绿而过期」
@@ -669,7 +669,7 @@ function checkW3(row, rootDir, headState, driftRunner) {
   // RUN13-RUNBOOK §同 HEAD 复用 与 task-858 卡面都认可「已通过项走缓存」
   // （task-882 实测同 HEAD 第二次 6/6 命中、省 12.2 min），一刀切禁复用会逼人绕门（BL-637 教训）；
   // 但 headSource=override 时缓存文件名跟着 `--head` 给的假 head 走
-  // （run-l2-stages.mjs 的 `<head>.json`）⇒ 别的树的通过记录会被当成本 HEAD 的复用，
+  // （旧执行器的缓存文件名本是 `<head>.json`）⇒ 别的树的通过记录会被当成本 HEAD 的复用，
   // override 之下复用一律不可信。`--head` 自述是「缓存失效验证」的反证钩子，
   // 却没有任何闸禁止取证时带上它（task-882 探针 C4 实测判 PASS）。
   const headSource = typeof data.headSource === "string" ? data.headSource.trim() : "";
@@ -723,7 +723,7 @@ function checkW3(row, rootDir, headState, driftRunner) {
         result: "UNMEASURED",
         reason:
           `run${latest.num} 有 ${reusedSteps.length} 步复用缓存，但读不到 ` +
-          `A03-xihe/scripts/run-l2-stages.mjs 的 STAGE_COMMANDS ⇒ 无法对账命令摘要`,
+          `packages/xhkit/src/l2/stages.mts 的 STAGE_COMMANDS ⇒ 无法对账命令摘要`,
       };
     }
     const mismatched = reusedSteps.filter(
@@ -745,9 +745,7 @@ function checkW3(row, rootDir, headState, driftRunner) {
     }
   }
 
-  const sourceNote = l2StageSourceState().source === "history"
-    ? "；STAGE_COMMANDS 取自删除前版本（历史命令源，非现行执行器）"
-    : "";
+  const sourceNote = "；STAGE_COMMANDS 取自 xhkit 单一阶段源（packages/xhkit/src/l2/stages.mts）";
   const reuseText = reusedSteps.length
     ? `；复用步 ${reusedSteps.map((step) => step.name).join("/")}（同 HEAD 且命令摘要一致）`
     : "";
@@ -760,58 +758,14 @@ function checkW3(row, rootDir, headState, driftRunner) {
   };
 }
 
-// 判定器侧的「现行配置」投影：从 run-l2-stages.mjs 源码文本读 STAGE_COMMANDS，
-// 复算 commandSummary 的产物（非 shell spec = [command, ...args].join(" ")）。
-// 不能 import 那个脚本：它顶层直接调用 main()，跨仓 import 会触发整条 L2 流水线。
-// 这是判定侧的事实来源，故按模块自身位置解析，不受 --root 指向的合成夹具根影响。
-let stageCommandsCache = null;
-export function l2StageSourceState(a03Root = A03_ROOT) {
-  const file = join(a03Root, L2_STAGE_SOURCE_PATH);
-  if (existsSync(file)) {
-    return {
-      source: "working-tree",
-      note: `现行脚本 ${L2_STAGE_SOURCE_PATH}`,
-      text: readFileSync(file, "utf8"),
-    };
-  }
-  try {
-    const text = execFileSync(
-      "git",
-      ["-C", a03Root, "show", `adcd7edc4^:${L2_STAGE_SOURCE_PATH}`],
-      { encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
-    );
-    return {
-      source: "history",
-      note:
-        `现行脚本已随 A03 adcd7edc4 删除；对账读取 ${L2_STAGE_SOURCE_PATH} 的删除前版本（历史命令源，非现行执行器）`,
-      text,
-    };
-  } catch (err) {
-    return {
-      source: "missing",
-      note: `工作树与历史都读不到 ${L2_STAGE_SOURCE_PATH}：${String(err?.message || err).slice(0, 120)}`,
-      text: null,
-    };
-  }
-}
-
+// 判定器侧的「现行配置」投影：直接读 xhkit 的单一阶段源，复算 commandSummary
+// 的产物（非 shell spec = [command, ...args].join(" ")）。
 export function currentL2StageCommands() {
-  if (stageCommandsCache) return stageCommandsCache;
-  const state = l2StageSourceState();
-  if (!state.text) return null;
-  const source = state.text;
-  const block = /export const STAGE_COMMANDS = \{([\s\S]*?)\n\};/.exec(source);
-  if (!block) return null;
   const commands = new Map();
-  const entries = block[1].matchAll(/(?:"([^"]+)"|([A-Za-z0-9_-]+))\s*:\s*\[([\s\S]*?)\]/g);
-  for (const entry of entries) {
-    const name = entry[1] ?? entry[2];
-    const argv = [...entry[3].matchAll(/"([^"]*)"/g)].map((item) => item[1]);
-    if (!name || !argv.length) continue;
-    commands.set(name, argv.join(" "));
+  for (const name of STAGE_ORDER) {
+    commands.set(name, STAGE_COMMANDS[name].join(" "));
   }
-  stageCommandsCache = commands.size ? commands : null;
-  return stageCommandsCache;
+  return commands;
 }
 
 function defaultHeadRunner(rootDir) {

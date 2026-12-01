@@ -3,7 +3,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { loadRegistry, commandsOf, validateExecutorFiles } from "../src/registry.mts";
+import { loadRegistry, commandsOf, resolveExecutorPath, validateExecutorFiles } from "../src/registry.mts";
 import { selectGates } from "../src/gate.mts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,4 +37,14 @@ test("missing executor files are rejected", () => {
     );
     assert.equal(problems.length, 1);
     assert.match(problems[0], /executor\.file 不存在/);
+});
+
+test("snapshot layout: A03-root can also serve as workspaceRoot", () => {
+    // `round3-preflight --snapshot-root` passes an A03 checkout whose parent is not
+    // the `one/` workspace. Registry paths still start with `A03-xihe/`; both
+    // layouts must resolve to the same file.
+    const file = "A03-xihe/packages/xhkit/src/gates/validate-openapi.mts";
+    const standard = resolveExecutorPath(workspaceRoot, file);
+    const snapshot = resolveExecutorPath(path.resolve(workspaceRoot, "A03-xihe"), file);
+    assert.equal(standard, snapshot);
 });

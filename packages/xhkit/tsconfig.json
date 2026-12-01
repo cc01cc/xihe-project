@@ -19,6 +19,7 @@
     "src/e2e.mts",
     "src/gate.mts",
     "src/l2.mts",
+    "src/l2/stages.mts",
     "src/perf.mts",
     "src/registry.mts",
     "src/runner.mts",
