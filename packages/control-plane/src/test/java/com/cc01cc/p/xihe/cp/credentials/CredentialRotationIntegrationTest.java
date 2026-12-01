@@ -25,7 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -359,7 +359,7 @@ class CredentialRotationIntegrationTest {
 
     @Test
     void httpEndpointsRequireServiceTokenAndValidateBatchSize() {
-        RestTemplate client = httpClient();
+        TestRestClient client = httpClient();
         String baseUrl = "http://localhost:" + port;
 
         ResponseEntity<String> unauthorized = client.getForEntity(
@@ -394,8 +394,8 @@ class CredentialRotationIntegrationTest {
         assertTrue(run.getBody().contains("\"targetVersion\":\"v2\""));
     }
 
-    private static RestTemplate httpClient() {
-        RestTemplate client = new RestTemplate();
+    private static TestRestClient httpClient() {
+        TestRestClient client = new TestRestClient();
         client.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) throws IOException {

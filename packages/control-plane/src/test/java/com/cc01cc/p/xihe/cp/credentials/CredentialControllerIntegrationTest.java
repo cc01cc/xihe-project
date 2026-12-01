@@ -284,7 +284,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
 
         HttpHeaders plain = new HttpHeaders();
         plain.setBearerAuth(token);
-        ResponseEntity<String> foreign = restTemplate.exchange(
+        ResponseEntity<String> foreign = restClient.exchange(
                 baseUrl + "/api/v1/credentials?ownerType=USER&ownerId=" + UUID.randomUUID(),
                 HttpMethod.GET, new HttpEntity<>(plain), String.class);
         assertEquals(HttpStatus.FORBIDDEN, foreign.getStatusCode());
@@ -334,7 +334,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
 
     private void register(String... userActions) {
         String email = "cred-api-" + UUID.randomUUID() + "@test.com";
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Credential API"),
                 AuthResponse.class);
@@ -404,7 +404,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         }
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
-        return restTemplate.exchange(baseUrl + path, method, entity, String.class);
+        return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
 
     private static String field(String json, String name) {

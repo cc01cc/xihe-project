@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -42,12 +43,12 @@ class ChatBackendGateIntegrationTest extends AbstractWireMockTest {
     private WorkspaceBackendPolicy backendPolicy;
 
     /** Returns 5xx responses verbatim instead of throwing, so the 503 body can be asserted. */
-    private org.springframework.web.client.RestTemplate gateRestTemplate;
+    private com.cc01cc.p.xihe.cp.support.TestRestClient gateRestTemplate;
 
     @BeforeEach
     void freezeDockerBackend() {
         doReturn(false).when(backendPolicy).dockerEnabled();
-        gateRestTemplate = new org.springframework.web.client.RestTemplate();
+        gateRestTemplate = new com.cc01cc.p.xihe.cp.support.TestRestClient();
         gateRestTemplate.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {
@@ -61,7 +62,7 @@ class ChatBackendGateIntegrationTest extends AbstractWireMockTest {
 
     private Session register() {
         String email = "gate-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<Map> registration = restTemplate.postForEntity(
+        ResponseEntity<Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Gate"),
                 Map.class);

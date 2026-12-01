@@ -67,10 +67,10 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
         connection.put("apiTypeId", "dashscope-multimodal-embedding");
         connection.put("apiTypeVersion", 1);
         connection.put("connectionKey", "rag-emb");
-        ResponseEntity<Map> created = restTemplate.exchange(url("/api/v1/provider-connections"),
+        ResponseEntity<Map> created = restClient.exchange(url("/api/v1/provider-connections"),
                 HttpMethod.POST, new HttpEntity<>(connection, headers), Map.class);
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
-        ResponseEntity<Map> verified = restTemplate.exchange(
+        ResponseEntity<Map> verified = restClient.exchange(
                 url("/api/v1/provider-connections/" + created.getBody().get("id") + "/verify"),
                 HttpMethod.POST, new HttpEntity<>(null, headers), Map.class);
         assertEquals(HttpStatus.OK, verified.getStatusCode(), String.valueOf(verified.getBody()));
@@ -78,7 +78,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
                 String.valueOf(verified.getBody()));
         Map<String, Object> profile = Map.of("profile",
                 "{\"providerId\":\"dashscope-qwen\",\"connectionKey\":\"rag-emb\",\"model\":\"" + fixedModel + "\"}");
-        ResponseEntity<String> written = restTemplate.exchange(url("/api/v1/config/user/embedding"),
+        ResponseEntity<String> written = restClient.exchange(url("/api/v1/config/user/embedding"),
                 HttpMethod.PUT, new HttpEntity<>(profile, headers), String.class);
         assertEquals(HttpStatus.OK, written.getStatusCode(), written.getBody());
     }
@@ -91,7 +91,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"totalDocuments\":5,\"documents\":[]}")));
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/rag/stats"),
                 HttpMethod.GET,
                 entityWithAuth(null, token),
@@ -112,7 +112,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
                 .willReturn(aResponse().withStatus(500)));
 
         HttpServerErrorException ex = assertThrows(HttpServerErrorException.class, () ->
-                restTemplate.exchange(url("/api/v1/rag/stats"), HttpMethod.GET,
+                restClient.exchange(url("/api/v1/rag/stats"), HttpMethod.GET,
                         entityWithAuth(null, token), String.class));
 
         assertEquals(HttpStatus.BAD_GATEWAY, ex.getStatusCode());
@@ -142,7 +142,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
 
         HttpEntity<LinkedMultiValueMap<String, Object>> entity = new HttpEntity<>(parts, headers);
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/rag/ingest"), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -162,7 +162,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"results\":[]}")));
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/rag/search"),
                 HttpMethod.POST,
                 entityWithAuth(Map.of("query", "hello", "topK", 3, "minScore", 0.5), token),
@@ -190,7 +190,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"deleted\":true}")));
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/rag/documents/" + docId),
                 HttpMethod.DELETE,
                 entityWithAuth(null, token),
@@ -211,7 +211,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
                         .withStatus(404)
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"code\":\"RAG_DOCUMENT_NOT_FOUND\"}")));
-        ResponseEntity<String> missing = restTemplate.exchange(
+        ResponseEntity<String> missing = restClient.exchange(
                 url("/api/v1/rag/documents/" + unknownId),
                 HttpMethod.DELETE,
                 entityWithAuth(null, token),
@@ -224,7 +224,7 @@ class AgentRagIntegrationTest extends AbstractWireMockTest {
 
     @Test
     void ragHandlesAuthRequired() {
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/rag/search?query=test"), null, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());

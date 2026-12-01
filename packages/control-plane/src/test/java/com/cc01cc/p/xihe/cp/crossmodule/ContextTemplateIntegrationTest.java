@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
+
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -123,14 +124,14 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     private String principalId;
     private String principalInstructions;
     private com.fasterxml.jackson.databind.JsonNode principalPermissions;
-    private org.springframework.web.client.RestTemplate patchClient;
+    private com.cc01cc.p.xihe.cp.support.TestRestClient patchClient;
 
     @BeforeEach
     void setUp() {
         super.setUp();
-        // The shared RestTemplate (JDK HttpURLConnection) cannot emit PATCH;
+        // The shared TestRestClient (JDK HttpURLConnection) cannot emit PATCH;
         // mirror ExecutionModeAuthorityTest's JDK request-factory client.
-        patchClient = new org.springframework.web.client.RestTemplate(
+        patchClient = new com.cc01cc.p.xihe.cp.support.TestRestClient(
                 new org.springframework.http.client.JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
@@ -170,7 +171,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
 
     @Test
     void modelConfigAllowsTheMergedLayerLessReadAfterTheDomainMerge() {
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/config/model-config"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         // task-1411：api-request-templates 不再是 explicit-only 域（用户裁定允许跨层继承），
@@ -183,7 +184,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     @Test
     void instanceLayerIsReadOnlyForRegularUser() {
         // Published instance templates and built-ins stay visible to the user...
-        ResponseEntity<Map> read = restTemplate.exchange(
+        ResponseEntity<Map> read = restClient.exchange(
                 url("/api/v1/config/model-config?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, read.getStatusCode());
@@ -191,7 +192,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 String.valueOf(read.getBody().get("templates")));
 
         // ...but instance mutations remain admin-only.
-        ResponseEntity<Map> write = restTemplate.exchange(
+        ResponseEntity<Map> write = restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("templates", "[]"), bearerJson(token)), Map.class);
         assertEquals(HttpStatus.FORBIDDEN, write.getStatusCode());
@@ -199,7 +200,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
 
     @Test
     void userLayerStartsWithEmptyTemplateSet() {
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/config/model-config?layer=user"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -255,7 +256,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 providerConnectionRepository, "USER", userId, "ctx-workspace");
         String overrides = "{\"" + connection.getId() + "\":{\"wire-model\":{\"layer\":\"user\","
                 + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}}";
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/config/workspace/model-config?workspaceId=" + workspaceId),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("providerModelBindings", overrides), bearerJson(token)),
                 Map.class);
@@ -271,7 +272,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         // closed on the same code, even for an instance admin.
         grantInstanceAdmin(UUID.fromString(userId));
         String unknown = UUID.randomUUID().toString();
-        ResponseEntity<Map> bogus = restTemplate.exchange(
+        ResponseEntity<Map> bogus = restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("providerModelBindings",
                         "{\"" + unknown + "\":{\"x\":{\"layer\":\"instance\",\"templateId\":\""
@@ -298,7 +299,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 + "\",\"version\":1}}}";
 
         // write half: the instance layer now accepts a model override for an INSTANCE Connection
-        ResponseEntity<Map> written = restTemplate.exchange(
+        ResponseEntity<Map> written = restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of(
                         "templates", "[" + publishedFragment(1, "实例模板 v1") + "]",
@@ -307,7 +308,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(HttpStatus.OK, written.getStatusCode(), String.valueOf(written.getBody()));
 
         // round-trip: the row really landed at the instance layer
-        ResponseEntity<Map> read = restTemplate.exchange(
+        ResponseEntity<Map> read = restClient.exchange(
                 url("/api/v1/config/model-config?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, read.getStatusCode());
@@ -347,7 +348,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 providerConnectionRepository, "USER", userId, "ctx-foreign");
         String overrides = "{\"" + userOwned.getId() + "\":{\"foreign-model\":{\"layer\":\"instance\","
                 + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}}";
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("providerModelBindings", overrides), bearerJson(token)),
                 Map.class);
@@ -384,7 +385,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         grantInstanceAdmin(UUID.fromString(userId));
         var connection = instanceChatConnection("ctx-cascade-instance");
         String connectionId = connection.getId().toString();
-        ResponseEntity<Map> written = restTemplate.exchange(
+        ResponseEntity<Map> written = restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of(
                         "templates", "[" + publishedFragment(1, "实例模板 v1") + "]",
@@ -396,7 +397,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
 
         // Preview BEFORE the delete: the owner-layer binding is counted (0 before task-354), but it is
         // not a user scope, so bindingUserScopes stays a user-row count.
-        ResponseEntity<Map> impact = restTemplate.exchange(
+        ResponseEntity<Map> impact = restClient.exchange(
                 url("/api/v1/provider-connections/" + connectionId + "/delete-impact"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, impact.getStatusCode(), String.valueOf(impact.getBody()));
@@ -404,12 +405,12 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(0, ((Number) impact.getBody().get("bindingUserScopes")).intValue(),
                 "owner-layer bindings are not user scopes");
 
-        ResponseEntity<Map> deleted = restTemplate.exchange(
+        ResponseEntity<Map> deleted = restClient.exchange(
                 url("/api/v1/provider-connections/" + connectionId), HttpMethod.DELETE,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.NO_CONTENT, deleted.getStatusCode());
 
-        ResponseEntity<Map> read = restTemplate.exchange(
+        ResponseEntity<Map> read = restClient.exchange(
                 url("/api/v1/config/model-config?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, read.getStatusCode());
@@ -422,7 +423,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         grantInstanceAdmin(UUID.fromString(userId));
         var connection = instanceChatConnection("ctx-impact-instance");
         String connectionId = connection.getId().toString();
-        assertEquals(HttpStatus.OK, restTemplate.exchange(
+        assertEquals(HttpStatus.OK, restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of(
                         "templates", "[" + publishedFragment(1, "实例模板 v1") + "]",
@@ -449,7 +450,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         grantInstanceAdmin(UUID.fromString(userId));
         var connection = instanceChatConnection("ctx-defaults-instance");
         String connectionId = connection.getId().toString();
-        assertEquals(HttpStatus.OK, restTemplate.exchange(
+        assertEquals(HttpStatus.OK, restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of(
                         "templates", "[" + publishedFragment(1, "实例模板 v1") + "]",
@@ -463,7 +464,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         connection.setApiTypeVersion(1);
         providerConnectionRepository.saveAndFlush(connection);
         assertEquals(1, apiRequestTemplates.changeConnectionDefault(connection, null));
-        ResponseEntity<Map> read = restTemplate.exchange(
+        ResponseEntity<Map> read = restClient.exchange(
                 url("/api/v1/config/model-config?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, read.getStatusCode());
@@ -480,7 +481,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         grantInstanceAdmin(UUID.fromString(userId));
         var connection = instanceChatConnection("ctx-clear-instance");
         String connectionId = connection.getId().toString();
-        assertEquals(HttpStatus.OK, restTemplate.exchange(
+        assertEquals(HttpStatus.OK, restClient.exchange(
                 url("/api/v1/config/instance/model-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of(
                         "templates", "[" + publishedFragment(1, "实例模板 v1") + "]",
@@ -491,7 +492,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
 
         // positive half: a non-templates key really is clearable, and the receipt says how many
         // bindings went with it (the whole-row clear on a shared layer removes EVERY connection entry)
-        ResponseEntity<Map> cleared = restTemplate.exchange(
+        ResponseEntity<Map> cleared = restClient.exchange(
                 url("/api/v1/config/instance/model-config/providerModelBindings"), HttpMethod.DELETE,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, cleared.getStatusCode(), String.valueOf(cleared.getBody()));
@@ -499,21 +500,21 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         Map<?, ?> receipt = (Map<?, ?>) cleared.getBody().get("cleared");
         assertEquals("providerModelBindings", receipt.get("key"));
         assertEquals(1, ((Number) receipt.get("entries")).intValue(), String.valueOf(cleared.getBody()));
-        ResponseEntity<Map> after = restTemplate.exchange(
+        ResponseEntity<Map> after = restClient.exchange(
                 url("/api/v1/config/model-config?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, after.getStatusCode());
         assertFalse(after.getBody().containsKey("providerModelBindings"), String.valueOf(after.getBody()));
 
         // idempotent by contract: clearing again answers 200 with an explicit zero, not 404
-        ResponseEntity<Map> again = restTemplate.exchange(
+        ResponseEntity<Map> again = restClient.exchange(
                 url("/api/v1/config/instance/model-config/providerModelBindings"), HttpMethod.DELETE,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, again.getStatusCode(), String.valueOf(again.getBody()));
         assertEquals(0, ((Number) ((Map<?, ?>) again.getBody().get("cleared")).get("entries")).intValue());
 
         // negative half: the key that IS immutable still refuses, and the body says why
-        ResponseEntity<Map> refused = restTemplate.exchange(
+        ResponseEntity<Map> refused = restClient.exchange(
                 url("/api/v1/config/instance/model-config/templates"), HttpMethod.DELETE,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.CONFLICT, refused.getStatusCode(), String.valueOf(refused.getBody()));
@@ -544,13 +545,13 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         residual.setUpdatedBy("test");
         configs.saveAndFlush(residual);
 
-        ResponseEntity<Map> cleared = restTemplate.exchange(
+        ResponseEntity<Map> cleared = restClient.exchange(
                 url("/api/v1/config/instance/model-config/connectionDefaultTemplates"),
                 HttpMethod.DELETE, new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, cleared.getStatusCode(), String.valueOf(cleared.getBody()));
         assertEquals(0, ((Number) ((Map<?, ?>) cleared.getBody().get("cleared")).get("entries")).intValue());
 
-        ResponseEntity<Map> after = restTemplate.exchange(
+        ResponseEntity<Map> after = restClient.exchange(
                 url("/api/v1/config/model-config?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, after.getStatusCode());
@@ -565,7 +566,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     @Test
     void workspaceDefaultLayerStillRefusesTheTemplateDomainBeforeTheKeyJudgment() {
         grantInstanceAdmin(UUID.fromString(userId));
-        ResponseEntity<Map> refused = restTemplate.exchange(
+        ResponseEntity<Map> refused = restClient.exchange(
                 url("/api/v1/config/workspace-default/model-config/providerModelBindings"),
                 HttpMethod.DELETE, new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, refused.getStatusCode(), String.valueOf(refused.getBody()));
@@ -618,7 +619,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(HttpStatus.OK, putUserTemplateConfig(Map.of(
                 "connectionDefaultTemplates", "{\"" + connectionId + "\":{\"layer\":\"user\","
                         + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}}")).getStatusCode());
-        ResponseEntity<Map> reread = restTemplate.exchange(
+        ResponseEntity<Map> reread = restClient.exchange(
                 url("/api/v1/sessions/" + pinnedSessionId), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.OK, reread.getStatusCode());
@@ -728,7 +729,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 "userId", userId,
                 "workspaceId", workspaceId
         );
-        ResponseEntity<Map> accepted = restTemplate.exchange(
+        ResponseEntity<Map> accepted = restClient.exchange(
                 url("/api/v1/chat"), HttpMethod.POST, entityWithAuth(body, token), Map.class);
         assertEquals(HttpStatus.ACCEPTED, accepted.getStatusCode());
 
@@ -784,7 +785,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 "userId", userId,
                 "workspaceId", workspaceId
         );
-        ResponseEntity<Map> acceptedSecond = restTemplate.exchange(
+        ResponseEntity<Map> acceptedSecond = restClient.exchange(
                 url("/api/v1/chat"), HttpMethod.POST, entityWithAuth(second, token), Map.class);
         assertEquals(HttpStatus.ACCEPTED, acceptedSecond.getStatusCode());
         ChatRun secondRun = awaitPersistedSnapshotV2(sessionId, run.getId());
@@ -884,7 +885,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     }
 
     private ResponseEntity<Map> putUserTemplateConfig(Map<String, String> entries) {
-        return restTemplate.exchange(
+        return restClient.exchange(
                 url("/api/v1/config/user/model-config"),
                 HttpMethod.PUT, new HttpEntity<>(entries, bearerJson(token)),
                 Map.class);
@@ -899,7 +900,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         // PLAN-0608 C′: ownership is stated explicitly via the path form; the
         // legacy header-less route now answers 409 when the caller belongs to
         // more than one workspace (this fixture creates a second one).
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/sessions"), HttpMethod.POST,
                 new HttpEntity<>(body, bearerJson(token)),
                 Map.class);

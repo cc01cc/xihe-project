@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
@@ -268,7 +269,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
     private record HttpProbe(int status, String body) {}
 
     /**
-     * The JDK HttpClient reads 401 problem bodies that RestTemplate's default
+     * The JDK HttpClient reads 401 problem bodies that TestRestClient's default
      * HttpURLConnection factory drops (verified with both stacks against the same
      * response); the step-up assertions therefore use this probe.
      */
@@ -295,7 +296,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
 
     private void register() {
         String email = "cred-reveal-" + UUID.randomUUID() + "@test.com";
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Credential Reveal"),
                 AuthResponse.class);
@@ -358,7 +359,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
         }
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
-        return restTemplate.exchange(baseUrl + path, method, entity, String.class);
+        return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
 
     private static String field(String json, String name) {

@@ -183,7 +183,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 "workspaceId", workspaceId
         );
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/chat"),
                 HttpMethod.POST,
                 entityWithAuth(body, token),
@@ -229,7 +229,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "text/event-stream")
                         .withBody("event: done\ndata: {\"content\":\"ok\"}\n\n")));
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/chat"), HttpMethod.POST,
                 entityWithAuth(Map.of(
                         "sessionId", sessionId,
@@ -271,7 +271,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         component.put("instanceId", componentId).put("type", "workspace_tree").put("enabled", true);
         component.putObject("config").put("root", "session_workspace").put("maxDepth", 2)
                 .put("includeFiles", true).put("maxEntries", 20);
-        ResponseEntity<Map> written = restTemplate.exchange(
+        ResponseEntity<Map> written = restClient.exchange(
                 url("/api/v1/config/user/model-config"), HttpMethod.PUT,
                 entityWithAuth(Map.of("templates", "[" + template + "]"), token), Map.class);
         assertEquals(HttpStatus.OK, written.getStatusCode(), String.valueOf(written.getBody()));
@@ -288,7 +288,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/agent/chat"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "text/event-stream")
                         .withBody("event: done\ndata: {\"content\":\"ok\"}\n\n")));
-        ResponseEntity<Map> accepted = restTemplate.exchange(url("/api/v1/chat"), HttpMethod.POST,
+        ResponseEntity<Map> accepted = restClient.exchange(url("/api/v1/chat"), HttpMethod.POST,
                 entityWithAuth(Map.of("sessionId", sessionId,
                         "branchId", branchPathService.ensureRootBranchId(sessionId),
                         "content", "paths only"), token), Map.class);
@@ -326,7 +326,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 "userId", userId
         );
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/chat"),
                 HttpMethod.POST,
                 entityWithAuth(body, token),
@@ -383,7 +383,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 "workspaceId", workspaceId
         );
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/chat"),
                 HttpMethod.POST,
                 entityWithAuth(body, token),
@@ -431,7 +431,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 "workspaceId", workspaceId
         );
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/chat"),
                 HttpMethod.POST,
                 entityWithAuth(body, token),
@@ -450,7 +450,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     void chatWithoutAuthReturns401() {
         Map<String, Object> body = Map.of("sessionId", "no-auth", "content", "Hello");
 
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 url("/api/v1/chat"), body, Map.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
@@ -476,7 +476,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                         .withBody("event: done\ndata: {\"type\":\"done\",\"outcome\":\"success\","
                                 + "\"agentContextTruncation\":" + markerJson + "}\n\n")));
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/chat"),
                 HttpMethod.POST,
                 entityWithAuth(Map.of(
@@ -534,7 +534,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                         .withHeader("Content-Type", "text/event-stream")
                         .withBody("event: done\ndata: {\"content\":\"ok\"}\n\n")));
 
-        ResponseEntity<Map> accepted = restTemplate.exchange(url("/api/v1/chat"), HttpMethod.POST,
+        ResponseEntity<Map> accepted = restClient.exchange(url("/api/v1/chat"), HttpMethod.POST,
                 entityWithAuth(Map.of("sessionId", sessionId,
                         "branchId", branchPathService.ensureRootBranchId(sessionId),
                         "content", "pure chat"), token), Map.class);

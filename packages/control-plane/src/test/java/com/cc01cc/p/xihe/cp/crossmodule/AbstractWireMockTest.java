@@ -16,7 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.Map;
 
@@ -88,7 +88,7 @@ public abstract class AbstractWireMockTest {
     @Autowired
     protected ObjectMapper objectMapper;
 
-    protected RestTemplate restTemplate;
+    protected TestRestClient restClient;
     protected String baseUrl;
 
     @AfterAll
@@ -99,9 +99,9 @@ public abstract class AbstractWireMockTest {
     @BeforeEach
     void setUp() {
         baseUrl = "http://localhost:" + cpPort;
-        restTemplate = new RestTemplate();
-        restTemplate.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
-        restTemplate.setErrorHandler(new DefaultResponseErrorHandler() {
+        restClient = new TestRestClient();
+        restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
+        restClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(HttpStatusCode statusCode) {
                 return statusCode.is5xxServerError();
@@ -123,7 +123,7 @@ public abstract class AbstractWireMockTest {
     protected String registerAndLogin() {
         String email = "test-" + System.currentTimeMillis() + "@test.com";
         String password = TestDataFactory.PASSWORD;
-        ResponseEntity<Map> reg = restTemplate.postForEntity(
+        ResponseEntity<Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", email, "password", password, "name", "Test"),
                 Map.class);
@@ -131,7 +131,7 @@ public abstract class AbstractWireMockTest {
         if (regBody != null && regBody.containsKey("accessToken")) {
             return (String) regBody.get("accessToken");
         }
-        ResponseEntity<Map> login = restTemplate.postForEntity(
+        ResponseEntity<Map> login = restClient.postForEntity(
                 url("/api/v1/auth/login"),
                 Map.of("identifier", email, "password", password),
                 Map.class);

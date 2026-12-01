@@ -104,7 +104,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
         runtimeProcess = startRuntime(runtimeBinary, runtimeProject);
         awaitEndpoint(runtimeProcess, runtimeLog, "http://127.0.0.1:" + RUNTIME_PORT + "/ready", "Runtime");
 
-        ResponseEntity<Map> registration = restTemplate.postForEntity(
+        ResponseEntity<Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", "v15-" + UUID.randomUUID() + "@test.com",
                         "password", "V15-Test-0427!", "name", "PLAN-0381 V15"),
@@ -279,7 +279,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
             org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
             headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
             headers.setBearerAuth(token);
-            ResponseEntity<Map> created = restTemplate.postForEntity(url("/api/v1/workspaces"),
+            ResponseEntity<Map> created = restClient.postForEntity(url("/api/v1/workspaces"),
                     new org.springframework.http.HttpEntity<>(Map.of(
                             "name", "PLAN-0614 live chain workspace",
                             "storageMode", "direct_attach",
@@ -316,7 +316,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(userToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> principalResponse = restTemplate.postForEntity(
+        ResponseEntity<Map> principalResponse = restClient.postForEntity(
                 url("/api/v1/agent-principals"),
                 new HttpEntity<>(Map.of("name", "PLAN0381V15Reader"), headers),
                 Map.class);
@@ -337,7 +337,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
                 java.util.List.of(Map.of("actionClass", ToolFaceRegistry.ACTION_READ, "resource", "*"))));
         authorizationGrantRepository.saveAndFlush(principalRead);
 
-        ResponseEntity<Map> binding = restTemplate.exchange(
+        ResponseEntity<Map> binding = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/agents/" + principalId),
                 org.springframework.http.HttpMethod.PUT,
                 new HttpEntity<>(Map.of("permissions", java.util.List.of(
@@ -353,7 +353,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(userToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/api/v1/sessions"),
+        ResponseEntity<Map> response = restClient.postForEntity(url("/api/v1/sessions"),
                 new HttpEntity<>(Map.of("title", "PLAN-0381 V15", "agentPrincipalId", principalId), headers),
                 Map.class);
         assertThat(response.getStatusCode().is2xxSuccessful()).as("Session bound to explicit Agent principal").isTrue();
@@ -390,7 +390,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
         assertThat(content.length()).isGreaterThan(12_000);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(SERVICE_TOKEN);
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 "http://127.0.0.1:" + RUNTIME_PORT + "/internal/v1/runtime/workspaces/" + workspaceId
                         + "/files/write/large.txt",
                 org.springframework.http.HttpMethod.POST,
@@ -402,7 +402,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/api/v1/chat"), new HttpEntity<>(Map.of(
+        ResponseEntity<Map> response = restClient.postForEntity(url("/api/v1/chat"), new HttpEntity<>(Map.of(
                 "sessionId", id, "branchId", branchId, "agentPrincipalId", principalId,
                 "content", content, "toolMode", "workspace"), headers), Map.class);
         assertThat(response.getStatusCode().value()).as("public chat accepted: " + response.getBody()).isEqualTo(202);
@@ -428,7 +428,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
     private JsonNode serviceGet(String path) throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(SERVICE_TOKEN);
-        ResponseEntity<String> response = restTemplate.exchange(url(path), org.springframework.http.HttpMethod.GET,
+        ResponseEntity<String> response = restClient.exchange(url(path), org.springframework.http.HttpMethod.GET,
                 new HttpEntity<>(headers), String.class);
         assertThat(response.getStatusCode().is2xxSuccessful()).as("service GET " + path).isTrue();
         return objectMapper.readTree(response.getBody());
@@ -539,7 +539,7 @@ class ContextToolHistoryLiveChainTest extends AbstractH2Test {
             if (workspaceId != null && runtimeProcess != null && runtimeProcess.isAlive()) {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setBearerAuth(SERVICE_TOKEN);
-                ResponseEntity<String> response = restTemplate.postForEntity(
+                ResponseEntity<String> response = restClient.postForEntity(
                         "http://127.0.0.1:" + RUNTIME_PORT + "/internal/v1/runtime/workspaces/delete",
                         new HttpEntity<>(Map.of("workspaceId", workspaceId), headers), String.class);
                 assertThat(response.getStatusCode().is2xxSuccessful()).as("Runtime workspace cleanup").isTrue();

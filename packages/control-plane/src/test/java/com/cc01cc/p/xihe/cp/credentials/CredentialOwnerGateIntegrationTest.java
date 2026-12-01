@@ -347,7 +347,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
 
     private Actor registerActor(String prefix) {
         String email = "cred-gate-" + prefix + "-" + UUID.randomUUID() + "@test.com";
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Credential Gate"),
                 AuthResponse.class);
@@ -440,7 +440,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
-        return restTemplate.exchange(baseUrl + path, method, entity, String.class);
+        return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
 
     private JsonNode snapshot(String permissionsJson) {

@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -254,7 +255,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         grantUserAtom(adminId, "{\"actionClass\":\"credential_reveal\",\"resource\":\"credential:"
                 + instanceCredentialId + "\"}");
 
-        // step-up: wrong password keeps the unchanged 401 shape. RestTemplate's default
+        // step-up: wrong password keeps the unchanged 401 shape. TestRestClient's default
         // HttpURLConnection factory drops 401 problem bodies (CredentialRevealIntegrationTest found
         // this too), so this one assertion goes through the JDK HttpClient probe or it would be
         // indistinguishable from "the body was never produced".
@@ -304,7 +305,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
 
     private UUID registerUserViaHttp(String prefix) {
         String email = "instance-cred-" + prefix + "-" + UUID.randomUUID() + "@test.com";
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Instance Credential API"),
                 AuthResponse.class);
@@ -365,7 +366,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         }
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
-        return restTemplate.exchange(baseUrl + path, method, entity, String.class);
+        return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
 
     private JsonNode parse(String json) {
@@ -393,7 +394,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
     private record HttpProbe(int status, String body) {}
 
     /**
-     * The JDK HttpClient reads 401 problem bodies that RestTemplate's default HttpURLConnection
+     * The JDK HttpClient reads 401 problem bodies that TestRestClient's default HttpURLConnection
      * factory drops (same finding as {@code CredentialRevealIntegrationTest}); the step-up assertion
      * therefore uses this probe against the same running CP.
      */

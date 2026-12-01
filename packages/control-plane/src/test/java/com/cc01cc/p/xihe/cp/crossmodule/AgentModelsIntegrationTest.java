@@ -46,7 +46,7 @@ class AgentModelsIntegrationTest extends AbstractWireMockTest {
                                 {"data":[{"id":"deepseek-chat","object":"model"}]}
                                 """)));
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/models"),
                 HttpMethod.GET,
                 entityWithAuth(null, token),
@@ -65,7 +65,7 @@ class AgentModelsIntegrationTest extends AbstractWireMockTest {
                 .willReturn(aResponse().withStatus(500)));
 
         HttpServerErrorException ex = assertThrows(HttpServerErrorException.class, () ->
-                restTemplate.exchange(url("/api/v1/models"), HttpMethod.GET,
+                restClient.exchange(url("/api/v1/models"), HttpMethod.GET,
                         entityWithAuth(null, token), String.class));
 
         // PLAN-0557/BL-109: dependency failures are 503 with a stable code and diagnostics.
@@ -82,7 +82,7 @@ class AgentModelsIntegrationTest extends AbstractWireMockTest {
                 .willReturn(aResponse().withStatus(401)));
 
         HttpServerErrorException ex = assertThrows(HttpServerErrorException.class, () ->
-                restTemplate.exchange(url("/api/v1/models"), HttpMethod.GET,
+                restClient.exchange(url("/api/v1/models"), HttpMethod.GET,
                         entityWithAuth(null, token), String.class));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
@@ -92,7 +92,7 @@ class AgentModelsIntegrationTest extends AbstractWireMockTest {
 
     @Test
     void modelListWithoutAuthReturns401() {
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/models"), HttpMethod.GET, null, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());

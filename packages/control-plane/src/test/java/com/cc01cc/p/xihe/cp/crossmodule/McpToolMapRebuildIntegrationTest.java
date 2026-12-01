@@ -152,7 +152,7 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockTest {
 
     @Test
     void toolsCallAfterTtlRebuildsStdioMappingInsteadOfUnknownTool() {
-        ResponseEntity<String> list = restTemplate.postForEntity(url("/api/v1/mcp"),
+        ResponseEntity<String> list = restClient.postForEntity(url("/api/v1/mcp"),
                 userEntity("{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":1}"), String.class);
         assertEquals(HttpStatus.OK, list.getStatusCode());
         assertTrue(list.getBody().contains("e2e_echo"),
@@ -162,7 +162,7 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockTest {
 
         awaitMappingClearedByTtl();
 
-        ResponseEntity<String> call = restTemplate.postForEntity(url("/api/v1/mcp"),
+        ResponseEntity<String> call = restClient.postForEntity(url("/api/v1/mcp"),
                 agentEntity(toolsCall("e2e_echo")), String.class);
 
         // 2026-11-04 裁定（92aa7ebd「上下文闸拒绝改走工具结果信封」）：载体从 problem+403 变为
@@ -188,13 +188,13 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockTest {
 
     @Test
     void repeatedUnknownToolAfterTtlRebuildsOnlyOncePerMappingEpoch() {
-        restTemplate.postForEntity(url("/api/v1/mcp"),
+        restClient.postForEntity(url("/api/v1/mcp"),
                 userEntity("{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":1}"), String.class);
         awaitMappingClearedByTtl();
 
-        ResponseEntity<String> first = restTemplate.postForEntity(url("/api/v1/mcp"),
+        ResponseEntity<String> first = restClient.postForEntity(url("/api/v1/mcp"),
                 agentEntity(toolsCall("ghost_tool")), String.class);
-        ResponseEntity<String> second = restTemplate.postForEntity(url("/api/v1/mcp"),
+        ResponseEntity<String> second = restClient.postForEntity(url("/api/v1/mcp"),
                 agentEntity(toolsCall("ghost_tool")), String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST, first.getStatusCode());

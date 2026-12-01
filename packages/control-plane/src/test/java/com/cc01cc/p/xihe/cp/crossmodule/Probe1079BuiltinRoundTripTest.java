@@ -77,14 +77,14 @@ class Probe1079BuiltinRoundTripTest extends AbstractWireMockPgTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+        return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
 
     private ResponseEntity<Map> put(String path, Map<String, String> body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), HttpMethod.PUT, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), HttpMethod.PUT, new HttpEntity<>(body, headers), Map.class);
     }
 
     private String instanceTemplates() {

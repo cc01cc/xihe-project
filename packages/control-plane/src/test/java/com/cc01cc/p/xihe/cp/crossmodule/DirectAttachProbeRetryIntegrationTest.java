@@ -168,7 +168,7 @@ class DirectAttachProbeRetryIntegrationTest extends AbstractWireMockPgTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        return restTemplate.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
                 new HttpEntity<>(Map.of(
                         "name", "probe-retry-" + UUID.randomUUID(),
                         "storageMode", "direct_attach",

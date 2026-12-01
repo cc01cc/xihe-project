@@ -46,7 +46,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -98,8 +98,8 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
     private WorkspaceEventManager workspaceEventManager;
 
     @MockitoSpyBean
-    @Qualifier("runtimeCleanupRestTemplate")
-    private RestTemplate runtimeCleanupRestTemplate;
+    @Qualifier("runtimeCleanupRestClient")
+    private RestClient runtimeCleanupRestClient;
 
     private Workspace createdWorkspace;
     private UUID createdOwnerId;
@@ -300,11 +300,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
             assertEquals("running", jobStateService.findByJobId(jobId).orElseThrow().status(),
                     "Job reconciliation must wait for Runtime cleanup response");
             return invocation.callRealMethod();
-        }).when(runtimeCleanupRestTemplate).postForEntity(
-                org.mockito.ArgumentMatchers.argThat((String url) ->
-                        url.endsWith("/internal/v1/runtime/workspaces/delete")),
-                org.mockito.ArgumentMatchers.any(org.springframework.http.HttpEntity.class),
-                org.mockito.ArgumentMatchers.eq(String.class));
+        }).when(runtimeCleanupRestClient).post();
 
         org.mockito.Mockito.doAnswer(invocation -> {
             wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
@@ -392,7 +388,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
 
         // Register a real user, then grant them membership to the workspace under test.
         String email = "mat-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        org.springframework.http.ResponseEntity<java.util.Map> reg = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Mat"),
                 java.util.Map.class);
@@ -404,7 +400,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        org.springframework.http.ResponseEntity<java.util.Map> response = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> response = restClient.postForEntity(
                 url("/api/v1/workspaces/" + target + "/materialize"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
                 java.util.Map.class);
@@ -422,7 +418,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        org.springframework.http.ResponseEntity<java.util.Map> response = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> response = restClient.postForEntity(
                 url("/api/v1/workspaces/00000000-0000-0000-0000-000000000000/materialize"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
                 java.util.Map.class);
@@ -447,7 +443,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                                 + "\"detail\":\"Workspace " + target + " is being destroyed\"}")));
 
         String email = "mat409-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        org.springframework.http.ResponseEntity<java.util.Map> reg = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Mat409"),
                 java.util.Map.class);
@@ -458,9 +454,9 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        // The shared test RestTemplate treats only 5xx as errors, so a 409 comes
+        // The shared test TestRestClient treats only 5xx as errors, so a 409 comes
         // back as a normal response entity.
-        org.springframework.http.ResponseEntity<java.util.Map> response = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> response = restClient.postForEntity(
                 url("/api/v1/workspaces/" + target + "/materialize"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
                 java.util.Map.class);
@@ -480,7 +476,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 .willReturn(aResponse().withStatus(500)));
 
         String email = "mat502-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        org.springframework.http.ResponseEntity<java.util.Map> reg = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Mat502"),
                 java.util.Map.class);
@@ -491,9 +487,9 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        // The shared test RestTemplate throws on 5xx; assert on the caught status instead.
+        // The shared test TestRestClient throws on 5xx; assert on the caught status instead.
         try {
-            restTemplate.postForEntity(
+            restClient.postForEntity(
                     url("/api/v1/workspaces/" + target + "/materialize"),
                     new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
                     java.util.Map.class);
@@ -525,7 +521,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        org.springframework.http.ResponseEntity<java.util.Map> created = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> created = restClient.postForEntity(
                 url("/api/v1/workspaces"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(
                         "name", "fixture-ws-" + UUID.randomUUID().toString().substring(0, 8),
@@ -539,7 +535,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
     @Test
     void createWorkspaceReturnsFlatWorkspaceJson() {
         String email = "create-shape-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        org.springframework.http.ResponseEntity<java.util.Map> registration = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Create Shape"),
                 java.util.Map.class);
@@ -556,7 +552,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
         stubDirectAttachProbe();
-        org.springframework.http.ResponseEntity<java.util.Map> response = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> response = restClient.postForEntity(
                 url("/api/v1/workspaces"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(
                         "name", "Created Workspace",
@@ -577,7 +573,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
     @Test
     void listWorkspacesReturnsAllActiveMemberships() {
         String email = "list-workspaces-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        org.springframework.http.ResponseEntity<java.util.Map> registration = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "List Workspaces"),
                 java.util.Map.class);
@@ -588,7 +584,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
         stubDirectAttachProbe();
-        org.springframework.http.ResponseEntity<java.util.Map> created = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> created = restClient.postForEntity(
                 url("/api/v1/workspaces"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of("name", "Second Workspace",
                         "storageMode", "direct_attach",
@@ -597,7 +593,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.class);
         assertEquals(201, created.getStatusCode().value());
 
-        org.springframework.http.ResponseEntity<java.util.List> response = restTemplate.exchange(
+        org.springframework.http.ResponseEntity<java.util.List> response = restClient.exchange(
                 url("/api/v1/workspaces"),
                 org.springframework.http.HttpMethod.GET,
                 new org.springframework.http.HttpEntity<>(headers),
@@ -622,7 +618,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
                         .withBody("{\"status\":\"cancelled\"}")));
         String email = "workspace-import-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        org.springframework.http.ResponseEntity<java.util.Map> registration = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Workspace Import"),
                 java.util.Map.class);
@@ -633,7 +629,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        org.springframework.http.ResponseEntity<java.util.Map> accepted = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> accepted = restClient.postForEntity(
                 url("/api/v1/workspaces/" + workspaceId + "/imports"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(
                         "sourcePath", importSourceRoot(),
@@ -645,7 +641,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertEquals("running", accepted.getBody().get("status"));
         String importId = (String) accepted.getBody().get("importId");
 
-        org.springframework.http.ResponseEntity<java.util.Map> status = restTemplate.exchange(
+        org.springframework.http.ResponseEntity<java.util.Map> status = restClient.exchange(
                 url("/api/v1/workspace-imports/" + importId),
                 org.springframework.http.HttpMethod.GET,
                 new org.springframework.http.HttpEntity<>(headers),
@@ -653,7 +649,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(200, status.getStatusCode().value());
         assertEquals(importId, status.getBody().get("importId"));
 
-        org.springframework.http.ResponseEntity<java.util.Map> cancelled = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> cancelled = restClient.postForEntity(
                 url("/api/v1/workspace-imports/" + importId + "/cancel"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
                 java.util.Map.class);
@@ -664,7 +660,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         @Test
     void environmentUsesPerWorkspaceStatusInsteadOfGlobalHeartbeat() {
         String email = "env-status-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        org.springframework.http.ResponseEntity<java.util.Map> registration = restTemplate.postForEntity(
+        org.springframework.http.ResponseEntity<java.util.Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Env Status"),
                 java.util.Map.class);
@@ -676,7 +672,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         org.springframework.http.HttpHeaders internalHeaders = new org.springframework.http.HttpHeaders();
         internalHeaders.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         internalHeaders.setBearerAuth("dev-token-not-secure");
-        restTemplate.postForEntity(
+        restClient.postForEntity(
                 url("/internal/v1/runtime/heartbeat"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of("deviceId", "device-global", "status", "ready"), internalHeaders),
                 java.util.Map.class);
@@ -685,7 +681,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
 
         org.springframework.http.HttpHeaders userHeaders = new org.springframework.http.HttpHeaders();
         userHeaders.setBearerAuth(token);
-        org.springframework.http.ResponseEntity<java.util.Map> response = restTemplate.exchange(
+        org.springframework.http.ResponseEntity<java.util.Map> response = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/environment"),
                 org.springframework.http.HttpMethod.GET,
                 new org.springframework.http.HttpEntity<>(userHeaders),
@@ -707,7 +703,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                                 + "\"executionMode\":\"windows-host\","
                                 + "\"operations\":{\"read_file\":{\"available\":true}}}}")));
 
-        org.springframework.http.ResponseEntity<String> raw = restTemplate.exchange(
+        org.springframework.http.ResponseEntity<String> raw = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/environment"),
                 org.springframework.http.HttpMethod.GET,
                 new org.springframework.http.HttpEntity<>(userHeaders),

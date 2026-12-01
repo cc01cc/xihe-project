@@ -108,7 +108,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                         .withHeader("mcp-session-id", "runtime-session-" + UUID.randomUUID())
                         .withBody("{\"jsonrpc\":\"2.0\",\"result\":{\"protocolVersion\":\"2026-07-28\",\"capabilities\":{}},\"id\":1}")));
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), mcpEntity(INITIALIZE_BODY), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNull(response.getHeaders().getFirst("mcp-session-id"),
@@ -131,7 +131,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                                 + "\"patches\":{\"type\":\"array\"}}}},"
                                 + "{\"name\":\"write_file\"}]},\"id\":1}")));
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), mcpEntity(TOOLS_LIST_BODY), String.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -158,7 +158,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                         .withBody("{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":["
                                 + "{\"name\":\"list_directory\",\"inputSchema\":{\"type\":\"object\"}}"
                                 + "]},\"id\":1}")));
-        ResponseEntity<String> tools = restTemplate.postForEntity(
+        ResponseEntity<String> tools = restClient.postForEntity(
                 url("/api/v1/mcp"), mcpEntity(TOOLS_LIST_BODY), String.class);
         assertEquals(HttpStatus.OK, tools.getStatusCode());
         assertTrue(tools.getBody().contains("list_directory"));
@@ -173,7 +173,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                         .withBody("{\"jsonrpc\":\"2.0\",\"result\":{\"content\":["
                                 + "{\"type\":\"text\",\"text\":\"[]\"}]},\"id\":31}")));
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), mcpEntity(body), String.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -188,7 +188,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         forgedAgentContext.set("X-Workspace-Id", wsId);
         forgedAgentContext.set("X-Chat-Run-Id", UUID.randomUUID().toString());
         forgedAgentContext.set("X-Tool-Call-Id", UUID.randomUUID().toString());
-        ResponseEntity<String> forgedResponse = restTemplate.postForEntity(
+        ResponseEntity<String> forgedResponse = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(body, forgedAgentContext), String.class);
         assertEquals(HttpStatus.FORBIDDEN, forgedResponse.getStatusCode());
         assertProblemRequestIdMatchesHeader(forgedResponse);
@@ -207,7 +207,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         userHeaders.setBearerAuth(token);
         userHeaders.set("X-Workspace-Id", wsId);
         userHeaders.set("X-Request-Id", requestId);
-        ResponseEntity<String> userResponse = restTemplate.postForEntity(
+        ResponseEntity<String> userResponse = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(userCall, userHeaders), String.class);
 
         assertEquals(HttpStatus.FORBIDDEN, userResponse.getStatusCode());
@@ -219,7 +219,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         serviceHeaders.set("X-Workspace-Id", wsId);
         String agentCall = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"README.md\"}},\"id\":42}";
-        ResponseEntity<String> agentResponse = restTemplate.postForEntity(
+        ResponseEntity<String> agentResponse = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(agentCall, serviceHeaders), String.class);
 
         assertEquals(HttpStatus.FORBIDDEN, agentResponse.getStatusCode());
@@ -250,7 +250,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         agentHeaders.setBearerAuth("dev-token-not-secure");
         agentHeaders.set("X-Workspace-Id", wsId);
         agentHeaders.set("X-Session-Id", sessionId);
-        ResponseEntity<String> toolList = restTemplate.postForEntity(
+        ResponseEntity<String> toolList = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(TOOLS_LIST_BODY, agentHeaders), String.class);
 
         assertEquals(HttpStatus.OK, toolList.getStatusCode());
@@ -272,7 +272,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         for (String unavailableTool : java.util.List.of("CREATE_ACCOUNT", "CREATE_TEMPLATE")) {
             String callBody = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":7,"
                     + "\"params\":{\"name\":\"" + unavailableTool + "\",\"arguments\":{}}}";
-            ResponseEntity<String> denied = restTemplate.postForEntity(
+            ResponseEntity<String> denied = restClient.postForEntity(
                     url("/api/v1/mcp"), new HttpEntity<>(callBody, agentHeaders), String.class);
             assertEquals(HttpStatus.BAD_REQUEST, denied.getStatusCode(), unavailableTool);
             assertEquals("UNKNOWN_TOOL", objectMapper.readTree(denied.getBody()).path("code").asText());
@@ -302,7 +302,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"README.md\"}},\"id\":43}";
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
@@ -341,7 +341,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         headers.set("Accept", "application/json, text/event-stream");
         headers.set("Last-Event-ID", "evt-1");
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(TOOLS_LIST_BODY, headers), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
 
@@ -368,7 +368,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                         .withHeader("Content-Type", "text/event-stream")
                         .withBody("event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[]}}\n\n")));
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), mcpEntity(TOOLS_LIST_BODY), String.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -390,7 +390,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                 "no-workspace-user", "no-workspace@test.com", "USER", null, 0));
         HttpEntity<String> entity = new HttpEntity<>(TOOLS_LIST_BODY, headers);
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
@@ -409,7 +409,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         org.springframework.web.client.HttpServerErrorException error =
                 org.junit.jupiter.api.Assertions.assertThrows(
                         org.springframework.web.client.HttpServerErrorException.class,
-                        () -> restTemplate.postForEntity(
+                        () -> restClient.postForEntity(
                                 url("/api/v1/mcp"), mcpEntity(TOOLS_LIST_BODY), String.class));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
@@ -430,7 +430,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         headers.setBearerAuth(token);
         headers.set("X-Workspace-Id", wsId);
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/mcp"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
 
         assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.getStatusCode());
@@ -446,7 +446,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         headers.setBearerAuth(token);
         headers.set("X-Workspace-Id", wsId);
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/mcp"), HttpMethod.DELETE, new HttpEntity<>(headers), String.class);
 
         assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.getStatusCode());
@@ -469,7 +469,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth("dev-token-not-secure");
         headers.set("X-Workspace-Id", wsId);
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(INITIALIZE_BODY, headers), String.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -487,7 +487,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         followUpHeaders.setContentType(MediaType.APPLICATION_JSON);
         followUpHeaders.setBearerAuth("dev-token-not-secure");
         followUpHeaders.set("X-Workspace-Id", wsId);
-        ResponseEntity<String> followUp = restTemplate.postForEntity(
+        ResponseEntity<String> followUp = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(TOOLS_LIST_BODY, followUpHeaders), String.class);
         assertEquals(HttpStatus.OK, followUp.getStatusCode());
     }
@@ -499,7 +499,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         headers.setBearerAuth(token);
         headers.set("X-Workspace-Id", java.util.UUID.randomUUID().toString());
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(INITIALIZE_BODY, headers), String.class);
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
@@ -517,7 +517,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         headers.set("X-Workspace-Id", wsId);
         headers.set("mcp-session-id", "not-a-signed-session");
 
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(TOOLS_LIST_BODY, headers), String.class);
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
@@ -532,7 +532,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         headers.set("X-Workspace-Id", wsId);
         headers.set("mcp-session-id", "any-session");
 
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/mcp"), HttpMethod.DELETE, new HttpEntity<>(headers), String.class);
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());

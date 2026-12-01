@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
+
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -131,8 +132,8 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
                 HttpMethod.POST, new HttpEntity<>(Map.of("approved", approved), headers), Map.class);
     }
 
-    private org.springframework.web.client.RestTemplate noErrorClient() {
-        org.springframework.web.client.RestTemplate client = new org.springframework.web.client.RestTemplate();
+    private com.cc01cc.p.xihe.cp.support.TestRestClient noErrorClient() {
+        com.cc01cc.p.xihe.cp.support.TestRestClient client = new com.cc01cc.p.xihe.cp.support.TestRestClient();
         client.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {
