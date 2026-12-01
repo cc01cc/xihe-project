@@ -35,6 +35,7 @@ pub mod observability;
 pub mod plugin;
 pub mod process_guard;
 pub mod remote_mcp;
+pub mod run_scope;
 pub mod sandbox;
 pub mod security_defaults;
 pub mod storage;

@@ -63,6 +63,9 @@ pub struct JobStartRequest {
     /// derives the policy from the values it is asked to inject.
     #[serde(default)]
     pub env_allowlist: Vec<String>,
+    /// D-1982: the CP-frozen root set for a `scoped` run. Absent = workspace mode.
+    #[serde(default)]
+    pub root_grants: Option<Vec<xihe_runtime::run_scope::RootGrant>>,
 }
 
 pub(crate) fn job_not_found_problem(
@@ -419,11 +422,12 @@ pub(crate) async fn workspace_job_start_handler(
         cwd,
         env,
         env_allowlist,
+        root_grants,
     } = req;
     // PLAN-0393 T1.8: non-Docker workspaces start through the process job
     // engine; Docker keeps the container launcher.
     if let Some(context) = direct_attach_job_context(&app, &ws_id).await? {
-        return start_direct_attach_job(
+        let start = start_direct_attach_job(
             &app,
             &ws_id,
             &context.mode,
@@ -435,8 +439,16 @@ pub(crate) async fn workspace_job_start_handler(
             env,
             env_allowlist,
             timeout_secs,
-        )
-        .await;
+        );
+        return match root_grants {
+            Some(grants) => xihe_runtime::run_scope::scope_root_grants(grants, start).await,
+            None => start.await,
+        };
+    }
+    if root_grants.is_some() {
+        return Err(job_backend_launch_pending_problem(
+            "scoped root grants require a direct-attach backend",
+        ));
     }
     // `timeout_secs == 0` stays `Some(0)` so the container treats it as
     // unlimited (matching the MCP tool contract).

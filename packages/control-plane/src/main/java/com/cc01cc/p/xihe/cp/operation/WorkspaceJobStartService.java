@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
+import com.cc01cc.p.xihe.cp.service.RunRootGrantsService;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,22 +57,32 @@ public class WorkspaceJobStartService {
     private final RuntimeJobClient runtimeJobClient;
     private final ApplicationContext applicationContext;
     private final WorkspaceEnvPolicy envPolicy;
+    private final RunRootGrantsService runRootGrants;
 
     @org.springframework.beans.factory.annotation.Autowired
     public WorkspaceJobStartService(JobStateService jobStateService,
                                     RuntimeJobClient runtimeJobClient,
                                     ApplicationContext applicationContext,
-                                    WorkspaceEnvPolicy envPolicy) {
+                                    WorkspaceEnvPolicy envPolicy,
+                                    RunRootGrantsService runRootGrants) {
         this.jobStateService = jobStateService;
         this.runtimeJobClient = runtimeJobClient;
         this.applicationContext = applicationContext;
         this.envPolicy = envPolicy;
+        this.runRootGrants = runRootGrants;
     }
 
     WorkspaceJobStartService(JobStateService jobStateService,
                              RuntimeJobClient runtimeJobClient,
                              ApplicationContext applicationContext) {
-        this(jobStateService, runtimeJobClient, applicationContext, new WorkspaceEnvPolicy());
+        this(jobStateService, runtimeJobClient, applicationContext, new WorkspaceEnvPolicy(), null);
+    }
+
+    WorkspaceJobStartService(JobStateService jobStateService,
+                             RuntimeJobClient runtimeJobClient,
+                             ApplicationContext applicationContext,
+                             WorkspaceEnvPolicy envPolicy) {
+        this(jobStateService, runtimeJobClient, applicationContext, envPolicy, null);
     }
 
     /** Start 请求（wire camelCase，与 spec/execution-job-contract.md 一致）。 */
@@ -135,10 +146,17 @@ public class WorkspaceJobStartService {
         logRuntimeEnvAudit(workspaceId, resolvedEnv.audit());
 
         // 3) Runtime receives the same canonical domain jobId.
-        RuntimeJobClient.JobStartResult result = runtimeJobClient.startJob(
-                workspaceId, jobId.toString(), request.command(), args,
-                request.cwd(), request.timeoutSecs(), resolvedEnv.env(),
-                resolvedEnv.envAllowlist());
+        var scopedRoots = runRootGrants == null ? java.util.Optional.<java.util.List<Map<String, String>>>empty()
+                : runRootGrants.forRun(runId);
+        RuntimeJobClient.JobStartResult result = scopedRoots.isPresent()
+                ? runtimeJobClient.startJob(
+                        workspaceId, jobId.toString(), request.command(), args,
+                        request.cwd(), request.timeoutSecs(), resolvedEnv.env(),
+                        resolvedEnv.envAllowlist(), scopedRoots.get())
+                : runtimeJobClient.startJob(
+                        workspaceId, jobId.toString(), request.command(), args,
+                        request.cwd(), request.timeoutSecs(), resolvedEnv.env(),
+                        resolvedEnv.envAllowlist());
 
         if (!result.reachable()) {
             markSettled(jobId, JobStateService.STATUS_INTERRUPTED, "RUNTIME_UNAVAILABLE", "failed");

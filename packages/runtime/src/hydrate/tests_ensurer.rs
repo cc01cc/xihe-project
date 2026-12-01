@@ -314,6 +314,63 @@
         mock.assert_async().await;
     }
 
+    /// task-1723: a scoped run's frozen grants replace the workspace root union.
+    #[tokio::test]
+    async fn declared_roots_applies_the_per_run_scoped_grants() {
+        let mut server = Server::new_async().await;
+        let hash = "a".repeat(64);
+        let body = serde_json::json!({
+            "workspaceId": "ws-1",
+            "generation": 1,
+            "sandboxSpecHash": hash,
+            "sandboxSpec": {"profile": "strict"},
+            "storageBackend": "host_directory",
+            "storageRef": "ws-1",
+            "storageMode": "direct_attach",
+            "hostPath": "C:/ws/primary",
+            "roots": [
+                {"rootId": "ws-1", "hostPath": "C:/ws/primary", "access": "write"},
+                {"rootId": "root-b", "hostPath": "D:/ws/root-b", "access": "read"},
+            ],
+            "executionMode": "windows-mxc",
+        })
+        .to_string();
+        let mock = server
+            .mock("GET", "/internal/v1/runtime/workspaces/ws-1/execution-spec")
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(body)
+            .create_async()
+            .await;
+
+        let host_root = tempfile::tempdir().unwrap();
+        let registry = Arc::new(WorkspaceRegistry::new());
+        let ensurer = WorkspaceEnsurer::new(
+            test_lifecycle(&registry),
+            Arc::new(Mutex::new(WorkspaceManager::new())),
+            ExecutionSpecClient::new(&server.url(), "test-token"),
+            Some(host_root.path().to_path_buf()),
+        );
+
+        let roots = crate::run_scope::scope_root_grants(
+            vec![crate::run_scope::RootGrant {
+                root_id: "root-b".to_string(),
+                access: RootAccess::Write,
+            }],
+            ensurer.declared_roots("ws-1"),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(roots.isolation, IsolationMode::Scoped);
+        assert_eq!(
+            roots.paths(),
+            vec![("root-b".to_string(), "D:/ws/root-b".to_string())]
+        );
+        assert_eq!(roots.roots[0].access, RootAccess::Write);
+        mock.assert_async().await;
+    }
+
     /// PLAN-0639 D39-5: legacy specs without roots synthesize the primary root
     /// from hostPath (id = workspaceId), preserving the root[0] invariant.
     #[tokio::test]

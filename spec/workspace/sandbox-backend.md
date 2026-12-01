@@ -71,6 +71,9 @@ MXC 的两档能力不得混写（D-1984）：
 - CP 在 `terminal_sandboxes`（V233）记录 `terminal_start` / `terminal_close` 观察到的
   `run`、`sandboxId`、`ephemeralWorkspacePath` 与 `active/released`；
   该表是投影，不是第二套授权源，OS agent user 只作事实记录，不与 XH 成员关联。
+- `scoped` run 的根集由 CP 在 admission 时冻结；Runtime 通过 MCP 请求头
+  `x-xh-root-grants` 与 workspace job start 的 `rootGrants` 消费同一份结果，
+  统一收窄 `declared_roots()`，不再按 workspace 级根集并集执行。
 
 不变式：
 

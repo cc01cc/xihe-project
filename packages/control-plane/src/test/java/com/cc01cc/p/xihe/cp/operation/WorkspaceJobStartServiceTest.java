@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
+import com.cc01cc.p.xihe.cp.service.RunRootGrantsService;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -150,6 +151,33 @@ class WorkspaceJobStartServiceTest {
         assertNotEquals("host-job", jobKey.getValue());
         assertEquals(captureCreatedRowId(), domainKey,
                 "dispatch key must be the created workspace_jobs.id");
+    }
+
+    @Test
+    void scopedRunPassesTheFrozenRootsToRuntime() {
+        RunRootGrantsService runRootGrants = Mockito.mock(RunRootGrantsService.class);
+        List<Map<String, String>> grants = List.of(
+                Map.of("rootId", WORKSPACE_ID, "access", "read"));
+        when(runRootGrants.forRun("run-1")).thenReturn(Optional.of(grants));
+        when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any(),
+                eq(grants)))
+                .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, "scoped-job", null));
+        when(jobStateService.wireViewById(any()))
+                .thenReturn(Optional.of(Map.of("jobId", "domain-scoped", "status", "running")));
+
+        WorkspaceJobStartService scoped = new WorkspaceJobStartService(
+                jobStateService, runtimeJobClient, applicationContext, envPolicy, runRootGrants);
+        when(applicationContext.getBean(WorkspaceJobStartService.class)).thenReturn(scoped);
+
+        scoped.startForWorkspace(
+                WORKSPACE_ID, USER_ID,
+                new WorkspaceJobStartService.StartRequest("echo", List.of("hi"), null, 0L,
+                        "run", null, "run-1", "ui", null),
+                "key-scoped", workspaceForMode("windows-mxc"));
+
+        verify(runtimeJobClient).startJob(
+                eq(WORKSPACE_ID), any(), eq("echo"), any(), any(), any(), any(), any(),
+                eq(grants));
     }
 
     @Test

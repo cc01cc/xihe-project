@@ -164,6 +164,16 @@ public class McpProxyAttempt {
         }
     }
 
+    /** task-1723: CP-frozen scoped roots for the Runtime tool call, when present. */
+    public String rootGrantsHeader(HttpHeaders headers) {
+        if (headers == null) {
+            return null;
+        }
+        return mcpInvocationService
+                .rootGrantsHeaderForRun(headers.getFirst("X-Chat-Run-Id"))
+                .orElse(null);
+    }
+
     public void attachPolicySummary(McpDispatch dispatch, String policySummary) {
         if (policySummary == null || policySummary.isBlank()) {
             return;

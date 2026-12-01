@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.McpAttemptRepository;
 import com.cc01cc.p.xihe.cp.repository.McpDispatchHistoryRepository;
 import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
+import com.cc01cc.p.xihe.cp.service.RunRootGrantsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -63,6 +64,7 @@ public class McpInvocationService {
     private final DbLockTimeout dbLockTimeout;
     private final McpBudgetChargeService budgetChargeService;
     private final TerminalSandboxRegistry terminalSandboxes;
+    private final RunRootGrantsService runRootGrants;
     /**
      * PLAN-0510 A类修复：并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
      * 事务标记为 aborted / rollback-only。因此在**独立新事务**里执行插入尝试，并在另一个
@@ -77,7 +79,8 @@ public class McpInvocationService {
                                 ChatRunRepository chatRuns,
                                 DbLockTimeout dbLockTimeout,
                                 PlatformTransactionManager transactionManager) {
-        this(invocations, attempts, history, chatRuns, dbLockTimeout, null, null, transactionManager);
+        this(invocations, attempts, history, chatRuns, dbLockTimeout, null, null, null,
+                transactionManager);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -88,6 +91,7 @@ public class McpInvocationService {
                                 DbLockTimeout dbLockTimeout,
                                 McpBudgetChargeService budgetChargeService,
                                 TerminalSandboxRegistry terminalSandboxes,
+                                RunRootGrantsService runRootGrants,
                                 PlatformTransactionManager transactionManager) {
         this.invocations = invocations;
         this.attempts = attempts;
@@ -96,6 +100,7 @@ public class McpInvocationService {
         this.dbLockTimeout = dbLockTimeout;
         this.budgetChargeService = budgetChargeService;
         this.terminalSandboxes = terminalSandboxes;
+        this.runRootGrants = runRootGrants;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -418,6 +423,11 @@ public class McpInvocationService {
             return;
         }
         terminalSandboxes.observe(invocation, toolName, responseBody);
+    }
+
+    /** task-1723: the CP-frozen scoped root set for the MCP call, if any. */
+    public Optional<String> rootGrantsHeaderForRun(String runId) {
+        return runRootGrants == null ? Optional.empty() : runRootGrants.headerForRun(runId);
     }
 
     /**

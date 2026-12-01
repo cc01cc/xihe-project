@@ -159,6 +159,10 @@ public class McpProxyTransport {
                 .header("Authorization", "Bearer " + host.runtimeServiceToken());
 
             requestBuilder.header("X-Workspace-Id", wsId);
+            String rootGrants = attempt.rootGrantsHeader(headers);
+            if (rootGrants != null) {
+                requestBuilder.header("X-XH-Root-Grants", rootGrants);
+            }
             protocol.copyDomainCorrelationHeaders(headers, requestBuilder);
             McpProxyProtocol.copyOutboundPolicyHeaders(headers, requestBuilder);
             String outboundToolCallId = dispatch == null ? null : dispatch.toolCallId();
@@ -353,6 +357,10 @@ public class McpProxyTransport {
                     .header("Accept", "application/json")
                     .header("Authorization", "Bearer " + host.runtimeServiceToken())
                     .header("X-Workspace-Id", wsId);
+            String rootGrants = attempt.rootGrantsHeader(headers);
+            if (rootGrants != null) {
+                forwardBuilder.header("X-XH-Root-Grants", rootGrants);
+            }
             protocol.copyDomainCorrelationHeaders(headers, forwardBuilder);
             protocol.copyOutboundPolicyHeaders(headers, forwardBuilder);
             String remoteToolCallId = dispatch != null ? dispatch.toolCallId()

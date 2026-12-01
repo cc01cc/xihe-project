@@ -893,7 +893,10 @@ impl XiheRuntime {
                 None => run_id,
             };
             if run_id.trim().is_empty() {
-                return Err("TERMINAL_RUN_ID_REQUIRED: terminal_start requires the CP-issued runId".to_string());
+                return Err(
+                    "TERMINAL_RUN_ID_REQUIRED: terminal_start requires the CP-issued runId"
+                        .to_string(),
+                );
             }
             let size = xihe_runtime::terminal::TerminalSize {
                 rows: rows.unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_ROWS),
@@ -905,7 +908,9 @@ impl XiheRuntime {
                 .materialized_execution_mode(&self.ws_id)
                 .await
                 .map_err(|error| {
-                    format!("TERMINAL_WORKSPACE_UNAVAILABLE: workspace materialization failed: {error}")
+                    format!(
+                        "TERMINAL_WORKSPACE_UNAVAILABLE: workspace materialization failed: {error}"
+                    )
                 })?;
             if mode != "windows-mxc" {
                 return Err(format!(
@@ -1007,7 +1012,9 @@ impl XiheRuntime {
                 },
             )
             .map_err(|error| error.to_string())?;
-        Ok(Json(serde_json::json!({ "terminalId": handle.terminal_id, "size": handle.size })))
+        Ok(Json(
+            serde_json::json!({ "terminalId": handle.terminal_id, "size": handle.size }),
+        ))
     }
 
     #[tool(description = "Close an existing terminal")]
@@ -1070,6 +1077,24 @@ impl ServerHandler for XiheRuntime {
         let correlation = tool_timeout::correlation_from_extensions(&context.extensions);
         // T3.4（决策 #31 ②）：CP 下发的输出上限授权（调用方只可收窄）。
         let output_limit = tool_timeout::output_limit_from_extensions(&context.extensions);
+        // D-1982: CP freezes the scoped root set per run. A malformed header is a
+        // protocol error, never a silent fallback to the whole workspace.
+        let root_grants = match context
+            .extensions
+            .get::<axum::http::request::Parts>()
+            .and_then(|parts| {
+                parts
+                    .headers
+                    .get(xihe_runtime::run_scope::ROOT_GRANTS_HEADER)
+            })
+            .and_then(|value| value.to_str().ok())
+        {
+            Some(raw) => Some(
+                xihe_runtime::run_scope::parse_header(raw)
+                    .map_err(|detail| rmcp::ErrorData::invalid_params(detail, None))?,
+            ),
+            None => None,
+        };
         tracing::info!(
             target: "timeout",
             tool = %request.name,
@@ -1080,13 +1105,17 @@ impl ServerHandler for XiheRuntime {
         );
         let tool_call_context =
             rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        tool_timeout::scope_tool_call(
+        let tool_router = Self::tool_router();
+        let call = tool_timeout::scope_tool_call(
             effective,
             correlation,
             output_limit,
-            Self::tool_router().call(tool_call_context),
-        )
-        .await
+            tool_router.call(tool_call_context),
+        );
+        match root_grants {
+            Some(grants) => xihe_runtime::run_scope::scope_root_grants(grants, call).await,
+            None => call.await,
+        }
     }
 }
 

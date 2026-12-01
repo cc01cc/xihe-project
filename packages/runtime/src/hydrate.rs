@@ -473,7 +473,16 @@ impl WorkspaceEnsurer {
     /// root declaration outside materialization.
     pub async fn declared_roots(&self, workspace_id: &str) -> Result<ResolvedRoots> {
         let spec = self.client.fetch_for_workspace(workspace_id).await?;
-        declared_root_list(&spec)
+        let declared = declared_root_list(&spec)?;
+        match crate::run_scope::current_root_grants() {
+            Some(grants) => crate::run_scope::apply(&grants, declared).map_err(|detail| {
+                RuntimeError::InvalidExecutionSpec {
+                    workspace_id: workspace_id.to_string(),
+                    detail,
+                }
+            }),
+            None => Ok(declared),
+        }
     }
 
     pub fn from_env(lifecycle: Arc<Lifecycle>, manager: Arc<Mutex<WorkspaceManager>>) -> Self {

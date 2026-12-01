@@ -216,6 +216,15 @@ public class RuntimeJobClient {
     public JobStartResult startJob(String workspaceId, String jobId, String command,
                                    List<String> args, String cwd, Long timeoutSecs,
                                    Map<String, String> env, List<String> envAllowlist) {
+        return startJob(workspaceId, jobId, command, args, cwd, timeoutSecs, env, envAllowlist,
+                null);
+    }
+
+    /** task-1723: pass the CP-frozen scoped root set for this run. */
+    public JobStartResult startJob(String workspaceId, String jobId, String command,
+                                   List<String> args, String cwd, Long timeoutSecs,
+                                   Map<String, String> env, List<String> envAllowlist,
+                                   List<Map<String, String>> rootGrants) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jobId", jobId);
         body.put("command", command);
@@ -228,6 +237,9 @@ public class RuntimeJobClient {
             body.put("env", env);
         }
         body.put("envAllowlist", envAllowlist == null ? List.of() : envAllowlist);
+        if (rootGrants != null) {
+            body.put("rootGrants", rootGrants);
+        }
         HttpResponse<String> response = post(workspaceId, "/jobs/start", body);
         if (response == null) {
             return JobStartResult.unreachableResult();

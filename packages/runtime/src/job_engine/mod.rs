@@ -972,14 +972,15 @@ impl JobEngine {
             .map_err(|error| JobEngineError::PolicyDenied(error.to_string()))?;
         let policy_json = crate::mxc_sdk::policy_for_sdk(&policy_json)
             .map_err(|error| JobEngineError::PolicyDenied(error.to_string()))?;
-        let (process, streams) = crate::mxc_sdk::MxcJobProcess::spawn(&policy_json).map_err(
-            |error| match error.code {
-                crate::mxc_sdk::SDK_UNSUPPORTED_CODE => {
-                    JobEngineError::Unsupported(error.to_string())
+        let (process, streams) =
+            crate::mxc_sdk::MxcJobProcess::spawn(&policy_json).map_err(|error| {
+                match error.code {
+                    crate::mxc_sdk::SDK_UNSUPPORTED_CODE => {
+                        JobEngineError::Unsupported(error.to_string())
+                    }
+                    _ => JobEngineError::Unavailable(error.to_string()),
                 }
-                _ => JobEngineError::Unavailable(error.to_string()),
-            },
-        )?;
+            })?;
         if let Some(bytes) = stdin {
             let Some(mut pipe) = streams.stdin else {
                 let _ = process.kill();
@@ -999,10 +1000,9 @@ impl JobEngine {
             let _ = process.kill();
             JobEngineError::Unavailable(format!("job output dir creation failed: {error}"))
         })?;
-        let job_object = Arc::new(
-            sys::JobObject::create_kill_on_close()
-                .map_err(|error| JobEngineError::Unavailable(format!("job object creation failed (os error {error})")))?,
-        );
+        let job_object = Arc::new(sys::JobObject::create_kill_on_close().map_err(|error| {
+            JobEngineError::Unavailable(format!("job object creation failed (os error {error})"))
+        })?);
         let entry = Arc::new(JobEntry {
             job_id: job_id.to_string(),
             workspace_id: workspace_id.map(|value| value.to_string()),
@@ -1141,9 +1141,8 @@ fn spawn_sdk_watcher(entry: Arc<JobEntry>, timeout_ms: u64) {
     let _ = std::thread::Builder::new()
         .name(format!("job-sdk-watch-{}", entry.job_id))
         .spawn(move || {
-            let deadline = (timeout_ms > 0).then(|| {
-                std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms)
-            });
+            let deadline = (timeout_ms > 0)
+                .then(|| std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms));
             loop {
                 if entry.cancel_requested.load(Ordering::SeqCst) {
                     if terminate_sdk(&entry, false) {
@@ -1938,10 +1937,7 @@ mod tests {
             let policy = crate::process_guard::build_mxc_policy_checked(
                 &crate::process_guard::MxcPolicyRequest {
                     program: "cmd.exe".to_string(),
-                    args: vec![
-                        "/C".to_string(),
-                        "echo MXC_SDK_JOB_OK".to_string(),
-                    ],
+                    args: vec!["/C".to_string(), "echo MXC_SDK_JOB_OK".to_string()],
                     cwd: std::env::temp_dir(),
                     env: BTreeMap::new(),
                     timeout_ms: 10_000,
@@ -2011,12 +2007,12 @@ mod tests {
             std::fs::create_dir_all(&policy_dir).expect("policy dir");
             let policy = crate::process_guard::build_mxc_policy_checked(
                 &crate::process_guard::MxcPolicyRequest {
-                program: "powershell.exe".to_string(),
-                args: vec![
-                    "-NoProfile".to_string(),
-                    "-Command".to_string(),
-                    "Start-Sleep -Seconds 60".to_string(),
-                ],
+                    program: "powershell.exe".to_string(),
+                    args: vec![
+                        "-NoProfile".to_string(),
+                        "-Command".to_string(),
+                        "Start-Sleep -Seconds 60".to_string(),
+                    ],
                     cwd: std::env::temp_dir(),
                     env: BTreeMap::new(),
                     timeout_ms: 60_000,
@@ -2061,7 +2057,9 @@ mod tests {
                     .read_output("mxc-sdk-cancel", "stderr", Some(0), Some(4096))
                     .map(|chunk| chunk.data)
                     .unwrap_or_default();
-                panic!("sdk job exited before cancel: {observed:?} stdout={stdout:?} stderr={stderr:?}");
+                panic!(
+                    "sdk job exited before cancel: {observed:?} stdout={stdout:?} stderr={stderr:?}"
+                );
             }
             let cancel = engine.cancel("mxc-sdk-cancel").expect("cancel sdk job");
             assert_eq!(cancel.outcome, CancelOutcome::Cancelled, "{cancel:?}");

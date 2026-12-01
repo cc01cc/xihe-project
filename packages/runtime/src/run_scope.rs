@@ -1,0 +1,186 @@
+//! Per-run root grants supplied by CP (D-1982 / task-1723).
+//!
+//! CP freezes `permission_snapshot.roots` for each run. Runtime must consume
+//! that result rather than its workspace-level declared-root union, otherwise
+//! `scoped` is only a label. The grants travel on the MCP request header
+//! (`x-xh-root-grants`) and on the workspace-job start body; both enter the
+//! same task-local scope so every `declared_roots()` read in that call sees the
+//! narrowed set.
+
+use serde::Deserialize;
+use tokio::task_local;
+
+use crate::hydrate::{DeclaredRoot, IsolationMode, ResolvedRoots, RootAccess};
+
+pub const ROOT_GRANTS_HEADER: &str = "x-xh-root-grants";
+const MAX_ROOT_GRANTS: usize = 64;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RootGrant {
+    pub root_id: String,
+    #[serde(default = "default_access")]
+    pub access: RootAccess,
+}
+
+fn default_access() -> RootAccess {
+    RootAccess::Read
+}
+
+task_local! {
+    static ROOT_GRANTS: Vec<RootGrant>;
+}
+
+/// Run `future` with the CP-issued root grants visible to `declared_roots()`.
+pub async fn scope_root_grants<F>(grants: Vec<RootGrant>, future: F) -> F::Output
+where
+    F: std::future::Future,
+{
+    ROOT_GRANTS.scope(grants, future).await
+}
+
+pub fn current_root_grants() -> Option<Vec<RootGrant>> {
+    ROOT_GRANTS.try_with(Clone::clone).ok()
+}
+
+/// Parse the CP header. A malformed or oversized grant list fails closed.
+pub fn parse_header(raw: &str) -> Result<Vec<RootGrant>, String> {
+    let grants: Vec<RootGrant> = serde_json::from_str(raw)
+        .map_err(|error| format!("root grants header is invalid JSON: {error}"))?;
+    if grants.len() > MAX_ROOT_GRANTS {
+        return Err(format!(
+            "root grants header has {} entries; limit is {MAX_ROOT_GRANTS}",
+            grants.len()
+        ));
+    }
+    validate(&grants)?;
+    Ok(grants)
+}
+
+fn validate(grants: &[RootGrant]) -> Result<(), String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for grant in grants {
+        if grant.root_id.trim().is_empty() {
+            return Err("root grant has an empty rootId".to_string());
+        }
+        if !seen.insert(grant.root_id.as_str()) {
+            return Err(format!("duplicate root grant for {}", grant.root_id));
+        }
+    }
+    Ok(())
+}
+
+/// Apply CP's result to the workspace's declared roots.
+///
+/// A grant whose rootId is not declared by CP is an inconsistency, not a
+/// fallback case: fail closed so a stale snapshot cannot silently widen to the
+/// whole workspace. An empty grant list is a valid scoped result (deny all).
+pub fn apply(grants: &[RootGrant], declared: ResolvedRoots) -> Result<ResolvedRoots, String> {
+    validate(grants)?;
+    let mut by_id = std::collections::BTreeMap::new();
+    for root in declared.roots {
+        by_id.insert(root.root_id.clone(), root);
+    }
+    let mut roots = Vec::with_capacity(grants.len());
+    for grant in grants {
+        let root = by_id.get(&grant.root_id).ok_or_else(|| {
+            format!(
+                "scoped run references root {} which is not declared in the workspace execution spec",
+                grant.root_id
+            )
+        })?;
+        roots.push(DeclaredRoot {
+            root_id: root.root_id.clone(),
+            host_path: root.host_path.clone(),
+            access: grant.access,
+        });
+    }
+    Ok(ResolvedRoots {
+        isolation: IsolationMode::Scoped,
+        roots,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn declared() -> ResolvedRoots {
+        ResolvedRoots {
+            isolation: IsolationMode::Workspace,
+            roots: vec![
+                DeclaredRoot {
+                    root_id: "ws".to_string(),
+                    host_path: "H:/ws".to_string(),
+                    access: RootAccess::Write,
+                },
+                DeclaredRoot {
+                    root_id: "ws:git".to_string(),
+                    host_path: "H:/ws/.git".to_string(),
+                    access: RootAccess::Write,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn scoped_grants_narrow_and_override_access() {
+        let roots = apply(
+            &[
+                RootGrant {
+                    root_id: "ws".to_string(),
+                    access: RootAccess::Read,
+                },
+                RootGrant {
+                    root_id: "ws:git".to_string(),
+                    access: RootAccess::Write,
+                },
+            ],
+            declared(),
+        )
+        .expect("apply");
+        assert_eq!(roots.isolation, IsolationMode::Scoped);
+        assert_eq!(roots.roots.len(), 2);
+        assert_eq!(roots.roots[0].access, RootAccess::Read);
+        assert_eq!(roots.roots[1].access, RootAccess::Write);
+        assert_eq!(roots.roots[0].host_path, "H:/ws");
+    }
+
+    #[test]
+    fn empty_grants_are_a_fail_closed_scoped_result() {
+        let roots = apply(&[], declared()).expect("apply");
+        assert_eq!(roots.isolation, IsolationMode::Scoped);
+        assert!(roots.roots.is_empty());
+    }
+
+    #[test]
+    fn undeclared_root_fails_closed() {
+        let error = apply(
+            &[RootGrant {
+                root_id: "ws:other".to_string(),
+                access: RootAccess::Read,
+            }],
+            declared(),
+        )
+        .expect_err("unknown root must fail");
+        assert!(error.contains("not declared"), "{error}");
+    }
+
+    #[test]
+    fn duplicate_grants_are_rejected() {
+        let error =
+            parse_header(r#"[{"rootId":"ws","access":"read"},{"rootId":"ws","access":"write"}]"#)
+                .expect_err("duplicates must fail");
+        assert!(error.contains("duplicate"), "{error}");
+    }
+
+    #[test]
+    fn header_parses_the_cp_shape() {
+        let grants = parse_header(
+            r#"[{"rootId":"ws","access":"write"},{"rootId":"ws:git","access":"read"}]"#,
+        )
+        .expect("header");
+        assert_eq!(grants.len(), 2);
+        assert_eq!(grants[1].access, RootAccess::Read);
+    }
+}
